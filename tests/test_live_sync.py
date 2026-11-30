@@ -55,25 +55,41 @@ UNAVAILABLE = json.dumps({'ok': False, 'cancelled': True})
 
 # ── the server's message ──────────────────────────────────────────────────
 
-def _replaces(sock):
-    return [r['args'][0]['_replace'] for r in sock.get_received()
-            if r['name'] == 'project_updated' and '_replace' in r['args'][0]]
+def _replaces(sock, shows=None):
+    """Each message's mark, without the show it names (`show`, the IDM
+    phone's saves: routes_project show_token); `shows` collects those."""
+    out = []
+    for r in sock.get_received():
+        if r['name'] == 'project_updated' and '_replace' in r['args'][0]:
+            mark = dict(r['args'][0]['_replace'])
+            show = mark.pop('show')
+            if shows is not None:
+                shows.append(show)
+            out.append(mark)
+    return out
 
 
 def test_a_replace_tells_every_page_why_and_which_page_asked(client):
     sock = app_module.socketio.test_client(app_module.app)
     try:
         sock.get_received()
-        proj = client.get('/api/project').get_json()
+        shows = []
+        first = client.get('/api/project')
+        proj = first.get_json()
         r = client.put('/api/project?reason=undo&token=7', json=proj,
                        headers={'X-LRD-Page': 'page-a'})
         assert r.status_code == 200
-        assert _replaces(sock) == [{'reason': 'undo', 'client': 'page-a', 'token': 7, 'unsaved': False}]
+        assert _replaces(sock, shows) == [{'reason': 'undo', 'client': 'page-a', 'token': 7, 'unsaved': False}]
         client.post('/api/project/new?reason=new&token=8', headers={'X-LRD-Page': 'page-b'})
-        assert _replaces(sock) == [{'reason': 'new', 'client': 'page-b', 'token': 8, 'unsaved': False}]
+        assert _replaces(sock, shows) == [{'reason': 'new', 'client': 'page-b', 'token': 8, 'unsaved': False}]
         # a request from no page (a script, a test): every page's news
         client.put('/api/project', json=client.get('/api/project').get_json())
-        assert _replaces(sock) == [{'reason': 'restore', 'client': '', 'token': None, 'unsaved': False}]
+        assert _replaces(sock, shows) == [{'reason': 'restore', 'client': '', 'token': None, 'unsaved': False}]
+        # an undo stays on the show a read named; a new show and a project
+        # put in place from outside are other shows
+        assert shows[0] == first.headers['X-Project-Show']
+        assert len(set(shows)) == 3, shows
+        assert shows[-1] == client.get('/api/project').headers['X-Project-Show']
         # a reason the server does not know reads as a plain restore
         client.put('/api/project?reason=bogus&token=x', json=client.get('/api/project').get_json())
         assert _replaces(sock) == [{'reason': 'restore', 'client': '', 'token': None, 'unsaved': False}]

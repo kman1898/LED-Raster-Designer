@@ -150,6 +150,10 @@ const S = {
                                   // (sent, or waiting its turn)
     putEchoed: new Map(),         // per screen: the newest of those whose echo is in (putLayer)
     putChains: new Map(),         // per screen: this phone's last save of it, its turn (putLayer)
+    show: null,                   // the show the phone holds, as the computer names it (noteShow)
+    rev: 0,                       // the newest whole-project message taken in (refetch)
+    showFloor: 0,                 // this phone's saves up to this number were made for an
+                                  // older show: their answers and echoes are let go (noteShow)
     pads: new Map(), padNames: new Map(), frame: 0,
     toastTimer: null,
     hold: null,                   // a held arrow: {stop, live}
@@ -189,12 +193,42 @@ function adopt(project) {
     render();
 }
 
+// The show as the computer holds it now, and which show it is. A read
+// that a newer whole-project message overtook on the socket is let go.
 async function refetch() {
     try {
         const res = await fetch('/api/project', { cache: 'no-store' });
-        if (res.ok) adopt(await res.json());
+        if (res.ok) {
+            const rev = Number(res.headers.get('X-Project-Rev'));
+            const project = await res.json();
+            if (!(Number.isFinite(rev) && rev < S.rev)) {
+                if (Number.isFinite(rev)) S.rev = rev;
+                noteShow(res.headers.get('X-Project-Show'));
+                adopt(project);
+            }
+        }
     } catch (_) { /* the socket's next message brings it */ }
     checkShow();
+}
+
+// The show the phone now holds (routes_project show_token). Another one
+// than before (2026-11-29: the computer opened another show while a save
+// of the phone's was still waiting its turn, and it landed on the new
+// show's screen of the same number): the saves still queued are dropped at
+// their turn (putLayer), the computer refuses one already on its way, and
+// this phone's Undo and Redo, and a paint under way, belong to the old
+// show and go with it. The new show is taken in by the caller.
+function noteShow(token) {
+    if (typeof token !== 'string' || !token) return;
+    const was = S.show;
+    S.show = token;
+    if (was === null || was === token) return;
+    S.showFloor = S.seq;
+    S.undo = [];
+    S.redo = [];
+    S.stroke = null;
+    plog('idm_phone_show_changed', { queued: S.putChains.size },
+        { msg: 'Phone follows the show the computer opened; its own undo steps and any save still waiting were dropped' });
 }
 
 // Is a show open on the computer: the launch's question answered, or a
@@ -229,24 +263,43 @@ async function checkShow() {
 // The computer keeps its own saves in order the same way (app-core.js
 // _queueLayerWrite). Only the send waits: the phone's screen took the
 // change on the tap, and the body is taken now.
-function putLayer(layer, idm) {
+//
+// Each save names the show it was made for (?show=, noteShow): one whose
+// turn comes after the computer opened another show is dropped, and the
+// computer refuses one that was on its way (routes_layers
+// _phone_save_refusal). A save the computer refuses for any reason says
+// why and the screen goes back as the show holds it (refusedSave);
+// `onRefused` puts back what the caller did around it.
+const OTHER_SHOW = 'The computer opened another show, so this change was not saved.';
+const DROPPED = { dropped: true };
+
+function putLayer(layer, idm, onRefused) {
     S.seq += 1;
-    const seq = S.seq, id = layer.id;
+    const seq = S.seq, id = layer.id, show = S.show;
     S.putSent.set(id, seq);
-    const url = `/api/layer/${id}?edited=1&seq=${seq}&client=${encodeURIComponent(ORIGIN)}`;
+    const url = `/api/layer/${id}?edited=1&seq=${seq}&client=${encodeURIComponent(ORIGIN)}`
+        + (show ? `&show=${encodeURIComponent(show)}` : '');
     const body = JSON.stringify({ idm });
     const prev = S.putChains.get(id) || Promise.resolve();
-    const sent = prev.then(() => fetch(url, {
+    const sent = prev.then(() => ((show && show !== S.show) ? DROPPED : fetch(url, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body,
-    }));
+    })));
     const turn = sent.then(() => undefined, () => undefined);
     S.putChains.set(id, turn);
     turn.then(() => { if (S.putChains.get(id) === turn) S.putChains.delete(id); });
-    return sent.then(res => (res.ok ? res.json() : null)).then(saved => {
+    return sent.then(res => {
+        if (res === DROPPED) {
+            toast(OTHER_SHOW);
+            plog('idm_phone_save_dropped', { layerId: id, seq },
+                { level: 'warn', msg: `Phone change to screen #${id} was not sent: the computer opened another show` });
+            return null;
+        }
+        return res.ok ? res.json() : refusedSave(res, id, seq, show, onRefused);
+    }).then(saved => {
         if (saved && saved.id === layer.id) {
-            if (S.putSent.get(saved.id) === seq && (S.putEchoed.get(saved.id) || 0) < seq) {
+            if (seq > S.showFloor && S.putSent.get(saved.id) === seq && (S.putEchoed.get(saved.id) || 0) < seq) {
                 const i = layers().findIndex(l => l && l.id === saved.id);
                 if (i >= 0) app.project.layers[i] = saved;
             } else {
@@ -262,6 +315,54 @@ function putLayer(layer, idm) {
             { level: 'warn', msg: `Phone change to screen #${layer.id} did not reach the computer` });
         return null;
     });
+}
+
+// A save the computer refused (a locked screen, another show open, the
+// screen gone): said in plain words, the computer's own where it gives
+// them, and the screen put back as the show holds it, unless a newer save
+// of it from this phone follows (its answer settles the screen). Another
+// show: the phone follows the show the computer has open.
+async function refusedSave(res, id, seq, show, onRefused) {
+    let data = null;
+    try { data = await res.json(); } catch (_) { /* no words with it */ }
+    const words = data && typeof data.error === 'string' ? data.error.trim() : '';
+    const why = res.status === 404 ? 'That screen is no longer in the show, so the change was not saved.'
+        : (words || 'The computer did not save the change.');
+    toast(why);
+    plog('idm_phone_save_refused', { layerId: id, seq, status: res.status, why },
+        { level: 'warn', msg: `Phone change to screen #${id} was refused: ${why}` });
+    if (data && data.showChanged) {
+        await refetch();
+        return null;
+    }
+    if (typeof onRefused === 'function') onRefused();
+    if (S.putSent.get(id) !== seq || show !== S.show) return null;
+    try {
+        const got = await fetch('/api/project', { cache: 'no-store' });
+        if (!got.ok) return null;
+        const project = await got.json();
+        if (S.putSent.get(id) !== seq || !app.project) return null;
+        if (got.headers.get('X-Project-Show') !== S.show) {
+            await refetch();
+            return null;
+        }
+        const now = (Array.isArray(project.layers) ? project.layers : []).find(l => l && l.id === id);
+        if (now) {
+            const i = layers().findIndex(l => l && l.id === id);
+            if (i >= 0) app.project.layers[i] = now;
+            if (S.stroke && S.stroke.layerId === id) {
+                S.stroke.base = idmBlockOf(r, now);
+                restroke();
+            }
+        } else {
+            app.project.layers = layers().filter(l => l && l.id !== id);
+            if (S.stroke && S.stroke.layerId === id) S.stroke = null;
+        }
+        plog('idm_phone_put_back', { layerId: id, seq, there: !!now },
+            { msg: `Phone put screen #${id} back as the show holds it` });
+        render();
+    } catch (_) { /* the socket's next news of the screen brings it */ }
+    return null;
 }
 
 // ── the highlight ─────────────────────────────────────────────────────────
@@ -488,7 +589,7 @@ function undo() {
     }
     layer.idm = entry.before;
     S.redo.push(entry);
-    putLayer(layer, entry.before).then(saved => {
+    putLayer(layer, entry.before, () => moveStep(S.redo, S.undo, entry)).then(saved => {
         // what the screen holds now, as the computer keeps it, is what
         // Redo looks for
         if (saved) entry.before = saved.idm === undefined ? null : saved.idm;
@@ -498,6 +599,15 @@ function undo() {
         { msg: `Phone undid ${entry.action} on ${layer.name || 'Screen'} (#${layer.id})` });
     toast(`Undone: ${entry.action}`);
     render();
+}
+
+// An Undo or Redo the computer refused: its step goes back where it was,
+// as the screen does (refusedSave).
+function moveStep(from, to, entry) {
+    const i = from.lastIndexOf(entry);
+    if (i < 0) return;
+    from.splice(i, 1);
+    to.push(entry);
 }
 
 // The redo step at hand, while its screen still holds what this phone's
@@ -536,7 +646,7 @@ function redo() {
     S.redo.pop();
     layer.idm = entry.after;
     S.undo.push(entry);
-    putLayer(layer, entry.after).then(saved => {
+    putLayer(layer, entry.after, () => moveStep(S.undo, S.redo, entry)).then(saved => {
         if (saved) entry.after = saved.idm === undefined ? null : saved.idm;
         render();
     });
@@ -1181,13 +1291,23 @@ function wire() {
     });
     socket.on('disconnect', (why) => {
         S.connected = false;
+        // a server started again numbers its messages from the start
+        S.rev = 0;
         if (S.stroke) S.stroke = null;
         plog('idm_phone_disconnect', { why: String(why || '') },
             { level: 'warn', msg: `Phone page lost the computer (${String(why || 'no reason given')})` });
         render();
     });
+    // A connect's copy of the show, then which show it is (noteShow).
     socket.on('project_data', (p) => { adopt(p); checkShow(); });
-    socket.on('project_updated', (p) => { if (p && p._replace) { adopt(p); checkShow(); } });
+    socket.on('project_show', (data) => noteShow(data && data.show));
+    socket.on('project_updated', (p) => {
+        if (!p || !p._replace) return;
+        if (typeof p._rev === 'number') S.rev = Math.max(S.rev, p._rev);
+        noteShow(p._replace.show);
+        adopt(p);
+        checkShow();
+    });
     socket.on('project_cleared', () => refetch());
     socket.on('layer_updated', (layer) => {
         if (!layer) return;
@@ -1214,6 +1334,14 @@ function wire() {
         if (own && echo.seq < (S.putSent.get(layer.id) || 0)) {
             plog('idm_phone_echo_older', { layerId: layer.id, seq: echo.seq },
                 { level: 'debug', msg: `Phone kept screen #${layer.id} as it is: the echo of its save came after a newer save of it` });
+            return;
+        }
+        // The echo of a save made for the show before this one, landing
+        // after the computer opened another: the old show's screen, not
+        // this one's (noteShow).
+        if (own && echo.seq <= S.showFloor) {
+            plog('idm_phone_echo_other_show', { layerId: layer.id, seq: echo.seq },
+                { level: 'debug', msg: `Phone kept screen #${layer.id} as it is: the echo was of a save made for the show before` });
             return;
         }
         app.project.layers[i] = layer;

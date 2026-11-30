@@ -843,6 +843,15 @@ FIXES
   phone could show an older copy of the screen, refuse the next Undo as
   a change from another device, and the computer could end up with the
   mark the Redo put back gone.
+- FIX: A change made on the IDM phone just before the computer opens
+  another show, or starts a new one, never lands on that show. The phone
+  drops it, says so, and shows the show the computer now has open. It
+  could mark a screen in the new show that has the same place in the
+  list.
+- FIX: When the computer turns down a change from the IDM phone, like a
+  mark on a screen that was locked a moment before, the phone says why
+  and puts the screen back as the show holds it. It used to say nothing
+  and keep showing a change the show never took.
 - FIX: With the app open on two computers, a change made on one while
   the other is still saving the same screen no longer puts back what the
   other just did, like a Quick Palette's colors or a blanked cabinet.

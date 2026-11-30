@@ -77,9 +77,11 @@ def get_project():
     # screen without a breakout its voltage allows).
     app.normalize_power_breakouts(app.current_project, at='get_project')
     rev = project_rev()   # before the project is read (project_rev)
+    show = show_token()   # and the show it is (show_token), read before it too
     response = jsonify(app.current_project)
     response.headers['X-Project-Unsaved'] = '1' if project_unsaved() else '0'
     response.headers['X-Project-Rev'] = str(rev)
+    response.headers['X-Project-Show'] = show
     return response
 
 
@@ -397,13 +399,45 @@ def project_rev():
     return _rev['n']
 
 
+# ── Which show is open, for the saves a phone queues (2026-11-29) ──
+#
+# The IDM phone queues its saves of a screen one after another
+# (idm-phone.js putLayer). A save still waiting its turn, or on its way,
+# when the computer opened another show landed on that show: the same
+# screen number there took the marks meant for the old one. Each phone
+# save now names the show it was made for (?show=, the token GET
+# /api/project says as X-Project-Show and every whole-project message
+# carries in `_replace.show`, and a socket's `project_show` right after its
+# connect's project_data, app.py), and PUT /api/layer/<id> refuses one made
+# for a show that is no longer open (routes_layers update_layer). A show
+# opened, File > New, a guide's demo show and its end, and a whole project
+# put in place from outside the pages (no reason given) are another show;
+# an undo, a redo, a group change and an edit stay on the same one. The
+# server's run is part of it: a restart is another show too. Bumped
+# BEFORE the project is swapped, so a save that passes the check was made
+# for the project still there.
+SHOW_CHANGE_REASONS = ('open', 'new', 'guide', 'guide_end', 'restore')
+_show = {'n': 0}
+
+
+def show_token():
+    """The open show, as the phone's saves name it."""
+    return f"{app.SERVER_SESSION_ID}.{_show['n']}"
+
+
+def _note_show_replaced(reason):
+    if reason in SHOW_CHANGE_REASONS:
+        with _rev_lock:
+            _show['n'] += 1
+
+
 def _emit_project_replaced(marker):
     # Numbered and copied in one step, so a higher number never carries an
     # older project, whichever request thread's message goes out first.
     with _rev_lock:
         _rev['n'] += 1
         payload = dict(app.current_project, _rev=_rev['n'], _replace=dict(
-            marker, unsaved=project_unsaved()))
+            marker, unsaved=project_unsaved(), show=show_token()))
         try:
             payload = json.loads(json.dumps(payload))
         except (TypeError, ValueError):
@@ -434,6 +468,7 @@ def emit_project_edited():
 
 @project_bp.route('/api/project/new', methods=['POST'])
 def new_project():
+    _note_show_replaced(_replace_marker('new')['reason'])
     app.next_layer_id = 1  # Reset counter for new project
     app.current_project = app._build_initial_project()
     # A new show starts in the Preferences' cable unit (2026-10-16); its
@@ -655,6 +690,7 @@ def restore_project():
                      and str(data.pop('release_screens_ports', False)).lower() in ('1', 'true', 'yes'))
     pins_before = port_assignment.pins_of(data) if release_ports else None
     sizes_before = app.canvas_sizes_of(app.current_project)
+    _note_show_replaced(_replace_marker('restore')['reason'])
     app.current_project = data
     app.current_project['is_pristine'] = bool(keep_pristine and data.get('is_pristine') is True)
     # Backfill showOffsetX/Y on layers from older projects that pre-date the
