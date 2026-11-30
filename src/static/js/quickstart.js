@@ -8328,7 +8328,9 @@
                     return t.wait(fed, 8000);
                 }).then(function (ok) {
                     if (!ok) throw new Error('the wall did not go on ' + (d.name || 'the distro'));
-                    var opts = a.readBinderOptions();
+                    // (the sheet asked for whatever the Facts tick was
+                    // last left at: this step shows the sheet)
+                    var opts = Object.assign(a.readBinderOptions(), { facts: true });
                     var plan = a.planBinder(opts);
                     var i = plan.findIndex(function (p) { return p.kind === 'facts'; });
                     if (i < 0) throw new Error('the binder planned no FACTS sheet');
@@ -8355,6 +8357,54 @@
                 return 'FACTS prints as sheet ' + f.number + ': POWER IN reads ' + f.powerIn
                     + ', and the notes give the service’s load' + (f.wall ? ' and the wall load.' : '.');
             }
+        },
+        // The Facts tick (1.7.0; owner, 2026-11-29: "Facts needs to be a box
+        // we can untick on binder export"): off, the binder plans no FACTS
+        // sheet and the overview's series numbers on without it; on again,
+        // it is back. Two clicks from wherever the tick stands, so it ends
+        // ticked; nothing is saved until an export.
+        factsTick: {
+            since: '1.7.0',
+            window: 'export:binder',
+            target: '#export-binder-facts-label', place: 'left', title: 'Leave out the FACTS sheet',
+            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up behind it. The choice is saved with the show at its next whole-show export.',
+            before: openExport,
+            act: function (t) {
+                var a = A();
+                var box = $('#export-binder-facts');
+                if (!box) return Promise.reject(new Error('no Facts tick'));
+                var factsAt = function () {
+                    var hit = a.planBinder(a.readBinderOptions()).find(function (p) { return p.kind === 'facts'; });
+                    return hit ? hit.number : null;
+                };
+                return (box.checked ? Promise.resolve() : t.click(box).then(function () { return t.pause(200); })).then(function () {
+                    return t.click('#export-binder-facts');
+                }).then(function () {
+                    return t.wait(function () { return !$('#export-binder-facts').checked && !factsAt(); }, 4000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the binder still planned a FACTS sheet with Facts unticked');
+                    t.mem.off = true;
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('#export-binder-facts');
+                }).then(function () {
+                    return t.wait(function () {
+                        if (!$('#export-binder-facts').checked) return null;
+                        var n = factsAt();
+                        if (n) t.mem.number = n;
+                        return n;
+                    }, 4000);
+                }).then(function (n) {
+                    if (!n) throw new Error('the binder planned no FACTS sheet with Facts ticked');
+                    return t.pause(200);
+                });
+            },
+            check: function (mem) {
+                var box = $('#export-binder-facts');
+                return box && box.checked && mem.off && mem.number
+                    ? 'Unticked, the binder had no FACTS sheet; ticked again, it prints as sheet ' + mem.number + '.' : null;
+            },
+            after: closeExport
         },
         // The Cat snake page (1.7.0, app-binder-fiber.js binderCatSnakePage;
         // owner, 2026-11-18): XD links on a Cat snake print a page of their
@@ -11037,7 +11087,7 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'fileExports', 'objExport', 'preferences', 'controls']
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'preferences', 'controls']
     };
     // Steps that put in practice hardware or screens of their own: they
     // close their guide, after its runs, so nothing they add reaches a

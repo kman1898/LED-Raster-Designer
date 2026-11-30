@@ -1071,7 +1071,7 @@ NEW_IN_1_7 = [
     'idmColors', 'idmHighlight', 'idmPointer', 'idmController', 'idmPhone', 'idmList', 'idmSwap', 'idmUnswap',
     'idmRowsFrom', 'idmSwapMode', 'idmSwapModeOff', 'notesChecklist',
     # Binder and Exports
-    'binderMode', 'binderView', 'riggingSheet', 'factsSheet', 'objExport', 'controls', 'catSnakePage']
+    'binderMode', 'binderView', 'riggingSheet', 'factsSheet', 'factsTick', 'objExport', 'controls', 'catSnakePage']
 
 
 def test_the_guide_step_shows_the_palettes(page):

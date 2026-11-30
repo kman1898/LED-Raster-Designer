@@ -63,7 +63,7 @@ def page(e2e_server, pw_browser):
 PREFS = {'binderPalette': 'colour', 'binderMaps': 'both', 'binderCover': True, 'binderPull': True,
          'binderHardware': True, 'binderWiring': True, 'binderFiber': True, 'binderRigging': True,
          'binderNetwork': True, 'binderLogo': ''}
-PREF_CHOICES = {'palette': 'colour', 'maps': 'both', 'cover': True, 'pull': True, 'hardware': True,
+PREF_CHOICES = {'palette': 'colour', 'maps': 'both', 'cover': True, 'facts': True, 'pull': True, 'hardware': True,
                 'wiring': True, 'fiber': True, 'rigging': True, 'network': True, 'mode': 'full'}
 
 SET_PREFS_JS = """async (patch) => {
@@ -98,7 +98,7 @@ DIALOG_JS = """() => {
     const on = (id) => document.getElementById(id).checked;
     const maps = ['power', 'data', 'both'].filter(m => on(`export-binder-side-${m}`));
     return { palette: on('export-binder-printer') ? 'printer' : 'colour', maps: maps.join(','),
-             cover: on('export-binder-cover'), pull: on('export-binder-pull'),
+             cover: on('export-binder-cover'), facts: on('export-binder-facts'), pull: on('export-binder-pull'),
              hardware: on('export-binder-hardware'), wiring: on('export-binder-wiring'),
              fiber: on('export-binder-fiber'), rigging: on('export-binder-rigging'),
              network: on('export-binder-network'),
@@ -288,7 +288,8 @@ def test_a_single_screen_export_leaves_the_shows_choices_alone(page):
     one = pg.evaluate(DIALOG_JS)
     assert one['scope'] == f"screen:{ids['b']}", one
     assert (one['cover'], one['pull'], one['hardware'], one['fiber'], one['network']) == (False,) * 5, one
-    assert (one['wiring'], one['rigging']) == (True, True), one
+    # (Facts is the screen's too: it prints its FACTS sheet as the show keeps it)
+    assert (one['wiring'], one['rigging'], one['facts']) == (True, True, True), one
     before = _state(pg)
     _set_tick(pg, 'hardware', True)
     _set_tick(pg, 'pull', True)

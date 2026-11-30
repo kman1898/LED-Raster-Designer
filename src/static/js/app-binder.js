@@ -18,7 +18,8 @@
 //   1.1  Overview - the show map as view 1, POSITIONS / SHOW TOTALS / CONTENTS
 //        (the CONTENTS whole on a sheet of its own, 1.2, where it does not
 //        fit beside the map), then the FACTS sheet - one row per screen
-//        (or per group printed as one), its totals and its warnings
+//        (or per group printed as one), its totals and its warnings -
+//        where the Facts tick is on
 //   2.n  the SCREENS: in the pull list's position order, a position's own
 //        screens in the SCREEN ORDER the project keeps (project.binder
 //        .screenOrder, the export dialog's "Screen order" - alphabetical
@@ -386,7 +387,13 @@ const LOGO_DATA_URL = /^data:image\/(png|jpeg);base64,/;
 // nothing (its show sheets start unticked whatever the show keeps).
 // (the Network page's tick since 1.7.0 too, 2026-11-09: a show stored
 // before it reads it on, as every tick it does not name)
-const BINDER_TICKS = ['cover', 'pull', 'hardware', 'wiring', 'fiber', 'rigging', 'network'];
+// (the FACTS sheet's tick too, owner 2026-11-29: "Facts needs to be a box
+// we can untick on binder export". On by default, a show stored before it
+// reading it on; it has no Binder preference, so a show with no choices
+// of its own opens with it on. Not a SHOW_TICK: a single screen's export
+// printed its FACTS sheet before the tick, and starts with it as the show
+// keeps it.)
+const BINDER_TICKS = ['cover', 'facts', 'pull', 'hardware', 'wiring', 'fiber', 'rigging', 'network'];
 // the ticks a single screen's export starts unticked: the show's own sheets
 const SHOW_TICKS = ['cover', 'pull', 'hardware', 'fiber', 'network'];
 const BINDER_MAPS = ['power', 'data', 'both'];
@@ -686,7 +693,8 @@ class _Binder {
         const pref = { cover: 'binderCover', pull: 'binderPull', hardware: 'binderHardware',
                        wiring: 'binderWiring', fiber: 'binderFiber', rigging: 'binderRigging',
                        network: 'binderNetwork' };
-        for (const k of BINDER_TICKS) out[k] = prefs[pref[k]] !== false;
+        // (a tick with no preference - Facts - starts on)
+        for (const k of BINDER_TICKS) out[k] = !pref[k] || prefs[pref[k]] !== false;
         return { ...out, saved: false };
     }
 
@@ -834,6 +842,9 @@ class _Binder {
             sides: { power: side !== 'data', data: side !== 'power' },
             scope,
             cover: on('export-binder-cover', scope.kind === 'show'),
+            // the FACTS sheet (_bFactsPage): on whatever the scope, as it
+            // printed before it had a tick
+            facts: on('export-binder-facts', true),
             pull: on('export-binder-pull', scope.kind === 'show'),
             hardware: on('export-binder-hardware', scope.kind === 'show'),
             // the Fiber page (app-binder-fiber.js): a show's, printed only
@@ -1691,9 +1702,12 @@ class _Binder {
         // The FACTS sheet prints with the screens' own sheets, the Overview
         // ticked or not (a one-screen export starts with it off): wherever
         // a power or a data side prints, right after the overview and its
-        // CONTENTS where they print, else first.
+        // CONTENTS where they print, else first - unless the Facts tick is
+        // off (opts.facts false; a caller that never names it gets it).
+        // Off, nothing else names it: the CONTENTS lists the sheets that
+        // print, and the overview's series numbers on without it.
         const sides = opts.sides || {};
-        if (sides.power || sides.data) this._bFactsPage(book, sheets);
+        if ((sides.power || sides.data) && opts.facts !== false) this._bFactsPage(book, sheets);
         // grouped by system: a map, then the sheet that wires it - the
         // wall wired to its breakouts or its devices, that one side on a
         // page of its own (app-binder-wiring.js). No map, no wiring sheet:
