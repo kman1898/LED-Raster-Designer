@@ -548,3 +548,61 @@ def test_the_binder_power_sheet_draws_moved_lines_where_they_were_moved(pg):
     # the name on the sheet stays where it was
     assert [h['y'] for h in name1['hits']] == [h['y'] for h in name0['hits']], (name0, name1)
     assert json.dumps(after)  # plain data
+
+
+# ── a copy keeps every spot ─────────────────────────────────────────────
+# Paste and Duplicate gave the copy the name's spot on Pixel Map and Show
+# Look but not on Cabinet ID, Data or Power: the add route a copy is made
+# through stored only those two tabs' name offsets. Every label spot, on
+# every tab, with a value of its own, checked in the page, on the server
+# and on a fresh page.
+
+ALL_SPOTS = {key: (i + 1) * 7 * (-1 if i % 2 else 1) for i, key in enumerate([
+    'screenNameOffsetXPixelMap', 'screenNameOffsetYPixelMap',
+    'screenNameOffsetXCabinet', 'screenNameOffsetYCabinet',
+    'screenNameOffsetXDataFlow', 'screenNameOffsetYDataFlow',
+    'screenNameOffsetXPower', 'screenNameOffsetYPower',
+    'screenNameOffsetXRigging', 'screenNameOffsetYRigging',
+    'screenNameOffsetXShowLook', 'screenNameOffsetYShowLook',
+] + FIELDS)}
+
+
+@pytest.mark.parametrize('how', ['paste', 'duplicate'])
+def test_a_copy_keeps_every_label_spot_on_every_tab(pg, e2e_server, pw_browser, how):
+    p = pg
+    keys = list(ALL_SPOTS)
+    p.evaluate("""([id, spots]) => { const a = window.app;
+        const l = a.project.layers.find(x => x.id === id);
+        Object.assign(l, spots); a.updateLayers([l]); }""", [p.ids['A'], ALL_SPOTS])
+    p.wait_for_timeout(600)
+    assert server_lay(p, 'A', *keys) == ALL_SPOTS
+    before = p.evaluate("() => window.app.project.layers.map(l => l.id)")
+    tab(p, 'cabinet-id')
+    sel(p, 'A')
+    # The add route's own answer is the server's copy before the page's
+    # follow-up save: what another window, or a page closed straight after
+    # the paste, would read.
+    with p.expect_response(lambda r: r.url.endswith('/api/layer/add')
+                           and r.request.method == 'POST') as added:
+        if how == 'paste':
+            p.evaluate("() => { window.app.copyLayer(); window.app.pasteLayer(); }")
+        else:
+            p.evaluate("(id) => window.app.duplicateLayer(window.app.project.layers.find(x => x.id === id))",
+                       p.ids['A'])
+    made = added.value.json()
+    assert {k: made.get(k) for k in keys} == ALL_SPOTS, f'{how}: the copy the add route made'
+    p.wait_for_timeout(1200)
+    new = p.evaluate("(before) => window.app.project.layers.filter(l => !before.includes(l.id)).map(l => [l.name, l.id])",
+                     before)
+    assert len(new) == 1, new
+    p.ids[new[0][0]] = new[0][1]
+    copy = new[0][0]
+    assert lay(p, copy, *keys) == ALL_SPOTS, f'{how}: the copy in the page'
+    assert server_lay(p, copy, *keys) == ALL_SPOTS, f'{how}: the copy on the server'
+    ctx, q = _open(e2e_server, pw_browser)
+    try:
+        q.ids = p.ids
+        assert lay(q, copy, *keys) == ALL_SPOTS, f'{how}: the copy on a fresh page'
+        assert not q.errors, q.errors
+    finally:
+        ctx.close()

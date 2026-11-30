@@ -137,10 +137,27 @@ def test_gradient_survives_a_later_unrelated_edit(client_with_layer):
 
 # ── The guard that would have caught it ───────────────────────────────────
 
+def _label_spot_fields():
+    """routes_layers.LABEL_SPOT_FIELDS: the one list of label spots both
+    layer routes splice into their allow-lists."""
+    import app  # noqa: F401  (app loads the routes; routes_layers alone is circular)
+    from routes_layers import LABEL_SPOT_FIELDS
+    return set(LABEL_SPOT_FIELDS)
+
+
+def _keys_in(block):
+    """The quoted keys of an allow-list, with *LABEL_SPOT_FIELDS spliced in
+    the way Python reads it."""
+    keys = set(re.findall(r"'([A-Za-z_][A-Za-z0-9_]*)'", block))
+    if '*LABEL_SPOT_FIELDS' in block:
+        keys |= _label_spot_fields()
+    return keys
+
+
 def _put_allow_list():
     body = (SRC / 'routes_layers.py').read_text(encoding='utf-8')
     block = body.split('def update_layer(layer_id):')[1].split(']:')[0]
-    return set(re.findall(r"'([A-Za-z_][A-Za-z0-9_]*)'", block))
+    return _keys_in(block)
 
 
 def _client_side_props():
@@ -197,6 +214,14 @@ APPEARANCE_FIELDS = {
     'screenNameOffsetYPixelMap': -17,
     'screenNameOffsetXShowLook': 8,
     'screenNameOffsetYShowLook': 96,
+    # Cabinet ID, Data and Power: a paste lost the name's spot on these three
+    # because the add route listed only the two above.
+    'screenNameOffsetXCabinet': -23,
+    'screenNameOffsetYCabinet': 61,
+    'screenNameOffsetXDataFlow': 37,
+    'screenNameOffsetYDataFlow': -48,
+    'screenNameOffsetXPower': -55,
+    'screenNameOffsetYPower': 72,
     'labelLinesOffsetXShowLook': 14,
     'labelLinesOffsetYDataFlow': -33,
     'labelInfoOffsetYPixelMap': -120,
@@ -244,7 +269,7 @@ def test_duplicate_route_does_not_disturb_panel_geometry(client):
 def test_create_route_allow_list_covers_the_appearance_fields():
     body = (SRC / 'routes_layers.py').read_text(encoding='utf-8')
     block = body.split('optional_fields = [')[1].split(']')[0]
-    optional = set(re.findall(r"'([A-Za-z_][A-Za-z0-9_]*)'", block))
+    optional = _keys_in(block)
     missing = sorted(set(APPEARANCE_FIELDS) - optional)
     assert not missing, (
         'POST /api/layer/add will not store these, so a duplicated or pasted '
@@ -264,3 +289,53 @@ def test_allow_list_covers_the_fields_this_bug_lost():
                   'screenNameOffsetYPixelMap', 'screenNameOffsetXShowLook',
                   'screenNameOffsetYShowLook'):
         assert field in allowed, f'{field} dropped back out of the allow-list'
+
+
+# ── Every label spot, on both routes and in the page's copy lists ─────────
+# A pasted screen lost its name's spot on Cabinet ID, Data and Power: the add
+# route named Pixel Map's and Show Look's name offsets and not the others.
+# Both routes now read one list (routes_layers.LABEL_SPOT_FIELDS); these
+# hold the routes and the page's lists to it, so a new tab's spot cannot
+# be left off one of them again.
+
+def test_a_copy_made_through_the_add_route_keeps_every_label_spot(client):
+    spots = {key: (i + 1) * 5 * (-1 if i % 2 else 1)
+             for i, key in enumerate(sorted(_label_spot_fields()))}
+    created = client.post('/api/layer/add',
+                          json={'name': 'Copy', 'columns': 2, 'rows': 2, **spots}).get_json()
+    stored = client.get('/api/project').get_json()['layers'][-1]
+    assert stored['id'] == created['id']
+    lost = sorted(k for k, v in spots.items() if stored.get(k) != v)
+    assert not lost, 'the add route did not store these label spots: ' + ', '.join(lost)
+
+
+def test_label_spot_fields_are_listed_on_both_routes_and_by_the_page():
+    spots = _label_spot_fields()
+    per_tab = {k for k in spots if k not in ('screenNameOffsetX', 'screenNameOffsetY')}
+    # every tab's name, the lines on the four tabs that draw them, the info bar
+    assert len(per_tab) == 12 + 8 + 2, sorted(per_tab)
+    assert spots <= _put_allow_list()
+    body = (SRC / 'routes_layers.py').read_text(encoding='utf-8')
+    assert spots <= _keys_in(body.split('optional_fields = [')[1].split(']')[0])
+    js = SRC / 'static' / 'js'
+
+    def between(name, start, end):
+        return (js / name).read_text(encoding='utf-8').split(start)[1].split(end)[0]
+
+    def names(text):
+        return set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', text))
+
+    lists = {
+        'the copy payload (app-clipboard.js _screenCopyPayload)': names(between(
+            'app-clipboard.js', '_screenCopyPayload(layer, name, dx, dy) {', 'const clientProps')),
+        'extractClientSideProps (app-core.js)': _client_side_props(),
+        'the saved client props (app-client-props.js)': names(
+            (js / 'app-client-props.js').read_text(encoding='utf-8')),
+        'preservedProps (app-screen-info.js)': names(between(
+            'app-screen-info.js', 'const preservedProps = {', '};')),
+        'preservedKeys (app-screen-info.js)': names(between(
+            'app-screen-info.js', 'const preservedKeys = [', '];')),
+    }
+    for where, found in lists.items():
+        missing = sorted(per_tab - found)
+        assert not missing, f'{where} leaves out: ' + ', '.join(missing)

@@ -227,8 +227,10 @@ class _Clipboard {
     // response. They carry the SAME keys. The add route stores the keys its
     // allow-list names and ignores the rest - processorType, bitDepth,
     // frameRate, lowLatency, portMappingMode, flowPattern, rotation,
-    // arrowLineWidth, dataFlowLabelSize, the per-view name sizes and
-    // offsets (routes_layers add_layer) - and the PUT both callers push
+    // arrowLineWidth, dataFlowLabelSize, the per-view name sizes
+    // (routes_layers add_layer; every label spot it does store, from
+    // LABEL_SPOT_FIELDS, so a copy's names and blocks keep their places on
+    // every tab from the add on) - and the PUT both callers push
     // right after the add stores those, the way addLayer (app-core) pushes
     // a new screen's client-side defaults. Until that push a Duplicate's
     // server copy had no processorType at all before the next hand on it.

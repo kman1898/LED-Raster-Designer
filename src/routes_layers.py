@@ -17,6 +17,33 @@ from app import _assign_canvas_id, _build_panels, _find_canvas, _rebuild_layer_g
 layers_bp = Blueprint('layers', __name__)
 
 
+# Every saved spot of a screen's labels, one list for the add route (a
+# duplicate or a paste is made through it) and the PUT: the name's offsets
+# on each tab, the lines under the name on the tabs that draw them, and
+# Pixel Map's info bar (canvas.js _screenNameOffsetFields, canvas-input.js
+# _labelBlockOffsetFields). The add route used to name only Pixel Map's and
+# Show Look's name offsets, so a pasted screen reached the server with its
+# name back in the middle on Cabinet ID, Data and Power. A new tab's spot
+# goes here and both routes store it; test_label_spot_fields_are_listed
+# holds the page's copy lists to this one. None of these is a feed.
+LABEL_SPOT_FIELDS = (
+    # the older single offset, kept for shows saved before the per-tab ones
+    'screenNameOffsetX', 'screenNameOffsetY',
+    'screenNameOffsetXPixelMap', 'screenNameOffsetYPixelMap',
+    'screenNameOffsetXCabinet', 'screenNameOffsetYCabinet',
+    'screenNameOffsetXDataFlow', 'screenNameOffsetYDataFlow',
+    'screenNameOffsetXPower', 'screenNameOffsetYPower',
+    'screenNameOffsetXRigging', 'screenNameOffsetYRigging',
+    'screenNameOffsetXShowLook', 'screenNameOffsetYShowLook',
+    # null = the block follows the name
+    'labelLinesOffsetXPixelMap', 'labelLinesOffsetYPixelMap',
+    'labelLinesOffsetXShowLook', 'labelLinesOffsetYShowLook',
+    'labelLinesOffsetXDataFlow', 'labelLinesOffsetYDataFlow',
+    'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
+    'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap',
+)
+
+
 def _other_pages_follow():
     """A screen added (a duplicate, a paste, a preset) or deleted: every
     other page takes the show in (routes_project.emit_project_edited). The
@@ -100,7 +127,6 @@ def add_layer():
         'riggingCustomSaved',
         'riggingCorners',
         'showLabelNameRigging', 'screenNameSizeRigging',
-        'screenNameOffsetXRigging', 'screenNameOffsetYRigging',
         'showLabelName', 'showLabelNameCabinet', 'showLabelNameDataFlow', 'showLabelNamePower',
         'showLabelSizePx', 'showLabelSizeM', 'showLabelSizeFt', 'showLabelWeight',
         'showLabelInfo', 'labelsColor', 'labelsFontSize', 'useFractionalInches',
@@ -134,16 +160,8 @@ def add_layer():
         'gradientRadialCenterY', 'gradientRadialRadius', 'gradientAngle',
         'gradientOpacity', 'gradientBlend', 'gradientStops',
         'panelColorMode', 'panelColors', 'transparentFill',
-        'screenNameOffsetXPixelMap', 'screenNameOffsetYPixelMap',
-        'screenNameOffsetXShowLook', 'screenNameOffsetYShowLook',
-        # The label blocks' own places per tab (canvas-input.js
-        # _labelBlockOffsetFields): the lines under the name and Pixel Map's
-        # info bar, dragged on their own. null = following the name.
-        'labelLinesOffsetXPixelMap', 'labelLinesOffsetYPixelMap',
-        'labelLinesOffsetXShowLook', 'labelLinesOffsetYShowLook',
-        'labelLinesOffsetXDataFlow', 'labelLinesOffsetYDataFlow',
-        'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
-        'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap',
+        # Every label spot on every tab (LABEL_SPOT_FIELDS above).
+        *LABEL_SPOT_FIELDS,
         # Production suite: same omission, same consequence. Duplicate/paste
         # sends the whole layer; without these the copy of a powered screen
         # carried its soca plan in the browser and none on the server - gone
@@ -526,7 +544,7 @@ def update_layer(layer_id):
                 'riggingCurve', 'riggingCustomSaved',
                 'riggingCorners',
                 'showLabelNameRigging', 'screenNameSizeRigging',
-                'screenNameOffsetXRigging', 'screenNameOffsetYRigging', 'powerLabelSize', 'powerLabelBgColor', 'powerLabelTextColor',
+                'powerLabelSize', 'powerLabelBgColor', 'powerLabelTextColor',
                 'powerLabelTemplate', 'powerLabelOverrides', 'powerCustomPaths', 'powerCustomIndex',
                 # Per-circuit cables ({circuit: {ft, connector}}) - the
                 # length and plug on each circuit for the paperwork
@@ -589,10 +607,6 @@ def update_layer(layer_id):
                 # or every per-layer PUT drops the redraw the way processorType
                 # used to be dropped.
                 'customPortOverrides', 'powerCustomOverrides',
-                'screenNameOffsetX', 'screenNameOffsetY',
-                'screenNameOffsetXCabinet', 'screenNameOffsetYCabinet',
-                'screenNameOffsetXDataFlow', 'screenNameOffsetYDataFlow',
-                'screenNameOffsetXPower', 'screenNameOffsetYPower',
                 'screenNameSize',
                 # Show Look position (separate from offset_x/y).
                 'showOffsetX', 'showOffsetY',
@@ -686,19 +700,11 @@ def update_layer(layer_id):
                 'gradientAngle', 'gradientOpacity', 'gradientBlend',
                 'gradientStops', 'panelColorMode', 'panelColors',
                 'transparentFill',
-                # Same omission, same consequence: the Pixel Map and Show Look
-                # screen-name offsets are the only two views whose offsets were
-                # missing, so dragging a screen name reverted on reload there
-                # and nowhere else.
-                'screenNameOffsetXPixelMap', 'screenNameOffsetYPixelMap',
-                'screenNameOffsetXShowLook', 'screenNameOffsetYShowLook',
-                # The label blocks' own places per tab: the lines under the
-                # name and Pixel Map's info bar. null = following the name.
-                'labelLinesOffsetXPixelMap', 'labelLinesOffsetYPixelMap',
-                'labelLinesOffsetXShowLook', 'labelLinesOffsetYShowLook',
-                'labelLinesOffsetXDataFlow', 'labelLinesOffsetYDataFlow',
-                'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
-                'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap']:
+                # Every label spot on every tab (LABEL_SPOT_FIELDS, the same
+                # list the add route reads). The Pixel Map and Show Look name
+                # offsets were once missing here, so dragging a name there
+                # reverted on reload and nowhere else.
+                *LABEL_SPOT_FIELDS]:
         if key in data:
             layer[key] = data[key]
 

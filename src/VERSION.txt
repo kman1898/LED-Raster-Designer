@@ -926,6 +926,9 @@ FIXES
 - FIX: Two edits landing at the same moment, from one computer or from a
   tablet beside it, no longer make the app refuse one of them. The second
   could fail with a server error while the screens were sent out.
+- FIX: A pasted or duplicated screen keeps its name where you moved it on
+  the Cabinet ID, Data and Power tabs, the way it already did on Pixel
+  Map and Show Look. Every label you moved stays put on every tab.
 - FIX: Cabinet ID, Data and Power no longer show a move cursor on a
   canvas edge. The edge only moves on Pixel Map and Show Look.
 - FIX: A screen dragged straight after another change stays under the
