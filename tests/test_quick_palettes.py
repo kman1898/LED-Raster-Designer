@@ -1069,7 +1069,7 @@ NEW_IN_1_7 = [
     # IDM
     'idmOpen', 'idmModules', 'idmMarkColor', 'idmMarkX', 'idmField', 'idmModuleIds',
     'idmColors', 'idmHighlight', 'idmPointer', 'idmController', 'idmPhone', 'idmList', 'idmSwap', 'idmUnswap',
-    'idmRowsFrom', 'idmSwapMode', 'idmSwapModeOff', 'notesChecklist',
+    'idmRowsFrom', 'idmSwapMode', 'idmSwapColors', 'idmSwapModeOff', 'notesChecklist',
     # Binder and Exports
     'binderMode', 'binderView', 'riggingSheet', 'factsSheet', 'factsTick', 'objExport', 'controls', 'catSnakePage']
 

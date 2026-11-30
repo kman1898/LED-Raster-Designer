@@ -429,6 +429,23 @@ on the far right from the front, and left and right swap. The phone names
 the highlighted module the same way. The swap list does not print in the
 binder.
 
+- NEW: The swap list runs column by column from stage right, the front's
+  left: down the first column of cabinets, or up it when Rows from is
+  Bottom, then the next column. The modules in each cabinet go the same
+  way. Back keeps the order, so the first row is always stage right.
+- NEW: Swap mode has White, Red, Green and Blue buttons beside its own
+  color, on the computer and the phone, and Whole wall lights every module
+  of every screen in that color with nothing else on the wall, to check a
+  new module against the ones around it. Whole wall stays as you set it
+  when Swap mode goes off and on again, and Undo takes it back.
+- NEW: The swap list on the phone has its own Undo and Redo, so a tick
+  can be taken back without leaving the list.
+- NEW: Clear list under the swap list, on the computer and the phone,
+  empties it when the job is done: every swapped module and every mark
+  still to swap, so the next job starts clean. Once every row is ticked
+  it sits beside All swapped. It asks first and says how many of each
+  go, a locked screen keeps its rows, and Undo brings it all back.
+
 A SETUP FILE FOR WINDOWS
 
 - NEW: Windows gets a setup file. Run it and LED Raster Designer is in your

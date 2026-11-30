@@ -1686,25 +1686,32 @@ def prune_idm_highlight_on(layer):
 # Swap mode (owner, 2026-11-24): while the crew swaps modules, the IDM
 # Locator's wall goes black and only the modules still to swap (marked and
 # not ticked Swapped) are lit, all in one colour. The project keeps it as
-#   idmSwap: {on: bool, color: '#rrggbb'}
+#   idmSwap: {on: bool, color: '#rrggbb', whole: true}
 # on its own route (routes_project.py PUT /api/project/idm-swap), told to
 # every page through `idm_swap_updated`. Unlike the field it is an edit: a
 # toggle or a colour is an undo step on every computer, so undo and redo
 # carry it in the snapshot and the load funnels hold it to its shape. A
-# show without the key is off, lit in white.
+# show without the key is off, lit in white. Whole wall (owner,
+# 2026-11-30): `whole` lights every module of every screen in the colour
+# while Swap mode is on, to hold a new module up against its neighbours;
+# it is kept only while it is true, so a show from before it is unchanged.
 IDM_SWAP_DEFAULT = {'on': False, 'color': '#ffffff'}
 
 
 def sanitize_idm_swap(value):
     """Swap mode held to its shape: on a bool (only a real true turns it
-    on), color '#rrggbb' (white when it is not a colour). None when `value`
-    is not a dict. Idempotent."""
+    on), color '#rrggbb' (white when it is not a colour), whole: True only
+    when it is a real true (dropped otherwise). None when `value` is not a
+    dict. Idempotent."""
     if not isinstance(value, dict):
         return None
-    return {
+    out = {
         'on': value.get('on') is True,
         'color': idm_color(value.get('color')) or IDM_SWAP_DEFAULT['color'],
     }
+    if value.get('whole') is True:
+        out['whole'] = True
+    return out
 
 
 def normalize_idm_swap(project):

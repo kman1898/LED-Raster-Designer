@@ -20,7 +20,20 @@ What this file pins:
   move and mark nothing and say why. It stays on through a reload, the
   tag at the top of the panel says so, and switching it and changing its
   colour are undo steps (undo and redo, on the server too).
-* The phone: its swap list has the same switch and a color chip; the
+* Whole wall and the quick colours (owner, 2026-11-30): White, Red,
+  Green and Blue beside the custom swatch, on the computer and the phone,
+  set idmSwap.color; Whole wall (idmSwap.whole, kept only while true)
+  lights every module of every screen in it, only while Swap mode is on,
+  stays as set when Swap mode goes off and on, is an undo step, and the
+  log says so. The phone's swap list has its own Undo and Redo.
+* The swap list's order (owner, 2026-11-30): column by column from stage
+  right, down each column (up it with Rows from Bottom), each cabinet's
+  modules the same way; Front or Back never changes it.
+* Clear list (owner, 2026-11-30): on the computer and the phone it asks
+  first with how many of each, empties both lists on every free screen as
+  one undo step (Undo and Redo, the phone's list page too), keeps a locked
+  screen's rows and says so, and shows only while the list has a row.
+* The phone: its swap list has the same switch and the colors under it; the
   computer and the phone follow each other live; closing the swap list
   leaves it on; while it is on a tag on the main screen says so (a tap
   opens the swap list) and the arrows and Mark wait; a tick there darkens
@@ -60,6 +73,46 @@ def test_the_swap_sanitizer_holds_on_and_colour():
     assert s(None) is None and s('on') is None and s([True]) is None
     clean = s({'on': True, 'color': '#00ff00'})
     assert s(clean) == clean   # idempotent
+
+
+def test_the_swap_sanitizer_keeps_whole_wall_only_when_it_is_true():
+    """Whole wall (owner, 2026-11-30) is kept only as a real true, so a show
+    from before it, or with it off, keeps the {on, color} it had."""
+    s = app_module.sanitize_idm_swap
+    on = s({'on': True, 'color': '#F00', 'whole': True})
+    assert on == {'on': True, 'color': '#ff0000', 'whole': True}
+    assert s(on) == on   # idempotent
+    # set while Swap mode is off: kept, so it is there when Swap mode comes on
+    assert s({'on': False, 'whole': True}) == {'on': False, 'color': '#ffffff', 'whole': True}
+    for junk in (False, 'yes', 1, None, [True], {'on': True}):
+        assert s({'on': True, 'color': '#00ff00', 'whole': junk}) == {'on': True, 'color': '#00ff00'}, junk
+
+
+def test_the_swap_route_and_the_funnels_carry_whole_wall(client):
+    app_module.current_project.pop('idmSwap', None)
+    sock = socketio.test_client(flask_app, flask_test_client=client)
+    try:
+        sock.get_received()
+        resp = client.put('/api/project/idm-swap', json={'swap': {'on': True, 'color': '#0000FF', 'whole': True},
+                                                          'origin': 'tab1'})
+        want = {'on': True, 'color': '#0000ff', 'whole': True}
+        assert resp.get_json() == {'idmSwap': want}
+        assert app_module.current_project['idmSwap'] == want
+        got = [r for r in sock.get_received() if r['name'] == 'idm_swap_updated']
+        assert got and got[0]['args'][0] == {'swap': want, 'origin': 'tab1'}, got
+        # off again: the key goes
+        resp = client.put('/api/project/idm-swap', json={'swap': {'on': True, 'color': '#0000ff', 'whole': False}})
+        assert resp.get_json() == {'idmSwap': {'on': True, 'color': '#0000ff'}}
+        project = client.get('/api/project').get_json()
+        project['idmSwap'] = {'on': True, 'color': '#0f0', 'whole': True}
+        assert client.put('/api/project', json=project).get_json()['idmSwap'] == {
+            'on': True, 'color': '#00ff00', 'whole': True}
+        project['idmSwap'] = {'on': True, 'color': '#0f0', 'whole': 'yes'}
+        assert client.post('/api/project', json=project).status_code == 200
+        assert app_module.current_project['idmSwap'] == {'on': True, 'color': '#00ff00'}
+    finally:
+        sock.disconnect()
+        app_module.current_project.pop('idmSwap', None)
 
 
 def test_the_swap_route_stores_broadcasts_and_is_an_edit(client):
@@ -151,7 +204,9 @@ from test_idm_field_highlight import (  # noqa: E402
     _new_page, reset_project, set_layout, served_idm, served_field, marks_of, hl, open_output, pixel,
     wait_pixel, point, open_tab,
 )
-from test_idm_phone import open_phone, open_swap, close_swap, history_index  # noqa: E402
+from test_idm_phone import (  # noqa: E402
+    open_phone, open_swap, close_swap, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
+)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -517,15 +572,15 @@ def test_the_phone_and_the_computer_follow_each_other(page, e2e_server, pw_brows
         ph.tap('[data-ph-swap="on"]')
         assert settled(page, lambda: swap_of(page)['on'], lambda v: v is True) is True
         wall_is(out, (255, 255, 255))
-        # a color from the chip: the computer's swatch and the wall follow
-        ph.tap('#ph-swap-color')
+        # a color from the row under the switch (always shown, owner
+        # 2026-11-30): the computer's quick color and the wall follow
         assert ph.is_visible('#ph-swap-colors')
         ph.tap('[data-ph-swap-color="#ff0000"]')
         assert settled(page, lambda: swap_of(page)['color'], lambda v: v == '#ff0000') == '#ff0000'
         assert settled(page, lambda: page.input_value('#idm-swap-color'), lambda v: v == '#ff0000') == '#ff0000'
+        assert page.get_attribute('[data-idm-swap-color="#ff0000"]', 'aria-pressed') == 'true'
         wall_is(out, (255, 0, 0))
-        assert not ph.is_visible('#ph-swap-colors')
-        assert ph.get_attribute('#ph-swap-color', 'aria-label') == 'Swap mode color: Red'
+        assert ph.get_attribute('[data-ph-swap-color="#ff0000"]', 'aria-pressed') == 'true'
         # the phone's own Undo takes the color back
         ph.tap('#ph-swap-close')
         ph.wait_for_selector('#ph-swap-sheet', state='hidden')
@@ -592,12 +647,459 @@ def test_the_phone_tag_fits_the_main_screen(page, e2e_server, pw_browser, size):
         got = ph.evaluate(FIT_JS)
         assert got == {'scrolls': False, 'tagIn': True, 'padIn': True}, got
         open_swap(ph)
-        sizes = ph.evaluate("""() => ['[data-ph-swap="off"]', '[data-ph-swap="on"]', '#ph-swap-color'].map(s => {
-            const r = document.querySelector(s).getBoundingClientRect(); return [r.width, r.height]; })""")
-        assert all(w >= 44 and h >= 44 for w, h in sizes), sizes
+        sizes = ph.evaluate("""() => ['[data-ph-swap="off"]', '[data-ph-swap="on"]', '[data-ph-whole="off"]',
+                '[data-ph-whole="on"]', '[data-ph-swap-color="#ff0000"]', '#ph-swap-undo', '#ph-swap-redo'].map(s => {
+            const r = document.querySelector(s).getBoundingClientRect(); return [s, r.width, r.height, r.bottom]; })""")
+        vh = size[1]
+        assert all(w >= 44 and h >= 44 and b <= vh + 0.5 for _, w, h, b in sizes), sizes
+        # the switches, the colors and the pair leave the list its room
+        room = ph.evaluate("() => document.querySelector('#ph-swap-sheet .ph-scroll').clientHeight")
+        assert room >= 200, room
         close_swap(ph)
         assert not ph._errors, ph._errors
     finally:
         ctx.close()
         page.click('#idm-swap-mode')
         settled(page, lambda: served_swap(page), lambda v: v and not v['on'])
+
+
+# ── 3. Whole wall, the quick colours, the order (owner, 2026-11-30) ───────
+
+# IdmA (3 x 2 cabinets of 128 at 0, 0) and IdmB (2 x 2 of 160 at 600, 0),
+# each module lit with Whole wall; between them is off the screens.
+SCREENS = [(0, 0, 384, 256), (600, 0, 320, 320)]
+QUICK = [('#ff0000', (255, 0, 0)), ('#00ff00', (0, 255, 0)), ('#0000ff', (0, 0, 255)), ('#ffffff', (255, 255, 255))]
+
+
+def off_colour(out, x, y, w, h, rgb):
+    """How many pixels of a rectangle of the output are not `rgb`."""
+    return out.evaluate("""([x, y, w, h, c]) => {
+        const d = document.getElementById('output-canvas').getContext('2d').getImageData(x, y, w, h).data;
+        let n = 0;
+        for (let i = 0; i < d.length; i += 4) if (d[i] !== c[0] || d[i + 1] !== c[1] || d[i + 2] !== c[2]) n++;
+        return n;
+    }""", [x, y, w, h, list(rgb)])
+
+
+def whole_is(out, rgb):
+    """Whole wall: every pixel of every screen in the one colour, nothing
+    else on them (no borders, IDs or highlight), off the screens black."""
+    for box in SCREENS:
+        assert settled(out, lambda: off_colour(out, *box, rgb), lambda n: n == 0, 6000) == 0, (box, rgb)
+    wait_pixel(out, 500, 32, (0, 0, 0), tol=0)
+
+
+def last_action(pg):
+    return pg.evaluate("() => window.app.history[window.app.historyIndex].action")
+
+
+def test_whole_wall_and_the_quick_colours_on_the_computer(page):
+    cid = fresh(page)
+    page.evaluate(LOG_SPY_JS)
+    # Module IDs and a highlight: neither shows on the whole wall
+    page.evaluate("() => window.app._idmSetField({moduleIds: true})")
+    page.evaluate("""() => { const l = window.app.project.layers.find(x => x.name === 'IdmA');
+        window.app._idmSetHighlight(l.id, '0,0,1,0'); }""")
+    out = open_output(page, cid)
+    try:
+        # switched while Swap mode is off: kept, one undo step, the wall as it was
+        h0 = history_index(page)
+        page.click('#idm-swap-whole')
+        assert settled(page, lambda: served_swap(page), lambda v: v and v.get('whole')) == \
+            {'on': False, 'color': '#ffffff', 'whole': True}
+        assert history_index(page) == h0 + 1 and last_action(page) == 'Whole Wall On'
+        assert page.get_attribute('#idm-swap-whole', 'aria-pressed') == 'true'
+        # the field, its borders and labels: lit, and not one colour
+        assert settled(out, lambda: region_max(out, 128, 0, 128, 64), lambda v: v > 200, 6000) > 200
+        assert off_colour(out, *SCREENS[0], (255, 255, 255)) > 1000
+        assert not page.is_visible('#idm-swap-tag')
+        # Swap mode on: every module of every screen white, the tag says so
+        page.click('#idm-swap-mode')
+        settled(page, lambda: served_swap(page), lambda v: v and v['on'])
+        whole_is(out, (255, 255, 255))
+        assert page.inner_text('#idm-swap-tag') == 'Swap mode is on · Whole wall'
+        assert view_px(page, 96, 32) == [255, 255, 255]
+        # each quick colour: one undo step, the wall follows, its button alone pressed
+        for hexc, rgb in QUICK:
+            h1 = history_index(page)
+            page.click(f'[data-idm-swap-color="{hexc}"]')
+            assert settled(page, lambda: served_swap(page)['color'], lambda v: v == hexc) == hexc
+            whole_is(out, rgb)
+            assert settled(page, lambda: history_index(page), lambda v: v == h1 + 1) == h1 + 1
+            assert last_action(page) == 'Swap Mode Color'
+            pressed = page.eval_on_selector_all('[data-idm-swap-color][aria-pressed="true"]',
+                                                'els => els.map(e => e.dataset.idmSwapColor)')
+            assert pressed == [hexc], pressed
+            assert page.input_value('#idm-swap-color') == hexc
+        # the custom swatch is the fifth: none of the four pressed then
+        set_swap_colour(page, '#123456')
+        settled(page, lambda: served_swap(page)['color'], lambda v: v == '#123456')
+        whole_is(out, (0x12, 0x34, 0x56))
+        assert page.eval_on_selector_all('[data-idm-swap-color][aria-pressed="true"]', 'els => els.length') == 0
+        assert page.evaluate("() => document.getElementById('idm-swap-color')"
+                             ".closest('.idm-swatch-custom').classList.contains('active')")
+        page.click('[data-idm-swap-color="#ff0000"]')
+        whole_is(out, (255, 0, 0))
+        # a tick still works: the row moves to Swapped, the wall stays whole
+        page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
+        settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' not in v)
+        assert page.locator('#idm-swapped-list .idm-row[data-idm-key="1,0,1,1"]').count() == 1
+        whole_is(out, (255, 0, 0))
+        page.click('#idm-swapped-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
+        settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' in v)
+        # the log says whole wall, and how many modules it lit
+        view = settled(page, lambda: [d for d in logs(page, 'render_view')
+                                      if d.get('view') == 'idm' and d['counts'].get('swapWhole') == 'on'],
+                       lambda v: len(v) >= 1, 6000)
+        assert view and view[-1]['counts']['lit'] >= 28 and 'Swap mode on, whole wall' in view[-1]['_msg'], view[-1]
+        frame = settled(page, lambda: [d for d in logs(page, 'output_frame') if d.get('swapWhole') == 'on'],
+                        lambda v: len(v) >= 1, 6000)
+        assert frame and frame[-1]['lit'] >= 28 and frame[-1]['swapColor'] == '#ff0000', frame
+        # Whole wall off: the modules still to swap alone again
+        page.click('#idm-swap-whole')
+        assert settled(page, lambda: served_swap(page), lambda v: v and 'whole' not in v) == \
+            {'on': True, 'color': '#ff0000'}
+        assert last_action(page) == 'Whole Wall Off'
+        wall_is(out, (255, 0, 0))
+        assert page.inner_text('#idm-swap-tag') == 'Swap mode is on'
+        # undo and redo carry it
+        page.evaluate("() => window.app.undo()")
+        assert swap_of(page) == {'on': True, 'color': '#ff0000', 'whole': True}
+        whole_is(out, (255, 0, 0))
+        page.evaluate("() => window.app.redo()")
+        wall_is(out, (255, 0, 0))
+        # it stays as set when Swap mode goes off and on again
+        page.click('#idm-swap-whole')
+        settled(page, lambda: served_swap(page), lambda v: v and v.get('whole'))
+        page.click('#idm-swap-mode')
+        assert settled(page, lambda: served_swap(page), lambda v: v and not v['on']) == \
+            {'on': False, 'color': '#ff0000', 'whole': True}
+        # the field, its borders and labels: lit, and not one colour
+        assert settled(out, lambda: region_max(out, 128, 0, 128, 64), lambda v: v > 200, 6000) > 200
+        assert off_colour(out, *SCREENS[0], (255, 255, 255)) > 1000
+        page.click('#idm-swap-mode')
+        settled(page, lambda: served_swap(page), lambda v: v and v['on'])
+        whole_is(out, (255, 0, 0))
+        assert not page._errors, page._errors
+    finally:
+        out.close()
+        page.evaluate("() => window.app._idmSetField({moduleIds: false})")
+
+
+def test_the_phone_picks_the_colour_and_whole_wall(page, e2e_server, pw_browser):
+    cid = fresh(page)
+    out = open_output(page, cid)
+    page.click('#idm-swap-mode')
+    settled(page, lambda: served_swap(page), lambda v: v and v['on'])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        assert ph.is_visible('#ph-swap-colors')
+        assert ph.get_attribute('[data-ph-whole="off"]', 'aria-pressed') == 'true'
+        # each colour from the phone: the computer, its buttons and the wall follow
+        for hexc, rgb in QUICK:
+            ph.tap(f'[data-ph-swap-color="{hexc}"]')
+            assert settled(page, lambda: swap_of(page)['color'], lambda v: v == hexc) == hexc
+            assert settled(page, lambda: page.get_attribute(f'[data-idm-swap-color="{hexc}"]', 'aria-pressed'),
+                           lambda v: v == 'true') == 'true'
+            assert ph.get_attribute(f'[data-ph-swap-color="{hexc}"]', 'aria-pressed') == 'true'
+            wall_is(out, rgb)
+        # Whole wall from the phone: one undo step on the computer
+        h0 = history_index(page)
+        ph.tap('[data-ph-whole="on"]')
+        assert settled(page, lambda: swap_of(page), lambda v: v.get('whole') is True) == \
+            {'on': True, 'color': '#ffffff', 'whole': True}
+        assert settled(page, lambda: history_index(page), lambda v: v == h0 + 1) == h0 + 1
+        assert settled(page, lambda: page.get_attribute('#idm-swap-whole', 'aria-pressed'), lambda v: v == 'true') == 'true'
+        assert ph.get_attribute('[data-ph-whole="on"]', 'aria-pressed') == 'true'
+        whole_is(out, (255, 255, 255))
+        close_swap(ph)
+        assert ph.inner_text('#ph-swap-tag-main') == 'Swap mode is on · Whole wall'
+        # the phone's Undo takes it back
+        ph.tap('#ph-undo')
+        assert settled(page, lambda: swap_of(page), lambda v: 'whole' not in v) == {'on': True, 'color': '#ffffff'}
+        assert 'Undone: Whole Wall On' in ph.inner_text('#ph-toast')
+        wall_is(out, (255, 255, 255))
+        assert ph.inner_text('#ph-swap-tag-main') == 'Swap mode is on'
+        # the computer's switch: the phone follows
+        page.click('#idm-swap-whole')
+        assert settled(ph, lambda: ph.get_attribute('[data-ph-whole="on"]', 'aria-pressed'),
+                       lambda v: v == 'true') == 'true'
+        # Swap mode off from the phone leaves Whole wall set and the field back
+        open_swap(ph)
+        ph.tap('[data-ph-swap="off"]')
+        assert settled(page, lambda: swap_of(page), lambda v: not v['on']) == \
+            {'on': False, 'color': '#ffffff', 'whole': True}
+        wait_pixel(out, 224, 96, (255, 26, 26))
+        assert ph.get_attribute('[data-ph-whole="on"]', 'aria-pressed') == 'true'
+        assert not ph.is_visible('#ph-swap-tag')
+        close_swap(ph)
+        assert not ph._errors, ph._errors
+        assert not page._errors, page._errors
+    finally:
+        ctx.close()
+        out.close()
+
+
+def test_the_phone_swap_list_has_its_own_undo_and_redo(page, e2e_server, pw_browser):
+    """Owner, 2026-11-30: a tick on the phone's swap list is undone and
+    redone from the list itself, the main screen's pair under it."""
+    fresh(page)
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        assert ph.inner_text('#ph-swap-undo') == 'Undo' and ph.inner_text('#ph-swap-redo') == 'Redo'
+        assert ph.is_disabled('#ph-swap-undo') and ph.is_disabled('#ph-swap-redo')
+        ph.tap('#ph-list .ph-row[data-ph-key="1,0,1,1"] input')
+        settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' not in v)
+        assert settled(ph, lambda: ph.is_enabled('#ph-swap-undo'), lambda v: v) is True
+        assert ph.is_disabled('#ph-swap-redo')
+        # Undo on the list: the row and the mark are back, the list still open
+        ph.tap('#ph-swap-undo')
+        assert settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' in v)['1,0,1,1']['color'] == '#ff1a1a'
+        assert 'Undone: Module Swapped' in ph.inner_text('#ph-toast')
+        assert ph.is_visible('#ph-swap-sheet')
+        assert settled(ph, lambda: [r['key'] for r in phone_rows(ph)], lambda v: '1,0,1,1' in v)
+        assert swapped_phone(ph) == []
+        assert settled(ph, lambda: ph.is_enabled('#ph-swap-redo'), lambda v: v) is True
+        # the main screen's pair says the same
+        assert ph.evaluate("() => [document.getElementById('ph-undo').disabled,"
+                           " document.getElementById('ph-redo').disabled]") == [True, False]
+        # Redo on the list ticks it again
+        ph.tap('#ph-swap-redo')
+        settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' not in v)
+        assert settled(ph, lambda: [r['key'] for r in swapped_phone(ph)], lambda v: v == ['1,0,1,1']) == ['1,0,1,1']
+        assert ph.is_visible('#ph-swap-sheet')
+        assert settled(ph, lambda: ph.is_disabled('#ph-swap-redo'), lambda v: v) is True
+        assert ph.is_enabled('#ph-swap-undo')
+        close_swap(ph)
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+
+
+# Marks in every corner of IdmA's 2 x 2 module cabinets (3 x 2 cabinets),
+# and IdmB's whole-cabinet modules (2 x 2), listed in reading order they
+# would come out differently.
+ORDER_A = ['2,0,0,0', '0,1,1,0', '0,0,1,1', '0,0,0,1', '1,1,0,0', '1,0,1,0', '0,0,0,0']
+ORDER_B = ['1,0,0,0', '0,1,0,0', '0,0,0,0']
+# Rows from Top: stage right column first, down it (cabinet by cabinet,
+# each cabinet's module columns from the front's left, down each one).
+DOWN_A = ['0,0,0,0', '0,0,0,1', '0,0,1,1', '0,1,1,0', '1,0,1,0', '1,1,0,0', '2,0,0,0']
+DOWN_B = ['0,0,0,0', '0,1,0,0', '1,0,0,0']
+# Rows from Bottom: the same columns, up each one.
+UP_A = ['0,1,1,0', '0,0,0,1', '0,0,0,0', '0,0,1,1', '1,1,0,0', '1,0,1,0', '2,0,0,0']
+UP_B = ['0,1,0,0', '0,0,0,0', '1,0,0,0']
+
+ORDER_JS = """async (back) => {
+    const c = await import('/static/js/idm-core.js');
+    return c.idmMarkGroups(window.canvasRenderer, window.app.project, {back})
+        .map(g => [g.layer.name, g.rows.map(r => r.key)]);
+}"""
+
+
+def lists_read(page, ph, a, b):
+    """The order in idm-core, on the tab and on the phone, front and back."""
+    want = [['IdmA', a], ['IdmB', b]]
+    rule = 'the swap list runs column by column from stage right, front or back'
+    for side in ('front', 'back'):
+        page.click(f'[data-idm-side="{side}"]')
+        ph.tap(f'[data-ph-side="{side}"]')
+        assert page.evaluate(ORDER_JS, side == 'back') == want, (rule, side)
+        assert settled(page, lambda: [r['key'] for r in tab_rows(page)], lambda v: v == a + b) == a + b, (rule, side)
+        assert settled(ph, lambda: [r['key'] for r in phone_rows(ph)], lambda v: v == a + b) == a + b, (rule, side)
+
+
+def test_the_swap_list_runs_column_by_column_from_stage_right(page, e2e_server, pw_browser):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    set_layout(page, 'IdmB', 1, 1)
+    put_marks(page, 'IdmA', 2, 2, ORDER_A)
+    put_marks(page, 'IdmB', 1, 1, ORDER_B)
+    ids = page.evaluate("() => Object.fromEntries(window.app.project.layers.map(l => [l.name, l.id]))")
+    for name in ('IdmA', 'IdmB'):
+        page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'top')", [ids[name]])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        lists_read(page, ph, DOWN_A, DOWN_B)
+        # the first row is stage right from either side: Col 1 from the
+        # front, the last Col from behind
+        page.click('[data-idm-side="front"]')
+        assert tab_rows(page)[0]['text'] == 'Col 1, Row 1 · Top left module'
+        page.click('[data-idm-side="back"]')
+        assert tab_rows(page)[0]['text'] == 'Col 3, Row 1 · Top right module'
+        # IdmA counted from the bottom: up each column, its cabinets'
+        # modules too; IdmB keeps its own
+        page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{ids["IdmA"]}"]')
+        settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                lambda v: v and v.get(str(ids['IdmA'])) == 'bottom')
+        lists_read(page, ph, UP_A, DOWN_B)
+        page.click('[data-idm-side="back"]')
+        assert tab_rows(page)[0]['text'] == 'Col 3, Row 1 · Top left module'
+        # IdmB from the bottom too
+        page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{ids["IdmB"]}"]')
+        settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                lambda v: v and v.get(str(ids['IdmB'])) == 'bottom')
+        lists_read(page, ph, UP_A, UP_B)
+        close_swap(ph)
+        assert not ph._errors, ph._errors
+        assert not page._errors, page._errors
+    finally:
+        ctx.close()
+        page.click('[data-idm-side="front"]')
+        for name in ('IdmA', 'IdmB'):
+            page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'top')", [ids[name]])
+
+
+# ── 4. Clear list (owner, 2026-11-30) ────────────────────────────────────
+
+def served_lists(pg):
+    """Each screen's open marks and Swapped list as the server holds them."""
+    return pg.evaluate("""async () => {
+        const p = await (await fetch('/api/project')).json(), out = {};
+        p.layers.forEach(l => { const i = l.idm || {};
+            out[l.name] = [Object.keys(i.marks || {}).sort(), Object.keys(i.swapped || {}).sort()]; });
+        return out;
+    }""")
+
+
+def lock(pg, name, on):
+    pg.evaluate("""([name, on]) => { const app = window.app, l = app.project.layers.find(x => x.name === name);
+        l.locked = on; app.updateLayers([l], true, on ? 'Lock Screen' : 'Unlock Screen'); }""", [name, on])
+    settled(pg, lambda: pg.evaluate("""async (n) => (await (await fetch('/api/project')).json())
+        .layers.find(x => x.name === n).locked === true""", name), lambda v: v is on)
+
+
+def toast_of(pg):
+    return pg.inner_text('#app-toast-host')
+
+
+FULL = {'IdmA': [['0,0,0,0', '2,1,0,0'], ['1,0,1,1']], 'IdmB': [['0,0,0,0'], []]}
+EMPTY = {'IdmA': [[], []], 'IdmB': [[], []]}
+
+
+def test_clear_list_on_the_computer_asks_first_and_is_one_undo_step(page):
+    cid = fresh(page)
+    put_marks(page, 'IdmB', 1, 1, ['0,0,0,0'])
+    page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
+    assert settled(page, lambda: served_lists(page), lambda v: v == FULL) == FULL
+    assert page.is_visible('#idm-clear-list') and not page.is_visible('#idm-all-swapped')
+    page.click('#idm-swap-mode')
+    settled(page, lambda: served_swap(page), lambda v: v and v['on'])
+    out = open_output(page, cid)
+    try:
+        wait_pixel(out, 32, 32, (255, 255, 255), tol=0)
+        h0 = history_index(page)
+        # it asks first, with how many of each; Cancel changes nothing
+        page.click('#idm-clear-list')
+        page.wait_for_selector('#idm-clear-list-confirm', state='visible')
+        assert 'Clear the swap list? 1 swapped, 3 still to swap.' in page.inner_text('#idm-clear-list-confirm')
+        page.click('#idm-clear-list-confirm >> text=Cancel')
+        page.wait_for_timeout(300)
+        assert served_lists(page) == FULL and history_index(page) == h0
+        # Clear: both lists empty on every screen, one undo step
+        page.click('#idm-clear-list')
+        page.click('#idm-clear-list-confirm .btn-primary')
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        assert history_index(page) == h0 + 1 and last_action(page) == 'Clear Swap List'
+        assert settled(page, lambda: page.is_visible('#idm-clear-bar'), lambda v: not v) is False
+        assert 'No marks' in page.inner_text('#idm-list') and not page.is_visible('#idm-swapped')
+        # Swap mode lights nothing now
+        for box in SCREENS:
+            assert settled(out, lambda: region_max(out, *box), lambda v: v == 0, 6000) == 0, box
+        # Undo brings it all back, the wall too; Redo clears it again
+        page.evaluate("() => window.app.undo()")
+        assert settled(page, lambda: served_lists(page), lambda v: v == FULL) == FULL
+        wait_pixel(out, 32, 32, (255, 255, 255), tol=0)
+        assert page.is_visible('#idm-clear-list')
+        page.evaluate("() => window.app.redo()")
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        wait_pixel(out, 32, 32, (0, 0, 0), tol=0)
+        assert not page._errors, page._errors
+    finally:
+        out.close()
+
+
+def test_clear_list_keeps_a_locked_screen_and_says_so(page, e2e_server, pw_browser):
+    fresh(page)
+    put_marks(page, 'IdmB', 1, 1, ['0,0,0,0'])
+    lock(page, 'IdmB', True)
+    try:
+        page.click('#idm-clear-list')
+        page.wait_for_selector('#idm-clear-list-confirm', state='visible')
+        said = page.inner_text('#idm-clear-list-confirm')
+        assert 'Clear the swap list? 3 still to swap. IdmB is locked, so its rows stay.' in said, said
+        page.click('#idm-clear-list-confirm .btn-primary')
+        want = {'IdmA': [[], []], 'IdmB': [['0,0,0,0'], []]}
+        assert settled(page, lambda: served_lists(page), lambda v: v == want) == want
+        # only the locked screen left: no confirm, the locked error
+        page.evaluate("() => { const t = document.getElementById('app-toast-host'); if (t) t.innerHTML = ''; }")
+        page.click('#idm-clear-list')
+        said = 'IdmB is locked. Unlock it to change it.'
+        assert said in settled(page, lambda: toast_of(page), lambda t: said in t, 3000)
+        assert not page.is_visible('#idm-clear-list-confirm')
+        # the phone says the same
+        ctx, ph = open_phone(pw_browser, e2e_server)
+        try:
+            open_swap(ph)
+            ph.tap('#ph-clear-list')
+            assert said in settled(ph, lambda: ph.inner_text('#ph-toast'), lambda t: said in t, 3000)
+            assert not ph.is_visible('#ph-confirm')
+            assert served_lists(page) == want
+            assert not ph._errors, ph._errors
+        finally:
+            ctx.close()
+    finally:
+        lock(page, 'IdmB', False)
+
+
+def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_browser):
+    fresh(page)
+    put_marks(page, 'IdmB', 1, 1, ['0,0,0,0'])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        # every row ticked: All swapped, with Clear list the next step
+        for name, k in (('IdmA', '0,0,0,0'), ('IdmA', '1,0,1,1'), ('IdmA', '2,1,0,0'), ('IdmB', '0,0,0,0')):
+            lid = page.evaluate("(n) => window.app.project.layers.find(x => x.name === n).id", name)
+            ph.tap(f'#ph-list .ph-row[data-ph-layer="{lid}"][data-ph-key="{k}"] input')
+            settled(page, lambda: served_lists(page)[name][0], lambda v, k=k: k not in v)
+        done = {'IdmA': [[], ['0,0,0,0', '1,0,1,1', '2,1,0,0']], 'IdmB': [[], ['0,0,0,0']]}
+        assert settled(page, lambda: served_lists(page), lambda v: v == done) == done
+        assert settled(ph, lambda: ph.is_visible('#ph-all-swapped'), lambda v: v) is True
+        assert 'done' in ph.get_attribute('#ph-clear-bar', 'class')
+        assert settled(page, lambda: page.is_visible('#idm-all-swapped'), lambda v: v) is True
+        # it asks first in the middle of the screen; Cancel changes nothing
+        ph.tap('#ph-clear-list')
+        assert ph.is_visible('#ph-confirm')
+        assert ph.inner_text('#ph-confirm-text') == 'Clear the swap list? 4 swapped.'
+        box = ph.evaluate("""() => { const r = document.querySelector('.ph-confirm-box').getBoundingClientRect();
+            return [r.left + r.width / 2, r.top + r.height / 2, window.innerWidth / 2, window.innerHeight / 2]; }""")
+        assert abs(box[0] - box[2]) <= 2 and abs(box[1] - box[3]) <= 2, box
+        ph.tap('#ph-confirm-cancel')
+        assert not ph.is_visible('#ph-confirm')
+        page.wait_for_timeout(300)
+        assert served_lists(page) == done
+        # Clear: both screens empty, on the computer too
+        ph.tap('#ph-clear-list')
+        ph.tap('#ph-confirm-ok')
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        assert settled(ph, lambda: ph.is_visible('#ph-clear-bar'), lambda v: not v) is False
+        assert 'No marks yet' in ph.inner_text('#ph-list')
+        assert settled(page, lambda: page.is_visible('#idm-clear-bar'), lambda v: not v) is False
+        # the list page's Undo brings both screens back in one step
+        ph.tap('#ph-swap-undo')
+        assert settled(page, lambda: served_lists(page), lambda v: v == done) == done
+        assert 'Undone: Clear Swap List' in ph.inner_text('#ph-toast')
+        assert settled(ph, lambda: ph.is_visible('#ph-all-swapped'), lambda v: v) is True
+        # ... and its Redo clears them again
+        assert settled(ph, lambda: ph.is_enabled('#ph-swap-redo'), lambda v: v) is True
+        ph.tap('#ph-swap-redo')
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        assert 'Redone: Clear Swap List' in ph.inner_text('#ph-toast')
+        close_swap(ph)
+        assert not ph._errors, ph._errors
+        assert not page._errors, page._errors
+    finally:
+        ctx.close()

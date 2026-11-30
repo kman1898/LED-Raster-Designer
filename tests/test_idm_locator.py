@@ -799,12 +799,16 @@ def test_the_locator_list_names_the_cabinet_ids_and_finds_the_module(page):
     page.wait_for_timeout(200)
     rows = page.eval_on_selector_all('#idm-list .idm-row .idm-row-text', 'els => els.map(e => e.textContent.trim())')
     ids = page.eval_on_selector_all('#idm-list .idm-row .idm-row-id', 'els => els.map(e => e.textContent.trim())')
-    # Each row leads with where the module is (owner, 2026-11-17), reading
-    # order top row first; then the Cabinet ID view's default numbering,
-    # column letter + row number, and the module named in the same style
-    # over the cabinet's own module grid (canvas-idm idmModuleLabeler).
-    assert rows == ['Col 2, Row 1 · Top right module', 'Col 1, Row 2 · Bottom left module'], rows
-    assert ids == ['Cabinet B1 · Module B1', 'Cabinet A2 · Module A2'], ids
+    # Each row leads with where the module is (owner, 2026-11-17), in
+    # column order from stage right (owner, 2026-11-30: the front's left
+    # column first, top to bottom, then the next column), so Col 1's mark
+    # comes before Col 2's though it is lower; then the Cabinet ID view's
+    # default numbering, column letter + row number, and the module named
+    # in the same style over the cabinet's own module grid (canvas-idm
+    # idmModuleLabeler).
+    assert rows == ['Col 1, Row 2 · Bottom left module', 'Col 2, Row 1 · Top right module'], \
+        f'the swap list runs column by column from stage right: {rows}'
+    assert ids == ['Cabinet A2 · Module A2', 'Cabinet B1 · Module B1'], ids
     assert page.inner_text('#idm-count') == '(2)'
     assert 'IdmA · 2 marks' in page.inner_text('#idm-list')
     # the Cabinet ID view's own label for the same cabinet, whatever style
@@ -824,12 +828,12 @@ def test_the_locator_list_names_the_cabinet_ids_and_finds_the_module(page):
         return [of(l.panels.find(p => p.col === 1 && p.row === 0)), of(l.panels.find(p => p.col === 0 && p.row === 1))];
     }""")
     assert labels == ['1,2', '2,1'], labels
-    assert rows == ['Cabinet 1,2 · Module 1,2', 'Cabinet 2,1 · Module 2,1'], rows
+    assert rows == ['Cabinet 2,1 · Module 2,1', 'Cabinet 1,2 · Module 1,2'], rows
     # a row selects its screen and moves the live highlight to its module,
     # where it stays (owner, 2026-11-18: as a tap on the phone's list
     # does); its row is the marked one, and the next row takes the mark
     page.evaluate("() => window.app.selectLayer(window.app.project.layers.find(x => x.name === 'IdmB'))")
-    page.click('#idm-list .idm-row >> nth=1')
+    page.click('#idm-list .idm-row >> nth=0')
     assert page.evaluate("() => window.app.currentLayer.name") == 'IdmA'
     here = """() => {
         const h = window.app._idmHl();
@@ -841,7 +845,7 @@ def test_the_locator_list_names_the_cabinet_ids_and_finds_the_module(page):
     assert page.evaluate(active) == ['0,1,0,1']
     page.wait_for_timeout(2500)
     assert page.evaluate(here) == ['IdmA', '0,1,0,1']
-    page.click('#idm-list .idm-row >> nth=0')
+    page.click('#idm-list .idm-row >> nth=1')
     assert page.evaluate(here) == ['IdmA', '1,0,1,0']
     assert page.evaluate(active) == ['1,0,1,0']
     page.evaluate("() => window.app._idmClearHighlight()")

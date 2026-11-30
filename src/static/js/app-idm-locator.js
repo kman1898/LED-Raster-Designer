@@ -50,16 +50,20 @@
 // default field (idm-core idmFieldSanitize, app.sanitize_idm_field).
 //
 // SWAP MODE (owner, 2026-11-24): a switch at the top of the swap list, on
-// the computer and on the phone, with a swatch beside it (the app's colour
-// picker opens on it). On, the wall goes black and only the modules still
-// to swap - marked and not ticked Swapped - are lit, filled solid in its
-// one colour (white unless picked); a tick turns that module dark, an
-// untick lights it again. Nothing else draws (canvas-idm.js idmSwapSpec):
+// the computer and on the phone, with the quick colours (white, red, green,
+// blue) and a custom swatch under it (owner, 2026-11-30; the app's colour
+// picker opens on the swatch). On, the wall goes black and only the
+// modules still to swap - marked and not ticked Swapped - are lit, filled
+// solid in its one colour (white unless picked); a tick turns that module
+// dark, an untick lights it again. Whole wall beside the switch lights
+// every module of every screen in that colour instead, to check a new
+// module against its neighbours; it stays as set when Swap mode goes off
+// and on again. Nothing else draws (canvas-idm.js idmSwapSpec):
 // no field, borders, labels, highlight or mouse arrow, and the arrows, the
 // pad, a controller, a click and Space move and mark nothing - they say
 // so instead. It stays on until it is switched off, wherever the app
 // goes, with a Swap mode tag at the top of this panel (a click takes you
-// to the switch). The project keeps it as idmSwap = {on, color}, saved
+// to the switch). The project keeps it as idmSwap = {on, color, whole}, saved
 // with the show and sent to every page (PUT /api/project/idm-swap,
 // `idm_swap_updated`). Unlike the field it is an edit: switching it and
 // picking its colour are undo steps, here and (as another page's change)
@@ -97,7 +101,7 @@ import {
     idmCount, idmColor, idmKey, idmMarkOf, idmShadeLevel, idmFieldSanitize, idmHighlightOf,
     idmMarkCount as markCount, idmTargetOf, idmStepFrom, idmStartModule, idmDescribe, idmMarkGroups,
     idmBlockOf, idmApplyMark, idmApplySwapped, idmApplyUnswapped, idmCanvasIdOf,
-    idmSwappedGroups, idmSwappedOf, idmSwappedCount as swappedCount, idmRowsFromPicks, ROWS_FROM,
+    idmSwappedGroups, idmSwappedOf, idmSwappedCount as swappedCount, idmRowsFromPicks, ROWS_FROM, idmClearListPlan,
     DEFAULT_COLOR, FIELD_BORDERS, COLOUR_KEYS, PRESETS_MAX, ARROWS, idmSwapOf,
 } from './idm-core.js';
 import { idmHoldStart } from './idm-pad.js';
@@ -252,6 +256,10 @@ class _IdmLocator {
         on('idm-color', 'change', (e) => this._idmSetColor(e.target.value));
         on('idm-clear-screen', 'click', () => this._idmClearSelected());
         on('idm-clear-all', 'click', () => this._idmClearAll());
+        on('idm-clear-list', 'click', (e) => {
+            this._idmBlurButton(e.currentTarget);
+            this._idmClearList();
+        });
         on('idm-modules-x', 'change', () => this._idmCommitModules());
         on('idm-modules-y', 'change', () => this._idmCommitModules());
         // The swap list and the Swapped list under it: a row's words find
@@ -291,6 +299,16 @@ class _IdmLocator {
         on('idm-swap-mode', 'click', (e) => {
             this._idmSetSwap({ on: !this._idmSwapNow().on });
             this._idmBlurButton(e.currentTarget);
+        });
+        on('idm-swap-whole', 'click', (e) => {
+            this._idmSetSwap({ whole: !this._idmSwapNow().whole });
+            this._idmBlurButton(e.currentTarget);
+        });
+        document.querySelectorAll('[data-idm-swap-color]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this._idmSetSwap({ color: btn.dataset.idmSwapColor });
+                this._idmBlurButton(btn);
+            });
         });
         on('idm-swap-color', 'input', (e) => this._idmSetSwap({ color: e.target.value }, { soon: true }));
         on('idm-swap-color', 'change', (e) => this._idmSetSwap({ color: e.target.value }));
@@ -765,7 +783,7 @@ class _IdmLocator {
 
     // ── Swap mode ─────────────────────────────────────────────────────────
 
-    // Swap mode as the project holds it: {on, color}.
+    // Swap mode as the project holds it: {on, color, whole when it is on}.
     _idmSwapNow() {
         return idmSwapOf(this.project && this.project.idmSwap);
     }
@@ -774,7 +792,8 @@ class _IdmLocator {
         return this._idmSwapNow().on;
     }
 
-    // The switch or the swatch from this page: drawn at once, one undo
+    // The switch, Whole wall, a quick colour or the swatch from this page
+    // (`patch` {on, whole, color}): drawn at once, one undo
     // step (a colour dragged in the picker is one step, and its save waits
     // for the drag to rest: `soon`), sent to the server, which tells every
     // other page.
@@ -786,6 +805,7 @@ class _IdmLocator {
         const next = idmSwapOf({
             on: typeof p.on === 'boolean' ? p.on : cur.on,
             color: idmColor(p.color) || cur.color,
+            whole: typeof p.whole === 'boolean' ? p.whole : cur.whole === true,
         });
         const stored = this.project.idmSwap;
         const same = !!stored && JSON.stringify(idmSwapOf(stored)) === JSON.stringify(next);
@@ -793,7 +813,10 @@ class _IdmLocator {
         if (!same) {
             this.project.idmSwap = next;
             const colour = next.color !== cur.color;
-            const action = colour ? 'Swap Mode Color' : (next.on ? 'Swap Mode On' : 'Swap Mode Off');
+            const whole = !!next.whole !== !!cur.whole;
+            const action = colour ? 'Swap Mode Color'
+                : whole ? (next.whole ? 'Whole Wall On' : 'Whole Wall Off')
+                    : (next.on ? 'Swap Mode On' : 'Swap Mode Off');
             if (colour && typeof this.debouncedSaveState === 'function') {
                 this.debouncedSaveState(action, 500, 'idm-swap-color');
             } else if (typeof this.saveState === 'function') {
@@ -813,7 +836,7 @@ class _IdmLocator {
             if (!swap) return;
             sendClientLog('idm_swap', swap, {
                 area: 'idm',
-                msg: `Swap mode ${swap.on ? 'on' : 'off'}, modules to swap lit in ${swap.color}`,
+                msg: `Swap mode ${swap.on ? 'on' : 'off'}, ${swap.whole ? 'the whole wall' : 'modules to swap'} lit in ${swap.color}`,
             });
             const put = fetch('/api/project/idm-swap', {
                 method: 'PUT',
@@ -843,7 +866,7 @@ class _IdmLocator {
         this.project.idmSwap = next;
         sendClientLog('idm_swap_followed', next, {
             area: 'idm',
-            msg: `Swap mode ${next.on ? 'on' : 'off'} from another device, modules to swap lit in ${next.color}`,
+            msg: `Swap mode ${next.on ? 'on' : 'off'} from another device, ${next.whole ? 'the whole wall' : 'modules to swap'} lit in ${next.color}`,
         });
         if (typeof this._recordForeignStep === 'function') this._recordForeignStep();
         this._idmSwapChanged();
@@ -861,7 +884,8 @@ class _IdmLocator {
         if (window.canvasRenderer) window.canvasRenderer.render();
     }
 
-    // The switch, the swatch and the tag say what the project holds.
+    // The switch, Whole wall, the colours and the tag say what the project
+    // holds.
     _idmSyncSwap() {
         const st = this._idmState();
         const sw = this._idmSwapNow();
@@ -875,10 +899,29 @@ class _IdmLocator {
             const word = btn.querySelector('.idm-swap-state');
             if (word) word.textContent = sw.on ? 'On' : 'Off';
         }
+        const whole = document.getElementById('idm-swap-whole');
+        if (whole) {
+            whole.classList.toggle('active', !!sw.whole);
+            whole.setAttribute('aria-pressed', sw.whole ? 'true' : 'false');
+        }
+        let quick = false;
+        document.querySelectorAll('[data-idm-swap-color]').forEach(b => {
+            const on = b.dataset.idmSwapColor === sw.color;
+            quick = quick || on;
+            b.classList.toggle('active', on);
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
         const input = document.getElementById('idm-swap-color');
-        if (input && input.value.toLowerCase() !== sw.color) input.value = sw.color;
+        if (input) {
+            if (input.value.toLowerCase() !== sw.color) input.value = sw.color;
+            const wrap = input.closest('.idm-swatch-custom');
+            if (wrap) wrap.classList.toggle('active', !quick);
+        }
         const tag = document.getElementById('idm-swap-tag');
-        if (tag) tag.hidden = !sw.on;
+        if (tag) {
+            tag.hidden = !sw.on;
+            tag.textContent = sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+        }
     }
 
     // The tag at the top of the panel: the switch brought into view and
@@ -1708,6 +1751,30 @@ class _IdmLocator {
         this._idmClearLayers(screens, 'Clear All Marks');
     }
 
+    // Clear list under the swap list (owner, 2026-11-30): the swap list
+    // emptied when the job is done, its open marks and its Swapped list on
+    // every screen, after a confirm that says how many of each; one undo
+    // step. A locked screen keeps its rows and the confirm says so.
+    async _idmClearList() {
+        const plan = idmClearListPlan(this.project);
+        if (!plan.free.length) {
+            if (plan.locked) this._toast(plan.locked);
+            return;
+        }
+        const yes = await this.appConfirm(plan.text, {
+            id: 'idm-clear-list-confirm', title: 'Clear the swap list', okLabel: 'Clear', danger: true,
+        });
+        if (!yes) return;
+        // the screens as they are now, a lock taken since kept out
+        const now = idmClearListPlan(this.project);
+        sendClientLog('idm_clear_list', { swapped: now.swapped, open: now.open, held: now.held.map(l => l.id) }, {
+            area: 'idm',
+            msg: `Swap list cleared: ${now.swapped} swapped, ${now.open} still to swap`
+                + (now.held.length ? `, ${now.held.length} locked screen${now.held.length === 1 ? '' : 's'} kept` : ''),
+        });
+        this._idmClearLayers(now.free, 'Clear Swap List');
+    }
+
     // ── echoes, presets ───────────────────────────────────────────────────
 
     // updateLayers merges each PUT's echo onto the layer; the marks the
@@ -1811,7 +1878,8 @@ class _IdmLocator {
     // (canvas-idm idmModuleLabeler - what the Module ID labels draw), read
     // from the front, or from behind the wall when the list's switch is on
     // Back; Cabinet IDs are the Cabinet ID view's own (canvas-labels
-    // cabinetIdLabeler). Rows run in reading order, cabinet by cabinet
+    // cabinetIdLabeler). Rows run column by column from stage right, down
+    // each column or up it with Rows from Bottom, cabinet by cabinet
     // (idm-core.js idmMarkGroups, the phone page's list too).
     _idmMarkGroups() {
         return idmMarkGroups(window.canvasRenderer, this.project, { back: this._idmState().side === 'back' });
@@ -1851,13 +1919,24 @@ class _IdmLocator {
         const swapped = done.reduce((n, g) => n + g.rows.length, 0);
         if (count) count.textContent = total ? `(${total})` : '';
         host.innerHTML = '';
-        if (!groups.length) {
+        // with every row ticked, "All swapped" and Clear list say it all
+        if (!groups.length && !swapped) {
             const empty = document.createElement('div');
             empty.className = 'idm-empty';
-            empty.textContent = swapped ? 'Nothing left to swap.' : 'No marks. Click a module in the view to mark it.';
+            empty.textContent = 'No marks. Click a module in the view to mark it.';
             host.appendChild(empty);
         }
         groups.forEach(g => this._idmListGroup(host, g, here, false));
+        // Clear list: there while the list has a row; with nothing left
+        // to swap it is the next step, beside "All swapped"
+        const bar = document.getElementById('idm-clear-bar');
+        if (bar) {
+            const done = !!swapped && !total;
+            bar.hidden = !(total + swapped);
+            bar.classList.toggle('idm-done', done);
+            const all = document.getElementById('idm-all-swapped');
+            if (all) all.hidden = !done;
+        }
         const box = document.getElementById('idm-swapped');
         const list = document.getElementById('idm-swapped-list');
         const n = document.getElementById('idm-swapped-count');

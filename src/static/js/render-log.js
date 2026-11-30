@@ -407,7 +407,8 @@
                 }
                 // Swap mode (canvas-idm.js idmSwapSpec): the wall black and
                 // `lit` (counted as drawn, _rlCount) the modules still to
-                // swap, in its colour; no field.
+                // swap, in its colour, or every module with Whole wall; no
+                // field.
                 if (typeof this.idmSwapSpec === 'function') {
                     try {
                         const sw = this.idmSwapSpec();
@@ -415,6 +416,7 @@
                             delete c.field;
                             c.swapMode = 'on';
                             c.swapColor = sw.color;
+                            if (sw.whole) c.swapWhole = 'on';
                             c.lit = c.lit || 0;
                         }
                     } catch (_) { /* no Swap mode */ }
@@ -438,11 +440,12 @@
                 screens: { n: shown.length, names: names(shown) },
                 counts, colours, ms: f.ms, n,
             };
-            const words = ['field', 'errors', 'swapMode', 'swapColor', 'lit'];
+            const words = ['field', 'errors', 'swapMode', 'swapColor', 'swapWhole', 'lit'];
             const parts = Object.entries(counts).filter(([k]) => !words.includes(k))
                 .map(([k, v]) => `${v} ${k}`);
             if (counts.field) parts.push(`field ${counts.field}`);
-            if (counts.swapMode) parts.push(`Swap mode on, ${counts.lit} lit in ${counts.swapColor}, the rest black`);
+            if (counts.swapMode && counts.swapWhole) parts.push(`Swap mode on, whole wall, ${counts.lit} lit in ${counts.swapColor}`);
+            else if (counts.swapMode) parts.push(`Swap mode on, ${counts.lit} lit in ${counts.swapColor}, the rest black`);
             let msg = `${viewWord(f.view)} drew ${shown.length} screen${shown.length === 1 ? '' : 's'}`
                 + (canvas ? ` on ${canvas.name || canvas.id}` : '')
                 + (parts.length ? ` (${parts.join(', ')})` : '');

@@ -953,7 +953,8 @@ def put_idm_field():
 @project_bp.route('/api/project/idm-swap', methods=['PUT'])
 def put_idm_swap():
     """The IDM Locator's Swap mode (app.sanitize_idm_swap): on, the wall goes
-    black and only the modules still to swap are lit, in its colour. An
+    black and only the modules still to swap are lit, in its colour (with
+    Whole wall, every module). An
     edit, not view state: each page that sent or heard it keeps it as an
     undo step, so it ends a pristine project. Saved with the show and told
     to every page on the LAN through `idm_swap_updated`, the sender's own
@@ -969,8 +970,9 @@ def put_idm_swap():
     app.current_project['idmSwap'] = swap
     if swap != was:
         app.current_project['is_pristine'] = False
+    lit = 'the whole wall lit' if swap.get('whole') else 'modules to swap lit'
     log_event('idm_swap', {**swap, 'origin': origin}, level='info',
-              msg=f"Swap mode {'on' if swap['on'] else 'off'}, modules to swap lit in {swap['color']}")
+              msg=f"Swap mode {'on' if swap['on'] else 'off'}, {lit} in {swap['color']}")
     socketio.emit('idm_swap_updated', {'swap': swap, 'origin': origin})
     return jsonify({'idmSwap': swap})
 

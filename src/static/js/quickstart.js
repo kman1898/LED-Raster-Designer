@@ -10942,7 +10942,7 @@
             since: '1.7.0',
             target: '.idm-swapmode-bar', ring: ['.idm-swapmode-bar', '#idm-list'], place: 'right', title: 'Swap mode',
             avoid: ['#idm-swap-mode'],
-            body: 'Turn on Swap mode and the wall goes black but for the modules still to swap, lit in the swatch&rsquo;s color; tick one Swapped and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.',
+            body: 'Turn on Swap mode and the wall goes black but for the modules still to swap, lit in one color; tick one Swapped and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.',
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-swap-mode').then(function () {
@@ -10956,11 +10956,36 @@
                 return 'Swap mode is on: ' + n + (n === 1 ? ' module' : ' modules') + ' still to swap, lit on a black wall.';
             }
         },
+        idmSwapColors: {
+            since: '1.7.0',
+            target: '.idm-swap-swatches', ring: ['.idm-swapmode-bar', '.idm-swap-swatches'], place: 'right',
+            title: 'Each color, or the whole wall',
+            avoid: ['[data-idm-swap-color="#ff0000"]', '#idm-swap-whole'],
+            body: 'White, Red, Green and Blue, or the swatch, pick the color Swap mode lights in. Whole wall lights every module in it, to check a new module against the ones around it.',
+            before: openIdm,
+            act: function (t) {
+                return t.click('[data-idm-swap-color="#ff0000"]').then(function () {
+                    return t.wait(function () { return idmSwap().color === '#ff0000'; });
+                }).then(function () {
+                    // Whole wall switched on, never off again on a second run
+                    if (idmSwap().whole) return null;
+                    return t.click('#idm-swap-whole').then(function () {
+                        return t.wait(function () { return idmSwap().whole === true; });
+                    });
+                }).then(function () { return t.pause(PACE.acted); });
+            },
+            check: function () {
+                var sw = idmSwap(), whole = $('#idm-swap-whole');
+                if (!sw.on || sw.color !== '#ff0000' || !sw.whole) return null;
+                if (!whole || whole.getAttribute('aria-pressed') !== 'true') return null;
+                return 'Swap mode lights the whole wall in red. Whole wall stays on until you click it again.';
+            }
+        },
         idmSwapModeOff: {
             since: '1.7.0',
             target: '#idm-swap-mode', ring: ['#idm-swap-mode', '#idm-swap-tag'], place: 'right', title: 'Turn Swap mode off',
             avoid: ['#idm-swap-mode'],
-            body: 'Click Swap mode again when the swaps are done. The field, the marks and the highlight come back on the wall, and the tag goes.',
+            body: 'Click Swap mode again when the swaps are done: the field, the marks and the highlight come back on the wall, and the tag goes. Clear list under the swap list empties it for the next job.',
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-swap-mode').then(function () {
@@ -11082,7 +11107,7 @@
         // IDM, and the checklist in the Notes
         idm: ['idmOpen', 'idmModules', 'idmMarkColor', 'idmMarkX', 'idmField', 'idmModuleIds',
               'idmColors', 'idmHighlight', 'idmPointer', 'idmController', 'idmPhone', 'idmList', 'idmSwap',
-              'idmUnswap', 'idmRowsFrom', 'idmSwapMode', 'idmSwapModeOff', 'notesChecklist'],
+              'idmUnswap', 'idmRowsFrom', 'idmSwapMode', 'idmSwapColors', 'idmSwapModeOff', 'notesChecklist'],
         // Pixel Map: groups
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports

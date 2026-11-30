@@ -3189,12 +3189,19 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     color: var(--ps-dim, #c0c0c0); cursor: pointer; white-space: nowrap; }
 .idm-swap input { margin: 0; cursor: pointer; }
 .idm-side-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-/* Swap mode: its switch and its color, at the top of the swap list, and
-   the tag at the top of the panel while it is on. */
+/* Swap mode: its switch and Whole wall side by side, its colors under
+   them (the field's quick colors and a custom swatch), at the top of the
+   swap list, and the tag at the top of the panel while it is on. */
 .idm-swapmode-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-.idm-swapmode-bar .idm-swap-mode { flex: 1 1 auto; min-width: 0; margin: 0; padding: 4px 6px; }
-.idm-swap-swatch { flex: 0 0 28px; width: 28px; height: 28px; }
-.idm-swap-swatch input[type="color"] { width: 22px; height: 22px; }
+.idm-swapmode-bar .idm-toggle { flex: 1 1 0; min-width: 0; margin: 0; padding: 4px 6px; }
+.idm-swap-swatches { margin-bottom: 6px; }
+/* Clear list under the swap list; the next step once all is swapped. */
+.idm-clear-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin: 6px 0 0; }
+.idm-clear-bar[hidden], .idm-all-swapped[hidden] { display: none; }
+.idm-all-swapped { flex: 1 1 auto; min-width: 0; font-size: 12px; font-weight: 600; color: var(--ps-text, #f0f0f0); }
+.idm-clear-bar .idm-clear-list { flex: 0 0 auto; margin: 0; padding: 4px 12px; }
+.idm-clear-bar.idm-done .idm-clear-list { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
+    color: var(--ps-on-accent, #fff) !important; border-color: var(--ps-accent-deep, #8f1218) !important; }
 .idm-swap-tag { display: block; width: 100%; margin: 0 0 8px; padding: 5px 8px; font-size: 12px; font-weight: 600; text-align: left;
     color: var(--ps-on-accent, #fff); background: var(--ps-accent, #e22330); border: 1px solid var(--ps-accent-deep, #8f1218);
     border-radius: 4px; cursor: pointer; }
@@ -3346,9 +3353,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     body.idm-tab #idm-toolbar { margin-left: 0; }
     body.idm-tab #idm-toolbar .idm-bar-hint { display: none; }
     body.idm-tab .idm-swatches { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-    body.idm-tab .idm-swap-mode, body.idm-tab .idm-swap-tag { min-height: 40px; font-size: 13px !important; }
-    body.idm-tab .idm-swap-swatch { flex-basis: 40px; width: 40px; height: 40px; }
-    body.idm-tab .idm-swap-swatch input[type="color"] { width: 30px; height: 30px; }
+    body.idm-tab .idm-swap-mode, body.idm-tab .idm-swap-whole, body.idm-tab .idm-swap-tag { min-height: 40px; font-size: 13px !important; }
+    body.idm-tab .idm-clear-list { min-height: 40px; font-size: 13px !important; }
     body.idm-tab .idm-swatch-custom input[type="color"] { width: 28px; height: 28px; }
     body.idm-tab .idm-seg .idm-seg-btn { min-height: 40px; font-size: 13px !important; }
     body.idm-tab .idm-module-ids, body.idm-tab .idm-pointer { min-height: 40px; font-size: 13px !important; }

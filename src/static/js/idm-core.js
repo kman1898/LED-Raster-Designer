@@ -134,11 +134,16 @@ export function idmFieldSanitize(value) {
 }
 
 // Swap mode held to its shape (the client's copy of app.sanitize_idm_swap):
-// {on, color}, off and white for anything unusable. While it is on the
-// wall is black and only the modules still to swap are lit, in `color`.
+// {on, color, whole}, off and white for anything unusable. While it is on
+// the wall is black and only the modules still to swap are lit, in
+// `color`; with `whole` (owner, 2026-11-30) every module of every screen
+// is lit in it instead, to hold a new module up against its neighbours.
+// `whole` is there only when it is true, as the server keeps it.
 export function idmSwapOf(value) {
     const v = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
-    return { on: v.on === true, color: idmColor(v.color) || SWAP_DEFAULT.color };
+    const out = { on: v.on === true, color: idmColor(v.color) || SWAP_DEFAULT.color };
+    if (v.whole === true) out.whole = true;
+    return out;
 }
 
 // The stored highlight held to its shape: {layerId, key} or null.
@@ -465,10 +470,11 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false } = {}
 }
 
 // The rows of one screen's `map` (its marks or its Swapped entries), each
-// {key, panel, index, cabinet, module, place, ids, style, color, n}: `place`
-// where the module is from the front or (back) from behind the wall, its
-// rows from the top or (bottom) the bottom, `ids` its Cabinet ID and
-// Module ID, `n` a Swapped entry's order number.
+// {key, panel, index, mx, my, cabinet, module, place, ids, style, color,
+// n}: `mx`, `my` the module's column and row in its cabinet from the
+// front, `place` where the module is from the front or (back) from
+// behind the wall, its rows from the top or (bottom) the bottom, `ids`
+// its Cabinet ID and Module ID, `n` a Swapped entry's order number.
 function rowsOf(r, layer, map, back, bottom) {
     const labelOf = r.cabinetIdLabeler(layer);
     const moduleOf = r.idmModuleLabeler(layer);
@@ -488,7 +494,7 @@ function rowsOf(r, layer, map, back, bottom) {
         const cabinet = labelOf(panel);
         const module = moduleOf(cell, cells);
         rows.push({
-            key, panel, index: cells.indexOf(cell), cabinet, module,
+            key, panel, index: cells.indexOf(cell), mx: cell.mx, my: cell.my, cabinet, module,
             place: placeOf(layer, panel, cell, cells, back, bottom).place,
             ids: `Cabinet ${cabinet} · Module ${module}`,
             style: mark.style, color: mark.color, n: mark.n,
@@ -497,11 +503,27 @@ function rowsOf(r, layer, map, back, bottom) {
     return rows;
 }
 
+// The swap list's order (owner, 2026-11-30): column by column, always
+// from stage right, the front's left (cabinet column 0, so 0,0 is number
+// 1). Down each cabinet column from the top, or up from the bottom when
+// the screen's Rows from is Bottom, then the next column. Inside a cabinet
+// its modules go the same way: module columns from the front's left, each
+// column down, or up from the bottom. Front or Back never changes it: from
+// behind, the stage right column carries the last Col number and is still
+// listed first.
+function columnOrder(bottom) {
+    const down = bottom ? -1 : 1;
+    return (a, b) => ((a.panel.col || 0) - (b.panel.col || 0))
+        || down * ((a.panel.row || 0) - (b.panel.row || 0))
+        || (a.mx - b.mx)
+        || down * (a.my - b.my);
+}
+
 // Every mark, screen by screen: [{layer, rows, rowsFrom}] (rowsOf), each
-// screen's rows counted as its Rows from says. Rows run in reading order
-// from the front, cabinet by cabinet, so a row never moves when the side
-// or the Rows from changes. A module ticked Swapped is not here: it is on
-// the Swapped list (idmSwappedGroups).
+// screen's rows counted as its Rows from says. The screens keep the show's
+// order; each screen's rows run column by column from stage right
+// (columnOrder), so a row never moves when the side changes. A module
+// ticked Swapped is not here: it is on the Swapped list (idmSwappedGroups).
 export function idmMarkGroups(r, project, { back = false } = {}) {
     const groups = [];
     if (!r || !project) return groups;
@@ -509,7 +531,7 @@ export function idmMarkGroups(r, project, { back = false } = {}) {
         if (!isScreen(layer) || idmMarkCount(layer) === 0) continue;
         const rowsFrom = idmRowsFrom(project, layer);
         const rows = rowsOf(r, layer, layer.idm.marks, back, rowsFrom === 'bottom');
-        rows.sort((a, b) => (a.panel.row - b.panel.row) || (a.panel.col - b.panel.col) || (a.index - b.index));
+        rows.sort(columnOrder(rowsFrom === 'bottom'));
         if (rows.length) groups.push({ layer, rows, rowsFrom });
     }
     return groups;
@@ -567,6 +589,30 @@ export function idmLockedBy(project, layer) {
     const locked = members.filter(l => l.locked);
     if (!locked.length || locked.length === members.length) return [];
     return locked;
+}
+
+// Clear list (owner, 2026-11-30): the swap list emptied when the job is
+// done, every screen's open marks and Swapped list, on the computer and the
+// phone. {free, held, swapped, open, text, locked}: `free` the screens it
+// clears, `held` the ones a lock keeps as they are, `text` the confirm
+// ("Clear the swap list? 3 swapped, 1 still to swap."), with what a lock
+// keeps, and `locked` the locked error for when nothing is free.
+export function idmClearListPlan(project) {
+    const screens = layersOf(project).filter(l => isScreen(l) && idmMarkCount(l) + idmSwappedCount(l) > 0);
+    const free = screens.filter(l => !idmLockedBy(project, l).length);
+    const held = screens.filter(l => !free.includes(l));
+    const swapped = free.reduce((n, l) => n + idmSwappedCount(l), 0);
+    const open = free.reduce((n, l) => n + idmMarkCount(l), 0);
+    const parts = [swapped ? `${swapped} swapped` : '', open ? `${open} still to swap` : ''].filter(Boolean);
+    let text = `Clear the swap list? ${parts.join(', ')}.`;
+    if (held.length) {
+        const names = [...new Set(held.map(l => l.name || 'Screen'))];
+        const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        text += held.length === 1 ? ` ${list} is locked, so its rows stay.` : ` ${list} are locked, so their rows stay.`;
+    }
+    const by = [];
+    held.forEach(l => idmLockedBy(project, l).forEach(x => { if (!by.includes(x)) by.push(x); }));
+    return { free, held, swapped, open, text, locked: by.length ? idmLockedMessage(by) : '' };
 }
 
 // The designer's locked error, word for word (_showLockedError).

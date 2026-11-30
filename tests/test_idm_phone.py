@@ -954,11 +954,16 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         for k in ('0,0,0,0', '1,0,1,1', '2,1,0,0'):
             ph.tap(f'#ph-list .ph-row[data-ph-key="{k}"] input')
             settled(page, lambda: served_idm(page, 'IdmA'), lambda v, k=k: v and k not in v['marks'])
-        assert settled(ph, lambda: ph.inner_text('#ph-list'), lambda v: 'Nothing left to swap' in v)
+        # every row ticked: "All swapped" with Clear list beside it (owner, 2026-11-30)
+        assert settled(ph, lambda: ph.is_visible('#ph-all-swapped'), lambda v: v) is True, \
+            'with nothing left to swap the list says All swapped beside Clear list'
+        assert ph.is_visible('#ph-clear-list') and ph.inner_text('#ph-all-swapped') == 'All swapped'
         assert ph.inner_text('#ph-count') == '' and keys(swapped_phone(ph)) == ['2,1,0,0', '1,0,1,1', '0,0,0,0']
         assert settled(ph2, lambda: ph2.inner_text('#ph-swap-open'), lambda v: v == 'Swap list') == 'Swap list'
         assert settled(page, lambda: page.inner_text('#idm-count'), lambda v: v == '') == ''
-        assert settled(page, lambda: page.inner_text('#idm-list'), lambda v: 'Nothing left to swap' in v)
+        assert settled(page, lambda: page.is_visible('#idm-all-swapped'), lambda v: v) is True, \
+            'with nothing left to swap the list says All swapped beside Clear list'
+        assert page.is_visible('#idm-clear-list') and page.inner_text('#idm-all-swapped') == 'All swapped'
         page.click('#idm-clear-all')
         assert 'Clear all 3 swapped modules on 1 screen?' in page.inner_text('#idm-clear-all-confirm')
         page.click('#idm-clear-all-confirm .btn-primary')

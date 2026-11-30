@@ -222,18 +222,21 @@ Object.assign(CanvasRenderer.prototype, {
     // in the view (the view keeps a faint line round each screen, never on
     // the wall, so the walls can be found on screen). A tick takes a module
     // off the open marks, so it goes dark; an untick lights it again.
-    // {on, color, rgb}; off and white when the show has none.
+    // Whole wall (idmSwap.whole, owner 2026-11-30): every module of every
+    // screen lit solid in the one colour, still nothing else, so a new
+    // module can be held up against its neighbours in each colour.
+    // {on, color, rgb, whole}; off and white when the show has none.
     idmSwapSpec() {
         const app = window.app;
         const raw = (app && app.project && app.project.idmSwap && typeof app.project.idmSwap === 'object')
             ? app.project.idmSwap : {};
         const color = this._idmHexOrNull(raw.color) || IDM_SWAP_DEFAULT_COLOR;
-        return { on: raw.on === true, color, rgb: this._idmRgb(color) };
+        return { on: raw.on === true, color, rgb: this._idmRgb(color), whole: raw.whole === true };
     },
 
     // One screen in Swap mode (renderIdmLayer): every cabinet black, the
-    // open marks lit. The count lit is kept for the render's log line
-    // (canvas.js _idmSwapStat, render-log.js).
+    // open marks lit (Whole wall: every module lit). The count lit is kept
+    // for the render's log line (canvas.js _idmSwapStat, render-log.js).
     _idmRenderSwapLayer(layer, marks, swap, onScreen, unit) {
         const ctx = this.ctx;
         let lit = 0;
@@ -246,7 +249,7 @@ Object.assign(CanvasRenderer.prototype, {
             ctx.fillRect(panel.x, panel.y, panel.width, panel.height);
             ctx.fillStyle = swap.color;
             for (const c of cells) {
-                if (!marks[this.idmCellKey(panel, c)]) continue;
+                if (!swap.whole && !marks[this.idmCellKey(panel, c)]) continue;
                 ctx.fillRect(c.x, c.y, c.w, c.h);
                 lit += 1;
             }
@@ -262,7 +265,8 @@ Object.assign(CanvasRenderer.prototype, {
                 Math.max(0, box.x1 - box.x0 - unit), Math.max(0, box.y1 - box.y0 - unit));
         }
         ctx.restore();
-        const stat = this._idmSwapStat || (this._idmSwapStat = { color: swap.color, lit: 0, screens: 0 });
+        const stat = this._idmSwapStat
+            || (this._idmSwapStat = { color: swap.color, whole: swap.whole, lit: 0, screens: 0 });
         stat.lit += lit;
         stat.screens += 1;
         if (typeof this._rlCount === 'function') this._rlCount('lit', lit);

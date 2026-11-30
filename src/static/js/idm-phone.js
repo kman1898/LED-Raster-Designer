@@ -38,8 +38,9 @@
 // change here ends the redo steps, as it does on the computer.
 //
 // Swap mode (owner, 2026-11-24) is switched at the top of the swap list,
-// with its colour on the chip beside it: the wall goes black but for the
-// modules still to swap (PUT /api/project/idm-swap, `idm_swap_updated`,
+// with its colours and Whole wall under it (owner, 2026-11-30): the wall
+// goes black but for the modules still to swap, or with Whole wall every
+// module is lit (PUT /api/project/idm-swap, `idm_swap_updated`,
 // one undo step on the computer and on this phone's Undo). It stays on
 // until it is switched off, wherever the phone goes: a tag on the main
 // screen says so (a tap opens the swap list), and the arrows, Mark, Next
@@ -51,7 +52,9 @@
 //
 // The main screen is the controls alone: the step switch, the arrows, Mark,
 // Undo and Redo. The swap list opens as a sheet over it (owner,
-// 2026-11-17), and so does the menu (owner, 2026-11-24), which holds what
+// 2026-11-17), with Undo and Redo of its own under the list and Clear
+// list to empty it when the job is done (owner, 2026-11-30), and so does
+// the menu (owner, 2026-11-24), which holds what
 // jumps the highlight, takes it off or repaints the wall, so a thumb on
 // the arrows never hits it: Next screen, Change canvas, Clear highlight,
 // the field colors and, while one is paired, the controller's button list. The phone's own back gesture
@@ -62,6 +65,7 @@ import {
     idmCanvasList, idmActiveCanvas, idmCanvasIdOf, idmDescribe, idmMarkGroups, idmLockedBy, idmLockedMessage,
     idmBlockOf, idmApplyMark, idmApplySwapped, idmApplyUnswapped, idmSwappedGroups, idmCanonical,
     idmFieldSanitize, idmColor, DEFAULT_COLOR, idmRowsFrom, idmRowsFromPicks, ROWS_FROM, idmSwapOf,
+    idmClearListPlan,
 } from './idm-core.js';
 import {
     FIELD_CYCLE, PAD_BUTTONS, idmPadFrame, idmPadDispatch, idmPadName, idmPadFillHelp, idmHoldStart,
@@ -157,7 +161,7 @@ const S = {
     pads: new Map(), padNames: new Map(), frame: 0,
     toastTimer: null,
     hold: null,                   // a held arrow: {stop, live}
-    swapColors: false,            // Swap mode's colors open under its switch
+    confirm: null,                // the open confirm's answer: (yes) => {}
     sendTimer: null, lastSend: 0,
 };
 
@@ -560,6 +564,97 @@ function setSwapped(layerId, key, on = true) {
     commit(layer, before, after, on ? 'Module Swapped' : 'Module Not Swapped');
 }
 
+// Clear list (owner, 2026-11-30): the swap list emptied when the job is
+// done, every free screen's open marks and Swapped list, after a confirm
+// that says how many of each and what a lock keeps. One undo step here
+// ({kind: 'many', items}) and one on the computer.
+function clearList() {
+    if (blocked()) { render(); return; }
+    const plan = idmClearListPlan(app.project);
+    if (!plan.free.length) {
+        if (plan.locked) toast(plan.locked);
+        render();
+        return;
+    }
+    askConfirm(plan.text, 'Clear').then(yes => {
+        if (!yes || blocked()) return;
+        // the screens as they are now, a lock taken since kept out
+        const now = idmClearListPlan(app.project);
+        const items = now.free.map(layer => {
+            const before = idmBlockOf(r, layer);
+            const after = { ...idmBlockOf(r, layer), marks: {} };
+            delete after.swapped;
+            layer.idm = after;
+            return { layer, before, after };
+        });
+        if (!items.length) return;
+        render();
+        Promise.all(items.map(it => putLayer(it.layer, it.after))).then(saved => {
+            const done = [];
+            items.forEach((it, i) => {
+                const s = saved[i];
+                if (s) done.push({ layerId: it.layer.id, before: it.before, after: s.idm === undefined ? null : s.idm });
+            });
+            plog('idm_phone_clear_list', { swapped: now.swapped, open: now.open, screens: done.length,
+                held: now.held.map(l => l.id) }, { level: done.length ? 'info' : 'warn',
+                msg: `Phone cleared the swap list: ${now.swapped} swapped, ${now.open} still to swap`
+                    + (done.length < items.length ? `, ${items.length - done.length} screen(s) not saved` : '') });
+            if (!done.length) return;
+            S.undo.push({ kind: 'many', items: done, action: 'Clear Swap List' });
+            if (S.undo.length > UNDO_MAX) S.undo.shift();
+            S.redo = [];
+            render();
+        });
+    });
+}
+
+// A small confirm in the middle of the screen: `text`, then `ok` or
+// Cancel (a tap off the box is Cancel). Resolves true on `ok`.
+function askConfirm(text, ok) {
+    if (S.confirm) S.confirm(false);
+    return new Promise(resolve => {
+        $('ph-confirm-text').textContent = text;
+        $('ph-confirm-ok').textContent = ok;
+        $('ph-confirm').hidden = false;
+        S.confirm = (yes) => {
+            S.confirm = null;
+            $('ph-confirm').hidden = true;
+            resolve(!!yes);
+        };
+    });
+}
+
+// This phone's Undo of a change to several screens (Clear list), while
+// every one of them still is what it left.
+function undoMany(entry) {
+    const live = entry.items.map(it => layerById(it.layerId));
+    const same = (l, idm) => !!l && idmCanonical(l.idm === undefined ? null : l.idm) === idmCanonical(idm);
+    if (live.some((l, i) => !same(l, entry.items[i].after))) {
+        S.undo = [];
+        toast('A screen was changed on another device since, so it was left as it is.');
+        plog('idm_phone_undo_refused', { action: entry.action, why: 'changed on another device' },
+            { level: 'warn', msg: `Phone undo of ${entry.action} refused: a screen changed on another device` });
+        render();
+        return;
+    }
+    if (live.some(l => lockedNote(l))) {
+        S.undo.push(entry);
+        return;
+    }
+    S.redo.push(entry);
+    entry.items.forEach((it, i) => {
+        live[i].idm = it.before;
+        putLayer(live[i], it.before, () => moveStep(S.redo, S.undo, entry)).then(saved => {
+            if (saved) it.before = saved.idm === undefined ? null : saved.idm;
+            render();
+        });
+    });
+    plog('idm_phone_undo', { action: entry.action, layers: entry.items.map(it => it.layerId) },
+        { msg: `Phone undid ${entry.action} on ${entry.items.length} screen${entry.items.length === 1 ? '' : 's'}` });
+    toast(`Undone: ${entry.action}`);
+    render();
+}
+
 function undo() {
     if (S.stroke) return;
     const entry = S.undo.pop();
@@ -569,6 +664,10 @@ function undo() {
     }
     if (entry.kind === 'swap') {
         undoSwap(entry);
+        return;
+    }
+    if (entry.kind === 'many') {
+        undoMany(entry);
         return;
     }
     const layer = layerById(entry.layerId);
@@ -615,6 +714,12 @@ function moveStep(from, to, entry) {
 function redoNext() {
     const entry = S.redo[S.redo.length - 1];
     if (entry && entry.kind === 'swap') return idmCanonical(swapNow()) === idmCanonical(entry.before) ? entry : null;
+    if (entry && entry.kind === 'many') {
+        return entry.items.every(it => {
+            const l = layerById(it.layerId);
+            return !!l && idmCanonical(l.idm === undefined ? null : l.idm) === idmCanonical(it.before);
+        }) ? entry : null;
+    }
     const layer = entry && layerById(entry.layerId);
     if (!layer) return null;
     return idmCanonical(layer.idm === undefined ? null : layer.idm) === idmCanonical(entry.before) ? entry : null;
@@ -637,6 +742,24 @@ function redo() {
             render();
         });
         plog('idm_phone_redo', { action: entry.action }, { msg: `Phone redid ${entry.action}` });
+        toast(`Redone: ${entry.action}`);
+        render();
+        return;
+    }
+    if (entry.kind === 'many') {
+        const live = entry.items.map(it => layerById(it.layerId));
+        if (live.some(l => lockedNote(l))) return;
+        S.redo.pop();
+        S.undo.push(entry);
+        entry.items.forEach((it, i) => {
+            live[i].idm = it.after;
+            putLayer(live[i], it.after, () => moveStep(S.undo, S.redo, entry)).then(saved => {
+                if (saved) it.after = saved.idm === undefined ? null : saved.idm;
+                render();
+            });
+        });
+        plog('idm_phone_redo', { action: entry.action, layers: entry.items.map(it => it.layerId) },
+            { msg: `Phone redid ${entry.action} on ${entry.items.length} screen${entry.items.length === 1 ? '' : 's'}` });
         toast(`Redone: ${entry.action}`);
         render();
         return;
@@ -690,19 +813,22 @@ function putSwap(swap) {
     });
 }
 
-// The switch or a color from the swap list: one change, one undo step here
-// and on the computer.
+// The switch, a color or Whole wall from the swap list: one change, one
+// undo step here and on the computer.
 function setSwap(patch) {
     if (blocked()) { render(); return; }
     const before = swapNow();
     const after = idmSwapOf({
         on: typeof patch.on === 'boolean' ? patch.on : before.on,
         color: idmColor(patch.color) || before.color,
+        whole: typeof patch.whole === 'boolean' ? patch.whole : before.whole === true,
     });
     if (idmCanonical(before) === idmCanonical(after)) { render(); return; }
-    const action = after.color !== before.color ? 'Swap Mode Color' : (after.on ? 'Swap Mode On' : 'Swap Mode Off');
-    plog('idm_phone_swap', { on: after.on, color: after.color },
-        { msg: `Phone turned Swap mode ${after.on ? 'on' : 'off'}, modules to swap lit in ${after.color}` });
+    const action = after.color !== before.color ? 'Swap Mode Color'
+        : !!after.whole !== !!before.whole ? (after.whole ? 'Whole Wall On' : 'Whole Wall Off')
+            : (after.on ? 'Swap Mode On' : 'Swap Mode Off');
+    plog('idm_phone_swap', { on: after.on, color: after.color, whole: after.whole === true },
+        { msg: `Phone turned Swap mode ${after.on ? 'on' : 'off'}, ${after.whole ? 'the whole wall' : 'modules to swap'} lit in ${after.color}` });
     putSwap(after).then(saved => {
         if (!saved) return;
         S.undo.push({ kind: 'swap', before, after: saved, action });
@@ -824,6 +950,8 @@ function render() {
     $('ph-swap-open').hidden = !!msg;
     $('ph-menu-open').hidden = !!msg;
     if (msg) $('ph-swap-tag').hidden = true;
+    // an open confirm goes with them
+    if (msg && S.confirm) S.confirm(false);
     // the swap list and the menu wait behind a message like the controls do
     if (msg && (S.sheet === 'swap' || S.sheet === 'menu')) closeSheet();
     renderSheets();
@@ -834,23 +962,24 @@ function render() {
     renderList();
 }
 
-// Swap mode: the switch and its chip on the swap list, the tag on the main
-// screen, and the arrows and Mark waiting while it is on.
+// Swap mode: the switch, its colors and Whole wall on the swap list, the
+// tag on the main screen, and the arrows and Mark waiting while it is on.
 function renderSwap() {
     const sw = swapNow();
-    document.querySelectorAll('[data-ph-swap]').forEach(b => {
+    document.querySelectorAll('[data-ph-swap="on"], [data-ph-swap="off"]').forEach(b => {
         b.setAttribute('aria-pressed', (b.dataset.phSwap === 'on') === sw.on ? 'true' : 'false');
     });
-    const chip = $('ph-swap-color');
-    const named = document.querySelector(`[data-ph-swap-color="${sw.color}"]`);
-    chip.querySelector('.ph-sw-chip').style.setProperty('--sw', sw.color);
-    chip.setAttribute('aria-label', `Swap mode color: ${named ? named.getAttribute('aria-label') : sw.color}`);
-    chip.setAttribute('aria-expanded', S.swapColors ? 'true' : 'false');
-    $('ph-swap-colors').hidden = !S.swapColors;
+    document.querySelectorAll('[data-ph-whole]').forEach(b => {
+        b.setAttribute('aria-pressed', (b.dataset.phWhole === 'on') === !!sw.whole ? 'true' : 'false');
+    });
     document.querySelectorAll('[data-ph-swap-color]').forEach(b => {
         b.setAttribute('aria-pressed', b.dataset.phSwapColor === sw.color ? 'true' : 'false');
     });
     $('ph-swap-tag').hidden = !sw.on;
+    $('ph-swap-tag-main').textContent = sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+    $('ph-swap-tag-sub').textContent = sw.whole
+        ? 'Every module is lit in one color. Tap to open the swap list.'
+        : 'Only the modules still to swap are lit. Tap to open the swap list.';
     document.querySelectorAll('[data-ph-move], #ph-mark, [data-ph-step]').forEach(b => { b.disabled = sw.on; });
     if (sw.on) holdStop();
 }
@@ -975,8 +1104,10 @@ function renderReadout() {
     document.querySelectorAll('[data-ph-step]').forEach(b => {
         b.setAttribute('aria-pressed', (b.dataset.phStep === 'cabinet') === S.cabinet ? 'true' : 'false');
     });
-    $('ph-undo').disabled = !S.undo.length;
-    $('ph-redo').disabled = !redoNext();
+    // the main screen's pair and the swap list's, the same way
+    const canUndo = S.undo.length > 0, canRedo = !!redoNext();
+    ['ph-undo', 'ph-swap-undo'].forEach(id => { $(id).disabled = !canUndo; });
+    ['ph-redo', 'ph-swap-redo'].forEach(id => { $(id).disabled = !canRedo; });
     $('ph-clear').disabled = !hl();
 }
 
@@ -1007,13 +1138,20 @@ function renderList() {
     $('ph-count').textContent = total ? `(${total})` : '';
     $('ph-swap-open').textContent = total ? `Swap list (${total})` : 'Swap list';
     host.innerHTML = '';
-    if (!groups.length) {
+    // with every row ticked, "All swapped" and Clear list say it all
+    if (!groups.length && !swapped) {
         const empty = document.createElement('div');
         empty.className = 'ph-empty';
-        empty.textContent = swapped ? 'Nothing left to swap.' : 'No marks yet. Mark a bad module and it is listed here.';
+        empty.textContent = 'No marks yet. Mark a bad module and it is listed here.';
         host.appendChild(empty);
     }
     groups.forEach(g => listGroup(host, g, h, false));
+    // Clear list: there while the list has a row; with nothing left to
+    // swap it is the next step, beside "All swapped"
+    const allDone = !!swapped && !total;
+    $('ph-clear-bar').hidden = !(total + swapped);
+    $('ph-clear-bar').classList.toggle('done', allDone);
+    $('ph-all-swapped').hidden = !allDone;
     $('ph-swapped').hidden = !swapped;
     $('ph-swapped-count').textContent = swapped ? `(${swapped})` : '';
     const list = $('ph-swapped-list');
@@ -1196,8 +1334,13 @@ function wire() {
     window.addEventListener('blur', holdStop);
     window.addEventListener('pagehide', holdStop);
     $('ph-mark').addEventListener('click', () => { startMark(); endMark(); });
-    $('ph-undo').addEventListener('click', () => jobs.undo());
-    $('ph-redo').addEventListener('click', () => jobs.redo());
+    ['ph-undo', 'ph-swap-undo'].forEach(id => $(id).addEventListener('click', () => jobs.undo()));
+    ['ph-redo', 'ph-swap-redo'].forEach(id => $(id).addEventListener('click', () => jobs.redo()));
+    $('ph-clear-list').addEventListener('click', clearList);
+    // the confirm: its buttons, or a tap off its box, answer it
+    $('ph-confirm-ok').addEventListener('click', () => { if (S.confirm) S.confirm(true); });
+    $('ph-confirm-cancel').addEventListener('click', () => { if (S.confirm) S.confirm(false); });
+    $('ph-confirm').addEventListener('click', (e) => { if (e.target === e.currentTarget && S.confirm) S.confirm(false); });
     $('ph-next-screen').addEventListener('click', () => jobs.nextScreen());
     $('ph-canvas-next').addEventListener('click', () => jobs.nextCanvas());
     $('ph-clear').addEventListener('click', () => jobs.clearHighlight());
@@ -1227,20 +1370,16 @@ function wire() {
         S.sheet = SHEETS[want] ? want : null;
         render();
     });
-    // Swap mode: its switch, its chip (the colors open under it), a color,
-    // and the main screen's tag, which opens the swap list.
+    // Swap mode: its switch, a color, Whole wall, and the main screen's
+    // tag, which opens the swap list.
     document.querySelectorAll('[data-ph-swap]').forEach(b => {
         b.addEventListener('click', () => setSwap({ on: b.dataset.phSwap === 'on' }));
     });
-    $('ph-swap-color').addEventListener('click', () => {
-        S.swapColors = !S.swapColors;
-        render();
-    });
     document.querySelectorAll('[data-ph-swap-color]').forEach(b => {
-        b.addEventListener('click', () => {
-            S.swapColors = false;
-            setSwap({ color: b.dataset.phSwapColor });
-        });
+        b.addEventListener('click', () => setSwap({ color: b.dataset.phSwapColor }));
+    });
+    document.querySelectorAll('[data-ph-whole]').forEach(b => {
+        b.addEventListener('click', () => setSwap({ whole: b.dataset.phWhole === 'on' }));
     });
     $('ph-swap-tag').addEventListener('click', () => openSheet('swap'));
     document.querySelectorAll('[data-ph-side]').forEach(b => {

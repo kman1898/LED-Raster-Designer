@@ -137,6 +137,26 @@
         .ph-down { grid-column: 2; grid-row: 3; }
         .ph-actions { flex: 0 0 auto; display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
         .ph-actions .ph-btn { min-height: 52px; font-size: 17px; line-height: 1.15; }
+        /* Clear list under the open rows; the next step once all is swapped */
+        .ph-clear-bar { display: flex; align-items: center; gap: 10px; margin: 14px 0 0; }
+        .ph-clear-bar[hidden], .ph-all-swapped[hidden] { display: none; }
+        .ph-all-swapped { flex: 1 1 auto; min-width: 0; font-size: 18px; font-weight: 700; }
+        .ph-clear-list { flex: 0 0 auto; margin-left: auto; min-height: 52px; padding: 0 18px; font-size: 17px; }
+        .ph-clear-bar.done .ph-clear-list { background: var(--accent) !important; color: var(--on-accent) !important;
+            border-color: var(--accent) !important; font-weight: 700; }
+        /* a small confirm in the middle of the screen, over the sheets */
+        .ph-confirm { position: fixed; inset: 0; z-index: 15; display: flex; align-items: center; justify-content: center;
+            padding: 16px; background: rgba(0, 0, 0, 0.6); }
+        .ph-confirm[hidden] { display: none; }
+        .ph-confirm-box { width: 100%; max-width: 360px; box-sizing: border-box; padding: 18px; border-radius: 16px;
+            background: var(--sheet); border: 1px solid var(--line); }
+        .ph-confirm-box p { margin: 0 0 16px; font-size: 18px; line-height: 1.35; }
+        .ph-confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .ph-confirm-actions .ph-btn { min-height: 52px; font-size: 17px; }
+        .ph-confirm-ok { background: var(--accent) !important; color: var(--on-accent) !important;
+            border-color: var(--accent) !important; font-weight: 700; }
+        /* the swap list's own pair, under the list */
+        .ph-sheet-actions { padding: 8px 0 max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
         /* A held arrow repeats: no long-press menu, no text picked up, no
            scroll taking the touch from a finger resting on it. */
         .ph-pad .ph-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
@@ -196,15 +216,15 @@
             font-size: 16px; color: var(--dim); cursor: pointer; }
         .ph-swap input { width: 32px; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
         .ph-row.here .ph-row-go { font-weight: 700; }
-        /* Swap mode: its switch and its color at the top of the swap list,
-           and the tag on the main screen while it is on. */
+        /* Swap mode: its switch, its colors and Whole wall at the top of
+           the swap list, and the tag on the main screen while it is on. The
+           colors are one short row, so the list keeps the room. */
         .ph-swapmode { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
-        .ph-swapmode-label { flex: 0 0 auto; font-size: 17px; font-weight: 700; }
+        .ph-swapmode-label { flex: 0 0 6.2em; font-size: 17px; font-weight: 700; }
         .ph-swapmode .ph-seg { flex: 1 1 auto; }
-        .ph-swap-chip { flex: 0 0 56px; width: 56px; padding: 6px; display: flex; align-items: center; justify-content: center; }
-        .ph-swap-chip .ph-sw-chip { height: 32px; }
-        .ph-swap-chip[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
         .ph-swap-colors { flex: 0 0 auto; }
+        .ph-swap-colors .ph-swatch { min-height: 48px; flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
+        .ph-swap-colors .ph-sw-chip { width: 20px; height: 20px; border-radius: 5px; }
         .ph-swap-tag { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
             min-height: 56px; padding: 8px 14px; text-align: left; background: var(--accent) !important; color: var(--on-accent) !important;
             border-color: var(--accent) !important; }
@@ -240,8 +260,8 @@
         <!-- Swap mode's tag: there while it is on, so nobody forgets it; a
              tap opens the swap list, where its switch is. -->
         <button type="button" id="ph-swap-tag" class="ph-btn ph-swap-tag" hidden>
-            <span class="ph-swap-tag-main">Swap mode is on</span>
-            <span class="ph-swap-tag-sub">Only the modules still to swap are lit. Tap to open the swap list.</span>
+            <span id="ph-swap-tag-main" class="ph-swap-tag-main">Swap mode is on</span>
+            <span id="ph-swap-tag-sub" class="ph-swap-tag-sub">Only the modules still to swap are lit. Tap to open the swap list.</span>
         </button>
         <section id="ph-controls" class="ph-controls" hidden>
             <div class="ph-readout" id="ph-readout">
@@ -314,21 +334,28 @@
                 <h2 id="ph-swap-title">Swap list <span id="ph-count" class="ph-count"></span></h2>
             </div>
             <!-- Swap mode (owner, 2026-11-24): the wall black but for the
-                 modules still to swap, lit in one color; the computer has the
-                 same switch. The chip opens the colors. -->
+                 modules still to swap, lit in one color, picked on the row
+                 under it (owner, 2026-11-30); Whole wall lights every
+                 module in it instead. The computer has the same switches. -->
             <div class="ph-swapmode">
                 <span class="ph-swapmode-label" id="ph-swapmode-label">Swap mode</span>
                 <div class="ph-seg" role="group" aria-labelledby="ph-swapmode-label">
                     <button type="button" data-ph-swap="off" aria-pressed="true">Off</button>
                     <button type="button" data-ph-swap="on" aria-pressed="false">On</button>
                 </div>
-                <button type="button" id="ph-swap-color" class="ph-btn ph-swap-chip" aria-expanded="false" aria-controls="ph-swap-colors" aria-label="Swap mode color: White"><span class="ph-sw-chip" style="--sw: #ffffff"></span></button>
             </div>
-            <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode color" hidden>
+            <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode color">
                 <button type="button" class="ph-swatch" data-ph-swap-color="#ffffff" style="--sw: #ffffff" aria-label="White" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">White</span></button>
                 <button type="button" class="ph-swatch" data-ph-swap-color="#ff0000" style="--sw: #ff0000" aria-label="Red" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Red</span></button>
                 <button type="button" class="ph-swatch" data-ph-swap-color="#00ff00" style="--sw: #00ff00" aria-label="Green" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Green</span></button>
                 <button type="button" class="ph-swatch" data-ph-swap-color="#0000ff" style="--sw: #0000ff" aria-label="Blue" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Blue</span></button>
+            </div>
+            <div class="ph-swapmode">
+                <span class="ph-swapmode-label" id="ph-whole-label">Whole wall</span>
+                <div class="ph-seg" role="group" aria-labelledby="ph-whole-label">
+                    <button type="button" data-ph-whole="off" aria-pressed="true">Off</button>
+                    <button type="button" data-ph-whole="on" aria-pressed="false">On</button>
+                </div>
             </div>
             <div class="ph-seg ph-side" role="group" aria-label="Count from the">
                 <button type="button" data-ph-side="front" aria-pressed="true">Front</button>
@@ -337,11 +364,23 @@
             <p id="ph-side-label" class="ph-side-label">Counted from the top left as you face the front of the wall.</p>
             <div class="ph-scroll">
                 <div id="ph-list"></div>
+                <!-- Clear list (owner, 2026-11-30): the swap list emptied
+                     when the job is done, after a confirm; one undo step. -->
+                <div id="ph-clear-bar" class="ph-clear-bar" hidden>
+                    <span id="ph-all-swapped" class="ph-all-swapped" hidden>All swapped</span>
+                    <button type="button" id="ph-clear-list" class="ph-btn ph-clear-list">Clear list</button>
+                </div>
                 <!-- the rows ticked Swapped, newest first (owner, 2026-11-24) -->
                 <div id="ph-swapped" class="ph-swapped" hidden>
                     <h3 class="ph-swapped-head">Swapped <span id="ph-swapped-count" class="ph-count"></span></h3>
                     <div id="ph-swapped-list"></div>
                 </div>
+            </div>
+            <!-- Undo and Redo on the list too (owner, 2026-11-30): the main
+                 screen's pair, so a tick is taken back without leaving it. -->
+            <div class="ph-actions ph-sheet-actions">
+                <button type="button" id="ph-swap-undo" class="ph-btn">Undo</button>
+                <button type="button" id="ph-swap-redo" class="ph-btn">Redo</button>
             </div>
         </div>
     </section>
@@ -354,6 +393,16 @@
             <div class="ph-scroll ph-help" id="ph-pad-help"><dl id="ph-pad-map"></dl></div>
         </div>
     </section>
+    <!-- A small confirm in the middle of the screen (Clear list asks first). -->
+    <div id="ph-confirm" class="ph-confirm" hidden>
+        <div class="ph-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="ph-confirm-text">
+            <p id="ph-confirm-text"></p>
+            <div class="ph-confirm-actions">
+                <button type="button" id="ph-confirm-cancel" class="ph-btn">Cancel</button>
+                <button type="button" id="ph-confirm-ok" class="ph-btn ph-confirm-ok">Clear</button>
+            </div>
+        </div>
+    </div>
     <div id="ph-toast" class="ph-toast" role="status" aria-live="polite"></div>
     <script src="/static/js/socket.io.min.js"></script>
     <script src="/static/js/canvas.js"></script>
