@@ -425,6 +425,73 @@ def _emit_layer_echo(layer):
     socketio.emit('layer_updated', layer)
 
 
+def _locked_by(project, layer):
+    """The screens that hold `layer` from a change: itself when locked, the
+    locked members of a half-locked group it is in, or [] when it is free
+    (idm-core.js idmLockedBy, the designer's own rule)."""
+    if layer.get('locked'):
+        return [layer]
+    gid = layer.get('group_id')
+    if not gid:
+        return []
+    group = next((g for g in (project.get('groups') or [])
+                  if isinstance(g, dict) and g.get('id') == gid), None)
+    if not group:
+        return []
+    members = [l for l in project.get('layers') or []
+               if isinstance(l, dict) and l.get('group_id') == gid
+               and (l.get('type') or 'screen') == 'screen']
+    locked = [l for l in members if l.get('locked')]
+    if not locked or len(locked) == len(members):
+        return []
+    return locked
+
+
+def _locked_message(layers):
+    """The designer's locked error, word for word (idm-core.js
+    idmLockedMessage)."""
+    names = []
+    for l in layers:
+        n = l.get('name') or 'Screen'
+        if n not in names:
+            names.append(n)
+    if len(names) == 1:
+        return f'{names[0]} is locked. Unlock it to change it.'
+    return f"{', '.join(names[:-1])} and {names[-1]} are locked. Unlock them to change them."
+
+
+# A save of a screen's marks alone, the IDM phone's (idm-phone.js
+# putLayer), refused before anything is written (2026-11-29):
+# - made for a show that is no longer open (?show=, routes_project
+#   show_token): a save the phone queued, or sent, before the computer
+#   opened another show would land on that show's screen of the same
+#   number. 409 `showChanged`; the phone drops what it still had queued
+#   and follows the show the computer has open.
+# - on a locked screen, or one a half-locked group holds: a locked screen
+#   never changes. The phone checks before it saves, but a lock put on
+#   while its save waited its turn or was on its way was let through.
+#   409 `locked`, with the designer's message.
+# The phone shows the refusal's words and puts the screen back as the
+# show holds it. The computer's own saves carry the whole screen and no
+# show, and are unchanged.
+def _phone_save_refusal(layer_id, data, project, layer):
+    show = request.args.get('show')
+    if show is not None:
+        import routes_project
+        now = routes_project.show_token()
+        if show != now:
+            log_event('update_layer_other_show_refused', {'id': layer_id})
+            return jsonify({'error': 'The computer opened another show, so this change was not saved.',
+                            'showChanged': True}), 409
+    if layer is not None and set(data) == {'idm'}:
+        by = _locked_by(project, layer)
+        if by:
+            log_event('update_layer_locked_refused', {'id': layer_id, 'name': layer.get('name', '?'),
+                                                      'lockedBy': [l.get('id') for l in by]})
+            return jsonify({'error': _locked_message(by), 'locked': True}), 409
+    return None
+
+
 @layers_bp.route('/api/layer/<int:layer_id>', methods=['PUT'])
 def update_layer(layer_id):
     data = dict(request.json or {})
@@ -440,8 +507,16 @@ def update_layer(layer_id):
     # the layer's own keys round-trip byte for byte (test_all_fields_sweep).
     edited = str(request.args.get('edited', '')).lower() in ('1', 'true', 'yes')
     data.pop('edited', None)
-    layer = next((l for l in app.current_project['layers'] if l['id'] == layer_id), None)
-    
+    # The project taken once, before the show is checked: the show's number
+    # moves before a new project is put in place (routes_project
+    # _note_show_replaced), so a save that passes the check writes into the
+    # project it was made for.
+    project = app.current_project
+    layer = next((l for l in project['layers'] if l['id'] == layer_id), None)
+    refused = _phone_save_refusal(layer_id, data, project, layer)
+    if refused:
+        return refused
+
     if not layer:
         return jsonify({'error': 'Layer not found'}), 404
 

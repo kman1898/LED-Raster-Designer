@@ -12,7 +12,10 @@ What this file pins:
   renderer's geometry and none of the designer; the address route names
   this computer's LAN addresses with the port it was reached on, the one
   a launcher bound to alone, or none (and why) for a server set to this
-  computer only; the show route says whether a show is open.
+  computer only; the show route says whether a show is open; a phone's
+  save made for a show that is no longer open, or of the marks of a
+  locked screen (or one a half-locked group holds), is refused with words
+  that say why, and nothing of it is written.
 * The QR code: what qr-code.js draws reads back (an independent reader,
   tests/qr_reader.py) as the address, at every length an address takes,
   and the tab's Use a phone dialog, centred in the app's dialog style,
@@ -36,7 +39,10 @@ What this file pins:
   there is no show or no screen. Fast taps keep their order: a screen's
   saves go one after another, the phone's screen following each tap at
   once, and neither a late answer nor a late echo of an older save of its
-  own puts that older copy back.
+  own puts that older copy back. A save queued or on its way when the
+  computer opens another show never lands on it; a save the computer
+  refuses says why on the phone, and the screen (and its Undo step) goes
+  back as the show holds it.
 * The swap list (owner, 2026-11-24, after 2026-11-17's "count down as
   they are checked off"): a Swapped tick, on the tab or on a phone, takes
   that module's mark off the wall live everywhere (the server, the tab, a
@@ -249,6 +255,121 @@ def test_the_show_route_says_whether_a_show_is_open(client, monkeypatch):
     app_module.current_project['is_pristine'] = True
     assert client.get('/api/idm-phone/show').get_json()['open'] is True
     app_module.current_project['is_pristine'] = False
+
+
+def _phone_put(client, layer_id, idm, show):
+    return client.put(f"/api/layer/{layer_id}?edited=1&seq=1&client=phone-t&show={show}", json={'idm': idm})
+
+
+def _served_marks(client, layer_id):
+    project = client.get('/api/project').get_json()
+    layer = next(x for x in project['layers'] if x['id'] == layer_id)
+    return (layer.get('idm') or {}).get('marks')
+
+
+def test_a_phone_save_made_for_another_show_is_refused(client):
+    """2026-11-29: the phone queues its saves of a screen, and one still
+    waiting, or on its way, when the computer opened another show landed
+    on that show's screen of the same number. Each phone save names the
+    show it was made for; one made for a show that is no longer open is
+    refused and writes nothing. An undo, a redo, a group change and an
+    edit stay on the same show; a show opened, File > New, a guide's show
+    and a project put in place from outside are other shows."""
+    lay = _layer(client)
+    mark = {'modulesX': 1, 'modulesY': 1, 'marks': {'0,0,0,0': {'style': 'color', 'color': '#ff1a1a'}}}
+    show = client.get('/api/project').headers['X-Project-Show']
+    assert show
+    assert _phone_put(client, lay['id'], mark, show).status_code == 200
+    # the same show through an undo, a redo, a group change and an edit
+    for reason in ('undo', 'redo', 'group'):
+        client.put(f'/api/project?reason={reason}', json=client.get('/api/project').get_json())
+        assert client.get('/api/project').headers['X-Project-Show'] == show, reason
+    client.post('/api/canvas', json={'name': 'Canvas 2'})
+    assert client.get('/api/project').headers['X-Project-Show'] == show
+    # another show opened, with a screen of the same number
+    other = client.get('/api/project').get_json()
+    for layer in other['layers']:
+        layer['name'] = 'Other'
+        layer['idm'] = {'modulesX': 1, 'modulesY': 1, 'marks': {}}
+    client.put('/api/project?reason=open', json=other)
+    now = client.get('/api/project').headers['X-Project-Show']
+    assert now and now != show
+    r = _phone_put(client, lay['id'], dict(mark, marks={'1,0,0,0': {'style': 'x', 'color': '#ff1a1a'}}), show)
+    assert r.status_code == 409
+    assert r.get_json() == {'error': 'The computer opened another show, so this change was not saved.',
+                            'showChanged': True}
+    assert not _served_marks(client, lay['id'])
+    # a save made for the show that is open goes through
+    assert _phone_put(client, lay['id'], mark, now).status_code == 200
+    assert _served_marks(client, lay['id']) == mark['marks']
+    # File > New, a guide's show and its end, a project from outside: each another show
+    seen = {now}
+    for go in (lambda: client.post('/api/project/new?reason=new'),
+               lambda: client.put('/api/project?reason=guide', json=client.get('/api/project').get_json()),
+               lambda: client.put('/api/project?reason=guide_end', json=client.get('/api/project').get_json()),
+               lambda: client.put('/api/project', json=client.get('/api/project').get_json())):
+        go()
+        token = client.get('/api/project').headers['X-Project-Show']
+        assert token not in seen
+        seen.add(token)
+    # a page that connects hears which show it is, right after the show
+    sock = app_module.socketio.test_client(app_module.app)
+    try:
+        got = [m for m in sock.get_received() if m['name'] in ('project_data', 'project_show')]
+        assert [m['name'] for m in got] == ['project_data', 'project_show'], got
+        assert got[1]['args'][0] == {'show': client.get('/api/project').headers['X-Project-Show']}
+    finally:
+        sock.disconnect()
+    # the computer's own saves name no show and are never refused for one
+    lay = _layer(client)
+    assert client.put(f"/api/layer/{lay['id']}", json={'idm': mark}).status_code == 200
+
+
+def test_a_phone_save_on_a_locked_screen_is_refused_with_why(client):
+    """A locked screen never changes. The phone checks before it saves, but
+    a lock put on while its save waited its turn was let through: a save
+    of the marks alone on a locked screen, or one a half-locked group
+    holds, is refused with the designer's own words, and nothing of it is
+    written. The computer's whole-screen saves (its lock switch among
+    them) are unchanged."""
+    lay = _layer(client, name='Wall A')
+    mark = {'modulesX': 1, 'modulesY': 1, 'marks': {'0,0,0,0': {'style': 'color', 'color': '#ff1a1a'}}}
+    show = client.get('/api/project').headers['X-Project-Show']
+    assert client.put(f"/api/layer/{lay['id']}", json={'locked': True}).status_code == 200
+    r = _phone_put(client, lay['id'], mark, show)
+    assert r.status_code == 409
+    assert r.get_json() == {'error': 'Wall A is locked. Unlock it to change it.', 'locked': True}
+    assert not _served_marks(client, lay['id'])
+    # with no show named too (a phone that has not heard which show is open)
+    r = client.put(f"/api/layer/{lay['id']}", json={'idm': mark})
+    assert r.status_code == 409 and r.get_json()['locked'] is True
+    # unlocked from the computer, the phone's save goes through
+    assert client.put(f"/api/layer/{lay['id']}", json={'locked': False}).status_code == 200
+    assert _phone_put(client, lay['id'], mark, show).status_code == 200
+    assert _served_marks(client, lay['id']) == mark['marks']
+    # a group half locked holds its free members, named in the words
+    b = _layer(client, name='Wall B')
+    c = _layer(client, name='Wall C')
+    gid = 'g-test'
+    app_module.current_project.setdefault('groups', []).append(
+        {'id': gid, 'name': 'Pair', 'layer_ids': [lay['id'], b['id'], c['id']]})
+    for layer in app_module.current_project['layers']:
+        if layer['id'] in (lay['id'], b['id'], c['id']):
+            layer['group_id'] = gid
+        if layer['id'] in (b['id'], c['id']):
+            layer['locked'] = True
+    r = _phone_put(client, lay['id'], dict(mark, marks={}), show)
+    assert r.status_code == 409
+    assert r.get_json()['error'] == 'Wall B and Wall C are locked. Unlock them to change them.'
+    assert _served_marks(client, lay['id']) == mark['marks']
+    # the whole group locked: each member is locked itself
+    for layer in app_module.current_project['layers']:
+        if layer['id'] == lay['id']:
+            layer['locked'] = True
+    r = _phone_put(client, b['id'], mark, show)
+    assert r.get_json()['error'] == 'Wall B is locked. Unlock it to change it.'
+    # a screen that is gone: the route's own answer, as before
+    assert _phone_put(client, 9999, mark, show).status_code == 404
 
 
 def test_nothing_of_the_swap_list_prints_or_exports():
@@ -1348,6 +1469,168 @@ def test_the_phones_saves_of_a_screen_reach_the_computer_in_the_order_made(page,
         assert ph.is_enabled('#ph-undo') and ph.is_disabled('#ph-redo')
         assert not ph._errors, ph._errors
     finally:
+        ctx.close()
+
+
+class PutHolder:
+    """The phone's screen saves held on their way while `on`, each let go
+    by the test; `seen` is every one the phone sent."""
+
+    def __init__(self, ph):
+        self.on, self.seen, self.held = True, [], []
+        ph.route(re.compile(r'/api/layer/\d+\?'), self._route)
+
+    def _route(self, route):
+        if route.request.method != 'PUT':
+            route.continue_()
+            return
+        self.seen.append(route.request.url)
+        if self.on:
+            self.held.append(route)
+        else:
+            route.continue_()
+
+    def release(self):
+        self.on = False
+        go, self.held = self.held, []
+        for route in go:
+            route.continue_()
+        return len(go)
+
+
+OTHER_SHOW = 'The computer opened another show, so this change was not saved.'
+
+
+def served_layer(pg, name):
+    return pg.evaluate("""async (name) => {
+        const p = await (await fetch('/api/project')).json();
+        return p.layers.find(x => x.name === name) || null;
+    }""", name)
+
+
+def test_a_phone_save_queued_before_another_show_opens_never_lands_on_it(page, e2e_server, pw_browser):
+    """2026-11-29: the phone sends a screen's saves one after another, so
+    a save can wait its turn, or be on its way, when the computer opens
+    another show. It used to land there, on the new show's screen of the
+    same number. Here the first of two marks is held on its way, the
+    second waits behind it, and the computer opens another show with the
+    same screen numbers: the held save is refused, the waiting one is
+    never sent, the phone says so and shows the new show, and nothing of
+    either reaches it."""
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    put_marks(page, 'IdmA', 2, 2, ['0,0,0,0'])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        assert settled(ph, lambda: ph.evaluate("() => window.idmPhone.S.show"), lambda v: bool(v))
+        holder = PutHolder(ph)
+        for key in ('1,0,1,1', '2,1,0,0'):
+            page.evaluate("""(key) => { const a = window.app.project.layers.find(x => x.name === 'IdmA');
+                window.app._idmSetHighlight(a.id, key); }""", key)
+            settled(ph, lambda: phone_hl(ph), lambda v, key=key: v == ['IdmA', key])
+            ph.tap('#ph-mark')
+        assert phone_marks(ph, 'IdmA') == ['0,0,0,0', '1,0,1,1', '2,1,0,0']
+        assert settled(ph, lambda: len(holder.held), lambda v: v == 1) == 1
+        # the computer opens another show: the same screen numbers, other names, no marks
+        page.evaluate("""async () => {
+            const p = await (await fetch('/api/project')).json();
+            p.name = 'Another Show';
+            p.layers.forEach(l => { l.name = 'Other' + l.name.slice(3); if (l.idm) l.idm.marks = {}; });
+            await fetch('/api/project?reason=open', {method: 'PUT',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p)});
+            window.app.loadProject();
+        }""")
+        assert settled(page, lambda: page.evaluate("() => window.app.project.layers.map(l => l.name).sort()"),
+                       lambda v: v == ['OtherA', 'OtherB']) == ['OtherA', 'OtherB']
+        assert settled(ph, lambda: phone_marks(ph, 'OtherA'), lambda v: v == []) == []
+        # the held save goes on its way now; the one behind it never does
+        assert holder.release() == 1
+        assert settled(ph, lambda: ph.evaluate("() => window.idmPhone.S.putChains.size"), lambda v: v == 0) == 0
+        assert settled(ph, lambda: toast_text(ph), lambda v: v == OTHER_SHOW) == OTHER_SHOW
+        for _ in range(10):
+            ph.wait_for_timeout(50)
+        assert len(holder.seen) == 1, holder.seen
+        assert not (served_layer(page, 'OtherA').get('idm') or {}).get('marks')
+        assert served_layer(page, 'IdmA') is None
+        assert phone_marks(ph, 'OtherA') == []
+        settled(page, lambda: marks_of(page, 'OtherA'), lambda v: v == {})
+        assert ph.evaluate("() => [window.idmPhone.S.undo.length, window.idmPhone.S.redo.length]") == [0, 0]
+        assert ph.is_disabled('#ph-undo') and ph.is_disabled('#ph-redo')
+        # a tap on the new show saves to it
+        page.evaluate("""() => { const a = window.app.project.layers.find(x => x.name === 'OtherA');
+            window.app._idmSetHighlight(a.id, '0,0,1,0'); }""")
+        settled(ph, lambda: phone_hl(ph), lambda v: v == ['OtherA', '0,0,1,0'])
+        ph.tap('#ph-mark')
+        got = settled(page, lambda: served_layer(page, 'OtherA'),
+                      lambda v: v and sorted(((v.get('idm') or {}).get('marks') or {})) == ['0,0,1,0'])
+        assert sorted(got['idm']['marks']) == ['0,0,1,0'], got
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+
+
+LOCK_JS = """(on) => { const app = window.app, a = app.project.layers.find(x => x.name === 'IdmA');
+    a.locked = on; app.updateLayers([a], true, on ? 'Lock' : 'Unlock'); }"""
+
+
+def test_a_refused_phone_save_says_why_and_puts_the_tap_back(page, e2e_server, pw_browser):
+    """2026-11-29: a save the computer refused showed nothing on the phone,
+    which kept a change the show never took. Here the computer locks the
+    screen while the phone's save is on its way, and the phone hears none
+    of it before the refusal comes: the phone says the screen is locked,
+    in the designer's words, and puts the screen back as the show holds
+    it. A refused Undo puts its step back too, so Undo still offers it."""
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    put_marks(page, 'IdmA', 2, 2, ['0,0,0,0'])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    locked = 'IdmA is locked. Unlock it to change it.'
+    try:
+        mark_from_phone(page, ph, '1,0,1,1')
+        # a mark, refused
+        page.evaluate("""() => { const a = window.app.project.layers.find(x => x.name === 'IdmA');
+            window.app._idmSetHighlight(a.id, '2,1,0,0'); }""")
+        settled(ph, lambda: phone_hl(ph), lambda v: v == ['IdmA', '2,1,0,0'])
+        holder = PutHolder(ph)
+        ph.evaluate(HOLD_ECHOES_JS)
+        ph.tap('#ph-mark')
+        assert phone_marks(ph, 'IdmA') == ['0,0,0,0', '1,0,1,1', '2,1,0,0']
+        assert settled(ph, lambda: len(holder.held), lambda v: v == 1) == 1
+        page.evaluate(LOCK_JS, True)
+        settled(page, lambda: served_layer(page, 'IdmA'), lambda v: v and v.get('locked') is True)
+        assert holder.release() == 1
+        assert settled(ph, lambda: toast_text(ph), lambda v: v == locked) == locked
+        assert settled(ph, lambda: phone_marks(ph, 'IdmA'), lambda v: v == ['0,0,0,0', '1,0,1,1']) \
+            == ['0,0,0,0', '1,0,1,1']
+        assert sorted(served_layer(page, 'IdmA')['idm']['marks']) == ['0,0,0,0', '1,0,1,1']
+        assert ph.evaluate("() => window.idmPhone.S.undo.length") == 1
+        # unlocked, and the phone hears all of it
+        ph.evaluate(LET_ECHOES_GO_JS)
+        page.evaluate(LOCK_JS, False)
+        settled(page, lambda: served_layer(page, 'IdmA'), lambda v: v and not v.get('locked'))
+        settled(ph, lambda: ph.evaluate("() => window.__echoes.length"), lambda v: v >= 1)
+        ph.evaluate(LET_ECHOES_GO_JS)
+        assert ph.evaluate("() => window.idmPhone.app.project.layers.find(x => x.name === 'IdmA').locked") is False
+        # an Undo, refused: the mark and the Undo step come back
+        holder.on = True
+        ph.evaluate(HOLD_ECHOES_JS)
+        ph.tap('#ph-undo')
+        assert phone_marks(ph, 'IdmA') == ['0,0,0,0']
+        assert ph.is_enabled('#ph-redo')
+        assert settled(ph, lambda: len(holder.held), lambda v: v == 1) == 1
+        page.evaluate(LOCK_JS, True)
+        settled(page, lambda: served_layer(page, 'IdmA'), lambda v: v and v.get('locked') is True)
+        assert holder.release() == 1
+        assert settled(ph, lambda: toast_text(ph), lambda v: v == locked) == locked
+        assert settled(ph, lambda: phone_marks(ph, 'IdmA'), lambda v: v == ['0,0,0,0', '1,0,1,1']) \
+            == ['0,0,0,0', '1,0,1,1']
+        assert ph.evaluate("() => [window.idmPhone.S.undo.length, window.idmPhone.S.redo.length]") == [1, 0]
+        assert ph.is_enabled('#ph-undo') and ph.is_disabled('#ph-redo')
+        assert sorted(served_layer(page, 'IdmA')['idm']['marks']) == ['0,0,0,0', '1,0,1,1']
+        ph.evaluate(LET_ECHOES_GO_JS)
+        assert not ph._errors, ph._errors
+    finally:
+        page.evaluate(LOCK_JS, False)
         ctx.close()
 
 
