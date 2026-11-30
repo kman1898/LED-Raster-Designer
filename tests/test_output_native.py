@@ -8,9 +8,12 @@ stood in for here; what is pinned:
   resolution as the OS shows it and its top-left corner (a Mac's bottom-up
   frames turned top-down), the main one marked;
 * an output opens with create_window(screen=<the chosen display>) on /output
-  with its feed id. macOS: the borderless window is laid over the display's
-  whole frame once shown, above the menu bar (not macOS full screen, which
-  never took on the window pywebview was still building). Windows: opened
+  with its feed id. macOS: once shown the window is made truly borderless
+  (pywebview's frameless window is titled, and AppKit keeps a titled window
+  under a display's own menu bar when displays have separate Spaces), then
+  laid over the display's whole frame, above the menu bar and Dock (not
+  macOS full screen, which never took on the window pywebview was still
+  building); what it got is logged with the display's frames. Windows: opened
   hidden, put on the display's
   own bounds, shown, then full screen (winforms' own screen placement is off
   when Windows scaling is not 100%);
@@ -135,17 +138,44 @@ class FakeRect:
         self.size = type('S', (), {'width': w, 'height': h})()
 
 
+TITLED = 1 << 0           # NSWindowStyleMaskTitled
+# What pywebview 6.2.1's cocoa builds for frameless=True, resizable=True:
+# Titled | Closable | Miniaturizable | Resizable | Textured | FullSizeContentView.
+PYWEBVIEW_FRAMELESS_MASK = (1 << 0) | (1 << 1) | (1 << 2) | (1 << 3) | (1 << 8) | (1 << 15)
+MENU_BAR = 25
+
+
 class FakeNSWindow:
-    """The AppKit calls _cover_on_mac makes, in order."""
-    def __init__(self):
+    """The AppKit calls _cover_on_mac makes, in order. Like AppKit, a titled
+    window's frame is constrained so its top edge sits under the menu bar of
+    its screen (when that screen has one)."""
+    def __init__(self, screen_top_menu_bar=MENU_BAR, screen=None):
         self.calls = []
         self._frame = FakeRect(0, 0, 960, 540)
+        self._mask = PYWEBVIEW_FRAMELESS_MASK
+        self._level = 0
+        self._menu_bar = screen_top_menu_bar
+        self._screen = screen
+
+    def setStyleMask_(self, v):
+        self.calls.append(('style', v))
+        self._mask = v
+
+    def styleMask(self):
+        return self._mask
 
     def setCollectionBehavior_(self, v):
         self.calls.append(('behavior', v))
 
     def setLevel_(self, v):
         self.calls.append(('level', v))
+        self._level = v
+
+    def level(self):
+        return self._level
+
+    def screen(self):
+        return self._screen
 
     def setHasShadow_(self, v):
         self.calls.append(('shadow', v))
@@ -155,6 +185,10 @@ class FakeNSWindow:
 
     def setFrame_display_(self, frame, display):
         self.calls.append(('frame', frame))
+        if self._mask & TITLED and self._menu_bar:
+            # constrainFrameRect:toScreen: keeps the top under the menu bar
+            frame = FakeRect(frame.origin.x, frame.origin.y,
+                             frame.size.width, frame.size.height - self._menu_bar)
         self._frame = frame
 
     def orderFrontRegardless(self):
@@ -195,13 +229,148 @@ def test_mac_lays_the_window_over_the_whole_chosen_display(monkeypatch):
     assert len(main) == 1
     main[0]()
     calls = w.native.calls
-    assert ('level', 25) in calls                       # over the menu bar
+    assert calls[0] == ('style', 0)                     # borderless, first
+    assert ('level', 1000) in calls                     # over the menu bar and Dock
     assert ('behavior', 1 | 16 | 64 | 256) in calls     # every Space, stays put
     assert ('frame', screens[1].frame) in calls         # the display's own frame
+    assert calls.index(('style', 0)) < calls.index(('frame', screens[1].frame))
     assert calls[-1] == ('front',)
     covered = [d for a, d in logs if a == 'output_native_covered']
     assert covered and covered[-1]['frame'] == [1920, -880, 3840, 2160]
     assert covered[-1]['display'] == [3840, 2160]
+    assert covered[-1]['style_mask'] == 0 and covered[-1]['level'] == 1000
+    assert not any(a == 'output_native_cover_short' for a, _ in logs)
+
+
+class FakeNSScreen:
+    def __init__(self, frame, visible):
+        self._frame, self._visible = frame, visible
+
+    def frame(self):
+        return self._frame
+
+    def visibleFrame(self):
+        return self._visible
+
+
+def fake_appkit(separate_spaces, ns_screens):
+    class NSScreen:
+        @staticmethod
+        def screensHaveSeparateSpaces():
+            return separate_spaces
+
+        @staticmethod
+        def screens():
+            return ns_screens
+
+    return type('AppKit', (), {'NSScreen': NSScreen})
+
+
+def open_on_led_display(monkeypatch, separate_spaces):
+    """The main display plus a 3840 x 2160 LED display to its right. With
+    separate Spaces on, the LED display has its own menu bar (its visible
+    frame is 25 points shorter at the top); off, only the main one has."""
+    screens = mac_screens()
+    screens[0].frame = FakeRect(0, 0, 1920, 1080)
+    screens[1].frame = FakeRect(1920, -880, 3840, 2160)
+    led_bar = MENU_BAR if separate_spaces else 0
+    ns_screens = [
+        FakeNSScreen(screens[0].frame, FakeRect(0, 70, 1920, 1080 - 70 - MENU_BAR)),
+        FakeNSScreen(screens[1].frame, FakeRect(1920, -880, 3840, 2160 - led_bar)),
+    ]
+    monkeypatch.setitem(sys.modules, 'AppKit', fake_appkit(separate_spaces, ns_screens))
+    host, wv, logs = host_for('darwin', screens)
+    monkeypatch.setattr(host, '_on_mac_main', lambda fn: fn())
+    host.open('abc123def458', 1, '/output?feed=abc123def458')
+    (w,) = wv.created
+    w.native = FakeNSWindow(screen_top_menu_bar=led_bar, screen=ns_screens[1])
+    return screens, w, logs
+
+
+@pytest.mark.parametrize('separate_spaces', [True, False])
+def test_mac_covers_the_whole_display_whatever_the_spaces_setting(monkeypatch, separate_spaces):
+    """With "Displays have separate Spaces" on, the LED display has a menu
+    bar of its own and AppKit keeps a titled window's top under it; the
+    window is made borderless (style mask 0) before its frame is set, so it
+    gets the display's whole frame either way."""
+    screens, w, logs = open_on_led_display(monkeypatch, separate_spaces)
+    w.events.shown.set()
+    calls = w.native.calls
+    assert calls[0] == ('style', 0)
+    assert ('frame', screens[1].frame) in calls
+    (covered,) = [d for a, d in logs if a == 'output_native_covered']
+    assert covered['frame'] == [1920, -880, 3840, 2160]
+    assert covered['separate_spaces'] is separate_spaces
+    assert covered['style_mask'] == 0
+    assert covered['level'] == 1000
+    assert covered['screen_frame'] == [1920, -880, 3840, 2160]
+    bar = MENU_BAR if separate_spaces else 0
+    assert covered['screen_visible_frame'] == [1920, -880, 3840, 2160 - bar]
+    assert not any(a == 'output_native_cover_short' for a, _ in logs)
+
+
+def test_a_titled_window_under_separate_spaces_is_the_bug_and_is_logged(monkeypatch):
+    """The 1.7.0 beta behaviour, kept as proof of the cause: left titled (as
+    pywebview's frameless window is), the LED display's own menu bar takes
+    the top of the output. If AppKit ever does that again, the log says so
+    plainly."""
+    screens, w, logs = open_on_led_display(monkeypatch, True)
+    w.native.setStyleMask_ = lambda v: w.native.calls.append(('style ignored', v))
+    w.events.shown.set()
+    (covered,) = [d for a, d in logs if a == 'output_native_covered']
+    assert covered['frame'] == [1920, -880, 3840, 2160 - MENU_BAR]
+    assert covered['style_mask'] == PYWEBVIEW_FRAMELESS_MASK
+    (short,) = [d for a, d in logs if a == 'output_native_cover_short']
+    assert short['frame'] == [1920, -880, 3840, 2160 - MENU_BAR]
+    assert short['wanted'] == [1920, -880, 3840, 2160]
+    assert 'smaller than its display' in short['why']
+
+
+def test_mac_facts_never_stop_the_cover(monkeypatch):
+    """No AppKit to ask (or it fails): the window is still covered and the
+    log says why the facts are missing."""
+    class Broken:
+        class NSScreen:
+            @staticmethod
+            def screensHaveSeparateSpaces():
+                raise RuntimeError('no')
+
+    monkeypatch.setitem(sys.modules, 'AppKit', Broken)
+    screens = mac_screens()
+    screens[1].frame = FakeRect(1920, -880, 3840, 2160)
+    host, wv, logs = host_for('darwin', screens)
+    monkeypatch.setattr(host, '_on_mac_main', lambda fn: fn())
+    host.open('abc123def459', 1, '/output?feed=abc123def459')
+    (w,) = wv.created
+    w.native = FakeNSWindow()
+    w.events.shown.set()
+    (covered,) = [d for a, d in logs if a == 'output_native_covered']
+    assert covered['frame'] == [1920, -880, 3840, 2160]
+    assert 'RuntimeError' in covered['facts_error']
+    assert not any(a == 'output_native_cover_failed' for a, _ in logs)
+
+
+def test_pywebviews_frameless_window_is_titled_and_its_screen_frame_is_full():
+    """What the cover rests on, read from the installed pywebview: its
+    frameless window keeps NSTitledWindowMask (so AppKit constrains it under
+    a menu bar), and a Screen's frame is the NSScreen's frame(), not its
+    visibleFrame(). If pywebview changes either, revisit _cover_on_mac."""
+    import importlib.util
+    spec = importlib.util.find_spec('webview')
+    if spec is None or not spec.submodule_search_locations:
+        pytest.skip('pywebview is not installed')
+    path = os.path.join(list(spec.submodule_search_locations)[0], 'platforms', 'cocoa.py')
+    if not os.path.isfile(path):
+        pytest.skip('no cocoa backend')
+    with open(path, encoding='utf-8') as f:
+        src = f.read()
+    start = src.index('window_mask = (')
+    block = src[start:src.index('self.menu =', start)]
+    assert 'AppKit.NSTitledWindowMask' in block
+    assert 'if window.frameless:' in block and 'window_mask\n' in block   # adds to the titled mask
+    screens = src[src.index('def get_screens'):]
+    screens = screens[:screens.index('return screens')]
+    assert 's.frame(),' in screens and 'visibleFrame' not in screens
 
 
 def test_mac_cover_failing_is_logged_not_raised(monkeypatch):
@@ -225,6 +394,8 @@ def test_windows_places_the_hidden_window_then_goes_full_screen(monkeypatch):
     assert w.kwargs['hidden'] is True and w.kwargs['fullscreen'] is False
     assert placed == [1]
     assert wv.calls == ['create', 'place', 'show', 'fullscreen']
+    # The Mac cover never runs on Windows.
+    assert w.events.shown.handlers == []
 
 
 def test_https_lets_the_window_take_the_servers_own_certificate():

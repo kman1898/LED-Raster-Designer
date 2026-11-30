@@ -27,6 +27,11 @@ pywebview 6.2.1, read for this:
   box (1.7.0 beta.4). Once the window is shown it is laid over the whole
   display instead (_cover_on_mac): the screen's own frame, above the menu
   bar and Dock, on every Space.
+* cocoa's `frameless=True` is still a titled window (NSTitledWindowMask with
+  a full-size content view and a hidden title bar), and AppKit keeps a
+  titled window's top below the menu bar of its screen. _cover_on_mac makes
+  it borderless (style mask 0) before setting the frame.
+* a cocoa Screen's `frame` is the NSScreen's full frame(), not visibleFrame().
 * winforms with `screen=` multiplies the screen's coordinates by the new
   window's DPI scale, which lands on the wrong display when Windows scaling is
   not 100%; its full screen then covers whichever display holds the window. So
@@ -39,6 +44,11 @@ import sys
 import threading
 
 OUTPUT_ID = re.compile(r'^[a-z0-9]{6,32}$')
+
+
+def _rect(r):
+    """An NSRect as [x, y, width, height] in whole points."""
+    return [int(r.origin.x), int(r.origin.y), int(r.size.width), int(r.size.height)]
 
 
 class NativeOutputHost:
@@ -170,40 +180,98 @@ class NativeOutputHost:
         })
         return display
 
-    # macOS window levels and collection behaviors (AppKit's values).
-    MAC_LEVEL_OVER_MENU_BAR = 24 + 1          # NSMainMenuWindowLevel + 1
+    # macOS window style, level and collection behaviors (AppKit's values).
+    MAC_STYLE_BORDERLESS = 0                  # NSWindowStyleMaskBorderless
+    MAC_LEVEL = 1000                          # NSScreenSaverWindowLevel
     MAC_BEHAVIOR = (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
     # CanJoinAllSpaces | Stationary | IgnoresCycle | FullScreenAuxiliary
 
     def _cover_on_mac(self, output_id, window, screen):
-        """Lay the (borderless) window over the whole of its display: the
-        display's own frame, above the menu bar and the Dock, on every Space,
-        never moved by Mission Control. Not macOS full screen: that asks for
-        its own Space with an animation, and asked while pywebview builds the
-        window (before it is first shown) it never took (1.7.0 beta.4 on a
-        Mac: a 960 x 540 box, "fullscreen": false in the output's log)."""
+        """Lay the window over the whole of its display: the display's own
+        frame, above the menu bar and the Dock, on every Space, never moved
+        by Mission Control.
+
+        pywebview's `frameless=True` is NOT a borderless window: cocoa builds
+        it Titled | Closable | Miniaturizable | Resizable plus a full-size
+        content view and a hidden title bar. AppKit constrains a titled
+        window's frame so its top edge sits below the menu bar of the screen
+        it is on (constrainFrameRect:toScreen:, run whenever a titled window
+        is placed on screen or resized). With "Displays have separate Spaces"
+        on, every display has its own menu bar, so the output was pushed down
+        under the LED display's bar whatever its level; with it off only the
+        main display has one, which is why it covered there. So the window is
+        made truly borderless first (style mask 0: never constrained), then
+        set to the display's full frame (NSScreen frame, not visibleFrame) at
+        the screen saver level, over the menu bar and the Dock in both
+        settings.
+
+        Not macOS full screen: that asks for its own Space with an animation,
+        and asked while pywebview builds the window (before it is first
+        shown) it never took (1.7.0 beta.4 on a Mac: a 960 x 540 box,
+        "fullscreen": false in the output's log)."""
         frame = getattr(screen, 'frame', None)
 
         def cover():
             try:
                 ns = window.native
+                ns.setStyleMask_(self.MAC_STYLE_BORDERLESS)
                 ns.setCollectionBehavior_(self.MAC_BEHAVIOR)
-                ns.setLevel_(self.MAC_LEVEL_OVER_MENU_BAR)
+                ns.setLevel_(self.MAC_LEVEL)
                 ns.setHasShadow_(False)
                 ns.setMovable_(False)
                 if frame is not None:
                     ns.setFrame_display_(frame, True)
                 ns.orderFrontRegardless()
-                got = ns.frame()
-                self._log('output_native_covered', {
+                got = _rect(ns.frame())
+                want = _rect(frame) if frame is not None else [None, None, int(screen.width), int(screen.height)]
+                details = {
                     'id': output_id,
-                    'frame': [int(got.origin.x), int(got.origin.y), int(got.size.width), int(got.size.height)],
+                    'frame': got,
                     'display': [int(screen.width), int(screen.height)],
-                })
+                }
+                details.update(self._mac_facts(ns, frame))
+                self._log('output_native_covered', details)
+                if got[2] < want[2] or got[3] < want[3] or (
+                        want[0] is not None and (got[0] != want[0] or got[1] != want[1])):
+                    self._log('output_native_cover_short', {
+                        'id': output_id, 'frame': got, 'wanted': want,
+                        'why': 'the output window is smaller than its display, '
+                               'so part of the display (the menu bar?) still shows',
+                    })
             except Exception as exc:
                 self._log('output_native_cover_failed', {'id': output_id, 'error': f'{type(exc).__name__}: {exc}'})
 
         self._on_mac_main(cover)
+
+    def _mac_facts(self, ns, frame):
+        """What a failure to cover is diagnosed from: the display's frame and
+        visible frame (the part outside the menu bar and Dock), whether
+        displays have separate Spaces, and the window's style mask and level
+        as AppKit now holds them. Best effort, never stops the cover."""
+        facts = {}
+        try:
+            facts['style_mask'] = int(ns.styleMask())
+            facts['level'] = int(ns.level())
+        except Exception:
+            pass
+        try:
+            import AppKit  # noqa: N813 (pyobjc)
+            facts['separate_spaces'] = bool(AppKit.NSScreen.screensHaveSeparateSpaces())
+            target = None
+            if frame is not None:
+                want = _rect(frame)
+                for s in list(AppKit.NSScreen.screens() or []):
+                    if _rect(s.frame()) == want:
+                        target = s
+                        break
+            if target is None:
+                target = ns.screen()
+            if target is not None:
+                facts['screen_frame'] = _rect(target.frame())
+                facts['screen_visible_frame'] = _rect(target.visibleFrame())
+        except Exception as exc:
+            facts['facts_error'] = f'{type(exc).__name__}: {exc}'
+        return facts
 
     def _on_mac_main(self, fn):
         """AppKit calls belong on the main thread."""

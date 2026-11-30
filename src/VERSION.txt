@@ -1119,6 +1119,10 @@ FIXES
   last controls onto a second row when they run out of room. They used
   to run on under the panel, cutting off the last buttons and pushing
   the canvas under it.
+- FIX: On a Mac, an output always fills its whole display, with no menu
+  bar across the top, whatever the Mission Control settings. With
+  Displays have separate Spaces on, the display's own menu bar used to
+  stay across the top of the output.
 
 v1.6.0 - November 6, 2026
 ----------------------------
