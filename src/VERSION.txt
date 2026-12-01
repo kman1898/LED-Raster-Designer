@@ -812,6 +812,12 @@ FIXES
 - FIX: The thin gray line under a 2fer's runs is gone from the Power tab
   and the binder. The 2fer tag by the circuit label and the Shared
   circuits table say which runs share.
+- FIX: 2fers and 3fers made with the 2fer and 3fer Screen buttons stay on
+  their columns when you take another circuit over with Alt or put one
+  back to automatic. Before, every share could move over a column, and one
+  could reach across the redrawn circuit so the two read as a 4fer. The
+  app log now names each circuit a share or a redraw changes, with its
+  2fer or 3fer and its columns.
 - FIX: Quick fill on a data cable sheet now gives the backup ports their
   length too. With a looped XD pair, a backup box, or a box backing up the
   unit's own ports folded under its primary, or with the processor

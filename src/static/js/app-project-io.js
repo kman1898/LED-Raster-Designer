@@ -600,6 +600,13 @@ class _ProjectIo {
                     if (typeof this.trimPortsOffWall === 'function') {
                         this.trimPortsOffWall({ load: true });
                     }
+                    // Each screen's 2fers and 3fers made by hand are pinned
+                    // to the columns they are drawn on as it opens, ahead
+                    // of the redraws let go below, so letting one go never
+                    // moves them (app-power anchorSplitterSharesOnOpen).
+                    if (typeof this.anchorSplitterSharesOnOpen === 'function') {
+                        this.anchorSplitterSharesOnOpen();
+                    }
                     // A redraw left open ends the way Esc ends it, each
                     // cable and label with its cabinets, ahead of the
                     // repair below, which has no hold to read them by.

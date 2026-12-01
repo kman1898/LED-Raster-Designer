@@ -4452,6 +4452,8 @@ class _Power {
             this._showLockedError(tick.filter(m => this._layerLocked(m)));
             return false;
         }
+        // what each circuit draws before, for the log line after
+        const ways = this._circuitWaysSnapshot(layer);
         // A deal that would REPACK a locked screen (one grouped with this
         // screen) is refused whole, the screen named (owner, 2026-10-23):
         // everything below is written, checked, and put back before the
@@ -4533,7 +4535,125 @@ class _Power {
         });
         if (repacked()) return false;
         this._commitWallShare([...written.values()], action);
+        // A circuit redrawn by hand is not dealt (_shareRunSegments): the
+        // line says which were left as they are drawn.
+        const kept = ways.filter(c => (circuitNums || []).includes(c.num)
+            && this._isTakenOverCircuit(layer, c.num));
+        this._logCircuitWays(layer, ways, action, 'power_shares_dealt', {
+            details: { n },
+            lead: kept.length ? `left as redrawn by hand: ${kept.map(c => c.text).join('; ')}` : null,
+        });
         return true;
+    }
+
+    // ---- the log names what each circuit draws (Matt, 2026-12-01) -----------
+    //
+    // "2fer Screen: CENTER (#2) powerSplitters.manual 3 fields to 3 fields"
+    // said a share was written, never which circuits it made: the log of a
+    // 2fer Screen that left circuit 1 a 3fer, and of a redraw after which
+    // two circuits read as "a double 2fer, or a 4fer", showed neither. The
+    // share verbs and the redraws now log what every circuit they changed
+    // draws, in the wall's own words: "VX1-2: 2fer, columns 4 and 5".
+
+    // Every circuit `layer` numbers, as it is drawn now:
+    // [{ num, cabinets, sig, text }]: `cabinets` its cabinets leg by leg,
+    // `sig` those and whether it is taken over (what changed is read off
+    // it), `text` "VX1-2: 2fer, columns 4 and 5", "(redrawn)" on a
+    // taken-over one.
+    _circuitWaysSnapshot(layer) {
+        if (!layer) return [];
+        let list;
+        try {
+            this._circuitTailCache = null;
+            list = this.screenCircuits(layer) || [];
+        } catch (e) {
+            return [];
+        }
+        return list.map(c => {
+            let off = 0;
+            const legs = (c.branches || [c.panels || []]).map(b => {
+                const on = c.layers ? c.layers.slice(off, off + b.length) : null;
+                off += b.length;
+                return b.map((p, i) => ({ panel: p, layer: (on && on[i]) || layer }));
+            });
+            const cabinets = legs.map(leg => leg.map(h =>
+                `${h.layer.id}:${h.panel.row}:${h.panel.col}`).join(',')).join('|');
+            const ways = legs.length > 1 ? `${legs.length}fer` : 'plain';
+            const taken = this._isTakenOverCircuit(layer, c.num) ? ' (redrawn)' : '';
+            return { num: c.num, cabinets, sig: `${taken ? 'redrawn ' : ''}${cabinets}`,
+                     text: `${this.getPowerCircuitLabel(layer, c.num)}: ${ways}, `
+                        + `${this._legsText(layer, legs)}${taken}` };
+        });
+    }
+
+    // A circuit's legs in words: "columns 4 and 5", "column 15 and Side
+    // column 1", "rows 2 and 3", "R1C4 to R3C5" for a leg that is no one
+    // line. Another screen's cabinets carry its name; 1-based, as the
+    // wall prints them.
+    _legsText(layer, legs) {
+        const vertical = String(this.autoPowerPattern(layer) || '').includes('-v');
+        const list = (xs) => (xs.length <= 1 ? `${xs[0]}`
+            : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+        const parts = legs.map(leg => {
+            if (!leg.length) return { text: 'no cabinets' };
+            const screens = new Set(leg.map(h => h.layer.id));
+            const on = screens.size === 1 ? leg[0].layer : null;
+            const where = on && on.id !== layer.id ? `${on.name || `Screen ${on.id}`} ` : '';
+            const cols = new Set(leg.map(h => h.panel.col));
+            const rows = new Set(leg.map(h => h.panel.row));
+            if (on && cols.size === 1 && (rows.size > 1 || vertical)) {
+                return { where, kind: 'column', n: leg[0].panel.col + 1 };
+            }
+            if (on && rows.size === 1) return { where, kind: 'row', n: leg[0].panel.row + 1 };
+            const at = (h) => `${h.layer.id !== layer.id ? `${h.layer.name || `Screen ${h.layer.id}`} ` : ''}`
+                + `R${h.panel.row + 1}C${h.panel.col + 1}`;
+            return { text: `${at(leg[0])} to ${at(leg[leg.length - 1])}` };
+        });
+        const groups = [];
+        parts.forEach(p => {
+            const last = groups[groups.length - 1];
+            if (p.kind && last && last.kind === p.kind && last.where === p.where) last.ns.push(p.n);
+            else groups.push(p.kind ? { where: p.where, kind: p.kind, ns: [p.n] } : p);
+        });
+        return list(groups.map(g => (g.kind
+            ? `${g.where}${g.kind}${g.ns.length > 1 ? 's' : ''} ${list(g.ns)}` : g.text)));
+    }
+
+    // The log line for `what` (the history entry's name) on `layer`'s
+    // circuits: each circuit that draws differently from `before` (a
+    // _circuitWaysSnapshot taken ahead of it). `opts.named`: circuit
+    // numbers named first whether they changed or not (the one taken
+    // over); `opts.lead` opens the line (the circuit let go), and
+    // `opts.skip` (a snapshot's `cabinets`) is that circuit, not counted
+    // again; `opts.details` are the line's own. Never throws: the log
+    // never breaks a gesture.
+    _logCircuitWays(layer, before, what, event, opts = {}) {
+        try {
+            if (!layer || typeof sendClientLog !== 'function') return;
+            const { details = {}, named = [], lead = null, skip = null } = opts;
+            const after = this._circuitWaysSnapshot(layer);
+            const had = new Set((before || []).map(c => c.sig));
+            const own = after.filter(c => named.includes(c.num));
+            const changed = after.filter(c => !had.has(c.sig) && !named.includes(c.num)
+                && !(skip && c.cabinets === skip));
+            const MAX = 16;
+            const texts = (cs) => cs.slice(0, MAX).map(c => c.text).join('; ')
+                + (cs.length > MAX ? `; and ${cs.length - MAX} more` : '');
+            const count = (n, other) => `${n} ${other ? 'other ' : ''}circuit${n === 1 ? '' : 's'}`;
+            const other = own.length > 0 || !!lead;
+            let msg = `${what} on ${layer.name || 'Screen'} (#${layer.id}): `;
+            if (lead) msg += `${lead}; `;
+            if (own.length) msg += `${texts(own)}; `;
+            msg += changed.length
+                ? `${count(changed.length, other)} changed: ${texts(changed)}`
+                : `no ${other ? 'other ' : ''}circuit changed`;
+            sendClientLog(event, {
+                ...details, layerId: layer.id, action: what,
+                circuits: [...own, ...changed].slice(0, MAX).map(c => c.text),
+            }, { area: 'power', msg });
+        } catch (e) {
+            /* the log never breaks a gesture */
+        }
     }
 
     // Turn "Share circuits via splitters" on for every member of `layer`'s
@@ -6173,19 +6293,24 @@ class _Power {
         const space = this._splitterManualSpace(layer);
         if (space && space !== this._splitterIdSpace(layer)) return false;
         const cur = this._ownPowerSplitters(layer);
+        // read in the walk's ordinals now, as every writer edits it
+        const view = this._manualForEdit(layer, cur.manual);
         const hit = new Set(runIds);
-        const merge = cur.manual.merge
+        const merge = view.merge
             .map(g => (Array.isArray(g) ? g.filter(n => !hit.has(n)) : []))
             .filter(g => g.length >= 2);
-        const split = cur.manual.split.filter(n => !hit.has(n));
-        if (JSON.stringify(merge) === JSON.stringify(cur.manual.merge)
-                && split.length === cur.manual.split.length) {
+        const split = view.split.filter(n => !hit.has(n));
+        if (JSON.stringify(merge) === JSON.stringify(view.merge)
+                && split.length === view.split.length) {
             return false;
         }
-        layer.powerSplitters = { ...cur, manual: {
+        const manual = {
             merge, split,
             space: cur.manual.space || this._splitterIdSpace(layer),
-        } };
+        };
+        if (view.keys) this._anchorSplitterManual(manual, view.keys, view.parked);
+        else if (cur.manual.anchors) manual.anchors = cur.manual.anchors;
+        layer.powerSplitters = { ...cur, manual };
         return true;
     }
 
@@ -6231,6 +6356,8 @@ class _Power {
         // tails (_lockedPowerTrial). A silent write's caller owns the check
         // with its commit. False when refused.
         const shared = silent ? null : this._lockedPowerTrial();
+        // what each circuit draws before, for the log line after
+        const ways = silent ? null : this._circuitWaysSnapshot(layer);
         const cur = this._ownPowerSplitters(layer);
         // An edit is made in the CURRENT id space. Groups stored from the
         // other space cannot be edited alongside it - one store, one space -
@@ -6239,13 +6366,19 @@ class _Power {
         // between custom and auto keeps the other space's groups dormant.
         const space = this._splitterIdSpace(layer);
         const foreign = this._splitterManualSpace(layer) !== space;
+        // The edit is made in the walk's ordinals as they read now, and
+        // the result anchored to the runs they are (_anchorSplitterManual).
+        const view = foreign ? null : this._manualForEdit(layer, cur.manual);
         const manual = {
-            merge: foreign ? []
-                : cur.manual.merge.map(g => (Array.isArray(g) ? g.slice() : [])),
-            split: foreign ? [] : cur.manual.split.slice(),
+            merge: view ? view.merge : [],
+            split: view ? view.split : [],
         };
         fn(manual);
         manual.space = space;
+        const keys = view ? view.keys
+            : (space === 'auto' ? this._autoRunKeys(layer) : null);
+        if (keys) this._anchorSplitterManual(manual, keys, view ? view.parked : null);
+        else if (!foreign && cur.manual.anchors) manual.anchors = cur.manual.anchors;
         layer.powerSplitters = { ...cur, manual };
         if (silent) return true;
         if (shared()) {
@@ -6253,6 +6386,7 @@ class _Power {
             return false;
         }
         this.updateLayers([layer], true, action || 'Edit Splitter Groups');
+        this._logCircuitWays(layer, ways, action || 'Edit Splitter Groups', 'power_shares_written');
         this._rebuildAfterGesture(() => {
             this.refreshSplitterPanel();
             this.refreshSocaRuns();
@@ -6357,6 +6491,7 @@ class _Power {
         const raw = (layer && layer.powerSplitters) || {};
         const mw = parseInt(raw.maxWays, 10);
         const manual = raw.manual || {};
+        const anchors = manual.anchors;
         return {
             enabled: !!raw.enabled,
             maxWays: Number.isFinite(mw) && mw >= 2 ? mw : 3,
@@ -6365,6 +6500,8 @@ class _Power {
                 split: Array.isArray(manual.split) ? manual.split : [],
                 space: (manual.space === 'auto' || manual.space === 'custom')
                     ? manual.space : null,
+                ...((anchors && Array.isArray(anchors.merge) && Array.isArray(anchors.split))
+                    ? { anchors } : {}),
             },
         };
     }
@@ -6404,15 +6541,21 @@ class _Power {
     // Groups authored in the OTHER id space (see the run-id doctrine above)
     // are dormant here: an id is a number, not a circuit, and only its own
     // space can say which circuit it named.
-    appliedSplitterGroups(layer, validIds) {
+    // `runKeys` (the automatic walk's, index-aligned with its run ordinals):
+    // a store written with anchors (_anchorSplitterManual) is read by them,
+    // each share landing on the runs it was made on whatever their ordinals
+    // are now; a share whose run is gone, or under a redrawn circuit, is
+    // left out until it is back.
+    appliedSplitterGroups(layer, validIds, runKeys) {
         if (this._splitterManualSpace(layer) !== this._splitterIdSpace(layer)) {
             return { merge: [], split: [] };
         }
         const sp = this.getPowerSplitters(layer);
+        const stored = this._anchoredManual(sp.manual, runKeys) || sp.manual;
         const valid = new Set((validIds || []).map(n => parseInt(n, 10)));
         const used = new Set();
         const merge = [];
-        for (const g of sp.manual.merge) {
+        for (const g of stored.merge) {
             if (!Array.isArray(g)) continue;
             const ids = [...new Set(g.map(n => parseInt(n, 10)))]
                 .filter(n => valid.has(n) && !used.has(n))
@@ -6421,10 +6564,176 @@ class _Power {
             ids.forEach(n => used.add(n));
             merge.push(ids);
         }
-        const split = [...new Set(sp.manual.split.map(n => parseInt(n, 10)))]
+        const split = [...new Set(stored.split.map(n => parseInt(n, 10)))]
             .filter(n => valid.has(n) && !used.has(n))
             .sort((a, b) => a - b);
         return { merge, split };
+    }
+
+    // ---- shares stay on the runs they were made on -------------------------
+    //
+    // Matt, 2026-12-01 (1.7.0-beta.11): with circuit 1 taken over, "2fer
+    // Screen" paired the other columns 4-5, 6-7 ... 14-15. Then the redraw
+    // moved to circuit 6: circuit 1 went back to the walk and circuit 6
+    // (columns 12-13) was taken over - and every 2fer moved. Circuit 1
+    // came back as a 2fer of columns 1-2, every circuit after it moved a
+    // column left, and one 2fer took columns 11 and 14, its legs either
+    // side of circuit 6 ("a double 2fer, or a 4fer"). The stored shares
+    // named runs by their ORDINAL in the walk, and the walk leaves out the
+    // cabinets on a redrawn circuit, so every take-over, let-go or redraw
+    // renumbered the runs under them.
+    //
+    // A share is now also stored against each run's place on the wall
+    // (`manual.anchors`: the walk's run keys, a line and, for a piece of a
+    // cut line, its piece - calculatePowerAssignments' `runKeys`), and the
+    // walk reads it by those. Editing one circuit never moves another's
+    // share. A share whose run is under a redrawn circuit is left out while
+    // it is, and comes back as it was when the circuit is let go; its other
+    // legs, alone, go back to the walk. `merge` / `split` keep the ordinals
+    // the store was written in, for a reader of the plain store.
+    // A store from before this (no anchors) reads as it always did, and is
+    // anchored on the walk it reads when a show opens
+    // (anchorSplitterSharesOnOpen) or at its next edit.
+
+    // The walk's run keys for `layer` as it stands, index-aligned with its
+    // run ordinals, or null when it walks no runs of its own (custom,
+    // splitters off, a group member packed on its owner).
+    _autoRunKeys(layer) {
+        if (!layer || this.usesCustomCircuits(layer)) return null;
+        const outer = this._runKeyProbe;
+        const seen = new Map();
+        this._runKeyProbe = seen;
+        try {
+            this.calculatePowerAssignments(layer);
+        } finally {
+            this._runKeyProbe = outer;
+        }
+        return seen.get(layer) || null;
+    }
+
+    // An anchored store read against `runKeys`: { merge, split } in the
+    // walk's ordinals now, or null when the store has no anchors (or there
+    // are no keys to read them by).
+    _anchoredManual(manual, runKeys) {
+        const a = manual && manual.anchors;
+        if (!a || !Array.isArray(runKeys)) return null;
+        const ord = new Map(runKeys.map((k, i) => [k, i + 1]));
+        const at = k => ord.get(String(k));
+        return {
+            merge: (a.merge || []).filter(Array.isArray)
+                .map(g => g.map(at).filter(n => n !== undefined)),
+            split: (a.split || []).map(at).filter(n => n !== undefined),
+        };
+    }
+
+    // The stored groups ready for an edit in the walk's ordinals now:
+    // { merge, split } a writer may change, the `keys` to anchor the
+    // result by, and what is `parked` - groups and pins on runs the walk
+    // does not hold now (under a redrawn circuit), kept as they were.
+    _manualForEdit(layer, manual) {
+        const plain = {
+            merge: (manual.merge || []).map(g => (Array.isArray(g) ? g.slice() : [])),
+            split: (manual.split || []).slice(),
+        };
+        if (this._splitterIdSpace(layer) !== 'auto') return { ...plain, keys: null, parked: null };
+        const keys = this._autoRunKeys(layer);
+        if (!keys) return { ...plain, keys: null, parked: null };
+        const a = manual.anchors;
+        if (!a) return { ...plain, keys, parked: null };
+        const ord = new Map(keys.map((k, i) => [k, i + 1]));
+        const parked = { merge: [], split: [] };
+        const merge = [];
+        // A group with a leg under a redrawn circuit: the legs the walk
+        // holds are the share it draws now and are edited as it; the legs
+        // it does not hold wait, parked, as a share of their own.
+        (a.merge || []).filter(Array.isArray).forEach(g => {
+            const ids = g.map(k => ord.get(String(k))).filter(n => n !== undefined);
+            const away = g.map(String).filter(k => !ord.has(k));
+            if (ids.length) merge.push(ids);
+            if (away.length >= 2) parked.merge.push(away);
+        });
+        const split = [];
+        (a.split || []).forEach(k => {
+            const n = ord.get(String(k));
+            if (n !== undefined) split.push(n);
+            else parked.split.push(String(k));
+        });
+        return { merge, split, keys, parked };
+    }
+
+    // Write `manual.anchors` for groups and pins in the walk's ordinals
+    // (`keys`), with the `parked` ones after them. A run the new groups
+    // use is let go of by a parked group (the new share wins).
+    _anchorSplitterManual(manual, keys, parked) {
+        const key = id => keys[parseInt(id, 10) - 1];
+        const merge = manual.merge.map(g => g.map(key).filter(k => k !== undefined))
+            .filter(g => g.length >= 2);
+        const split = manual.split.map(key).filter(k => k !== undefined);
+        const used = new Set([...merge.flat(), ...split]);
+        if (parked) {
+            parked.merge.forEach(g => {
+                const left = g.filter(k => !used.has(k));
+                if (left.length >= 2) {
+                    merge.push(left);
+                    left.forEach(k => used.add(k));
+                }
+            });
+            parked.split.forEach(k => {
+                if (!used.has(k)) {
+                    split.push(k);
+                    used.add(k);
+                }
+            });
+        }
+        manual.anchors = { merge, split };
+        return manual;
+    }
+
+    // A show opening (app-project-io): every automatic screen whose shares
+    // are stored without anchors is anchored on the walk it reads now, so
+    // what it draws as it opens is what stays when a circuit is taken over
+    // or let go. Changes no circuit. Unrecorded; the open's own sync saves
+    // it. Returns the screens anchored.
+    anchorSplitterSharesOnOpen() {
+        const done = [];
+        ((this.project && this.project.layers) || []).forEach(layer => {
+            if (!layer || (layer.type || 'screen') !== 'screen') return;
+            const raw = layer.powerSplitters;
+            if (!raw || !raw.manual || raw.manual.anchors) return;
+            const cur = this._ownPowerSplitters(layer);
+            if (!cur.manual.merge.length && !cur.manual.split.length) return;
+            if (this._splitterManualSpace(layer) !== 'auto'
+                    || this._splitterIdSpace(layer) !== 'auto') return;
+            const keys = this._autoRunKeys(layer);
+            if (!keys) return;
+            // What the walk applies now is what is anchored: an ordinal
+            // past its runs, or a run in two groups, never named a run here.
+            const applied = this.appliedSplitterGroups(layer, keys.map((_, i) => i + 1));
+            const { anchors } = this._anchorSplitterManual(
+                { merge: applied.merge, split: applied.split }, keys, null);
+            layer.powerSplitters = { ...raw, manual: { ...raw.manual, space: 'auto', anchors } };
+            done.push(layer);
+        });
+        return done;
+    }
+
+    // `manual` (applied, ordinals) with every merge group cut where
+    // `apart(a, b)` (run indices) says a redrawn circuit sits between two
+    // of its legs. A piece of one leg is no share and goes back to the walk.
+    _cutSharesAtRedraws(manual, apart) {
+        const merge = [];
+        manual.merge.forEach(g => {
+            let cur = [];
+            g.forEach(id => {
+                if (cur.length && apart(cur[cur.length - 1] - 1, id - 1)) {
+                    if (cur.length >= 2) merge.push(cur);
+                    cur = [];
+                }
+                cur.push(id);
+            });
+            if (cur.length >= 2) merge.push(cur);
+        });
+        return { merge, split: manual.split };
     }
 
     // Pack runs into circuits. Greedy over CONSECUTIVE runs only - never
@@ -7061,8 +7370,17 @@ class _Power {
                     }
                 });
                 const runs = anyCut ? stackOrder(walkRuns, true).map(i => walkRuns[i]) : walkRuns;
+                // Each run's place on the wall, which no redraw moves: its
+                // line (a column, or a row on a wall cabled across) and,
+                // for a piece of a cut line, which piece. The shares the
+                // user made are stored against these (_anchorSplitterManual),
+                // so a circuit taken over or let go elsewhere never slides
+                // them onto other columns.
+                const runKeys = runs.map(r => `${isHorizontalFirst ? 'r' : 'c'}`
+                    + `${units[r.at[0]].idx}${r.piece ? `.${r.at[1]}` : ''}`);
+                if (this._runKeyProbe && !ov) this._runKeyProbe.set(layer, runKeys);
                 const manual = this.appliedSplitterGroups(
-                    layer, runs.map((_, i) => i + 1));
+                    layer, runs.map((_, i) => i + 1), runKeys);
                 // An older show's automatic shares, kept as it was saved
                 // (_keptShares): while the screen is the one they were
                 // packed on, the walk takes them as they are, over the
@@ -7072,8 +7390,12 @@ class _Power {
                 const kept = ov ? null : this._keptShares(layer, runs.length, sigOf);
                 const apart = claimedLines.size
                     ? (a, b) => unitsApart(runs[a].at[0], runs[b].at[0]) : null;
+                // A share the user made never reaches over a redrawn
+                // circuit either: one whose middle leg was taken is cut
+                // there (_cutSharesAtRedraws).
                 const packed = kept ? this._packKeptRuns(runs, kept) : this._packPowerRuns(
-                    runs, wattsPerCircuit, splitters.maxWays, manual, apart);
+                    runs, wattsPerCircuit, splitters.maxWays,
+                    apart ? this._cutSharesAtRedraws(manual, apart) : manual, apart);
                 if (this._keptShareProbe && !ov) {
                     this._keptShareProbe.set(layer, { sig: sigOf(), runIds: packed.runIds });
                 }

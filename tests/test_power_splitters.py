@@ -568,9 +568,13 @@ def test_a_manual_edit_writes_its_own_space_and_clears_the_foreign_one(page):
             app._rebuildAfterGesture = savedRG;
         }
     }""")
+    # (the store also pins each share to its rows, `anchors`:
+    # tests/test_power_2fer_shares_stay.py)
+    anchors = out['manual'].pop('anchors', None)
     assert out['manual'] == {'merge': [[7, 8, 9, 10, 11]], 'split': [],
                              'space': 'auto'}, \
         'the edit stamps its space and drops the foreign-space groups'
+    assert anchors and len(anchors['merge']) == 1 and len(anchors['merge'][0]) == 5, anchors
     assert out['runIds'] == [[1, 2, 3], [4, 5, 6], [7, 8, 9, 10, 11]], \
         'the new auto-space gang steers the packer'
 

@@ -679,6 +679,8 @@ class _RunOverrides {
             return;
         }
         if (this._overrideMirrorRefused(owner, kind)) return;
+        // what each circuit draws before, for the log line after
+        const ways = kind === 'power' ? this._circuitWaysSnapshot(owner) : null;
         const hits = this._runSeedHits(owner, kind, num);
         const pathsKey = kind === 'power' ? 'powerCustomPaths' : 'customPortPaths';
         const ovrKey = kind === 'power' ? 'powerCustomOverrides' : 'customPortOverrides';
@@ -694,7 +696,12 @@ class _RunOverrides {
         owner[ovrKey] = nums.sort((a, b) => a - b);
         this._activateRunForEdit(owner, kind, num,
             kind === 'power' ? 'Override Circuit' : 'Override Port');
-        if (typeof sendClientLog === 'function') {
+        if (kind === 'power') {
+            // the circuit taken over, and every other circuit that draws
+            // differently now (one let go as the redraw moved on)
+            this._logCircuitWays(owner, ways, 'Override Circuit', 'override_run',
+                { details: { kind, num, seeded: hits.length }, named: [num] });
+        } else if (typeof sendClientLog === 'function') {
             sendClientLog('override_run', {
                 kind, layerId: owner.id, num, seeded: hits.length,
             });
@@ -947,6 +954,9 @@ class _RunOverrides {
             && this._canonicalJson((owner.powerCustomPaths || {})[ended.num] || []) === own.seed;
         if (!empty && !asSeeded && !this._powerOverrideIsWalk(owner, ended.num)) return null;
         const label = this.getPowerCircuitLabel(owner, ended.num);
+        // what each circuit draws before, for the log line after
+        const ways = this._circuitWaysSnapshot(owner);
+        const was = ways.find(c => c.num === ended.num);
         // Letting go renumbers the circuits after it when the walk takes the
         // cabinets back: each cable stays with its cabinets (2026-11-04).
         const cables = carry || this._cableCarryBegin([owner]);
@@ -958,9 +968,14 @@ class _RunOverrides {
             moves = this._portMovesByCabinet(ref, this._circuitCabinetKeys(owner));
             this._followCircuitLabelsByCabinet(owner, moves);
         }
-        sendClientLog(empty ? 'override_empty_released' : 'override_unchanged_released',
-            { layerId: owner.id, num: ended.num,
-              moved: moves ? [...moves].filter(([n, to]) => to !== n) : [] });
+        this._logCircuitWays(owner, ways, 'Return Circuit To Auto',
+            empty ? 'override_empty_released' : 'override_unchanged_released', {
+                details: { num: ended.num,
+                           moved: moves ? [...moves].filter(([n, to]) => to !== n) : [] },
+                lead: `${was ? was.text : label} went back to automatic, `
+                    + (empty ? 'nothing was drawn on it' : 'redrawn without a change'),
+                skip: was ? was.cabinets : null,
+            });
         const letGo = { owner, empty, label, carry: cables };
         if (!record) return letGo;
         this._cableCarryApply(cables);
@@ -1062,6 +1077,9 @@ class _RunOverrides {
         // go can move a locked screen's circuits on a multi box it shares:
         // put back then, the screen named (_lockedPowerTrial).
         const shared = kind === 'power' ? this._lockedPowerTrial() : null;
+        // what each circuit draws before, for the log line after
+        const ways = kind === 'power' ? this._circuitWaysSnapshot(owner) : null;
+        const was = ways ? ways.find(c => c.num === num) : null;
         // The walk re-flows the freed cabinets and the circuits after it
         // renumber: each cable stays with its cabinets (owner, 2026-11-04).
         const carry = kind === 'power' ? this._cableCarryBegin([owner]) : null;
@@ -1086,7 +1104,13 @@ class _RunOverrides {
             this.updateCustomFlowUI();
             this.updatePortLabelEditor();
         }
-        if (typeof sendClientLog === 'function') {
+        if (kind === 'power') {
+            this._logCircuitWays(owner, ways, 'Return Circuit To Auto', 'return_run_to_auto', {
+                details: { kind, num },
+                lead: `${was ? was.text : `circuit ${num}`} went back to automatic`,
+                skip: was ? was.cabinets : null,
+            });
+        } else if (typeof sendClientLog === 'function') {
             sendClientLog('return_run_to_auto', { kind, layerId: owner.id, num });
         }
         if (window.canvasRenderer) window.canvasRenderer.render();
