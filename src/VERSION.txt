@@ -851,6 +851,9 @@ FIXES
   before it, and the edit then came back as a new step. Undo pressed while
   still typing in a tray field undoes the typing too, instead of saving it
   again after the undo.
+- FIX: The zoom buttons work as soon as the canvas shows when the app
+  opens, like the wheel. A click on zoom in or zoom out in that first
+  moment used to do nothing.
 - FIX: A change made right after blanking a cabinet or setting a half
   cabinet, like a Quick Palette or a Hue turn, stays on the screen on a
   busy computer. The screen could go back to the colors it had before,

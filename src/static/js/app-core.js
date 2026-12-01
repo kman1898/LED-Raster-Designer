@@ -193,6 +193,12 @@ export class LEDRasterApp {
     
     init() {
         window.canvasRenderer = new CanvasRenderer('main-canvas');
+        // The zoom buttons work from the moment the canvas does, like the
+        // wheel and a middle drag (owner, 2026-11-05: zooming right as the
+        // app opens stays put). Wired with the rest after the server's
+        // session check, a click on + while the app opened was lost
+        // (CI, 2026-12-01). They touch only the canvas and its zoom field.
+        this._wireCanvasControls();
 
         // Restore collapsed sidebar state before anything paints so there's
         // no flash of the open panel.
@@ -3520,7 +3526,7 @@ export class LEDRasterApp {
         this._wireViewTabs();
         this._wireRigging();
         this._wireLayerToolbar();
-        this._wireCanvasControls();
+        // (the canvas's zoom controls are wired in init, before the rest)
         this._wireScreenInfo();
         this._wireLabelsAndBorders();
         this._wireDataPanel();

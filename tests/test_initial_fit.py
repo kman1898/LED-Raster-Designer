@@ -15,6 +15,12 @@ stays put. The fit now compares with the view the renderer was built with.
 Those tests hold the page's first GET /api/project until the input is in, so
 the order is the same on any machine.
 
+They hold the server's session check too (CI, 2026-12-01): the app wires
+most of its controls only once that check is back, and a click on the zoom
++ in that moment did nothing, while the wheel on the canvas worked. Held,
+the gesture comes before the rest of the app is wired on every machine, the
+way a person's click can as the app opens.
+
 Run locally (each session takes its own free port):
     python -m pytest tests/test_initial_fit.py -v --browser chromium
 """
@@ -31,7 +37,8 @@ STRETCH_THE_FIT_TIMER = """(() => {
     try { localStorage.setItem('lrd_quickstart_first_run_done', '1'); } catch (e) {}
 })();"""
 
-# The page's reads of the project wait until the test lets them go.
+# The page's server session check and its reads of the project wait until
+# the test lets them go.
 HOLD_THE_LOAD = """(() => {
     const send = window.fetch;
     let open;
@@ -39,7 +46,8 @@ HOLD_THE_LOAD = """(() => {
     window.__releaseProject = open;
     window.fetch = function (url, opts) {
         const read = !(opts && opts.method && opts.method !== 'GET');
-        if (read && String(url).split('?')[0].endsWith('/api/project')) {
+        const path = String(url).split('?')[0];
+        if (read && (path.endsWith('/api/project') || path.endsWith('/api/server-session'))) {
             return held.then(() => send.call(window, url, opts));
         }
         return send.apply(this, arguments);
