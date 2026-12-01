@@ -23,7 +23,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 import app as app_module  # noqa: E402
 import routes_logs  # noqa: E402
-from conftest import settled  # noqa: E402
+from conftest import open_app, settled  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,8 +53,7 @@ def page(e2e_server, pw_browser, log_file):
     ctx.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');"
                         "localStorage.removeItem('lrd_logs_viewer');}catch(e){}")
     pg = ctx.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && Array.isArray(window.app.history)", timeout=30000)
+    open_app(pg, e2e_server)
     yield pg
     ctx.close()
 

@@ -71,6 +71,16 @@ RESET_JS = """async ([specs, locks]) => {
         if (!out) break;
         await new Promise(r => setTimeout(r, 25));
     }
+    await app._layerSavesSettled();
+    // A write that is answered is not yet echoed: its echo can still be
+    // on the socket and land after the new show is in place below, where
+    // the page took it as its newest save and put the last test's screen
+    // over the new one with the same id (CI: a grid's screens 2 and 3 came
+    // back as the last test's M2 and M3). Every replace the app makes
+    // itself notes it (app-core _noteShowReplaced) and the page drops
+    // those echoes; this one is made behind the app's back, so it notes
+    // it here.
+    app._noteShowReplaced();
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
     project.groups = [];

@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import open_app, settled  # noqa: E402
 
 ACTION = 'Change Data Flow Label Size'
 FOREIGN = 'Changes From Another Page'
@@ -66,8 +66,12 @@ def context(e2e_server, pw_browser):
 @pytest.fixture(scope="module")
 def page(e2e_server, context):
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && Array.isArray(window.app.history)", timeout=30000)
+    # The app is built before it is wired: its tabs answer a click only
+    # once the server's session check is back, and its first load comes
+    # after that. Waiting only for window.app let the first test reset the
+    # show and click Data before then; the click did nothing and the field
+    # stayed hidden (CI). open_app waits for the first load to be done.
+    open_app(pg, e2e_server)
     yield pg
 
 
@@ -100,8 +104,9 @@ RESET_JS = """async () => {
 
 def _tab(page, mode):
     page.locator(f'[data-mode="{mode}"]').click()
-    settled(page, lambda: page.evaluate("() => window.canvasRenderer.viewMode"),
-            lambda v: v == mode)
+    now = settled(page, lambda: page.evaluate("() => window.canvasRenderer.viewMode"),
+                  lambda v: v == mode)
+    assert now == mode, f'the {mode} tab did not open (the view is {now})'
 
 
 def _reset(page):
