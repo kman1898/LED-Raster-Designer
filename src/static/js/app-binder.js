@@ -19,7 +19,7 @@
 //        (the CONTENTS whole on a sheet of its own, 1.2, where it does not
 //        fit beside the map), then the FACTS sheet - one row per screen
 //        (or per group printed as one), its totals and its warnings -
-//        where the Facts tick is on
+//        where the Facts tick is on, in Full only (Simple never prints it)
 //   2.n  the SCREENS: in the pull list's position order, a position's own
 //        screens in the SCREEN ORDER the project keeps (project.binder
 //        .screenOrder, the export dialog's "Screen order" - alphabetical
@@ -388,12 +388,20 @@ const LOGO_DATA_URL = /^data:image\/(png|jpeg);base64,/;
 // (the Network page's tick since 1.7.0 too, 2026-11-09: a show stored
 // before it reads it on, as every tick it does not name)
 // (the FACTS sheet's tick too, owner 2026-11-29: "Facts needs to be a box
-// we can untick on binder export". On by default, a show stored before it
-// reading it on; it has no Binder preference, so a show with no choices
-// of its own opens with it on. Not a SHOW_TICK: a single screen's export
-// printed its FACTS sheet before the tick, and starts with it as the show
-// keeps it.)
+// we can untick on binder export". Not a SHOW_TICK: a single screen's
+// export printed its FACTS sheet before the tick, and starts with it as
+// the show keeps it.) Owner, 2026-11-30: its Binder preference
+// (binderFacts, on by default) is where a show with no choices of its own
+// starts, and where a show stored before the tick (its choices name no
+// `facts`) starts too - unlike the ticks before it, which read on there.
+// Simple never prints the FACTS sheet: the tick is hidden while Simple is
+// picked and keeps its value for Full (_syncBinderModeControls).
 const BINDER_TICKS = ['cover', 'facts', 'pull', 'hardware', 'wiring', 'fiber', 'rigging', 'network'];
+// each tick's Binder preference (app-preferences.js), where a show with no
+// choices of its own starts
+const BINDER_TICK_PREFS = { cover: 'binderCover', facts: 'binderFacts', pull: 'binderPull',
+                            hardware: 'binderHardware', wiring: 'binderWiring', fiber: 'binderFiber',
+                            rigging: 'binderRigging', network: 'binderNetwork' };
 // the ticks a single screen's export starts unticked: the show's own sheets
 const SHOW_TICKS = ['cover', 'pull', 'hardware', 'fiber', 'network'];
 const BINDER_MAPS = ['power', 'data', 'both'];
@@ -690,12 +698,15 @@ class _Binder {
             maps: prefs.binderMaps === 'power' || prefs.binderMaps === 'data' ? prefs.binderMaps : 'both',
             mode: 'full',
         };
-        const pref = { cover: 'binderCover', pull: 'binderPull', hardware: 'binderHardware',
-                       wiring: 'binderWiring', fiber: 'binderFiber', rigging: 'binderRigging',
-                       network: 'binderNetwork' };
-        // (a tick with no preference - Facts - starts on)
-        for (const k of BINDER_TICKS) out[k] = !pref[k] || prefs[pref[k]] !== false;
+        for (const k of BINDER_TICKS) out[k] = prefs[BINDER_TICK_PREFS[k]] !== false;
         return { ...out, saved: false };
+    }
+
+    // The Facts tick's Binder preference (binderFacts, on unless set off):
+    // where a show with no Facts choice of its own starts.
+    _binderFactsPref() {
+        const prefs = (typeof this.getPreferences === 'function') ? this.getPreferences() : {};
+        return (prefs || {}).binderFacts !== false;
     }
 
     // project.binder as stored, or {} (never created here).
@@ -714,6 +725,8 @@ class _Binder {
             mode: BINDER_MODES.includes(raw.mode) ? raw.mode : 'full',
         };
         for (const k of BINDER_TICKS) out[k] = raw[k] !== false;
+        // a show stored before the Facts tick: the preference
+        if (typeof raw.facts !== 'boolean') out.facts = this._binderFactsPref();
         return out;
     }
 
@@ -746,10 +759,14 @@ class _Binder {
     // Simple prints each screen's wiring drawings as its sheets, so the
     // Wiring tick has nothing to add or take away there: it stands off
     // and greyed, its tooltip saying why, and comes back as it was in Full.
+    // Simple never prints the FACTS sheet (owner, 2026-11-30), so the Facts
+    // tick is hidden there; its value stands, shown again in Full.
     _syncBinderModeControls() {
         const box = document.getElementById('export-binder-wiring');
         const label = document.getElementById('export-binder-wiring-label');
         const simple = !!(document.getElementById('export-binder-mode-simple') || {}).checked;
+        const facts = document.getElementById('export-binder-facts-label');
+        if (facts) facts.style.display = simple ? 'none' : 'flex';
         if (!box || !label) return;
         if (label.dataset.fullTooltip == null) label.dataset.fullTooltip = label.getAttribute('data-tooltip') || '';
         box.disabled = simple;
@@ -843,7 +860,9 @@ class _Binder {
             scope,
             cover: on('export-binder-cover', scope.kind === 'show'),
             // the FACTS sheet (_bFactsPage): on whatever the scope, as it
-            // printed before it had a tick
+            // printed before it had a tick. The tick as it stands, Simple
+            // or not: Simple keeps it for Full (the plan prints no FACTS
+            // sheet in Simple), and an export saves it so.
             facts: on('export-binder-facts', true),
             pull: on('export-binder-pull', scope.kind === 'show'),
             hardware: on('export-binder-hardware', scope.kind === 'show'),
@@ -1703,11 +1722,12 @@ class _Binder {
         // ticked or not (a one-screen export starts with it off): wherever
         // a power or a data side prints, right after the overview and its
         // CONTENTS where they print, else first - unless the Facts tick is
-        // off (opts.facts false; a caller that never names it gets it).
+        // off (opts.facts false; a caller that never names it gets it) or
+        // the set is Simple, which never prints it (owner, 2026-11-30).
         // Off, nothing else names it: the CONTENTS lists the sheets that
         // print, and the overview's series numbers on without it.
         const sides = opts.sides || {};
-        if ((sides.power || sides.data) && opts.facts !== false) this._bFactsPage(book, sheets);
+        if ((sides.power || sides.data) && opts.facts !== false && opts.mode !== 'simple') this._bFactsPage(book, sheets);
         // grouped by system: a map, then the sheet that wires it - the
         // wall wired to its breakouts or its devices, that one side on a
         // page of its own (app-binder-wiring.js). No map, no wiring sheet:

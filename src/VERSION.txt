@@ -763,10 +763,10 @@ ALSO NEW
   each one feeds) or the ports, and the cables. A screen with header or
   footer bars gets its Header/Footer sheet the same way, with every bar
   where it hangs and the header and footer totals by size. The overview,
-  contents, FACTS, fiber, pull and hardware sheets print as in Full. A
-  drawing that needs the height, like a wall with two rows of breakout
-  boxes a side, keeps it, and the tables it has no room for go on to a
-  "(cont.)" sheet, never under the drawing.
+  contents, fiber, pull and hardware sheets print as in Full, and Simple
+  has no FACTS sheet. A drawing that needs the height, like a wall with
+  two rows of breakout boxes a side, keeps it, and the tables it has no
+  room for go on to a "(cont.)" sheet, never under the drawing.
 - NEW: The binder has one FACTS sheet right after the overview instead of
   a FACTS box on every screen's power and data sheet. It is a table with a
   row for each screen, or each group printed as one: its size, panels,
@@ -780,8 +780,10 @@ ALSO NEW
   DISTRO · X Y Z", and the notes under the table give each service's load
   against its limit and a grouped wall's load.
 - NEW: A Facts tick in the binder export, next to Overview, leaves the
-  FACTS sheet out. It starts ticked and is saved with the show like the
-  other sheet ticks, and the contents and sheet numbers close up without it.
+  FACTS sheet out, and the contents and sheet numbers close up without it.
+  It is saved with the show like the other sheet ticks, and a new show
+  starts from the Facts tick in Preferences, which starts ticked. Simple
+  never prints the FACTS sheet, so the tick shows only in Full.
 - NEW: The ≡ at the top of the hardware tray opens every processor's cable
   list at once, or on the Power tab every distro's, and closes them all
   again. Each distro has a ≡ of its own now, like a processor's: one list

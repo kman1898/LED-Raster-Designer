@@ -54,7 +54,7 @@ TABS = {
                 'pref-multi-type', 'pref-splitters-enabled'],
     'binder': ['pref-binder-sheet', 'pref-binder-screen-order', 'pref-binder-colour',
                'pref-binder-printer', 'pref-binder-side-power', 'pref-binder-side-data',
-               'pref-binder-side-both', 'pref-binder-cover', 'pref-binder-pull',
+               'pref-binder-side-both', 'pref-binder-cover', 'pref-binder-facts', 'pref-binder-pull',
                'pref-binder-hardware', 'pref-binder-wiring', 'pref-binder-fiber', 'pref-binder-rigging', 'pref-binder-network', 'pref-binder-title-block',
                'pref-binder-designer', 'pref-binder-pm-name', 'pref-binder-pm-phone',
                'pref-binder-pm-email', 'pref-binder-drafter'],
@@ -88,8 +88,8 @@ ALL_IDS = [i for ids in TABS.values() for i in ids]
 # binder's Header/Footer default. The logo row went in 1.7.0: each show
 # keeps its own logo (test_binder_remembers.py). The binder's Network
 # default came with processor IPs (2026-11-09). Controls brought three
-# (2026-11-18).
-assert len(ALL_IDS) == 126
+# (2026-11-18). The binder's Facts default (2026-11-30).
+assert len(ALL_IDS) == 127
 
 # Issue 28: the colour defaults a NEW screen starts with, id -> (the colour
 # the dialog is given, the preference key, the layer property it lands on).
@@ -243,6 +243,7 @@ NEW_FIELDS = [
     ('pref-binder-printer', True, 'binderPalette', 'printer'),
     ('pref-binder-side-data', True, 'binderMaps', 'data'),
     ('pref-binder-cover', False, 'binderCover', False),
+    ('pref-binder-facts', False, 'binderFacts', False),
     ('pref-binder-pull', True, 'binderPull', True),
     ('pref-binder-hardware', False, 'binderHardware', False),
     ('pref-binder-wiring', True, 'binderWiring', True),

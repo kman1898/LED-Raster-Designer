@@ -2,9 +2,11 @@
 
 The owner, 2026-11-18, on a two-page example of his own: the export gets a
 Full | Simple choice, saved with the show like the binder's ticks. Simple
-keeps every sheet but the screens' own: each screen's (or group's) Power,
-Power Wiring, Data and Data Wiring sheets become ONE POWER WIRING sheet and
-ONE DATA WIRING sheet, and its Header/Footer sheet its simple one:
+keeps every sheet but the screens' own and the FACTS sheet, which it never
+has (owner, 2026-11-30; the Facts tick is hidden there). Each screen's (or
+group's) Power, Power Wiring, Data and Data Wiring sheets become ONE POWER
+WIRING sheet and ONE DATA WIRING sheet, and its Header/Footer sheet its
+simple one:
 
   * the drawing - the wiring sheet's, the bars' map - with the row and
     column rulers the map sheets carry, on all the room the tables leave;
@@ -104,14 +106,28 @@ def test_simple_swaps_each_screens_sheets_for_a_sheet_per_job(page):
     """Simple: each screen's Power, Power Wiring, Data and Data Wiring sheets
     become one POWER WIRING and one DATA WIRING sheet, its Header/Footer
     sheet its simple one - named as the wiring sheets are, DATA never
-    SIGNAL - and every other sheet of the set is the Full set's."""
+    SIGNAL - and every other sheet of the set is the Full set's but the
+    FACTS sheet, which Simple never has (its overview series closing up),
+    the Facts tick on or off."""
     pg, errors = page
     _walls(pg)
     full = pg.evaluate(SHEETS_JS, _opts(sheet='tabloid'))['plan']
     simple = pg.evaluate(SHEETS_JS, _simple(sheet='tabloid'))['plan']
     screen_kinds = ('power', 'data', 'wiring', 'rigging')
-    assert [p[:3] for p in full if p[1] not in screen_kinds] == [p[:3] for p in simple if p[1] not in screen_kinds], \
-        (full, simple)
+    assert 'facts' in [p[1] for p in full], full
+    assert 'facts' not in [p[1] for p in simple], simple
+    # Full's other sheets, its FACTS sheet taken out and series 1 renumbered
+    rest, n = [], 0
+    for number, kind, title, _l in full:
+        if kind in screen_kinds or kind == 'facts':
+            continue
+        if number.startswith('1.'):
+            n += 1
+            number = '1.%d' % n
+        rest.append([number, kind, title])
+    assert rest == [p[:3] for p in simple if p[1] not in screen_kinds], (full, simple)
+    # the Facts tick named on: still none in Simple
+    assert pg.evaluate(SHEETS_JS, _simple(sheet='tabloid', facts=True))['plan'] == simple
     mine = [p for p in simple if p[1] in screen_kinds]
     assert mine and not [p for p in mine if p[1] in ('power', 'data')], mine
     # (a sheet whose tables run on past it: its "(CONT.)" sheet of tables)

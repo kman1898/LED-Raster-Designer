@@ -60,7 +60,7 @@ def page(e2e_server, pw_browser):
 
 # The Binder preferences this module runs under, stated rather than
 # inherited from whatever ran before: every sheet on, Color, both maps.
-PREFS = {'binderPalette': 'colour', 'binderMaps': 'both', 'binderCover': True, 'binderPull': True,
+PREFS = {'binderPalette': 'colour', 'binderMaps': 'both', 'binderCover': True, 'binderFacts': True, 'binderPull': True,
          'binderHardware': True, 'binderWiring': True, 'binderFiber': True, 'binderRigging': True,
          'binderNetwork': True, 'binderLogo': ''}
 PREF_CHOICES = {'palette': 'colour', 'maps': 'both', 'cover': True, 'facts': True, 'pull': True, 'hardware': True,

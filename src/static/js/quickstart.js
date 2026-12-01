@@ -8223,7 +8223,8 @@
         },
         // Full or Simple (1.7.0, app-binder.js _bSimplePage): Simple gives
         // each screen one Power Wiring and one Data Wiring sheet to hand a
-        // stagehand. Simple is picked, the set planned until its simple
+        // stagehand, and no FACTS sheet (owner, 2026-11-30: the Facts tick
+        // hidden there). Simple is picked, the set planned until its simple
         // sheets are in it, and Full picked back; nothing is saved until an
         // export.
         binderMode: {
@@ -8237,12 +8238,16 @@
                     return t.wait(function () {
                         var a = A();
                         if (!$('#export-binder-mode-simple').checked) return null;
-                        var n = a.planBinder(a.readBinderOptions()).filter(function (p) { return p.layout === 'simple'; }).length;
-                        if (n) t.mem.simple = n;
-                        return n || null;
+                        var plan = a.planBinder(a.readBinderOptions());
+                        var n = plan.filter(function (p) { return p.layout === 'simple'; }).length;
+                        var label = $('#export-binder-facts-label');
+                        if (!n || plan.some(function (p) { return p.kind === 'facts'; })) return null;
+                        if (label && label.offsetParent !== null) return null;
+                        t.mem.simple = n;
+                        return n;
                     }, 4000);
                 }).then(function (n) {
-                    if (!n) throw new Error('the binder planned no simple sheet');
+                    if (!n) throw new Error('the binder planned no simple sheet, or a FACTS sheet in Simple');
                     return t.pause(PACE.acted);
                 }).then(function () {
                     return t.click('#export-binder-mode-full');
@@ -8251,7 +8256,7 @@
             check: function (mem) {
                 var full = $('#export-binder-mode-full');
                 return full && full.checked && mem.simple
-                    ? 'Simple planned ' + mem.simple + ' sheets for the screens; Full is picked again.' : null;
+                    ? 'Simple planned ' + mem.simple + ' sheets for the screens and no FACTS sheet; Full is picked again.' : null;
             },
             after: closeExport
         },
@@ -8328,9 +8333,10 @@
                     return t.wait(fed, 8000);
                 }).then(function (ok) {
                     if (!ok) throw new Error('the wall did not go on ' + (d.name || 'the distro'));
-                    // (the sheet asked for whatever the Facts tick was
-                    // last left at: this step shows the sheet)
-                    var opts = Object.assign(a.readBinderOptions(), { facts: true });
+                    // (the sheet asked for whatever the Facts tick or
+                    // Full or Simple was last left at: this step shows
+                    // the sheet, which only Full prints)
+                    var opts = Object.assign(a.readBinderOptions(), { facts: true, mode: 'full' });
                     var plan = a.planBinder(opts);
                     var i = plan.findIndex(function (p) { return p.kind === 'facts'; });
                     if (i < 0) throw new Error('the binder planned no FACTS sheet');
@@ -8362,13 +8368,22 @@
         // we can untick on binder export"): off, the binder plans no FACTS
         // sheet and the overview's series numbers on without it; on again,
         // it is back. Two clicks from wherever the tick stands, so it ends
-        // ticked; nothing is saved until an export.
+        // ticked; nothing is saved until an export. Simple never prints the
+        // sheet and hides the tick (owner, 2026-11-30), so Full is picked
+        // first where Simple is.
         factsTick: {
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-facts-label', place: 'left', title: 'Leave out the FACTS sheet',
-            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up behind it. The choice is saved with the show at its next whole-show export.',
-            before: openExport,
+            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up behind it. The choice is saved with the show at its next whole-show export, and a new show starts from Preferences. Simple never prints the sheet, so the tick shows in Full.',
+            before: function () {
+                openExport();
+                var full = $('#export-binder-mode-full');
+                if (full && !full.checked) {
+                    full.checked = true;
+                    full.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+            },
             act: function (t) {
                 var a = A();
                 var box = $('#export-binder-facts');

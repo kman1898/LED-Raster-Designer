@@ -1,21 +1,23 @@
 """The binder export's Facts tick (owner, 2026-11-29: "Facts needs to be a
 box we can untick on binder export").
 
-- The Export dialog's Sheets row has a Facts tick, right after Overview,
-  ticked by default: a new show, and a show whose stored choices were
-  written before the tick (no `facts` key), open with it on.
+- The Export dialog's Sheets row has a Facts tick, right after Overview.
+  A new show, and a show whose stored choices were written before the
+  tick (no `facts` key), open with it as the Binder preference has it
+  (binderFacts, owner 2026-11-30), ticked by default.
 - Ticked, the binder prints its FACTS sheet right after the overview (and
   its CONTENTS); unticked, it prints none, the CONTENTS has no line for it
   and the sheets after it number on with no hole.
 - It is remembered per show with the other ticks: a whole-show export
   writes it to project.binder.sheets, the dialog opens on it again, and a
-  new show starts with it on. The pull sheet editor's Export Binder, which
-  reads the dialog without opening it, prints as the show keeps it.
-- Simple prints the FACTS sheet too (its overview, contents, FACTS, fiber,
-  pull and hardware sheets are Full's), so the tick shows and applies
-  there as in Full. A single screen's export starts with Facts as the show
-  keeps it, as it printed its FACTS sheet before the tick, and the tick
-  applies there too.
+  new show starts from the preference. A show's own choice beats the
+  preference. The pull sheet editor's Export Binder, which reads the
+  dialog without opening it, prints as the show keeps it.
+- Simple never prints the FACTS sheet (owner, 2026-11-30), the tick named
+  on or off: the tick is hidden while Simple is picked and shown again in
+  Full with the value it had. A single screen's export starts with Facts
+  as the show keeps it, as it printed its FACTS sheet before the tick,
+  and the tick applies there too.
 
 Run locally (each session takes its own free port):
     python -m pytest tests/test_binder_facts_tick.py -n 4 --dist loadfile
@@ -110,6 +112,17 @@ def _facts_follows_the_overview(plan):
     return plan[i]
 
 
+# The Binder preferences, set as the app and the server keep them.
+SET_PREFS_JS = """async (patch) => {
+    const app = window.app;
+    const prefs = { ...app.getPreferences(), ...patch };
+    app._serverPreferences = prefs;
+    try { localStorage.setItem('appPreferences', JSON.stringify(prefs)); } catch (_) {}
+    await fetch('/api/preferences', { method: 'PUT', headers: {'Content-Type': 'application/json'},
+                                      body: JSON.stringify(prefs) });
+}"""
+
+
 def _seed(pg):
     pg.evaluate(STUB_JS)
     pg.locator('[data-mode="power"]').click()
@@ -172,6 +185,24 @@ def _without_facts(plan):
             number = '1.%d' % n
         out.append([kind, number, title])
     return out
+
+
+def _new_project(pg):
+    pg.evaluate("() => window.app.createNewProject()")
+    pg.wait_for_function("() => window.app.project && !window.app.project.binder"
+                         " && (window.app.project.layers || []).length <= 1", timeout=10000)
+    pg.wait_for_timeout(600)
+
+
+def _reopen(pg, project):
+    pg.evaluate("async (t) => { await window.app._openProjectData(JSON.parse(t), { source: 'file' }); }",
+                json.dumps(project))
+    pg.wait_for_timeout(600)
+
+
+def _pick_mode(pg, mode):
+    pg.locator(f'#export-binder-mode-{mode}').check()
+    pg.wait_for_timeout(100)
 
 
 def _click_facts(pg, on):
@@ -290,30 +321,135 @@ def test_the_choice_is_remembered_per_show(page):
     assert errors == [], errors
 
 
-def test_simple_and_a_single_screen_follow_the_tick(page):
-    """Simple prints the FACTS sheet as Full does, so the tick shows there
-    and applies. A single screen's export starts with Facts as the show
-    keeps it and drops its FACTS sheet when unticked; the scope switch
-    leaves the tick alone."""
+def test_simple_never_has_the_facts_sheet_and_hides_the_tick(page):
+    """Simple: no FACTS sheet and no CONTENTS line for it, the tick ticked
+    or not, and the tick hidden. Full again: the tick shows with the value
+    it had, ticked or not, and the set is Full's again."""
     pg, errors = page
-    ids = _seed(pg)
+    _seed(pg)
     _open_dialog(pg)
-    pg.locator('#export-binder-mode-simple').check()
-    tick = pg.evaluate(TICK_JS)
-    assert tick['shown'] and tick['checked'], tick
-    simple = _plan(pg)['plan']
-    _facts_follows_the_overview(simple)
-    _click_facts(pg, False)
-    simple_off = _plan(pg)['plan']
-    assert simple_off == _without_facts(simple), (simple, simple_off)
-    _numbers_run_on(simple_off)
-    pg.locator('#export-binder-mode-full').check()
+    full = _plan(pg)
+    _facts_follows_the_overview(full['plan'])
+    for value in (True, False):
+        _click_facts(pg, value)
+        _pick_mode(pg, 'simple')
+        tick = pg.evaluate(TICK_JS)
+        assert tick['shown'] is False and tick['checked'] is value, (value, tick)
+        simple = _plan(pg)
+        assert 'facts' not in [p[0] for p in simple['plan']], simple['plan']
+        assert not [c for c in simple['contents'] if 'FACTS' in c], simple['contents']
+        assert 'FACTS' not in simple['overviewTexts'], 'the CONTENTS names a FACTS sheet in Simple'
+        _numbers_run_on(simple['plan'])
+        # a caller naming the tick on gets none in Simple either
+        assert _plan(pg, {'facts': True})['plan'] == simple['plan']
+        _pick_mode(pg, 'full')
+        tick = pg.evaluate(TICK_JS)
+        assert tick['shown'] is True and tick['checked'] is value and tick['read'] is value, (value, tick)
+        back = _plan(pg)['plan']
+        assert back == (full['plan'] if value else _without_facts(full['plan'])), (value, back)
     _click_facts(pg, True)
     _cancel(pg)
+    assert errors == [], errors
 
+
+def test_a_simple_export_keeps_the_ticks_value_for_full(page):
+    """A whole-show export in Simple saves the Facts tick as it stood
+    (hidden), so the show opens in Simple with it hidden and, Full picked,
+    shows it as it was. A new show opens in Full with the tick shown."""
+    pg, errors = page
+    _seed(pg)
+    _open_dialog(pg)
+    _click_facts(pg, False)
+    _pick_mode(pg, 'simple')
+    _confirm(pg)
+    stored = _stored(pg)
+    assert stored['mode'] == 'simple' and stored['facts'] is False, stored
+    tick = _open_dialog(pg)
+    assert tick['shown'] is False and tick['checked'] is False, tick
+    _pick_mode(pg, 'full')
+    tick = pg.evaluate(TICK_JS)
+    assert tick['shown'] is True and tick['checked'] is False, tick
+    _cancel(pg)
+    _new_project(pg)
+    tick = _open_dialog(pg)
+    assert tick['shown'] is True and tick['checked'] is True, tick
+    _cancel(pg)
+    assert errors == [], errors
+
+
+def test_the_preference_sets_a_new_shows_tick(page):
+    """The Binder preference's Facts tick (on by default, right after
+    Overview) sets where a show with no Facts choice of its own starts: a
+    new show, and a show stored before the tick. A show's own choice beats
+    the preference, either way round."""
+    pg, errors = page
+    original = pg.evaluate("() => window.app.getPreferences().binderFacts")
+    try:
+        row = pg.evaluate("""() => { const box = document.getElementById('pref-binder-facts');
+            const cover = document.getElementById('pref-binder-cover').closest('label');
+            return { label: box.closest('label').textContent.trim(),
+                     afterOverview: cover.nextElementSibling === box.closest('label'),
+                     dflt: window.app.getPreferencesDefaults().binderFacts }; }""")
+        assert row == {'label': 'Facts', 'afterOverview': True, 'dflt': True}, row
+
+        pg.evaluate(SET_PREFS_JS, {'binderFacts': False})
+        _seed(pg)
+        assert _stored(pg) is None
+        choices = pg.evaluate("() => window.app.binderChoices()")
+        assert choices['facts'] is False and choices['saved'] is False, choices
+        tick = _open_dialog(pg)
+        assert tick['checked'] is False and tick['shown'] is True, tick
+        assert 'facts' not in [p[0] for p in _plan(pg)['plan']]
+        # ticked and exported: the show's own choice beats the preference
+        _click_facts(pg, True)
+        _confirm(pg)
+        assert _stored(pg)['facts'] is True
+        assert _open_dialog(pg)['checked'] is True
+        _cancel(pg)
+        text = pg.evaluate("() => window.app.serializeProjectForFile()")
+
+        # a new show starts from the preference again
+        _new_project(pg)
+        assert _open_dialog(pg)['checked'] is False
+        _cancel(pg)
+
+        # a show stored before the tick (no `facts` in its choices): the preference
+        older = json.loads(text)
+        older['binder']['sheets'].pop('facts')
+        _reopen(pg, older)
+        assert 'facts' not in _stored(pg)
+        assert _open_dialog(pg)['checked'] is False
+        _cancel(pg)
+
+        # the preference ticked: a new show starts ticked, the older show
+        # too, and a show that saved Facts unticked keeps its own choice
+        pg.evaluate(SET_PREFS_JS, {'binderFacts': True})
+        _new_project(pg)
+        assert _open_dialog(pg)['checked'] is True
+        _cancel(pg)
+        _reopen(pg, older)
+        assert _open_dialog(pg)['checked'] is True
+        _cancel(pg)
+        off = json.loads(text)
+        off['binder']['sheets']['facts'] = False
+        _reopen(pg, off)
+        assert _open_dialog(pg)['checked'] is False
+        _cancel(pg)
+    finally:
+        pg.evaluate(SET_PREFS_JS, {'binderFacts': original if original is not None else True})
+    assert errors == [], errors
+
+
+def test_a_single_screen_follows_the_tick(page):
+    """A single screen's export starts with Facts as the show keeps it and
+    drops its FACTS sheet when unticked; the scope switch leaves the tick
+    alone. In Simple it has no FACTS sheet and the tick is hidden."""
+    pg, errors = page
+    ids = _seed(pg)
     pg.evaluate("(id) => window.app.openScreenBinderExport(window.app.project.layers.find(l => l.id === id))",
                 ids['b'])
     pg.wait_for_timeout(200)
+    _pick_mode(pg, 'full')
     tick = pg.evaluate(TICK_JS)
     assert tick['shown'] and tick['checked'], tick
     one = _plan(pg)['plan']
@@ -327,5 +463,10 @@ def test_simple_and_a_single_screen_follow_the_tick(page):
                            const was = s.value; s.value = 'show'; s.dispatchEvent(new Event('change'));
                            s.value = was; s.dispatchEvent(new Event('change')); }""")
     assert pg.evaluate(TICK_JS)['checked'] is False
+    _click_facts(pg, True)
+    _pick_mode(pg, 'simple')
+    assert pg.evaluate(TICK_JS)['shown'] is False
+    assert 'facts' not in [p[0] for p in _plan(pg)['plan']]
+    _pick_mode(pg, 'full')
     _cancel(pg)
     assert errors == [], errors
