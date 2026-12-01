@@ -64,3 +64,6 @@ mocks/
 
 # Written by release.yml for beta builds only
 src/BUILD_TAG.txt
+
+# Local test runs (scripts/run_tests.py): log, JUnit results, summary
+test-results/

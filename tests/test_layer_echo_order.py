@@ -92,6 +92,10 @@ HELD_REPLY_JS = """async () => {
 }"""
 
 
+LOADED_AND_JOINED = ("() => !!(window.app && window.app._initialLoadComplete"
+                     " && window.app.socket && window.app.socket.connected)")
+
+
 def _hold_second_reply(page, seconds=0.4):
     import time
 
@@ -112,7 +116,10 @@ def test_an_edit_made_after_a_reply_stays_while_its_save_is_out(e2e_server, pw_b
     pg = ctx.new_page()
     try:
         pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
+        # its socket joined too: an edit made before the first connect is
+        # read back by the first-connect catch-up, a path these tests are
+        # not about (a faster test server let the edits win that race)
+        pg.wait_for_function(LOADED_AND_JOINED)
         _hold_second_reply(pg)
         out = pg.evaluate(HELD_REPLY_JS)
         assert out['keptAfterReply'] is True, out
@@ -149,7 +156,10 @@ def test_only_the_other_page_takes_the_edits_as_from_another_page(e2e_server, pw
             "() => !!(window.app && window.app._initialLoadComplete && window.app.socket"
             " && window.app.socket.connected)")
         pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
+        # its socket joined too: an edit made before the first connect is
+        # read back by the first-connect catch-up, a path these tests are
+        # not about (a faster test server let the edits win that race)
+        pg.wait_for_function(LOADED_AND_JOINED)
         _hold_second_reply(pg)
         out = pg.evaluate(HELD_REPLY_JS)
         assert out['foreign'] == 0, out

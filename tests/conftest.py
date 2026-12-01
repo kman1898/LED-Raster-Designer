@@ -412,11 +412,16 @@ def e2e_server():
         probe.close()
 
     failures = []
+    # Plain reads keep their connection open (e2e_keepalive.py): the stock
+    # handler closes every one, and a page load's ~135 closed connections
+    # ran a Windows machine out of local ports (2026-11-30).
+    from e2e_keepalive import KeepAliveHandler
 
     def _serve():
         try:
             socketio.run(app, host='127.0.0.1', port=port,
-                         allow_unsafe_werkzeug=True, log_output=False)
+                         allow_unsafe_werkzeug=True, log_output=False,
+                         request_handler=KeepAliveHandler)
         except BaseException as error:          # the bind, above all
             failures.append(error)
 
