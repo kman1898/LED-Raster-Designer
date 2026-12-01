@@ -1163,6 +1163,13 @@ FIXES
 - FIX: Backed up on a processor offers only units with the same number of
   ports, the only ones it can pair with, and the processor's settings list
   its backup boxes, which work whatever that setting says.
+- FIX: A group is one wall on the Header/Footer tab. Its footer runs only
+  along the wall's bottom edge and its header only along its top edge,
+  column by column, so a screen standing over another screen of the group
+  gets no bar in the middle of the wall. Blank cabinets don't count as the
+  edge. Auto, Custom, the totals, the pull sheet, the binder and 3D all
+  follow it. A small screen laid over a wall's last column used to get its
+  own footer bar halfway up the wall, counted on top of the wall's own.
 
 v1.6.0 - November 6, 2026
 ----------------------------

@@ -166,7 +166,7 @@ class _Corners {
             const row = this.riggingRow(l, side);
             if (seen.has(row.key)) continue;
             seen.add(row.key);
-            if (row.layers.some(m => this._layerLocked(m))) continue;
+            if (this._riggingRowScreens(row).some(m => this._layerLocked(m))) continue;
             if (row.layers.some(m => typeof this.riggingCurveOn === 'function' && this.riggingCurveOn(m))) {
                 // a curved row (a group's too) is laid again by its Curve,
                 // its bars and angles the Curve's again around the corners
@@ -178,7 +178,7 @@ class _Corners {
             }
             if (!row.placed.length && !row.pieces.length) continue;
             if (!row.custom) {
-                if (this._riggingFitRow(row, this._riggingSizesOf(row.layers[0]))) out.push(...row.layers);
+                if (this._riggingFitRow(row, this._riggingSizesOf(row.layers[0]))) out.push(...this._riggingRowScreens(row));
                 continue;
             }
             const on = (b, s) => b.start < s.start + s.size && s.start < b.start + b.size;
@@ -190,7 +190,7 @@ class _Corners {
             became += gone.length;
             word = KIND_WORD[row.kind] || 'Header';
             if (made.length) pieceWord = RiggingMath.cornerWord(made[0].size);
-            out.push(...row.layers);
+            out.push(...this._riggingRowScreens(row));
         }
         if (became) {
             this._toast(`${became === 1 ? 'A bar' : `${became} bars`} on a corner's panels made way for the ${word} Bar - ${pieceWord}. Lay the panels beside it again by hand, or press Auto.`, false, 7000);
@@ -209,7 +209,7 @@ class _Corners {
             const kind = this.riggingSideOf(l);
             if (kind === 'both') continue;
             const row = this.riggingRow(l, kind);
-            if (!row.custom || row.layers.some(m => this._layerLocked(m))) continue;
+            if (!row.custom || this._riggingRowScreens(row).some(m => this._layerLocked(m))) continue;
             if (typeof this.riggingCurveOn === 'function' && this.riggingCurveOn(l)) continue;
             const panels = new Set();
             for (const pc of this.riggingCornerPiecesOf(l)) for (let k = pc.start; k < pc.start + pc.size; k++) panels.add(k);

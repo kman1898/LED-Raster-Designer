@@ -671,7 +671,9 @@ class _Curve {
         if (wall.length < 2) return null;
         // one row is the row itself, as it always was
         const own = this.riggingRow(layer, side);
-        if (wall.every(m => own.ids.includes(m.id))) return null;
+        // (a row whose screens stand over one another, riggingRow's
+        // `overlap`, is a stacked wall all the same)
+        if (!own.overlap && wall.every(m => own.ids.includes(m.id))) return null;
         wall.sort((a, b) => rects.get(a.id).y - rects.get(b.id).y || rects.get(a.id).x - rects.get(b.id).x);
         const ids = wall.map(m => m.id);
         const name = (l) => l.name || `Screen ${l.id}`;
@@ -702,20 +704,28 @@ class _Curve {
         if (strays.length) {
             return { ...row, ...base, why: `${listWords(along.map(name))} along the ${top} of the wall are not edge to edge, and its bars run along one unbroken row` };
         }
-        const r0 = rects.get(row.layers[0].id);
+        // The bar row: the screens along the edge, from the left-most of
+        // them (a row whose screens stand over one another, riggingRow's
+        // `overlap`, may hold others with some columns on the edge beside
+        // it: those are checked like the rest)
+        const barRow = row.layers.map((m, i) => i).filter(i => along.includes(row.layers[i]));
+        const lo = Math.min(...barRow.map(i => row.offsets[i]));
+        const hi = Math.max(...barRow.map(i => row.offsets[i] + row.panels[i]));
+        const first = barRow.find(i => row.offsets[i] === lo);
+        const r0 = rects.get(row.layers[first].id);
         const unit = r0.w / Math.max(1, r0.panels);
         const below = [];
         const off = [];
         const past = [];
         for (const m of wall) {
-            if (row.ids.includes(m.id)) continue;
+            if (along.includes(m) && row.ids.includes(m.id)) continue;
             const r = rects.get(m.id);
             const panels = Math.max(0, Number(m.columns) || 0);
             const at = (r.x - r0.x) / unit;
             if (Math.abs(r.w / Math.max(1, r.panels) - unit) > 1 || Math.abs(at - Math.round(at)) * unit > 1) { off.push(m); continue; }
             const c = Math.round(at);
-            if (c < 0 || c + panels > row.width) { past.push(m); continue; }
-            below.push({ layer: m, at: c, panels });
+            if (c < 0 || c + panels > hi - lo) { past.push(m); continue; }
+            below.push({ layer: m, at: c + lo, panels });
         }
         const walled = { ...row, ...base, below };
         if (off.length) {
@@ -842,6 +852,12 @@ class _Curve {
         if (both.length) return `${listWords(both.map(name))} ${both.length === 1 ? 'has' : 'have'} a header and a footer`;
         const beside = this._curveBeside(row);
         if (beside) return beside;
+        // screens of the group standing over one another without touching
+        // edge to edge (riggingRow's `overlap`): no one set of joints
+        if (row.overlap && !row.all) {
+            const over = this._riggingRowScreens(row);
+            return `${listWords(over.map(name))} stand over one another in the group, so one curve cannot run across them`;
+        }
         if (all.length < 2) return '';
         const mm = (l) => Number(l.panel_width_mm) || 500;
         if (new Set(all.map(mm)).size > 1) {

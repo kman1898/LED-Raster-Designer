@@ -6919,7 +6919,7 @@
         riggingSide: {
             since: '1.7.0',
             target: '#rigging-mode-picker', place: 'right', title: 'Header or footer',
-            body: 'A screen carries bars on one side. Footer moves them under the wall as they are and Header brings them back; grouped screens switch together and share one row across the seam.',
+            body: 'A screen carries bars on one side. Footer moves them under the wall as they are and Header brings them back; a group switches together, its bars one row along the group&rsquo;s outer edge.',
             before: function () {
                 switchView('rigging');
                 var w = wall();

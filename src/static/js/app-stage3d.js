@@ -707,10 +707,13 @@ function s3dBarRows(layer, built, slices) {
         const bars = (sl.bars || []).filter(b => Number.isInteger(b.size) && b.size > 0);
         // The slots this screen stands: the ones a bar covers on the wall,
         // and past its last column only at the row's own end.
+        // Where a group's members stand over one another, only the columns
+        // where this screen is the wall's edge (`cols`, riggingStageSlices).
+        const only = Array.isArray(sl.cols) ? new Set(sl.cols) : null;
         const covered = new Set();
         for (const b of bars) {
             const hi = sl.end ? b.start + b.size : Math.min(b.start + b.size, n);
-            for (let s = Math.max(0, b.start); s < hi; s++) covered.add(s);
+            for (let s = Math.max(0, b.start); s < hi; s++) if (!only || s >= n || only.has(s)) covered.add(s);
         }
         const list = [...covered].sort((a, b) => a - b);
         if (!list.length) continue;

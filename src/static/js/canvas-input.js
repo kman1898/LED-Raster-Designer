@@ -2149,7 +2149,11 @@ Object.assign(CanvasRenderer.prototype, {
                 const layer = app.project && app.project.layers.find(l => l.id === z.layerId);
                 const row = layer && typeof app.riggingRow === 'function' ? app.riggingRow(layer, z.kind) : null;
                 const panel = z.offset + z.panel;
-                if (row && (row.spots || []).length) {
+                // off the wall's edge (a group's member standing over
+                // another): a press there lays nothing, so no ghost
+                if (row && typeof app.riggingOnEdge === 'function' && !app.riggingOnEdge(row, layer, panel)) {
+                    // nothing to drop here
+                } else if (row && (row.spots || []).length) {
                     // Around a corner: its own piece on its panels, a bar
                     // stopped at it beside them (app-rigging riggingCustomLay).
                     const lay = app.riggingCustomLay(row, panel, panel, size);

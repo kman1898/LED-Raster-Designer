@@ -227,10 +227,9 @@ Object.assign(CanvasRenderer.prototype, {
                 // where a Custom click or drag lays bars. Never the wall.
                 const inner = header ? box.y : box.y + box.height;
                 const outer = (header ? top : top + h) + (header ? -1 : 1) * RIGGING_ZONE_PAD / f.s;
-                const k = row.layers.indexOf(layer);
                 this._riggingZones.push({
                     layerId: layer.id, kind: side === 'both' ? 'both' : row.kind, rowKey: row.key,
-                    offset: row.offsets[k], rowWidth: row.width, panels: wall, f, geo,
+                    offset: app.riggingOffsetIn(row, layer), rowWidth: row.width, panels: wall, f, geo,
                     lx0: box.x, lx1: box.x + box.width, ly0: Math.min(inner, outer), ly1: Math.max(inner, outer),
                     ...this._riggingScreenBox(m, box.x, Math.min(inner, outer), box.x + box.width, Math.max(inner, outer)),
                     unitPx: unit * f.s || 1, dir: m.a < 0 ? -1 : 1,
@@ -264,13 +263,16 @@ Object.assign(CanvasRenderer.prototype, {
         const ctx = this.ctx;
         const app = window.app;
         const k = row.layers.indexOf(layer);
-        const off = row.offsets[k];
+        // a member whose edge is inside a group's wall (row.inside) is in
+        // the row with no bars of its own (app-rigging riggingOffsetIn)
+        const off = app.riggingOffsetIn(row, layer);
         const last = row.layers.length - 1;
         const unit = geo.cols.full * geo.k;        // one whole panel
         const crossing = solo && row.layers.length > 1;
+        // its sheet: its own bars, and its neighbors' over the columns
+        // where it is the wall's edge (app-rigging _riggingBarOnEdgeOf)
         const list = crossing
-            ? row.placed.filter(b => b.owner === layer
-                || (b.start < off + row.panels[k] && b.start + b.size > off))
+            ? row.placed.filter(b => b.owner === layer || app._riggingBarOnEdgeOf(row, k, b))
             : row.placed.filter(b => b.owner === layer);
         // Where each bar and edge sits on the screen (canvas pixels), for
         // the mouse: read through the current transform, so the layer's
@@ -444,7 +446,7 @@ Object.assign(CanvasRenderer.prototype, {
         const g = window.app && window.app._riggingGhost;
         if (!g || g.layerId !== layer.id || g.rowKey !== row.key) return;
         const ctx = this.ctx;
-        const off = row.offsets[row.layers.indexOf(layer)];
+        const off = window.app.riggingOffsetIn(row, layer);
         const { x, w } = this._riggingSpan(geo, g.start - off, g.size);
         ctx.save();
         ctx.globalAlpha = 0.45;

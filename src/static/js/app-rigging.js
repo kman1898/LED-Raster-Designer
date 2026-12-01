@@ -309,19 +309,76 @@ class _Rigging {
         const c = cid ? ((this.project && this.project.canvases) || []).find(cv => cv && cv.id === cid) : null;
         const wx = c ? (c.show_workspace_x == null ? (c.workspace_x || 0) : (c.show_workspace_x || 0)) : 0;
         const wy = c ? (c.show_workspace_y == null ? (c.workspace_y || 0) : (c.show_workspace_y || 0)) : 0;
-        return { id: layer.id, x: x + wx, y: y + wy, w, h, panels: this.riggingWallPanels(layer) };
+        const panels = this.riggingWallPanels(layer);
+        const out = { id: layer.id, x: x + wx, y: y + wy, w, h, panels };
+        // Its columns as built, each with the top and bottom of the
+        // cabinets it shows (a blank one is not the wall's edge): where a
+        // group's members stand over one another, the edge is found column
+        // by column (RiggingMath.wallRows). Unturned walls only; a turned
+        // one stands alone.
+        if (!deg) {
+            const byCol = new Map();
+            for (const p of (Array.isArray(layer.panels) ? layer.panels : [])) {
+                const c0 = Number(p.col) || 0;
+                const s = byCol.get(c0) || { x0: Infinity, x1: -Infinity, top: null, bottom: null };
+                const px = Number(p.x) || 0, py = Number(p.y) || 0;
+                s.x0 = Math.min(s.x0, px);
+                s.x1 = Math.max(s.x1, px + (Number(p.width) || 0));
+                if (!p.hidden && !p.blank) {
+                    s.top = s.top == null ? py : Math.min(s.top, py);
+                    s.bottom = s.bottom == null ? py + (Number(p.height) || 0) : Math.max(s.bottom, py + (Number(p.height) || 0));
+                }
+                byCol.set(c0, s);
+            }
+            if (byCol.size === panels) {
+                const dx = out.x - b.x, dy = out.y - b.y;
+                out.cols = [...byCol.keys()].sort((a2, b2) => a2 - b2).map(k => {
+                    const s = byCol.get(k);
+                    return { x0: s.x0 + dx, x1: s.x1 + dx,
+                             top: s.top == null ? null : s.top + dy, bottom: s.bottom == null ? null : s.bottom + dy };
+                });
+            }
+        }
+        return out;
+    }
+
+    // The members of a row with their row offsets: the ones along the
+    // wall's edge (row.layers), then the ones whose edge is inside the
+    // wall (row.inside), which carry no bars.
+    riggingOffsetIn(row, layer) {
+        const k = row.layers.indexOf(layer);
+        if (k >= 0) return row.offsets[k];
+        const j = (row.inside || []).indexOf(layer);
+        return j >= 0 ? row.insideOffsets[j] : 0;
+    }
+
+    // Is row panel `p` on the wall's edge where `layer` stands: in a
+    // stretch of the edge that one of `layer`'s own columns is on? A
+    // Custom press anywhere else would lay a bar inside the wall.
+    riggingOnEdge(row, layer, p) {
+        const k = row.layers.indexOf(layer);
+        if (k < 0 || !Array.isArray(row.edge)) return false;
+        const seg = (row.segs || []).find(([a, b]) => p >= a && p < b);
+        if (!seg) return false;
+        for (let q = seg[0]; q < seg[1]; q++) if (row.edge[q] === k) return true;
+        return false;
     }
 
     // The run of screens `layer` shares a row with on one side: itself
-    // alone, or the members of its group that stand edge to edge with it
-    // (RiggingMath.runsOf). { layers, ids, offsets, panels, width }.
+    // alone, or the members of its group along the same stretch of the
+    // group's wall edge (RiggingMath.wallRows): side by side they carry one
+    // row across the seam, as always; standing over one another, the edge
+    // is found column by column, and a member whose edge is inside the wall
+    // (`inside`) carries no bars on it. { layers, ids, offsets, panels,
+    // width, inside, insideOffsets, edge, segs, overlap }.
     //
     // A screen with a Pixel Map rotation stands alone: the rotation turns
     // only its picture, so where its picture stands beside a neighbor's in
     // Show Look says nothing about where its columns run (owner, 2026-11-10).
     _riggingRunOf(layer, kind) {
         const n = this.riggingWallPanels(layer);
-        const alone = { layers: [layer], ids: [layer.id], offsets: [0], panels: [n], width: n };
+        const alone = { layers: [layer], ids: [layer.id], offsets: [0], panels: [n], width: n,
+                        inside: [], insideOffsets: [], edge: new Array(n).fill(0), segs: [[0, n]], overlap: false };
         if (!this._riggingKindsOf(layer).includes(kind)) return alone;
         if (this.riggingTurned(layer)) return alone;
         const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(layer) : [];
@@ -329,44 +386,69 @@ class _Rigging {
         const peers = members.filter(m => (m === layer || this._riggingKindsOf(m).includes(kind))
             && !this.riggingTurned(m));
         if (peers.length < 2) return alone;
-        const run = RiggingMath.runsOf(peers.map(m => this._riggingRect(m)), kind)
-            .find(u => u.ids.includes(layer.id));
-        if (!run || run.ids.length < 2) return alone;
+        const run = RiggingMath.wallRows(peers.map(m => this._riggingRect(m)), kind)
+            .find(u => u.ids.includes(layer.id) || u.inside.includes(layer.id));
+        if (!run || run.ids.length + run.inside.length < 2) return alone;
         const byId = new Map(peers.map(m => [m.id, m]));
-        return { ...run, layers: run.ids.map(id => byId.get(id)) };
+        return { ...run, layers: run.ids.map(id => byId.get(id)), inside: run.inside.map(id => byId.get(id)) };
     }
 
     // One row of bars: the screens it runs across, every bar on it in the
     // row's own panels (with the screen it is stored on), and what is
     // wrong with it, if anything.
-    // { key, kind, layers, ids, offsets, panels, width, placed, custom, problem }
+    // { key, kind, layers, ids, offsets, panels, width, placed, custom, problem,
+    //   inside, insideOffsets, members, edge, segs, overlap }
+    // `members` are every screen of the row: `layers` (along the wall's
+    // edge) and `inside` (edge inside the wall, no bars: any stored on one
+    // are wrong, and Auto takes them off).
     riggingRow(layer, kind) {
         const k = kind === 'footer' ? 'footer' : 'header';
         const run = this._riggingRunOf(layer, k);
+        const inside = run.inside || [];
+        const insideOffsets = run.insideOffsets || [];
+        const members = [...run.layers, ...inside];
+        const offsetOf = (m) => {
+            const i = run.layers.indexOf(m);
+            return i >= 0 ? run.offsets[i] : insideOffsets[inside.indexOf(m)];
+        };
         const placed = [];
-        run.layers.forEach((m, i) => {
+        members.forEach(m => {
+            const at = offsetOf(m);
             this.riggingPlaced(m, k).forEach((b, j) => placed.push({
-                start: run.offsets[i] + b.start, size: b.size, owner: m, ownerIndex: j,
+                start: at + b.start, size: b.size, owner: m, ownerIndex: j, k: run.layers.indexOf(m),
             }));
         });
-        placed.sort((a, b) => a.start - b.start || run.layers.indexOf(a.owner) - run.layers.indexOf(b.owner));
+        placed.sort((a, b) => a.start - b.start || members.indexOf(a.owner) - members.indexOf(b.owner));
         placed.forEach((b, i) => { b.runIndex = i; });
-        const custom = run.layers.some(m => m.riggingCustom === true);
-        const spans = run.offsets.map((o, i) => [o, run.panels[i]]);
+        const custom = members.some(m => m.riggingCustom === true);
+        const edge = run.edge || new Array(run.width).fill(0);
+        const segs = run.segs || [[0, run.width]];
+        // What an Auto row covers, member by member: the stretches of the
+        // edge each member's columns are on (its whole width when the
+        // members stand side by side, as always).
+        const spans = run.overlap ? RiggingMath.edgeSpans({ edge, segs })
+            : run.offsets.map((o, i) => [o, run.panels[i]]);
         // Every corner along the row, in the row's panels (`spots`), and
         // the pieces laid on them (`pieces`): only on a screen whose own
-        // side this row is.
+        // side this row is, and only on the wall's edge.
         const spots = [];
+        const onEdge = (sp) => segs.some(([a, b]) => sp.start >= a && sp.start + sp.size <= b);
         run.layers.forEach((m, i) => {
             if (!this._riggingKindsOf(m).includes(k)) return;
-            this.riggingCornerSpots(m).forEach(sp => spots.push({ ...sp, start: run.offsets[i] + sp.start, owner: m }));
+            this.riggingCornerSpots(m).forEach(sp => {
+                const spot = { ...sp, start: run.offsets[i] + sp.start, owner: m };
+                if (!run.overlap || onEdge(spot)) spots.push(spot);
+            });
         });
         spots.sort((a, b) => a.start - b.start);
         const pieces = spots.filter(sp => sp.bar);
+        const ins = inside.length ? `|${inside.map(m => m.id).join(',')}` : '';
         return {
-            key: `${k}:${run.ids.join(',')}`, kind: k, layers: run.layers, ids: run.ids,
+            key: `${k}:${run.ids.join(',')}${ins}`, kind: k, layers: run.layers, ids: run.ids,
             offsets: run.offsets, panels: run.panels, width: run.width, placed, custom, spots, pieces,
-            problem: RiggingMath.rowProblem(placed, run.width, spans, custom, pieces),
+            inside, insideOffsets, members, edge, segs, overlap: !!run.overlap,
+            problem: RiggingMath.rowProblem(placed, run.width, spans, custom, pieces,
+                { segs, edge, overlap: !!run.overlap }),
         };
     }
 
@@ -375,31 +457,47 @@ class _Rigging {
         return this._riggingKindsOf(layer).map(kind => this.riggingRow(layer, kind));
     }
 
-    // A row's bars written back to its screens, each on the screen it starts on.
+    // A row's bars written back to its screens, each on the screen it starts
+    // on. A screen whose edge is inside the wall keeps none.
     _riggingWriteRow(row, placed) {
         const parts = RiggingMath.distribute(row, placed);
         row.layers.forEach((m, i) => this._riggingWrite(m, row.kind, parts[i]));
+        (row.inside || []).forEach(m => this._riggingWrite(m, row.kind, []));
+    }
+
+    // Every screen of a row: along the wall's edge and inside it.
+    _riggingRowScreens(row) {
+        return row.members || row.layers;
     }
 
     // A row's name: its screen, or its group when it runs across members.
     _riggingRowName(row) {
-        if (row.layers.length > 1) {
-            const g = typeof this.getGroupOfLayer === 'function' ? this.getGroupOfLayer(row.layers[0]) : null;
+        const all = this._riggingRowScreens(row);
+        if (all.length > 1) {
+            const g = typeof this.getGroupOfLayer === 'function' ? this.getGroupOfLayer(all[0]) : null;
             if (g && g.name) return g.name;
-            return listWords(row.layers.map(l => l.name || `Screen ${l.id}`));
+            return listWords(all.map(l => l.name || `Screen ${l.id}`));
         }
-        return row.layers[0].name || `Screen ${row.layers[0].id}`;
+        return all[0].name || `Screen ${all[0].id}`;
     }
 
     // ---- the log (2026-11-19 logging audit, phase 3) ---------------------
 
     // A row as the log says it: "Main Wall: 4 bars (2, 2, 2, 1) on 7 panels",
-    // read as it stands now.
+    // read as it stands now. A group is one wall, its bars along the
+    // wall's edge: "CENTER group footer: 16 bars (1, 1, ... panels wide) on
+    // 16 columns along the wall's bottom edge", the columns the edge runs
+    // along.
     _riggingRowLogText(row) {
         const now = this.riggingRow(row.layers[0], row.kind);
         const sizes = (now.placed || []).map(b => b.size);
-        return `${this._riggingRowName(row)} ${KIND_WORD[row.kind].toLowerCase()}: `
-            + (sizes.length ? `${sizes.length} bars (${sizes.join(', ')} panels wide)` : 'no bars')
+        const bars = sizes.length ? `${sizes.length} bars (${sizes.join(', ')} panels wide)` : 'no bars';
+        if (this._riggingRowScreens(now).length > 1) {
+            const cols = (now.segs || []).reduce((t, [a, b]) => t + b - a, 0);
+            return `${this._riggingRowName(now)} group ${KIND_WORD[row.kind].toLowerCase()}: ${bars} on ${cols} columns`
+                + ` along the wall's ${row.kind === 'footer' ? 'bottom' : 'top'} edge`;
+        }
+        return `${this._riggingRowName(row)} ${KIND_WORD[row.kind].toLowerCase()}: ` + bars
             + (Number.isFinite(now.width) ? ` on ${now.width} panels` : '');
     }
 
@@ -474,9 +572,9 @@ class _Rigging {
             if (seen.has(row.key)) continue;
             seen.add(row.key);
             if (row.custom || (!row.placed.length && !row.pieces.length)) continue;
-            if (row.layers.some(m => this._layerLocked(m))) continue;
+            if (this._riggingRowScreens(row).some(m => this._layerLocked(m))) continue;
             if (typeof this.riggingCurveOn === 'function' && row.layers.some(m => this.riggingCurveOn(m))) continue;
-            row.layers.forEach(m => { m.riggingSizes = [...sizes]; if (!changed.includes(m)) changed.push(m); });
+            this._riggingRowScreens(row).forEach(m => { m.riggingSizes = [...sizes]; if (!changed.includes(m)) changed.push(m); });
             if (!this._riggingFitRow(row, sizes)) misses.push(this._riggingRowName(row));
         }
         return { changed, misses };
@@ -608,7 +706,7 @@ class _Rigging {
         }
         const locked = [];
         const open = rows.filter(row => {
-            const held = row.layers.filter(m => this._layerLocked(m));
+            const held = this._riggingRowScreens(row).filter(m => this._layerLocked(m));
             held.forEach(m => { if (!locked.includes(m)) locked.push(m); });
             return held.length === 0;
         });
@@ -619,12 +717,16 @@ class _Rigging {
     // Bars of the lit sizes, end to end across the row: every corner
     // along it takes its piece and each side between them is fitted on
     // its own (RiggingMath.fitAround), so no bar crosses a corner. A row
-    // without corners fits exactly as it always did.
+    // without corners fits exactly as it always did. Only along the wall's
+    // edge (row.segs): a group's members standing over one another take
+    // bars where their columns are the wall's outer edge, and each
+    // stretch of that edge (a step or a gap breaks it) is fitted on its
+    // own; a member whose edge is inside the wall keeps none.
     _riggingFitRow(row, sizes) {
-        const placed = RiggingMath.fitAround(row.width, sizes, row.spots || []);
+        const placed = RiggingMath.fitAround(row.width, sizes, row.spots || [], row.segs || null);
         if (!placed) return false;
         this._riggingWriteRow(row, placed);
-        row.layers.forEach(m => {
+        this._riggingRowScreens(row).forEach(m => {
             m.riggingCustom = false;
             const ats = (row.spots || []).filter(sp => sp.owner === m).map(sp => sp.at);
             if (ats.length) this._riggingSetCornerBars(m, ats, true);
@@ -644,7 +746,7 @@ class _Rigging {
         const changed = [];
         const curved = [];
         rows.forEach(row => {
-            row.layers.forEach(m => { m.riggingSizes = [...sizes]; if (!changed.includes(m)) changed.push(m); });
+            this._riggingRowScreens(row).forEach(m => { m.riggingSizes = [...sizes]; if (!changed.includes(m)) changed.push(m); });
             // A curved screen's Auto lays its curve again, a curved group's
             // across the whole row (app-curve.js).
             if (typeof this.riggingCurveRowCurved === 'function' && this.riggingCurveRowCurved(row)) {
@@ -700,7 +802,7 @@ class _Rigging {
         const curved = [];
         misfits.forEach(m => {
             const row = this.riggingRow(m.layers[0], m.kind);
-            const held = row.layers.filter(l => this._layerLocked(l));
+            const held = this._riggingRowScreens(row).filter(l => this._layerLocked(l));
             if (held.length) { held.forEach(l => { if (!locked.includes(l)) locked.push(l); }); return; }
             if (typeof this.riggingCurveRowCurved === 'function' && this.riggingCurveRowCurved(row)) {
                 this.riggingCurveHandOff(row.layers);
@@ -711,7 +813,7 @@ class _Rigging {
                 misses.push(this._riggingRowName(row));
                 return;
             }
-            row.layers.forEach(l => { if (!changed.includes(l)) changed.push(l); });
+            this._riggingRowScreens(row).forEach(l => { if (!changed.includes(l)) changed.push(l); });
         });
         if (locked.length) this._showLockedError(locked);
         this._logRiggingAuto('Auto Bars (fit what no longer fits)',
@@ -785,7 +887,7 @@ class _Rigging {
     riggingBeginDrag(layer, kind) {
         if (!layer) return null;
         const row = this.riggingRow(layer, kind);
-        const locked = row.layers.filter(l => this._layerLocked(l));
+        const locked = this._riggingRowScreens(row).filter(l => this._layerLocked(l));
         if (locked.length) { this._showLockedError(locked); return null; }
         // A curved screen takes Custom too: the Curve fits its angles to
         // the bars laid (app-curve.js), but not off a stacked wall's bar row.
@@ -798,23 +900,45 @@ class _Rigging {
         }
         const original = plain(row.placed);
         return { layerId: layer.id, row: row.kind, rowObj: row, original, placed: original,
-                 kept: this._riggingFieldsOf(row.layers), cornersWere: this._riggingCornerSig(row.layers) };
+                 kept: this._riggingFieldsOf(this._riggingRowScreens(row)), cornersWere: this._riggingCornerSig(row.layers) };
     }
 
     // Custom: a press on the panel `localPanel` of `layer` along its bar
     // edge. Lays one bar of the picked size there at once (the drag that
     // follows stretches it into a row of them).
+    //
+    // A GROUP IS ONE WALL (owner, 2026-12-01): bars go along its outer
+    // edge only. A press where this screen's edge is inside the wall (a
+    // member standing over another, its bottom on the wall for a footer)
+    // lays nothing and says why.
     riggingBeginPlace(layer, kind, localPanel) {
         if (kind === 'both') { this._riggingSayBoth([layer]); return null; }
+        const probe = this.riggingRow(layer, kind);
+        const at = this.riggingOffsetIn(probe, layer) + localPanel;
+        if (!this.riggingOnEdge(probe, layer, at)) {
+            this._riggingSayInside(probe, layer);
+            return null;
+        }
         const d = this.riggingBeginDrag(layer, kind);
         if (!d) return null;
         const row = d.rowObj;
         d.kind = 'place';
         d.size = this.riggingCustomSize();
-        d.from = row.offsets[row.layers.indexOf(layer)] + localPanel;
-        row.layers.forEach(l => { l.riggingCustom = true; });
+        d.from = at;
+        this._riggingRowScreens(row).forEach(l => { l.riggingCustom = true; });
         this.riggingPreviewPlace(d, d.from);
         return d;
+    }
+
+    // A Custom press off the wall's edge: refused, said and logged.
+    _riggingSayInside(row, layer) {
+        const word = KIND_WORD[row.kind];
+        const edge = row.kind === 'footer' ? 'bottom' : 'top';
+        const name = layer.name || `Screen ${layer.id}`;
+        const wall = this._riggingRowName(row);
+        this._logRigging('rigging_bar_refused', { row: row.kind, layer: name, why: `inside the wall, off its ${edge} edge` },
+            `${word} bar not laid on ${name}: its ${edge} is inside the ${wall} wall there, and ${row.kind} bars run along the wall's ${edge} edge`, 'warn');
+        this._toast(`${word} bars run along the ${edge} edge of the ${wall} wall. The ${edge} of ${name} is inside the wall here.`, true, 6000);
     }
 
     // The laid corner pieces of `layers`, for telling a gesture changed them.
@@ -827,7 +951,7 @@ class _Rigging {
     // corners it covers (RiggingMath.layAround). { adds, spots }.
     riggingCustomLay(row, from, to, size) {
         const spots = row.spots || [];
-        const lay = RiggingMath.layAround(from, to, size, row.width, spots);
+        const lay = RiggingMath.layAround(from, to, size, row.width, spots, row.segs || null);
         return { adds: lay.adds, spots: lay.corners.map(i => spots[i]) };
     }
 
@@ -900,7 +1024,7 @@ class _Rigging {
             // a curved row is laid by hand now: its angles are fitted to
             // these bars, one undo step with the gesture (app-curve.js)
             const curved = typeof this.riggingCurveHandLaid === 'function' && this.riggingCurveHandLaid(d.rowObj.layers, action);
-            if (!curved) this.updateLayers(d.rowObj.layers, true, action);
+            if (!curved) this.updateLayers(this._riggingRowScreens(d.rowObj), true, action);
             this._logRigging('rigging_bar_laid', { action, row: this._riggingRowLogText(d.rowObj), curved: !!curved },
                 `${action}: ${this._riggingRowLogText(d.rowObj)}${curved ? ', the Curve fits its angles to them' : ''}`);
         } else if (keep && changed && covers) {
@@ -940,7 +1064,7 @@ class _Rigging {
         const layer = p && ((this.project && this.project.layers) || []).find(l => l.id === p.layerId);
         if (!layer) return false;
         const row = this.riggingRow(layer, p.kind);
-        const locked = row.layers.filter(l => this._layerLocked(l));
+        const locked = this._riggingRowScreens(row).filter(l => this._layerLocked(l));
         if (locked.length) { this._showLockedError(locked); return false; }
         if (typeof this.riggingCurveRefusesHand === 'function' && this.riggingCurveRefusesHand(row.layers)) return false;
         const curvedRow = typeof this.riggingCurveOn === 'function' && row.layers.some(l => this.riggingCurveOn(l));
@@ -960,15 +1084,15 @@ class _Rigging {
             if (window.canvasRenderer) window.canvasRenderer.render();
             return true;
         }
-        const at = row.offsets[row.layers.indexOf(layer)] + p.start;
+        const at = this.riggingOffsetIn(row, layer) + p.start;
         const rest = row.placed.filter(b => !(b.owner === layer && b.start === at));
         if (rest.length === row.placed.length) return false;
         this._riggingWriteRow(row, plain(rest));
         // A row with a bar taken out has a gap: it is a custom row now (a
         // curved one has its angles fitted to the bars left).
-        row.layers.forEach(l => { l.riggingCustom = true; });
+        this._riggingRowScreens(row).forEach(l => { l.riggingCustom = true; });
         const action = `Remove ${KIND_WORD[row.kind]} Bar`;
-        if (!(curvedRow && this.riggingCurveHandLaid(row.layers, action))) this.updateLayers(row.layers, true, action);
+        if (!(curvedRow && this.riggingCurveHandLaid(row.layers, action))) this.updateLayers(this._riggingRowScreens(row), true, action);
         this.refreshRiggingPanel();
         if (window.canvasRenderer) window.canvasRenderer.render();
         return true;
@@ -1207,7 +1331,7 @@ class _Rigging {
     _riggingMisfitOf(row) {
         const p = row.problem;
         const first = (row.placed[0] && row.placed[0].owner) || row.layers[0];
-        return { layer: first, layers: row.layers, key: row.key, kind: row.kind, word: KIND_WORD[row.kind],
+        return { layer: first, layers: this._riggingRowScreens(row), key: row.key, kind: row.kind, word: KIND_WORD[row.kind],
                  have: p.have, wall: p.wall, past: p.past, problem: p, name: this._riggingRowName(row) };
     }
 
@@ -1236,7 +1360,9 @@ class _Rigging {
     riggingMisfitLine(m, named = true) {
         const p = m.problem || { have: m.have, wall: m.wall };
         let said;
-        if (p.corner) {
+        if (p.inside) {
+            said = `${m.word} bars sit inside the wall, off its ${m.kind === 'footer' ? 'bottom' : 'top'} edge.`;
+        } else if (p.corner) {
             said = `${m.word} bars cross a corner, where the corner bar goes.`;
         } else if (p.custom) {
             said = p.past ? `${m.word} bars run ${p.past} panel${p.past === 1 ? '' : 's'} past the wall's edge.`
@@ -1405,17 +1531,46 @@ class _Rigging {
     // over this screen, its own and a neighbor's that reaches across the
     // seam, in this screen's panels; `shared` marks one that crosses a seam.
     // [{ start, size, own, shared, owner }]
+    //
+    // Only over the columns where this screen is the wall's edge: a
+    // group's member standing over another shows no bar where its edge is
+    // inside the wall (owner, 2026-12-01). Side by side that is all its
+    // columns, as always.
     riggingSliceOf(layer, kind) {
         const row = this.riggingRow(layer, kind);
         const k = row.layers.indexOf(layer);
-        const o = row.offsets[k], n = row.panels[k];
+        const o = this.riggingOffsetIn(row, layer);
+        const n = k >= 0 ? row.panels[k] : 0;
+        const mine = (b) => this._riggingBarOnEdgeOf(row, k, b);
         return row.placed
-            .filter(b => b.owner === layer || (b.start < o + n && b.start + b.size > o))
+            .filter(b => b.owner === layer || mine(b))
             .map(b => ({ start: b.start - o, size: b.size, own: b.owner === layer, owner: b.owner,
-                         shared: row.layers.length > 1 && ((k > 0 && b.start < o) || (k < row.layers.length - 1 && b.start + b.size > o + n)) }))
+                         shared: row.layers.length > 1 && (row.overlap
+                             ? this._riggingBarCrosses(row, k, b)
+                             : ((k > 0 && b.start < o) || (k < row.layers.length - 1 && b.start + b.size > o + n))) }))
             // its corner pieces, which never leave it
             .concat((row.pieces || []).filter(p => p.owner === layer)
                 .map(p => ({ start: p.start - o, size: p.size, own: true, owner: layer, shared: false, corner: p.at })));
+    }
+
+    // Does a bar of the row stand over a column where member `k` is the
+    // wall's edge? Side by side, any of its columns.
+    _riggingBarOnEdgeOf(row, k, b) {
+        if (k < 0) return false;
+        if (!row.overlap) {
+            const o = row.offsets[k], n = row.panels[k];
+            return b.start < o + n && b.start + b.size > o;
+        }
+        for (let p = Math.max(0, b.start); p < Math.min(row.width, b.start + b.size); p++) if (row.edge[p] === k) return true;
+        return false;
+    }
+
+    // Does a bar over member `k`'s edge run on over another member's?
+    _riggingBarCrosses(row, k, b) {
+        for (let p = Math.max(0, b.start); p < Math.min(row.width, b.start + b.size); p++) {
+            if (row.edge[p] >= 0 && row.edge[p] !== k) return true;
+        }
+        return false;
     }
 
     // The bars across a seam that touch `layer`, for its sheet's note:
@@ -1426,8 +1581,7 @@ class _Rigging {
             const row = this.riggingRow(layer, kind);
             if (row.layers.length < 2) continue;
             for (const b of row.placed) {
-                const end = b.start + b.size;
-                const on = row.layers.filter((m, i) => b.start < row.offsets[i] + row.panels[i] && end > row.offsets[i]);
+                const on = row.layers.filter((m, i) => this._riggingBarOnEdgeOf(row, i, b));
                 if (on.length > 1 && on.includes(layer)) out.push({ kind, size: b.size, from: on[0], to: on[on.length - 1], owner: b.owner });
             }
         }
@@ -1453,6 +1607,8 @@ class _Rigging {
             const row = this.riggingRow(layer, kind);
             if (row.layers.length < 2) continue;
             const k = row.layers.indexOf(layer);
+            // a screen whose edge is inside the wall carries no bars
+            if (k < 0) continue;
             const { bars, starts } = RiggingMath.storeOf(RiggingMath.clipTo(row.placed, row.offsets[k], row.panels[k]));
             out = out || {};
             out[BAR_FIELD[kind]] = bars;
@@ -1469,20 +1625,43 @@ class _Rigging {
     // [{ row, bars: [{ start, size }], end, fits }]; `end` when the screen
     // is the last of its row, so a bar past the row's end stands past its
     // last column.
+    //
+    // Where a group's members stand over one another (row.overlap), each
+    // stands only the bars over the columns where it is the wall's edge
+    // (`cols`, its own columns), and a member whose edge is inside the wall
+    // stands none of its neighbors' (owner, 2026-12-01).
     riggingStageSlices(layer) {
         return this.riggingRowsOf(layer).map(row => {
             const k = row.layers.indexOf(layer);
-            const o = row.offsets[k], n = row.panels[k];
-            const end = k === row.layers.length - 1;
+            const o = this.riggingOffsetIn(row, layer);
+            const n = k >= 0 ? row.panels[k] : 0;
+            const end = k >= 0 && k === row.layers.length - 1;
+            const over = (b) => (row.overlap ? this._riggingBarOnEdgeOf(row, k, b) : b.start < o + n && b.start + b.size > o)
+                || (end && b.start >= o + n);
             const bars = row.placed
-                .filter(b => (b.owner === layer || b.owner.visible !== false)
-                    && ((b.start < o + n && b.start + b.size > o) || (end && b.start >= o + n)))
+                .filter(b => (row.overlap && b.owner === layer)
+                    || ((b.owner === layer || b.owner.visible !== false) && over(b)))
                 .map(b => ({ start: b.start - o, size: b.size }))
                 // its corner pieces, folded with the panels (s3dBarRows)
                 .concat((row.pieces || []).filter(p => p.owner === layer)
                     .map(p => ({ start: p.start - o, size: p.size, corner: true })))
                 .sort((a, b) => a.start - b.start);
-            return { row: row.kind, bars, end, fits: !row.problem };
+            const out = { row: row.kind, bars, end, fits: !row.problem };
+            if (row.overlap) {
+                const cols = new Set();
+                for (let p = 0; p < row.width; p++) if (k >= 0 && row.edge[p] === k) cols.add(p - o);
+                // its own bars stand where they are stored, even off the
+                // edge (a row that no longer fits), never over a column
+                // where another member is the edge
+                for (const b of row.placed) {
+                    if (b.owner !== layer) continue;
+                    for (let p = b.start; p < b.start + b.size; p++) {
+                        if (k < 0 || !(row.edge[p] >= 0) || row.edge[p] === k) cols.add(p - o);
+                    }
+                }
+                out.cols = [...cols].sort((a, b) => a - b);
+            }
+            return out;
         }).filter(s => s.bars.length);
     }
 

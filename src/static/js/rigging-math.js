@@ -307,13 +307,30 @@ const RiggingMath = (() => {
         return out;
     }
 
+    // The same within a wall's edge (`segs`, each [from, to) a stretch of
+    // the row that stands at one height, unbroken): a run never crosses
+    // from one stretch to the next, nor onto the panels between them.
+    // Without `segs` the whole row is one stretch, as it always was.
+    function edgeRuns(width, blocked, segs) {
+        if (!Array.isArray(segs)) return freeRuns(width, blocked);
+        const out = [];
+        for (const [a, b] of segs) {
+            for (const [r0, r1] of freeRuns(b, blocked)) {
+                const s0 = Math.max(r0, a);
+                if (r1 > s0) out.push([s0, r1]);
+            }
+        }
+        return out;
+    }
+
     // Auto across a row with corner pieces: each free run between the
     // pieces (and the row's ends) fitted on its own, so no bar crosses a
     // corner. Placed bars left to right, or null when a run cannot be made
-    // with these sizes.
-    function fitAround(width, sizes, pieces) {
+    // with these sizes. `segs`: the stretches of the wall's edge
+    // (edgeRuns), each fitted on its own.
+    function fitAround(width, sizes, pieces, segs = null) {
         const out = [];
-        for (const [a, b] of freeRuns(width, pieces)) {
+        for (const [a, b] of edgeRuns(width, pieces, segs)) {
             const bars = fitBars(b - a, sizes);
             if (!bars) return null;
             let at = a;
@@ -329,8 +346,9 @@ const RiggingMath = (() => {
     // the corner, whole bars only, from the side the drag started on. A
     // bar that would run onto a corner is pulled back to end at it, as one
     // at the wall's edge is. { adds, corners: [indexes into `spots` of the
-    // corners whose pieces it lays] }.
-    function layAround(from, to, size, width, spots) {
+    // corners whose pieces it lays] }. `segs`: the stretches of the wall's
+    // edge (edgeRuns); nothing is laid off them.
+    function layAround(from, to, size, width, spots, segs = null) {
         const list = spots || [];
         const spotOf = (p) => list.find(s => p >= s.start && p < s.start + s.size) || null;
         const a = Math.max(0, Math.min(width - 1, Math.round(from)));
@@ -341,7 +359,7 @@ const RiggingMath = (() => {
             if (s.start <= hi && s.start + s.size - 1 >= lo) corners.push(i);
         });
         const adds = [];
-        for (const [r0, r1] of freeRuns(width, list)) {
+        for (const [r0, r1] of edgeRuns(width, list, segs)) {
             const s0 = Math.max(r0, lo), s1 = Math.min(r1 - 1, hi);
             if (s0 > s1) continue;
             const room = r1 - r0;
@@ -516,9 +534,155 @@ const RiggingMath = (() => {
         });
     }
 
+    // A GROUP IS ONE WALL (owner, 2026-12-01): its footer runs along the
+    // wall's outer bottom edge only, its header along its outer top edge.
+    // Column by column, the bar sits under the lowest cabinet shown in that
+    // column (over the highest, for a header), whichever member owns it; a
+    // member whose edge is inside the wall takes no bar there. A blank
+    // cabinet is not the edge. Where no other member stands over a column
+    // the member's own edge is the edge, as it always was, blank or not.
+    //
+    // `rects` are [{ id, x, y, w, h, panels, cols }] in one frame (Show
+    // Look workspace pixels); `cols`, one per column left to right, are
+    // { x0, x1, top, bottom }: the column's span and the top and bottom of
+    // its shown cabinets (null when every one is blank). Without `cols` the
+    // columns are even and fully shown.
+    //
+    // Columns on the edge stand in stretches (`segs`): side by side, the
+    // same panel width, at one height. A stretch is one row of bars that may
+    // cross a seam; a step or a gap breaks it. Members that share a stretch,
+    // or stand over one another, are one row. Returns the rows:
+    // [{ ids, offsets, panels, inside, insideOffsets, insidePanels, edge,
+    //    segs, width, overlap }]
+    //   ids/offsets/panels  the members with columns on the edge, each with
+    //                       the row panel its column 0 stands at
+    //   inside*             members with no column on the edge (no bars)
+    //   edge                per row panel, the index (into ids) of the
+    //                       member whose column is the edge there, or -1
+    //   segs                the stretches, [from, to) in row panels
+    //   overlap             members stand over one another
+    function wallRows(rects, side, tol = 1) {
+        const foot = side === 'footer';
+        const list = (rects || []).filter(r => r && r.panels > 0 && r.w > 0);
+        const unitOf = (r) => r.w / r.panels;
+        const colsOf = (r) => (Array.isArray(r.cols) && r.cols.length === r.panels ? r.cols
+            : Array.from({ length: r.panels }, (_, c) => ({
+                x0: r.x + c * unitOf(r), x1: r.x + (c + 1) * unitOf(r), top: r.y, bottom: r.y + r.h })));
+        const cols = list.map((r, i) => colsOf(r).map((c, k) => ({
+            i, c: k, x0: Number(c.x0), x1: Number(c.x1), frame: foot ? r.y + r.h : r.y,
+            shown: c.top == null || c.bottom == null ? null : Number(foot ? c.bottom : c.top),
+            edge: null,
+        })));
+        const over = (a, b) => Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > tol;
+        const further = (a, b) => (foot ? a > b + tol : a < b - tol);
+        // members whose frames stand over one another
+        const near = list.map((r, i) => list.map((q, j) => j !== i
+            && Math.min(r.x + r.w, q.x + q.w) - Math.max(r.x, q.x) > tol
+            && Math.min(r.y + r.h, q.y + q.h) - Math.max(r.y, q.y) > -tol).map((b, j) => (b ? j : -1)).filter(j => j >= 0));
+        for (const own of cols) {
+            for (const col of own) {
+                const others = near[col.i].flatMap(j => cols[j]).filter(o => o.shown != null && over(o, col));
+                if (!others.length) { col.edge = col.frame; continue; }
+                if (col.shown == null) continue;
+                const beaten = others.some(o => further(o.shown, col.shown)
+                    || (Math.abs(o.shown - col.shown) <= tol && o.i < col.i));
+                if (!beaten) col.edge = col.shown;
+            }
+        }
+        // the stretches, left to right
+        const edgeCols = cols.flat().filter(c => c.edge != null).sort((a, b) => a.x0 - b.x0 || a.i - b.i);
+        const segs = [];
+        for (const c of edgeCols) {
+            const s = segs[segs.length - 1];
+            const last = s && s[s.length - 1];
+            if (last && Math.abs(last.x1 - c.x0) <= tol && Math.abs(last.edge - c.edge) <= tol
+                && Math.abs(unitOf(list[last.i]) - unitOf(list[c.i])) <= tol) s.push(c);
+            else segs.push([c]);
+        }
+        // members in one stretch, or standing over one another, are one row
+        const root = list.map((_, i) => i);
+        const find = (i) => (root[i] === i ? i : (root[i] = find(root[i])));
+        const join = (a, b) => { root[find(a)] = find(b); };
+        // how column c' of member j stands against column c of member i:
+        // j's column 0 is `d` panels on from i's column 0
+        const links = list.map(() => []);
+        const link = (a, b, d) => { links[a.i].push([b.i, a.c - b.c + d]); links[b.i].push([a.i, b.c - a.c - d]); };
+        for (const s of segs) {
+            for (let k = 1; k < s.length; k++) { join(s[k - 1].i, s[k].i); link(s[k - 1], s[k], 1); }
+        }
+        for (const own of cols) {
+            for (const col of own) {
+                if (col.edge != null) continue;
+                for (const o of edgeCols) {
+                    if (o.i === col.i || !over(o, col)) continue;
+                    join(col.i, o.i);
+                    link(o, col, 0);
+                }
+            }
+        }
+        const rows = [];
+        const byRoot = new Map();
+        list.forEach((r, i) => {
+            const k = find(i);
+            if (!byRoot.has(k)) byRoot.set(k, []);
+            byRoot.get(k).push(i);
+        });
+        for (const members of byRoot.values()) {
+            // every member's column 0 on one grid, from the left-most
+            const start = members.slice().sort((a, b) => list[a].x - list[b].x)[0];
+            const off = new Map([[start, 0]]);
+            const queue = [start];
+            while (queue.length) {
+                const a = queue.shift();
+                for (const [b, d] of links[a]) {
+                    if (off.has(b)) continue;
+                    off.set(b, off.get(a) + d);
+                    queue.push(b);
+                }
+            }
+            members.forEach(i => { if (!off.has(i)) off.set(i, Math.round((list[i].x - list[start].x) / unitOf(list[start]))); });
+            const lo = Math.min(...members.map(i => off.get(i)));
+            members.forEach(i => off.set(i, off.get(i) - lo));
+            const width = Math.max(...members.map(i => off.get(i) + list[i].panels));
+            const onEdge = members.filter(i => cols[i].some(c => c.edge != null))
+                .sort((a, b) => off.get(a) - off.get(b) || list[a].x - list[b].x);
+            const inside = members.filter(i => !onEdge.includes(i))
+                .sort((a, b) => off.get(a) - off.get(b) || list[a].x - list[b].x);
+            const edge = new Array(width).fill(-1);
+            onEdge.forEach((i, k) => cols[i].forEach(c => {
+                const p = off.get(i) + c.c;
+                if (c.edge != null && p >= 0 && p < width && edge[p] < 0) edge[p] = k;
+            }));
+            const rowSegs = segs.filter(s => members.includes(s[0].i))
+                .map(s => [off.get(s[0].i) + s[0].c, off.get(s[s.length - 1].i) + s[s.length - 1].c + 1])
+                .sort((a, b) => a[0] - b[0]);
+            rows.push({
+                ids: onEdge.map(i => list[i].id), offsets: onEdge.map(i => off.get(i)), panels: onEdge.map(i => list[i].panels),
+                inside: inside.map(i => list[i].id), insideOffsets: inside.map(i => off.get(i)), insidePanels: inside.map(i => list[i].panels),
+                edge, segs: rowSegs, width, overlap: members.some(i => near[i].some(j => members.includes(j))),
+            });
+        }
+        return rows;
+    }
+
+    // The stretches of a row's edge cut where the member owning it changes:
+    // [[from, panels]], what an Auto row covers member by member.
+    function edgeSpans(row) {
+        const out = [];
+        for (const [a, b] of row.segs || []) {
+            let from = a;
+            for (let p = a + 1; p <= b; p++) {
+                if (p === b || row.edge[p] !== row.edge[from]) { out.push([from, p - from]); from = p; }
+            }
+        }
+        return out;
+    }
+
     // Which member of a run a bar starting at `start` belongs to (it is
     // stored, and counted, on the member it starts on): the member's index.
+    // On a wall's edge (wallRows) the member whose column is the edge there.
     function ownerIndex(run, start) {
+        if (Array.isArray(run.edge) && run.edge[start] >= 0) return run.edge[start];
         let k = 0;
         for (let i = 0; i < run.offsets.length; i++) if (start >= run.offsets[i]) k = i;
         return k;
@@ -562,7 +726,12 @@ const RiggingMath = (() => {
     // `pieces` are the row's laid corner pieces ({ start, size }): they
     // cover their panels like any bar, and a regular bar on a corner's
     // panels (`corner`) is wrong in any row, the bar must split there.
-    function rowProblem(placed, width, spans, custom, pieces = []) {
+    // `wallEdge` (wallRows: { segs, edge, overlap }): a bar off the wall's edge
+    // (`inside`) is wrong in any row: on panels where no member's edge is,
+    // across a step or a gap, or, where members stand over one another,
+    // stored on a member whose edge is not the wall's there (each placed
+    // bar's `k`, its member's index in the row, -1 for one inside).
+    function rowProblem(placed, width, spans, custom, pieces = [], wallEdge = null) {
         const own = (placed || []).slice().sort((a, b) => a.start - b.start);
         const laid = (pieces || []).filter(p => p && p.size > 0);
         const list = [...own, ...laid].sort((a, b) => a.start - b.start);
@@ -585,15 +754,30 @@ const RiggingMath = (() => {
                 for (let p = o; p < o + n; p++) if (!covers(p)) { gap = true; break; }
             }
         }
-        if (!past && !overlap && !gap && !corner) return null;
-        return { have, wall, past, overlap, gap, corner, custom: !!custom };
+        let inside = false;
+        if (wallEdge && Array.isArray(wallEdge.segs)) {
+            const segAt = (p) => wallEdge.segs.findIndex(([a, b]) => p >= a && p < b);
+            for (const b of own) {
+                if (b.start < 0 || b.start >= width) continue;
+                const s = segAt(b.start);
+                if (s < 0) { inside = true; break; }
+                for (let p = b.start + 1; p < Math.min(width, b.start + b.size); p++) {
+                    if (segAt(p) !== s) { inside = true; break; }
+                }
+                if (inside) break;
+                if (b.k === -1 || (wallEdge.overlap && Number.isInteger(b.k) && Array.isArray(wallEdge.edge)
+                        && wallEdge.edge[b.start] !== b.k)) { inside = true; break; }
+            }
+        }
+        if (!past && !overlap && !gap && !corner && !inside) return null;
+        return { have, wall, past, overlap, gap, corner, inside, custom: !!custom };
     }
 
     return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, barName,
              cornerWord, cornerName, wallPanels, barPanels, barsFit,
-             CORNER, cornerSlots, cornerPieces, cornersClash, freeRuns, fitAround, layAround,
+             CORNER, cornerSlots, cornerPieces, cornersClash, freeRuns, edgeRuns, fitAround, layAround,
              placedOf, storeOf, placeBars, barsForClick, barsForDrag, barAtPanel, resizeEdgeAt, moveInBlock,
-             runsOf, ownerIndex, distribute, clipTo, rowProblem };
+             runsOf, wallRows, edgeSpans, ownerIndex, distribute, clipTo, rowProblem };
 })();
 
 if (typeof module !== 'undefined' && module.exports) module.exports = RiggingMath;
