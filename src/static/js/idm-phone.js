@@ -57,7 +57,8 @@
 // the menu (owner, 2026-11-24), which holds what
 // jumps the highlight, takes it off or repaints the wall, so a thumb on
 // the arrows never hits it: Next screen, Change canvas, Clear highlight,
-// the field colors and, while one is paired, the controller's button list. The phone's own back gesture
+// the field colors, while one is paired the controller's button list, and
+// Clear all marks (owner, 2026-11-30), last. The phone's own back gesture
 // closes a sheet. The page is dark unless this
 // phone picked light (owner, 2026-11-17), kept per device.
 import {
@@ -568,7 +569,10 @@ function setSwapped(layerId, key, on = true) {
 // done, every free screen's open marks and Swapped list, after a confirm
 // that says how many of each and what a lock keeps. One undo step here
 // ({kind: 'many', items}) and one on the computer.
-function clearList() {
+// Clear all marks in the Menu (owner, 2026-11-30) is the same clear with
+// the computer's words: `all` picks its confirm and undo name, and it
+// closes the Menu once it has cleared.
+function clearList(all = false) {
     if (blocked()) { render(); return; }
     const plan = idmClearListPlan(app.project);
     if (!plan.free.length) {
@@ -576,7 +580,8 @@ function clearList() {
         render();
         return;
     }
-    askConfirm(plan.text, 'Clear').then(yes => {
+    const action = all ? 'Clear All Marks' : 'Clear Swap List';
+    askConfirm(all ? plan.allText : plan.text, 'Clear').then(yes => {
         if (!yes || blocked()) return;
         // the screens as they are now, a lock taken since kept out
         const now = idmClearListPlan(app.project);
@@ -588,6 +593,7 @@ function clearList() {
             return { layer, before, after };
         });
         if (!items.length) return;
+        if (all && S.sheet === 'menu') closeSheet();
         render();
         Promise.all(items.map(it => putLayer(it.layer, it.after))).then(saved => {
             const done = [];
@@ -595,12 +601,13 @@ function clearList() {
                 const s = saved[i];
                 if (s) done.push({ layerId: it.layer.id, before: it.before, after: s.idm === undefined ? null : s.idm });
             });
-            plog('idm_phone_clear_list', { swapped: now.swapped, open: now.open, screens: done.length,
-                held: now.held.map(l => l.id) }, { level: done.length ? 'info' : 'warn',
-                msg: `Phone cleared the swap list: ${now.swapped} swapped, ${now.open} still to swap`
+            plog(all ? 'idm_phone_clear_all' : 'idm_phone_clear_list', { swapped: now.swapped, open: now.open,
+                screens: done.length, held: now.held.map(l => l.id) }, { level: done.length ? 'info' : 'warn',
+                msg: (all ? 'Phone cleared all marks' : 'Phone cleared the swap list')
+                    + `: ${now.swapped} swapped, ${now.open} still to swap`
                     + (done.length < items.length ? `, ${items.length - done.length} screen(s) not saved` : '') });
             if (!done.length) return;
-            S.undo.push({ kind: 'many', items: done, action: 'Clear Swap List' });
+            S.undo.push({ kind: 'many', items: done, action });
             if (S.undo.length > UNDO_MAX) S.undo.shift();
             S.redo = [];
             render();
@@ -1109,6 +1116,10 @@ function renderReadout() {
     ['ph-undo', 'ph-swap-undo'].forEach(id => { $(id).disabled = !canUndo; });
     ['ph-redo', 'ph-swap-redo'].forEach(id => { $(id).disabled = !canRedo; });
     $('ph-clear').disabled = !hl();
+    // Clear all marks: there while any screen has a mark or a Swapped
+    // entry, as Clear list is on the swap list
+    const toClear = idmClearListPlan(app.project);
+    $('ph-clear-marks').hidden = !(toClear.free.length + toClear.held.length);
 }
 
 function renderField() {
@@ -1336,7 +1347,8 @@ function wire() {
     $('ph-mark').addEventListener('click', () => { startMark(); endMark(); });
     ['ph-undo', 'ph-swap-undo'].forEach(id => $(id).addEventListener('click', () => jobs.undo()));
     ['ph-redo', 'ph-swap-redo'].forEach(id => $(id).addEventListener('click', () => jobs.redo()));
-    $('ph-clear-list').addEventListener('click', clearList);
+    $('ph-clear-list').addEventListener('click', () => clearList());
+    $('ph-clear-marks').addEventListener('click', () => clearList(true));
     // the confirm: its buttons, or a tap off its box, answer it
     $('ph-confirm-ok').addEventListener('click', () => { if (S.confirm) S.confirm(true); });
     $('ph-confirm-cancel').addEventListener('click', () => { if (S.confirm) S.confirm(false); });

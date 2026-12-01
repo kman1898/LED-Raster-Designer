@@ -597,6 +597,9 @@ export function idmLockedBy(project, layer) {
 // clears, `held` the ones a lock keeps as they are, `text` the confirm
 // ("Clear the swap list? 3 swapped, 1 still to swap."), with what a lock
 // keeps, and `locked` the locked error for when nothing is free.
+// Clear all marks (the phone's Menu, owner 2026-11-30) clears the same
+// screens; `allText` is its confirm in the computer's words ("Clear all 4
+// marks and 2 swapped modules on 2 screens?"), with what a lock keeps.
 export function idmClearListPlan(project) {
     const screens = layersOf(project).filter(l => isScreen(l) && idmMarkCount(l) + idmSwappedCount(l) > 0);
     const free = screens.filter(l => !idmLockedBy(project, l).length);
@@ -605,14 +608,20 @@ export function idmClearListPlan(project) {
     const open = free.reduce((n, l) => n + idmMarkCount(l), 0);
     const parts = [swapped ? `${swapped} swapped` : '', open ? `${open} still to swap` : ''].filter(Boolean);
     let text = `Clear the swap list? ${parts.join(', ')}.`;
+    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+    const what = [open ? plural(open, 'mark') : '', swapped ? plural(swapped, 'swapped module') : ''].filter(Boolean).join(' and ');
+    // "Clear all" only when there is more than one: "Clear 1 mark on 1 screen?"
+    let allText = `Clear ${open + swapped > 1 ? 'all ' : ''}${what} on ${plural(free.length, 'screen')}?`;
     if (held.length) {
         const names = [...new Set(held.map(l => l.name || 'Screen'))];
         const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-        text += held.length === 1 ? ` ${list} is locked, so its rows stay.` : ` ${list} are locked, so their rows stay.`;
+        const one = held.length === 1;
+        text += one ? ` ${list} is locked, so its rows stay.` : ` ${list} are locked, so their rows stay.`;
+        allText += one ? ` ${list} is locked, so its marks stay.` : ` ${list} are locked, so their marks stay.`;
     }
     const by = [];
     held.forEach(l => idmLockedBy(project, l).forEach(x => { if (!by.includes(x)) by.push(x); }));
-    return { free, held, swapped, open, text, locked: by.length ? idmLockedMessage(by) : '' };
+    return { free, held, swapped, open, text, allText, locked: by.length ? idmLockedMessage(by) : '' };
 }
 
 // The designer's locked error, word for word (_showLockedError).

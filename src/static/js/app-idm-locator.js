@@ -1733,22 +1733,22 @@ class _IdmLocator {
         this._idmClearLayers(screens, 'Clear Screen Marks');
     }
 
+    // Clear all marks: every screen's marks and Swapped list, after a
+    // confirm that counts only the screens it clears and says what a lock
+    // keeps, in the words the phone's Menu uses (idmClearListPlan, owner
+    // 2026-11-30). With only locked screens marked, the locked error.
     async _idmClearAll() {
-        const screens = ((this.project && this.project.layers) || [])
-            .filter(l => l && (l.type || 'screen') === 'screen' && markCount(l) + swappedCount(l) > 0);
-        if (!screens.length) {
-            this._toast('There are no marks to clear.');
+        const plan = idmClearListPlan(this.project);
+        if (!plan.free.length) {
+            this._toast(plan.locked || 'There are no marks to clear.');
             return;
         }
-        const total = screens.reduce((n, l) => n + markCount(l), 0);
-        const swapped = screens.reduce((n, l) => n + swappedCount(l), 0);
-        const what = [total ? plural(total, 'mark') : '', swapped ? plural(swapped, 'swapped module') : ''].filter(Boolean).join(' and ');
-        const msg = `Clear all ${what} on ${plural(screens.length, 'screen')}?`;
-        const yes = await this.appConfirm(msg, {
+        const yes = await this.appConfirm(plan.allText, {
             id: 'idm-clear-all-confirm', title: 'Clear all marks', okLabel: 'Clear', danger: true,
         });
         if (!yes) return;
-        this._idmClearLayers(screens, 'Clear All Marks');
+        // the screens as they are now, a lock taken since kept out
+        this._idmClearLayers(idmClearListPlan(this.project).free, 'Clear All Marks');
     }
 
     // Clear list under the swap list (owner, 2026-11-30): the swap list

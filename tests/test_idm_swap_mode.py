@@ -33,6 +33,12 @@ What this file pins:
   first with how many of each, empties both lists on every free screen as
   one undo step (Undo and Redo, the phone's list page too), keeps a locked
   screen's rows and says so, and shows only while the list has a row.
+* Clear all marks in the phone's Menu (owner, 2026-11-30): the same clear
+  in the computer's words ("Clear all 3 marks and 1 swapped module on 2
+  screens?"), last in the Menu, only while a screen has something to
+  clear; Cancel changes nothing, Clear closes the Menu, the computer sees
+  it, the phone's Undo brings it back and Redo clears again, and a locked
+  screen keeps its marks and the confirm says so.
 * The phone: its swap list has the same switch and the colors under it; the
   computer and the phone follow each other live; closing the swap list
   leaves it on; while it is on a tag on the main screen says so (a tap
@@ -206,6 +212,7 @@ from test_idm_field_highlight import (  # noqa: E402
 )
 from test_idm_phone import (  # noqa: E402
     open_phone, open_swap, close_swap, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
+    open_menu, close_menu,
 )
 
 
@@ -1103,3 +1110,104 @@ def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_bro
         assert not page._errors, page._errors
     finally:
         ctx.close()
+
+
+# ── 5. Clear all marks in the phone's Menu (owner, 2026-11-30) ───────────
+
+MENU_LAST_JS = """() => Array.from(document.querySelectorAll('#ph-menu-sheet button'))
+    .filter(b => b.offsetParent).map(b => b.id || b.getAttribute('aria-label')).pop()"""
+
+
+def test_clear_all_marks_in_the_phone_menu_with_its_undo_and_redo(page, e2e_server, pw_browser):
+    fresh(page)
+    put_marks(page, 'IdmB', 1, 1, ['0,0,0,0'])
+    page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
+    assert settled(page, lambda: served_lists(page), lambda v: v == FULL) == FULL
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_menu(ph)
+        # last in the Menu, finger sized, with what it does under it
+        assert settled(ph, lambda: ph.is_visible('#ph-clear-marks'), lambda v: v) is True
+        assert ph.evaluate(MENU_LAST_JS) == 'ph-clear-marks'
+        assert ph.inner_text('#ph-clear-marks .ph-menu-main') == 'Clear all marks'
+        w, h = ph.evaluate("() => { const r = document.getElementById('ph-clear-marks').getBoundingClientRect();"
+                           " return [r.width, r.height]; }")
+        assert w >= 44 and h >= 44
+        # it asks first, in the middle of the screen, in the computer's words
+        h0 = history_index(page)
+        ph.tap('#ph-clear-marks')
+        assert ph.is_visible('#ph-confirm')
+        assert ph.inner_text('#ph-confirm-text') == 'Clear all 3 marks and 1 swapped module on 2 screens?'
+        assert ph.inner_text('#ph-confirm-ok') == 'Clear' and ph.inner_text('#ph-confirm-cancel') == 'Cancel'
+        box = ph.evaluate("""() => { const r = document.querySelector('.ph-confirm-box').getBoundingClientRect();
+            return [r.left + r.width / 2, r.top + r.height / 2, window.innerWidth / 2, window.innerHeight / 2]; }""")
+        assert abs(box[0] - box[2]) <= 2 and abs(box[1] - box[3]) <= 2, box
+        # Cancel changes nothing and leaves the Menu open
+        ph.tap('#ph-confirm-cancel')
+        assert not ph.is_visible('#ph-confirm')
+        page.wait_for_timeout(300)
+        assert served_lists(page) == FULL and history_index(page) == h0
+        assert ph.is_visible('#ph-menu-sheet')
+        # Clear: every mark and Swapped entry on every screen, the Menu closed
+        ph.tap('#ph-clear-marks')
+        ph.tap('#ph-confirm-ok')
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        ph.wait_for_selector('#ph-menu-sheet', state='hidden')
+        assert ph.is_visible('#ph-controls')
+        # the computer sees it: both lists empty there too
+        assert settled(page, lambda: page.is_visible('#idm-clear-bar'), lambda v: not v) is False
+        assert 'No marks' in page.inner_text('#idm-list') and not page.is_visible('#idm-swapped')
+        assert settled(page, lambda: marks_of(page, 'IdmA'), lambda v: v == {}) == {}
+        # nothing left to clear: the Menu item is gone
+        open_menu(ph)
+        assert settled(ph, lambda: ph.is_visible('#ph-clear-marks'), lambda v: not v) is False
+        close_menu(ph)
+        # the phone's Undo brings both screens back in one step
+        assert settled(ph, lambda: ph.is_enabled('#ph-undo'), lambda v: v) is True
+        ph.tap('#ph-undo')
+        assert settled(page, lambda: served_lists(page), lambda v: v == FULL) == FULL
+        assert 'Undone: Clear All Marks' in ph.inner_text('#ph-toast')
+        open_menu(ph)
+        assert settled(ph, lambda: ph.is_visible('#ph-clear-marks'), lambda v: v) is True
+        close_menu(ph)
+        # ... and its Redo clears them again
+        assert settled(ph, lambda: ph.is_enabled('#ph-redo'), lambda v: v) is True
+        ph.tap('#ph-redo')
+        assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
+        assert 'Redone: Clear All Marks' in ph.inner_text('#ph-toast')
+        assert not ph._errors, ph._errors
+        assert not page._errors, page._errors
+    finally:
+        ctx.close()
+
+
+def test_clear_all_marks_in_the_phone_menu_keeps_a_locked_screen(page, e2e_server, pw_browser):
+    fresh(page)
+    put_marks(page, 'IdmB', 1, 1, ['0,0,0,0'])
+    lock(page, 'IdmB', True)
+    try:
+        ctx, ph = open_phone(pw_browser, e2e_server)
+        try:
+            open_menu(ph)
+            ph.tap('#ph-clear-marks')
+            said = 'Clear all 3 marks on 1 screen? IdmB is locked, so its marks stay.'
+            assert ph.inner_text('#ph-confirm-text') == said
+            ph.tap('#ph-confirm-ok')
+            want = {'IdmA': [[], []], 'IdmB': [['0,0,0,0'], []]}
+            assert settled(page, lambda: served_lists(page), lambda v: v == want) == want
+            ph.wait_for_selector('#ph-menu-sheet', state='hidden')
+            # only the locked screen left: still offered, no confirm, the locked error
+            open_menu(ph)
+            assert settled(ph, lambda: ph.is_visible('#ph-clear-marks'), lambda v: v) is True
+            ph.tap('#ph-clear-marks')
+            said = 'IdmB is locked. Unlock it to change it.'
+            assert said in settled(ph, lambda: ph.inner_text('#ph-toast'), lambda t: said in t, 3000)
+            assert not ph.is_visible('#ph-confirm')
+            page.wait_for_timeout(300)
+            assert served_lists(page) == want
+            close_menu(ph)
+            assert not ph._errors, ph._errors
+        finally:
+            ctx.close()
+    finally:
+        lock(page, 'IdmB', False)

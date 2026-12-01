@@ -445,6 +445,8 @@ binder.
   still to swap, so the next job starts clean. Once every row is ticked
   it sits beside All swapped. It asks first and says how many of each
   go, a locked screen keeps its rows, and Undo brings it all back.
+  Clear all marks is in the phone's Menu too, as on the computer, and on
+  both a locked screen keeps its marks and the confirm says so.
 
 A SETUP FILE FOR WINDOWS
 

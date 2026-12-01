@@ -756,7 +756,9 @@ def test_a_locked_screen_cannot_be_marked(page):
 
 def test_a_locked_screen_keeps_its_modules_and_marks_and_says_why(page):
     """The Modules fields and both clears go past a locked screen, name it
-    in the one error, and still take on the unlocked ones."""
+    in the one error, and still take on the unlocked ones. Clear all marks
+    names it in its confirm instead, counting only the screens it clears,
+    and gives the error once only locked screens are marked."""
     reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     set_layout(page, 'IdmB', 2, 2)
@@ -783,11 +785,21 @@ def test_a_locked_screen_keeps_its_modules_and_marks_and_says_why(page):
 
     page.evaluate("document.getElementById('app-toast-host').innerHTML = ''")
     page.click('#idm-clear-all')
+    page.wait_for_selector('#idm-clear-all-confirm', state='visible')
+    asked = page.inner_text('#idm-clear-all-confirm')
+    assert 'Clear 1 mark on 1 screen? IdmB is locked, so its marks stay.' in asked, asked
     page.click('#idm-clear-all-confirm .btn-primary')
-    assert said in settled(page, lambda: page.inner_text('#app-toast-host'), lambda t: said in t, 3000)
-    page.wait_for_timeout(300)
+    assert settled(page, lambda: marks_of(served_layer(page, 'IdmA')), lambda v: v == {}) == {}
     assert marks_of(layer_of(page, 'IdmA')) == {}
     assert set(marks_of(layer_of(page, 'IdmB'))) == {'0,0,0,0'}
+    assert set(marks_of(served_layer(page, 'IdmB'))) == {'0,0,0,0'}
+    assert said not in page.inner_text('#app-toast-host')
+    # only the locked screen marked: no confirm, the locked error
+    page.click('#idm-clear-all')
+    assert said in settled(page, lambda: page.inner_text('#app-toast-host'), lambda t: said in t, 3000)
+    assert not page.is_visible('#idm-clear-all-confirm')
+    page.wait_for_timeout(300)
+    assert set(marks_of(served_layer(page, 'IdmB'))) == {'0,0,0,0'}
 
 
 def test_the_locator_list_names_the_cabinet_ids_and_finds_the_module(page):

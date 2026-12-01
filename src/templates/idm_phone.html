@@ -13,7 +13,8 @@
          The main screen is the controls alone (the step switch, the
          arrows, Mark, Undo and Redo), sized to fill a phone held upright
          with no scrolling; the menu (Next screen, Change canvas, Clear
-         highlight and the field colors, owner 2026-11-24), the swap list and the
+         highlight and the field colors, owner 2026-11-24, and Clear all
+         marks, owner 2026-11-30), the swap list and the
          controller's button list are sheets of their own over it. A held
          arrow repeats, faster the longer it is held. Swap mode (owner,
          2026-11-24) is switched at the top of the swap list; while it is on
@@ -324,6 +325,12 @@
                     <span class="ph-menu-main">Controller buttons</span>
                     <span class="ph-menu-sub">What each button does on the controller paired with this phone</span>
                 </button>
+                <!-- Clear all marks (owner, 2026-11-30): the computer's toolbar
+                     button, last in the menu, after a confirm; one undo step. -->
+                <button type="button" id="ph-clear-marks" class="ph-btn ph-menu-item" hidden>
+                    <span class="ph-menu-main">Clear all marks</span>
+                    <span class="ph-menu-sub">Every mark and swapped module on every screen, after you confirm</span>
+                </button>
             </div>
         </div>
     </section>
@@ -393,7 +400,7 @@
             <div class="ph-scroll ph-help" id="ph-pad-help"><dl id="ph-pad-map"></dl></div>
         </div>
     </section>
-    <!-- A small confirm in the middle of the screen (Clear list asks first). -->
+    <!-- A small confirm in the middle of the screen (Clear list and Clear all marks ask first). -->
     <div id="ph-confirm" class="ph-confirm" hidden>
         <div class="ph-confirm-box" role="alertdialog" aria-modal="true" aria-labelledby="ph-confirm-text">
             <p id="ph-confirm-text"></p>

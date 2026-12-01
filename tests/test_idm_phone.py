@@ -27,9 +27,10 @@ What this file pins:
   390 x 844 and 375 x 667 with no scrolling either way and finger sized
   buttons; the swap list opens as a screen of its own (Back or the
   phone's back gesture returns), and so does the menu (owner, 2026-11-24:
-  Next screen, Change canvas, Clear highlight and the field colors, none
-  of them on the main screen, so nothing that jumps, clears or repaints
-  the wall sits by the arrows) and, from the menu, the controller's button
+  Next screen, Change canvas, Clear highlight and the field colors, then
+  Clear all marks (owner, 2026-11-30), none of them on the main screen,
+  so nothing that jumps, clears or repaints the wall sits by the arrows)
+  and, from the menu, the controller's button
   list. Its arrows, the cabinet step, Mark, Undo, Redo, Next screen, the
   field and the swap list reach the tab, the wall output and a second
   phone, through the same routes and rules (a locked screen refuses, each
@@ -660,7 +661,7 @@ def test_the_main_screen_fills_a_phone_in_dark_with_the_swap_list_on_its_own(pag
 
 MENU_JS = """() => {
     const inside = (sel, host) => !!document.querySelector(host + ' ' + sel);
-    const jumps = ['#ph-next-screen', '#ph-canvas-next', '#ph-clear', '[data-ph-field]'];
+    const jumps = ['#ph-next-screen', '#ph-canvas-next', '#ph-clear', '[data-ph-field]', '#ph-clear-marks'];
     const box = (el) => { const r = el.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; };
     return {
         main: jumps.filter(sel => inside(sel, '#ph-app')),
@@ -683,7 +684,8 @@ def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_bro
     ctx, ph = open_phone(pw_browser, e2e_server)
     try:
         got = ph.evaluate(MENU_JS)
-        assert got['main'] == [] and got['menu'] == ['#ph-next-screen', '#ph-canvas-next', '#ph-clear', '[data-ph-field]'], got
+        assert got['main'] == [] and got['menu'] == ['#ph-next-screen', '#ph-canvas-next', '#ph-clear', '[data-ph-field]',
+                                                     '#ph-clear-marks'], got
         assert got['colors'] == ['White', 'Red', 'Green', 'Blue'], got
         assert got['mainButtons'] == ['One module', 'One cabinet', 'Up', 'Left', 'Mark', 'Right', 'Down',
                                       'Undo', 'Redo'], got
