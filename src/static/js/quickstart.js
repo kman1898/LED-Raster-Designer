@@ -8375,7 +8375,7 @@
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-facts-label', place: 'left', title: 'Leave out the FACTS sheet',
-            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up behind it. The choice is saved with the show at its next whole-show export, and a new show starts from Preferences. Simple never prints the sheet, so the tick shows in Full.',
+            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up. The show keeps the choice, a new show starts from Preferences, and Simple never prints it.',
             before: function () {
                 openExport();
                 var full = $('#export-binder-mode-full');
@@ -10806,7 +10806,7 @@
             since: '1.7.0',
             target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
             avoid: ['#idm-phone-open', '#idm-phone-modal .modal-content'],
-            body: 'Use a phone shows a QR code of the phone page. Scan it with a phone on the same network: big buttons move the highlight and Mark marks, and Menu holds Next screen, Change canvas, Clear highlight, the field colors and Clear all marks.',
+            body: 'Use a phone shows a QR code to scan on the same network. Big buttons move the highlight and Mark marks, and Menu holds Next screen, Change canvas, Clear highlight, the colors and Clear all marks.',
             before: function () { openIdm(); closeIdmPhone(); },
             act: function (t) {
                 return t.click('#idm-phone-open').then(function () {
