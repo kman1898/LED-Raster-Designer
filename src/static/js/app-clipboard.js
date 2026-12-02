@@ -427,6 +427,9 @@ class _Clipboard {
             powerAmperage: layer.powerAmperage,
             powerAmperageCustom: layer.powerAmperageCustom,
             panelWatts: layer.panelWatts,
+            // its average watts and its Plan circuits by average power
+            panelWattsAvg: layer.panelWattsAvg ?? null,
+            powerPlanAverage: !!layer.powerPlanAverage,
             powerMaximize: !!layer.powerMaximize,
             powerOrganized: !!layer.powerOrganized,
             powerNumberOrder: layer.powerNumberOrder,

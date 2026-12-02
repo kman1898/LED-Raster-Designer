@@ -1461,7 +1461,18 @@ class _DistroSystems {
                         + 'Patch it to one or the other.');
                 }
                 const lim = limitOf(box);
-                if (amps > lim.amps + 1e-9) {
+                // the same circuit at average power: within the limit there
+                // it is a BYPASS, amber, never OVER (owner, 2026-12-01)
+                const ampsAvg = list.every(c => c.leg.ampsAvg != null)
+                    ? list.reduce((t, c) => t + (Number(c.leg.ampsAvg) || 0), 0) : null;
+                const state = typeof this.circuitLoadState === 'function'
+                    ? this.circuitLoadState(lim.amps, amps, ampsAvg) : (amps > lim.amps + 1e-9 ? 'over' : null);
+                if (state === 'bypass') {
+                    const note = lim.pct >= 1 ? (sys.region === 'us' ? ', 100% rated' : '')
+                        : `, ${Math.round(lim.pct * 100)}% of ${lim.breakerA} A`;
+                    say(`brk:${key}`, `${label} BYPASS: ${amps.toFixed(1)} A at max, ${ampsAvg.toFixed(1)} A `
+                        + `at average power, within ${+lim.amps.toFixed(1)} A${note}`, true);
+                } else if (amps > lim.amps + 1e-9) {
                     say(`brk:${key}`, sys.region === 'us' && lim.pct < 1
                         ? `${label} draws ${amps.toFixed(1)} A on a ${lim.breakerA} A breaker, `
                             + `over the 80% continuous limit (${+lim.amps.toFixed(1)} A)`

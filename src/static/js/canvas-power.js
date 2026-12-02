@@ -347,6 +347,11 @@ Object.assign(CanvasRenderer.prototype, {
             gangByRun.set(g.num, g);
             if (customIds) g.runIds.forEach(id => gangByRun.set(id, g));
         }
+        // A circuit of one run past its limit carries the same pill, OVER
+        // or BYPASS alone (_circuitFlags, owner 2026-12-01).
+        for (const g of this._circuitFlags(layer)) {
+            if (!gangByRun.has(g.num)) gangByRun.set(g.num, g);
+        }
         const drawCableTags = () => {
             // The pills are placed in the UPRIGHT frame (_tagFrame): on a
             // rotated screen "right of the disc" means right on the page,
@@ -1104,16 +1109,80 @@ Object.assign(CanvasRenderer.prototype, {
         // 80% of the breaker on a US screen (app circuitCapacity).
         const cap = typeof window.app.circuitCapacity === 'function'
             ? window.app.circuitCapacity(layer).amps : (parseFloat(layer.powerAmperage) || 0);
-        const byNum = new Map();
-        if (typeof window.app.getSocaPlan === 'function') {
-            (window.app.getSocaPlan(layer) || []).forEach(s =>
-                (s.legs || []).forEach(l => byNum.set(l.circuit, l.amps)));
-        }
+        const byNum = this._circuitLegs(layer);
         return shared.map(c => {
-            const amps = byNum.get(c.num) || 0;
+            const leg = byNum.get(c.num);
+            const amps = leg ? leg.amps || 0 : 0;
+            const ampsAvg = leg ? leg.ampsAvg : null;
+            // over at max but within the limit at average power: BYPASS,
+            // never OVER (owner, 2026-12-01; app circuitLoadState)
+            const state = this._circuitStateAt(cap, amps, ampsAvg);
             return { num: c.num, runIds: c.runIds.slice(), ways: c.runIds.length,
-                     over: cap > 0 && amps > cap + 1e-9, panels: c.panels, layers: c.layers };
+                     over: state === 'over', bypass: state === 'bypass', amps, ampsAvg,
+                     panels: c.panels, layers: c.layers };
         });
+    },
+
+    // circuit number -> its soca plan leg ({ amps, ampsAvg, ... }).
+    _circuitLegs(layer) {
+        const byNum = new Map();
+        if (window.app && typeof window.app.getSocaPlan === 'function') {
+            (window.app.getSocaPlan(layer) || []).forEach(s =>
+                (s.legs || []).forEach(l => byNum.set(l.circuit, l)));
+        }
+        return byNum;
+    },
+
+    // 'over', 'bypass' or null for a circuit's amps against `cap`.
+    _circuitStateAt(cap, amps, ampsAvg) {
+        if (window.app && typeof window.app.circuitLoadState === 'function') {
+            return window.app.circuitLoadState(cap, amps, ampsAvg);
+        }
+        return cap > 0 && amps > cap + 1e-9 ? 'over' : null;
+    },
+
+    // The circuits of ONE run past their limit, as pill entries of their
+    // own ({ num, ways: 1, over, bypass }): a hand-drawn or redrawn circuit
+    // can carry more than an automatic one ever packs, and the wall says
+    // OVER, or BYPASS where it fits at average power (owner, 2026-12-01:
+    // "a circuit overflows but doesnt overflow average power we need to
+    // show that as a bypass"). Shared circuits are _nferGangs'.
+    _circuitFlags(layer) {
+        if (!window.app || typeof window.app.screenCircuits !== 'function') return [];
+        if ((layer.type || 'screen') !== 'screen') return [];
+        if (typeof window.app.circuitCapacity !== 'function') return [];
+        const app = window.app;
+        const cap = app.circuitCapacity(layer).amps;
+        if (!(cap > 0)) return [];
+        const single = app.screenCircuits(layer)
+            .filter(c => !(Array.isArray(c.runIds) && c.runIds.length > 1));
+        if (!single.length) return [];
+        // The plan is read only for a screen with a circuit past its limit
+        // at max (the soca plan's own sum, _circuitWatts and the boxes on
+        // it, at the screen's voltage): every frame of every other screen
+        // stays as cheap as it was. A screen fed from several kinds of
+        // source draws at each source's voltage, so it always reads it.
+        const volts = parseFloat(layer.powerVoltage) || 0;
+        const mixed = Array.isArray(layer.powerSources) && layer.powerSources.length > 0;
+        if (!mixed && typeof app._circuitWatts === 'function' && volts > 0) {
+            const boxW = (c) => (typeof app.boxPowerCircuitWatts === 'function'
+                ? app.boxPowerCircuitWatts(layer, c.num, volts) : 0);
+            const past = single.some(c => (app._circuitWatts(layer, c.panels, c.layers) + boxW(c)) / volts
+                > cap + 1e-9);
+            if (!past) return [];
+        }
+        const legs = this._circuitLegs(layer);
+        const out = [];
+        for (const c of single) {
+            const leg = legs.get(c.num);
+            if (!leg) continue;
+            const state = this._circuitStateAt(cap, leg.amps || 0, leg.ampsAvg);
+            if (!state) continue;
+            out.push({ num: c.num, runIds: [c.num], ways: 1, over: state === 'over',
+                       bypass: state === 'bypass', amps: leg.amps || 0, ampsAvg: leg.ampsAvg,
+                       panels: c.panels, layers: c.layers });
+        }
+        return out;
     },
 
     // The Nfer pill's text for one shared circuit, or null for no pill.
@@ -1129,10 +1198,16 @@ Object.assign(CanvasRenderer.prototype, {
         const tagsOff = layer.showPowerNferTags === false;
         if (gang.over && this._rlFrame) {
             this._rlError(`over:${layer.id}:${gang.num}`,
-                `${layer.name || 'Screen'} (#${layer.id}): circuit ${gang.num} is OVER (${gang.ways}fer)`);
+                `${layer.name || 'Screen'} (#${layer.id}): circuit ${gang.num} is OVER`
+                + (gang.ways > 1 ? ` (${gang.ways}fer)` : ''));
         }
-        if (tagsOff && !gang.over) return null;
-        return tagsOff ? 'OVER' : `${gang.ways}fer${gang.over ? ' · OVER' : ''}`;
+        // BYPASS (owner, 2026-12-01): over at max, fits at average power.
+        // A warning like OVER, so it prints with the tags off too.
+        const flag = gang.over ? 'OVER' : (gang.bypass ? 'BYPASS' : '');
+        // a circuit of one run wears the flag alone (_circuitFlags)
+        if (gang.ways < 2) return flag || null;
+        if (tagsOff && !flag) return null;
+        return tagsOff ? flag : `${gang.ways}fer${flag ? ` · ${flag}` : ''}`;
     },
 
     // The Nfer pill's colours: the tray's gang tag is the model - a dark
@@ -1143,9 +1218,10 @@ Object.assign(CanvasRenderer.prototype, {
     // being hard to read" (2026-09-06). The printer page swaps the family
     // for black on white in drawCableTag itself, OVER saying so in text.
     _nferTagColors(gang) {
-        return gang.over
-            ? { fill: '#d05a52', rim: '#ffffff', ink: NFER_TAG_COLORS.ink }
-            : NFER_TAG_COLORS;
+        if (gang.over) return { fill: '#d05a52', rim: '#ffffff', ink: NFER_TAG_COLORS.ink };
+        // BYPASS wears amber, never the OVER red (owner, 2026-12-01)
+        if (gang.bypass) return { fill: '#e8a030', rim: '#ffffff', ink: '#1a1a1a' };
+        return NFER_TAG_COLORS;
     },
 
     // The cable tag: "10' True1" in the mock's gold on near-black with a

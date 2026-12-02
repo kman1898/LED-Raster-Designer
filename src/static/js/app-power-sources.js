@@ -202,6 +202,9 @@ class _PowerSources {
             Object.keys(paths).filter(k => Array.isArray(paths[k]) && paths[k].length)
                 .sort((a, b) => Number(a) - Number(b)).map(k => [k, paths[k].length]),
             layer.group_id || null,
+            // planned by average power (owner, 2026-12-01), only when on,
+            // so a show saved before the switch keeps its mark
+            ...(layer.powerPlanAverage ? [['avg', num(layer.panelWattsAvg)]] : []),
         ];
         const wall = screens.map(s => [String(s.id), plugs(s),
             Array.isArray(s.powerSources) ? s.powerSources : []]);

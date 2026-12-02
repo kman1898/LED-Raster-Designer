@@ -1721,6 +1721,53 @@ class _Wiring {
             });
         }
 
+        // A panel's AVERAGE watts (owner, 2026-12-01): typed, or filled
+        // from the library on a pick. Empty or 0 is none, as Watts per
+        // Panel reads it. Screens planned by average repack on it.
+        const powerPanelWattsAvgInput = document.getElementById('power-panel-watts-avg');
+        if (powerPanelWattsAvgInput) {
+            powerPanelWattsAvgInput.addEventListener('change', () => {
+                const parsed = this.evaluateNumericExpression(powerPanelWattsAvgInput.value);
+                const emptied = String(powerPanelWattsAvgInput.value || '').trim() === '';
+                const none = emptied || (parsed !== null && !(parsed > 0));
+                powerPanelWattsAvgInput.classList.toggle('invalid', parsed === null && !emptied);
+                if (parsed === null && !emptied) return;
+                const val = none ? null : parsed;
+                powerPanelWattsAvgInput.value = none ? '' : this._formatEvaluatedNumber(parsed);
+                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                this.applyToSelectedLayers(layer => {
+                    layer.panelWattsAvg = val;
+                });
+                this._cableCarryApply(carry);
+                this.saveClientSideProperties();
+                this.updatePowerCapacityDisplay();
+                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                    true, 'Change Average Watts');
+                this._cableCarrySay(carry);
+                window.canvasRenderer.render();
+            });
+        }
+
+        // Plan circuits by average power (owner, 2026-12-01): per screen,
+        // off by default. The automatic circuits repack at the panels'
+        // average; a circuit then over at max reads BYPASS.
+        const powerPlanAverageCheckbox = document.getElementById('power-plan-average');
+        if (powerPlanAverageCheckbox) {
+            powerPlanAverageCheckbox.addEventListener('change', () => {
+                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                this.applyToSelectedLayers(layer => {
+                    layer.powerPlanAverage = powerPlanAverageCheckbox.checked;
+                });
+                this._cableCarryApply(carry);
+                this.saveClientSideProperties();
+                this.updatePowerCapacityDisplay();
+                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                    true, 'Change Power Mode');
+                this._cableCarrySay(carry);
+                window.canvasRenderer.render();
+            });
+        }
+
         if (powerLineWidthInput) {
             powerLineWidthInput.addEventListener('change', () => {
                 this.applyToSelectedLayers(layer => {

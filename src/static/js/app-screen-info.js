@@ -825,6 +825,12 @@ class _ScreenInfo {
             const watts = parseFloat(scope[0].panelWatts) || 0;
             if (!(watts > 0)) return null;
             if (!scope.every(l => (parseFloat(l.panelWatts) || 0) === watts)) return null;
+            // and, planned by average power (app-power.js packPanelWatts),
+            // the same average: the walk packs at the first member's
+            if (scope.some(l => l.powerPlanAverage) && typeof this.packPanelWatts === 'function') {
+                const pack = this.packPanelWatts(scope[0]);
+                if (!scope.every(l => this.packPanelWatts(l) === pack)) return null;
+            }
         }
 
         // ONE canonical order, so every member derives the SAME wall. The path
@@ -1809,6 +1815,8 @@ class _ScreenInfo {
                     powerAmperage: this.currentLayer.powerAmperage,
                     powerAmperageCustom: this.currentLayer.powerAmperageCustom,
                     panelWatts: this.currentLayer.panelWatts,
+                    panelWattsAvg: this.currentLayer.panelWattsAvg,
+                    powerPlanAverage: this.currentLayer.powerPlanAverage,
                     powerMaximize: this.currentLayer.powerMaximize,
                     powerOrganized: this.currentLayer.powerOrganized,
                     powerNumberOrder: this.currentLayer.powerNumberOrder,
@@ -2042,7 +2050,8 @@ class _ScreenInfo {
                 'bitDepth', 'frameRate', 'portMappingMode', 'portNumberOrder',
                 'leftoverFollowDue',
                 'powerVoltage', 'powerVoltageCustom', 'powerAmperage',
-                'powerAmperageCustom', 'panelWatts', 'powerMaximize',
+                'powerAmperageCustom', 'panelWatts', 'panelWattsAvg',
+                'powerPlanAverage', 'powerMaximize',
                 'powerOrganized', 'powerNumberOrder', 'powerCustomPath',
                 'powerFlowPattern', 'powerLineWidth',
                 'powerLineColor', 'powerArrowColor',
@@ -3188,6 +3197,15 @@ class _ScreenInfo {
             // stand-in figure; the note under it says so
             // (updatePowerCapacityDisplay).
             setTextInput('power-panel-watts', getCommon(l => (l.panelWatts === undefined ? 200 : (l.panelWatts ?? ''))));
+        }
+        // The panel's average watts (owner, 2026-12-01): blank where it has
+        // none, an older show's screens among them.
+        if (document.getElementById('power-panel-watts-avg')) {
+            setTextInput('power-panel-watts-avg', getCommon(l => (parseFloat(l.panelWattsAvg) > 0 ? l.panelWattsAvg : '')));
+        }
+        const powerPlanAverageCheckbox = document.getElementById('power-plan-average');
+        if (powerPlanAverageCheckbox) {
+            powerPlanAverageCheckbox.checked = !!primary.powerPlanAverage;
         }
         if (powerLineWidthInput) {
             powerLineWidthInput.value = primary.powerLineWidth ?? 8;

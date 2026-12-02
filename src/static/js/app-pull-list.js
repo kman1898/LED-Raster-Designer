@@ -1999,6 +1999,9 @@ class _PullList {
                 box.circuits.push({
                     num: leg.circuit, label: leg.label, tail: leg.leg,
                     tiles: leg.tiles, amps: leg.amps,
+                    // at average power too, for BYPASS (owner, 2026-12-01),
+                    // where the circuit has an average figure
+                    ...(leg.ampsAvg == null ? {} : { ampsAvg: leg.ampsAvg }),
                     cable: said ? said.text : null,
                     cableFt: said ? said.ft : null,
                     cableConnector: said ? this.pullPowerConnectorName(said.name || (cable && cable.name)) : null,

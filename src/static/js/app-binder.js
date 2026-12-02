@@ -1968,17 +1968,29 @@ class _Binder {
     // hangs OVER on a 2fer on the wall (canvas _nferGangs) - so the binder's
     // tables, FACTS and export warning never disagree with the screen.
     // `layer` is the screen whose plan carries the circuit (the carrier).
-    _bCircuitOver(layer, amps) {
-        if (!layer || typeof this.circuitCapacity !== 'function') return false;
+    // `ampsAvg`, the circuit at average power: a circuit past its limit at
+    // max that fits at average is a BYPASS (owner, 2026-12-01;
+    // circuitLoadState), never OVER.
+    _bCircuitOver(layer, amps, ampsAvg = null) {
+        return this._bCircuitState(layer, amps, ampsAvg) === 'over';
+    }
+
+    // 'over', 'bypass' or null for one circuit of `layer`.
+    _bCircuitState(layer, amps, ampsAvg = null) {
+        if (!layer || typeof this.circuitCapacity !== 'function') return null;
         const cap = this.circuitCapacity(layer).amps;
-        return cap > 0 && Number(amps) > cap + 1e-9;
+        if (typeof this.circuitLoadState === 'function') return this.circuitLoadState(cap, amps, ampsAvg);
+        return cap > 0 && Number(amps) > cap + 1e-9 ? 'over' : null;
     }
 
     // A circuit's AMPS cell: the figure, "· OVER" after it when it is past
-    // its limit (_bCircuitOver), as the map's tag says it.
-    _bAmpsCell(layer, amps) {
+    // its limit (_bCircuitOver), as the map's tag says it; "· BYPASS"
+    // where it fits at average power.
+    _bAmpsCell(layer, amps, ampsAvg = null) {
         const fig = this._bNum(amps, 1);
-        return this._bCircuitOver(layer, amps) ? `${fig} · OVER` : fig;
+        const state = this._bCircuitState(layer, amps, ampsAvg);
+        if (state === 'bypass') return `${fig} · BYPASS`;
+        return state === 'over' ? `${fig} · OVER` : fig;
     }
 
     // The screens a binder with these options prints whose circuits are
@@ -1998,7 +2010,7 @@ class _Binder {
         const out = [];
         for (const l of screens) {
             const legs = (this.getSocaPlan(l) || []).flatMap(s => s.legs || [])
-                .filter(leg => this._bCircuitOver(l, leg.amps));
+                .filter(leg => this._bCircuitOver(l, leg.amps, leg.ampsAvg));
             if (!legs.length) continue;
             if (scoped) {
                 const plan = typeof this.getAutoRoutePlan === 'function' ? this.getAutoRoutePlan(l, 'power') : null;
@@ -7866,8 +7878,8 @@ class _Binder {
                 if (where) crossing = true;
                 // a circuit past its limit says OVER beside its amps, as
                 // the map's tag does (_bAmpsCell)
-                const amps = twOverKeys.has(`${carrier.id}:${c.num}`) && !this._bCircuitOver(carrier, c.amps)
-                    ? `${this._bNum(c.amps, 1)} · OVER` : this._bAmpsCell(carrier, c.amps);
+                const amps = twOverKeys.has(`${carrier.id}:${c.num}`) && !this._bCircuitOver(carrier, c.amps, c.ampsAvg)
+                    ? `${this._bNum(c.amps, 1)} · OVER` : this._bAmpsCell(carrier, c.amps, c.ampsAvg);
                 // a breakout box riding it (app-box-power.js) is named in
                 // full beside it
                 const bx = this._bBoxPowerOnText(carrier, c.num);
@@ -7939,11 +7951,14 @@ class _Binder {
                 if ((gangs.twofer || 0) + (gangs.threefer || 0) + wider <= 0) continue;
                 const mine = new Map(units.filter(u => u.carrier === carrier)
                     .flatMap(u => (u.box.circuits || []).map(c => [c.num, c.amps])));
+                const mineAvg = new Map(units.filter(u => u.carrier === carrier)
+                    .flatMap(u => (u.box.circuits || []).map(c => [c.num, c.ampsAvg])));
                 for (const c of this.screenCircuits(carrier)) {
                     if (grouped && !mine.has(c.num)) continue;
                     const label = this.getPowerCircuitLabel(carrier, c.num);
                     if (Array.isArray(c.runIds) && c.runIds.length > 1) {
-                        shared.push({ cells: [label, `${c.runIds.length}fer`, this._bAmpsCell(carrier, mine.get(c.num))] });
+                        shared.push({ cells: [label, `${c.runIds.length}fer`,
+                                              this._bAmpsCell(carrier, mine.get(c.num), mineAvg.get(c.num))] });
                     }
                     // a breakout box's own 2fer at the head of the circuit
                     // (app-box-power.js, owner 2026-11-19), as the pull
@@ -7952,7 +7967,7 @@ class _Binder {
                         ? this.boxPowerExtraTwofers(carrier, c.num) : [];
                     for (const p of boxes) {
                         shared.push({ cells: [`${label} · breakout box ${this.boxPowerTitle(p.head.box)}`, '2fer',
-                                              this._bAmpsCell(carrier, mine.get(c.num))] });
+                                              this._bAmpsCell(carrier, mine.get(c.num), mineAvg.get(c.num))] });
                     }
                 }
             }
@@ -9100,7 +9115,13 @@ class _Binder {
         const layer = s.layers[0];
         const grouped = s.kind !== 'layer';
         const units = this._bSubjectBoxes(book, s);
-        const overs = units.flatMap(u => (u.box.circuits || []).filter(c => this._bCircuitOver(u.carrier, c.amps))
+        const overs = units.flatMap(u => (u.box.circuits || [])
+            .filter(c => this._bCircuitOver(u.carrier, c.amps, c.ampsAvg))
+            .map(() => u.carrier));
+        // and those past it at max that fit at average power (owner,
+        // 2026-12-01): BYPASS, said apart from the OVER ones
+        const bypasses = units.flatMap(u => (u.box.circuits || [])
+            .filter(c => this._bCircuitState(u.carrier, c.amps, c.ampsAvg) === 'bypass')
             .map(() => u.carrier));
         const limitOf = (l) => {
             if (typeof this.circuitCapacity !== 'function') return '';
@@ -9114,6 +9135,11 @@ class _Binder {
         const overLimits = [...new Set(overs.map(limitOf).filter(Boolean))];
         const out = overs.length
             ? [['Over', `${this._bPlural(overs.length, 'circuit')} over ${overLimits.join(' / ') || 'the limit'}`]] : [];
+        if (bypasses.length) {
+            const lims = [...new Set(bypasses.map(limitOf).filter(Boolean))];
+            out.push(['Bypass', `${this._bPlural(bypasses.length, 'circuit')} over at max power, within `
+                + `${lims.join(' / ') || 'the limit'} at average power`]);
+        }
         const sheetLayers = new Set((grouped ? [...(s.members || []), ...(s.carriers || [])] : [layer])
             .filter(Boolean).map(l => String(l.id)));
         out.push(...(typeof this.breakerOverChecks === 'function' ? this.breakerOverChecks() : [])

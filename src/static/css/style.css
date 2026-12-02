@@ -2015,6 +2015,12 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     background: rgba(224, 80, 80, .18);
     border-right-color: rgba(224, 80, 80, .7);
 }
+/* BYPASS (owner, 2026-12-01): over its limit at max power, within it at
+   average power. Amber, never the OVER red. */
+.hw-dock-fill-bypass {
+    background: rgba(232, 160, 48, .18);
+    border-right-color: rgba(232, 160, 48, .7);
+}
 /* text rides above the meter */
 .hw-dock-tile .lrd-tile-line { position: relative; }
 .hw-dock-bar {
@@ -2028,6 +2034,9 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 }
 .hw-dock-bar > i.hw-dock-bar-over {
     background: linear-gradient(90deg, #a03030, #e05050);
+}
+.hw-dock-bar > i.hw-dock-bar-bypass {
+    background: linear-gradient(90deg, #a06a18, #e8a030);
 }
 /* The header's glance (app-dock.js _dockBuildHandle): a compact count and
    a slim fill line, so a section folded away still says how full it is -
@@ -2209,6 +2218,19 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     letter-spacing: 0.4px; padding: 0 3px; border-radius: 3px;
     background: #3a1414; border: 1px solid #7a2727; color: #ff9a9a;
 }
+.hw-dock-chip-over.hw-dock-chip-bypass {
+    background: #3a2a10; border-color: #8a5f1c; color: #f0bd62;
+}
+/* The Power tab's Totals: each figure at Max and at Average side by side
+   (app-core.js refreshTotalsSidebar). */
+.power-totals-grid {
+    display: grid; grid-template-columns: auto 1fr 1fr; gap: 1px 8px;
+    align-items: baseline;
+}
+.power-totals-grid > span:nth-child(3n+2),
+.power-totals-grid > span:nth-child(3n) { text-align: right; white-space: nowrap; }
+.power-totals-grid > .power-totals-head { color: #888; font-size: 11px; }
+.power-totals-bypass { color: #e8a030; font-weight: 600; }
 .hw-dock-legs-bad { color: #e05050; }
 .hw-dock-legs-cap { letter-spacing: 0.5px; color: #777; }
 /* The power in's neutral at the end of the LEGS line: red past its

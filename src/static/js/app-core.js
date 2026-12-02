@@ -1747,6 +1747,8 @@ export class LEDRasterApp {
             powerAmperage: layer.powerAmperage,
             powerAmperageCustom: layer.powerAmperageCustom,
             panelWatts: layer.panelWatts,
+            panelWattsAvg: layer.panelWattsAvg,
+            powerPlanAverage: layer.powerPlanAverage,
             powerMaximize: layer.powerMaximize,
             powerOrganized: layer.powerOrganized,
             powerNumberOrder: layer.powerNumberOrder,
@@ -2365,6 +2367,7 @@ export class LEDRasterApp {
         this.currentLayer.powerAmperage = prefs.powerAmperage;
         this.currentLayer.powerAmperageCustom = prefs.powerAmperage;
         this.currentLayer.panelWatts = prefs.powerWatts;
+        this.currentLayer.panelWattsAvg = null;
         this.currentLayer.powerFlowPattern = prefs.powerFlowPattern || 'tl-h';
         this.loadLayerToInputs();
         // `was`: the screen before the Preferences, from a page load. Left
@@ -3323,9 +3326,13 @@ export class LEDRasterApp {
                 title.style.cssText = 'font-weight: 600; color: #fff; margin-bottom: 4px;';
                 title.textContent = c.name || 'Canvas';
                 block.appendChild(title);
-                rowsFor(c.id).forEach(([label, value]) => {
+                rowsFor(c.id).forEach((r) => {
+                    // a built element (the power grid) rides as it is
+                    if (r instanceof Node) { block.appendChild(r); return; }
+                    const [label, value, style] = r;
                     const row = document.createElement('div');
                     row.textContent = `${label}: ${value}`;
+                    if (style) row.style.cssText = style;
                     block.appendChild(row);
                 });
                 container.appendChild(block);
@@ -3346,20 +3353,45 @@ export class LEDRasterApp {
         // reported PER VOLTAGE rather than blended: getPowerCounts returns null
         // for the combined figures when voltages differ, and fmtAmps would
         // print a confident "0" over a wall that is actually drawing current.
-        const powerRows = (p) => {
-            const rows = [
-                ['Watts', fmtWatts(p.totalWatts)],
-                ['Circuits', p.circuits],
-            ];
+        // Each figure at MAX and at AVERAGE power side by side (owner,
+        // 2026-12-01: "max and average amps. Right now just shows max"):
+        // a screen whose panel has no average figure is left out of the
+        // average and named under it; the circuits over at max that fit at
+        // average are counted beside the circuits (BYPASS).
+        const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '-');
+        const powerGrid = (p) => {
+            const cells = [['', 'Max', 'Average']];
+            cells.push(['Watts', fmtWatts(p.totalWatts), avgOf(p, fmtWatts, p.totalWattsAvg)]);
             if (p.voltageMismatch && Array.isArray(p.byVoltage) && p.byVoltage.length) {
                 p.byVoltage.forEach(b => {
-                    rows.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph)]);
-                    rows.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph)]);
+                    cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
+                    cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
                 });
             } else {
-                rows.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps)]);
-                rows.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps)]);
+                cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
+                cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
             }
+            return cells;
+        };
+        const fillGrid = (grid, cells) => {
+            grid.innerHTML = '';
+            cells.forEach((row, i) => row.forEach(text => {
+                const cell = document.createElement('span');
+                if (i === 0 && text) cell.className = 'power-totals-head';
+                cell.textContent = text;
+                grid.appendChild(cell);
+            }));
+        };
+        const bypassText = (p) => (p.bypassCircuits > 0 ? ` · ${p.bypassCircuits} BYPASS` : '');
+        const avgUnsetText = (p) => (typeof this.noAveragePowerText === 'function'
+            ? this.noAveragePowerText(p.avgUnset) : '');
+        const powerRows = (p) => {
+            const grid = document.createElement('div');
+            grid.className = 'power-totals-grid';
+            fillGrid(grid, powerGrid(p));
+            const rows = [grid, ['Circuits', `${p.circuits}${bypassText(p)}`]];
+            const noAvg = avgUnsetText(p);
+            if (noAvg) rows.push(['No average figure', noAvg.replace(/^No average figure: /, ''), 'color: #f5a623;']);
             // Screens left out for want of a power figure are named, so
             // the figures above never pass for the whole canvas.
             const unset = this.noPowerText(p.wattsUnset);
@@ -3368,17 +3400,39 @@ export class LEDRasterApp {
         };
         buildPerCanvas('power-totals-per-canvas', (cid) => powerRows(this.getPowerCounts(cid)));
         const pwrProject = this.getPowerCounts();
-        setText('power-totals-project-watts', fmtWatts(pwrProject.totalWatts));
+        const grid = document.getElementById('power-totals-project-grid');
+        if (grid) {
+            // The single-figure readouts have nowhere to put two answers, so
+            // they say which voltages are in play rather than printing one.
+            const cells = powerGrid(Object.assign({}, pwrProject, { voltageMismatch: false }));
+            if (pwrProject.voltageMismatch) {
+                const volts = `mixed: ${(pwrProject.voltages || []).filter(v => v > 0).join(' / ')} V`;
+                cells[2] = ['Amps (1φ)', volts, volts];
+                cells[3] = ['Amps (3φ)', volts, volts];
+            }
+            const ids = [null, 'watts', '1ph', '3ph'];
+            fillGrid(grid, cells);
+            // the figures keep their ids, so a reader finds them by name
+            const spans = grid.querySelectorAll('span');
+            ids.forEach((id, i) => {
+                if (!id) return;
+                spans[i * 3 + 1].id = `power-totals-project-${id}`;
+                spans[i * 3 + 2].id = `power-totals-project-${id}-avg`;
+            });
+        }
         setText('power-totals-project-circuits', pwrProject.circuits);
-        // The single-figure readouts have nowhere to put two answers, so they
-        // say which voltages are in play rather than printing one of them.
-        if (pwrProject.voltageMismatch) {
-            const volts = (pwrProject.voltages || []).filter(v => v > 0).join(' / ');
-            setText('power-totals-project-1ph', `mixed: ${volts} V`);
-            setText('power-totals-project-3ph', `mixed: ${volts} V`);
-        } else {
-            setText('power-totals-project-1ph', fmtAmps(pwrProject.singlePhaseAmps));
-            setText('power-totals-project-3ph', fmtAmps(pwrProject.threePhaseAmps));
+        const bypassEl = document.getElementById('power-totals-project-bypass');
+        if (bypassEl) {
+            bypassEl.textContent = bypassText(pwrProject);
+            bypassEl.style.display = pwrProject.bypassCircuits > 0 ? '' : 'none';
+            bypassEl.title = pwrProject.bypassCircuits > 0
+                ? 'Circuits over their limit at max power that fit at average power.' : '';
+        }
+        const avgUnsetEl = document.getElementById('power-totals-project-avg-unset');
+        if (avgUnsetEl) {
+            const said = avgUnsetText(pwrProject);
+            avgUnsetEl.textContent = said;
+            avgUnsetEl.style.display = said ? '' : 'none';
         }
         // The screens these totals leave out: their panel has no power
         // figure (owner, 2026-11-16), so they are named, never counted as 0.

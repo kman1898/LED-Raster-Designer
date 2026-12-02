@@ -99,6 +99,9 @@ def add_layer():
         'cabinetIdStyle', 'cabinetIdPosition', 'cabinetIdColor',
         'dataFlowPattern', 'arrowLineWidth', 'arrowSize', 'arrowColor', 'dataFlowColor', 'primaryColor', 'primaryTextColor', 'backupColor', 'backupTextColor',
         'powerVoltage', 'powerVoltageCustom', 'powerAmperage', 'powerAmperageCustom', 'panelWatts',
+        # a panel's average watts and the screen's Plan circuits by
+        # average power switch (2026-12-01)
+        'panelWattsAvg', 'powerPlanAverage',
         'powerMaximize', 'powerOrganized', 'powerNumberOrder', 'powerCustomPath', 'powerFlowPattern',
         'powerLineWidth', 'powerLineColor', 'powerArrowColor', 'powerRandomColors',
         'powerLabelSize', 'powerLabelBgColor', 'powerLabelTextColor', 'powerLabelTemplate', 'powerLabelOverrides',
@@ -614,6 +617,7 @@ def update_layer(layer_id):
                 # Show Look's Screen Size and Coordinates (#124).
                 'showLabelSizePxShowLook', 'showOffsetTLShowLook',
                 'powerVoltage', 'powerVoltageCustom', 'powerAmperage', 'powerAmperageCustom', 'panelWatts',
+                'panelWattsAvg', 'powerPlanAverage',
                 'powerMaximize', 'powerOrganized', 'powerNumberOrder', 'powerCustomPath', 'powerFlowPattern', 'powerLineWidth',
                 'powerLineColor', 'powerArrowColor', 'powerRandomColors', 'powerColorCodedView', 'powerCircuitColors', 'riggingSizes', 'riggingBars', 'riggingFooterBars', 'riggingColor', 'riggingTextColor',
                 'riggingBarStarts', 'riggingFooterBarStarts', 'riggingSide', 'riggingCustom',

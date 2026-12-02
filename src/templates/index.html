@@ -1487,6 +1487,14 @@
                             <!-- A panel with no power figure (updatePowerCapacityDisplay) -->
                             <div id="power-panel-watts-note" style="display: none; color: #f5a623; font-size: 11px; margin-top: 2px;"></div>
                         </div>
+                        <!-- A panel's average watts (owner, 2026-12-01): filled from
+                             the panel library's average figure, blank where the
+                             sheet gives none. BYPASS and the Totals' Average
+                             column read it. -->
+                        <div class="info-row" data-tooltip="Average Watts per Panel, A cabinet's average draw from its spec sheet, filled in when you pick a panel from the library. Blank when the sheet gives none. A circuit over its limit at max that fits at average power reads BYPASS, and the Totals show the average beside the max. Math OK.">
+                            <label>Average Watts</label>
+                            <input type="text" inputmode="decimal" id="power-panel-watts-avg" autocomplete="off" style="width: 64px;">
+                        </div>
                         <!-- LED supply harmonics (2026-11-11, app-neutral.js): how
                              much third-harmonic current the panels' power
                              supplies draw, which adds up on a three-phase
@@ -1762,6 +1770,10 @@
                                 <input type="checkbox" id="power-organized" checked>
                                 <label for="power-organized">Organized</label>
                             </div>
+                            <div class="info-row checkbox-row" id="power-plan-average-row" data-tooltip="Plan circuits by average power, Fill each circuit by the panels' average watts instead of their max. A circuit over its limit at max then reads BYPASS in amber. Needs Average Watts; off by default.">
+                                <input type="checkbox" id="power-plan-average">
+                                <label for="power-plan-average">Plan circuits by average power</label>
+                            </div>
                             <!-- Circuit numbers (powerNumberOrder): shown only where
                                  Organized splits a row (or a column) into several
                                  circuits - the one case the numbers have a choice
@@ -1886,7 +1898,7 @@
                      tab, broken out per active canvas + project. Numbers
                      respect canvas visibility (hidden canvases excluded). -->
                 <div class="panel tab-panel" data-tab="power" style="display: none;">
-                    <div class="panel-header" data-tooltip="Aggregated power load. Each canvas is listed individually, and 'All Canvases' is the project total. Hidden canvases are excluded.">
+                    <div class="panel-header" data-tooltip="Aggregated power load. Each canvas is listed individually, and 'All Canvases' is the project total. Hidden canvases are excluded. Max is every panel at full white; Average is the panel's average figure, and a screen whose panel has none is left out of it and named.">
                         <h2>Totals</h2>
                     </div>
                     <div class="panel-content">
@@ -1895,10 +1907,16 @@
                         <div id="power-totals-per-canvas"></div>
                         <div style="padding: 8px; background: #111; border: 1px solid #4a4a4a; border-radius: 4px; font-size: 12px; color: #ccc;">
                             <div style="font-weight: 600; color: #fff; margin-bottom: 4px;">All Canvases</div>
-                            <div>Watts: <span id="power-totals-project-watts">0</span></div>
-                            <div>Circuits: <span id="power-totals-project-circuits">0</span></div>
-                            <div>Amps (1φ): <span id="power-totals-project-1ph">0</span></div>
-                            <div>Amps (3φ): <span id="power-totals-project-3ph">0</span></div>
+                            <!-- Max and Average side by side (owner, 2026-12-01):
+                                 filled by refreshTotalsSidebar (app-core.js). -->
+                            <div class="power-totals-grid" id="power-totals-project-grid">
+                                <span></span><span class="power-totals-head">Max</span><span class="power-totals-head">Average</span>
+                                <span>Watts</span><span id="power-totals-project-watts">0</span><span id="power-totals-project-watts-avg">0</span>
+                                <span>Amps (1φ)</span><span id="power-totals-project-1ph">0</span><span id="power-totals-project-1ph-avg">0</span>
+                                <span>Amps (3φ)</span><span id="power-totals-project-3ph">0</span><span id="power-totals-project-3ph-avg">0</span>
+                            </div>
+                            <div>Circuits: <span id="power-totals-project-circuits">0</span><span id="power-totals-project-bypass" class="power-totals-bypass" style="display: none;"></span></div>
+                            <div id="power-totals-project-avg-unset" style="display: none; color: #f5a623;"></div>
                             <div id="power-totals-project-unset" style="display: none; color: #f5a623;"></div>
                         </div>
                     </div>

@@ -128,6 +128,7 @@ class _ScreenGroups {
             // Power
             'powerVoltage', 'powerVoltageCustom', 'powerAmperage',
             'powerAmperageCustom', 'powerMaximize', 'powerOrganized',
+            'powerPlanAverage',
             'powerNumberOrder',
             'powerFlowPattern', 'powerLineWidth', 'powerLineColor',
             'powerArrowColor', 'powerRandomColors', 'powerColorCodedView',

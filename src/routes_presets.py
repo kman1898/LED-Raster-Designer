@@ -52,7 +52,7 @@ def list_presets():
                 with open(os.path.join(PRESETS_DIR_PATH, fname), 'r', encoding='utf-8') as f:
                     data = json.load(f)
                 for key in ('columns', 'rows', 'cabinet_width', 'cabinet_height',
-                            'panel_width_mm', 'panel_height_mm', 'panelWatts'):
+                            'panel_width_mm', 'panel_height_mm', 'panelWatts', 'panelWattsAvg'):
                     if key in data:
                         summary[key] = data[key]
             except (OSError, json.JSONDecodeError):

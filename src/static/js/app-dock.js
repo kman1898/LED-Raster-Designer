@@ -3492,7 +3492,7 @@ class _HardwareDock {
                 const capA = this.circuitCapacity(l).amps;
                 s.legs.forEach(leg => holders.push({
                     who: l.name, layerId: l.id, circuit: leg.circuit, label: leg.label,
-                    amps: leg.amps, capA, soca: m.soca, length: s.length || null,
+                    amps: leg.amps, ampsAvg: leg.ampsAvg, capA, soca: m.soca, length: s.length || null,
                 }));
             }
             if (holders.length) used += 1;
@@ -3884,7 +3884,7 @@ class _HardwareDock {
                     const list = byTail.get(leg.leg) || [];
                     list.push({ who: l.name, layerId: l.id,
                                 circuit: leg.circuit, label: leg.label,
-                                amps: leg.amps, capA: a, src,
+                                amps: leg.amps, ampsAvg: leg.ampsAvg, capA: a, src,
                                 tiles: leg.tiles });
                     byTail.set(leg.leg, list);
                 });
@@ -4342,10 +4342,31 @@ class _HardwareDock {
             const cap = holders.reduce(
                 (s, h) => h.capA > 0 ? (s > 0 ? Math.min(s, h.capA) : h.capA)
                     : s, 0);
+            // Over at max but within its limit at average power: BYPASS,
+            // amber, never the OVER red (owner, 2026-12-01). Every holder
+            // needs an average figure for the sum to have one.
+            const ampsAvg = holders.every(h => h.ampsAvg != null)
+                ? holders.reduce((s, h) => s + h.ampsAvg, 0) : null;
+            const state = cap > 0 ? this.circuitLoadState(cap, amps, ampsAvg) : null;
+            const bypass = state === 'bypass';
             this._dockChipFill(face, cap > 0
-                ? { frac: amps / cap, over: amps > cap,
+                ? { frac: amps / cap, over: amps > cap && !bypass, bypass,
                     note: ` · ${amps.toFixed(1)} A / ${+cap.toFixed(1)} A` }
                 : { unknown: true });
+            if (bypass) {
+                const owner = (this.project.layers || []).find(x => x.id === holders[0].layerId) || null;
+                const words = owner ? this.circuitBypassText(owner, ampsAvg, cap)
+                    : `Over at max, fits at average power (${ampsAvg.toFixed(1)} A of ${+cap.toFixed(1)} A)`;
+                tile.dataset.lrdBypass = '1';
+                face.title = `${words}. ${face.title}`;
+                if (!top.querySelector('.hw-dock-chip-over')) {
+                    const flag = document.createElement('span');
+                    flag.className = 'hw-dock-chip-over hw-dock-chip-bypass';
+                    flag.textContent = 'BYPASS';
+                    flag.title = words;
+                    top.appendChild(flag);
+                }
+            }
         } else {
             this._dockChipFill(face, { frac: 0, over: false });
         }
@@ -4463,7 +4484,7 @@ class _HardwareDock {
         if (info.frac > 0) {
             const ground = document.createElement('div');
             ground.className = 'hw-dock-fill'
-                + (info.over ? ' hw-dock-fill-over' : '');
+                + (info.over ? ' hw-dock-fill-over' : (info.bypass ? ' hw-dock-fill-bypass' : ''));
             ground.style.width = w;
             face.insertBefore(ground, face.firstChild);
         }
@@ -4471,6 +4492,7 @@ class _HardwareDock {
         bar.className = 'hw-dock-bar';
         const meat = document.createElement('i');
         if (info.over) meat.className = 'hw-dock-bar-over';
+        else if (info.bypass) meat.className = 'hw-dock-bar-bypass';
         meat.style.width = w;
         bar.appendChild(meat);
         face.appendChild(bar);

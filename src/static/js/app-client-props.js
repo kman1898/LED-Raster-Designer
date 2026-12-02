@@ -65,6 +65,8 @@ class _ClientProps {
                         if (layerProps.powerAmperage !== undefined) layer.powerAmperage = layerProps.powerAmperage;
                         if (layerProps.powerAmperageCustom !== undefined) layer.powerAmperageCustom = layerProps.powerAmperageCustom;
                         if (layerProps.panelWatts !== undefined) layer.panelWatts = layerProps.panelWatts;
+                        if (layerProps.panelWattsAvg !== undefined) layer.panelWattsAvg = layerProps.panelWattsAvg;
+                        if (layerProps.powerPlanAverage !== undefined) layer.powerPlanAverage = layerProps.powerPlanAverage;
                         if (layerProps.powerMaximize !== undefined) layer.powerMaximize = layerProps.powerMaximize;
                         if (layerProps.powerOrganized !== undefined) layer.powerOrganized = layerProps.powerOrganized;
                         if (layerProps.powerNumberOrder !== undefined) layer.powerNumberOrder = layerProps.powerNumberOrder;
@@ -321,6 +323,8 @@ class _ClientProps {
             layer.powerAmperage = prefs.powerAmperage;
             layer.powerAmperageCustom = prefs.powerAmperage;
             layer.panelWatts = prefs.powerWatts;
+            // the Preferences' watts are no panel's: no average figure
+            layer.panelWattsAvg = null;
             // The pristine show is a NEW show: it takes the Preferences'
             // cable unit (2026-10-16), and its screen holds no jumper
             // lengths, so it reads the set in that unit. Rides the POST
@@ -589,6 +593,8 @@ class _ClientProps {
                 powerAmperage: layer.powerAmperage,
                 powerAmperageCustom: layer.powerAmperageCustom,
                 panelWatts: layer.panelWatts,
+                panelWattsAvg: layer.panelWattsAvg,
+                powerPlanAverage: layer.powerPlanAverage,
                 powerMaximize: layer.powerMaximize,
                 powerOrganized: layer.powerOrganized,
                 powerNumberOrder: layer.powerNumberOrder,

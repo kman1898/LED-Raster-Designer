@@ -1807,7 +1807,7 @@ def _seed_data_with_canvas_defaults(data):
     inheritable = (
         'processorType', 'lowLatency', 'bitDepth', 'frameRate',
         'powerVoltage', 'powerVoltageCustom', 'powerAmperage', 'powerAmperageCustom',
-        'panelWatts',
+        'panelWatts', 'panelWattsAvg', 'powerPlanAverage',
         'panel_width_mm', 'panel_height_mm', 'panel_weight', 'weight_unit',
         'cabinet_width', 'cabinet_height',
         'border_color', 'border_color_pixel', 'border_color_cabinet',

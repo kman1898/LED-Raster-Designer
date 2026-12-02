@@ -469,6 +469,16 @@ IP ADDRESSES ON THE PROCESSORS
 
 POWER CHECKS
 
+- NEW: Average power and BYPASS. A panel picked from the library fills in
+  its Average Watts beside Watts per Panel where the spec sheet gives one,
+  and you can type it too. A circuit over its limit at max that fits at
+  average power reads BYPASS in amber instead of a red OVER, on the wall,
+  in the Power tray, on the distro and in the binder. The limit is 80% of
+  the breaker, or the whole breaker on a distro with 100% rated breakers.
+  Tick Plan circuits by average power on a screen and its circuits are
+  filled at the average. The Totals show watts and amps at max and at
+  average, with the BYPASS count, and name any screen whose panel has no
+  average figure. An older show opens with Average Watts blank.
 - NEW: Each Edison output on a distro says 5-15 or 5-20, behind the
   distro's gear on its output row. A 5-15 carries 12 A continuous and a
   5-20 carries 16 A, and the screens on it pack to that. New rows start

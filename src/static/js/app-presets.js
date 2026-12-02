@@ -1173,6 +1173,9 @@ class _Presets {
         // 2026-11-16: "panels with no power have no power"): never the
         // Preferences' watts in its place.
         data.panelWatts = this.hasPanelPower(src) ? src.panelWatts : null;
+        // and its average, or none (owner, 2026-12-01)
+        data.panelWattsAvg = data.panelWatts != null && this.panelWattsAvgOf(src) > 0
+            ? this.panelWattsAvgOf(src) : null;
         // Its weight the same way: none where it has none (owner,
         // 2026-11-16: "no weight means no weight"), never the server's
         // 20 kg or the screen beside it.
@@ -1575,6 +1578,8 @@ class _Presets {
                 // Preferences' watts or the old panel's.
                 if (!Object.prototype.hasOwnProperty.call(data, 'panel_weight')) data.panel_weight = null;
                 if (!Object.prototype.hasOwnProperty.call(data, 'panelWatts')) data.panelWatts = null;
+                // nor an average one (owner, 2026-12-01)
+                if (!Object.prototype.hasOwnProperty.call(data, 'panelWattsAvg')) data.panelWattsAvg = null;
                 data._presetName = sel.key;
                 deliver(data);
             }).catch(err => {
@@ -1596,7 +1601,7 @@ class _Presets {
     _cabinetFieldsFrom(data) {
         const out = {};
         ['cabinet_width', 'cabinet_height', 'panel_width_mm', 'panel_height_mm',
-         'panel_weight', 'panelWatts'].forEach(k => {
+         'panel_weight', 'panelWatts', 'panelWattsAvg'].forEach(k => {
             if (data[k] == null || data[k] === '') return;
             const n = Number(data[k]);
             if (Number.isFinite(n)) out[k] = n;
@@ -1609,6 +1614,9 @@ class _Presets {
         if (Object.prototype.hasOwnProperty.call(data, 'panelWatts') && !(Number(data.panelWatts) > 0)) {
             out.panelWatts = null;
         }
+        // The average watts the same way (owner, 2026-12-01): a pick with
+        // none, or with no power at all, leaves none.
+        if (!(Number(data.panelWattsAvg) > 0) || out.panelWatts === null) out.panelWattsAvg = null;
         // The weight the same way (owner, 2026-11-16: "no weight means no
         // weight"): a pick that says its panel has none leaves none, never
         // the old cabinet's.
@@ -1764,6 +1772,10 @@ class _Presets {
         // Preferences' figure or the server's default in its place (owner,
         // 2026-11-16: "panels with no power have no power").
         data.panelWatts = Number(panel.watts_max) > 0 ? Number(panel.watts_max) : null;
+        // Its average watts where the sheet gives one (watts_ave), else
+        // none: BYPASS and the average totals read it (owner, 2026-12-01).
+        data.panelWattsAvg = data.panelWatts != null && Number(panel.watts_ave) > 0
+            ? Number(panel.watts_ave) : null;
         return data;
     }
 
@@ -2504,15 +2516,35 @@ class _Presets {
         return `No power figure: ${names.join(', ')}`;
     }
 
+    // "No average figure: Screen3" for the screens the average totals
+    // leave out (getPowerCounts avgUnset, owner 2026-12-01), or ''.
+    noAveragePowerText(ids) {
+        const list = Array.isArray(ids) ? ids : [];
+        if (!list.length) return '';
+        const layers = (this.project && this.project.layers) || [];
+        const names = list.map(id => {
+            const l = layers.find(x => String(x.id) === String(id));
+            return (l && l.name) || 'a screen';
+        });
+        return `No average figure: ${names.join(', ')}`;
+    }
+
     getPowerCounts(onlyCanvasId) {
         const empty = {
             circuits: 0, totalWatts: 0, singlePhaseAmps: 0, threePhaseAmps: 0,
             voltage: 0, voltages: [], voltageMismatch: false, byVoltage: [],
-            wattsUnset: [],
+            wattsUnset: [], totalWattsAvg: 0, singlePhaseAmpsAvg: 0, threePhaseAmpsAvg: 0,
+            avgUnset: [], bypassCircuits: 0,
         };
         if (!this.project || !this.project.layers) return empty;
         let totalCircuits = 0;
         let totalWattsAll = 0;
+        // The same at AVERAGE power (owner, 2026-12-01): each screen at its
+        // panel's average figure. A screen whose panel has none is left
+        // out of these and named (avgUnset), never counted at max.
+        let totalWattsAvg = 0;
+        const avgUnset = [];
+        let bypassCircuits = 0;
         const voltages = [];
         const byVoltage = new Map();
         const wattsUnset = [];
@@ -2535,9 +2567,24 @@ class _Presets {
             if (!voltages.includes(voltage)) voltages.push(voltage);
             const equivalentPanels = activePanels.reduce((sum, p) => sum + this.getPanelLoadFactor(layer, p), 0);
             // and the breakout boxes its circuits power (app-box-power.js)
-            const layerWatts = panelWatts * equivalentPanels
-                + (typeof this.boxPowerScreenWatts === 'function' ? this.boxPowerScreenWatts(layer) : 0);
+            const boxWatts = typeof this.boxPowerScreenWatts === 'function' ? this.boxPowerScreenWatts(layer) : 0;
+            const layerWatts = panelWatts * equivalentPanels + boxWatts;
             totalWattsAll += layerWatts;
+            // at average: the panel's average figure, the boxes at their own
+            const avgWatts = typeof this.panelWattsAvgOf === 'function' ? this.panelWattsAvgOf(layer) : 0;
+            const hasAvg = panelWatts > 0 && avgWatts > 0;
+            if (panelWatts > 0 && !hasAvg) avgUnset.push(layer.id);
+            const layerWattsAvg = hasAvg ? avgWatts * equivalentPanels + boxWatts : 0;
+            totalWattsAvg += layerWattsAvg;
+            // the circuits over at max that fit at average (circuitLoadState)
+            if (hasAvg && typeof this.getSocaPlan === 'function' && typeof this.circuitLoadState === 'function') {
+                for (const s of this.getSocaPlan(layer) || []) {
+                    const limitA = this.legLimitA(layer, s);
+                    for (const leg of s.legs || []) {
+                        if (this.circuitLoadState(limitA, leg.amps, leg.ampsAvg) === 'bypass') bypassCircuits += 1;
+                    }
+                }
+            }
             // The circuits the app DRAWS, not a bulk division. Worked example:
             // 3 columns x 6 rows, 200 W a cabinet, 110 V x 20 A = 2200 W a
             // circuit, Organized column-first. Each column is 6 x 200 =
@@ -2549,8 +2596,9 @@ class _Presets {
             const circuits = this.getLayerCircuitsRequired(layer, autoCircuits) || 0;
             totalCircuits += circuits;
             const bucket = byVoltage.get(voltage)
-                || { voltage, watts: 0, circuits: 0, amps1ph: 0, amps3ph: 0 };
+                || { voltage, watts: 0, circuits: 0, amps1ph: 0, amps3ph: 0, wattsAvg: 0 };
             bucket.watts += layerWatts;
+            bucket.wattsAvg = (bucket.wattsAvg || 0) + layerWattsAvg;
             bucket.circuits += circuits;
             byVoltage.set(voltage, bucket);
         });
@@ -2562,9 +2610,11 @@ class _Presets {
                 if (!(b.watts > 0)) continue;
                 const v = b.volts > 0 ? b.volts : 110;
                 totalWattsAll += b.watts;
+                totalWattsAvg += b.watts;
                 if (!voltages.includes(v)) voltages.push(v);
-                const bucket = byVoltage.get(v) || { voltage: v, watts: 0, circuits: 0, amps1ph: 0, amps3ph: 0 };
+                const bucket = byVoltage.get(v) || { voltage: v, watts: 0, circuits: 0, amps1ph: 0, amps3ph: 0, wattsAvg: 0 };
                 bucket.watts += b.watts;
+                bucket.wattsAvg = (bucket.wattsAvg || 0) + b.watts;
 
                 byVoltage.set(v, bucket);
 
@@ -2578,6 +2628,9 @@ class _Presets {
         byVoltage.forEach(b => {
             b.amps1ph = b.voltage > 0 ? b.watts / b.voltage : 0;
             b.amps3ph = b.voltage > 0 ? b.watts / (lineV(b.voltage) * 1.73) : 0;
+            b.wattsAvg = b.wattsAvg || 0;
+            b.amps1phAvg = b.voltage > 0 ? b.wattsAvg / b.voltage : 0;
+            b.amps3phAvg = b.voltage > 0 ? b.wattsAvg / (lineV(b.voltage) * 1.73) : 0;
         });
         const voltageMismatch = voltages.length > 1;
         // No layers counted keeps the old 110 V stand-in so a project with
@@ -2587,6 +2640,10 @@ class _Presets {
             ? null : (voltage > 0 ? totalWattsAll / voltage : 0);
         const threePhaseAmps = voltageMismatch
             ? null : (voltage > 0 ? totalWattsAll / (lineV(voltage) * 1.73) : 0);
+        const singlePhaseAmpsAvg = voltageMismatch
+            ? null : (voltage > 0 ? totalWattsAvg / voltage : 0);
+        const threePhaseAmpsAvg = voltageMismatch
+            ? null : (voltage > 0 ? totalWattsAvg / (lineV(voltage) * 1.73) : 0);
         return {
             circuits: totalCircuits,
             totalWatts: totalWattsAll,
@@ -2604,6 +2661,14 @@ class _Presets {
             // 0 circuits, so a caller can say "not entered" rather than let a
             // confident 0 A stand for a wall nobody has costed yet.
             wattsUnset,
+            // At average power (owner, 2026-12-01): the screens with an
+            // average figure only, and those left out for want of one.
+            totalWattsAvg,
+            singlePhaseAmpsAvg,
+            threePhaseAmpsAvg,
+            avgUnset,
+            // circuits over at max that fit at average (BYPASS)
+            bypassCircuits,
         };
     }
 
@@ -2706,6 +2771,8 @@ class _Presets {
         layer.powerAmperage = prefs.powerAmperage;
         layer.powerAmperageCustom = prefs.powerAmperage;
         layer.panelWatts = prefs.powerWatts;
+        layer.panelWattsAvg = null;
+        layer.powerPlanAverage = false;
         layer.powerMaximize = false;
         layer.powerOrganized = true;
         layer.powerCustomPath = false;
