@@ -51,6 +51,7 @@ openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
 from test_pull_list import SEED_JS, LIST_JS, _rows  # noqa: E402
 from app_dialogs import answer_app_dialog  # noqa: E402
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -141,8 +142,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

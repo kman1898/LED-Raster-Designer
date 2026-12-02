@@ -44,7 +44,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 # A hair, in bitmap pixels.
 HAIR = 1.0
@@ -57,7 +57,7 @@ HAIR = 1.0
 # top row has no room over its disc inside the screen. DWALL, DONE and
 # DSHORT are their data-map twins (the data pass, flowPattern = the
 # pattern; 12-bit at 250 Hz, so a port holds one run of five cabinets).
-BUILD_JS = """async ([walls, pattern, rot]) => {
+BUILD_JS = replaces_show("""async ([walls, pattern, rot]) => {
     const app = window.app;
     const screen = ({ dataFlow, ...o }) => {
         const panels = [];
@@ -149,7 +149,7 @@ BUILD_JS = """async ([walls, pattern, rot]) => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return app.project.layers.map(l => [l.name, l.powerFlowPattern, l.rotation || 0]);
-}"""
+}""")
 
 # Zoom 1 with the world's origin at (120, 120) of the bitmap: render under
 # the label probe, and hand back the registry.

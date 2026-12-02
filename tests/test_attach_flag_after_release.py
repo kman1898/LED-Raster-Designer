@@ -36,6 +36,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -49,7 +50,7 @@ def _guard(server_project_guard):
 
 # Three screens for three cards, a fourth for none. H cards take the Armor
 # platform.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = async (method, url, body) => (await fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})).json();
@@ -70,7 +71,7 @@ SEED_JS = """async () => {
     }
     return {pid, cards: st.processors[0].slots.map(s => s.card)
         .filter(Boolean).map(c => c.id)};
-}"""
+}""")
 
 # S1-S3 onto cards 1-3, then a port cable on every socket each screen holds
 # but its last. One undo base.

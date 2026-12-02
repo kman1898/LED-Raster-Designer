@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_binder import _SHOW_JSON  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 # A hair, in bitmap pixels.
 HAIR = 1.0
@@ -58,7 +59,7 @@ EDGES = {
                   paths={n: [(n - 1, c) for c in (4, 3, 2, 1, 0)] for n in range(1, 6)}),
 }
 
-BUILD_JS = """async ([edge, cabH, paths, tags, rot]) => {
+BUILD_JS = replaces_show("""async ([edge, cabH, paths, tags, rot]) => {
     const app = window.app;
     const cw = 176, rows = 5, cols = 5;
     const panels = [];
@@ -83,7 +84,7 @@ BUILD_JS = """async ([edge, cabH, paths, tags, rot]) => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return app.project.layers.map(l => [l.name, l.flowPattern]);
-}""" % LABEL
+}""" % LABEL)
 
 # One frame of the data map at zoom 1, the world's origin at (120, 120) of
 # the bitmap, under the label probe; `back` turns every canvas to the Back
@@ -156,8 +157,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors

@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show, open_app  # noqa: E402
 
 SX_LIMIT = ("An SX40's canvas is 4096 × 2160, or up to 4094 wide and 4095 "
             "tall within 9,000,000 px.")
@@ -60,12 +60,8 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project"
-                         " && window.app._initialLoadComplete === true"
-                         " && window.canvasRenderer"
-                         " && window.canvasRenderer.zoom > 0", timeout=20000)
-    pg.wait_for_timeout(800)
+    open_app(pg, e2e_server)
+    pg.wait_for_function("() => window.canvasRenderer.zoom > 0", timeout=20000)
     yield pg, errors
     context.close()
 
@@ -74,7 +70,7 @@ def page(e2e_server, pw_browser):
 # and Wing R at x 2000, one SX40 driving both - 3728 x 1344, inside its
 # 4096 x 2160. `split` puts Wing L on a second canvas, far below the first
 # in the workspace so the two never overlap on screen.
-SEED_JS = """async (split) => {
+SEED_JS = replaces_show("""async (split) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -130,7 +126,7 @@ SEED_JS = """async (split) => {
     r.render();
     return {sx: sx.id, left: left.id, right: right.id,
             pins: app.project.port_assignments.pins.length};
-}"""
+}""")
 
 STATE_JS = """(id) => {
     const app = window.app;

@@ -77,7 +77,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -90,7 +90,7 @@ def _guard(server_project_guard):
 # two multis of six (1–6, 7–12). WALL B: 6 × 3, three circuits, far enough
 # right that a drop on one can never smear onto the other. One distro, PD,
 # with no `outputs` key - the legacy shape.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -134,7 +134,7 @@ SEED_JS = """async () => {
         bId: p.layers.find(l => l.name === 'WALL B').id,
         distroId: app.getDistros()[0].id,
     };
-}"""
+}""")
 
 # Back to virgin: no distro on any multi, no pin, no breakout choice, the
 # distro offering everything again (no key), stock rating.
@@ -2054,10 +2054,7 @@ def test_the_boot_pass_writes_the_breakout_through_to_the_server(page):
             p.layers.find(l => l.id === id).powerBreakoutType);
     }""", ids)
     assert served == ['l2130-true1', 'soca-true1'], served
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app.project && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg)
     out = pg.evaluate("""async (ids) => {
         const app = window.app;
         const p = await (await fetch('/api/project')).json();

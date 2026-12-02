@@ -37,6 +37,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -53,7 +54,7 @@ def _guard(server_project_guard):
 # two multis of six (1–6, 7–12). One distro, SR, offering everything; multi
 # 1 lands on SR box 1, so the box reads SR1-1 … SR1-6 with WALL on every
 # tail.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -98,7 +99,7 @@ SEED_JS = """async () => {
         labels: app.getSocaPlan(wall)
             .find(s => s.soca === 1).legs.map(g => g.label),
     };
-}"""
+}""")
 
 STATE_JS = """(id) => {
     const app = window.app;
@@ -221,8 +222,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

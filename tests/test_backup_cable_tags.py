@@ -32,6 +32,7 @@ test_cable_tag_wrap.py read their tags.
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -39,7 +40,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -102,7 +103,7 @@ SEED_JS = """async () => {
         ports: scr.ports.map(pt => [pt.number, pt.cardId, pt.port]),
         backs: backs.map(b => b ? [b.cardId, b.port] : null),
     };
-}"""
+}""")
 
 # One data-flow frame, interactively and in exportMode, read off the
 # renderer: every drawCableTag call (text, the circle edge it hangs off,
@@ -189,8 +190,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

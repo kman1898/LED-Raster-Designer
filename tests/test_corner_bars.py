@@ -38,7 +38,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_corners import COLUMN, OBJ_FILES_JS, RESET_JS, history_len, layer, open_rigging, read_obj, row, served  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
@@ -57,9 +57,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    pg.wait_for_timeout(1200)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

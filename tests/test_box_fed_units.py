@@ -379,10 +379,11 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_dock_drag_data import (  # noqa: E402
     PINS_JS, dock_grip_center, drag, port_point, unplaced, wall_pins)
+from conftest import open_app, replaces_show  # noqa: E402
 
 # An SX40 as it leaves the shop (four XDs), a Brompton-programmed WALL and a
 # FILLER wall tall enough to fill a whole box under any port figure.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -426,7 +427,7 @@ SEED_JS = """async () => {
     for (const l of app.project.layers) need[l.name] = app.getLayerPortsRequired(l);
     return {wall: made.WALL, filler: made.FILLER, procId: proc.id,
             cardId: card.id, boxes: card.cvts.map(b => b.id), need};
-}""" % SX40
+}""" % SX40)
 
 OPEN_GEAR_JS = """(popId) => {
     const gear = document.querySelector(`[data-hwpop="${popId}"]`);
@@ -478,8 +479,7 @@ def sx_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(1200)
     pg.locator('[data-mode="data-flow"]').click()

@@ -39,6 +39,7 @@ from app import _build_initial_project  # noqa: E402
 
 from test_copy_mode import (  # noqa: E402
     H4, _ok, add_boxes, h9, pin, screen, set_mirror, slot_card)
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -171,7 +172,7 @@ MOD = 'Meta' if sys.platform == 'darwin' else 'Control'
 
 # Three Brompton screens on one SX40 (its four XD boxes), a port cable on
 # every socket, and hand-picked backups on the first two ports.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = async (method, url, body) => (await fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})).json();
@@ -192,7 +193,7 @@ SEED_JS = """async () => {
     const st = await j('POST', '/api/processors', {deviceId: 'brompton-sx40'});
     const pr = st.processors[st.processors.length - 1];
     return {pid: pr.id, cid: pr.slots[0].card.id};
-}"""
+}""")
 
 ATTACH_JS = """async (ids) => {
     const app = window.app;

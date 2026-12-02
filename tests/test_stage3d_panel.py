@@ -45,7 +45,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -68,8 +68,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -1022,8 +1021,7 @@ def test_a_show_opened_over_one_with_the_same_ids_wears_its_own_pictures(e2e_ser
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         wall = reset(pg, [{'name': 'Wall', 'columns': 6, 'rows': 2, 'offset_x': 0, 'offset_y': 0}])[0]
         red_green(pg, wall)
         open_3d(pg, 1)
@@ -1324,8 +1322,7 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         ids = reset(pg, ONE)
         wall = ids[0]
         own = pg.evaluate(f"""() => {{ const l = window.app.project.layers.find(x => x.id === {wall});

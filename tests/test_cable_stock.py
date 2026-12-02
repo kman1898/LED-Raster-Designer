@@ -264,6 +264,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_power_cables import SEED_JS as POWER_SEED_JS  # noqa: E402
 from test_data_snakes import SEED_JS as DATA_SEED_JS  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -279,9 +280,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     yield pg, errors
@@ -375,7 +374,7 @@ def _power_seed(pg, stock):
     circuit 1 a 60 cable and circuit 2 a 25 one, the show's stock `stock`."""
     ids = pg.evaluate(POWER_SEED_JS)
     pg.wait_for_timeout(500)
-    pg.evaluate("""async (stock) => {
+    pg.evaluate(replaces_show("""async (stock) => {
         const app = window.app;
         const wall = app.project.layers[0];
         app.setSocaLength(wall, 1, '125', false);
@@ -390,7 +389,7 @@ def _power_seed(pg, stock):
         app._circuitTailCache = null;
         app.resetHistory('Stock Seed');
         app.renderHardwareDock();
-    }""", stock)
+    }"""), stock)
     pg.wait_for_timeout(500)
     return ids
 
@@ -601,7 +600,7 @@ def test_data_lengths_are_written_as_pieces_everywhere(page):
     pg.wait_for_timeout(400)
     ids = pg.evaluate(DATA_SEED_JS)
     pg.wait_for_timeout(800)
-    out = pg.evaluate("""async ([ids, stock]) => {
+    out = pg.evaluate(replaces_show("""async ([ids, stock]) => {
         const app = window.app;
         app.project.cableStock = stock;
         app.project.cableUnit = 'ft';
@@ -625,7 +624,7 @@ def test_data_lengths_are_written_as_pieces_everywhere(page):
                      || document.querySelector(`[data-hwdock="port-${ids.cardId}-1"] .hw-dock-chip-cable`) || {}).textContent || null,
             totals: list.totals.map(r => [r.type, r.length, r.qty]),
         };
-    }""", [ids, FEET])
+    }"""), [ids, FEET])
     assert out['loose'].startswith("100'+25'"), out
     assert out['snaked'].endswith("+50'+25'"), out
     assert "100'+50'" in out['run'] and out['run'].endswith("+50'+25'"), out

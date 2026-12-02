@@ -38,6 +38,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
@@ -61,7 +62,7 @@ def _guard(server_project_guard):
 # cabinet on its own; GHOST a hidden screen. BARE names no panel, and its
 # cabinet has figures only one library model matches: 500 x 500 mm,
 # 256 x 256 px, 6.3 kg, one half tile.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -108,7 +109,7 @@ SEED_JS = """async () => {
     return {quartz: L('QUARTZ').id, a: L('WALL-A').id, b: L('WALL-B').id, floor: L('FLOOR').id,
             ghost: L('GHOST').id, bare: L('BARE').id,
             halves: L('QUARTZ').panels.filter(x => x.halfTile === 'height').length};
-}"""
+}""")
 
 LIST_JS = """() => {
     const app = window.app;
@@ -140,9 +141,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     assert ids['halves'] == 4, f'fixture: QUARTZ\'s last row is half tiles: {ids}'
@@ -151,12 +150,12 @@ def page(e2e_server, pw_browser):
 
 
 def _clear_edits(pg):
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         delete app.project.pullSheetEdits;
         await fetch('/api/project', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({pullSheetEdits: {positions: {}}})});
-    }""")
+    }"""))
 
 
 @pytest.fixture()

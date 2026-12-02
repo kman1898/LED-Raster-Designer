@@ -36,6 +36,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -55,9 +56,7 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{ep}', lambda route: route.fulfill(
             status=200, content_type='application/json',
             body='{"cancelled": true, "path": null}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(800)
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     yield pg
     context.close()
@@ -77,6 +76,7 @@ window.__ptr = {
         if (typeof app.hideContextMenu === 'function') app.hideContextMenu();
         this.delay = 0;
         await app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         let project = await (await fetch('/api/project')).json();
         project.layers = [];
         project.groups = [];

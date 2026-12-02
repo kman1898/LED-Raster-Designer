@@ -32,6 +32,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -50,8 +51,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -66,7 +66,7 @@ def page(e2e_server, pw_browser):
 # (2026-09-03): the PUT funnel re-stamps the retired-auto mark, so the
 # project comes back carrying port_assignments as
 # {auto: false, autoRetired: true, pins: []} - the stamp, and nothing else.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -114,7 +114,7 @@ RESET_JS = """async () => {
     app.renderLayers();
     r.render();
     return { ids: live.map(l => l.id) };
-}"""
+}""")
 
 
 def reset_project(page):
@@ -381,7 +381,7 @@ def test_resolve_read_does_not_stamp_port_assignments(page):
     follows it - the client's copy and the server's are exactly that
     stamp still. No pins appeared, nothing was added."""
     reset_project(page)
-    out = page.evaluate("""async () => {
+    out = page.evaluate(replaces_show("""async () => {
         const app = window.app;
         const server0 = await (await fetch('/api/project')).json();
         const before = server0.port_assignments;
@@ -395,7 +395,7 @@ def test_resolve_read_does_not_stamp_port_assignments(page):
         });
         const server = await (await fetch('/api/project')).json();
         return { before, client, after: server.port_assignments };
-    }""")
+    }"""))
     stamp = {'auto': False, 'autoRetired': True, 'pins': []}
     assert out['before'] == stamp, (
         f'the reset did not leave the funnel\'s bare stamp: {out}')

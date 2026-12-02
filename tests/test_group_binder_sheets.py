@@ -34,6 +34,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -49,7 +50,7 @@ def _guard(server_project_guard):
 # wattage and the same flow, grouped as WALL: the group routes as ONE wall on
 # both sides - WALL-L carries every port and circuit - and a data port runs a
 # whole row across both members. LONE is an ungrouped screen beside them.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -90,7 +91,7 @@ SEED_JS = """async () => {
              powerPeer: app.isServedByPeerRouting(r, 'power'),
              crossing: app._pullPortRuns(l).some(run => run.layers.some(x => x && x.id === r.id)
                                                      && run.layers.some(x => x && x.id === l.id)) };
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': True},
         'scope': {'kind': 'show'}, 'cover': False, 'pull': True, 'hardware': False,
@@ -105,8 +106,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(600)
     # the fixture's premise: one wall on both sides, a port across members

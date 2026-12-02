@@ -24,6 +24,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -72,7 +73,7 @@ def page(e2e_server, pw_browser):
 # The show file an older build would have written: screens built on the
 # server, shaped as above, without the keep this build adds on open, and
 # stamped with `version` (None: no stamp, every file from before 1.3.0).
-SHOW_JS = """async ({ specs, version }) => {
+SHOW_JS = replaces_show("""async ({ specs, version }) => {
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json());
@@ -100,7 +101,7 @@ SHOW_JS = """async ({ specs, version }) => {
     p.name = 'Older Show';
     if (version === null) delete p.app_version; else p.app_version = version;
     return p;
-}"""
+}""")
 
 
 def show(pg, specs, version='1.5.3'):

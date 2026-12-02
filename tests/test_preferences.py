@@ -10,6 +10,7 @@ other):
 
 import pytest
 from app_dialogs import answer_app_dialog  # noqa: E402
+from conftest import open_app, replaces_show
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -130,7 +131,7 @@ TODAY = ['preferences-modal', 'pref-raster-width', 'pref-raster-height', 'pref-c
 # A wall on an H9 card (its ports placed), and multi 1 of the same wall on
 # a distro - so a snake, a loose port cable and a power cable can each be
 # made where the app makes them.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -183,7 +184,7 @@ SEED_JS = """async () => {
     r.zoom = 0.22; r.panX = 60; r.panY = 60; r.render();
     app.resetHistory('Prefs Seed');
     return { id: wall.id, procId: pid, cardId, distroId: d.id };
-}"""
+}""")
 
 # The dialog as it stands: which tab is up, which sections show, whether
 # the page scrolls, and where every visible field of the active tab sits
@@ -289,8 +290,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e) + '\n' + str(getattr(e, 'stack', ''))))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

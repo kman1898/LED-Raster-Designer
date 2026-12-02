@@ -46,6 +46,7 @@ from test_copy_mode import (  # noqa: E402
     screen, set_mirror, slot_card, h9)
 from test_mirror_box_drop import (  # noqa: E402
     BOXES_JS, PILL_JS, STATE_JS, STATUS_JS, TOASTS_JS, box_key, drag, seed)
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -558,7 +559,7 @@ def test_a_locked_copy_stays_then_stops_mirroring_once_unlocked(page, tmp_path):
     assert errors == []
 
 
-H4_SEED_JS = """async () => {
+H4_SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -600,7 +601,7 @@ H4_SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('H4 Seed');
     return {pid, cid, s1: made[0], s2: made[1]};
-}"""
+}""")
 
 
 def _h4_mirrored(pg):
@@ -657,7 +658,7 @@ def test_a_card_out_of_copy_keeps_the_mirror_and_offers_the_way_out(page, mode, 
 
 # ── a backup box on a screen already on what it backs up ──────────────────
 
-UNIT_SEED_JS = """async ([device, mode, boxes, platform]) => {
+UNIT_SEED_JS = replaces_show("""async ([device, mode, boxes, platform]) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -692,7 +693,7 @@ UNIT_SEED_JS = """async ([device, mode, boxes, platform]) => {
     app.renderHardwareDock();
     app.resetHistory('Unit Seed');
     return {pid, cid, s1: l.id};
-}"""
+}""")
 
 ARMOR = 'novastar-armor'
 COEX = 'novastar-coex-1g'

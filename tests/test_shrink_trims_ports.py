@@ -31,6 +31,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -52,8 +53,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     yield pg
     context.close()
@@ -67,6 +67,8 @@ window.__shr = {
         app._mergeRedraw = null;
         app._portPicks = null;
         app._overrideEditing = null;
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         let project = await (await fetch('/api/project')).json();
         project.layers = [];
         project.groups = [];
@@ -131,6 +133,7 @@ window.__shr = {
         // the take-overs' own layer saves land first, or one of them could
         // arrive after this PUT and put an older copy of the screen back
         await app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         await fetch('/api/project', { method: 'PUT',
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(app.project) });
         app.project = await (await fetch('/api/project')).json();

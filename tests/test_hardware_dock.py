@@ -90,7 +90,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 from app_dialogs import answer_app_dialog  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
@@ -107,7 +107,7 @@ def _guard(server_project_guard):
 # circuits, WALL B one port and one circuit, far enough right that a drop on
 # one can never smear onto the other. Power settings give whole rows per
 # circuit (a 10-wide row of 200 W panels does not fit the 110 V default).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -160,7 +160,7 @@ SEED_JS = """async () => {
         cardId: proc.slots.map(s => s.card).find(Boolean).id,
         distroId: app.getDistros()[0].id,
     };
-}"""
+}""")
 
 # Put the data-side attachment back to the seed: WALL A on 1-5, WALL B on 6,
 # all pins - nothing lands by itself now (auto-numbering retired, user

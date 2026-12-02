@@ -46,7 +46,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 
@@ -259,9 +259,7 @@ def _new_page(pw_browser, url, **context_args):
     pg.goto(url, wait_until='domcontentloaded')
     # This viewer's last mark style and colour start at the defaults.
     pg.evaluate("() => { localStorage.removeItem('lrdIdmMarkStyle'); localStorage.removeItem('lrdIdmMarkColor'); }")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    pg.wait_for_timeout(800)
+    open_app(pg)
     return context, pg
 
 
@@ -277,7 +275,7 @@ def page(e2e_server, pw_browser):
 # One canvas 1920x1080 and two screens:
 #   IdmA 3 x 2 cabinets of 128 at (0, 0)       -> 384 x 256
 #   IdmB 2 x 2 cabinets of 160 at (600, 0)     -> 320 x 320
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const put = (url, body) => fetch(url, {method: 'PUT',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const post = (url, body) => fetch(url, {method: 'POST',
@@ -299,7 +297,7 @@ RESET_JS = """async () => {
     window.app.closeAllOutputDisplays();
     window.app.loadProject();
     return first.id;
-}"""
+}""")
 
 
 def reset_project(page):
@@ -600,18 +598,16 @@ def test_colour_and_x_marks_survive_the_server_a_reload_a_load_and_undo(page):
     got = settled(page, lambda: marks_of(served_layer(page, 'IdmB')), lambda v: v == want)
     assert got == want
     # a load: the project as a file holds it, back through the load funnel
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         const text = JSON.stringify(p);
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: text});
         window.app.loadProject();
-    }""")
+    }"""))
     page.wait_for_timeout(1000)
     assert marks_of(layer_of(page, 'IdmB')) == want
     # a reload
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     assert marks_of(layer_of(page, 'IdmB')) == want
     open_tab(page)
     # the tools remember this viewer's last style and colour
@@ -951,7 +947,7 @@ def test_presets_keep_the_layout_and_never_the_marks(page):
 def test_an_older_project_loads_and_draws_unchanged(page):
     reset_project(page)
     page._errors.clear()
-    out = page.evaluate("""async () => {
+    out = page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         p.layers.forEach(l => { delete l.idm; });
         const back = await (await fetch('/api/project', {method: 'PUT',
@@ -963,7 +959,7 @@ def test_an_older_project_loads_and_draws_unchanged(page):
         const a = window.app.project.layers.find(x => x.name === 'IdmA');
         return {served: back.layers.map(l => 'idm' in l), counts: r.idmCounts(a),
                 cells: r.idmLayerCells(a).map(e => e.cells.length)};
-    }""")
+    }"""))
     assert out['served'] == [False, False], out
     assert out['counts'] == {'x': 1, 'y': 1}
     assert out['cells'] == [1, 1, 1, 1, 1, 1]

@@ -38,6 +38,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -56,9 +57,7 @@ def _open(pw_browser, url):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, url)
     return context, pg, errors
 
 
@@ -73,7 +72,7 @@ def page(e2e_server, pw_browser):
 
 # One wall of 60 rows x 10 panels: one row is one circuit, six circuits a
 # multi, so ten multis.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -89,7 +88,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers[0].id;
-}"""
+}""")
 
 # Reshape in the page: the wall's power fields, the distros (migrated on
 # read), and the first `multis` multis assigned to d1. Returns what the
@@ -449,7 +448,7 @@ def test_an_old_show_opens_unchanged_on_the_server(e2e_server, pw_browser, seede
     load is past it - and opening the show, the dock and the gear write
     nothing."""
     pg, _ = seeded
-    pg.evaluate("""async (d) => {
+    pg.evaluate(replaces_show("""async (d) => {
         const proj = await (await fetch('/api/project')).json();
         const l = proj.layers[0];
         Object.assign(l, { powerVoltage: 208, powerAmperage: 25, panelWatts: 150,
@@ -458,7 +457,7 @@ def test_an_old_show_opens_unchanged_on_the_server(e2e_server, pw_browser, seede
         proj.distros = [d];
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(proj)});
-    }""", OLD_SHOW)
+    }"""), OLD_SHOW)
     pg.wait_for_timeout(500)
     before = pg.evaluate("async () => (await (await fetch('/api/project')).json()).distros")
     assert before == [OLD_SHOW]

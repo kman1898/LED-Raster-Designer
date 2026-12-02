@@ -34,6 +34,7 @@ import re
 import sys
 
 import pytest
+from conftest import replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
@@ -78,7 +79,7 @@ def _da(w, h, block=True):
             'h': h - PAD * 2 - inset - foot - VIEW_BAND_CUT}
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -135,7 +136,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return app.project.layers.length;
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': True},
         'scope': {'kind': 'show'}, 'cover': True, 'pull': True, 'hardware': True, 'titleBlock': True}

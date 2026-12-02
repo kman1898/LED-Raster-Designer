@@ -22,7 +22,7 @@ Run locally:
 """
 import pytest
 
-from conftest import settled
+from conftest import settled, open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -40,16 +40,14 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda e: pg.errors.append(str(e)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    pg.wait_for_timeout(1200)
+    open_app(pg, e2e_server)
     yield pg
     ctx.close()
 
 
 # The screens asked for (200 px cabinets of 500 x 500 mm), each with any
 # extra fields; a show in meters; history rebased.
-SEED_JS = """async (specs) => {
+SEED_JS = replaces_show("""async (specs) => {
     const app = window.app;
     for (let i = 0; i < 600; i++) {
         if (!(app._inflightLayerPuts && app._inflightLayerPuts.size)) break;
@@ -79,7 +77,7 @@ SEED_JS = """async (specs) => {
     app.renderLayers();
     app.updateUI();
     return ids;
-}"""
+}""")
 
 
 def seed(page, specs):

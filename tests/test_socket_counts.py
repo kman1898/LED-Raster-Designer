@@ -28,6 +28,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -188,7 +189,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 # Two redundant SX40s: FULL keeps only boxes A and B (twenty sockets), FOUR
 # keeps all four. WALL is a Brompton wall big enough to fill either.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -242,7 +243,7 @@ SEED_JS = """async () => {
                  lastIndex: 9});
     app.resetHistory('Socket Count Seed');
     return {walls: made, units, need};
-}"""
+}""")
 
 # A header's glance: the n/N text and the fill line's width.
 GLANCE_JS = """(key) => {
@@ -287,8 +288,7 @@ def count_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     pg.locator('[data-mode="data-flow"]').click()

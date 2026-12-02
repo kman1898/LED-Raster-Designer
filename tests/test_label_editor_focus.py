@@ -30,6 +30,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -55,7 +56,7 @@ def _restore_server_project(server_project_guard):
 # The MX20 is an all-in-one with six ports on one fixed card: six port chips,
 # each with a Name and a Return field, and no breakout boxes to complicate
 # which chip is which.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -111,7 +112,7 @@ RESET_JS = """async () => {
     await app._assignmentRequest('/api/port-assignments/place-overflow',
         'POST', {layerId: String(screen.id), cardId: card.id});
     return {screenId: screen.id, procId: proc.id, cardId: card.id};
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -120,8 +121,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(RESET_JS)
     assert ids and ids.get('cardId'), f"test project was not created: {ids}"
     pg.wait_for_timeout(600)

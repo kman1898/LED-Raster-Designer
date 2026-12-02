@@ -29,6 +29,7 @@ import time
 import urllib.request
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -53,16 +54,14 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors
     context.close()
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -88,7 +87,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.map(l => l.id);
-}"""
+}""")
 
 # Both walls 6 x 2 cabinets of 100 W at 208V: a circuit carries 208 V x
 # 20 A x 80% = 3,328 W, floor(3328 / 100) = 33 cabinets, so each wall is
@@ -651,9 +650,7 @@ def test_an_old_show_opens_unchanged(seeded):
     setup(pg, distros=[FACE_DISTRO])
     drop(pg, '[data-hwdock="slot-d1-1"]', 0)
     pg.wait_for_timeout(500)
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     out = ev(pg, """

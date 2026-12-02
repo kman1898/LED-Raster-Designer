@@ -47,7 +47,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -157,8 +157,7 @@ def panel_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(400)
     yield pg
@@ -252,7 +251,7 @@ def test_a_contested_port_wears_the_clash_state(panel_page):
         assert 'clash' in out['faceText'], out
     finally:
         # WallB and its pin would haunt every later seed's occupancy
-        panel_page.evaluate("""async (project) => {
+        panel_page.evaluate(replaces_show("""async (project) => {
             await fetch('/api/project', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -260,7 +259,7 @@ def test_a_contested_port_wears_the_clash_state(panel_page):
             });
             window.app.project = await (await fetch('/api/project')).json();
             await window.app.refreshPortAssignment();
-        }""", snapshot)
+        }"""), snapshot)
         panel_page.wait_for_timeout(400)
 
 
@@ -329,7 +328,7 @@ def test_a_conflicting_placement_asks_in_the_apps_dialog(panel_page):
             }""", arg=ids['cardId'], timeout=5000)
     finally:
         panel_page.unroute('**/api/native-dialog/**')
-        panel_page.evaluate("""async (project) => {
+        panel_page.evaluate(replaces_show("""async (project) => {
             delete window.__placeSpot;
             // a question left standing is answered No, so the dialog queue
             // (one question at a time) is not held for later modules
@@ -343,7 +342,7 @@ def test_a_conflicting_placement_asks_in_the_apps_dialog(panel_page):
             });
             window.app.project = await (await fetch('/api/project')).json();
             await window.app.refreshPortAssignment();
-        }""", snapshot)
+        }"""), snapshot)
         panel_page.wait_for_timeout(400)
 
 

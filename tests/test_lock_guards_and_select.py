@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -115,7 +115,7 @@ TRIO = [
          cabinet_height=128, offset_x=1200, offset_y=0),
 ]
 
-RESET_JS = """async ([specs, opts]) => {
+RESET_JS = replaces_show("""async ([specs, opts]) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     let project = await (await fetch('/api/project')).json();
@@ -211,7 +211,7 @@ RESET_JS = """async ([specs, opts]) => {
     if (host) host.innerHTML = '';
     r.render();
     return ids;
-}"""
+}""")
 
 
 def reset(page, specs=TRIO, **opts):
@@ -896,7 +896,7 @@ def test_dragging_the_gradient_opacity_over_a_locked_screen_saves_the_unlocked_o
     assert toasts(page) == [locked_msg('Lock A')]
 
 
-IMAGES_JS = """async () => {
+IMAGES_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     let project = await (await fetch('/api/project')).json();
@@ -932,7 +932,7 @@ IMAGES_JS = """async () => {
     window.__toasts = [];
     r.render();
     return ids;
-}"""
+}""")
 
 
 def test_dragging_image_opacity_and_typing_a_shadow_over_a_locked_image(page):
@@ -1015,7 +1015,7 @@ CARD_SPECS = [
          offset_x=5000),
 ]
 
-CARD_SEED_JS = """async (ids) => {
+CARD_SEED_JS = replaces_show("""async (ids) => {
     const app = window.app;
     for (const id of ids) {
         await fetch(`/api/layer/${id}`, { method: 'PUT',
@@ -1040,7 +1040,7 @@ CARD_SEED_JS = """async (ids) => {
                                      { layerId: String(id), cardId });
     }
     return cardId;
-}"""
+}""")
 
 
 def pins(page):

@@ -28,6 +28,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -46,7 +47,7 @@ CARD = 'novastar-card-h-16xrj45-2xfiber'
 # H card must refuse. CUST: a small Legacy wall the custom-flow test redraws
 # as three ports. FILLER: a Legacy wall whose fourteen rows fill the card
 # down to two free sockets when a test needs the cap.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -94,7 +95,7 @@ SEED_JS = """async () => {
     for (const l of app.project.layers) need[l.name] = app.getLayerPortsRequired(l);
     return {wall: made.WALL, bromp: made.BROMP, cust: made.CUST,
             filler: made.FILLER, procId, cardId, need};
-}""" % CARD
+}""" % CARD)
 
 # Every pin off every screen; history back to the seed.
 RESET_JS = """async (ids) => {
@@ -176,8 +177,7 @@ def dock_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(1200)
     pg.locator('[data-mode="data-flow"]').click()

@@ -18,6 +18,7 @@ Run locally:
 import math
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -47,7 +48,7 @@ def page(e2e_server, pw_browser):
 
 
 # WALL A 10 wide x 6 rows (six circuits, one per row), WALL B 6 x 3.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -66,7 +67,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.length;
-}"""
+}""")
 
 # Reshape the show in the page; every assignment cleared first.
 SETUP_JS = """(o) => {

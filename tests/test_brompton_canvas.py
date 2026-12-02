@@ -34,7 +34,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 SX = 'brompton-sx40'
 SX_LIMIT = ("An SX40's canvas is 4096 × 2160, or up to 4094 wide and 4095 "
@@ -432,7 +432,7 @@ def test_a_mapping_across_two_canvases_names_both_canvases(client):
 
 # ── C. the app: the edit guard, the tray and the binder ──────────────────
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -472,7 +472,7 @@ SEED_JS = """async () => {
     app.updateUI();
     app.resetHistory('Canvas Seed');
     return {sx: sx.id, card, a: a.id, b: b.id};
-}"""
+}""")
 
 SPAN_JS = """(sx) => {
     const c = (window.app._assignment || {}).canvas || {};
@@ -496,9 +496,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function('() => window.app && window.app.project', timeout=20000)
-    pg.wait_for_timeout(1000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(300)
     ids = pg.evaluate(SEED_JS)
@@ -719,7 +717,7 @@ def test_an_over_limit_show_is_flagged_in_the_tray_and_the_binder(page):
     sentence in red, its binder page a Canvas line - and an edit that
     leaves it no worse still goes through."""
     pg, ids = page
-    pg.evaluate("""async (id) => {
+    pg.evaluate(replaces_show("""async (id) => {
         const app = window.app;
         const proj = await fetch('/api/project').then(r => r.json());
         const b = proj.layers.find(l => l.id === id);
@@ -733,7 +731,7 @@ def test_an_over_limit_show_is_flagged_in_the_tray_and_the_binder(page):
         app.selectLayer(app.project.layers[0]);
         app.updateUI();
         app.renderHardwareDock();
-    }""", ids['b'])
+    }"""), ids['b'])
     span = settled(pg, lambda: pg.evaluate(SPAN_JS, ids['sx']),
                    lambda s: s and not s['fits'])
     message = ("SX40 S1 can't take this: A and B span 4520 × "
@@ -773,7 +771,7 @@ def test_an_over_limit_show_is_flagged_in_the_tray_and_the_binder(page):
     assert ids['errors'] == []
 
 
-OWNER_JS = """async () => {
+OWNER_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -821,7 +819,7 @@ OWNER_JS = """async () => {
     return {group: (app.project.groups || []).length, placed, spans, released,
             after: app.project.port_assignments.pins.length,
             status: document.getElementById('status-message').textContent};
-}"""
+}""")
 
 
 def test_the_owners_grouped_wall_fits_one_sx40_a_screen(page):

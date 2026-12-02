@@ -113,6 +113,7 @@ window.__nf = {
         const app = window.app, r = window.canvasRenderer;
         const o = Object.assign({ group: false, maxWays: 3 }, opts || {});
         await window.app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         await fetch('/api/project/new', { method: 'POST' });
         const ids = [];
         for (const s of specs) {

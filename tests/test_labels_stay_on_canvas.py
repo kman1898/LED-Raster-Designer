@@ -26,6 +26,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show, open_app
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'src'))
@@ -55,12 +56,8 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project"
-                         " && window.app._initialLoadComplete === true"
-                         " && window.canvasRenderer"
-                         " && window.canvasRenderer.zoom > 0", timeout=20000)
-    pg.wait_for_timeout(500)
+    open_app(pg, e2e_server)
+    pg.wait_for_function("() => window.canvasRenderer.zoom > 0", timeout=20000)
     yield pg, errors
     context.close()
 
@@ -81,7 +78,7 @@ SCREENS = [
 ]
 HANGING = [s[0] for s in SCREENS if s[0] != 'ON CANVAS']
 
-SEED_JS = """async (specs) => {
+SEED_JS = replaces_show("""async (specs) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -119,7 +116,7 @@ SEED_JS = """async (specs) => {
     r.fitToView();
     r.render();
     return ids;
-}"""
+}""")
 
 # Every fillText while window.__ftLog is an array: its text box and the box
 # of the canvas the screen is drawn on (the frame's raster, Show Look shift

@@ -27,7 +27,7 @@ import re
 
 import pytest
 
-from conftest import settled
+from conftest import settled, replaces_show, SOCKET_JOINED_JS
 
 ROOT =os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX_HTML = os.path.join(ROOT, 'src', 'templates', 'index.html')
@@ -274,8 +274,13 @@ def _settle(pg):
 
 
 def _booted(pg):
-    """The page's load pass is done and what it wrote has landed."""
+    """The page's load pass is done, its socket's first copy of the show is
+    in (and the read again that copy can start), and what it wrote has
+    landed. That read, still out, put the show as it was before a rename
+    back over the renamed screen (CI: the page said Screen1, the server
+    the new name)."""
     pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
+    pg.wait_for_function(SOCKET_JOINED_JS)
     _settle(pg)
 
 
@@ -362,10 +367,29 @@ def _watch_status(pg, text):
 SET_PREFS_JS = """async (patch) => {
     const app = window.app;
     const prefs = { ...app.getPreferences(), ...patch };
+    // Every save comes back to every page (preferences_updated) and the
+    // page takes it as its preferences. The echo of the last test's save
+    // can still be on its way and land after the values below: addLayer
+    // then read '#112233' where this test had set a malformed colour (CI).
+    // So this waits until its own save's echo, which comes after any
+    // older one, has been taken in.
+    const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
+        : (v && typeof v === 'object')
+            ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canon(v[k])).join(',') + '}'
+            : JSON.stringify(v);
+    const want = canon(JSON.parse(JSON.stringify(prefs)));
+    let seen = null;
+    const echoed = new Promise((resolve) => {
+        seen = (p) => { if (canon(p) === want) resolve(); };
+        app.socket.on('preferences_updated', seen);
+    });
     app._serverPreferences = prefs;
     try { localStorage.setItem('appPreferences', JSON.stringify(prefs)); } catch (e) {}
     await fetch('/api/preferences', { method: 'PUT',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prefs) });
+    const late = new Promise((_, reject) => setTimeout(
+        () => reject(new Error('the preferences save never came back on the socket')), 10000));
+    try { await Promise.race([echoed, late]); } finally { app.socket.off('preferences_updated', seen); }
     return prefs;
 }"""
 
@@ -812,7 +836,7 @@ def test_a_preference_save_follows_the_startup_screen_until_it_is_edited_across_
     seeded one back)."""
     pg, errors = page
     # the app launched fresh: a new SERVER project, then the page booting on it
-    pg.evaluate("async () => { await fetch('/api/project/new', { method: 'POST' }); }")
+    pg.evaluate(replaces_show("async () => { await fetch('/api/project/new', { method: 'POST' }); }"))
     _reload(pg)
     state = pg.evaluate("""() => { const app = window.app; return {
         pristine: app.project.is_pristine, n: app.project.layers.length, name: app.project.name }; }""")
@@ -1290,7 +1314,7 @@ def test_a_hand_on_the_eye_the_lock_or_the_name_ends_the_pristine_state(page, ho
     through _putLayer: on a fresh project the hand ends the server's flag,
     and after a relaunch a Save leaves the screen alone."""
     pg, errors = page
-    pg.evaluate("async () => { await fetch('/api/project/new', { method: 'POST' }); }")
+    pg.evaluate(replaces_show("async () => { await fetch('/api/project/new', { method: 'POST' }); }"))
     _reload(pg)
     before = pg.evaluate(STARTUP_STATE_JS)
     assert before['pristine'] is True and before['srvPristine'] is True, before
@@ -1323,7 +1347,7 @@ def test_the_guide_s_exit_hands_a_pristine_project_back_still_pristine(page):
     marker stored nowhere, and a Save follows after a relaunch. Undo
     never says it. Then the real guide: start, end, still pristine."""
     pg, errors = page
-    pg.evaluate("async () => { await fetch('/api/project/new', { method: 'POST' }); }")
+    pg.evaluate(replaces_show("async () => { await fetch('/api/project/new', { method: 'POST' }); }"))
     _reload(pg)
     out = pg.evaluate("""async () => {
         const app = window.app;
@@ -1362,7 +1386,7 @@ def test_the_guide_s_exit_hands_a_pristine_project_back_still_pristine(page):
     assert got['live'] == got['srv'] == 8 and got['srvPristine'] is False, got
 
     # the real guide on a fresh project: start, then end
-    pg.evaluate("async () => { await fetch('/api/project/new', { method: 'POST' }); }")
+    pg.evaluate(replaces_show("async () => { await fetch('/api/project/new', { method: 'POST' }); }"))
     _reload(pg)
     assert pg.evaluate(STARTUP_STATE_JS)['srvPristine'] is True
     pg.evaluate("() => { window.QuickStart.setSpeed(4); window.QuickStart.start(); }")

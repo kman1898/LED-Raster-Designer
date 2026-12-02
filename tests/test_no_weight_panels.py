@@ -31,6 +31,7 @@ import json
 import urllib.request
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -46,7 +47,7 @@ WALL_KG = 20
 
 
 # One screen, WALL, 20 kg a panel, 250 W, 208 V / 20 A.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -72,7 +73,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('No Weight Seed');
     return wall.id;
-}"""
+}""")
 
 # A library tile by manufacturer and name, typed into the search box and
 # clicked in the list, the user's way. Hands back the row's text too.
@@ -501,17 +502,13 @@ def test_the_binder_warning_names_no_power_but_never_weight(page):
 def test_a_saved_weight_and_a_saved_no_weight_both_survive_a_reload(page):
     pg, errors = page
     wall = _seed(pg)
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(400)
+    open_app(pg)
     _expect_weight(pg.evaluate(WEIGHT_VIEW_JS, wall), WALL_KG)
     pg.evaluate("(id) => window.app.selectLayer(window.app.project.layers.find(x => x.id === id))", wall)
     _type_weight(pg, '')
     pg.evaluate("async () => { await (window.app._layerSavesSettled ? window.app._layerSavesSettled() : null); }")
     pg.wait_for_timeout(300)
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(400)
+    open_app(pg)
     _expect_no_weight(pg.evaluate(WEIGHT_VIEW_JS, wall), published=False)
     assert errors == [], errors
 

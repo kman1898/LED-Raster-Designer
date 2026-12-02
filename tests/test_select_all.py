@@ -27,6 +27,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -45,8 +46,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -55,7 +55,7 @@ def page(e2e_server, pw_browser):
 # apart that a marquee has empty space around both.
 LAYER_OFFSETS = [(0, 0), (600, 0)]
 
-RESET_JS = """async (offsets) => {
+RESET_JS = replaces_show("""async (offsets) => {
     const app = window.app;
     const r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
@@ -103,7 +103,7 @@ RESET_JS = """async (offsets) => {
     if (document.activeElement) document.activeElement.blur();
     window.getSelection().removeAllRanges();
     return screens.map(l => l.id);
-}"""
+}""")
 
 
 def reset_project(page):

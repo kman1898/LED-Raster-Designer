@@ -38,7 +38,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 
@@ -81,9 +81,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    pg.wait_for_timeout(1200)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -91,7 +89,7 @@ def page(e2e_server, pw_browser):
 # Exactly the screens asked for (128 px, 500 mm cabinets), each with its
 # hidden cabinets, half last column and stage3d block when asked; history
 # rebased so a test's own edits are the only steps.
-RESET_JS = """async ([specs, cableUnit]) => {
+RESET_JS = replaces_show("""async ([specs, cableUnit]) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -132,7 +130,7 @@ RESET_JS = """async ([specs, cableUnit]) => {
     app.selectLayer(app.project.layers.find(l => l.id === ids[0]));
     app.updateUI();
     return ids;
-}"""
+}""")
 
 
 def reset(page, specs, cable_unit='ft'):
@@ -205,9 +203,7 @@ def redo(page):
 
 
 def reload(page):
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page)
 
 
 def handles(page):

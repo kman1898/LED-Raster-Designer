@@ -28,7 +28,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -74,7 +74,7 @@ QUIET_JS = """() => {
 #   halves         VX1000 per port, the back half backing the front
 #   card-1to1      H9, card 1 backed up by card 2
 #   mixed          H9 on Mixed: card 1 per port, card 2 backed up by card 3
-SEED_JS = """async (shape) => {
+SEED_JS = replaces_show("""async (shape) => {
     const app = window.app;
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -198,7 +198,7 @@ SEED_JS = """async (shape) => {
     app.renderHardwareDock();
     app.resetHistory('Quick Fill Seed');
     return { proc: proc.id, card: card.id, wall: wall.id };
-}"""
+}""")
 
 # What a fill must write: the socket of every port of BIG and the socket
 # its backup comes back on, each under the key its store keeps it by -
@@ -580,7 +580,7 @@ def test_a_ticked_backup_row_on_a_folded_loop_takes_the_typed_length(page):
 # circuits, one a row, on multi 1 of distro SR. Row 3's cabinets are then
 # blanked and row 4's removed, each with the app's own cabinet toggles:
 # circuits 3 and 4 stay drawn and stay on the box with nothing to feed.
-POWER_SEED_JS = """async () => {
+POWER_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -625,7 +625,7 @@ POWER_SEED_JS = """async () => {
     app._circuitTailCache = null;
     app.renderHardwareDock();
     return { id, distroId: d.id };
-}"""
+}""")
 
 TOGGLE_JS = """async ([id, row, kind]) => {
     const app = window.app;

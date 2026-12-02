@@ -15,6 +15,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -26,7 +27,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (m, u, b) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'},
                                       body: b === undefined ? undefined : JSON.stringify(b)}).then(r => r.json());
     const proj = await j('GET', '/api/project');
@@ -35,7 +36,7 @@ SEED_JS = """async () => {
     window.app.project = await j('GET', '/api/project');
     await window.app.refreshProcessors();
     return st.processors[0].id;
-}"""
+}""")
 
 RENAME_JS = """async (pid) => {
     const r = await fetch(`/api/processors/${pid}`, {method: 'PUT',

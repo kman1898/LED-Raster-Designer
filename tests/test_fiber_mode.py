@@ -38,6 +38,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 CATALOG_JSON = os.path.join(os.path.dirname(__file__), '..', 'src', 'static',
                             'data', 'processor_catalog.json')
@@ -321,7 +322,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -366,7 +367,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Fiber Mode Seed');
     return {pid, cid, s, m, tacS, tacM};
-}"""
+}""")
 
 LIST_JS = """() => {
     const app = window.app;
@@ -684,7 +685,7 @@ def test_a_show_file_with_the_two_lists_opens_saves_and_undoes_with_one(page):
     server all hold one list, every length of both, and setting the stock
     and undoing it never brings the old keys back."""
     pg, ids = page
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const file = JSON.parse(app.serializeProjectForFile());
         const before = file.cableStock === undefined ? null : file.cableStock;
@@ -708,7 +709,7 @@ def test_a_show_file_with_the_two_lists_opens_saves_and_undoes_with_one(page):
         await fetch('/api/project', { method: 'POST', headers: { 'Content-Type': 'application/json' },
                                       body: JSON.stringify({ cableStock: before }) });
         return { opened, saved, server, set, undone };
-    }""")
+    }"""))
     for key in ('opened', 'saved', 'server', 'undone'):
         got = out[key]
         assert got['ft']['fiber'] == [300, 500] and got['m']['fiber'] == [90], (key, out)

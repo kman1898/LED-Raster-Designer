@@ -32,6 +32,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -51,10 +52,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    # the app's own first load lands before the test touches the project
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -87,6 +85,8 @@ window.__ca = {
         await Promise.all([...(app._inflightLayerPuts || [])]);
         await Promise.all([...((app._layerPutChains && app._layerPutChains.values()) || [])]
             .map(p => p.catch(() => {})));
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         await fetch('/api/project/new', { method: 'POST' });
         const ids = [];
         for (const s of specs) {

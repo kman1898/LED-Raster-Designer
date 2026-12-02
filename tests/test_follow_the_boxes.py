@@ -28,6 +28,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -251,7 +252,7 @@ def test_a_stocked_sx40_reads_as_before(client):
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -279,7 +280,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     app.resetHistory('Follow Seed');
     return {pid, cid};
-}""" % ENHANCED
+}""" % ENHANCED)
 
 # The card gear's capacity row, its gap lines and the Split chip's tip,
 # and the proc gear's capacity row - opened fresh each time.
@@ -332,8 +333,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     pg.locator('[data-mode="data-flow"]').click()

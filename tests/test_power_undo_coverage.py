@@ -44,6 +44,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -64,14 +65,13 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     # The e2e server is shared by every browser suite in the session, and the
     # suites that run after this one expect an ungrouped project - leave the
     # groups (and this module's distros) behind and their guard asserts trip.
     try:
-        pg.evaluate("""async () => {
+        pg.evaluate(replaces_show("""async () => {
             const project = await (await fetch('/api/project')).json();
             project.groups = [];
             project.distros = [];
@@ -80,7 +80,7 @@ def page(e2e_server, pw_browser):
                 method: 'PUT', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify(project),
             });
-        }""")
+        }"""))
     except Exception:
         pass
     context.close()
@@ -91,7 +91,7 @@ def page(e2e_server, pw_browser):
 # 600W against an 1,100W circuit: one column fits, two do not, so organized
 # tl-v yields one straight column per circuit - the shape the crossing-walk
 # pin below leans on.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     // The test before ends on Undo and Redo: their restore PUTs land first.
     // Landing after the reset, one put that test's three screens back
@@ -150,7 +150,7 @@ RESET_JS = """async () => {
     app.renderLayers();
     r.render();
     return { ids: live.map(l => l.id), groups: app.project.groups.map(g => g.id) };
-}"""
+}""")
 
 
 def reset_project(page):

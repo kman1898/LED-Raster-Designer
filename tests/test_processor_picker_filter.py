@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import port_assignment as assignment  # noqa: E402
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 JS_DIR = os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'js')
 
@@ -154,7 +155,7 @@ def _guard(server_project_guard):
 # Screens with these Processing settings (null = none set), plus these
 # units in the tray; then the page reloads so the project arrives the way a
 # loaded file does.
-SEED_JS = """async ({types, units}) => {
+SEED_JS = replaces_show("""async ({types, units}) => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -187,7 +188,7 @@ SEED_JS = """async ({types, units}) => {
     try { localStorage.removeItem('ledRasterClientProps'); } catch (e) {}
     const p = await (await fetch('/api/project')).json();
     return p.layers.map(l => ({id: l.id, processorType: l.processorType}));
-}"""
+}""")
 
 PICKER_JS = """() => {
     const s = document.getElementById('processor-add-device');
@@ -219,8 +220,7 @@ def picker_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -230,8 +230,7 @@ def seed(page, types, units=()):
     back the layers as the server holds them."""
     layers = page.evaluate(SEED_JS, {'types': list(types),
                                      'units': list(units)})
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(1800)
+    open_app(page)
     page.locator('[data-mode="data-flow"]').click()
     page.wait_for_function(
         "() => document.querySelectorAll('#processor-add-device option')"

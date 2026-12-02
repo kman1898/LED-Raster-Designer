@@ -298,6 +298,7 @@ from app_dialogs import answer_app_dialog  # noqa: E402
 from test_stage3d import _context, reset, screen, stored, history_len, undo  # noqa: E402
 from test_stage3d_navigation import (camera, view, drag, angle_of, fresh, selected,  # noqa: E402
                                      probe, where)
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -311,9 +312,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app.project && window.canvasRenderer && window.Controls)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.url_ = e2e_server
     yield pg
     context.close()
@@ -446,7 +445,7 @@ def test_the_search_box_finds_an_action_or_a_key(page):
 
 
 def seed_one_screen(pg):
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const j = (m, u, b) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'},
                                           body: b === undefined ? undefined : JSON.stringify(b)}).then(r => r.json());
         const proj = await j('GET', '/api/project');
@@ -454,13 +453,11 @@ def seed_one_screen(pg):
         await j('PUT', '/api/project', proj);
         await j('POST', '/api/layer/add', {name: 'KEYS WALL', columns: 4, rows: 3,
                                            cabinet_width: 200, cabinet_height: 200});
-    }""")
+    }"""))
 
 
 def reload_app(pg):
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app.project && window.canvasRenderer && window.Controls)")
-    pg.wait_for_timeout(1500)
+    open_app(pg)
 
 
 def screens(pg):
@@ -512,9 +509,7 @@ def test_a_joined_laptop_shares_the_controls_and_the_tab_says_so(page, e2e_serve
     context = _context(pw_browser)
     try:
         other = context.new_page()
-        other.goto(e2e_server, wait_until='domcontentloaded')
-        other.wait_for_function("() => !!(window.app && window.app.project && window.Controls)")
-        other.wait_for_timeout(1000)
+        open_app(other, e2e_server)
         assert other.evaluate("() => window.app.controlKeys('duplicate')") != ['mod+KeyD']
         record(page, 'duplicate', f'{m}+KeyD')
         save(page)
@@ -834,9 +829,7 @@ def test_a_mac_reads_cmd_and_option(e2e_server, pw_browser):
     context = _context(pw_browser, init=MAC_INIT)
     pg = context.new_page()
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app.project && window.Controls)")
-        pg.wait_for_timeout(1000)
+        open_app(pg, e2e_server)
         assert pg.evaluate("window.app._isMacPlatform()") is True
         open_controls(pg)
         assert chips(pg, 'duplicate') == ['Cmd+J']

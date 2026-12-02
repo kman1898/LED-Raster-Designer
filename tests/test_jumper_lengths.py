@@ -32,6 +32,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
@@ -103,7 +104,7 @@ J = """const app = window.app;
 
 # A fresh project of screens made through the real add route. Each entry
 # is the add body; the answer is {name: id}.
-RESET_JS = """async (bodies) => {
+RESET_JS = replaces_show("""async (bodies) => {
     """ + J + """
     const proj = await j('GET', '/api/project');
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
@@ -126,7 +127,7 @@ RESET_JS = """async (bodies) => {
     app.resetHistory('Jumper Seed');
     app._circuitTailCache = null;
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -137,8 +138,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -309,7 +309,7 @@ def test_a_run_over_a_group_seam_counts_short_jumpers(page):
         _screen('R', 3, 2, 60, 60, showOffsetX=180, showOffsetY=0, flowPattern='tl-h',
                 dataJumpV=1, dataJumpH=1, powerJumpV=1, powerJumpH=1),
     ])
-    out = pg.evaluate("""async (ids) => {
+    out = pg.evaluate(replaces_show("""async (ids) => {
         """ + J + """
         const p = await j('GET', '/api/project');
         p.groups = [{id: 'g1', name: 'WALL', layer_ids: [ids.L, ids.R], routeDataAsOne: false}];
@@ -328,7 +328,7 @@ def test_a_run_over_a_group_seam_counts_short_jumpers(page):
         const links = runs.flatMap(r => app.jumperLinksOfRun(r.panels, r.layers, L, 'data'))
             .map(k => [k.kind, k.ft, k.la === k.lb]);
         return {links, lengths: app.buildPullList().byScreen[String(ids.L)].jumperLengths.data};
-    }""", ids)
+    }"""), ids)
     assert out['links'] == [['horizontal', 1, True], ['horizontal', 1, True],
                             ['horizontal', 1, False],
                             ['horizontal', 1, True], ['horizontal', 1, True]], out
@@ -508,16 +508,15 @@ def test_an_older_file_reads_the_preferences_and_is_not_rewritten(page):
     server, until somebody types a length."""
     pg, errors = page
     ids = _reset(pg, [_screen('OLD', 3, 1, 60, 60, flowPattern='tl-h')])
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         """ + J + """
         const proj = await j('GET', '/api/project');
         for (const l of proj.layers) {
             for (const k of ['dataJumpV', 'dataJumpH', 'powerJumpV', 'powerJumpH']) delete l[k];
         }
         await j('PUT', '/api/project', proj);
-    }""")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    }"""))
+    open_app(pg)
     out = pg.evaluate("""async (id) => {
         """ + J + """
         const l = app.project.layers.find(x => x.id === id);

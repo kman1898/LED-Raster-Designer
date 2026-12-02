@@ -142,6 +142,7 @@ def test_the_server_takes_an_ethercon_pick(client):
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_pull_list import SEED_JS, _rows  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 REBUILD_JS = """async () => {
     const app = window.app;
@@ -160,8 +161,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -451,7 +451,7 @@ def test_a_fiber_cable_with_no_length_is_flagged_on_every_surface(page):
 
 # ── 4. the SQ200 -> QD-S input fiber ─────────────────────────────────────
 
-QD_SEED_JS = """async () => {
+QD_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -485,7 +485,7 @@ QD_SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('QD Fiber Seed');
     return {pid, cid, box, tac, wall: wall.id, foh: foh.id, sr: sr.id};
-}"""
+}""")
 
 
 def test_the_qd_s_input_fiber_goes_where_the_qd_s_is(page):

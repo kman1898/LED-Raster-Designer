@@ -26,6 +26,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 sys.path.insert(0, os.path.dirname(__file__))
@@ -42,7 +43,7 @@ OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data'
         'scope': {'kind': 'show'}, 'cover': True, 'pull': True, 'hardware': True,
         'fiber': True, 'titleBlock': True}
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -86,7 +87,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Fiber Box Notes Seed');
     return {refused, sx, xds, west: west.id};
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -97,8 +98,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     assert ids['refused'] == [], ids['refused']
     ids['errors'] = errors

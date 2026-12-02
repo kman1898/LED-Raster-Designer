@@ -38,6 +38,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 SCRATCH = os.environ.get('LRD_BACKUP_BUILD_DIR')
 
@@ -551,7 +552,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # 150 ft (past its 100). HX: a HELIOS Standard 8K with one RS12 and a
 # backup processor of its own. WALL, a Brompton wall, takes A's and C's
 # primaries.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -595,7 +596,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Backup Seed');
     return {sx: sx.id, xds, hx: hx.id, rs12, wall: wall.id};
-}"""
+}""")
 
 OPEN_GEAR_JS = """(popId) => {
     const gear = document.querySelector(`[data-hwpop="${popId}"]`);
@@ -640,8 +641,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

@@ -40,7 +40,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 from app import app as flask_app, socketio  # noqa: E402
@@ -344,17 +344,15 @@ def test_the_switch_reaches_a_second_client_and_is_never_an_undo_step(page, e2e_
 def test_the_switch_survives_save_and_load(page):
     fresh(page)
     set_ids(page, True)
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         const text = JSON.stringify(p);
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: text});
         window.app.loadProject();
-    }""")
+    }"""))
     page.wait_for_timeout(800)
     assert page.evaluate("() => window.app.project.idmField.moduleIds") is True
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     open_tab(page)
     assert page.get_attribute('#idm-module-ids', 'aria-pressed') == 'true'
     set_ids(page, False)
@@ -651,16 +649,14 @@ def test_the_highlight_survives_save_and_load_and_undo_never_moves_it(page):
     page.keyboard.press('Escape')
     assert hl(page) is None
     settled(page, lambda: app_module.current_project.get('idmHighlight'), lambda v: v is None)
-    page.evaluate("""async (text) => {
+    page.evaluate(replaces_show("""async (text) => {
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: text});
         window.app.loadProject();
-    }""", text)
+    }"""), text)
     got = settled(page, lambda: hl(page), lambda v: v == ['IdmA', '1,0,0,1'])
     assert got == ['IdmA', '1,0,0,1'], got
     # a reload keeps it
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     assert hl(page) == ['IdmA', '1,0,0,1']
     open_tab(page)
     page.mouse.move(5, 5)

@@ -54,6 +54,7 @@ from app import (
     generate_resolume_xml,
     render_unit_to_image,
 )
+from conftest import open_app  # noqa: E402
 
 
 # ── export helpers ────────────────────────────────────────────────────────
@@ -817,8 +818,7 @@ def canvas(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     page = context.new_page()
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)   # socket connect + app init
+    open_app(page, e2e_server)
     page.evaluate(AUDIT_HELPERS_JS)
     return page
 

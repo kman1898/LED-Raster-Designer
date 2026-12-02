@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import app as app_module  # noqa: E402
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
@@ -408,8 +409,7 @@ def tray_page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     pg.locator('[data-mode="data-flow"]').click()
@@ -418,7 +418,7 @@ def tray_page(e2e_server, pw_browser):
     context.close()
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -443,7 +443,7 @@ SEED_JS = """async () => {
     r.zoom = 0.3; r.panX = 60; r.panY = 40; r.render();
     app.resetHistory('One Name Seed');
     return p.layers[0].id;
-}"""
+}""")
 
 # Replace every processor with ONE of the given device (and, for a chassis,
 # a card in its first slot), stamp the screen for its platform, and put the

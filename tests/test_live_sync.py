@@ -32,6 +32,7 @@ import urllib.request
 import pytest
 
 import app as app_module
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -177,9 +178,7 @@ def _watch(pg):
 def _open(context, url):
     pg = context.new_page()
     problems = _watch(pg)
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     # set once: still there later means the page was never reloaded
     pg.evaluate("() => { window.__sameDocument = true; }")
     return pg, problems
@@ -456,6 +455,12 @@ def test_a_drag_under_way_keeps_its_show_until_it_lets_go_and_writes_nothing(e2e
         b, more = _open(ctx_b, e2e_server)
         layer = _server_project(e2e_server)['layers'][1]
         before = (layer['offset_x'], layer['offset_y'])
+        # The opening fit comes a moment after the load (app-core
+        # initialFit) and moves the walls: a point worked out before it
+        # missed the screen and the drag never started (CI). This show's
+        # fit always moves the view the renderer was built with.
+        b.wait_for_function("() => window.canvasRenderer.viewKey() !== window.canvasRenderer.openingView",
+                            timeout=10000)
         # Shift+drag moves the selected screen (canvas-input.js)
         b.evaluate("(id) => window.app.selectLayer(window.app.project.layers.find(l => l.id === id))",
                    layer['id'])

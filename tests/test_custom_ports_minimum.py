@@ -43,6 +43,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 import scr_project  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -700,7 +701,7 @@ def test_clicking_down_saves_on_the_screen(page):
 def test_the_layer_route_keeps_the_field(page):
     """A per-screen PUT keeps portNumberOrder, or the switch would be lost
     on the next save."""
-    got = page.evaluate("""async () => {
+    got = page.evaluate(replaces_show("""async () => {
         const proj = await (await fetch('/api/project')).json();
         const add = await (await fetch('/api/layer/add', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -719,7 +720,7 @@ def test_the_layer_route_keeps_the_field(page):
             body: JSON.stringify(proj),
         });
         return l ? l.portNumberOrder : null;
-    }""")
+    }"""))
     assert got == 'down'
 
 

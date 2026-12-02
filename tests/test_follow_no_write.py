@@ -23,6 +23,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -133,9 +134,7 @@ def _record_writes(target):
 def _open(context, url):
     pg = context.new_page()
     problems = _watch(pg)
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     pg.locator('#view-tabs .view-tab[data-mode="data-flow"]').click()
     pg.wait_for_timeout(300)
     return pg, problems
@@ -217,7 +216,7 @@ def _make_mirror(a, ids, url):
 # The whole show put back from the server's own copy by a script, as the
 # mirror tests' rig does between cases (test_mirror_box_drop FIELDS_JS):
 # an unmarked PUT /api/project, which every other page takes as a restore.
-RESTORE_JS = """async () => {
+RESTORE_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -232,7 +231,7 @@ RESTORE_JS = """async () => {
     app.renderLayers();
     await app.refreshPortAssignment();
     app.resetHistory('Settings Seed');
-}"""
+}""")
 
 
 def test_a_following_page_writes_nothing_back(e2e_server, pw_browser):

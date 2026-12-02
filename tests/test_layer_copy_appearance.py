@@ -23,6 +23,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -47,8 +48,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -257,8 +257,7 @@ def test_a_copy_keeps_its_borders_and_breakout_on_the_server(page, how):
         assert live['canvas_id'] == target, 'the paste did not land on the new canvas'
     srv = page.evaluate(SERVER_LAYER_JS, live['id'])
     _assert_powered(srv, f'{how} (server)')
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     again = page.evaluate("(id) => window.app.project.layers.find(x => x.id === id)", live['id'])
     assert again, f'{how}: the copy is gone after a reload'
     _assert_powered(page.evaluate(SERVER_LAYER_JS, live['id']), f'{how} (after reload)')

@@ -43,6 +43,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 from test_fiber_connections import SEED_JS  # noqa: E402
 from test_binder_ink import RULE_JS, _struck  # noqa: E402
 from test_hidden_screen_binder import FEED_JS  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -82,7 +83,7 @@ PAINT_JS = """(opts) => {
 
 # A show with that much fiber: `n` SX40s, each XD on its own processor's
 # TAC (12, LC duplex, 300 ft), XD A's link with a 10 ft fan-out.
-MANY_JS = """async (n) => {
+MANY_JS = replaces_show("""async (n) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -117,7 +118,7 @@ MANY_JS = """async (n) => {
     app.renderHardwareDock();
     app.resetHistory('Fiber Page Seed');
     return (app._processorsResolved || []).length;
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -132,8 +133,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.evaluate("""async ([sx, box]) => {
         await fetch(`/api/processors/${sx}/cvts/${box}/fiber-links/p1`, {method: 'PUT',

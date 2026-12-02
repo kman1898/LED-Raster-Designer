@@ -69,6 +69,7 @@ def test_the_workbook_writes_an_old_free_row_in_todays_spelling():
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_power_naming import DIST, ev, setup  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -90,7 +91,7 @@ def page(e2e_server, pw_browser):
                          "&& typeof window.app.distroFace === 'function' && window.canvasRenderer")
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(300)
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         await app._layerSavesSettled();
         const j = async (method, url, body) => (await fetch(url, {
@@ -109,7 +110,7 @@ def page(e2e_server, pw_browser):
         app.project = p;
         app.selectLayer(p.layers[0]);
         app.renderLayers();
-    }""")
+    }"""))
     pg.wait_for_function("() => window.app.project.layers.length === 2")
     yield pg, errors
     context.close()

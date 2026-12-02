@@ -29,6 +29,7 @@ import os
 import re
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -61,7 +62,7 @@ def _guard(server_project_guard):
 # the first two boxes of a card its primaries, the last two their backups
 # (redundancy by halves). Box 1 takes a card's ports 1-10, box 2 its ports
 # 11-15.
-SEED_JS = """async ([cols, cards]) => {
+SEED_JS = replaces_show("""async ([cols, cards]) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -115,7 +116,7 @@ SEED_JS = """async ([cols, cards]) => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return {wall: wall.id};
-}"""
+}""")
 
 # The screen's DATA WIRING sheet, as the binder logs it. `room`, where
 # given, takes { top, side } page units off the drawing's room - a band
@@ -174,8 +175,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(SEED_JS, [30, 2])
     pg.wait_for_timeout(800)
     yield pg, errors

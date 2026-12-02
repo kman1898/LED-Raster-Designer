@@ -13,6 +13,7 @@ Run locally:
 """
 
 import pytest
+from conftest import replaces_show
 
 H9E = 'novastar-h9-enhanced'
 ENHANCED = 'novastar-card-h-4xfiber-enhanced'
@@ -71,7 +72,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -92,7 +93,7 @@ SEED_JS = """async () => {
     await app.refreshProcessors();
     app.renderHardwareDock();
     return {pid, boxes: st.processors[0].slots[0].card.cvts.map(b => b.id)};
-}"""
+}""")
 
 
 @pytest.fixture()

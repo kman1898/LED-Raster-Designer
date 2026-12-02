@@ -35,6 +35,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -54,10 +55,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    # the app's own first load lands before the test touches the project
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     # Every toast the app raises, in order, for the locked-screen errors.
     pg.evaluate("""() => {
         const app = window.app;
@@ -91,7 +89,7 @@ WALL = [
          cabinet_height=192, offset_x=0, offset_y=1536),
 ]
 
-RESET_JS = """async ([specs, opts]) => {
+RESET_JS = replaces_show("""async ([specs, opts]) => {
     const app = window.app, r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -144,7 +142,7 @@ RESET_JS = """async ([specs, opts]) => {
     window.__toasts = [];
     r.render();
     return ids;
-}"""
+}""")
 
 
 def reset(page, specs, **opts):

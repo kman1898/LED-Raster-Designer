@@ -287,7 +287,9 @@ def test_the_output_window_reads_its_feed(addresses, pw_browser, refusals):
         pg.on('response', lambda r: statuses.append(r.status) if '/api/output/feed/' in r.url else None)
         pg.goto(addresses['127.0.0.1'] + '/output?feed=probe', wait_until='domcontentloaded')
         pg.wait_for_function("() => document.readyState === 'complete'")
-        pg.wait_for_timeout(1500)
+        from conftest import settled
+        # the page has asked for its feed
+        settled(pg, lambda: list(statuses), bool)
         # the feed it asked for is not open (404): asked, and not refused
         assert statuses and 403 not in statuses, statuses
         assert refusals == []

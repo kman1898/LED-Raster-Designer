@@ -116,6 +116,8 @@ window.__pf = {
     async base() {
         const app = window.app;
         if (app._overrideEditing) app.endOverrideEdit();
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         const proj = await this.j('GET', '/api/project');
         proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
         delete proj.port_assignments;

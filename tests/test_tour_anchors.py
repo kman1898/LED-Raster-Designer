@@ -33,7 +33,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -49,8 +49,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -58,7 +57,7 @@ def page(e2e_server, pw_browser):
 # A distinctive project to be put back: two walls on a platform-matched
 # processor with a named card, its ports placed on the wall and four of
 # them on a snake, plus one 3-phase distro with a multi landed.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -109,7 +108,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Tour Anchor Seed');
     return {layerId: wall.id, cardId, snakeId};
-}"""
+}""")
 
 # The callout's state as the engine stamps it: data-qs-state is 'running'
 # while an act runs, 'done' when check() returned a note, 'failed' when it
@@ -919,8 +918,7 @@ def test_whats_new_launches_from_help_menu(e2e_server, pw_browser, browser_name,
             "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
         pg = context.new_page()
         try:
-            pg.goto(e2e_server, wait_until='domcontentloaded')
-            pg.wait_for_timeout(2000)
+            open_app(pg, e2e_server)
             entries = pg.evaluate("""() => [...document.querySelectorAll('#menu-help .menu-option')]
                 .map(e => [e.dataset.action, e.dataset.label]).filter(([a, l]) => /new/i.test(l || ''))""")
             assert entries == [['whats-new', 'What’s New…']], entries
@@ -1012,8 +1010,7 @@ def test_a_folded_tray_and_a_small_window_do_not_break_the_tour(e2e_server, pw_b
     context.add_init_script(TRAY_INIT_JS)
     pg = context.new_page()
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         before = pg.evaluate(TRAY_STATE_JS)
         assert before['collapsed'] and before['height'] == '100px', before
         first = _step_index(pg, 'power', 'Add a distro')

@@ -37,7 +37,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app, private_fixture, private_fixture_missing  # noqa: E402
+from conftest import open_app, private_fixture, private_fixture_missing, replaces_show  # noqa: E402
 from test_binder import SEED_JS as BINDER_SEED_JS  # noqa: E402
 from test_fiber_connections import SEED_JS as FIBER_SEED_JS  # noqa: E402
 from test_hidden_screen_binder import FEED_JS  # noqa: E402
@@ -173,7 +173,7 @@ def _offenders(report):
 
 # Long names everywhere a sheet prints one: the screens, the group, the
 # distro, the processor and its card.
-LONG_NAMES_JS = """async () => {
+LONG_NAMES_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -200,11 +200,11 @@ LONG_NAMES_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return app.project.layers.map(l => l.name);
-}"""
+}""")
 
 # Every processor of the fiber show with an IP (the Network page), its
 # backup unit too, and the walls with header and footer bars.
-FIBER_EXTRAS_JS = """async () => {
+FIBER_EXTRAS_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -229,11 +229,11 @@ FIBER_EXTRAS_JS = """async () => {
     app.renderLayers();
     app.renderHardwareDock();
     return (app._processorsResolved || []).length;
-}"""
+}""")
 
 # Sixteen SX40s, four XDs each on the processor's own TAC, a fan-out on
 # the first: the Fiber page past one sheet, sixteen processor sheets.
-MANY_JS = """async (n) => {
+MANY_JS = replaces_show("""async (n) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -271,13 +271,13 @@ MANY_JS = """async (n) => {
     app.renderLayers();
     app.renderHardwareDock();
     return (app._processorsResolved || []).length;
-}"""
+}""")
 
 
 # Walls that strain the sheet: a tall one, a wide one with many multis on
 # two long-named distros (a bracket key), a grouped pair with header and
 # footer bars, on an H9's two cards; a service over the distros.
-WALLS_JS = """async () => {
+WALLS_JS = replaces_show("""async () => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -362,14 +362,14 @@ WALLS_JS = """async () => {
     return {layers: app.project.layers.length, distros: app.getDistros().length,
             circuits: app.project.layers.map(l => app.screenCircuits(l).length),
             ports: app.project.layers.map(l => !!app._screenPortPin(l, 1))};
-}"""
+}""")
 
 # A real show's shape on a letter binder (owner, 2026-11-18): nine loose
 # screens - nine positions - with long names, each with power, data and
 # header bars, two distros, an H9: about sixty sheets, a CONTENTS too long
 # to stand beside the map on letter, POSITIONS names that wrapped three
 # lines tall in a one-column table.
-NINE_JS = """async () => {
+NINE_JS = replaces_show("""async () => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -433,7 +433,7 @@ NINE_JS = """async () => {
     return {layers: app.project.layers.length,
             circuits: app.project.layers.map(l => app.screenCircuits(l).length),
             ports: app.project.layers.map(l => !!app._screenPortPin(l, 1))};
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")

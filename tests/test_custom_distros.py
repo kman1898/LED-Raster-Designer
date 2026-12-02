@@ -33,6 +33,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -52,10 +53,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    # the app's own first load lands before the test touches the project
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors
@@ -65,7 +63,7 @@ def page(e2e_server, pw_browser):
 # Two walls made through the server, then reshaped in the page per test:
 # WALL A 10 wide x 6 rows, WALL B 6 x 3 off to the right. One row is one
 # circuit at the voltages and amps the tests set.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -84,7 +82,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return { a: p.layers[0].id, b: p.layers[1].id };
-}"""
+}""")
 
 # Reshape the show in the page: `walls` {a: {...}, b: {...}} layer fields,
 # `distros` the records (migrated on read), every assignment cleared.

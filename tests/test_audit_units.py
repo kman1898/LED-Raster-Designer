@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import app as app_module  # noqa: E402
 import processor_catalog as catalog  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -144,7 +145,7 @@ def page(e2e_server, pw_browser):
 # Screens from specs (name, columns, rows, panel_weight, weight_unit,
 # locked, group), the project replaced on the server; the app takes the
 # server's project and selects `select` (names). Waits on the saves.
-SEED_JS = """async ({specs, select}) => {
+SEED_JS = replaces_show("""async ({specs, select}) => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = async (method, url, body) => (await fetch(url, {
@@ -180,7 +181,7 @@ SEED_JS = """async ({specs, select}) => {
     const ids = select.map(n => app.project.layers.find(l => l.name === n).id);
     app.setSelectedLayersByIds(ids, ids[0]);
     return ids;
-}"""
+}""")
 
 # Pick a weight unit in Screen Info the way a person does, then wait for
 # the app's own PUTs to land; returns the server's layers and the names

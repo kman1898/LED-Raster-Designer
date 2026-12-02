@@ -93,7 +93,7 @@ from test_binder import (  # noqa: E402
 # VIEW_BAND; 2026-11-19), its drawing's room less the stage line at its foot.
 DA = MAP_DA
 
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
@@ -651,8 +651,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -746,7 +745,7 @@ PROBE_JS = """([opts, title]) => {
 }"""
 
 
-LOAD_JS = """async (project) => {
+LOAD_JS = replaces_show("""async (project) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -758,7 +757,7 @@ LOAD_JS = """async (project) => {
     await app.refreshProcessors();
     await app.refreshPortAssignment();
     app.renderLayers();
-}"""
+}""")
 
 
 def _sheet(pg, opts, title):
@@ -1704,7 +1703,7 @@ def test_the_wall_fills_the_height_the_runs_do_not_need(page):
 # A wall whose circuits each begin on its TOP ROW, in a row shoulder to
 # shoulder: only the two at the ends can leave by a side, every other one
 # goes up and over the wall's head.
-TOP_RUN_SEED_JS = """async () => {
+TOP_RUN_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -1725,7 +1724,7 @@ TOP_RUN_SEED_JS = """async () => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return app.screenCircuits(app.project.layers[0]).length;
-}"""
+}""")
 
 
 def test_runs_that_go_up_keep_the_room_over_the_wall(page):
@@ -1823,7 +1822,7 @@ def test_a_top_edge_power_sheet_puts_its_breakouts_over_the_wall(page):
 
 # A wall whose data ports each start on its BOTTOM row: bottom-left,
 # vertical, two rows of cabinets a port's worth every two columns.
-BOTTOM_DATA_SEED_JS = """async () => {
+BOTTOM_DATA_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -1854,7 +1853,7 @@ BOTTOM_DATA_SEED_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return true;
-}"""
+}""")
 
 
 def test_a_bottom_edge_data_sheet_keeps_its_unit_under_the_wall(page):
@@ -1902,7 +1901,7 @@ def test_a_bottom_edge_data_sheet_keeps_its_unit_under_the_wall(page):
 # round by the side, so the fault never showed. The wall below has its card
 # over it, so its run goes up past the tag rather than down: the same fault.
 
-STRAIGHT_TAG_SEED_JS = """async () => {
+STRAIGHT_TAG_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -1934,7 +1933,7 @@ STRAIGHT_TAG_SEED_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return { error: put.error || null };
-}"""
+}""")
 
 
 @pytest.mark.parametrize('palette', ['colour', 'printer'])
@@ -1982,7 +1981,7 @@ def test_a_run_in_line_with_its_socket_is_not_drawn_through_its_disc_tag(page, p
 # across the discs at the far end of it. It now goes by the SEAMS between
 # the panels (app-binder-wiring.js _bwSeamExit).
 
-MID_SEED_JS = """async () => {
+MID_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -2019,7 +2018,7 @@ MID_SEED_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return true;
-}"""
+}""")
 
 
 def _along_a_chain(half):

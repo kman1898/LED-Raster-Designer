@@ -30,7 +30,7 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_idm_field_highlight import (  # noqa: E402
     _new_page, reset_project, set_layout, served_idm, marks_of, hl, point,
     open_output, pixel, wait_pixel,
@@ -613,8 +613,7 @@ def test_a_browser_that_cannot_place_windows_says_to_drag_them(e2e_server, pw_br
     try:
         # no Window Management API, as in Firefox and Safari
         pg.add_init_script("delete window.getScreenDetails;")
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => window.app && window.app.project", timeout=15000)
+        open_app(pg)
         pg.evaluate("window.app.handleMenuAction('output-to-display')")
         pg.wait_for_selector('#output-display-modal', state='visible')
         assert not pg.is_visible('#output-display-screen-row')

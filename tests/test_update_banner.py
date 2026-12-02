@@ -15,6 +15,7 @@ Run locally (each session takes its own free port):
 import json
 
 import pytest
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -68,9 +69,7 @@ def _open(pw_browser, url, check, statuses):
     pg.route('**/api/update/download', on_download)
     pg.route('**/api/update/status', on_status)
     pg.route('**/api/update/install', on_install)
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(300)
+    open_app(pg, url)
     return context, pg, seen, problems
 
 

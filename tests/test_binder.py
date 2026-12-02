@@ -83,7 +83,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-from conftest import open_app, private_fixture, private_fixture_missing  # noqa: E402
+from conftest import open_app, private_fixture, private_fixture_missing, replaces_show  # noqa: E402
 SCRATCH_FIXTURE = private_fixture('live-show-b.json', 'LRD_PULL_SMOKE_JSON')
 
 BOX_WORD = re.compile(r'\b(box|boxes)\b', re.I)
@@ -357,7 +357,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # on 2 at 100'. WALL-A's circuits 1 and 2 carry 10' cables and its cable
 # tags are ON; WALL-B's circuit 1 carries 6' with the tags off. One H9 with
 # a 16 x RJ45 card named SR holding every screen's port.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -426,7 +426,7 @@ SEED_JS = """async () => {
     return { a: a.id, b: b.id, c: c.id, distroId: d.id, procId: pid, cardId,
              centerRunIds: app.screenCircuits(c).map(x => x.runIds || [x.num]),
              aCircuits: app.screenCircuits(a).length };
-}"""
+}""")
 
 _TB_JS = 'true' if TITLE_BLOCK else 'false'
 SHOW = """{ sheet: 'tabloid', palette: 'colour', sides: {power: true, data: true}, scope: {kind: 'show'},
@@ -874,7 +874,7 @@ def test_the_view_rides_the_project_and_reads_front_when_absent(page):
     does a stored value that is neither word. The radios follow the
     project when the dialog syncs."""
     pg, ids = page
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
             body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -912,7 +912,7 @@ def test_the_view_rides_the_project_and_reads_front_when_absent(page):
         await new Promise(r => setTimeout(r, 400));
         const undone = { info: app.getBinderInfo().view, index: app.historyIndex, stored: app.project.binder };
         return { absent, actions, stored, served, again, loaded, synced, odd, undone };
-    }""")
+    }"""))
     try:
         assert out['absent'] == {'info': 'front', 'radios': {'front': True, 'rear': False}, 'stored': None}, out['absent']
         assert out['actions'] == ['Set Binder View'], out['actions']
@@ -2179,12 +2179,12 @@ def test_the_title_block_prints_the_projects_fields_and_they_ride_the_project(pa
         assert pg.evaluate("() => window.app.getBinderInfo().drafter") == ''
         assert pg.evaluate("() => window.app.getBinderInfo().venue") == 'Harbor Field'
         # a file load (PUT) keeps the block, and carries no notes
-        loaded = pg.evaluate("""async () => {
+        loaded = pg.evaluate(replaces_show("""async () => {
             const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
                 body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
             const p = await j('GET', '/api/project');
             return (await j('PUT', '/api/project', p)).binder;
-        }""")
+        }"""))
         assert loaded['venue'] == 'Harbor Field' and 'notes' not in loaded
     finally:
         pg.evaluate("""async () => {
@@ -3113,7 +3113,7 @@ def test_smoke_live_show_b(page):
     pg, ids = page
     with open(SCRATCH_FIXTURE, encoding='utf-8') as fh:
         project = json.load(fh)
-    pages = pg.evaluate("""async (project) => {
+    pages = pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -3128,7 +3128,7 @@ def test_smoke_live_show_b(page):
         await app.refreshPortAssignment();
         app.renderLayers();
         return app.planBinder(%s).map(p => [p.number, p.title, p.layout, p.cols, p.view, p.scale, p.extent, p.names]);
-    }""" % SHOW, project)
+    }""" % SHOW), project)
     plan = [(n, t) for n, t, *_rest in pages]
     PULL4 = 'Pull - SR, SL'
     assert plan == [
@@ -3431,7 +3431,7 @@ def test_live_show_b_screens_carry_their_own_legs(page):
     pg, ids = page
     with open(LIVE_SHOW_B_JSON, encoding='utf-8') as fh:
         project = json.load(fh)
-    layer_ids = pg.evaluate("""async (project) => {
+    layer_ids = pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -3444,7 +3444,7 @@ def test_live_show_b_screens_carry_their_own_legs(page):
         await app.refreshPortAssignment();
         app.renderLayers();
         return Object.fromEntries(app.project.layers.filter(l => (l.type || 'screen') === 'screen').map(l => [l.name, l.id]));
-    }""", project)
+    }"""), project)
     main, ret = layer_ids['SR - MAIN'], layer_ids['SR - Return']
     legs = pg.evaluate(LEGS_JS, ['d1', [main, ret]])
     assert legs['phase'] == 3, legs
@@ -3466,7 +3466,7 @@ def test_live_show_b_screens_carry_their_own_legs(page):
 # at 208 V / 20 A / 800 W a panel - a column of five panels a circuit, nine
 # circuits on two multis of one distro - with its ports on one card. Built fresh on the
 # server; the module's guard puts the show back afterwards.
-NINE_BY_FIVE_JS = """async () => {
+NINE_BY_FIVE_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -3503,7 +3503,7 @@ NINE_BY_FIVE_JS = """async () => {
     app.resetHistory('Nine by Five');
     const plan = app.getSocaPlan(l);
     return { id: l.id, circuits: app.screenCircuits(l).length, multis: plan.map(s => [s.name, s.legs.length]) };
-}"""
+}""")
 
 # ARCH C: 24 x 18 in at 200 px/in, its drawing area by the same frame.
 ARCHC_W, ARCHC_H = 4800, 3600
@@ -3631,7 +3631,7 @@ def test_the_fill_picks_the_layout_that_covers_most(page):
 # Three screens, "B - X", "A - Y", "C - Z", added in that order (so the
 # layer list runs B, A, C and the Screens panel, newest on top, shows C, A,
 # B), one distro and one H9 card. Built fresh; the guard restores.
-ORDER_SEED_JS = """async () => {
+ORDER_SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -3680,7 +3680,7 @@ ORDER_SEED_JS = """async () => {
                  const asg = (app._assignment.screens || []).find(s => String(s.layerId) === String(l.id));
                  return [l.name, Math.min(...((asg && asg.ports) || []).map(p => parseInt(p.port, 10)))];
              })) };
-}"""
+}""")
 
 SCREENS_JS = """(o) => window.app.planBinder(o).filter(p => p.kind === 'power').map(p => p.subject)"""
 
@@ -3732,7 +3732,7 @@ def test_the_screens_run_in_the_order_the_project_keeps(page):
     assert natural == ['wall 1', 'Wall 2', 'Wall 10'], natural
     # beaches first: C on SR, A and B on SL, SR before SL - then alphabetical
     # within each
-    beached = pg.evaluate("""async (ids) => {
+    beached = pg.evaluate(replaces_show("""async (ids) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
             body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -3748,7 +3748,7 @@ def test_the_screens_run_in_the_order_the_project_keeps(page):
         const overview = app.renderBinderPage(%s, 0).texts;
         return { screens: plan.filter(x => x.kind === 'power').map(x => [x.subject, x.number, x.view]),
                  titles: plan.map(x => [x.number, x.sheetTitle]), overview, beaches: app.project.beaches.map(b => b.name) };
-    }""" % (_SHOW_JSON, _SHOW_JSON), seed['ids'])
+    }""" % (_SHOW_JSON, _SHOW_JSON)), seed['ids'])
     assert beached['beaches'] == ['SR', 'SL'], beached['beaches']
     assert beached['screens'] == [['C - Z', '2.1', 2], ['A - Y', '2.5', 6], ['B - X', '2.9', 10]], beached['screens']
     # the CONTENTS on 1.1 lists them so
@@ -3760,7 +3760,7 @@ def test_the_screens_run_in_the_order_the_project_keeps(page):
                            ('2.3', 'C - Z · DATA · FRONT VIEW'), ('2.4', 'C - Z · DATA WIRING · FRONT VIEW')], listed
     # the dialog's select: one undo entry, the same POST as the other
     # fields, read back from a loaded file; a stray value reads as alpha
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
             body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -3785,7 +3785,7 @@ def test_the_screens_run_in_the_order_the_project_keeps(page):
         app.project.binder.screenOrder = 'sideways';
         const stray = app.getBinderInfo().screenOrder;
         return { shown, options, actions, served, loaded, stray, tail: options.some(([_v, t]) => /\\btails?\\b/i.test(t)) };
-    }""" % _SHOW_JSON)
+    }""" % _SHOW_JSON))
     assert out['shown'] == 'alpha', out['shown']
     assert [v for v, _t in out['options']] == ['alpha', 'layers', 'layers-up', 'data', 'power'], out['options']
     assert out['actions'] == ['Set Screen Order'], out['actions']
@@ -3809,7 +3809,7 @@ PANEL_ORDER_JS = """() => {
         .filter(Boolean);
 }"""
 
-SECOND_CANVAS_JS = """async (name) => {
+SECOND_CANVAS_JS = replaces_show("""async (name) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -3824,9 +3824,9 @@ SECOND_CANVAS_JS = """async (name) => {
     app.dedupeProjectLayers('binder_order_canvas');
     app.renderLayers();
     return cid;
-}"""
+}""")
 
-RESTORE_CANVAS_JS = """async (o) => {
+RESTORE_CANVAS_JS = replaces_show("""async (o) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -3842,7 +3842,7 @@ RESTORE_CANVAS_JS = """async (o) => {
     app.dedupeProjectLayers('binder_order_canvas_restore');
     app.renderLayers();
     return app.project.canvases.length;
-}"""
+}""")
 
 
 def test_the_layers_order_is_the_screens_panel_read_top_down(page):

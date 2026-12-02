@@ -39,6 +39,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -58,8 +59,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -68,7 +68,7 @@ def page(e2e_server, pw_browser):
 # apart that a point between them is unambiguously empty canvas.
 LAYER_OFFSETS = [(0, 0), (600, 0)]
 
-RESET_JS = """async ([offsets, view]) => {
+RESET_JS = replaces_show("""async ([offsets, view]) => {
     const app = window.app, r = window.canvasRenderer;
     // The live server is shared with the other browser test files; build our
     // screens from scratch through the real add endpoint.
@@ -126,7 +126,7 @@ RESET_JS = """async ([offsets, view]) => {
         isCustomPower: app.isCustomPower(screens[0]),
         view: r.viewMode,
     };
-}"""
+}""")
 
 
 def reset_project(page, view):
@@ -219,7 +219,7 @@ def test_a_drag_inside_a_group_peer_still_draws(page, view):
     """A wall is drawn across its members, so "not the current layer" is not
     the test - a peer the path can reach is in scope too."""
     state = reset_project(page, view)
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const app = window.app;
         app.project.groups = [{ id: 'g_marq', name: 'Marquee Wall', layer_ids: ids }];
         app.project.layers.forEach(l => { if (ids.includes(l.id)) l.group_id = 'g_marq'; });
@@ -229,7 +229,7 @@ def test_a_drag_inside_a_group_peer_still_draws(page, view):
         });
         app.renderLayers();
         window.canvasRenderer.render();
-    }""", state['ids'])
+    }"""), state['ids'])
     page.wait_for_timeout(250)
 
     cx, cy = screen_center(1)                      # the PEER, not the owner

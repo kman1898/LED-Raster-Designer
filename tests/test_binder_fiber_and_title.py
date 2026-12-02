@@ -33,6 +33,7 @@ Run locally (each session takes its own free port):
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -44,7 +45,7 @@ def _guard(server_project_guard):
 # processor (WALL BU). TAC A, 24 strands, feeds XD A's X1 (1-2) and X2
 # (3-4); the loop's far box XD B takes 13-14 on its X1, past 12 - each with
 # its black tracer.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -77,7 +78,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     app.resetHistory('Fiber Title Seed');
     return {sx: sx.id, xds, cable, wall: wall.id};
-}"""
+}""")
 
 # One sheet of the set, as the recorder wrote it: its text and rect ops (in
 # page units, the fill scale already through them), its fill scale and the
@@ -116,8 +117,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

@@ -41,7 +41,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 from app import app as flask_app, socketio  # noqa: E402
@@ -442,19 +442,17 @@ def test_the_colours_reach_a_second_client_survive_save_and_load_and_are_never_u
     finally:
         context.close()
     # the show as a file: saved, then loaded back through the load funnel
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         await fetch('/api/project', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(p)});
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(p)});
         window.app.loadProject();
-    }""")
+    }"""))
     page.wait_for_timeout(800)
     assert page.evaluate("() => window.app.project.idmField") == want
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     assert page.evaluate("() => window.app.project.idmField") == want
     open_tab(page)
     assert auto_pressed(page) == {k: False for k in ROWS}
@@ -522,9 +520,7 @@ def test_the_mark_presets_pick_add_remove_and_persist(page, e2e_server, pw_brows
     # the field's other settings are untouched by the presets
     assert served_field(page)['color'] == '#ffffff' and 'shade' not in served_field(page)
     # the presets persist through a reload
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     open_tab(page)
     assert presets(page) == want
     # removing every one leaves none - not the defaults back

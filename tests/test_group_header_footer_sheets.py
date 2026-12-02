@@ -24,6 +24,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -39,7 +40,7 @@ def _guard(server_project_guard):
 # bars and WALL-L with footer bars too; LONE, ungrouped, has header bars of
 # its own. Every screen routes on its own (no crossing), so the group is
 # routed as one on neither side.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -82,7 +83,7 @@ SEED_JS = """async () => {
     return { l: l.id, r: r.id, lone: app.project.layers.find(x => x.name === 'LONE').id,
              bars: [l.riggingBars, r.riggingBars, l.riggingFooterBars],
              peer: app.isServedByPeerRouting(r, 'power') || app.isServedByPeerRouting(r, 'data') };
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': True},
         'scope': {'kind': 'show'}, 'cover': False, 'pull': False, 'hardware': False,
@@ -97,8 +98,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(600)
     assert ids['bars'] == [[2, 2], [2, 1, 1], [4]], ids
@@ -313,7 +313,7 @@ def test_a_saved_answer_survives_the_reader(page):
 # show-wide value, which is how #121 passed while reading one value for
 # every group.
 
-SECOND_GROUP_JS = """async () => {
+SECOND_GROUP_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -333,9 +333,9 @@ SECOND_GROUP_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     app.resetHistory('Second Group');
-}"""
+}""")
 
-DROP_SECOND_GROUP_JS = """async () => {
+DROP_SECOND_GROUP_JS = replaces_show("""async () => {
     const app = window.app;
     const p = await fetch('/api/project').then(r => r.json());
     p.layers = p.layers.filter(l => !/^SIDE-/.test(l.name));
@@ -348,7 +348,7 @@ DROP_SECOND_GROUP_JS = """async () => {
     app.dedupeProjectLayers('group_rig_second_gone');
     app.renderLayers();
     window.canvasRenderer.render();
-}"""
+}""")
 
 OWN_JS = """([own, showWide, opts]) => {
     const app = window.app;

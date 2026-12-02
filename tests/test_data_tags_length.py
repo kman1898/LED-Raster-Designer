@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_binder import _SHOW_JSON  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 HAIR = 1.0
 ZOOM = 0.75
@@ -46,7 +47,7 @@ PAN = 40
 # wide one. `cfg.mixed` puts UL's last port on a Cat6 instead. UL also
 # carries two power circuits on a fed multi with 25' cables, for the power
 # map's tags.
-SEED_JS = r"""async (cfg) => {
+SEED_JS = replaces_show(r"""async (cfg) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -132,7 +133,7 @@ SEED_JS = r"""async (cfg) => {
     app.renderLayers();
     app.updateUI();
     return out;
-}"""
+}""")
 
 # One frame at ZOOM under the label probe, in `mode`, with every layer but
 # `name` hidden for the frame; also the wall's rect and cabinet size in the
@@ -197,8 +198,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(400)
     seeded = pg.evaluate(SEED_JS, {'mixed': False, 'labelSize': 40})

@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_stage3d import TWO, _context, dbg, open_3d, open_tab, reset, view_from  # noqa: E402
 
 # The client log, read off the page (test_render_log.py's capture).
@@ -62,8 +62,7 @@ def _new_page(e2e_server, pw_browser):
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     # A real save dialog must never open on the test machine.
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     return context, pg
 
 

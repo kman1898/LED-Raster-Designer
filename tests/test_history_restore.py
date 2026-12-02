@@ -25,6 +25,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -46,14 +47,13 @@ def page(e2e_server, pw_browser):
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     pg.page_errors = errors
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
 
 # Three 2x2 screens of 128px cabinets, then a fresh history rooted on them.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -88,7 +88,7 @@ RESET_JS = """async () => {
     app.renderLayers();
     r.render();
     return { ids: live.map(l => l.id) };
-}"""
+}""")
 
 
 def reset_project(page):

@@ -37,6 +37,7 @@ import scr_project  # noqa: E402
 from scr_project import (  # noqa: E402
     PORT_CAPACITY_TABLES, Warnings, assignments_for_layer,
     calculate_port_assignments, low_latency_port_capacity, lookup_port_capacity)
+from conftest import open_app  # noqa: E402
 
 APP_CORE = os.path.join(
     os.path.dirname(__file__), '..', 'src', 'static', 'js', 'app-core.js')
@@ -306,7 +307,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
+    open_app(pg, e2e_server)
     pg.wait_for_function('() => window.app && window.app.portCapacityTables')
     pg.evaluate(HELPERS_JS)
     yield pg

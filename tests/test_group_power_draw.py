@@ -154,6 +154,7 @@ window.__gw = {
     async open(which) {
         const app = window.app;
         await app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         const project = Object.assign({ name: 'Group draw', cableUnit: 'ft' }, this[which]());
         await this.j('PUT', '/api/project', project);
         app.project = await this.j('GET', '/api/project');

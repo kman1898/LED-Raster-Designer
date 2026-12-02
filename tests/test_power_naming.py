@@ -35,6 +35,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import pull_sheet  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
@@ -82,7 +83,7 @@ def page(e2e_server, pw_browser):
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(300)
     # WALL A 10 x 6 and WALL B 6 x 3 beside it, 200 px cabinets
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         await app._layerSavesSettled();
         const j = async (method, url, body) => (await fetch(url, {
@@ -100,7 +101,7 @@ def page(e2e_server, pw_browser):
         app.project = p;
         app.selectLayer(p.layers[0]);
         app.renderLayers();
-    }""")
+    }"""))
     pg.wait_for_function("() => window.app.project.layers.length === 2")
     yield pg, errors
     context.close()

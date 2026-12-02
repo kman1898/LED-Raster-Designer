@@ -12,6 +12,7 @@ Run locally:
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -21,7 +22,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -39,7 +40,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Delete Tabs Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 QUIET_TABS = ['cabinet-id', 'show-look', 'data-flow', 'power', 'rigging', '3d', 'idm']
 
@@ -51,9 +52,7 @@ def pg(e2e_server, pw_browser):
     page = ctx.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page, e2e_server)
     page.ids = page.evaluate(SEED_JS)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
     page.wait_for_timeout(300)

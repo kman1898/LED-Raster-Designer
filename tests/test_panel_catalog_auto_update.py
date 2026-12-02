@@ -20,7 +20,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 CATALOG = os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'data', 'panel_catalog.json')
 
@@ -90,8 +90,7 @@ def test_a_newer_catalog_on_main_is_applied_on_launch_with_a_toast(e2e_server, p
         count = f"{upstream['panelCount']:,}"
         assert f'Panel catalog updated, {count} panels' in state['toasts'], state
         # It sticks: the next launch starts from the applied copy.
-        page.reload(wait_until='domcontentloaded')
-        page.wait_for_timeout(500)
+        open_app(page)
         assert page.evaluate("() => localStorage.getItem('panelCatalog.cachedSha')") == 'f' * 64
         assert errors == [], errors
     finally:

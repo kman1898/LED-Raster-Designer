@@ -45,6 +45,7 @@ sys.path.insert(0, HERE)
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_binder_sheet_bounds import WALLS_JS, _opts, page  # noqa: E402,F401
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -61,7 +62,7 @@ MAP_KINDS = ('overview', 'power', 'data', 'wiring', 'rigging')
 # The tall tower turned 90 on Pixel Map with header bars: on its
 # Header/Footer sheet the bars stand BESIDE the wall, in the gutter the
 # stage words must stay out of.
-ROTATE_JS = """async () => {
+ROTATE_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -79,7 +80,7 @@ ROTATE_JS = """async () => {
     window.canvasRenderer.render();
     const t = app.project.layers.find(l => l.id === tower.id);
     return {rotation: t.rotation, bars: t.riggingBars};
-}"""
+}""")
 
 # Every sheet of the set painted one at a time: its band and stage words
 # as the log has them, the band's own marks found on the display list,

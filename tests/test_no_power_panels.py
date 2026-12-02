@@ -30,6 +30,7 @@ import os
 import urllib.request
 
 import pytest
+from conftest import replaces_show
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -47,7 +48,7 @@ POWER_TILE_WATTS = 250
 
 
 # One screen, WALL, 250 W a panel, 208 V / 20 A.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -71,7 +72,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('No Power Seed');
     return wall.id;
-}"""
+}""")
 
 # A library tile by manufacturer and name, typed into the search box and
 # clicked in the list, the user's way.

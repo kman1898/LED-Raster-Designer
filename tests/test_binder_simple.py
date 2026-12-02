@@ -38,6 +38,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 from test_binder_sheet_bounds import (BOUNDS_JS, NINE_JS, TOL, WALLS_JS,  # noqa: E402
                                       _fiber, _offenders, _opts, page)  # noqa: F401
 from test_wiring_stacked_boxes import SEED_JS as EIGHT_BOXES_JS  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -353,7 +354,7 @@ def test_a_wide_table_and_a_narrow_one_stand_side_by_side(page):
 # Two walls grouped, side by side on stage (their Show Look places) but one
 # over the other on the Pixel Map: each circuit's ROWS as the group sheet
 # prints them, and the rows its rulers number.
-GROUP_ROWS_JS = r"""async () => {
+GROUP_ROWS_JS = replaces_show(r"""async () => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
@@ -383,7 +384,7 @@ GROUP_ROWS_JS = r"""async () => {
     }
     const bands = app._bWallBands([l, r], 'power', 'y').bands.length;
     return { rows, bands };
-}"""
+}""")
 
 
 def test_a_group_sheets_rows_are_its_rulers_rows(page):

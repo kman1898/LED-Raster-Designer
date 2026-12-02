@@ -36,6 +36,7 @@ import pytest
 
 import app as app_module
 import port_assignment
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -303,9 +304,7 @@ def _record_writes(target):
 def _open(context, url, tab='data-flow'):
     pg = context.new_page()
     problems = _watch(pg)
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     _tab(pg, tab)
     return pg, problems
 

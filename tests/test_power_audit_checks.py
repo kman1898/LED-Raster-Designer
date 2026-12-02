@@ -28,6 +28,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -49,9 +50,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors
@@ -59,7 +58,7 @@ def page(e2e_server, pw_browser):
 
 
 # Walls by [name, columns, rows] - 200 px cabinets, every one a panel.
-SEED_JS = """async (walls) => {
+SEED_JS = replaces_show("""async (walls) => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.services;
@@ -77,7 +76,7 @@ SEED_JS = """async (walls) => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.map(l => l.id);
-}"""
+}""")
 
 # The power fields of each wall (o.walls[i]), the distros and services,
 # and the stores each wall's multis are on: o.assign[i] = { distro, pins }

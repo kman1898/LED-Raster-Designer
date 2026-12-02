@@ -55,7 +55,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 from app import app as flask_app, socketio  # noqa: E402
@@ -185,10 +185,7 @@ def _new_page(pw_browser, url, viewport=(1500, 950), **context_args):
     pg = context.new_page()
     pg._errors = []
     pg.on('pageerror', lambda err: pg._errors.append(str(err)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.history"
-                         " && window.app.socket && window.app.socket.connected", timeout=15000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     return context, pg
 
 
@@ -202,7 +199,7 @@ def page(e2e_server, pw_browser):
 # One canvas 1920x1080 and two screens:
 #   IdmA 3 x 2 cabinets of 128 at (0, 0)       -> 384 x 256
 #   IdmB 2 x 2 cabinets of 160 at (600, 0)     -> 320 x 320
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const put = (url, body) => fetch(url, {method: 'PUT',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const post = (url, body) => fetch(url, {method: 'POST',
@@ -226,7 +223,7 @@ RESET_JS = """async () => {
     window.app._idmClearHighlight();
     window.app.loadProject();
     return first.id;
-}"""
+}""")
 
 
 def open_tab(pg):
@@ -545,20 +542,18 @@ def test_the_field_survives_save_and_load_and_an_older_project_is_white_shade(pa
     assert got == want, got
     assert page.evaluate("() => document.querySelector('.idm-swatch-custom').classList.contains('active')")
     # the show as a file: saved, then loaded back through the load funnel
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         await fetch('/api/project', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(p)});
         const text = JSON.stringify(p);
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: text});
         window.app.loadProject();
-    }""")
+    }"""))
     page.wait_for_timeout(800)
     assert page.evaluate("() => window.app.project.idmField") == want
     # a reload
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    page.wait_for_timeout(800)
+    open_app(page)
     assert page.evaluate("() => window.app.project.idmField") == want
     open_tab(page)
     assert page.input_value('#idm-field-custom') == '#336699'

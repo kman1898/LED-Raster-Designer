@@ -33,6 +33,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -48,7 +49,7 @@ def _guard(server_project_guard):
 # and grouped - the same panel and the same wattage, so the group routes
 # as ONE wall and WALL-L (the first member) carries every circuit - and an
 # ungrouped 3 x 2 LONE at 150 W. Power sheets and the overview only.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -87,7 +88,7 @@ SEED_JS = """async () => {
     return { l: l.id, r: r.id, lone: lone.id,
              owner: plan && plan.isOwner, peer: app.isServedByPeerRouting(r, 'power'),
              lCircuits: app.screenCircuits(l).length, rCircuits: app.screenCircuits(r).length };
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': False},
         'scope': {'kind': 'show'}, 'cover': True, 'pull': False, 'hardware': False, 'titleBlock': True}
@@ -101,8 +102,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

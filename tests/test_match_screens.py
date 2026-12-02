@@ -40,7 +40,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show, open_app  # noqa: E402
 
 TOAST_RED = 'rgb(168, 50, 75)'   # _toast's error colour, #a8324b
 
@@ -66,12 +66,8 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project"
-                         " && window.app._initialLoadComplete === true"
-                         " && window.canvasRenderer"
-                         " && window.canvasRenderer.zoom > 0", timeout=20000)
-    pg.wait_for_timeout(500)
+    open_app(pg, e2e_server)
+    pg.wait_for_function("() => window.canvasRenderer.zoom > 0", timeout=20000)
     yield pg, errors
     context.close()
 
@@ -84,7 +80,7 @@ def page(e2e_server, pw_browser):
 # group (a group name; members of one name are grouped), kind ('text' or
 # 'image', placed at x, y and cols x cw by rows x ch). `opts.show` gives
 # both canvases a Show Look size of their own ([w, h]), unlinked.
-SEED_JS = """async ({specs, opts}) => {
+SEED_JS = replaces_show("""async ({specs, opts}) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -158,7 +154,7 @@ SEED_JS = """async ({specs, opts}) => {
     if (host) host.innerHTML = '';
     r.render();
     return ids;
-}"""
+}""")
 
 STATE_JS = """async () => {
     const app = window.app, r = window.canvasRenderer;
@@ -384,7 +380,11 @@ def test_it_is_one_undo_step(page):
     _seed(pg, [_screen('MID', 960, 540, 2, 1, 480, 540)])
     before = _state(pg)
     _match(pg)
-    after = _expect_size(pg, 1920, 1080)
+    _expect_size(pg, 1920, 1080)
+    # The app records the step once it has handled the server's answer,
+    # which can come after the fields and the server show the new size
+    # (CI: the history was read at the index before the match).
+    after = settled(pg, lambda: _state(pg), lambda v: v['index'] == before['index'] + 1)
     assert after['index'] == before['index'] + 1, (before['index'], after['index'])
     pg.evaluate("() => window.app.undo()")
     back = settled(pg, lambda: _state(pg),

@@ -28,6 +28,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -42,7 +43,7 @@ def _guard(server_project_guard):
 # A (2400 x 1200) hangs past the 1920 x 1080 canvas, so its info bar is
 # drawn slid up onto the canvas: a drag starts from where it is drawn and
 # moves it by exactly the mouse's travel, never jumping by the slide.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -74,7 +75,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Label Blocks Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 FIELDS = ['labelLinesOffsetXPixelMap', 'labelLinesOffsetYPixelMap',
           'labelLinesOffsetXShowLook', 'labelLinesOffsetYShowLook',
@@ -95,9 +96,7 @@ def _open(e2e_server, pw_browser):
     page.on('pageerror', lambda e: errors.append(str(e)))
     for kind in ('save-file', 'open-file', 'select-directory'):
         page.route('**/api/native-dialog/' + kind, lambda r: r.fulfill(json={'path': None}))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1000)
+    open_app(page, e2e_server)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
     page.errors = errors
     return ctx, page

@@ -31,6 +31,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -162,7 +163,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # box delivers 1-8 again). WALL 8 × 12 of 200 px cabinets on the Legacy
 # platform needs six ports, placed onto the card in order: 1-6, the box's
 # sockets.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -196,7 +197,7 @@ SEED_JS = """async () => {
     const scr = app._assignment.screens.find(s => s.layerId === String(wall.id));
     return { id: wall.id, procId: pid, cardId, boxId,
              ports: scr.ports.map(pt => [pt.number, pt.cardId, pt.port]) };
-}"""
+}""")
 
 STATE_JS = """(ids) => {
     const app = window.app;
@@ -252,8 +253,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     # the tray draws processors on the data side
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)

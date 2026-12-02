@@ -35,6 +35,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -56,8 +57,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -69,7 +69,7 @@ def page(e2e_server, pw_browser):
 # every edge distance is trivially checkable.
 IMG_X, IMG_Y, IMG_W, IMG_H = 200, 200, 100, 100
 
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     const r = window.canvasRenderer;
     // The live server is shared with every other browser test file; clear
@@ -115,7 +115,7 @@ RESET_JS = """async () => {
     app.renderLayers();
     r.render();
     return img.id;
-}"""
+}""")
 
 # renderImageLayer bails out until the Image object has decoded, so every
 # draw has to wait for it before pixels mean anything.
@@ -383,8 +383,7 @@ def test_shadow_survives_a_reload(page):
         await app.updateLayers([l]);
     }""")
     page.wait_for_timeout(600)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     stored = page.evaluate("""() => {
         const l = window.app.project.layers.find(x => (x.type || 'screen') === 'image');
         return l ? {
@@ -648,8 +647,7 @@ def test_opacity_survives_a_reload(page):
         await app.updateLayers([l]);
     }""")
     page.wait_for_timeout(600)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     stored = page.evaluate("""() => {
         const l = window.app.project.layers.find(x => (x.type || 'screen') === 'image');
         return l ? l.imageOpacity : null;

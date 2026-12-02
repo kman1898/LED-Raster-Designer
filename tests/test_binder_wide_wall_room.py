@@ -38,7 +38,7 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -54,7 +54,7 @@ VIEW_BAND_CUT = 84 + 36
 # circuits ganged through 3fers on one Socapex multi at 100', its ports on
 # one H9 card - a wall 1.6 times as wide as it is tall, with four power
 # tables (Circuits, Cables, Facts, Shared circuits) and three data tables.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -94,7 +94,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Binder Wide Wall Seed');
     return { circuits: app.screenCircuits(a).length };
-}"""
+}""")
 
 LETTER_PLAIN = {'sheet': 'letter', 'palette': 'printer', 'sides': {'power': True, 'data': True},
                 'scope': {'kind': 'show'}, 'cover': False, 'pull': False, 'hardware': False,

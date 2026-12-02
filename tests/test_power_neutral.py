@@ -41,6 +41,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -63,9 +64,7 @@ def _open(pw_browser, url):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, url)
     return context, pg, errors
 
 
@@ -80,7 +79,7 @@ def page(e2e_server, pw_browser):
 
 # Four walls, 10 cabinets a row: W6 (6 rows, one full multi), W4 (4 rows),
 # W3 (3 rows) and WLL (6 rows, the 208 V wall).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -100,7 +99,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.map(l => l.name);
-}"""
+}""")
 
 # Reshape in the page. `walls` names the walls in use, each with its power
 # fields; every other wall is hidden and on no distro. All multis of a wall
@@ -564,7 +563,7 @@ def test_an_old_show_opens_with_no_setting_and_nothing_moved(seeded):
     and the legs read what they always read."""
     pg, errors = seeded
     setup(pg, distros=[us(400)], walls={'W4': {}})
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         // the legs the way the roll-up has always computed them, store and all
         app._circuitTailCache = null;
@@ -589,7 +588,7 @@ def test_an_old_show_opens_with_no_setting_and_nothing_moved(seeded):
             size: b2.neutral.size,
             served: await (await fetch('/api/project')).json(),
         };
-    }""")
+    }"""))
     assert out['legs2'] == out['legs'] == pytest.approx([24, 12, 12], abs=1e-9)
     assert not out['showKey'] and not out['distroKey'] and out['layerKeys'] == 0
     assert out['show'] == {'id': 'pfc', 'name': 'Active PFC (low)', 'pct': 33}

@@ -98,6 +98,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_paper_r4 import BINDER_JS, SHEETS  # noqa: E402
 from test_power_naming import DIST, ev, setup  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -105,7 +106,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = async (method, url, body) => (await fetch(url, {
@@ -129,7 +130,7 @@ SEED_JS = """async () => {
     app.project = p;
     app.selectLayer(p.layers[0]);
     app.renderLayers();
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")

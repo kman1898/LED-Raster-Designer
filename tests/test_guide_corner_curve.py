@@ -34,6 +34,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_tour_anchors import _wait_step  # noqa: E402
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -57,10 +58,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     for path in ('save-file', 'open-file', 'select-directory'):
         pg.route(f'**/api/native-dialog/{path}', _no_dialogs)
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

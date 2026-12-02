@@ -33,6 +33,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -53,8 +54,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -75,7 +75,7 @@ LAYOUT = [
     {'name': 'PathB', 'columns': 3, 'rows': 3, 'cw': 96, 'ch': 96, 'x': 256, 'y': 0},
 ]
 
-RESET_JS = """async (specs) => {
+RESET_JS = replaces_show("""async (specs) => {
     const app = window.app;
     // The live server is shared with every other browser test file, so the
     // project holds whatever they left behind. Clear it outright and build
@@ -126,7 +126,7 @@ RESET_JS = """async (specs) => {
     app.resetHistory('Test Reset');
     window.canvasRenderer.viewMode = 'data-flow';
     return screens.map(l => l.id);
-}"""
+}""")
 
 
 def reset_project(page, layout=None):
@@ -139,7 +139,7 @@ def reset_project(page, layout=None):
     return ids
 
 
-GROUP_JS = """async (ids) => {
+GROUP_JS = replaces_show("""async (ids) => {
     // Built directly rather than through groupSelectedLayers() so no mismatch
     // dialog and no extra history entry can affect what is being asserted.
     const app = window.app;
@@ -157,7 +157,7 @@ GROUP_JS = """async (ids) => {
     // group-less snapshot it was carrying.
     app.project = await (await fetch('/api/project')).json();
     return (app.project.groups || []).map(g => (g.layer_ids || []).length);
-}"""
+}""")
 
 
 def make_group(page, ids):

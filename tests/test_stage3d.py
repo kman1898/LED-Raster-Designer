@@ -36,7 +36,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 import app as app_module  # noqa: E402
 
@@ -176,8 +176,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -185,7 +184,7 @@ def page(e2e_server, pw_browser):
 # Exactly the screens asked for, through the real add route, every one with
 # 128 px / 500 mm cabinets; history rebased so each test's edits are the
 # only steps in it.
-RESET_JS = """async (specs) => {
+RESET_JS = replaces_show("""async (specs) => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -220,7 +219,7 @@ RESET_JS = """async (specs) => {
     app.selectLayer(app.project.layers.find(l => l.id === ids[0]));
     app.updateUI();
     return ids;
-}"""
+}""")
 
 TWO = [
     {'name': 'Upper', 'columns': 4, 'rows': 2, 'offset_x': 0, 'offset_y': 0},
@@ -424,8 +423,7 @@ def test_typed_position_and_rotation_persist_and_undo(page):
     assert settled(page, lambda: served(page, upper), lambda v: v == want) == want
 
     # a reload reads it back from the server
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     assert stored(page, upper) == want
     open_3d(page, 2)
     assert screen(page, upper)['placement'] == want
@@ -734,7 +732,7 @@ def test_an_old_project_without_3d_data_loads(page):
     screen free joint angles (no Curve on it): it opens without an error,
     the free figures are gone and the screen stands flat."""
     ids = reset(page)
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const app = window.app;
         const p = await (await fetch('/api/project')).json();
         p.layers.forEach(l => { delete l.stage3d; });
@@ -747,7 +745,7 @@ def test_an_old_project_without_3d_data_loads(page):
         app.resetHistory('Old file');
         app.selectLayer(app.project.layers[1]);
         app.updateUI();
-    }""")
+    }"""))
     d = open_3d(page, 2)
     assert d['failed'] == '' and page.errors == []
     assert not screen(page, ids[0])['stored']
@@ -777,8 +775,7 @@ def test_the_camera_is_saved_with_the_project(page):
     assert saved['position'] == cam['position'] and saved['target'] == cam['target']
     # the camera is view state: no undo step for it
     assert history_len(page) == steps
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     open_3d(page, 2)
     back = settled(page, lambda: dbg(page)['camera'], lambda v: v and v['mode'] == 'ortho')
     assert back['mode'] == 'ortho'
@@ -937,8 +934,7 @@ def test_no_webgl_says_so_and_the_panel_still_places(e2e_server, pw_browser):
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         ids = pg.evaluate(RESET_JS, TWO)
         pg.click('#view-tabs .view-tab[data-mode="3d"]')
         d = settled(pg, lambda: pg.evaluate('window.app._s3dDebug()'),

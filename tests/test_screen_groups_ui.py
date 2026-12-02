@@ -30,6 +30,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -50,15 +51,14 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
 
 # ── helpers ───────────────────────────────────────────────────────────────
 
-RESET_JS = """async (count) => {
+RESET_JS = replaces_show("""async (count) => {
     const app = window.app;
     // The live server is shared with every other browser test file, and by the
     // time this module runs the project holds whatever they left behind -
@@ -102,7 +102,7 @@ RESET_JS = """async (count) => {
     app.resetHistory('Test Reset');
     app.renderLayers();
     return screens.map(l => l.id);
-}"""
+}""")
 
 
 def reset_project(page, count=3):
@@ -361,7 +361,7 @@ def _make_mismatch(page):
     undo steps back ONTO is the mismatched state - which is what makes "undo
     restores the members' original settings" a real assertion."""
     ids = reset_project(page)[:2]
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const l = window.app.project.layers.find(x => x.id === ids[1]);
         l.processorType = 'novastar-5g';
         l.bitDepth = 12;
@@ -370,7 +370,7 @@ def _make_mismatch(page):
             body: JSON.stringify(window.app.project),
         });
         window.app.resetHistory('Test Mismatch');
-    }""", ids)
+    }"""), ids)
     select(page, ids)
     return ids
 
@@ -696,17 +696,16 @@ def test_group_survives_a_save_and_reload(page, e2e_server):
 
     # Save through the same endpoint the client saves through, then boot a
     # fresh page against the server so nothing in-memory can carry the group.
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         await fetch('/api/project', {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(window.app.project),
         });
-    }""")
+    }"""))
     page.wait_for_timeout(400)
 
     fresh = page.context.new_page()
-    fresh.goto(e2e_server, wait_until='domcontentloaded')
-    fresh.wait_for_timeout(2500)
+    open_app(fresh, e2e_server)
     reloaded = fresh.evaluate("""(ids) => ({
         groups: (window.app.project.groups || []).map(
             g => ({id: g.id, name: g.name, layer_ids: g.layer_ids})),
@@ -1244,7 +1243,7 @@ def test_the_mismatch_dialog_reads_every_member_not_just_the_first_two(page):
     """Three members, three different processors: the chooser has to offer all
     three values, and applying has to write the choice to all three."""
     ids = reset_project(page, 5)[:3]
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const byId = (id) => window.app.project.layers.find(l => l.id === id);
         byId(ids[0]).processorType = 'brompton';
         byId(ids[1]).processorType = 'novastar-5g';
@@ -1254,7 +1253,7 @@ def test_the_mismatch_dialog_reads_every_member_not_just_the_first_two(page):
             body: JSON.stringify(window.app.project),
         });
         window.app.resetHistory('Test Mismatch N');
-    }""", ids)
+    }"""), ids)
     select(page, ids)
     before = history_len(page)
     start_group(page)
@@ -1303,7 +1302,7 @@ def test_the_mismatch_dialog_reads_every_member_not_just_the_first_two(page):
 
 def test_two_voltages_in_one_group_are_a_conflict_the_dialog_resolves(page):
     ids = reset_project(page)[:2]
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const l = window.app.project.layers.find(x => x.id === ids[1]);
         l.powerVoltage = 208;
         await fetch('/api/project', {
@@ -1311,7 +1310,7 @@ def test_two_voltages_in_one_group_are_a_conflict_the_dialog_resolves(page):
             body: JSON.stringify(window.app.project),
         });
         window.app.resetHistory('Test Voltage Mismatch');
-    }""", ids)
+    }"""), ids)
     select(page, ids)
     start_group(page)
     page.wait_for_timeout(500)
@@ -1337,7 +1336,7 @@ def test_two_voltages_in_one_group_are_a_conflict_the_dialog_resolves(page):
 
 def test_applying_one_voltage_writes_it_to_every_member(page):
     ids = reset_project(page)[:2]
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const l = window.app.project.layers.find(x => x.id === ids[1]);
         l.powerVoltage = 208;
         await fetch('/api/project', {
@@ -1345,7 +1344,7 @@ def test_applying_one_voltage_writes_it_to_every_member(page):
             body: JSON.stringify(window.app.project),
         });
         window.app.resetHistory('Test Voltage Mismatch');
-    }""", ids)
+    }"""), ids)
     select(page, ids)
     start_group(page)
     page.wait_for_timeout(500)

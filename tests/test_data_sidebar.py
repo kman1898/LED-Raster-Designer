@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -72,7 +72,7 @@ RETIRED_SHELL_IDS = ['data-sidebar', 'data-sidebar-toggle',
 # 4x4 of 128px cabinets is deliberate: it builds at least two ports and, at
 # the power seed's 208V/20A/400W, more than one circuit - so the dock has
 # real chips and multi sections to test against.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -103,7 +103,7 @@ RESET_JS = """async () => {
     app.updatePortLabelEditor();
     if (window.canvasRenderer) window.canvasRenderer.render();
     return screen.id;
-}"""
+}""")
 
 
 # The dock's power side only has sections once the screen has circuits AND a

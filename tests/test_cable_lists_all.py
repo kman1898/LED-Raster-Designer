@@ -25,6 +25,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -70,7 +71,7 @@ CLEAR_KEYS_JS = """() => {
 }"""
 
 # Three processors, each with ports of its own and so a cable list.
-SEED_DATA_JS = """async () => {
+SEED_DATA_JS = replaces_show("""async () => {
     const app = window.app;
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -94,7 +95,7 @@ SEED_DATA_JS = """async () => {
     app.project = await send('/api/project', 'GET');
     app.renderHardwareDock();
     return app._processorsResolved.map(p => p.id);
-}"""
+}""")
 
 # The Data header's ≡ and every processor's: what a user can see.
 DATA_STATE_JS = """(ids) => {
@@ -121,7 +122,7 @@ DATA_STATE_JS = """(ids) => {
 # WALL: 8 x 12 of 200 W cabinets at 208 V, one row per circuit, so two
 # multis of six. Multi 1 on SR, multi 2 on SL, and a third distro US with
 # nothing on it (its list still has its power in).
-SEED_POWER_JS = """async () => {
+SEED_POWER_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -165,7 +166,7 @@ SEED_POWER_JS = """async () => {
         wall: wall.id, ids: [sr.id, sl.id, us.id],
         circuits: plan.find(s => s.soca === 1).legs.map(g => g.circuit),
     };
-}"""
+}""")
 
 POWER_STATE_JS = """(ids) => {
     const all = document.getElementById('hw-dock-distro-lists');
@@ -299,7 +300,7 @@ def test_the_data_header_opens_and_closes_every_processor_list(page):
 def test_the_data_header_is_off_with_no_processor(page):
     pg, errors = page
     view(pg, 'data-flow')
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const proj = await (await fetch('/api/project')).json();
         proj.processors = [];
         delete proj.port_assignments;
@@ -307,7 +308,7 @@ def test_the_data_header_is_off_with_no_processor(page):
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(proj)});
         await window.app.refreshProcessors();
         window.app.renderHardwareDock();
-    }""")
+    }"""))
     landed(pg)
     st = pg.evaluate(DATA_STATE_JS, [])
     assert st['all']['shown'] and st['all']['disabled'] and not st['all']['on']

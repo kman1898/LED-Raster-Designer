@@ -16,6 +16,7 @@ The --browser flag selects which engine to test.
 import sys
 import os
 import pytest
+from conftest import open_app
 
 # Add src/ to path
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
@@ -49,9 +50,7 @@ def page(server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(server, wait_until='domcontentloaded')
-    # Give SocketIO time to connect and initialize app
-    pg.wait_for_timeout(2000)
+    open_app(pg, server)
     yield pg
     context.close()
 

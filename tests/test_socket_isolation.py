@@ -17,6 +17,7 @@ from app import app, socketio  # noqa: E402
 from conftest import (  # noqa: E402
     _socket_server_state, restore_socket_server, socket_server_is_pristine,
 )
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -65,8 +66,7 @@ def test_a_page_still_hears_the_server_after_an_earlier_socket_test(e2e_server, 
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         connected = pg.evaluate("() => !!(window.app.socket && window.app.socket.connected)")
         assert connected, 'the page never got a socket connection'
         # a PUT from the page: the server answers on the wire AND emits

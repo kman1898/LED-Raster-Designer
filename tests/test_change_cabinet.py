@@ -43,6 +43,7 @@ sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402,F401
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -81,7 +82,7 @@ def test_the_pieces_are_wired():
 # Three screens: WALL-A and WALL-B grouped (a partner that must not move),
 # CENTER on its own. Distinct cabinets so a change is visible from every
 # field.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -114,7 +115,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Change Cabinet Seed');
     return {a: A.id, b: B.id, c: C.id};
-}"""
+}""")
 
 # The screen as the app holds it: the cabinet figures and the fields a
 # change must leave alone.
@@ -212,8 +213,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="pixel-map"]').click()
     pg.wait_for_timeout(400)
     ids = pg.evaluate(SEED_JS)

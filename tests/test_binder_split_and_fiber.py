@@ -37,6 +37,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -56,7 +57,7 @@ def _guard(server_project_guard):
 #   WIDE   two 45 x 4 members, so wide their Power sheets take the wrap layout.
 #   STACK  two 3 x 5 members one above the other, the seam across the wall.
 #   LONE   a screen of its own on a second TAC, of the other mode.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -152,7 +153,7 @@ SEED_JS = """async () => {
     return {two, walls: ['WALL-L', 'WALL-R', 'WIDE-L', 'WIDE-R', 'STACK-T', 'STACK-B'].map(across),
             shifted: [lay('WALL-L'), lay('WALL-R')].map(l => l.showOffsetX - l.offset_x),
             cables: app.project.fiberCables.map(c => c.name)};
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': True},
         'scope': {'kind': 'show'}, 'cover': False, 'pull': False, 'hardware': False,
@@ -269,8 +270,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     # the fixture's premise: every group crosses, every side of it, and the
     # members stand off their processor positions

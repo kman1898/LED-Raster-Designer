@@ -11,7 +11,7 @@ import re
 
 import pytest
 
-from conftest import settled
+from conftest import settled, open_app
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX_HTML = os.path.join(ROOT, 'src', 'templates', 'index.html')
@@ -97,9 +97,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.project.layers.length > 0")
-    pg.wait_for_timeout(800)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -697,9 +695,7 @@ def test_a_locked_drag_leaves_no_step_on_a_screen_as_it_was_loaded(page):
             headers: {'Content-Type': 'application/json'}, body: '{}'});
         return (await res.json()).id;
     }""")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.project.layers.length > 0")
-    pg.wait_for_timeout(800)
+    open_app(pg)
     try:
         _select(pg, fresh)
         pair = _pair_of(pg, fresh)

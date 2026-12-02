@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 sys.path.insert(0, HERE)
 
 import pull_sheet  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 SHEETS = ('letter', 'tabloid', 'a4', 'a3', 'archc', 'archd')
 
@@ -64,7 +65,7 @@ WALLS = [{'name': 'TALL', 'cols': 10, 'rows': 60, 'x': 0},
          {'name': 'COLS', 'cols': 6, 'rows': 5, 'x': 11000},
          {'name': 'MAIN', 'cols': 10, 'rows': 6, 'x': 13000}]
 
-SEED_JS = """async (walls) => {
+SEED_JS = replaces_show("""async (walls) => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = async (method, url, body) => (await fetch(url, {
@@ -83,7 +84,7 @@ SEED_JS = """async (walls) => {
     app.project = p;
     app.selectLayer(p.layers[0]);
     app.renderLayers();
-}"""
+}""")
 
 # one wall shown, set up as `o.wall` says, the rest hidden
 CONFIG_JS = """(o) => {

@@ -47,13 +47,14 @@ from test_nfer_custom_rulings import (  # noqa: E402,F401 - fixtures
     _guard, page, landed, make, pt, alt_click, alt_sweep, menu_at, take,
     fill, circuits, gangs, manual, history,
 )
+from conftest import replaces_show  # noqa: E402
 
 
 # Old-file shape: three members, A (6 columns) owns circuit 1, B holds
 # circuits 2-6 drawn across all three screens - each a single run of three
 # columns snaking top-down, except circuit 4, one column - and C holds
 # nothing. All custom. Top row half height when `half` is set.
-OLD_WALL_JS = """async ([a, b, c, half]) => {
+OLD_WALL_JS = replaces_show("""async ([a, b, c, half]) => {
     const app = window.app;
     if (half) {
         // Half-height cabinets are the server's geometry: set them there.
@@ -86,7 +87,7 @@ OLD_WALL_JS = """async ([a, b, c, half]) => {
     app.updateLayers([A, B, C]);
     app.renderLayers();
     app.resetHistory('Old file');
-}"""
+}""")
 
 SHARING_OFF = {'powerSplitters': {'enabled': False, 'maxWays': 3,
                                   'manual': {'merge': [], 'split': []}}}
@@ -633,7 +634,7 @@ def test_3fer_screen_splits_wide_circuits_and_joins_single_columns(page):
 # pull sheet - must count the shared circuit ONCE, exactly as auto prints
 # the same wall.
 
-HALF_JS = """async (ids) => {
+HALF_JS = replaces_show("""async (ids) => {
     const app = window.app;
     await app._layerSavesSettled();
     const p = await window.__nf.j('GET', '/api/project');
@@ -645,7 +646,7 @@ HALF_JS = """async (ids) => {
         if (l) l.panels = fl.panels; });
     app._circuitTailCache = null;
     app.renderLayers();
-}"""
+}""")
 
 SNAP_JS = """([id, tpl]) => {
     const app = window.app;

@@ -41,6 +41,7 @@ import re
 import urllib.request
 
 import pytest
+from conftest import open_app
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 INDEX_HTML = os.path.join(ROOT, 'src', 'templates', 'index.html')
@@ -84,9 +85,7 @@ def _open_page(pw_browser, url, init=NO_GUIDE, width=1600, height=950):
           if '/api/' in r.url and r.status >= 400
           and '/api/panel-catalog/refresh' not in r.url else None)
     pg.on('dialog', lambda d: (problems.append(f'native {d.type}: {d.message}'), d.dismiss()))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(600)
+    open_app(pg, url)
     return context, pg, problems
 
 
@@ -148,9 +147,7 @@ def test_a_multi_canvas_show_opens_on_its_saved_canvas(e2e_server, pw_browser, t
         assert pg.evaluate(STATE_JS) == {'active': 'c8', 'current': 'Downstage Wall'}
         assert _get(e2e_server, '/api/project')['active_canvas_id'] == 'c8'
         # a reload stays on it too
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(1200)
+        open_app(pg)
         assert pg.evaluate(STATE_JS) == {'active': 'c8', 'current': 'Downstage Wall'}
         assert _get(e2e_server, '/api/project')['active_canvas_id'] == 'c8'
         assert problems == [], problems

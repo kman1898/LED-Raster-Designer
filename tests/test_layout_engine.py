@@ -15,7 +15,7 @@ import json
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 VIEWPORT = {'width': 1600, 'height': 900}
 PANELS = {
@@ -54,8 +54,7 @@ def page(e2e_server, pw_browser):
     pg = ctx.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     yield pg, errors
@@ -138,8 +137,7 @@ def test_the_arrangement_is_kept_per_screen_and_reset_clears_it(page):
     pg.evaluate("() => window.LRD_LAYOUT.move('settings', 'bottom')")
     before = _rings(pg)
     assert 'hardware:left' in before and 'settings:bottom' in before, before
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg)
     assert _rings(pg) == before, 'the arrangement did not survive a reload'
     pg.evaluate("() => window.LRD_LAYOUT.reset()")
     assert pg.evaluate("() => window.LRD_LAYOUT.isDefault()")
@@ -180,8 +178,7 @@ def test_a_damaged_saved_arrangement_falls_back_to_the_default(e2e_server, pw_br
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(1500)
+        open_app(pg, e2e_server)
         assert pg.evaluate("() => window.LRD_LAYOUT.isDefault()"), f'{case}: {_rings(pg)}'
         for p in PANELS.values():
             assert pg.evaluate("(id) => !!document.getElementById(id) && document.getElementById(id).isConnected",
@@ -197,8 +194,7 @@ def test_each_direction_keeps_its_own_size(page):
     never touches the other's saved size."""
     pg, errors = page
     pg.evaluate("() => { localStorage.setItem('lrd_left_w', '320'); }")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg)
     pg.locator('[data-mode="data-flow"]').click()
     _settle(pg)
     assert abs(pg.evaluate(GEOM_JS, PANELS['settings'])['panel']['width'] - 320) <= 1
@@ -231,8 +227,7 @@ def test_the_tray_down_a_side_deals_one_column_then_two(page):
     _settle(pg)
     assert pg.evaluate("() => window.app._dockPickColCount()") == 1
     pg.evaluate("() => { localStorage.setItem('lrd_hardware_w', '930'); }")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg)
     pg.locator('[data-mode="data-flow"]').click()
     _settle(pg)
     g = pg.evaluate(GEOM_JS, PANELS['hardware'])

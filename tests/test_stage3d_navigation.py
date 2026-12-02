@@ -46,7 +46,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_stage3d import (  # noqa: E402
     FT, TWO, _context, dbg, group_two, history_len, open_3d, open_tab, reset,
     screen, served, set_locked, stored, toast_says, type_field, undo,
@@ -65,8 +65,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -430,8 +429,7 @@ def test_the_camera_is_kept_across_a_tab_switch_and_a_reload(page):
     open_tab(page, '3d')
     page.wait_for_timeout(400)
     assert camera(page) == cam
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     open_3d(page, 2)
     back = settled(page, lambda: camera(page), lambda v: v and v['position'] == pytest.approx(cam['position'], abs=0.05))
     assert back['position'] == pytest.approx(cam['position'], abs=0.05)
@@ -680,8 +678,7 @@ def test_one_gesture_after_another(page):
     open_tab(page, '3d')
     page.wait_for_timeout(400)
     assert camera(page) == framed
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     open_3d(page, 2)
     back = settled(page, lambda: camera(page),
                    lambda v: v and v['position'] == pytest.approx(framed['position'], abs=0.05))
@@ -857,8 +854,7 @@ def test_a_mac_ctrl_click_opens_the_menu_and_selects_nothing(e2e_server, pw_brow
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_timeout(2000)
+        open_app(pg, e2e_server)
         assert pg.evaluate("window.app._isMacPlatform()") is True
         ids = fresh(pg)
         view(pg, 'front')

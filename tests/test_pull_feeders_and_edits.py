@@ -90,6 +90,7 @@ def test_the_preferences_offer_a_list_per_kind(client):
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_pull_list import SEED_JS, LIST_JS  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -100,9 +101,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -124,7 +123,7 @@ SHEET_JS = """() => {
 
 def _reset(pg, distro_id):
     """No edits, no stock, SR alone and as seeded."""
-    pg.evaluate("""async (id) => {
+    pg.evaluate(replaces_show("""async (id) => {
         const app = window.app;
         delete app.project.pullSheetEdits;
         delete app.project.cableStock;
@@ -137,7 +136,7 @@ def _reset(pg, distro_id):
             body: JSON.stringify({pullSheetEdits: {positions: {}}, cableStock: null,
                                   distros: app.project.distros})});
         app.resetHistory('Pull Audit Reset');
-    }""", distro_id)
+    }"""), distro_id)
 
 
 @pytest.fixture()

@@ -13,6 +13,7 @@ import itertools
 
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -50,8 +51,7 @@ def page(flows_server, flows_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(flows_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, flows_server)
     yield pg
     context.close()
 
@@ -97,8 +97,7 @@ def test_no_js_errors_on_fresh_load(page, flows_server):
     errors = []
     pg = page.context.new_page()
     pg.on('pageerror', lambda err: errors.append(str(err)))
-    pg.goto(flows_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg, flows_server)
     pg.close()
     assert errors == [], f"JS errors on load: {errors}"
 
@@ -247,8 +246,7 @@ def test_quickstart_auto_show_suppressed_for_webdriver(page, flows_server, flows
     a clean localStorage (this is what keeps E2E clickable)."""
     context = flows_browser.new_context()  # no localStorage flag
     pg = context.new_page()
-    pg.goto(flows_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, flows_server)
     catch_visible = pg.evaluate(
         "!!document.querySelector('#qs-catch')")
     context.close()
@@ -320,7 +318,8 @@ def test_launcher_splash_demo_boot(page):
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     pg.goto('file://' + splash, wait_until='domcontentloaded')
-    pg.wait_for_timeout(600)
+    # its preview state is in once the interface list is filled
+    pg.wait_for_function("() => document.getElementById('iface').options.length > 0")
     # the buttons a user can see: the quit question's are in the page but
     # shown only when a quit with unsaved changes asks it
     shown_buttons = "() => [...document.querySelectorAll('.btn')].filter(b => b.checkVisibility()).map(b => b.textContent)"
@@ -509,8 +508,7 @@ def test_zoom_controls_change_zoom(page):
 def test_panel_state_persists_across_refresh(page, flows_server):
     """Expanded Notes/Help panels stay expanded after a page refresh."""
     pg = page.context.new_page()
-    pg.goto(flows_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg, flows_server)
     # expand both bottom-right panels via their real header click targets
     pg.locator('#help-tooltip-header').click()
     pg.locator('#notes-panel-header').click()
@@ -518,8 +516,7 @@ def test_panel_state_persists_across_refresh(page, flows_server):
     assert pg.evaluate(
         "!document.getElementById('help-tooltip-panel').classList.contains('collapsed')")
     # refresh and confirm restored
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg)
     help_expanded = pg.evaluate(
         "!document.getElementById('help-tooltip-panel').classList.contains('collapsed')")
     notes_expanded = pg.evaluate(
@@ -2405,7 +2402,7 @@ def test_low_latency_round_trips_through_the_server(page):
     """Per-layer PUT + whole-project PUT both have to carry the flag. The
     per-layer whitelist drops unlisted keys silently, so a missed entry looks
     exactly like the toggle not working."""
-    result = page.evaluate("""async () => {
+    result = page.evaluate(replaces_show("""async () => {
         const app = window.app;
         const wait = ms => new Promise(r => setTimeout(r, ms));
         const layer = app.project.layers.find(
@@ -2445,7 +2442,7 @@ def test_low_latency_round_trips_through_the_server(page):
             preserved: app.currentLayer.lowLatency,
             afterRestore: restored.layers.map(l => l.lowLatency)
         };
-    }""")
+    }"""))
     assert result['afterSingle'] is True, result
     assert result['afterBulk'] is False, result
     assert result['preserved'] is False, (
@@ -3308,8 +3305,7 @@ def test_port_load_toggle_defaults_off_and_gates_the_drawing(page):
 
     # Reload: the stored flag has to come back on, and hydrate the checkbox.
     pg = page.context.new_page()
-    pg.goto(page.url, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, page.url)
     reloaded = pg.evaluate("""(layerId) => {
         const app = window.app;
         const layer = app.project.layers.find(l => l.id === layerId);
@@ -3636,7 +3632,7 @@ def test_group_id_survives_the_real_client_save_path(page):
     that did not exist; the route now resolves it. Asserting with an invented
     id would therefore be asserting the forgery still works.
     """
-    stored = page.evaluate("""async () => {
+    stored = page.evaluate(replaces_show("""async () => {
         const app = window.app;
         const id = app.currentLayer.id;
         // A second screen, so the group has the two members it needs to survive
@@ -3666,7 +3662,7 @@ def test_group_id_survives_the_real_client_save_path(page):
         const after = await (await fetch('/api/project')).json();
         const layer = after.layers.find(l => l.id === id) || {};
         return {groupId: layer.group_id ?? null, name: layer.name, otherId};
-    }""")
+    }"""))
     assert stored['groupId'] == 'gReal', (
         f"an edit dropped the screen out of its group (got {stored['groupId']})")
     assert stored['name'] == 'Edited While Grouped', stored

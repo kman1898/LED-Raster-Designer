@@ -45,7 +45,7 @@ import pull_sheet  # noqa: E402
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 SCRATCH_FIXTURE = private_fixture('live-show-b.json', 'LRD_PULL_SMOKE_JSON')
 
 
@@ -368,7 +368,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # vertical with NO horizontal cable (its panels link themselves), power
 # 3' vertical, no horizontal. Every run here is a serpentine, so every
 # link touches: no long jumps (those are test_jumper_lengths.py's).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -449,7 +449,7 @@ SEED_JS = """async () => {
         aCircuits: app.screenCircuits(a).map(x => x.panels.length),
         bCircuits: app.screenCircuits(b).map(x => x.panels.length),
     };
-}"""
+}""")
 
 LIST_JS = """() => {
     const app = window.app;
@@ -465,8 +465,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -1194,7 +1193,7 @@ def test_smoke_live_show_b(page):
     pg, ids = page
     with open(SCRATCH_FIXTURE, encoding='utf-8') as fh:
         project = json.load(fh)
-    out = pg.evaluate("""async (project) => {
+    out = pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -1214,7 +1213,7 @@ def test_smoke_live_show_b(page):
         const ret = app.project.layers.find(l => l.name === 'SR - Return');
         list.returnLegs = app.getSocaPlan(ret).map(s => s.legs.map(g => [g.circuit, g.label]));
         return list;
-    }""", project)
+    }"""), project)
     names = [p['name'] for p in out['positions']]
     assert names == ['SR', 'SL']
     layer = {p['name']: p['layerIds'] for p in out['positions']}

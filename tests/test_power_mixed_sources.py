@@ -28,6 +28,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -47,16 +48,14 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors
     context.close()
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -72,7 +71,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers[0].id;
-}"""
+}""")
 
 # The wall reshaped in the page, the distros set, every feed cleared.
 SETUP_JS = """(o) => {
@@ -576,9 +575,7 @@ def _ctx(pw_browser):
 
 def _open(context, url):
     pg = context.new_page()
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(1200)
+    open_app(pg, url)
     return pg
 
 
@@ -680,9 +677,7 @@ def test_unplugging_or_removing_the_distro_forgets_the_source_through_a_reload(e
                     "app._clearMultis(app._distroMultiNumbers('d1').get(2), 'Unplug Multi'); }")
         srv = _wait_server(e2e_server, lambda p: p['layers'][0].get('powerSources') == [])
         assert srv['layers'][0]['powerSocaDistro'] == {'1': 'd1'}
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(1200)
+        open_app(pg)
         assert pg.evaluate(RELOADED_JS) == {'src': None, 'n': [8] * 7 + [4]}
         # the box again, then the distro removed
         pg.locator('[data-mode="power"]').click()
@@ -691,15 +686,11 @@ def test_unplugging_or_removing_the_distro_forgets_the_source_through_a_reload(e
         _wait_server(e2e_server, lambda p: (p['layers'][0].get('powerSources') or [{}])[0].get('from') == 7)
         pg.evaluate("() => window.app.removeDistro('d1')")
         _wait_server(e2e_server, lambda p: p['layers'][0].get('powerSources') == [] and not p['distros'])
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(1200)
+        open_app(pg)
         assert pg.evaluate(RELOADED_JS) == {'src': None, 'n': [8] * 7 + [4]}
         # and an undone drop: the show seeded again, the box dropped, Ctrl+Z
         _seed_server(e2e_server)
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(1200)
+        open_app(pg)
         pg.locator('[data-mode="power"]').click()
         pg.wait_for_timeout(300)
         assert pg.evaluate(drop, arg)['steps'] == 1
@@ -707,9 +698,7 @@ def test_unplugging_or_removing_the_distro_forgets_the_source_through_a_reload(e
         pg.wait_for_timeout(400)
         pg.evaluate("() => window.app.undo()")
         _wait_server(e2e_server, lambda p: not (p['layers'][0].get('powerSources') or []))
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(1200)
+        open_app(pg)
         assert pg.evaluate(RELOADED_JS) == {'src': None, 'n': [8] * 7 + [4]}
     finally:
         c.close()

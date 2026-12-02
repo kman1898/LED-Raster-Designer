@@ -44,6 +44,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 PORT_TABLE = os.path.join(os.path.dirname(__file__), '..', 'docs',
                           'processor-port-table.md')
@@ -1771,7 +1772,7 @@ def test_processor_edits_take_post_mutation_history_snapshots():
 # served project holds TestScreen or nothing. So the fixture rebuilds the
 # project it asserts against through the real endpoints - the RESET_JS idiom
 # test_data_sidebar.py documents - rather than trusting boot order.
-RESET_LAYERS_JS = """async () => {
+RESET_LAYERS_JS = replaces_show("""async () => {
     const project = await (await fetch('/api/project')).json();
     project.layers = [];
     project.groups = [];
@@ -1804,7 +1805,7 @@ RESET_LAYERS_JS = """async () => {
     window.app.updatePortCapacityDisplay();
     if (window.canvasRenderer) window.canvasRenderer.render();
     return screen.id;
-}"""
+}""")
 
 
 RESET_PROCESSORS_JS = """async () => {
@@ -3432,7 +3433,7 @@ def test_the_glance_follows_the_occupancy_as_screens_arrive(panel_page):
             f'the glance did not follow the occupancy: {glance} vs {after}')
     finally:
         # the added layer would haunt every later seed's occupancy
-        panel_page.evaluate("""async (project) => {
+        panel_page.evaluate(replaces_show("""async (project) => {
             await fetch('/api/project', {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
@@ -3440,7 +3441,7 @@ def test_the_glance_follows_the_occupancy_as_screens_arrive(panel_page):
             });
             window.app.project = await (await fetch('/api/project')).json();
             await window.app.refreshPortAssignment();
-        }""", snapshot)
+        }"""), snapshot)
         quiet(panel_page)
 
 

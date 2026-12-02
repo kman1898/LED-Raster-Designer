@@ -17,6 +17,7 @@ Run locally:
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -46,7 +47,7 @@ def page(e2e_server, pw_browser):
 
 
 # Screens from specs, the project replaced; waits on the saves themselves.
-SEED_JS = """async (specs) => {
+SEED_JS = replaces_show("""async (specs) => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = async (method, url, body) => (await fetch(url, {
@@ -66,7 +67,7 @@ SEED_JS = """async (specs) => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.length;
-}"""
+}""")
 
 
 def ev(pg, body, arg=None):
@@ -395,8 +396,7 @@ def armor(page):
                          "&& window.app.project.layers[0].name === 'ARMOR'")
     yield pg, errors
     # The click sweep stubbed the saves on the page; a fresh load next time.
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.canvasRenderer")
+    open_app(pg)
 
 
 SOLID_3x5 = [[row, col] for row in range(5) for col in range(3)]

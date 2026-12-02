@@ -19,6 +19,7 @@ import io
 import json
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
@@ -59,7 +60,7 @@ def page(e2e_server, pw_browser):
 
 
 # H9, H_4xfiber, the boxes asked for, a screen on each box's first ports.
-SEED_JS = """async ([mode, devices]) => {
+SEED_JS = replaces_show("""async ([mode, devices]) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -104,7 +105,7 @@ SEED_JS = """async ([mode, devices]) => {
     app.renderHardwareDock();
     app.resetHistory('Fiber Extension Mode Seed');
     return {pid, cid, boxes};
-}"""
+}""")
 
 LIST_JS = """() => {
     const app = window.app;

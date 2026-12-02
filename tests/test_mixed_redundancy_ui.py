@@ -44,6 +44,7 @@ from test_processor_panel import (  # noqa: E402
 from test_binder_tables import (  # noqa: E402
     OPTS, SEED_BACKUP_JS, SHEETS_JS, _all_rows, _ports_table,
 )
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -442,8 +443,7 @@ def mixed_show(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     out = {}
     for third in ('halves', 'sequential'):
         seed = SEED_BACKUP_JS.replace("{redundancyMode: 'halves'}",
