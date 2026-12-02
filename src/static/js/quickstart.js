@@ -11146,7 +11146,7 @@
             since: '1.7.0',
             target: '#idm-list', ring: ['#idm-list', '.idm-side-bar'], place: 'right', title: 'Tick off the swaps',
             avoid: [function () { return idmRows()[0] || null; }, '[data-idm-side="back"]'],
-            body: 'Back counts each row from behind the wall, where left and right swap. Tick Swapped once a module is replaced: its mark leaves the wall and the row moves down to Swapped.',
+            body: 'Back names each module from behind the wall: its left and right swap, the Col numbers stay. Tick Swapped once a module is replaced: its mark leaves the wall and the row moves down to Swapped.',
             before: function () {
                 openIdm();
                 var a = A();

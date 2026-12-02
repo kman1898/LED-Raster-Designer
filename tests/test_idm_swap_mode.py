@@ -1119,12 +1119,16 @@ def test_the_swap_list_runs_column_by_column_from_stage_right(page, e2e_server, 
     try:
         open_swap(ph)
         lists_read(page, ph, DOWN_A, DOWN_B)
-        # the first row is stage right from either side: Col 1 from the
-        # front, the last Col from behind
+        # the first row is stage right, Col 1, from either side (owner,
+        # 2026-12-02: "Col 1 is col one regardless of what side you are
+        # on"); from behind only the module's words swap
         page.click('[data-idm-side="front"]')
         assert tab_rows(page)[0]['text'] == 'Col 1, Row 1 · Top left module'
         page.click('[data-idm-side="back"]')
-        assert tab_rows(page)[0]['text'] == 'Col 3, Row 1 · Top right module'
+        assert tab_rows(page)[0]['text'] == 'Col 1, Row 1 · Top right module'
+        assert [r['text'].split(' · ')[0] for r in tab_rows(page)][:7] == [
+            'Col 1, Row 1', 'Col 1, Row 1', 'Col 1, Row 1', 'Col 1, Row 2',
+            'Col 2, Row 1', 'Col 2, Row 2', 'Col 3, Row 1'], 'from behind the Col numbers still ascend'
         # IdmA counted from the bottom: up each column, its cabinets'
         # modules too; IdmB keeps its own
         page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{ids["IdmA"]}"]')
@@ -1132,7 +1136,7 @@ def test_the_swap_list_runs_column_by_column_from_stage_right(page, e2e_server, 
                 lambda v: v and v.get(str(ids['IdmA'])) == 'bottom')
         lists_read(page, ph, UP_A, DOWN_B)
         page.click('[data-idm-side="back"]')
-        assert tab_rows(page)[0]['text'] == 'Col 3, Row 1 · Top left module'
+        assert tab_rows(page)[0]['text'] == 'Col 1, Row 1 · Top left module'
         # IdmB from the bottom too
         page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{ids["IdmB"]}"]')
         settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
