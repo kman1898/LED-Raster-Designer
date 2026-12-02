@@ -1227,6 +1227,53 @@ class CanvasRenderer {
     _drawnColKey(frame, panel) { return frame.swap ? panel.row : panel.col; }
     _drawnRowKey(frame, panel) { return frame.swap ? panel.col : panel.row; }
 
+    // A wall's columns ('x') or rows ('y') as a group's rulers number them
+    // (the binder's _bRulersAcross, the swap list's Col and Row on a
+    // grouped screen): its members' cabinets where they draw on `view` -
+    // each member's render offset on that view (its Show Look place)
+    // included - gathered by their centres, in the front's order.
+    // { bands: [{ c, a, b, tol }], offs: Map(layer -> { dx, dy }),
+    // drawn(layer, panel) -> { a, s } }. `turned`: each member's cabinets
+    // where its Pixel Map rotation draws them (the rulers' places), not
+    // where they stand unturned. The view is borrowed for the measuring
+    // and put back.
+    wallBands(layers, view, axis, turned = false) {
+        const offs = new Map(), frames = new Map();
+        const was = this.viewMode;
+        try {
+            this.viewMode = view;
+            for (const l of layers) {
+                offs.set(l, typeof this.getLayerRenderOffset === 'function' ? this.getLayerRenderOffset(l) : { dx: 0, dy: 0 });
+                if (turned && typeof this._layerDrawFrame === 'function') frames.set(l, this._layerDrawFrame(l));
+            }
+        } finally { this.viewMode = was; }
+        const drawn = (l, p) => {
+            const fr = frames.get(l);
+            if (fr && fr.rot) {
+                const d = this._drawnPanelRect(fr, p);
+                return axis === 'x' ? { a: d.x, s: d.width } : { a: d.y, s: d.height };
+            }
+            const off = offs.get(l) || { dx: 0, dy: 0 };
+            return axis === 'x' ? { a: p.x + off.dx, s: p.width || 0 } : { a: p.y + off.dy, s: p.height || 0 };
+        };
+        const spans = [];
+        for (const l of layers) {
+            for (const p of (l.panels || [])) {
+                if (!p || p.hidden) continue;
+                spans.push(drawn(l, p));
+            }
+        }
+        if (!spans.length) return { bands: [], offs, drawn };
+        const tol = Math.max(1, Math.min(...spans.map(x => x.s || 1)) / 2);
+        const bands = [];
+        for (const x of spans.slice().sort((u, v) => (u.a + u.s / 2) - (v.a + v.s / 2))) {
+            const c = x.a + x.s / 2, last = bands[bands.length - 1];
+            if (last && c - last.c <= tol) { last.a = Math.min(last.a, x.a); last.b = Math.max(last.b, x.a + x.s); }
+            else bands.push({ c, a: x.a, b: x.a + x.s, tol });
+        }
+        return { bands, offs, drawn };
+    }
+
     // Undo a layer's own rotation for the duration of `fn`, WITHOUT its own
     // save/restore - the caller's surrounding ctx.save() pops it. Returns true
     // if anything was applied.

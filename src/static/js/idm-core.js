@@ -360,11 +360,24 @@ export function idmNextCanvasFrom(r, project, canvasId) {
 //
 // The swap list names a module by where it is (owner, 2026-11-17): the
 // cabinet's column and row within its screen, then the module's place in
-// the cabinet in plain words, both counted from the top-left of the side
-// the crew stands on. From the back the wall's left and right swap, so
-// column 1 is the front's rightmost and a module on the front's left is
-// on the right. The Cabinet ID and Module ID follow as a hint, as the
-// cabinet is called whichever side it is read from.
+// the cabinet in plain words. The Cabinet ID and Module ID follow as a
+// hint, as the cabinet is called whichever side it is read from.
+//
+// Col numbers never flip (owner, 2026-12-02: "Col 1 is col one regardless
+// of what side you are on"): Col 1 is the screen's 0,0 column, the left
+// column from the front and the right column from behind, and Front or
+// Back never changes a Col number. Only the module's words read from
+// where the crew stands: from behind, the module that is top left from
+// the front is the "Top right module", and past 3 x 3 its module col
+// counts from the viewer's left too.
+//
+// A grouped screen counts across its group (owner, 2026-12-02): Col 1 is
+// the group's first column, at the left from the front of the whole
+// group, and the numbers carry on across every member, so two 10-wide
+// screens side by side read Col 1 to 10 and Col 11 to 20. Its rows count
+// across the group the same way, the way the binder's group rulers number
+// a wall's columns and rows (the renderer's wallBands, where each member
+// stands on Show Look).
 //
 // Rows from (owner, 2026-11-24): a ground-stacked wall is counted up from
 // the floor, so each screen counts its rows from the top or the bottom.
@@ -412,13 +425,6 @@ export function idmModuleSpot(ci, ri, across, down, bottom = false) {
     return words.charAt(0).toUpperCase() + words.slice(1) + ' module';
 }
 
-// How many cabinet columns a screen has (its cabinets' own grid).
-function columnsOf(layer) {
-    let n = 0;
-    (layer.panels || []).forEach(p => { if (p) n = Math.max(n, (p.col || 0) + 1); });
-    return Math.max(n, 1);
-}
-
 // How many cabinet rows a screen has (its cabinets' own grid).
 function rowCountOf(layer) {
     let n = 0;
@@ -426,27 +432,66 @@ function rowCountOf(layer) {
     return Math.max(n, 1);
 }
 
-// Where a module is, read from the front or (back) from behind the wall,
-// its rows counted from the top or (bottom) up from the bottom: {col, row
-// (the cabinet's, from 1), spot, place: "Col 1, Row 2 · Top left module"}.
-function placeOf(layer, panel, cell, cells, back, bottom = false) {
+// The members of `layer`'s group the swap list counts across: its
+// screens shown on the same canvas, `layer` among them; [] when it is not
+// in a group of two or more.
+function groupCountedWith(r, project, layer) {
+    if (!layer || !layer.group_id || !project) return [];
+    const g = idmResolveGroup(project, layer.group_id);
+    if (!g) return [];
+    const canvas = idmCanvasIdOf(r, layer);
+    const members = idmGroupMembers(project, g)
+        .filter(m => isScreen(m) && m.visible !== false && idmCanvasIdOf(r, m) === canvas);
+    return members.length > 1 && members.includes(layer) ? members : [];
+}
+
+// The cabinet grid a screen's Col and Row count on: {rows, col(panel),
+// row(panel)}, col and row from 0. Its own grid, or a grouped screen's
+// whole group as the binder's group rulers number it (the renderer's
+// wallBands on Show Look, each member where it stands, its Pixel Map
+// rotation included), so the numbers carry on across the members.
+function gridOf(r, project, layer) {
+    const own = { rows: rowCountOf(layer), col: p => p.col || 0, row: p => p.row || 0 };
+    const members = groupCountedWith(r, project, layer);
+    if (!members.length || !r || typeof r.wallBands !== 'function') return own;
+    const xs = r.wallBands(members, 'show-look', 'x', true);
+    const ys = r.wallBands(members, 'show-look', 'y', true);
+    if (!xs.bands.length || !ys.bands.length) return own;
+    // the band whose centre is nearest the cabinet's own centre
+    const at = (w, p) => {
+        const d = w.drawn(layer, p), c = d.a + d.s / 2;
+        let best = 0;
+        w.bands.forEach((b, i) => { if (Math.abs(b.c - c) < Math.abs(w.bands[best].c - c)) best = i; });
+        return best;
+    };
+    return { rows: ys.bands.length, col: p => at(xs, p), row: p => at(ys, p) };
+}
+
+// Where a module is, its cabinet's Col and Row on `grid` (gridOf): Col
+// the same from the front and the back, rows counted from the top or
+// (bottom) up from the bottom; the module's words from the front or
+// (back) from behind the wall. {col, row (the cabinet's, from 1), spot,
+// place: "Col 1, Row 2 · Top left module"}.
+function placeOf(grid, panel, cell, cells, back, bottom = false) {
     const xs = [...new Set(cells.map(c => c.mx))].sort((a, b) => a - b);
     const ys = [...new Set(cells.map(c => c.my))].sort((a, b) => a - b);
     let ci = xs.indexOf(cell.mx);
     if (back) ci = xs.length - 1 - ci;
     const spot = idmModuleSpot(ci, ys.indexOf(cell.my), xs.length, ys.length, bottom);
-    const col = back ? columnsOf(layer) - (panel.col || 0) : (panel.col || 0) + 1;
-    const row = bottom ? rowCountOf(layer) - (panel.row || 0) : (panel.row || 0) + 1;
+    const col = grid.col(panel) + 1;
+    const row = bottom ? grid.rows - grid.row(panel) : grid.row(panel) + 1;
     return { col, row, spot, place: `Col ${col}, Row ${row} · ${spot}` };
 }
 
 // One module, as the readouts print it: its screen, Cabinet ID and Module
 // ID (the Cabinet ID view's naming, canvas-idm idmModuleLabeler), the
 // module's row and column inside its cabinet (from the front), and where
-// it is (placeOf, from the front or `back`, rows from the top or
-// `bottom`). `ids` is "Cabinet A1 · Module B1", `text` "Screen · A1 ·
-// Module B1". Null when the module is not there.
-export function idmDescribe(r, layer, key, { back = false, bottom = false } = {}) {
+// it is (placeOf: Col the same from either side, counted across its group
+// when `project` is given and the screen is grouped; the module's words
+// from the front or `back`, rows from the top or `bottom`). `ids` is
+// "Cabinet A1 · Module B1", `text` "Screen · A1 · Module B1". Null when
+// the module is not there.
+export function idmDescribe(r, layer, key, { back = false, bottom = false, project = null } = {}) {
     if (!r || !layer) return null;
     const parts = String(key).split(',').map(n => parseInt(n, 10));
     const panel = (layer.panels || []).find(p => p && (p.col || 0) === parts[0] && (p.row || 0) === parts[1]);
@@ -463,7 +508,7 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false } = {}
     return {
         screen, cabinet, module,
         row: ys.indexOf(parts[3]) + 1, col: xs.indexOf(parts[2]) + 1,
-        place: placeOf(layer, panel, cell, cells, back, bottom).place,
+        place: placeOf(gridOf(r, project, layer), panel, cell, cells, back, bottom).place,
         ids: `Cabinet ${cabinet} · Module ${module}`,
         text: `${screen} · ${cabinet} · Module ${module}`,
     };
@@ -472,10 +517,13 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false } = {}
 // The rows of one screen's `map` (its marks or its Swapped entries), each
 // {key, panel, index, mx, my, cabinet, module, place, ids, style, color,
 // n}: `mx`, `my` the module's column and row in its cabinet from the
-// front, `place` where the module is from the front or (back) from
-// behind the wall, its rows from the top or (bottom) the bottom, `ids`
-// its Cabinet ID and Module ID, `n` a Swapped entry's order number.
-function rowsOf(r, layer, map, back, bottom) {
+// front, `place` where the module is (placeOf: its Col the same from
+// either side and counted across its group, its words from the front or
+// (back) from behind the wall, its rows from the top or (bottom) the
+// bottom), `ids` its Cabinet ID and Module ID, `n` a Swapped entry's
+// order number.
+function rowsOf(r, project, layer, map, back, bottom) {
+    const grid = gridOf(r, project, layer);
     const labelOf = r.cabinetIdLabeler(layer);
     const moduleOf = r.idmModuleLabeler(layer);
     const counts = r.idmCounts(layer);
@@ -495,7 +543,7 @@ function rowsOf(r, layer, map, back, bottom) {
         const module = moduleOf(cell, cells);
         rows.push({
             key, panel, index: cells.indexOf(cell), mx: cell.mx, my: cell.my, cabinet, module,
-            place: placeOf(layer, panel, cell, cells, back, bottom).place,
+            place: placeOf(grid, panel, cell, cells, back, bottom).place,
             ids: `Cabinet ${cabinet} · Module ${module}`,
             style: mark.style, color: mark.color, n: mark.n,
         });
@@ -508,9 +556,10 @@ function rowsOf(r, layer, map, back, bottom) {
 // 1). Down each cabinet column from the top, or up from the bottom when
 // the screen's Rows from is Bottom, then the next column. Inside a cabinet
 // its modules go the same way: module columns from the front's left, each
-// column down, or up from the bottom. Front or Back never changes it: from
-// behind, the stage right column carries the last Col number and is still
-// listed first.
+// column down, or up from the bottom. Front or Back never changes it, and
+// neither changes a Col number (owner, 2026-12-02: "Col 1 is col one
+// regardless of what side you are on"): Col 1 is listed first from either
+// side, on the right from behind.
 function columnOrder(bottom) {
     const down = bottom ? -1 : 1;
     return (a, b) => ((a.panel.col || 0) - (b.panel.col || 0))
@@ -530,7 +579,7 @@ export function idmMarkGroups(r, project, { back = false } = {}) {
     for (const layer of layersOf(project)) {
         if (!isScreen(layer) || idmMarkCount(layer) === 0) continue;
         const rowsFrom = idmRowsFrom(project, layer);
-        const rows = rowsOf(r, layer, layer.idm.marks, back, rowsFrom === 'bottom');
+        const rows = rowsOf(r, project, layer, layer.idm.marks, back, rowsFrom === 'bottom');
         rows.sort(columnOrder(rowsFrom === 'bottom'));
         if (rows.length) groups.push({ layer, rows, rowsFrom });
     }
@@ -546,7 +595,7 @@ export function idmSwappedGroups(r, project, { back = false } = {}) {
     for (const layer of layersOf(project)) {
         if (!isScreen(layer) || idmSwappedCount(layer) === 0) continue;
         const rowsFrom = idmRowsFrom(project, layer);
-        const rows = rowsOf(r, layer, layer.idm.swapped, back, rowsFrom === 'bottom');
+        const rows = rowsOf(r, project, layer, layer.idm.swapped, back, rowsFrom === 'bottom');
         rows.sort((a, b) => (b.n - a.n) || (a.panel.row - b.panel.row) || (a.panel.col - b.panel.col) || (a.index - b.index));
         if (rows.length) groups.push({ layer, rows, rowsFrom, newest: rows[0].n });
     }

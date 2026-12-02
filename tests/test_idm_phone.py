@@ -55,10 +55,16 @@ What this file pins:
   keeps both lists; a new mark on a swapped module takes it off the
   Swapped list; clearing the marks clears both lists. A row leads with where the
   module is (the cabinet's Col and Row in its screen, then the module's
-  place in words), counted from the top-left of the side Front / Back
-  picks, on 1 x 1 to 3 x 3, 4 x 4 and half cabinets; the Cabinet ID and
-  Module ID follow, the same from either side. The phone's readout reads
-  the same way. Nothing of it prints in the binder or any export.
+  place in words, read from the side Front / Back picks), on 1 x 1 to
+  3 x 3, 4 x 4 and half cabinets; the Cabinet ID and Module ID follow, the
+  same from either side. The phone's readout reads the same way. Nothing
+  of it prints in the binder or any export.
+* Col numbers never flip (owner, 2026-12-02: "Col 1 is col one regardless
+  of what side you are on"): Back keeps every Col number and swaps only
+  the module's words. A grouped screen counts its Col and Row across the
+  group, as the binder's group rulers do: two 10-wide screens side by
+  side read Col 1 to 10 and Col 11 to 20, on the tab, the Swapped list,
+  the phone's list and its readout alike.
 * Rows from (owner, 2026-11-24): each screen's heading on both lists, on
   the tab and the phone, has a Top / Bottom switch; Bottom counts its
   cabinet rows up from the bottom (and, past 3 x 3, a module's row in its
@@ -998,10 +1004,12 @@ def names(pg, name):
 
 def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser):
     """Owner, 2026-11-17: a row leads with the cabinet's column and row in
-    its screen, then the module's place in plain words, both from the
-    viewer's top-left (from the back, column 1 is the front's rightmost and
-    left and right swap); the Cabinet ID and Module ID follow as a hint,
-    the same from either side. IdmA is 3 x 2 cabinets, IdmB 2 x 2."""
+    its screen, then the module's place in plain words from the viewer's
+    side. Owner, 2026-12-02: "Col 1 is col one regardless of what side you
+    are on", so Back keeps every Col number and only the module's left and
+    right swap (past 3 x 3 its module col too); the Cabinet ID and Module
+    ID follow as a hint, the same from either side. IdmA is 3 x 2
+    cabinets, IdmB 2 x 2."""
     reset_project(page)
     page.click('[data-idm-side="front"]')
     # the words for every layout up to 3 x 3, and past it
@@ -1024,9 +1032,9 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
     assert front == {'0,0,0,0': ['Col 1, Row 1 · Top left module', 'Cabinet A1 · Module A1'],
                      '0,0,1,1': ['Col 1, Row 1 · Bottom right module', 'Cabinet A1 · Module B2'],
                      '2,1,1,0': ['Col 3, Row 2 · Top right module', 'Cabinet C2 · Module B1']}, front
-    assert back == {'0,0,0,0': ['Col 3, Row 1 · Top right module', 'Cabinet A1 · Module A1'],
-                    '0,0,1,1': ['Col 3, Row 1 · Bottom left module', 'Cabinet A1 · Module B2'],
-                    '2,1,1,0': ['Col 1, Row 2 · Top left module', 'Cabinet C2 · Module B1']}, back
+    assert back == {'0,0,0,0': ['Col 1, Row 1 · Top right module', 'Cabinet A1 · Module A1'],
+                    '0,0,1,1': ['Col 1, Row 1 · Bottom left module', 'Cabinet A1 · Module B2'],
+                    '2,1,1,0': ['Col 3, Row 2 · Top left module', 'Cabinet C2 · Module B1']}, back
     # 4 x 4 modules on IdmB (2 cabinets wide): past 3, row and col
     set_layout(page, 'IdmB', 4, 4)
     put_marks(page, 'IdmB', 4, 4, ['0,0,0,0', '0,0,2,1', '1,1,3,3'])
@@ -1034,9 +1042,9 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
     assert front == {'0,0,0,0': ['Col 1, Row 1 · Module row 1, col 1', 'Cabinet A1 · Module A1'],
                      '0,0,2,1': ['Col 1, Row 1 · Module row 2, col 3', 'Cabinet A1 · Module C2'],
                      '1,1,3,3': ['Col 2, Row 2 · Module row 4, col 4', 'Cabinet B2 · Module D4']}, front
-    assert back == {'0,0,0,0': ['Col 2, Row 1 · Module row 1, col 4', 'Cabinet A1 · Module A1'],
-                    '0,0,2,1': ['Col 2, Row 1 · Module row 2, col 2', 'Cabinet A1 · Module C2'],
-                    '1,1,3,3': ['Col 1, Row 2 · Module row 4, col 1', 'Cabinet B2 · Module D4']}, back
+    assert back == {'0,0,0,0': ['Col 1, Row 1 · Module row 1, col 4', 'Cabinet A1 · Module A1'],
+                    '0,0,2,1': ['Col 1, Row 1 · Module row 2, col 2', 'Cabinet A1 · Module C2'],
+                    '1,1,3,3': ['Col 2, Row 2 · Module row 4, col 1', 'Cabinet B2 · Module D4']}, back
     # the switch and the ticks sit inside the panel, the tick's word as written
     fit = page.evaluate("""() => {
         const panel = document.getElementById('idm-list').parentElement.getBoundingClientRect();
@@ -1052,8 +1060,8 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
     # place first, the IDs under it
     page.click('[data-idm-side="back"]')
     rows = tab_rows(page)
-    assert [r['text'] for r in rows[:3]] == ['Col 3, Row 1 · Top right module', 'Col 3, Row 1 · Bottom left module',
-                                            'Col 1, Row 2 · Top left module'], rows
+    assert [r['text'] for r in rows[:3]] == ['Col 1, Row 1 · Top right module', 'Col 1, Row 1 · Bottom left module',
+                                            'Col 3, Row 2 · Top left module'], rows
     assert [r['ids'] for r in rows[:3]] == ['Cabinet A1 · Module A1', 'Cabinet A1 · Module B2',
                                            'Cabinet C2 · Module B1'], rows
     assert page.get_attribute('[data-idm-side="back"]', 'aria-pressed') == 'true'
@@ -1074,10 +1082,11 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
         open_swap(ph)
         ph.tap('[data-ph-side="back"]')
         rows = phone_rows(ph)
-        assert rows[0]['text'] == 'Col 3, Row 1 · Top right module' and rows[0]['where'] == 'Cabinet A1 · Module A1', rows
+        assert rows[0]['text'] == 'Col 1, Row 1 · Top right module' and rows[0]['where'] == 'Cabinet A1 · Module A1', rows
+        assert ph.inner_text('#ph-side-label') == 'Counted from the top right as you face the back of the wall.'
         assert page.get_attribute('[data-idm-side="front"]', 'aria-pressed') == 'true'
         close_swap(ph)
-        assert ph.inner_text('#ph-place') == 'Col 3, Row 1 · Top right module'
+        assert ph.inner_text('#ph-place') == 'Col 1, Row 1 · Top right module'
         assert ph.inner_text('#ph-ids') == 'From the back · IdmA · Cabinet A1 · Module A1'
         # the readout still fits its line on a small phone
         assert ph.evaluate("() => document.documentElement.scrollHeight <= window.innerHeight")
@@ -1121,25 +1130,25 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
                      '0,0,0,1': ['Col 1, Row 1 · Middle left module', 'Cabinet A1 · Module A2'],
                      '1,0,2,0': ['Col 2, Row 1 · Top right module', 'Cabinet B1 · Module C1'],
                      '1,1,1,2': ['Col 2, Row 2 · Bottom middle module', 'Cabinet B2 · Module B3']}, front
-    assert back == {'0,0,1,1': ['Col 2, Row 1 · Center module', 'Cabinet A1 · Module B2'],
-                    '0,0,0,1': ['Col 2, Row 1 · Middle right module', 'Cabinet A1 · Module A2'],
-                    '1,0,2,0': ['Col 1, Row 1 · Top left module', 'Cabinet B1 · Module C1'],
-                    '1,1,1,2': ['Col 1, Row 2 · Bottom middle module', 'Cabinet B2 · Module B3']}, back
+    assert back == {'0,0,1,1': ['Col 1, Row 1 · Center module', 'Cabinet A1 · Module B2'],
+                    '0,0,0,1': ['Col 1, Row 1 · Middle right module', 'Cabinet A1 · Module A2'],
+                    '1,0,2,0': ['Col 2, Row 1 · Top left module', 'Cabinet B1 · Module C1'],
+                    '1,1,1,2': ['Col 2, Row 2 · Bottom middle module', 'Cabinet B2 · Module B3']}, back
     # 1 x 2 (one across, two down) and 2 x 1 on IdmA
     set_layout(page, 'IdmA', 1, 2)
     put_marks(page, 'IdmA', 1, 2, ['0,0,0,1', '1,0,0,0'])
     front, back = names(page, 'IdmA')
     assert front == {'0,0,0,1': ['Col 1, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
                      '1,0,0,0': ['Col 2, Row 1 · Top module', 'Cabinet B1 · Module A1']}, front
-    assert back == {'0,0,0,1': ['Col 3, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
+    assert back == {'0,0,0,1': ['Col 1, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
                     '1,0,0,0': ['Col 2, Row 1 · Top module', 'Cabinet B1 · Module A1']}, back
     set_layout(page, 'IdmA', 2, 1)
     put_marks(page, 'IdmA', 2, 1, ['0,0,0,0', '2,1,1,0'])
     front, back = names(page, 'IdmA')
     assert front == {'0,0,0,0': ['Col 1, Row 1 · Left module', 'Cabinet A1 · Module A1'],
                      '2,1,1,0': ['Col 3, Row 2 · Right module', 'Cabinet C2 · Module B1']}, front
-    assert back == {'0,0,0,0': ['Col 3, Row 1 · Right module', 'Cabinet A1 · Module A1'],
-                    '2,1,1,0': ['Col 1, Row 2 · Left module', 'Cabinet C2 · Module B1']}, back
+    assert back == {'0,0,0,0': ['Col 1, Row 1 · Right module', 'Cabinet A1 · Module A1'],
+                    '2,1,1,0': ['Col 3, Row 2 · Left module', 'Cabinet C2 · Module B1']}, back
     # a half cabinet counts its own modules, and mirrors within them
     page.evaluate("""async () => {
         const app = window.app;
@@ -1156,16 +1165,157 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
     assert front == {'0,0,3,1': ['Col 1, Row 1 · Module row 2, col 2', 'Cabinet A1 · Module B2'],
                      '0,0,2,0': ['Col 1, Row 1 · Module row 1, col 1', 'Cabinet A1 · Module A1'],
                      '1,0,0,0': ['Col 2, Row 1 · Module row 1, col 1', 'Cabinet B1 · Module A1']}, front
-    assert back == {'0,0,3,1': ['Col 3, Row 1 · Module row 2, col 1', 'Cabinet A1 · Module B2'],
-                    '0,0,2,0': ['Col 3, Row 1 · Module row 1, col 2', 'Cabinet A1 · Module A1'],
+    assert back == {'0,0,3,1': ['Col 1, Row 1 · Module row 2, col 1', 'Cabinet A1 · Module B2'],
+                    '0,0,2,0': ['Col 1, Row 1 · Module row 1, col 2', 'Cabinet A1 · Module A1'],
                     '1,0,0,0': ['Col 2, Row 1 · Module row 1, col 4', 'Cabinet B1 · Module A1']}, back
     # a half cabinet of a 2 x 2 layout is one module across: top or bottom
     put_marks(page, 'IdmA', 2, 2, ['0,0,1,1', '1,0,0,1'])
     front, back = names(page, 'IdmA')
     assert front == {'0,0,1,1': ['Col 1, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
                      '1,0,0,1': ['Col 2, Row 1 · Bottom left module', 'Cabinet B1 · Module A2']}, front
-    assert back == {'0,0,1,1': ['Col 3, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
+    assert back == {'0,0,1,1': ['Col 1, Row 1 · Bottom module', 'Cabinet A1 · Module A2'],
                     '1,0,0,1': ['Col 2, Row 1 · Bottom right module', 'Cabinet B1 · Module A2']}, back
+
+
+# Two 10 x 2 screens of 64 px cabinets, side by side, made one group.
+GROUP_SHOW_JS = replaces_show("""async () => {
+    const put = (url, body) => fetch(url, {method: 'PUT',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const post = (url, body) => fetch(url, {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const project = await (await fetch('/api/project')).json();
+    const first = Object.assign({}, project.canvases[0], {
+        raster_width: 1920, raster_height: 1080, show_raster_width: 1920, show_raster_height: 1080,
+        workspace_x: 0, workspace_y: 0, visible: true});
+    project.layers = []; project.groups = [];
+    project.canvases = [first];
+    project.active_canvas_id = first.id;
+    delete project.idmField;
+    await put('/api/project', project);
+    await post('/api/layer/add', {name: 'WallL', columns: 10, rows: 2,
+        cabinet_width: 64, cabinet_height: 64, offset_x: 0, offset_y: 0, canvas_id: first.id});
+    await post('/api/layer/add', {name: 'WallR', columns: 10, rows: 2,
+        cabinet_width: 64, cabinet_height: 64, offset_x: 640, offset_y: 0, canvas_id: first.id});
+    window.app.closeAllOutputDisplays();
+    window.app._idmClearHighlight();
+    window.app.loadProject();
+}""")
+
+GROUP_JS = """async () => {
+    const app = window.app;
+    const l = app.project.layers.find(x => x.name === 'WallL');
+    const r = app.project.layers.find(x => x.name === 'WallR');
+    app.selectLayer(l);
+    app.selectedLayerIds = new Set([l.id, r.id]);
+    return await app.groupSelectedLayers();
+}"""
+
+# A member placed on Show Look (showOffsetX / Y), the Pixel Map unmoved.
+SHOW_AT_JS = """([name, x, y]) => { const app = window.app, l = app.project.layers.find(v => v.name === name);
+    l.showOffsetX = x; l.showOffsetY = y; app.updateLayers([l], true, 'Show Look'); }"""
+
+
+def places(pg, name, back):
+    """Every module of NAME on the swap list or the Swapped list: key ->
+    place, the side as `back` says."""
+    return pg.evaluate("""async ([name, back]) => {
+        const core = await import('/static/js/idm-core.js');
+        const r = window.canvasRenderer, p = window.app.project;
+        const out = {};
+        for (const g of core.idmMarkGroups(r, p, {back}).concat(core.idmSwappedGroups(r, p, {back}))) {
+            if (g.layer.name === name) g.rows.forEach(x => { out[x.key] = x.place; });
+        }
+        return out;
+    }""", [name, back])
+
+
+def test_a_grouped_screen_counts_its_columns_across_the_group(page, e2e_server, pw_browser):
+    """Owner, 2026-12-02: a grouped screen's Col 1 is the group's first
+    column, at the left from the front of the whole group, and the numbers
+    carry on across every member: two 10-wide screens side by side read
+    Col 1 to 10 and Col 11 to 20, from the front and the back alike (only
+    the module's words swap). The count is the binder's group rulers'
+    (the renderer's wallBands): members where they stand on Show Look, and
+    rows across stacked members too, each screen's Rows from kept. The
+    tab's list, its Swapped list, the phone's list and the phone's readout
+    all read the same."""
+    page.evaluate(GROUP_SHOW_JS)
+    page.wait_for_function("() => { const ls = (window.app.project && window.app.project.layers) || [];"
+                           " return ls.length === 2 && ls.every(l => l.name === 'WallL' || l.name === 'WallR'); }",
+                           timeout=10000)
+    page.wait_for_timeout(400)
+    open_tab(page)
+    gid = page.evaluate(GROUP_JS)
+    assert gid, 'the two screens grouped'
+    settled(page, lambda: page.evaluate("""async () => (await (await fetch('/api/project')).json())
+        .layers.filter(l => l.group_id).length"""), lambda n: n == 2)
+    for name in ('WallL', 'WallR'):
+        set_layout(page, name, 2, 2)
+    put_marks(page, 'WallL', 2, 2, ['0,0,0,0', '9,1,1,1'])
+    put_marks(page, 'WallR', 2, 2, ['0,0,0,0', '9,1,1,0'])
+    want_front = {'WallL': {'0,0,0,0': 'Col 1, Row 1 · Top left module',
+                            '9,1,1,1': 'Col 10, Row 2 · Bottom right module'},
+                  'WallR': {'0,0,0,0': 'Col 11, Row 1 · Top left module',
+                            '9,1,1,0': 'Col 20, Row 2 · Top right module'}}
+    want_back = {'WallL': {'0,0,0,0': 'Col 1, Row 1 · Top right module',
+                           '9,1,1,1': 'Col 10, Row 2 · Bottom left module'},
+                 'WallR': {'0,0,0,0': 'Col 11, Row 1 · Top right module',
+                           '9,1,1,0': 'Col 20, Row 2 · Top left module'}}
+    for name in ('WallL', 'WallR'):
+        assert places(page, name, False) == want_front[name], (name, places(page, name, False))
+        assert places(page, name, True) == want_back[name], (name, places(page, name, True))
+    # the module readout names it the same way
+    got = page.evaluate("""() => { const app = window.app, r = app.project.layers.find(x => x.name === 'WallR');
+        return [app._idmDescribe(r, '9,1,1,0').place, app._idmDescribe(r, '9,1,1,0', {back: true}).place]; }""")
+    assert got == ['Col 20, Row 2 · Top right module', 'Col 20, Row 2 · Top left module'], got
+    # the tab's list, front and back, and the phone's, the same rows in
+    # the same order
+    page.evaluate("""() => { const r = window.app.project.layers.find(x => x.name === 'WallR');
+        window.app._idmSetHighlight(r.id, '0,0,0,0'); }""")
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        for side, want in (('front', want_front), ('back', want_back)):
+            page.click(f'[data-idm-side="{side}"]')
+            rows = [r['text'] for r in tab_rows(page)]
+            assert rows == list(want['WallL'].values()) + list(want['WallR'].values()), (side, rows)
+            open_swap(ph)
+            ph.tap(f'[data-ph-side="{side}"]')
+            assert settled(ph, lambda: [r['text'] for r in phone_rows(ph)], lambda v: v == rows) == rows, side
+            close_swap(ph)
+            assert settled(ph, lambda: ph.inner_text('#ph-place'), lambda v: v == want['WallR']['0,0,0,0']) \
+                == want['WallR']['0,0,0,0'], side
+        # the Swapped list too, on both
+        page.click('#idm-list .idm-row[data-idm-key="9,1,1,0"] input[data-idm-swap]')
+        assert settled(page, lambda: [r['text'] for r in swapped_tab(page)], lambda v: len(v) == 1) \
+            == ['Col 20, Row 2 · Top left module']
+        open_swap(ph)
+        assert settled(ph, lambda: [r['text'] for r in swapped_phone(ph)], lambda v: len(v) == 1) \
+            == ['Col 20, Row 2 · Top left module']
+        close_swap(ph)
+        assert not ph._errors and not page._errors, (ph._errors, page._errors)
+    finally:
+        ctx.close()
+        page.click('[data-idm-side="front"]')
+    # stage placement counts, not the Pixel Map: WallR moved to the left of
+    # WallL on Show Look reads Col 1 to 10
+    page.evaluate(SHOW_AT_JS, ['WallR', -640, 0])
+    assert places(page, 'WallR', False)['0,0,0,0'] == 'Col 1, Row 1 · Top left module'
+    assert places(page, 'WallL', True)['9,1,1,1'] == 'Col 20, Row 2 · Bottom left module'
+    # stacked on Show Look, WallR under WallL: the same columns, and the
+    # rows count on down the group (as the binder's group ROWS do)
+    page.evaluate(SHOW_AT_JS, ['WallR', 0, 128])
+    assert places(page, 'WallL', False) == want_front['WallL']
+    assert places(page, 'WallR', False) == {'0,0,0,0': 'Col 1, Row 3 · Top left module',
+                                            '9,1,1,0': 'Col 10, Row 4 · Top right module'}
+    assert places(page, 'WallR', True) == {'0,0,0,0': 'Col 1, Row 3 · Top right module',
+                                           '9,1,1,0': 'Col 10, Row 4 · Top left module'}
+    # WallR's Rows from Bottom: row 1 is the group's bottom row
+    r_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallR').id")
+    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'bottom')", [r_id])
+    want = {'0,0,0,0': 'Col 1, Row 2 · Top left module', '9,1,1,0': 'Col 10, Row 1 · Top right module'}
+    got = settled(page, lambda: places(page, 'WallR', False), lambda v: v == want)
+    assert got == want, got
+    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'top')", [r_id])
 
 
 # ── holding an arrow ──────────────────────────────────────────────────────
@@ -1729,7 +1879,7 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
     bottom, bottom_back = rows_of(page, 'IdmA', True)
     assert top == {'0,0,0,0': 'Col 1, Row 1 · Top left module', '2,1,1,0': 'Col 3, Row 2 · Top right module'}, top
     assert bottom == {'0,0,0,0': 'Col 1, Row 2 · Top left module', '2,1,1,0': 'Col 3, Row 1 · Top right module'}, bottom
-    assert bottom_back == {'0,0,0,0': 'Col 3, Row 2 · Top right module', '2,1,1,0': 'Col 1, Row 1 · Top left module'}, bottom_back
+    assert bottom_back == {'0,0,0,0': 'Col 1, Row 2 · Top right module', '2,1,1,0': 'Col 3, Row 1 · Top left module'}, bottom_back
     # past 3 x 3 the module's row in its cabinet counts up too
     set_layout(page, 'IdmB', 4, 4)
     put_marks(page, 'IdmB', 4, 4, ['0,0,0,0', '1,1,2,3'])
@@ -1737,7 +1887,7 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
     bottom, bottom_back = rows_of(page, 'IdmB', True)
     assert top == {'0,0,0,0': 'Col 1, Row 1 · Module row 1, col 1', '1,1,2,3': 'Col 2, Row 2 · Module row 4, col 3'}, top
     assert bottom == {'0,0,0,0': 'Col 1, Row 2 · Module row 4, col 1', '1,1,2,3': 'Col 2, Row 1 · Module row 1, col 3'}, bottom
-    assert bottom_back == {'0,0,0,0': 'Col 2, Row 2 · Module row 4, col 4', '1,1,2,3': 'Col 1, Row 1 · Module row 1, col 2'}, bottom_back
+    assert bottom_back == {'0,0,0,0': 'Col 1, Row 2 · Module row 4, col 4', '1,1,2,3': 'Col 2, Row 1 · Module row 1, col 2'}, bottom_back
     # IdmB gets a footer (ground stacked): it starts on Bottom, IdmA on Top
     page.evaluate("""() => { const app = window.app, b = app.project.layers.find(x => x.name === 'IdmB');
         b.riggingFooterBars = [2]; b.riggingSide = 'footer'; app.updateLayers([b], true, 'Footer'); }""")

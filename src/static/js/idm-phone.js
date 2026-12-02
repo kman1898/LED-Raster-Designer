@@ -1083,7 +1083,7 @@ function renderReadout() {
     // its screen, Cabinet ID and Module ID.
     const back = S.side === 'back';
     const bottom = !!t && idmRowsFrom(app.project, t.layer) === 'bottom';
-    const d = t ? idmDescribe(r, t.layer, t.key, { back, bottom }) : null;
+    const d = t ? idmDescribe(r, t.layer, t.key, { back, bottom, project: app.project }) : null;
     const mark = t && t.layer.idm && t.layer.idm.marks ? t.layer.idm.marks[t.key] : null;
     $('ph-place').textContent = d ? d.place : 'No module highlighted';
     fitPlace();
@@ -1137,12 +1137,15 @@ function renderList() {
     document.querySelectorAll('[data-ph-side]').forEach(b => {
         b.setAttribute('aria-pressed', b.dataset.phSide === S.side ? 'true' : 'false');
     });
-    // how the rows read: one way for every screen listed, or each its own
+    // how the rows read: one way for every screen listed, or each its own.
+    // Col 1 is the same column from either side (owner, 2026-12-02), so
+    // from behind it is on the right.
     const ways = new Set(groups.concat(done).map(g => g.rowsFrom));
     const face = S.side === 'back' ? 'back' : 'front';
+    const side = S.side === 'back' ? 'right' : 'left';
     $('ph-side-label').textContent = ways.size > 1
-        ? `Columns counted from the left as you face the ${face} of the wall; rows from the top or bottom, as set beside each screen.`
-        : `Counted from the ${ways.has('bottom') ? 'bottom' : 'top'} left as you face the ${face} of the wall.`;
+        ? `Columns counted from the ${side} as you face the ${face} of the wall; rows from the top or bottom, as set beside each screen.`
+        : `Counted from the ${ways.has('bottom') ? 'bottom' : 'top'} ${side} as you face the ${face} of the wall.`;
     // the count is what is left to swap; the Swapped list counts its own
     const total = groups.reduce((n, g) => n + g.rows.length, 0);
     const swapped = done.reduce((n, g) => n + g.rows.length, 0);

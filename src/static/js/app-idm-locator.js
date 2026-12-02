@@ -1429,8 +1429,10 @@ class _IdmLocator {
     // Screen · Cabinet ID · Module label for one module - the locator list's
     // own naming (_idmMarkGroups), the module label the Module ID labels
     // draw (canvas-idm idmModuleLabeler). Null when the module is not there.
+    // Its place counts a grouped screen's Col across the group, as the
+    // swap list does.
     _idmDescribe(layer, key, opts = {}) {
-        return idmDescribe(window.canvasRenderer, layer, key, opts);
+        return idmDescribe(window.canvasRenderer, layer, key, { project: this.project, ...opts });
     }
 
     // The project was replaced with no redraw to follow yet (a delete's
