@@ -23,9 +23,15 @@ What this file pins:
 * Whole wall and the quick colours (owner, 2026-11-30): White, Red,
   Green and Blue beside the custom swatch, on the computer and the phone,
   set idmSwap.color; Whole wall (idmSwap.whole, kept only while true)
-  lights every module of every screen in it, only while Swap mode is on,
-  stays as set when Swap mode goes off and on, is an undo step, and the
+  lights every module of every screen in it, is an undo step, and the
   log says so. The phone's swap list has its own Undo and Redo.
+* Whole wall on its own (owner, 2026-12-02): with Swap mode off it still
+  lights every module solid in the colour with nothing else drawn, the
+  quick colours apply, the tag reads "Whole wall is on" on the computer
+  and the phone, Mark and the arrows do nothing and say so (the phone's
+  buttons stay live, never greyed), and switching it off brings back the
+  wall exactly as it was, marks and highlight included. Neither switch
+  ever moves the other, and the phone and the computer agree.
 * The swap list's order (owner, 2026-11-30): column by column from stage
   right, down each column (up it with Rows from Bottom), each cabinet's
   modules the same way; Front or Back never changes it.
@@ -706,17 +712,17 @@ def test_whole_wall_and_the_quick_colours_on_the_computer(page):
         window.app._idmSetHighlight(l.id, '0,0,1,0'); }""")
     out = open_output(page, cid)
     try:
-        # switched while Swap mode is off: kept, one undo step, the wall as it was
+        # switched while Swap mode is off: kept, one undo step, the whole
+        # wall lit on its own (owner, 2026-12-02), Swap mode left off
         h0 = history_index(page)
         page.click('#idm-swap-whole')
         assert settled(page, lambda: served_swap(page), lambda v: v and v.get('whole')) == \
             {'on': False, 'color': '#ffffff', 'whole': True}
         assert history_index(page) == h0 + 1 and last_action(page) == 'Whole Wall On'
         assert page.get_attribute('#idm-swap-whole', 'aria-pressed') == 'true'
-        # the field, its borders and labels: lit, and not one colour
-        assert settled(out, lambda: region_max(out, 128, 0, 128, 64), lambda v: v > 200, 6000) > 200
-        assert off_colour(out, *SCREENS[0], (255, 255, 255)) > 1000
-        assert not page.is_visible('#idm-swap-tag')
+        assert page.get_attribute('#idm-swap-mode', 'aria-pressed') == 'false'
+        whole_is(out, (255, 255, 255))
+        assert page.inner_text('#idm-swap-tag') == 'Whole wall is on'
         # Swap mode on: every module of every screen white, the tag says so
         page.click('#idm-swap-mode')
         settled(page, lambda: served_swap(page), lambda v: v and v['on'])
@@ -772,18 +778,19 @@ def test_whole_wall_and_the_quick_colours_on_the_computer(page):
         whole_is(out, (255, 0, 0))
         page.evaluate("() => window.app.redo()")
         wall_is(out, (255, 0, 0))
-        # it stays as set when Swap mode goes off and on again
+        # it stays as set when Swap mode goes off and on again, and the
+        # wall stays whole through it
         page.click('#idm-swap-whole')
         settled(page, lambda: served_swap(page), lambda v: v and v.get('whole'))
         page.click('#idm-swap-mode')
         assert settled(page, lambda: served_swap(page), lambda v: v and not v['on']) == \
             {'on': False, 'color': '#ff0000', 'whole': True}
-        # the field, its borders and labels: lit, and not one colour
-        assert settled(out, lambda: region_max(out, 128, 0, 128, 64), lambda v: v > 200, 6000) > 200
-        assert off_colour(out, *SCREENS[0], (255, 255, 255)) > 1000
+        whole_is(out, (255, 0, 0))
+        assert page.inner_text('#idm-swap-tag') == 'Whole wall is on'
         page.click('#idm-swap-mode')
         settled(page, lambda: served_swap(page), lambda v: v and v['on'])
         whole_is(out, (255, 0, 0))
+        assert page.inner_text('#idm-swap-tag') == 'Swap mode is on · Whole wall'
         assert not page._errors, page._errors
     finally:
         out.close()
@@ -829,15 +836,200 @@ def test_the_phone_picks_the_colour_and_whole_wall(page, e2e_server, pw_browser)
         page.click('#idm-swap-whole')
         assert settled(ph, lambda: ph.get_attribute('[data-ph-whole="on"]', 'aria-pressed'),
                        lambda v: v == 'true') == 'true'
-        # Swap mode off from the phone leaves Whole wall set and the field back
+        # Swap mode off from the phone leaves Whole wall on, and the wall
+        # whole; the tags on both say Whole wall
         open_swap(ph)
         ph.tap('[data-ph-swap="off"]')
         assert settled(page, lambda: swap_of(page), lambda v: not v['on']) == \
             {'on': False, 'color': '#ffffff', 'whole': True}
-        wait_pixel(out, 224, 96, (255, 26, 26))
+        whole_is(out, (255, 255, 255))
         assert ph.get_attribute('[data-ph-whole="on"]', 'aria-pressed') == 'true'
-        assert not ph.is_visible('#ph-swap-tag')
+        assert settled(page, lambda: page.inner_text('#idm-swap-tag'), lambda v: v == 'Whole wall is on') == \
+            'Whole wall is on'
         close_swap(ph)
+        assert ph.is_visible('#ph-swap-tag') and ph.inner_text('#ph-swap-tag-main') == 'Whole wall is on'
+        # a colour from the phone with Swap mode off: the whole wall follows
+        open_swap(ph)
+        ph.tap('[data-ph-swap-color="#00ff00"]')
+        assert settled(page, lambda: swap_of(page)['color'], lambda v: v == '#00ff00') == '#00ff00'
+        whole_is(out, (0, 255, 0))
+        # Whole wall off from the phone: the field and the marks are back
+        ph.tap('[data-ph-whole="off"]')
+        assert settled(page, lambda: swap_of(page), lambda v: 'whole' not in v) == {'on': False, 'color': '#00ff00'}
+        wait_pixel(out, 224, 96, (255, 26, 26))
+        assert settled(page, lambda: page.is_visible('#idm-swap-tag'), lambda v: not v) is False
+        close_swap(ph)
+        assert not ph.is_visible('#ph-swap-tag')
+        assert not ph._errors, ph._errors
+        assert not page._errors, page._errors
+    finally:
+        ctx.close()
+        out.close()
+
+
+# ── 3b. Whole wall on its own (owner, 2026-12-02) ─────────────────────────
+
+# A print of the whole output: its size and an FNV-1a over every pixel, so
+# "the wall as it was" is checked to the pixel.
+OUT_PRINT_JS = """() => {
+    const c = document.getElementById('output-canvas');
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < d.length; i++) { h ^= d[i]; h = Math.imul(h, 0x01000193) >>> 0; }
+    return c.width + 'x' + c.height + ':' + h.toString(16);
+}"""
+
+
+def steady_print(out):
+    """The output's print once two reads a moment apart agree."""
+    last = None
+    for _ in range(40):
+        now = out.evaluate(OUT_PRINT_JS)
+        if now == last:
+            return now
+        last = now
+        out.wait_for_timeout(150)
+    raise AssertionError('the output never settled')
+
+
+def test_whole_wall_alone_lights_every_module_and_off_restores_the_wall(page):
+    """Owner, 2026-12-02: Whole wall works with Swap mode off. Every
+    module solid in the colour and nothing else, the quick colours apply,
+    the switches never move each other, and off brings the wall back to
+    the pixel."""
+    cid = fresh(page)
+    page.evaluate(LOG_SPY_JS)
+    # Module IDs and a highlight on the wall before
+    page.evaluate("() => window.app._idmSetField({moduleIds: true})")
+    page.evaluate("""() => { const l = window.app.project.layers.find(x => x.name === 'IdmA');
+        window.app._idmSetHighlight(l.id, '0,0,1,0'); }""")
+    out = open_output(page, cid)
+    try:
+        assert settled(out, lambda: region_max(out, 128, 0, 128, 64), lambda v: v > 200, 6000) > 200
+        before = steady_print(out)
+        marks = marks_of(page, 'IdmA')
+        # on with Swap mode off: every module of every screen white, no
+        # field, borders, IDs, marks or highlight; Swap mode stays off
+        page.click('#idm-swap-whole')
+        got = settled(page, lambda: served_swap(page), lambda v: v and v.get('whole'))
+        assert got == {'on': False, 'color': '#ffffff', 'whole': True}, got
+        whole_is(out, (255, 255, 255))
+        assert page.get_attribute('#idm-swap-mode', 'aria-pressed') == 'false'
+        assert page.get_attribute('#idm-swap-whole', 'aria-pressed') == 'true'
+        assert view_px(page, 96, 32) == [255, 255, 255]
+        assert view_px(page, 224, 96) == [255, 255, 255]
+        assert page.evaluate("() => window.canvasRenderer.renderIdmHighlight()") is None
+        # the tag says Whole wall; a click goes to the Whole wall switch
+        assert page.is_visible('#idm-swap-tag') and page.inner_text('#idm-swap-tag') == 'Whole wall is on'
+        page.click('#idm-swap-tag')
+        assert settled(page, lambda: page.evaluate("() => document.activeElement && document.activeElement.id"),
+                       lambda v: v == 'idm-swap-whole') == 'idm-swap-whole'
+        page.evaluate("() => document.activeElement && document.activeElement.blur()")
+        # the quick colours and the swatch, Swap mode still off
+        for hexc, rgb in QUICK:
+            page.click(f'[data-idm-swap-color="{hexc}"]')
+            assert settled(page, lambda: served_swap(page)['color'], lambda v: v == hexc) == hexc
+            whole_is(out, rgb)
+            assert served_swap(page)['on'] is False
+            assert last_action(page) == 'Swap Mode Color'
+        set_swap_colour(page, '#123456')
+        settled(page, lambda: served_swap(page)['color'], lambda v: v == '#123456')
+        whole_is(out, (0x12, 0x34, 0x56))
+        page.click('[data-idm-swap-color="#ffffff"]')
+        whole_is(out, (255, 255, 255))
+        # the log: whole wall, no Swap mode, every module lit
+        view = settled(page, lambda: [d for d in logs(page, 'render_view')
+                                      if d.get('view') == 'idm' and d['counts'].get('swapWhole') == 'on'],
+                       lambda v: len(v) >= 1, 6000)
+        assert 'swapMode' not in view[-1]['counts'] and view[-1]['counts']['lit'] >= 28, view[-1]
+        assert 'Whole wall, ' in view[-1]['_msg'], view[-1]
+        frame = settled(page, lambda: [d for d in logs(page, 'output_frame') if d.get('swapWhole') == 'on'],
+                        lambda v: len(v) >= 1, 6000)
+        assert 'swapMode' not in frame[-1] and frame[-1]['lit'] >= 28, frame
+        # off: the wall exactly as it was, marks, IDs and highlight included
+        page.click('#idm-swap-whole')
+        got = settled(page, lambda: served_swap(page), lambda v: v and 'whole' not in v)
+        assert got == {'on': False, 'color': '#ffffff'}, got
+        assert not page.is_visible('#idm-swap-tag')
+        assert settled(out, lambda: steady_print(out), lambda v: v == before, 6000) == before
+        assert marks_of(page, 'IdmA') == marks and hl(page) == ['IdmA', '0,0,1,0']
+        # the two switches never move each other
+        page.click('#idm-swap-mode')
+        got = settled(page, lambda: served_swap(page), lambda v: v and v['on'])
+        assert got == {'on': True, 'color': '#ffffff'}, got
+        assert page.get_attribute('#idm-swap-whole', 'aria-pressed') == 'false'
+        page.click('#idm-swap-whole')
+        got = settled(page, lambda: served_swap(page), lambda v: v and v.get('whole'))
+        assert got == {'on': True, 'color': '#ffffff', 'whole': True}, got
+        page.click('#idm-swap-mode')
+        got = settled(page, lambda: served_swap(page), lambda v: v and not v['on'])
+        assert got == {'on': False, 'color': '#ffffff', 'whole': True}, got
+        assert page.get_attribute('#idm-swap-whole', 'aria-pressed') == 'true'
+        whole_is(out, (255, 255, 255))
+        page.click('#idm-swap-whole')
+        got = settled(page, lambda: served_swap(page), lambda v: v and 'whole' not in v)
+        assert got == {'on': False, 'color': '#ffffff'}, got
+        assert page.get_attribute('#idm-swap-mode', 'aria-pressed') == 'false'
+        assert settled(out, lambda: steady_print(out), lambda v: v == before, 6000) == before
+        assert not page._errors, page._errors
+    finally:
+        out.close()
+        page.evaluate("() => window.app._idmSetField({moduleIds: false})")
+
+
+def test_mark_and_the_arrows_wait_while_whole_wall_is_on(page, e2e_server, pw_browser):
+    """Owner, 2026-12-02: with Whole wall on and Swap mode off, Mark, the
+    arrows and a click change nothing on the computer and the phone, and
+    say Whole wall is on; the phone's buttons stay live so the tap can say
+    why. Off again, Mark works."""
+    cid = fresh(page)
+    page.evaluate("""() => { const l = window.app.project.layers.find(x => x.name === 'IdmA');
+        window.app._idmSetHighlight(l.id, '0,0,1,0'); }""")
+    page.click('#idm-swap-whole')
+    settled(page, lambda: served_swap(page), lambda v: v and v.get('whole'))
+    out = open_output(page, cid)
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        whole_is(out, (255, 255, 255))
+        page.evaluate("() => { document.activeElement && document.activeElement.blur();"
+                      " const t = document.getElementById('app-toast-host'); if (t) t.innerHTML = ''; }")
+        marks = marks_of(page, 'IdmA')
+        h0 = history_index(page)
+        # the computer: the arrows, Space, the pad's Mark and a click
+        page.mouse.move(5, 5)
+        page.keyboard.press('ArrowRight')
+        page.keyboard.press('Space')
+        page.click('#idm-pad-mark')
+        pt = point(page, 'IdmA', 1, 0, 0, 0)
+        page.mouse.click(pt['x'], pt['y'])
+        page.wait_for_timeout(300)
+        said = 'Whole wall is on. Turn it off to move the highlight or mark modules.'
+        assert said in settled(page, lambda: page.inner_text('#app-toast-host'), lambda t: said in t, 3000)
+        assert hl(page) == ['IdmA', '0,0,1,0']
+        assert marks_of(page, 'IdmA') == marks
+        assert history_index(page) == h0
+        # the phone: its tag says Whole wall, Mark and the arrows are live
+        # and a tap says why it waits
+        settled(ph, lambda: ph.is_visible('#ph-swap-tag'), lambda v: v)
+        assert ph.inner_text('#ph-swap-tag-main') == 'Whole wall is on'
+        assert ph.is_enabled('#ph-mark') and ph.is_enabled('[data-ph-move="right"]')
+        ph.tap('#ph-mark')
+        note = 'Whole wall is on. Turn it off on the swap list to move or mark.'
+        assert note in settled(ph, lambda: ph.inner_text('#ph-toast'), lambda t: note in t, 3000)
+        ph.tap('[data-ph-move="right"]')
+        page.wait_for_timeout(300)
+        assert hl(page) == ['IdmA', '0,0,1,0']
+        assert marks_of(page, 'IdmA') == marks
+        whole_is(out, (255, 255, 255))
+        # off: the pad's Mark marks the highlighted module again ...
+        page.click('#idm-swap-whole')
+        settled(page, lambda: served_swap(page), lambda v: v and 'whole' not in v)
+        settled(ph, lambda: ph.is_visible('#ph-swap-tag'), lambda v: not v)
+        page.click('#idm-pad-mark')
+        assert '0,0,1,0' in settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '0,0,1,0' in v)
+        # ... and so does the phone's: a second press clears it
+        ph.tap('#ph-mark')
+        assert '0,0,1,0' not in settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '0,0,1,0' not in v)
         assert not ph._errors, ph._errors
         assert not page._errors, page._errors
     finally:

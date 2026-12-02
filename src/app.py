@@ -1725,9 +1725,10 @@ def prune_idm_highlight_on(layer):
 # toggle or a colour is an undo step on every computer, so undo and redo
 # carry it in the snapshot and the load funnels hold it to its shape. A
 # show without the key is off, lit in white. Whole wall (owner,
-# 2026-11-30): `whole` lights every module of every screen in the colour
-# while Swap mode is on, to hold a new module up against its neighbours;
-# it is kept only while it is true, so a show from before it is unchanged.
+# 2026-11-30): `whole` lights every module of every screen in the colour,
+# to hold a new module up against its neighbours, with Swap mode on or off
+# (owner, 2026-12-02); neither switch moves the other. It is kept only
+# while it is true, so a show from before it is unchanged.
 IDM_SWAP_DEFAULT = {'on': False, 'color': '#ffffff'}
 
 

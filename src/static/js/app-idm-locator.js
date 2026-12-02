@@ -57,14 +57,18 @@
 // solid in its one colour (white unless picked); a tick turns that module
 // dark, an untick lights it again. Whole wall beside the switch lights
 // every module of every screen in that colour instead, to check a new
-// module against its neighbours; it stays as set when Swap mode goes off
-// and on again. Nothing else draws (canvas-idm.js idmSwapSpec):
+// module against its neighbours; neither switch ever moves the other.
+// Nothing else draws in Swap mode (canvas-idm.js idmSwapSpec):
 // no field, borders, labels, highlight or mouse arrow, and the arrows, the
 // pad, a controller, a click and Space move and mark nothing - they say
-// so instead. It stays on until it is switched off, wherever the app
-// goes, with a Swap mode tag at the top of this panel (a click takes you
-// to the switch). The project keeps it as idmSwap = {on, color, whole}, saved
-// with the show and sent to every page (PUT /api/project/idm-swap,
+// so instead. Whole wall works with Swap mode off too (owner,
+// 2026-12-02): every module lit in the colour and nothing else, and moves
+// and marks wait the same way, saying Whole wall is on (_idmSwapLit);
+// switched off, the wall, its marks and the highlight are as they were.
+// Each stays on until it is switched off, wherever the app goes, with a
+// tag at the top of this panel (a click takes you to the switch). The
+// project keeps both as idmSwap = {on, color, whole}, saved with the
+// show and sent to every page (PUT /api/project/idm-swap,
 // `idm_swap_updated`). Unlike the field it is an edit: switching it and
 // picking its colour are undo steps, here and (as another page's change)
 // on every other computer.
@@ -127,8 +131,13 @@ const SEND_MS = 40;
 // Swap mode's colour, dragged in the picker: the save waits this long
 // after the last move, and the drag is one undo step.
 const SWAP_PUT_MS = 150;
-// Swap mode refuses a move or a mark with a note, at most this often.
+// Swap mode and Whole wall refuse a move or a mark with a note, at most
+// this often.
 const SWAP_NOTE_MS = 2500;
+// The tag's tooltip: Swap mode on (with or without Whole wall), or Whole
+// wall on alone (_idmSyncSwap). index.html carries the first.
+const SWAP_TAG_TIP = 'Swap mode is on, The wall is black but for the modules still to swap. Click to go to the switch above the swap list and turn it off.';
+const WHOLE_TAG_TIP = 'Whole wall is on, Every module is lit in one color and nothing else shows, so the highlight and marking wait. Click to go to the Whole wall switch above the swap list and turn it off.';
 // A held arrow key (owner, 2026-11-24): the hold steps on its own timer,
 // speeding up (idm-pad.js idmHoldStart), not at the system's key repeat.
 // The system repeats a held key at least every second or so, so a hold
@@ -792,6 +801,14 @@ class _IdmLocator {
         return this._idmSwapNow().on;
     }
 
+    // Swap mode or Whole wall on (owner, 2026-12-02: Whole wall works with
+    // Swap mode off too): the wall is the one colour alone, and moves and
+    // marks wait (_idmSwapRefuses).
+    _idmSwapLit() {
+        const sw = this._idmSwapNow();
+        return sw.on || sw.whole === true;
+    }
+
     // The switch, Whole wall, a quick colour or the swatch from this page
     // (`patch` {on, whole, color}): drawn at once, one undo
     // step (a colour dragged in the picker is one step, and its save waits
@@ -875,7 +892,7 @@ class _IdmLocator {
     // Swap mode changed: the panel says so, the view and the wall redraw.
     _idmSwapChanged() {
         const st = this._idmState();
-        if (this._idmSwapOn()) {
+        if (this._idmSwapLit()) {
             // nothing of the hold or a paint goes on under it
             this._idmHoldStop();
             if (st.stroke) this._idmCancelStroke();
@@ -919,15 +936,19 @@ class _IdmLocator {
         }
         const tag = document.getElementById('idm-swap-tag');
         if (tag) {
-            tag.hidden = !sw.on;
-            tag.textContent = sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+            tag.hidden = !sw.on && !sw.whole;
+            tag.textContent = !sw.on ? 'Whole wall is on'
+                : sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+            tag.dataset.tooltip = sw.on ? SWAP_TAG_TIP : WHOLE_TAG_TIP;
         }
     }
 
-    // The tag at the top of the panel: the switch brought into view and
-    // given the focus, so turning it off is one more click.
+    // The tag at the top of the panel: the switch it stands for (Swap mode,
+    // or Whole wall when it is on alone) brought into view and given the
+    // focus, so turning it off is one more click.
     _idmShowSwapSwitch() {
-        const btn = document.getElementById('idm-swap-mode');
+        const sw = this._idmSwapNow();
+        const btn = document.getElementById(!sw.on && sw.whole ? 'idm-swap-whole' : 'idm-swap-mode');
         if (!btn) return;
         try { btn.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (_) { btn.scrollIntoView(); }
         try { btn.focus({ preventScroll: true }); } catch (_) { /* no focus */ }
@@ -936,16 +957,18 @@ class _IdmLocator {
         btn.classList.add('idm-flash');
     }
 
-    // A move or a mark tried while Swap mode is on: refused (true), with a
-    // note that says why, at most every SWAP_NOTE_MS.
+    // A move or a mark tried while Swap mode or Whole wall is on: refused
+    // (true), with a note that names which, at most every SWAP_NOTE_MS.
     _idmSwapRefuses() {
-        if (!this._idmSwapOn()) return false;
+        if (!this._idmSwapLit()) return false;
         const st = this._idmState();
         const now = Date.now();
         if (!st.swapNoteAt || now - st.swapNoteAt > SWAP_NOTE_MS) {
             st.swapNoteAt = now;
-            this._toast('Swap mode is on. Turn it off to move the highlight or mark modules.');
-            sendClientLog('idm_swap_refused', {}, { area: 'idm', msg: 'Swap mode is on: a move or a mark was refused' });
+            const which = this._idmSwapOn() ? 'Swap mode' : 'Whole wall';
+            this._toast(`${which} is on. Turn it off to move the highlight or mark modules.`);
+            sendClientLog('idm_swap_refused', { by: this._idmSwapOn() ? 'swapMode' : 'wholeWall' },
+                { area: 'idm', msg: `${which} is on: a move or a mark was refused` });
         }
         return true;
     }
@@ -1004,9 +1027,10 @@ class _IdmLocator {
     // (false for a move that came from one of them).
     _idmSetHighlight(layerId, key, { send = true } = {}) {
         const next = idmHighlightOf({ layerId, key });
-        // Swap mode moves no highlight from here (a glide, a guide, a
-        // script): it is not drawn, and stays where it was for after.
-        if (send && next && this._idmSwapOn()) return;
+        // Swap mode and Whole wall move no highlight from here (a glide, a
+        // guide, a script): it is not drawn, and stays where it was for
+        // after.
+        if (send && next && this._idmSwapLit()) return;
         const cur = this._idmHl();
         const same = (!next && !cur)
             || (next && cur && cur.layerId === next.layerId && cur.key === next.key);
@@ -1060,7 +1084,7 @@ class _IdmLocator {
     _idmHover(worldX, worldY) {
         const st = this._idmState();
         const r = window.canvasRenderer;
-        if (!st.active || !r || st.stroke || this._idmSwapOn()) return;
+        if (!st.active || !r || st.stroke || this._idmSwapLit()) return;
         const hit = r.idmHitAt(worldX, worldY);
         if (!hit || !hit.cell) {
             this._idmHoverOff();
@@ -1078,7 +1102,7 @@ class _IdmLocator {
     _idmHoverOff() {
         const st = this._idmState();
         // Swap mode leaves the hidden highlight where it is
-        if (this._idmSwapOn()) return;
+        if (this._idmSwapLit()) return;
         const h = st.hover;
         st.hover = null;
         if (!h) return;
@@ -1409,7 +1433,7 @@ class _IdmLocator {
     // coordinates, or null (app-output-display.js _outputDisplayCompose).
     _idmPointerFor(canvasId) {
         const st = this._idmS;
-        const p = st && st.active && st.pointerOn && !this._idmSwapOn() ? st.pointer : null;
+        const p = st && st.active && st.pointerOn && !this._idmSwapLit() ? st.pointer : null;
         if (!p) return null;
         const canvases = (this.project && Array.isArray(this.project.canvases)) ? this.project.canvases : [];
         if (canvases.length && p.canvasId !== canvasId) return null;
@@ -1535,8 +1559,9 @@ class _IdmLocator {
         if (!r || typeof r.idmHitAt !== 'function') return false;
         const hit = r.idmHitAt(worldX, worldY);
         if (!hit) return false;
-        // Swap mode: a press on a screen selects it and marks nothing.
-        if (this._idmSwapOn()) {
+        // Swap mode or Whole wall: a press on a screen selects it and
+        // marks nothing.
+        if (this._idmSwapLit()) {
             if (!this._idmTouchPress() && (!this.currentLayer || this.currentLayer.id !== hit.layer.id)) {
                 r._selectLayerFromCanvas(hit.layer);
             }

@@ -856,6 +856,10 @@ ALSO NEW
 
 FIXES
 
+- FIX: Whole wall works with Swap mode off: it lights every module in the
+  picked color on its own, with nothing else on the wall, and the arrows
+  and Mark wait until it is off. A tag in the panel and on the phone says
+  Whole wall is on. It used to do nothing unless Swap mode was on.
 - FIX: A CVT4K behind a VX or an MX30, MX40 Pro or MX 4x10G card numbers
   its outputs the way NovaStar's sheet does: the first fiber on 1 to 10,
   the second from 11 (1 to 4 and 11 to 14 behind a VX400 Pro, 1 to 6 and

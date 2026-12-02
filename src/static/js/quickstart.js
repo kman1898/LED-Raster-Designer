@@ -11269,7 +11269,7 @@
             target: '.idm-swap-swatches', ring: ['.idm-swapmode-bar', '.idm-swap-swatches'], place: 'right',
             title: 'Each color, or the whole wall',
             avoid: ['[data-idm-swap-color="#ff0000"]', '#idm-swap-whole'],
-            body: 'White, Red, Green and Blue, or the swatch, pick the color Swap mode lights in. Whole wall lights every module in it, to check a new module against the ones around it.',
+            body: 'White, Red, Green and Blue, or the swatch, pick the color Swap mode and Whole wall light in. Whole wall lights every module in it, with Swap mode on or off, to check a new module against the ones around it.',
             before: openIdm,
             act: function (t) {
                 return t.click('[data-idm-swap-color="#ff0000"]').then(function () {
@@ -11291,19 +11291,28 @@
         },
         idmSwapModeOff: {
             since: '1.7.0',
-            target: '#idm-swap-mode', ring: ['#idm-swap-mode', '#idm-swap-tag'], place: 'right', title: 'Turn Swap mode off',
-            avoid: ['#idm-swap-mode'],
-            body: 'Click Swap mode again when the swaps are done: the field, the marks and the highlight come back on the wall, and the tag goes. Clear list under the swap list empties it for the next job.',
+            target: '#idm-swap-mode', ring: ['#idm-swap-mode', '#idm-swap-whole', '#idm-swap-tag'], place: 'right', title: 'Turn Swap mode off',
+            avoid: ['#idm-swap-mode', '#idm-swap-whole'],
+            body: 'Click Whole wall and Swap mode again when the swaps are done: the field, the marks and the highlight come back, and the tag goes. Clear list under the swap list empties it for the next job.',
             before: openIdm,
+            // Whole wall first, then Swap mode: each only while it is on,
+            // so a second run never turns one back on (owner, 2026-12-02:
+            // Whole wall stays on with Swap mode off).
             act: function (t) {
-                return t.click('#idm-swap-mode').then(function () {
-                    return t.wait(function () { return !idmSwap().on; });
+                var whole = idmSwap().whole ? t.click('#idm-swap-whole').then(function () {
+                    return t.wait(function () { return !idmSwap().whole; });
+                }) : Promise.resolve();
+                return whole.then(function () {
+                    if (!idmSwap().on) return null;
+                    return t.click('#idm-swap-mode').then(function () {
+                        return t.wait(function () { return !idmSwap().on; });
+                    });
                 }).then(function () { return t.pause(PACE.acted); });
             },
             check: function () {
                 var tag = $('#idm-swap-tag');
-                if (idmSwap().on || !tag || !tag.hidden) return null;
-                return 'Swap mode is off: the wall shows the field and the marks again.';
+                if (idmSwap().on || idmSwap().whole || !tag || !tag.hidden) return null;
+                return 'Swap mode and Whole wall are off: the wall shows the field and the marks again.';
             }
         },
         notesChecklist: {
