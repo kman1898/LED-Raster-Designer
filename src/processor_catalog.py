@@ -841,10 +841,12 @@ def across_pairing(proc, device, cards):
 # OPT 1) the first range and input 2 the second. Every pair and range is
 # transcribed from NovaStar Products List 2025, Product Function Table
 # V2.2, page 16, the "Long-distance 10G Optical Fiber Converter &
-# Controller Combination Table", read off the whole page (its last
-# column, the H_4xfiber sending card, is the plain card: 8B/10B, 8 ports
-# an OPT; the enhanced card runs 10 an OPT and is not on it); a sender it
-# does not list is refused, never guessed. The same sheet states each
+# Controller Combination Table", read off the whole page; its H_4xfiber
+# sending card column is the plain card (8B/10B, 8 ports an OPT). The
+# enhanced card has a column of its own on NovaStar Products List 2026
+# V1.0, page 16 (64B/66B, 10 ports an OPT), and every other cell of that
+# edition matches this one. A sender the table does not list is refused,
+# never guessed. The same sheet states each
 # sender's line code (`fiberLineCode`): 8B/10B carries 8 Gigabit ports a
 # fiber, 64B/66B 10.
 LINE_CODE_PORTS = {'8B/10B': 8, '64B/66B': 10}

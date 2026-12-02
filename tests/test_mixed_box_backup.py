@@ -114,22 +114,22 @@ def run(numbers, primary, local_first, socket_first=None):
 
 
 # (id, unit, backup mode, other mode, boxes in add order, map, count)
-# On the 10-port OPTs of an enhanced H_4xfiber, a sender NovaStar's
-# combination table does not name, a CVT4K-S carries 8 an input: 1-8 and
-# 11-18, its sockets 1-8 and 9-16. Behind an MX40 Pro the table numbers it
-# (owner, 2026-12-02: "follow the sheet of course"): input 1 carries all 10
-# of its OPT on sockets 1-10, input 2 the first 6 of the next on 11-16.
+# On the 10-port OPTs of an enhanced H_4xfiber or an MX40 Pro, NovaStar's
+# combination table numbers a CVT4K-S (owner, 2026-12-02: "follow the sheet
+# of course"; the enhanced card's own column is on the 2026 V1.0 sheet):
+# input 1 carries all 10 of its OPT on sockets 1-10, input 2 the first 6 of
+# the next on 11-16.
 SHAPES = [
     # 1. a CVT4K-S on OPT 5-6 behind CVT10s on OPT 1 and 2
     ('h4e-cvt4k-behind-cvt10s', H4E, 'backup', 'copy',
      [CVT10] * 4 + [CVT4K],
-     {'OPT 5-6': run(range(1, 9), 'OPT 1', 1)
-      + run(range(11, 19), 'OPT 2', 1, socket_first=9)}, 40),
+     {'OPT 5-6': run(range(1, 11), 'OPT 1', 1)
+      + run(range(11, 17), 'OPT 2', 1, socket_first=11)}, 40),
     # 2. CVT10s on OPT 5 and 6 behind a CVT4K-S on OPT 1-2
     ('h4e-cvt10s-behind-cvt4k', H4E, 'backup', 'copy',
      [CVT4K, CVT4K, CVT10, CVT10],
-     {'OPT 5': run(range(1, 9), 'OPT 1-2', 1),
-      'OPT 6': run(range(11, 19), 'OPT 1-2', 9, socket_first=1)}, 32),
+     {'OPT 5': run(range(1, 11), 'OPT 1-2', 1),
+      'OPT 6': run(range(11, 17), 'OPT 1-2', 11, socket_first=1)}, 32),
     # 3. a CVT4K-S on OPT 3-4 behind CVT10s on OPT 1 and 2 (8 each)
     ('uhdjr-cvt4k-behind-cvt10s', UHD_JR, None, None,
      [CVT10, CVT10, CVT4K],
@@ -203,15 +203,15 @@ def test_the_backup_box_backs_up_port_by_port(client, name, unit, mode, other,
 def test_ports_only_a_backup_box_reaches_are_not_counted(client):
     """The audit's case 2: CVT10s on OPT 5 and 6 behind CVT4K-S boxes on
     OPT 1-2 and 3-4. Ports only the backups reached used to count, and the
-    card read 36. The primaries carry 32, 8 off each OPT."""
+    card read 36. The primaries carry 32: 10 off OPT 1 and 3, 6 off OPT 2
+    and 4 (the enhanced card's column, NovaStar Products List 2026 V1.0)."""
     pid, cid = rig(client, H4E, 'backup')
     add_boxes(client, pid, cid, [CVT4K, CVT4K, CVT10, CVT10])
     card = card_of(client, cid)
     assert card['ceiling'] == 32, card['ceiling']
     assert card['defined'] == 32, card['defined']
     numbers = [p['number'] for p in card['ports']]
-    assert numbers == [n for b in (0, 10, 20, 30)
-                       for n in range(b + 1, b + 9)], numbers
+    assert numbers == [*range(1, 17), *range(21, 37)], numbers
     assert sum(1 for p in card['ports'] if not p['mirrorOf']) == 32
 
 
@@ -701,13 +701,14 @@ def test_a_cvt4ks_second_input_follows_the_sheet(client, unit, mode, per,
         assert mirrors == second
 
 
-def test_the_enhanced_cards_cvt4k_still_reads_1_8_and_9_16(client):
-    """10-port OPTs: card ports 1-8 and 11-18 on outputs 1-8 and 9-16, as
-    before the lock."""
+def test_the_enhanced_cards_cvt4k_follows_its_own_column(client):
+    """10-port OPTs: the enhanced card's column (NovaStar Products List 2026
+    V1.0, p.16: 1-10 or 11-16) puts card ports 1-10 on outputs 1-10 and
+    11-16 on 11-16."""
     pid, cid = rig(client, H4E, 'backup')
     add_boxes(client, pid, cid, [CVT4K])
     box = card_of(client, cid)['cvts'][0]
-    assert box['portNumbers'] == [*range(1, 9), *range(11, 19)]
+    assert box['portNumbers'] == list(range(1, 17))
     assert box['socketNumbers'] == list(range(1, 17))
 
 

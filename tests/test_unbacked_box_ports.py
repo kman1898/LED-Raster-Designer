@@ -1,7 +1,9 @@
 """Ports no backup covers are said, on the box and in the processor gear.
 
-Owner, 2026-11-03: a CVT4K-S backing up two CVT10s carries 8 ports per
-input, so ports 9-10 of each CVT10 have no backup, and nothing said so.
+Owner, 2026-11-03: a CVT4K-S backing up two CVT10s does not carry all
+their ports, and nothing said so. Behind an enhanced H_4xfiber its inputs
+carry 10 and 6 (NovaStar Products List 2026 V1.0, p.16: 1-10 or 11-16), so
+ports 7-10 of the second CVT10 have no backup.
 The uncovered ports are read off the actual coverage, never hard-coded
 (processor_catalog._note_unbacked_ports: a backed-up box's own ports with
 no `backedBy`), so any box with more ports than its backup carries reads
@@ -40,14 +42,14 @@ def _boxes(state):
             for b in state['resolved'][-1]['slots'][0]['card']['cvts']}
 
 
-def test_two_cvt10s_behind_one_cvt4k_s_leave_9_and_10_unbacked(client):
+def test_two_cvt10s_behind_one_cvt4k_s_leave_7_to_10_unbacked(client):
     pid, cid = _enhanced(client)
     for device_id in (CVT10, CVT10, CVT4KS):
         _ok(client.post(f'/api/processors/{pid}/cards/{cid}/cvts',
                         json={'deviceId': device_id, 'pair': False}))
     st = _ok(client.post(f'/api/processors/{pid}/cards/{cid}/cvts',
                          json={'deviceId': CVT4KS}))
-    assert _boxes(st) == {'CVT10-S A': [9, 10], 'CVT10-S B': [9, 10],
+    assert _boxes(st) == {'CVT10-S A': [], 'CVT10-S B': [7, 8, 9, 10],
                           'CVT4K-S C-D': [], 'CVT4K-S E-F': []}
 
 
@@ -118,16 +120,14 @@ def test_the_box_header_and_the_processor_gear_say_it(page):
         const el = document.querySelector(`[data-lrd-field="box-unbacked-${id}"]`);
         return el ? el.textContent : null;
     })""", ids['boxes'])
-    assert notes == ['ports 9-10 have no backup', 'ports 9-10 have no backup',
-                     None, None], notes
+    assert notes == [None, 'ports 7-10 have no backup', None, None], notes
     page.locator(f'[data-hwpop="proc-{ids["pid"]}"]').first.click()
     page.wait_for_timeout(300)
     line = page.evaluate("""(pid) => {
         const el = document.querySelector(`[data-lrd-field="processor-unbacked-${pid}"]`);
         return el ? el.textContent : null;
     }""", ids['pid'])
-    assert line == ('CVT10-S A ports 9-10 have no backup. '
-                    'CVT10-S B ports 9-10 have no backup.'), line
+    assert line == 'CVT10-S B ports 7-10 have no backup.', line
     # ...beside the capacity line, which counts the backup box's sockets
     # as backup however the resolver marks them (owner, 2026-11-03)
     cap = page.evaluate("""() => [...document.querySelectorAll('#hw-gear-popover div')]

@@ -135,7 +135,7 @@ SHAPES = [
      [('OPT 1', None, None), ('OPT 2', None, None), ('OPT 3', None, None),
       ('OPT 4', None, None), ('OPT 5', 'backup', 'OPT 1'),
       ('OPT 6', 'backup', 'OPT 2'), ('OPT 7', 'backup', 'OPT 3'),
-      ('OPT 8', 'backup', 'OPT 4')], 32),
+      ('OPT 8', 'backup', 'OPT 4')], 40),
     (MX40, '20-port', '40-port', CVT10, {}, 2,
      [('OPT 1', None, None), ('OPT 2', None, None),
       ('OPT 3', 'backup', 'OPT 1'), ('OPT 4', 'backup', 'OPT 2')], 20),

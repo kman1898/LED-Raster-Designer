@@ -861,6 +861,10 @@ FIXES
   the second from 11 (1 to 4 and 11 to 14 behind a VX400 Pro, 1 to 6 and
   11 to 16 behind a VX600 Pro). On one fiber it gives all 10 ports. Behind
   every other processor it numbers as before.
+- FIX: The H_4xfiber (enhanced) card follows NovaStar's newer sheet: a CVT4K
+  behind it numbers 1 to 10 on the first fiber and 11 to 16 on the second,
+  gives all 10 ports on one fiber, and the VX400, VX600, VX1000 and VX2000
+  Pro can go behind it as fiber converters.
 - FIX: Every binder map sheet names its side in a big colored band across
   the top: red REAR VIEW · BEHIND THE WALL, or blue FRONT VIEW · AUDIENCE
   SIDE, with STAGE LEFT and STAGE RIGHT under the drawing. The small BACK

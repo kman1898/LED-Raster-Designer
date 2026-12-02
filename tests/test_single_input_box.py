@@ -175,16 +175,18 @@ def test_a_vx1000_takes_one_and_gets_all_10(client):
     assert 'Both trunks' in _refused(_add(client, pid, cid, inputs=1))
 
 
-def test_the_enhanced_h_card_gives_8_not_10_on_one_input(client):
-    """10 per trunk on the enhanced H_4xfiber: one OPT still gets the box's
-    own one-input share, 8 - and four of them read short of the card's 40."""
+def test_the_enhanced_h_card_gives_all_10_on_one_input(client):
+    """10 per trunk on the enhanced H_4xfiber, and its own column on
+    NovaStar's combination table (Products List 2026 V1.0, p.16: a CVT4K
+    1-10 or 11-16): one OPT gives all 10, and four of them reach the card's
+    40."""
     pid, cid = _h9(client, H4E)
     for _ in range(4):
         _ok(_add(client, pid, cid, inputs=1), 201)
     card = _res_card(client, cid)
-    assert [b['portCount'] for b in card['cvts']] == [8, 8, 8, 8]
+    assert [b['portCount'] for b in card['cvts']] == [10, 10, 10, 10]
     assert [b['firstPort'] for b in card['cvts']] == [1, 11, 21, 31]
-    assert card['shortfall']['delivered'] == 32 and card['shortfall']['ceiling'] == 40
+    assert card['shortfall'] is None
 
 
 def test_a_cvt10_is_unaffected(client):

@@ -57,17 +57,20 @@ VX1000P = 'novastar-vx1000-pro'
 VX2000P = 'novastar-vx2000-pro'
 UHDJR = 'novastar-novapro-uhd-jr'
 HCARD = 'novastar-card-h-16xrj45-2xfiber'   # "H_16xRJ45+2xfiber sending card"
-# "H_4xfiber sending card", the page's last column, 8B/10B: the plain card
-# (8 ports an OPT). The enhanced card runs 10 an OPT, so it is not this one.
+# "H_4xfiber sending card", 8B/10B: the plain card (8 ports an OPT).
 H4 = 'novastar-card-h-4xfiber'
+# "H_4xfiber sending card (Enhanced)", 64B/66B: a column of its own on
+# NovaStar Products List 2026 V1.0, p.16 (10 ports an OPT). Every other
+# cell of that edition is the V2.2 table below, read off its page.
+H4E = 'novastar-card-h-4xfiber-enhanced'
 COLS = (P660, R5, M4K, KU20, MX20, MX30, MX40P, MXCARD, VX400, VX600, VX1000,
-        VX400P, VX600P, VX1000P, VX2000P, UHDJR, HCARD, H4)
+        VX400P, VX600P, VX1000P, VX2000P, UHDJR, HCARD, H4, H4E)
 
 LINE_CODES = {P660: '8B/10B', R5: '8B/10B', M4K: '8B/10B', KU20: '64B/66B',
               MX20: '64B/66B', MX30: '64B/66B', MX40P: '64B/66B', MXCARD: '64B/66B',
               VX400: '64B/66B', VX600: '64B/66B', VX1000: '64B/66B', VX400P: '64B/66B',
               VX600P: '64B/66B', VX1000P: '64B/66B', VX2000P: '64B/66B',
-              UHDJR: '8B/10B', HCARD: '8B/10B', H4: '8B/10B'}
+              UHDJR: '8B/10B', HCARD: '8B/10B', H4: '8B/10B', H4E: '64B/66B'}
 
 X = None
 
@@ -77,13 +80,13 @@ def _row(*cells):
     return {s: c.split(' or ') for s, c in zip(COLS, cells) if c is not X}
 
 
-#                 660P  R5   4K   KU20   MX20   MX30    MX40P   MXcard  VX400  VX600  VX1000  VX400P VX600P VX1000P VX2000P UHDJr Hcard H4
-_VX400 = _row(X, X, X, '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', X, X, X)
-_VX600 = _row(X, X, X, '1-6', '1-6', '1-6', '1-6', '1-6', '1-4', '1-6', '1-6', '1-4', '1-6', '1-6', '1-6', X, X, X)
-_VX1000 = _row(X, X, X, '1-6', '1-6', '1-10', '1-10', '1-10', '1-4', '1-6', '1-10', '1-4', '1-6', '1-10', '1-10', X, X, X)
+#                 660P  R5   4K   KU20   MX20   MX30    MX40P   MXcard  VX400  VX600  VX1000  VX400P VX600P VX1000P VX2000P UHDJr Hcard H4 H4E
+_VX400 = _row(X, X, X, '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', '1-4', X, X, X, '1-4')
+_VX600 = _row(X, X, X, '1-6', '1-6', '1-6', '1-6', '1-6', '1-4', '1-6', '1-6', '1-4', '1-6', '1-6', '1-6', X, X, X, '1-6')
+_VX1000 = _row(X, X, X, '1-6', '1-6', '1-10', '1-10', '1-10', '1-4', '1-6', '1-10', '1-4', '1-6', '1-10', '1-10', X, X, X, '1-10')
 SHEET = {
     'novastar-mctrl660-pro-converter': _row('1-6', '1-6', '1-6', X, X, X, X, X, X, X, X, X, X, X, X,
-                                            '1-6', '1-6', '1-6'),
+                                            '1-6', '1-6', '1-6', X),
     'novastar-vx400-converter': _VX400,
     'novastar-vx400-pro-converter': _VX400,
     'novastar-vx600-converter': _VX600,
@@ -93,19 +96,19 @@ SHEET = {
     'novastar-vx2000-pro-converter': _row(
         X, X, X, '1-6 or 11-16', '1-6 or 11-16', '1-10 or 11-20', '1-10 or 11-20', '1-10 or 11-20',
         '1-4 or 11-14', '1-6 or 11-16', '1-10 or 11-20', '1-4 or 11-14', '1-6 or 11-16',
-        '1-10 or 11-20', '1-10 or 11-20', X, X, X),
+        '1-10 or 11-20', '1-10 or 11-20', X, X, X, '1-10 or 11-20'),
     'novastar-novapro-uhd-jr-converter': _row(
         '1-6 or 9-14', '1-8 or 9-16', '1-8 or 9-16', X, X, X, X, X, X, X, X, X, X, X, X,
-        '1-8 or 9-16', '1-8 or 9-16', '1-8 or 9-16'),
+        '1-8 or 9-16', '1-8 or 9-16', '1-8 or 9-16', X),
 }
 # The CVT10-S/M and CVT10 Pro-S/M row: every sender, one fiber.
 CVT10_ROW = _row('1-6', '1-8', '1-8', '1-6', '1-6', '1-10', '1-10', '1-10', '1-4', '1-6', '1-10',
-                 '1-4', '1-6', '1-10', '1-10', '1-8', '1-8', '1-8')
+                 '1-4', '1-6', '1-10', '1-10', '1-8', '1-8', '1-8', '1-10')
 # The CVT4K-S/M row: input 1 or input 2.
 CVT4K_ROW = _row('1-6 or 9-14', '1-8 or 9-16', '1-8 or 9-16', '1-6 or 9-14', '1-6 or 9-14',
                  '1-10 or 11-16', '1-10 or 11-16', '1-10 or 11-16', '1-4 or 11-14', '1-6 or 11-16',
                  '1-10 or 11-16', '1-4 or 11-14', '1-6 or 11-16', '1-10 or 11-16', '1-10 or 11-16',
-                 '1-8 or 9-16', '1-8 or 9-16', '1-8 or 9-16')
+                 '1-8 or 9-16', '1-8 or 9-16', '1-8 or 9-16', '1-10 or 11-16')
 
 NAMES = {
     'novastar-mctrl660-pro-converter': 'MCTRL660 Pro (fiber converter)',
@@ -255,10 +258,9 @@ def test_every_pair_the_sheet_marks_x_is_refused(conv_id):
 
 
 def test_no_converter_goes_behind_a_sender_the_sheet_does_not_name():
-    """The NovaPro UHD, the 4K-Prime and the enhanced H_4xfiber have OPTs
-    but are not on the sheet: no converter goes behind them."""
-    for sender in ('novastar-novapro-uhd', 'novastar-4k-prime',
-                   'novastar-card-h-4xfiber-enhanced'):
+    """The NovaPro UHD and the 4K-Prime have OPTs but are not on the
+    sheet: no converter goes behind them."""
+    for sender in ('novastar-novapro-uhd', 'novastar-4k-prime'):
         _proc, card = _unit(sender)
         for conv_id in SHEET:
             ok, _why = catalog.can_add_cvt(card, conv_id)
@@ -332,16 +334,37 @@ def test_a_cvt4k_on_one_input_gives_the_rows_first_range():
 
 
 def test_a_cvt4k_behind_a_sender_the_sheet_does_not_name_keeps_input_2_at_9():
-    """The NovaPro UHD, the 4K-Prime and the enhanced H_4xfiber are not on
-    the sheet: the box's own rule (inputOutputs) still numbers it."""
-    for sender, want in (('novastar-novapro-uhd', list(range(1, 17))),
-                         ('novastar-card-h-4xfiber-enhanced', list(range(1, 17)))):
+    """The NovaPro UHD and the 4K-Prime are not on the sheet: the box's own
+    rule (inputOutputs) still numbers it, 1-8 and 9-16."""
+    for sender in ('novastar-novapro-uhd', 'novastar-4k-prime'):
         proc, card = _unit(sender)
         card['cvts'].append(catalog.new_cvt(CVT4K, 9))
         box = catalog.resolve_card(card, proc)['cvts'][0]
-        assert _inputs(box) == want, sender
-        assert box['portNumbers'][:9] == [1, 2, 3, 4, 5, 6, 7, 8,
-                                          9 if sender.endswith('uhd') else 11], sender
+        assert _inputs(box) == list(range(1, 17)), sender
+        assert box['portNumbers'] == list(range(1, 17)), sender
+
+
+def test_the_enhanced_h_card_is_its_own_64b_66b_sender():
+    """NovaStar Products List 2026 V1.0, p.16 gives the H_4xfiber
+    (enhanced) a column of its own: 64B/66B, a CVT10 1-10, a CVT4K 1-10 or
+    11-16, the VX converters, and no MCTRL660 Pro or NovaPro UHD Jr. The
+    plain card keeps its 8B/10B column."""
+    assert catalog.line_code(catalog.get_device(H4E)) == '64B/66B'
+    assert catalog.line_code(catalog.get_device(H4)) == '8B/10B'
+    note = catalog.get_device(H4E)['fiberLineCodeNote']
+    assert 'NovaStar Products List 2026 V1.0, p.16' in note
+    assert 'follow the sheet of course' in note
+    for mode in ('backup', 'copy'):
+        proc, card = _unit(H4E)
+        card['mode'] = mode
+        card['cvts'].append(catalog.new_cvt(CVT4K, 9))
+        box = catalog.resolve_card(card, proc)['cvts'][0]
+        assert box['socketNumbers'] == list(range(1, 17)), mode
+        assert box['portNumbers'] == list(range(1, 17)), mode
+    for conv_id in ('novastar-mctrl660-pro-converter', 'novastar-novapro-uhd-jr-converter'):
+        _proc, card = _unit(H4E)
+        ok, why = catalog.can_add_cvt(card, conv_id)
+        assert not ok and 'H_4xfiber (enhanced)' in why, (conv_id, why)
 
 
 @pytest.mark.parametrize('mode', ['independent', 'copy', 'backup'])
