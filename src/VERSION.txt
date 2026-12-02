@@ -881,6 +881,10 @@ FIXES
   cabinet, like a Quick Palette or a Hue turn, stays on the screen on a
   busy computer. The screen could go back to the colors it had before,
   while the saved show kept the new ones.
+- FIX: A show the app puts back as it opens, after a guide was
+  interrupted, stays on the screen. On a busy computer the app could show
+  the empty starting show in its place, while the show put back was the
+  one kept.
 - FIX: When the computer undoes or changes a screen just after the IDM
   phone saved it, the phone shows the screen as the show now holds it.
   On a busy computer the phone could go back to its own older copy,

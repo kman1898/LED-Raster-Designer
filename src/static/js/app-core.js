@@ -1306,7 +1306,7 @@ export class LEDRasterApp {
         // landed (_liveWritesSettled): the echoes of those writes still on
         // the socket are older than it (_noteShowReplaced). A replace the
         // socket brought carries no `seqs`: it came in the server's order.
-        if (mark.seqs instanceof Map) this._noteShowReplaced(mark.seqs);
+        if (mark.seqs instanceof Map) this._noteShowReplaced(mark.seqs, { follow: true });
         this.project = project;
         this.dedupeProjectLayers('socket_project_replaced');
         this.project.layers.forEach(layer => {
@@ -1480,9 +1480,14 @@ export class LEDRasterApp {
         // how far this page's writes had got when the read went: their
         // echoes are older than what it brings (_noteShowReplaced)
         let seqs = null;
+        let replaces = 0;
         this._liveReread = Promise.resolve(typeof this._layerSavesSettled === 'function'
             ? this._layerSavesSettled() : null)
-            .then(() => { seqs = this._layerSeqsNow(); return fetch('/api/project'); })
+            .then(() => {
+                seqs = this._layerSeqsNow();
+                replaces = this._showReplaceMark();
+                return fetch('/api/project');
+            })
             .then(res => {
                 const rev = Number(res.headers.get('X-Project-Rev'));
                 const unsaved = res.headers.get('X-Project-Unsaved') === '1';
@@ -1490,6 +1495,12 @@ export class LEDRasterApp {
             })
             .then(({ p, rev, unsaved }) => {
                 this._liveReread = null;
+                // a show this page put in place after the read went holds
+                // this answer (_catchUpFirstConnect)
+                if (this._replacedSince(replaces)) {
+                    sendClientLog('live_reread_after_own_replace', { layers: (p.layers || []).length });
+                    return;
+                }
                 const mark = { reason: resync ? 'resync' : 'edit', client: '', token: null, unsaved, seqs };
                 if (Number.isFinite(rev)) mark.rev = rev;
                 // something new went out meanwhile: read again after it
@@ -1515,15 +1526,29 @@ export class LEDRasterApp {
     _catchUpFirstConnect() {
         if (this._firstConnectCatchUp) return;
         let seqs = null;
+        let replaces = 0;
         const read = () => Promise.resolve(typeof this._layerSavesSettled === 'function'
             ? this._layerSavesSettled() : null)
-            .then(() => { seqs = this._layerSeqsNow(); return fetch('/api/project'); })
+            .then(() => {
+                seqs = this._layerSeqsNow();
+                replaces = this._showReplaceMark();
+                return fetch('/api/project');
+            })
             .then(res => {
                 const rev = Number(res.headers.get('X-Project-Rev'));
                 const unsaved = res.headers.get('X-Project-Unsaved') === '1';
                 return res.json().then(p => ({ p, rev, unsaved }));
             })
             .then(({ p, rev, unsaved }) => {
+                // This page put a show in place after the read went (the
+                // launch putting a show back after an interrupted guide, a
+                // show opened): the answer is the show it replaced, and
+                // taken in it put that one back on the page while the
+                // server kept the new one (CI, 2026-12-01). Let go.
+                if (this._replacedSince(replaces)) {
+                    sendClientLog('first_connect_reread_after_own_replace', { layers: (p.layers || []).length, rev });
+                    return;
+                }
                 // a write of this page's went out meanwhile: read after it
                 if (LIVE_WRITES.out > 0) return read();
                 sendClientLog('first_connect_reread', { layers: (p.layers || []).length, rev });
@@ -2677,12 +2702,27 @@ export class LEDRasterApp {
     // (_onSocketLayerUpdated). Another page's replace is not one of these:
     // the socket brings it in the server's order, after the echoes of
     // this page's writes that landed before it.
-    _noteShowReplaced(seqs) {
+    //
+    // `follow` is a read of the server's show taken in (_takeReplacedProject),
+    // not a show this page chose. Every other one is counted
+    // (_ownShowReplaces): a read of the server's show that went before it
+    // answers for the show it replaced, and is let go (_replacedSince).
+    _noteShowReplaced(seqs, { follow = false } = {}) {
+        if (!follow) this._ownShowReplaces = (this._ownShowReplaces || 0) + 1;
         const at = seqs || this._layerSeqsNow();
         if (!this._layerEchoFloor) this._layerEchoFloor = new Map();
         at.forEach((seq, id) => {
             if (seq > (this._layerEchoFloor.get(id) || 0)) this._layerEchoFloor.set(id, seq);
         });
+    }
+
+    // A mark of the shows this page has put in place so far, and whether
+    // it has put one in place since `mark` was taken.
+    _showReplaceMark() {
+        return this._ownShowReplaces || 0;
+    }
+    _replacedSince(mark) {
+        return (this._ownShowReplaces || 0) !== mark;
     }
 
     // The number of this page's newest write of each screen, now.
