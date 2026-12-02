@@ -670,6 +670,10 @@ ALSO NEW
   can't hold is unplugged, and a message lists it so you can place it
   again. One undo puts it all back. Models that can't be picked are
   grayed out with the reason, and a locked screen is never unplugged.
+- NEW: A model change that would go past the new model's limits asks
+  first. The warning lists each one, say screens wider than the new
+  processor's canvas, or more pixels than a box's link carries. Allow
+  makes the change anyway, and Cancel leaves everything as it was.
 - NEW: Set your own keys in Preferences > Controls. Every key is listed by
   area with a search box: click a key and press the new one, and Esc
   cancels. A key already in use asks before it moves, a key the browser or

@@ -2194,10 +2194,11 @@ def _settings_text(settings):
 
 
 def link_loads(processors, screens, state):
-    """{boxId: {'title', 'rate', 'load', 'cap', 'settings'}} for every capped
-    box that carries a measured screen port, in tree order. `load` sums the
-    pixels of every pinned port on the box's sockets; `cap` is the smallest
-    of its screens' caps (one link carries every screen on it)."""
+    """{boxId: {'title', 'rate', 'load', 'cap', 'settings', 'screens'}} for
+    every capped box that carries a measured screen port, in tree order.
+    `load` sums the pixels of every pinned port on the box's sockets; `cap`
+    is the smallest of its screens' caps (one link carries every screen on
+    it); `screens` names the screens on it, in pin order."""
     screens_by_id = {s['layerId']: s for s in _clean_screens(screens)}
     pins = _clean_pins((state or {}).get('pins'))
     out = {}
@@ -2225,9 +2226,11 @@ def link_loads(processors, screens, state):
                                                spec['table'], settings[2])
             rec = out.setdefault(box_id, {
                 'title': spec['title'], 'rate': spec['rate'], 'load': 0,
-                'cap': None, 'settings': None})
+                'cap': None, 'settings': None, 'screens': []})
             if 0 <= pin['index'] < len(pixels):
                 rec['load'] += pixels[pin['index']]
+            if scr['name'] not in rec['screens']:
+                rec['screens'].append(scr['name'])
             cap = spec['ports'] * per_port
             if cap > 0 and (rec['cap'] is None or cap < rec['cap']):
                 rec['cap'] = cap

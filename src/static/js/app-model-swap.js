@@ -18,6 +18,10 @@
 // ("Swapped SRO A to XD. Ports 11 and 12 were unplugged: SL OUTBOARD ports
 // 8 and 9. Place them again."), shown long enough to read. Undo puts the
 // old model and everything unplugged back.
+//
+// Over a limit (owner, 2026-12-02): where the new model would be past its
+// canvas or a box past its link, the pick asks first, Allow or Cancel
+// (_modelSwapPick).
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
@@ -69,10 +73,66 @@ class _ModelSwap {
         select.addEventListener('change', () => {
             const id = select.value;
             if (!id || id === current) return;
-            this._processorRequest(url, 'PUT', { deviceId: id },
-                cvt ? 'Change Box Model' : 'Change Processor Model');
+            this._modelSwapPick(select, url, id, current, {
+                action: cvt ? 'Change Box Model' : 'Change Processor Model',
+                item: cvt ? (cvt.displayTitle || cvt.name || cvt.deviceName)
+                    : (proc.name || proc.deviceName),
+                from: cvt ? cvt.deviceName : proc.deviceName,
+            });
         });
         return row;
+    }
+
+    // A pick: asked about first (owner, 2026-12-02: "warn first then have
+    // to click allow or cancel"). The server says what the new model would
+    // be past - its canvas, a box's link - off the screens measured the
+    // way a placement sends them (model_swap.over_limits). Nothing over:
+    // the swap goes at once. Something over: "This model is over its
+    // limits", one line per problem, Allow (the swap as always) or Cancel
+    // (nothing changes, the list shows the model it has). A check that
+    // cannot be read leaves the PUT to say what it always said.
+    async _modelSwapPick(select, url, deviceId, current, info) {
+        let over = [];
+        let to = deviceId;
+        try {
+            const screens = typeof this._assignmentScreens === 'function'
+                ? this._assignmentScreens({ limits: true }) : [];
+            const r = await fetch(`${url}/check`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ deviceId, screens }),
+            });
+            const data = await r.json();
+            if (r.ok && data) {
+                if (Array.isArray(data.over)) over = data.over;
+                if (data.to) to = data.to;
+            }
+        } catch (err) {
+            sendClientLog('model_swap_check_failed', { url, error: String(err) });
+        }
+        if (over.length) {
+            const yes = await this.appConfirm(
+                `${over.join('\n')}\n\nAllow to swap it anyway, or Cancel to `
+                + `keep the ${info.from}.`, {
+                    id: 'model-swap-limits-modal',
+                    title: 'This model is over its limits',
+                    okLabel: 'Allow',
+                    cancelLabel: 'Cancel',
+                });
+            const choice = yes ? 'allowed' : 'cancelled';
+            sendClientLog('model_swap_warned', {
+                item: info.item, from: info.from, to, over, choice,
+            }, {
+                area: 'data',
+                msg: `model swap warned: ${info.item} ${info.from} to ${to}: `
+                    + `${over.join(' ')}, ${choice}`,
+            });
+            if (!yes) {
+                select.value = current;
+                return;
+            }
+        }
+        return this._processorRequest(url, 'PUT', { deviceId }, info.action);
     }
 
     // Grouped by maker, as every device picker is; the current model

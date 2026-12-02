@@ -34,6 +34,11 @@ WHAT IS NEVER OFFERED, because an existing rule refuses it, never warns:
 - a swap that would unplug a locked screen (the locked-screens rule).
 Each comes back greyed with its reason in a few words.
 
+WHAT IS WARNED, FIRST (owner, 2026-12-02: "warn first then have to click
+allow or cancel"): a swap that would leave the new model past its canvas,
+or a box past its link cap (over_limits). The page asks Allow or Cancel
+before it sends the swap.
+
 This module is pure: it reads and writes the project dict it is given.
 routes_processors.py serves it (GET and PUT .../model) and does the rest a
 removal does - mirrors let go, the reply, the log line.
@@ -454,6 +459,129 @@ def _entry(device, current, reason, detail):
             'vendor': device.get('vendor', ''),
             'current': device['id'] == current,
             'reason': reason, 'detail': detail or reason}
+
+
+# ── Over the new model's limits (owner, 2026-12-02) ─────────────────────
+#
+# "warn first then have to click allow or cancel": a swap that would leave
+# the new model past a limit the catalog documents is warned about before
+# it goes through, and the person picks Allow (the swap as always, unplug
+# list and all) or Cancel (nothing changes). The limits are the two a port
+# placement is refused on today, read the same way off the same measures
+# the page sends with its screens:
+# - a processor's processing canvas (port_assignment.canvas_spans, off
+#   each port's Pixel Map rect - the Brompton canvases in the catalog);
+# - a box's link cap (port_assignment.link_loads, off each port's pixels -
+#   a box on a QD-S output).
+# A model the catalog gives no figure for is never warned about. Per-port
+# pixel capacity is not one of them: it is read off the screen's own
+# Processing setting, which the platform wall already holds the swap to.
+
+def _size_text(w, h):
+    return f'{w} x {h}'
+
+
+def canvas_takes_text(spec, ull=False):
+    """What a canvas takes, said after "the S4 takes": "1920 x 1080, 1080
+    x 1920 or 720 x 2880", "4096 x 2160, or up to 4094 wide and 4095 tall
+    within 9,000,000 px", "up to 65,535 wide or tall"."""
+    custom = spec.get('custom')
+    ull_rule = spec.get('ull') if ull else None
+    sizes = [_size_text(pw, ph) for pw, ph in spec.get('presets') or []]
+    if custom:
+        max_h = custom.get('maxH')
+        if ull_rule and ull_rule.get('maxH') is not None:
+            max_h = ull_rule['maxH']
+        if ull_rule and ull_rule.get('presets') is False:
+            sizes = []
+        head = f'{sizes[0]}, or ' if sizes else ''
+        return (f'{head}up to {custom["maxW"]} wide and {max_h} tall '
+                f'within {custom["maxPixels"]:,} px')
+    if sizes:
+        return sizes[0] if len(sizes) == 1 \
+            else ', '.join(sizes[:-1]) + ' or ' + sizes[-1]
+    if spec.get('maxW') == spec.get('maxH'):
+        return f'up to {spec["maxW"]:,} wide or tall'
+    return f'up to {spec["maxW"]:,} wide and {spec["maxH"]:,} tall'
+
+
+def _canvas_line(rec, device):
+    """"SR CENTER: canvas 4352 x 2160, the S4 takes 1920 x 1080 ..." """
+    spec = catalog.canvas_spec(device)
+    what, _plural = catalog.canvas_span_screens(rec['screens'])
+    name = (device or {}).get('name') or 'new model'
+    lead = 'with low latency on, ' if rec['ull'] and (spec or {}).get('ull') \
+        else ''
+    return (f'{what}: canvas {_size_text(rec["width"], rec["height"])}, '
+            f'{lead}the {name} takes {canvas_takes_text(spec, rec["ull"])}.')
+
+
+def _link_line(rec):
+    """"SL on box XD A: 6.4M px, its 10G link takes up to 5.25M px at 8-bit
+    60 Hz." """
+    load, cap = assignment._mpx(rec['load']), assignment._mpx(rec['cap'])
+    if load == cap:
+        load, cap = f'{rec["load"]:,}', f'{rec["cap"]:,}'
+    link = f'{rec["rate"]} link' if rec['rate'] else 'link'
+    what, _plural = catalog.canvas_span_screens(
+        [(n, None) for n in rec.get('screens') or []])
+    who = f'{what} on box {rec["title"]}' if rec.get('screens') \
+        else f'Box {rec["title"]}'
+    return (f'{who}: {load} px, its {link} takes up to {cap} px at '
+            f'{assignment._settings_text(rec["settings"])}.')
+
+
+def over_limits(project, proc, cvt_id, device, screens):
+    """What swapping `proc` (or its box `cvt_id`) to `device` would leave
+    past a documented limit, one plain line each, [] where nothing is.
+    `screens` are the page's screens with their measures (portRects for a
+    canvas, portPixels for a link cap), as a placement sends them; a screen
+    without them adds nothing, so with none sent nothing is ever over.
+
+    Measured on the swap's own plan (plan): the screen ports the new model
+    keeps, on the record as it would be. A processor swap is held to the
+    new model's limits as they stand (the limit itself changed); anything
+    else only where the swap made it worse, the way a placement is."""
+    if not screens:
+        return []
+    trial = plan(project, proc, cvt_id, device)
+    processors = [p for p in (project or {}).get('processors') or []
+                  if isinstance(p, dict)]
+    after_procs = [trial['proc'] if p.get('id') == proc.get('id') else p
+                   for p in processors]
+    pins = _pins(project)
+    lost = {(p['layerId'], p['index']) for p in trial['pins']}
+    state_before = {'pins': pins}
+    state_after = {'pins': [p for p in pins
+                            if (p['layerId'], p['index']) not in lost]}
+    swapped = not cvt_id
+    lines = []
+
+    before = assignment.canvas_spans(processors, screens, state_before)
+    after = assignment.canvas_spans(after_procs, screens, state_after)
+    rec = after.get(proc.get('id'))
+    if rec and not rec['fits']:
+        was = before.get(proc.get('id'))
+        worse = not was or was['fits'] or rec['width'] > was['width'] \
+            or rec['height'] > was['height'] or (rec['ull'] and not was['ull'])
+        if swapped or worse:
+            lines.append(_canvas_line(rec, catalog.get_device(
+                trial['proc'].get('deviceId'))))
+
+    mine = {b.get('id') for c in _cards(trial['proc'])
+            for b in c.get('cvts') or []}
+    loads_before = assignment.link_loads(processors, screens, state_before)
+    loads_after = assignment.link_loads(after_procs, screens, state_after)
+    for box_id, rec in loads_after.items():
+        cap = rec['cap']
+        if box_id not in mine or not cap or rec['load'] <= cap:
+            continue
+        was = loads_before.get(box_id)
+        if was and was['cap'] \
+                and was['load'] / was['cap'] >= rec['load'] / cap:
+            continue
+        lines.append(_link_line(rec))
+    return lines
 
 
 # ── The swap itself ─────────────────────────────────────────────────────

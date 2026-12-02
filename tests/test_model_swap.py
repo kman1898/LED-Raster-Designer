@@ -460,3 +460,150 @@ def test_a_chassis_becomes_a_chassis_and_unplugs_the_slots_it_lacks(client):
     assert [s['index'] for s in raw['slots']] == [0, 1, 2]
     assert raw['slots'][0]['card']['id'] == cards[0]
     assert _pins(client) == []
+
+
+# ── Over the new model's limits: warned first (owner, 2026-12-02) ───────
+#
+# "warn first then have to click allow or cancel": POST .../model/check
+# lists, one plain line each, what the new model would be past - its
+# canvas, a box's link cap - off the screens the page sends measured the
+# way a placement sends them (portRects, portPixels). Read-only; the PUT
+# is unchanged. Only limits the catalog documents are ever named.
+
+S8, S4, SX40, SQ200 = ('brompton-s8', 'brompton-s4', 'brompton-sx40',
+                       'brompton-sq200')
+S4_TAKES = '1920 x 1080, 1080 x 1920, 1600 x 1200, 2880 x 720 or 720 x 2880'
+
+
+def _check(client, pid, device, screens, box=None):
+    url = (f'/api/processors/{pid}/cvts/{box}/model/check' if box
+           else f'/api/processors/{pid}/model/check')
+    return client.post(url, json={'deviceId': device, 'screens': screens})
+
+
+def _measured(lid, name, rects, ull=False):
+    return [{'layerId': lid, 'name': name, 'ports': len(rects),
+             'platform': 'brompton', 'portRects': rects, 'lowLatency': ull}]
+
+
+def _s8_with_a_wide_screen(client):
+    """An S8 carrying SR CENTER on port 1, 3000 x 150 px."""
+    pid, cid = _unit(client, S8, 'FOH')
+    lid = _layer(client, 'SR CENTER', 'brompton')
+    _place(client, lid, 'SR CENTER', cid, 1, 1, 'brompton')
+    return pid, cid, lid, _measured(lid, 'SR CENTER', [[0, 0, 3000, 150]])
+
+
+def test_a_swap_past_the_new_canvas_lists_the_screen_and_the_figures(client):
+    pid, _cid, _lid, screens = _s8_with_a_wide_screen(client)
+    assert S4 in _offered(_models(client, pid))
+    before = copy.deepcopy(client.get('/api/project').get_json())
+    body = _ok(_check(client, pid, S4, screens))
+    assert body == {'over': [f'SR CENTER: canvas 3000 x 150, the S4 takes '
+                             f'{S4_TAKES}.'], 'to': 'S4'}
+    # read-only: the check changed nothing
+    assert client.get('/api/project').get_json() == before
+    assert _raw_proc(client, pid)['deviceId'] == S8
+
+
+def test_a_swap_within_the_new_canvas_lists_nothing(client):
+    pid, _cid, _lid, screens = _s8_with_a_wide_screen(client)
+    assert _ok(_check(client, pid, SX40, screens))['over'] == []
+
+
+def test_without_measured_screens_nothing_is_over(client):
+    pid, _cid, lid, _screens = _s8_with_a_wide_screen(client)
+    assert _ok(_check(client, pid, S4, []))['over'] == []
+    bare = [{'layerId': lid, 'name': 'SR CENTER', 'ports': 1,
+             'platform': 'brompton'}]
+    assert _ok(_check(client, pid, S4, bare))['over'] == []
+
+
+def test_a_model_with_no_published_canvas_is_never_warned(client):
+    """NovaStar publishes no canvas in the catalog: no figure, no warning
+    (no hardware assumptions)."""
+    pid, cid = _unit(client, UHD_JR, 'FOH')
+    lid = _layer(client, 'WALL')
+    _place(client, lid, 'WALL', cid, 1, 2)
+    wide = [{'layerId': lid, 'name': 'WALL', 'ports': 2,
+             'portRects': [[0, 0, 8000, 500], [0, 500, 8000, 1000]]}]
+    assert _ok(_check(client, pid, MCTRL4K, wide))['over'] == []
+
+
+def test_the_canvas_is_measured_on_the_ports_the_new_model_keeps(client):
+    """Screens on ports 1 and 8 of an S8: the S4 has four ports, so port 8
+    is unplugged by the swap and its rect is not on the new canvas. On
+    ports 1 and 2 the span is both."""
+    rects = {'A': [[0, 0, 1000, 500]], 'B': [[3000, 0, 4000, 500]]}
+    for b_port, want in ((8, []), (2, [
+            f'A and B: canvas 4000 x 500, the S4 takes {S4_TAKES}.'])):
+        pid, cid = _unit(client, S8, f'FOH {b_port}')
+        a = _layer(client, 'A', 'brompton')
+        b = _layer(client, 'B', 'brompton')
+        _place(client, a, 'A', cid, 1, 1, 'brompton')
+        _place(client, b, 'B', cid, b_port, b_port, 'brompton')
+        screens = (_measured(a, 'A', rects['A'])
+                   + _measured(b, 'B', rects['B']))
+        assert _ok(_check(client, pid, S4, screens))['over'] == want
+
+
+def test_low_latency_is_said_with_the_lower_canvas(client):
+    pid, cid = _unit(client, S8, 'FOH')
+    lid = _layer(client, 'SL', 'brompton')
+    _place(client, lid, 'SL', cid, 1, 1, 'brompton')
+    screens = _measured(lid, 'SL', [[0, 0, 3000, 2100]], ull=True)
+    assert _ok(_check(client, pid, SX40, screens))['over'] == [
+        'SL: canvas 3000 x 2100, with low latency on, the SX40 takes up to '
+        '4094 wide and 2047 tall within 9,000,000 px.']
+
+
+def test_the_canvas_words_for_each_published_shape():
+    import model_swap
+    take = model_swap.canvas_takes_text
+    assert take(catalog.canvas_spec(catalog.get_device(S4))) == S4_TAKES
+    assert take(catalog.canvas_spec(catalog.get_device(S8))) == (
+        '4096 x 2160, or up to 4094 wide and 4095 tall within 9,000,000 px')
+    assert take(catalog.canvas_spec(catalog.get_device(SQ200))) == (
+        'up to 65,535 wide or tall')
+
+
+def test_the_link_cap_line_names_the_screens_the_box_and_the_figures():
+    import model_swap
+    rec = {'title': 'XD-S A', 'rate': '10G', 'load': 6_400_000,
+           'cap': 5_250_000, 'settings': (8, 60, False),
+           'screens': ['SL', 'SR']}
+    assert model_swap._link_line(rec) == (
+        'SL and SR on box XD-S A: 6.4M px, its 10G link takes up to 5.25M '
+        'px at 8-bit 60 Hz.')
+
+
+def test_a_box_swap_that_leaves_a_link_no_fuller_is_not_warned(client):
+    """A box already past its QD-S link: a swap that only unplugs ports
+    makes it no worse, so it is not warned (a placement's own rule)."""
+    pid, cid = _sq200(client, [XD_S])
+    box = _res_card(client, cid)['cvts'][0]['id']
+    sl = _layer(client, 'SL', 'brompton')
+    _place(client, sl, 'SL', cid, 1, 12, 'brompton')
+    screens = [{'layerId': sl, 'name': 'SL', 'ports': 12,
+                'platform': 'brompton', 'portPixels': [525000] * 12,
+                'bitDepth': 8, 'frameRate': 60}]
+    loads = assignment.link_loads(
+        client.get('/api/processors').get_json()['processors'], screens,
+        client.get('/api/project').get_json()[assignment.STATE_KEY])
+    assert loads[box]['load'] > loads[box]['cap']
+    assert loads[box]['screens'] == ['SL']
+    assert _ok(_check(client, pid, XD, screens, box))['over'] == []
+
+
+def test_the_check_refuses_what_the_swap_refuses(client):
+    pid, cid = _sq200(client, [XD_S])
+    box = _res_card(client, cid)['cvts'][0]['id']
+    sl = _layer(client, 'SL')
+    _place(client, sl, 'SL', cid, 1, 12)
+    _layer_raw(sl)['locked'] = True
+    resp = _check(client, pid, XD, [], box)
+    assert resp.status_code == 409
+    assert resp.get_json() == {'error': 'SL is locked. Unlock it to change '
+                                        'it.', 'locked': True}
+    assert _check(client, pid, XD_S, [], box).status_code == 400
+    assert _check(client, 'nope', XD, []).status_code == 404

@@ -2030,33 +2030,88 @@ def box_model(processor_id, cvt_id):
     return _model_swap(processor_id, cvt_id)
 
 
-def _model_swap(processor_id, cvt_id):
+# OVER THE NEW MODEL'S LIMITS (owner, 2026-12-02: "warn first then have to
+# click allow or cancel"). Before the PUT, the page asks here with the
+# swap's model and its screens, measured the way a placement sends them
+# (portRects, portPixels); `over` lists, one plain line each, what the new
+# model would be past (model_swap.over_limits). Read-only. An empty list
+# swaps at once; anything else is the page's Allow / Cancel question.
+@processors_bp.route('/api/processors/<processor_id>/model/check',
+                     methods=['POST'])
+def processor_model_check(processor_id):
+    return _model_swap_check(processor_id, None)
+
+
+@processors_bp.route(
+    '/api/processors/<processor_id>/cvts/<cvt_id>/model/check',
+    methods=['POST'])
+def box_model_check(processor_id, cvt_id):
+    return _model_swap_check(processor_id, cvt_id)
+
+
+def _swap_target(processor_id, cvt_id):
+    """(processor, None) for a swap's record, or (None, the 404)."""
     proc = _find_processor(processor_id)
     if not proc:
-        return jsonify({'error': 'Processor not found'}), 404
+        return None, (jsonify({'error': 'Processor not found'}), 404)
     if cvt_id and _find_cvt(proc, cvt_id)[1] is None:
-        return jsonify({'error': 'Breakout box not found'}), 404
+        return None, (jsonify({'error': 'Breakout box not found'}), 404)
+    return proc, None
+
+
+def _swap_pick(proc, cvt_id, device_id):
+    """(the offered model, None) for `device_id`, or (None, the refusal):
+    a model the record may not become is refused in the words the list
+    greys it with."""
+    project = app.current_project
+    offered = model_swap.candidates(project, proc, cvt_id, _locked_layers)
+    pick = next((m for m in offered if m['id'] == device_id), None)
+    what = 'box' if cvt_id else 'processor'
+    if pick is None:
+        return None, (jsonify({'error': (
+            f'{device_id} is not a model this {what} can become.')}), 400)
+    if pick['current']:
+        return None, (jsonify({'error': f'This {what} is already a '
+                                        f'{pick["name"]}.'}), 400)
+    if pick['reason']:
+        # The locked-screens rule refuses with the designer's own words.
+        locked = pick['reason'].endswith('Unlock it to change it.') \
+            or pick['reason'].endswith('Unlock them to change them.')
+        if locked:
+            return None, (jsonify({'error': pick['reason'],
+                                   'locked': True}), 409)
+        return None, (jsonify({'error': (
+            f'{pick["name"]}: {pick["detail"] or pick["reason"]}')}), 400)
+    return pick, None
+
+
+def _model_swap_check(processor_id, cvt_id):
+    proc, missing = _swap_target(processor_id, cvt_id)
+    if missing:
+        return missing
+    device_id = (request.json or {}).get('deviceId')
+    pick, refused = _swap_pick(proc, cvt_id, device_id)
+    if refused:
+        return refused
+    import routes_port_assignment
+    over = model_swap.over_limits(app.current_project, proc, cvt_id,
+                                  catalog.get_device(device_id),
+                                  routes_port_assignment._screens())
+    return jsonify({'over': over, 'to': pick['name']})
+
+
+def _model_swap(processor_id, cvt_id):
+    proc, missing = _swap_target(processor_id, cvt_id)
+    if missing:
+        return missing
     project = app.current_project
     if request.method == 'GET':
         return jsonify({'models': model_swap.candidates(
             project, proc, cvt_id, _locked_layers)})
     device_id = (request.json or {}).get('deviceId')
-    offered = model_swap.candidates(project, proc, cvt_id, _locked_layers)
-    pick = next((m for m in offered if m['id'] == device_id), None)
-    what = 'box' if cvt_id else 'processor'
-    if pick is None:
-        return jsonify({'error': (
-            f'{device_id} is not a model this {what} can become.')}), 400
-    if pick['current']:
-        return jsonify({'error': f'This {what} is already a '
-                                 f'{pick["name"]}.'}), 400
-    if pick['reason']:
-        # The locked-screens rule refuses with the designer's own words.
-        locked = pick['reason'].endswith('Unlock it to change it.')             or pick['reason'].endswith('Unlock them to change them.')
-        if locked:
-            return jsonify({'error': pick['reason'], 'locked': True}), 409
-        return jsonify({'error': (
-            f'{pick["name"]}: {pick["detail"] or pick["reason"]}')}), 400
+    _pick, refused = _swap_pick(proc, cvt_id, device_id)
+    if refused:
+        return refused
     device = catalog.get_device(device_id)
     mirrors = _mirrors_before()
     report = model_swap.apply(project, proc, cvt_id, device, _next_seq)

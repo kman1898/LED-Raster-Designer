@@ -83,7 +83,12 @@ class _PortAssignment {
     // The screens, in the order they are to be numbered. Project layer order,
     // untouched: it IS the allocation order, so sorting it here - by name, by
     // size, by anything - would renumber a show behind the user's back.
-    _assignmentScreens() {
+    //
+    // `opts.limits` sends both measures below whatever the tray holds now:
+    // a model swap's check (app-model-swap.js) asks about the NEW model's
+    // canvas and link caps, which the tray as it stands may not have.
+    _assignmentScreens(opts = null) {
+        const limits = !!(opts && opts.limits);
         const layers = (this.project && this.project.layers) || [];
         // THE LINK CAP (a box behind a Brompton QD-S carries at most its
         // 10G link - port_assignment.link_cap_refusal) is held on the
@@ -91,12 +96,12 @@ class _PortAssignment {
         // maths here knows. So where any box has a cap, every screen sends
         // its per-port pixels and the settings its capacity is read at;
         // everywhere else the payload is what it always was.
-        const capped = this._linkCapsInPlay();
+        const capped = limits || this._linkCapsInPlay();
         // THE CANVAS (a Brompton processor's - port_assignment.
         // canvas_refusal) is held off the Pixel Map rect each port's
         // cabinets cover, so where any processor has one every screen sends
         // its portRects (and its ULL, which lowers an SX40's canvas).
-        const canvas = this._canvasInPlay();
+        const canvas = limits || this._canvasInPlay();
         // The screens of a mirror (either end) send their shape, which the
         // server checks the match on (app-mirror-screens _mirrorShape).
         const paired = typeof this._mirrorPairIds === 'function'
