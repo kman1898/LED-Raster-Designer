@@ -6344,6 +6344,11 @@ class _Power {
     _cableCarrySay(carry) {
         if (!carry || !carry.notes || !carry.notes.length || carry.said) return;
         carry.said = true;
+        // A screen whose multis this same change unplugged lost its cables
+        // with them (app-replan-multis.js): no note about where they went.
+        const gone = (this._replanCleared || []).map(l => `${l.name || 'Screen'}: `);
+        if (gone.length) carry.notes = carry.notes.filter(n => !gone.some(g => n.startsWith(g)));
+        if (!carry.notes.length) return;
         if (typeof this._toast === 'function') this._toast(carry.notes.join(' '), true, 9000);
     }
 

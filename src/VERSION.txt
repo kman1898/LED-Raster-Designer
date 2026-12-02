@@ -605,6 +605,16 @@ POWER FIXES
   you type the weight. Emptying Weight per Panel does the same. The panel
   library no longer lists such a panel as 0kg. A show saved earlier keeps
   its weight.
+- FIX (IMPORTANT): Changing a screen's power in a way that changes its
+  circuits, like the watts per panel, the circuit size, a splitter or the
+  voltage, left its multis plugged in, so a multi could drop out of the
+  middle of its distro or come back later on other circuits. Now only the
+  circuits the change touched are unplugged: their names go back to the
+  template, their cable lengths are cleared, and a note names them so you
+  can plug them back in. Every other circuit keeps its multi, socket,
+  name and cable, even when a circuit leaves the middle of its multi. The
+  V/H jumpers stay, and when only the amps change, nothing comes off. One
+  undo puts it all back.
 
 THE APP LOG
 

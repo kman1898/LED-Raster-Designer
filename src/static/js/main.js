@@ -34,6 +34,8 @@ import './app-distro-systems.js';
 import './app-power-sources.js';
 import './app-soca-twofer.js';
 import './app-box-power.js';
+// A power change that re-plans a screen's circuits unplugs its multis.
+import './app-replan-multis.js';
 import './app-neutral.js';
 import './app-services.js';
 import './app-phase-balance.js';

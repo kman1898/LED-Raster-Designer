@@ -259,6 +259,18 @@ def _power(pg, ids):
 
 def _sheet_setup(pg, ids):
     _mode(pg, 'power')
+    # An earlier area re-planned WALL (its columns, its voltage), and a
+    # re-plan unplugs a screen's multis (owner, 2026-12-01): the sheet needs
+    # multi 1 on SR again.
+    pg.evaluate("""([id, d]) => {
+        const app = window.app, wall = app.project.layers.find(l => l.id === id);
+        if ((wall.powerSocaDistro || {})[1] === d) return;
+        app.setSocaDistro(wall, 1, d);
+        app.setSocaNumber(wall, 1, 1);
+        app._circuitTailCache = null;
+        app.renderHardwareDock();
+    }""", [ids['id'], ids['distroId']])
+    pg.wait_for_timeout(300)
     open_ = pg.evaluate("""(d) => !!document.querySelector(
         `[data-lrd-sec="hwdock-multi-${d}-1"]`).parentElement.querySelector('.hw-dock-cablesheet')""",
         ids['distroId'])

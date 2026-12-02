@@ -501,8 +501,9 @@ def test_panel_watts_edit(page):
     """UnWall automatic, three columns: one circuit at 150 W (tail 1),
     LockWall dealt 2-3. At 600 W each column is a circuit: UnWall would
     take 1-3 and LockWall be dealt 4-5. Refused, the watts put back.
-    LockWall storing 2-3, UnWall deals 1, 4, 5 around it and the edit
-    stands."""
+    LockWall storing 2-3, the edit stands: UnWall's circuits re-planned,
+    so its multi is unplugged (owner, 2026-12-01, test_replan_clears_multis)
+    and LockWall keeps its tails."""
     auto = {'powerFlowPattern': 'tl-v', 'powerCustomPaths': {}}
     edit = """const l = app.project.layers.find(x => x.id === args[0]);
         app.selectedLayerIds = new Set([l.id]);
@@ -524,10 +525,13 @@ def test_panel_watts_edit(page):
     lk0 = power(page, lk)
     run(page, edit, un)
     assert page.evaluate("(id) => window.__ls.layer(id).panelWatts", un) == 600
-    assert st(page, un)['feeds'] == {'1': [1, 1, 'dsh'], '2': [1, 4, 'dsh'], '3': [1, 5, 'dsh']}
+    assert st(page, un)['feeds'] == {'1': [None, 1, None], '2': [None, 2, None],
+                                     '3': [None, 3, None]}
     assert power(page, lk) == lk0
     assert st(page, lk)['feeds'] == held
     assert errs(page) == []
+    assert any('was unplugged from' in m or 'were unplugged from' in m
+               for m in page.evaluate("() => window.__notes")), page.evaluate("() => window.__notes")
 
 
 # ── an unlocked screen is never held ──────────────────────────────────────

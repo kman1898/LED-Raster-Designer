@@ -310,7 +310,9 @@ def test_nfer_it_refuses_a_locked_group_member_it_repacks(page):
 def test_panel_watts_on_an_unlocked_member_refuse_a_locked_screen_it_repacks(page):
     """A's 600 W cabinets make a circuit a column: seven circuits, two
     multis. 300 W makes it two columns a circuit, four circuits: SR drops
-    out and B would pack at 100%. The Power Settings box puts it back."""
+    out and B would pack at 100%. The Power Settings box puts it back. With
+    B unlocked the edit stands; the re-plan unplugs the circuits it
+    changed, SL's six, and column 7 stays on SR, so B packs to SR's 80%."""
     a, b = wall(page, dict(SHARING_OFF, panelWatts=600))
     assert count(page, a) == 7 and capacity(page, b)['pct'] == 0.8
     before, h0 = state(page, [a, b]), len(history(page))
@@ -330,7 +332,12 @@ def test_panel_watts_on_an_unlocked_member_refuse_a_locked_screen_it_repacks(pag
         el.value = '300'; el.dispatchEvent(new Event('change', { bubbles: true })); }""", [a])
     landed(page)
     assert page.evaluate("(a) => window.__nf.layer(a).panelWatts", a) == 300
-    assert capacity(page, b)['pct'] == 1
+    # Only the circuits the re-plan touched come off (owner, 2026-12-01,
+    # test_replan_clears_multis): columns 1-6 pair up, so SL's six circuits
+    # are unplugged; column 7 is a circuit of its own either way and stays
+    # on SR, so the wall packs to SR's 80%
+    assert page.evaluate("(a) => window.__nf.layer(a).powerSocaDistro", a) == {'2': 'sr'}
+    assert capacity(page, b)['pct'] == 0.8
 
 
 def test_a_mixed_tray_clear_touching_a_half_locked_group_member_skips_it(page):
