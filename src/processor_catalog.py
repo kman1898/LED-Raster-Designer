@@ -841,9 +841,12 @@ def across_pairing(proc, device, cards):
 # OPT 1) the first range and input 2 the second. Every pair and range is
 # transcribed from NovaStar Products List 2025, Product Function Table
 # V2.2, page 16, the "Long-distance 10G Optical Fiber Converter &
-# Controller Combination Table"; a sender it does not list is refused,
-# never guessed. The same sheet states each sender's line code
-# (`fiberLineCode`): 8B/10B carries 8 Gigabit ports a fiber, 64B/66B 10.
+# Controller Combination Table", read off the whole page (its last
+# column, the H_4xfiber sending card, is the plain card: 8B/10B, 8 ports
+# an OPT; the enhanced card runs 10 an OPT and is not on it); a sender it
+# does not list is refused, never guessed. The same sheet states each
+# sender's line code (`fiberLineCode`): 8B/10B carries 8 Gigabit ports a
+# fiber, 64B/66B 10.
 LINE_CODE_PORTS = {'8B/10B': 8, '64B/66B': 10}
 
 
@@ -868,6 +871,22 @@ def converter_ranges(cvt_device, sender_id):
     return [_span(s) for s in table.get(sender_id) or []]
 
 
+def sheet_ranges(cvt_device, sender_id):
+    """The box's own port ranges behind sender `sender_id`, one (first,
+    last) per input, off the same combination table: a converter's
+    converterPorts ([] where the pair is not supported), or a CVT4K's
+    senderPorts (owner, 2026-12-02: "follow the sheet of course"). None
+    where the table says nothing for this box behind this sender - the
+    box then numbers by its own catalog entry (inputOutputs)."""
+    spans = converter_ranges(cvt_device, sender_id)
+    if spans is not None:
+        return spans
+    table = (cvt_device or {}).get('senderPorts')
+    if isinstance(table, dict) and table.get(sender_id):
+        return [_span(s) for s in table[sender_id]]
+    return None
+
+
 def converter_refusal(cvt_device, sender_device):
     """Why this converter may not sit behind this sender, or ''."""
     spans = converter_ranges(cvt_device, (sender_device or {}).get('id'))
@@ -884,12 +903,14 @@ def converter_refusal(cvt_device, sender_device):
 
 
 def converter_view(cvt_device, sender_device):
-    """`cvt_device` as it works behind `sender_device`: a converter gains
+    """`cvt_device` as it works behind `sender_device`: a box the
+    combination table numbers (sheet_ranges: a converter, a CVT4K) gains
     `inputPorts` (how many ports each input carries) and `inputStarts`
-    (the first of its own ports each input feeds), read off its
-    converterPorts ranges. A pair the table does not list carries none.
-    Any other box comes back as it is."""
-    spans = converter_ranges(cvt_device, (sender_device or {}).get('id'))
+    (the first of its own ports each input feeds), read off its ranges. A
+    converter pair the table does not list carries none. Any other box,
+    and a CVT4K behind a sender the table does not name, comes back as it
+    is."""
+    spans = sheet_ranges(cvt_device, (sender_device or {}).get('id'))
     if spans is None:
         return cvt_device
     full = trunks_in(cvt_device)
@@ -1210,17 +1231,19 @@ def _cvt_port_count(cvt_device, card_device, takes=None):
         takes = full
     per_trunk = (card_device or {}).get('portsPerTrunk')
     single = single_input(cvt_device) if takes < full else None
+    # the table's ranges (converter_view) say what each input carries,
+    # and replace the one-input share where they are known
+    inputs = cvt_device.get('inputPorts')
     if single:
-        if single.get('ports'):
+        if single.get('ports') and not isinstance(inputs, list):
             count = min(count, single['ports'])
         if per_trunk:
             count = min(count, takes * per_trunk)
     if cvt_device.get('capAtTrunk'):
         if per_trunk:
             count = min(count, takes * per_trunk)
-    # A converter carries what its table range says each input carries
-    # behind this sender (converter_view), and never more.
-    inputs = cvt_device.get('inputPorts')
+    # A converter or CVT4K carries what its table range says each input
+    # carries behind this sender (converter_view), and never more.
     if isinstance(inputs, list):
         count = min(count, sum(inputs[:takes]))
     return count
@@ -1287,6 +1310,13 @@ def box_input_layout(cvt_device, index, takes, block_count, per_trunk,
 def input_outputs(cvt_device):
     """How many of a box's outputs are LOCKED to each of its inputs, or
     None where its outputs simply follow on from one input to the next.
+
+    Behind a sender NovaStar's combination table names, the table's row
+    numbers the box instead (senderPorts, sheet_ranges; owner,
+    2026-12-02: "follow the sheet of course"): behind a 64B/66B VX or an
+    MX30 / MX40 Pro the first input gives up to 10 and the second starts
+    at 11. This lock is what is left for a sender the table does not
+    name.
 
     Owner, 2026-11-03: "the cvt 1-8 is locked to opt 1 always" - a
     CVT4K-S's outputs 1-8 belong to input 1 and input 2 always starts at

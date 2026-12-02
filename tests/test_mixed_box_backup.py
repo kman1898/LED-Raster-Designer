@@ -114,10 +114,11 @@ def run(numbers, primary, local_first, socket_first=None):
 
 
 # (id, unit, backup mode, other mode, boxes in add order, map, count)
-# A CVT4K-S gives 8 outputs an OPT input (owner, 2026-11-02: "Much the same
-# if you use a CVT 4K with a VX1000, which does 10 ports, you can only use
-# eight of them"), so on the 10-port OPTs of an enhanced H_4xfiber or an
-# MX40 Pro it carries 1-8 and 11-18, its sockets 1-8 and 9-16.
+# On the 10-port OPTs of an enhanced H_4xfiber, a sender NovaStar's
+# combination table does not name, a CVT4K-S carries 8 an input: 1-8 and
+# 11-18, its sockets 1-8 and 9-16. Behind an MX40 Pro the table numbers it
+# (owner, 2026-12-02: "follow the sheet of course"): input 1 carries all 10
+# of its OPT on sockets 1-10, input 2 the first 6 of the next on 11-16.
 SHAPES = [
     # 1. a CVT4K-S on OPT 5-6 behind CVT10s on OPT 1 and 2
     ('h4e-cvt4k-behind-cvt10s', H4E, 'backup', 'copy',
@@ -142,16 +143,15 @@ SHAPES = [
     # 5. the MX40 Pro 20-port, the same two shapes
     ('mx40-cvt4k-behind-cvt10s', MX40, '20-port', '40-port',
      [CVT10, CVT10, CVT4K],
-     {'OPT 3-4': run(range(1, 9), 'OPT 1', 1)
-      + run(range(11, 19), 'OPT 2', 1, socket_first=9)}, 20),
-    # ...where ports 9-10 and 19-20, on no box, are the MX40 Pro's own
-    # RJ45s, and each CVT10's sockets 9-10 back those up
+     {'OPT 3-4': run(range(1, 11), 'OPT 1', 1)
+      + run(range(11, 17), 'OPT 2', 1, socket_first=11)}, 20),
+    # ...where ports 17-20, on no box, are the MX40 Pro's own RJ45s, and
+    # the second CVT10's sockets 7-10 back those up
     ('mx40-cvt10s-behind-cvt4k', MX40, '20-port', '40-port',
      [CVT4K, CVT10, CVT10],
-     {'OPT 3': run(range(1, 9), 'OPT 1-2', 1)
-      + run(range(9, 11), 'own', 9),
-      'OPT 4': run(range(11, 19), 'OPT 1-2', 9, socket_first=1)
-      + run(range(19, 21), 'own', 19, socket_first=9)}, 20),
+     {'OPT 3': run(range(1, 11), 'OPT 1-2', 1),
+      'OPT 4': run(range(11, 17), 'OPT 1-2', 11, socket_first=1)
+      + run(range(17, 21), 'own', 17, socket_first=7)}, 20),
 ]
 IDS = [s[0] for s in SHAPES]
 PARAMS = 'name,unit,mode,other,boxes,expected,count'
@@ -216,14 +216,15 @@ def test_ports_only_a_backup_box_reaches_are_not_counted(client):
 
 
 def test_the_mx40_pros_own_ports_past_the_primary_box_stay_its_own(client):
-    """MX40 Pro, CVT4K-S on OPT 1-2 (1-8 and 11-18): ports 9-10 and 19-20
-    are its own RJ45s, not the backup boxes' - those back them up on their
-    sockets 9-10 - and they are no box's ports."""
+    """MX40 Pro, CVT4K-S on OPT 1-2 (1-10 and 11-16, NovaStar's table):
+    ports 17-20 are its own RJ45s, not the backup boxes' - the second
+    CVT10 backs them up on its sockets 7-10 - and they are no box's
+    ports."""
     pid, cid = rig(client, MX40, '20-port')
     add_boxes(client, pid, cid, [CVT4K, CVT10, CVT10])
     card = card_of(client, cid)
     face = [p['number'] for p in card['ports'] if not p['cvtId']]
-    assert face == [9, 10, 19, 20]
+    assert face == [17, 18, 19, 20]
 
 
 @pytest.mark.parametrize(PARAMS, SHAPES, ids=IDS)
@@ -301,7 +302,7 @@ OWN = [
     ('uhdjr-cvt4k-opt3-4', UHD_JR, None, CVT4K, 2, 'OPT 3-4',
      range(1, 17), 16),
     ('mx40-cvt4k-opt3-4', MX40, '20-port', CVT4K, 2, 'OPT 3-4',
-     [*range(1, 9), *range(11, 19)], 20),
+     range(1, 17), 20),
     ('mx40-cvt10-opt4', MX40, '20-port', CVT10, 3, 'OPT 4',
      range(11, 21), 20),
 ]
@@ -417,7 +418,7 @@ ALL_OWN = [
      10, 10),
     (VX1000_PRO, 'backup', ('mode', 'copy'), CVT10, 1, 'OPT 2', 10, 10),
     ('novastar-vx2000-pro', 'backup', ('mode', 'copy'), CVT4K, 2,
-     'OPT 3-4', [*range(1, 9), *range(11, 19)], 20),
+     'OPT 3-4', range(1, 17), 20),
     ('novastar-mctrl660-pro', 'default', None, CVT10, 1, 'OPT 2', 6, 6),
     ('novastar-mctrl-r5', 'default', ('role',), CVT10, 1, 'OPT 2', 8, 8),
     ('novastar-mctrl4k', 'default', ('role',), CVT4K, 2, 'OPT 3-4', 16, 16),
@@ -530,51 +531,54 @@ def test_a_cvt10_primary_gives_what_its_opt_carries(client, unit, mode,
 
 
 @pytest.mark.parametrize('unit', [VX1000, VX1000_PRO])
-def test_a_cvt4k_on_a_vx1000_gives_8_never_10(client, unit):
-    """On one OPT a CVT4K-S gives 8 of a VX1000's 10, ports 9-10 staying
-    on the unit's own Ethernet."""
+def test_a_cvt4k_on_a_vx1000_gives_all_10_on_one_opt(client, unit):
+    """On one OPT a CVT4K-S gives all 10 of a VX1000's ports: NovaStar's
+    combination table gives it 1-10 on input 1 behind a VX1000 (owner,
+    2026-12-02: "follow the sheet of course", replacing the 8 of
+    2026-11-02)."""
     pid, cid = rig(client, unit)
     _ok(client.post(f'/api/processors/{pid}/cards/{cid}/cvts',
                     json={'deviceId': CVT4K, 'inputs': 1, 'pair': False}))
     card = card_of(client, cid)
-    assert _boxes(card) == {'OPT 1': (list(range(1, 9)), 8)}
-    assert [p['number'] for p in card['ports'] if not p['cvtId']] == [9, 10]
+    assert _boxes(card) == {'OPT 1': (list(range(1, 11)), 10)}
+    assert [p['number'] for p in card['ports'] if not p['cvtId']] == []
     assert card['ceiling'] == 10
 
 
 @pytest.mark.parametrize('unit', [VX1000, VX1000_PRO])
 def test_a_cvt4k_across_a_vx1000s_opt_1_2_is_its_own_backup(client, unit):
-    """Owner, 2026-11-02: a CVT4K-S on OPT 1-2 of a VX1000, whose OPT 2
-    copies OPT 1, carries ports 1-8 on its outputs 1-8 and their backup on
-    9-16 - its own loop. The count stays 10, 8 of them on the box. In Copy
-    its OPT 2 input feeds a mirror instead."""
+    """A CVT4K-S on OPT 1-2 of a VX1000, whose OPT 2 copies OPT 1: by
+    NovaStar's combination table (1-10 or 11-16) it carries ports 1-10 on
+    its outputs 1-10 and the backup of 1-6 on 11-16, its own loop. The
+    count stays 10, all of them on the box. In Copy its OPT 2 input feeds
+    a mirror instead."""
     pid, cid = rig(client, unit)
     add_boxes(client, pid, cid, [CVT4K])
     card = card_of(client, cid)
     box = card['cvts'][0]
     assert box['trunkTitle'] == 'OPT 1-2'
     assert (box['spansCopy'], box['copyInputRole']) == (True, 'backup')
-    assert _boxes(card) == {'OPT 1-2': (list(range(1, 9)), 8)}
-    assert box['backNumbers'] == list(range(1, 9))
-    assert mapping(card) == {'OPT 1-2': run(range(1, 9), 'OPT 1-2', 1,
-                                            socket_first=9)}
+    assert _boxes(card) == {'OPT 1-2': (list(range(1, 11)), 10)}
+    assert box['backNumbers'] == list(range(1, 7))
+    assert mapping(card) == {'OPT 1-2': run(range(1, 7), 'OPT 1-2', 1,
+                                            socket_first=11)}
     assert backed_by(card) == {'OPT 1-2': ['OPT 1-2']}
     assert card['ceiling'] == 10 and card['defined'] == 10
-    assert [p['number'] for p in card['ports'] if not p['cvtId']] == [9, 10]
+    assert [p['number'] for p in card['ports'] if not p['cvtId']] == []
     # a file carrying one opens the same, and undo follows
     before = client.get('/api/project').get_json()
     _ok(client.delete(f'/api/processors/{pid}/cvts/{box["id"]}'))
     _ok(client.put('/api/project', json=copy.deepcopy(before)))
     assert mapping(card_of(client, cid)) == mapping(card)
-    # Copy: the OPT 2 input mirrors 1-8, numbered past the count
+    # Copy: the OPT 2 input mirrors 1-6, numbered past the count
     set_mode(client, pid, cid, 'copy')
     card = card_of(client, cid)
     box = card['cvts'][0]
     assert (box['spansCopy'], box['copyInputRole']) == (True, 'mirror')
     assert mapping(card) == {}
     assert {int(k): v for k, v in card['mirrorSockets'].items()} \
-        == {n: n + 10 for n in range(1, 9)}
-    assert box['portNumbers'] == [*range(1, 9), *range(11, 19)]
+        == {n: n + 10 for n in range(1, 7)}
+    assert box['portNumbers'] == list(range(1, 17))
     assert card['ceiling'] == 10
     assert len([p for p in card['ports'] if not p['mirrorOf']]) == 10
 
@@ -620,9 +624,9 @@ def test_a_per_box_straddle_picks_mirror_or_backup_and_keeps_its_cables(
 
 
 def test_a_box_drop_lands_on_the_boxs_own_sockets(client):
-    """MX40 Pro 20-port, a CVT4K-S on OPT 1-2 (1-8 and 11-18): a 12-port
-    screen dropped on the box takes 1-8 and 11-14, never the MX40 Pro's own
-    9 and 10 inside the box's span."""
+    """MX40 Pro 20-port, a CVT4K-S on OPT 1-2 (1-10 and 11-16, NovaStar's
+    table): a 12-port screen dropped on the box takes 1-12, all of them
+    the box's own sockets."""
     resp = client.post('/api/layer/add', json={
         'name': 'WALL', 'columns': 4, 'rows': 3,
         'cabinet_width': 200, 'cabinet_height': 200})
@@ -631,12 +635,12 @@ def test_a_box_drop_lands_on_the_boxs_own_sockets(client):
     add_boxes(client, pid, cid, [CVT4K])
     box = card_of(client, cid)['cvts'][0]
     _ok(client.post('/api/port-assignments/place-overflow', json={
-        'layerId': wall, 'cardId': cid, 'firstPort': 1, 'lastPort': 18,
+        'layerId': wall, 'cardId': cid, 'firstPort': 1, 'lastPort': 16,
         'boxId': box['id'],
         'screens': [{'layerId': wall, 'name': 'WALL', 'ports': 12}]}))
     pins = client.get('/api/project').get_json()['port_assignments']['pins']
     placed = sorted(p['port'] for p in pins if p['layerId'] == wall)
-    assert placed == [*range(1, 9), *range(11, 15)]
+    assert placed == list(range(1, 13))
 
 
 def test_a_cvt4k_across_a_uhd_jrs_opt_2_3_backs_up_opt_1(client):
@@ -652,23 +656,26 @@ def test_a_cvt4k_across_a_uhd_jrs_opt_2_3_backs_up_opt_1(client):
     assert card['ceiling'] == 16
 
 
-# Owner, 2026-11-03: "the cvt 1-8 is locked to opt 1 always". A CVT4K-S's
-# outputs 1-8 belong to its input 1 and input 2 starts at output 9 whatever
-# feeds it, so on OPTs of fewer than 8 ports outputs are left empty between
-# the two inputs. (unit, mode, ports per OPT, what OPT 2's input carries)
+# NovaStar's combination table numbers a CVT4K-S behind each sender it
+# names (owner, 2026-12-02: "follow the sheet of course", replacing the
+# 2026-11-03 rule that input 2 always starts at output 9): 1-4 or 11-14
+# behind a VX400 Pro, 1-6 or 11-16 behind a VX600 Pro, 1-10 or 11-16
+# behind a VX1000, 1-6 or 9-14 behind an MCTRL660 Pro or an MX20. Outputs
+# between the two inputs are left empty. (unit, mode, ports on input 1,
+# input 2's first output, ports on input 2, what OPT 2's input carries)
 CVT4K_LOCK = [
-    ('novastar-vx400-pro', None, 4, 'backup'),
-    ('novastar-vx600-pro', None, 6, 'backup'),
-    ('novastar-mctrl660-pro', None, 6, 'backup'),
-    ('novastar-mx20', None, 6, 'mirror'),
-    (VX1000, None, 8, 'backup'),
+    ('novastar-vx400-pro', None, 4, 11, 4, 'backup'),
+    ('novastar-vx600-pro', None, 6, 11, 6, 'backup'),
+    ('novastar-mctrl660-pro', None, 6, 9, 6, 'backup'),
+    ('novastar-mx20', None, 6, 9, 6, 'mirror'),
+    (VX1000, None, 10, 11, 6, 'backup'),
 ]
 
 
-@pytest.mark.parametrize('unit,mode,per,role', CVT4K_LOCK,
+@pytest.mark.parametrize('unit,mode,per,start,more,role', CVT4K_LOCK,
                          ids=[u[0].replace('novastar-', '') for u in CVT4K_LOCK])
-def test_a_cvt4ks_second_input_starts_at_output_9(client, unit, mode, per,
-                                                  role):
+def test_a_cvt4ks_second_input_follows_the_sheet(client, unit, mode, per,
+                                                 start, more, role):
     pid, cid = rig(client, unit, mode)
     add_boxes(client, pid, cid, [CVT4K])
     card = card_of(client, cid)
@@ -680,13 +687,13 @@ def test_a_cvt4ks_second_input_starts_at_output_9(client, unit, mode, per,
     own = {p['number']: p['localNumber'] for p in card['ports']
            if p['cvtId'] == box['id'] and not p['mirrorOf']}
     assert own == {n: n for n in range(1, per + 1)}
-    # input 2: its copy on outputs 9.., never per + 1
-    second = list(range(9, 9 + per))
+    # input 2: its copy from the sheet's second range, never per + 1
+    second = list(range(start, start + more))
     if role == 'backup':
-        assert box['backNumbers'] == list(range(1, per + 1))
+        assert box['backNumbers'] == list(range(1, more + 1))
         assert box['backSockets'] == second
-        assert mapping(card) == {'OPT 1-2': run(range(1, per + 1), 'OPT 1-2',
-                                                1, socket_first=9)}
+        assert mapping(card) == {'OPT 1-2': run(range(1, more + 1), 'OPT 1-2',
+                                                1, socket_first=start)}
     else:
         assert box['socketNumbers'][per:] == second
         mirrors = sorted(p['localNumber'] for p in card['ports']
@@ -1109,7 +1116,8 @@ STRADDLE_TRAY_JS = """(cardId) => {
 def test_the_tray_draws_a_vx1000_straddle_as_its_own_loop(e2e_server,
                                                           pw_browser):
     """A CVT4K-S on OPT 1-2 of a VX1000: its strip's near row is its
-    sockets 1-8, its loop row its sockets 9-16, the backup of 1-8."""
+    sockets 1-10, its loop row its sockets 11-16, the backup of 1-6
+    (NovaStar's table: 1-10 or 11-16)."""
     context = pw_browser.new_context(viewport={'width': 1700, 'height': 1100})
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
@@ -1132,39 +1140,40 @@ def test_the_tray_draws_a_vx1000_straddle_as_its_own_loop(e2e_server,
     finally:
         context.close()
     assert tray['loop'], tray
-    assert tray['near'] == list(range(1, 9)), tray
-    assert tray['far'] == list(range(9, 17)), tray
-    assert tray['farHead'] == 'ports 1-8', tray
+    assert tray['near'] == list(range(1, 11)), tray
+    assert tray['far'] == list(range(11, 17)), tray
+    assert tray['farHead'] == 'ports 1-6', tray
     # a box looping onto itself is named once, by its sockets
-    assert tray['names'] == 'A-B 1-8 ↔ 9-16', tray
+    assert tray['names'] == 'A-B 1-10 ↔ 11-16', tray
     assert 'the backup of port 1 on' in tray['hover'], tray['hover']
     # a box backing up its own outputs says so, never its own name
-    assert tray['words'] == 'backs up its own outputs 1-8 on 9-16'
+    assert tray['words'] == 'backs up its own outputs 1-6 on 11-16'
     assert tray['ceiling'] == 10
 
 
 # ── a box backing up its own outputs: each backup output its own cable ────
 #
-# The owner, 2026-11-03, on the CVT4K-S across a VX1000's OPT 1-2 (ports 1-8
-# out on outputs 1-8, their backup on 9-16): "of course it will have its own
+# The owner, 2026-11-03, on the CVT4K-S across a VX1000's OPT 1-2 (ports
+# 1-10 out on outputs 1-10, the backup of 1-6 on 11-16 since NovaStar's
+# table, 2026-12-02): "of course it will have its own
 # extension". Each backup output is a cable of its own, with its own length
 # on the box's cable sheet, and its own row on the pull sheet and the
 # binder. Both outputs share the card-wide number, so the backup output's
 # cable is kept under 'r<n>' in the box's port cables.
 
 def test_a_box_backing_up_its_own_outputs_links_each_backup_output(client):
-    """Each of ports 1-8 is backed by the same box's socket 8 higher, marked
-    `self`, and the box keeps a cable for each output: '1' for output 1,
-    'r1' for output 9. A released port forgets both."""
+    """Each of ports 1-6 is backed by the same box's socket 10 higher,
+    marked `self`, and the box keeps a cable for each output: '1' for
+    output 1, 'r1' for output 11. A released port forgets both."""
     pid, cid = rig(client, VX1000)
     add_boxes(client, pid, cid, [CVT4K])
     card = card_of(client, cid)
     box = card['cvts'][0]
     backed = {p['number']: p['backedBy'] for p in card['ports'] if p.get('backedBy')}
-    assert sorted(backed) == list(range(1, 9)), backed
+    assert sorted(backed) == list(range(1, 7)), backed
     for n, bb in backed.items():
         assert (bb['cvtId'], bb['port'], bb['localPort'], bb['loop'], bb.get('self')) \
-            == (box['id'], n, n + 8, True, True), bb
+            == (box['id'], n, n + 10, True, True), bb
     _ok(client.put(f'/api/processors/{pid}/cvts/{box["id"]}',
                    json={'portCables': {'1': {'ft': 50}, 'r1': {'ft': 75}}}))
     box = card_of(client, cid)['cvts'][0]
@@ -1172,7 +1181,7 @@ def test_a_box_backing_up_its_own_outputs_links_each_backup_output(client):
     assert box['portCables']['r1']['ft'] == 75
     # a key naming a socket the box does not have is refused, as ever
     resp = client.put(f'/api/processors/{pid}/cvts/{box["id"]}',
-                      json={'portCables': {'r9': {'ft': 10}}})
+                      json={'portCables': {'r11': {'ft': 10}}})
     assert resp.status_code == 400, resp.get_data(as_text=True)
     procs = copy.deepcopy(client.get('/api/project').get_json()['processors'])
     assert catalog.forget_port_cables(procs, [(cid, 1)]) == 2
@@ -1253,7 +1262,7 @@ BINDER_TEXTS_JS = """() => {
 def test_each_backup_output_of_a_self_backing_box_is_its_own_cable(
         e2e_server, pw_browser):
     """The box's cable sheet has a length of its own for each backup output
-    (socket 9 backs up port 1), the pull sheet pulls the backup run as its
+    (socket 11 backs up port 1), the pull sheet pulls the backup run as its
     own row, and the backup end's tag reads its own length. Typing in the
     backup output's field writes that output only."""
     context = pw_browser.new_context(viewport={'width': 1700, 'height': 1100})
@@ -1281,7 +1290,7 @@ def test_each_backup_output_of_a_self_backing_box_is_its_own_cable(
         assert got['ends'][0] == ["50' etherCON", "75' etherCON"], got
         assert ["75'", 1, '1R'] in got['rows'], got['rows']
         assert (got['field1'], got['fieldR1']) == ('50', '75'), got
-        assert got['textR1'].startswith('9 · backs up port 1'), got['textR1']
+        assert got['textR1'].startswith('11 · backs up port 1'), got['textR1']
         assert got['tag'] == "75' etherCON", got
         # the user types the backup of port 2 on its own row
         field = page.locator(f'[data-lrd-field="data-cable-ft-{seeded["box"]}-r2"]')
@@ -1300,7 +1309,7 @@ def test_each_backup_output_of_a_self_backing_box_is_its_own_cable(
                               "._processorsResolved.flatMap(p => p.slots).map(s => s.card)"
                               ".find(c => c && c.cvts && c.cvts.length).cvts[0])",
                               seeded['box'])
-        want = f'{title} backs up its own outputs 1-8 on 9-16'
+        want = f'{title} backs up its own outputs 1-6 on 11-16'
         assert any(t == want for t in texts), (want, [t for t in texts if 'backs up' in t])
         assert not any(f'{title} backs up {title}' in t for t in texts), texts
         assert any(t == 'Backup boxes' for t in texts), [t for t in texts if 'ackup' in t]

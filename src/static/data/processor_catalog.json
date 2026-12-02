@@ -589,6 +589,7 @@
       "id": "novastar-card-h-4xfiber",
       "vendor": "NovaStar",
       "name": "H_4xfiber",
+      "fiberLineCode": "8B/10B",
       "kind": "card",
       "family": "novastar-h",
       "connector": "fiber",
@@ -691,6 +692,9 @@
       "capAtTrunk": true,
       "singleInput": {"ports": 8},
       "inputOutputs": 8,
+      "senderPorts": {"novastar-mctrl660-pro": ["1-6", "9-14"], "novastar-mctrl-r5": ["1-8", "9-16"], "novastar-mctrl4k": ["1-8", "9-16"], "novastar-ku20": ["1-6", "9-14"], "novastar-mx20": ["1-6", "9-14"], "novastar-mx30": ["1-10", "11-16"], "novastar-mx40-pro": ["1-10", "11-16"], "novastar-card-mx-4x10g": ["1-10", "11-16"], "novastar-vx400": ["1-4", "11-14"], "novastar-vx600": ["1-6", "11-16"], "novastar-vx1000": ["1-10", "11-16"], "novastar-vx400-pro": ["1-4", "11-14"], "novastar-vx600-pro": ["1-6", "11-16"], "novastar-vx1000-pro": ["1-10", "11-16"], "novastar-vx2000-pro": ["1-10", "11-16"], "novastar-novapro-uhd-jr": ["1-8", "9-16"], "novastar-card-h-16xrj45-2xfiber": ["1-8", "9-16"], "novastar-card-h-4xfiber": ["1-8", "9-16"]},
+      "senderPortsSource": "NovaStar Products List 2025, Product Function Table V2.2, p.16: Long-distance 10G Optical Fiber Converter & Controller Combination Table, the CVT4K-S/M row.",
+      "senderPortsNote": "Owner, 2026-12-02: \"follow the sheet of course\". NovaStar's row, sender by sender: input 1 gives the first range and input 2 the second. It replaces the 2026-11-03 rule that input 2 always starts at output 9: behind a 64B/66B VX or an MX30, MX40 Pro or MX 4x10G card the first fiber carries up to 10 ports and the second starts at 11. A sender the row does not name keeps inputOutputs.",
       "inputOutputsNote": "Owner, 2026-11-03: \"the cvt 1-8 is locked to opt 1 always\". Outputs 1-8 belong to input 1 and input 2 always starts at output 9, whatever processor feeds it: on 4-port OPTs the main OPT is outputs 1-4 and the copy or backup OPT 9-12 (5-8 empty), on 6-port OPTs 1-6 and 9-14.",
       "singleInputNote": "Owner, 2026-09-26: \"it is technically possible on a UHD Junior that has four optical ports that I use for CVT 4K's. And each one only uses one optical port.\" On ONE OPT the box carries only that OPT's share - 8 of its 16 outputs, fewer where the trunk carries fewer - so on a UHD Jr OPT 1 = Ethernet 1-8, OPT 2 = 9-16, OPT 3/4 copies of them. Set per box with a switch on the box (inputs: 1).",
       "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports - LC is duplex - and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
@@ -759,6 +763,9 @@
       "capAtTrunk": true,
       "singleInput": {"ports": 8},
       "inputOutputs": 8,
+      "senderPorts": {"novastar-mctrl660-pro": ["1-6", "9-14"], "novastar-mctrl-r5": ["1-8", "9-16"], "novastar-mctrl4k": ["1-8", "9-16"], "novastar-ku20": ["1-6", "9-14"], "novastar-mx20": ["1-6", "9-14"], "novastar-mx30": ["1-10", "11-16"], "novastar-mx40-pro": ["1-10", "11-16"], "novastar-card-mx-4x10g": ["1-10", "11-16"], "novastar-vx400": ["1-4", "11-14"], "novastar-vx600": ["1-6", "11-16"], "novastar-vx1000": ["1-10", "11-16"], "novastar-vx400-pro": ["1-4", "11-14"], "novastar-vx600-pro": ["1-6", "11-16"], "novastar-vx1000-pro": ["1-10", "11-16"], "novastar-vx2000-pro": ["1-10", "11-16"], "novastar-novapro-uhd-jr": ["1-8", "9-16"], "novastar-card-h-16xrj45-2xfiber": ["1-8", "9-16"], "novastar-card-h-4xfiber": ["1-8", "9-16"]},
+      "senderPortsSource": "NovaStar Products List 2025, Product Function Table V2.2, p.16: Long-distance 10G Optical Fiber Converter & Controller Combination Table, the CVT4K-S/M row.",
+      "senderPortsNote": "Owner, 2026-12-02: \"follow the sheet of course\". NovaStar's row, sender by sender: input 1 gives the first range and input 2 the second. It replaces the 2026-11-03 rule that input 2 always starts at output 9: behind a 64B/66B VX or an MX30, MX40 Pro or MX 4x10G card the first fiber carries up to 10 ports and the second starts at 11. A sender the row does not name keeps inputOutputs.",
       "inputOutputsNote": "Owner, 2026-11-03: \"the cvt 1-8 is locked to opt 1 always\". Outputs 1-8 belong to input 1 and input 2 always starts at output 9, whatever processor feeds it: on 4-port OPTs the main OPT is outputs 1-4 and the copy or backup OPT 9-12 (5-8 empty), on 6-port OPTs 1-6 and 9-14.",
       "singleInputNote": "Owner, 2026-09-26: \"it is technically possible on a UHD Junior that has four optical ports that I use for CVT 4K's. And each one only uses one optical port.\" On ONE OPT the box carries only that OPT's share - 8 of its 16 outputs, fewer where the trunk carries fewer - so on a UHD Jr OPT 1 = Ethernet 1-8, OPT 2 = 9-16, OPT 3/4 copies of them. Set per box with a switch on the box (inputs: 1).",
       "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports - LC is duplex - and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
@@ -834,7 +841,7 @@
       "linkPorts": {"primary": ["OPT 1"], "backup": ["OPT 2"]},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 6}]},
       "capAtTrunk": true,
-      "converterPorts": {"novastar-mctrl660-pro": ["1-6"], "novastar-mctrl-r5": ["1-6"], "novastar-mctrl4k": ["1-6"], "novastar-novapro-uhd-jr": ["1-6"], "novastar-card-h-16xrj45-2xfiber": ["1-6"]},
+      "converterPorts": {"novastar-mctrl660-pro": ["1-6"], "novastar-mctrl-r5": ["1-6"], "novastar-mctrl4k": ["1-6"], "novastar-novapro-uhd-jr": ["1-6"], "novastar-card-h-16xrj45-2xfiber": ["1-6"], "novastar-card-h-4xfiber": ["1-6"]},
       "converterPortsSource": "NovaStar Products List 2025, Product Function Table V2.2, p.16: Long-distance 10G Optical Fiber Converter & Controller Combination Table.",
       "note": "In fiber converter mode its OPT 1 takes one fiber from the sender and its own Ethernet ports carry that fiber's ports. OPT 2 is the backup input of OPT 1, as its specifications state."
     },
@@ -978,7 +985,7 @@
       "linkPorts": {"primary": ["OPT 1", "OPT 2"]},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 16}]},
       "capAtTrunk": true,
-      "converterPorts": {"novastar-mctrl660-pro": ["1-6", "9-14"], "novastar-mctrl-r5": ["1-8", "9-16"], "novastar-mctrl4k": ["1-8", "9-16"], "novastar-novapro-uhd-jr": ["1-8", "9-16"], "novastar-card-h-16xrj45-2xfiber": ["1-8", "9-16"]},
+      "converterPorts": {"novastar-mctrl660-pro": ["1-6", "9-14"], "novastar-mctrl-r5": ["1-8", "9-16"], "novastar-mctrl4k": ["1-8", "9-16"], "novastar-novapro-uhd-jr": ["1-8", "9-16"], "novastar-card-h-16xrj45-2xfiber": ["1-8", "9-16"], "novastar-card-h-4xfiber": ["1-8", "9-16"]},
       "converterPortsSource": "NovaStar Products List 2025, Product Function Table V2.2, p.16: Long-distance 10G Optical Fiber Converter & Controller Combination Table.",
       "note": "In fiber converter mode its OPT 1 and OPT 2 each take one fiber from the sender: OPT 1 gives the first range of its Ethernet ports and OPT 2 the second."
     },

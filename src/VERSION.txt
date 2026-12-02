@@ -856,6 +856,11 @@ ALSO NEW
 
 FIXES
 
+- FIX: A CVT4K behind a VX or an MX30, MX40 Pro or MX 4x10G card numbers
+  its outputs the way NovaStar's sheet does: the first fiber on 1 to 10,
+  the second from 11 (1 to 4 and 11 to 14 behind a VX400 Pro, 1 to 6 and
+  11 to 16 behind a VX600 Pro). On one fiber it gives all 10 ports. Behind
+  every other processor it numbers as before.
 - FIX: Every binder map sheet names its side in a big colored band across
   the top: red REAR VIEW · BEHIND THE WALL, or blue FRONT VIEW · AUDIENCE
   SIDE, with STAGE LEFT and STAGE RIGHT under the drawing. The small BACK
