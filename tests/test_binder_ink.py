@@ -40,6 +40,16 @@ committed, so CI skips them; each env var overrides its file:
     LRD_LIVE_SHOW_A_JSON  live-show-a-live.json
     LRD_PULL_SMOKE_JSON   live-show-b.json
 
+A wiring sheet's cable tags and 2fer pills are the MAP's lettering, but
+the sheet paints them itself, after its runs (app-binder-wiring.js
+_bwTagsOnTop: each pill, then its text, in one stretch of the display
+list the sheet logs as `tagsOnTop`). A tag's text stands on its own pill,
+not on the map's ink, and the lines that pill is made of, and the runs
+drawn before it, are under it rather than through it - so both guards
+read a tag's text only against what is drawn AFTER its pill. Where a tag
+may stand is the map's business: tests/test_map_label_collisions.py and
+tests/test_binder_tags_on_top.py hold it.
+
 Run locally (each session takes its own free port, so it runs beside
 any other):
     python3 -m pytest tests/test_binder_ink.py -v --browser chromium
@@ -88,8 +98,14 @@ RULE_JS = """([opts]) => {
     const out = [];
     for (let i = 0; i < plan.length; i++) {
         const r = app.renderBinderPage(opts, i);
+        // each tag pill the sheet painted itself: [op0, op1) of the list
+        const spans = ((r.wiring && r.wiring.halves) || [])
+            .flatMap(h => (h.tagsOnTop || []).map(t => [t.op0, t.op1]))
+            .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b));
+        const spanOf = (i) => spans.find(([a, b]) => a <= i && i < b) || null;
         const texts = [], lines = [];
-        for (const o of r.record.ops) {
+        for (let oi = 0; oi < r.record.ops.length; oi++) {
+            const o = r.record.ops[oi];
             if (o.op === 'text') {
                 const t = String(o.text);
                 if (!t.trim() || o.rotate) continue;
@@ -104,18 +120,21 @@ RULE_JS = """([opts]) => {
                 // the box is pulled in a little on every side: a rule that
                 // runs along a cell's edge is a table, not a strike-through
                 const inset = Math.min(2.5, o.size * 0.18);
+                // (a tag's text: read against what is drawn after its pill)
+                const sp = spanOf(oi);
                 texts.push({ t, x: x + inset, y: top + inset,
                              w: Math.max(1, w - 2 * inset),
-                             h: Math.max(1, o.size * 0.92 - 2 * inset) });
+                             h: Math.max(1, o.size * 0.92 - 2 * inset), after: sp ? sp[1] : -1 });
             } else if (o.op === 'line') {
-                lines.push(o.points || []);
+                lines.push({ i: oi, pts: o.points || [] });
             }
         }
         const hits = [];
         for (const t of texts) {
             if (t.t.length < 1) continue;
             let struck = null;
-            for (const pts of lines) {
+            for (const { i: li, pts } of lines) {
+                if (li < t.after) continue;
                 for (let k = 0; k < pts.length - 1 && !struck; k++) {
                     const [x0, y0] = pts[k], [x1, y1] = pts[k + 1];
                     // Liang-Barsky against the inset box
@@ -159,6 +178,11 @@ INK_JS = """([opts]) => {
         const out = [];
         for (let i = 0; i < plan.length; i++) {
             const r = app.renderBinderPage(opts, i);
+            // each tag pill the sheet painted itself: [op0, op1) of the list
+            const spans = ((r.wiring && r.wiring.halves) || [])
+                .flatMap(h => (h.tagsOnTop || []).map(t => [t.op0, t.op1]))
+                .filter(([a, b]) => Number.isInteger(a) && Number.isInteger(b));
+            const spanOf = (i) => spans.find(([a, b]) => a <= i && i < b) || null;
             const imgOps = r.record.ops.filter(o => o.op === 'image');
             const page = { n: plan[i].number, title: plan[i].title,
                            kind: plan[i].kind, hits: [] };
@@ -195,7 +219,10 @@ INK_JS = """([opts]) => {
                 }
                 return tot ? n / tot : 0;
             };
-            for (const o of r.record.ops) {
+            for (let oi = 0; oi < r.record.ops.length; oi++) {
+                const o = r.record.ops[oi];
+                // a tag pill stands on its own fill (see the head of this file)
+                if (spanOf(oi)) continue;
                 if (o.op === 'text') {
                     const t = String(o.text);
                     if (!t.trim() || o.rotate) continue;

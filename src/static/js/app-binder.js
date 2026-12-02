@@ -3193,6 +3193,10 @@ class _Binder {
     //   { op: 'image', id, x, y, w, h }   the bitmap once in page.images[id]
     //                                     (a canvas carrying _binderDataUrl -
     //                                     the logo - gives its PNG as is)
+    // and any of them may carry `clip: { x, y, w, h }`, the rectangle it is
+    // cut to - ctx.rect(…) then ctx.clip(), kept until the restore() that
+    // matches the save() before it (a wiring sheet's cable tag at the map's
+    // edge, cut as the map image is, _bwTagsOnTop).
     // The transform is tracked in page space: setTransform(scale, …) is the
     // sheet's identity, translate, rotate and scale (the fill, _bPage)
     // compose onto it, save and restore stack it - widths, heights, line
@@ -3210,6 +3214,14 @@ class _Binder {
         let xf = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
         const stack = [];
         const map = (x, y) => [xf.a * x + xf.c * y + xf.e, xf.b * x + xf.d * y + xf.f];
+        // the clip in force (page units, or null) and the rect of the path
+        // being built, which a clip() takes
+        let clip = null;
+        let pathRect = null;
+        const push = (o) => {
+            if (clip) o.clip = { x: round(clip.x), y: round(clip.y), w: round(clip.w), h: round(clip.h) };
+            ops.push(o);
+        };
         const mul = (m, n) => ({
             a: m.a * n.a + m.c * n.b, b: m.b * n.a + m.d * n.b,
             c: m.a * n.c + m.c * n.d, d: m.b * n.c + m.d * n.d,
@@ -3269,22 +3281,44 @@ class _Binder {
                 xf = mul(xf, { a: sx, b: 0, c: 0, d: y, e: 0, f: 0 });
                 return t.scale(sx, y);
             },
-            save() { stack.push({ ...xf }); return t.save(); },
-            restore() { if (stack.length) xf = stack.pop(); return t.restore(); },
+            save() { stack.push({ xf: { ...xf }, clip }); return t.save(); },
+            restore() {
+                if (stack.length) ({ xf, clip } = stack.pop());
+                return t.restore();
+            },
+            rect(x, y, w, h) {
+                const c = [map(x, y), map(x + w, y), map(x, y + h), map(x + w, y + h)];
+                const xs = c.map(p => p[0]), ys = c.map(p => p[1]);
+                const r = { x: Math.min(...xs), y: Math.min(...ys),
+                            w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+                // (a path of one rect and nothing else is a rect to clip to)
+                pathRect = pathRect === null && !subpaths.length ? r : false;
+                return t.rect(x, y, w, h);
+            },
+            clip(...a) {
+                if (pathRect && !subpaths.length) {
+                    const x0 = Math.max(pathRect.x, clip ? clip.x : -Infinity);
+                    const y0 = Math.max(pathRect.y, clip ? clip.y : -Infinity);
+                    const x1 = Math.min(pathRect.x + pathRect.w, clip ? clip.x + clip.w : Infinity);
+                    const y1 = Math.min(pathRect.y + pathRect.h, clip ? clip.y + clip.h : Infinity);
+                    clip = { x: x0, y: y0, w: Math.max(0, x1 - x0), h: Math.max(0, y1 - y0) };
+                }
+                return t.clip(...a);
+            },
             fillRect(x, y, w, h) {
                 const [px, py] = map(x, y);
                 const s = k();
-                ops.push({ op: 'rect', x: round(px), y: round(py), w: round(w * s), h: round(h * s), fill: fillHex() });
+                push({ op: 'rect', x: round(px), y: round(py), w: round(w * s), h: round(h * s), fill: fillHex() });
                 return t.fillRect(x, y, w, h);
             },
             strokeRect(x, y, w, h) {
                 const [px, py] = map(x, y);
                 const s = k();
-                ops.push({ op: 'rect', x: round(px), y: round(py), w: round(w * s), h: round(h * s),
-                           stroke: strokeHex(), width: round(t.lineWidth * s) });
+                push({ op: 'rect', x: round(px), y: round(py), w: round(w * s), h: round(h * s),
+                       stroke: strokeHex(), width: round(t.lineWidth * s) });
                 return t.strokeRect(x, y, w, h);
             },
-            beginPath() { subpaths = []; return t.beginPath(); },
+            beginPath() { subpaths = []; pathRect = null; return t.beginPath(); },
             moveTo(x, y) { subpaths.push([map(x, y).map(round)]); return t.moveTo(x, y); },
             lineTo(x, y) {
                 if (!subpaths.length) subpaths.push([]);
@@ -3296,17 +3330,17 @@ class _Binder {
                 const width = round(t.lineWidth * s), dash = Array.from(t.getLineDash() || []).map(d => round(d * s));
                 const stroke = strokeHex();
                 for (const points of subpaths) {
-                    if (points.length >= 2) ops.push({ op: 'line', points, width, dash, stroke });
+                    if (points.length >= 2) push({ op: 'line', points, width, dash, stroke });
                 }
                 return t.stroke();
             },
             fillText(text, x, y, maxWidth) {
                 const [px, py] = map(x, y);
                 const f = font();
-                ops.push({ op: 'text', text: String(text), x: round(px), y: round(py),
-                           size: round(f.size * k()), weight: f.weight,
-                           align: t.textAlign || 'left', baseline: t.textBaseline || 'alphabetic',
-                           color: fillHex(), rotate: rotation() });
+                push({ op: 'text', text: String(text), x: round(px), y: round(py),
+                       size: round(f.size * k()), weight: f.weight,
+                       align: t.textAlign || 'left', baseline: t.textBaseline || 'alphabetic',
+                       color: fillHex(), rotate: rotation() });
                 return maxWidth === undefined ? t.fillText(text, x, y) : t.fillText(text, x, y, maxWidth);
             },
             drawImage(img, ...args) {
@@ -3323,7 +3357,7 @@ class _Binder {
                 } catch (_) {}
                 if (data) {
                     images[id] = data;
-                    ops.push({ op: 'image', id, x: round(px), y: round(py), w: round(w * s), h: round(h * s) });
+                    push({ op: 'image', id, x: round(px), y: round(py), w: round(w * s), h: round(h * s) });
                 }
                 return t.drawImage(img, ...args);
             },
