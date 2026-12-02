@@ -843,83 +843,103 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
             raise ValueError(f'bad colour {v!r}')
 
     readers = {}
+
+    def draw(op):
+            kind = op['op']
+            if kind == 'rect':
+                x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
+                w, h = num(op.get('w'), 'w') * s, num(op.get('h'), 'h') * sy
+                fill = op.get('fill')
+                stroke = op.get('stroke')
+                if not fill and not stroke:
+                    return
+                if fill:
+                    c.setFillColor(colour(fill))
+                if stroke:
+                    c.setStrokeColor(colour(stroke))
+                    c.setLineWidth(num(op.get('width', 1), 'width') * s)
+                    c.setDash([])
+                c.rect(x, ph - y - h, w, h, stroke=1 if stroke else 0, fill=1 if fill else 0)
+            elif kind == 'line':
+                points = op.get('points')
+                if not isinstance(points, list) or len(points) < 2:
+                    raise ValueError('a line needs at least two points')
+                c.setStrokeColor(colour(op.get('stroke') or '#000000'))
+                c.setLineWidth(num(op.get('width', 1), 'width') * s)
+                dash = op.get('dash') or []
+                if not isinstance(dash, list):
+                    raise ValueError('dash must be a list')
+                c.setDash([num(d, 'dash') * s for d in dash] if dash else [])
+                path = c.beginPath()
+                for i, pt in enumerate(points):
+                    if not (isinstance(pt, (list, tuple)) and len(pt) == 2):
+                        raise ValueError('a point is [x, y]')
+                    px, py = num(pt[0], 'x') * s, ph - num(pt[1], 'y') * sy
+                    (path.moveTo if i == 0 else path.lineTo)(px, py)
+                c.drawPath(path, stroke=1, fill=0)
+            elif kind == 'text':
+                text = op.get('text')
+                if not isinstance(text, str):
+                    raise ValueError('text must be a string')
+                size = num(op.get('size', 24), 'size') * s
+                weight = op.get('weight', 400)
+                font = 'Helvetica-Bold' if isinstance(weight, (int, float)) and weight >= 600 else 'Helvetica'
+                x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
+                align = op.get('align') or 'left'
+                baseline = op.get('baseline') or 'alphabetic'
+                rotate = num(op.get('rotate', 0), 'rotate')
+                tw = pdfmetrics.stringWidth(text, font, size)
+                dx = -tw / 2 if align == 'center' else (-tw if align in ('right', 'end') else 0.0)
+                # the canvas baselines, as an offset from the alphabetic one
+                # (canvas y grows down; these are in page-down terms)
+                dy = {'middle': size * 0.35, 'top': size * 0.8, 'hanging': size * 0.8,
+                      'bottom': -size * 0.2, 'ideographic': -size * 0.2}.get(baseline, 0.0)
+                c.setFillColor(colour(op.get('color') or '#000000'))
+                c.setFont(font, size)
+                if rotate:
+                    c.saveState()
+                    c.translate(x, ph - y)
+                    # a canvas rotation is clockwise in a y-down space: the
+                    # same turn in PDF's y-up space is the negative angle
+                    c.rotate(-rotate * 180.0 / math.pi)
+                    c.drawString(dx, -dy, text)
+                    c.restoreState()
+                else:
+                    c.drawString(x + dx, ph - (y + dy), text)
+            elif kind == 'image':
+                iid = op.get('id')
+                data = images.get(iid) if isinstance(iid, str) else None
+                if not isinstance(data, str):
+                    raise ValueError(f'image {iid!r} has no bitmap')
+                x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
+                w, h = num(op.get('w'), 'w') * s, num(op.get('h'), 'h') * sy
+                if iid not in readers:
+                    try:
+                        readers[iid] = _page_image_reader(data, ImageReader)
+                    except Exception:
+                        raise ValueError(f'image {iid!r} is not a PNG or JPEG data URL')
+                c.drawImage(readers[iid], x, ph - y - h, width=w, height=h, mask='auto')
+
     for op in ops:
         if not isinstance(op, dict) or op.get('op') not in _PAGE_OPS:
             raise ValueError('every op must be one of ' + ', '.join(_PAGE_OPS))
-        kind = op['op']
-        if kind == 'rect':
-            x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
-            w, h = num(op.get('w'), 'w') * s, num(op.get('h'), 'h') * sy
-            fill = op.get('fill')
-            stroke = op.get('stroke')
-            if not fill and not stroke:
-                continue
-            if fill:
-                c.setFillColor(colour(fill))
-            if stroke:
-                c.setStrokeColor(colour(stroke))
-                c.setLineWidth(num(op.get('width', 1), 'width') * s)
-                c.setDash([])
-            c.rect(x, ph - y - h, w, h, stroke=1 if stroke else 0, fill=1 if fill else 0)
-        elif kind == 'line':
-            points = op.get('points')
-            if not isinstance(points, list) or len(points) < 2:
-                raise ValueError('a line needs at least two points')
-            c.setStrokeColor(colour(op.get('stroke') or '#000000'))
-            c.setLineWidth(num(op.get('width', 1), 'width') * s)
-            dash = op.get('dash') or []
-            if not isinstance(dash, list):
-                raise ValueError('dash must be a list')
-            c.setDash([num(d, 'dash') * s for d in dash] if dash else [])
-            path = c.beginPath()
-            for i, pt in enumerate(points):
-                if not (isinstance(pt, (list, tuple)) and len(pt) == 2):
-                    raise ValueError('a point is [x, y]')
-                px, py = num(pt[0], 'x') * s, ph - num(pt[1], 'y') * sy
-                (path.moveTo if i == 0 else path.lineTo)(px, py)
-            c.drawPath(path, stroke=1, fill=0)
-        elif kind == 'text':
-            text = op.get('text')
-            if not isinstance(text, str):
-                raise ValueError('text must be a string')
-            size = num(op.get('size', 24), 'size') * s
-            weight = op.get('weight', 400)
-            font = 'Helvetica-Bold' if isinstance(weight, (int, float)) and weight >= 600 else 'Helvetica'
-            x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
-            align = op.get('align') or 'left'
-            baseline = op.get('baseline') or 'alphabetic'
-            rotate = num(op.get('rotate', 0), 'rotate')
-            tw = pdfmetrics.stringWidth(text, font, size)
-            dx = -tw / 2 if align == 'center' else (-tw if align in ('right', 'end') else 0.0)
-            # the canvas baselines, as an offset from the alphabetic one
-            # (canvas y grows down; these are in page-down terms)
-            dy = {'middle': size * 0.35, 'top': size * 0.8, 'hanging': size * 0.8,
-                  'bottom': -size * 0.2, 'ideographic': -size * 0.2}.get(baseline, 0.0)
-            c.setFillColor(colour(op.get('color') or '#000000'))
-            c.setFont(font, size)
-            if rotate:
-                c.saveState()
-                c.translate(x, ph - y)
-                # a canvas rotation is clockwise in a y-down space: the
-                # same turn in PDF's y-up space is the negative angle
-                c.rotate(-rotate * 180.0 / math.pi)
-                c.drawString(dx, -dy, text)
+        # an op cut to a rectangle (`clip`, a wiring sheet's cable tag at
+        # the map's edge, cut as the map image is)
+        clip = op.get('clip')
+        if clip is not None:
+            if not isinstance(clip, dict):
+                raise ValueError('clip must be {x, y, w, h}')
+            cx, cy = num(clip.get('x'), 'clip x') * s, num(clip.get('y'), 'clip y') * sy
+            cw, ch = num(clip.get('w'), 'clip w') * s, num(clip.get('h'), 'clip h') * sy
+            c.saveState()
+            box = c.beginPath()
+            box.rect(cx, ph - cy - ch, cw, ch)
+            c.clipPath(box, stroke=0, fill=0)
+        try:
+            draw(op)
+        finally:
+            if clip is not None:
                 c.restoreState()
-            else:
-                c.drawString(x + dx, ph - (y + dy), text)
-        elif kind == 'image':
-            iid = op.get('id')
-            data = images.get(iid) if isinstance(iid, str) else None
-            if not isinstance(data, str):
-                raise ValueError(f'image {iid!r} has no bitmap')
-            x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
-            w, h = num(op.get('w'), 'w') * s, num(op.get('h'), 'h') * sy
-            if iid not in readers:
-                try:
-                    readers[iid] = _page_image_reader(data, ImageReader)
-                except Exception:
-                    raise ValueError(f'image {iid!r} is not a PNG or JPEG data URL')
-            c.drawImage(readers[iid], x, ph - y - h, width=w, height=h, mask='auto')
 
 
 @export_bp.route('/api/export/pdf-from-pages', methods=['POST'])

@@ -1365,6 +1365,15 @@ Object.assign(CanvasRenderer.prototype, {
         return { x: left, y: top, w: tag.width, h: tag.height, side, layout: tag, gap, rim };
     },
 
+    // A point of the frame drawCableTag notes its box in, carried where the
+    // registry's boxes are (_noteLabelBox): the bitmap's own pixels.
+    _tagAnchor(x, y) {
+        if (!this.labelProbe) return null;
+        let m = null;
+        try { m = this.ctx.getTransform(); } catch (e) { m = null; }
+        return m ? { x: m.a * x + m.c * y + m.e, y: m.b * x + m.d * y + m.f } : { x, y };
+    },
+
     // The width of a pill's rim (drawCableTag strokes it on the pill's
     // edge, half inside, half out), from the layout it was measured with.
     _tagRim(layout) {
@@ -1919,13 +1928,26 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.translate(-x, -anchorY);
         }
         // `pill`: how it is painted, in this frame's units against its own
-        // height, so a binder wiring sheet can paint the very pill again
+        // height, so a binder wiring sheet can paint the very pill itself,
         // on top of the runs it draws over the map (app-binder-wiring.js
         // _bwTagsOnTop: "all the cable tags are covered", 2026-12-02)
         this._noteLabelBox(kind || 'tag', text, left, y - pillH / 2, pillW, pillH,
                            { rim: this._tagRim(tag) / 2,
                              pill: { h: pillH, lines: tag.lines.slice(), size, padX, lineHeight: tag.lineHeight,
-                                     corner, rimW: this._tagRim(tag), fill: c.fill, rimColor: c.rim, ink: c.ink } });
+                                     corner, rimW: this._tagRim(tag), fill: c.fill, rimColor: c.rim, ink: c.ink,
+                                     // the side of its label it hangs on, how far off,
+                                     // and the label's edge it hangs from (x, y as
+                                     // given: a stacked pill's anchor is its disc's
+                                     // centre and its bottom or top), where the
+                                     // registry notes the box
+                                     side: rc.side, gap: rc.gap, anchor: this._tagAnchor(x, anchorY) } });
+        // ...and on that sheet's map the pill is noted and not painted: the
+        // sheet paints it once, after its runs (binderTagsLater, set while
+        // _bwPaintMap renders), so no copy of it is left under a run
+        if (this.binderTagsLater) {
+            this.ctx.restore();
+            return;
+        }
         this.ctx.beginPath();
         if (this.ctx.roundRect) {
             this.ctx.roundRect(left, y - pillH / 2, pillW, pillH, corner);

@@ -2310,12 +2310,13 @@ class _BinderWiring {
                     && b.x + b.w > 0 && b.y + b.h > 0 && b.x < w && b.y < h)
                 .map(b => ({ kind: b.kind, text: b.text, x: area.x + b.x / S, y: area.y + b.y / S,
                              w: b.w / S, h: b.h / S,
-                             // a pill's paint, so it can be laid again over
-                             // the runs (_bwTagsOnTop), and whether the whole
-                             // of it is on the bitmap rather than cut at its edge
+                             // a pill's paint: the map noted it and did not
+                             // paint it, the sheet does (_bwTagsOnTop) - and
+                             // the edge of its label it hangs from, on the page
                              ...(b.pill ? { pill: b.pill,
-                                            whole: b.x >= -0.5 && b.y >= -0.5
-                                                && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5 } : {}) }));
+                                            anchor: b.pill.anchor ? { x: area.x + b.pill.anchor.x / S,
+                                                                      y: area.y + b.pill.anchor.y / S } : null }
+                                 : {}) }));
         };
         const radii = new WeakMap();
         const seen = [];
@@ -2351,12 +2352,61 @@ class _BinderWiring {
             }
             return lines.apply(this, arguments);
         };
+        // The screen's name plate and the lines under it (renderLayerLabels)
+        // are no entry of the registry: their ink is boxed as it is laid, so
+        // a tag moved off a run (_bwTagSides) is never put over them.
+        const names = [];
+        const nameLabels = r.renderLayerLabels;
+        const ownNames = Object.getOwnPropertyDescriptor(r, 'renderLayerLabels');
+        r.renderLayerLabels = function (...a) {
+            const ctx = this.ctx;
+            if (app._binderQuietPass || !ctx) return nameLabels.apply(this, a);
+            const box = (x, y, w, h) => {
+                const m = ctx.getTransform();
+                const pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
+                    .map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
+                const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+                if (xs.concat(ys).every(Number.isFinite)) {
+                    names.push({ x: area.x + Math.min(...xs) / S, y: area.y + Math.min(...ys) / S,
+                                 w: (Math.max(...xs) - Math.min(...xs)) / S, h: (Math.max(...ys) - Math.min(...ys)) / S });
+                }
+            };
+            const had = [Object.getOwnPropertyDescriptor(ctx, 'fillRect'), Object.getOwnPropertyDescriptor(ctx, 'fillText')];
+            const fillRect = ctx.fillRect, fillText = ctx.fillText;
+            ctx.fillRect = function (x, y, w, h) { box(x, y, w, h); return fillRect.apply(this, arguments); };
+            ctx.fillText = function (t, x, y) {
+                const mt = this.measureText(String(t));
+                const left = mt.actualBoundingBoxLeft || 0, right = mt.actualBoundingBoxRight || mt.width;
+                const up = mt.actualBoundingBoxAscent || 0, down = mt.actualBoundingBoxDescent || 0;
+                box(x - left, y - up, left + right, up + down);
+                return fillText.apply(this, arguments);
+            };
+            try { return nameLabels.apply(this, a); }
+            finally {
+                delete ctx.fillRect;
+                delete ctx.fillText;
+                if (had[0]) Object.defineProperty(ctx, 'fillRect', had[0]);
+                if (had[1]) Object.defineProperty(ctx, 'fillText', had[1]);
+            }
+        };
+        // The cable tags and the 2fer / 3fer pills are noted and NOT painted
+        // on this map (canvas-power.js drawCableTag): the sheet paints each
+        // one itself, once, after its runs (_bwTagsOnTop). Only where the
+        // registry runs - without it the sheet would not know where they are.
+        const later = r.binderTagsLater;
+        if (probe) r.binderTagsLater = true;
         try {
             const geo = this._bMap(book, layer, view, area, GUT);
             // a member's sheet reads only the lettering left on its bitmap
             const labels = carry(geo && geo.area).filter(k => !geo || geo.keep(k));
-            return { geo, discs: seen, labels };
+            // where the map's bitmap lies on the sheet, which cuts what
+            // stands past it
+            const image = geo && geo.area ? { x: geo.area.x, y: geo.area.y, w: geo.area.w, h: geo.area.h } : null;
+            return { geo, discs: seen, labels, image, names };
         } finally {
+            r.binderTagsLater = later;
+            delete r.renderLayerLabels;
+            if (ownNames) Object.defineProperty(r, 'renderLayerLabels', ownNames);
             delete r._layoutCircleLabel;
             delete r._fillWrappedLabel;
             if (own[0]) Object.defineProperty(r, '_layoutCircleLabel', own[0]);
@@ -2549,10 +2599,17 @@ class _BinderWiring {
                                      through: !!r.through, gap: r.gap || null });
         }
 
-        // and the tags a run passes behind laid again over it, so the length
-        // on every one reads
-        const onTop = this._bwTagsOnTop(book, ctx, painted.labels || [], P.runs, K, wireWhy);
-        if (log) log.tagsOnTop = onTop;
+        // and the map's cable tags over them all, so the length on every
+        // one reads
+        // - each one a run leaves its disc through moved to the disc's other
+        // side first, where that side is clear (_bwTagSides)
+        const sides = this._bwTagSides(painted.labels || [], P.discs, P.runs, painted.image,
+                                       painted.names || [], geo && geo.wall, K);
+        const onTop = this._bwTagsOnTop(book, ctx, sides.labels, painted.image, wireWhy);
+        if (log) {
+            log.tagsOnTop = onTop;
+            log.tagSides = { moved: sides.moved, stayed: sides.stayed };
+        }
 
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
         if (P.unplaced) {
@@ -2566,55 +2623,176 @@ class _BinderWiring {
     }
 
     // THE TAGS OVER THE RUNS (owner, 2026-12-02: "all the cable tags are
-    // covered"). A row of ports shoulder to shoulder on the wall's foot,
-    // each with its "25'" under it, has no clear way out: a side is a
-    // neighbour's disc, and the way up crosses one too, so the run drops
-    // down its own column - through its own tag, and the line printed over
-    // the length. The map's pills are pixels in its bitmap, under every run
-    // the sheet draws, so each pill a run passes over (its white casing
-    // counted) is painted again here, after the runs, from the paint the
-    // renderer noted with it (drawCableTag's `pill`): the same box, rim,
-    // fill and lines, so the run goes behind the tag and comes out under
-    // it. A cable tag and a 2fer / 3fer pill alike; a pill cut at the
-    // bitmap's edge is left as the map has it. Returns each pill laid, with
-    // the stretch of the display list it took, for the sheet's log.
-    _bwTagsOnTop(book, ctx, labels, runs, K, why) {
+    // covered"; "we can always have the tags drawn after the wires?"). A
+    // row of ports shoulder to shoulder on the wall's foot, each with its
+    // "25'" under it, has no clear way out: a side is a neighbour's disc,
+    // and the way up crosses one too, so the run drops down its own column,
+    // through its own tag. So EVERY cable tag and 2fer / 3fer pill of the
+    // map is painted here, after the runs, whether a run reaches it or not:
+    // the map noted each one in the label registry and left it off its
+    // bitmap (_bwPaintMap, drawCableTag), so each is painted once, from the
+    // paint the renderer noted with it (drawCableTag's `pill`) - the same
+    // box, rim, fill and lines - and no copy of it lies under a run (laid
+    // over a copy left on the map, its edge pixels would be the two
+    // blended). One that stands past the map's
+    // bitmap (`image`) is cut to it, as the bitmap would have cut it.
+    // Returns each pill laid, with the stretch of the display list it took,
+    // for the sheet's log.
+    _bwTagsOnTop(book, ctx, labels, image, why) {
         const out = [];
-        const pills = labels.filter(k => (k.kind === 'tag' || k.kind === 'gang') && k.pill && k.whole
+        const pills = labels.filter(k => (k.kind === 'tag' || k.kind === 'gang') && k.pill
                                          && k.pill.h > 0 && k.w > 0 && k.h > 0);
-        if (!pills.length || !runs.length) return out;
+        if (!pills.length) return out;
+        const ops = book.page && book.page.painting ? book.page.ops : null;
+        for (const k of pills) {
+            // (the log line counts them apart: moved to the far side of
+            // their disc, kept beside their run where that side was taken,
+            // and the rest)
+            const mark = k.moved ? 'cable tags moved off runs'
+                : k.stayed ? 'cable tags kept over runs' : 'cable tags over runs';
+            this._bInkMark(book, mark, why);
+            this._bInkCount(book, mark);
+            const p = k.pill, f = k.h / p.h;
+            const rim = p.rimW * f;
+            // the pill with its rim, half of it outside the box
+            const cut = image && !(k.x - rim / 2 >= image.x && k.y - rim / 2 >= image.y
+                                   && k.x + k.w + rim / 2 <= image.x + image.w
+                                   && k.y + k.h + rim / 2 <= image.y + image.h);
+            const op0 = ops ? ops.length : null;
+            if (cut) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.rect(image.x, image.y, image.w, image.h);
+                ctx.clip();
+            }
+            this._bwPill(ctx, k.x, k.y, k.w, k.h, p.corner * f, p.fill, p.rimColor, rim);
+            const n = p.lines.length, size = p.size * f, lh = p.lineHeight * f, padX = p.padX * f;
+            const cy = k.y + k.h / 2;
+            // each line on its middle, set on the alphabetic baseline every
+            // text of the sheet is set on (its capitals centred, 0.36 of the
+            // size under the middle, as the fiber page's cable pill sets it)
+            p.lines.forEach((line, i) => {
+                this._bText(book, line, k.x + padX, cy + (i - (n - 1) / 2) * lh + size * 0.36,
+                            { size, weight: 700, color: p.ink,
+                              maxWidth: Math.max(1, k.w - padX * 1.5), shrink: true, minSize: Math.max(1, size * 0.6) });
+            });
+            if (cut) ctx.restore();
+            out.push({ kind: k.kind, text: k.text, x: k.x, y: k.y, w: k.w, h: k.h,
+                       from: k.from || { x: k.x, y: k.y }, moved: !!k.moved, stayed: !!k.stayed,
+                       cut: !!cut, op0, op1: ops ? ops.length : null });
+        }
+        return out;
+    }
+
+    // THE TAG ON THE OTHER SIDE (owner, 2026-12-02: "in fact the cable
+    // tags should be on the opposite side of the label in those cases
+    // anyways"). A cable tag hung under its disc whose run leaves the disc
+    // by its foot goes over the disc instead, and one hung over it whose run
+    // leaves by its head goes under it, the same distance off: the run then
+    // never passes it. The runs are laid first, as ever - the tag follows
+    // the run, never the run the tag. A run leaving sideways, and a tag
+    // hung beside its disc, change nothing. Where the far side is taken -
+    // another disc, another tag or pill, the screen's name (`names`), a
+    // run, or past the wall or the map's bitmap - the tag stays where it
+    // was, and is still painted over the run (_bwTagsOnTop). Returns the
+    // labels with the moved tags at their new places (`from` their old),
+    // and which tags moved and which stayed, for the sheet's log.
+    _bwTagSides(labels, discs, runs, image, names, wall, K) {
+        const out = labels.map(k => ({ ...k }));
+        const moved = [], stayed = [];
         const HAIR = 0.5;
-        const crossed = (k) => runs.some((r) => {
+        const meets = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > HAIR
+            && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > HAIR;
+        // which edge each run leaves its disc by: off the disc its first
+        // point stands on the rim of, up or down when its first leg is
+        const exits = new Map();
+        for (const r of runs) {
+            const pts = r.points || [];
+            if (pts.length < 2) continue;
+            const [a, b] = pts;
+            let d = null, best = Infinity;
+            for (const q of discs) {
+                if (!(q.r > 0)) continue;
+                const v = Math.abs(Math.hypot(a[0] - q.x, a[1] - q.y) - q.r);
+                if (v < best) { best = v; d = q; }
+            }
+            if (!d || best > 0.5 + d.r * 0.05) continue;
+            const edge = Math.abs(a[0] - b[0]) < 0.01 ? (b[1] > a[1] ? 'bottom' : 'top') : 'side';
+            if (!exits.has(d)) exits.set(d, new Set());
+            exits.get(d).add(edge);
+        }
+        const segs = [];
+        for (const r of runs) {
             const pad = ((r.width || 0) + CASE_EXTRA * K) / 2;
             const pts = r.points || [];
             for (let i = 1; i < pts.length; i++) {
                 const a = pts[i - 1], b = pts[i];
-                const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad;
-                const y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
-                if (Math.min(x1, k.x + k.w) - Math.max(x0, k.x) > HAIR
-                        && Math.min(y1, k.y + k.h) - Math.max(y0, k.y) > HAIR) return true;
+                segs.push({ x: Math.min(a[0], b[0]) - pad, y: Math.min(a[1], b[1]) - pad,
+                            w: Math.abs(a[0] - b[0]) + 2 * pad, h: Math.abs(a[1] - b[1]) + 2 * pad });
             }
-            return false;
-        });
-        const ops = book.page && book.page.painting ? book.page.ops : null;
-        for (const k of pills) {
-            if (!crossed(k)) continue;
-            if (!out.length) this._bInkMark(book, 'cable tags over runs', why);
-            this._bInkCount(book, 'cable tags over runs');
-            const p = k.pill, f = k.h / p.h;
-            const op0 = ops ? ops.length : null;
-            this._bwRound(ctx, k.x, k.y, k.w, k.h, p.corner * f, p.fill, p.rimColor, p.rimW * f);
-            const n = p.lines.length, size = p.size * f, lh = p.lineHeight * f, padX = p.padX * f;
-            const cy = k.y + k.h / 2;
-            p.lines.forEach((line, i) => {
-                this._bText(book, line, k.x + padX, cy + (i - (n - 1) / 2) * lh,
-                            { size, weight: 700, color: p.ink, baseline: 'middle',
-                              maxWidth: Math.max(1, k.w - padX * 1.5), shrink: true, minSize: Math.max(1, size * 0.6) });
-            });
-            out.push({ kind: k.kind, text: k.text, x: k.x, y: k.y, w: k.w, h: k.h,
-                       op0, op1: ops ? ops.length : null });
         }
-        return out;
+        for (const k of out) {
+            const p = k.pill;
+            if (k.kind !== 'tag' || !p || !k.anchor || (p.side !== 'below' && p.side !== 'above')) continue;
+            const f = k.h / p.h;
+            // its disc: the one whose foot (or head) it hangs from
+            const tol = (q) => Math.max(2, q.r * 0.25);
+            const d = discs.find(q => q.r > 0 && Math.abs(q.x - k.anchor.x) <= tol(q)
+                && Math.abs((p.side === 'below' ? q.y + q.r : q.y - q.r) - k.anchor.y) <= tol(q));
+            if (!d) continue;
+            const through = p.side === 'below' ? 'bottom' : 'top';
+            if (!(exits.get(d) || new Set()).has(through)) continue;
+            const gap = (p.gap || 0) * f;
+            const y = p.side === 'below' ? d.y - d.r - gap - k.h : d.y + d.r + gap;
+            const rim = (p.rimW || 0) * f / 2;
+            const at = { x: k.x - rim, y: y - rim, w: k.w + 2 * rim, h: k.h + 2 * rim };
+            const entry = { kind: k.kind, text: k.text, disc: d.text, from: p.side, x: k.x, y: k.y, w: k.w, h: k.h };
+            let why = null;
+            if (image && (at.y < image.y - HAIR || at.y + at.h > image.y + image.h + HAIR
+                    || at.x < image.x - HAIR || at.x + at.w > image.x + image.w + HAIR)) why = 'the map edge';
+            else if (wall && (at.y < wall.y - HAIR || at.y + at.h > wall.y + wall.h + HAIR)) why = 'the wall edge';
+            else {
+                const other = out.find(o => o !== k && o.kind !== 'cabinet' && o.kind !== 'wallEdge'
+                    && !(o.kind === 'disc' && Math.abs(o.x + o.w / 2 - d.x) < 1.5 && Math.abs(o.y + o.h / 2 - d.y) < 1.5)
+                    && meets(at, o));
+                if (other) why = other.kind + ' ' + other.text;
+                else if (names.some(n => meets(at, n))) why = 'the screen name';
+                else if (segs.some(sg => meets(at, sg))) why = 'a run';
+            }
+            if (why) {
+                k.stayed = true;
+                stayed.push({ ...entry, why });
+                continue;
+            }
+            k.from = { x: k.x, y: k.y };
+            k.y = y;
+            k.moved = true;
+            moved.push({ ...entry, to: p.side === 'below' ? 'above' : 'below', y });
+        }
+        return { labels: out, moved, stayed };
+    }
+
+    // A pill through the recorder's vocabulary: its fill as rects and a
+    // solid disc at each corner (_bwSolid, which leaves no notch where a
+    // quarter arc's end would), then its rim (_bwRound's outline). The
+    // round ends of a one-line tag are two of those discs.
+    _bwPill(ctx, x, y, w, h, r, fill, rim, width) {
+        const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.fillStyle = fill;
+        ctx.fillRect(x + rr, y, w - 2 * rr, h);
+        if (h - 2 * rr > 0) ctx.fillRect(x, y + rr, w, h - 2 * rr);
+        if (rr > 0) {
+            // (a capsule's two corners each side are the one disc)
+            const at = new Set();
+            for (const [cx, cy] of [[x + rr, y + rr], [x + w - rr, y + rr],
+                                    [x + rr, y + h - rr], [x + w - rr, y + h - rr]]) {
+                const key = `${cx.toFixed(2)}:${cy.toFixed(2)}`;
+                if (at.has(key)) continue;
+                at.add(key);
+                this._bwSolid(ctx, cx, cy, rr, fill);
+            }
+        }
+        this._bwRound(ctx, x, y, w, h, rr, null, rim, width);
     }
 
     // A run's path, one polyline through the recorder.

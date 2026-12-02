@@ -856,9 +856,11 @@ ALSO NEW
 
 FIXES
 
-- FIX: Cable length tags on binder wiring sheets sit on top of the wires,
-  so every length reads. A run from a row of ports along the bottom of a
-  wall used to print straight across its own tag.
+- FIX: On binder wiring sheets, when a port's or circuit's wire leaves
+  through the side its cable length tag is on, the tag moves to the other
+  side of the port. Every tag is drawn on top of the wires, so every
+  length reads. A run from a row of ports along the bottom of a wall used
+  to print straight across its own tag.
 - FIX: A CVT4K behind a VX or an MX30, MX40 Pro or MX 4x10G card numbers
   its outputs the way NovaStar's sheet does: the first fiber on 1 to 10,
   the second from 11 (1 to 4 and 11 to 14 behind a VX400 Pro, 1 to 6 and

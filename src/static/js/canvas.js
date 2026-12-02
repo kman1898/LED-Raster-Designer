@@ -96,6 +96,9 @@ class CanvasRenderer {
         // null and the whole registry costs one null test per label.
         this.labelProbe = null;
         this._labelProbeRadii = null;
+        // a binder wiring sheet's map: its cable tags noted, not painted - the
+        // sheet paints them after its runs (app-binder-wiring.js _bwPaintMap)
+        this.binderTagsLater = false;
         this.showGrid = true;
         this.viewMode = 'pixel-map'; // Default view mode
         this.exportMode = false; // When true, hides grid and raster boundary for clean export
