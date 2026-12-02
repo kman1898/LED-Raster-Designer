@@ -83,6 +83,44 @@ def test_a_warning_writes_the_held_runs_first(log_file):
     assert actions == ['ui_change', 'ui_change', 'toast_error']
 
 
+def test_a_run_a_warning_lands_in_goes_on_after_it(log_file):
+    """A held spinner with an unrelated error in the middle of it (a
+    startup check failing, CI 2026-12-02): the steps before the error, the
+    error, then the rest as one more line. Never a second first line."""
+    for v in range(30, 40):
+        _write('ui_change', {'id': 'a', 'value': v, 'page': 'A'}, source='client')
+    _write('update_check_error', {'error': 'offline'})
+    for v in range(40, 49):
+        _write('ui_change', {'id': 'a', 'value': v, 'page': 'A'}, source='client')
+    lines = _lines(log_file)
+    assert [x['action'] for x in lines] == ['ui_change', 'ui_change', 'update_check_error', 'ui_change']
+    first, before, _error, after = lines
+    assert first['details']['value'] == 30 and 'steps' not in first['details']
+    got = (before['details']['from'], before['details']['value'], before['details']['steps'])
+    assert got == ({'value': 30}, 39, 10)
+    got = (after['details']['from'], after['details']['value'], after['details']['steps'])
+    assert got == ({'value': 40}, 48, 9)
+
+
+def test_one_step_after_a_warning_is_a_line_of_its_own(log_file):
+    for v in range(3):
+        _write('ui_change', {'id': 'a', 'value': v, 'page': 'A'}, source='client')
+    _write('toast_error', {'message': 'Nope'}, source='client')
+    _write('ui_change', {'id': 'a', 'value': 3, 'page': 'A'}, source='client')
+    lines = _lines(log_file)
+    assert [x['action'] for x in lines] == ['ui_change', 'ui_change', 'toast_error', 'ui_change']
+    assert lines[-1]['details']['value'] == 3 and 'steps' not in lines[-1]['details']
+
+
+def test_a_warning_that_folds_is_written_at_once(log_file):
+    for _ in range(2):
+        _write('ui_change', {'id': 'a', 'value': 1, 'page': 'A'}, source='client')
+        _write('custom_refused', {'why': 'x'}, fold='refusals')
+    actions = [x['action'] for x in _lines(log_file)]
+    assert actions.count('custom_refused') >= 1
+    assert actions[1] == 'custom_refused'
+
+
 def test_echo_bookkeeping_is_debug_and_folds_into_one_sync_line(log_file):
     for i in range(12):
         _write('socket_layer_updated_suppressed_same_copy', {'id': 2, 'page': 'A'}, source='client')
