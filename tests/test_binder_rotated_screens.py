@@ -16,8 +16,10 @@ turned 90, 180 and 270, from the front and the rear:
 * the wall sits inside the drawing area, framed on the turned picture (its
   width and height swapped on a quarter turn), and its picture is drawn
   over the whole frame, corner to corner;
-* the map's lettering is the same as the unturned sheet's, label for
-  label (the turn moves the labels, it never loses one);
+* the map's lettering is the same as the unturned sheet's, word for word
+  (the turn moves the labels, it never loses one; a label upright on a
+  turned screen wraps to the width the screen has on the page, so a line
+  may break where the unturned one did not);
 * the rulers number the wall's own columns and rows where they draw: each
   ruler's "1" stands by the wall's first cabinet wherever the turn (and a
   rear view's mirror) puts it, and no ruler number stands on a bar;
@@ -298,10 +300,11 @@ def test_a_turned_screen_prints_as_its_tab_shows_it(page, deg, view, mode):
             on_top = s['rulerOne']['left'] < m['y'] + m['h'] / 2
             if on_top != (corner[1] == 'top'):
                 problems.append('%s: row ruler "1" on the wrong side (want %s)' % (title, corner[1]))
-        # the same lettering as unturned
-        if collections.Counter(s['mapTexts']) != collections.Counter(f['mapTexts']):
-            lost = collections.Counter(f['mapTexts']) - collections.Counter(s['mapTexts'])
-            extra = collections.Counter(s['mapTexts']) - collections.Counter(f['mapTexts'])
+        # the same lettering as unturned, word for word
+        words = lambda texts: collections.Counter(w for t in texts for w in str(t).split())
+        if words(s['mapTexts']) != words(f['mapTexts']):
+            lost = words(f['mapTexts']) - words(s['mapTexts'])
+            extra = words(s['mapTexts']) - words(f['mapTexts'])
             problems.append('%s: map lettering differs, lost %s, new %s' % (title, dict(lost), dict(extra)))
         # the bars, on the side the wall's top (header) or bottom (footer)
         # turns to

@@ -333,6 +333,7 @@ ONE_STEP_EDITS = [
     ('number-size', '18', 'number_size'),
     ('labels-fontsize', '22', 'labelsFontSize'),
     ('screen-rotation', '90', 'rotation'),
+    ('screen-rotate-labels', True, 'rotateLabels'),
     ('processor-type', 'megapixel-1g', 'processorType'),
     ('bit-depth', '10', 'bitDepth'),
     ('frame-rate', '50', 'frameRate'),

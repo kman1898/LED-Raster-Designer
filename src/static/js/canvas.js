@@ -330,9 +330,220 @@ class CanvasRenderer {
         return PRINTER_DASHES[(n - 1) % PRINTER_DASHES.length].map(v => v * unit);
     }
 
+    // ---- writing on a turned screen stays upright ----------------------
+    //
+    // ONE RULE (owner, 2026-12-01: "by default we want them to not rotate
+    // but we should have the option to rotate them"): a screen's picture
+    // turns with its rotation, its writing does not, unless the screen's
+    // "Turn labels with the screen" tick (layer.rotateLabels) is on. Every
+    // view's label pass draws a turned screen's writing with
+    // _keepTextUpright set from _layerLabelsUpright (render()'s
+    // _inLayerFrame), and each piece of writing keeps its anchor on the
+    // turned screen - it rides with its cabinet - while its own type
+    // stands upright on the page:
+    //   - a single label is counter-turned about its anchor (_fillText);
+    //   - a label set in a box (a cabinet's id, a module's id, a multi's
+    //     band) is placed from the box's corner AS DRAWN and fitted to the
+    //     box as drawn (_uprightOffset, _uprightSwap, _uprightCentre);
+    //   - writing laid out against the whole screen (the name plate and
+    //     the lines under it, the breakout box pills) is laid out on the
+    //     page, against the screen's drawn footprint (_enterPageFrame).
+    // The label registry notes each box where its upright ink lands
+    // (_noteUprightBox). Rotations are quarter turns: any other angle a
+    // file holds draws the screen unturned (render()).
+    //
+    // A label's dragged place is stored in the screen's own frame, so it
+    // keeps its spot on the screen whatever the turn and the tick:
+    // _labelOffsetToFrame / _labelOffsetToStored carry it to the frame the
+    // label is laid out in and back, and labelStoredDelta turns a drag on
+    // the page into the stored change (canvas-input.js).
+
+    // Does `layer`'s writing stand upright on a turned screen: a quarter
+    // turn with the tick off. False on an unturned screen.
+    _layerLabelsUpright(layer) {
+        const deg = this._layerRotationDeg(layer);
+        return (deg === 90 || deg === 180 || deg === 270) && !(layer && layer.rotateLabels);
+    }
+
+    // The turn writing is held upright against: the screen's rotation
+    // while a turned screen's writing is drawn, 0 otherwise.
+    _uprightRad() {
+        return (this._keepTextUpright && this._activeRotationRad) || 0;
+    }
+
+    // The centre, in the layer frame, of an upright box of `w` x `h` (as
+    // the page reads it) hung from the layer-frame point (ax, ay) the way
+    // an unturned box hangs from it: (fx, fy) is the point of the box at
+    // the anchor, as fractions of the box along the screen's own axes (0.5,
+    // 1: the middle of its foot). A quarter turn lays the box's width
+    // along the screen's own height, so it hangs by its turned sides.
+    // The box itself is drawn about the centre (_drawUprightAt).
+    _uprightCentre(ax, ay, w, h, fx, fy, rad = this._uprightRad()) {
+        const swap = this._uprightSwap(rad);
+        const sw = swap ? h : w, sh = swap ? w : h;
+        return { x: ax + (0.5 - fx) * sw, y: ay + (0.5 - fy) * sh };
+    }
+
+    // Draw `fn` in a frame upright on the page about the layer-frame point
+    // (cx, cy): its origin at that point, its axes the page's, never
+    // mirrored. _fillText adds no turn of its own there.
+    _drawUprightAt(cx, cy, fn, rad = this._uprightRad()) {
+        const keep = this._keepTextUpright, mirror = this._mirror;
+        this.ctx.save();
+        this.ctx.translate(cx, cy);
+        if (rad) this.ctx.rotate(-rad);
+        if (mirror) this.ctx.scale(-1, 1);
+        this._keepTextUpright = false;
+        this._mirror = false;
+        try { fn(); } finally {
+            this._keepTextUpright = keep;
+            this._mirror = mirror;
+            this.ctx.restore();
+        }
+    }
+
+    // ---- a label's place: stored in the screen's frame -----------------
+    //
+    // renderLayerLabels sets _labelTurn to the screen's turn while it lays
+    // a turned screen's own label out on the page (0 for an unturned
+    // screen, a label turning with its screen, or a group's label, whose
+    // place is the wall's and stored as the page reads it). A stored
+    // offset (sx, sy) - in the screen's frame, X as the viewer reads it on
+    // a Back view - is the frame offset R(turn) (m sx, sy), m = -1 on a
+    // mirrored canvas: the same spot on the screen the label turning with
+    // it would take.
+    _labelOffsetToFrame(sx, sy) {
+        const x = this._mirror ? -(Number(sx) || 0) : (Number(sx) || 0);
+        const y = Number(sy) || 0;
+        const t = this._labelTurn || 0;
+        if (!t) return { x, y };
+        const c = Math.cos(t), s = Math.sin(t);
+        return { x: x * c - y * s, y: x * s + y * c };
+    }
+
+    _labelOffsetToStored(fx, fy) {
+        const t = this._labelTurn || 0;
+        let x = fx, y = fy;
+        if (t) {
+            const c = Math.cos(t), s = Math.sin(t);
+            x = fx * c + fy * s;
+            y = -fx * s + fy * c;
+        }
+        return { x: this._mirror ? -x : x, y };
+    }
+
+    // A drag of (dx, dy) on the page, as the stored offset's change: the
+    // label's hit rect (_labelWorkspaceRect) carries the turn it was drawn
+    // under, and `mirrored` (the canvas-input.js reading of a Back view;
+    // the rect's own when not given) turns X round, as it always did.
+    labelStoredDelta(rect, dx, dy, mirrored) {
+        const t = (rect && Number(rect.turn)) || 0;
+        const m = typeof mirrored === 'boolean' ? mirrored : !!(rect && rect.mirror);
+        let x = dx, y = dy;
+        if (t) {
+            const c = Math.cos(t), s = Math.sin(t);
+            x = dx * c + dy * s;
+            y = -dx * s + dy * c;
+        }
+        return { x: m ? -x : x, y };
+    }
+
+    // THE DRAWN CENTRE of a label piece, in workspace coordinates (the
+    // frame the pointer is read in): the middle of where its ink was drawn
+    // this frame, whatever the screen's turn, the tick and a Back view.
+    // `rect` is a piece's hit rect - layer._screenNameHitRect,
+    // cfg._groupNameHitRect, cfg._labelLinesHitRect or
+    // cfg._labelInfoHitRect - or null. The rect is the drawn box itself on
+    // an upright label and the box round the turned plate on one turning
+    // with its screen, so its middle is the plate's middle either way.
+    labelDrawnCenter(rect) {
+        if (!rect) return null;
+        return { x: (rect.x1 + rect.x2) / 2, y: (rect.y1 + rect.y2) / 2 };
+    }
+
+    // Does upright writing run across the screen's own grid (a 90 or 270
+    // turn), so a label's width lies along a cabinet's height?
+    _uprightSwap(rad = this._uprightRad()) {
+        return !!rad && Math.abs(Math.sin(rad)) > 0.5;
+    }
+
+    // The layer-frame point that lands (vx, vy) away from the layer-frame
+    // point (x, y) ON THE PAGE: right and down as the page reads, whatever
+    // the screen's turn and a Back view's mirror. Identity offset with no
+    // turn, so an unturned screen places every label exactly as before.
+    _uprightOffset(x, y, vx, vy, rad = this._uprightRad()) {
+        if (!rad) return { x: x + vx, y: y + vy };
+        const ux = this._mirror ? -vx : vx;
+        const c = Math.cos(rad), s = Math.sin(rad);
+        return { x: x + ux * c + vy * s, y: y - ux * s + vy * c };
+    }
+
+    // Note in the label registry a box of upright writing: (bx, by, w, h)
+    // is the ink's box about its anchor (ax, ay) as the page reads it,
+    // turned back into the layer frame the registry is noted in. On an
+    // unturned screen it is the plain box at the anchor.
+    _noteUprightBox(kind, text, ax, ay, bx, by, w, h, extra, rad = this._uprightRad()) {
+        if (!this.labelProbe) return;
+        if (!rad) {
+            this._noteLabelBox(kind, text, ax + bx, ay + by, w, h, extra);
+            return;
+        }
+        const a = this._uprightOffset(ax, ay, bx, by, rad);
+        const b = this._uprightOffset(ax, ay, bx + w, by + h, rad);
+        this._noteLabelBox(kind, text, Math.min(a.x, b.x), Math.min(a.y, b.y),
+                           Math.abs(b.x - a.x), Math.abs(b.y - a.y), extra);
+    }
+
+    // Lay writing out on the page rather than on the turned screen: the
+    // layer's own turn is cancelled about its centre (the caller's
+    // ctx.save() / restore() brackets it) and _fillText's counter-turn is
+    // held off, since the frame is upright already. The caller lays out
+    // against getLayerFootprintBounds - the screen as drawn - and maps a
+    // cabinet's point with _drawnPoint. Returns what puts the upright
+    // switch back; a no-op on an unturned screen.
+    _enterPageFrame(layer) {
+        const keep = this._keepTextUpright;
+        const inPage = this._inPageFrame;
+        if (this._unrotateLayerInPlace(layer)) {
+            this._keepTextUpright = false;
+            this._inPageFrame = true;
+        }
+        return () => { this._keepTextUpright = keep; this._inPageFrame = inPage; };
+    }
+
+    // A label box drawn at (x, y, w, h) in the frame the label pass draws
+    // in, as the axis-aligned rect it covers in workspace coordinates (the
+    // frame the pointer is read in): the layer's canvas offset and the
+    // Show Look shift added and, for a label turning with its screen (drawn
+    // in the screen's turned frame, not on the page), the box round the
+    // turned plate. `turn` and `mirror` ride along for labelStoredDelta.
+    _labelWorkspaceRect(layer, x, y, w, h) {
+        const ws = (typeof this._layerCanvasOffset === 'function')
+            ? this._layerCanvasOffset(layer) : { wx: 0, wy: 0 };
+        const dx = (typeof this._renderDx === 'number') ? this._renderDx : 0;
+        const dy = (typeof this._renderDy === 'number') ? this._renderDy : 0;
+        let x1 = x, y1 = y, x2 = x + w, y2 = y + h;
+        if (this._layerRotating && !this._inPageFrame) {
+            const fr = this._layerDrawFrame(layer);
+            const pts = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]].map(([px, py]) => this._drawnPoint(fr, px, py));
+            x1 = Math.min(...pts.map(p => p.x)); x2 = Math.max(...pts.map(p => p.x));
+            y1 = Math.min(...pts.map(p => p.y)); y2 = Math.max(...pts.map(p => p.y));
+        }
+        // the turn a stored place is read through: the label's own frame
+        // turn on the page (_labelTurn), or the screen's turn for one
+        // drawn turning with it
+        const turn = this._labelTurn
+            || ((this._layerRotating && !this._inPageFrame) ? (this._activeRotationRad || 0) : 0);
+        return {
+            x1: ws.wx + dx + x1, y1: ws.wy + dy + y1,
+            x2: ws.wx + dx + x2, y2: ws.wy + dy + y2,
+            viewMode: this.viewMode, turn, mirror: !!this._mirror,
+        };
+    }
+
     _fillText(text, x, y, maxWidth) {
-        // v0.9.3: on Data/Power a rotated screen keeps its text upright by
-        // counter-rotating each label about its anchor.
+        // A turned screen keeps its text upright by counter-rotating each
+        // label about its anchor (see the rule above).
         const upright = this._keepTextUpright && this._activeRotationRad;
         if (this._mirror || upright) {
             this.ctx.save();
@@ -685,8 +896,11 @@ class CanvasRenderer {
     // One screen's writing for render()'s label pass, drawn in the screen's
     // own frame turned with it (`rotating`): the Cabinet IDs, the IDM
     // Locator's module IDs, the data or power runs with their discs, tags
-    // and brackets, and the name plate with its sizes. The corner readouts
-    // are drawn upright, by the pass itself.
+    // and brackets, and the name plate with its sizes. On a turned screen
+    // every piece of it stands upright on the page unless the screen's
+    // "Turn labels with the screen" tick is on (_keepTextUpright, set by
+    // the pass: see _layerLabelsUpright). The corner readouts are drawn
+    // upright, by the pass itself.
     _renderLayerWriting(layer, rotating) {
         // Cabinet ID numbers in world space (scales with zoom)
         if (this.viewMode === 'cabinet-id' && this._stageOn('Cabinet IDs')) {
@@ -697,16 +911,13 @@ class CanvasRenderer {
         if (this._idmPass) this.renderIdmModuleIds(layer);
 
         // Data/Power flow arrows rotate with the panels, but their
-        // technical labels (P1/R1, port/circuit info) stay upright.
+        // labels (P1/R1, port/circuit info) stay upright.
         if (this.viewMode === 'data-flow' && this._stageOn('Data')) {
             this._svgGroup('Data', layer);
-            this._keepTextUpright = rotating;
             this.renderDataFlowArrows(layer);
-            this._keepTextUpright = false;
         }
         if (this.viewMode === 'power' && this._stageOn('Power')) {
             this._svgGroup('Power', layer);
-            this._keepTextUpright = rotating;
             // A powered breakout box's feed line, under the circuits and
             // their discs, so it never crosses a disc's label
             // (canvas-power.js renderBoxPower)
@@ -732,11 +943,11 @@ class CanvasRenderer {
             // and with no drag on, an unticked screen draws no
             // bracket at all (the multiselect suite pins it).
             else if (this._pendingPlugFor(layer)) this.renderSocaBrackets(layer, true);
-            this._keepTextUpright = false;
         }
 
-        // The screen name rotates with the screen (keepTextUpright is off
-        // here). A group member's labels in the Data and Power views wait
+        // The screen name stands upright on a turned screen, laid out on
+        // the page over the screen as drawn (renderLayerLabels,
+        // _enterPageFrame). A group member's labels in the Data and Power views wait
         // for a pass of their own after the crossing runs: a port or circuit
         // run that crosses into a peer is drawn in the overlay after every
         // member, and it was painting over the member names (Matt,
@@ -847,8 +1058,8 @@ class CanvasRenderer {
     // Pixel Map / Cabinet ID (other views never rotate).
     _layerRotationDeg(layer) {
         // v0.9.3: rotation applies to every screen view (Pixel Map, Cabinet ID,
-        // Show Look, Data, Power). On Data/Power the panels/arrows rotate but the
-        // text labels are kept upright, see _fillText / _keepTextUpright.
+        // Show Look, Data, Power). The panels/arrows rotate but every view's
+        // writing is kept upright, see _uprightRad.
         return ((((Number(layer && layer.rotation) || 0) % 360) + 360) % 360);
     }
 
@@ -2712,8 +2923,9 @@ class CanvasRenderer {
                             this.ctx.clip();
                         }
                         this._layerRotating = true;
-                        // Angle used to keep specific labels upright (Data/Power
-                        // technical labels only), see _fillText / _keepTextUpright.
+                        // The turn every piece of writing is kept upright
+                        // against, see _uprightRad.
+                        this._keepTextUpright = this._layerLabelsUpright(layer);
                         this._activeRotationRad = _rotDeg * Math.PI / 180;
                         this._beginLayerRotation(layer);   // rotate in place (own save)
                     }
@@ -3002,6 +3214,8 @@ class CanvasRenderer {
                                 this.ctx.clip();
                             }
                             this._layerRotating = true;
+                            // the screen's writing stands upright (_uprightRad)
+                            this._keepTextUpright = this._layerLabelsUpright(layer);
                             this._activeRotationRad = _deg * Math.PI / 180;
                             this._beginLayerRotation(layer);
                         }

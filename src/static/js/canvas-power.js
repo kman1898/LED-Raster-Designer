@@ -863,10 +863,71 @@ Object.assign(CanvasRenderer.prototype, {
         const boxLabels = plan.some(s => s.distroId) && typeof app.distroBoxLabels === 'function'
             ? app.distroBoxLabels() : null;
         const boxName = (s) => (s.distroId && boxLabels && boxLabels.get(`${s.distroId}|${s.number}`)) || s.name;
-        for (const { s, r } of placed) {
+        // A turned screen's band and leg ruler read upright (owner,
+        // 2026-12-01: edge text reads upright too): the bracket and its
+        // ticks turn with the screen, each pill stands upright resting on
+        // its bracket line and each L label hangs upright off its tick,
+        // laid out by their turned sides (canvas.js _uprightCentre). A
+        // quarter turn lays a pill's width across the strip, so the rows
+        // step out by the widest pill in the row below.
+        const turn = this._uprightRad();
+        const swap = this._uprightSwap(turn);
+        // the type badge: a darker sub-pill before the text, in the mono
+        // register the chips and the LEGS line use
+        const badgeFont = `bold ${Math.max(7, labelSize * 0.68)}px `
+            + 'ui-monospace, Menlo, Consolas, monospace';
+        const badgePad = labelSize * 0.3;
+        const padX = labelSize * 0.4;
+        // Each band's text and size, measured once at the band's font.
+        const bandOf = (s) => {
             const badgeText = faceBadge(s) || sharedBadge;
             const dashed = !!(pend && pend.socaIndex === s.soca);
-            const y = top - baseGap - r * rowH;
+            // Home-run lengths are paperwork: they print on exported maps
+            // (like the Binder's power diagram) but stay off the working view.
+            // A circuit alone on a DIRECT output prints its one cable - the
+            // circuit's own when typed - as the tag and the pull sheet do.
+            const lone = this.exportMode && s.distroId && (s.legs || []).length === 1
+                && typeof app.directCircuitCable === 'function'
+                ? app.directCircuitCable(layer, s.legs[0].circuit) : null;
+            // A multi on no distro has no feed and so no home run to print
+            // (owner, 2026-10-17), whatever an older file left stored.
+            // Written as the show's cable stock pieces ("100'+25'"): a
+            // direct output's one cable from the direct-output stock, a
+            // box's home run from its own kind's (multi, L21-30, Harting).
+            const homeRun = this.exportMode && s.distroId
+                ? this._homeRunText(lone ? lone.ft : s.length,
+                                    lone ? 'direct' : (typeof app.socaHomeRunKind === 'function'
+                                        ? app.socaHomeRunKind(s) : 'multi')) : '';
+            const label = (dashed ? pend.boxName : boxName(s))
+                + (homeRun ? ` · ${homeRun}` : '')
+                + ` · ${s.amps.toFixed(1)}A`;
+            const tw = this.ctx.measureText(label).width;
+            let bw = 0;
+            if (badgeText) {
+                this.ctx.save();
+                this.ctx.font = badgeFont;
+                bw = this.ctx.measureText(badgeText).width + badgePad * 2;
+                this.ctx.restore();
+            }
+            const gap = badgeText ? labelSize * 0.3 : 0;
+            return { badgeText, dashed, label, tw, bw, gap, pillW: tw + bw + gap + padX * 2 };
+        };
+        const bands = placed.map(p => ({ ...p, band: bandOf(p.s) }));
+        // How far each row's line stands out from the first row's: one row
+        // pitch a row, or on a quarter turn the widest pill below it.
+        const lift = [];
+        if (swap) {
+            const rowsN = Math.max(0, ...bands.map(p => p.r + 1));
+            let at = 0;
+            for (let r = 0; r < rowsN; r++) {
+                lift.push(at);
+                const widest = Math.max(pillH, ...bands.filter(p => p.r === r).map(p => p.band.pillW));
+                at += widest + (rowH - pillH);
+            }
+        }
+        for (const { s, r, band } of bands) {
+            const { badgeText, dashed, label, tw, bw, gap, pillW } = band;
+            const y = top - baseGap - (swap ? lift[r] : r * rowH);
             const tick = labelSize * 0.45;
             this.ctx.save();
             if (dashed) this.ctx.setLineDash([tick * 0.7, tick * 0.5]);
@@ -896,6 +957,17 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.textAlign = 'center';
                 this.ctx.textBaseline = 'top';
                 const lw = this.ctx.lineWidth;
+                // Upright on a quarter turn the label's width lies across
+                // the strip: it gives way to the room under the line.
+                let legPx = legSize;
+                if (swap) {
+                    const room = Math.max(1, baseGap - legPad - legTick * 1.6);
+                    const widest = Math.max(...legs.map(l => this.ctx.measureText('L' + l.leg).width));
+                    if (widest > room) {
+                        legPx = legSize * room / widest;
+                        this.ctx.font = `600 ${legPx}px ${projectFontFamily()}`;
+                    }
+                }
                 for (const l of legs) {
                     this.ctx.beginPath();
                     this.ctx.moveTo(l.cx, y);
@@ -903,8 +975,16 @@ Object.assign(CanvasRenderer.prototype, {
                     this.ctx.stroke();
                     this._noteLabelBox('rulerTick', 'L' + l.leg,
                                        l.cx - lw / 2, y, lw, legTick * 1.5);
+                    const lwid = this.ctx.measureText('L' + l.leg).width;
+                    if (turn) {
+                        const c = this._uprightCentre(l.cx, y + legTick * 1.6, lwid, legPx, 0.5, 0, turn);
+                        this._drawUprightAt(c.x, c.y, () => {
+                            this._noteLabelBox('rulerLabel', 'L' + l.leg, -lwid / 2, -legPx / 2, lwid, legPx);
+                            this.ctx.fillText('L' + l.leg, 0, -legPx / 2);
+                        }, turn);
+                        continue;
+                    }
                     if (this.labelProbe) {
-                        const lwid = this.ctx.measureText('L' + l.leg).width;
                         this._noteLabelBox('rulerLabel', 'L' + l.leg,
                                            l.cx - lwid / 2, y + legTick * 1.6, lwid, legSize);
                     }
@@ -912,93 +992,65 @@ Object.assign(CanvasRenderer.prototype, {
                 }
                 this.ctx.restore();
             }
-            // Home-run lengths are paperwork: they print on exported maps
-            // (like the Binder's power diagram) but stay off the working view.
-            // A circuit alone on a DIRECT output prints its one cable - the
-            // circuit's own when typed - as the tag and the pull sheet do.
-            const lone = this.exportMode && s.distroId && (s.legs || []).length === 1
-                && typeof app.directCircuitCable === 'function'
-                ? app.directCircuitCable(layer, s.legs[0].circuit) : null;
-            // A multi on no distro has no feed and so no home run to print
-            // (owner, 2026-10-17), whatever an older file left stored.
-            // Written as the show's cable stock pieces ("100'+25'"): a
-            // direct output's one cable from the direct-output stock, a
-            // box's home run from its own kind's (multi, L21-30, Harting).
-            const homeRun = this.exportMode && s.distroId
-                ? this._homeRunText(lone ? lone.ft : s.length,
-                                    lone ? 'direct' : (typeof app.socaHomeRunKind === 'function'
-                                        ? app.socaHomeRunKind(s) : 'multi')) : '';
-            const label = (dashed ? pend.boxName : boxName(s))
-                + (homeRun ? ` · ${homeRun}` : '')
-                + ` · ${s.amps.toFixed(1)}A`;
             const cx = (s.x1 + s.x2) / 2;
-            const tw = this.ctx.measureText(label).width;
-            // the type badge: a darker sub-pill before the text, in the
-            // mono register the chips and the LEGS line use
-            const badgeFont = `bold ${Math.max(7, labelSize * 0.68)}px `
-                + 'ui-monospace, Menlo, Consolas, monospace';
-            let bw = 0;
-            const badgePad = labelSize * 0.3;
-            if (badgeText) {
-                this.ctx.save();
-                this.ctx.font = badgeFont;
-                bw = this.ctx.measureText(badgeText).width + badgePad * 2;
-                this.ctx.restore();
-            }
-            const gap = badgeText ? labelSize * 0.3 : 0;
             // The band's own strip: the pill RESTS on the bracket line
             // (its bottom edge IS the line) instead of straddling it, so
             // the leg ruler hanging under the line keeps a clear strip -
-            // see baseGap above.
+            // see baseGap above. On a turned screen it is drawn upright
+            // about its middle, resting on the line by its turned side.
+            // (px0, pillY): the pill's top-left; yText: its middle.
+            const paint = (px0, pillY, yText) => {
+                this._noteLabelBox('band', label, px0, pillY, pillW, pillH);
+                this.ctx.fillStyle = dashed ? 'rgba(0, 0, 0, 0.6)' : (this.printerMode ? '#ffffff' : orange);
+                this.ctx.beginPath();
+                if (this.ctx.roundRect) this.ctx.roundRect(px0, pillY, pillW, pillH, pillH / 2);
+                else this.ctx.rect(px0, pillY, pillW, pillH);
+                this.ctx.fill();
+                if (this.printerMode && !dashed) {
+                    this.ctx.strokeStyle = PRINTER_INK;
+                    this.ctx.lineWidth = Math.max(1, labelSize * 0.08);
+                    this.ctx.stroke();
+                }
+                if (dashed) {
+                    // the pending pill: dark, dashed orange rim, orange text
+                    this.ctx.strokeStyle = orange;
+                    this.ctx.lineWidth = Math.max(1, labelSize * 0.08);
+                    this.ctx.setLineDash([tick * 0.6, tick * 0.4]);
+                    this.ctx.stroke();
+                    this.ctx.setLineDash([]);
+                }
+                const ink = dashed ? orange
+                    : (this.printerMode ? PRINTER_INK : (layer.powerLabelTextColor || '#000000'));
+                let cursor = px0 + padX;
+                if (badgeText) {
+                    const bh = pillH - 6;
+                    this.ctx.fillStyle = dashed
+                        ? 'rgba(217, 80, 0, 0.22)'
+                        : (this.printerMode ? '#e9e9e9' : 'rgba(0, 0, 0, 0.28)');
+                    this.ctx.beginPath();
+                    if (this.ctx.roundRect) this.ctx.roundRect(cursor, yText - bh / 2, bw, bh, bh / 2);
+                    else this.ctx.rect(cursor, yText - bh / 2, bw, bh);
+                    this.ctx.fill();
+                    this.ctx.save();
+                    this.ctx.font = badgeFont;
+                    this.ctx.fillStyle = ink;
+                    this._fillText(badgeText, cursor + bw / 2, yText + 0.5);
+                    this.ctx.restore();
+                    cursor += bw + gap;
+                }
+                this.ctx.fillStyle = ink;
+                this._fillText(label, cursor + tw / 2, yText);
+            };
             this.ctx.save();
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
             this.ctx.globalCompositeOperation = 'source-over';
-            const padX = labelSize * 0.4;
-            const pillW = tw + bw + gap + padX * 2;
-            const px0 = cx - pillW / 2;
-            const pillY = y - pillH;         // the pill's top; its foot is y
-            const yText = y - pillH / 2;     // the middle of the pill
-            this._noteLabelBox('band', label, px0, pillY, pillW, pillH);
-            this.ctx.fillStyle = dashed ? 'rgba(0, 0, 0, 0.6)' : (this.printerMode ? '#ffffff' : orange);
-            this.ctx.beginPath();
-            if (this.ctx.roundRect) this.ctx.roundRect(px0, pillY, pillW, pillH, pillH / 2);
-            else this.ctx.rect(px0, pillY, pillW, pillH);
-            this.ctx.fill();
-            if (this.printerMode && !dashed) {
-                this.ctx.strokeStyle = PRINTER_INK;
-                this.ctx.lineWidth = Math.max(1, labelSize * 0.08);
-                this.ctx.stroke();
+            if (turn) {
+                const c = this._uprightCentre(cx, y, pillW, pillH, 0.5, 1, turn);
+                this._drawUprightAt(c.x, c.y, () => paint(-pillW / 2, -pillH / 2, 0), turn);
+            } else {
+                paint(cx - pillW / 2, y - pillH, y - pillH / 2);
             }
-            if (dashed) {
-                // the pending pill: dark, dashed orange rim, orange text
-                this.ctx.strokeStyle = orange;
-                this.ctx.lineWidth = Math.max(1, labelSize * 0.08);
-                this.ctx.setLineDash([tick * 0.6, tick * 0.4]);
-                this.ctx.stroke();
-                this.ctx.setLineDash([]);
-            }
-            const ink = dashed ? orange
-                : (this.printerMode ? PRINTER_INK : (layer.powerLabelTextColor || '#000000'));
-            let cursor = px0 + padX;
-            if (badgeText) {
-                const bh = pillH - 6;
-                this.ctx.fillStyle = dashed
-                    ? 'rgba(217, 80, 0, 0.22)'
-                    : (this.printerMode ? '#e9e9e9' : 'rgba(0, 0, 0, 0.28)');
-                this.ctx.beginPath();
-                if (this.ctx.roundRect) this.ctx.roundRect(cursor, yText - bh / 2, bw, bh, bh / 2);
-                else this.ctx.rect(cursor, yText - bh / 2, bw, bh);
-                this.ctx.fill();
-                this.ctx.save();
-                this.ctx.font = badgeFont;
-                this.ctx.fillStyle = ink;
-                this._fillText(badgeText, cursor + bw / 2, yText + 0.5);
-                this.ctx.restore();
-                cursor += bw + gap;
-            }
-            this.ctx.fillStyle = ink;
-            this._fillText(label, cursor + tw / 2, yText);
             this.ctx.restore();
         }
         this.ctx.restore();
@@ -1879,7 +1931,6 @@ Object.assign(CanvasRenderer.prototype, {
         const checks = app.boxPowerChainChecks() || [];
         const over = new Set(checks.map(w => w.head.box.id));
         const overBox = new Set(checks.map(w => (w.box || w.head).box.id));
-        const b = this.getLayerBounds(layer);
         const size = Math.max(12, layer.powerLabelSize || 14);
         const font = `bold ${size}px ${projectFontFamily()}`;
         const padX = size * 0.55, h = size * 2, gap = size * 0.9, step = size * 1.2;
@@ -1889,6 +1940,14 @@ Object.assign(CanvasRenderer.prototype, {
             && r.y < q.y + q.h + 2 && q.y < r.y + r.h + 2);
         const rimColor = '#2fb3a3';
         this.ctx.save();
+        // On a turned screen the pills stand upright: they are laid out on
+        // the page, outside the edge of the screen AS DRAWN nearest their
+        // cabinet, and the feed runs from where that cabinet is drawn
+        // (canvas.js _enterPageFrame). With the screen's "Turn labels with
+        // the screen" tick on they turn with it (_uprightRad is 0).
+        const leavePageFrame = this._uprightRad() ? this._enterPageFrame(layer) : null;
+        const drawnFrame = leavePageFrame ? this._layerDrawFrame(layer) : null;
+        const b = drawnFrame ? this.getLayerFootprintBounds(layer) : this.getLayerBounds(layer);
         this.ctx.font = font;
         this.ctx.setLineDash([]);
         const pill = (text, x, y, boxId) => {
@@ -1905,9 +1964,11 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.strokeStyle = this.printerMode ? PRINTER_INK : (overBox.has(boxId) ? '#c8963a' : rimColor);
             this.ctx.stroke();
             this.ctx.fillStyle = this.printerMode ? PRINTER_INK : '#ffffff';
-            this.ctx.textAlign = 'left';
+            // centred in the pill, so a Back view's un-mirrored text
+            // (_fillText) stays in it
+            this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
-            this.ctx.fillText(text, x + padX, y + h / 2);
+            this._fillText(text, x + w / 2, y + h / 2);
             if (typeof this._noteLabelBox === 'function') this._noteLabelBox('box', text, x, y, w, h);
             if (!this.exportMode && boxId) {
                 let inv = null;
@@ -1930,6 +1991,7 @@ Object.assign(CanvasRenderer.prototype, {
             if (anchorPanel) {
                 const pick = anchorPanel;
                 anchor = { x: pick.x + pick.width / 2, y: pick.y + pick.height / 2 };
+                if (drawnFrame) anchor = this._drawnPoint(drawnFrame, anchor.x, anchor.y);
                 const dist = { left: anchor.x - b.x, right: b.x + b.width - anchor.x,
                                top: anchor.y - b.y, bottom: b.y + b.height - anchor.y };
                 edge = Object.keys(dist).sort((u, v) => dist[u] - dist[v])[0];
@@ -2014,6 +2076,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
         }
         this.ctx.restore();
+        if (leavePageFrame) leavePageFrame();
         // what this redraw drew, logged when it changes (never per frame)
         if (!feeds && !this.exportMode && typeof app._boxPowerLogDrawn === 'function') app._boxPowerLogDrawn(layer.id, drawn);
     },

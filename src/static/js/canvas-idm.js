@@ -517,6 +517,11 @@ Object.assign(CanvasRenderer.prototype, {
     // each label's ink box (x, y, w, h) in the screen's own frame. px 0
     // and no sites when the switch is off or the size is under the floor.
     // opts.scale: bitmap px per world unit (read off the ctx otherwise).
+    // On a turned screen each label stands upright on the page (the
+    // writing rule, canvas.js _uprightRad): it is fitted to its module as
+    // drawn and the corner label hangs from the drawn module's top-left;
+    // the site then carries `turn` (radians) and the type's own upright
+    // box `tw` x `th` about the ink box's centre.
     idmModuleLabels(layer, opts = {}) {
         const out = { px: 0, position: 'center', sites: [] };
         const field = opts.field || this.idmFieldSpec();
@@ -530,6 +535,10 @@ Object.assign(CanvasRenderer.prototype, {
             } catch (_) { scale = 1; }
         }
         const counts = this.idmCounts(layer);
+        const deg = this._layerRotationDeg(layer);
+        // upright unless the screen's "Turn labels with the screen" tick is on
+        const turn = this._layerLabelsUpright(layer) ? deg * Math.PI / 180 : 0;
+        const swap = this._uprightSwap(turn);
         const fullW = Math.round(Number(layer.cabinet_width) || 0);
         const fullH = Math.round(Number(layer.cabinet_height) || 0);
         const modW = Math.floor(fullW / counts.x), modH = Math.floor(fullH / counts.y);
@@ -554,8 +563,10 @@ Object.assign(CanvasRenderer.prototype, {
             // the labels' height, per px.
             const metrics = this._idmLabelMetrics(ctx, family, layer, counts, labelOf);
             const perW = metrics.w, perA = metrics.a, perD = metrics.d;
-            const roomW = centred ? modW * 0.8 : modW - 2 * inset;
-            const roomH = centred ? modH * 0.8 : modH - 2 * inset;
+            // the room a module has on the page
+            const drawnW = swap ? modH : modW, drawnH = swap ? modW : modH;
+            const roomW = centred ? drawnW * 0.8 : drawnW - 2 * inset;
+            const roomH = centred ? drawnH * 0.8 : drawnH - 2 * inset;
             let px = side * (centred ? IDM_MODULE_ID_CENTRE : IDM_MODULE_ID_CORNER);
             if (perW > 0) px = Math.min(px, roomW / perW);
             if (perA + perD > 0) px = Math.min(px, roomH / (perA + perD));
@@ -580,18 +591,33 @@ Object.assign(CanvasRenderer.prototype, {
                 for (const c of cells) {
                     const text = labelOf(c, cells);
                     const m = measure(text);
-                    const x = centred ? c.x + (c.w - m.w) / 2 : c.x + inset;
-                    const y = centred ? c.y + (c.h - H) / 2 : c.y + inset;
-                    if (x < c.x || y < c.y || x + m.w > c.x + c.w - (centred ? 0 : 1)
-                        || y + H > c.y + c.h - (centred ? 0 : 1)) continue;
+                    // the module as drawn, and the label's box in it as the
+                    // page reads it
+                    const cw = swap ? c.h : c.w, ch = swap ? c.w : c.h;
+                    const bx = centred ? (cw - m.w) / 2 : inset;
+                    const by = centred ? (ch - H) / 2 : inset;
+                    if (bx < 0 || by < 0 || bx + m.w > cw - (centred ? 0 : 1)
+                        || by + H > ch - (centred ? 0 : 1)) continue;
+                    let x = c.x + bx, y = c.y + by, w = m.w, h = H;
+                    if (turn) {
+                        // the box's centre, turned back into the screen's frame
+                        const at = this._uprightOffset(c.x + c.w / 2, c.y + c.h / 2,
+                            bx + m.w / 2 - cw / 2, by + H / 2 - ch / 2, turn);
+                        w = swap ? H : m.w;
+                        h = swap ? m.w : H;
+                        x = at.x - w / 2;
+                        y = at.y - h / 2;
+                    }
                     const key = this.idmCellKey(panel, c);
                     const mark = marks[key];
                     const ink = (!chosen && mark && mark.style !== 'x')
                         ? this.idmInkLevels(this._idmMarkInkRgb(mark.color, field.rgb)).cabinet : fieldInk;
-                    out.sites.push({
-                        key, text, x, y, w: m.w, h: H, ascent: A, left: m.l, right: m.r,
+                    const site = {
+                        key, text, x, y, w, h, ascent: A, left: m.l, right: m.r,
                         color: this._idmCss(ink),
-                    });
+                    };
+                    if (turn) Object.assign(site, { turn, tw: m.w, th: H });
+                    out.sites.push(site);
                 }
             }
         } finally {
@@ -639,6 +665,18 @@ Object.assign(CanvasRenderer.prototype, {
             if (s.color !== colour) {
                 colour = s.color;
                 ctx.fillStyle = colour;
+            }
+            if (s.turn) {
+                // A turned screen's label, upright about its box's centre
+                // (and un-mirrored on a Back view), the way _fillText
+                // stands a label up about its anchor.
+                ctx.save();
+                ctx.translate(s.x + s.w / 2, s.y + s.h / 2);
+                ctx.rotate(-s.turn);
+                if (this._mirror) ctx.scale(-1, 1);
+                ctx.fillText(s.text, -s.tw / 2 + s.left, -s.th / 2 + s.ascent);
+                ctx.restore();
+                continue;
             }
             // The anchor puts the ink on its box, on a whole pixel on the
             // wall. A mirrored canvas has _fillText turn the type about the

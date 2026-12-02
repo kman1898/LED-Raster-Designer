@@ -521,6 +521,12 @@ def test_a_half_cabinet_numbers_its_own_modules_from_its_first(page):
 
 
 def test_the_labels_turn_with_a_turned_screen(page):
+    """Turned 180 on the Pixel Map, A1's first module - and its label - is
+    the screen's bottom-right corner. Its label reads upright there by
+    default (owner, 2026-12-01: labels do not turn with the screen); with
+    the screen's "Turn labels with the screen" tick on it is the same
+    picture upside down (glyph edges rasterize a little differently turned
+    over)."""
     cid = fresh(page)
     set_ids(page, True)
     set_layout(page, 'IdmA', 2, 2)
@@ -530,29 +536,35 @@ def test_the_labels_turn_with_a_turned_screen(page):
         upright = patch(out, (0, 0, 64, 64))
         before = patch(out, (320, 192, 64, 64))      # C2's last module: "B2"
         ink_px = sum(1 for row in upright for px in row if px != [255, 255, 255])
-        # turned 180 on the Pixel Map: A1's first module - and its label -
-        # is now the screen's bottom-right corner, drawn in the screen's
-        # frame the way the Cabinet ID labels are: the same picture, upside
-        # down (glyph edges rasterize a little differently turned over)
-        page.evaluate("""() => {
-            const app = window.app, a = app.project.layers.find(x => x.name === 'IdmA');
-            a.rotation = 180;
-            app.updateLayers([a], true, 'Rotate');
-            window.canvasRenderer.render();
-        }""")
 
-        def off_by(other):
+        def turn(deg, tick):
+            page.evaluate("""([deg, tick]) => {
+                const app = window.app, a = app.project.layers.find(x => x.name === 'IdmA');
+                a.rotation = deg; a.rotateLabels = tick;
+                app.updateLayers([a], true, 'Rotate');
+                window.canvasRenderer.render();
+            }""", [deg, tick])
+
+        def off_by(other, flipped):
             bad = 0
             for y in range(64):
                 for x in range(64):
-                    a, b = upright[y][x], other[63 - y][63 - x]
+                    a = upright[y][x]
+                    b = other[63 - y][63 - x] if flipped else other[y][x]
                     if max(abs(a[i] - b[i]) for i in range(3)) > 60:
                         bad += 1
             return bad
 
-        unlike = off_by(before)
-        bad = settled(out, lambda: off_by(patch(out, (320, 192, 64, 64))), lambda n: n <= ink_px * 0.3)
-        assert bad <= ink_px * 0.3 and bad * 3 < unlike, (bad, ink_px, unlike)
+        # upright by default
+        turn(180, False)
+        unlike = off_by(before, False)
+        bad = settled(out, lambda: off_by(patch(out, (320, 192, 64, 64)), False), lambda n: n <= ink_px * 0.3)
+        assert bad <= ink_px * 0.3 and bad * 3 < unlike, ('upright', bad, ink_px, unlike)
+        # turned with the screen, the tick on
+        turn(180, True)
+        unlike = off_by(before, True)
+        bad = settled(out, lambda: off_by(patch(out, (320, 192, 64, 64)), True), lambda n: n <= ink_px * 0.3)
+        assert bad <= ink_px * 0.3 and bad * 3 < unlike, ('turned', bad, ink_px, unlike)
         assert page.evaluate("""() => {
             const r = window.canvasRenderer;
             const h = r.idmHitAt(380, 250);

@@ -2421,6 +2421,21 @@ class _Wiring {
             });
         }
 
+        // Turn labels with the screen (owner, 2026-12-01): off, a turned
+        // screen's writing reads upright; on, it turns with the screen.
+        // Written to every selected screen, that field alone; a locked one
+        // is held and named (applyToSelectedLayers).
+        const rotateLabelsEl = document.getElementById('screen-rotate-labels');
+        if (rotateLabelsEl) {
+            rotateLabelsEl.addEventListener('change', () => {
+                const on = !!rotateLabelsEl.checked;
+                rotateLabelsEl.indeterminate = false;
+                this.applyToSelectedLayers(layer => { layer.rotateLabels = on; });
+                window.canvasRenderer.render();
+                this.updateLayers(this.getSelectedLayers(), true, 'Turn Labels With Screen');
+            });
+        }
+
         // Beaches (2026-09-08): the Screen Info picker - pick one of the
         // project's beaches or make one; one 'Set Beach' entry either way.
         if (typeof this.setupBeachPicker === 'function') this.setupBeachPicker();

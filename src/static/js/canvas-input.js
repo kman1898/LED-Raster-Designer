@@ -1190,10 +1190,13 @@ Object.assign(CanvasRenderer.prototype, {
                     const c = arr.find(c => c && c.id === cid);
                     return !!(c && this._isCanvasMirrored && this._isCanvasMirrored(c));
                 })();
-                const _visualDx = _mirrorActive ? -dx : dx;
+                // A turned screen's name keeps its place in the screen's
+                // frame: the drag is turned back into it (canvas.js
+                // labelStoredDelta, the turn its hit rect was drawn under).
+                const _d = this.labelStoredDelta(layer._screenNameHitRect, dx, dy, _mirrorActive);
 
-                let newOffsetX = this.screenNameStartOffset.x + _visualDx;
-                let newOffsetY = this.screenNameStartOffset.y + dy;
+                let newOffsetX = this.screenNameStartOffset.x + _d.x;
+                let newOffsetY = this.screenNameStartOffset.y + _d.y;
                 
                 // Only snap if magnetic snap is enabled
                 if (this.magneticSnap) {
@@ -2855,8 +2858,11 @@ Object.assign(CanvasRenderer.prototype, {
         if (!d) return;
         const dx = worldX - d.startX;
         const dy = worldY - d.startY;
-        let x = d.start.x + (this._labelDragMirrored(d.owner) ? -dx : dx);
-        let y = d.start.y + dy;
+        // in the screen's frame on a turned screen (canvas.js labelStoredDelta)
+        const rect = d.owner[d.block === 'info' ? '_labelInfoHitRect' : '_labelLinesHitRect'];
+        const step = this.labelStoredDelta(rect, dx, dy, this._labelDragMirrored(d.owner));
+        let x = d.start.x + step.x;
+        let y = d.start.y + step.y;
         if (this.magneticSnap) {
             if (Math.abs(x) < 20) x = 0;
             if (Math.abs(y) < 20) y = 0;

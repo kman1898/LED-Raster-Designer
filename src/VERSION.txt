@@ -754,6 +754,14 @@ ALSO NEW
   moved label, or a moved name, and Reset position puts it back. The
   binder and the exports print each one where you put it, and a locked
   screen's labels stay put and say why.
+- NEW: Labels on a rotated screen read the right way up. The cabinets,
+  runs and bars turn with the screen, and its name, sizes, info bar,
+  Cabinet IDs, Module IDs, port and circuit labels, multi bands and leg
+  marks stay upright in their places on it, on every tab, in the binder
+  and in every export. Tick Turn labels with the screen, under Rotation in
+  Screen Info, to turn a screen's labels with it instead. It works on
+  several screens at once. A show saved before this opens with its labels
+  upright.
 - NEW: XD boxes can share a Cat snake, the way boxes share a TAC. Pick New
   Cat snake in an XD link's list, choose Cat6A, Cat6 or Cat5e, 2, 4 or 6
   channels or your own count, and a length. Other XDs pick the same snake

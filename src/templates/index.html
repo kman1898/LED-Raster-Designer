@@ -427,7 +427,7 @@
                             <input type="text" id="offset-y" value="0">
                         </div>
                         <div id="group-move-note" class="group-move-note" data-group-move-note="pixel-map" role="status" hidden></div>
-                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees. The cabinets and their labels turn on the 2D tabs, and the corner X,Y readouts stay upright. Only the picture turns: the header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
+                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees. The cabinets turn on the 2D tabs and every label still reads the right way up, unless Turn labels with the screen is ticked. Only the picture turns: the header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
                             <label>Rotation</label>
                             <select id="screen-rotation">
                                 <option value="0">0&deg;</option>
@@ -435,6 +435,10 @@
                                 <option value="180">180&deg;</option>
                                 <option value="270">270&deg;</option>
                             </select>
+                        </div>
+                        <div class="info-row screen-only" data-tooltip="Turn labels with the screen, Off: on a turned screen the name, the Cabinet IDs and every other label read the right way up. On: they turn with the screen, the way the cabinets do. The corner X,Y readouts always stay upright.">
+                            <label for="screen-rotate-labels">Turn labels with the screen</label>
+                            <input type="checkbox" id="screen-rotate-labels">
                         </div>
                         <div class="info-row screen-only" data-tooltip="Beach, Where this screen's gear is pulled to. Pick one of the project's beaches or make a new one; the pull sheet lists the beaches in order and the binder runs the screens in that order.">
                             <label>Beach</label>

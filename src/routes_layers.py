@@ -160,6 +160,10 @@ def add_layer():
         'gradientRadialCenterY', 'gradientRadialRadius', 'gradientAngle',
         'gradientOpacity', 'gradientBlend', 'gradientStops',
         'panelColorMode', 'panelColors', 'transparentFill',
+        # The screen's "Turn labels with the screen" tick: its writing turns
+        # with its rotation (true) or reads upright (false, or absent in a
+        # show saved before it).
+        'rotateLabels',
         # Every label spot on every tab (LABEL_SPOT_FIELDS above).
         *LABEL_SPOT_FIELDS,
         # Production suite: same omission, same consequence. Duplicate/paste
@@ -593,7 +597,7 @@ def update_layer(layer_id):
                                               'mirrorOf': wanted})
 
     for key in ['name', 'columns', 'rows', 'cabinet_width', 'cabinet_height',
-                'offset_x', 'offset_y', 'rotation', 'color1', 'color2',
+                'offset_x', 'offset_y', 'rotation', 'rotateLabels', 'color1', 'color2',
                 'panel_width_mm', 'panel_height_mm', 'panel_weight', 'weight_unit', 'visible',
                 # The panel saved on the screen (2026-10-22): its library
                 # model, its name and its halves' names.

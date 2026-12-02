@@ -438,6 +438,11 @@ Object.assign(CanvasRenderer.prototype, {
             drawScale = Math.hypot(m.a, m.b) || 1;
         } catch (e) { drawScale = 1; }
 
+        // On a turned screen the id stands upright (_uprightRad): it is
+        // fitted to the cabinet as DRAWN - a quarter turn lays its width
+        // along the cabinet's own height - and the corner id hangs from
+        // the drawn cabinet's top-left.
+        const swap = this._uprightSwap();
         // First pass: every drawn cabinet's id and its inner box. The size is
         // ONE per screen - the user's size shrunk until the widest and the
         // tallest id on the layer fit the smallest inner box on the layer
@@ -463,7 +468,9 @@ Object.assign(CanvasRenderer.prototype, {
             // drawn in - a rotated screen's box turns with it, exactly as
             // the id's does.
             if (this.labelProbe) this._noteLabelBox('cabinet', text, panel.x, panel.y, pw, ph);
-            sites.push({ panel, text, inset, innerW: pw - inset - pad, innerH: ph - inset - pad });
+            sites.push({ panel, text, inset,
+                         innerW: (swap ? ph : pw) - inset - pad,
+                         innerH: (swap ? pw : ph) - inset - pad });
         });
 
         // The layer's one size.
@@ -518,14 +525,22 @@ Object.assign(CanvasRenderer.prototype, {
             if (centred) {
                 textX = panel.x + pw / 2;
                 textY = panel.y + ph / 2;
-            } else {
+            } else if (!this._uprightRad()) {
                 // top-left with small padding
                 textX = panel.x + s.inset;
                 textY = panel.y + s.inset;
+            } else {
+                // a turned screen's: the drawn cabinet's top-left as the
+                // page reads it
+                const dw = swap ? ph : pw, dh = swap ? pw : ph;
+                const at = this._uprightOffset(panel.x + pw / 2, panel.y + ph / 2,
+                                               s.inset - dw / 2, s.inset - dh / 2);
+                textX = at.x;
+                textY = at.y;
             }
-            this._noteLabelBox('cabinetId', s.text,
-                               centred ? textX - e.w / 2 : textX, textY - e.asc,
-                               e.w, e.asc + e.desc, { size: px });
+            this._noteUprightBox('cabinetId', s.text, textX, textY,
+                                 centred ? -e.w / 2 : 0, -e.asc,
+                                 e.w, e.asc + e.desc, { size: px });
 
             // 3. and whatever the measurement said, the ink stops at the
             //    cabinet's edge: the clip is in the frame the cabinet was
@@ -766,18 +781,34 @@ Object.assign(CanvasRenderer.prototype, {
         // measures the wall. The render loop has the ctx turned about the host
         // member's own centre, so cancel that before the label is positioned -
         // otherwise the wall's centre is thrown wherever one member's rotation
-        // sends it. The ctx.save above pops it; an ungrouped screen's name still
-        // rotates with its screen.
-        if (gplan) this._unrotateLayerInPlace(layer);
+        // sends it. The ctx.save above pops it.
+        // A turned screen's own label is laid out the same way, on the page
+        // over the screen as drawn (2026-11-27: the labels stay upright), so
+        // the name, the lines under it and the info bar read the right way
+        // up and wrap to the width the screen has on the page. Its stored
+        // places stay in the screen's frame (_labelTurn, canvas.js
+        // _labelOffsetToFrame), so a dragged label keeps its spot on the
+        // screen; a group's label is the wall's and stored as the page
+        // reads it. With the screen's "Turn labels with the screen" tick
+        // on, its label is drawn turned with it, in its own frame.
+        const pageFrame = !!gplan || !!this._uprightRad();
+        const prevLabelTurn = this._labelTurn;
+        this._labelTurn = (!gplan && this._uprightRad()) ? this._activeRotationRad : 0;
+        const leavePageFrame = pageFrame ? this._enterPageFrame(layer) : null;
         // It sits over every member, so it goes under whatever covers them.
         if (gplan) this._clipOutGroupCovers(gplan, layer);
 
         // v0.11.0: a group's label is positioned against the union of its
         // members' drawn footprints - the real shape of the wall - not one
-        // member's.
-        const bounds = gplan ? this._groupUnionBounds(gplan.members, layer) : this.getLayerBounds(layer);
+        // member's. A turned screen's against its own drawn footprint; its
+        // figures (its size, resolution and aspect) are still its own.
+        const ownBounds = this.getLayerBounds(layer);
+        const bounds = gplan ? this._groupUnionBounds(gplan.members, layer)
+            : (pageFrame ? this.getLayerFootprintBounds(layer) : ownBounds);
         const layerWidth = bounds.width;
         const layerHeight = bounds.height;
+        const figWidth = gplan ? layerWidth : ownBounds.width;
+        const figHeight = gplan ? layerHeight : ownBounds.height;
         const centerX = bounds.x + layerWidth / 2;
         const centerY = bounds.y + layerHeight / 2;
         const bottomY = bounds.y + layerHeight;
@@ -797,8 +828,8 @@ Object.assign(CanvasRenderer.prototype, {
         // whole wall's but the mm-per-pixel conversion is the FIRST member's
         // pitch - mixed-pitch members have no single answer, and the first
         // member is the one every other label setting comes from.
-        const widthMM = (cfg.panel_width_mm || 500) * (layerWidth / (cfg.cabinet_width || 1));
-        const heightMM = (cfg.panel_height_mm || 500) * (layerHeight / (cfg.cabinet_height || 1));
+        const widthMM = (cfg.panel_width_mm || 500) * (figWidth / (cfg.cabinet_width || 1));
+        const heightMM = (cfg.panel_height_mm || 500) * (figHeight / (cfg.cabinet_height || 1));
         const widthM = widthMM / 1000;
         const heightM = heightMM / 1000;
         
@@ -884,7 +915,7 @@ Object.assign(CanvasRenderer.prototype, {
             // no center lines
         } else if (this.viewMode === 'pixel-map') {
             if (cfg.showLabelSizePx) {
-                centerLines.push(`W ${layerWidth} X H ${layerHeight}`);
+                centerLines.push(`W ${figWidth} X H ${figHeight}`);
             }
             if (cfg.showLabelSizeM) {
                 centerLines.push(`W ${widthM.toFixed(2)}(m) X H ${heightM.toFixed(2)}(m)`);
@@ -933,7 +964,7 @@ Object.assign(CanvasRenderer.prototype, {
             // as a content template. A group's label reads the whole
             // wall's size, the way it does on Pixel Map.
             if (cfg.showLabelSizePxShowLook) {
-                const text = `W ${layerWidth} X H ${layerHeight}`;
+                const text = `W ${figWidth} X H ${figHeight}`;
                 centerLines.push(text);
                 if (this.showLookLabelsDrawn) this.showLookLabelsDrawn.push({ layerId: cfg.id, kind: 'size', text });
             }
@@ -1065,7 +1096,7 @@ Object.assign(CanvasRenderer.prototype, {
         // past both edges on a narrow screen.
         const infoParts = [];
         if (!memberNamePass && this.viewMode === 'pixel-map' && cfg.showLabelInfo) {
-            const aspectRatio = layerWidth / layerHeight;
+            const aspectRatio = figWidth / figHeight;
             const aspectRatioStr = `${aspectRatio.toFixed(2)}`;
             // v0.11.0: a group has no single Columns X Rows - that is the whole
             // reason it is more than one layer - so it reports how many screens
@@ -1076,7 +1107,7 @@ Object.assign(CanvasRenderer.prototype, {
                 infoParts.push(`${layer.columns} Columns X ${layer.rows} Rows`);
             }
             infoParts.push(`${activePanels} Cabinets Total`);
-            infoParts.push(`Resolution: ${layerWidth} X ${layerHeight}`);
+            infoParts.push(`Resolution: ${figWidth} X ${figHeight}`);
             infoParts.push(`Aspect Ratio: ${aspectRatioStr}`);
             infoParts.push(weighedNone ? noneLine : `Weight: ${weightFigure}${leftOut}`);
         }
@@ -1194,7 +1225,7 @@ Object.assign(CanvasRenderer.prototype, {
         // A screen hanging past the canvas edge: its labels slide onto the
         // canvas (_labelHangFrame). Null for a screen wholly on the canvas,
         // which draws exactly as it always has.
-        const _hang = this._labelHangFrame(bounds, !!gplan);
+        const _hang = this._labelHangFrame(bounds, pageFrame);
         // The name plate is drawn with the lines under it, so the stack can
         // slide as one: its box and its drawing, set in the name block.
         let nameBox = null;
@@ -1238,9 +1269,11 @@ Object.assign(CanvasRenderer.prototype, {
             // Desired position = baseline + the user's drag offset. Offsets are
             // stored in *visual* space; on a mirrored (Back-view) canvas the
             // wrapping scale(-1,1) would flip X, so negate offsetX to undo it.
-            const _visualOffsetX = this._mirror ? -screenNameOffsetX : screenNameOffsetX;
-            let screenNameX = baseX + _visualOffsetX;
-            let screenNameY = baseY + screenNameOffsetY;
+            // On a turned screen laid out on the page the stored offset is
+            // the screen's, turned with it (_labelOffsetToFrame).
+            const _frameOffset = this._labelOffsetToFrame(screenNameOffsetX, screenNameOffsetY);
+            let screenNameX = baseX + _frameOffset.x;
+            let screenNameY = baseY + _frameOffset.y;
 
             // v0.8.7.7.3: clamp the label box to the layer's edges on EVERY tab
             // (Pixel Map, Cabinet ID, Data, Power) instead of snapping back to
@@ -1300,21 +1333,13 @@ Object.assign(CanvasRenderer.prototype, {
                 const plateY = nameY + sy;
                 const textX = screenNameX + sx;
                 if (!this.exportMode) {
-                    const _wsOff = (typeof this._layerCanvasOffset === 'function')
-                        ? this._layerCanvasOffset(layer) : { wx: 0, wy: 0 };
-                    const _ldx = (typeof this._renderDx === 'number') ? this._renderDx : 0;
-                    const _ldy = (typeof this._renderDy === 'number') ? this._renderDy : 0;
                     // v0.11.0: cached on `cfg`, so a group's single label has a
                     // single owner for the plain-click drag hit-test. The 'both'
                     // headline gets its own key on the same owner: the ordinary
                     // key belongs to that member's own name in that display.
-                    const _nameRect = {
-                        x1: _wsOff.wx + _ldx + plateX,
-                        y1: _wsOff.wy + _ldy + plateY,
-                        x2: _wsOff.wx + _ldx + plateX + nameWidth,
-                        y2: _wsOff.wy + _ldy + plateY + nameHeight,
-                        viewMode: this.viewMode,
-                    };
+                    // In workspace coordinates, round the plate as drawn
+                    // (canvas.js _labelWorkspaceRect).
+                    const _nameRect = this._labelWorkspaceRect(layer, plateX, plateY, nameWidth, nameHeight);
                     if (groupLabelPass) cfg._groupNameHitRect = _nameRect;
                     else cfg._screenNameHitRect = _nameRect;
                 }
@@ -1402,8 +1427,9 @@ Object.assign(CanvasRenderer.prototype, {
                 // in visual space (mirror already applied), so convert X back.
                 // Healed onto whichever object the offsets were read from -
                 // the layer, or the group for the 'both' headline.
-                const _healX = this._mirror ? -_appliedNameOffsetX : _appliedNameOffsetX;
-                const _healY = _appliedNameOffsetY;
+                const _healed = this._labelOffsetToStored(_appliedNameOffsetX, _appliedNameOffsetY);
+                const _healX = _healed.x;
+                const _healY = _healed.y;
                 const _heal = (fx, fy) => {
                     if (Math.abs((nameCfg[fx] || 0) - _healX) > 0.5) nameCfg[fx] = _healX;
                     if (Math.abs((nameCfg[fy] || 0) - _healY) > 0.5) nameCfg[fy] = _healY;
@@ -1585,9 +1611,11 @@ Object.assign(CanvasRenderer.prototype, {
                 yPos += infoLineHeight;
             });
         }
-
-        // Restore context (remove clipping)
+        
+        // Restore context (remove clipping, and the page frame's turn)
         this.ctx.restore();
+        if (leavePageFrame) leavePageFrame();
+        this._labelTurn = prevLabelTurn;
     },
 
     // Where a label block ('lines' or 'info', canvas-input.js
@@ -1609,16 +1637,17 @@ Object.assign(CanvasRenderer.prototype, {
         const own = typeof sx === 'number' || typeof sy === 'number';
         if (!own) {
             return { x: homeX + followX, y: homeY + followY, own: false,
-                     stored: { x: this._mirror ? -followX : followX, y: followY } };
+                     stored: this._labelOffsetToStored(followX, followY) };
         }
-        const ox = this._mirror ? -(Number(sx) || 0) : (Number(sx) || 0);
-        const oy = Number(sy) || 0;
+        // the stored place, in the frame the block is laid out in
+        // (canvas.js _labelOffsetToFrame: a turned screen's turns with it)
+        const { x: ox, y: oy } = this._labelOffsetToFrame(sx, sy);
         const clamp = (v, lo, hi) => (lo > hi ? (lo + hi) / 2 : Math.min(Math.max(v, lo), hi));
         const x = clamp(homeX + ox, bounds.x, bounds.x + bounds.width - w);
         const y = clamp(homeY + oy, bounds.y, bounds.y + bounds.height - h);
         const appliedX = x - homeX;
         const appliedY = y - homeY;
-        const stored = { x: this._mirror ? -appliedX : appliedX, y: appliedY };
+        const stored = this._labelOffsetToStored(appliedX, appliedY);
         const dragging = !!(this.isDraggingLabelBlock && this._labelDrag
             && this._labelDrag.block === block && this._labelDrag.owner === cfg);
         if (!this.exportMode && !dragging) {
@@ -1630,23 +1659,17 @@ Object.assign(CanvasRenderer.prototype, {
 
     // Cache a drawn label block's box on its owner for the plain-press
     // grab (canvas-input.js _labelBlockAt), in the same workspace frame as
-    // the name's rect: the layer's canvas offset and the Show Look shift
-    // added, un-mirrored. `stored` rides along with the slide onto the
-    // canvas (sdx, sdy; a screen hanging past its edge) added, so a drag
-    // starts from where the block is drawn and never jumps on its first
-    // move. Not in an export, as the name's is not.
+    // the name's rect (canvas.js _labelWorkspaceRect): the layer's canvas
+    // offset and the Show Look shift added, un-mirrored, round the block
+    // as drawn. `stored` rides along with the slide onto the canvas (sdx,
+    // sdy; a screen hanging past its edge) added, so a drag starts from
+    // where the block is drawn and never jumps on its first move. Not in
+    // an export, as the name's is not.
     _cacheLabelBlockRect(cfg, key, layer, x, y, w, h, stored, sdx = 0, sdy = 0) {
         if (this.exportMode) return;
-        const at = { x: stored.x + (this._mirror ? -sdx : sdx), y: stored.y + sdy };
-        const ws = (typeof this._layerCanvasOffset === 'function')
-            ? this._layerCanvasOffset(layer) : { wx: 0, wy: 0 };
-        const dx = (typeof this._renderDx === 'number') ? this._renderDx : 0;
-        const dy = (typeof this._renderDy === 'number') ? this._renderDy : 0;
-        cfg[key] = {
-            x1: ws.wx + dx + x, y1: ws.wy + dy + y,
-            x2: ws.wx + dx + x + w, y2: ws.wy + dy + y + h,
-            viewMode: this.viewMode, at,
-        };
+        const slide = this._labelOffsetToStored(sdx, sdy);
+        const at = { x: stored.x + slide.x, y: stored.y + slide.y };
+        cfg[key] = { ...this._labelWorkspaceRect(layer, x, y, w, h), at };
     },
 
     // Drop a layer's label-block grab rects (renderLayerLabels' hygiene).
@@ -1666,10 +1689,12 @@ Object.assign(CanvasRenderer.prototype, {
     // bottom). Null for a screen wholly on the canvas, wholly off it (it
     // draws nothing there), on a sheet not bounded by the canvas (the
     // binder's one-screen sheets) or turned in its own frame (a rotated
-    // screen's frame is not the canvas's).
-    _labelHangFrame(bounds, grouped = false) {
+    // screen's frame is not the canvas's). `pageFrame`: the label is laid
+    // out on the page (a group's, or a turned screen's upright label), in
+    // the canvas's own frame.
+    _labelHangFrame(bounds, pageFrame = false) {
         if (this.ignoreRasterBounds) return null;
-        if (this._layerRotating && !grouped) return null;
+        if (this._layerRotating && !pageFrame) return null;
         const rw = this.rasterWidth;
         const rh = this.rasterHeight;
         if (!(rw > 0 && rh > 0)) return null;

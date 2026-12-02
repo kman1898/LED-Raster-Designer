@@ -2023,7 +2023,7 @@ class _ScreenInfo {
                 'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
                 'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap',
                 'gradientEnabled',
-                'transparentFill', 'rotation', 'gradientType',
+                'transparentFill', 'rotation', 'rotateLabels', 'gradientType',
                 'gradientScope', 'gradientPanelAlternate',
                 'gradientRadialCenterX', 'gradientRadialCenterY',
                 'gradientRadialRadius', 'gradientAngle',
@@ -3342,6 +3342,17 @@ class _ScreenInfo {
         if (transparentFillEl) transparentFillEl.checked = !!primary.transparentFill;
         const screenRotationEl = document.getElementById('screen-rotation');
         if (screenRotationEl) screenRotationEl.value = String((((Number(primary.rotation) || 0) % 360) + 360) % 360);
+        // Turn labels with the screen: ticked, clear, or mixed across the
+        // selection (an older show's screen, with no field, is clear).
+        const rotateLabelsEl = document.getElementById('screen-rotate-labels');
+        if (rotateLabelsEl) {
+            const picked = layers.filter(l => l && (l.type || 'screen') === 'screen');
+            const all = picked.length ? picked : [primary];
+            const first = !!all[0].rotateLabels;
+            const mixed = all.some(l => !!l.rotateLabels !== first);
+            rotateLabelsEl.indeterminate = mixed;
+            rotateLabelsEl.checked = mixed ? false : first;
+        }
         // The beach the selection sits on (mixed shows a dash).
         if (typeof this.loadBeachPicker === 'function') this.loadBeachPicker(this.getSelectedLayers());
         // On Windows the visible element is a separate ".../-swatch" div (the

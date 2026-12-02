@@ -96,6 +96,8 @@ def test_gradient_edit_is_stored_not_just_echoed(client_with_layer):
     ('panelColorMode', 'checker'),
     ('panelColors', ['#ff0000', '#00ff00']),
     ('transparentFill', True),
+    # The screen's "Turn labels with the screen" tick (1.7.0).
+    ('rotateLabels', True),
     # The only two views whose screen-name offset was missing, so a dragged
     # screen name reverted on reload here and nowhere else.
     ('screenNameOffsetXPixelMap', 42),
@@ -210,6 +212,7 @@ APPEARANCE_FIELDS = {
     'panelColorMode': 'checker',
     'panelColors': ['#ff0000', '#00ff00'],
     'transparentFill': True,
+    'rotateLabels': True,
     'screenNameOffsetXPixelMap': 42,
     'screenNameOffsetYPixelMap': -17,
     'screenNameOffsetXShowLook': 8,

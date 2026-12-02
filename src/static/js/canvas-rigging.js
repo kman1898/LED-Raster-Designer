@@ -167,7 +167,10 @@ Object.assign(CanvasRenderer.prototype, {
             ctx.translate(cx, cy);
             ctx.rotate(deg * Math.PI / 180);
             ctx.translate(-cx, -cy);
-            this._keepTextUpright = true;
+            // the bar numbers stand upright unless the screen's "Turn
+            // labels with the screen" tick is on (canvas.js
+            // _layerLabelsUpright)
+            this._keepTextUpright = !layer.rotateLabels;
             this._activeRotationRad = deg * Math.PI / 180;
         }
         // The binder's sheet leaves a fixed strip above and below the wall
