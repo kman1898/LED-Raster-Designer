@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, dev/draft, dev/redesign, dev/layouts]
+    branches: [main, dev/draft, dev/redesign, dev/layouts, 'wip/**']
     tags-ignore: ['**']
   pull_request:
     branches: [main]
