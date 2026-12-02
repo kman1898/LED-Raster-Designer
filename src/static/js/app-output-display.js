@@ -943,10 +943,16 @@ class _OutputDisplay {
             extra = `, field ${field || '?'}, ${marked} module${marked === 1 ? '' : 's'} marked`;
             // Swap mode: the wall black but for the modules still to swap
             // (canvas-idm.js idmSwapSpec), as many as this frame lit; with
-            // Whole wall every module lit.
+            // Whole wall every module lit, Swap mode on or off.
             let swap = null;
             try { swap = r && typeof r.idmSwapSpec === 'function' ? r.idmSwapSpec() : null; } catch (_) { swap = null; }
-            if (swap && swap.on) {
+            if (swap && !swap.on && swap.whole) {
+                delete details.field;
+                details.swapWhole = 'on';
+                details.swapColor = swap.color;
+                details.lit = f.swapLit || 0;
+                extra = `, Swap mode off, whole wall: ${details.lit} module${details.lit === 1 ? '' : 's'} lit in ${swap.color}`;
+            } else if (swap && swap.on) {
                 delete details.field;
                 details.swapMode = 'on';
                 details.swapColor = swap.color;

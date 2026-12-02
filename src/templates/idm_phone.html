@@ -218,7 +218,7 @@
         .ph-swap input { width: 32px; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
         .ph-row.here .ph-row-go { font-weight: 700; }
         /* Swap mode: its switch, its colors and Whole wall at the top of
-           the swap list, and the tag on the main screen while it is on. The
+           the swap list, and the tag on the main screen while either is on. The
            colors are one short row, so the list keeps the room. */
         .ph-swapmode { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
         .ph-swapmode-label { flex: 0 0 6.2em; font-size: 17px; font-weight: 700; }
@@ -258,8 +258,8 @@
             <button type="button" id="ph-swap-open" class="ph-btn ph-open" hidden>Swap list</button>
         </header>
         <div id="ph-message" class="ph-message" role="status" hidden></div>
-        <!-- Swap mode's tag: there while it is on, so nobody forgets it; a
-             tap opens the swap list, where its switch is. -->
+        <!-- Swap mode's tag: there while it or Whole wall is on, so nobody
+             forgets it; a tap opens the swap list, where the switches are. -->
         <button type="button" id="ph-swap-tag" class="ph-btn ph-swap-tag" hidden>
             <span id="ph-swap-tag-main" class="ph-swap-tag-main">Swap mode is on</span>
             <span id="ph-swap-tag-sub" class="ph-swap-tag-sub">Only the modules still to swap are lit. Tap to open the swap list.</span>
@@ -343,7 +343,8 @@
             <!-- Swap mode (owner, 2026-11-24): the wall black but for the
                  modules still to swap, lit in one color, picked on the row
                  under it (owner, 2026-11-30); Whole wall lights every
-                 module in it instead. The computer has the same switches. -->
+                 module in it instead, with Swap mode on or off (owner,
+                 2026-12-02). The computer has the same switches. -->
             <div class="ph-swapmode">
                 <span class="ph-swapmode-label" id="ph-swapmode-label">Swap mode</span>
                 <div class="ph-seg" role="group" aria-labelledby="ph-swapmode-label">
@@ -351,7 +352,7 @@
                     <button type="button" data-ph-swap="on" aria-pressed="false">On</button>
                 </div>
             </div>
-            <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode color">
+            <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode and Whole wall color">
                 <button type="button" class="ph-swatch" data-ph-swap-color="#ffffff" style="--sw: #ffffff" aria-label="White" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">White</span></button>
                 <button type="button" class="ph-swatch" data-ph-swap-color="#ff0000" style="--sw: #ff0000" aria-label="Red" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Red</span></button>
                 <button type="button" class="ph-swatch" data-ph-swap-color="#00ff00" style="--sw: #00ff00" aria-label="Green" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Green</span></button>

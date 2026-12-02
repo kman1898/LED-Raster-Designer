@@ -856,6 +856,10 @@ ALSO NEW
 
 FIXES
 
+- FIX: Whole wall works with Swap mode off: it lights every module in the
+  picked color on its own, with nothing else on the wall, and the arrows
+  and Mark wait until it is off. A tag in the panel and on the phone says
+  Whole wall is on. It used to do nothing unless Swap mode was on.
 - FIX: Cable length tags on binder wiring sheets sit on top of the wires,
   so every length reads. A run from a row of ports along the bottom of a
   wall used to print straight across its own tag.

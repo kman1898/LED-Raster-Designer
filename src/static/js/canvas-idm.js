@@ -224,19 +224,29 @@ Object.assign(CanvasRenderer.prototype, {
     // off the open marks, so it goes dark; an untick lights it again.
     // Whole wall (idmSwap.whole, owner 2026-11-30): every module of every
     // screen lit solid in the one colour, still nothing else, so a new
-    // module can be held up against its neighbours in each colour.
-    // {on, color, rgb, whole}; off and white when the show has none.
+    // module can be held up against its neighbours in each colour. It
+    // works on its own too (owner, 2026-12-02): with Swap mode off, Whole
+    // wall lights every module in the colour and draws nothing else, the
+    // same as inside Swap mode, and moves and marks wait the same way
+    // (app-idm-locator.js _idmSwapRefuses). Switched off, the wall is what
+    // it was, marks and highlight included. Neither switch ever moves the
+    // other. {on, color, rgb, whole, lit}; `lit` is true while either is
+    // on, the wall then drawn by _idmRenderSwapLayer. Off and white when
+    // the show has none.
     idmSwapSpec() {
         const app = window.app;
         const raw = (app && app.project && app.project.idmSwap && typeof app.project.idmSwap === 'object')
             ? app.project.idmSwap : {};
         const color = this._idmHexOrNull(raw.color) || IDM_SWAP_DEFAULT_COLOR;
-        return { on: raw.on === true, color, rgb: this._idmRgb(color), whole: raw.whole === true };
+        const on = raw.on === true;
+        const whole = raw.whole === true;
+        return { on, color, rgb: this._idmRgb(color), whole, lit: on || whole };
     },
 
-    // One screen in Swap mode (renderIdmLayer): every cabinet black, the
-    // open marks lit (Whole wall: every module lit). The count lit is kept
-    // for the render's log line (canvas.js _idmSwapStat, render-log.js).
+    // One screen in Swap mode or Whole wall (renderIdmLayer): every
+    // cabinet black, the open marks lit (Whole wall, Swap mode on or off:
+    // every module lit). The count lit is kept for the render's log line
+    // (canvas.js _idmSwapStat, render-log.js).
     _idmRenderSwapLayer(layer, marks, swap, onScreen, unit) {
         const ctx = this.ctx;
         let lit = 0;
@@ -702,9 +712,10 @@ Object.assign(CanvasRenderer.prototype, {
         const counts = this.idmCounts(layer);
         const unit = onScreen ? Math.max(1, 1 / (this.zoom || 1)) : 1;
         // Swap mode: the wall black, the modules still to swap lit, nothing
-        // else (idmSwapSpec).
+        // else; Whole wall, with Swap mode or alone: every module lit
+        // (idmSwapSpec).
         const swap = this.idmSwapSpec();
-        if (swap.on) {
+        if (swap.lit) {
             this._idmRenderSwapLayer(layer, marks, swap, onScreen, unit);
             return;
         }
@@ -791,7 +802,7 @@ Object.assign(CanvasRenderer.prototype, {
     renderIdmModuleIds(layer) {
         if (!layer || (layer.type || 'screen') !== 'screen' || !Array.isArray(layer.panels)) return;
         const field = this.idmFieldSpec();
-        if (!field.moduleIds || this.idmSwapSpec().on) return;
+        if (!field.moduleIds || this.idmSwapSpec().lit) return;
         const ctx = this.ctx;
         ctx.save();
         this._clipToActiveRaster();
@@ -855,8 +866,8 @@ Object.assign(CanvasRenderer.prototype, {
     // outer, inner}, in workspace units - or null.
     renderIdmHighlight(ctx = this.ctx, opts = {}) {
         const app = window.app;
-        // Swap mode draws no highlight (idmSwapSpec).
-        if (this.idmSwapSpec().on) return null;
+        // Swap mode and Whole wall draw no highlight (idmSwapSpec).
+        if (this.idmSwapSpec().lit) return null;
         const t = (app && typeof app._idmHighlightTarget === 'function') ? app._idmHighlightTarget() : null;
         if (!t || !t.layer.visible) return null;
         const canvases = (app.project && Array.isArray(app.project.canvases)) ? app.project.canvases : [];
@@ -883,8 +894,8 @@ Object.assign(CanvasRenderer.prototype, {
     // edged in white on a light field, white edged in black on a dark one,
     // so it reads on the field, on a mark and on the highlight's outline.
     renderIdmPointer(ctx, x, y, size) {
-        // Swap mode puts no arrow on the wall (idmSwapSpec).
-        if (this.idmSwapSpec().on) return;
+        // Swap mode and Whole wall put no arrow on the wall (idmSwapSpec).
+        if (this.idmSwapSpec().lit) return;
         const rgb = this.idmFieldSpec().rgb || [255, 255, 255];
         const light = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 140;
         const s = Math.max(8, size);

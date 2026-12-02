@@ -3211,9 +3211,9 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     color: var(--ps-dim, #c0c0c0); cursor: pointer; white-space: nowrap; }
 .idm-swap input { margin: 0; cursor: pointer; }
 .idm-side-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-/* Swap mode: its switch and Whole wall side by side, its colors under
+/* Swap mode: its switch and Whole wall side by side, their colors under
    them (the field's quick colors and a custom swatch), at the top of the
-   swap list, and the tag at the top of the panel while it is on. */
+   swap list, and the tag at the top of the panel while either is on. */
 .idm-swapmode-bar { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .idm-swapmode-bar .idm-toggle { flex: 1 1 0; min-width: 0; margin: 0; padding: 4px 6px; }
 .idm-swap-swatches { margin-bottom: 6px; }
@@ -3228,7 +3228,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     color: var(--ps-on-accent, #fff); background: var(--ps-accent, #e22330); border: 1px solid var(--ps-accent-deep, #8f1218);
     border-radius: 4px; cursor: pointer; }
 .idm-swap-tag[hidden] { display: none; }
-.idm-swap-mode.idm-flash { animation: idm-flash 0.9s ease-out 1; }
+.idm-swap-mode.idm-flash, .idm-swap-whole.idm-flash { animation: idm-flash 0.9s ease-out 1; }
 @keyframes idm-flash { 0% { box-shadow: 0 0 0 3px var(--ps-accent-hi, #ef3340); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .idm-side-label { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ps-faint, #969696); }
 .idm-side-bar .idm-seg { flex: 0 0 auto; margin: 0; }

@@ -44,7 +44,11 @@
 // one undo step on the computer and on this phone's Undo). It stays on
 // until it is switched off, wherever the phone goes: a tag on the main
 // screen says so (a tap opens the swap list), and the arrows, Mark, Next
-// screen, Change canvas and a tap on a row move and mark nothing.
+// screen, Change canvas and a tap on a row move and mark nothing. Whole
+// wall works with Swap mode off too (owner, 2026-12-02): every module lit
+// in the color and nothing else, the tag reading Whole wall; the arrows
+// and Mark stay live so a tap says why they wait (swapRefuses). Neither
+// switch ever moves the other.
 //
 // The controls keep to the canvas the highlight is on (owner, 2026-11-17);
 // Change canvas in the menu (and View / Share on a controller) takes it to
@@ -792,10 +796,12 @@ function swapNow() {
     return idmSwapOf(app.project && app.project.idmSwap);
 }
 
-// A move or a mark tried while Swap mode is on: refused, with a note.
+// A move or a mark tried while Swap mode or Whole wall is on: refused,
+// with a note that names which.
 function swapRefuses() {
-    if (!swapNow().on) return false;
-    toast('Swap mode is on. Turn it off on the swap list to move or mark.');
+    const sw = swapNow();
+    if (!sw.on && !sw.whole) return false;
+    toast(`${sw.on ? 'Swap mode' : 'Whole wall'} is on. Turn it off on the swap list to move or mark.`);
     return true;
 }
 
@@ -982,13 +988,16 @@ function renderSwap() {
     document.querySelectorAll('[data-ph-swap-color]').forEach(b => {
         b.setAttribute('aria-pressed', b.dataset.phSwapColor === sw.color ? 'true' : 'false');
     });
-    $('ph-swap-tag').hidden = !sw.on;
-    $('ph-swap-tag-main').textContent = sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+    $('ph-swap-tag').hidden = !sw.on && !sw.whole;
+    $('ph-swap-tag-main').textContent = !sw.on ? 'Whole wall is on'
+        : sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
     $('ph-swap-tag-sub').textContent = sw.whole
         ? 'Every module is lit in one color. Tap to open the swap list.'
         : 'Only the modules still to swap are lit. Tap to open the swap list.';
+    // Swap mode waits with the arrows and Mark greyed; Whole wall alone
+    // leaves them live, and a tap says Whole wall is on (swapRefuses).
     document.querySelectorAll('[data-ph-move], #ph-mark, [data-ph-step]').forEach(b => { b.disabled = sw.on; });
-    if (sw.on) holdStop();
+    if (sw.on || sw.whole) holdStop();
 }
 
 // ── the theme and the sheets ──────────────────────────────────────────────
