@@ -590,6 +590,29 @@ class _DockMenus {
         return this._batchMenuEntries(layer, nums, refs, scope);
     }
 
+    // What the whole screen's deal does with the circuits taken over with
+    // Alt (_batchMenuEntries `takeOvers`), for the entry's title: "VX1-1
+    // was taken over without a change, so it goes back to automatic and is
+    // dealt too. VX1-4 is redrawn by hand and stays." Empty for none.
+    _batchTakeOverText(takeOvers) {
+        if (!takeOvers) return '';
+        const back = takeOvers.back || [];
+        const stay = takeOvers.stay || [];
+        let out = '';
+        if (back.length) {
+            const one = back.length === 1;
+            out += ` ${this._namesListText(back)} ${one ? 'was' : 'were'} taken over without `
+                + `a change, so ${one ? 'it goes' : 'they go'} back to automatic and `
+                + `${one ? 'is' : 'are'} dealt too.`;
+        }
+        if (stay.length) {
+            const one = stay.length === 1;
+            out += ` ${this._namesListText(stay)} ${one ? 'is' : 'are'} redrawn by hand `
+                + `and ${one ? 'stays' : 'stay'}.`;
+        }
+        return out;
+    }
+
     // "A", "A and B", "A, B and C".
     _namesListText(names) {
         const list = (names || []).filter(Boolean);
@@ -600,8 +623,30 @@ class _DockMenus {
     // The batch entries for `nums` (or a custom wall's `refs`) of `layer`.
     // `ticking`: worked out with sharing on for a screen that has it off,
     // so every entry ticks it, and nothing shared yet can be removed.
-    _batchMenuEntries(layer, nums, refs, scope, ticking = false) {
-        if (!layer || !nums || (refs ? refs.length : nums.length) < 2) return null;
+    // `takeOvers`: the whole screen's circuits taken over with Alt, as
+    // the deal will treat them (_batchTakeOvers, Matt 2026-12-01): the
+    // ones taken over without a change go back to automatic and are
+    // dealt, so the entries are worked out with them let go; the ones
+    // really redrawn stay, and the entry names both.
+    _batchMenuEntries(layer, nums, refs, scope, ticking = false, takeOvers = null) {
+        if (!layer || !nums) return null;
+        if (!takeOvers && scope === 'screen' && !refs && !this.usesCustomCircuits(layer)) {
+            const t = this._batchTakeOvers(layer);
+            const label = (n) => this.getPowerCircuitLabel(layer, n);
+            const info = { back: t.back.map(label), stay: t.stay.map(label) };
+            if (!t.back.length) return this._batchMenuEntries(layer, nums, refs, scope, ticking, info);
+            const dealt = this._withTakeOversLetGo(layer, t.back, () => this._batchMenuEntries(
+                layer, this.screenCircuits(layer).map(c => c.num), refs, scope, ticking, info));
+            // "Remove 2fers" lets nothing go: its entry is the screen's as
+            // it stands.
+            const asIs = this._batchMenuEntries(layer, nums, refs, scope, ticking,
+                { back: [], stay: [] });
+            if (!dealt) return asIs;
+            if (asIs && asIs.unshare) dealt.unshare = asIs.unshare;
+            else delete dealt.unshare;
+            return dealt;
+        }
+        if ((refs ? refs.length : nums.length) < 2) return null;
         // The deal is at RUN grain, so existing gangs inside the batch
         // re-deal with everything else - count the runs, not the circuits.
         // A circuit taken over by hand is not dealt (_shareRunSegments).
@@ -678,6 +723,7 @@ class _DockMenus {
             // On a grouped wall the box is the group's: it goes on for
             // every member, and the title says so.
             const ticks = ticking || (scope === 'screen' && !sp.enabled);
+            const takeText = this._batchTakeOverText(takeOvers);
             const wall = ticks ? this._splitterWallMembers(layer) : [];
             const tickText = !ticks ? ''
                 : (wall.length > 1
@@ -689,7 +735,7 @@ class _DockMenus {
                 title: `Deal ${runCount} run${runCount === 1 ? '' : 's'} `
                     + `left to right as ${this._nferSizesLabel(sizes)}: `
                     + 'adjacent groups, each its own circuit, every group '
-                    + `within the amps.${leftPlain}${legs}${tickText} One undoable step.`,
+                    + `within the amps.${leftPlain}${legs}${tickText}${takeText} One undoable step.`,
                 run: () => {
                     sendClientLog('power_batch_nfer',
                                   { layerId: layer.id, n, scope,
@@ -697,7 +743,7 @@ class _DockMenus {
                     this.batchShareCircuits(layer, nums, n,
                         `${n}fer ${scope === 'screen'
                             ? 'Screen' : 'Selection'}`, refs,
-                        { tickSharing: ticks });
+                        { tickSharing: ticks, wholeScreen: scope === 'screen' });
                     this._sweepSelection = null;
                 },
             });

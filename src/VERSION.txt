@@ -818,6 +818,14 @@ FIXES
   could reach across the redrawn circuit so the two read as a 4fer. The
   app log now names each circuit a share or a redraw changes, with its
   2fer or 3fer and its columns.
+- FIX: The 2fer and 3fer Screen buttons put a circuit you took over with
+  Alt but did not change back to automatic and share it with the rest, so
+  it no longer stays a 3fer. A circuit you really redrew stays as you drew
+  it, and the menu names it.
+- FIX: When you redraw a circuit so it takes one leg of a 2fer or 3fer,
+  the 2fers and 3fers after it are dealt again from the first free column,
+  the leftover leg with them. The ones before it stay where they are, and
+  nothing is shared across a redrawn circuit.
 - FIX: Quick fill on a data cable sheet now gives the backup ports their
   length too. With a looped XD pair, a backup box, or a box backing up the
   unit's own ports folded under its primary, or with the processor

@@ -4459,6 +4459,14 @@ class _Power {
         // everything below is written, checked, and put back before the
         // commit when it moves a locked screen's packing %.
         const repacked = this._repackTrial([layer]);
+        // The whole screen dealt (Matt, 2026-12-01): a circuit taken over
+        // with Alt and left exactly as the walk gives it goes back to
+        // automatic first and is dealt with the rest; one really redrawn
+        // stays as drawn (_batchTakeOvers). In this same history entry.
+        const whole = !!(opts && opts.wholeScreen) && !refs && !this.usesCustomCircuits(layer);
+        const takeOvers = whole ? this._batchTakeOvers(layer) : { back: [], stay: [] };
+        const letGo = takeOvers.back.length ? this._letTakeOversGo(layer, takeOvers.back) : null;
+        if (letGo) circuitNums = this.screenCircuits(layer).map(c => c.num);
         // An automatic screen with sharing off (the owner's ruling,
         // 2026-10-22): its runs are the ones sharing gives, so sharing goes
         // on first and the whole screen is dealt on those. A deal that
@@ -4468,10 +4476,14 @@ class _Power {
             untick = this._wallSharingOn(layer);
             circuitNums = this.screenCircuits(layer).map(c => c.num);
         }
+        const putBack = () => {
+            if (untick) untick();
+            if (letGo) letGo();
+        };
         const deal = this.batchShareGroups(layer, circuitNums, n, refs);
         let { runIds, groups, splits } = deal;
         if (!runIds.length || (!groups.some(g => g.length >= 2) && !splits.length)) {
-            if (untick) untick();
+            putBack();
             return false;
         }
         // A split rewrites its run's path: a run drawn across a locked
@@ -4484,7 +4496,7 @@ class _Power {
                 .forEach(l => lockedRuns.set(l.id, l));
         });
         if (lockedRuns.size) {
-            if (untick) untick();
+            putBack();
             this._showLockedError([...lockedRuns.values()]);
             return false;
         }
@@ -4492,7 +4504,7 @@ class _Power {
         if (refs && this._refsAdopt(layer, refs)) {
             adopted = this._adoptWallCircuits(layer, refs);
             if (!adopted) {
-                if (untick) untick();
+                putBack();
                 return false;
             }
             const num = id => (typeof id === 'string' ? adopted.ids.get(id) : id);
@@ -4533,17 +4545,86 @@ class _Power {
                                  manual: (m.powerSplitters || {}).manual || own.manual };
             written.set(m.id, m);
         });
-        if (repacked()) return false;
+        if (repacked()) {
+            if (letGo) letGo();
+            return false;
+        }
         this._commitWallShare([...written.values()], action);
+        if (letGo && typeof this.updateCustomPowerUI === 'function') this.updateCustomPowerUI();
         // A circuit redrawn by hand is not dealt (_shareRunSegments): the
-        // line says which were left as they are drawn.
-        const kept = ways.filter(c => (circuitNums || []).includes(c.num)
-            && this._isTakenOverCircuit(layer, c.num));
+        // line says which stay as they are drawn, and which went back to
+        // automatic to be dealt.
+        const named = (nums, what) => ways.filter(c => nums.includes(c.num))
+            .map(c => `${c.text} ${what}`);
+        const stays = whole ? takeOvers.stay : ways.filter(c => (circuitNums || []).includes(c.num)
+            && this._isTakenOverCircuit(layer, c.num)).map(c => c.num);
+        const lead = [...named(takeOvers.back, 'went back to automatic and was dealt'),
+            ...named(stays, 'is redrawn by hand and stays')].join('; ');
         this._logCircuitWays(layer, ways, action, 'power_shares_dealt', {
-            details: { n },
-            lead: kept.length ? `left as redrawn by hand: ${kept.map(c => c.text).join('; ')}` : null,
+            details: { n }, lead: lead || null,
         });
         return true;
+    }
+
+    // The circuits of `layer` taken over with Alt, for the whole screen's
+    // deal: { back, stay } - `back` the ones still exactly what the walk
+    // gives that number (_powerOverrideIsWalk: the same cabinets, order and
+    // runs), which go back to automatic and are dealt; `stay` the ones
+    // really redrawn, left as drawn and named. The check hides each
+    // take-over for a moment, so an open redraw's hold is told it is a
+    // measurement (`_canvasMeasuring`, _powerHoldLive) and is not ended.
+    _batchTakeOvers(layer) {
+        const back = [];
+        const stay = [];
+        if (!layer || this.usesCustomCircuits(layer)) return { back, stay };
+        this._canvasMeasuring = (this._canvasMeasuring || 0) + 1;
+        try {
+            this.getOverrideNums(layer, 'power').forEach(num => {
+                if (!this.isRunOverridden(layer, 'power', num)) return;
+                (this._powerOverrideIsWalk(layer, num) ? back : stay).push(num);
+            });
+        } finally {
+            this._canvasMeasuring -= 1;
+        }
+        return { back, stay };
+    }
+
+    // Let `nums` of `layer`'s taken-over circuits go back to the walk, an
+    // open redraw of one of them ending with it. Returns the undo, which
+    // puts each back as it was, the open redraw with them. Unrecorded.
+    _letTakeOversGo(layer, nums) {
+        const overrides = (layer.powerCustomOverrides || []).slice();
+        const paths = { ...(layer.powerCustomPaths || {}) };
+        const editing = this._overrideEditing;
+        const held = this._powerHeld;
+        nums.forEach(num => this._releasePowerOverride(layer, num));
+        if (held && held.layerId === layer.id && nums.includes(held.num)) this._powerHeld = null;
+        const undo = () => {
+            layer.powerCustomOverrides = overrides;
+            layer.powerCustomPaths = paths;
+            this._overrideEditing = editing;
+            this._powerHeld = held;
+        };
+        return undo;
+    }
+
+    // `fn()` worked out with `nums` of `layer`'s taken-over circuits let go
+    // (_letTakeOversGo), and everything put back after: what the deal will
+    // be once they are, for a menu to say before it is taken.
+    // An open redraw's hold is told it is a measurement for that length
+    // (`_canvasMeasuring`), as _batchTakeOvers does.
+    _withTakeOversLetGo(layer, nums, fn) {
+        if (!nums || !nums.length) return fn();
+        this._canvasMeasuring = (this._canvasMeasuring || 0) + 1;
+        const undo = this._letTakeOversGo(layer, nums);
+        this._circuitTailCache = null;
+        try {
+            return fn();
+        } finally {
+            undo();
+            this._canvasMeasuring -= 1;
+            this._circuitTailCache = null;
+        }
     }
 
     // ---- the log names what each circuit draws (Matt, 2026-12-01) -----------
@@ -4640,7 +4721,7 @@ class _Power {
             const texts = (cs) => cs.slice(0, MAX).map(c => c.text).join('; ')
                 + (cs.length > MAX ? `; and ${cs.length - MAX} more` : '');
             const count = (n, other) => `${n} ${other ? 'other ' : ''}circuit${n === 1 ? '' : 's'}`;
-            const other = own.length > 0 || !!lead;
+            const other = own.length > 0 || !!skip;
             let msg = `${what} on ${layer.name || 'Screen'} (#${layer.id}): `;
             if (lead) msg += `${lead}; `;
             if (own.length) msg += `${texts(own)}; `;
@@ -6595,10 +6676,11 @@ class _Power {
     // anchored on the walk it reads when a show opens
     // (anchorSplitterSharesOnOpen) or at its next edit.
 
-    // The walk's run keys for `layer` as it stands, index-aligned with its
-    // run ordinals, or null when it walks no runs of its own (custom,
-    // splitters off, a group member packed on its owner).
-    _autoRunKeys(layer) {
+    // The walk of `layer` as it stands: { keys, shares } - its run keys,
+    // index-aligned with its run ordinals, and the shares the user made as
+    // it draws them, in those ordinals - or null when it walks no runs of
+    // its own (custom, splitters off, a group member packed on its owner).
+    _autoRunWalk(layer) {
         if (!layer || this.usesCustomCircuits(layer)) return null;
         const outer = this._runKeyProbe;
         const seen = new Map();
@@ -6609,6 +6691,11 @@ class _Power {
             this._runKeyProbe = outer;
         }
         return seen.get(layer) || null;
+    }
+
+    _autoRunKeys(layer) {
+        const walk = this._autoRunWalk(layer);
+        return walk ? walk.keys : null;
     }
 
     // An anchored store read against `runKeys`: { merge, split } in the
@@ -6636,29 +6723,29 @@ class _Power {
             split: (manual.split || []).slice(),
         };
         if (this._splitterIdSpace(layer) !== 'auto') return { ...plain, keys: null, parked: null };
-        const keys = this._autoRunKeys(layer);
-        if (!keys) return { ...plain, keys: null, parked: null };
+        const walk = this._autoRunWalk(layer);
+        if (!walk) return { ...plain, keys: null, parked: null };
+        const keys = walk.keys;
         const a = manual.anchors;
         if (!a) return { ...plain, keys, parked: null };
         const ord = new Map(keys.map((k, i) => [k, i + 1]));
         const parked = { merge: [], split: [] };
-        const merge = [];
-        // A group with a leg under a redrawn circuit: the legs the walk
-        // holds are the share it draws now and are edited as it; the legs
-        // it does not hold wait, parked, as a share of their own.
+        // What the wall draws is what is edited (shares dealt again after
+        // a redraw took a leg of one are written as they are drawn); the
+        // legs the walk does not hold wait, parked, as a share of their
+        // own.
         (a.merge || []).filter(Array.isArray).forEach(g => {
-            const ids = g.map(k => ord.get(String(k))).filter(n => n !== undefined);
             const away = g.map(String).filter(k => !ord.has(k));
-            if (ids.length) merge.push(ids);
             if (away.length >= 2) parked.merge.push(away);
         });
-        const split = [];
         (a.split || []).forEach(k => {
-            const n = ord.get(String(k));
-            if (n !== undefined) split.push(n);
-            else parked.split.push(String(k));
+            if (!ord.has(String(k))) parked.split.push(String(k));
         });
-        return { merge, split, keys, parked };
+        return {
+            merge: walk.shares.merge.map(g => g.slice()),
+            split: walk.shares.split.slice(),
+            keys, parked,
+        };
     }
 
     // Write `manual.anchors` for groups and pins in the walk's ordinals
@@ -6715,6 +6802,73 @@ class _Power {
             done.push(layer);
         });
         return done;
+    }
+
+    // ---- a redraw that takes a leg of a share (Matt, 2026-12-01) ------------
+    //
+    // "reorder all columns after": when a hand redraw takes one leg of a
+    // 2fer or 3fer made with the share verbs (a circuit redrawn smaller,
+    // or drawn onto another circuit's leg), the shares from that point on
+    // are dealt again from the first free column, the way the automatic
+    // circuits slide left after a redraw (2026-11-03). The shares before
+    // that point stay on their columns; the leg left over joins the deal
+    // rather than standing alone; nothing pairs across a redrawn circuit.
+    // Rows on a wall cabled across, the same way. A share whose every leg
+    // is under a redraw (a 2fer taken over whole) is no broken share: it
+    // waits, as it was, for the redraw to be let go, and the shares after
+    // it stay. The deal is the walk's own, read from the anchors, so
+    // letting the redraw go puts every share back where it was made; an
+    // edit of the shares in between writes them as they are drawn
+    // (_manualForEdit).
+
+    // `manual` (applied, ordinals) as the wall draws it: unchanged unless
+    // an anchored share has some legs on the walk and some under a redraw.
+    // Then every run from the first such leg on that the user's shares
+    // held (in a group or a pin) is dealt again in walk order, at that
+    // share's size, a group closing where the next run would take it past
+    // `watts`, where the next run is not its neighbour, or across a
+    // redrawn circuit (`apart`). A group of one is pinned plain.
+    _reflowBrokenShares(layer, manual, runKeys, runs, watts, apart) {
+        const a = this.getPowerSplitters(layer).manual.anchors;
+        if (!a || !Array.isArray(runKeys) || !Array.isArray(a.merge)) return manual;
+        const ord = new Map(runKeys.map((k, i) => [k, i + 1]));
+        let point = Infinity;
+        let size = 0;
+        const left = [];
+        a.merge.forEach(g => {
+            if (!Array.isArray(g) || g.length < 2) return;
+            const ids = g.map(k => ord.get(String(k))).filter(n => n !== undefined);
+            if (!ids.length || ids.length === g.length) return;
+            left.push(...ids);
+            const lo = Math.min(...ids);
+            if (lo < point) {
+                point = lo;
+                size = g.length;
+            }
+        });
+        if (!Number.isFinite(point)) return manual;
+        const held = new Set([...manual.merge.flat(), ...manual.split, ...left]);
+        const again = [...held].filter(n => n >= point).sort((x, y) => x - y);
+        const merge = manual.merge.filter(g => g.every(n => n < point)).map(g => g.slice());
+        const split = manual.split.filter(n => n < point);
+        const segs = [];
+        let seg = [];
+        again.forEach(id => {
+            const last = seg[seg.length - 1];
+            if (seg.length && (id !== last + 1 || (apart && apart(last - 1, id - 1)))) {
+                segs.push(seg);
+                seg = [];
+            }
+            seg.push(id);
+        });
+        if (seg.length) segs.push(seg);
+        const load = (g) => g.reduce((t, id) => t + ((runs[id - 1] && runs[id - 1].load) || 0), 0);
+        const fits = (g) => !(watts > 0) || load(g) <= watts + 1e-9;
+        segs.forEach(sg => this._dealRunGroups(sg, size, fits).forEach(g => {
+            if (g.length >= 2) merge.push(g);
+            else split.push(...g);
+        }));
+        return { merge, split: [...new Set(split)].sort((x, y) => x - y) };
     }
 
     // `manual` (applied, ordinals) with every merge group cut where
@@ -7378,7 +7532,6 @@ class _Power {
                 // them onto other columns.
                 const runKeys = runs.map(r => `${isHorizontalFirst ? 'r' : 'c'}`
                     + `${units[r.at[0]].idx}${r.piece ? `.${r.at[1]}` : ''}`);
-                if (this._runKeyProbe && !ov) this._runKeyProbe.set(layer, runKeys);
                 const manual = this.appliedSplitterGroups(
                     layer, runs.map((_, i) => i + 1), runKeys);
                 // An older show's automatic shares, kept as it was saved
@@ -7390,12 +7543,19 @@ class _Power {
                 const kept = ov ? null : this._keptShares(layer, runs.length, sigOf);
                 const apart = claimedLines.size
                     ? (a, b) => unitsApart(runs[a].at[0], runs[b].at[0]) : null;
-                // A share the user made never reaches over a redrawn
-                // circuit either: one whose middle leg was taken is cut
-                // there (_cutSharesAtRedraws).
+                // The shares the user made as the wall draws them: where a
+                // redraw took a leg of one, every share from its first free
+                // leg on is dealt again from there (_reflowBrokenShares),
+                // and none reaches over a redrawn circuit
+                // (_cutSharesAtRedraws).
+                let drawnShares = this._reflowBrokenShares(
+                    layer, manual, runKeys, runs, wattsPerCircuit, apart);
+                if (apart) drawnShares = this._cutSharesAtRedraws(drawnShares, apart);
+                if (this._runKeyProbe && !ov) {
+                    this._runKeyProbe.set(layer, { keys: runKeys, shares: drawnShares });
+                }
                 const packed = kept ? this._packKeptRuns(runs, kept) : this._packPowerRuns(
-                    runs, wattsPerCircuit, splitters.maxWays,
-                    apart ? this._cutSharesAtRedraws(manual, apart) : manual, apart);
+                    runs, wattsPerCircuit, splitters.maxWays, drawnShares, apart);
                 if (this._keptShareProbe && !ov) {
                     this._keptShareProbe.set(layer, { sig: sigOf(), runIds: packed.runIds });
                 }
