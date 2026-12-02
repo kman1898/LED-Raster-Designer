@@ -115,9 +115,14 @@ def pg(browser_page):
     p = browser_page
     tab(p, 'pixel-map')
     p.ids = p.evaluate(SEED_JS)
+    # Snap off: these drags pin the exact travel of the mouse. With Snap
+    # on a label locks onto the other labels' centres and its own screen's
+    # (tests/test_label_lock.py).
+    p.evaluate("() => { window.canvasRenderer.magneticSnap = false; }")
     p.wait_for_timeout(300)
     p.errors.clear()
     yield p
+    p.evaluate("() => { window.canvasRenderer.magneticSnap = true; }")
     assert not p.errors, p.errors
 
 

@@ -1165,11 +1165,7 @@ Object.assign(CanvasRenderer.prototype, {
             // Screen name dragging with snap positions - tab-specific
             if (window.app && window.app.currentLayer) {
                 const layer = window.app.currentLayer;
-                // Screen-name drag, bounds in the active view for snap calc.
-                const bounds = this.getLayerBoundsInActiveView(layer);
-                const layerWidth = bounds.width;
-                const layerHeight = bounds.height;
-                
+
                 // Calculate raw offset from drag
                 const dx = worldX - this.dragScreenNameStartX;
                 const dy = worldY - this.dragScreenNameStartY;
@@ -1193,36 +1189,18 @@ Object.assign(CanvasRenderer.prototype, {
                 // A turned screen's name keeps its place in the screen's
                 // frame: the drag is turned back into it (canvas.js
                 // labelStoredDelta, the turn its hit rect was drawn under).
-                const _d = this.labelStoredDelta(layer._screenNameHitRect, dx, dy, _mirrorActive);
+                // Snap on: the label lock (_labelLockSnap) moves the
+                // pointer's travel onto its own screen's centre and edges,
+                // its home, and every other label's centre column and row.
+                // The name's rect is on the layer that draws the label (a
+                // grouped wall's first member).
+                const _owner = layer._screenNameHitRect ? layer : (this._labelBlockOwner(layer) || layer);
+                const _t = this._labelLockSnap(_owner, '_screenNameHitRect',
+                    this.screenNameStartOffset, _mirrorActive, dx, dy);
+                const _d = this.labelStoredDelta(layer._screenNameHitRect, _t.dx, _t.dy, _mirrorActive);
 
                 let newOffsetX = this.screenNameStartOffset.x + _d.x;
                 let newOffsetY = this.screenNameStartOffset.y + _d.y;
-                
-                // Only snap if magnetic snap is enabled
-                if (this.magneticSnap) {
-                    // Snap positions relative to layer center (0,0 = center)
-                    // Left: -layerWidth/2, Center: 0, Right: layerWidth/2
-                    // Top: -layerHeight/2, Middle: 0, Bottom: layerHeight/2
-                    const snapThreshold = 20;
-                    const snapPositionsX = [-layerWidth/2, 0, layerWidth/2];
-                    const snapPositionsY = [-layerHeight/2, 0, layerHeight/2];
-                    
-                    // Snap X
-                    for (const snapX of snapPositionsX) {
-                        if (Math.abs(newOffsetX - snapX) < snapThreshold) {
-                            newOffsetX = snapX;
-                            break;
-                        }
-                    }
-                    
-                    // Snap Y
-                    for (const snapY of snapPositionsY) {
-                        if (Math.abs(newOffsetY - snapY) < snapThreshold) {
-                            newOffsetY = snapY;
-                            break;
-                        }
-                    }
-                }
                 
                 // Store in tab-specific properties
                 if (this.viewMode === 'pixel-map') {
@@ -1249,16 +1227,13 @@ Object.assign(CanvasRenderer.prototype, {
             }
         } else if (this.isDraggingGroupName) {
             // The 'both' display's group headline drag: same visual-space
-            // delta, mirror compensation and magnetic-snap treatment as a
-            // screen name's, measured against the group's union bounds and
+            // delta, mirror compensation and snap (the label lock) as a
+            // screen name's, its own edges and centre the whole wall's,
             // stored on the group object under the per-view field names.
             const group = this._dragGroupNameGroup;
             const layer = window.app && window.app.currentLayer;
             if (group && layer) {
                 const plan = this._groupLabelPlan(layer);
-                const bounds = plan
-                    ? this._groupUnionBounds(plan.members, plan.host)
-                    : this.getLayerBoundsInActiveView(layer);
 
                 const dx = worldX - this.dragScreenNameStartX;
                 const dy = worldY - this.dragScreenNameStartY;
@@ -1270,28 +1245,16 @@ Object.assign(CanvasRenderer.prototype, {
                     const c = arr.find(c => c && c.id === cid);
                     return !!(c && this._isCanvasMirrored && this._isCanvasMirrored(c));
                 })();
-                const _visualDx = _mirrorActive ? -dx : dx;
+                // The headline is drawn by the group's label pass, its rect
+                // on the label's owner (the plan's cfg member).
+                const _t = plan
+                    ? this._labelLockSnap(plan.cfg, '_groupNameHitRect',
+                        this.screenNameStartOffset, _mirrorActive, dx, dy)
+                    : { dx, dy };
+                const _visualDx = _mirrorActive ? -_t.dx : _t.dx;
 
                 let newOffsetX = this.screenNameStartOffset.x + _visualDx;
-                let newOffsetY = this.screenNameStartOffset.y + dy;
-
-                if (this.magneticSnap) {
-                    const snapThreshold = 20;
-                    const snapPositionsX = [-bounds.width / 2, 0, bounds.width / 2];
-                    const snapPositionsY = [-bounds.height / 2, 0, bounds.height / 2];
-                    for (const snapX of snapPositionsX) {
-                        if (Math.abs(newOffsetX - snapX) < snapThreshold) {
-                            newOffsetX = snapX;
-                            break;
-                        }
-                    }
-                    for (const snapY of snapPositionsY) {
-                        if (Math.abs(newOffsetY - snapY) < snapThreshold) {
-                            newOffsetY = snapY;
-                            break;
-                        }
-                    }
-                }
+                let newOffsetY = this.screenNameStartOffset.y + _t.dy;
 
                 const f = this._screenNameOffsetFields();
                 group[f.x] = newOffsetX;
@@ -1349,6 +1312,8 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     handleMouseUp(e) {
+        // A label's lock and its guide lines last only as long as its drag.
+        this._labelLockEnd();
         // A bar let go (see handleMouseDown): the row is saved as one undo
         // step, like every other edit. A press on a bar that never moved is
         // a click: it picks the bar (Delete or Remove Bar takes it off).
@@ -2851,24 +2816,24 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // One move of a block's drag: the same visual-space delta and mirror
-    // turn as the name's drag, written to the block's own fields. Magnetic
-    // snap pulls it onto its home spot (its place with the name at home).
+    // turn as the name's drag, written to the block's own fields. Snap
+    // follows the name's rules (_labelLockSnap): its home spot (its place
+    // with the name at home), its own screen's centre and edges, and every
+    // other label's centre column and row.
     _labelDragMove(worldX, worldY) {
         const d = this._labelDrag;
         if (!d) return;
         const dx = worldX - d.startX;
         const dy = worldY - d.startY;
+        // Snap on: the label lock (_labelLockSnap), the name's rules. Then
         // in the screen's frame on a turned screen (canvas.js labelStoredDelta)
-        const rect = d.owner[d.block === 'info' ? '_labelInfoHitRect' : '_labelLinesHitRect'];
-        const step = this.labelStoredDelta(rect, dx, dy, this._labelDragMirrored(d.owner));
-        let x = d.start.x + step.x;
-        let y = d.start.y + step.y;
-        if (this.magneticSnap) {
-            if (Math.abs(x) < 20) x = 0;
-            if (Math.abs(y) < 20) y = 0;
-        }
-        d.owner[d.fields.x] = x;
-        d.owner[d.fields.y] = y;
+        const key = d.block === 'info' ? '_labelInfoHitRect' : '_labelLinesHitRect';
+        const rect = d.owner[key];
+        const mirrored = this._labelDragMirrored(d.owner);
+        const t = this._labelLockSnap(d.owner, key, d.start, mirrored, dx, dy);
+        const step = this.labelStoredDelta(rect, t.dx, t.dy, mirrored);
+        d.owner[d.fields.x] = d.start.x + step.x;
+        d.owner[d.fields.y] = d.start.y + step.y;
         this.render();
     },
 
@@ -2895,6 +2860,223 @@ Object.assign(CanvasRenderer.prototype, {
         if (typeof app.updateLayers === 'function') app.updateLayers([o], false);
         if (typeof app.saveClientSideProperties === 'function') app.saveClientSideProperties();
         this.render();
+    },
+
+    // ---- the label lock --------------------------------------------------
+    //
+    // Owner, 2026-12-01: "when moving a label with click and drag we should
+    // have it magnetic lock with other labels and the snap will control it
+    // too. it will be to the center point of course". While a label (a
+    // name, a group's headline, the lines under a name or Pixel Map's info
+    // bar) is dragged with Snap on, its centre locks onto the centre column
+    // of any other label on the tab, and separately onto the centre row of
+    // any, wherever its screen is; locked on one, it still slides along the
+    // other. It also snaps onto its own screen's centre and edges, and onto
+    // its own home spot. Each axis takes the closest of everything in
+    // reach; on a tie another label wins, so its guide line shows. Snap
+    // off: free dragging.
+    //
+    // Every label is matched at its drawn centre (canvas.js
+    // labelDrawnCenter: where its ink is, whatever the screen's turn, the
+    // "Turn labels with the screen" tick and a Back view), read as the eye
+    // sees it: a Back view's canvas is turned round (_unmirrorWorldX). The
+    // reach is 20 screen pixels, whatever the zoom. A drag moves its label
+    // under the pointer (canvas.js labelStoredDelta), so the lock moves the
+    // pointer's travel and the caller turns that into the stored place as
+    // it always does.
+
+    // The labels on the tab now, each { owner, key, rect, follows }: every
+    // piece's hit rect (renderLayerLabels sets one where it draws the piece
+    // and clears it where it does not) on the shown screens of the shown
+    // canvases. `follows` is the key of the name a block never dragged
+    // moves with.
+    _labelLockPieces() {
+        const app = window.app;
+        const layers = (app && app.project && app.project.layers) || [];
+        const canvases = (app && app.project && app.project.canvases) || [];
+        const out = [];
+        const seen = new Set();
+        for (const l of layers) {
+            if (!l || (l.type || 'screen') !== 'screen' || l.visible === false) continue;
+            if (typeof this._effectiveLayerCanvasId === 'function') {
+                const cid = this._effectiveLayerCanvasId(l);
+                const c = canvases.find(x => x && x.id === cid);
+                if (c && c.visible === false) continue;
+            }
+            for (const key of ['_screenNameHitRect', '_groupNameHitRect', '_labelLinesHitRect', '_labelInfoHitRect']) {
+                const rect = l[key];
+                if (!rect || rect.viewMode !== this.viewMode || seen.has(rect)) continue;
+                seen.add(rect);
+                let follows = null;
+                const block = key === '_labelLinesHitRect' ? 'lines' : key === '_labelInfoHitRect' ? 'info' : null;
+                const f = block ? this._labelBlockOffsetFields(block) : null;
+                if (f && typeof l[f.x] !== 'number' && typeof l[f.y] !== 'number') {
+                    follows = (this._groupNameMode(l) === 'both' && this._groupLabelPlan(l))
+                        ? '_groupNameHitRect' : '_screenNameHitRect';
+                }
+                out.push({ owner: l, key, rect, follows });
+            }
+        }
+        return out;
+    },
+
+    // The screen (or, for a group's one label, the whole wall) a label
+    // belongs to, as drawn: { x1, y1, x2, y2 } in workspace coordinates.
+    _labelLockScreenBox(owner, key) {
+        if (!owner) return null;
+        const mode = this._groupNameMode(owner);
+        const plan = mode === 'screens' ? null : this._groupLabelPlan(owner);
+        // in 'both' a member's own name is its own screen's
+        const members = plan && !(key === '_screenNameHitRect' && mode === 'both') ? plan.members : [owner];
+        let box = null;
+        for (const l of members || []) {
+            if (!l) continue;
+            const b = this.getLayerFootprintInActiveView(l);
+            const ws = this._layerCanvasOffset(l);
+            const r = { x1: b.x + ws.wx, y1: b.y + ws.wy, x2: b.x + ws.wx + b.width, y2: b.y + ws.wy + b.height };
+            box = box ? { x1: Math.min(box.x1, r.x1), y1: Math.min(box.y1, r.y1),
+                          x2: Math.max(box.x2, r.x2), y2: Math.max(box.y2, r.y2) } : r;
+        }
+        return box;
+    },
+
+    // A workspace point as the eye sees it (a Back view's canvas turned
+    // round about its middle; the same turn takes it back).
+    _labelLockSeen(x, y) {
+        return { x: typeof this._unmirrorWorldX === 'function' ? this._unmirrorWorldX(x, y) : x, y };
+    },
+
+    // Snap one move of a label's drag. `owner` and `key` name the label as
+    // its hit rect does (owner[key]); `start` is the stored offset the drag
+    // began from and `mirrored` the drag's own Back view reading, both as
+    // the caller hands them to labelStoredDelta; (dx, dy) is the pointer's
+    // travel in workspace coordinates. Returns the travel to use. Notes the
+    // lines to draw for any lock onto another label (_drawLabelLockGuides).
+    _labelLockSnap(owner, key, start, mirrored, dx, dy) {
+        this._labelLockGuides = null;
+        if (!this.magneticSnap) return { dx, dy };
+        let L = this._labelLock;
+        if (!L || L.owner !== owner || L.key !== key || L.o0.x !== start.x || L.o0.y !== start.y) {
+            // The drag's first move: where the label is drawn now, at `start`.
+            this._labelLock = null;
+            const rect = owner && owner[key];
+            const c0 = rect && rect.viewMode === this.viewMode ? this.labelDrawnCenter(rect) : null;
+            if (!c0) return { dx, dy };
+            // The stored offset to workspace travel: labelStoredDelta's
+            // inverse, read off the turn and mirror the rect was drawn under.
+            const ex = this.labelStoredDelta(rect, 1, 0, mirrored);
+            const ey = this.labelStoredDelta(rect, 0, 1, mirrored);
+            const det = ex.x * ey.y - ey.x * ex.y;
+            if (!det) return { dx, dy };
+            const toTravel = (sx, sy) => ({ x: (ey.y * sx - ey.x * sy) / det, y: (-ex.y * sx + ex.x * sy) / det });
+            const home = toTravel(start.x, start.y);
+            // A Back view turns X round: k is the turn's axis (seen = k - x).
+            const s0 = this._labelLockSeen(c0.x, c0.y);
+            const flip = !!mirrored;
+            L = this._labelLock = {
+                owner, key, o0: { x: start.x, y: start.y }, c0, flip, k: s0.x + c0.x,
+                w: rect.x2 - rect.x1, h: rect.y2 - rect.y1,
+                home: { x: c0.x - home.x, y: c0.y - home.y },
+                box: this._labelLockScreenBox(owner, key),
+            };
+        }
+        const toSeenX = (x) => (L.flip ? L.k - x : x);
+        const cx = toSeenX(L.c0.x + dx);
+        const cy = L.c0.y + dy;
+        const reach = 20 / Math.max(this.zoom || 1, 0.0001);   // 20 screen pixels
+        let bestX = null;
+        let bestY = null;
+        const tryX = (t, piece) => {
+            const d = t - cx;
+            if (Math.abs(d) < reach && (!bestX || Math.abs(d) < Math.abs(bestX.d))) bestX = { d, piece };
+        };
+        const tryY = (t, piece) => {
+            const d = t - cy;
+            if (Math.abs(d) < reach && (!bestY || Math.abs(d) < Math.abs(bestY.d))) bestY = { d, piece };
+        };
+        // Every other label on the tab, never itself nor a block that
+        // moves with it: first, so a tie goes to the label.
+        for (const p of this._labelLockPieces()) {
+            if (p.owner === owner && (p.key === key || p.follows === key)) continue;
+            const c = this.labelDrawnCenter(p.rect);
+            const s = this._labelLockSeen(c.x, c.y);
+            tryX(s.x, p);
+            tryY(s.y, p);
+        }
+        // Its own screen: the centre, and flush with each edge.
+        const b = L.box;
+        if (b) {
+            const xa = toSeenX(b.x1), xb = toSeenX(b.x2);
+            const x1 = Math.min(xa, xb), x2 = Math.max(xa, xb);
+            tryX((x1 + x2) / 2, null);
+            tryY((b.y1 + b.y2) / 2, null);
+            if (x2 - x1 > L.w) { tryX(x1 + L.w / 2, null); tryX(x2 - L.w / 2, null); }
+            if (b.y2 - b.y1 > L.h) { tryY(b.y1 + L.h / 2, null); tryY(b.y2 - L.h / 2, null); }
+        }
+        // Its home spot (no offset of its own).
+        tryX(toSeenX(L.home.x), null);
+        tryY(L.home.y, null);
+        if (!bestX && !bestY) return { dx, dy };
+        const guides = [];
+        if (bestX && bestX.piece) guides.push({ axis: 'x', owner: bestX.piece.owner, key: bestX.piece.key });
+        if (bestY && bestY.piece) guides.push({ axis: 'y', owner: bestY.piece.owner, key: bestY.piece.key });
+        this._labelLockGuides = guides.length ? { owner, key, guides } : null;
+        const ax = bestX ? bestX.d : 0;
+        return { dx: dx + (L.flip ? -ax : ax), dy: dy + (bestY ? bestY.d : 0) };
+    },
+
+    // The drag is over: no lock, no guide line.
+    _labelLockEnd() {
+        this._labelLock = null;
+        this._labelLockGuides = null;
+    },
+
+    // While a dragged label is locked onto another, a thin line runs along
+    // the shared column or row from the other label's centre to the
+    // dragged one's, with a dot at each end: a light line on a dark edge,
+    // so it reads over the dark canvas and over light cabinets alike.
+    // Drawn on the working canvas only (render() asks), from where both
+    // labels were drawn this very frame. Never saved, exported or printed.
+    _drawLabelLockGuides() {
+        const g = this._labelLockGuides;
+        if (!g || this.exportMode || !this.canvas || this.canvas.id !== 'main-canvas') return;
+        const at = (o, k) => {
+            const r = o && o[k];
+            if (!r || r.viewMode !== this.viewMode) return null;
+            const c = this.labelDrawnCenter(r);
+            const s = this._labelLockSeen(c.x, c.y);
+            return { x: s.x * this.zoom + Math.round(this.panX), y: s.y * this.zoom + Math.round(this.panY) };
+        };
+        const me = at(g.owner, g.key);
+        if (!me) return;
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        for (const line of g.guides) {
+            const t = at(line.owner, line.key);
+            if (!t) continue;
+            const x2 = line.axis === 'x' ? t.x : me.x;
+            const y2 = line.axis === 'x' ? me.y : t.y;
+            for (const [width, color] of [[3, 'rgba(0, 0, 0, 0.6)'], [1, '#ff4fd8']]) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.beginPath();
+                ctx.moveTo(Math.round(t.x) + 0.5, Math.round(t.y) + 0.5);
+                ctx.lineTo(Math.round(x2) + 0.5, Math.round(y2) + 0.5);
+                ctx.stroke();
+            }
+            for (const [px, py] of [[t.x, t.y], [x2, y2]]) {
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+                ctx.beginPath();
+                ctx.arc(px, py, 4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ff4fd8';
+                ctx.beginPath();
+                ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
     },
 
     getPanelAt(worldX, worldY) {

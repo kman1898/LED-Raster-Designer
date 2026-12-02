@@ -3369,6 +3369,9 @@ class CanvasRenderer {
         }
         
         this.ctx.restore();
+        // The label lock's guide lines, over everything, only while a
+        // label is being dragged (canvas-input.js).
+        if (!this.exportMode) this._drawLabelLockGuides();
         if (_rlT0) this._rlEnd(_rlT0);
     }
     

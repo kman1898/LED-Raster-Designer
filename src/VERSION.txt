@@ -762,6 +762,12 @@ ALSO NEW
   Screen Info, to turn a screen's labels with it instead. It works on
   several screens at once. A show saved before this opens with its labels
   upright.
+- NEW: With Snap on, a label you drag locks onto the center of the other
+  labels on the tab: in line with a label beside it, or above or below it,
+  on any screen, and it still slides along that line. A thin line shows
+  what it lines up with while you drag. The lines under the name and the
+  info bar also snap to their own screen's center and edges, as the name
+  does. Turn Snap off to drag freely.
 - NEW: XD boxes can share a Cat snake, the way boxes share a TAC. Pick New
   Cat snake in an XD link's list, choose Cat6A, Cat6 or Cat5e, 2, 4 or 6
   channels or your own count, and a length. Other XDs pick the same snake

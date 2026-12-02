@@ -1051,7 +1051,8 @@ def test_a_real_palette_source_pick_passes_the_field_guard(page):
 # Guides order, each guide's steps in its own.
 NEW_IN_1_7 = [
     # Pixel Map
-    'quickPalettes', 'turnLabels', 'groupDrag', 'groupMove', 'showLookLabels', 'moveLabels', 'matchScreens', 'checkUpdates',
+    'quickPalettes', 'turnLabels', 'groupDrag', 'groupMove', 'showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens',
+    'checkUpdates',
     'logViewer', 'logSearch', 'logLine',
     # Data
     'processorIp', 'allProcLists', 'catSnake', 'boxModel',

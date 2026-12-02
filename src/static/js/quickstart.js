@@ -8200,6 +8200,111 @@
                 return 'The info bar moved up on its own, the name stayed put, and Reset position put the bar back.';
             }
         },
+        // A dragged label locks onto the centre of the other labels with
+        // Snap on (1.7.0, owner 2026-12-01: "magnetic lock with other
+        // labels ... to the center point"). The demo wall's info bar is
+        // dragged out to the side and back onto the column of the label
+        // nearest it: it locks there and the guide line shows while the
+        // press is held. Reset position then puts the bar back, so the
+        // steps after this one find it where it was.
+        lineUpLabels: {
+            since: '1.7.0',
+            target: '#main-canvas', place: 'top', title: 'Line labels up',
+            avoid: [function () { return infoBarPoint(); }],
+            body: 'With Snap on, a label you drag locks onto the center row or column of any other label, and a thin line shows it. It still slides along that line.',
+            before: function () {
+                closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
+                var a = A(), w = wall();
+                if (w) a.setSelectedLayersByIds([w.id], w.id);
+                frameWalls();
+            },
+            act: function (t) {
+                var w = wall();
+                if (!w) return Promise.reject(new Error('no demo wall'));
+                // Snap on, the way a person turns it on: the toolbar's box
+                // (ticked again if it shows ticked while Snap is off).
+                var snap = $('#magnetic-snap');
+                var on = R().magneticSnap || !snap ? Promise.resolve()
+                    : snap.checked ? t.click('#magnetic-snap').then(function () { return t.click('#magnetic-snap'); })
+                    : t.click('#magnetic-snap');
+                var box = $('#show-label-info');
+                return on.then(function () {
+                    if (!R().magneticSnap) throw new Error('Snap did not turn on');
+                    return box && box.checked && !box.indeterminate ? null : t.click('#show-label-info');
+                }).then(function () {
+                    return t.wait(function () { var q = wall(); return q && q.showLabelInfo === true; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Info did not reach the demo wall');
+                    R().render();
+                    return t.wait(infoBarPoint);
+                }).then(function (from) {
+                    if (!from) throw new Error('the info bar is not drawn');
+                    // The column it locks onto: the label drawn nearest the
+                    // bar's own centre column (the name, or the lines under it).
+                    // Each label's column as seen, in client pixels.
+                    var r = R(), owner = r._labelBlockOwner(wall()), box = r.canvas.getBoundingClientRect();
+                    var seenX = function (rect) {
+                        var c = r.labelDrawnCenter(rect);
+                        return box.left + r._labelLockSeen(c.x, c.y).x * r.zoom + Math.round(r.panX);
+                    };
+                    var near = r._labelLockPieces().filter(function (q) {
+                        return !(q.owner === owner && q.key === '_labelInfoHitRect');
+                    }).map(function (q) { return seenX(q.rect); }).sort(function (a, b) {
+                        return Math.abs(a - from.x) - Math.abs(b - from.x);
+                    })[0];
+                    var colX = typeof near === 'number' ? near : from.x;
+                    var aside = { x: colX + 90, y: from.y - 70 };
+                    var to = { x: colX, y: from.y - 110 };
+                    return t.hover(from).then(function () {
+                        press(true);
+                        t.canvasDown(from);
+                        return t.pause(PACE.dragPress);
+                    }).then(function () {
+                        t.canvasMove({ x: from.x + 6, y: from.y - 6 });
+                        return t.canvasGlide(aside);
+                    }).then(function () {
+                        return t.canvasGlide(to);
+                    }).then(function () {
+                        t.canvasMove(to);
+                        var g = R()._labelLockGuides;
+                        t.mem.locked = !!(g && g.guides.some(function (x) { return x.axis === 'x'; }));
+                        return t.pause(PACE.hover);
+                    }).then(function () {
+                        t.canvasUp(to);
+                        press(false);
+                        return t.wait(function () {
+                            var q = wall(), r2 = R(), o = q && r2 ? r2._labelBlockOwner(q) : null;
+                            return o && typeof o.labelInfoOffsetYPixelMap === 'number';
+                        });
+                    });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the info bar did not move');
+                    if (!t.mem.locked) throw new Error('the info bar did not lock onto the column');
+                    return t.pause(PACE.dragRest);
+                }).then(function () {
+                    var at = infoBarPoint();
+                    if (!at) throw new Error('the moved info bar is not drawn');
+                    return t.rightClick(at);
+                }).then(function () {
+                    return t.pickMenu('label-reset');
+                }).then(function () {
+                    return t.wait(function () {
+                        var q = wall(), r = R(), o = q && r ? r._labelBlockOwner(q) : null;
+                        return o && o.labelInfoOffsetYPixelMap == null;
+                    });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Reset position did not put the info bar back');
+                    t.mem.back = true;
+                    return t.pause(PACE.acted);
+                });
+            },
+            check: function (mem) {
+                var w = wall(), r = R(), o = w && r ? r._labelBlockOwner(w) : null;
+                if (mode() !== 'pixel-map' || !mem || !mem.locked || !mem.back || !o) return null;
+                if (o.labelInfoOffsetYPixelMap != null || !infoBarPoint()) return null;
+                return 'The info bar locked onto the column of the label above it, then Reset position put it back.';
+            }
+        },
         // Labels on a turned screen (1.7.0, canvas.js _layerLabelsUpright):
         // the wall turned upside down keeps its writing upright, and the
         // tick turns the writing with it. A half turn keeps the wall's
@@ -11254,7 +11359,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'matchScreens', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'helpMenu', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,
