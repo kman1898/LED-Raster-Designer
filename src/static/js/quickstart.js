@@ -5445,6 +5445,43 @@
                     + singles.join(', ') + ', then ' + multis.join(', ') + '.';
             }
         },
+        // A processor as a fiber converter (1.7.0; owner, 2026-12-01: "per
+        // the list here we can use processors as CVT's in fiber extender
+        // mode"). The demo's MX40 Pro has OPTs free behind its CVT10, so
+        // "+ Box" lists the processors that work as fiber converters behind
+        // it (app-processors.js _cardBoxFits, converterPorts) and not the
+        // ones that do not, the NovaPro UHD Jr among them. Nothing is added:
+        // the hand opens the list and points at one.
+        fiberConverter: {
+            since: '1.7.0',
+            target: function () { var c = card(); return c ? '[data-lrd-field="dock-addbox-' + c.id + '"]' : '#hardware-dock-body .hw-dock-addbox'; },
+            place: 'top', title: 'A processor as a fiber converter',
+            body: 'Some NovaStar processors run as fiber converters, so + Box also lists the ones that work behind this processor, like the VX1000 Pro (fiber converter). One works just like a CVT and counts as that processor.',
+            before: function () { switchView('data-flow'); closePopover(); closeSheet(); },
+            act: function (t) {
+                var c = card();
+                if (!c) throw new Error('no card on the processor');
+                var item = '[data-lrd-field="dock-addbox-' + c.id + '-novastar-vx1000-pro-converter"]';
+                return t.click('[data-lrd-field="dock-addbox-' + c.id + '"]').then(function () {
+                    return t.wait(function () { return $(item); }, 6000);
+                }).then(function (el) {
+                    if (!el) throw new Error('the + Box list shows no fiber converter');
+                    return t.moveTo(el);
+                }).then(function () { return t.pause(PACE.rest); });
+            },
+            check: function () {
+                var c = card(), p = proc(), a = A();
+                if (!c || !a) return null;
+                var names = a._cardBoxFits(c).filter(function (d) { return d.converterOf; })
+                    .map(function (d) { return d.name; });
+                if (names.indexOf('VX1000 Pro (fiber converter)') < 0
+                        || names.indexOf('NovaPro UHD Jr (fiber converter)') >= 0) return null;
+                if (!$('[data-lrd-field="dock-addbox-' + c.id + '-novastar-vx1000-pro-converter"]')) return null;
+                return 'Behind ' + ((p && (p.name || p.deviceName)) || 'the processor') + ' the + Box list offers '
+                    + names.length + ' processors as fiber converters: ' + names.join(', ') + '.';
+            },
+            after: function () { closePopover(); }
+        },
         // Fiber to the box (2026-09-25: "after we get it all working we need
         // to add to advanced guide"): the CVT10 the step above added gets a
         // TAC through its sheet's Fiber section - New TAC, 12 strands, 1000
@@ -11356,7 +11393,7 @@
                'backupProcessor', 'processorIp', 'mixedRedundancy', 'cardNames', 'dropProcessor', 'releasePort',
                'attachmentFlag', 'pinPort', 'clearPortByMenu', 'clearCard', 'dropProcessorAgain',
                'snakePorts', 'cableSheet', 'snakeHomeRun', 'loosePortLength', 'dataJumpers', 'dataCableTags',
-               'overrideRun', 'addBreakoutBox', 'fiberMode', 'boxFiber', 'fiberStrands', 'fiberExtension', 'procCableList',
+               'overrideRun', 'addBreakoutBox', 'fiberMode', 'fiberConverter', 'boxFiber', 'fiberStrands', 'fiberExtension', 'procCableList',
                'allProcLists'],
         // Power: the distro, its multis, jumpers, cable stock, custom
         // circuits, balance and the service

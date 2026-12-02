@@ -1434,6 +1434,11 @@ class _Processors {
                          || d.trunkRate === card.trunkRate)
             .filter(d => !d.vendor || !card.vendor
                          || d.vendor === card.vendor)
+            // A processor in fiber converter mode only behind the senders
+            // its catalog entry lists (converterPorts; the server's
+            // converter_refusal says the same).
+            .filter(d => !d.converterPorts
+                         || !!(d.converterPorts[card.deviceId] || []).length)
             .map(d => {
                 if ((d.trunksIn || 1) <= card.trunksFree) return d;
                 if (d.singleInput && card.trunksFree >= 1) {
@@ -1881,6 +1886,32 @@ class _Processors {
                 + `${this.fiberModeWord(mode === 'single' ? 'multi' : 'single', true)} box `
                 + `cannot take a cable this box is on.`;
             wrap.appendChild(modeLine);
+        }
+
+        // The line code the processor's fiber runs, where the catalog
+        // states it: why one fiber gives 8 ports or 10.
+        if (cvt.lineCode) {
+            const codeLine = document.createElement('div');
+            codeLine.dataset.lrdField = `processor-cvt-linecode-${cvt.id}`;
+            codeLine.style.fontSize = '11px';
+            codeLine.style.color = 'var(--ps-dim, #c0c0c0)';
+            codeLine.style.marginTop = '4px';
+            codeLine.textContent = `${card.deviceName} fiber: ${cvt.lineCode}, `
+                + `up to ${cvt.lineCodePorts} ports a fiber`;
+            codeLine.title = '8B/10B carries 8 Gigabit ports on one fiber, '
+                + '64B/66B carries 10.';
+            wrap.appendChild(codeLine);
+        }
+        // A fiber converter behind a sender its table does not list
+        // (a file edited by hand) delivers nothing, and says why.
+        if (cvt.converterRefusal) {
+            const why = document.createElement('div');
+            why.dataset.lrdField = `processor-cvt-converter-refusal-${cvt.id}`;
+            why.style.fontSize = '11px';
+            why.style.color = '#d05a52';
+            why.style.marginTop = '4px';
+            why.textContent = cvt.converterRefusal;
+            wrap.appendChild(why);
         }
 
         const info = document.createElement('div');

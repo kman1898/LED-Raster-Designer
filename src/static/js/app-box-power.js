@@ -95,7 +95,10 @@ class _BoxPower {
         if (!id) return null;
         const devices = (this._processorCatalog && this._processorCatalog.devices) || [];
         const dev = devices.find(d => d.id === (box.deviceId || id));
-        const p = dev && dev.power;
+        // a processor in fiber converter mode: its processor's own figure
+        const of = dev && !dev.power && dev.converterOf
+            ? devices.find(d => d.id === dev.converterOf) : null;
+        const p = dev && (dev.power || (of && of.power));
         return p && typeof p === 'object' ? p : null;
     }
 

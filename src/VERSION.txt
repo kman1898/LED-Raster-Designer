@@ -467,6 +467,18 @@ IP ADDRESSES ON THE PROCESSORS
   every unit in one table, so the crew can set up their laptops from one
   place. It has its own tick in the export dialog.
 
+PROCESSORS AS FIBER CONVERTERS
+
+- NEW: Some NovaStar processors can run as fiber converters: they take
+  fiber from another processor and give out their own Ethernet ports, the
+  way a CVT does. They are in the + Box list, named like NovaPro UHD Jr
+  (fiber converter), only behind the processors that support them, and
+  each gives the ports it carries behind that processor. One goes on, backs
+  up another, takes fiber and prints in the binder just like a CVT, and the
+  pull sheet counts it as one more of that processor.
+- NEW: A box's gear shows the line code of its processor's fiber, 8B/10B or
+  64B/66B, which is why one fiber gives 8 ports or 10.
+
 POWER CHECKS
 
 - NEW: Average power and BYPASS. A panel picked from the library fills in

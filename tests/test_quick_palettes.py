@@ -1055,7 +1055,7 @@ NEW_IN_1_7 = [
     'checkUpdates',
     'logViewer', 'logSearch', 'logLine',
     # Data
-    'processorIp', 'allProcLists', 'catSnake', 'boxModel',
+    'processorIp', 'fiberConverter', 'allProcLists', 'catSnake', 'boxModel',
     # Power
     'breakerOver', 'avgBypass', 'edisonType', 'distroNeutral', 'distroCableList', 'mixedSources', 'resetHole', 'redrawCircuits',
     'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',

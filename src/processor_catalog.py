@@ -87,6 +87,10 @@ def get_device(device_id):
 def box_power_block(device):
     """The `power` block of a catalog box, or None."""
     block = (device or {}).get('power')
+    if block is None and (device or {}).get('converterOf'):
+        # a processor in fiber converter mode draws what the processor
+        # does: its own entry's figure, where the catalog has one
+        block = (converter_of(device) or {}).get('power')
     return block if isinstance(block, dict) else None
 
 
@@ -825,6 +829,84 @@ def across_pairing(proc, device, cards):
             'short': 'Redundancy on'}
 
 
+# ── Processors in fiber converter mode (owner, 2026-12-01) ──
+#
+# Some NovaStar processors have a "Fiber converter" working mode: the unit
+# takes fiber from another processor's OPT outputs and gives out its own
+# Gigabit Ethernet ports, as a CVT does. Each such processor is a catalog
+# box of its own (kind 'cvt', `converterOf` the processor it is), so it
+# goes on, pairs, takes fiber and prints exactly as a CVT does. Which
+# sender it may sit behind, and which of its ports each input carries
+# there, is `converterPorts`: sender id -> ["1-8", "9-16"], input 1 (its
+# OPT 1) the first range and input 2 the second. Every pair and range is
+# transcribed from NovaStar Products List 2025, Product Function Table
+# V2.2, page 16, the "Long-distance 10G Optical Fiber Converter &
+# Controller Combination Table"; a sender it does not list is refused,
+# never guessed. The same sheet states each sender's line code
+# (`fiberLineCode`): 8B/10B carries 8 Gigabit ports a fiber, 64B/66B 10.
+LINE_CODE_PORTS = {'8B/10B': 8, '64B/66B': 10}
+
+
+def converter_of(cvt_device):
+    """The catalog processor a fiber converter box is, else None."""
+    of = (cvt_device or {}).get('converterOf')
+    return get_device(of) if of else None
+
+
+def _span(text):
+    lo, _, hi = str(text).partition('-')
+    return int(lo), int(hi or lo)
+
+
+def converter_ranges(cvt_device, sender_id):
+    """The converter's own port ranges behind sender `sender_id`, one
+    (first, last) per input, [] where NovaStar lists the pair as not
+    supported, None for a box that is no converter."""
+    table = (cvt_device or {}).get('converterPorts')
+    if not isinstance(table, dict):
+        return None
+    return [_span(s) for s in table.get(sender_id) or []]
+
+
+def converter_refusal(cvt_device, sender_device):
+    """Why this converter may not sit behind this sender, or ''."""
+    spans = converter_ranges(cvt_device, (sender_device or {}).get('id'))
+    if spans is None or spans:
+        return ''
+    names = [(get_device(i) or {}).get('name', i)
+             for i in (cvt_device.get('converterPorts') or {})
+             if (get_device(i) or {}).get('trunks')]
+    listed = (', '.join(names[:-1]) + ' or ' + names[-1]
+              if len(names) > 1 else ''.join(names))
+    return (f'{cvt_device.get("name")} does not take fiber from a '
+            f'{(sender_device or {}).get("name", "this unit")}. It works '
+            f'behind the {listed}.')
+
+
+def converter_view(cvt_device, sender_device):
+    """`cvt_device` as it works behind `sender_device`: a converter gains
+    `inputPorts` (how many ports each input carries) and `inputStarts`
+    (the first of its own ports each input feeds), read off its
+    converterPorts ranges. A pair the table does not list carries none.
+    Any other box comes back as it is."""
+    spans = converter_ranges(cvt_device, (sender_device or {}).get('id'))
+    if spans is None:
+        return cvt_device
+    full = trunks_in(cvt_device)
+    if not spans:
+        return dict(cvt_device, inputPorts=[0] * full,
+                    inputStarts=[1] * full)
+    return dict(cvt_device, inputPorts=[hi - lo + 1 for lo, hi in spans],
+                inputStarts=[lo for lo, _hi in spans])
+
+
+def line_code(device):
+    """A sender's fiber line code ('8B/10B' or '64B/66B') where the
+    catalog states one, else None."""
+    code = (device or {}).get('fiberLineCode')
+    return code if code in LINE_CODE_PORTS else None
+
+
 def trunks_in(cvt_device):
     """How many OPT trunks a box takes IN. One unless the table says otherwise.
 
@@ -1042,6 +1124,11 @@ def can_add_cvt(card, device_id, inputs=None):
         return False, (f'{box.get("name", device_id)} hangs off a {box_rate} '
                        f'trunk and the trunks on {name} are {card_rate} - the '
                        f'rates must match.')
+    # A PROCESSOR IN FIBER CONVERTER MODE goes only behind the senders
+    # NovaStar's combination table lists it for (converter_ranges).
+    why = converter_refusal(box, device)
+    if why:
+        return False, why
     need = box_trunks_in({'inputs': inputs}, box)
     free = trunks - trunks_used(card)
     if need > free:
@@ -1074,6 +1161,10 @@ def _fills_the_card(card_device, ceiling):
     out = []
     for box in devices('cvt'):
         if vendor_mismatch(card_device, box) or box.get('legacy'):
+            continue
+        # The advice names breakout boxes; a processor in fiber converter
+        # mode is still picked from the + Box list where it is supported.
+        if box.get('converterOf'):
             continue
         # Never name a box the rate rule refuses: a CVT8-5G's 8-out would
         # arithmetically fill a plain H_4xfiber, and it does not go there.
@@ -1127,6 +1218,11 @@ def _cvt_port_count(cvt_device, card_device, takes=None):
     if cvt_device.get('capAtTrunk'):
         if per_trunk:
             count = min(count, takes * per_trunk)
+    # A converter carries what its table range says each input carries
+    # behind this sender (converter_view), and never more.
+    inputs = cvt_device.get('inputPorts')
+    if isinstance(inputs, list):
+        count = min(count, sum(inputs[:takes]))
     return count
 
 
@@ -1209,6 +1305,10 @@ def input_sockets(cvt_device, places, start=1):
     """The box's own output numbers for ports at `places` ((input, place)
     pairs, box_input_layout): locked to their input where the box says so
     (input_outputs), else one after another from `start`."""
+    starts = (cvt_device or {}).get('inputStarts')
+    if isinstance(starts, list) and starts:
+        # a converter's ranges, input by input, off NovaStar's table
+        return [starts[min(k, len(starts) - 1)] + j for k, j in places]
     lock = input_outputs(cvt_device)
     if lock:
         return [k * lock + j + 1 for k, j in places]
@@ -1221,6 +1321,8 @@ def _box_input_numbers(cvt_device, index, takes, block_count, per_trunk,
     single = single_input(cvt_device) or {}
     count = port_capacity(cvt_device.get('id'))['count'] or 0
     per_input = single.get('ports') or (count // full)
+    # a converter: each input's own range behind this sender
+    each = cvt_device.get('inputPorts')
     copy_side = index >= block_count
     out, across = [], []
     out_at, across_at = [], []
@@ -1233,7 +1335,9 @@ def _box_input_numbers(cvt_device, index, takes, block_count, per_trunk,
             hi = min(hi, ceiling)
         shifted = mirrored if mine else across_mirrored
         offset = ceiling * (t // block_count) if shifted and ceiling else 0
-        n = max(0, min(per_input, hi - lo + 1))
+        cap = (each[t - index] if isinstance(each, list)
+               and t - index < len(each) else per_input)
+        n = max(0, min(cap, hi - lo + 1))
         (out if mine else across).extend(range(lo + offset, lo + offset + n))
         (out_at if mine else across_at).extend(
             (t - index, j) for j in range(n))
@@ -2955,6 +3059,8 @@ def _apply_backup_unit(processors, resolved):
                 twins.append({'mirrorOf': box['id'],
                               'deviceId': box.get('deviceId'),
                               'deviceName': box.get('deviceName'),
+                              'converterModel': box.get('converterModel')
+                              or '',
                               'displayTitle': box.get('displayTitle'),
                               'trunkTitle': box.get('trunkTitle') or '',
                               'portCount': box.get('portCount'),
@@ -4300,7 +4406,10 @@ def resolve_card(card, proc):
         taken.update(run)
         held[cvt.get('id')] = want
     for cvt in card.get('cvts') or []:
-        cvt_device = get_device(cvt.get('deviceId')) or {}
+        # a processor in fiber converter mode reads its ranges behind
+        # this card (converter_view); every other box is its entry
+        cvt_device = converter_view(get_device(cvt.get('deviceId')) or {},
+                                    device)
         # What this box really takes - one OPT for a CVT4K-S switched to
         # one input - and so what it really delivers.
         takes = box_trunks_in(cvt, cvt_device)
@@ -4405,6 +4514,18 @@ def resolve_card(card, proc):
             'deviceName': cvt_device.get('name', cvt.get('deviceId')),
             'vendor': cvt_device.get('vendor', ''),
             'name': cvt.get('name', ''),
+            # A processor in fiber converter mode: the processor it is
+            # (its id and model - the pull list counts it as one), else
+            # None / ''.
+            'converterOf': cvt_device.get('converterOf') or None,
+            'converterModel': (converter_of(cvt_device) or {}).get('name', ''),
+            # Why NovaStar's table does not list this converter behind
+            # this card (a file edited by hand), else ''.
+            'converterRefusal': converter_refusal(cvt_device, device),
+            # The line code the sender's fiber runs, where the catalog
+            # states it: why a fiber gives 8 ports or 10.
+            'lineCode': line_code(device),
+            'lineCodePorts': LINE_CODE_PORTS.get(line_code(device)),
             # Only a TYPED template comes back as a value; unset - and the
             # birth-stamped default of old files - reads as '' so the panel
             # shows the derived text where derived text belongs, in the
@@ -5042,6 +5163,8 @@ def resolve_card(card, proc):
         # picker filters on it the same way the server refuses on it - a
         # 40G OPT offers only the 40G box, and vice versa.
         'trunkRate': device.get('trunkRate'),
+        # The line code its fiber runs (8B/10B, 64B/66B), where stated.
+        'fiberLineCode': line_code(device),
         # Whether hanging a box on a trunk gets you ports you did not already
         # have. On an H_16xRJ45+2xfiber it does not: the OPTs copy Ethernet
         # 1-8 and 9-16, so a box there is somewhere else to plug into the same

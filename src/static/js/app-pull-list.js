@@ -1517,11 +1517,16 @@ class _PullList {
             return true;
         };
         for (const { box, proc, card } of this._pullAllBoxes()) {
-            const type = String(box.deviceName || '').trim();
+            // a processor in fiber converter mode is one more of that
+            // processor on the truck (converterModel), counted with it
+            const type = String(box.converterModel || box.deviceName || '').trim();
             if (!type) continue;
             // a box only hidden screens use is off the list
             if (this._pullHiddenOnlyBox(box, card) || this._pullProcOffPaper(proc)) continue;
-            const r = { type, length: 'EA', qty: 1, label: this.pullBoxLabel(box),
+            // ...and its label says so: "Fiber converter A-B"
+            const label = box.converterModel
+                ? `Fiber converter ${this.pullBoxLabel(box)}`.trim() : this.pullBoxLabel(box);
+            const r = { type, length: 'EA', qty: 1, label,
                         notes: '', side: 'data' };
             if (!gearAt(r, this.pullLocationOf(box), boxFirstLayer.get(box.id))) continue;
             hw('processor', proc.id, proc.name || proc.deviceName || proc.id).rows.push({ ...r });
@@ -1601,7 +1606,7 @@ class _PullList {
                 // "HX BU A" - the backup's name and the mirrored box's own
                 // label, where that says more than the model the row is.
                 const own = of ? String(this.pullBoxLabel(of) || '').trim() : '';
-                const t = { type: String(twin.deviceName || '').trim(), length: 'EA', qty: 1,
+                const t = { type: String(twin.converterModel || twin.deviceName || '').trim(), length: 'EA', qty: 1,
                             label: own && own !== String(twin.deviceName || '').trim()
                                 ? `${unit.name} ${own}` : unit.name,
                             notes: '', side: 'data' };
