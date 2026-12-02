@@ -6170,7 +6170,7 @@
             target: function () { var d = distro(); return d ? '[data-hwdock="slot-' + d.id + '-1"]' : '[data-hwdock^="slot-"]'; },
             place: 'top', title: 'Drag a multi onto the wall',
             avoid: [function () { return multiDropPoint(); }],
-            body: 'Drag multi 1 over the screen: the span starts at the first circuit and grows to the one under your cursor, capped at what is free.',
+            body: 'Drag multi 1 over the screen: the span starts at the first circuit and grows to the one under your cursor, capped at what is free. If a power change later moves a circuit, that circuit comes off again.',
             before: function () { switchView('power'); },
             act: function (t) {
                 var d = distro();

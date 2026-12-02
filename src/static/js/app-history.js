@@ -120,6 +120,17 @@ class _History {
         // would later snapshot a state that already includes this action).
         this._flushPendingSaveState();
 
+        // A change that re-planned a screen's circuits unplugs its multis
+        // (owner, 2026-12-01), before their numbers are committed, so the
+        // clear is in this same entry (app-replan-multis.js).
+        if (typeof this._replanClearMultis === 'function') {
+            try {
+                this._replanClearMultis(action);
+            } catch (e) {
+                sendClientLog('replan_clear_failed', { action, error: String(e && e.message || e) });
+            }
+        }
+
         // Multi numbers do not shift (ruling 2026-10-16): whatever this
         // action would have renumbered is held in the distros' stores
         // before the entry is taken, so undo, redo and save carry it.
@@ -171,6 +182,15 @@ class _History {
         }
 
         this._takeStep(action, JSON.stringify(this.project, this._snapshotReplacer));
+        // The circuits the entry now in force holds, for the next change to
+        // be compared with (app-replan-multis.js).
+        if (typeof this._replanRecord === 'function') {
+            try {
+                this._replanRecord();
+            } catch (e) {
+                sendClientLog('replan_record_failed', { action, error: String(e && e.message || e) });
+            }
+        }
     }
 
     // The entry for `action`, from the project serialized as `json`
@@ -455,6 +475,8 @@ class _History {
             this.dedupeProjectLayers('undo_restore');
             // The restored entry's numbers are the ones in force now.
             if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();
+            // ...and its circuits are the ones a re-plan is compared with.
+            if (typeof this._replanAdopt === 'function') this._replanAdopt();
             // The step undone is the one after the entry put back.
             const undoneStep = this.history[this.historyIndex + 1];
             sendClientLog('undo', {
@@ -762,6 +784,7 @@ class _History {
             if (idmHighlight !== undefined) this.project.idmHighlight = JSON.parse(JSON.stringify(idmHighlight));
             this.dedupeProjectLayers('redo_restore');
             if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();
+            if (typeof this._replanAdopt === 'function') this._replanAdopt();
             sendClientLog('redo', {
                 action: state.action,
                 historyIndex: this.historyIndex,

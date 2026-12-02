@@ -55,8 +55,11 @@ from test_nfer_custom_rulings import (  # noqa: E402,F401 - fixtures
 
 # The wall above: CENTER (`cols` x `rows`, cabled by `pattern`), with
 # `side` a 1 x 4 screen of half-height cabinets on its right, grouped as
-# one wall when `group`. Its two multis plugged into a distro named VX.
-BUILD_JS = """async ([cols, rows, pattern, side, group]) => {
+# one wall when `group`. Its multis read VX1, VX2: named by the label
+# template VX1-#, or, with `plug`, plugged into a distro named VX. A re-plan
+# unplugs the circuits it changes (owner, 2026-12-01), so the share tests
+# run on the template and the plugged wall has its own test below.
+BUILD_JS = """async ([cols, rows, pattern, side, group, plug]) => {
     const app = window.app, r = window.canvasRenderer, nf = window.__nf;
     await app._layerSavesSettled();
     await fetch('/api/project/new', { method: 'POST' });
@@ -80,6 +83,7 @@ BUILD_JS = """async ([cols, rows, pattern, side, group]) => {
         powerVoltage: 208, powerAmperage: 20, panelWatts: 250,
         powerCustomPaths: {}, powerCustomIndex: 1, powerCustomOverrides: [],
         powerSplitters: { enabled: true, maxWays: 3, manual: { merge: [], split: [] } },
+        powerLabelTemplate: plug ? 'S1-#' : 'VX1-#',
         locked: false,
     }, group ? { group_id: 'gC' } : {});
     const p = await nf.j('GET', '/api/project');
@@ -90,9 +94,11 @@ BUILD_JS = """async ([cols, rows, pattern, side, group]) => {
     app.dedupeProjectLayers('power_2fer_shares_stay');
     app.project.layers.forEach(l => { if (ids.includes(l.id)) shape(l); });
     const first = app.project.layers.find(l => l.id === ids[0]);
-    const d = app.addDistro({ name: 'VX' });
-    first.powerSocaDistro = { 1: d.id, 2: d.id };
-    first.powerSocaNumber = { 1: 1, 2: 2 };
+    if (plug) {
+        const d = app.addDistro({ name: 'VX' });
+        first.powerSocaDistro = { 1: d.id, 2: d.id };
+        first.powerSocaNumber = { 1: 1, 2: 2 };
+    }
     app.currentLayer = first;
     app.selectedLayerIds = new Set([first.id]);
     app.lastSelectedLayerId = first.id;
@@ -178,8 +184,8 @@ REDRAW_JS = """([id, num, lines, rows]) => {
 }"""
 
 
-def build(pg, cols=15, side=True, group=True, rows=3, pattern='tl-v'):
-    ids = pg.evaluate(BUILD_JS, [cols, rows, pattern, side, group])
+def build(pg, cols=15, side=True, group=True, rows=3, pattern='tl-v', plug=False):
+    ids = pg.evaluate(BUILD_JS, [cols, rows, pattern, side, group, plug])
     landed(pg)
     pg.evaluate(LOG_JS)
     pg.evaluate(TOAST_JS)
@@ -302,6 +308,70 @@ def test_2fer_screen_leaves_a_redrawn_circuit_as_drawn_and_names_it(page):
     assert sorted(legs_of(s)) == sorted([['C1'], ['C2', 'C3'], ['C4', 'C5'], ['C6', 'C7'],
                                          ['C8', 'C9'], ['C10', 'C11'], ['C12', 'C13'],
                                          ['C14', 'C15'], ['Side C1']]), s
+    assert_sound(s)
+    assert page._nf_errors == []
+
+
+# ── the steps with the multis plugged into VX ────────────────────────────
+
+PLUG_JS = """(id) => {
+    const app = window.app, l = window.__nf.layer(id);
+    const d = app.getDistros().find(x => x.name === 'VX');
+    app.setSocaDistro(l, 1, d.id);
+    app.setSocaNumber(l, 1, 1);
+    app.setSocaDistro(l, 2, d.id);
+    app.setSocaNumber(l, 2, 2);
+}"""
+
+
+def test_matts_2fer_steps_with_the_multis_plugged_in(page):
+    """Matt's steps on the wall with its multis on VX, by the per-circuit
+    rule (owner, 2026-12-01: "Only remove circuits it touches"). Alt on
+    circuit 1 is drawing by hand: nothing comes off. 2fer this screen deals
+    every circuit again (five 3fers and the side column become eight
+    2fers), so every circuit is unplugged and one toast says so; one undo
+    puts the 3fers and the plugs back. Plugged in again, "Remove 2fer" on
+    VX1-3 changes that circuit alone: it comes off VX1, its two columns
+    wait unplugged, and every other circuit keeps its multi and socket:
+    VX1-1 and VX1-2 before it, VX1-4 to VX1-6 after it on the same box,
+    VX2 as it was."""
+    lid = build(page, plug=True)[0]
+    labels = [k for k in drawn(page, lid)]
+    assert labels == ['VX1-1', 'VX1-2', 'VX1-3', 'VX1-4', 'VX1-5', 'VX1-6'], labels
+    alt_click(page, pt(page, lid, 1, 1))
+    assert drawn(page, lid)['VX1-1'] == (['C1', 'C2', 'C3'], True)
+    assert page.evaluate("() => window.__toasts") == []
+    two_fer_screen(page, lid)
+    s = drawn(page, lid)
+    assert legs_of(s) == legs_of(PAIRED), s
+    assert not any(k.startswith('VX') for k in s), s
+    assert page.evaluate("(id) => window.__nf.layer(id).powerSocaDistro", lid) == {}
+    assert page.evaluate("() => window.__toasts") == [
+        'CENTER: all 6 of its circuits changed, so they were unplugged from VX1. '
+        'Plug them back in.']
+    page.evaluate("() => window.app.undo()")
+    landed(page)
+    s = drawn(page, lid)
+    assert s['VX1-1'] == (['C1', 'C2', 'C3'], True) and s['VX1-6'] == (['Side C1'], False), s
+    page.evaluate("() => window.app.redo()")
+    landed(page)
+    page.evaluate(PLUG_JS, lid)
+    landed(page)
+    assert drawn(page, lid) == PAIRED
+    page.evaluate("() => { window.__toasts = []; }")
+    page.evaluate("(id) => window.app.splitSplitterCircuits(window.__nf.layer(id), [3], "
+                  "'Remove 2fer')", lid)
+    landed(page)
+    s = drawn(page, lid)
+    by_legs = {tuple(v[0]): k for k, v in s.items()}
+    assert by_legs == {
+        ('C1', 'C2'): 'VX1-1', ('C3', 'C4'): 'VX1-2',
+        ('C5',): by_legs[('C5',)], ('C6',): by_legs[('C6',)],
+        ('C7', 'C8'): 'VX1-4', ('C9', 'C10'): 'VX1-5', ('C11', 'C12'): 'VX1-6',
+        ('C13', 'C14'): 'VX2-1', ('C15', 'Side C1'): 'VX2-2'}, s
+    assert not by_legs[('C5',)].startswith('VX') and not by_legs[('C6',)].startswith('VX'), s
+    assert page.evaluate("() => window.__toasts") == [
+        'CENTER: circuit VX1-3 changed, so it was unplugged from VX1. Plug it back in.']
     assert_sound(s)
     assert page._nf_errors == []
 

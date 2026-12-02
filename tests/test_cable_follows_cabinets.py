@@ -204,6 +204,11 @@ def _wait_server(pg, want):
     assert got == want, got
 
 
+# A wall on no distro: its cables still follow their cabinets through a
+# re-plan, where a plugged wall's multis and cables are cleared instead.
+UNPLUGGED = {'powerSocaDistro': {}}
+
+
 def _open(pg, layer, cables=None):
     pg.evaluate("(l) => window.__cf.open(l)", layer)
     _settle(pg)
@@ -260,9 +265,11 @@ def test_organized_to_max_carries_each_cable_to_its_first_cabinet(page):
     cabinet is now inside circuit 2 (toast); 4 keeps its own; 5's first
     cabinet is inside circuit 4, where 4's cable is plugged in, so 5's is
     removed (toast); 6's first cabinet is inside circuit 5, so its cable
-    moves to 5 (toast)."""
+    moves to 5 (toast). The wall is on no distro: on one, a change that
+    re-plans its circuits unplugs its multis and wipes the cables (owner,
+    2026-12-01, test_replan_clears_multis.py)."""
     pg = page
-    _open(pg, {'powerAmperage': 6.25}, {1: 10, 2: 15, 4: 25, 5: 30, 6: 50})
+    _open(pg, {'powerAmperage': 6.25, **UNPLUGGED}, {1: 10, 2: 15, 4: 25, 5: 30, 6: 50})
     before_plan, before = _plan(pg), _cables(pg)
     assert list(before_plan) == ['1', '2', '3', '4', '5', '6']
     pg.evaluate("() => window.__cf.change('power-maximize', true)")
@@ -274,9 +281,9 @@ def test_organized_to_max_carries_each_cable_to_its_first_cabinet(page):
     assert _cables(pg) == want
     _wait_server(pg, {k: v for k, v in want.items()})
     said = ' '.join(_toasts(pg))
-    assert 'A: two cables landed on circuit SL1-4' in said, said
-    assert "30' TRUE1 from SL1-5 was removed" in said, said
-    assert 'moved to circuit SL1-5' in said, said
+    assert 'A: two cables landed on circuit S1-4' in said, said
+    assert "30' TRUE1 from S1-5 was removed" in said, said
+    assert 'moved to circuit S1-5' in said, said
     assert pg.evaluate("() => window.app.history.slice(-1)[0].action") == 'Change Power Mode'
     _undo_restores(pg, before_plan, before)
 
@@ -284,9 +291,10 @@ def test_organized_to_max_carries_each_cable_to_its_first_cabinet(page):
 def test_max_back_to_organized_follows_the_cabinets_not_the_old_numbers(page):
     """The round trip: Max then Organized. Each cable follows its first
     cabinet both ways, so it does not come back to its old number (the
-    ruling accepts that); undo takes one step back at a time."""
+    ruling accepts that); undo takes one step back at a time. On no
+    distro, as above."""
     pg = page
-    _open(pg, {'powerAmperage': 6.25}, {3: 12, 6: 50})
+    _open(pg, {'powerAmperage': 6.25, **UNPLUGGED}, {3: 12, 6: 50})
     p0, c0 = _plan(pg), _cables(pg)
     pg.evaluate("() => window.__cf.change('power-maximize', true)")
     _settle(pg)
@@ -308,9 +316,10 @@ def test_2fer_packing_on_and_off_carries_the_cables(page):
     circuit (two circuits); 2fers share two columns (three circuits).
     Turning 2fers on: circuit 2's first cabinet (column 4) is inside the
     new circuit 2 (toast). Turning them off again: the cables on 2 and 3
-    land inside circuits 1 and 2, where 1's own cable stays (toast)."""
+    land inside circuits 1 and 2, where 1's own cable stays (toast). On
+    no distro, as above."""
     pg = page
-    _open(pg, {'rows': 3, 'powerAmperage': 12.5,
+    _open(pg, {'rows': 3, 'powerAmperage': 12.5, **UNPLUGGED,
                 'powerSplitters': {'enabled': False, 'maxWays': 2,
                                    'manual': {'merge': [], 'split': [], 'space': None}}},
           {1: 10, 2: 20})
@@ -321,7 +330,7 @@ def test_2fer_packing_on_and_off_carries_the_cables(page):
     p1, c1 = _plan(pg), _cables(pg)
     assert len(p1) == 3, p1
     assert c1 == _expected(p0, c0, p1) == {'1': 10, '2': 20}
-    assert 'A: the 20\' TRUE1 on circuit SL1-2 moved to circuit SL1-2' in ' '.join(_toasts(pg))
+    assert 'A: the 20\' TRUE1 on circuit S1-2 moved to circuit S1-2' in ' '.join(_toasts(pg))
     assert pg.evaluate("() => window.app.history.slice(-1)[0].action") == 'Change Splitter Packing'
     # a cable on the third 2fer, then packing off
     pg.evaluate("() => window.__cf.setCables({3: 30})")
@@ -333,7 +342,7 @@ def test_2fer_packing_on_and_off_carries_the_cables(page):
     assert p2 == p0
     assert c2 == _expected(p1, c1, p2) == {'1': 10, '2': 30}, c2
     said = ' '.join(_toasts(pg))
-    assert 'A: two cables landed on circuit SL1-1' in said, said
+    assert 'A: two cables landed on circuit S1-1' in said, said
     _wait_server(pg, {'1': 10, '2': 30})
     _undo_restores(pg, p1, c1)
 
