@@ -8,7 +8,8 @@ held to its shape by the server (app.sanitize_idm_field):
 
 * labelColor        the Module ID labels
 * moduleEdgeColor   the Lines and Ticks module edges
-* cabinetEdgeColor  the Lines and Ticks cabinet edges and the Shade ring
+* cabinetEdgeColor  the Border row: the Lines and Ticks cabinet edges and
+                    the Shade ring round every module (owner, 2026-12-02)
 * shade             the Shade checker's second level: a colour or a whole
                     percent of the field
 * markPresets       the saved mark colours beside the toolbar's mark swatch
@@ -264,14 +265,26 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
     set_layout(page, 'IdmA', 2, 2)
     out = open_output(page, cid)
     try:
-        # the shade ring takes the cabinet edge colour
+        # the shade ring takes the Border colour, round the cabinet ...
         set_colour(page, 'cabinetEdgeColor', '#0000ff')
         wait_pixel(out, 0, 32, (0, 0, 255), tol=0)
         wait_pixel(out, 127, 32, (0, 0, 255), tol=0)
         wait_pixel(out, 96, 32, (217, 217, 217), tol=0)      # the checker unchanged
+        # ... and round every module inside it: 1 px each side of the edge
+        # between modules (0,0) and (1,0) at x = 64, and (0,0) and (0,1)
+        # at y = 64, the pixel beyond it the module's own level
+        wait_pixel(out, 63, 32, (0, 0, 255), tol=0)
+        wait_pixel(out, 64, 32, (0, 0, 255), tol=0)
+        wait_pixel(out, 32, 63, (0, 0, 255), tol=0)
+        wait_pixel(out, 32, 64, (0, 0, 255), tol=0)
+        wait_pixel(out, 62, 32, (255, 255, 255), tol=0)
+        wait_pixel(out, 65, 32, (217, 217, 217), tol=0)
+        wait_pixel(out, 32, 62, (255, 255, 255), tol=0)
+        wait_pixel(out, 32, 65, (217, 217, 217), tol=0)
         # Lines: module edges their own colour, cabinet edges the chosen one
         click_field(page, None, 'lines')
         wait_pixel(out, 64, 32, (179, 179, 179), tol=0)      # module edge on Auto
+        wait_pixel(out, 63, 32, (255, 255, 255), tol=0)      # one line, as before
         wait_pixel(out, 0, 32, (0, 0, 255), tol=0)
         set_colour(page, 'moduleEdgeColor', '#ff00ff')
         wait_pixel(out, 64, 32, (255, 0, 255), tol=0)
@@ -288,6 +301,8 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
         wait_pixel(out, 64, 3, (255, 0, 255), tol=0)
         wait_pixel(out, 1, 1, (0, 0, 255), tol=0)            # the cabinet corner
         wait_pixel(out, 96, 0, (255, 255, 255), tol=0)       # mid-edge: no line
+        wait_pixel(out, 63, 32, (255, 255, 255), tol=0)      # nor between modules
+        wait_pixel(out, 64, 32, (255, 255, 255), tol=0)
         # Auto: exactly the previous levels, ticks then lines then shade
         set_auto(page, 'moduleEdgeColor')
         set_auto(page, 'cabinetEdgeColor')
@@ -298,6 +313,7 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
         wait_pixel(out, 0, 32, (128, 128, 128), tol=0)
         click_field(page, None, 'shade')
         wait_pixel(out, 0, 32, (166, 166, 166), tol=0)
+        wait_pixel(out, 64, 32, (166, 166, 166), tol=0)
         assert auto_pressed(page) == {k: True for k in ROWS}
         assert served_field(page) == {'color': '#ffffff', 'border': 'shade', 'moduleIds': False}
     finally:
@@ -364,8 +380,9 @@ def test_a_black_choice_is_drawn_and_carries_the_note(page):
         # (sampled clear of module (1,0)'s centred label)
         set_percent(page, 0)
         wait_pixel(out, 68, 6, (0, 0, 0), tol=0)
-        # every note of a row on show; Shade draws no module edges, so that
-        # row (and its note) is off until Lines or Ticks
+        # every note of a row on show; Shade's module edges are the Border
+        # row's, so the Module edges row (and its note) is off until Lines
+        # or Ticks
         assert notes_shown(page) == {'labelColor': True, 'moduleEdgeColor': False,
                                      'cabinetEdgeColor': True, 'shade': True}
         set_percent(page, 40)
@@ -586,6 +603,26 @@ def test_default_is_lit_while_in_use_and_puts_the_color_back(page):
     assert texts == ['Default'] * 4, texts
 
 
+def test_the_border_row_and_the_shade_tooltip_say_what_they_draw(page):
+    # The cabinetEdgeColor row reads Border (owner, 2026-12-02): it colours
+    # every module's edge in Shade and the cabinet lines and corners in
+    # Lines and Ticks. Only the words changed; the key and ids stay.
+    reset_project(page)
+    click_field(page, '#ffffff', 'shade')
+    row = '[data-idm-row="cabinetEdgeColor"]'
+    assert page.inner_text(f'{row} .idm-color-label') == 'Border'
+    assert page.get_attribute('#idm-cabinet-edge-color', 'aria-label') == 'Border color'
+    tip = page.get_attribute(row, 'data-tooltip')
+    assert tip.startswith('Border, ') and "every module's thin edge line in the Shade border" in tip, tip
+    assert 'Lines and Ticks' in tip, tip
+    default_tip = page.get_attribute('[data-idm-auto="cabinetEdgeColor"]', 'data-tooltip')
+    assert 'border color' in default_tip and 'cabinet' not in default_tip, default_tip
+    shade_tip = page.get_attribute('[data-idm-border="shade"]', 'data-tooltip')
+    assert 'every module has a thin darker edge line' in shade_tip, shade_tip
+    for text in (tip, default_tip, shade_tip):
+        assert '—' not in text and '–' not in text, text
+
+
 # The designer canvas's pixel at a workspace point, the view zoomed to 4
 # with IdmA's top-left at (20, 20).
 ZOOM_JS = """() => { const r = window.canvasRenderer; r.zoom = 4; r.panX = 20; r.panY = 20; r.render(); }"""
@@ -636,8 +673,12 @@ def test_every_color_shows_in_the_designer_at_once(page):
     before = designer_px(page, 129.5, 32)
     set_colour(page, 'cabinetEdgeColor', '#0000ff')
     wait_designer(page, 129.5, 32, (0, 0, 255))
+    # ... and the module edges: the grid line between modules (0,0) and
+    # (1,0) at x = 64 takes the Border colour in Shade
+    wait_designer(page, 64.1, 40, (0, 0, 255))
     set_auto(page, 'cabinetEdgeColor')
     wait_designer(page, 129.5, 32, tuple(before))
+    assert designer_px(page, 64.1, 40) != [0, 0, 255]
     for border in ('lines', 'ticks'):
         click_field(page, None, border)
         # the module edge between modules (0,0) and (1,0) at x = 64

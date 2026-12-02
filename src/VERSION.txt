@@ -968,6 +968,8 @@ FIXES
   mark on a screen that was locked a moment before, the phone says why
   and puts the screen back as the show holds it. It used to say nothing
   and keep showing a change the show never took.
+- FIX: The IDM Shade border draws its thin edge line around every module,
+  not only around each cabinet, in the Border color.
 - FIX: With the app open on two computers, a change made on one while
   the other is still saving the same screen no longer puts back what the
   other just did, like a Quick Palette's colors or a blanked cabinet.

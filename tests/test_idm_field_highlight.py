@@ -9,8 +9,8 @@ at. What this file pins:
   server (app.sanitize_idm_field) on its own route and in both project
   funnels; the route broadcasts it and leaves a pristine project pristine.
   In the browser the quick colours and the border styles change the pixels
-  the output window shows (white, the shade checker at 85% with the cabinet
-  ring at 65%, lines and corner ticks in the field's own hue at 70% / 50% -
+  the output window shows (white, the shade checker at 85% with a 1 px
+  ring at 65% round every module, lines and corner ticks in the field's own hue at 70% / 50% -
   never black - a uniform field with none,
   the lifted levels on a near black: the Black field colour is gone since
   Swap mode, tests/test_idm_swap_mode.py), the designer's on-screen grid never reaches
@@ -361,7 +361,8 @@ def test_the_field_buttons_change_the_output_pixels(page):
     try:
         # IdmA cabinet (0, 0): x 0..128, modules at 0..64 and 64..128.
         # White, shade (the defaults): module (0,0) full, (1,0) at 85%, the
-        # cabinet's outer pixel ring at 65%; outside the screens black.
+        # outer pixel ring of every module at 65% (so of each cabinet too);
+        # outside the screens black.
         wait_pixel(out, 32, 32, (255, 255, 255))
         wait_pixel(out, 96, 32, (217, 217, 217))
         wait_pixel(out, 32, 96, (217, 217, 217))
@@ -369,6 +370,10 @@ def test_the_field_buttons_change_the_output_pixels(page):
         wait_pixel(out, 0, 32, (166, 166, 166))       # cabinet ring, left
         wait_pixel(out, 127, 32, (166, 166, 166))     # and right
         wait_pixel(out, 128, 32, (166, 166, 166))     # the next cabinet's ring
+        wait_pixel(out, 63, 32, (166, 166, 166))      # module (0,0)'s right edge
+        wait_pixel(out, 64, 32, (166, 166, 166))      # module (1,0)'s left edge
+        wait_pixel(out, 62, 32, (255, 255, 255))      # 1 px each side, no more
+        wait_pixel(out, 65, 32, (217, 217, 217))
         wait_pixel(out, 160, 32, (255, 255, 255))     # the checker runs on across the wall
         wait_pixel(out, 224, 32, (217, 217, 217))
         wait_pixel(out, 500, 32, (0, 0, 0))           # no screen there
