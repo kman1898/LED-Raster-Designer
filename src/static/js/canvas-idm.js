@@ -26,10 +26,13 @@ const IDM_FIELD_NO_BLACK = '#000000';
 // Swap mode's colour when a show has none (idm-core SWAP_DEFAULT).
 const IDM_SWAP_DEFAULT_COLOR = '#ffffff';
 const IDM_FIELD_BORDERS = ['shade', 'lines', 'ticks', 'none'];
-// The shade style: alternate modules at 85% of the field, the cabinet's
+// The shade style: alternate modules at 85% of the field, every module's
 // outer pixel ring at 65%.
 const IDM_SHADE_ALT = 0.85;
 const IDM_SHADE_RING = 0.65;
+// A module narrower or shorter than this (LED pixels) gets no ring of its
+// own: two of its few rows would be line.
+const IDM_SHADE_RING_MIN = 4;
 // Lines, ticks and Module ID numbers: the field's hue at these shares - 50%
 // for cabinet edges and the numbers, 70% for module edges. A field whose
 // brightest channel is under IDM_DARK_MAX counts as black (lit greys then).
@@ -174,11 +177,15 @@ Object.assign(CanvasRenderer.prototype, {
     // Borders, all one LED pixel wide on the wall:
     //   shade  every pixel stays lit. Modules alternate full colour and 85%
     //          in a checker across the whole screen (a module edge reads as
-    //          a brightness step), and each cabinet's outermost pixel ring
-    //          is drawn at 65% - a thin darker line no module edge has, so
-    //          a cabinet edge reads as a line and a module edge as a step.
+    //          a brightness step), and each module's outermost pixel ring
+    //          is drawn at 65% - a thin darker line, so every module has
+    //          its own outline (owner, 2026-12-02: the edge line goes round
+    //          the modules, not only the cabinet). Where two modules or
+    //          two cabinets meet that is 1 px each side, as the cabinet
+    //          ring always was; a module under IDM_SHADE_RING_MIN px a side
+    //          keeps the checker alone.
     //          On a black (or nearly black) field the levels go UP instead:
-    //          very dark grey modules, a slightly lighter cabinet ring.
+    //          very dark grey modules, a slightly lighter ring.
     //   lines  a 1 px line at every module edge at 70% of the field, the
     //          cabinet's outer ring at 50%.
     //   ticks  short L ticks in each module's corners (length scaled to the
@@ -294,7 +301,7 @@ Object.assign(CanvasRenderer.prototype, {
 
     // What the field's borders are drawn in, the Colours applied over the
     // Auto levels: {alt, ring} for the shade style (the alternate modules,
-    // the cabinet ring), {module, cabinet} for lines and ticks.
+    // every module's edge ring), {module, cabinet} for lines and ticks.
     idmBorderInks(field) {
         const F = field.rgb;
         const shade = this.idmShadeLevels(F);
@@ -341,7 +348,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // The shade style's two other levels: the alternate modules' and the
-    // cabinet ring's. Darker than the field, or on a (nearly) black field
+    // module ring's. Darker than the field, or on a (nearly) black field
     // lighter, so every pixel stays lit either way.
     idmShadeLevels(rgb) {
         const dark = Math.max(rgb[0], rgb[1], rgb[2]) < IDM_DARK_MAX;
@@ -453,7 +460,14 @@ Object.assign(CanvasRenderer.prototype, {
             for (const c of cells) {
                 if (this._idmIsAlt(panel, c, counts)) ctx.fillRect(c.x, c.y, c.w, c.h);
             }
+            // every module's own 1 px edge ring, then the cabinet's (the
+            // same colour; it closes a cabinet whose modules miss an edge)
             ctx.fillStyle = this._idmCss(lv.ring);
+            for (const c of cells) {
+                if (c.w >= IDM_SHADE_RING_MIN && c.h >= IDM_SHADE_RING_MIN) {
+                    this._idmRing(ctx, c.x, c.y, c.w, c.h, 1);
+                }
+            }
             this._idmRing(ctx, panel.x, panel.y, panel.width, panel.height, 1);
         } else if (field.border === 'lines') {
             const ink = this.idmBorderInks(field);
@@ -722,12 +736,14 @@ Object.assign(CanvasRenderer.prototype, {
         // The on-screen grid sits over the wall's own 1 px edges, so an edge
         // colour the crew CHOSE colours the grid's light core where the
         // border draws that edge (module edges in Lines and Ticks, cabinet
-        // edges in those and Shade): the choice shows in the designer at
-        // once, not only on the output. On Default the core stays light, so
-        // the grid reads on any field.
+        // edges in those and Shade, module edges in Shade too - in the
+        // Border colour, cabinetEdgeColor): the choice shows in the designer
+        // at once, not only on the output. On Default the core stays light,
+        // so the grid reads on any field.
         const edged = field.border === 'lines' || field.border === 'ticks';
-        const moduleCore = onScreen && edged && field.moduleEdgeColor
-            ? field.moduleEdgeColor : 'rgba(255, 255, 255, 0.75)';
+        const shadeEdge = field.border === 'shade' ? field.cabinetEdgeColor : null;
+        const moduleCore = (onScreen && edged && field.moduleEdgeColor)
+            || (onScreen && shadeEdge) || 'rgba(255, 255, 255, 0.75)';
         const cabinetCore = onScreen && field.border !== 'none' && field.cabinetEdgeColor
             ? field.cabinetEdgeColor : 'rgba(255, 255, 255, 0.95)';
         ctx.save();

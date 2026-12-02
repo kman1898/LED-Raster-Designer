@@ -665,8 +665,9 @@ class _IdmLocator {
             },
         };
         // A row shows only while what it colors is drawn: the labels with
-        // Module ID on, module edges in Lines and Ticks, cabinet edges in
-        // every border but None, the shade level in Shade.
+        // Module ID on, module edges in Lines and Ticks, the Border colour
+        // (cabinetEdgeColor: Lines and Ticks cabinet edges, Shade's module
+        // edges) in every border but None, the shade level in Shade.
         const applies = {
             labelColor: f.moduleIds,
             moduleEdgeColor: f.border === 'lines' || f.border === 'ticks',

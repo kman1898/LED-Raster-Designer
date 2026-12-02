@@ -1460,8 +1460,8 @@ def strip_copied_idm_marks(layer):
 # the crew chose something (missing = Auto, drawn exactly as before):
 #   labelColor        '#rrggbb'  the Module ID labels
 #   moduleEdgeColor   '#rrggbb'  Lines and Ticks module edges
-#   cabinetEdgeColor  '#rrggbb'  Lines and Ticks cabinet edges, the Shade
-#                                style's cabinet ring
+#   cabinetEdgeColor  '#rrggbb'  the Border colour: Lines and Ticks cabinet
+#                                edges, the Shade style's module rings
 #   shade             '#rrggbb' or a whole percent 0..100 of the field: the
 #                     Shade style's second (alternate) level
 #   markPresets       ['#rrggbb', ...] the saved mark colours beside the

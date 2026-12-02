@@ -2257,7 +2257,7 @@
                             </span>
                         </div>
                         <div class="idm-seg" role="group" aria-label="Borders">
-                            <button type="button" class="btn idm-seg-btn" data-idm-border="shade" data-tooltip="Shade, Modules alternate full color and a little darker so every pixel stays lit; each cabinet edge is a thin darker line.">Shade</button>
+                            <button type="button" class="btn idm-seg-btn" data-idm-border="shade" data-tooltip="Shade, Modules alternate full color and a little darker so every pixel stays lit; every module has a thin darker edge line.">Shade</button>
                             <button type="button" class="btn idm-seg-btn" data-idm-border="lines" data-tooltip="Lines, A thin line at every module edge, stronger at each cabinet edge.">Lines</button>
                             <button type="button" class="btn idm-seg-btn" data-idm-border="ticks" data-tooltip="Ticks, Short corner marks at every module, bigger at each cabinet corner.">Ticks</button>
                             <button type="button" class="btn idm-seg-btn" data-idm-border="none" data-tooltip="None, The color alone.">None</button>
@@ -2288,12 +2288,12 @@
                                 <button type="button" class="btn idm-default" data-idm-auto="moduleEdgeColor" aria-pressed="true" data-tooltip="Default, Put the module edge color back to the default: the field color at 70%.">Default</button>
                             </div>
                             <div class="idm-note idm-black-note" data-idm-black="moduleEdgeColor" hidden>Black pixels can look like dead pixels on the wall.</div>
-                            <div class="idm-color-row" data-idm-row="cabinetEdgeColor" data-tooltip="Cabinet edges, The color of the cabinet edges in the Lines and Ticks borders, and of each cabinet's outer edge in the Shade border. Default: the field color at 50% (65% in Shade).">
+                            <div class="idm-color-row" data-idm-row="cabinetEdgeColor" data-tooltip="Border, The color of every module's thin edge line in the Shade border, and of the stronger cabinet lines and corner marks in the Lines and Ticks borders. Default: the field color at 50% (65% in Shade).">
                                 <span class="idm-swatch idm-swatch-custom idm-color-swatch">
-                                    <input type="color" id="idm-cabinet-edge-color" data-idm-color="cabinetEdgeColor" value="#a6a6a6" aria-label="Cabinet edge color">
+                                    <input type="color" id="idm-cabinet-edge-color" data-idm-color="cabinetEdgeColor" value="#a6a6a6" aria-label="Border color">
                                 </span>
-                                <span class="idm-color-label">Cabinet edges</span>
-                                <button type="button" class="btn idm-default" data-idm-auto="cabinetEdgeColor" aria-pressed="true" data-tooltip="Default, Put the cabinet edge color back to the default: the field color at 50% (65% in Shade).">Default</button>
+                                <span class="idm-color-label">Border</span>
+                                <button type="button" class="btn idm-default" data-idm-auto="cabinetEdgeColor" aria-pressed="true" data-tooltip="Default, Put the border color back to the default: the field color at 50% (65% in Shade).">Default</button>
                             </div>
                             <div class="idm-note idm-black-note" data-idm-black="cabinetEdgeColor" hidden>Black pixels can look like dead pixels on the wall.</div>
                             <div class="idm-color-row" data-idm-row="shade" data-tooltip="Shade level, The darker modules of the Shade border's checker: a color, or a percent of the field color. Default: 85% of the field color.">
