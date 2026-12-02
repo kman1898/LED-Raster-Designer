@@ -2351,6 +2351,14 @@ class CanvasRenderer {
     }
 
     render() {
+        // The stand-in screen under a launch's start page or the startup
+        // picker is never drawn (owner, 2026-12-01): the pass reads the
+        // project as empty while it stands (app-start-page.js
+        // _standInOutOfView).
+        const _app = window.app;
+        if (_app && typeof _app._standInOutOfView === 'function' && _app._standInOutOfView()) {
+            return _app._withStandInOutOfView(() => this.render());
+        }
         // Output to Display (app-output-display.js): a main render may mean
         // the picture changed, so the open output windows get a look. It only
         // schedules; the output's own offscreen pass runs in exportMode and

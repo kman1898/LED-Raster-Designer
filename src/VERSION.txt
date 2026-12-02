@@ -1107,6 +1107,12 @@ FIXES
   its pick, says "The project was just started on another device." and
   shows the project the first answer made. Before, both could land, and
   the project ended up with two first screens.
+- FIX: The app opens on a blank canvas. The placeholder Screen1 no longer
+  shows on the canvas, in the Screens list or in Screen Info while the
+  start page or the panel picker waits for your choice, after File > New
+  too. It used to show for a moment before the start page came up, and
+  stayed dimmed behind it. Your first screen shows as soon as you pick its
+  panel.
 - FIX: Esc closes whatever is on top, one thing at a time. A gear panel
   open over Preferences closes first and Preferences stays for the next
   Esc, where Esc used to close Preferences and leave the panel. A dialog

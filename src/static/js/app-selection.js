@@ -23,6 +23,12 @@ class _Selection {
             this.project.layers[index] = layer;
         } else {
             this.project.layers.push(layer);
+            // A screen added is a screen somebody made: the server's add
+            // clears the project's pristine flag, and this copy says so at
+            // once, so the new screen is never taken for the startup
+            // stand-in and kept out of view (app-start-page.js
+            // _standInOutOfView, owner 2026-12-01).
+            this.project.is_pristine = false;
         }
     }
 

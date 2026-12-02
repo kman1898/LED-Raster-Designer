@@ -3242,6 +3242,11 @@ export class LEDRasterApp {
      * unless the user is on the relevant tab.
      */
     refreshTotalsSidebar() {
+        // The stand-in under the start page counts for nothing (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView).
+        if (typeof this._standInOutOfView === 'function' && this._standInOutOfView()) {
+            return this._withStandInOutOfView(() => this.refreshTotalsSidebar());
+        }
         const setText = (id, value) => {
             const el = document.getElementById(id);
             if (el) el.textContent = value;

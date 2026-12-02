@@ -2673,6 +2673,11 @@ class _ScreenInfo {
     }
 
     loadLayerToInputs() {
+        // The stand-in under the start page shows as no screen (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView).
+        if (typeof this._standInOutOfView === 'function' && this._standInOutOfView()) {
+            return this._withStandInOutOfView(() => this.loadLayerToInputs());
+        }
         if (typeof this.refreshRiggingPanel === 'function') this.refreshRiggingPanel();
         const layers = this.getSelectedLayers();
         this._screenInfoNoScreen(layers.length === 0);

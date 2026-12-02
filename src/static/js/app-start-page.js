@@ -57,7 +57,7 @@
 // comes back; one closed with it up gives it to the next page on the host.
 // Automated browsers ask only when a test sets __lrdStartPage or
 // __lrdStartupPicker.
-import { LEDRasterApp, PAGE_CLIENT_ID } from './app-core.js';
+import { LEDRasterApp, PAGE_CLIENT_ID, FOREIGN_STEP } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 
 // The per-tab record a reload reads back (_saveReloadPlace).
@@ -253,6 +253,69 @@ class _StartPage {
         if (!this.startupQuestionOpen() || this._startupTargetId == null) return false;
         sendClientLog('stand_in_holds_files', { what: what || null });
         return true;
+    }
+
+    // ── The stand-in is never shown (owner, 2026-12-01) ──
+    //
+    // "when you first open the app it shows a default panel before the
+    // choose show or new screen pops up. it is supposed to be blank". The
+    // stand-in screen a launch or a File > New makes (app.index,
+    // routes_project new_project) stays in the project: the start page and
+    // the picker stand over it, it tells every page the question is open,
+    // and the first answer takes it out (_dropStartupScreen). But it is
+    // nobody's screen, so a page that asks how the project starts never
+    // shows it. It was drawn from the project's first read until the start
+    // page came up, and dimmed behind the page and the picker after that.
+    // Now, while it stands, the canvas, the Screens list, Screen Info and
+    // the totals read the project as empty (_withStandInOutOfView), a
+    // press on the canvas finds nothing there but a pan
+    // (canvas-input.js handleMouseDown) and no shortcut reaches it
+    // (handleKeyDown). An automated browser that asks nothing (no
+    // __lrdStartPage, no __lrdStartupPicker) works on it as its Screen1.
+
+    // Does this page ask how a new project starts? Real browsers do; an
+    // automated one only when a test asks for the start page or the
+    // startup picker.
+    _asksHowProjectsStart() {
+        if (typeof navigator !== 'undefined' && navigator.webdriver) {
+            return typeof window !== 'undefined'
+                && (window.__lrdStartPage === true || window.__lrdStartupPicker === true);
+        }
+        return true;
+    }
+
+    // Is the project this page holds the stand-in alone? The test
+    // _isPristineStartupProject makes, read without landing a pending
+    // commit, as every paint asks it.
+    _standInOutOfView() {
+        const p = this.project;
+        if (!p || p.is_pristine !== true || p.name !== 'Untitled Project') return false;
+        if (!Array.isArray(p.layers) || p.layers.length !== 1) return false;
+        if ((p.layers[0].type || 'screen') !== 'screen') return false;
+        if (Array.isArray(this.history)
+                && this.history.some((step, i) => i > 0 && !(step && step.action === FOREIGN_STEP))) return false;
+        return this._asksHowProjectsStart();
+    }
+
+    // Run `fn` over the project as this page shows it: with the stand-in
+    // out of view, no screens and nothing selected. Only for what reads
+    // the project to show it (the renderer, the Screens list, Screen Info,
+    // the totals, the canvas's hover); the project and the selection are
+    // back as they were before this returns.
+    _withStandInOutOfView(fn) {
+        if (!this._standInOutOfView()) return fn();
+        const p = this.project;
+        const layers = p.layers, current = this.currentLayer, selected = this.selectedLayerIds;
+        p.layers = [];
+        this.currentLayer = null;
+        this.selectedLayerIds = new Set();
+        try {
+            return fn();
+        } finally {
+            p.layers = layers;
+            this.currentLayer = current;
+            this.selectedLayerIds = selected;
+        }
     }
 
     // ── The stand-in screen on every page (owner, 2026-11-17) ──

@@ -28,6 +28,11 @@ class _LayersPanel {
     }
 
     renderLayers() {
+        // The stand-in under the start page is never listed (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView).
+        if (typeof this._standInOutOfView === 'function' && this._standInOutOfView()) {
+            return this._withStandInOutOfView(() => this.renderLayers());
+        }
         // The eye on a screen or a group changes what the Header/Footer
         // totals count.
         if (typeof this.refreshRiggingTotals === 'function') this.refreshRiggingTotals();

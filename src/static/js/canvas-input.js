@@ -27,6 +27,13 @@ Object.assign(CanvasRenderer.prototype, {
         this._labelDrag = null;
         this.isDraggingLabelBlock = false;
 
+        // The stand-in under a launch's start page is never drawn (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView), so a press on
+        // the canvas finds nothing to pick or move: only a pan goes on.
+        if (window.app && typeof window.app._standInOutOfView === 'function'
+                && window.app._standInOutOfView()
+                && !(e.button === 1 || (e.button === 0 && this.spacePressed))) return;
+
         // Header/Footer view: a plain left press on a bar picks it up (a
         // drag moves it past its neighbors, a click picks it for Delete);
         // on the edge between two bars it widens one and shortens the
@@ -837,6 +844,12 @@ Object.assign(CanvasRenderer.prototype, {
     },
     
     handleMouseMove(e) {
+        // The stand-in under the start page is not there to hover (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView). A pan moves.
+        const standIn = window.app;
+        if (standIn && typeof standIn._standInOutOfView === 'function' && standIn._standInOutOfView()) {
+            return standIn._withStandInOutOfView(() => this.handleMouseMove(e));
+        }
         this._lastClientX = e.clientX;
         this._lastClientY = e.clientY;
         const rect = this.canvas.getBoundingClientRect();
@@ -2179,6 +2192,9 @@ Object.assign(CanvasRenderer.prototype, {
         e.preventDefault();
         e.stopPropagation();
         if (!window.app) return;
+        // Nothing to offer over the stand-in nobody sees (owner,
+        // 2026-12-01; app-start-page.js _standInOutOfView).
+        if (typeof window.app._standInOutOfView === 'function' && window.app._standInOutOfView()) return;
         // IDM Locator: a right-click on a marked module clears the mark
         // (app-idm-locator.js _idmContextClear); anywhere else the menu.
         if (this.viewMode === 'idm' && typeof window.app._idmContextClear === 'function') {
@@ -2261,9 +2277,14 @@ Object.assign(CanvasRenderer.prototype, {
         // screen: no shortcut reaches the show behind it (a paste, a
         // delete, a nudge, an undo), so the stand-in never becomes a real
         // screen from here (owner, 2026-11-17). The dialogs' own keys
-        // (Esc, Enter in their fields) are theirs.
+        // (Esc, Enter in their fields) are theirs. The same from the
+        // project's first read, before the start page is up: the stand-in
+        // is not shown (owner, 2026-12-01; _standInOutOfView), and a
+        // Delete there took out a screen nobody could see.
         if (window.app && typeof window.app.startupQuestionOpen === 'function'
                 && window.app.startupQuestionOpen()) return;
+        if (window.app && typeof window.app._standInOutOfView === 'function'
+                && window.app._standInOutOfView()) return;
 
         // A dialog, panel or menu is up: its Esc closes it and none of the
         // canvas's Esc steps below (picked ports, a redraw, a sweep, the
