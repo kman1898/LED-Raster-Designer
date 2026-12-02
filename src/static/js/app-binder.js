@@ -476,7 +476,7 @@ class _Binder {
                 if (typeof this.updateExportPreview === 'function') this.updateExportPreview();
             });
         }
-        // Full or Simple: the Wiring tick follows (_syncBinderModeControls)
+        // Full or Simple: the Facts tick shows or hides (_syncBinderModeControls)
         for (const m of BINDER_MODES) {
             const radio = document.getElementById(`export-binder-mode-${m}`);
             if (radio) radio.addEventListener('change', () => this._syncBinderModeControls());
@@ -756,25 +756,16 @@ class _Binder {
         return true;
     }
 
-    // Simple prints each screen's wiring drawings as its sheets, so the
-    // Wiring tick has nothing to add or take away there: it stands off
-    // and greyed, its tooltip saying why, and comes back as it was in Full.
     // Simple never prints the FACTS sheet (owner, 2026-11-30), so the Facts
-    // tick is hidden there; its value stands, shown again in Full.
+    // tick is hidden there; its value stands, shown again in Full. The
+    // Wiring tick works in both (owner, 2026-12-02: "wiring is an option so
+    // it needs to be tickable"): in Simple, off, each screen's sheets draw
+    // its map in place of the wiring drawing (_bSimpleMapPage). Its one
+    // tooltip says what it does in each.
     _syncBinderModeControls() {
-        const box = document.getElementById('export-binder-wiring');
-        const label = document.getElementById('export-binder-wiring-label');
         const simple = !!(document.getElementById('export-binder-mode-simple') || {}).checked;
         const facts = document.getElementById('export-binder-facts-label');
         if (facts) facts.style.display = simple ? 'none' : 'flex';
-        if (!box || !label) return;
-        if (label.dataset.fullTooltip == null) label.dataset.fullTooltip = label.getAttribute('data-tooltip') || '';
-        box.disabled = simple;
-        label.style.opacity = simple ? '0.45' : '';
-        label.style.cursor = simple ? 'default' : 'pointer';
-        label.setAttribute('data-tooltip', simple
-            ? 'Not used in Simple: each screen\'s Power Wiring and Data Wiring sheets are its wiring drawings, with their tables under them. Pick Full to print the maps and the wiring sheets apart.'
-            : label.dataset.fullTooltip);
     }
 
     // The logo row: the preview and Remove when one is set, "None" when not.
@@ -1738,16 +1729,17 @@ class _Binder {
         const simple = opts.mode === 'simple';
         const emit = (subject, pos, side) => {
             // SIMPLE: one sheet per side, the wiring drawing with its rulers
-            // over its tables (_bSimplePage); a power side with nothing to
-            // wire (a screen that cannot fit a circuit) keeps its map sheet
-            // and the note saying why
+            // over its tables (_bSimplePage) - or, with the Wiring tick
+            // off, the side's map in its place (_bSimpleMapPage); a power
+            // side with nothing to wire (a screen that cannot fit a
+            // circuit) keeps its map sheet and the note saying why
             if (simple) {
                 const ss = subject && this._bSubject(subject);
                 const wall = !ss ? [] : ss.kind === 'layer' ? [ss.layers[0]] : (ss.carriers || ss.layers);
                 const none = side === 'power' && !!wall.length
                     && !wall.some(l => this._bHasPower(l, (book.list.byScreen || {})[l.id] || {}));
                 if (none) this._bScreenPage(book, subject, pos, side);
-                else this._bSimplePage(book, subject, pos, side);
+                else this._bSimplePage(book, subject, pos, side, { wiring });
                 return;
             }
             this._bScreenPage(book, subject, pos, side);
@@ -7552,16 +7544,27 @@ class _Binder {
             ...(s.groupId != null ? { groupId: s.groupId, layerIds: s.layers.map(l => l.id) } : {}),
             measure: (area) => this._bMap(book, s, mode, area),
             draw: (area) => {
-                const geo = this._bMap(book, s, mode, area);
-                if (!geo) return null;
-                // rulers straight through a group ("both just depends on
-                // label"), from 1 on a screen of its own
-                if (s.kind === 'group') this._bRulersAcross(book, s.layers, geo);
-                else this._bRulers(book, layer, geo);
-                if (view === 'power') this._bBoxBrackets(book, layer, scr, geo, s);
-                return { ...geo.area, geo };
+                const geo = this._bScreenMap(book, s, view, area);
+                return geo ? { ...geo.area, geo } : null;
             },
         }, blocks);
+    }
+
+    // A screen sheet's map painted in `area`: the Power or Data map
+    // (`view`), its rulers - straight through a group ("both just depends
+    // on label"), from 1 on a screen of its own - and on power the
+    // brackets outside the wall. The Full map sheet paints it so, and a
+    // simple sheet with its Wiring tick off paints the same
+    // (_bSimpleMapPage). The map's geometry, or null.
+    _bScreenMap(book, target, view, area) {
+        const s = this._bSubject(target);
+        const layer = s.layers[0];
+        const geo = this._bMap(book, s, view === 'power' ? 'power' : 'data-flow', area);
+        if (!geo) return null;
+        if (s.kind === 'group') this._bRulersAcross(book, s.layers, geo);
+        else this._bRulers(book, layer, geo);
+        if (view === 'power') this._bBoxBrackets(book, layer, book.list.byScreen[layer.id], geo, s);
+        return geo;
     }
 
     // The connector a data sheet's port tags leave out (owner, 2026-11-02:
@@ -9341,16 +9344,24 @@ class _Binder {
     // (it keeps MAP_MIN_FRAC of the area) run on to the next sheet,
     // "(cont.)". The sheets are named as the wiring sheets are, "SCREEN A ·
     // POWER WIRING · REAR VIEW" - the word is DATA, never SIGNAL.
-    _bSimplePage(book, target, pos, side) {
+    // The Wiring tick is the set's in Simple as in Full (owner, 2026-12-02:
+    // "wiring is an option so it needs to be tickable"): `o.wiring` false,
+    // and each sheet draws the side's map in place of the wiring drawing,
+    // over the same tables (_bSimpleMapPage).
+    _bSimplePage(book, target, pos, side, o = {}) {
         const s = this._bSubject(target);
         const layer = s.layers[0];
         const scr = book.list.byScreen[layer.id] || {};
         const power = side === 'power';
         const view = this._bViewName(book);
-        const title = `${s.name} - ${power ? 'Power' : 'Data'} Wiring`;
-        const sheetTitle = `${s.name} · ${power ? 'POWER' : 'DATA'} WIRING · ${view.toUpperCase()}`;
         const blocks = (power ? this._bPowerBlocks(book, s, scr, { rows: true }) : this._bDataBlocks(book, s, scr))
             .filter(b => b && (b.lines || []).length);
+        if (o.wiring === false) {
+            this._bSimpleMapPage(book, s, pos, side, blocks);
+            return;
+        }
+        const title = `${s.name} - ${power ? 'Power' : 'Data'} Wiring`;
+        const sheetTitle = `${s.name} · ${power ? 'POWER' : 'DATA'} WIRING · ${view.toUpperCase()}`;
         // the VIEW BAND over the sheet, not over its "(cont.)" sheets: the
         // frame banded while it is laid out and painted (_bViewBandGeo)
         const bandSide = this._bBandSide(book);
@@ -9406,13 +9417,96 @@ class _Binder {
             this._bViewBubble(book, viewNo, sheetTitle, da.x + 20, da.y + drawH + 4, null, da.w - 20);
             this._bSimpleTables(book, band);
             if (book.log) {
-                book.log.simple = { drawH, rulers, tablesY: band.y, colW: band.colW, cols: band.cols.length,
+                book.log.simple = { drew: 'wiring', drawH, rulers, tablesY: band.y, colW: band.colW, cols: band.cols.length,
                                     tables: this._bSimpleTableRects(book, band),
                                     wall: geo ? { x: geo.wall.x, y: geo.wall.y, w: geo.wall.w, h: geo.wall.h } : null };
             }
         });
         book.geo = frame;
         this._bSimpleRest(book, band, title, sheetTitle, s, pos);
+    }
+
+    // A simple sheet with the Wiring tick off (owner, 2026-12-02: the
+    // simple sheets "show the data like it already does without wiring"):
+    // the side's MAP where the wiring drawing stands, painted as the Full
+    // map sheet paints it (_bScreenMap: the cabinets, the circuit or port
+    // colours and numbers, the rulers, the brackets on power; no wires),
+    // on the room its tables leave. The tables are the wiring sheet's
+    // (`blocks`), in the same band, their "(cont.)" sheets after it as
+    // there; one sheet a side, as with the wiring drawing. Named as the
+    // Full map sheet is, "SCREEN A · POWER · FRONT VIEW", since it draws
+    // no wiring.
+    _bSimpleMapPage(book, s, pos, side, blocks) {
+        const power = side === 'power';
+        const view = this._bViewName(book);
+        const title = `${s.name} - ${power ? 'Power' : 'Data'} - ${view}`;
+        const sheetTitle = `${s.name} · ${power ? 'POWER' : 'DATA'} · ${view.toUpperCase()}`;
+        const mode = power ? 'power' : 'data-flow';
+        // the VIEW BAND over the sheet, not over its "(cont.)" sheets: the
+        // frame banded while it is laid out and painted (_bViewBandGeo)
+        const bandSide = this._bBandSide(book);
+        const frame = book.geo;
+        book.geo = this._bViewBandGeo(frame, bandSide);
+        const da = book.geo.da;
+        // The map's room: the drawing area over the tables less the stage
+        // line, the map's own gutters holding its rulers and brackets as
+        // on the Full sheet. `keyH`: the height a bracket key under the
+        // wall needs (_bBracketGutter's keyShort, as _bMapSheets gives it).
+        const roomOf = (b, keyH = 0) => ({ ...this._bLessStageLine({ x: da.x, y: da.y, w: da.w, h: b.drawH }),
+                                           ...(keyH ? { keyH } : {}) });
+        const spec = { measure: (a) => this._bMap(book, s, mode, a) };
+        // (the same guard as the wiring drawing's: the map keeps a readable
+        // wall, _bSimpleShort, and a bracket key its room; the tables take
+        // what is left and run on where they must)
+        let band = this._bSimpleBand(book, blocks);
+        let lastLow = Infinity, keyH = 0, keyShort = 0;
+        for (let i = 0; i < 6 && band.cols.length; i++) {
+            const probe = roomOf(band, keyH);
+            const g = this._bMeasureMap(book, spec, probe);
+            if (!g) break;
+            keyShort = power && g.bracketFit ? (g.bracketFit.keyShort || 0) : 0;
+            if (keyShort) keyH = Math.max(keyH + 20, Math.ceil(keyShort));
+            // (the wall's readable width is the room less the map's gutters)
+            const { over, low } = this._bSimpleShort(book, { geo: g, mapArea: g.area },
+                { ...probe, w: Math.max(1, probe.w - MAP_GUTTER.left - MAP_GUTTER.right) });
+            const short = over + (low < lastLow - 0.5 ? low : 0) + keyShort;
+            lastLow = low;
+            if (!(short > 0.5)) break;
+            band = this._bSimpleBand(book, blocks, Math.floor(band.h - short));
+        }
+        let area = roomOf(band, keyH);
+        if (power && keyH) {
+            // the room reserved and the key still short: the brackets' last
+            // resort (_bBracketGutter), as on the Full sheet
+            const g = this._bMeasureMap(book, spec, area);
+            if (g && g.bracketFit && g.bracketFit.keyShort) area = { ...roomOf(band), lastResort: true };
+        }
+        const drawH = band.drawH;
+        const viewNo = ++book.views;
+        this._bPage(book, {
+            kind: side, title, sheetTitle, viewName: sheetTitle, view: viewNo,
+            layerId: s.id, subject: s.name, position: pos ? pos.name : null,
+            ...(s.groupId != null ? { groupId: s.groupId, layerIds: s.layers.map(l => l.id) } : {}),
+            layout: 'simple', cols: band.cols.length, scale: 1, sides: { power, data: !power },
+        }, () => {
+            const geo = this._bScreenMap(book, s, side, area);
+            const used = geo ? geo.area : area;
+            // the stage line right under the map, the bubble under it (a
+            // data sheet's with its port cables line, as on the Full sheet)
+            const lineTop = Math.min(used.y + used.h, da.y + drawH - STAGE.h);
+            this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: da.w }, lineTop);
+            this._bViewBubble(book, viewNo, sheetTitle, da.x + 20, lineTop + STAGE.h + 4,
+                              power ? null : this._bDataCableNote(s), da.w - 20);
+            this._bSimpleTables(book, band);
+            if (book.log) {
+                book.log.simple = { drew: 'map', drawH, rulers: !!geo, tablesY: band.y, colW: band.colW,
+                                    cols: band.cols.length, tables: this._bSimpleTableRects(book, band),
+                                    drawing: geo ? { x: used.x, y: used.y, w: used.w, h: used.h } : null,
+                                    wall: geo ? { x: geo.wall.x, y: geo.wall.y, w: geo.wall.w, h: geo.wall.h } : null };
+            }
+        });
+        book.geo = frame;
+        this._bSimpleRest(book, band, title, sheetTitle, s, pos, side);
     }
 
     // How much more height a simple sheet's wiring drawing needs than `A`
@@ -9641,14 +9735,15 @@ class _Binder {
         });
     }
 
-    // What a simple sheet's band could not hold, on the sheets after it.
-    _bSimpleRest(book, band, title, sheetTitle, s, pos) {
+    // What a simple sheet's band could not hold, on the sheets after it
+    // (`kind` the sheet's own: a map sheet's, where the Wiring tick is off).
+    _bSimpleRest(book, band, title, sheetTitle, s, pos, kind = 'wiring') {
         if (!band.rest.length) return;
         this._bColumnSheets(book, {
             colW: band.colW,
-            page: () => ({ kind: 'wiring', title: `${title} (cont.)`, sheetTitle: `${sheetTitle} (CONT.)`,
+            page: () => ({ kind, title: `${title} (cont.)`, sheetTitle: `${sheetTitle} (CONT.)`,
                            layerId: s.id, subject: s.name, position: pos ? pos.name : null }),
-        }, [{ kind: 'wiring', name: `${s.name} (cont.)`, blocks: band.rest }]);
+        }, [{ kind, name: `${s.name} (cont.)`, blocks: band.rest }]);
     }
 
     // The rulers over a simple sheet's drawing, the map sheets' own: a

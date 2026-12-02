@@ -502,26 +502,128 @@ def test_the_bar_list_numbers_columns_as_the_ruler_does(page):
     assert errors == []
 
 
-def test_the_wiring_tick_stands_off_in_simple(page):
-    """Simple prints each screen's wiring drawings as its sheets, so the
-    Wiring tick is off and greyed there, its tooltip saying why, and back as
-    it was in Full."""
+def test_the_wiring_tick_works_in_simple(page):
+    """The owner, 2026-12-02: "wiring is an option so it needs to be
+    tickable". In Simple the Wiring tick is never greyed or disabled: it
+    unticks and ticks as in Full, the set reads it, and its one tooltip
+    says what it does in Simple too."""
     pg, errors = page
     out = pg.evaluate("""() => {
         const app = window.app;
         app.openExportModal('binder');
         const box = document.getElementById('export-binder-wiring');
         const label = document.getElementById('export-binder-wiring-label');
-        const full0 = label.getAttribute('data-tooltip');
+        const state = () => ({ disabled: box.disabled, checked: box.checked, opacity: label.style.opacity,
+                               tip: label.getAttribute('data-tooltip') });
+        const full0 = state();
         document.getElementById('export-binder-mode-simple').click();
-        const simple = { disabled: box.disabled, tip: label.getAttribute('data-tooltip') };
+        if (!box.checked) box.click();
+        const simple = state();
+        box.click();
+        const off = { ...state(), opts: (({ mode, wiring }) => ({ mode, wiring }))(app.readBinderOptions()) };
+        box.click();
+        const on = { ...state(), wiring: app.readBinderOptions().wiring };
         document.getElementById('export-binder-mode-full').click();
-        const full = { disabled: box.disabled, tip: label.getAttribute('data-tooltip') };
+        const full = state();
+        if (box.checked !== full0.checked) box.click();
         document.getElementById('export-cancel').click();
-        return { full0, simple, full };
+        return { full0, simple, off, on, full };
     }""")
-    assert out['simple']['disabled'] is True and out['simple']['tip'].startswith('Not used in Simple'), out
-    assert out['full'] == {'disabled': False, 'tip': out['full0']}, out
+    simple, off, on = out['simple'], out['off'], out['on']
+    assert simple['disabled'] is False and simple['opacity'] == '' and simple['checked'] is True, out
+    assert simple['tip'] == out['full0']['tip'], out
+    assert 'In Simple, ticked' in simple['tip'] and 'unticked, they show the map' in simple['tip'], simple['tip']
+    assert not re.search('[–—]', simple['tip']), simple['tip']
+    assert off['checked'] is False and off['opts'] == {'mode': 'simple', 'wiring': False}, out
+    assert on['checked'] is True and on['wiring'] is True, out
+    assert out['full']['disabled'] is False and out['full']['tip'] == out['full0']['tip'], out
+    assert errors == []
+
+
+# Each simple-set screen sheet (a "(cont.)" sheet of tables too): its
+# plan entry, what its drawing was (the log's simple.drew), whether the
+# sheet laid a map (log.map) or a wiring drawing (log.wiring), the
+# overlays its log line names, and its tables' titles.
+SIMPLE_DREW_JS = r"""(opts) => {
+    const app = window.app;
+    const plan = app.planBinder(opts);
+    const out = [];
+    plan.forEach((p, i) => {
+        if (!['power', 'data', 'wiring'].includes(p.kind)) return;
+        const r = app.renderBinderPage(opts, i);
+        out.push({ number: p.number, kind: p.kind, title: p.sheetTitle, layout: p.layout,
+                   drew: r.simple ? r.simple.drew : null, map: !!r.map,
+                   wiring: !!(r.wiring && r.wiring.halves && r.wiring.halves.length),
+                   overlays: r.overlays ? r.overlays.overlays.map(o => o.kind) : [],
+                   texts: r.texts });
+    });
+    return { plan: plan.map(p => [p.number, p.kind, p.sheetTitle, p.layout]), sheets: out };
+}"""
+
+
+def test_a_simple_binder_without_wiring_draws_the_maps(page):
+    """The owner, 2026-12-02: with Wiring unticked the simple sheets "show
+    the data like it already does without wiring". Each screen's simple
+    Power and Data sheet draws the screen's map, as the Full map sheet does
+    (cabinets, circuit or port numbers, rulers; no wiring drawing), over
+    the same tables, and the log says which it drew. Ticked, it is the
+    wiring drawing as before. The page count, the sheet numbers and every
+    other sheet are the same either way; the map sheets are named as the
+    Full ones are."""
+    pg, errors = page
+    _walls(pg)
+    on = pg.evaluate(SIMPLE_DREW_JS, _simple(sheet='tabloid', wiring=True))
+    off = pg.evaluate(SIMPLE_DREW_JS, _simple(sheet='tabloid', wiring=False))
+    assert len(on['plan']) == len(off['plan']), (on['plan'], off['plan'])
+    assert [p[0] for p in on['plan']] == [p[0] for p in off['plan']], (on['plan'], off['plan'])
+    # every sheet but the screens' own is the same
+    same = [p for p in on['plan'] if p[1] not in ('power', 'data', 'wiring')]
+    assert same == [p for p in off['plan'] if p[1] not in ('power', 'data', 'wiring')], (on['plan'], off['plan'])
+    # ticked: the wiring drawings
+    drawn = [s for s in on['sheets'] if s['layout'] == 'simple']
+    assert drawn and all(s['kind'] == 'wiring' and s['drew'] == 'wiring' and s['wiring'] for s in drawn), drawn
+    # unticked: the maps, sheet for sheet, named as the Full map sheets
+    maps = [s for s in off['sheets'] if s['layout'] == 'simple']
+    assert len(maps) == len(drawn), (len(maps), len(drawn))
+    for w, m in zip(drawn, maps):
+        assert m['number'] == w['number'], (w['title'], m['title'])
+        assert m['drew'] == 'map' and m['map'] and not m['wiring'], m
+        assert m['title'] == w['title'].replace(' WIRING · ', ' · '), (w['title'], m['title'])
+        assert m['kind'] == ('power' if ' · POWER · ' in m['title'] else 'data'), m
+        assert 'cabinets' in m['overlays'] and 'rulers' in m['overlays'], (m['title'], m['overlays'])
+        assert 'FACTS' not in m['texts'], m['title']
+    # the same tables under the map: power its CIRCUITS with ROWS and its
+    # CABLES; data its PORTS and CABLES
+    name = 'STAGE LEFT VERTICAL IMAG TOWER'
+    power = next(s for s in maps if s['title'] == name + ' · POWER · FRONT VIEW')
+    data = next(s for s in maps if s['title'] == name + ' · DATA · FRONT VIEW')
+    assert 'CIRCUITS' in power['texts'] and 'ROWS' in power['texts'] and 'CABLES THIS SCREEN' in power['texts'], power['texts']
+    assert 'PORTS' in data['texts'] and 'CABLES THIS SCREEN' in data['texts'], data['texts']
+    want = dict((label, _rows_text(rows)) for label, rows in pg.evaluate(ROWS_JS, name))
+    assert want and all(label in power['texts'] for label in want), power['texts']
+    # a "(cont.)" sheet of tables keeps its sheet's kind and name
+    cont = [s for s in off['sheets'] if s['title'].endswith(' (CONT.)')]
+    assert all(s['kind'] in ('power', 'data') and ' WIRING ' not in s['title'] for s in cont), cont
+    assert errors == []
+
+
+def test_a_simple_map_stays_on_its_sheet_and_clear_of_its_tables(page):
+    """With Wiring unticked, each simple sheet's map keeps to the drawing
+    area and never runs under its tables, at letter, A4 and tabloid."""
+    pg, errors = page
+    _walls(pg)
+    bad = []
+    for sheet in ('letter', 'a4', 'tabloid'):
+        report = pg.evaluate(BOUNDS_JS, [_simple(sheet=sheet, wiring=False), TOL])
+        assert not any(s['kind'] == 'wiring' for s in report), sheet
+        bad += ['%s: %s' % (sheet, line) for line in _offenders(report)]
+        out = pg.evaluate(OVERLAP_JS, _simple(sheet=sheet, wiring=False))
+        maps = [s for s in out['sheets'] if any(i['what'] == 'map' for i in s['ink'])]
+        assert maps, (sheet, out['plan'])
+        for s in out['sheets']:
+            hit = [(i['what'], t) for i in s['ink'] for t in s['tables'] if _hits(i, t)]
+            assert not hit, (sheet, s['title'], hit[:5])
+    assert not bad, '\n' + '\n'.join(bad)
     assert errors == []
 
 

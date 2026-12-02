@@ -880,6 +880,9 @@ FIXES
 - FIX: Wiring sheets with many breakout boxes never draw two runs on one
   line, and the drawing never runs off the page: where it would, it
   shrinks just enough to fit.
+- FIX: In a Simple binder the Wiring tick works: untick it and each
+  screen's Power and Data sheets show the map, with its rulers and tables,
+  in place of the wiring drawing.
 - FIX: The thin gray line under a 2fer's runs is gone from the Power tab
   and the binder. The 2fer tag by the circuit label and the Shared
   circuits table say which runs share.
