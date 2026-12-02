@@ -1918,8 +1918,14 @@ Object.assign(CanvasRenderer.prototype, {
             if (this._mirror) this.ctx.scale(-1, 1);
             this.ctx.translate(-x, -anchorY);
         }
+        // `pill`: how it is painted, in this frame's units against its own
+        // height, so a binder wiring sheet can paint the very pill again
+        // on top of the runs it draws over the map (app-binder-wiring.js
+        // _bwTagsOnTop: "all the cable tags are covered", 2026-12-02)
         this._noteLabelBox(kind || 'tag', text, left, y - pillH / 2, pillW, pillH,
-                           { rim: this._tagRim(tag) / 2 });
+                           { rim: this._tagRim(tag) / 2,
+                             pill: { h: pillH, lines: tag.lines.slice(), size, padX, lineHeight: tag.lineHeight,
+                                     corner, rimW: this._tagRim(tag), fill: c.fill, rimColor: c.rim, ink: c.ink } });
         this.ctx.beginPath();
         if (this.ctx.roundRect) {
             this.ctx.roundRect(left, y - pillH / 2, pillW, pillH, corner);
