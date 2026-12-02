@@ -626,6 +626,15 @@ THE APP LOG
 
 ALSO NEW
 
+- NEW: Change a processor or a breakout box to another model in place.
+  Pick it in the Model list behind its gear: a box lists the models the
+  + Box list offers behind its processor, so any XD can become an XD-S or
+  an XD-T, and a processor lists every model its screens can map to. It
+  keeps its name, its screens on the same port numbers, its fiber and
+  cable lengths, its backup pairing and its IP. Anything the new model
+  can't hold is unplugged, and a message lists it so you can place it
+  again. One undo puts it all back. Models that can't be picked are
+  grayed out with the reason, and a locked screen is never unplugged.
 - NEW: Set your own keys in Preferences > Controls. Every key is listed by
   area with a search box: click a key and press the new one, and Esc
   cancels. A key already in use asks before it moves, a key the browser or

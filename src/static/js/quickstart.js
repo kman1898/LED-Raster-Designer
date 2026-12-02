@@ -5637,6 +5637,51 @@
             },
             after: function () { closeAllProcLists(); }
         },
+        // Change a model in place (owner, 2026-12-01: "the ability to change
+        // CVT or processor type on any hardware item"): the MODEL list at
+        // the top of the box's gear (app-model-swap.js). The box keeps its
+        // name, OPT and sockets; the CVT10 Pro-S is picked where it is
+        // offered, else the first model that is. The guide's last step: the
+        // new box is etherCON, and the practice steps before it plug a
+        // CVT10's RJ45 ports.
+        boxModel: {
+            since: '1.7.0',
+            target: function () { var b = box(); return b ? '[data-hwpop="box-' + b.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
+            place: 'top', title: 'Change a model',
+            body: 'Behind a box&rsquo;s or processor&rsquo;s &#9881;, MODEL changes it to another model and keeps its name, screens and cables. Anything the new model cannot hold is unplugged and listed.',
+            before: function () { switchView('data-flow'); closePopover(); closeBoxSheet(); closeAllProcLists(); },
+            act: function (t) {
+                var b = box();
+                if (!b) throw new Error('no breakout box on the processor');
+                t.mem.from = b.deviceId;
+                t.mem.fromName = b.deviceName;
+                var sel = '[data-lrd-field="processor-cvt-model-' + b.id + '"]';
+                return openGear(t, 'box-' + b.id).then(function (pop) {
+                    if (!pop) throw new Error('the box gear popover did not open');
+                    return t.wait(function () { var s = $(sel); return s && s.dataset.loaded === '1' ? s : null; }, 6000);
+                }).then(function (s) {
+                    if (!s) throw new Error('the model list did not load');
+                    var open = Array.prototype.slice.call(s.options)
+                        .filter(function (o) { return !o.disabled && o.value !== t.mem.from; });
+                    var pick = open.filter(function (o) { return o.value === 'novastar-cvt10-pro'; })[0] || open[0];
+                    if (!pick) throw new Error('no other model is offered for this box');
+                    t.mem.to = pick.value;
+                    return t.select(s, pick.value);
+                }).then(function () {
+                    return t.wait(function () { var q = box(); return q && q.deviceId === t.mem.to ? q : null; }, 6000);
+                }).then(function (q) {
+                    if (!q) throw new Error('the box did not change model');
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var b = box();
+                if (!b || !mem.to || b.deviceId !== mem.to) return null;
+                return (b.displayTitle || b.name || 'The box') + ' was a ' + mem.fromName + ' and is a ' + b.deviceName
+                    + ' now, on the same OPT with its name and fiber kept. Undo puts the old model back.';
+            },
+            after: function () { closePopover(); }
+        },
         // Jumpers, link by link (1.3.4, app-jumpers.js): the screen's own
         // vertical and horizontal lengths on the Data sidebar, and the same
         // pair on the Power sidebar.
@@ -11133,7 +11178,7 @@
     // close their guide, after its runs, so nothing they add reaches a
     // later run or another guide's demo show.
     var DATA_PRACTICE = ['mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
-                         'catSnake'];
+                         'catSnake', 'boxModel'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',

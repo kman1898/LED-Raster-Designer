@@ -82,6 +82,7 @@ import './app-idm-native-pad.js';
 import './app-output-display.js';
 import './app-notes-checklist.js';
 import './app-network.js';
+import './app-model-swap.js';
 import { registerGlobalClientLogging, sendClientLog, installFieldGuard } from './helpers.js';
 
 document.addEventListener('DOMContentLoaded', () => {

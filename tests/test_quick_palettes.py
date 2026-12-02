@@ -1054,7 +1054,7 @@ NEW_IN_1_7 = [
     'quickPalettes', 'groupDrag', 'groupMove', 'showLookLabels', 'moveLabels', 'matchScreens', 'checkUpdates',
     'logViewer', 'logSearch', 'logLine',
     # Data
-    'processorIp', 'allProcLists', 'catSnake',
+    'processorIp', 'allProcLists', 'catSnake', 'boxModel',
     # Power
     'breakerOver', 'edisonType', 'distroNeutral', 'distroCableList', 'mixedSources', 'resetHole', 'redrawCircuits',
     'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',

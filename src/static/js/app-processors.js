@@ -233,7 +233,10 @@ class _Processors {
                 // would read, but not in a refusal's color: the edit did
                 // exactly what it was told.
                 if (applied && data.note && typeof this._toast === 'function') {
-                    this._toast(data.note, false, 6000);
+                    // A long note (a model swap listing what it
+                    // unplugged) stays up long enough to read.
+                    this._toast(data.note, false,
+                        Math.min(15000, Math.max(6000, data.note.length * 60)));
                 }
                 // A refusal carries its reason - a backup unit with the
                 // wrong port count, a port that already backs something -
@@ -497,6 +500,10 @@ class _Processors {
     _buildProcGearContent(proc) {
         const wrap = document.createElement('div');
         wrap.appendChild(this._popHeading(proc.name || proc.deviceName));
+        // Its model, changeable in place (app-model-swap.js).
+        if (typeof this._buildModelRow === 'function') {
+            wrap.appendChild(this._buildModelRow(proc, null));
+        }
 
         const cap = document.createElement('div');
         cap.style.display = 'flex';
@@ -1780,6 +1787,10 @@ class _Processors {
         const wrap = document.createElement('div');
         wrap.appendChild(this._popHeading(
             cvt.displayTitle || cvt.name || cvt.deviceName));
+        // Its model, changeable in place (app-model-swap.js).
+        if (typeof this._buildModelRow === 'function') {
+            wrap.appendChild(this._buildModelRow(proc, cvt));
+        }
 
         const names = document.createElement('div');
         names.style.display = 'flex';

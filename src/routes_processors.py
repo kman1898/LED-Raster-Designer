@@ -20,6 +20,7 @@ from flask import Blueprint, g, request, jsonify
 
 import app
 import log_diff
+import model_swap
 import processor_catalog as catalog
 import port_assignment as assignment
 from app import log_event, socketio
@@ -1991,3 +1992,85 @@ def update_box_fiber(processor_id, cvt_id):
                                  data['bidi'])
     log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data)})
     return _state()
+
+
+# ── Changing a model in place (owner, 2026-12-01) ───────────────────────
+#
+# "we should also add the ability to change CVT or processor type on any
+# hardware item": a Model list behind the processor's gear and each box's.
+# GET lists the models the record may become (model_swap.candidates: the
+# current one, the rest offered or greyed with why); PUT {deviceId} swaps
+# it. The swap always goes through: what the new model cannot hold is
+# unplugged and the reply's note says what, so it can be placed again. One
+# request, so one undo step puts all of it back.
+
+
+def _locked_layers(layers):
+    """The designer's locked message for the locked screens among
+    `layers` (a screen locked itself, or held by its half-locked group),
+    '' where none is."""
+    import routes_layers
+    held = []
+    for layer in layers or []:
+        for by in routes_layers._locked_by(app.current_project, layer):
+            if all(by is not h for h in held):
+                held.append(by)
+    return routes_layers._locked_message(held) if held else ''
+
+
+@processors_bp.route('/api/processors/<processor_id>/model',
+                     methods=['GET', 'PUT'])
+def processor_model(processor_id):
+    return _model_swap(processor_id, None)
+
+
+@processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>/model',
+                     methods=['GET', 'PUT'])
+def box_model(processor_id, cvt_id):
+    return _model_swap(processor_id, cvt_id)
+
+
+def _model_swap(processor_id, cvt_id):
+    proc = _find_processor(processor_id)
+    if not proc:
+        return jsonify({'error': 'Processor not found'}), 404
+    if cvt_id and _find_cvt(proc, cvt_id)[1] is None:
+        return jsonify({'error': 'Breakout box not found'}), 404
+    project = app.current_project
+    if request.method == 'GET':
+        return jsonify({'models': model_swap.candidates(
+            project, proc, cvt_id, _locked_layers)})
+    device_id = (request.json or {}).get('deviceId')
+    offered = model_swap.candidates(project, proc, cvt_id, _locked_layers)
+    pick = next((m for m in offered if m['id'] == device_id), None)
+    what = 'box' if cvt_id else 'processor'
+    if pick is None:
+        return jsonify({'error': (
+            f'{device_id} is not a model this {what} can become.')}), 400
+    if pick['current']:
+        return jsonify({'error': f'This {what} is already a '
+                                 f'{pick["name"]}.'}), 400
+    if pick['reason']:
+        # The locked-screens rule refuses with the designer's own words.
+        locked = pick['reason'].endswith('Unlock it to change it.')             or pick['reason'].endswith('Unlock them to change them.')
+        if locked:
+            return jsonify({'error': pick['reason'], 'locked': True}), 409
+        return jsonify({'error': (
+            f'{pick["name"]}: {pick["detail"] or pick["reason"]}')}), 400
+    device = catalog.get_device(device_id)
+    mirrors = _mirrors_before()
+    report = model_swap.apply(project, proc, cvt_id, device, _next_seq)
+    removed = report['cardsGone']
+    _prune_backup_refs(removed)
+    extra_pins = _drop_card_pins(removed)
+    gone = _let_mirrors_go(mirrors)
+    text = model_swap.note(report, project, extra_pins, gone)
+    log_event('processor_model_swap',
+              dict(model_swap.log_details(report, extra_pins),
+                   id=cvt_id or processor_id),
+              msg=model_swap.log_message(report, extra_pins))
+    extra = {'note': text, 'swap': {'from': report['old'],
+                                    'to': report['new']}}
+    if report['pins'] or extra_pins:
+        extra['portAssignments'] = project.get(assignment.STATE_KEY)
+    return _state(extra=extra)
