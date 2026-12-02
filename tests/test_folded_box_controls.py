@@ -23,7 +23,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -55,7 +55,7 @@ QUIET_JS = """() => {
     return window.__lrdQuiet >= 2;
 }"""
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) })
@@ -90,7 +90,7 @@ SEED_JS = """async () => {
         .find(p => p.id === id).slots[0].card.cvts
         .map(c => ({ id: c.id, backupOf: c.backupOf || null }));
     return { red: boxes(red.id), solo: boxes(solo.id), mx: boxes(mx.id) };
-}"""
+}""")
 
 # What a header looks like to a user: which of its ≡ / ⚙ are drawn, and
 # whether its section is folded.

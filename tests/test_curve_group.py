@@ -40,7 +40,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_curve_obj import (  # noqa: E402
     act, face_corners_xz, group_two, history_len, idle, layer, obj_files, open_rigging, plan_spot, read_obj, reset,
     served, singles_only, toast_says,
@@ -61,8 +61,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -702,8 +701,7 @@ def test_an_old_show_with_a_stacked_curve_opens_as_it_was(page):
                        lambda s: s.get('riggingCurve') == m['riggingCurve'] and s.get('stage3d') == m['stage3d']
                        and s.get('riggingBars') == m['riggingBars'] and s.get('group_id') == m['group_id'])
     corners = page.evaluate(CORNERS_JS, ids)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     page.evaluate("(id) => { window.app.selectLayer(window.app.project.layers.find(l => l.id === id)); window.app.updateUI(); }", ids[0])
     open_rigging(page)
     select(page, [ids[1]])

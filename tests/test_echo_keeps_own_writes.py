@@ -29,6 +29,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -94,11 +95,7 @@ def _open(pw_browser, url, init=None):
     if init:
         ctx.add_init_script(init)
     pg = ctx.new_page()
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app._initialLoadComplete && window.app.socket"
-        " && window.app.socket.connected)", timeout=120000)
-    pg.wait_for_timeout(600)
+    open_app(pg, url)
     return ctx, pg
 
 

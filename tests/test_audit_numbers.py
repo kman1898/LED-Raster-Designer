@@ -20,6 +20,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -228,8 +229,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     return pg
 

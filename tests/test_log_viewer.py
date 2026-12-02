@@ -23,7 +23,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 import app as app_module  # noqa: E402
 import routes_logs  # noqa: E402
-from conftest import open_app, settled  # noqa: E402
+from conftest import open_app, settled, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,7 +53,15 @@ def page(e2e_server, pw_browser, log_file):
     ctx.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');"
                         "localStorage.removeItem('lrd_logs_viewer');}catch(e){}")
     pg = ctx.new_page()
-    open_app(pg, e2e_server)
+    # The page's own start-up checks write their lines a moment after it
+    # opens: the panel catalog refresh, and the update check 3 s in. With
+    # no network each is an error line, and an error line writes out every
+    # line still being folded: landing in the middle of a test's held
+    # spinner it cut the hold's one line in two (CI). The tests start once
+    # both are answered.
+    with pg.expect_response(lambda r: '/api/update/check' in r.url, timeout=30000), \
+            pg.expect_response(lambda r: '/api/panel-catalog/refresh' in r.url, timeout=30000):
+        open_app(pg, e2e_server)
     yield pg
     ctx.close()
 
@@ -72,7 +80,7 @@ def _clear(path):
     path.write_text('', encoding='utf-8')
 
 
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
     project.layers = []; project.groups = [];
@@ -93,7 +101,7 @@ RESET_JS = """async () => {
     app.updateLayerProperties ? app.updateLayerProperties() : null;
     r.render();
     return live[0].id;
-}"""
+}""")
 
 
 def _hold_label_size(page, ms):
@@ -125,7 +133,6 @@ def _hold_label_size(page, ms):
 
 def test_a_held_spinner_is_a_couple_of_short_lines(page, log_file):
     lid = page.evaluate(RESET_JS)
-    page.wait_for_timeout(1500)   # the page's own start-up lines land first
     _clear(log_file)
     _hold_label_size(page, 1500)
     end = page.evaluate(f"() => window.app.project.layers.find(l => l.id === {lid}).dataFlowLabelSize")

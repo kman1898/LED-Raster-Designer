@@ -37,6 +37,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -58,8 +59,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     yield pg
     context.close()
@@ -73,6 +73,8 @@ window.__mrg = {
         if (app._mergeRedraw) app._mergeRedraw = null;
         app._portPicks = null;
         app._overrideEditing = null;
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         let project = await (await fetch('/api/project')).json();
         project.layers = [];
         project.groups = [];
@@ -411,7 +413,7 @@ def test_pins_follow_the_ports(page):
     sockets are released; a later port keeps its socket under its new
     number."""
     lid = reset(page)
-    page.evaluate("""async (id) => {
+    page.evaluate(replaces_show("""async (id) => {
         const app = window.app;
         const pins = [[55, 5], [56, 6], [57, 7], [58, 8], [59, 9]].map(([index, port]) =>
             ({ layerId: String(id), index, cardId: 'card-test', port }));
@@ -419,7 +421,7 @@ def test_pins_follow_the_ports(page):
         await fetch('/api/project', { method: 'PUT',
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(app.project) });
         app.resetHistory('Merge Pins Baseline');
-    }""", lid)
+    }"""), lid)
     shift_box(page, (0, 88), (3, 89))
     redraw_as_one(page, 0, 88)
     # renumbered the moment the ports were: 56 stays on 6, 57-59 released,

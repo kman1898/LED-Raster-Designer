@@ -33,6 +33,7 @@ from test_power_rulings_1021 import errors  # noqa: E402
 from test_power_region_rulings import _distro, set_distros  # noqa: E402
 from test_r5_power_rulings import pinned  # noqa: E402
 from test_r7_power_rulings import three, layers_of, dialog_text  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 # ── 1. hiding never re-plans a locked screen ─────────────────────────────
 
@@ -100,12 +101,12 @@ def test_showing_a_member_that_would_re_plan_the_locked_member_is_refused(page):
     """A file saved with A hidden: B has its own multi. Showing A would
     fold B back into the wall, so it is refused too."""
     a, b, c = three(page)
-    page.evaluate("""async ([a]) => { const app = window.app;
+    page.evaluate(replaces_show("""async ([a]) => { const app = window.app;
         window.__nf.layer(a).visible = false;
         await window.__nf.j('PUT', '/api/project', app.project);
         app.project = await window.__nf.j('GET', '/api/project');
         app.dedupeProjectLayers('r8'); app._circuitTailCache = null;
-        app.resetHistory('Initial State'); }""", [a])
+        app.resetHistory('Initial State'); }"""), [a])
     landed(page)
     p0 = plans(page, [b])
     assert p0[0][0], 'hidden A leaves B a multi of its own'

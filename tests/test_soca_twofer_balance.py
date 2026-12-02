@@ -22,6 +22,7 @@ Run locally:
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -53,9 +54,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     yield pg, errors
@@ -76,7 +75,7 @@ OLD_DISTRO = {'id': 'd1', 'name': 'SL', 'ratingA': 400, 'voltage': 208, 'phase':
 # watts a cabinet].
 WALLS = [['WALL A', 4, 150], ['WALL B', 4, 150], ['WALL C', 4, 250]]
 
-SEED_JS = """async (walls) => {
+SEED_JS = replaces_show("""async (walls) => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -89,7 +88,7 @@ SEED_JS = """async (walls) => {
     const p = await (await fetch('/api/project')).json();
     window.app.project = p;
     return p.layers.map(l => l.id);
-}"""
+}""")
 
 # o.distro: the distro; o.twofer: make output 1 a two-fer; o.feeds: per
 # wall [box number, stored sockets or null] (box 1001 is output 1's leg B);

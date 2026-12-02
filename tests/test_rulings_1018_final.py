@@ -54,6 +54,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -75,9 +76,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1200)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -225,7 +224,7 @@ def test_strands_swatches_and_fiber_groups_centre_in_their_cells(page):
     assert abs(x1['x'] - x2['x']) < 0.01
 
 
-SEED_JS = """async (o) => {
+SEED_JS = replaces_show("""async (o) => {
     const app = window.app;
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
@@ -254,7 +253,7 @@ SEED_JS = """async (o) => {
                         .map(o => ({ t: o.text, x: o.x, y: o.y, size: o.size, weight: o.weight, align: o.align })) });
     }
     return pages;
-}"""
+}""")
 
 
 def test_the_revisions_log_centres_its_columns(page):
@@ -591,7 +590,7 @@ def test_the_shipped_library_pairs_only_true_halves(page):
 
 # ── 5. a custom run over its limit says by how much ──────────────────────
 
-READOUT_JS = """async (o) => {
+READOUT_JS = replaces_show("""async (o) => {
     const app = window.app, r = window.canvasRenderer;
     await Promise.all([...(app._inflightLayerPuts || [])]);
     let project = await (await fetch('/api/project')).json();
@@ -616,7 +615,7 @@ READOUT_JS = """async (o) => {
     const fill = app.customRunFill(l, 'data', 1);
     return { text: el.textContent, color: el.style.color, load: fill.load, limit: fill.limit,
              full: fill.full, over: fill.over, cab: app.getFullPanelPixels(l) };
-}"""
+}""")
 
 
 def test_an_armor_run_over_its_port_says_by_how_much_in_red(page):

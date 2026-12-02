@@ -33,6 +33,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_curve_obj import act, open_rigging, reset, singles_only  # noqa: E402
 from test_tour_anchors import STATE_JS, _end, _wait_step  # noqa: E402
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -58,10 +59,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)", timeout=30000)
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

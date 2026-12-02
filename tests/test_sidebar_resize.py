@@ -55,7 +55,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 _MOVING_JS = """() => document.getAnimations().filter(a => a.playState === 'running'
     && a.effect && a.effect.target && a.effect.target.matches
@@ -145,8 +145,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     pg.on('requestfailed', lambda r: _FAILED_REQUESTS.append(
         f"{r.method} {r.url.split('/', 3)[-1]}: {r.failure}"))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -199,8 +198,8 @@ def reset_widths(page, mode='data-flow'):
             ['left', 'right', 'dock'].forEach(
                 k => localStorage.setItem('ledRasterSidebarCollapsed_' + k, '0'));
         }""", {'w': DEFAULT_W, 'dockH': DOCK_DEFAULT_H})
-    page.reload(wait_until='domcontentloaded')
-    _settle(page, 2000)
+    open_app(page)
+    _settle(page, 0)
     open_view(page, mode)
 
 
@@ -325,8 +324,8 @@ def test_a_sidebars_width_survives_a_reload(page, key):
     reset_widths(page)
     dragged = widen(page, key, 120)
 
-    page.reload(wait_until='domcontentloaded')
-    _settle(page, 2000)
+    open_app(page)
+    _settle(page, 0)
     open_view(page, 'data-flow')
     assert abs(width(page, key) - dragged) <= 2, (
         f"the {key} panel came back at {width(page, key)}, not {dragged}")
@@ -1200,8 +1199,8 @@ def test_a_saved_tray_taller_than_the_column_is_clamped_on_load(page):
     and grows no taller than the new column allows."""
     reset_widths(page, 'data-flow')
     page.evaluate("() => localStorage.setItem('lrd_dock_h', '900')")
-    page.reload(wait_until='domcontentloaded')
-    _settle(page, 2000)
+    open_app(page)
+    _settle(page, 0)
     open_view(page, 'data-flow')
     ceiling = dock_ceiling(page)
     assert dock_height(page) == ceiling, (
@@ -1228,8 +1227,8 @@ def test_a_saved_tray_taller_than_the_column_is_clamped_on_load(page):
 def test_the_dock_height_survives_a_reload(page):
     reset_widths(page, 'data-flow')
     dragged = drag_dock(page, -100)
-    page.reload(wait_until='domcontentloaded')
-    _settle(page, 2000)
+    open_app(page)
+    _settle(page, 0)
     open_view(page, 'data-flow')
     assert abs(dock_height(page) - dragged) <= 2, (
         f"the dock came back at {dock_height(page)}, not {dragged}")
@@ -1271,8 +1270,8 @@ def test_the_dock_collapse_toggle_folds_and_persists(page):
     assert_canvas_matches_wrapper(page, "folding the dock")
     assert_nothing_stranded(page, "with the dock folded")
 
-    page.reload(wait_until='domcontentloaded')
-    _settle(page, 2000)
+    open_app(page)
+    _settle(page, 0)
     open_view(page, 'data-flow')
     assert page.evaluate(DOCK_STATE_JS)['collapsed'], (
         "the fold did not survive a reload")

@@ -127,6 +127,7 @@ window.__ro = {
         const app = window.app;
         if (app._overrideEditing) app.endOverrideEdit();
         await app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         await this.j('PUT', '/api/project', { name: 'Redraw left open', cableUnit: 'ft',
             layers: [this.screen(layer)].concat((more || []).map(o => this.screen(o))) });
         app.project = await this.j('GET', '/api/project');

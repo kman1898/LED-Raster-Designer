@@ -26,6 +26,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -47,8 +48,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(f'{e.message} {e.stack}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     pg._ls_errors = errors
     yield pg
@@ -66,6 +66,7 @@ window.__ls = {
         app._overrideEditing = null;
         app._circuitTrimHeld = null;
         await app._layerSavesSettled();
+        await window.app._distroPushQueue; window.app._noteShowReplaced();  // (conftest replaces_show)
         let project = await (await fetch('/api/project')).json();
         project.layers = [];
         project.groups = [];

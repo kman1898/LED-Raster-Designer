@@ -12,6 +12,7 @@ import sys
 import os
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -32,8 +33,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, e2e_server)
     pg.evaluate(BOOT_JS)
     return pg
 
@@ -41,6 +41,8 @@ def page(e2e_server, pw_browser):
 BOOT_JS = r"""
 window.__aud = {
   async freshProject(nScreens) {
+    // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+    await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
     await fetch('/api/project/new', { method: 'POST' });
     for (let i = 0; i < nScreens; i++) {
       await fetch('/api/layer/add', {
@@ -392,7 +394,7 @@ def test_reorder_after_ungroup_resurrects_pruned_wiring_on_the_server(page):
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_torture_group_lifecycle(page):
-    out = page.evaluate(r"""async () => {
+    out = page.evaluate(replaces_show(r"""async () => {
       const p = await window.__aud.freshProject(3);
       const ids = p.layers.map(l => l.id);
       window.__aud.select(ids.slice(0, 3));
@@ -434,7 +436,7 @@ def test_torture_group_lifecycle(page):
           l => [l.id, l.customPortPaths || null]),
         reloadedMirror: reloaded.layers.map(l => [l.id, l.group_id]),
       };
-    }""")
+    }"""))
     print('\nTORTURE peak  :', out['peak'])
     print('TORTURE bottom:', out['bottom'])
     print('TORTURE back  :', out['back'])

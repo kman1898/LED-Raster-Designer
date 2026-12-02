@@ -23,6 +23,7 @@ Run locally:
     python -m pytest tests/test_copy_mode_ui.py -v --browser chromium
 """
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -32,7 +33,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -78,7 +79,7 @@ SEED_JS = """async () => {
     app.resetHistory('Mirror Seed');
     return {pid, cid, ind, sl: byName('SL').id, sr: byName('SR').id,
             wide: byName('WIDE').id, ia: byName('IA').id, ib: byName('IB').id};
-}"""
+}""")
 
 # The tray's whole-card drop on a screen, through the same two calls the
 # drag makes: the preview (_dockDataScreenTarget, what lights and what the
@@ -138,8 +139,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(600)
     pg.locator('[data-mode="data-flow"]').click()

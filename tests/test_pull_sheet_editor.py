@@ -35,7 +35,7 @@ import pull_sheet  # noqa: E402
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
 from test_pull_list import SEED_JS, LIST_JS, SCRATCH_FIXTURE, _rows  # noqa: E402
-from conftest import private_fixture_missing  # noqa: E402
+from conftest import private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -130,18 +130,17 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     # a clean slate: no edits left over from another module's show
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const j = (m, u, b) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'},
             body: b === undefined ? undefined : JSON.stringify(b)}).then(r => r.json());
         const p = await j('GET', '/api/project');
         delete p.pullSheetEdits;
         await j('PUT', '/api/project', p);
-    }""")
+    }"""))
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(1200)
     assert ids['aCircuits'] == [8, 4] and ids['bCircuits'] == [8, 4], ids
@@ -635,7 +634,7 @@ def test_the_edits_persist_through_the_project_api(page):
     served = pg.evaluate("async () => (await (await fetch('/api/project')).json()).pullSheetEdits")
     assert served == {'positions': {'g1': {'rows': [{'key': "Multi|100'", 'qty': 3}], 'added': []}}}
     # a whole-project PUT (file load, undo) carries it, and GET hands it back
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const j = (m, u, b) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'},
             body: b === undefined ? undefined : JSON.stringify(b)}).then(r => r.json());
         const p = await j('GET', '/api/project');
@@ -645,7 +644,7 @@ def test_the_edits_persist_through_the_project_api(page):
         window.app.project.pullSheetEdits = back.pullSheetEdits;
         window.app._circuitTailCache = null;
         return {served: back.pullSheetEdits, sheet: JSON.parse(JSON.stringify(window.app.buildPullSheet()))};
-    }""")
+    }"""))
     assert out['served'] == {'positions': {'g1': {'rows': [{'key': "Multi|100'", 'qty': 4, 'notes': 'via PUT'}], 'added': []}}}
     assert ('Multi', "100'", 4, 'SR2', 'via PUT') in _rows_of(out['sheet'], 'SR Beach')
     # clearing the last override deletes the key client-side and empties it server-side
@@ -697,7 +696,7 @@ def test_smoke_live_show_b(page):
     with open(SCRATCH_FIXTURE, encoding='utf-8') as fh:
         project = json.load(fh)
     project.pop('pullSheetEdits', None)
-    sr_beach = pg.evaluate("""async (project) => {
+    sr_beach = pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -711,7 +710,7 @@ def test_smoke_live_show_b(page):
         app.renderLayers();
         app._circuitTailCache = null;
         return app.project.beaches.find(b => b.name === 'SR').id;
-    }""", project)
+    }"""), project)
     pg.wait_for_timeout(500)
     _open(pg)
     names = pg.locator('.pull-pos .pull-pos-name').all_inner_texts()

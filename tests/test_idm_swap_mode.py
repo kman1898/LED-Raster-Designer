@@ -61,7 +61,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show, open_app  # noqa: E402
 
 import app as app_module  # noqa: E402
 from app import app as flask_app, socketio  # noqa: E402
@@ -274,12 +274,12 @@ DARK = [(96, 32), (32, 96), (160, 32), (0, 96), (127, 64), (224, 32), (352, 224)
 
 def fresh(pg):
     """The tab's show, with Swap mode gone from the server first."""
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         delete p.idmSwap;
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(p)});
-    }""")
+    }"""))
     cid = reset_project(pg)
     set_layout(pg, 'IdmA', 2, 2)
     pg.evaluate("""(marks) => {
@@ -497,10 +497,7 @@ def test_swap_mode_is_undone_and_redone_and_survives_a_reload(page):
     finally:
         out.close()
     # a reload keeps it on, in its colour, with the tag
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app.project && window.app.history"
-                           " && window.app.socket && window.app.socket.connected", timeout=15000)
-    page.wait_for_timeout(600)
+    open_app(page)
     open_tab(page)
     assert swap_of(page) == {'on': True, 'color': '#ff0000'}
     assert page.is_visible('#idm-swap-tag')
@@ -520,13 +517,13 @@ def test_swap_mode_is_undone_and_redone_and_survives_a_reload(page):
 
 def test_an_old_show_with_the_black_field_opens_on_the_default(page):
     cid = fresh(page)
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         p.idmField = {color: '#000000', border: 'lines', moduleIds: false};
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(p)});
         window.app.loadProject();
-    }""")
+    }"""))
     settled(page, lambda: page.evaluate("() => (window.app.project.idmField || {}).border"), lambda v: v == 'lines')
     assert served_field(page)['color'] == '#ffffff'
     assert page.evaluate("() => window.app._idmFieldNow().color") == '#ffffff'

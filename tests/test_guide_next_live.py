@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_tour_anchors import _end, _wait_step   # noqa: E402
+from conftest import open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -49,16 +50,13 @@ CLIENT_LOG = (
     " return send ? send(u, b) : true; }; })();"
 )
 FIRST_RUN_DONE = "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
-READY = "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)"
 
 
 def _new_page(pw_browser, e2e_server):
     context = pw_browser.new_context(viewport=VIEWPORT)
     context.add_init_script(FIRST_RUN_DONE + CLIENT_LOG)
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function(READY, timeout=30000)
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     return context, pg
 
 

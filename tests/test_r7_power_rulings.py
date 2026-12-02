@@ -39,6 +39,7 @@ from test_power_rulings_1021 import errors_on, errors  # noqa: E402
 from test_power_region_rulings import _distro, set_distros  # noqa: E402
 from test_r5_power_rulings import wall, pinned  # noqa: E402
 from test_lock_repack_rulings import state  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 def three(page, a_locked=False, b_locked=True, b_watts=None):
@@ -58,10 +59,10 @@ def three(page, a_locked=False, b_locked=True, b_watts=None):
     set_distros(page, [_distro('sr', 'SR')], {a: {1: 'sr'}, b: {1: 'sr'}, c: {1: 'sr'}})
     # the server holds the same show, so a one-field layer save adopted
     # back never reads an older lock flag
-    page.evaluate("""async () => { const app = window.app;
+    page.evaluate(replaces_show("""async () => { const app = window.app;
         await window.__nf.j('PUT', '/api/project', app.project);
         app.project = await window.__nf.j('GET', '/api/project');
-        app.dedupeProjectLayers('r7'); app._circuitTailCache = null; }""")
+        app.dedupeProjectLayers('r7'); app._circuitTailCache = null; }"""))
     landed(page)
     errors_on(page)
     page.evaluate("() => window.app.resetHistory('Initial State')")

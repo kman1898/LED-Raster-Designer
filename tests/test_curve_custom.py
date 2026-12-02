@@ -35,7 +35,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_curve_obj import (  # noqa: E402
     act, group_two, history_len, idle, joints_of, layer, open_rigging, reset, served, singles_only, toast_says,
 )
@@ -56,8 +56,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -188,8 +187,7 @@ def test_a_joint_set_by_hand_keeps_its_angle_saves_and_auto_hands_it_back(page, 
     # saved with the show, and back after a reload
     settled(page, lambda: served(page, wid),
             lambda l: (l.get('riggingCurve') or {}).get('handJoints') == {str(j): 10} and joints_of(l) == joints_of(lay))
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     page.evaluate("(id) => { window.app.selectLayer(window.app.project.layers.find(l => l.id === id)); window.app.updateUI(); }", wid)
     open_rigging(page)
     idle(page)
@@ -394,8 +392,7 @@ def test_the_kept_bars_survive_a_reload_auto_and_a_lit_size(page):
     act(page, lambda: page.check('#rigging-curve-on'))
     kept = layer(page, wid)['riggingCustomSaved']
     settled(page, lambda: served(page, wid), lambda l: l.get('riggingCustomSaved') == kept)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     page.evaluate("(id) => { window.app.selectLayer(window.app.project.layers.find(l => l.id === id)); window.app.updateUI(); }", wid)
     open_rigging(page)
     idle(page)

@@ -19,6 +19,7 @@ Run locally (each session takes its own free port):
 import re
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -30,7 +31,7 @@ def _guard(server_project_guard):
 
 # WALL on one SX40, its ports placed on its XDs; an H9 with one
 # 16-port card beside it, nothing on it.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -61,7 +62,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     app.resetHistory('Wiring Unit Name Seed');
     return {sx: sx.id, h9: h9.id, h9card};
-}"""
+}""")
 
 # Every box title on the screen's DATA WIRING sheets.
 TITLES_JS = """() => {
@@ -104,8 +105,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     ids['errors'] = errors

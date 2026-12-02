@@ -90,7 +90,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show, open_app  # noqa: E402
 import app as app_module  # noqa: E402
 import qr_reader  # noqa: E402
 
@@ -938,10 +938,7 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         assert list(got.get('swapped', {})) == ['2,1,0,0'], got
         assert settled(ph2, lambda: keys(swapped_phone(ph2)), lambda v: v == ['2,1,0,0']) == ['2,1,0,0']
         # a reload keeps both lists, and the server's file
-        page.reload(wait_until='domcontentloaded')
-        page.wait_for_function("() => window.app && window.app.project && window.app.history"
-                               " && window.app.socket && window.app.socket.connected", timeout=15000)
-        page.wait_for_timeout(600)
+        open_app(page)
         open_tab(page)
         assert keys(tab_rows(page)) == ['0,0,0,0', '1,0,1,1'] and keys(swapped_tab(page)) == ['2,1,0,0']
         # the module marked again (a new one went bad): off the Swapped list
@@ -1800,10 +1797,7 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
         assert (served_field(page) or {}).get('rowsFrom', {}).get(str(a_id)) == 'bottom'
         page.evaluate("() => window.app.redo()")
         # a reload keeps them
-        page.reload(wait_until='domcontentloaded')
-        page.wait_for_function("() => window.app && window.app.project && window.app.history"
-                               " && window.app.socket && window.app.socket.connected", timeout=15000)
-        page.wait_for_timeout(600)
+        open_app(page)
         open_tab(page)
         assert page.evaluate(ROWS_TAB_JS)[0] == ['IdmA · 1 mark', 'bottom']
         assert not ph._errors and not page._errors, (ph._errors, page._errors)
@@ -1817,7 +1811,7 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
 # Two canvases: IdmA and IdmB on the first, IdmC on the second (beside it in
 # the workspace, so a step right off IdmB would land on it if steps left the
 # canvas).
-TWO_JS = """async () => {
+TWO_JS = replaces_show("""async () => {
     const put = (url, body) => fetch(url, {method: 'PUT',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const post = (url, body) => fetch(url, {method: 'POST',
@@ -1842,7 +1836,7 @@ TWO_JS = """async () => {
     window.app.closeAllOutputDisplays();
     window.app._idmClearHighlight();
     window.app.loadProject();
-}"""
+}""")
 
 
 def two_canvases(pg):

@@ -35,6 +35,7 @@ import re
 import urllib.request
 
 import pytest
+from conftest import open_app, replaces_show
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -217,7 +218,7 @@ def test_old_saved_panel_preferences_are_harmless(e2e_server, pw_browser):
         assert not {'panelWidth', 'panelHeight', 'panelWeight'} & set(saved), saved
         # an empty project's first screen: the picker asks, and the pick
         # is the panel, never the old preference's 999 x 777 or 88 kg
-        pg.evaluate("""async () => {
+        pg.evaluate(replaces_show("""async () => {
             const proj = await (await fetch('/api/project')).json();
             proj.layers = []; proj.groups = [];
             const back = await (await fetch('/api/project', {method: 'PUT',
@@ -225,7 +226,7 @@ def test_old_saved_panel_preferences_are_harmless(e2e_server, pw_browser):
             window.app.project = back; window.app.currentLayer = null;
             window.app.selectedLayerIds = new Set();
             window.app.updateUI();
-        }""")
+        }"""))
         pg.evaluate("() => window.app.addLayer()")
         pg.wait_for_selector('#preset-picker-modal', state='visible', timeout=5000)
         assert pg.evaluate("() => window.app.project.layers.length") == 0
@@ -502,9 +503,7 @@ def test_opening_a_saved_show_never_opens_the_picker(e2e_server, pw_browser, tmp
         pg.wait_for_timeout(2000)
         assert not _picker_shown(pg)
         # relaunching the page on the opened show does not ask either
-        pg.reload(wait_until='domcontentloaded')
-        pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-        pg.wait_for_timeout(2000)
+        open_app(pg)
         assert pg.evaluate("() => window.app.project.name") == 'Saved Show'
         assert not _picker_shown(pg)
         assert problems == [], problems

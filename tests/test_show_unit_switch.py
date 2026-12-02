@@ -34,7 +34,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 from app_dialogs import auto_answer_app_dialogs  # noqa: E402
 
 SIDEBAR_SELECTS = ('#data-jump-unit', '#power-jump-unit')
@@ -81,7 +81,7 @@ def _setup(pg, state, show='ft', pref='ft', typed=False):
     """The show in `show` with an edit on it (so a Preferences save never
     takes it for the untouched startup show), the preference in `pref`,
     the first screen selected; with `typed`, its data jumper V holds 2."""
-    pg.evaluate("""async ([show, pref, typed]) => {
+    pg.evaluate(replaces_show("""async ([show, pref, typed]) => {
         const app = window.app;
         const prefs = {...app.getPreferences(), cableUnit: pref};
         app._serverPreferences = prefs;
@@ -104,7 +104,7 @@ def _setup(pg, state, show='ft', pref='ft', typed=False):
         app.resetHistory('Unit Seed');
         app.saveState('Unit Seed Edit');
         app.updateUI();
-    }""", [show, pref, typed])
+    }"""), [show, pref, typed])
     state['asked'].clear()
     state['answer'] = False
     _wait_server_unit(pg, show)
@@ -283,7 +283,7 @@ def test_the_export_dialog_and_the_sidebars_stay_in_step(page):
     _wait_all_read(pg, 'ft')
     _wait_server_unit(pg, 'ft')
     # a file open (the project replaced wholesale) lands every control too
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const p = await (await fetch('/api/project')).json();
         p.cableUnit = 'm';
@@ -291,7 +291,7 @@ def test_the_export_dialog_and_the_sidebars_stay_in_step(page):
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p)})).json();
         app.project = loaded;
         app.updateUI();
-    }""")
+    }"""))
     _wait_all_read(pg, 'm')
     # New show: it starts in the Preferences' unit (feet here), and every
     # control follows

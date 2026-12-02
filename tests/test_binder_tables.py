@@ -44,7 +44,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 from test_binder import DA, W, H  # noqa: E402
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
@@ -64,7 +64,7 @@ OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data'
 # Every sheet of a show as the recorder wrote it: the plan's fill numbers and
 # every text op with its own x, y and size - the ops /api/export/pdf-from-pages
 # replays, so what is asserted here is what the PDF prints.
-SHEETS_JS = """async ([project, opts]) => {
+SHEETS_JS = replaces_show("""async ([project, opts]) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -120,7 +120,7 @@ SHEETS_JS = """async ([project, opts]) => {
         }
     }
     return { pages, models: [...models] };
-}"""
+}""")
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -140,8 +140,7 @@ def shows(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     out = {}
     for name, path in present.items():
         with open(path, encoding='utf-8') as fh:
@@ -527,7 +526,7 @@ def test_a_backup_box_is_the_backup_half_on_live_show_b(shows):
 # each box's sockets 1-4 on its own snake with extensions where the user's
 # show has them; and a second wall on a card in HALVES mode, whose returns
 # come back on the same card - one unit, one section.
-SEED_BACKUP_JS = """async () => {
+SEED_BACKUP_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -577,7 +576,7 @@ SEED_BACKUP_JS = """async () => {
     await app.refreshProcessors();
     await app.refreshPortAssignment();
     return await j('GET', '/api/project');
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -589,8 +588,7 @@ def seeded(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     project = pg.evaluate(SEED_BACKUP_JS)
     out = pg.evaluate(SHEETS_JS, [project, OPTS])
     assert not errors, errors[:3]
@@ -714,8 +712,7 @@ def variants(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(SEED_BACKUP_JS)
     project = pg.evaluate(VARIANTS_JS)
     out = {'tabloid': pg.evaluate(SHEETS_JS, [project, OPTS])['pages'],

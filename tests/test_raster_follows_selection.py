@@ -42,7 +42,7 @@ sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402,F401
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -66,7 +66,7 @@ def test_both_paths_activate_the_canvas():
 
 # Canvas 1 (1920x1080) holds A1 and the group A-G (AG1 + AG2); Canvas 2
 # (3840x2160, show 3000x1500) holds B1 and the group B-G (BG1 + BG2).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -112,7 +112,7 @@ SEED_JS = """async () => {
     ids.groups = Object.fromEntries((app.project.groups || []).map(g =>
         [app.getGroupMembers(g).map(l => l.name).sort().join('+'), g.id]));
     return ids;
-}"""
+}""")
 
 STATE_JS = """() => {
     const app = window.app;
@@ -171,8 +171,7 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 

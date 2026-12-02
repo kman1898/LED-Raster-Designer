@@ -25,6 +25,7 @@ Run locally:
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -35,7 +36,7 @@ def _guard(server_project_guard):
 
 
 # A 12 x 6 wall, a 12 x 6 wall beside it, and two 4 x 3 walls grouped as WALL.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -65,7 +66,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Header Footer Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': False, 'data': False},
         'scope': {'kind': 'show'}, 'cover': False, 'pull': True, 'hardware': False,
@@ -82,9 +83,7 @@ def pg(e2e_server, pw_browser):
     page.route('**/api/native-dialog/save-file', lambda r: r.fulfill(json={'path': None}))
     page.route('**/api/native-dialog/open-file', lambda r: r.fulfill(json={'path': None}))
     page.route('**/api/native-dialog/select-directory', lambda r: r.fulfill(json={'path': None}))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page, e2e_server)
     page.ids = page.evaluate(SEED_JS)
     page.wait_for_timeout(300)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
@@ -753,9 +752,7 @@ def test_a_saved_show_with_bars_that_no_longer_fit_opens_as_it_was(pg):
     p.evaluate("""(id) => { const a = window.app; const l = a.project.layers.find(x => x.id === id);
         l.riggingBars = [2, 2]; a.updateLayers([l], false); }""", p.ids['A'])
     p.wait_for_timeout(300)
-    p.reload()
-    p.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    p.wait_for_timeout(1000)
+    open_app(p)
     assert lay(p, 'A', 'riggingBars')['riggingBars'] == [2, 2]
     tab(p)
     assert p.locator('#rigging-fit-warning').is_visible()

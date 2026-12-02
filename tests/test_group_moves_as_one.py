@@ -17,11 +17,12 @@ picked any other way (on the canvas, or by a script) still moves the whole
 group. tests/test_group_member_moves_alone.py has the rest of that ruling.
 """
 import pytest
+from conftest import open_app, replaces_show
 
 pytestmark = pytest.mark.usefixtures('server_project_guard')
 
 
-SEED = """async () => {
+SEED = replaces_show("""async () => {
     const app = window.app;
     const j = (m, u, body) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -41,7 +42,7 @@ SEED = """async () => {
     app.resetHistory('Initial State');
     const b = Object.fromEntries(app.project.layers.map(l => [l.name, l]));
     return {top: b.TOP.id, bottom: b.BOTTOM.id, loose: b.LOOSE.id, group: b.TOP.group_id};
-}"""
+}""")
 
 POS = """(names) => { const app = window.app;
     return Object.fromEntries(app.project.layers.filter(l => names.includes(l.name)).map(l => [l.name, [l.offset_x, l.offset_y]])); }"""
@@ -66,8 +67,7 @@ def page(e2e_server, pw_browser):
     context = pw_browser.new_context(viewport={'width': 1700, 'height': 950})
     context.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

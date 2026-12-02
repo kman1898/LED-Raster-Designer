@@ -33,6 +33,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -90,7 +91,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # on MTP A, strands 1-2 and 3-4, strand 2 renamed "Rack A"; OPT 4 empty.
 # SQ A: an SQ200 with a QD-S on OUT 1 (OUT 2 empty), TAC D on its IN 1
 # (1-2) and on the XD-S on QD 1 A's X1 (3-4).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -174,7 +175,7 @@ SEED_JS = """async () => {
     app.resetHistory('Fiber Connections Seed');
     return {sx, xds, nova, cvt10, cvt4k, sq, qd, xds2, dual,
             cables: {tacA, tacB, tacC, tacD, duo, mtp}};
-}"""
+}""")
 
 ROWS_JS = """(pid) => {
     const app = window.app;
@@ -192,8 +193,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

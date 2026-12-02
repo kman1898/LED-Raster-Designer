@@ -40,7 +40,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 from test_quick_fill_in_use import CLOSED_JS, FETCH_COUNT_JS, landed  # noqa: E402
 
 
@@ -51,7 +51,7 @@ def _guard(server_project_guard):
 
 DIALOGS = ('save-file', 'open-file', 'select-directory')
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -159,7 +159,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     app.renderHardwareDock();
     return { ports, procs };
-}"""
+}""")
 
 # A screen on every processor no screen is on yet, on its first box (or
 # its card's own first port where it has none): a processor with no

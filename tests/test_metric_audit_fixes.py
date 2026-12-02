@@ -23,6 +23,7 @@ import sys
 
 import pytest
 from app_dialogs import answer_app_dialog  # noqa: E402
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -91,7 +92,7 @@ J = """const app = window.app;
 # A fresh project of screens made through the real add route; `strip`
 # names screens whose jumper fields are taken off on the server, the way a
 # file saved before them reads. Answers {name: id}.
-RESET_JS = """async ({bodies, unit, strip}) => {
+RESET_JS = replaces_show("""async ({bodies, unit, strip}) => {
     """ + J + """
     await app._layerSavesSettled();
     const proj = await j('GET', '/api/project');
@@ -118,7 +119,7 @@ RESET_JS = """async ({bodies, unit, strip}) => {
     app._circuitTailCache = null;
     app._distroFaceMemo = null;
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 
 def _reset(pg, bodies, unit='ft', strip=()):
@@ -462,8 +463,7 @@ def test_run_load_readouts_print_en_us_figures_in_a_german_browser(e2e_server, p
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
     try:
-        pg.goto(e2e_server, wait_until='domcontentloaded')
-        pg.wait_for_function("() => window.app && typeof window.app._formatRunLoadPair === 'function'")
+        open_app(pg, e2e_server)
         out = pg.evaluate("""() => ({
             local: (589824).toLocaleString(),
             data: window.app._formatRunLoadPair('data', 589824, 659722),

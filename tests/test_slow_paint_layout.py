@@ -15,7 +15,7 @@ in the wrong place for a second is the bug - the sweep only hid it.
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 SLOW_CSS = """
 #left-sidebar, #right-sidebar { transition: width 0.9s linear, padding 0.9s linear !important; }
@@ -67,8 +67,11 @@ def _open(e2e_server, pw_browser, storage=None):
     page = ctx.new_page()
     errors = []
     page.on('pageerror', lambda e: errors.append(str(e)))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page, e2e_server)
+    # A panel saved folded folds again as the app opens, slowly here. The
+    # 2.5 s sleep this replaced always outlasted that fold; the tests act
+    # after it, so they wait for it to end.
+    _after_the_fold(page)
     page.locator('[data-mode="data-flow"]').click()
     page.wait_for_timeout(1200)
     return ctx, page, errors

@@ -19,6 +19,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -34,7 +35,7 @@ UNAVAILABLE = json.dumps({'ok': False, 'cancelled': True})
 # A, B, C: three 4 x 4 walls of 200 px cabinets standing side by side
 # (800 px each), grouped as WALL. LOOSE stands well apart. With opts.split,
 # C sits on a second canvas whose workspace starts at x 9000.
-SEED_JS = """async (opts) => {
+SEED_JS = replaces_show("""async (opts) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -79,7 +80,7 @@ SEED_JS = """async (opts) => {
     window.canvasRenderer.render();
     app.resetHistory('Zoom Group Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 
 def _context(pw_browser):
@@ -96,9 +97,7 @@ def _open(e2e_server, pw_browser, **opts):
     page = ctx.new_page()
     page.errors = []
     page.on('pageerror', lambda e: page.errors.append(str(e)))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    page.wait_for_timeout(1000)
+    open_app(page, e2e_server)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
     page.ids = page.evaluate(SEED_JS, opts)
     page.wait_for_timeout(300)

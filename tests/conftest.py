@@ -122,10 +122,19 @@ def _no_os_dialogs():
 # state, and a test that failed half-way left the dock folded for every test
 # after it in that worker.
 
-def open_app(page, url=None, timeout_ms=60000):
+def open_app(page, url=None, timeout_ms=60000, socket=True):
     """Load the app (reload it, with no url) and wait for the real ready
-    signal: window.app is the app (every ESM mixin installed) and its
-    first project load is done.
+    signal: window.app is the app (every ESM mixin installed), its first
+    project load is done, and (unless SOCKET is False) its socket's first
+    copy of the show is in.
+
+    The socket's first copy comes on its own after the load. Taken before
+    a test's own reset it is dropped as the show the load read; taken
+    after, it differs, and the page reads the show again and puts it in
+    place (app-core _catchUpFirstConnect) - over what the test had just
+    set up. The fixed sleeps this replaced covered that by luck; this
+    waits for it, and for that read when there is one. SOCKET=False is
+    for a page whose socket a test holds on purpose.
 
     A fixed sleep after goto() was the old wait. Two things it missed:
     the first load can land after it (2 of 60 loads under a CPU burner
@@ -153,10 +162,58 @@ def open_app(page, url=None, timeout_ms=60000):
         assert built, ('the app never started (its modules run before DOMContentLoaded, '
                        'so window.app is still the <div id="app">): ' + '; '.join(trouble or ['nothing reported']))
         page.wait_for_function("() => window.app._initialLoadComplete === true", timeout=timeout_ms)
+        if socket:
+            page.wait_for_function(SOCKET_JOINED_JS, timeout=timeout_ms)
     finally:
         page.remove_listener('requestfailed', on_failed)
         page.remove_listener('response', on_resp)
         page.remove_listener('pageerror', on_error)
+
+
+# The socket is up, its first copy of the show is in, and the read again
+# that copy can start (when it differs from the load's) is done.
+SOCKET_JOINED_JS = """() => window.app._socketConnects >= 1
+    && window.app._firstProjectDataSeen === true
+    && !window.app._firstConnectCatchUp"""
+
+
+# ── A test that puts a whole show in place ───────────────────────────────
+# A test's reset that puts a new show on the server (PUT or POST
+# /api/project, POST /api/project/new) and into app.project does it behind
+# the app's back. A save from the test before can be answered but not yet
+# echoed: its echo, still on the socket, then lands on the new show's
+# screen with the same id, as the page's newest save of it (CI, 2026-12-01:
+# a grid's screens 2 and 3 came back as the last test's M2 and M3). And a
+# save not yet answered can land on the server after the new show.
+#
+# Every replace the app makes itself - undo, redo, Open, New, a guide's
+# end - first waits for its saves (app-core _layerSavesSettled) and then
+# notes the replace (_noteShowReplaced), so those echoes are dropped. A
+# test's reset does the same through replaces_show. A reset kept as a
+# method of a helper object a test puts on the page (window.__x = { async
+# reset() { ... } }) makes the same calls itself, right before the show
+# goes in.
+#
+# The page's distro and box-power writes (POST /api/project, queued on
+# app._distroPushQueue) are not among the saves _layerSavesSettled waits
+# for, so the reset waits for that queue too. Left out, the last test's
+# preset applied to distro d1 landed after the new show and put its d1
+# back over the new one (test_distro_rulings_1018, 2026-12-01).
+
+def replaces_show(js):
+    """JS, a function given to page.evaluate that puts a whole show in
+    place, made to wait for the page's saves and note the replace first.
+    It takes the same argument and returns what JS returns. A page that is
+    not the app (no window.app) runs JS as it is."""
+    return ("async (arg) => {\n"
+            "    const a = window.app;\n"
+            "    if (a && typeof a._layerSavesSettled === 'function') {\n"
+            "        await a._layerSavesSettled();\n"
+            "        await a._distroPushQueue;\n"
+            "        a._noteShowReplaced();\n"
+            "    }\n"
+            "    return await (\n" + js.strip().rstrip(';') + "\n)(arg);\n"
+            "}")
 
 
 def settled(page, read, ok, timeout_ms=5000):

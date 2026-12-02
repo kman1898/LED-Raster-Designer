@@ -48,7 +48,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 pw_api = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -65,9 +65,7 @@ def _new_page(pw_browser, url, **context_args):
         "try{localStorage.setItem('lrd_quickstart_disabled','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     return context, pg
 
 
@@ -83,7 +81,7 @@ def page(e2e_server, pw_browser):
 #   c2  640x360,  "OutB" 2x1 cabinets of 160 at (0, 0)  -> 320 x 160
 # c2 sits right of c1 in the workspace, so a render that forgot to pan to
 # the canvas's own corner would show nothing of it.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const put = (url, body) => fetch(url, {method: 'PUT',
         headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const post = (url, body) => fetch(url, {method: 'POST',
@@ -112,7 +110,7 @@ RESET_JS = """async () => {
     window.app.closeAllOutputDisplays();
     window.app.loadProject();
     return {c1: first.id, c2: c2.id};
-}"""
+}""")
 
 
 def reset_project(page):
@@ -141,6 +139,9 @@ def black(px):
 
 
 def frames(pg):
+    # An output window just opened may not have its page yet: its body
+    # was read as null (CI). It counts frames once it has loaded.
+    pg.wait_for_load_state('domcontentloaded')
     return pg.evaluate("() => Number(document.body.dataset.frames || 0)")
 
 
@@ -347,9 +348,7 @@ def _output_in(pw_browser, e2e_server, host, canvas_id, platform, dpr, screen, v
     context.add_init_script(_platform_script(platform))
     context.add_init_script("try{localStorage.setItem('lrd_quickstart_disabled','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    pg.wait_for_timeout(500)
+    open_app(pg, e2e_server)
     n = len(host.opened)
     pg.evaluate("(id) => { window.app.openOutputDisplay({canvasId: id, view: 'pixel-map',"
                 " screen: {native: true, index: 1, label: 'LED Processor'}}); }", canvas_id)

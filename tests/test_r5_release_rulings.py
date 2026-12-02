@@ -17,6 +17,7 @@ import os
 import re
 
 import pytest
+from conftest import open_app
 
 HERE = os.path.dirname(__file__)
 ROOT = os.path.join(HERE, '..')
@@ -138,9 +139,7 @@ def page(e2e_server, pw_browser, server_project_guard):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 

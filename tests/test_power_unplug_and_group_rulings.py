@@ -112,6 +112,8 @@ window.__pu = {
     },
     async open(project) {
         const app = window.app;
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         await this.j('PUT', '/api/project', project);
         app.project = await this.j('GET', '/api/project');
         app.dedupeProjectLayers('unplug_rulings');

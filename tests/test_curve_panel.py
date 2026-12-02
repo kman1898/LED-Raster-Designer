@@ -41,7 +41,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_curve_obj import (  # noqa: E402
     act, group_two, history_len, idle, layer, open_rigging, reset, singles_only,
 )
@@ -61,8 +61,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

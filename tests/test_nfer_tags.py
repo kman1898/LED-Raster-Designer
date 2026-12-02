@@ -31,6 +31,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -46,7 +47,7 @@ def _guard(server_project_guard):
 # cabled top-down and organized, sharing through 2fers at most: the packer
 # gangs columns 1+2 (10 tiles) and leaves column 3 plain, so the wall has
 # exactly ONE shared circuit - one bracket, one "2fer" tag.
-SETUP_JS = """async () => {
+SETUP_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -82,7 +83,7 @@ SETUP_JS = """async () => {
         runIds: app.calculatePowerAssignments(screen).runIds,
         flag: screen.showPowerNferTags,
     };
-}"""
+}""")
 
 # What the power view puts on the canvas: `bracket` is whether the old
 # Nfer bracket pass still exists (it must not), `under` counts the stroked
@@ -169,8 +170,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(300)
     built = pg.evaluate(SETUP_JS)

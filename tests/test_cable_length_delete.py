@@ -32,6 +32,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -45,7 +46,7 @@ def _guard(server_project_guard):
 
 FOREIGN = 'http://foreign-script.invalid/throws.js'
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -78,7 +79,7 @@ SEED_JS = """async () => {
     const boxes = card.cvts.map(c => c.id);
     return { proc: proc.id, card: card.id, near: boxes[0], far: boxes[1],
              ports: app.getLayerPortsRequired(app.project.layers[0]) };
-}"""
+}""")
 
 # One sheet up, the loop strip folded or open, the dock redrawn.
 SHEET_JS = """([box, folded, ids]) => {

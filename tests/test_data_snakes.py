@@ -54,6 +54,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 import processor_catalog as catalog  # noqa: E402
 from conftest import (private_fixture, private_fixture_missing,  # noqa: E402
                       settled)
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -325,7 +326,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # cabinets on the Legacy platform (the H series is Legacy gear - the
 # platform wall, 2026-08-28) needs six ports, placed onto the card in
 # order: 1-6, the box's sockets.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -380,7 +381,7 @@ SEED_JS = """async () => {
         id: wall.id, procId: pid, cardId, boxId, card2Id,
         ports: scr.ports.map(pt => [pt.number, pt.cardId, pt.port]),
     };
-}"""
+}""")
 
 # Both stores as the dock reads them (the resolved tree), the layer's tag
 # flag, and where history stands.
@@ -1747,7 +1748,7 @@ def test_the_backup_boxs_sheet_reads_like_the_primarys(e2e_server, pw_browser):
             pg.wait_for_function(
                 "() => window.canvasRenderer.viewMode === 'data-flow'")
             _settle(pg)
-            ids = pg.evaluate("""async (project) => {
+            ids = pg.evaluate(replaces_show("""async (project) => {
                 const app = window.app;
                 const j = (method, url, body) => fetch(url, {method,
                     headers: {'Content-Type': 'application/json'},
@@ -1770,7 +1771,7 @@ def test_the_backup_boxs_sheet_reads_like_the_primarys(e2e_server, pw_browser):
                     {kind: 'cvt', id: o.id});
                 return { a: boxA.id, b: boxB.id, snakeA: on(boxA), snakeB: on(boxB),
                          backup: backup.backupFor ? backup.backupFor.title : null };
-            }""", project)
+            }"""), project)
             _settle(pg)
             assert ids['a'] == 'cvt8' and ids['b'] == 'cvt9', ids
             assert ids['snakeA'] == [1, 2, 3, 4] and ids['snakeB'] == [1, 2, 3, 4], ids
@@ -1806,11 +1807,11 @@ def test_the_backup_boxs_sheet_reads_like_the_primarys(e2e_server, pw_browser):
                 assert not any(r['whoClipped'] for r in sh['rows']), (which, sh['rows'])
             assert errors == [], errors
         finally:
-            pg.evaluate("""async (project) => {
+            pg.evaluate(replaces_show("""async (project) => {
                 await fetch('/api/project', {method: 'PUT',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify(project)});
-            }""", before)
+            }"""), before)
     finally:
         context.close()
 

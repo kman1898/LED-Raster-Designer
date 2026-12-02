@@ -43,6 +43,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -51,7 +52,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # A hair, in canvas pixels: half a rim's width of rounding, not ink on ink.
 HAIR = 1.0
 
-BUILD_JS = """async (rot) => {
+BUILD_JS = replaces_show("""async (rot) => {
     const app = window.app;
     const screen = (o) => {
         const panels = [];
@@ -92,7 +93,7 @@ BUILD_JS = """async (rot) => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return app.project.layers.map(l => [l.id, l.name, l.rotation || 0]);
-}"""
+}""")
 
 # The switches under test, set on the live layer objects (no server trip:
 # the view is what is judged) and the caches the power pass keeps cleared.
@@ -154,8 +155,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     built = pg.evaluate(BUILD_JS, 0)

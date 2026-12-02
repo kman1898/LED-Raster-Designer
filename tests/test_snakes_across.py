@@ -47,7 +47,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 SCRATCH_FIXTURE = private_fixture('live-show-b.json', 'LRD_PULL_SMOKE_JSON')
 
@@ -391,7 +391,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # card B the same, B backing A 1:1. WALL 8 × 12 of 200 px cabinets takes
 # six ports onto card A - so its primaries are box A's sockets 1-6 and
 # their returns are box B's 1-6, the shape his example is drawn on.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -454,7 +454,7 @@ SEED_JS = """async () => {
     ids.id = wall.id;
     ids.ports = scr.ports.map(pt => [pt.number, pt.cardId, pt.port]);
     return ids;
-}"""
+}""")
 
 # The show's snakes as the client holds them, and where history stands.
 SHOW_JS = """() => {
@@ -521,8 +521,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

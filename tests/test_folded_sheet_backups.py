@@ -29,7 +29,7 @@ import sys
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -66,7 +66,7 @@ QUIET_JS = """() => {
 # One processor per shape, a wall placed on the primary's first ports, and
 # the backup end of the wall's port 1: the entry its backup cable is kept
 # under (backupCableKey) and the sheet field that types it.
-SEED_JS = """async (shape) => {
+SEED_JS = replaces_show("""async (shape) => {
     const app = window.app;
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -168,7 +168,7 @@ SEED_JS = """async (shape) => {
         ownerKind: bb.cvtId ? 'cvt' : 'card', ownerId, storeKey,
         field: `data-cable-ft-${ownerId}-${storeKey}`,
     };
-}"""
+}""")
 
 CLEAR_SHEETS_JS = """() => {
     try {

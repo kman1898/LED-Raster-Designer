@@ -45,7 +45,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -68,9 +68,7 @@ def _open(context, url):
     pg = context.new_page()
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    pg.wait_for_timeout(1500)
+    open_app(pg, url)
     return pg
 
 
@@ -296,9 +294,7 @@ def test_save_reload_and_a_second_page_show_the_member_where_it_was_moved(page, 
         other_ctx.close()
 
     others = placements(page, [left, right])
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    page.wait_for_timeout(1500)
+    open_app(page)
     assert stored(page, mid) == want
     assert stored(page, left) is None and stored(page, right) is None
     open_3d(page, 3)

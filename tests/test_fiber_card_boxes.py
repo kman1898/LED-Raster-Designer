@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import port_assignment as assignment  # noqa: E402
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -280,7 +281,7 @@ def test_a_show_mapped_on_a_bare_card_still_loads(client, route):
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -296,7 +297,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     app.resetHistory('Picker Seed');
     return true;
-}"""
+}""")
 
 # Which popover is open, what its box list offers, and the new card's
 # boxes - read off the live app.
@@ -338,8 +339,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.evaluate(SEED_JS)
     pg.wait_for_timeout(800)
     pg.locator('[data-mode="data-flow"]').click()
@@ -455,7 +455,7 @@ def test_a_load_opens_nothing(page):
     restore funnel and a re-read, never an add."""
     pg, errors = page
     close_popover(pg)
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const proj = await (await fetch('/api/project')).json();
         proj.processors = [{id: 'proc90', deviceId: 'novastar-h9', name: '',
             mode: null, redundancy: false,
@@ -469,7 +469,7 @@ def test_a_load_opens_nothing(page):
         const app = window.app;
         app.project = await (await fetch('/api/project')).json();
         await app.refreshProcessors();
-    }""")
+    }"""))
     pg.wait_for_timeout(800)
     st = pg.evaluate(STATE_JS, 'card91')
     assert st['boxes'] == 0 and st['popover'] is None, st

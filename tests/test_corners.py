@@ -31,7 +31,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -51,16 +51,14 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    pg.wait_for_timeout(1200)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
 
 # Exactly the screens asked for (128 px, 500 mm cabinets), with any extra
 # layer fields; history rebased so a test's own edits are the only steps.
-RESET_JS = """async (specs) => {
+RESET_JS = replaces_show("""async (specs) => {
     const app = window.app;
     for (let i = 0; i < 600; i++) {
         if (!(app._inflightLayerPuts && app._inflightLayerPuts.size)) break;
@@ -114,7 +112,7 @@ RESET_JS = """async (specs) => {
     app.setSelectedLayersByIds([ids[0]], ids[0]);
     app.updateUI();
     return ids;
-}"""
+}""")
 
 COLUMN = {'name': 'COLUMN', 'columns': 6, 'rows': 2}
 
@@ -307,9 +305,7 @@ def test_add_corner_then_pick_the_spot_and_the_side_one_step_each(page):
     assert settled(page, lambda: corners_of(page, ids[0]), lambda v: v == final) == final
     # a reload keeps it and the tab shows it
     settled(page, lambda: served(page, ids[0]).get('riggingCorners'), lambda v: v == final)
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page)
     page.evaluate(f"window.app.setSelectedLayersByIds([{ids[0]}], {ids[0]})")
     open_rigging(page)
     assert corners_of(page, ids[0]) == final
@@ -329,9 +325,7 @@ def test_an_old_corner_saved_under_90_opens_as_90_at_the_same_spot_and_side(page
     ids = reset(page, [dict(COLUMN, extra={'riggingSizes': [1, 2], 'riggingCorners': [
         {'at': 3.5, 'angle': 45, 'side': 'exterior'}]})])
     assert served(page, ids[0])['riggingCorners'] == [{'at': 3.5, 'angle': 45, 'side': 'exterior'}]
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page)
     page.evaluate(f"window.app.setSelectedLayersByIds([{ids[0]}], {ids[0]})")
     open_rigging(page)
     got = page.evaluate(f"window.app.riggingCornersOf(window.app.project.layers.find(l => l.id === {ids[0]}))")
@@ -529,9 +523,7 @@ def test_an_old_show_opens_with_nothing_moved_and_nothing_written(page):
     ids = reset(page, specs)
     before = {i: served(page, i) for i in ids}
     assert all('riggingCorners' not in l for l in before.values())
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page)
     n = history_len(page)
     open_rigging(page)
     for i in ids:

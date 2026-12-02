@@ -89,6 +89,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_paper_r4 import BINDER_JS, SHEETS  # noqa: E402
 from test_power_naming import DIST, ev, setup  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -118,7 +119,7 @@ def page(e2e_server, pw_browser):
 
 # WALL A 10 x 6 and WALL B 6 x 3, as round 4's; TALL, a 10 x 60 wall,
 # hidden unless a test shows it (setup() treats it as a "b" wall).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     await app._layerSavesSettled();
     const j = async (method, url, body) => (await fetch(url, {
@@ -140,7 +141,7 @@ SEED_JS = """async () => {
     app.project = p;
     app.selectLayer(p.layers[0]);
     app.renderLayers();
-}"""
+}""")
 
 OPTS_JS = ("Object.assign(app.readBinderOptions(), { scope: { kind: 'show' }, "
            "sides: { power: true, data: false } })")

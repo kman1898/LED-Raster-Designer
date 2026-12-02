@@ -31,6 +31,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -93,7 +94,7 @@ def col_path(*cols):
 
 # The show file: one screen built on the server and shaped as above, with
 # the redrawn circuits `paths` ({num: path}) and stamped `version`.
-SHOW_JS = """async ({ paths, version }) => {
+SHOW_JS = replaces_show("""async ({ paths, version }) => {
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json());
@@ -116,7 +117,7 @@ SHOW_JS = """async ({ paths, version }) => {
     p.name = 'Slide Show';
     p.app_version = version;
     return p;
-}"""
+}""")
 
 
 # Every toast the page says from here on, kept as it is said. A toast is on

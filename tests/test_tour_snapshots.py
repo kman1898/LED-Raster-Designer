@@ -47,6 +47,7 @@ pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed
 import build_tour_snapshots as builder                      # noqa: E402
 from test_tour_anchors import (_start, _end, _wait_step,    # noqa: E402
                                _step_index, STATE_JS)
+from conftest import open_app  # noqa: E402
 
 FIXTURE = builder.FIXTURE
 REBUILD = 'run: python3 scripts/build_tour_snapshots.py'
@@ -67,10 +68,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -195,10 +193,7 @@ def test_quick_tour_regenerated_here_equals_the_shipped_bytes(page):
     app_module.next_layer_id = 1
     app_module.server_preferences = {}
     # The page's own copy of the preferences follows the server's: reload.
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_function(
-        "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)")
-    page.wait_for_timeout(1500)
+    open_app(page)
     data = _fixture()
     shipped = data['tours']['quick']
     collected = builder.collect_tour(page, 'quick')

@@ -6,6 +6,7 @@ these pin that the server sees them in order even when the first is slow, and
 that two different screens are not held up by each other."""
 
 import pytest
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -21,8 +22,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 

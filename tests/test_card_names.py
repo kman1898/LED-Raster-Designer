@@ -101,6 +101,7 @@ from test_processor_panel import (  # noqa: E402
     BAR_JS, FETCH_COUNT_JS, OPEN_GEAR_JS, app_ready, dock_still, quiet,
 )
 from test_binder_tables import OPTS, SHEETS_JS  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -111,7 +112,7 @@ def _guard(server_project_guard):
 # One wall on an H9 holding three unnamed H_16xRJ45+2xfiber cards in slots
 # 1, 2 and 4 (slot 3 empty): card 1 backed up 1:1 by card 2, the wall's
 # other ports on the slot-4 card at 1:1 with no partner.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -153,7 +154,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Card Names Seed');
     return {pid, c1, c2, c4, layerId: String(layer.id)};
-}""" % {'card': CARD}
+}""" % {'card': CARD})
 
 TRAY_JS = """(ids) => {
     const head = (cid) => document.querySelector(`[data-hwdock="card-${cid}"]`);

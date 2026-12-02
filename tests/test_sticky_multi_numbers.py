@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -120,6 +120,8 @@ window.__sm = {
     // adopts the server's copy, history starts over.
     async open(project) {
         const app = window.app;
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         await this.j('PUT', '/api/project', project);
         app.project = await this.j('GET', '/api/project');
         app.dedupeProjectLayers('sticky_multis');
@@ -228,7 +230,7 @@ def test_opening_a_show_holds_nothing_and_prints_what_it_always_printed(page):
     project is byte for byte what the PUT left there."""
     pg = page
     proj = pg.evaluate("(o) => window.__sm.project(o)", {})
-    pg.evaluate("""async (p) => {
+    pg.evaluate(replaces_show("""async (p) => {
         await window.__sm.j('PUT', '/api/project', p);
         window.__smPut = await (await fetch('/api/project')).text();
         window.__sm.spy();
@@ -238,7 +240,7 @@ def test_opening_a_show_holds_nothing_and_prints_what_it_always_printed(page):
         app.selectLayer(app.project.layers[0]);
         app.resetHistory('Initial State');
         app.renderLayers();
-    }""", proj)
+    }"""), proj)
     pg.wait_for_function('() => window.__sm.inflight()')
     assert _names(pg) == BEFORE
     assert pg.evaluate("() => window.app.project.distros[0].multiNumbers") is None

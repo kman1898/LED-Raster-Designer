@@ -34,6 +34,7 @@ import time
 from urllib.parse import urlparse
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -49,7 +50,7 @@ UNAVAILABLE = json.dumps({'ok': False, 'cancelled': True})
 # WALL: L and R, two 11 x 4 walls of 200 px cabinets standing edge to edge
 # (R starts where L ends, 2200 px), grouped. LOOSE stands apart. L carries a
 # hand-drawn data port and a hand-drawn circuit that each run off L onto R.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -87,7 +88,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Group Member Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 
 def _context(pw_browser):
@@ -103,9 +104,7 @@ def _open(ctx, url):
     page = ctx.new_page()
     page.errors = []
     page.on('pageerror', lambda e: page.errors.append(str(e)))
-    page.goto(url, wait_until='domcontentloaded')
-    page.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)", timeout=20000)
-    page.wait_for_timeout(1000)
+    open_app(page, url)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
     return page
 

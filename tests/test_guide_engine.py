@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_tour_anchors import _end, _wait_step, STATE_JS   # noqa: E402
+from conftest import replaces_show, open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,10 +54,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app.project && window.canvasRenderer && window.QuickStart)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -680,13 +678,13 @@ def test_a_guide_started_while_the_last_one_ends_waits_for_it(page):
     Started at once, the restore landed over the new scratch show and the
     new guide captured the scratch show as the world to put back, so the
     person's project was lost when it ended."""
-    page.evaluate("""async () => {
+    page.evaluate(replaces_show("""async () => {
         const p = await (await fetch('/api/project')).json();
         p.name = 'Own Show';
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
                                      body: JSON.stringify(p)});
         window.app.project = await (await fetch('/api/project')).json();
-    }""")
+    }"""))
     own = page.evaluate("() => window.app.project.layers.map(l => l.name)")
     page.evaluate("(s) => window.QuickStart.setSpeed(s)", 3)
     page.evaluate("() => { window.QuickStart.startTour('quick'); }")

@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_curve_obj import (  # noqa: E402
     act, edit_locks, expected, face_corners_xz, history_len, idle, joints_of, layer, locks_of, obj_files,
     open_more, open_rigging, read_obj, reset, served, singles_only, toast_says,
@@ -56,8 +56,7 @@ def page(e2e_server, pw_browser):
     pg.errors = []
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -223,8 +222,7 @@ def test_a_user_list_is_saved_with_the_show_used_by_every_screen_of_the_panel_an
     settled(page, lambda: page.evaluate("async () => (await (await fetch('/api/project')).json()).panelCurveLocks"),
             lambda m: (m or {}).get(GRAPHITE_ID) == mine)
     # a reload keeps it
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     open_rigging(page)
     select(page, ids[0])
     assert locks_of(page, ids[0]) == mine
@@ -347,8 +345,7 @@ def test_an_old_curve_with_off_list_angles_opens_flagged_and_auto_lays_it_from_t
         await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
                                          body: JSON.stringify(body)});
     }""", [ids[0], old])
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     open_rigging(page)
     select(page, ids[0])
     lay = layer(page, ids[0])
@@ -382,8 +379,7 @@ def test_an_old_curve_whose_panel_has_no_positions_opens_and_keeps_its_angles(pa
         await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
                                          body: JSON.stringify(body)});
     }""", ids[0])
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     open_rigging(page)
     select(page, ids[0])
     idle(page)

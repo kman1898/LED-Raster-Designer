@@ -26,6 +26,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -49,8 +50,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     # The live server is session-scoped and shared with every other browser
     # suite. This module resets the project (see window.__fresh), so put the
@@ -60,11 +60,11 @@ def page(e2e_server, pw_browser):
         yield pg
     finally:
         try:
-            pg.evaluate("""async (p) => {
+            pg.evaluate(replaces_show("""async (p) => {
                 await fetch('/api/project', {
                     method: 'PUT', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(p) });
-            }""", original)
+            }"""), original)
             pg.wait_for_timeout(500)
         except Exception:
             pass
@@ -215,6 +215,8 @@ window.__field = (id) => {
 // Every stateful test starts here so the module-shared page cannot leak.
 window.__fresh = async (props) => {
     const app = window.app;
+    // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+    await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
     await fetch('/api/project/new', { method: 'POST' });
     const created = await fetch('/api/layer/add', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },

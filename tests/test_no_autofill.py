@@ -29,6 +29,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -114,7 +115,7 @@ def test_no_text_field_carries_a_name_for_the_heuristics_to_read():
 
 # ── the browser ───────────────────────────────────────────────────────────
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -145,7 +146,7 @@ SEED_JS = """async () => {
     document.getElementById('project-name').value = app.project.name;
     app.resetHistory('Fill Seed');
     return {id: wall.id, distroId: d.id};
-}"""
+}""")
 
 # Beacons are the only way out of sendClientLog, so they are read at the
 # source. The frame's setters are the native ones, past the page's script.
@@ -230,8 +231,7 @@ def page(e2e_server, pw_browser):
         if '/api/' in req.url and req.method != 'GET' and '/api/log' not in req.url:
             writes.append(f'{req.method} {req.url}')
     pg.on('request', note)
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
     ids = pg.evaluate(SEED_JS)

@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 from test_cat_snake import SEED_JS  # noqa: E402
 from test_hidden_screen_binder import FEED_JS  # noqa: E402
 from test_binder_sheet_bounds import BOUNDS_JS, TOL, _offenders  # noqa: E402
@@ -123,8 +123,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.route('**/api/native-dialog**', lambda route: route.fulfill(
         status=200, content_type='application/json', body='{"cancelled": true}'))
     pg.locator('[data-mode="data-flow"]').click()

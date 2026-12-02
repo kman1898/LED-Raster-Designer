@@ -21,6 +21,7 @@ import json
 import pytest
 
 import app as app_module
+from conftest import open_app
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -42,7 +43,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
+    open_app(pg, e2e_server)
     pg.wait_for_function("() => window.app && window.app.project && window.LRD_LAYOUT "
                          "&& (window.app.project.distros || []).some(d => d.id === 'd1')",
                          timeout=20000)

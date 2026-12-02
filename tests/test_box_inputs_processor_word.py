@@ -36,6 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
 import port_assignment  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -125,7 +126,7 @@ def test_a_resolved_box_says_whether_its_input_names_are_documented(client):
 #   jr    - a NovaPro UHD Jr "JR" with a CVT4K-S switched to one OPT;
 #   helios - a HELIOS Standard 8K "HX" with an RS12;
 #   mx40  - an MX40 Pro "MX", nothing on it.
-SEED_JS = """async (kind) => {
+SEED_JS = replaces_show("""async (kind) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -182,7 +183,7 @@ SEED_JS = """async (kind) => {
     const card = proc.slots.map(s => s.card).find(Boolean);
     return { texts: r.record.ops.filter(o => o.op === 'text').map(o => o.text),
              word: app.unitWordFor(proc, card), show: app.showUnitWord() };
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -193,8 +194,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -340,7 +340,7 @@ def test_the_dock_calls_the_unit_what_the_binder_does(page, kind, word):
 # placed. H9: an H_16xRJ45+2xfiber carrying a CVT4K-S on TAC B, OPT1 on
 # 1-2 and OPT2 on 3-4. JR: a UHD Jr with a CVT4K-S switched to one OPT on
 # TAC C 1-2.
-FIBER_SEED_JS = """async () => {
+FIBER_SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -390,7 +390,7 @@ FIBER_SEED_JS = """async () => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return {sx: sx.id, h9: h9.id, jr: jr.id, xds, big, one, tacA};
-}"""
+}""")
 
 PAGE_JS = """([kind, title, wiring, view]) => {
     const app = window.app;

@@ -32,6 +32,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -195,7 +196,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 # WALL, a Brompton wall on an SX40 (no redundancy); XD A's X1 and XD C's
 # X1 on Cat6A at 150 ft (Cat6A 1 and Cat6A 2); XD B's X1 on a TAC.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -230,7 +231,7 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Copper Names Seed');
     return {sx: sx.id, xds, wall: wall.id};
-}"""
+}""")
 
 # One box's sheet opened alone; its first link row's select and name field.
 ROW_JS = """(boxId) => {
@@ -285,8 +286,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -34,7 +34,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -79,7 +79,7 @@ SEED_JS = """async () => {
     app.resetHistory('Off Raster Seed');
     const b = (n) => window.canvasRenderer.getLayerBounds(L(n));
     return { rw, rh, part: b('PART'), out: b('OUT') };
-}"""
+}""")
 
 # Every disc the sheet's map draws, read off the map's own bitmap: its
 # text, and the lightest and darkest ink inside it. A disc is drawn by

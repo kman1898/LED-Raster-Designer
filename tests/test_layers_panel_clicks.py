@@ -33,6 +33,7 @@ sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402,F401
+from conftest import open_app, replaces_show  # noqa: E402
 
 # Ctrl-click on macOS Chromium is a context-menu gesture, not a click, so
 # the "add to selection" modifier is the platform's own.
@@ -68,7 +69,7 @@ def test_the_row_click_handler_only_skips_a_name_being_edited():
 
 # Three screens in one canvas. The list shows newest on top, so the rows
 # read CHARLIE, BRAVO, ALPHA and a range from ALPHA to CHARLIE takes BRAVO.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -95,7 +96,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Layers Panel Clicks Seed');
     return {a: A.id, b: B.id, c: C.id};
-}"""
+}""")
 
 # The selection as the app holds it and as the list paints it.
 SEL_JS = """() => {
@@ -144,8 +145,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="pixel-map"]').click()
     pg.wait_for_timeout(400)
     ids = pg.evaluate(SEED_JS)

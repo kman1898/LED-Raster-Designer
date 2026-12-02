@@ -37,6 +37,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -53,9 +54,7 @@ def _open(pw_browser, url):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1200)
+    open_app(pg, url)
     return context, pg, errors
 
 
@@ -68,7 +67,7 @@ def page(e2e_server, pw_browser):
     context.close()
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments;
@@ -87,7 +86,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.length;
-}"""
+}""")
 
 SETUP_JS = """(o) => {
     const app = window.app;
@@ -394,7 +393,7 @@ def test_an_old_crowded_show_prints_distro_and_opens_unchanged(e2e_server, pw_br
     connectorA on its rows: it prints "Distro", keeps its flag, says its
     over capacity, and opening it writes nothing."""
     pg, _ = seeded
-    pg.evaluate("""async (d) => {
+    pg.evaluate(replaces_show("""async (d) => {
         const proj = await (await fetch('/api/project')).json();
         const a = proj.layers.find(l => l.name === 'WALL A');
         Object.assign(a, { powerVoltage: 208, powerAmperage: 12.5, panelWatts: 200,
@@ -407,7 +406,7 @@ def test_an_old_crowded_show_prints_distro_and_opens_unchanged(e2e_server, pw_br
         proj.distros = [d];
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify(proj)});
-    }""", OLD_SHOW)
+    }"""), OLD_SHOW)
     pg.wait_for_timeout(400)
     before = pg.evaluate("async () => (await (await fetch('/api/project')).json())")
     assert before['distros'] == [OLD_SHOW]

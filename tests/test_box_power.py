@@ -41,6 +41,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 QUIET = "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
 
@@ -151,9 +152,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.evaluate(SEED_JS)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(400)
@@ -164,7 +163,7 @@ def page(e2e_server, pw_browser):
 # Two walls, two SX40s and an MX40 Pro. P1's four boxes become XD-Ts, P2
 # keeps three XDs and takes an XD-S, the MX40 Pro takes a CVT10 and a
 # CVT4K-S: every model the rulings name.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const send = (url, method, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -221,7 +220,7 @@ SEED_JS = """async () => {
     await app.refreshPortAssignment();
     app.renderLayers();
     return true;
-}"""
+}""")
 
 # Both walls at `volts` on 20 A circuits: WALL A of 300 W panels, a
 # circuit carrying 120 x 20 x 80% = 1920 W = 6 panels, so its two rows are
@@ -1188,7 +1187,7 @@ def test_copies_never_carry_feeds(page):
     assert out['fresh'] >= 1 and out['onCopies'] == 0, out
     assert out['store'] == store
     # the copies go, so the screens the later tests build on stay two
-    pg.evaluate("""async (ids) => {
+    pg.evaluate(replaces_show("""async (ids) => {
         const app = window.app;
         const p = await (await fetch('/api/project')).json();
         p.layers = p.layers.filter(l => ids.includes(l.id));
@@ -1200,7 +1199,7 @@ def test_copies_never_carry_feeds(page):
         app.currentLayer = app.project.layers[0];
         app.selectedLayerIds = new Set([app.currentLayer.id]);
         app.renderLayers();
-    }""", before[:2])
+    }"""), before[:2])
     assert not errors
 
 
@@ -1568,7 +1567,7 @@ def test_grouped_wall_draws_the_box_on_its_own_member(page):
 
 # The wall of tests/test_group_power_draw.py, three members routed as one,
 # with this module's processors kept.
-GROUP_JS = """async () => {
+GROUP_JS = replaces_show("""async () => {
     const app = window.app;
     const screen = (o) => {
         o = Object.assign({ type: 'screen', visible: true, locked: false, columns: 3, rows: 4,
@@ -1616,7 +1615,7 @@ GROUP_JS = """async () => {
     window.canvasRenderer.fitToView();
     window.canvasRenderer.render();
     return true;
-}"""
+}""")
 
 
 def _segs(run):

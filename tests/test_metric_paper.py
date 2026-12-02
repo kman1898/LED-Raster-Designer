@@ -29,6 +29,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 
 import pull_sheet  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
@@ -205,7 +206,7 @@ def _guard(server_project_guard):
     """Leave the shared server project (and the preferences) as found."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -238,13 +239,13 @@ SEED_JS = """async () => {
     app.renderHardwareDock();
     app.resetHistory('Metric Paper Seed');
     return { pid };
-}"""
+}""")
 
-UNIT_JS = """async (unit) => {
+UNIT_JS = replaces_show("""async (unit) => {
     window.app.project.cableUnit = unit;
     await fetch('/api/project', {method: 'POST', headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({cableUnit: unit})});
-}"""
+}""")
 
 PROCESSOR_SHEET_JS = """() => {
     const app = window.app;
@@ -265,10 +266,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    # the app's own first load lands before the test touches the project
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     pg.evaluate(SEED_JS)

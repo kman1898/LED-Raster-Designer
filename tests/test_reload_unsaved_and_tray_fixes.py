@@ -37,6 +37,7 @@ import pytest
 from test_start_page_and_recent import (  # noqa: E402
     Dialogs, QUIET, START_PAGE, _open_page, _new_pristine_project, _wait_start,
     _start_up, _set_columns, _show_file, _open_recent_menu, _menu)
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -251,7 +252,7 @@ def test_only_the_launch_screen_s_own_delete_keeps_the_project_pristine(client):
 
 # ── distro faces cover the multis in use ──────────────────────────────────
 
-FACE_SHOW_JS = """async () => {
+FACE_SHOW_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json());
@@ -274,7 +275,7 @@ FACE_SHOW_JS = """async () => {
     p.name = 'Face Show';
     p.app_version = '1.4.0';
     return p;
-}"""
+}""")
 
 
 def _open_face_show(pg):

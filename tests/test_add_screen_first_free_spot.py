@@ -17,6 +17,7 @@ Run locally (each session takes its own free port):
 import json
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -46,7 +47,7 @@ def page(e2e_server, pw_browser):
 # The show: a new project with `screens` ([name, columns, rows, x, y]) on
 # its canvas, every cabinet 100 x 100 px, and with `second` a second canvas
 # (empty, and the active one). Built on the server, then the page reloads.
-SHOW_JS = """async ({ screens, second }) => {
+SHOW_JS = replaces_show("""async ({ screens, second }) => {
     const send = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) });
@@ -59,7 +60,7 @@ SHOW_JS = """async ({ screens, second }) => {
             cabinet_width: 100, cabinet_height: 100, offset_x: x, offset_y: y });
     }
     if (second) await send('POST', '/api/canvas', {});
-}"""
+}""")
 
 
 def _show(pg, screens, second=False):

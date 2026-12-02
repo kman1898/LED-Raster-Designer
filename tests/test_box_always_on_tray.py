@@ -18,6 +18,7 @@ Run locally:
 """
 
 import pytest
+from conftest import replaces_show
 
 H9E = 'novastar-h9-enhanced'
 ENHANCED = 'novastar-card-h-4xfiber-enhanced'
@@ -88,7 +89,7 @@ def _guard(server_project_guard):
 
 # The old file's shape: the backup box on OPT 5-6 with a "pair" of its own
 # on OPT 7-8, stored the way the add used to store it.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -112,7 +113,7 @@ SEED_JS = """async () => {
     await app.refreshProcessors();
     app.renderHardwareDock();
     return (app._processorsResolved[0].slots[0].card.cvts || []).map(b => b.id);
-}"""
+}""")
 
 
 @pytest.fixture()

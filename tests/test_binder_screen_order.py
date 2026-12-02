@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 from test_binder import _contents_listed  # noqa: E402
 
 
@@ -58,7 +58,7 @@ def _guard(server_project_guard):
 # so the layer array, the Pixel Map panel and the Show panel all differ,
 # MIDDLE's members sit on three canvases and share one show canvas, and a
 # group sits between two loose screens in the array.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -114,7 +114,7 @@ SEED_JS = """async () => {
     app.resetHistory('Binder Screen Order Seed');
     return { layers: app.project.layers.map(l => l.name),
              canvases: app.project.canvases.map(c => c.name) };
-}"""
+}""")
 
 # The Screens panel straight off the DOM, top to bottom, in BLOCKS: a group
 # block (its header, then its member rows) or a loose screen's own block.

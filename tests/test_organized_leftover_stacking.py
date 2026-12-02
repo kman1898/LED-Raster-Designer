@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 import scr_project  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -426,7 +427,7 @@ def test_an_opened_shows_custom_drawing_is_never_rewritten(page):
     on rows 0-3, 49 ports) opens through File > Open's own path exactly as
     it was saved: every path as drawn, in the page and on the server, 49
     ports drawn, while Ports required reads the 47 the wall now needs."""
-    got = page.evaluate("""async () => {
+    got = page.evaluate(replaces_show("""async () => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, { method,
             headers: { 'Content-Type': 'application/json' },
@@ -477,5 +478,5 @@ def test_an_opened_shows_custom_drawing_is_never_rewritten(page):
             drawn: app.getLayerPortsRequired(live),
             shown: document.getElementById('ports-required').textContent.trim(),
         };
-    }""")
+    }"""))
     assert got == {'page': True, 'server': True, 'drawn': 49, 'shown': '47'}

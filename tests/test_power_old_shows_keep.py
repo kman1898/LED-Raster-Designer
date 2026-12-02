@@ -37,6 +37,7 @@ Run locally:
 import json
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -122,7 +123,7 @@ KEPT = {
 
 # The show file a build from before the rulings wrote: built on the
 # server, shaped as above, without `powerRules`.
-SHOW_JS = """async ({ screens, distro }) => {
+SHOW_JS = replaces_show("""async ({ screens, distro }) => {
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) }).then(r => r.json());
@@ -160,7 +161,7 @@ SHOW_JS = """async ({ screens, distro }) => {
     p.app_version = '1.7.0-beta.5';
     delete p.powerRules;
     return p;
-}"""
+}""")
 
 
 def show(pg):
@@ -384,7 +385,7 @@ def test_a_show_this_build_saved_is_never_kept(page):
     assert got['V240']['n'] == [9] * 6 + [6]
     assert got['EDISON30']['n'] == [5] * 12
     assert not any(got[n]['mark'] for n in KEPT)
-    fresh = pg.evaluate("async () => (await (await fetch('/api/project/new', {method: 'POST'})).json()).powerRules")
+    fresh = pg.evaluate(replaces_show("async () => (await (await fetch('/api/project/new', {method: 'POST'})).json()).powerRules"))
     assert fresh == 2
     assert errors == [], errors
 

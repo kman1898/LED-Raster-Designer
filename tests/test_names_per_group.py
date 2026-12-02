@@ -31,7 +31,7 @@ import sys
 
 import pytest
 
-from conftest import settled
+from conftest import settled, open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -45,7 +45,7 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -85,7 +85,7 @@ SEED_JS = """async () => {
     const L = (n) => app.project.layers.find(l => l.name === n);
     return { routed: ['WALL-R', 'SIDE-R'].map(n => app.isServedByPeerRouting(L(n), 'data')
                                          && app.isServedByPeerRouting(L(n), 'power')) };
-}"""
+}""")
 
 # In-page helpers: select screens by name, click a Names button, read what
 # the canvas draws, read the rows.
@@ -167,8 +167,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     seeded = pg.evaluate(SEED_JS)
     # the fixture's premise: each pair routes as one wall on both sides
     assert seeded['routed'] == [True, True], seeded
@@ -531,7 +530,7 @@ def test_an_old_show_file_opens_on_the_server_the_same_way(page):
     """The file open's PUT: the server gives every group each tab's value."""
     pg, errors = page
     _reset(pg)
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const file = JSON.parse(JSON.stringify(app.project));
         for (const g of file.groups) delete g.nameDisplayByView;
@@ -541,7 +540,7 @@ def test_an_old_show_file_opens_on_the_server_the_same_way(page):
             headers: {'Content-Type': 'application/json'}, body: JSON.stringify(file) });
         const back = await res.json();
         return back.groups.map(g => g.nameDisplayByView);
-    }""")
+    }"""))
     assert out == [{v: 'screens' for v in VIEWS}] * 2, out
     # the client follows the server's copy when it reloads
     pg.evaluate("() => { window.app.loadProject(); }")
@@ -550,13 +549,13 @@ def test_an_old_show_file_opens_on_the_server_the_same_way(page):
     vals = pg.evaluate("() => window.app.project.groups.map(g => window.app.groupNameDisplayFor('pixel-map', g))")
     assert vals == ['screens', 'screens'], vals
     # put the module's show back to no show-wide value
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         for (const g of app.project.groups) delete g.nameDisplayByView;
         delete app.project.groupNameDisplay; delete app.project.groupNameDisplayByView;
         await fetch('/api/project', { method: 'PUT', headers: {'Content-Type': 'application/json'},
                                       body: JSON.stringify(app.project) });
-    }""")
+    }"""))
     pg.wait_for_timeout(300)
     pg.evaluate(HELPERS_JS)
     assert not errors, errors
@@ -566,7 +565,7 @@ def test_save_and_reopen_keeps_each_groups_values(page):
     pg, errors = page
     _reset(pg)
     _set_wall_group_side_screens(pg)
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app, h = window.__npg;
         await new Promise(r => setTimeout(r, 400));   // the switch's own save
         const saved = await fetch('/api/project').then(r => r.json());
@@ -578,7 +577,7 @@ def test_save_and_reopen_keeps_each_groups_values(page):
         return { saved: [own(saved, 'g1'), own(saved, 'g2')],
                  file: [own(file, 'g1'), own(file, 'g2')],
                  back: [own(back, 'g1'), own(back, 'g2')] };
-    }""")
+    }"""))
     wall = {v: 'group' for v in VIEWS}
     side = {**wall, 'pixel-map': 'screens'}
     assert out['saved'] == [wall, side], out

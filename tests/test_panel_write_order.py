@@ -30,6 +30,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_tour_anchors import _wait_step, _end  # noqa: E402
+from conftest import open_app  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -44,11 +45,7 @@ def _page(pw_browser, url, init):
     ctx.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     ctx.add_init_script(init)
     pg = ctx.new_page()
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function(
-        "() => !!(window.app && window.app._initialLoadComplete && window.canvasRenderer && window.QuickStart)",
-        timeout=120000)
-    pg.wait_for_timeout(1000)
+    open_app(pg, url)
     return ctx, pg
 
 

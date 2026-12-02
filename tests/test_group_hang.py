@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402,F401
+from conftest import open_app, replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -64,8 +65,7 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -73,7 +73,7 @@ def page(e2e_server, pw_browser):
 # C1 holds, top to bottom: L2, the group G (B over A), L1. C2 holds M.
 # `same`: every screen on one processor, as screens made in the app are;
 # without it only the screens that were selected carry one.
-SEED_JS = """async (opts) => {
+SEED_JS = replaces_show("""async (opts) => {
     const app = window.app;
     if (app._groupSettingsResolve) app.closeGroupSettingsDialog(null);
     if (app._groupLockResolve) app.closeGroupLockDialog(null);
@@ -125,7 +125,7 @@ SEED_JS = """async (opts) => {
         };
     }
     return {ids, gid, c1, c2};
-}"""
+}""")
 
 # The list as drawn: [canvas, [row, ...]] with a group as G[members].
 LIST_JS = """() => [...document.querySelectorAll('#layers-list .canvas-group')].map(cg => [

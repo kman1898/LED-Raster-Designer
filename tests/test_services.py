@@ -43,6 +43,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -61,14 +62,12 @@ def _open(pw_browser, url, viewport=None):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, url)
     return context, pg, errors
 
 
 # WALL A (10 x 60, ten multis) and WALL B (10 x 4, one multi of four).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.services;
@@ -87,7 +86,7 @@ SEED_JS = """async () => {
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.renderLayers();
     return p.layers.map(l => l.name);
-}"""
+}""")
 
 # The show reshaped in the page: both walls' power, the distros and the
 # services given, and `assign` = [[wall, first multi, last multi, distro]]

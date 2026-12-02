@@ -29,6 +29,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'src'))
@@ -44,7 +45,7 @@ def _guard(server_project_guard):
 # Page units are 200 per inch; the maps print at 300.
 PX_PER_IN, MAP_DPI = 200, 300
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method, headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -69,7 +70,7 @@ SEED_JS = """async () => {
     app.renderLayers();
     window.canvasRenderer.render();
     return app.project.layers.map(l => [l.name, app.screenCircuits(l).length]);
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': False},
         'scope': {'kind': 'show'}, 'cover': True, 'pull': False, 'hardware': False, 'wiring': True,
@@ -108,8 +109,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     seeded = pg.evaluate(SEED_JS)
     assert seeded == [['GRAD', 4], ['FLAT', 4]], seeded
     yield pg, errors

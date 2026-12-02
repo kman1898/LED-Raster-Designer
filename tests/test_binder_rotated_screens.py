@@ -40,7 +40,7 @@ sys.path.insert(0, HERE)
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -53,7 +53,7 @@ def _guard(server_project_guard):
 # one distro and one H9 card, so each has power, data and wiring sheets.
 # Each stands inside the raster; turned a quarter, each runs past it (the
 # binder's sheet of one screen is not bounded by the raster).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -106,7 +106,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Rotated Binder Seed');
     return { a: a.id, lone: lone.id };
-}"""
+}""")
 
 # Every map sheet of the two screens, painted, and of each: the wall's
 # rect and the map's room (page units), the drawing area, whether the

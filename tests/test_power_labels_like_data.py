@@ -104,6 +104,8 @@ window.__pl = {
     async open(layer) {
         const app = window.app;
         if (app._overrideEditing) app.endOverrideEdit();
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         await this.j('PUT', '/api/project', { name: 'Labels like data', layers: [this.screen(layer)] });
         app.project = await this.j('GET', '/api/project');
         app.dedupeProjectLayers('labels_like_data');

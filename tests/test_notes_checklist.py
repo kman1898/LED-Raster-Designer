@@ -27,7 +27,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -45,9 +45,7 @@ def _new_page(pw_browser, url):
         "localStorage.setItem('ledRasterPanelCollapsed_notes','0');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(url, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project && window.app.history", timeout=15000)
-    pg.wait_for_timeout(800)
+    open_app(pg, url)
     return context, pg
 
 
@@ -58,7 +56,7 @@ def page(e2e_server, pw_browser):
     context.close()
 
 
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     delete project.notesChecklist;
@@ -74,7 +72,7 @@ RESET_JS = """async () => {
     // Give the list room to work in, whatever edge the panel sits on.
     panel.style.height = '420px';
     panel.style.maxHeight = 'none';
-}"""
+}""")
 
 
 def reset(page):

@@ -45,6 +45,7 @@ import sys
 from html.parser import HTMLParser
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -298,7 +299,7 @@ def test_every_skipped_field_still_exists():
 # power plan two circuits and the data side several ports, so the dock has
 # chips to build. Bigger is not safer: a screen too wide to fit one circuit
 # has an empty plan and no occupied circuit chips at all.
-BUILD_JS = """async () => {
+BUILD_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -344,13 +345,13 @@ BUILD_JS = """async () => {
         image: byType('image').id,
         text: byType('text').id,
     };
-}"""
+}""")
 
 # Put the pristine project back and re-seed every derived display the editors
 # read. _portsRequired / _powerCircuitsRequired are computed client-side, so a
 # layer straight off the server carries neither and the power plan (which the
 # dock's circuit chips are built from) comes up empty.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     const pristine = window.__sweepPristine;
     await fetch('/api/project', {
@@ -371,7 +372,7 @@ RESET_JS = """async () => {
     // edit under test is the only thing an undo can step back over.
     app.resetHistory('Sweep Reset');
     return app.project.layers.length;
-}"""
+}""")
 
 SELECT_JS = """(layerId) => {
     const app = window.app;
@@ -588,8 +589,7 @@ def sweep(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     page = context.new_page()
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)   # socket connect + app init
+    open_app(page, e2e_server)
     assert page.evaluate(INSTALL_PUT_LOG_JS)
     ids = page.evaluate(BUILD_JS)
     assert ids and ids.get('screen'), f'test project was not built: {ids}'

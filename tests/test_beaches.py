@@ -42,6 +42,7 @@ import app as app_module  # noqa: E402
 
 from test_pull_list import SEED_JS, LIST_JS, _rows  # noqa: E402
 from app_dialogs import answer_app_dialog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -269,7 +270,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 # The show of test_pull_list (WALL-A and WALL-B grouped "SR Beach" on distro
 # SR, CENTER loose, card SR) plus two more loose screens, LEFT and SPARE.
 
-MORE_JS = """async () => {
+MORE_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -301,7 +302,7 @@ MORE_JS = """async () => {
     const byName = {};
     for (const l of app.project.layers) byName[l.name] = l.id;
     return byName;
-}"""
+}""")
 
 POS_JS = """() => {
     const app = window.app;
@@ -329,8 +330,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -725,7 +725,7 @@ def test_the_beaches_line_renames_and_removes(page):
 
 def test_round_trip_through_save_and_load_in_the_browser(page):
     pg, ids = page
-    out = pg.evaluate("""async () => {
+    out = pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const saved = JSON.parse(JSON.stringify(app.project));
         const res = await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
@@ -739,7 +739,7 @@ def test_round_trip_through_save_and_load_in_the_browser(page):
                  layers: back.layers.map(l => [l.name, l.beachId || null]),
                  distro: back.distros[0].beachId,
                  positions: app.buildPullList().positions.map(p => [p.name, p.key]) };
-    }""")
+    }"""))
     assert out['beaches'] == [{'id': 'b1', 'name': 'SR'}, {'id': 'b2', 'name': 'Stage Left'}]
     assert dict(out['layers']) == {'WALL-A': 'b1', 'WALL-B': 'b1', 'CENTER': 'b2', 'LEFT': 'b2', 'SPARE': None}
     assert out['distro'] == 'b2'

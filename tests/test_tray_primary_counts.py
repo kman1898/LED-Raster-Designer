@@ -30,6 +30,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -56,7 +57,7 @@ def _guard(server_project_guard):
 #   COPY   H9, H_4xfiber in Backup, CVT4K-S on OPT 1-2 + its backup on
 #          OPT 3-4: 9 primaries
 #   NONE   MX20 with redundancy off: 3 primaries
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
     proj.layers = [];
     proj.groups = [];
@@ -158,7 +159,7 @@ SEED_JS = """async () => {
     const need = {};
     for (const l of app.project.layers) need[l.name] = app.getLayerPortsRequired(l);
     return {walls, units, need};
-}"""
+}""")
 
 # A header's glance by its dock key: the n/N text, its tooltip and the fill
 # line's width; null text where the header draws no count.
@@ -218,11 +219,7 @@ def tray(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => window.app && window.app.project"
-                         " && window.app._initialLoadComplete === true",
-                         timeout=20000)
-    pg.wait_for_timeout(800)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(600)
     pg.locator('[data-mode="data-flow"]').click()

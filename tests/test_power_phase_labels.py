@@ -73,6 +73,7 @@ import sys
 import os
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -111,8 +112,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     # The dock only renders in the power view, and every DOM surface these
     # tests read lives in the dock now - open it once for the module.
@@ -2556,7 +2556,7 @@ def test_the_badge_names_the_circuit_the_click_stores_under(page):
     circuit 12 prints once its cabinets land - S2-6 - then Next advances
     to 13, the badge reads S3-1, and the cabinets clicked next are stored
     under 13 and bubble as S3-1."""
-    out = page.evaluate("""async () => {
+    out = page.evaluate(replaces_show("""async () => {
         const app = window.app, r = window.canvasRenderer;
         let project = await (await fetch('/api/project')).json();
         const savedLayers = project.layers;
@@ -2632,7 +2632,7 @@ def test_the_badge_names_the_circuit_the_click_stores_under(page):
         app.project = await (await fetch('/api/project')).json();
         app.currentLayer = app.project.layers[0] || null;
         return { before12, after12, before13, after13, stored };
-    }""")
+    }"""))
     assert out['before12'] == {'idx': 12, 'badge': 'S2-6', 'bubble': None}, out
     assert out['after12'] == {'idx': 12, 'badge': 'S2-6', 'bubble': 'S2-6'}, out
     assert out['before13'] == {'idx': 13, 'badge': 'S3-1', 'bubble': None}, out
@@ -2658,7 +2658,7 @@ def test_the_badge_names_the_circuit_the_click_stores_under(page):
 #     vanish at the first click: "i dont even have a port drawn and it
 #     shows S3-1 but when i draw it changes to 1-1").
 
-FRESH_SHOW_JS = """async () => {
+FRESH_SHOW_JS = replaces_show("""async () => {
     let project = await (await fetch('/api/project')).json();
     const saved = JSON.stringify(project);
     project.layers = []; project.groups = []; project.distros = []; project.processors = [];
@@ -2684,7 +2684,7 @@ FRESH_SHOW_JS = """async () => {
                 powerFlowPattern: 'tl-h' }) });
     }
     return { ids, saved };
-}"""
+}""")
 
 FRESH_FRAME_JS = """(id) => {
     const app = window.app, r = window.canvasRenderer;
@@ -2757,8 +2757,7 @@ def test_a_fresh_show_names_every_circuit_under_the_cursor(page):
         # the fitted 28-wide wall is not under the dock: the clicks below
         # have to land on cabinets.
         page.set_viewport_size({'width': 1600, 'height': 1000})
-        page.reload(wait_until='domcontentloaded')
-        page.wait_for_timeout(2000)
+        open_app(page)
         page.evaluate(HELPERS_JS)
         page.locator('[data-mode="power"]').click()
         page.wait_for_timeout(500)
@@ -2815,13 +2814,12 @@ def test_a_fresh_show_names_every_circuit_under_the_cursor(page):
             assert stored[0] == n and stored[1] >= 13, (
                 f"circuit {n} stored under {stored}: {rows}")
     finally:
-        page.evaluate("""async (saved) => {
+        page.evaluate(replaces_show("""async (saved) => {
             await fetch('/api/project', { method: 'PUT',
                 headers: { 'Content-Type': 'application/json' }, body: saved });
-        }""", seed['saved'])
+        }"""), seed['saved'])
         page.set_viewport_size({'width': 1280, 'height': 720})
-        page.reload(wait_until='domcontentloaded')
-        page.wait_for_timeout(2000)
+        open_app(page)
         page.evaluate(HELPERS_JS)
         page.locator('[data-mode="power"]').click()
         page.wait_for_timeout(500)

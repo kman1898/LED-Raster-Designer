@@ -32,6 +32,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -52,8 +53,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -71,7 +71,7 @@ LAYER_OFFSETS = [(0, 0), (600, 0), (1200, 0)]
 # users actually press.
 MODIFIER = "Meta" if sys.platform == "darwin" else "Control"
 
-RESET_JS = """async (offsets) => {
+RESET_JS = replaces_show("""async (offsets) => {
     const app = window.app;
     const r = window.canvasRenderer;
     // The live server is shared with every other browser test file; clear
@@ -110,7 +110,7 @@ RESET_JS = """async (offsets) => {
     app.renderLayers();
     r.render();
     return screens.map(l => l.id);
-}"""
+}""")
 
 
 def reset_project(page):
@@ -167,7 +167,7 @@ def make_group(page, member_ids):
     """Cheapest real group: the model shape app-screen-groups.js resolves.
     PUT back to the server too, so a late socket echo of the project cannot
     replace app.project with a copy that never had the group."""
-    page.evaluate("""async (ids) => {
+    page.evaluate(replaces_show("""async (ids) => {
         const app = window.app;
         app.project.groups = [{ id: 'g_ms', name: 'MS Wall', layer_ids: ids }];
         app.project.layers.forEach(l => {
@@ -179,7 +179,7 @@ def make_group(page, member_ids):
         });
         app.renderLayers();
         window.canvasRenderer.render();
-    }""", member_ids)
+    }"""), member_ids)
     page.wait_for_timeout(200)
 
 

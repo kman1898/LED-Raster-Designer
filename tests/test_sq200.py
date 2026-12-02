@@ -36,6 +36,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 # Where the tray render for the owner lands, only where a folder is named.
 SHOTS = os.environ.get('LRD_SQ200_SHOT_DIR')
@@ -430,7 +431,7 @@ def test_an_sq200_saved_as_a_one_box_unit_opens_with_its_two_outputs(client):
 
 # ── F. the tray ──────────────────────────────────────────────────────────
 
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -455,7 +456,7 @@ SEED_JS = """async () => {
     app.resetHistory('SQ200 Seed');
     const sq = app._processorsResolved[0];
     return {sq: sq.id, wall: wall.id};
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")
@@ -466,8 +467,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)

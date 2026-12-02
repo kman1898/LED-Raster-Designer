@@ -11,7 +11,7 @@ driven with the mouse, the way a person does it.
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 VIEWPORT = {'width': 1600, 'height': 900}
 HANDLES = {
@@ -38,8 +38,7 @@ def page(e2e_server, pw_browser):
     pg = ctx.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     yield pg, errors

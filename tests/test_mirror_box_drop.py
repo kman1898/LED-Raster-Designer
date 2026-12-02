@@ -24,6 +24,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -39,7 +40,7 @@ def _guard(server_project_guard):
 # each on the UHD Jr), WIDE one column wider, and the UHD Jr with box A-B.
 # `mirrorRole` adds the second CVT4K-S as the owner did: through the tray's
 # + Box and the Mirror / Backup question, or straight through the route.
-SEED_JS = """async (role) => {
+SEED_JS = replaces_show("""async (role) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -85,7 +86,7 @@ SEED_JS = """async (role) => {
     app.renderHardwareDock();
     app.resetHistory('Mirror Box Seed');
     return {pid, cid, s1: made.Screen1, s2: made.Screen2, wide: made.WIDE};
-}"""
+}""")
 
 BOXES_JS = """(cid) => window.app._dockFindCard(cid).card.cvts.map(b => ({
     id: b.id, title: b.displayTitle, role: b.copyRole || null,
@@ -624,7 +625,7 @@ def _parity_target(pg, ids, mirror, case):
         return pg.evaluate(ADD_SCREEN_JS, ['S3', 1500, 900, None]), ids['s1']
     if case == 'group':
         third = pg.evaluate(ADD_SCREEN_JS, ['S3', 1500, 900, None])
-        pg.evaluate("""async ([a, b]) => {
+        pg.evaluate(replaces_show("""async ([a, b]) => {
             const proj = await (await fetch('/api/project')).json();
             proj.groups = [{id: 'g1', name: 'PAIR', layer_ids: [a, b]}];
             proj.layers.filter(l => l.id === a || l.id === b)
@@ -632,7 +633,7 @@ def _parity_target(pg, ids, mirror, case):
             await fetch('/api/project', {method: 'PUT',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify(proj)});
-        }""", [ids['s2'], third])
+        }"""), [ids['s2'], third])
         pg.evaluate(RELOAD_JS)
         return ids['s2'], ids['s1']
     raise AssertionError(case)
@@ -703,7 +704,7 @@ def test_one_port_of_a_mirror_box_says_to_drag_the_box(page):
 # Every shape the catalog gives a copy box: a whole mode (H_4xfiber Copy, the
 # VX Pros), a per-box pick (MCTRL R5, 4K-Prime, MX40 Pro 20-port) and a unit
 # whose copy OPT only copies (MX30). Only the catalog's own settings are used.
-UNIT_SEED_JS = """async ([spec]) => {
+UNIT_SEED_JS = replaces_show("""async ([spec]) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -755,7 +756,7 @@ UNIT_SEED_JS = """async ([spec]) => {
             copy: copy ? copy.id : null, primary: primary.id,
             other: card.cvts.filter(b => b !== primary).map(b => b.id),
             firstCopy: copy ? of(copy)[0].number : null};
-}"""
+}""")
 
 CVT10 = {'deviceId': 'novastar-cvt10', 'pair': False}
 CVT10_MIRROR = dict(CVT10, copyRole='mirror')
@@ -866,7 +867,7 @@ def test_every_catalog_backup_box_drops_or_says_why(page, name):
 # Writes these layer fields straight into the project, on the server and the
 # page alike, as a file would hold them (a value of '__gone__' takes the key
 # off). {layer id: {field: value}}, then a clean history.
-FIELDS_JS = """async (edits) => {
+FIELDS_JS = replaces_show("""async (edits) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -887,7 +888,7 @@ FIELDS_JS = """async (edits) => {
     await app.refreshPortAssignment();
     app.renderHardwareDock();
     app.resetHistory('Settings Seed');
-}"""
+}""")
 
 # One screen's map settings on the page and on the server.
 SETTINGS_JS = """async (id) => {

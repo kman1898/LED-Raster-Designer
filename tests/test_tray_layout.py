@@ -41,6 +41,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -58,7 +59,7 @@ def _guard(server_project_guard):
 # order has something to follow, and distros with one occupied multi and its
 # spare. The H series is Legacy gear, so the screens' Processing must say so
 # or every placement refuses (the platform wall, 2026-08-28).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)})
@@ -143,7 +144,7 @@ SEED_JS = """async () => {
         imagBId: imagB.id, imagBCard: imagB.cardId,
         distros, soca: plan[0].soca,
     };
-}"""
+}""")
 
 
 # Every top-level CELL of the tray as it sits: its x, its width, its height
@@ -211,8 +212,7 @@ def tray(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(500)
     ids = pg.evaluate(SEED_JS)
@@ -1006,8 +1006,7 @@ def test_the_tray_raises_no_resize_observer_loop_in_webkit(tray, e2e_server):
             pg.on('pageerror', lambda e: errors.append(str(e)))
             pg.on('console', lambda m: m.type == 'error'
                   and errors.append(m.text))
-            pg.goto(e2e_server, wait_until='domcontentloaded')
-            pg.wait_for_timeout(2000)
+            open_app(pg, e2e_server)
             pg.locator('[data-mode="data-flow"]').click()
             pg.wait_for_timeout(800)
             pg.evaluate("""() => { window.__roErrs = [];

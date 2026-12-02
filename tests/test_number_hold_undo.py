@@ -32,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app, settled  # noqa: E402
+from conftest import open_app, settled, replaces_show  # noqa: E402
 
 ACTION = 'Change Data Flow Label Size'
 FOREIGN = 'Changes From Another Page'
@@ -75,7 +75,7 @@ def page(e2e_server, context):
     yield pg
 
 
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app, r = window.canvasRenderer;
     let project = await (await fetch('/api/project')).json();
     project.layers = []; project.groups = [];
@@ -99,7 +99,7 @@ RESET_JS = """async () => {
     app.updateLayerProperties ? app.updateLayerProperties() : null;
     r.render();
     return live[0].id;
-}"""
+}""")
 
 
 def _tab(page, mode):
@@ -309,11 +309,10 @@ def test_another_pages_change_during_a_hold_carries_none_of_its_ticks(page, cont
     lid, field = _reset(page)
     other = context.new_page()
     try:
-        other.goto(e2e_server, wait_until='domcontentloaded')
+        open_app(other, e2e_server)
         other.wait_for_function(
-            "() => window.app && window.app.project && (window.app.project.layers || []).some(l => l.name === 'Hold2')",
+            "() => window.app.project && (window.app.project.layers || []).some(l => l.name === 'Hold2')",
             timeout=30000)
-        other.wait_for_timeout(500)
 
         def rename_elsewhere(pg):
             other.evaluate("""() => {

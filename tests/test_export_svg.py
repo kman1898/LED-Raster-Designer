@@ -26,7 +26,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -58,8 +58,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -262,7 +261,7 @@ def live_show_b(page):
     pg, errors = page
     with open(LIVE_SHOW_B_JSON, encoding='utf-8') as fh:
         project = json.load(fh)
-    layers = pg.evaluate("""async (project) => {
+    layers = pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -276,7 +275,7 @@ def live_show_b(page):
         app.renderLayers();
         return app.project.layers.map(l => ({ name: l.name, type: l.type || 'screen', visible: !!l.visible,
             panels: (l.panels || []).filter(p => !p.hidden).length }));
-    }""", project)
+    }"""), project)
     pg.wait_for_timeout(800)
     return pg, errors, layers
 

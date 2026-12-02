@@ -36,7 +36,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -54,8 +54,7 @@ def page(e2e_server, pw_browser):
     pg.on('pageerror', lambda err: pg.errors.append(str(err)))
     # A real folder chooser must never open on the test machine.
     pg.route('**/api/native-dialog/**', lambda r: r.fulfill(status=503, body='{}'))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -179,7 +178,13 @@ def history_len(page):
 
 def idle(page, timeout=15000):
     """The Curve works in the background (curve-worker.js): wait until it
-    has answered and its edit has landed, on the app's own state."""
+    has answered and its edit has landed, on the app's own state: the
+    answer written and the saves it made answered. A save's answer puts
+    the server's copy of the screen in place of the page's; read before
+    that, a screen still carried the page's power caches and compared
+    unequal to itself a moment later (CI)."""
+    assert settled(page, lambda: page.evaluate('window.app.riggingCurveBusy()'), lambda b: not b, timeout) is False
+    page.evaluate("async () => { await window.app._layerSavesSettled(); }")
     assert settled(page, lambda: page.evaluate('window.app.riggingCurveBusy()'), lambda b: not b, timeout) is False
 
 
@@ -340,8 +345,7 @@ def test_a_reload_keeps_the_curve_and_the_tab_shows_it(page, e2e_server):
     laid = settled(page, lambda: served(page, ids[0]),
                    lambda l: l.get('riggingCurve') == mine['riggingCurve']
                    and l.get('riggingBars') == mine['riggingBars'] and joints_of(l) == joints_of(mine))
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     page.evaluate("(id) => { window.app.selectLayer(window.app.project.layers.find(l => l.id === id)); window.app.updateUI(); }", ids[0])
     open_rigging(page)
     lay = layer(page, ids[0])

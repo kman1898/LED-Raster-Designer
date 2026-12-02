@@ -29,6 +29,7 @@ Run locally:
 """
 
 import pytest
+from conftest import open_app, replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -41,7 +42,7 @@ def _guard(server_project_guard):
 # A 12 x 6 wall A; PAIR, two 11 x 4 walls edge to edge; TRIO, 9 + 18 + 9
 # wide in a row (3 high); STEP, two 4 x 3 walls side by side with the second
 # set 200 px lower (a step: the row breaks).
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -85,7 +86,7 @@ SEED_JS = """async () => {
     window.canvasRenderer.render();
     app.resetHistory('Header Footer Custom Seed');
     return Object.fromEntries(app.project.layers.map(l => [l.name, l.id]));
-}"""
+}""")
 
 OPTS = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': False, 'data': False},
         'scope': {'kind': 'show'}, 'cover': False, 'pull': False, 'hardware': False,
@@ -102,9 +103,7 @@ def pg(e2e_server, pw_browser):
     page.route('**/api/native-dialog/save-file', lambda r: r.fulfill(json={'path': None}))
     page.route('**/api/native-dialog/open-file', lambda r: r.fulfill(json={'path': None}))
     page.route('**/api/native-dialog/select-directory', lambda r: r.fulfill(json={'path': None}))
-    page.goto(e2e_server, wait_until='domcontentloaded')
-    page.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    page.wait_for_timeout(1200)
+    open_app(page, e2e_server)
     page.ids = page.evaluate(SEED_JS)
     page.wait_for_timeout(300)
     page.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
@@ -252,9 +251,7 @@ def custom(p, size):
 
 def reopen(p):
     """Reload the page: the show comes back from the server."""
-    p.reload(wait_until='domcontentloaded')
-    p.wait_for_function("() => window.app && window.app._initialLoadComplete")
-    p.wait_for_timeout(1200)
+    open_app(p)
     p.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
 
 
@@ -322,13 +319,13 @@ def test_a_group_switches_side_together(pg):
     assert total(p, 'footer') == 11
 
 
-SAVE_BOTH_JS = """async (id) => {
+SAVE_BOTH_JS = replaces_show("""async (id) => {
     const p = await (await fetch('/api/project')).json();
     const l = p.layers.find(x => x.id === id);
     l.riggingBars = [4, 4, 4]; l.riggingFooterBars = [2, 2, 2, 2, 2, 2];
     await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
                                  body: JSON.stringify(p)});
-}"""
+}""")
 
 
 def test_an_old_show_with_both_opens_unchanged_and_asks_which_to_keep(pg):
@@ -740,11 +737,11 @@ def _one_line(p, sel_):
 def test_the_header_and_footer_keep_buttons_fit_one_line_at_any_sidebar_width(pg):
     p = pg
     p.evaluate(SAVE_BOTH_JS, p.ids['A'])
-    p.evaluate("""async (id) => { const p = await (await fetch('/api/project')).json();
+    p.evaluate(replaces_show("""async (id) => { const p = await (await fetch('/api/project')).json();
         const l = p.layers.find(x => x.id === id); l.name = 'Main Wall Left Of Stage Long Name';
         l.riggingBars = [2, 2]; l.riggingFooterBars = [2, 2];
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
-                                     body: JSON.stringify(p)}); }""", p.ids['TL'])
+                                     body: JSON.stringify(p)}); }"""), p.ids['TL'])
     reopen(p)
     tab(p)
     for width in (260, 180):     # the default and the narrowest the sidebar goes
@@ -820,10 +817,10 @@ def test_auto_or_custom_is_saved_with_the_show(pg):
     # a show opened with Custom saved on it comes back on Custom, and an
     # older show without the choice opens on Auto
     for saved, shown in (('custom', 'custom'), (None, 'auto')):
-        p.evaluate("""async (t) => { const p = await (await fetch('/api/project')).json();
+        p.evaluate(replaces_show("""async (t) => { const p = await (await fetch('/api/project')).json();
             if (t) p.riggingTool = t; else delete p.riggingTool;
             await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
-                                         body: JSON.stringify(p)}); }""", saved)
+                                         body: JSON.stringify(p)}); }"""), saved)
         reopen(p)
         tab(p)
         sel(p, 'A')

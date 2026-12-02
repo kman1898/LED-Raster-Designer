@@ -38,7 +38,7 @@ from PIL import Image, ImageChops
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
-from conftest import private_fixture, private_fixture_missing  # noqa: E402
+from conftest import private_fixture, private_fixture_missing, open_app, replaces_show  # noqa: E402
 
 try:
     import pytoshop  # noqa: F401
@@ -303,8 +303,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 
@@ -508,8 +507,7 @@ def test_the_row_shows_only_for_psd_and_remembers_its_choice(page):
     assert pg.evaluate("document.getElementById('export-psd-layers-row').style.display") == 'none'
     pg.click('#export-cancel')
     # A fresh page remembers.
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(1500)
+    open_app(pg)
     pg.evaluate("window.app.openExportModal('psd')")
     assert pg.evaluate("document.getElementById('export-psd-layers').value") == 'elements'
     pg.select_option('#export-psd-layers', 'screens')
@@ -541,7 +539,7 @@ def test_the_live_show_b_pixel_map_is_the_picture_it_was_before_the_filter(page)
     pg, errors = page
     with open(LIVE_SHOW_B_JSON, encoding='utf-8') as fh:
         project = json.load(fh)
-    pg.evaluate("""async (project) => {
+    pg.evaluate(replaces_show("""async (project) => {
         const app = window.app;
         const j = (method, url, body) => fetch(url, {method,
             headers: {'Content-Type': 'application/json'},
@@ -553,7 +551,7 @@ def test_the_live_show_b_pixel_map_is_the_picture_it_was_before_the_filter(page)
         await app.refreshProcessors();
         await app.refreshPortAssignment();
         app.renderLayers();
-    }""", project)
+    }"""), project)
     pg.wait_for_timeout(1000)
     items = pg.evaluate("""async () => {
         const app = window.app;

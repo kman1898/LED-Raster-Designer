@@ -29,6 +29,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 import app as app_module  # noqa: E402
 import port_assignment as assignment  # noqa: E402
+from conftest import open_app  # noqa: E402
 
 CARD = 'novastar-card-h-16xrj45-2xfiber'
 
@@ -205,8 +206,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -333,8 +333,7 @@ def test_the_copies_stay_unfed_after_a_reload(page, source_id):
     """What a reload reads is the server's copy; nothing on the way back
     in (the browser's default pass, the keying migration) refeeds it."""
     before = page.evaluate("() => window.app.project.layers.map(x => x.id)")
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2500)
+    open_app(page)
     result = page.evaluate("([ids, carriedKeys]) => {" + PICK_JS + """
         const app = window.app;
         const pins = ((app.project.port_assignments || {}).pins) || [];

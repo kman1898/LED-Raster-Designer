@@ -28,6 +28,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -71,7 +72,7 @@ def test_the_rule_is_one_bubble_listener_installed_at_start():
 # One screen WALL with a distro SR feeding its first multi: a Screen Info
 # field, the power sidebar, a tray name, a cable sheet and a pull sheet
 # all have something to show.
-SEED_JS = """async () => {
+SEED_JS = replaces_show("""async () => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -102,7 +103,7 @@ SEED_JS = """async () => {
     document.getElementById('project-name').value = app.project.name;
     app.resetHistory('Enter Seed');
     return {id: wall.id, distroId: d.id};
-}"""
+}""")
 
 # Where focus is, and the undo log's tail.
 STATE_JS = """() => {
@@ -137,8 +138,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="pixel-map"]').click()
     pg.wait_for_timeout(400)
     ids = pg.evaluate(SEED_JS)

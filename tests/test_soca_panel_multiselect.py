@@ -28,6 +28,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -45,7 +46,7 @@ def _restore_server_project(server_project_guard):
 # circuit - small enough that each packs a soca plan. SelA is the shown
 # screen the Power Settings knobs sync to, SelB rides in the
 # multi-selection, Solo stays out of it as the control.
-RESET_JS = """async () => {
+RESET_JS = replaces_show("""async () => {
     const app = window.app;
     let project = await (await fetch('/api/project')).json();
     project.layers = [];
@@ -76,7 +77,7 @@ RESET_JS = """async () => {
     app.updatePowerCapacityDisplay();
     if (window.canvasRenderer) window.canvasRenderer.render();
     return { a: a.id, b: b.id, solo: byName('Solo').id };
-}"""
+}""")
 
 STATE_JS = """() => {
     const byName = (n) => window.app.project.layers.find(l => l.name === n);
@@ -102,8 +103,7 @@ def page(e2e_server, pw_browser):
     context.add_init_script(
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}")
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     ids = pg.evaluate(RESET_JS)
     assert ids and ids.get('a') and ids.get('b') and ids.get('solo'), \
         "test screens were not created"
@@ -328,8 +328,7 @@ def test_stored_true_survives_a_reload_and_default_stays_off(page):
     """A screen where the user explicitly ticked the box must still read as
     on after reload; a screen that never touched the field must come back
     unticked."""
-    page.reload(wait_until='domcontentloaded')
-    page.wait_for_timeout(2000)
+    open_app(page)
     page.locator('[data-mode="power"]').click()
     page.wait_for_timeout(500)
     out = page.evaluate("""() => {

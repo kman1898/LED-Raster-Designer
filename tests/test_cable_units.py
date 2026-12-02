@@ -94,6 +94,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 openpyxl = pytest.importorskip('openpyxl', reason='openpyxl not installed')
 
 from test_power_cables import SEED_JS  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -109,10 +110,7 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    # the app's own first load lands before the test touches the project
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     yield pg, errors, e2e_server
@@ -126,7 +124,7 @@ def _seed(pg, unit='ft'):
     project, as a file would carry it."""
     ids = pg.evaluate(SEED_JS)
     pg.wait_for_timeout(600)
-    pg.evaluate("""async (unit) => {
+    pg.evaluate(replaces_show("""async (unit) => {
         const app = window.app;
         const wall = app.project.layers[0];
         Object.assign(wall, {powerJumpV: 2, powerJumpH: 1.5, dataJumpV: 2, dataJumpH: 1.5});
@@ -141,7 +139,7 @@ def _seed(pg, unit='ft'):
         app.resetHistory('Units Seed');
         app.updateUI();
         app.renderHardwareDock();
-    }""", unit)
+    }"""), unit)
     pg.wait_for_timeout(500)
     return ids
 
@@ -376,19 +374,17 @@ def test_the_show_s_unit_rides_a_reload_and_an_old_show_reads_feet(page):
     _seed(pg, 'ft')
     pg.evaluate("() => window.app.setCableUnit('m', false)")
     pg.wait_for_timeout(500)
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg)
     st = pg.evaluate("() => [window.app.cableUnit(), window.app.project.cableUnit,"
                      " document.querySelector('#data-jump-v + span').textContent]")
     assert st == ['m', 'm', 'm'], st
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const proj = await (await fetch('/api/project')).json();
         delete proj.cableUnit;
         await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'},
                                      body: JSON.stringify(proj)});
-    }""")
-    pg.reload(wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    }"""))
+    open_app(pg)
     st = pg.evaluate("() => [window.app.cableUnit(), 'cableUnit' in window.app.project,"
                      " document.querySelector('#data-jump-v + span').textContent,"
                      " window.app.pullLengthText(25)]")

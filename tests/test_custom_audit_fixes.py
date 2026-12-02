@@ -77,6 +77,8 @@ window.__fx = {
             window.__fx.toasts.push({ msg: String(msg), error: !!isError });
         };
         await this.settle();
+        // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+        await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
         await fetch('/api/project/new', { method: 'POST' });
         const ids = [];
         for (const s of specs) {

@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(ROOT, 'src'))
 sys.path.insert(0, HERE)
 
 import app as app_module  # noqa: E402,F401
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app, replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -69,7 +69,7 @@ def test_the_wiring_is_loaded():
 
 
 # Canvas C1 holds, top to bottom: L2, the group G (B over A), L1. C2 holds M.
-SEED_JS = """async (opts) => {
+SEED_JS = replaces_show("""async (opts) => {
     const app = window.app;
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
@@ -114,7 +114,7 @@ SEED_JS = """async (opts) => {
         };
     }
     return {ids, gid, c1, c2};
-}"""
+}""")
 
 # The list as drawn: [canvas, [row, ...]] with a group as G[members].
 LIST_JS = """() => [...document.querySelectorAll('#layers-list .canvas-group')].map(cg => [
@@ -153,8 +153,7 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg, errors
     context.close()
 

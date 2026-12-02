@@ -16,6 +16,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -34,8 +35,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, e2e_server)
     pg.evaluate(BOOT_JS)
     yield pg
     context.close()
@@ -47,6 +47,8 @@ window.__cd = {
   // {name, canvas, x, y, show, cols, rows, rotation} - `show` is a Show Look
   // drag onto that canvas; cols/rows default to 2x2; rotation is PUT after.
   async fresh(nCanvases, screens) {
+    // the show goes in the app's way: writes landed, replace noted (conftest replaces_show)
+    await window.app._layerSavesSettled(); await window.app._distroPushQueue; window.app._noteShowReplaced();
     await fetch('/api/project/new', { method: 'POST' });
     // A new project seeds one screen on c1; these tests name every screen.
     const seeded = await (await fetch('/api/project')).json();

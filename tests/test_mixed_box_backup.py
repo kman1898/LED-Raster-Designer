@@ -29,6 +29,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import replaces_show  # noqa: E402
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -737,7 +738,7 @@ QUIET_JS = """() => {
     return window.__lrdQuiet >= 2;
 }"""
 
-SEED_JS = """async ([unit, kind, mode, boxes]) => {
+SEED_JS = replaces_show("""async ([unit, kind, mode, boxes]) => {
     const send = (url, method, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body) })
@@ -770,7 +771,7 @@ SEED_JS = """async ([unit, kind, mode, boxes]) => {
     }
     await window.app.refreshProcessors();
     return { proc: proc.id, card };
-}"""
+}""")
 
 TRAY_JS = """(cardId) => {
     const app = window.app;

@@ -28,6 +28,7 @@ import re
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -56,8 +57,7 @@ def page(e2e_server, pw_browser):
     errors = []
     pg.on('pageerror', lambda err: errors.append(str(err)))
     pg.page_errors = errors
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)
+    open_app(pg, e2e_server)
     yield pg
     context.close()
 
@@ -66,7 +66,7 @@ def page(e2e_server, pw_browser):
 # (so its checkbox is a real, visible focus target), a fresh history. With
 # `multi` the second screen joins the selection the way Cmd+click on its
 # Screens row does (toggleLayerSelection is what that click calls).
-RESET_JS = """async (multi) => {
+RESET_JS = replaces_show("""async (multi) => {
     const app = window.app, r = window.canvasRenderer;
     if (document.activeElement && document.activeElement.blur) {
         document.activeElement.blur();
@@ -117,7 +117,7 @@ RESET_JS = """async (multi) => {
         current: app.currentLayer ? app.currentLayer.id : null,
         customPower: app.isCustomPowerEditing(first),
     };
-}"""
+}""")
 
 # Focus an element by selector and report what took focus - the element
 # must be on screen for focus() to land, so the report is the premise check.

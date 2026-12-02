@@ -30,6 +30,7 @@ import os
 import sys
 
 import pytest
+from conftest import open_app, replaces_show
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
@@ -48,8 +49,7 @@ def page(e2e_server, pw_browser):
         "try{localStorage.setItem('lrd_quickstart_first_run_done','1');}catch(e){}"
     )
     pg = context.new_page()
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2000)  # socket connect + app init
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     yield pg
@@ -61,7 +61,7 @@ def page(e2e_server, pw_browser):
 # `columns` IS the circuit count (the test_power_take_rule.py builder).
 # Every screen this module makes is named 'UM <name>'; each seed sweeps the
 # previous test's screens first, and the module guard puts the server back.
-SEED_JS = """async (spec) => {
+SEED_JS = replaces_show("""async (spec) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     let project = await (await fetch('/api/project')).json();
@@ -119,7 +119,7 @@ SEED_JS = """async (spec) => {
         counts[s.name] = app.screenCircuits(l).length;
     }
     return { ids, counts };
-}"""
+}""")
 
 # One row per multi as the plan reads it (circuit ordinals, distro,
 # number, tails) plus the raw stores.

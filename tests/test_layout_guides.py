@@ -9,7 +9,7 @@ comes back when the guide ends, or on the next launch if it never did.
 
 import pytest
 
-from conftest import settled  # noqa: E402
+from conftest import settled, open_app  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -24,8 +24,7 @@ def page(e2e_server, pw_browser):
     pg = ctx.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_timeout(2500)
+    open_app(pg, e2e_server)
     yield pg, errors, e2e_server
     try:
         pg.evaluate("() => window.QuickStart && window.QuickStart.end()")
@@ -77,10 +76,10 @@ def test_a_guide_that_never_ended_gives_it_back_on_the_next_launch(page):
     assert stash and stash.get('layout'), 'the guide did not keep the person\'s layout in its stash'
     # the window goes away mid-guide; the next launch finds the stash and
     # puts everything back, the layout with it
-    pg.reload(wait_until='domcontentloaded')
+    open_app(pg)
     settled(pg, lambda: pg.evaluate("() => !!window.LRD_LAYOUT && !localStorage.getItem('lrd_tour_saved_world')"),
             lambda v: v, timeout_ms=20000)
-    pg.wait_for_timeout(1500)
+    settled(pg, lambda: _rings(pg), lambda r: r == mine)
     assert _rings(pg) == mine, _rings(pg)
     assert pg.evaluate("() => localStorage.getItem('lrd_layout')") == saved
     assert errors == [], errors

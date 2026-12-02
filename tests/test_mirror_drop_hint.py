@@ -15,6 +15,7 @@ Run locally:
 """
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -25,7 +26,7 @@ def _guard(server_project_guard):
 
 
 # SL big enough to fill any of these units, SR a second screen with none.
-SEED_JS = """async ([device, box]) => {
+SEED_JS = replaces_show("""async ([device, box]) => {
     const j = (method, url, body) => fetch(url, {method,
         headers: {'Content-Type': 'application/json'},
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
@@ -54,7 +55,7 @@ SEED_JS = """async ([device, box]) => {
         String(sr.id), null);
     return {free: app._assignment.cards.find(c => c.cardId === cid).free,
             pill: target.pill};
-}"""
+}""")
 
 
 @pytest.fixture(scope="module")

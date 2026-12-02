@@ -28,6 +28,7 @@ import os
 import sys
 
 import pytest
+from conftest import replaces_show, open_app
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'src'))
@@ -62,9 +63,8 @@ def page(e2e_server, pw_browser):
         pg.route(f'**/api/native-dialog/{path}', _cancelled)
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
+    open_app(pg, e2e_server)
     pg.wait_for_function(BOOT_JS, timeout=20000)
-    pg.wait_for_timeout(500)
     yield pg, errors
     context.close()
 
@@ -81,7 +81,7 @@ SCREENS = [
     ('G2', 256, 600, 2, 2, 1256, 700, 'WALL'),
 ]
 
-SEED_JS = """async (specs) => {
+SEED_JS = replaces_show("""async (specs) => {
     const app = window.app, r = window.canvasRenderer;
     await app._layerSavesSettled();
     const j = (method, url, body) => fetch(url, {method,
@@ -118,7 +118,7 @@ SEED_JS = """async (specs) => {
     app.resetHistory('Show Look Labels Seed');
     r.render();
     return ids;
-}"""
+}""")
 
 # Every fillText the page makes while `window.__ftLog` is an array, with
 # where it landed on its canvas (the transform applied) and that canvas's
@@ -348,9 +348,8 @@ def test_the_boxes_survive_a_reload(page):
     _select(pg, ids['MID'])
     pg.locator('#show-label-size-show-look').check()
     _settle(pg)
-    pg.reload(wait_until='domcontentloaded')
+    open_app(pg)
     pg.wait_for_function(BOOT_JS, timeout=20000)
-    pg.wait_for_timeout(500)
     pg.evaluate(SPY_JS)
     _view(pg, 'show-look')
     _select(pg, ids['LEFT'])

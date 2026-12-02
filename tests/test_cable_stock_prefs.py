@@ -25,6 +25,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_power_cables import SEED_JS  # noqa: E402
 from app_dialogs import answer_app_dialog  # noqa: E402
+from conftest import open_app, replaces_show  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -57,14 +58,12 @@ def page(e2e_server, pw_browser):
     pg = context.new_page()
     errors = []
     pg.on('pageerror', lambda e: errors.append(str(e)))
-    pg.goto(e2e_server, wait_until='domcontentloaded')
-    pg.wait_for_function("() => !!(window.app && window.app._initialLoadComplete)")
-    pg.wait_for_timeout(1500)
+    open_app(pg, e2e_server)
     pg.locator('[data-mode="power"]').click()
     pg.wait_for_timeout(500)
     pg.evaluate(SEED_JS)
     pg.wait_for_timeout(500)
-    pg.evaluate("""async () => {
+    pg.evaluate(replaces_show("""async () => {
         const app = window.app;
         const wall = app.project.layers[0];
         app.setSocaLength(wall, 1, '125', false);
@@ -74,7 +73,7 @@ def page(e2e_server, pw_browser):
         await fetch('/api/project', {method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({cableUnit: 'ft', cableStock: null})});
         app.resetHistory('Prefs Stock Seed');
-    }""")
+    }"""))
     pg.wait_for_timeout(400)
     yield pg, errors
     context.close()

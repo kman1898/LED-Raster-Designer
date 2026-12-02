@@ -34,6 +34,7 @@ Run locally:
 """
 
 import pytest
+from conftest import replaces_show
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -62,7 +63,7 @@ def page(e2e_server, pw_browser):
 # `o`: { custom, group, locked, distro, labels: {num: text}, cables: {num: ft} }.
 # `distro`: both multis of the wall on one distro, SL.
 # A group is two 2 x 5 screens side by side (the same wall, cut in two).
-SETUP_JS = """async (o) => {
+SETUP_JS = replaces_show("""async (o) => {
     const app = window.app, r = window.canvasRenderer;
     const j = (method, url, body) => fetch(url, { method,
         headers: { 'Content-Type': 'application/json' },
@@ -144,7 +145,7 @@ SETUP_JS = """async (o) => {
     }
     window.__toastsSaid = [];
     return ids;
-}"""
+}""")
 
 
 # The wall as the app reads it: each circuit's number, label and cabinets
