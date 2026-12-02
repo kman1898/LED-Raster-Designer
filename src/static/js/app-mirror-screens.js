@@ -1019,7 +1019,7 @@ class _MirrorScreens {
     // copy OPT, or brings one there as the default pair, asks which it is
     // (resolve_card's nextBoxOnCopy). Resolves 'mirror', 'backup' or null
     // (cancelled: nothing is added).
-    askCopyRole(card) {
+    askCopyRole(card, landing = null) {
         const modal = document.getElementById('copy-role-modal');
         if (!modal) return Promise.resolve('backup');
         if (!this._copyRoleWired) {
@@ -1041,16 +1041,96 @@ class _MirrorScreens {
         }
         const text = document.getElementById('copy-role-text');
         if (text) {
-            const pairs = (card && card.copyTrunkList) || [];
-            const copies = pairs.map(t => `${t.trunkTitle} copies ${t.copiesTitle}`)
-                .join(', ');
-            text.textContent = `This box goes on a copy output${copies
-                ? ` (${copies})` : ''}. Mirror: it feeds a mirror screen. `
-                + 'Backup: it backs up the output it copies.';
+            // Where the box goes, then what each answer does there, one
+            // line each, in plain words (owner, 2026-12-01: "the options
+            // it is giving me for backing up CVT's to each other makes no
+            // sense").
+            text.textContent = '';
+            this.copyRoleLines(card, landing).forEach(line => {
+                const row = document.createElement('div');
+                row.textContent = line;
+                row.style.marginBottom = '6px';
+                text.appendChild(row);
+            });
         }
         if (this._copyRoleResolve) this._copyRoleResolve(null);
         modal.style.display = 'block';
         return new Promise(resolve => { this._copyRoleResolve = resolve; });
+    }
+
+    // A run of a card's trunks as its face names them: "OPT 3", or
+    // "OPT 3-4" for a box taking two.
+    trunkSpanTitle(card, t, n = 1) {
+        const titles = (card && card.trunkTitles) || [];
+        const a = titles[t] || `${t + 1}`;
+        const m = /^(.*?)(\d+)$/.exec(titles[t + n - 1] || '');
+        return n > 1 && m && a.startsWith(m[1]) ? `${a}-${m[2]}` : a;
+    }
+
+    // WHERE A NEW BOX LANDS ON A COPY OPT: the next box of `takes`
+    // trunks, or the one put straight on `trunk`, where that is a copy
+    // OPT (copyTrunkList) - { trunk, title, copies, primary, pair } -
+    // else null. `title` names its OPTs ("OPT 3-4"), `copies` the OPTs
+    // they copy ("OPT 1-2"), `primary` the box on those (null: the unit's
+    // own ports), and `pair` says the box lands on a primary OPT and
+    // brings the second box of NovaStar's default pair there
+    // (default_backup_pair, the card's nextBoxOnCopy).
+    boxCopyLanding(card, takes = 1, trunk = null) {
+        const list = (card && card.copyTrunkList) || [];
+        if (!list.length) return null;
+        // the first copy trunk is the mode's block count
+        const blocks = Math.min(...list.map(c => c.trunkIndex));
+        let at = trunk != null ? trunk
+            : (typeof this._cardNextTrunk === 'function'
+                ? this._cardNextTrunk(card, takes) : null);
+        if (at == null) return null;
+        let pair = false;
+        if (at < blocks) {
+            if (trunk != null || !card.nextBoxOnCopy) return null;
+            at += blocks;
+            pair = true;
+        }
+        const hit = list.find(c => c.trunkIndex === at);
+        if (!hit) return null;
+        const copied = hit.copiesTrunk;
+        const primary = pair ? null : ((card.cvts || []).find(b => !b.beyondTrunks
+            && !b.copyRole && Number.isInteger(b.trunkIndex)
+            && b.trunkIndex <= copied && copied < b.trunkIndex + (b.trunksIn || 1)) || null);
+        return { trunk: at, title: this.trunkSpanTitle(card, at, takes),
+                 copies: this.trunkSpanTitle(card, copied, takes), primary, pair };
+    }
+
+    // What Backup and Mirror each do for a box on a copy OPT, one line
+    // each, in plain words. `failing` names what the backup stands in
+    // for: the box it backs up, else the OPTs it copies.
+    copyRoleHints(failing) {
+        return [
+            `Backup: takes over the same ports if ${failing || 'the output it copies'} fails.`,
+            'Mirror: sends the same picture again, to feed a second, matching screen.',
+        ];
+    }
+
+    // The Mirror or Backup question's lines: where the box goes, then the
+    // two hints. `landing` is boxCopyLanding's answer plus the box's
+    // `model`; without one, the card's copy OPTs are listed as before.
+    copyRoleLines(card, landing) {
+        if (!landing) {
+            const pairs = (card && card.copyTrunkList) || [];
+            const copies = pairs.map(t => `${t.trunkTitle} copies ${t.copiesTitle}`)
+                .join(', ');
+            return [`This box goes on a copy output${copies ? ` (${copies})` : ''}.`]
+                .concat(this.copyRoleHints(null));
+        }
+        const model = landing.model || 'box';
+        const primary = landing.primary;
+        const name = primary ? (primary.displayTitle || primary.name || primary.deviceName) : '';
+        const where = landing.pair
+            ? `This ${model} brings a second box on ${landing.title}, which copies `
+                + `${landing.copies}. Pick what the second box does.`
+            : `This ${model} goes on ${landing.title}, which copies ${landing.copies}`
+                + (name ? ` (${name}).` : ', the unit’s own ports.');
+        return [where].concat(this.copyRoleHints(
+            name || (landing.pair ? 'the first box' : landing.copies)));
     }
 
     _closeCopyRole(result) {
@@ -1069,7 +1149,13 @@ class _MirrorScreens {
         if (!card.nextBoxOnCopy && !(onCopy && card.copyTrunks === 'per-box')) {
             return this._processorRequest(url, 'POST', body, action);
         }
-        return this.askCopyRole(card).then(role => {
+        const device = typeof this._processorDevice === 'function'
+            ? this._processorDevice(body.deviceId) : null;
+        const takes = body.inputs || (device && device.trunksIn) || 1;
+        const landing = this.boxCopyLanding(card, takes,
+            body.trunk != null ? body.trunk : null);
+        if (landing) landing.model = (device && device.name) || '';
+        return this.askCopyRole(card, landing).then(role => {
             if (!role) return null;
             return this._processorRequest(url, 'POST',
                 Object.assign({}, body, { copyRole: role }), action);
@@ -1092,14 +1178,26 @@ class _MirrorScreens {
         bar.setAttribute('role', 'radiogroup');
         bar.setAttribute('aria-label', 'Copy');
         bar.dataset.lrdField = `processor-cvt-copyrole-${cvt.id}`;
-        [['mirror', 'Mirror', 'Feeds a mirror screen: with the first screen '
-            + 'on the box this one copies, drag this box onto a matching '
-            + 'second screen to make it the copy.'],
-         ['backup', 'Backup', 'Backs up the output this box copies.']]
+        // What each answer does HERE, said by the box it would back up
+        // (owner, 2026-12-01: UX first, "the options it is giving me for
+        // backing up CVT's to each other makes no sense").
+        const card = ((proc && proc.slots) || []).map(sl => sl.card)
+            .find(c => c && (c.cvts || []).some(b => b.id === cvt.id));
+        const mate = card && (card.cvts || []).find(b => b.id !== cvt.id
+            && (b.id === cvt.backupOf || b.id === cvt.mirrorOf));
+        const copied = card && cvt.copiesTrunk != null
+            ? this.trunkSpanTitle(card, cvt.copiesTrunk, cvt.trunksIn || 1) : '';
+        const failing = mate ? (mate.displayTitle || mate.name || mate.deviceName)
+            : copied;
+        const [backupHint, mirrorHint] = this.copyRoleHints(failing);
+        const now = cvt.copyInputRole || cvt.copyRole || 'backup';
+        [['mirror', 'Mirror', `${mirrorHint} With the first screen on the box `
+            + 'this one copies, drag this box onto the second screen.'],
+         ['backup', 'Backup', backupHint]]
             .forEach(([role, text, tip]) => {
                 // a box straddling a main OPT and its copy picks for its
                 // copy input (copyInputRole)
-                const lit = (cvt.copyInputRole || cvt.copyRole || 'backup') === role;
+                const lit = now === role;
                 const seg = document.createElement('button');
                 seg.type = 'button';
                 seg.className = 'hw-pop-seg-btn' + (lit ? ' hw-pop-seg-on' : '');
@@ -1117,7 +1215,19 @@ class _MirrorScreens {
                 bar.appendChild(seg);
             });
         strip.appendChild(bar);
-        return strip;
+        // ...and what the lit one does, said under the bar
+        const hint = document.createElement('div');
+        hint.className = 'hw-pop-box-copyrole-hint';
+        hint.dataset.lrdField = `processor-cvt-copyrole-hint-${cvt.id}`;
+        hint.style.flexBasis = '100%';
+        hint.style.fontSize = '11px';
+        hint.style.color = now === 'backup' ? '#c8a04a' : 'var(--ps-dim, #c0c0c0)';
+        hint.style.marginTop = '4px';
+        hint.textContent = now === 'backup' ? backupHint : mirrorHint;
+        const wrap = document.createElement('div');
+        wrap.appendChild(strip);
+        wrap.appendChild(hint);
+        return wrap;
     }
 
     // ── per port: the card's own RJ45 or the box ─────────────────────────

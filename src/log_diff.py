@@ -519,7 +519,18 @@ def _m_client_error(d):
     if d.get('filename'):
         where = f" at {str(d['filename']).rsplit('/', 1)[-1]}:{d.get('lineno', '?')}"
     if d.get('opaque'):
-        return f"Page error from outside the app: {short(d.get('message'), 120)}"
+        # What the person was doing when it fired (helpers.js lastInput),
+        # so the line says which field drew it without the raw entry: a
+        # browser extension's script reacting to typing reads as such.
+        last = d.get('lastInput') if isinstance(d.get('lastInput'), dict) else {}
+        doing = ''
+        if last.get('field'):
+            kind = last.get('type') or ''
+            what = {'keydown': 'typing in', 'focusout': 'leaving',
+                    'mousedown': 'clicking'}.get(kind, 'in')
+            doing = f" (while {what} {short(last.get('field'), 60)})"
+        return (f"Page error from outside the app: "
+                f"{short(d.get('message'), 120)}{doing}")
     return f"Page error: {short(d.get('message'), 160)}{where}"
 
 

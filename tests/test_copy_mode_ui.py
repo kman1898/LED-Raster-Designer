@@ -435,7 +435,10 @@ def test_an_mx40_pro_box_on_opt3_asks_mirror_or_backup(page):
     pg.wait_for_timeout(300)
     modal = pg.locator('#copy-role-modal')
     assert modal.is_visible()
-    assert 'OPT 3 copies OPT 1' in pg.locator('#copy-role-text').inner_text()
+    # where the pair's second box goes, and what each answer does there
+    said = pg.locator('#copy-role-text').inner_text()
+    assert 'a second box on OPT 3, which copies OPT 1' in said, said
+    assert 'Backup: takes over the same ports if the first box fails.' in said, said
     pg.locator('#copy-role-mirror').click()
     pg.wait_for_timeout(600)
     boxes = pg.evaluate("""(mx) => window.app._dockFindCard(mx.cid).card.cvts

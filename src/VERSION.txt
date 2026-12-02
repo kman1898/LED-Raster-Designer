@@ -1153,6 +1153,16 @@ FIXES
   bar across the top, whatever the Mission Control settings. With
   Displays have separate Spaces on, the display's own menu bar used to
   stay across the top of the output.
+- FIX: A breakout box added as Backup on a NovaStar processor with copy
+  outputs, such as a second CVT4K-S on a NovaPro UHD Jr, reads as the
+  backup it is: in the tray its sockets show each screen port's return in
+  gold, the way an XD loop does, and each box's settings say which box it
+  backs up or is backed up by. The + Box list no longer offers the same
+  box twice, and the Mirror or Backup question says where the box goes
+  and what each answer does.
+- FIX: Backed up on a processor offers only units with the same number of
+  ports, the only ones it can pair with, and the processor's settings list
+  its backup boxes, which work whatever that setting says.
 
 v1.6.0 - November 6, 2026
 ----------------------------

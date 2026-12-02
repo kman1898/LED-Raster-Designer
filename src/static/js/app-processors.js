@@ -921,6 +921,32 @@ class _Processors {
             : [['off', 'Off'], ['unit', 'Backed up'], ['port', 'Per port']];
         if (chassis && this._procMixable(proc)) segments.push(['mixed', 'Mixed']);
         block.appendChild(this._buildRedundancyStrip(proc, segments, shown));
+        // BACKUP BOXES ARE SAID WHERE REDUNDANCY IS SET (owner, 2026-12-01:
+        // a CVT4K-S added as Backup, then "Backed up" clicked to make it
+        // one). A box on a copy OPT set to Backup backs up its primary box
+        // by itself, whatever the bar says (_cardLoopBackups); the bar is
+        // about a second unit.
+        const loops = cards.flatMap(c => this._cardLoopBackups(c));
+        if (loops.length) {
+            const fact = document.createElement('div');
+            fact.className = 'hw-pop-red-fact';
+            fact.dataset.lrdField = `processor-loop-boxes-${proc.id}`;
+            fact.style.fontSize = '11px';
+            fact.style.color = '#c8a04a';
+            fact.style.margin = '6px 0 0';
+            const name = b => b.displayTitle || b.name || b.deviceName;
+            fact.textContent = 'Backup boxes: ' + loops.map(({ box, mains }) => {
+                const real = mains.filter(m => m && m.id !== box.id);
+                const what = real.length ? real.map(name).join(' and ')
+                    : (mains.some(m => m && m.id === box.id) ? 'its own outputs'
+                        : 'the unit’s own ports');
+                return `${name(box)} backs up ${what}`;
+            }).join('; ') + '.';
+            fact.title = 'A box set to Backup on a copy output takes over its '
+                + 'primary’s ports by itself. The bar above is for a second '
+                + 'unit backing up this whole one.';
+            block.appendChild(fact);
+        }
         if (shown === 'off') return block;
 
         if (!cards.length) {
@@ -1210,6 +1236,7 @@ class _Processors {
         blank.textContent = 'backed up by…';
         blank.selected = !card.backupCardId;
         partner.appendChild(blank);
+        let otherCount = 0;
         this._otherCards(card.id).forEach(({ proc: p, card: c }) => {
             // A card already doing a job the pick would give it twice is
             // not offered (the server refuses both, _check_backup_card): one
@@ -1219,6 +1246,16 @@ class _Processors {
                     && ((c.backupFor && c.backupFor.cardId !== card.id)
                         || (c.backupCardId && c.redundancyShape
                             && c.redundancyShape.mode === '1to1'))) return;
+            // ...nor one whose port count is not this one's: a 1:1 backup
+            // mirrors port for port, and the server refuses a mismatch
+            // (_check_backup_card). The pick offered a 40-port SX40 to back
+            // up a 16-port NovaPro UHD Jr (owner, 2026-12-01: "makes no
+            // sense"), and picking it only drew the refusal.
+            if (c.id !== card.backupCardId && !(c.ceilingKnown && card.ceilingKnown
+                    && c.modeCeiling === card.modeCeiling)) {
+                otherCount += 1;
+                return;
+            }
             const opt = document.createElement('option');
             opt.value = c.id;
             const title = this._backupUnitTitle(p, c);
@@ -1240,9 +1277,16 @@ class _Processors {
             none.style.fontSize = '11px';
             none.style.color = 'var(--ps-dim, #c0c0c0)';
             const others = this._otherCards(card.id).length;
-            none.textContent = others ? `no ${word} free to back it up`
+            // every other one has a different port count
+            const unlike = others && otherCount === others;
+            const ports = card.modeCeiling != null ? `${card.modeCeiling} ports` : 'its ports';
+            none.textContent = unlike ? `no other ${word} with ${ports} to back it up`
+                : others ? `no ${word} free to back it up`
                 : `no other ${word} to back it up`;
-            none.title = others
+            none.title = unlike
+                ? `A 1:1 backup is another ${word} with the same ${ports}, port for port. `
+                    + 'Add one to pick it here.'
+                : others
                 ? `Every other ${word} already backs one up or has a backup of its own. `
                     + 'Clear one of those picks to free it.'
                 : `A 1:1 backup is another ${word}, port for port. Add one to pick it here.`;
@@ -1893,6 +1937,21 @@ class _Processors {
             // delivered a second time.
             info.style.color = '#c8a04a';
             info.textContent += ' again (copy)';
+        }
+        // THE PAIR FROM THE PRIMARY'S SIDE TOO (owner, 2026-12-01): the
+        // primary names the boxes backing it up, the way its backup says
+        // "backs up" it - one-to-one (backupOf) or port by port
+        // (backedUpBy) - never itself (a straddling box's own loop says
+        // so on its own line).
+        const backers = (card.cvts || []).filter(b => b.id !== cvt.id
+            && (b.backupOf === cvt.id || (cvt.backedUpBy || []).includes(b.id)));
+        if (backers.length && !backupOfId && !cvt.beyondTrunks) {
+            const by = document.createElement('div');
+            by.dataset.lrdField = `processor-cvt-backedby-${cvt.id}`;
+            by.style.color = '#c8a04a';
+            by.textContent = `backed up by ${backers.map(b => b.displayTitle
+                || b.name || b.deviceName).join(', ')}`;
+            info.appendChild(by);
         }
         wrap.appendChild(info);
 

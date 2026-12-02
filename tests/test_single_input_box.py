@@ -411,7 +411,8 @@ def test_the_box_fits_offer_a_cvt4k_s_on_the_one_trunk_left(page):
     pg.locator(f'[data-lrd-field="dock-addbox-{ids["card"]}"]').click()
     pg.wait_for_timeout(300)
     item = pg.locator(f'[data-lrd-field="dock-addbox-{ids["card"]}-novastar-cvt4k-s:1"]')
-    assert item.text_content() == 'CVT4K-S (1 OPT)'
+    # ...and says where it goes: the one OPT left is OPT 4, a copy OPT
+    assert item.text_content() == 'CVT4K-S (1 OPT) on OPT 4'
     item.click()
     # The last OPT is a copy OPT the box there picks Mirror or Backup on
     # (owner, 2026-11-02), so the add asks first.

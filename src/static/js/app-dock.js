@@ -1824,6 +1824,17 @@ class _HardwareDock {
             item.type = 'button';
             item.className = 'btn hw-dock-addbox-item';
             item.textContent = d.name;
+            // A box whose next place is a copy OPT says so: "CVT4K-S on
+            // OPT 3-4", the OPTs that copy CVT4K-S A-B's (boxCopyLanding).
+            const landing = typeof this.boxCopyLanding === 'function'
+                ? this.boxCopyLanding(found.card, d.addInputs || d.trunksIn || 1) : null;
+            if (landing && !landing.pair) {
+                item.textContent = `${d.name} on ${landing.title}`;
+                const name = landing.primary ? (landing.primary.displayTitle
+                    || landing.primary.name || landing.primary.deviceName) : '';
+                item.title = `Goes on ${landing.title}, which copies ${landing.copies}`
+                    + (name ? ` (${name})` : '') + '.';
+            }
             item.dataset.lrdField = `dock-addbox-${cardId}-${d.pickKey || d.id}`;
             item.addEventListener('click',
                 () => this._dockAddBox(cardId, d.id, d.addInputs));
@@ -1849,6 +1860,23 @@ class _HardwareDock {
         return wrap;
     }
 
+    // THE TRUNK THE NEXT BOX GOES ON, the way the server lays a box
+    // (resolve_card: the lowest free run of `takes` trunks), 0-based, or
+    // null where no run is free. Read off the boxes as resolved, so a
+    // held trunk reads where it is.
+    _cardNextTrunk(card, takes = 1) {
+        const trunks = (card && card.trunks) || 0;
+        const taken = new Set();
+        ((card && card.cvts) || []).forEach(b => {
+            if (b.beyondTrunks || !Number.isInteger(b.trunkIndex)) return;
+            for (let k = 0; k < (b.trunksIn || 1); k++) taken.add(b.trunkIndex + k);
+        });
+        for (let t = 0; t + takes <= trunks; t++) {
+            if ([...Array(takes).keys()].every(k => !taken.has(t + k))) return t;
+        }
+        return null;
+    }
+
     // Where each fitting box may go straight onto a free copy OPT: the
     // first run of free copy OPTs it takes in full, else - a box with one
     // documented input - one of them on its own: [{ fit, trunk, inputs,
@@ -1862,9 +1890,11 @@ class _HardwareDock {
             const m = /^(.*?)(\d+)$/.exec(titles[t + n - 1] || '');
             return n > 1 && m && a.startsWith(m[1]) ? `${a}-${m[2]}` : a;
         };
-        const copies = (t) => {
+        // the OPTs a box on copy OPT `t` copies, all of them: "OPT 1-2"
+        // for a box on OPT 3-4, never just the first
+        const copies = (t, n = 1) => {
             const hit = (card.copyTrunkList || []).find(c => c.trunkIndex === t);
-            return hit ? hit.copiesTitle : 'its primary';
+            return hit ? span(hit.copiesTrunk, n) : 'its primary';
         };
         const out = [];
         const seen = new Set();
@@ -1872,10 +1902,21 @@ class _HardwareDock {
             if (seen.has(fit.id)) return;
             const full = fit.addInputs || fit.trunksIn || 1;
             const t = open.find(s => [...Array(full).keys()].every(k => open.includes(s + k)));
+            // NOT THE SAME BOX TWICE (owner, 2026-12-01: "the options it
+            // is giving me for backing up CVT's to each other makes no
+            // sense"). Where the plain pick already lands on that copy OPT
+            // (a CVT4K-S on OPT 1-2, the next one going on OPT 3-4) the
+            // list said "CVT4K-S" and "CVT4K-S on OPT 3-4" for one and the
+            // same box; the plain pick is that box, and asks Mirror or
+            // Backup itself.
+            if (t !== undefined && this._cardNextTrunk(card, full) === t) {
+                seen.add(fit.id);
+                return;
+            }
             if (t !== undefined) {
                 seen.add(fit.id);
                 out.push({ fit, trunk: t, inputs: fit.addInputs || null,
-                           title: span(t, full), copies: copies(t) });
+                           title: span(t, full), copies: copies(t, full) });
             } else if (fit.singleInput && full > 1) {
                 seen.add(fit.id);
                 out.push({ fit: Object.assign({}, fit, {
@@ -2139,8 +2180,11 @@ class _HardwareDock {
         const boxBody = row ? box
             : this._dockSectionBody(box, boxHead, `hwdock-box-${cvt.id}`);
         if (!boxSheetUp) {
+            // A loop end's sockets carry returns, and read as backups
+            // (gold), whatever numbers they share with their primary.
             boxBody.appendChild(this._dockBuildPortGrid(
-                proc, card, shown, boxTitle, boxOwner));
+                proc, card, shown, boxTitle, boxOwner,
+                { loopEnd: !!(row && row.far) }));
         }
         if (row && row.far) box.dataset.lrdLoopFar = cvt.id;
         return box;
@@ -2576,7 +2620,9 @@ class _HardwareDock {
     // to one - the disambiguator now that every box numbers its own sockets
     // from 1 (two boxes both have a "3", and the box name is how they are
     // told apart).
-    _dockBuildPortGrid(proc, card, ports, boxTitle, owner) {
+    // `opts.loopEnd`: the grid is a loop's far row (a backup box's
+    // sockets), each socket the return end of the port it backs up.
+    _dockBuildPortGrid(proc, card, ports, boxTitle, owner, opts = {}) {
         const grid = document.createElement('div');
         grid.className = 'lrd-tile-grid hw-dock-grid';
         // The grid names the record whose snakes bracket its chips
@@ -2585,7 +2631,7 @@ class _HardwareDock {
         if (owner) grid.dataset.lrdSnakeOwner = `${owner.kind}:${owner.id}`;
         ports.forEach(port => {
             grid.appendChild(this._dockBuildPortTile(proc, card, port,
-                                                     boxTitle, owner));
+                                                     boxTitle, owner, opts));
         });
         return grid;
     }
@@ -2599,9 +2645,17 @@ class _HardwareDock {
     // _wireTiles machinery, press-and-move drags. The editor is hidden,
     // never detached (style.css .lrd-tile-body), so every field keeps
     // answering the focus-restore lookup from inside a closed chip.
-    _dockBuildPortTile(proc, card, port, boxTitle, owner) {
+    _dockBuildPortTile(proc, card, port, boxTitle, owner, opts = {}) {
         const tile = document.createElement('div');
         tile.className = 'lrd-tile hw-dock-tile';
+        // A LOOP END'S SOCKET IS A RETURN (owner, 2026-12-01: "the text
+        // isnt yellow on the backup"). A backup box on a copy OPT (a
+        // NovaStar CVT set to Backup) shares its primary's port numbers,
+        // so the occupant it reads is the primary's own screen port; on
+        // this row it is that port's return, said the way an SX40's XD B
+        // says it: gold, "P1 return". A socket that is a return by role
+        // (backsUp) already reads so.
+        const loopEnd = !!(opts.loopEnd && !port.backsUp);
         // Mid-sweep (or with a sweep parked), the gathered chips light the
         // canvas Alt-sweep's way (.sel of snake-mock.html).
         if (owner && this._traySweepHas(owner, port.number)) {
@@ -2675,11 +2729,13 @@ class _HardwareDock {
         } else if (occupants.length > 1) {
             who.style.color = '#d05a52';
             who.textContent = 'clash';
-        } else if (occupants[0].role === 'return') {
+        } else if (occupants[0].role === 'return' || loopEnd) {
             // Derived occupancy: the socket carries this screen-port's
             // return, following its main - the role's gold, because the
-            // claim is the role's, and only the main can clear it.
+            // claim is the role's, and only the main can clear it. A loop
+            // end's socket is the same job (loopEnd above).
             tile.classList.add('lrd-tile-gold');
+            tile.dataset.lrdReturn = '1';
             who.style.color = '#c8a04a';
             who.textContent =
                 `${occupants[0].name} P${occupants[0].number} return`;
@@ -2722,7 +2778,7 @@ class _HardwareDock {
             + (port.label ? `, ${port.label}` : '')
             + (occupants.length
                 ? `: ${occupants.map(o => `${o.name} P${o.number}`
-                    + (o.role === 'return' ? ' return' : '')).join(', ')}`
+                    + (o.role === 'return' || loopEnd ? ' return' : '')).join(', ')}`
                 : (idleLoopEnd
                     ? `: free, the loop end of ${bu.label
                         || `port ${bu.localPort || bu.port} on `
@@ -2759,7 +2815,7 @@ class _HardwareDock {
                 + `port ${spoken}`,
         }, `port-${card.id}-${port.number}`);
 
-        const editor = this._buildPortRow(proc, card, port);
+        const editor = this._buildPortRow(proc, card, port, { loopEnd });
         editor.classList.add('lrd-tile-body');
         tile.appendChild(editor);
 
@@ -2822,7 +2878,8 @@ class _HardwareDock {
     // the occupancy detail. Naming and reading only - putting a screen ON
     // the socket stays the chip's own drag, so no set/place control ever
     // grows here: one gesture, one set of rules.
-    _buildPortRow(proc, card, port) {
+    // `opts.loopEnd`: the chip is a loop end's socket (_dockBuildPortTile).
+    _buildPortRow(proc, card, port, opts = {}) {
         const wrap = document.createElement('div');
         const row = document.createElement('div');
         // The names are inputs rather than text because a port is a socket
@@ -2898,10 +2955,11 @@ class _HardwareDock {
             who.textContent = 'free';
             who.title = 'No screen is on this port.';
         } else {
+            const loopEnd = !!(opts.loopEnd && !port.backsUp);
             const parts = occupants.map(o => `${o.name} P${o.number}`
-                + (o.role === 'return' ? ' return' : ''));
+                + (o.role === 'return' || loopEnd ? ' return' : ''));
             const derived = occupants.length === 1
-                && occupants[0].role === 'return';
+                && (occupants[0].role === 'return' || loopEnd);
             who.style.color = occupants.length > 1 ? '#d05a52'
                 : (derived ? '#c8a04a' : 'var(--ps-dim, #c0c0c0)');
             who.textContent = parts.join(', ')

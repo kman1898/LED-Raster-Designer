@@ -1730,7 +1730,7 @@ def test_the_port_row_offers_the_return_end_beside_the_primary():
     assert '(card.returnPortNames || {})[String(port.number)]' in source
     assert 'port.returnLabel' in source, (
         'the return placeholder is not the resolved return label')
-    body = source[source.index('_buildPortRow(proc, card, port) {'):]
+    body = source[source.index('_buildPortRow(proc, card, port, opts = {}) {'):]
     body = body[:body.index('\n    }')]
     assert "names.style.flexWrap = 'wrap';" in body, (
         'the name fields do not wrap where the chip squeezes them')
