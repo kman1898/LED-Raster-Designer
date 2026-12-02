@@ -2309,7 +2309,13 @@ class _BinderWiring {
                 .filter(b => b && b.kind !== 'wallEdge'
                     && b.x + b.w > 0 && b.y + b.h > 0 && b.x < w && b.y < h)
                 .map(b => ({ kind: b.kind, text: b.text, x: area.x + b.x / S, y: area.y + b.y / S,
-                             w: b.w / S, h: b.h / S }));
+                             w: b.w / S, h: b.h / S,
+                             // a pill's paint, so it can be laid again over
+                             // the runs (_bwTagsOnTop), and whether the whole
+                             // of it is on the bitmap rather than cut at its edge
+                             ...(b.pill ? { pill: b.pill,
+                                            whole: b.x >= -0.5 && b.y >= -0.5
+                                                && b.x + b.w <= w + 0.5 && b.y + b.h <= h + 0.5 } : {}) }));
         };
         const radii = new WeakMap();
         const seen = [];
@@ -2543,6 +2549,11 @@ class _BinderWiring {
                                      through: !!r.through, gap: r.gap || null });
         }
 
+        // and the tags a run passes behind laid again over it, so the length
+        // on every one reads
+        const onTop = this._bwTagsOnTop(book, ctx, painted.labels || [], P.runs, K, wireWhy);
+        if (log) log.tagsOnTop = onTop;
+
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
         if (P.unplaced) {
             this._bText(book, `${P.unplaced} of ${P.total} not placed on any ${this.showUnitWord()}, no run to draw`,
@@ -2552,6 +2563,58 @@ class _BinderWiring {
         if (log) book.log.wiring.halves.push(log);
         // the wall it drew, for a caller that rules it (the simple sheet)
         return geo;
+    }
+
+    // THE TAGS OVER THE RUNS (owner, 2026-12-02: "all the cable tags are
+    // covered"). A row of ports shoulder to shoulder on the wall's foot,
+    // each with its "25'" under it, has no clear way out: a side is a
+    // neighbour's disc, and the way up crosses one too, so the run drops
+    // down its own column - through its own tag, and the line printed over
+    // the length. The map's pills are pixels in its bitmap, under every run
+    // the sheet draws, so each pill a run passes over (its white casing
+    // counted) is painted again here, after the runs, from the paint the
+    // renderer noted with it (drawCableTag's `pill`): the same box, rim,
+    // fill and lines, so the run goes behind the tag and comes out under
+    // it. A cable tag and a 2fer / 3fer pill alike; a pill cut at the
+    // bitmap's edge is left as the map has it. Returns each pill laid, with
+    // the stretch of the display list it took, for the sheet's log.
+    _bwTagsOnTop(book, ctx, labels, runs, K, why) {
+        const out = [];
+        const pills = labels.filter(k => (k.kind === 'tag' || k.kind === 'gang') && k.pill && k.whole
+                                         && k.pill.h > 0 && k.w > 0 && k.h > 0);
+        if (!pills.length || !runs.length) return out;
+        const HAIR = 0.5;
+        const crossed = (k) => runs.some((r) => {
+            const pad = ((r.width || 0) + CASE_EXTRA * K) / 2;
+            const pts = r.points || [];
+            for (let i = 1; i < pts.length; i++) {
+                const a = pts[i - 1], b = pts[i];
+                const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad;
+                const y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
+                if (Math.min(x1, k.x + k.w) - Math.max(x0, k.x) > HAIR
+                        && Math.min(y1, k.y + k.h) - Math.max(y0, k.y) > HAIR) return true;
+            }
+            return false;
+        });
+        const ops = book.page && book.page.painting ? book.page.ops : null;
+        for (const k of pills) {
+            if (!crossed(k)) continue;
+            if (!out.length) this._bInkMark(book, 'cable tags over runs', why);
+            this._bInkCount(book, 'cable tags over runs');
+            const p = k.pill, f = k.h / p.h;
+            const op0 = ops ? ops.length : null;
+            this._bwRound(ctx, k.x, k.y, k.w, k.h, p.corner * f, p.fill, p.rimColor, p.rimW * f);
+            const n = p.lines.length, size = p.size * f, lh = p.lineHeight * f, padX = p.padX * f;
+            const cy = k.y + k.h / 2;
+            p.lines.forEach((line, i) => {
+                this._bText(book, line, k.x + padX, cy + (i - (n - 1) / 2) * lh,
+                            { size, weight: 700, color: p.ink, baseline: 'middle',
+                              maxWidth: Math.max(1, k.w - padX * 1.5), shrink: true, minSize: Math.max(1, size * 0.6) });
+            });
+            out.push({ kind: k.kind, text: k.text, x: k.x, y: k.y, w: k.w, h: k.h,
+                       op0, op1: ops ? ops.length : null });
+        }
+        return out;
     }
 
     // A run's path, one polyline through the recorder.
