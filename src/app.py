@@ -407,9 +407,29 @@ def _log_write(ts, action, details, source, level, area, msg):
             f.write(line + '\n')
 
 
-def _log_flush_fold(key):
-    """Write the summary line of a held run, if it folded anything."""
+def _log_flush_fold(key, keep_going=False):
+    """Write the summary line of a held run, if it folded anything.
+
+    keep_going (a warning or an error being written, log_event): the run
+    is written as it stands and goes on, so the steps after the warning
+    fold into one more line, never a new first line and a second run (a
+    held spinner read as four lines when an unrelated error, a failed
+    update check, landed in the middle of it: CI, 2026-12-02)."""
     run = _log_folds.pop(key, None)
+    if run and keep_going:
+        _log_folds[key] = {
+            'first_ts': None, 'first_at': None, 'last_at': run['last_at'], 'steps': 0,
+            'first_action': None, 'first': None, 'last_action': None, 'last': None,
+            'counts': {}, 'source': run['source'], 'level': run['level'], 'area': run['area'],
+            'last_msg': None, 'goes_on': True,
+        }
+    if run and run.get('goes_on') and run['steps'] == 1:
+        # one step after a warning: it is a line of its own
+        details = _log_cap(run['first'])
+        text = run.get('last_msg') or log_diff.message(run['first_action'], details)
+        _log_write(run['first_ts'], run['first_action'], details, run['source'], run['level'],
+                   run['area'], text)
+        return
     if not run or run['steps'] <= 1:
         return
     ms = int((run['last_at'] - run['first_at']) * 1000)
@@ -424,8 +444,9 @@ def _log_flush_fold(key):
     _log_write(run['first_ts'], action, details, run['source'], level, area, text)
 
 
-def flush_log(only_expired=False):
-    """Write every held run (only those a second quiet, when asked)."""
+def flush_log(only_expired=False, keep_going=False):
+    """Write every held run (only those a second quiet, when asked; going
+    on after it, when asked)."""
     try:
         with _log_lock:
             now = time.monotonic()
@@ -433,7 +454,7 @@ def flush_log(only_expired=False):
                 run = _log_folds.get(key)
                 if only_expired and run and now - run['last_at'] <= LOG_FOLD_WINDOW_S:
                     continue
-                _log_flush_fold(key)
+                _log_flush_fold(key, keep_going=keep_going)
     except Exception:
         pass
 
@@ -483,12 +504,24 @@ def log_event(action, details=None, source='server', *, level=None, area=None, m
         ts = _log_now_text()
         with _log_lock:
             # A warning or an error is read with what led to it: every run
-            # still held is written first.
+            # still held is written first, and goes on after it.
             if level in ('warn', 'error') and _log_folds:
-                flush_log()
+                flush_log(keep_going=True)
+                # the warning's own run, if it folds, starts again with it
+                if fold and (_log_folds.get(fold) or {}).get('goes_on'):
+                    _log_folds.pop(fold, None)
             if fold:
                 now = time.monotonic()
                 run = _log_folds.get(fold)
+                if run and run.get('goes_on') and run['steps'] == 0 \
+                        and now - run['last_at'] <= LOG_FOLD_WINDOW_S:
+                    # the first step after a warning: held, not written
+                    run.update({'first_ts': ts, 'first_at': now, 'last_at': now, 'steps': 1,
+                                'first_action': action, 'first': details,
+                                'last_action': action, 'last': details,
+                                'counts': {action: 1}, 'level': level, 'area': area,
+                                'last_msg': msg if isinstance(msg, str) and msg else None})
+                    return
                 if run and now - run['last_at'] <= LOG_FOLD_WINDOW_S:
                     run['steps'] += 1
                     run['last'] = details

@@ -655,6 +655,9 @@ THE APP LOG
 - NEW: The log says why, too: where ports were placed, how circuits were
   planned, phase balance, distro edits, power warnings, Header/Footer Auto
   and the Curve, and each guide step.
+- FIX: A warning or an error written while a spinner is held no longer
+  starts the hold over in the log. The steps before it read as one line,
+  then the warning, then the rest of the hold as one more line.
 
 ALSO NEW
 

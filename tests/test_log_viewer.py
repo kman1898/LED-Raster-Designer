@@ -145,8 +145,17 @@ def test_a_held_spinner_is_a_couple_of_short_lines(page, log_file):
     edits = [x for x in lines if x['action'] == 'update_layer' and x['details'].get('id') == lid]
     # The first save, and one line for the rest of the hold. (A screen's
     # first save from the page may also carry the page's own defaults.)
+    # A warning or an error written in the middle of the hold (the
+    # startup's panel catalog refresh or update check failing, on a
+    # machine with no network) is read after the steps that came before
+    # it: the hold goes on as one more line after it, never a new start
+    # (app.log_event; CI, 2026-12-02).
     sized = [x for x in edits if 'dataFlowLabelSize' in x['details']['diff']]
-    assert 1 <= len(edits) <= 3 and 1 <= len(sized) <= 2, [x['msg'] for x in edits]
+    at = [i for i, x in enumerate(lines) if x in sized]
+    cuts = sum(1 for x in lines[at[0]:at[-1]] if x['lvl'] in ('warn', 'error')) if at else 0
+    assert 1 <= len(edits) <= 3 + cuts and 1 <= len(sized) <= 2 + cuts, (
+        [(x['lvl'], x['msg']) for x in lines if x in edits or x['lvl'] in ('warn', 'error')])
+    assert len([x for x in sized if not x['details'].get('folded')]) == 1, [x['msg'] for x in sized]
     last = sized[-1]
     assert last['details']['diff']['dataFlowLabelSize'][1] == end, last
     assert sized[0]['details']['diff']['dataFlowLabelSize'][0] == 30, sized[0]
@@ -154,8 +163,10 @@ def test_a_held_spinner_is_a_couple_of_short_lines(page, log_file):
     assert 'Change Data Flow Label Size' in last['msg'] or 'label-size' in last['msg'], last['msg']
     if len(sized) == 2:
         assert last['details']['steps'] >= 3, last
+    if len(sized) > 2:
+        assert sum(x['details'].get('steps', 1) for x in sized[1:]) >= 3, [x['msg'] for x in sized]
     ticks = [x for x in lines if x['action'] == 'ui_change' and x['details'].get('id') == 'label-size']
-    assert 1 <= len(ticks) <= 2, [x['msg'] for x in ticks]
+    assert 1 <= len(ticks) <= 2 + cuts, [x['msg'] for x in ticks]
     # Short: no whole screen in any line, and the hold is a handful of lines.
     assert max(len(json.dumps(x)) for x in lines) < 3000, max(lines, key=lambda x: len(json.dumps(x)))
     # The hold's own lines (the tab switch and its click before it aside):
@@ -163,7 +174,9 @@ def test_a_held_spinner_is_a_couple_of_short_lines(page, log_file):
     start = next(i for i, x in enumerate(lines)
                  if x['action'] == 'ui_change' and x['details'].get('id') == 'label-size')
     info = [x for x in lines[start:] if x['lvl'] != 'debug' and x['action'] not in ('tab_switch', 'ui_click')]
-    assert len(info) <= 8, [(x['action'], x['msg']) for x in info]
+    # (a warning in the middle adds itself and one more line for each
+    # of the two runs it cut)
+    assert len(info) <= 8 + 3 * cuts, [(x['action'], x['msg']) for x in info]
 
 
 def _open_viewer(page):
