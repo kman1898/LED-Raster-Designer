@@ -846,6 +846,42 @@ def test_typing_a_label_size_over_a_locked_screen_writes_the_unlocked_one(page):
     assert toasts(page) == [locked_msg('Lock A')]
 
 
+def _field(page, field_id):
+    return page.evaluate("(id) => document.getElementById(id).value", field_id)
+
+
+def test_typing_x_or_y_on_a_locked_screen_is_refused_and_the_field_snaps_back(page):
+    """A typed X or Y on a locked screen used to fail silently: the offset
+    was skipped for a locked screen, so the hold had nothing to put back and
+    never named it, and the field kept the typed number."""
+    a, b, c = reset(page, locked=[0], selected=[0], current=0)
+    before = server_layer(page, a)
+    shown = (_field(page, 'offset-x'), _field(page, 'offset-y'))
+    assert shown == ('0', '0'), shown
+    for field_id, text, commit in [('offset-x', '33', 'Enter'), ('offset-x', '-50', 'Enter'),
+                                   ('offset-y', '77', 'Tab'), ('offset-x', '5+5', 'Tab')]:
+        page.evaluate("() => { window.__toasts = []; }")
+        type_into(page, field_id, text, commit=commit)
+        assert toasts(page) == [locked_msg('Lock A')], (field_id, text, commit)
+        assert (_field(page, 'offset-x'), _field(page, 'offset-y')) == shown, (field_id, text)
+        got = layer(page, a)
+        assert (got['offset_x'], got['offset_y']) == (0, 0), (field_id, text)
+    srv = server_layer(page, a)
+    assert (srv['offset_x'], srv['offset_y']) == (before['offset_x'], before['offset_y'])
+    # The number already on show is no move, and says nothing.
+    page.evaluate("() => { window.__toasts = []; }")
+    type_into(page, 'offset-x', '0', commit='Enter')
+    assert toasts(page) == []
+    # A mixed selection moves the unlocked screen and names the locked one.
+    a, b, c = reset(page, locked=[0], selected=[0, 1], current=1)
+    type_into(page, 'offset-y', '300', commit='Enter')
+    assert layer(page, b)['offset_y'] == 300
+    assert server_layer(page, b)['offset_y'] == 300
+    assert layer(page, a)['offset_y'] == 0
+    assert server_layer(page, a)['offset_y'] == 0
+    assert toasts(page) == [locked_msg('Lock A')]
+
+
 def _drag_range(page, sel, frac_from, frac_to, steps=10):
     """A real mouse drag on a range input, from one fraction of its track to
     another. Returns the slider's value read mid-drag (just before the

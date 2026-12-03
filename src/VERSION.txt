@@ -1005,6 +1005,12 @@ FIXES
 - FIX: Undo right after renaming, hiding or locking a screen keeps the
   screen the way Undo put it back. On a busy computer the rename could
   land after the Undo and stay in the saved show.
+- FIX: Typing X or Y for a locked screen says it is locked and puts its
+  real position back in the field. It used to do nothing and leave your
+  number showing.
+- FIX: X and Y show where a screen sits right after you change its
+  Rotation. They kept the numbers from before the turn until you picked
+  the screen again.
 - FIX: Delete removes a screen only on the Pixel Map tab, so a stray key
   never costs a screen. On other tabs it does nothing to screens. The
   canvas right-click

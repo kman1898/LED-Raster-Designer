@@ -72,6 +72,18 @@ def test_the_display_text_is_us_spelling():
     assert not hits, 'British spelling:\n' + '\n'.join(hits)
 
 
+def test_the_palette_words_are_plain_and_true():
+    """No in-house word ("shipped") in what the person reads, and the
+    Palettes note says what Reset Defaults really does: it resets every
+    preference, not only the eight."""
+    html = _read(INDEX_HTML)
+    hits = [f'index.html:{n}: {text.strip()}' for n, text in _shown_in_template(html)
+            if re.search(r'\bshipped\b', text, re.I)]
+    assert not hits, 'in-house word on show:\n' + '\n'.join(hits)
+    assert 'Reset Defaults resets every preference, and these eight go back to the built-in colors.' in html
+    assert 'Tonal matches the default screen colors' in html
+
+
 def test_the_spelling_guard_reads_tooltips_and_text():
     """The guard above has to be able to fail: a tooltip, a label and a note
     each say it, a comment and an id do not."""
@@ -728,6 +740,56 @@ def test_a_swatch_on_a_locked_screen_leaves_no_step(page):
         assert len(_toasts(pg)) == 1, _toasts(pg)
         assert _pair_of(pg, a) == SHIPPED
         assert _steps(pg) == ['Palette Seed']
+    finally:
+        _unlock_all(pg)
+    assert errors == []
+
+
+def _type_hex(pg, field_id, text):
+    f = pg.locator(f'#{field_id}')
+    f.scroll_into_view_if_needed()
+    f.click()
+    f.fill(text)
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(400)
+
+
+def _pressed(pg):
+    return pg.evaluate("""() => [...document.querySelectorAll('#quick-palette-swatches .qp-swatch')]
+        .map(b => b.getAttribute('aria-pressed') === 'true')""")
+
+
+def test_a_color_typed_in_the_colors_section_builds_the_eight_around_it(page):
+    """The eight are built around the screen's own color, and in Tonal
+    Palette 1 is the colors it has. A color changed in the Colors section
+    used to leave the old eight on show, none pressed and no note, until
+    the screen was picked again."""
+    pg, errors = page
+    a, _ = _two_screens(pg)
+    _type_hex(pg, 'color1-hex', '#2A7A20')
+    assert _pair_of(pg, a) == ['#2A7A20', '#959CB8']
+    assert _swatches(pg)[0] == ['#2A7A20', '#959CB8']
+    assert _pressed(pg)[0] is True
+    assert pg.locator('#quick-palette-note').text_content() == 'Palette 1 is this screen’s colors.'
+    _type_hex(pg, 'color2-hex', '#CCDDCC')
+    built = _swatches(pg)
+    assert built[0] == ['#2A7A20', '#CCDDCC'] and _pressed(pg)[0] is True
+    # a swatch still never moves the set out from under the click
+    pg.locator('#quick-palette-3').click()
+    pg.wait_for_timeout(300)
+    assert _pair_of(pg, a) == built[2]
+    assert _swatches(pg) == built and _pressed(pg)[2] is True
+    # a color refused on a locked screen changes nothing, the set included
+    # (_lock resets the history, which builds the set anew, as a project
+    # opened does: the set to keep is the one on show once it is locked)
+    _catch_toasts(pg)
+    _lock(pg, a)
+    held = _swatches(pg)
+    try:
+        _type_hex(pg, 'color1-hex', '#FF0000')
+        assert len(_toasts(pg)) == 1, _toasts(pg)
+        assert _pair_of(pg, a) == built[2]
+        assert _swatches(pg) == held and _pressed(pg)[0] is True
     finally:
         _unlock_all(pg)
     assert errors == []

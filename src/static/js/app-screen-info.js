@@ -2384,9 +2384,11 @@ class _ScreenInfo {
                 showOffsetX: applyShowOffsetX ? showOffsetXVal : null, showOffsetY: applyShowOffsetY ? showOffsetYVal : null })
             : null;
         const movedByGroup = new Set();
+        const inGroupMove = new Set();
         if (groupMoves) {
             groupMoves.forEach(move => {
                 move.members.forEach(member => {
+                    inGroupMove.add(member.id);
                     if (this._layerLocked(member)) {
                         // A locked member stays where it is, and is named.
                         if ((move.dx || move.dy || move.sdx || move.sdy)
@@ -2413,12 +2415,23 @@ class _ScreenInfo {
         // Update the layer properties for all selected layers
         targetLayers.forEach(layer => {
             const isImage = (layer.type || 'screen') === 'image';
-            if (movedByGroup.has(layer.id)) {
-                // its position was set with its group above; the rest of the
-                // fields apply below as for any screen
-            } else if (!this._layerLocked(layer)) {
-                // (a locked screen is put back by the hold anyway; skipping
-                // its offset here keeps the footprint math off it)
+            if (movedByGroup.has(layer.id) || inGroupMove.has(layer.id)) {
+                // its position was set with its group above (a locked member
+                // was held and named there); the rest of the fields apply
+                // below as for any screen
+            } else if (this._layerLocked(layer)) {
+                // A LOCKED SCREEN KEEPS ITS PLACE, AND SAYS SO. Its offset is
+                // never written, so the hold below has nothing to put back
+                // and would never name it: a typed X or Y failed silently
+                // and the field kept the typed number. It is named here when
+                // the typed value would really move it.
+                if (this._offsetEditMoves(layer, {
+                    offsetX: applyOffsetX ? offsetXVal : null, offsetY: applyOffsetY ? offsetYVal : null,
+                    showOffsetX: applyShowOffsetX ? showOffsetXVal : null, showOffsetY: applyShowOffsetY ? showOffsetYVal : null,
+                }) && !lockedRefused.includes(layer)) {
+                    lockedRefused.push(layer);
+                }
+            } else {
                 // Capture whether the show offset is currently linked to the
                 // processor offset (i.e. equal). If so, editing the pixel-map
                 // offset should also update showOffset so Show Look / Data /
@@ -3403,6 +3416,23 @@ class _ScreenInfo {
         if (names.length > 1) { el.value = ''; el.placeholder = '-'; return; }
         el.value = names[0] || '';
         el.placeholder = '';
+    }
+
+    // Would the typed position move `layer`? `typed` holds the X / Y and
+    // Show Look X / Y typed into Screen Info, null where not typed. X / Y
+    // are the turned footprint's top-left, as the fields show them (rounded),
+    // so typing back the number on show is no move.
+    _offsetEditMoves(layer, typed) {
+        if (!layer || !typed) return false;
+        const fp = (window.canvasRenderer && window.canvasRenderer.getLayerFootprintOffset)
+            ? window.canvasRenderer.getLayerFootprintOffset(layer) : { dx: 0, dy: 0 };
+        const ox = Number(layer.offset_x) || 0;
+        const oy = Number(layer.offset_y) || 0;
+        if (typed.offsetX != null && Number(typed.offsetX) !== Math.round(ox + fp.dx)) return true;
+        if (typed.offsetY != null && Number(typed.offsetY) !== Math.round(oy + fp.dy)) return true;
+        if (typed.showOffsetX != null && Number(typed.showOffsetX) !== (Number(layer.showOffsetX ?? ox) || 0)) return true;
+        if (typed.showOffsetY != null && Number(typed.showOffsetY) !== (Number(layer.showOffsetY ?? oy) || 0)) return true;
+        return false;
     }
 
     _captureScreenInfoBaseline() {

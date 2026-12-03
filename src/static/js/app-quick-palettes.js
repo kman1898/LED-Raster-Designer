@@ -25,7 +25,9 @@ class _QuickPalettes {
     // across launches), the hue the auto set is built around, whether the
     // set was shuffled, and the Hue slider's offset. The set is rebuilt
     // around a screen's own color when the selection changes to another
-    // screen, so picking a swatch never moves the set out from under you.
+    // screen, or its colors are changed in the Colors section
+    // (_qpColorsEdited), so picking a swatch never moves the set out from
+    // under you.
     //
     // The slider is measured against the set on show (`set` numbers it), so
     // 0 always means the colors the screens have now. `anchors` holds, per
@@ -357,6 +359,23 @@ class _QuickPalettes {
             st.shuffled = false;
         }
         this.renderQuickPalettes();
+    }
+
+    // The selected screens' colors, to tell whether an edit changed them.
+    _qpColorsSig() {
+        return this._qpScreens().map(l => this._qpPairOf(l).join('|')).join(',');
+    }
+
+    // Color 1 or Color 2 was changed in the Colors section (`before` is
+    // _qpColorsSig from just before): the auto set is built again around
+    // the screen's new colors, as for a new selection, so in Tonal Palette
+    // 1 is the colors the screen has now. An edit that changed nothing (a
+    // locked screen, the same color again) leaves the set alone. A swatch
+    // or the Hue slider never comes here, so they never move the set.
+    _qpColorsEdited(before) {
+        if (before == null || before === this._qpColorsSig()) return;
+        this._qpState().selectionKey = null;
+        this.loadQuickPalettes();
     }
 
     renderQuickPalettes() {

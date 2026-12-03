@@ -928,6 +928,29 @@ def test_pixel_map_marquee_is_unchanged_at_every_rotation(page, rotation, expect
     assert sorted(k.split(':', 1)[1] for k in got) == expected
 
 
+def test_turning_a_screen_shows_where_it_sits_now_in_x_and_y(page):
+    """X and Y show the turned footprint's top-left, which a turn moves. They
+    used to keep the unturned numbers until the screen was picked again."""
+    _fresh(page)
+    _settle(page)
+    read = """() => {
+        const l = window.app.currentLayer, fp = window.canvasRenderer.getLayerFootprintOffset(l);
+        return { x: document.getElementById('offset-x').value, y: document.getElementById('offset-y').value,
+                 wantX: String(Math.round((Number(l.offset_x) || 0) + fp.dx)),
+                 wantY: String(Math.round((Number(l.offset_y) || 0) + fp.dy)) };
+    }"""
+    start = page.evaluate(read)
+    assert (start['x'], start['y']) == (start['wantX'], start['wantY']), start
+    seen = [(start['x'], start['y'])]
+    for deg in ('90', '180', '270', '0'):
+        page.locator('#screen-rotation').select_option(deg)
+        got = page.evaluate(read)
+        assert (got['x'], got['y']) == (got['wantX'], got['wantY']), (deg, got)
+        seen.append((got['x'], got['y']))
+    # a 6x4 screen turned a quarter really moves its top-left, and comes back
+    assert seen[1] != seen[0] and seen[-1] == seen[0], seen
+
+
 def test_unrotated_custom_marquee_picks_the_same_cabinets_as_before(page):
     """ASSERTS CURRENT BEHAVIOUR.
 

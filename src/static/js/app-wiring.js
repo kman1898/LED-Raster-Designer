@@ -2420,10 +2420,14 @@ class _Wiring {
         // Color pickers with hex input sync
         setupColorPickerWithHex('color1-picker', 'color1-hex', (val, isFinal) => {
             const rgb = this.hexToRgb(val);
+            const qpBefore = this._qpColorsSig ? this._qpColorsSig() : null;
             this.applyToSelectedLayers(layer => {
                 layer.color1 = rgb;
             });
             window.canvasRenderer.render();
+            // Quick Palettes are built around the screen's colors: a
+            // color changed here builds the eight again around it.
+            if (this._qpColorsEdited) this._qpColorsEdited(qpBefore);
             // Native <input type=color> fires 'change' continuously while the
             // system picker is dragged, so record ONE coalesced undo step per
             // drag (debounced) instead of one per frame - the latter buries the
@@ -2435,10 +2439,12 @@ class _Wiring {
         });
         setupColorPickerWithHex('color2-picker', 'color2-hex', (val, isFinal) => {
             const rgb = this.hexToRgb(val);
+            const qpBefore = this._qpColorsSig ? this._qpColorsSig() : null;
             this.applyToSelectedLayers(layer => {
                 layer.color2 = rgb;
             });
             window.canvasRenderer.render();
+            if (this._qpColorsEdited) this._qpColorsEdited(qpBefore);
             if (isFinal) {
                 this.updateLayers(this.getSelectedLayers());
                 this.debouncedSaveState('Change Fill Color', 400, 'color2-picker');
@@ -2464,6 +2470,10 @@ class _Wiring {
                 const deg = parseInt(screenRotationEl.value, 10) || 0;
                 this.applyToSelectedLayers(layer => { layer.rotation = deg; });
                 window.canvasRenderer.render();
+                // X and Y show the turned footprint's top-left, which a turn
+                // moves: Screen Info shows where the screen sits now, not
+                // where it sat before the turn.
+                this.loadLayerToInputs();
                 this.updateLayers(this.getSelectedLayers(), true, 'Rotate Screen');
             });
         }
