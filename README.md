@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <img src=".github/media/demo.gif" width="900" alt="A demo show in LED Raster Designer, moving through the Pixel Map, Show Look, Data and Power views">
+  <img src=".github/media/demo.gif" width="900" alt="A demo show in LED Raster Designer, moving through the Pixel Map, Cabinet ID, Show Look, Data and Power views, with a processor dragged onto the wall">
 </p>
 
 LED Raster Designer is a free app for planning LED video walls for live
@@ -93,7 +93,7 @@ and Binder and Exports.
 
 ## What it does
 
-### Five views
+### The views
 
 <table>
   <tr>
@@ -116,6 +116,9 @@ and Binder and Exports.
 | **Show Look** | Rearrange the screens to match the stage. Pixel Map keeps the processor layout; Show Look drives the Data and Power views, so wiring and power maps read the way the show is built. |
 | **Data** | Ports snaked across the wall in any of eight flow patterns or drawn by hand, wired to the processor, card and breakout box that carry them. |
 | **Power** | Circuits across the wall the same way, wired to the distro and the multi that feed them, with the amps on every leg. |
+| **Header/Footer** | The header and footer bars above and below each wall, laid by Auto from the sizes you stock or by hand, and counted on the pull sheet. Curve a wall with the bars you have and the app gives the angle to lock at every joint, or fold it at a 90 degree corner. |
+| **3D** | Every Show Look screen on a stage, built from its cabinets with its Pixel Map on the front, curved and cornered as set. Move and turn screens by dragging, and export the stage as a picture or each screen as a 3D model. |
+| **IDM Locator** | Find bad modules on the wall: mark them, point at them live on the wall output from the computer, a game controller or a phone, and tick them off a swap list as they're replaced. |
 
 ### Screens
 
@@ -175,11 +178,13 @@ Everything saves straight to a file, with no print dialogs.
 
 | Export | What you get |
 |--------|-------------|
-| **PNG / PDF / PSD** | Any of the five views, per canvas. One PNG per view, one PDF with a page per view, one PSD with a layer per screen, or with each screen's panels, borders, cabinet ids, data, power and name as separate layers in a group per screen. |
-| **SVG** | Any view as vector artwork: labels as real text, cabinets and runs as shapes, grouped per screen and per element. Opens in Illustrator with everything editable, and in Photoshop as a smart object. |
+| **PNG / PDF / PSD** | Any view, per canvas, Header/Footer included. One PNG per view, one PDF with a page per view, one PSD with a layer per screen, or with each screen's panels, borders, cabinet ids, data, power and name as separate layers in a group per screen. |
+| **SVG** | Any view as vector artwork: labels as real text, cabinets and runs as shapes, grouped per screen and per element, with everything editable in a drawing program. |
 | **Resolume XML** | Advanced Output screens, one per canvas, at its Canvas Size. |
-| **Pull Sheet** | A filled copy of the shop's pull-sheet workbook: one block per beach, multis with their home runs, TRUE1 or powerCON cables by length, Cat6 or etherCON data, feeders, 2fers and 3fers, breakouts, snakes, extensions, barrels, jumpers and a count of your panels. File > Pull Sheet edits the list in the app first. |
-| **Binder** | One PDF as numbered sheets: overview, a Power and a Data sheet per screen with the wall, its circuits, ports, cables and facts, pull sheets, hardware. Tabloid by default, or Letter, ARCH C, ARCH D, A4, A3. Every sheet carries a border and a title block with your logo and a revision log. Tick Wiring and each map gets a wiring sheet behind it, every run drawn port to socket. Real text in the PDF, so it is sharp and searchable. Right-click a screen for Export this screen. |
+| **OBJ** | Each screen as a 3D model in meters, bent and curved as it stands on the 3D stage, with every cabinet mapped to where it sits in its canvas, plus a PNG of the canvas's Pixel Map. |
+| **3D PNG** | A picture of the stage as the 3D view draws it, from your view or a preset like Front or Top, at the view's size, HD, 4K or 8K. |
+| **Pull Sheet** | A filled copy of the shop's pull-sheet workbook: one block per beach, multis with their home runs, TRUE1 or powerCON cables by length, Cat6 or etherCON data, power in cables, 2fers and 3fers, breakouts, snakes, extensions, barrels, jumpers and a count of your panels. File > Pull Sheet edits the list in the app first. |
+| **Binder** | One PDF as numbered sheets: overview, a FACTS sheet with every screen's size, power and ports, a Power and a Data sheet per screen with the wall, its circuits, ports and cables, a Header/Footer sheet for each wall with bars, a Fiber page, a Cat snake page, a Network page with every processor's IP address, pull sheets and hardware. Tabloid by default, or Letter, ARCH C, ARCH D, A4, A3. Every sheet carries a border and a title block with your logo and a revision log. Tick Wiring and each map gets a wiring sheet behind it, every run drawn port to socket, or pick Simple for just a Power Wiring and a Data Wiring sheet per screen to hand a stagehand. Real text in the PDF, so it is sharp and searchable. Right-click a screen for Export this screen. |
 
 ### Preferences
 

@@ -22,21 +22,21 @@ window.WHATS_NEW_CONTENT = {
         title: 'Quick Palettes, header and footer bars, curves and corners, screens in 3D, a canvas on a second display, and the IDM Locator',
         items: [
             { h: 'Quick Palettes',
-              d: 'The Pixel Map tab has a new Quick Palettes section under Colors: eight Color 1 and Color 2 checkerboard pairs built around the selected screen\'s color, all equally bright so white cabinet IDs stay easy to read. Select your screens and click one. Drag Hue to turn the eight and the screens together; a drag is one undo step. Preferences > Palettes keeps eight pairs of your own.' },
-            { h: 'Header and footer bars',
-              d: 'The new Header/Footer tab, right of Power, builds the bars above or below each wall. Light the sizes you stock and Auto fits the fewest bars across it, or pick Custom and click or drag along the edge to lay them yourself. Grouped screens share one row across the seam, and the counts go on the pull sheet and the binder.' },
-            { h: 'Curves and 90 degree corners',
-              d: 'Turn on Curve this wall on the Header/Footer tab, pick Concave or Convex and how much, and the app lays the bars you have and tells you which angle to lock at every joint. Add corner folds a screen 90 degrees, Interior or Exterior, on a seam or down the middle of a panel, and lays its corner bar. With both, each side of a corner curves as its own wall.' },
+              d: 'Select your screens and click one of eight checkerboard pairs under Colors on the Pixel Map tab, each built around the screen\'s own color. Drag Hue to turn the eight and the screens together.' },
+            { h: 'Header and footer bars, curves and corners',
+              d: 'The new Header/Footer tab lays the bars you stock above or below each wall and counts them on the pull sheet. Turn on Curve this wall and it tells you the angle to lock at every joint, and Add corner folds a screen 90 degrees.' },
             { h: 'Screens on a stage in 3D, and a second display',
-              d: 'The 3D tab builds every Show Look screen from its cabinets with its Pixel Map on the front, curved and cornered as the Header/Footer tab sets it. Drag a figure in the panel to move or turn a screen, the way 3D software does, and with Add corners on, click a seam or a panel\'s middle for a 90 degree corner. The bars stand above and below each wall, and File > Export OBJ saves each screen as a 3D model mapped to its canvas. Output to Display, the button next to Preferences, sends a canvas full screen to another display at 1:1, one canvas pixel per display pixel from the top-left corner, and follows every edit live. Open one for each display you need.' },
-            { h: 'Move the size and info labels, and keep labels upright',
-              d: 'Drag the lines under a screen\'s name, like its size and weight or its port and circuit line, or the Pixel Map info bar with the resolution, and each moves on its own, with its own place on every tab. Right-click a label you moved, the name too, and Reset position puts it back. On a rotated screen the cabinets turn and every label still reads the right way up; tick Turn labels with the screen, under Rotation in Screen Info, to turn a screen\'s labels with it. With Snap on, a dragged label locks onto the center of the other labels, beside it or above and below, and a thin line shows what it lines up with.' },
+              d: 'The 3D tab stands every Show Look screen on a stage, curved and cornered as you set it, and File > Export OBJ saves each one as a 3D model mapped to its canvas. Output to Display, next to Preferences, sends any canvas full screen to another display at 1:1, live.' },
             { h: 'The IDM Locator',
-              d: 'The IDM Locator tab fills the wall with white, red, green, blue or your own color to find bad modules. Type a screen\'s modules across and down, then click or drag to mark a bad module with a color or an X. Hover, use the arrow keys or tap on a tablet, and the module is outlined on the wall output. Use a phone shows a QR code: scan it to walk the wall with the phone, and tick each module off the swap list once it is replaced. The swap list runs column by column from stage right. Swap mode turns the wall black and lights only the modules still to swap in white, red, green, blue or your own color until you turn it off, and Whole wall lights every module in that color to check a new one against its neighbors. Clear list empties the swap list when the job is done. Click a row of the swap list and the outline moves to that module and stays there.' },
-            { h: 'Processor IP addresses, fiber converters, and a checklist',
-              d: 'Each processor and its backup take an IP address, a subnet mask, a gateway and a note under Network on its gear, and the binder prints them on a Network page. Some NovaStar processors also go on from + Box as fiber converters, like NovaPro UHD Jr (fiber converter), behind the processors that support them, and the pull sheet counts each as one more of that processor. Under the notes, add a checklist, tick items off and drag to reorder.' },
-            { h: 'A setup file for Windows, and one-click updates',
-              d: 'Windows gets a setup file: the app goes in your Start menu with an uninstaller, without an administrator password. Once installed with it, Update downloads the new version, installs it and reopens the app.' }
+              d: 'Mark bad modules on the IDM Locator tab and point at them on the wall from the computer, a game controller or a phone that scans the QR code. Tick each one off the swap list as it\'s replaced, and Swap mode lights only the ones still to go.' },
+            { h: 'Average power, BYPASS and mixed power',
+              d: 'A circuit over its limit at max that fits at average power reads BYPASS in amber instead of OVER. One screen can also take power from different kinds of source, like a Socapex and an L21-30 Edison box.' },
+            { h: 'IP addresses, and a binder for the crew',
+              d: 'Each processor takes an IP address under Network on its gear, and the binder prints them all on a Network page. The binder also has one FACTS sheet for the show, and Simple gives each screen just a Power Wiring and a Data Wiring sheet.' },
+            { h: 'A guide for each part of the app',
+              d: 'Help > Guides has a guide for Pixel Map, Data, Power, Header/Footer and Curves, 3D and Output, IDM, and Binder and Exports, each on a demo show of its own. Show me plays just the steps new in this version.' },
+            { h: 'Check paperwork you\'ve already ordered from',
+              d: 'Some power fixes change how circuits are packed, and screens with no published watts or weight no longer get made-up figures. A screen is packed again the next time you edit its power, so export the pull sheet again and compare it with what you ordered.' }
         ]
     },
     '1.6': {
@@ -145,16 +145,16 @@ window.WHATS_NEW_CONTENT = {
         ]
     },
     '1.2': {
-        title: 'PSD layers for every element, and an SVG export for Illustrator',
+        title: 'PSD layers for every element, and an SVG export',
         items: [
             { h: 'A PSD layer for every element',
-              d: 'Pick "Elements per screen" under PSD layers in the export dialog and each screen becomes a Photoshop group with its panels, borders, cabinet ids, data, power and name as separate layers.' },
+              d: 'Pick "Elements per screen" under PSD layers in the export dialog and each screen becomes a group with its panels, borders, cabinet ids, data, power and name as separate layers.' },
             { h: 'The PSD you had is still the default',
               d: '"One layer per screen" stays the default and makes exactly the file it always did. The choice is remembered.' },
             { h: 'SVG export',
-              d: 'A new export format with every label as real text and every cabinet and run as a shape, grouped per screen and per element. Illustrator opens it with named layers; Photoshop places it as a smart object.' },
+              d: 'A new export format with every label as real text and every cabinet and run as a shape, grouped per screen and per element. A drawing program opens it with named layers, every element editable.' },
             { h: 'PSD thumbnails',
-              d: 'PSD files now carry a flattened preview, so Finder and Preview show the picture instead of a black thumbnail.' }
+              d: 'PSD files now carry a flattened preview, so your computer shows the picture instead of a black thumbnail.' }
         ]
     },
     '1.1': {
@@ -203,7 +203,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'Patterns follow the physical wall',
               d: 'Drag-select across a whole group and apply a serpentine or any other flow pattern. The run snakes the group in the order you would walk it.' },
             { h: 'Export treats a group as one screen',
-              d: 'One shape in the Resolume XML named for the group, one Photoshop layer, and a rectangular group exports as a plain rectangle.' },
+              d: 'One shape in the Resolume XML named for the group, one PSD layer, and a rectangular group exports as a plain rectangle.' },
             { h: 'Drop shadows on logos and images',
               d: 'An image can cast a drop shadow, with its color, opacity, angle, distance, spread and size. It is drawn into the artwork, so it exports exactly as you see it.' },
             { h: 'Export asks where to save',

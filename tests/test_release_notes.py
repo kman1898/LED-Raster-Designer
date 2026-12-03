@@ -336,6 +336,12 @@ def test_sentence_case_keeps_product_spellings_and_units():
     assert gen.sentence_case("SCREEN GROUPS") == "Screen groups"
     # a word that only starts like a unit or a product is not one
     assert gen.sentence_case("A VAN WITH 5 WALLS") == "A van with 5 walls"
+    # the app's own words keep their spelling: acronyms and feature names
+    # (the 1.7.0 post printed "Ip addresses" and "Quick palettes")
+    assert gen.sentence_case("IP ADDRESSES ON THE PROCESSORS") == "IP addresses on the processors"
+    assert gen.sentence_case("QUICK PALETTES") == "Quick Palettes"
+    assert gen.sentence_case("THE IDM LOCATOR, OBJ AND 3D") == "The IDM Locator, OBJ and 3D"
+    assert gen.sentence_case("A QUICK LOOK AT THE PALETTES") == "A quick look at the palettes"
     # every reader of a heading uses the same rule
     assert gen.area_label("TRUE1 ON 120V - the tail") == "True1 on 120V"
     assert gen.derive_summary(["POWERCON AT 110V - one wall"]) == "powerCON at 110V: one wall."
@@ -370,7 +376,8 @@ def test_no_live_heading_loses_a_product_spelling(tmp_path):
     assert proc.returncode == 0, proc.stderr
     headings = re.findall(r"^## (.+)$", out.read_text(encoding='utf-8'), re.M)
     bad = [h for h in headings
-           if re.search(r"\b(powercon|true1|edison|novastar|brompton|l6-20|l21-30)\b|\b\d+[vaw]\b", h)]
+           if re.search(r"\b(powercon|true1|edison|novastar|brompton|l6-20|l21-30)\b|\b\d+[vaw]\b", h)
+           or re.search(r"\b(Ip|Idm|Obj|3d)\b|Quick palettes", h)]
     assert not bad, bad
 
 

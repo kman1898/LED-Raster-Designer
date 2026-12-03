@@ -1,20 +1,23 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
-v1.7.0 - November 6, 2026
+v1.7.0 - December 3, 2026
 ----------------------------
 
-Quick Palettes color a screen in one click: eight checkerboard pairs built
-around the screen's own color, and a Hue slider that turns them all. A new
-Header/Footer tab builds the bars above and below each wall and counts them
-on the pull sheet.
+Quick Palettes color a screen in one click, a new Header/Footer tab lays
+the bars above and below each wall and curves it, and a 3D tab stands
+your screens on a stage.
 
-Screens can also be placed, turned and cornered on a stage in a 3D view, any
-canvas can go full screen on a second display, and the new IDM Locator
-tab marks the bad modules on a wall and points at them live, from the
-computer running the app or a tablet or phone on the same network, with a
-swap list to tick off as modules are replaced. Windows gets a setup file
-too.
+You can also send any canvas full screen to a second display, find bad
+modules on the wall with the IDM Locator from the computer, a tablet or a
+phone, give each processor its IP address, and install on Windows with a
+setup file. Help > Guides now has a guide for each part of the app.
+
+Some power fixes change how a screen's circuits are packed, and screens
+with no published watts or weight no longer get made-up figures. A show
+opens with its circuits as saved, but a screen is packed again the next
+time you edit its power, so check any show you've already ordered cable
+from. They're all listed under Fixes that change circuits and totals.
 
 QUICK PALETTES
 
@@ -36,10 +39,9 @@ The new Header/Footer tab, right of Power, builds the bars above or below
 each wall. Each screen takes one or the other: pick Header or Footer, and
 switching later moves the bars across as they are. Light the bar sizes you
 stock, single, double, triple or quad, and Auto fits the fewest bars across
-the wall, again each time you light a size or pick Auto. Turn a Curve off
-and the wall gets back the bars you laid by hand before it went on, or
-takes Auto's. The bars go on the pull sheet and print on a Header/Footer binder
-sheet, and the PNG, SVG, PSD and PDF exports have a Header/Footer view.
+the wall, again each time you light a size or pick Auto. The bars go on
+the pull sheet and print on a Header/Footer binder sheet, and the PNG,
+SVG, PSD and PDF exports have a Header/Footer view.
 On the tab, the bars and their sizes stay readable however far out you
 zoom; the binder, the exports and 3D draw them at their real size.
 Thanks to kcikcreative33 for this one.
@@ -57,7 +59,10 @@ Thanks to kcikcreative33 for this one.
   doubles between them. A bar across a seam is counted once, on the screen
   it starts on, and each screen's own binder sheet shows where it carries
   on next door. A copy of one of those screens keeps the bars over it, cut
-  at its edges.
+  at its edges. A group is one wall: its footer runs only along the
+  wall's bottom edge and its header along its top edge, so a screen
+  standing over another in the group gets no bar in the middle of the
+  wall.
 - NEW: Drag a bar to move it past its neighbors, or in Custom along into
   empty panels beside it, or drag the edge between two bars to widen one
   and shorten the other. Each screen keeps its own bar and text colors.
@@ -230,16 +235,21 @@ inch, unless you change it.
   from the panel's lock positions, or App sets it to hand it back, and the
   Curve fills in the rest. What you set shows in blue and saves with the
   show, a line counts the joints you set, and Undo mine (or Auto) hands it
-  all back to the Curve. Bars you laid stay when you turn the Curve off.
+  all back to the Curve. Turn the Curve off and a wall you laid by hand
+  before it went on gets those bars back; otherwise the bars you laid
+  with the Curve on stay, and a wall with none takes Auto's.
 - NEW: A group whose screens stand edge to edge curves as one wall, and
   the Curve says so across the top. Turn on Curve this wall on any of its
   screens and one curve runs across all of them, the seams between screens
   bending like any other joint. The % is of the whole wall, where the build
   starts counts its panels end to end, and the bars, the
   pull sheet, the 3D view and Export OBJ follow, the screens meeting at
-  every seam. A group whose panels are different widths or share no lock
-  position, or with a screen standing beside the row out of line, can't
-  be curved, and the Curve says why.
+  every seam. A group stacked in rows curves as one wall too: each screen
+  takes the angles of the columns it hangs under, and the bars run along
+  the top row, or the bottom row for a footer. A group whose panels are
+  different widths or share no lock position, or with a screen whose
+  seams don't line up with that row, can't be curved, and the Curve says
+  why.
 - NEW: Start the build at the left end, the center or the right end, or
   drag the red dot on the plan onto any panel or the joint between two.
 - NEW: Ways to build it, under More, lists every way the lock positions
@@ -271,7 +281,10 @@ inch, unless you change it.
   and the rest of the screen folds away from it; without a Curve, the
   middle stays put. A group is one wall: a corner on one of its screens
   folds the whole wall, the screens past the corner follow the fold, and
-  the middle of the group stays put. The Corners block says which.
+  the middle of the group stays put. In a group stacked in rows, a corner
+  on one screen folds every screen stacked with it at the same place, so
+  the whole wall stays one joined wall, and Reset to Show Look keeps it
+  joined. The Corners block says which.
 - NEW: A corner is the edge of the wall, so its seam takes no curve angle.
   The seams beside it keep theirs, the ones either side of a folded panel
   too. The Where list and the plan show which seams the curve bends, and
@@ -279,9 +292,9 @@ inch, unless you change it.
   seam's own angle comes back.
 - NEW: Header and footer bars split at a corner. Every corner takes a
   corner bar over the panels touching it, and there are two of them:
-  a Header Bar - Corner (1 panel) for a corner down a panel's middle,
+  a Header Bar, Corner (1 panel) for a corner down a panel's middle,
   250 mm either side of the fold on a 500 mm panel, and
-  a Header Bar - Corner (2 panel) for a corner on a seam, one panel
+  a Header Bar, Corner (2 panel) for a corner on a seam, one panel
   either side. Footer bars have the same two. Each is its own line in
   the tab's totals, the pull sheet and the binder's Header/Footer and pull
   sheets. Auto fits regular bars to each side. The Header/Footer tab draws
@@ -324,9 +337,9 @@ Close in the dialog's list.
 The output follows every edit as you make it.
 Output to Display can feed several displays at once: open another output
 for each one, any canvas in any view, and the dialog lists each output
-with the display it is on. In a browser, Chrome and Edge pick the display
-themselves; elsewhere drag each window onto its own display and click it
-for full screen.
+with the display it is on. In a browser that can place a window on
+another display, each output opens on its own; in any other, drag each
+window onto its own display and click it for full screen.
 Output to Display has its own button in the top bar, next to Preferences,
 and is still in the View menu and on the canvas right-click.
 
@@ -410,8 +423,9 @@ Marking a swapped module again puts it back on the open list, and Clear
 all marks clears both lists.
 
 Swap mode, at the top of the swap list on the computer and the phone,
-turns the wall black and lights only the modules still to swap, in white
-or a color you pick beside it. Tick a module Swapped and it goes dark;
+turns the wall black and lights only the modules still to swap, in
+white, red, green, blue or a color you pick beside it. Tick a module
+Swapped and it goes dark;
 untick it and it lights again. Nothing else shows on the wall while it is
 on, and the arrows and Mark wait. It stays on until you turn it off, with
 a Swap mode tag in the panel and on the phone's main screen so nobody
@@ -422,10 +436,11 @@ the phone, counts that screen's rows from the top, or up from the bottom
 for a wall stacked on the ground: Row 1 is then the bottom row. A screen
 with a footer starts on Bottom, any other on Top, and each screen keeps
 its choice with the show, on every computer and phone at once. Grouped
-screens that touch count as one screen: their columns and rows run on
-across them, so two 10 wide screens side by side read Col 1 to 10 and
-Col 11 to 20, and Rows from set on one sets them all. A grouped screen
-standing apart counts on its own. Click a row on the computer and the highlight
+screens that touch count as one screen: they list under one heading,
+the group's name, with one Rows from, and their columns and rows run
+on across them, so two 10 wide screens side by side read Col 1 to 10
+and Col 11 to 20, in order across the whole wall. A grouped screen standing apart
+counts on its own. Click a row on the computer and the highlight
 moves to that module, in the view and on the wall, and stays there until
 you move it on. Each row says where the module is first: the
 cabinet's column and row in its screen, then the module's place in plain
@@ -441,11 +456,12 @@ binder.
   left: down the first column of cabinets, or up it when Rows from is
   Bottom, then the next column. The modules in each cabinet go the same
   way. Back keeps the order, so the first row is always stage right.
-- NEW: Swap mode has White, Red, Green and Blue buttons beside its own
-  color, on the computer and the phone, and Whole wall lights every module
-  of every screen in that color with nothing else on the wall, to check a
-  new module against the ones around it. Whole wall stays as you set it
-  when Swap mode goes off and on again, and Undo takes it back.
+- NEW: Whole wall, beside the Swap mode colors on the computer and the
+  phone, lights every module of every screen in that color with nothing
+  else on the wall, to check a new module against the ones around it. It
+  works with Swap mode on or off. While it's on, a Whole wall tag shows in
+  the panel and on the phone, and the arrows and Mark do nothing; turn it
+  off to move the highlight or mark modules again. Undo takes it back.
 - NEW: The swap list on the phone has its own Undo and Redo, so a tick
   can be taken back without leaving the list.
 - NEW: Clear list under the swap list, on the computer and the phone,
@@ -512,17 +528,21 @@ POWER CHECKS
   rated 20 A, reads a red OVER on the circuit and the distro, under the
   screen's Amperage, in the Power tray and in the binder, naming the
   connector and its rating. It is allowed, and it can't be missed.
-- NEW: On a 3-phase distro the sidebar, the canvas label and the binder
-  show Total Amps (3φ) only. The 1φ figure is one single-phase supply's
-  current, and beside the 3φ one it made 208V look like half the amps.
-  The Voltage tooltip says it plainly: 208V saves circuits and cable, not
-  distro amps.
+- NEW: Total Amps follow the supply. On a 3-phase distro the sidebar,
+  the canvas label and the binder show Total Amps (3φ) only, and on a
+  single-phase distro, 120V or 120/240V, Total Amps (1φ) only. On a
+  3-phase distro, a screen on line-to-neutral circuits, like 120V on
+  120/208V or 230V on 230/400V, reads the 3φ amps its legs carry. The
+  Totals on the Power tab show the rows the show's supplies carry, and a
+  screen on no distro still shows both. The Voltage tooltip says it plainly:
+  208V saves circuits and cable, not distro amps.
 - NEW: A screen with an Edison breakout picks its outlet with its
   Amperage: 15 A is a 5-15 that carries 12 A, 20 A is a 5-20 that carries
   16 A. The Amperage offers just those two, and the outlet shows beside
   it, on the circuit cables, on the pull sheet and in the binder. An
   older show reads the Amperage it was saved with: under 20 A is a 5-15,
-  20 A or more a 5-20.
+  20 A or more a 5-20. On a distro's Edison output, that output's 5-15 or
+  5-20 is the outlet.
 - NEW: Circuits plugged into a distro use the breaker of the output they
   are on, not the screen's Amperage: a 15 A screen on 20 A Socapex
   outputs packs to 16 A, and a 20 A screen on a 5-15 Edison output packs
@@ -543,13 +563,13 @@ POWER CHECKS
 DIFFERENT POWER ON ONE SCREEN
 
 - NEW: One screen can take power from different kinds of source, like a
-  Socapex at 208V and an L21-30 Edison box at 110V. Drag the other output
+  Socapex at 208V and an L21-30 Edison box at 120V. Drag the other output
   onto the screen and the circuits from there on ride it: they are laid
   again for that source's voltage and breaker, the way the screen is set to
   lay its circuits, and the circuits before it stay as they were. Each
   circuit's amps, the distro's legs, the checks and the binder use its own
   source, and the tray says which source each circuit is on.
-- NEW: The L21-30 Edison box: an L21-30 output feeding six 110V Edison
+- NEW: The L21-30 Edison box: an L21-30 output feeding six 120V Edison
   circuits, two on each leg, planned at 15 A each so a circuit holds 12 A
   and a leg 24 A. Pick it on a spare box's type chip or add it to a
   distro's outputs. The L21-30 box with three 208V circuits is still there.
@@ -594,60 +614,6 @@ DIFFERENT POWER ON ONE SCREEN
   renumbered. If that panel no longer starts or ends a run, the box loses
   its power, and the Power tab and the binder say so.
 
-POWER FIXES
-
-- FIX (IMPORTANT): A US 240V or 277V screen on no distro packed its
-  circuits to the whole breaker. Every screen on no distro now packs by
-  one rule, 80% of its breaker, the same at 240V as at 208V and 110V,
-  whatever the show's distros are. 220V and 230V, the UK and EU figures,
-  still pack to the breaker. A show saved earlier keeps its circuits until
-  you edit that screen's power.
-- FIX (IMPORTANT): An Edison breakout at 30 A packed its circuits to 24 A
-  on Edison outlets rated 20 A. It now packs to the 5-20's 16 A, and its
-  Amperage reads OVER until you pick 15 A or 20 A. A show saved earlier
-  keeps its circuits until you edit that screen's power.
-- FIX (IMPORTANT): An L21-30 breakout packed its circuits to 16 A, so a
-  full box loaded each L21-30 leg past its 24 A and came out OVER. Each
-  circuit is now held to 13.86 A, and a full box sits within the limit. A
-  show saved earlier keeps its circuits until you edit that screen's power.
-- FIX (IMPORTANT): A distro powered thru another was never counted on the
-  one it is powered thru, so that distro's power in could carry twice its
-  rating with no warning.
-- FIX (IMPORTANT): A breaker bigger than the connector it feeds went
-  unchecked on Socapex and L21-30 rows and on the screen's Amperage, and
-  a rating typed on an output row could lift TRUE1 past its own 20 A. The
-  typed rating can now lower a connector's rating, never raise it.
-- FIX (IMPORTANT): Edison outputs were read as 5-20 and packed to 16 A. A
-  show saved before this reads them as 5-15: its circuits stay as they
-  are, any past 12 A shows OVER, and Repack at 5-15 in the Power tray, or
-  picking 5-20 on the row, settles it.
-- FIX (IMPORTANT): A screen made from a library panel with no published
-  power, or changed to one, took the watts from Preferences or kept the
-  old panel's, so its circuits and amps came from nowhere. A panel with no
-  power now has none. Watts per Panel stays empty with a note under it,
-  the Power tab shows "No power figure" on the screen, and the totals name
-  the screens they leave out, until you type the watts. Emptying Watts
-  per Panel does the same. A show saved earlier keeps its watts.
-- FIX (IMPORTANT): A screen made from a library panel with no published
-  weight, or changed to one, weighed 20 kg a panel or took the weight of
-  the screen beside it or of its old panel, so its weight came from
-  nowhere. A panel with no weight now has none. Weight per Panel stays
-  empty with a note under it, the screen's weight label says "No weight
-  figure", and a group's totals name the screens they leave out, until
-  you type the weight. Emptying Weight per Panel does the same. The panel
-  library no longer lists such a panel as 0kg. A show saved earlier keeps
-  its weight.
-- FIX (IMPORTANT): Changing a screen's power in a way that changes its
-  circuits, like the watts per panel, the circuit size, a splitter or the
-  voltage, left its multis plugged in, so a multi could drop out of the
-  middle of its distro or come back later on other circuits. Now only the
-  circuits the change touched are unplugged: their names go back to the
-  template, their cable lengths are cleared, and a note names them so you
-  can plug them back in. Every other circuit keeps its multi, socket,
-  name and cable, even when a circuit leaves the middle of its multi. The
-  V/H jumpers stay, and when only the amps change, nothing comes off. One
-  undo puts it all back.
-
 THE APP LOG
 
 - NEW: Each line of the app log is one plain sentence, with its time, its
@@ -665,9 +631,6 @@ THE APP LOG
 - NEW: The log says why, too: where ports were placed, how circuits were
   planned, phase balance, distro edits, power warnings, Header/Footer Auto
   and the Curve, and each guide step.
-- FIX: A warning or an error written while a spinner is held no longer
-  starts the hold over in the log. The steps before it read as one line,
-  then the warning, then the rest of the hold as one more line.
 
 ALSO NEW
 
@@ -717,7 +680,7 @@ ALSO NEW
 - NEW: The Notes panel has a checklist under the notes: add items, tick
   them off, drag to reorder. It saves with the show and follows on every
   connected window.
-- NEW: Help > License > Third-party notices lists three.js, which draws
+- NEW: Help > License > Third-party notices lists the library that draws
   the 3D view.
 - NEW: A copper link on an XD gets a name like a fiber cable, Cat6A 1,
   Cat6A 2 and so on, and you can type your own. The name prints on the
@@ -755,11 +718,10 @@ ALSO NEW
   changes. The tray and menu bar icon's Quit asks about unsaved changes
   too.
 - NEW: The binder's Data and Power sheets print the screen's name on the
-  wall itself, where you placed it on that tab, with the port or circuit
-  line under it as the app shows it. Where that spot would cover a port,
-  a circuit, a cable tag or a wire, the name moves to the nearest clear
-  spot on the wall. Untick that tab's Screen Name to keep a wall clear on
-  paper.
+  wall itself, exactly where you placed it on that tab, with the port or
+  circuit line under it as the app shows it. It's drawn on top of the
+  wires and cable tags, so it always reads. Untick that tab's Screen Name
+  to keep a wall clear on paper.
 - NEW: The binder export's warning names the screens with no power
   figure, along with the screens that cannot fit a circuit, so you can
   type the missing watts first.
@@ -855,13 +817,14 @@ ALSO NEW
   the bottom. Circuits over their limit, breakers and Soca two-fers over
   theirs, and screens with no power figure are listed under it, and the
   room on the screen sheets goes to the drawings. A binder of one screen,
-  or one with the Overview unticked, still gets its FACTS sheet. A show
-  on 3-phase distros only has no amps 1φ column, and one on single-phase
-  distros only has no amps 3φ column. A POWER IN column says what powers
-  each screen and that screen's own amps on each leg, like "STAGE LEFT
-  DISTRO · X 38.7 · Y 44.5 · Z 31.9", and the notes under the table give
-  each screen's warnings, each service's load against its limit and a
-  grouped wall's load.
+  or one with the Overview unticked, still gets its FACTS sheet. A POWER
+  IN column says what powers each screen and that screen's own amps on
+  each leg, like "STAGE LEFT DISTRO · X 38.7 · Y 44.5 · Z 31.9", or on a
+  single-phase distro its amps, like "P1 · 48.0". For each voltage, the
+  overview and FACTS totals give 1φ amps for the screens on single-phase
+  distros or none, and 3φ amps for the screens on 3-phase distros or
+  none. The notes under the table give each screen's warnings, each
+  service's load against its limit and a grouped wall's load.
 - NEW: A Facts tick in the binder export, next to Overview, leaves the
   FACTS sheet out, and the contents and sheet numbers close up without it.
   It is saved with the show like the other sheet ticks, and a new show
@@ -873,470 +836,223 @@ ALSO NEW
   of every cable on it, its power in, home runs and circuit cables, with
   the lengths typed right there.
 
+FIXES THAT CHANGE CIRCUITS AND TOTALS
+
+These change how circuits are packed, or what a screen's power and weight
+add up to. A show saved earlier keeps its circuits until you edit a
+screen's power, so export the pull sheet again and compare it with
+anything you've already ordered.
+
+- FIX (IMPORTANT): A 110V screen was packed and figured at 110V, but every
+  leg-to-neutral circuit on a 120/208V, 120V or 120/240V distro is 120V.
+  The Voltage list now offers 120V instead of 110V: a 1,500 W circuit
+  reads 12.5 A, not 13.6 A, and 18,000 W reads 50.0 A a leg. A show saved
+  at 110V opens at 120V with its circuits as saved, and the next time you
+  edit a screen's power it packs at 120V, so it can need fewer circuits.
+- FIX (IMPORTANT): A 230V screen on a 230/400V distro shows its 3φ amps as
+  what each leg carries, its watts over 3 times 230V. 400V screens are
+  unchanged.
+- FIX (IMPORTANT): A US 240V or 277V screen on no distro packed its
+  circuits to the whole breaker. Every screen on no distro now packs to
+  80% of its breaker, the same at 240V as at 208V and 120V, whatever the
+  show's distros are. 220V and 230V, the UK and EU figures, still pack to
+  the breaker.
+- FIX (IMPORTANT): An Edison breakout at 30 A packed its circuits to 24 A
+  on Edison outlets rated 20 A. It now packs to the 5-20's 16 A, and its
+  Amperage reads OVER until you pick 15 A or 20 A.
+- FIX (IMPORTANT): An L21-30 breakout packed its circuits to 16 A, so a
+  full box loaded each L21-30 leg past its 24 A. Each circuit is now held
+  to 13.86 A, and a full box sits within the limit.
+- FIX (IMPORTANT): Edison outputs on a distro were read as 5-20 and packed
+  to 16 A. A show saved before this reads them as 5-15: its circuits stay
+  as they are, any past 12 A shows OVER, and Repack at 5-15 in the Power
+  tray, or picking 5-20 on the row, settles it.
+- FIX (IMPORTANT): A distro powered thru another wasn't counted on the one
+  it's powered thru, so that distro's power in could carry twice its
+  rating with no warning.
+- FIX (IMPORTANT): A breaker bigger than the connector it feeds went
+  unchecked on Socapex and L21-30 rows and on a screen's Amperage, and a
+  rating typed on an output row could lift TRUE1 past its own 20 A. A
+  typed rating can now lower a connector's rating, never raise it.
+- FIX (IMPORTANT): A screen made from a library panel or a saved preset
+  with no published power, or changed to one, took the watts from
+  Preferences or kept the old panel's. It now has no power figure until
+  you type the watts: Watts per Panel stays empty with a note under it,
+  the Power tab shows "No power figure" on the screen, and the totals name
+  the screens they leave out. Emptying Watts per Panel, or typing 0, does
+  the same. A show saved earlier keeps its watts.
+- FIX (IMPORTANT): A screen made from a library panel or a saved preset
+  with no published weight, or changed to one, weighed 20 kg a panel or
+  took another screen's weight. It now has no weight figure until you
+  type it, its weight label says "No weight figure", and a group's totals
+  name the screens they leave out. The panel library no longer lists such
+  a panel as 0kg. A show saved earlier keeps its weight.
+- FIX (IMPORTANT): Changing a screen's power in a way that changes its
+  circuits, like the watts per panel, the circuit size, a splitter or the
+  voltage, left its multis plugged in, so a multi could drop out of the
+  middle of its distro or come back later on other circuits. Now only the
+  circuits the change touched are unplugged, with their names and cable
+  lengths cleared and a note naming them. Every other circuit keeps its
+  multi, socket, name and cable, and one undo puts it all back.
+
 FIXES
 
-- FIX: A screen on a single-phase distro, 120V or 120/240V, showed a
-  Total Amps (3φ) figure that no wire on its supply carries. It shows
-  Total Amps (1φ) only now, on the sidebar, the canvas label and the
-  binder. The Totals on the Power tab show the 1φ row when a screen is on
-  a single-phase distro and the 3φ row when one is on a 3-phase distro,
-  and both when the show has both kinds. A screen on no distro still
-  shows both.
-- FIX: Watts/Circuit could show a fraction of a watt, like 2,662.4 for a
-  16 A breaker at 208V. It shows whole watts now.
-- FIX: Right-clicking a shared circuit offered a greyed Share with next
-  run via a splitter bigger than the Max splitter, like a 6fer at 3. A
-  splitter bigger than the Max splitter is no longer offered at all.
-- FIX: Esc closes the Balance phase legs dialog, the same as Leave it,
-  like every other dialog.
-- FIX: A long label on the pull sheet lists its first names and how many
-  more, like "SR A-1, SR A-3, SR A-4, +9 more". It used to print the first
-  and last names and a count, "SR A-1 … SL B-4 (12)", which read like a run
-  from one to the other.
-- FIX: The binder's POSITIONS table and its pull sheets run in the Screen
-  order you pick, the same as the contents and the screen sheets.
-- FIX: Esc closes the Pull Sheet editor, the way it closes Export and
-  Preferences. What you were typing in a cell is kept.
-- FIX: Pull list rows on the processor sheets no longer stand two lines
-  tall with nothing on the second line.
-- FIX: The Hardware table on a binder pull sheet lists its items in order,
-  the way the rest of the pull sheet does.
-- FIX: The pull sheet workbook's READ ME no longer explains buttons and a
-  menu the workbook doesn't have.
-- FIX: Whole wall works with Swap mode off: it lights every module in the
-  picked color on its own, with nothing else on the wall, and the arrows
-  and Mark wait until it is off. A tag in the panel and on the phone says
-  Whole wall is on. It used to do nothing unless Swap mode was on.
-- FIX: On binder wiring sheets, when a port's or circuit's wire leaves
-  through the side its cable length tag is on, the tag moves to the other
-  side of the port. Every tag is drawn on top of the wires, so every
-  length reads. A run from a row of ports along the bottom of a wall used
-  to print straight across its own tag.
-- FIX: A CVT4K behind a VX or an MX30, MX40 Pro or MX 4x10G card numbers
-  its outputs the way NovaStar's sheet does: the first fiber on 1 to 10,
-  the second from 11 (1 to 4 and 11 to 14 behind a VX400 Pro, 1 to 6 and
-  11 to 16 behind a VX600 Pro). On one fiber it gives all 10 ports. Behind
-  every other processor it numbers as before.
-- FIX: The H_4xfiber (enhanced) card follows NovaStar's newer sheet: a CVT4K
-  behind it numbers 1 to 10 on the first fiber and 11 to 16 on the second,
-  gives all 10 ports on one fiber, and the VX400, VX600, VX1000 and VX2000
-  Pro can go behind it as fiber converters.
-- FIX: Every binder map sheet names its side in a big colored band across
-  the top: red REAR VIEW · BEHIND THE WALL, or blue FRONT VIEW · AUDIENCE
-  SIDE, with STAGE LEFT and STAGE RIGHT under the drawing. The small BACK
-  badge no longer prints on binder maps. Stage hands could miss the small
-  REAR VIEW in the sheet's heading.
-- FIX: A screen past the processor's raster prints its circuits and labels
-  on its binder sheets. They printed as empty circles.
-- FIX: On a binder Power sheet, a multi band that stacks a row above the
-  one next to it prints whole. The top of its label was cut off at the
-  top of the map.
-- FIX: A screen turned on the Pixel Map prints in the binder the way its
-  tab shows it: the whole picture, its Header/Footer bars, the rulers, the
-  multi brackets and the wiring runs on the right cabinets, front and
-  rear. The binder used to cut it off and put the runs where the cabinets
-  stood before it was turned.
-- FIX: Wiring sheets with many breakout boxes never draw two runs on one
-  line, and the drawing never runs off the page: where it would, it
-  shrinks just enough to fit.
-- FIX: In a Simple binder the Wiring tick works: untick it and each
-  screen's Power and Data sheets show the map, with its rulers and tables,
-  in place of the wiring drawing.
-- FIX: The thin gray line under a 2fer's runs is gone from the Power tab
-  and the binder. The 2fer tag by the circuit label and the Shared
-  circuits table say which runs share.
+- FIX: Watts/Circuit shows whole watts, not a fraction like 2,662.4.
+- FIX: Right-clicking a shared circuit no longer offers a splitter bigger
+  than the Max splitter.
+- FIX: Esc closes the Balance phase legs dialog and the Pull Sheet editor,
+  like every other dialog, and what you were typing in a pull sheet cell
+  is kept.
 - FIX: 2fers and 3fers made with the 2fer and 3fer Screen buttons stay on
-  their columns when you take another circuit over with Alt or put one
-  back to automatic. Before, every share could move over a column, and one
-  could reach across the redrawn circuit so the two read as a 4fer. The
-  app log now names each circuit a share or a redraw changes, with its
-  2fer or 3fer and its columns.
-- FIX: The 2fer and 3fer Screen buttons put a circuit you took over with
-  Alt but did not change back to automatic and share it with the rest, so
-  it no longer stays a 3fer. A circuit you really redrew stays as you drew
-  it, and the menu names it.
-- FIX: When you redraw a circuit so it takes one leg of a 2fer or 3fer,
-  the 2fers and 3fers after it are dealt again from the first free column,
-  the leftover leg with them. The ones before it stay where they are, and
-  nothing is shared across a redrawn circuit.
-- FIX: Quick fill on a data cable sheet now gives the backup ports their
-  length too. With a looped XD pair, a backup box, or a box backing up the
-  unit's own ports folded under its primary, or with the processor
-  minimized to its own cable list, all 100' filled only the primary's
-  ports and left the backups with no length. With ticked: Fill reaches a
-  ticked backup row the same way, and none clears the backups too. Each
-  is still one undo step.
-- FIX: Quick fill on a data cable sheet gives a length only to ports with
-  a screen on them and to the ports backing those up. Empty ports used to
-  get one too. none still clears every port, empty ones included.
-- FIX: Quick fill on a multi's cable sheet gives a cable only to circuits
-  that feed panels. A hand-drawn circuit whose cabinets were all blanked
-  or removed used to get one too. none still clears every circuit.
-- FIX: A hidden screen keeps its cable lengths, and quick fill still gives
-  it lengths, but while it stays hidden nothing of it prints in the
-  binder or on the pull sheet: not its cables, ports or circuits, and not
-  a distro, processor, breakout box, fiber cable or snake only hidden
-  screens use, nor its IP on the Network page. Gear it shares with a
-  screen that prints lists that screen's rows alone: a shared fiber cable
-  reads its strands as spare, and a crowded multi counts only the shown
-  screens' circuits. Show it again and everything is back with its
-  lengths. A processor with no screens, and a distro feeding no screens
-  (even with its Power in set), no longer print in the binder or on the
-  pull sheet either.
-- FIX: Screen order Top to bottom prints the binder's screens and groups
-  in the order the Screens list shows them in Show Look, Data and Power,
-  whichever tab is open when you export, and Bottom to top prints them the
-  other way. Alphabetical, by port and by circuit sort a group in with the
-  other screens too, where its first screen falls.
-- FIX: Delete pressed twice quickly deletes twice, or says the last screen
-  cannot be deleted. The second press used to be lost without a word.
-- FIX: Undo pressed right after deleting a screen brings the screen back.
-  It used to undo the change made before the delete instead, and leave the
-  screen deleted.
-- FIX: Undo pressed right after an edit in the Hardware tray, before the
-  edit has finished saving, undoes that edit. It used to undo the change
-  before it, and the edit then came back as a new step. Undo pressed while
-  still typing in a tray field undoes the typing too, instead of saving it
-  again after the undo.
-- FIX: The zoom buttons work as soon as the canvas shows when the app
-  opens, like the wheel. A click on zoom in or zoom out in that first
-  moment used to do nothing.
-- FIX: A change made right after blanking a cabinet or setting a half
-  cabinet, like a Quick Palette or a Hue turn, stays on the screen on a
-  busy computer. The screen could go back to the colors it had before,
-  while the saved show kept the new ones.
-- FIX: A show the app puts back as it opens, after a guide was
-  interrupted, stays on the screen. On a busy computer the app could show
-  the empty starting show in its place, while the show put back was the
-  one kept.
-- FIX: When the computer undoes or changes a screen just after the IDM
-  phone saved it, the phone shows the screen as the show now holds it.
-  On a busy computer the phone could go back to its own older copy,
-  showing a mark the show no longer had and offering a Redo for it.
-- FIX: Fast taps on the IDM phone, like Undo then Redo straight away,
-  keep the phone's Undo working and the show holding the last tap. The
-  phone could show an older copy of the screen, refuse the next Undo as
-  a change from another device, and the computer could end up with the
-  mark the Redo put back gone.
-- FIX: A change made on the IDM phone just before the computer opens
-  another show, or starts a new one, never lands on that show. The phone
-  drops it, says so, and shows the show the computer now has open. It
-  could mark a screen in the new show that has the same place in the
-  list.
-- FIX: When the computer turns down a change from the IDM phone, like a
-  mark on a screen that was locked a moment before, the phone says why
-  and puts the screen back as the show holds it. It used to say nothing
-  and keep showing a change the show never took.
-- FIX: The IDM Shade border draws its thin edge line around every module,
-  not only around each cabinet, in the Border color.
-- FIX: The swap list's Col numbers stay the same from the front and the
-  back: Col 1 is the screen's 0,0 column, left from the front and right
-  from behind. From behind, the numbers ran backwards.
-- FIX: With the app open on two computers, a change made on one while
-  the other is still saving the same screen no longer puts back what the
-  other just did, like a Quick Palette's colors or a blanked cabinet.
-  What was changed on the first computer still shows right away.
-- FIX: Quick Palettes always shows the pair that matches the screen's
-  colors now. When a save came back with other colors, the pair sent
-  stayed pressed.
-- FIX: Leaving a guide always puts your own colors back on your screens.
-  On a busy computer the guide's last colors could come back on your
-  screen while the saved show kept yours. The same could happen right
-  after Undo, Redo, opening a show or File > New: a save made just
-  before could come back over the show.
-- FIX: Undo right after renaming, hiding or locking a screen keeps the
-  screen the way Undo put it back. On a busy computer the rename could
-  land after the Undo and stay in the saved show.
-- FIX: Typing X or Y for a locked screen says it is locked and puts its
-  real position back in the field. It used to do nothing and leave your
-  number showing.
-- FIX: X and Y show where a screen sits right after you change its
-  Rotation. They kept the numbers from before the turn until you picked
-  the screen again.
-- FIX: Delete removes a screen only on the Pixel Map tab, so a stray key
-  never costs a screen. On other tabs it does nothing to screens. The
-  canvas right-click
-  Delete Screen is on Pixel Map only; the Screens list's right-click still
-  deletes on every tab.
-- FIX: A group's up and down arrows move it among the rows of the canvas
-  it is listed under, also when Show Look has one of its screens on
-  another canvas.
-- FIX: Grouping screens straight after a change to one of them keeps every
-  screen in the group. The change's save could land after the grouping
-  and leave that screen out.
-- FIX: A group stacked in rows, one screen above another or a grid, curves
-  as one wall: every screen takes the angles of the columns it hangs
-  under, and the bars run along the top row only (the bottom row for a
-  footer). Where the build starts works across the whole group too: Left
-  end, Center, Right end or the red dot dragged anywhere along the wall
-  stays where it stood in 3D and in Export OBJ, and the rest of the wall
-  bends away from it. A screen whose seams don't line up with the row the
-  bars run along, or that reaches past its ends, is named and the Curve
-  says why.
-- FIX: 1:1 (Zoom to Selection) on a grouped screen frames the whole group,
-  also when its screens sit on different canvases. A screen picked on its
-  own in the Screens list is still framed alone, and several screens
-  selected together are framed together.
-- FIX: Binder sheets use the room beside and under a wide, short wall. The
-  tables are only as wide as what they hold, so more of them fit side by
-  side and the wall draws bigger.
-- FIX: With the title block off, binder sheets print to a quarter inch
-  from the edge of the paper instead of leaving 0.4 in of blank margin.
-  With it on, the drawing now starts just inside the border line instead
-  of 0.15 in in from it, so the wall and tables get that room too.
-- FIX: When a binder table runs on into a second column, the second part
-  repeats the band its rows belong to (like "H9 Card 1 · 16 ports"), not
-  just the title and the column headings.
-- FIX: On letter and A4 sheets with the title block on, the Fiber sheet's
-  drawing is sized to the room beside the title block instead of running
-  under the logo and the revisions, and where that leaves no room beside
-  it, the strand maps and the pull list start under it on the same sheet.
-  The rule under the FIBER heading stops at the drawing too.
-- FIX: On a wiring sheet, a run from a label in the middle of the wall
-  leaves along the line between two rows or two columns of panels, not
-  along its own row on top of the data cables. Where every such line
-  would cross another label and the straight way would not, it keeps the
-  straight way.
-- FIX: A binder with more sheets than fit beside the overview's drawing
-  puts the whole CONTENTS on a sheet of its own, 1.2, instead of running
-  it off the foot of the page. The overview keeps the positions, the
-  totals and the drawing.
-- FIX: The overview's POSITIONS table is as wide as its names need, so a
-  long screen name stays on one line instead of standing three lines tall
-  in a narrow column.
-- FIX: A power sheet's column numbers over the wall print only where
-  they fit inside the drawing area. On letter and A4 they could stand
-  against the border at the top of the sheet.
-- FIX: On the binder's wiring sheets, no line runs through a box any more.
-  When a screen had more breakout boxes than fit in one row, the second
-  row's box stood right over a box of the first, and its lines ran across
-  that box's name, its inputs and its sockets, each on top of the other
-  box's line to the same socket, so neither box could be read. That box
-  now stands over the gap between the boxes in front of it, and its lines
-  come through the gap and turn to their sockets between the two rows.
-  Where the gaps are too narrow for its lines, a box moves out a row so
-  every line still stays clear. Lines leaving the wall also keep clear of
-  the lines coming down to the boxes, so two of them no longer print as
-  one.
-- FIX: Two edits landing at the same moment, from one computer or from a
-  tablet beside it, no longer make the app refuse one of them. The second
-  could fail with a server error while the screens were sent out.
-- FIX: A pasted or duplicated screen keeps its name where you moved it on
-  the Cabinet ID, Data and Power tabs, the way it already did on Pixel
-  Map and Show Look. Every label you moved stays put on every tab.
-- FIX: Cabinet ID, Data and Power no longer show a move cursor on a
-  canvas edge. The edge only moves on Pixel Map and Show Look.
-- FIX: A screen dragged straight after another change stays under the
-  mouse. The save of that change could land mid-drag and put the screen
-  back where the drag began until the mouse moved again.
-- FIX: Labels draw on top of the lines on every tab. Screen names and
-  sizes, the corner X,Y readouts, Cabinet IDs and the port and circuit
-  labels are no longer crossed by the outline of selected cabinets, a
-  group's circle and X or the canvas outline. A screen lying over another
-  still covers it.
-- FIX: Labels on a screen that hangs past the canvas edge (its name, size,
-  info and coordinates) slide onto the canvas instead of being cut off, on
-  every tab and in every export.
-- FIX: Zoomed in to 1000% or more, the pixel grid covers every screen. It
-  was missing over part or all of a wall on a canvas moved away from the
-  top left of the workspace, in the Data and Power tabs' Back view, on a
-  screen with its own Show Look position, on a rotated screen, and on a
-  canvas other than the selected one.
-- FIX: Zoomed in to 1000% or more, the pixel grid shows over labels and
-  run lines, so every pixel is visible: screen and group names, the corner
-  X,Y readouts, Cabinet IDs, and the data and power runs with their port
-  and circuit labels. A screen lying over another hides the lower screen's
-  grid where it covers it.
-- FIX: The pixel grid is clear on every cabinet color. Each line is now a
-  sharp dark pixel beside a light one, so it reads on dark and light
-  cabinets, white, gray and black alike. It used to be a faint gray blur
-  that all but vanished on the default dark cabinets.
-- FIX: Zoomed in to 1000% or more, the pixel grid shows over everything
-  on a screen, so no pixel is hidden: the red error boxes and their
-  messages on the Data and Power tabs, the BACK badge and the IDM
-  Locator's lit module. The outline of a selected screen, the box dragged
-  to select screens and the panels selected count still draw over the
-  grid, so they stay easy to see.
-- FIX: On the Data and Power tabs, a screen lying over a grouped wall now
-  covers that wall's names, the way it covers its cabinets. The group's
-  name and each screen's own name used to show through it.
-- FIX: A group with Names set to Group shows its corner X,Y readouts once,
-  at the corners of the whole wall. Each screen in the group used to show
-  its own, so a wall of three screens showed three Top Right readouts.
-  With Names set to Both, the wall's corners show along with each
-  screen's own.
-- FIX: The start page shows only when the app first opens. Opening the
-  running app in another tab, or from a tablet or another computer at this
-  computer's address, now goes straight into the show as it stands. It used
-  to ask again which project to open, and could show the first-run guide.
-- FIX: Opening the app in a second tab while a guide runs in the first no
-  longer puts your own project back in the middle of that guide. It comes
-  back when the guide ends, or when the guide's tab is closed.
-- FIX: A show opened, File > New, Undo or Redo on one tab, browser or
-  tablet now shows on every other one connected to the app, without a
-  reload. They used to keep showing the old show, and a change made there
-  could write the old show's screen into the new one.
-- FIX: Every other change now shows on every tab, browser and tablet too:
-  a screen added, duplicated, pasted or deleted, processors, canvases,
-  ports, beaches, the order of the Screens list, distros, the binder, the
-  pull sheet and the cable stock. Changes made on another one are one Undo
-  step of their own, so Undo never takes them back along with your own.
-- FIX: Two shows opened on two tabs at the same moment now leave every tab
-  on the one the app kept, never one each.
-- FIX: A tab, browser or tablet that is only watching another one's change,
-  or that has just opened onto the show, no longer saves anything back.
-  A mirror screen's copied map and the selected canvas used to be sent
-  again from every page watching, so the page that made the change found
-  an Undo step it never made, and two devices could send the same change
-  back and forth.
-- FIX: A screen changed on one tab, browser or tablet now shows every
-  change on the others: its flow pattern, processor, frame rate, custom
-  data runs, power settings and the rest. The others used to keep their
-  own data map, power map and processor until they reloaded. A field
-  you are typing in on the other one keeps what you typed.
-- FIX: A mirror screen always holds its source's data map, even when the
-  show was saved or opened with the two out of step. The app itself now
-  copies the map whenever the source changes and when a show opens, and
-  every tab, browser and tablet shows it.
-- FIX: Clear on a processor, card or breakout box is now as quick as Clear
-  on a distro. It used to take its ports off one at a time, so a processor
-  with 30 ports took seconds. One Undo still puts every port, port cable
-  and backup pick back.
-- FIX: While a guide runs, other tabs, browsers and tablets can watch it
-  but not change the show: Open, New, Undo and edits there say "A guide is
-  running in another window. Finish it there first." Closing the guide's
-  tab frees them at once.
-- FIX: Quitting the app now stops it, and every open page knows. A page
-  in the browser or on a tablet dims with "LED Raster Designer isn't
-  running. Start it to keep working." and takes no clicks or keys until
-  the app is back, then reloads by itself onto the show the app holds. It
-  says so if your last changes may not have been saved. On a Mac, Cmd+Q
-  and the app menu's Quit used to only hide the launcher and leave the
-  app running, and a page kept working on its own copy of the show.
-- FIX: Two quick changes to one screen no longer show the first change
-  again for a moment while the second one saves.
-- FIX: When a page can't load all of the app, say on a weak network or a
-  busy computer, it now says "The app didn't finish loading." with a
-  Reload button. Before, the page looked normal but nothing on it worked.
-- FIX: In a project with no screens, Add Screen always asks for the panel
-  first, and Cancel adds nothing. A saved preset that failed to load could
-  still add a screen of 500 mm, 20 kg panels nobody picked.
-- FIX: Typing 0 in Watts per Panel is the same as leaving it empty: the
-  box empties and the screen has no power figure until you type the watts,
-  as Weight per Panel already did.
-- FIX: A second tab, browser or tablet that opens while the start page is
-  still up on the first one now gets the start page too, instead of the
-  placeholder Screen1 it could edit into a real screen. The same goes for
-  every other page after File > New on one of them. The first choice made
-  on any of them closes it on the others. Once a project exists, a page
-  that joins shows it as before. Keyboard shortcuts no longer reach the
-  placeholder from behind the start page or the panel picker.
-- FIX: A saved preset with no weight or watts in it, an old one or one
-  edited by hand, makes a screen with no weight figure and no power
-  figure, instead of 20 kg and the watts from Preferences.
-- FIX: A bad IP, subnet or gateway typed in a processor's gear and entered
-  stays in its box, red with the reason, instead of the box going back to
-  what it held before, unmarked, while the bad entry was saved.
-- FIX: While the start page or the panel picker is up, Save and every
-  Export do nothing, from the File menu, the Export button or a shortcut.
-  The placeholder screen behind it never ends up in a show file or an
-  export. Open still works, since opening a show is an answer too.
-- FIX: When two tabs, browsers or tablets answer the start page at the
-  very same moment, the first answer wins everywhere. The other one drops
-  its pick, says "The project was just started on another device." and
-  shows the project the first answer made. Before, both could land, and
-  the project ended up with two first screens.
-- FIX: The app opens on a blank canvas. The placeholder Screen1 no longer
-  shows on the canvas, in the Screens list or in Screen Info while the
-  start page or the panel picker waits for your choice, after File > New
-  too. It used to show for a moment before the start page came up, and
-  stayed dimmed behind it. Your first screen shows as soon as you pick its
-  panel.
-- FIX: Esc closes whatever is on top, one thing at a time. A gear panel
-  open over Preferences closes first and Preferences stays for the next
-  Esc, where Esc used to close Preferences and leave the panel. A dialog
-  open over a gear panel, such as Output to Display, closes on its own
-  instead of taking the panel with it. Nothing behind an open dialog,
-  panel or menu reacts to that Esc either: Output to Display opened from
-  the right-click menu on the Pixel Map closes on the first Esc and the
-  picked cabinets stay picked.
-- FIX: The Binder and Exports guide no longer stops at random on its
-  Fiber page step. A late answer about the ports of the show before could
-  land on the guide's demo show and unplug its wall from SR, which took
-  SR and its Fiber page off the binder. An answer for a show that is no
-  longer on screen is now set aside, and the ports are read again for the
-  show that is.
-- FIX: In a guide, Next, Back and the replay button stay dimmed while Go to
-  gets a step ready and while the guide's box slides to its new spot. They
-  looked ready then, but a click on them did nothing.
-- FIX: The two ends of a fiber extension now look like the dropdowns they
-  are, with a caret like the one beside them. Click the caret, or the
-  empty box, to pick a connector from the list, or type your own. The
-  length's unit also stays beside its box instead of dropping to a line
-  of its own.
-- FIX: Renaming a screen in the Screens list and pressing Enter now shows
-  the new name on the canvas straight away. It used to keep the old name
-  there until you clicked somewhere else. Canvas, group and beach names
-  also save the moment you press Enter.
-- FIX: The app's log can be read only on the computer running the app,
-  the same as Clear Log and Open Folder. With the app open to the network
-  for the IDM phone page, any computer on it could read the whole log,
-  contacts and file paths included. Help > Show Logs on a joined tablet
-  now says the log is on the computer running the app.
-- FIX: Only the app's own pages can write to its log: the app itself, a
-  joined tablet or phone, the IDM phone page and the output window. Each
-  line is held to 16 KB, and another device to 50 lines a second, so
-  nothing on the network can flood the log. Lines turned away are
-  counted in one warning, never written.
-- FIX: A web page from another site, open in a browser on the computer
-  running the app or on the network, could reach the app: open the logs
-  folder, write files, start a new show, quit the app or receive the whole
-  show over the live connection. Every request and the live connection now
-  answer only the app's own pages, on this computer or on a joined laptop,
-  tablet or phone.
-- FIX: A page that joined while another device was changing the show could
-  keep showing the old show until it was reloaded. It now reads the show
-  again and follows the change.
-- FIX: Holding a number field's spinner, or an arrow key in it, is one
-  undo step from the value it started at to the one it ended on, like a
-  drag on the canvas. It used to be a step for every tick, so one hold
-  of the Data tab's Label Size took 30 presses of Undo. Dragging a slider
-  is one step too. A separate click is still its own step, and so is a
-  typed value.
-- FIX: Raster now reads Canvas Size wherever the app shows it: the
-  toolbar's width and height, their tips, the line a text layer can add,
-  Fit's tip and the export scale.
-- FIX: With a panel docked beside the canvas, such as the Hardware tray
-  on the right, the toolbar and the strip above the canvas move their
-  last controls onto a second row when they run out of room. They used
-  to run on under the panel, cutting off the last buttons and pushing
-  the canvas under it.
-- FIX: On a Mac, an output always fills its whole display, with no menu
-  bar across the top, whatever the Mission Control settings. With
-  Displays have separate Spaces on, the display's own menu bar used to
-  stay across the top of the output.
+  their columns when you take over or redraw another circuit, and the
+  buttons now share a circuit you took over with Alt but didn't change. A
+  redraw that takes one leg of a 2fer or 3fer deals the ones after it
+  again from the first free column.
+- FIX: The thin gray line under a 2fer's runs is gone from the Power tab
+  and the binder. The 2fer tag and the Shared circuits table say which
+  runs share.
+- FIX: Quick fill on a cable sheet gives the backup ports their length
+  too, and leaves out empty ports and circuits that feed no panels.
+  Picking none still clears them all.
+- FIX: Clear on a processor, card or breakout box is as quick as Clear on
+  a distro, and one Undo still puts it all back.
 - FIX: A breakout box added as Backup on a NovaStar processor with copy
-  outputs, such as a second CVT4K-S on a NovaPro UHD Jr, reads as the
-  backup it is: in the tray its sockets show each screen port's return in
-  gold, the way an XD loop does, and each box's settings say which box it
-  backs up or is backed up by. The + Box list no longer offers the same
-  box twice, and the Mirror or Backup question says where the box goes
-  and what each answer does.
-- FIX: Backed up on a processor offers only units with the same number of
-  ports, the only ones it can pair with, and the processor's settings list
-  its backup boxes, which work whatever that setting says.
-- FIX: A card's settings name its backup boxes when boxes set to Backup
-  back up its ports, as the processor's settings do. It used to say
-  redundancy was off.
-- FIX: In the Mirror or Backup question, Backup is the highlighted answer:
-  a box on a copy output is a backup unless you pick Mirror.
-- FIX: A group is one wall on the Header/Footer tab. Its footer runs only
-  along the wall's bottom edge and its header only along its top edge,
-  column by column, so a screen standing over another screen of the group
-  gets no bar in the middle of the wall. Blank cabinets don't count as the
-  edge. Auto, Custom, the totals, the pull sheet, the binder and 3D all
-  follow it. A small screen laid over a wall's last column used to get its
-  own footer bar halfway up the wall, counted on top of the wall's own.
+  outputs, like a second CVT4K-S on a NovaPro UHD Jr, reads as the backup
+  it is, and each box's settings name its pair. The + Box list no longer
+  offers the same box twice, and Backed up offers only units with the
+  same number of ports.
+- FIX: A card's settings name the boxes that back up its ports, where
+  they used to say redundancy was off, and Backup is the highlighted
+  answer in the Mirror or Backup question, so Enter picks it: a box on a
+  copy output is a backup unless you pick Mirror.
+- FIX: A CVT4K behind a VX, an MX30, an MX40 Pro, an MX 4x10G card or an
+  H_4xfiber (enhanced) card numbers its outputs the way NovaStar's sheet
+  does: the first fiber from 1 and the second from 11, and on one fiber
+  it gives all 10 ports.
+- FIX: The two ends of a fiber extension look like the dropdowns they are,
+  and the length's unit stays beside its box.
+- FIX: A long label on the pull sheet lists its first names and how many
+  more, like "SR A-1, SR A-3, +9 more". It used to read "SR A-1 … SL B-4
+  (12)", like a run from one to the other.
+- FIX: The binder's screens, groups, POSITIONS table and pull sheets all
+  follow the Screen order you pick. Top to bottom follows the Screens list
+  of the tab you export from, and a group sorts in where its first screen
+  falls.
+- FIX: Pull list rows on the processor sheets no longer stand two lines
+  tall, the Hardware table on a binder pull sheet is in order, and the
+  pull sheet workbook's READ ME no longer explains buttons it doesn't
+  have.
+- FIX: A hidden screen keeps its cable lengths, but while it's hidden
+  nothing of it prints in the binder or on the pull sheet, and neither
+  does gear only hidden screens use. A processor or distro feeding no
+  screens no longer prints either.
+- FIX: Every binder map sheet names its side in a colored band across the
+  top, REAR VIEW or FRONT VIEW, with STAGE LEFT and STAGE RIGHT under the
+  drawing. The small REAR VIEW in the heading was easy to miss.
+- FIX: A screen turned on the Pixel Map prints in the binder the way its
+  tab shows it, with its runs on the right cabinets, and a screen past the
+  processor's raster prints its circuits and labels instead of empty
+  circles.
+- FIX: On binder wiring sheets, no wire runs through a breakout box and no
+  two runs share a line, a run from the middle of the wall leaves between
+  two rows or columns instead of along the data cables, and a cable
+  length tag moves off a wire that would cross it. A drawing that would
+  run off the page shrinks just enough to fit.
+- FIX: Binder sheets use the room they have. Tables are only as wide as
+  what they hold, a sheet with the title block off prints to a quarter
+  inch from the edge, and a CONTENTS too long for the overview gets a
+  sheet of its own.
+- FIX: The φ on binder sheets prints in the weight of the words around it,
+  with its space kept: "3φ 41.5 A", not "3φ41.5 A".
+- FIX: A binder pull sheet cell lists every name when there are eight or
+  fewer, instead of stopping at three lines and "+1 more".
+- FIX: A Pixel Map, Show Look, Data or Power PDF prints its label in a band
+  above the picture, so it never sits over your first screen.
+- FIX: A binder table that runs on into a second column repeats its band,
+  the Fiber sheet's drawing stays clear of the title block on letter and
+  A4, a power sheet's column numbers stay inside the drawing, and a multi
+  band stacked a row higher prints whole.
+- FIX: Labels draw on top of the lines on every tab, and the labels of a
+  screen that hangs past the canvas edge slide onto the canvas instead of
+  being cut off, on every tab and in every export.
+- FIX: Zoomed in to 1000% or more, the pixel grid covers every screen and
+  shows over everything on it, labels and runs included, as a sharp line
+  that reads on dark and light cabinets alike.
+- FIX: On the Data and Power tabs, a screen lying over a grouped wall
+  covers the wall's names, and a group with Names set to Group shows its
+  corner X,Y readouts once, at the wall's corners.
+- FIX: A pasted or duplicated screen keeps its labels where you moved them
+  on every tab.
+- FIX: A refused edit on a locked screen puts the field back and leaves
+  no empty undo step: typed X or Y says the screen is locked and shows its
+  real position, and a tick like Size by Wall Dimensions unticks again.
+- FIX: X and Y update as soon as you change a screen's Rotation, and on a
+  turned screen Show Look X and Y show where it sits, like Pixel Map X and
+  Y, and a typed number puts it there.
+- FIX: Delete removes a screen only on the Pixel Map tab, so a stray key
+  never costs a screen. The Screens list's right-click still deletes on
+  every tab.
+- FIX: A group's up and down arrows move it among the rows of the canvas
+  it's listed under, and 1:1 (Zoom to Selection) on a grouped screen
+  frames the whole group.
+- FIX: Cabinet ID, Data and Power no longer show a move cursor on a canvas
+  edge, which only moves on Pixel Map and Show Look.
+- FIX: The zoom buttons work as soon as the canvas shows when the app
+  opens.
+- FIX: Renaming a screen in the Screens list and pressing Enter shows the
+  new name on the canvas at once, and canvas, group and beach names save
+  the moment you press Enter.
+- FIX: Holding a number field's spinner or an arrow key in it, or dragging
+  a slider, is one undo step, not one for every tick.
+- FIX: Raster reads Canvas Size wherever the app shows it.
+- FIX: With a panel docked beside the canvas, the toolbar and the strip
+  above the canvas move their last controls onto a second row instead of
+  running on under the panel.
+- FIX: Esc closes whatever is on top, one thing at a time: a gear panel
+  over Preferences closes first, and a dialog over a gear panel closes
+  without taking the panel with it.
+- FIX: On a busy computer, Delete pressed twice deletes twice, Undo right
+  after deleting a screen brings it back, and Undo right after a tray
+  edit, even while you're still typing, undoes that edit.
+- FIX: On a busy computer, a save that lands late no longer puts back a
+  change made after it: a change right after blanking a cabinet, a screen
+  dragged or grouped straight after another change, two quick changes to
+  one screen, or a change made on one computer while another saves the
+  same screen.
+- FIX: Leaving a guide always puts your own colors back, and a save made
+  just before Undo, Redo, opening a show or File > New, like a rename, no
+  longer comes back over the show.
+- FIX: Two edits landing at the same moment no longer make the app refuse
+  one of them with a server error.
+- FIX: Every tab, browser and tablet connected to the app shows what's
+  done on the others as it happens: a show opened, File > New, Undo and
+  Redo, screens added or deleted, processors, canvases, ports, distros,
+  the binder, the pull sheet and every setting of a screen. Changes made
+  elsewhere are one Undo step of their own, and a page that's only
+  watching never saves anything back.
+- FIX: A mirror screen always holds its source's data map, even in a show
+  saved with the two out of step.
+- FIX: The start page shows only when the app first opens: another tab or
+  a tablet goes straight into the show as it stands. While the start page
+  or the panel picker is up, the canvas is blank, and no shortcut, Save or
+  Export reaches the placeholder screen behind it.
+- FIX: In a project with no screens, Add Screen always asks for the panel
+  first, and Cancel adds nothing.
+- FIX: While a guide runs, other tabs, browsers and tablets can watch it
+  but not change the show, and opening one no longer puts your own
+  project back in the middle of the guide.
+- FIX: In a guide, Next, Back and the replay button stay dimmed while Go
+  to gets a step ready and while the guide's box slides to its new spot.
+- FIX: When a page can't load all of the app, it says "The app didn't
+  finish loading." with a Reload button.
+- FIX: Quitting the app stops it, and every open page dims with "LED
+  Raster Designer isn't running" until it's back. On a Mac, Cmd+Q used to
+  leave the app running.
+- FIX: A web page from another site, open in a browser on the computer
+  running the app or on the network, could reach the app: read the log,
+  write files, start a new show, quit the app or receive the whole show.
+  The app now answers only its own pages, and only the computer running
+  it can read its log.
 
 v1.6.0 - November 6, 2026
 ----------------------------

@@ -83,11 +83,16 @@ MAX_AREA = 20
 
 # Words a sentence-cased heading keeps in capitals.
 ACRONYMS = {"SVG", "PSD", "PNG", "PDF", "XML", "CSV", "LED", "USB", "CAT", "L21-30", "L6-20",
-            "CVT", "SCR"}
+            "CVT", "SCR", "IP", "IDM", "OBJ", "3D"}
 # Product spellings a sentence-cased heading keeps as they are written -
 # "TRUE1 AND POWERCON" is "True1 and powerCON", never "True1 and powercon".
 PRESERVED = {"powerCON", "True1", "Edison", "Multi", "NovaStar", "Brompton", "Windows"}
 _PRESERVED_BY_LOWER = {w.lower(): w for w in PRESERVED}
+# The app's own feature names, spelled as the app spells them: "QUICK
+# PALETTES" is "Quick Palettes", never "Quick palettes". Matched as a whole
+# phrase, so "quick" or "palettes" on its own stays an ordinary word.
+PRESERVED_PHRASES = ("Quick Palettes", "IDM Locator", "Swap mode", "Header/Footer",
+                     "Output to Display")
 # A figure with its unit keeps the unit's capital: 110V, 30A, 200W.
 UNIT_TOKEN = re.compile(r"^\d+[VAW]$", re.I)
 # The token the case rules run over: a run of letters, digits and hyphens,
@@ -111,7 +116,10 @@ def sentence_case(head):
     text = head[0].upper() + head[1:].lower()
     # a key name after "+" keeps its capital: "Ctrl+A", not "Ctrl+a"
     text = re.sub(r"\+([a-z])\b", lambda m: "+" + m.group(1).upper(), text)
-    return _TOKEN.sub(lambda m: keep_case(m.group(1)), text)
+    text = _TOKEN.sub(lambda m: keep_case(m.group(1)), text)
+    for phrase in PRESERVED_PHRASES:
+        text = re.sub(r"\b%s\b" % re.escape(phrase), phrase, text, flags=re.I)
+    return text
 
 
 def area_label(heading):

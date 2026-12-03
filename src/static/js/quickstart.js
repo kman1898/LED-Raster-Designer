@@ -281,6 +281,29 @@
     var MOD_INIT = IS_MAC ? { metaKey: true } : { ctrlKey: true };
     // The first breakout box on the card (the resolved tree's `cvts`).
     function box() { var c = card(); return ((c && c.cvts) || [])[0] || null; }
+    // The MTP polarity step's box: a CVT10 with nothing on its OPT 1 yet,
+    // one of the four the mirror step put in on the H9, never the demo
+    // wall's own box, whose TAC stays as the Data guide laid it.
+    function box2() {
+        var own = box(), hit = null;
+        ((A() && A()._processorsResolved) || []).some(function (p) {
+            return (p.slots || []).some(function (s) {
+                return ((s && s.card && s.card.cvts) || []).some(function (b) {
+                    var free = !(b.fiberLinks && b.fiberLinks.p1 && b.fiberLinks.p1.cable);
+                    if (b !== own && /^novastar-cvt10/.test(b.deviceId || '') && free) { hit = b; return true; }
+                    return false;
+                });
+            });
+        });
+        return hit;
+    }
+    // The box the MTP polarity step is working on, once it has picked one:
+    // after its MTP lands that box's OPT 1 is no longer free.
+    var mtpBoxId = null;
+    function mtpBox() {
+        var a = A();
+        return (mtpBoxId && a && a.fiberBoxById && a.fiberBoxById(mtpBoxId)) || box2();
+    }
     // What the distro's tray header prints: the load against the rating
     // ("0.0/400 A"), the supply ("208V·3φ").
     function distroUnit(d) { return d ? $('[data-lrd-distro="' + d.id + '"]') : null; }
@@ -1206,6 +1229,7 @@
             + '#qs-catch{position:fixed;inset:0;z-index:2000000;}'
             + '#qs-spot{position:fixed;z-index:2000001;border-radius:8px;pointer-events:none;'
             + 'box-shadow:0 0 0 3px #e22330,0 0 0 9999px rgba(10,10,12,.62);transition:all .22s cubic-bezier(.4,0,.2,1);}'
+            + '#qs-spot.qs-spot-none{box-shadow:0 0 0 0 transparent,0 0 0 9999px rgba(10,10,12,.62);}'
             + '#qs-cursor{position:fixed;left:0;top:0;z-index:2000002;pointer-events:none;width:22px;height:22px;'
             + 'transition:opacity .18s;opacity:0;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6));}'
             + '#qs-cursor.qs-show{opacity:1;}'
@@ -1548,6 +1572,10 @@
             spot.style.left = '50%'; spot.style.top = '50%';
             spot.style.width = '0px'; spot.style.height = '0px';
         }
+        // A step that points at nothing (an intro, an outro) dims the page
+        // and draws no red ring: a ring round no rectangle is a 6 px red
+        // square in the middle of the page.
+        spot.classList.toggle('qs-spot-none', !r);
     }
     // The callout's home when it points at nothing: inside the right
     // sidebar, below its last button (Save as Preset) and above the Notes
@@ -2390,6 +2418,16 @@
             return T.hover(point, { badge: 'Right-click' }).then(function (p) {
                 press(true);
                 ripple(p.x, p.y);
+                // The menu is built from what is under the point
+                // (showContextMenu reads elementFromPoint). A toast a step
+                // before left at the foot of the window can lie over a tray
+                // row there (a short window puts the tray's last rows under
+                // it), and the menu then offered the toast's nothing: it
+                // goes, as it would have a moment later.
+                $$('#app-toast-host > *').forEach(function (n) {
+                    var r = n.getBoundingClientRect();
+                    if (p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom) n.remove();
+                });
                 A().showContextMenu(p.x, p.y);
                 press(false);
                 return T.pause(120).then(function () {
@@ -5951,12 +5989,16 @@
         // Average power and BYPASS (owner, 2026-12-01). The demo panel gets
         // an average of half its watts; Plan circuits by average power
         // packs the wall at that, so its circuits are over at max and fit
-        // at average: BYPASS in amber. Both go back as they were.
+        // at average: BYPASS in amber. Both go back as they were. The two
+        // controls sit far apart in the sidebar (Watts per Panel near the
+        // top, the tick under Circuits), too far for one ring at 1280 x 800,
+        // so the ring is on Average Watts while it is typed and moves to the
+        // tick (t.spot) for the two clicks.
         avgBypass: {
             since: '1.7.0',
-            target: '#power-panel-watts-avg', ring: ['#power-panel-watts-avg', '#power-plan-average'],
+            target: '#power-panel-watts-avg',
             place: 'right', title: 'Average power and BYPASS',
-            avoid: ['#power-panel-watts-avg', '#power-plan-average'],
+            avoid: ['#power-panel-watts-avg', '#power-plan-average-row'],
             body: 'Average Watts is the panel&rsquo;s average draw. With Plan circuits by average power on, a circuit over its limit at max that fits at average reads BYPASS in amber.',
             before: function () { switchView('power'); },
             act: function (t) {
@@ -5970,6 +6012,8 @@
                     return t.wait(function () { var q = wall(); return q && Number(q.panelWattsAvg) === avg; });
                 }).then(function (ok) {
                     if (!ok) throw new Error('Average Watts did not take ' + avg);
+                    return t.spot('#power-plan-average-row');
+                }).then(function () {
                     return t.click('#power-plan-average');
                 }).then(function () {
                     return t.wait(function () { var q = wall(); return q && q.powerPlanAverage === true && bypass() > 0; });
@@ -7561,7 +7605,7 @@
             target: function () { var d = distro(); return d ? '[data-lrd-distro="' + d.id + '"] > .hw-dock-head-row' : '[data-lrd-distro] > .hw-dock-head-row'; },
             place: 'top', title: 'Put the distro on the service',
             avoid: [function () { var s = service(); return s ? '[data-lrd-service="' + s.id + '"]' : null; }],
-            body: 'Drag the distro&rsquo;s header bar onto the Service card. The card adds up its distros&rsquo; leg loads against the service, held to 80% of its rating unless it is 100% rated.',
+            body: 'Drag the distro by the top of its card onto the Service card. The card adds up its distros&rsquo; leg loads against the service, held to 80% of its rating unless it is 100% rated.',
             before: function () { switchView('power'); closePopover(); },
             act: function (t) {
                 var d = distro(), s = service();
@@ -7947,14 +7991,14 @@
         groupScreens: {
             target: '#layers-list', place: 'left', title: 'Group the screens',
             avoid: ['#layers-list'],
-            body: 'Select both screens (Shift+click the second), right-click and pick Group Screens. A group moves and routes as one wall.',
+            body: 'Select both screens (' + MOD_KEY + '-click the second), right-click and pick Group Screens. A group moves and routes as one wall.',
             before: function () { switchView('pixel-map'); },
             act: function (t) {
                 var rows = function () { return $$('#layers-list .layer-item'); };
                 var w = wall(), w2 = wall2();
                 var row = function (l) { return rows().find(function (r) { return String(r.dataset.layerId) === String(l.id); }); };
                 return t.click(row(w)).then(function () {
-                    return t.click(row(w2), { init: { shiftKey: true }, badge: 'Shift' });
+                    return t.click(row(w2), { init: MOD_INIT, badge: MOD_KEY });
                 }).then(function () {
                     return t.wait(function () { return A().selectedLayerIds && A().selectedLayerIds.size === 2; }, 1500);
                 }).then(function () {
@@ -8202,7 +8246,7 @@
                 var size = d.find(function (x) { return x.kind === 'size'; });
                 var at = d.find(function (x) { return x.kind === 'coords'; });
                 if (!size || !at) return null;
-                return 'The Show Look now reads ' + size.text + ' at ' + at.text + ', and its export carries the same.';
+                return 'The Show Look now prints “' + size.text + '” and “' + at.text + '” on the wall, and its export carries the same.';
             }
         },
         // The lines under the name and the info bar drag on their own
@@ -8452,7 +8496,7 @@
             window: 'export:binder',
             target: '#btn-export', place: 'bottom', title: 'Export the binder',
             avoid: ['#btn-export', '#export-format'],
-            body: 'Export saves maps as PNG, PSD, PDF or XML, the pull sheet, or the Binder: a drawing set with a wiring sheet behind every map.',
+            body: 'Export saves maps as PNG, SVG, PSD, PDF or XML, the stage as OBJ or a 3D PNG, the pull sheet, or the Binder: a drawing set with a wiring sheet behind every map.',
             before: function () { closeExport(); },
             act: function (t) {
                 var open = exportOpen() ? Promise.resolve() : t.click('#btn-export').then(function () {
@@ -8491,7 +8535,7 @@
                 if (!b || b.screenOrder !== mem.pick) return null;
                 var sel = $('#export-binder-screen-order');
                 var label = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : mem.pick;
-                return 'Screens run ' + label.toLowerCase() + ' within each beach; saved with the project.';
+                return 'Screen order reads ' + label + ': the screens in each beach print in that order, saved with the project.';
             },
             after: closeExport
         },
@@ -8610,7 +8654,7 @@
             target: function () { var d = distro(); return d ? '[data-lrd-distro="' + d.id + '"] > .hw-dock-head-row' : '[data-lrd-distro] > .hw-dock-head-row'; },
             place: 'top', title: 'The FACTS sheet',
             avoid: [function () { return multiDropPoint(); }],
-            body: 'Drag SL&rsquo;s header bar onto the wall. The FACTS sheet after the overview then names SL and its legs under POWER IN, and its notes give the service&rsquo;s load and a grouped wall&rsquo;s load.',
+            body: 'Drag the SL distro by the top of its card onto the wall. The FACTS sheet after the overview then names SL and its legs under POWER IN, and its notes give the service&rsquo;s load and a grouped wall&rsquo;s load.',
             before: function () { closeExport(); closePrefs(); hideMenus(); closePopover(); switchView('power'); frameWalls(); },
             act: function (t) {
                 var a = A(), d = distro();
@@ -9034,6 +9078,35 @@
                 closePrefs();
             }
         },
+        // File > Quit LED Raster Designer (1.7.0, routes_version
+        // can_quit_here): on the computer running the app, under the
+        // launcher, the File menu ends with it. The step opens the menu and
+        // points at it, never clicks it. A page with no Quit (a tablet, or
+        // a server started without the launcher) points at the menu's foot
+        // and says where Quit is.
+        fileQuit: {
+            since: '1.7.0',
+            target: '[data-menu="file"]', place: 'bottom', title: 'Quit the app',
+            avoid: ['#menu-file'],
+            body: 'File &rsaquo; Quit LED Raster Designer, at the foot of the File menu on the computer running the app, quits it. It asks first, and offers to save unsaved changes.',
+            before: function () { closePrefs(); closeExport(); hideMenus(); },
+            act: function (t) {
+                return t.click('[data-menu="file"]').then(function () {
+                    return t.wait(function () { var m = $('#menu-file'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the File menu did not open');
+                    t.mem.quit = !!$('#menu-quit-app');
+                    return t.spot($('#menu-quit-app') || m).then(function () { return t.pause(PACE.opened); });
+                });
+            },
+            check: function (mem) {
+                var m = $('#menu-file');
+                if (!m || m.style.display !== 'block') return null;
+                return mem.quit ? 'Quit LED Raster Designer ends the File menu; it asks before it quits.'
+                    : 'Quit is on the File menu only on the computer running the app, so it isn’t on this one.';
+            },
+            after: function () { hideMenus(); }
+        },
         // Mirror a screen by dragging its copy box (owner, 2026-11-01:
         // "Mirroring is driven by the card's existing Copy setting plus
         // dragging, NOT by a Screen Info picker"; 2026-11-04: "breakout is
@@ -9202,8 +9275,8 @@
                 var port = c && (c.ports || []).find(function (p) { return p.number === mem.socket; });
                 var now = c ? A().runText(A().dataPortCable(c.id, mem.socket), { cardId: c.id, port: mem.socket }) : '';
                 if (!port || port.plug !== 'card' || !/etherCON/.test(now) || !/Cat6/.test(mem.before || '')) return null;
-                return 'The ports ' + mem.box + ' carried plug in at the MX40 Pro now: port ' + mem.socket
-                    + ' reads ' + now + ' on the pull sheet, where it read ' + mem.before + '.';
+                return 'Port ' + mem.socket + ' plugs in at the MX40 Pro now, so the pull sheet lists an etherCON run for it'
+                    + ' instead of Cat6.';
             },
             after: function () { closePopover(); }
         },
@@ -10041,6 +10114,74 @@
                 return 'The canvas is now ' + want.width + ' × ' + want.height + ', and no screen moved.';
             }
         },
+        // An MTP's polarity (1.7.0; owner, 2026-11-18): Type A, B or C,
+        // picked with its length in New MTP. The step makes an MTP 24 Type B
+        // on OPT 1 of a CVT10 the mirror step put in (box2), so the demo
+        // wall's TAC stays as it was; the box's Fiber section then reads
+        // the legs it delivers there by that polarity (fiberStrandsAtBox).
+        // The count, the length and Type B are the guide's picks.
+        mtpPolarity: {
+            since: '1.7.0',
+            target: function () { var b = mtpBox(); return b ? '[data-lrd-field="data-cable-sheet-' + b.id + '"]' : '#hardware-dock-body .hw-dock-cablebtn-data'; },
+            place: 'top', title: 'MTP polarity',
+            body: 'An MTP is Type A, B or C, picked with its length in New MTP or changed in its Edit. The box&rsquo;s Fiber section and the binder print the legs it delivers by that polarity.',
+            before: function () { mtpBoxId = null; closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); closeBoxSheet(); },
+            act: function (t) {
+                var a = A(), b = box2();
+                if (!b) throw new Error('there is no CVT10 with a free OPT 1');
+                var id = b.id, base = 'fiber-new-' + id + '-p1';
+                mtpBoxId = id;
+                var field = function (key) { return function () { return t.wait(function () { return $('[data-lrd-field="' + key + '"]'); }); }; };
+                var link = function () {
+                    var q = a.fiberBoxById(id);
+                    var l = q && q.fiberLinks && q.fiberLinks.p1;
+                    var c = l ? a.getFiberCable(l.cable) : null;
+                    return c && c.kind === 'mtp' && a.fiberMtpPolarity(c) === 'B' ? l : null;
+                };
+                t.mem.box = id;
+                var open = $('[data-lrd-fiber-row="' + id + '"]') ? Promise.resolve()
+                    : t.click('[data-lrd-field="data-cable-sheet-' + id + '"]').then(function () {
+                        return t.wait(function () { return $('[data-lrd-fiber-row="' + id + '"]'); }, 6000);
+                    });
+                return open.then(function () {
+                    if (!$('[data-lrd-fiber-row="' + id + '"]')) throw new Error('the box\'s sheet did not open');
+                    return t.spot($('[data-lrd-fiber-row="' + id + '"]'));
+                }).then(field('fiber-link-cable-' + id + '-p1'))
+                .then(function () { return t.select('[data-lrd-field="fiber-link-cable-' + id + '-p1"]', 'new:mtp'); })
+                .then(field(base + '-strands-24'))
+                .then(function () { return t.click('[data-lrd-field="' + base + '-strands-24"]'); })
+                .then(field(base + '-polarity'))
+                // the polarity first: Enter in the length makes the MTP
+                .then(function () { return t.select('[data-lrd-field="' + base + '-polarity"]', 'B'); })
+                .then(function () { return t.type('[data-lrd-field="' + base + '-ft"]', '300'); })
+                .then(function () { return t.click('[data-lrd-field="' + base + '-ft-next"]'); })
+                .then(function () { return t.wait(link, 6000); })
+                .then(function (l) {
+                    if (!l) throw new Error('the MTP did not take Type B');
+                    var row = $('[data-lrd-fiber-link="' + id + ':p1"]') || $('[data-lrd-fiber-row="' + id + '"]');
+                    return t.spot(row).then(function () { return t.pause(PACE.rest); });
+                });
+            },
+            check: function (mem) {
+                var a = A(), b = mem.box ? a.fiberBoxById(mem.box) : null;
+                var l = b && b.fiberLinks && b.fiberLinks.p1;
+                var c = l ? a.getFiberCable(l.cable) : null;
+                if (!c || c.kind !== 'mtp' || a.fiberMtpPolarity(c) !== 'B') return null;
+                var legs = a.fiberStrandsAtBox(l.strands, c);
+                var at = (b.displayTitle || 'the box') + ' ' + a.fiberLinkTitle('p1', b);
+                return c.name + ' is an MTP ' + c.strands + ' ' + a.fiberMtpPolarityWord(c) + ': '
+                    + (legs ? 'its strands ' + l.strands.join(' and ') + ' plug in at ' + at + ' as legs ' + legs.join(' and ') + '.'
+                        : at + ' reads its legs off the cable map.');
+            },
+            after: function () {
+                var b = mtpBox();
+                mtpBoxId = null;
+                if (b && A()._setDataCableSheetOpen) {
+                    A()._setDataCableSheetOpen({ kind: 'cvt', id: b.id }, false);
+                    if (mode() === 'data-flow') A().renderHardwareDock();
+                }
+            }
+        },
         // A Cat snake to the XDs (1.7.0; owner, 2026-11-18: "We need to be
         // able to use a Cat snake for XD boxes. Since those accept cat
         // cables"): an SX40 of its own goes in beside the guide's unit, and
@@ -10833,7 +10974,7 @@
             },
             check: function (mem) {
                 return mem.file && !exportOpen()
-                    ? 'The Front view would save as ' + mem.file + '; Cancel closed the dialog and nothing was saved.' : null;
+                    ? 'The Front view would save as ' + mem.file.replace(/\s*\([^)]*\)\s*$/, '') + '; Cancel closed the dialog and nothing was saved.' : null;
             },
             after: function () { closeExport(); }
         },
@@ -11287,7 +11428,7 @@
                 var sw = idmSwap(), whole = $('#idm-swap-whole');
                 if (!sw.on || sw.color !== '#ff0000' || !sw.whole) return null;
                 if (!whole || whole.getAttribute('aria-pressed') !== 'true') return null;
-                return 'Swap mode lights the whole wall in red. Whole wall stays on until you click it again.';
+                return 'Whole wall lights every module in red with nothing else on the wall. Mark and the arrows wait until you turn it off.';
             }
         },
         idmSwapModeOff: {
@@ -11430,13 +11571,14 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'preferences', 'controls']
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'preferences', 'controls',
+                 'fileQuit']
     };
     // Steps that put in practice hardware or screens of their own: they
     // close their guide, after its runs, so nothing they add reaches a
     // later run or another guide's demo show.
     var DATA_PRACTICE = ['mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
-                         'catSnake', 'boxModel'];
+                         'mtpPolarity', 'catSnake', 'boxModel'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',
