@@ -1169,7 +1169,7 @@ def test_the_wiring_tick_takes_both_sheets_and_they_follow_the_maps_choice(page)
         ['power', '2.1', 'CENTER - Power - Front View', 2], ['data', '2.2', 'CENTER - Data - Front View', 3],
         ['power', '2.3', 'WALL-A - Power - Front View', 4], ['data', '2.4', 'WALL-A - Data - Front View', 5],
         ['power', '2.5', 'WALL-B - Power - Front View', 6], ['data', '2.6', 'WALL-B - Data - Front View', 7],
-        ['pull', '3.1', 'Pull - SR Beach, CENTER', None], ['distro', '4.1', 'Distro - SR', None],
+        ['pull', '3.1', 'Pull - CENTER, SR Beach', None], ['distro', '4.1', 'Distro - SR', None],
         ['processor', '4.2', 'Processor - H9 · Pull list', None]]
     listed = out['contentsWithout']
     assert listed[:8] == ['1.1', 'OVERVIEW', '1.2', 'FACTS', '2.1', 'CENTER · POWER · FRONT VIEW',

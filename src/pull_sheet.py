@@ -1,6 +1,6 @@
 """The pull-sheet workbook: a FILLED COPY of the user's own template.
 
-The user keeps a Google Sheets pull sheet (exported to xlsx and shipped,
+The user keeps a spreadsheet pull sheet (exported to xlsx and shipped,
 scrubbed, as static/templates/pull-sheet-template.xlsx). Its shape is the
 contract this module writes to, nothing is invented here:
 
@@ -407,11 +407,82 @@ def _drop_unused_connectors(ws, used):
 TEMPLATE_DASH_TEXTS = {
     'TOTALS  -  SHOP PULL': 'TOTALS · SHOP PULL',
     'LED CABLE PULL SHEET  -  how it works': 'LED CABLE PULL SHEET: how it works',
-    'Or use the one-click button - see APPS SCRIPT.': 'Or use the one-click button (see APPS SCRIPT).',
-    'automatically - no button needed there.': 'automatically, no button needed there.',
 }
 TOTALS = 'TOTALS'
 SPARES = 'Spares'
+
+# THE READ ME'S SCRIPT (QA 1.7.0): the template's READ ME taught a menu a
+# script added to the sheet - a script the app does not ship - and named
+# the program it runs in. The copy drops every section about it (each
+# heading below, through the blank row that ends it) and every line's
+# pointer to it, and the line that said the totals sort with "no button
+# needed" says what the sorting is, under a SORTING heading of its own.
+# Matched on the template's own words, before any other rewrite (the
+# meters examples, the dashes, Gear); the shipped template is left as it
+# is.
+README_SCRIPT_SECTIONS = ('ONE-CLICK BUTTONS', 'SORT GEAR LIST', 'SORT THE PULL SHEET')
+README_SCRIPT_TEXTS = {
+    ' Or use the one-click button - see APPS SCRIPT.': '',
+    ' Or use the Apps Script button.': '',
+    'TOTALS and Spares sort themselves automatically - no button needed there.':
+        f'TOTALS and Spares sort themselves: gear A-Z, lengths by actual size {README_FEET_EXAMPLE} with EA last.',
+}
+README_SORT_LINE = 'TOTALS and Spares sort themselves:'
+README_SORT_HEAD = 'SORTING'
+README_FIRST_ROW = 4        # under the title (B2) and its blank row
+README_COL = 2
+
+
+def _readme_workbook(wb):
+    """The copy's READ ME without the script it never ships
+    (README_SCRIPT_SECTIONS, README_SCRIPT_TEXTS): its sections closed up,
+    a blank row between two, each line keeping its own look."""
+    if README not in wb.sheetnames:
+        return
+    ws = wb[README]
+    last = max((r for r in range(README_FIRST_ROW, ws.max_row + 1)
+                if ws.cell(r, README_COL).value not in (None, '')), default=0)
+    if not last:
+        return
+    sections, cur = [], []
+    for r in range(README_FIRST_ROW, last + 1):
+        cell = ws.cell(r, README_COL)
+        if cell.value in (None, ''):
+            if cur:
+                sections.append(cur)
+                cur = []
+            continue
+        text = cell.value
+        if isinstance(text, str):
+            for old, new in README_SCRIPT_TEXTS.items():
+                text = text.replace(old, new)
+        cur.append((text, _style_of(cell), ws.row_dimensions[r].height))
+    if cur:
+        sections.append(cur)
+    head = next((s[0] for s in sections if s and s[0][1] and s[0][1]['font'].b), None)
+    kept = []
+    for s in sections:
+        first = s[0][0]
+        if isinstance(first, str) and first.startswith(README_SCRIPT_SECTIONS):
+            continue
+        if head and isinstance(first, str) and first.startswith(README_SORT_LINE):
+            s = [(README_SORT_HEAD, head[1], head[2])] + s
+        kept.append(s)
+    blank = _style_of(ws.cell(last + 1, README_COL))
+    for r in range(README_FIRST_ROW, last + 1):
+        ws.cell(r, README_COL).value = None
+        _apply_style(blank, ws.cell(r, README_COL))
+    r = README_FIRST_ROW
+    for k, s in enumerate(kept):
+        if k:
+            r += 1
+        for text, style, height in s:
+            cell = ws.cell(r, README_COL)
+            cell.value = text
+            _apply_style(style, cell)
+            if height is not None:
+                ws.row_dimensions[r].height = height
+            r += 1
 
 # Words in the template that are its author's note to himself, not the
 # app's (QA round 3, 2026-11-03: the TOTALS reconciliation note ended
@@ -725,6 +796,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
 
     # A meters show's GEAR LIST, READ ME and sort key; then anything the
     # GEAR LIST lacks, so the dropdowns accept what was written.
+    _readme_workbook(wb)
     if meta.get('cable_unit') == 'm':
         _metric_workbook(wb)
     _true1_workbook(wb)

@@ -51,7 +51,9 @@ def test_the_workbook_and_the_gear_list_spell_true1_the_apps_way():
     assert gear.count('TRUE1 Breakout') == 1, 'the row written is the template\'s own word now'
     assert not [t for t in gear if 'Tru-1' in t or 'TRU-1' in t], gear
     readme = ' '.join(str(c.value) for row in wb['READ ME'].iter_rows() for c in row if c.value)
-    assert 'TRUE1 2fer before TRUE1 3fer' in readme and 'Tru-1' not in readme
+    # (the READ ME's sort section, which named "Tru-1 2fer", taught a script
+    # the app never ships and is gone from the copy - test_paper_r5)
+    assert 'Tru-1' not in readme and 'TRU-1' not in readme
     types = pull_sheet.gear_list()['types']
     assert 'TRUE1' in types and not [t for t in types if 'Tru-1' in t or 'TRU-1' in t], types
     assert pull_sheet.true1_spelling('Absen TRU-1 Long Power Jump') == 'Absen TRUE1 Long Power Jump'

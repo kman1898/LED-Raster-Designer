@@ -446,9 +446,10 @@ BLOCK = SHOW.replace('titleBlock: false', 'titleBlock: true')
 # order), so CENTER, WALL-A, WALL-B; each screen's POWER and its POWER WIRING, its DATA and its DATA WIRING, grouped
 # by system so each wiring sheet sits right behind the map it wires
 # (2026-09-12: "or better yet we just should split them up"); the two
-# positions side by side on one pull sheet; the distro; the processor with
+# positions side by side on one pull sheet, in the order the screen sheets
+# run (owner, 2026-12-03: CENTER's first); the distro; the processor with
 # the show's pull list beside it.
-PULL = 'Pull - SR Beach, CENTER'
+PULL = 'Pull - CENTER, SR Beach'
 DISTRO = 'Distro - SR'
 PROC = 'Processor - H9 · Pull list'
 PLAN = [
@@ -586,8 +587,10 @@ def test_the_sheets_come_in_series_by_subject(page):
     assert all(p['sheetTitle'] == p['sheetTitle'].upper() for p in full)
     assert [p['sheetTitle'] for p in full][:7] == ['OVERVIEW', 'FACTS', 'CENTER · POWER · FRONT VIEW', 'CENTER · POWER WIRING · FRONT VIEW',
                                                    'CENTER · DATA · FRONT VIEW', 'CENTER · DATA WIRING · FRONT VIEW', 'WALL-A · POWER · FRONT VIEW']
-    assert [p['sheetTitle'] for p in full][-3:] == ['PULL · SR BEACH, CENTER', 'DISTRO · SR', 'PROCESSOR · H9 · PULL LIST']
-    assert [p['names'] for p in full][-3:] == [['SR Beach', 'CENTER'], ['SR'], ['H9', 'All positions']]
+    # (the pull sheet's positions in the order the screen sheets run,
+    # owner 2026-12-03: CENTER's first)
+    assert [p['sheetTitle'] for p in full][-3:] == ['PULL · CENTER, SR BEACH', 'DISTRO · SR', 'PROCESSOR · H9 · PULL LIST']
+    assert [p['names'] for p in full][-3:] == [['CENTER', 'SR Beach'], ['SR'], ['H9', 'All positions']]
     assert ids['errors'] == []
     # power only, no extras, the Wiring tick off: just the maps, 2.1 - 2.3
     only = _plan(pg, SHOW.replace("data: true", "data: false")
@@ -1616,7 +1619,7 @@ def test_a_sheet_whose_tables_do_not_fit_continues_on_the_next_number(page):
         const real = app._bPullBlocks;
         app._bPullBlocks = function (book, pos, members) {
             const blocks = real.call(this, book, pos, members);
-            if (pos.name !== 'SR Beach') return blocks;
+            if (pos.name !== 'CENTER') return blocks;
             const rows = [];
             for (let i = 1; i <= 200; i++) rows.push({ cells: [`EXTRA-${i}`, 'x'] });
             blocks.push({ lines: this._bTableLines(book, { title: 'Stuffing', cols: [{ title: 'a', w: 1 }, { title: 'b', w: 1 }], rows }) });
@@ -1624,7 +1627,7 @@ def test_a_sheet_whose_tables_do_not_fit_continues_on_the_next_number(page):
         };
         try {
             const plan = app.planBinder(opts);
-            const i = plan.findIndex(p => p.title === 'Pull - SR Beach (cont.), CENTER');
+            const i = plan.findIndex(p => p.title === 'Pull - CENTER (cont.), SR Beach');
             const cont = app.renderBinderPage(opts, i);
             const overview = app.renderBinderPage(opts, 0);
             return { plan: plan.map(p => [p.kind, p.number, p.title, p.sheetTitle, p.layout, p.cols]),
@@ -1635,23 +1638,24 @@ def test_a_sheet_whose_tables_do_not_fit_continues_on_the_next_number(page):
     }""", json.loads(_SHOW_JSON))
     plan = out['plan']
     titles = [p[2] for p in plan]
-    i = titles.index('Pull - SR Beach')
-    assert titles[i:i + 3] == ['Pull - SR Beach', 'Pull - SR Beach (cont.), CENTER', DISTRO], titles
+    # (the first position the sheets run in, CENTER, is the one stuffed)
+    i = titles.index('Pull - CENTER')
+    assert titles[i:i + 3] == ['Pull - CENTER', 'Pull - CENTER (cont.), SR Beach', DISTRO], titles
     assert [p[1] for p in plan[i:i + 3]] == ['3.1', '3.2', '4.1'], plan
     # (three columns: the Screens table's every heading at its full size
     # needs a column wider than four to a Tabloid give - QA beta.5)
     assert plan[i][4] == 'tables' and plan[i][5] == 3, plan[i]
-    assert plan[i + 1][3] == 'PULL · SR BEACH (CONT.), CENTER' and plan[i + 1][4] == 'tables' and plan[i + 1][5] == 3
+    assert plan[i + 1][3] == 'PULL · CENTER (CONT.), SR BEACH' and plan[i + 1][4] == 'tables' and plan[i + 1][5] == 3
     assert [p[1] for p in plan if p[0] in ('distro', 'processor', 'totals')] == ['4.1', '4.2']
     # the continuation: its title block says (CONT.) and 3.2; under the
     # position's name again, the first thing is the stuffed table's title
-    # and heading over the rows that did not fit; CENTER's column beside
+    # and heading over the rows that did not fit; SR Beach's column beside
     texts = out['contTexts']
-    assert 'PULL · SR BEACH (CONT.), CENTER' in texts and '3.2' in texts
-    assert 'SR BEACH (CONT.)' in texts and 'CENTER' in texts
+    assert 'PULL · CENTER (CONT.), SR BEACH' in texts and '3.2' in texts
+    assert 'CENTER (CONT.)' in texts and 'SR BEACH' in texts
     k = texts.index('STUFFING')
     assert texts[k + 1:k + 3] == ['A', 'B'] and texts[k + 3].startswith('EXTRA-') and texts[k + 3] != 'EXTRA-1'
-    assert texts.index('SR BEACH (CONT.)') < k < texts.index('CENTER')
+    assert texts.index('CENTER (CONT.)') < k < texts.index('SR BEACH')
     assert out['contBubble'] is None
     # the contents on 1.1 lists every sheet, the continuation too
     ov = out['overview']
@@ -1692,7 +1696,7 @@ def test_the_service_sheet_numbers_in_sequence_with_the_hardware(page):
     pg, ids = page
     out = pg.evaluate(SERVICE_SET_JS, json.loads(_SHOW_JSON))
     plan = out['plan']
-    assert plan[-4:] == [['pull', '3.1', 'PULL · SR BEACH, CENTER'], ['service', '4.1', 'SERVICE · HOUSE'],
+    assert plan[-4:] == [['pull', '3.1', 'PULL · CENTER, SR BEACH'], ['service', '4.1', 'SERVICE · HOUSE'],
                          ['distro', '4.2', 'DISTRO · SR'], ['processor', '4.3', 'PROCESSOR · H9 · PULL LIST']], \
         (out['system'], plan)
     key = [tuple(int(n) for n in p[1].split('.')) for p in plan]
@@ -1811,7 +1815,8 @@ def test_the_overview_maps_the_show_and_lists_the_contents(page):
     assert out['bubble']['number'] == 1 and out['bubble']['name'] == 'OVERVIEW'
     p = texts.index('POSITIONS')
     assert texts[p + 1:p + 5] == ['POSITION', 'SCREENS', 'CIRCUITS', 'PORTS']
-    assert texts[p + 5:p + 7] == ['SR Beach', 'WALL-A, WALL-B'] and texts[p + 9:p + 11] == ['CENTER', 'CENTER'], texts[p:p + 14]
+    # (in the order the screen sheets run: CENTER's first - owner, 2026-12-03)
+    assert texts[p + 5:p + 7] == ['CENTER', 'CENTER'] and texts[p + 9:p + 11] == ['SR Beach', 'WALL-A, WALL-B'], texts[p:p + 14]
     circuits = int(texts[p + 7]) + int(texts[p + 11])
     ports = int(texts[p + 8]) + int(texts[p + 12])
     assert circuits >= 5 and ports == 3, texts[p:p + 14]
@@ -2575,6 +2580,10 @@ def test_the_data_sheet_prints_the_return_end_and_the_processor_once(page):
         # ONCE (2026-09-10: "Why is the same data written multiple times
         # under the snake under a specific port number").
         p0 = texts.index('PORTS')
+        # the processor line beside the PORTS title (owner, 2026-12-03):
+        # the unit named once, no IP set
+        assert texts[p0 + 1] == 'Processor: H9', texts[p0:p0 + 3]
+        p0 += 1
         assert texts[p0 + 1:p0 + 14] == [
             'PRIMARY', 'BACKUP', 'H9 SR · H_16xRJ45+2xfiber · 16 ports',
             # the backup card nobody named goes by its slot, no model

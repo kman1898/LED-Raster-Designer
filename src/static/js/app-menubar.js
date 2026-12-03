@@ -122,8 +122,11 @@ class _MenuBar {
     // Esc presses, so the close runs through the dialog's own handler (Logs
     // stops its refresh, What's New stamps the version it showed). A dialog
     // with its own Esc (the group dialogs, the preset save, License) is not
-    // listed and keeps it. The pull sheet editor is not listed either: its Esc
-    // belongs to the cell being typed in.
+    // listed and keeps it. The pull sheet editor closes as its Close button
+    // does (QA 1.7.0: Esc did nothing there while Export and Preferences
+    // closed): a cell being typed in lets go first, its change kept, as a
+    // click on Close keeps it, then the editor closes - back to the Export
+    // dialog where that opened it.
     //
     // The right-click menu closes and nothing else happens: cabinets picked
     // on the Pixel Map, data ports about to be dealt, an Alt redraw under
@@ -173,6 +176,7 @@ class _MenuBar {
             'preset-picker-modal': 'preset-picker-cancel',
             // Balance phase legs: Esc is Leave it (or Close), never Apply
             'balance-modal': 'balance-leave',
+            'pull-sheet-modal': 'pull-sheet-close',
         };
         const top = [...document.querySelectorAll('.modal')]
             .filter(m => m.style.display !== 'none' && getComputedStyle(m).display !== 'none')
@@ -182,6 +186,9 @@ class _MenuBar {
         if (!btn) return;
         e.preventDefault();
         e.stopPropagation();
+        // (the pull sheet's cell commits on its change, as on a click away)
+        const field = document.activeElement;
+        if (top.id === 'pull-sheet-modal' && field && top.contains(field) && typeof field.blur === 'function') field.blur();
         btn.click();
         sendClientLog('dialog_escape', { dialog: top.id });
     }

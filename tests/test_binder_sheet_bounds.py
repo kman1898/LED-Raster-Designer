@@ -638,12 +638,47 @@ FACTS_JS = r"""(opts) => {
     });
     const screens = app._pullScreens().map(l => ({name: l.name, panels: app._bScreenFacts(l).active,
                                                   watts: app._bScreenFacts(l).watts}));
+    // each screen's own amps per leg on its distro, and the lines each
+    // POWER IN cell wraps onto in the table as the sheet lays it
+    const legs = {};
+    for (const l of app._pullScreens()) {
+        const d = (app.getDistros() || []).find(x => (app.buildPullSheet().byScreen[l.id].boxes || [])
+            .some(b => b.distroId === x.id));
+        const got = d ? app._bScreenLegsOn(l, d.id) : null;
+        if (got) legs[l.name] = Object.fromEntries(app.distroLegNames(d).map(k => [app.distroLegLabel(d, k), got[k]]));
+    }
+    let powerInLines = [];
+    const origL = app._bCellLines;
+    app._bTableLines = function (book, spec) {
+        if (/^\d+ screens?$/.test(spec.title)) {
+            const at = spec.cols.findIndex(c => c.title === 'power in');
+            const n = [];
+            app._bCellLines = function (bk, text, size, weight, maxWidth, maxLines, words, hard) {
+                const ls = origL.apply(this, arguments);
+                if (spec.rows.some(r => r.cells && r.cells[at] === text && text)) n.push(ls.length);
+                return ls;
+            };
+            try { const out = origT.apply(this, arguments); powerInLines = n; return out; }
+            finally { app._bCellLines = origL; }
+        }
+        return origT.apply(this, arguments);
+    };
+    const facts = plan.findIndex(p => p.kind === 'facts');
+    try { if (facts >= 0) app.renderBinderPage(opts, facts); } finally { app._bTableLines = origT; }
     return {plan: plan.map(p => [p.number, p.kind, p.title]), rows: spied.rows || [], notes: spied.notes || [],
-            cols: spied.cols || [], sheets, screens};
+            cols: spied.cols || [], sheets, screens, legs, powerInLines};
 }"""
 
-# (no AMPS 1φ column on a show on 3-phase distros only, as these shows are)
-FACTS_COLS = ['screen', 'size', 'panels', 'resolution', 'watts', 'amps 3φ', 'circuits', 'power in', 'ports']
+# (no AMPS 1φ column on a show on 3-phase distros only, as these shows are;
+# PROCESSOR, the units the screen's ports land on with their IPs - owner,
+# 2026-12-03)
+FACTS_COLS = ['screen', 'size', 'panels', 'resolution', 'watts', 'amps 3φ', 'circuits', 'power in', 'ports',
+              'processor']
+# A POWER IN cell (owner, 2026-12-03): the distro, then the screen's own
+# amps on each leg it draws on, one decimal, a leg's letter held to its
+# figure by a no-break space - "S1 · X 38.7 · Y 44.5 · Z 31.9".
+NBSP = '\u00a0'
+POWER_IN = re.compile(r'(?P<distro>.+?) · (?P<legs>[XYZ]\u00a0[\d,]+\.\d( · [XYZ]\u00a0[\d,]+\.\d)*)')
 # A service's line under the table (owner, 2026-11-18): "Service: <name>",
 # then its size and its whole load against its limit, as its Service sheet
 # reads it (owner, 2026-11-19).
@@ -687,13 +722,31 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
     for col in (2, 4, 6, 8):
         assert abs(sum(_num(r[col]) for r in body) - _num(total[col])) < 1, (col, body, total)
     assert all(int(r[6]) > 0 and int(r[8]) > 0 for r in body), body
-    # POWER IN: the distro the screen's multis run from, a dot, and its legs
-    # (owner, 2026-11-19: "STAGE LEFT POWER DISTRO RACK A · X Y Z")
+    # POWER IN: the distro the screen's multis run from, a dot, and the
+    # screen's own amps on each leg it draws on (owner, 2026-12-03, in place
+    # of 2026-11-19's bare "· X Y Z"): the figures the screen's own leg
+    # reading gives (_bScreenLegsOn), one decimal
     for r in body:
         distro = 'UPSTAGE CENTER POWER DISTRO RACK B' if r[0].startswith('UPSTAGE') \
             else 'STAGE LEFT POWER DISTRO RACK A'
-        assert re.fullmatch(re.escape(distro) + r' · [XYZ]( [XYZ])*', r[7]), r
+        m = POWER_IN.fullmatch(r[7])
+        assert m and m.group('distro') == distro, r
+        legs = dict(leg.split(NBSP) for leg in m.group('legs').split(' · '))
+        want = out['legs'][r[0]]
+        assert legs == {k: '%.1f' % v for k, v in want.items() if v > 0.05}, (r, want)
     assert total[7] == '', total
+    # PROCESSOR: the H9 the ports land on, by its name, and its IP
+    assert all(r[9] == 'VIDEO WORLD MAIN H9 RACK A · 10.20.30.40' for r in body), body
+    assert total[9] == '', total
+    # the headings: AMPS 3φ with the lowercase φ every other figure prints
+    # (QA 1.7.0: "AMPS 3Φ" beside the overview's "3φ")
+    facts = next(s for s in out['sheets'].values() if s['kind'] == 'facts')
+    assert 'AMPS 3φ' in facts['texts'] and 'AMPS 3Φ' not in facts['texts'], facts['texts']
+    # POWER IN on one line where the sheet has the room (QA 1.7.0: "S1 · X
+    # Y" / "Z" beside room to spare): on tabloid, these long names and all;
+    # on letter, where ten columns of them cannot stand whole, it wraps
+    wide = pg.evaluate(FACTS_JS, _opts(sheet='tabloid'))
+    assert wide['powerInLines'] and set(wide['powerInLines']) == {1}, wide['powerInLines']
     notes = [r['cells'] for r in out['notes']]
     assert [n[0] for n in notes] == ['Service: HOUSE COMPANY SWITCH STAGE RIGHT 400A'], notes
     assert SERVICE_NOTE.fullmatch(notes[0][1]), notes
@@ -705,6 +758,13 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
         pg.evaluate("() => { const a = window.app; a._bScreenLegsOn = a.__legs; delete a.__legs; }")
     tall = next(r['cells'] for r in one['rows'] if r['cells'][0] == 'STAGE LEFT VERTICAL IMAG TOWER')
     assert tall[7] == 'STAGE LEFT POWER DISTRO RACK A', tall
+    # a screen with no port placed has no PROCESSOR; none placed, no column
+    pg.evaluate("() => { const a = window.app; a.__asg = a._assignment; a._assignment = {screens: []}; }")
+    try:
+        none = pg.evaluate(FACTS_JS, opts)
+    finally:
+        pg.evaluate("() => { const a = window.app; a._assignment = a.__asg; delete a.__asg; }")
+    assert none['cols'] == FACTS_COLS[:-1], none['cols']
     # no FACTS block on any screen sheet; the FACTS sheet prints the table
     for n, s in out['sheets'].items():
         if s['kind'] == 'facts':
@@ -779,6 +839,155 @@ def test_the_facts_sheet_follows_the_screen_order(page):
         rows = [r['cells'][0] for r in out['rows'][:-1]]
         assert rows == sheets, (order, rows, sheets)
     pg.evaluate("() => { delete window.app.project.binder.screenOrder; }")
+    assert errors == []
+
+
+# The overview's POSITIONS rows, the pull sheets' positions in the order
+# they print, and the position of each screen in the order its power sheet
+# prints.
+ORDER_JS = r"""(opts) => {
+    const app = window.app;
+    const origT = app._bTableLines;
+    let positions = null;
+    const pulls = [];
+    app._bTableLines = function (book, spec) {
+        if (spec.title === 'Positions') positions = spec.rows.filter(r => r.cells).map(r => r.cells[0]);
+        return origT.apply(this, arguments);
+    };
+    const origP = app._bPullBlocks;
+    app._bPullBlocks = function (book, pos, members) { pulls.push(pos.name); return origP.apply(this, arguments); };
+    let plan;
+    try { plan = app.planBinder(opts); } finally { app._bTableLines = origT; app._bPullBlocks = origP; }
+    const list = app.buildPullSheet();
+    const posOf = {};
+    for (const p of list.positions) for (const id of (p.memberIds || p.layerIds)) {
+        const l = app.project.layers.find(x => String(x.id) === String(id));
+        if (l && !(l.name in posOf)) posOf[l.name] = p.name;
+    }
+    const run = [];
+    for (const p of plan) {
+        if (p.kind !== 'power') continue;
+        const name = p.title.split(' - Power')[0];
+        if (posOf[name] && !run.includes(posOf[name])) run.push(posOf[name]);
+    }
+    return {positions, pulls, run, listed: list.positions.map(p => p.name)};
+}"""
+
+
+def test_the_positions_and_the_pull_sheets_follow_the_screen_order(page):
+    """Owner, 2026-12-03: the overview's POSITIONS table and the pull sheets
+    run in the export's Screen order, as the CONTENTS and the screen sheets
+    do - a position where its first screen's sheets stand. Show A on
+    "Screens panel, bottom to top" printed POSITIONS and its pull sheets in
+    the pull list's own order beside a CONTENTS in the picked one."""
+    pg, errors = page
+    _walls(pg)
+    opts = _opts(sheet='tabloid')
+    seen = set()
+    for order in ('alpha', 'layers', 'layers-up'):
+        pg.evaluate("(o) => { const b = window.app.project.binder || (window.app.project.binder = {}); "
+                    "b.screenOrder = o; }", order)
+        out = pg.evaluate(ORDER_JS, opts)
+        assert len(out['run']) >= 2, out
+        assert out['positions'][:len(out['run'])] == out['run'], (order, out)
+        assert out['pulls'][:len(out['run'])] == out['run'], (order, out)
+        seen.add(tuple(out['run']))
+    # (the orders differ, so the check above is not the list's order thrice)
+    assert len(seen) > 1, seen
+    pg.evaluate("() => { delete window.app.project.binder.screenOrder; }")
+    assert errors == []
+
+
+def test_every_screen_s_warnings_are_noted_under_it(page):
+    """QA 1.7.0: the FACTS notes said a warning once for the whole sheet, so
+    two mirrored walls over their limit by the same count printed only the
+    first wall's "Over: 22 circuits over 16 A (80% of 20 A)". Each screen
+    is noted under its own name; a note said twice for one screen is said
+    once."""
+    pg, errors = page
+    _walls(pg)
+    pg.evaluate("""() => { const a = window.app; a.__notes = a._bPowerNotes;
+        a._bPowerNotes = () => [['Over', '3 circuits over 16 A (80% of 20 A)'],
+                                ['Over', '3 circuits over 16 A (80% of 20 A)']]; }""")
+    try:
+        out = pg.evaluate(FACTS_JS, _opts(sheet='letter'))
+    finally:
+        pg.evaluate("() => { const a = window.app; a._bPowerNotes = a.__notes; delete a.__notes; }")
+    names = [r['cells'][0] for r in out['rows'][:-1]]
+    over = [n for n in out['notes'] if n['cells'][1].startswith('Over: ')]
+    assert [n['cells'] for n in over] == [[name, 'Over: 3 circuits over 16 A (80% of 20 A)'] for name in names], over
+    assert errors == []
+
+
+# Every table drawn on the hardware sheets: the width it was measured at,
+# the column width it is drawn in, and its rows' heights.
+DRAWN_JS = r"""([opts, wide]) => {
+    const app = window.app;
+    const origT = app._bTableLines, origG = app._bProcessorGroup;
+    const drawn = [];
+    app._bTableLines = function (book, spec) {
+        const lines = origT.apply(this, arguments);
+        if (spec.fit) return lines;
+        const made = lines.madeW;
+        for (const l of lines) {
+            if (l.head || l.band) continue;
+            const draw = l.draw;
+            l.draw = function (ctx, x, y, cw) {
+                drawn.push({title: spec.title, made, cw, h: l.h});
+                return draw.apply(this, arguments);
+            };
+        }
+        return lines;
+    };
+    // a processor column grown past COL_W (as a real show's CARDS grows)
+    app._bProcessorGroup = function () {
+        const g = origG.apply(this, arguments);
+        if (g && wide) g.blocks[0] = { ...g.blocks[0], minW: wide };
+        return g;
+    };
+    try {
+        const plan = app.planBinder(opts);
+        plan.forEach((p, i) => { if (p.kind === 'processor') app.renderBinderPage(opts, i); });
+    } finally { app._bTableLines = origT; app._bProcessorGroup = origG; }
+    return drawn;
+}"""
+
+
+def test_a_hardware_table_is_measured_in_the_column_it_is_drawn_in(page):
+    """QA 1.7.0: a processor sheet whose column grew past COL_W drew its
+    pull list - measured at COL_W - in the wider column, each row as tall
+    as the narrow column had wrapped it: rows two lines tall with nothing
+    on the second. Every table on the sheet is measured at the width it is
+    drawn at."""
+    pg, errors = page
+    _walls(pg)
+    drawn = pg.evaluate(DRAWN_JS, [_opts(sheet='tabloid'), 1000])
+    pull = [d for d in drawn if d['title'] == 'Pull list']
+    assert pull and all(d['cw'] >= 1000 for d in pull), pull[:3]
+    bad = [d for d in drawn if abs(d['made'] - d['cw']) > 0.5]
+    assert not bad, bad[:5]
+    assert errors == []
+
+
+def test_each_data_sheet_names_its_processor_and_ip(page):
+    """Owner, 2026-12-03 ("Both"): each screen's Data sheet prints a line
+    naming the processor its ports land on and its IP, "Processor: <name> ·
+    <IP>", Full and Simple alike (until 1.7 its FACTS box said it)."""
+    pg, errors = page
+    _walls(pg)
+    want = 'Processor: VIDEO WORLD MAIN H9 RACK A · 10.20.30.40'
+    for mode in ('full', 'simple'):
+        opts = _opts(sheet='tabloid', mode=mode)
+        # (Full: each DATA map sheet, its wiring sheet carrying no table;
+        # Simple: each screen's one DATA sheet, named as a wiring sheet is)
+        texts = pg.evaluate("""([opts, full]) => { const app = window.app; const plan = app.planBinder(opts);
+            return plan.map((p, i) => [p.sheetTitle || '', / · DATA( WIRING)? · /.test(p.sheetTitle || '')
+                && !(full && /WIRING/.test(p.sheetTitle)) ? app.renderBinderPage(opts, i).texts : []]); }""",
+                            [opts, mode == 'full'])
+        data = [(t, x) for t, x in texts if x and '(CONT.)' not in t]
+        assert len(data) == 4, (mode, [t for t, _x in texts])
+        for title, x in data:
+            assert want in x, (mode, title, [t for t in x if t.startswith('Processor')])
     assert errors == []
 
 

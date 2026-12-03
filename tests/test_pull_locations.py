@@ -310,10 +310,11 @@ def test_the_workbook_and_the_binder_take_a_device_location(page):
     rows = [tuple(ws.cell(r, col + i).value for i in range(4)) for r in range(7, 20)]
     assert ('Distro', 'EA', 1, 'SR') in rows, rows
     assert ('Multi', "125'", 1, 'SR1') in rows, rows
-    # the positions side by side on one pull sheet, in position order, the
-    # device location last
+    # the positions side by side on one pull sheet, in the order the screen
+    # sheets run (owner, 2026-12-03: CENTER's first), the device location
+    # last
     pulls = [t for t in out['plan'] if t.startswith('Pull - ')]
-    assert pulls == ['Pull - SR Beach, CENTER, Dimmer Beach'], out['plan']
+    assert pulls == ['Pull - CENTER, SR Beach, Dimmer Beach'], out['plan']
     assert out['plan'].count('WALL-A - Power - Front View') == 1 and out['plan'].count('WALL-B - Power - Front View') == 1
     # the set runs by series: every screen sheet (2.x, power then data, each
     # with its wiring sheet behind it since 2026-09-12) before the pull

@@ -84,8 +84,7 @@ def test_free_row_edge_cases_in_the_workbook():
 
 def test_dash_spelling_rewrites_its_phrases_inside_a_cell_only():
     d = pull_sheet.dash_spelling
-    assert d('Click it. Or use the one-click button - see APPS SCRIPT.') \
-        == 'Click it. Or use the one-click button (see APPS SCRIPT).'
+    assert d('Spares below. TOTALS  -  SHOP PULL') == 'Spares below. TOTALS · SHOP PULL'
     # any other spaced hyphen is the user's
     assert d('SL - SR feed') == 'SL - SR feed'
     src = open(os.path.join(HERE, '..', 'src', 'pull_sheet.py'), encoding='utf-8').read()

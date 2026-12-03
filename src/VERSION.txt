@@ -471,9 +471,10 @@ IP ADDRESSES ON THE PROCESSORS
   any unit left blank uses them. An entry that isn't an address turns red,
   and two units on one IP get a warning naming both. Nothing is blocked.
 - NEW: The binder prints them. Each processor's sheet lists its IPs, each
-  screen's Data sheet shows its processor's IP, and a new Network page puts
-  every unit in one table, so the crew can set up their laptops from one
-  place. It has its own tick in the export dialog.
+  screen's Data sheet shows its processor's IP, the FACTS sheet has a
+  PROCESSOR column with each screen's processor and IP, and a new Network
+  page puts every unit in one table, so the crew can set up their laptops
+  from one place. It has its own tick in the export dialog.
 
 PROCESSORS AS FIBER CONVERTERS
 
@@ -854,10 +855,11 @@ ALSO NEW
   room on the screen sheets goes to the drawings. A binder of one screen,
   or one with the Overview unticked, still gets its FACTS sheet. A show
   on 3-phase distros only has no amps 1φ column, and one on single-phase
-  distros only has no amps 3φ column. A POWER IN column
-  says what powers each screen and the legs it draws on, like "STAGE LEFT
-  DISTRO · X Y Z", and the notes under the table give each service's load
-  against its limit and a grouped wall's load.
+  distros only has no amps 3φ column. A POWER IN column says what powers
+  each screen and that screen's own amps on each leg, like "STAGE LEFT
+  DISTRO · X 38.7 · Y 44.5 · Z 31.9", and the notes under the table give
+  each screen's warnings, each service's load against its limit and a
+  grouped wall's load.
 - NEW: A Facts tick in the binder export, next to Overview, leaves the
   FACTS sheet out, and the contents and sheet numbers close up without it.
   It is saved with the show like the other sheet ticks, and a new show
@@ -885,6 +887,20 @@ FIXES
   splitter bigger than the Max splitter is no longer offered at all.
 - FIX: Esc closes the Balance phase legs dialog, the same as Leave it,
   like every other dialog.
+- FIX: A long label on the pull sheet lists its first names and how many
+  more, like "SR A-1, SR A-3, SR A-4, +9 more". It used to print the first
+  and last names and a count, "SR A-1 … SL B-4 (12)", which read like a run
+  from one to the other.
+- FIX: The binder's POSITIONS table and its pull sheets run in the Screen
+  order you pick, the same as the contents and the screen sheets.
+- FIX: Esc closes the Pull Sheet editor, the way it closes Export and
+  Preferences. What you were typing in a cell is kept.
+- FIX: Pull list rows on the processor sheets no longer stand two lines
+  tall with nothing on the second line.
+- FIX: The Hardware table on a binder pull sheet lists its items in order,
+  the way the rest of the pull sheet does.
+- FIX: The pull sheet workbook's READ ME no longer explains buttons and a
+  menu the workbook doesn't have.
 - FIX: Whole wall works with Swap mode off: it lights every module in the
   picked color on its own, with nothing else on the wall, and the arrows
   and Mark wait until it is off. A tag in the panel and on the phone says

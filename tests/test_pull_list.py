@@ -1331,7 +1331,7 @@ def test_smoke_live_show_b(page):
         ('Multi', "100'", 2, 'SR2, SR4', ''),
         ('Multi', "125'", 3, 'SR1, SR3, SR5', ''),
         ('Power in', '', 1, 'SR', 'no length'),
-        ('TRUE1', "6'", 9, 'SR1-2 … SR5-3 (9)', ''),
+        ('TRUE1', "6'", 9, 'SR1-2, SR1-5, SR2-3, SR2-6, SR3-2, SR3-5, SR4-2, SR4-6, SR5-3', ''),
         ('TRUE1', "10'", 8, 'SR1-1, SR1-6, SR2-2, SR3-1, SR3-6, SR4-1, SR5-2, SR5-5', ''),
         ('TRUE1', "25'", 2, 'SR5-1, SR5-6', ''),
         ('TRUE1 2fer', 'EA', 5, 'SR5-1 … 5-5', ''),
@@ -1353,7 +1353,7 @@ def test_smoke_live_show_b(page):
         ('Multi', "100'", 2, 'SL2, SL4', ''),
         ('Multi', "125'", 3, 'SL1, SL3, SL5', ''),
         ('Power in', '', 1, 'SL', 'no length'),
-        ('TRUE1', "6'", 9, 'SL1-2 … SL5-3 (9)', ''),
+        ('TRUE1', "6'", 9, 'SL1-2, SL1-5, SL2-3, SL2-6, SL3-2, SL3-5, SL4-2, SL4-6, SL5-3', ''),
         ('TRUE1', "10'", 8, 'SL1-1, SL1-6, SL2-2, SL3-1, SL3-6, SL4-1, SL5-2, SL5-5', ''),
         ('TRUE1', "25'", 2, 'SL5-1, SL5-6', ''),
         ('TRUE1 2fer', 'EA', 5, 'SL5-1 … 5-5', ''),
@@ -1361,15 +1361,16 @@ def test_smoke_live_show_b(page):
         ('TRUE1 Power Jump', "6'", 341, 'SL - MAIN, SL - Return', ''),
     ]
     # the totals: every position's rows merged by (type, length), labels
-    # and notes unioned in position order; long label runs fold to their
-    # ends and a count, past eight pieces
+    # and notes unioned in position order; a label past eight pieces and
+    # too long to read whole is its first pieces and how many more (QA
+    # 1.7.0: "SR A-1 … SL B-4 (12)" read as a run across two positions)
     assert _rows(out['totals']) == [
         ('CVT4K-S', 'EA', 4, 'SR A, SR B, SL A, SL B', ''),
         ('Data Jump', "6'", 738, 'SR - MAIN, SR - Return, SL - MAIN, SL - Return', ''),
         ('Distro', 'EA', 2, 'SR, SL', ''),
         ('etherCON', "50'", 2, 'SR B-5, SL B-5', ''),
         ('etherCON', "100'", 2, 'SR A-5, SL A-5', ''),
-        ('etherCON Barrel', 'EA', 12, 'SR A-1 … SL B-4 (12)', ''),
+        ('etherCON Barrel', 'EA', 12, 'SR A-1, SR A-3, SR A-4, SR B-1, SR B-3, SR B-4, +6 more', ''),
         ('etherCON Extension', "10'", 6, 'SR A-1, SR B-1, SR B-3, SL A-1, SL B-1, SL B-3', 'ext · SR A; ext · SR B; ext · SL A; ext · SL B'),
         ('etherCON Extension', "25'", 4, 'SR A-3, SR A-4, SL A-3, SL A-4', 'ext · SR A; ext · SL A'),
         ('etherCON Extension', "75'", 1, 'SR B-4', 'ext · SR B'),
@@ -1382,8 +1383,8 @@ def test_smoke_live_show_b(page):
         ('Multi', "100'", 4, 'SR2, SR4, SL2, SL4', ''),
         ('Multi', "125'", 6, 'SR1, SR3, SR5, SL1, SL3, SL5', ''),
         ('Power in', '', 2, 'SR, SL', 'no length'),
-        ('TRUE1', "6'", 18, 'SR1-2 … SL5-3 (18)', ''),
-        ('TRUE1', "10'", 16, 'SR1-1 … SL5-5 (16)', ''),
+        ('TRUE1', "6'", 18, 'SR1-2, SR1-5, SR2-3, SR2-6, SR3-2, SR3-5, SR4-2, +11 more', ''),
+        ('TRUE1', "10'", 16, 'SR1-1, SR1-6, SR2-2, SR3-1, SR3-6, SR4-1, SR5-2, +9 more', ''),
         ('TRUE1', "25'", 4, 'SR5-1, SR5-6, SL5-1, SL5-6', ''),
         ('TRUE1 2fer', 'EA', 10, 'SR5-1 … 5-5, SL5-1 … 5-5', ''),
         ('TRUE1 Breakout', 'EA', 10, 'SR1 … 5, SL1 … 5', ''),

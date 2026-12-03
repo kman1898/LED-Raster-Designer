@@ -1713,6 +1713,11 @@ class _Binder {
         // The screens in the order their sheets run (_bScreenRun): the
         // FACTS sheet lists them in it too.
         const sheets = this._bScreenRun(book, positions);
+        // The POSITIONS table and the pull sheets run in that order too
+        // (owner, 2026-12-03): a position where its first screen's sheets
+        // stand, as the CONTENTS lists them (_bPositionsInRun).
+        book.list = { ...list, positions: this._bPositionsInRun(list.positions, sheets) };
+        positions.splice(0, positions.length, ...this._bPositionsInRun(positions, sheets, (e) => e.pos));
         if (opts.cover) this._bOverviewPage(book);
         // The FACTS sheet prints with the screens' own sheets, the Overview
         // ticked or not (a one-screen export starts with it off): wherever
@@ -2501,6 +2506,25 @@ class _Binder {
         }
         flush();
         return out;
+    }
+
+    // THE POSITIONS IN THE ORDER THE SCREEN SHEETS RUN (owner, 2026-12-03:
+    // the overview's POSITIONS table and the pull sheets follow the Screen
+    // order as the CONTENTS and the screen sheets do). A screen on no
+    // beach is a position of its own, and the run sorts those together
+    // (_bScreenRun), so the pull list's own order - the layer array's -
+    // printed "UPSTAGE, SR, SL, DJ BOOTH" beside a CONTENTS running "DJ
+    // BOOTH, SR, SL, UPSTAGE" under "bottom to top". Each position stands
+    // where its first screen's sheets do; those with no screen in the run
+    // (a beach with only gear on it) after them, in the pull list's order,
+    // as the pull list keeps a device location last. `posOf` reads the
+    // pull list's position off an item. A new array; the one given is
+    // left as it is.
+    _bPositionsInRun(items, sheets, posOf = (p) => p) {
+        const first = new Map();
+        sheets.forEach((e, i) => { if (!first.has(e.pos)) first.set(e.pos, i); });
+        return items.map((it, i) => ({ it, i, key: first.has(posOf(it)) ? first.get(posOf(it)) : Infinity }))
+            .sort((a, b) => (a.key === b.key ? 0 : a.key < b.key ? -1 : 1) || (a.i - b.i)).map(k => k.it);
     }
 
     // A beach's screens in the order project.binder.screenOrder names
@@ -3406,15 +3430,18 @@ class _Binder {
     // caps - "100'" has nothing to lower.
     _bCaps(text) {
         const t = String(text == null ? '' : text);
-        if (typeof this.cableUnit !== 'function' || this.cableUnit() !== 'm') return t.toUpperCase();
+        // φ stays lowercase in a heading, as every other figure prints it
+        // ("AMPS 3φ", never "AMPS 3Φ" beside the overview's "3φ")
+        const up = (x) => x.toUpperCase().replace(/Φ/g, 'φ');
+        if (typeof this.cableUnit !== 'function' || this.cableUnit() !== 'm') return up(t);
         const re = /(^|[^\w.])(\d+(?:\.\d+)? m)(?!\w)/g;
         let out = '', last = 0, m;
         while ((m = re.exec(t))) {
             const at = m.index + m[1].length;
-            out += t.slice(last, at).toUpperCase() + m[2];
+            out += up(t.slice(last, at)) + m[2];
             last = at + m[2].length;
         }
-        return out + t.slice(last).toUpperCase();
+        return out + up(t.slice(last));
     }
 
     _bText(book, text, x, y, o) {
@@ -3717,7 +3744,11 @@ class _Binder {
         const cap = hard ? maxLines : maxLines + extra;
         if (lines.length <= cap) return lines.map(l => join(l.text));
         // the first k members, whole, then "+N more" - on the last line
-        // where it fits there, else on a line of its own
+        // where it fits there, else on a line of its own. A list that
+        // already ends in its own "+N more" (a long pull label,
+        // _pullCompressNames) counts those N among the members left out.
+        const owed = /^\+(\d+) more$/.exec(String(pieces[pieces.length - 1] || '').trim());
+        const more = owed ? parseInt(owed[1], 10) - 1 : 0;
         for (let k = pieces.length - 1; k >= 1; k--) {
             const end = lines.findIndex(l => l.m[0] >= k);
             const kept = (end < 0 ? lines : lines.slice(0, end)).map(l => {
@@ -3725,7 +3756,7 @@ class _Binder {
                 return at < 0 ? l.text : l.text.slice(0, at);
             }).filter(t => t.length).map(join);
             if (kept.length > cap) continue;
-            const tag = `+${pieces.length - k} more`;
+            const tag = `+${pieces.length - k + more} more`;
             const lastLine = kept[kept.length - 1];
             if (fits(`${lastLine} ${tag}`)) {
                 return [...kept.slice(0, -1), `${lastLine} ${tag}`];
@@ -4490,6 +4521,16 @@ class _Binder {
             }
         }
         if (grown) lines.minW = grown;
+        // The width it was measured at, and the same table measured at
+        // another: a sheet whose columns come out wider than the table was
+        // measured in (_bColumnSheets: a processor's CARDS grown past
+        // COL_W) lays it again at that width, rather than draw rows each
+        // as tall as a narrower column wrapped them - a pull list's rows
+        // stood two lines tall with nothing on the second (QA 1.7.0).
+        if (!spec.fit) {
+            lines.madeW = mW;
+            lines.remakeAt = (w) => this._bTableLines(book, { ...spec, width: w });
+        }
         return lines;
     }
 
@@ -4912,6 +4953,31 @@ class _Binder {
             .replace(/(\S) ·(?= |$)/g, `$1${GLUE}·`)
             .replace(/(^|· )(X|Y|Z|L[123]) (?=\d)/g, `$1$2${GLUE}`);
         return text.split(' ').map(w => w.split(GLUE).join(' '));
+    }
+
+    // A LINE OF TEXT over a table (the Data sheet's "Processor: USC A ·
+    // 10.0.0.20"): bold, at the cell size, wrapped at its words in
+    // `width` (never between a number and what holds to it, _bKvWords),
+    // logged as one text. A head line: it goes with the table it heads.
+    _bLineOfText(book, text, width = COL_W) {
+        const ctxM = book.measureCtx;
+        ctxM.font = this._bFont(SZ.cell, 700);
+        const out = [];
+        let cur = '';
+        for (const word of this._bKvWords(text)) {
+            const test = cur ? `${cur} ${word}` : word;
+            if (cur && ctxM.measureText(test).width > width) { out.push(cur); cur = word; } else cur = test;
+        }
+        if (cur) out.push(cur);
+        const h = ROW_H + (out.length - 1) * LIST_H + 8;
+        return [{ h, head: true, draw: (ctx, x, y, w) => {
+            out.forEach((t, k) => this._bText(book, t, x, y + 27 + k * LIST_H,
+                { size: SZ.cell, weight: 700, maxWidth: w, shrink: true, log: false }));
+            if (book.log && book.page && book.page.painting) {
+                book.log.texts.push(out.join(' '));
+                if (book.log.textInfo) book.log.textInfo.push({ text: out.join(' '), size: SZ.cell, weight: 700 });
+            }
+        } }];
     }
 
     // A key/value block (the Facts) as lines.
@@ -5531,11 +5597,26 @@ class _Binder {
         const queue = groups.filter(g => g && (g.blocks || []).some(b => b && (b.lines || []).length))
             .map(g => ({ ...g, cont: false }));
         while (queue.length) {
+            // (a block laid again for an earlier sheet asks for what it
+            // asked for as built, `made`)
             const colW = Math.max(spec.colW || COL_W,
-                                  ...queue.map(g => Math.max(0, ...g.blocks.map(b => this._bBlockMinW(b)))));
+                                  ...queue.map(g => Math.max(0, ...g.blocks.map(b => this._bBlockMinW((b && b.made) || b)))));
             const across = Math.max(1, Math.floor((da.w + COL_GAP) / (colW + COL_GAP)));
             const placed = [];          // { group, cols, first }
             let used = 0, continues = false;
+            // every table measured in the column it is drawn in: one
+            // measured narrower is laid again at colW (_bTableLines'
+            // remakeAt), so its rows are as tall as they print - from the
+            // table as it was built (`made`) every time, as a sheet's
+            // columns may come out narrower than the last sheet's were.
+            // What runs on from it keeps that width (minW, _bPack's rest):
+            // its rows were measured there.
+            const fitTo = (b) => {
+                const o = (b && b.made) || b;
+                return o && o.lines && typeof o.lines.remakeAt === 'function' && o.lines.madeW < colW - 0.5
+                    ? { ...o, made: o, minW: Math.max(o.minW || 0, colW), lines: o.lines.remakeAt(colW) } : o;
+            };
+            queue.forEach((g, k) => { queue[k] = { ...g, blocks: g.blocks.map(fitTo) }; });
             while (queue.length && used < across) {
                 const g = queue[0];
                 const pack = this._bPack(g.blocks, da.h - GROUP_H, across - used);
@@ -8666,6 +8747,39 @@ class _Binder {
             rows: repeats ? rows.map(r => (r.cells ? { ...r, cells: r.cells.filter((c, i) => !outAt.includes(i)) } : r))
                 : rows,
         });
+        // THE PROCESSOR LINE over the Ports table (owner, 2026-12-03): the
+        // units the screen's ports land on and their IPs, "Processor: USC A
+        // · 10.0.0.20" (_bSubjectProcText) - the Data sheet's FACTS box
+        // said it until 1.7; Full and Simple alike. None where no port is
+        // placed.
+        // It stands at the right of the PORTS title's own line where the
+        // table is wide enough for both, costing the drawing no height
+        // (the sheet's wall keeps its size, and PORTS still heads its
+        // column level with CABLES beside it); else on a line under the
+        // title, wrapped in the table's width - a head line, so it never
+        // stands alone at a column's foot.
+        const proc = this._bSubjectProcText(subject);
+        if (proc) {
+            const text = `Processor: ${proc}`;
+            const tw = Math.floor(ports.naturalW > 0 ? ports.naturalW : COL_W);
+            const ctxP = book.measureCtx;
+            ctxP.font = this._bFont(SZ.h4, 700);
+            const head = ctxP.measureText(this._bCaps('Ports')).width;
+            ctxP.font = this._bFont(SZ.cell, 400);
+            const title = ports[0] === ports.titleLine ? ports[0] : null;
+            if (title && head + 32 + ctxP.measureText(text).width <= tw) {
+                const draw = title.draw;
+                const line = { ...title, draw: (ctx, x, y, cw) => {
+                    draw(ctx, x, y, cw);
+                    this._bText(book, text, x + Math.min(cw, tw), y + 30,
+                                { size: SZ.cell, weight: 400, align: 'right' });
+                } };
+                ports[0] = line;
+                ports.titleLine = line;
+            } else {
+                ports.splice(title ? 1 : 0, 0, ...this._bLineOfText(book, text, tw));
+            }
+        }
         // the sheet's columns widen to the table
         const portsW = Math.ceil(ports.naturalW);
         blocks.push(portsW > COL_W ? { minW: portsW, lines: ports } : { lines: ports });
@@ -8971,11 +9085,11 @@ class _Binder {
     // screen sheets run (`sheets`, _bScreenRun: the screen order the
     // project keeps), hidden screens printing nothing (they are not in it):
     //   SCREEN · SIZE (columns x rows) · PANELS · RESOLUTION (px) · WATTS ·
-    //   AMPS 1φ · AMPS 3φ · CIRCUITS · POWER IN · PORTS
+    //   AMPS 1φ · AMPS 3φ · CIRCUITS · POWER IN · PORTS · PROCESSOR
     // and a TOTAL row. POWER IN (owner, 2026-11-18: the facts the screen
     // sheets' FACTS carried before this one sheet): each distro the
-    // screen's circuits come off and the legs they draw on, "D1 · X Y"
-    // (_bFactsPowerIn). Amps never blend across voltages: one voltage sums
+    // screen's circuits come off and the screen's own amps on each leg
+    // it draws on, "D1 · X 38.7 · Y 44.5" (_bFactsPowerIn). Amps never blend across voltages: one voltage sums
     // into the TOTAL row, more than one gives a TOTAL row per voltage
     // naming it, and the TOTAL row keeps the rest. A screen on 3-phase
     // distros only prints no 1φ figure (owner, 2026-11-11), as it never
@@ -9039,6 +9153,7 @@ class _Binder {
                 String(circuits),
                 powerIn.text,
                 String(ports),
+                this._bSubjectProcText(it.subject),
             ] });
             total.panels += f.active; total.watts += watts; total.circuits += circuits; total.ports += ports;
             if (amps) {
@@ -9049,9 +9164,16 @@ class _Binder {
                 v.oneOnly = v.oneOnly && oneOnly;
                 total.volts.set(f.voltage, v);
             } else if (watts > 0) total.unvolted = true;
-            const note = (text) => {
-                if (said.has(text)) return;
-                said.add(text);
+            // A note is said once per screen: every screen's own warning
+            // stands under that screen, even where another's reads the
+            // same ("Over: 22 circuits over 16 A" on two mirrored walls -
+            // QA 1.7.0: one Set across the sheet listed only the first).
+            // A wall load, naming every member it carries, is the whole
+            // wall's and is said once for the sheet.
+            const note = (text, wall = false) => {
+                const key = wall ? `wall\u0000${text}` : `${it.name}\u0000${text}`;
+                if (said.has(key)) return;
+                said.add(key);
                 notes.push({ cells: [it.name, text] });
             };
             if (missing.length) {
@@ -9060,7 +9182,7 @@ class _Binder {
             }
             if (powerSide) {
                 for (const [k, text] of this._bPowerNotes(book, it.subject)) note(`${k}: ${text}`);
-                for (const text of this._bFactsWallNotes(book, it.subject)) note(text);
+                for (const text of this._bFactsWallNotes(book, it.subject)) note(text, true);
             }
         }
         // The breakout boxes fed straight off a distro (app-box-power.js):
@@ -9075,7 +9197,7 @@ class _Binder {
             const vs = [...new Set(fed.map(b => b.volts))];
             rows.push({ cells: [`${this._bPlural(fed.length, 'breakout box')} on distros`, '', '', '',
                                 this._bNum(w, 0), vs.length === 1 ? this._bNum(a1, 1) : '',
-                                vs.length === 1 ? this._bNum(a3, 1) : '', '', '', ''] });
+                                vs.length === 1 ? this._bNum(a3, 1) : '', '', '', '', ''] });
             total.watts += w;
             for (const b of fed) {
                 const v = total.volts.get(b.volts) || { watts: 0, amps1: 0, amps3: 0, threeOnly: false };
@@ -9098,30 +9220,37 @@ class _Binder {
             for (const [v, b] of volts) {
                 rows.push({ bold: true, cells: [`Total @ ${v} V`, '', '', '', this._bNum(b.watts, 0),
                                                 b.threeOnly ? '' : this._bNum(b.amps1, 1),
-                                                b.oneOnly ? '' : this._bNum(b.amps3, 1), '', '', ''] });
+                                                b.oneOnly ? '' : this._bNum(b.amps3, 1), '', '', '', ''] });
             }
         }
         rows.push({ bold: true, cells: ['Total', '', this._bNum(total.panels, 0), '',
                                         total.watts > 0 ? this._bNum(total.watts, 0) : '',
                                         one && !one.threeOnly ? this._bNum(one.amps1, 1) : '',
                                         one && !one.oneOnly ? this._bNum(one.amps3, 1) : '',
-                                        String(total.circuits), '', String(total.ports)] });
+                                        String(total.circuits), '', String(total.ports), ''] });
         // The table as wide as it needs - every cell on one line where the
         // drawing area holds that - and never wider than the drawing area,
         // where the names wrap at their words. A show on 3-phase distros
         // only has no 1φ figure anywhere: no AMPS 1φ column at all, and one
         // on single-phase distros only no AMPS 3φ column; a show
         // with no screen on a distro no POWER IN column (where it has
-        // several, a screen's distros wrap one to a line).
+        // several, a screen's distros wrap one to a line). POWER IN asks
+        // for its whole cell on one line (`asksWhole`), "S1 · X 38.7 · Y
+        // 44.5 · Z 31.9", and wraps only where the sheet cannot give it
+        // that: measured by its pieces, it took its share and wrapped "S1
+        // · X Y" / "Z" beside room to spare (QA 1.7.0).
         const da = book.geo.da;
         let cols = [{ title: 'screen', w: 2.2 }, { title: 'size', w: 1 }, { title: 'panels', w: 0.8 },
                     { title: 'resolution', w: 1.3 }, { title: 'watts', w: 1 }, { title: 'amps 1φ', w: 0.9 },
-                    { title: 'amps 3φ', w: 0.9 }, { title: 'circuits', w: 0.9 }, { title: 'power in', w: 1.2, list: 4, words: true },
-                    { title: 'ports', w: 0.8 }];
+                    { title: 'amps 3φ', w: 0.9 }, { title: 'circuits', w: 0.9 }, { title: 'power in', w: 1.2, list: 4, words: true, asksWhole: true },
+                    { title: 'ports', w: 0.8 },
+                    { title: 'processor', w: 1.2, list: 4, words: true, asksWhole: true }];
         // (the 3φ column goes only where the 1φ one has figures: a show with
         // no amps at all keeps its two columns as it always did)
+        // (PROCESSOR: the units a screen's ports land on and their IPs,
+        // _bSubjectProcText - none where no screen is placed)
         const no3 = rows.every(r => r.cells[6] === '') && rows.some(r => r.cells[5] !== '');
-        for (const at of [8, 6, 5]) {
+        for (const at of [10, 8, 6, 5]) {
             if (at === 6 ? !no3 : !rows.every(r => r.cells[at] === '')) continue;
             cols = cols.filter((_c, i) => i !== at);
             rows.forEach(r => { r.cells = r.cells.filter((_c, i) => i !== at); });
@@ -9151,13 +9280,18 @@ class _Binder {
     }
 
     // A FACTS row's POWER IN (owner, 2026-11-18): each distro the subject's
-    // circuits come off, in tray order, and the legs they draw on, a dot
-    // between the two (owner, 2026-11-19: "STAGE LEFT POWER DISTRO RACK A
-    // · X Y Z", the name free to wrap) - "D2 · L1 L2 L3" on an EU distro,
-    // the name alone on a single-phase one, distros apart by a comma - read as the screen sheets' FACTS read this screen's own legs
-    // (_bSubjectLegsOn: a grouped wall's carriers in one walk, a member
-    // only the circuits on its cabinets). { text, ids }: the cell, and
-    // the distros' ids.
+    // circuits come off, in tray order, and THIS SCREEN'S OWN AMPS on each
+    // leg it draws on (owner, 2026-12-03, superseding the bare leg names
+    // of 2026-11-19: "S1 · X 38.7 · Y 44.5 · Z 31.9", one decimal, as the
+    // screen's Power sheet printed them in 1.6.0) - "D2 · L1 12.0 · L2
+    // 12.0" on an EU distro, only the legs the screen draws on, the name
+    // alone on a single-phase one, distros apart by a comma. The amps are
+    // read as the 1.6.0 sheets read them (_bSubjectLegsOn: the engine's
+    // phasor walk over this screen's multis on that distro only - a
+    // grouped wall's carriers in one walk, a member only the circuits on
+    // its cabinets). A leg's letter and its figure are held together by
+    // a no-break space, so a wrapped cell never parts them.
+    // { text, ids }: the cell, and the distros' ids.
     _bFactsPowerIn(book, target) {
         const s = this._bSubject(target);
         const units = this._bSubjectBoxes(book, s);
@@ -9172,9 +9306,53 @@ class _Binder {
                 : this._bSubjectLegsOn(s.carriers, d.id, listed);
             const on = legs ? this.distroLegNames(d).filter(k => (Number(legs[k]) || 0) > 0.05) : [];
             const name = this.distroLabel(d);
-            return on.length ? `${name} · ${on.map(k => this.distroLegLabel(d, k)).join(' ')}` : name;
+            return on.length
+                ? `${name} · ${on.map(k => `${this.distroLegLabel(d, k)}\u00a0${this._bNum(legs[k], 1)}`).join(' · ')}`
+                : name;
         });
         return { text: parts.join(', '), ids: distros.map(d => String(d.id)) };
+    }
+
+    // THE PROCESSORS A SUBJECT'S PORTS LAND ON, with their IPs (owner,
+    // 2026-12-03: "Both" - the FACTS sheet's PROCESSOR column and a line on
+    // each screen's Data sheet; until 1.7 each Data sheet's FACTS box said
+    // it, and the one FACTS sheet lost it): every processor a primary port
+    // lands on, in the order the ports run, then any other a backup end
+    // lands on, each unit named as its processor sheet and the Network
+    // page name it (_bNetworkUnits: the processor's title, its backup unit
+    // "<name> BU" or the name typed on it) and its IP after a dot, "USC A ·
+    // 10.0.0.20" - the name alone where no IP is set. A processor's backup
+    // unit is listed where the show has an IP anywhere (its sheet's
+    // NETWORK table lists it then too). '' where no port is placed.
+    _bSubjectProcText(target) {
+        const s = this._bSubject(target);
+        const asgs = (this._assignment && this._assignment.screens) || [];
+        const procs = [];
+        const add = (cardId) => {
+            const found = cardId && typeof this._dockFindCard === 'function' ? this._dockFindCard(cardId) : null;
+            if (found && found.proc && !procs.includes(found.proc)) procs.push(found.proc);
+        };
+        const backs = [];
+        for (const { carrier, run } of this._bSubjectRuns(s)) {
+            const asg = asgs.find(a => String(a.layerId) === String(carrier.id));
+            const placed = asg && (asg.ports || []).find(p => p.number === run.num);
+            if (!placed || !placed.cardId) continue;
+            add(placed.cardId);
+            const home = this._bPortHome(placed.cardId, placed.port);
+            const bb = home && home.port && home.port.backedBy;
+            if (bb && bb.cardId) backs.push(bb.cardId);
+        }
+        backs.forEach(add);
+        if (!procs.length) return '';
+        const units = typeof this._bNetworkUnits === 'function' ? this._bNetworkUnits() : [];
+        const anyIp = units.some(u => !!u.ip);
+        const parts = [];
+        for (const proc of procs) {
+            const mine = units.filter(u => u.procId === proc.id && (u.slot === 'main' || anyIp));
+            if (!mine.length) { parts.push(this._bProcessorTitle(proc)); continue; }
+            for (const u of mine) parts.push(u.ip ? `${u.name} · ${u.ip}` : u.name);
+        }
+        return parts.join(', ');
     }
 
     // A subject's WALL LOAD notes (the screen sheets' FACTS carried them as
@@ -10565,6 +10743,14 @@ class _Binder {
                 hw.push({ cells: ['', home.unitTitle, detail || ''] });
             }
         }
+        // in the order the pull sheet's other tables run, by their first
+        // column read naturally (_pullSortRows: "SR2" before "SR10") - they
+        // came screen by screen, so a second screen's multi printed after
+        // the first screen's cards (QA 1.7.0: SR1-SR4, SR, the cards, SR5)
+        const natural = typeof this._pullNaturalCompare === 'function'
+            ? (a, b) => this._pullNaturalCompare(a, b)
+            : (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+        hw.sort((a, b) => natural(a.cells[1], b.cells[1]));
         blocks.push(this._bPullBlock(book, {
             title: 'Hardware',
             cols: [tick, { title: 'item', w: 1.2 }, { title: 'detail', w: 2, list: true }],

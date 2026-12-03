@@ -176,9 +176,8 @@ def _column(page, heading):
 
 # _bFit cuts by APPENDING the ellipsis, so a cut string always ends in one,
 # and only a trailing ellipsis is a cut. One inside a string is a fold the
-# app wrote on purpose and is whole: the pull list's summary of a long label
-# set, "S1-3-1 … S1-2-6 (11)", a run of siblings said by its ends, "SR A-1 …
-# A-4", and such a run as one line of a wrapped cell, "S1-3-1 … 3-6,".
+# app wrote on purpose and is whole: a run of siblings said by its ends, "SR
+# A-1 … A-4", and such a run as one line of a wrapped cell, "S1-3-1 … 3-6,".
 
 
 def _cut(text):

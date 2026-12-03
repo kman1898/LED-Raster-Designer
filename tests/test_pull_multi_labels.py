@@ -112,3 +112,36 @@ def test_a_run_with_a_multi_in_it_never_folds_with_a_hyphen(page):
     out = page.evaluate("() => window.app._pullCompressNames(['PD UPSTG2', 'PD UPSTG3', 'PD UPSTG4'])")
     assert out == 'PD UPSTG2 … 4', out
     assert not re.search(r'\d-\d', out), out
+
+
+# A long label (QA 1.7.0): past eight pieces it was said as its first and
+# last names and a count, "SR A-1 … SL B-4 (12)", which reads as a run from
+# one to the other over names that do not follow on.
+LONG_JS = """(names) => {
+    const app = window.app;
+    const label = app._pullCompressNames(names);
+    // the binder's cell, folded narrow: its own "+N more" counted in
+    const book = {measureCtx: document.createElement('canvas').getContext('2d')};
+    const lines = app._bCellLines(book, label, 24, 400, 260, 1, false);
+    return {label, lines};
+}"""
+
+
+def test_a_long_label_lists_its_first_names_and_how_many_more(page):
+    """A label past eight pieces is listed whole while it is short enough;
+    a longer one is its first pieces and "+N more", never "A … Z (N)". A
+    binder cell folding it further counts that N in its own "+N more"."""
+    nine = ['SR1-2', 'SR1-5', 'SR2-3', 'SR2-6', 'SR3-2', 'SR3-5', 'SR4-2', 'SR4-6', 'SR5-3']
+    out = page.evaluate(LONG_JS, nine)
+    assert out['label'] == ', '.join(nine), out
+    twelve = [f'{s} {b}-{n}' for s in ('SR', 'SL') for b in 'AB' for n in (1, 3, 4)]
+    out = page.evaluate(LONG_JS, twelve)
+    assert out['label'] == 'SR A-1, SR A-3, SR A-4, SR B-1, SR B-3, SR B-4, +6 more', out
+    assert '…' not in out['label'] and '(' not in out['label'], out
+    # folded to one narrow line: the members it shows and the rest counted,
+    # the six already left out among them
+    (line,) = out['lines']
+    m = re.fullmatch(r'(.*), \+(\d+) more', line) or re.fullmatch(r'(.*) \+(\d+) more', line)
+    assert m, out
+    shown = [t for t in m.group(1).rstrip(',').split(', ') if t]
+    assert shown == twelve[:len(shown)] and len(shown) + int(m.group(2)) == 12, out

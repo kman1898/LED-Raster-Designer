@@ -288,6 +288,11 @@ const PULL_NOT_PANEL_WORDS = /\b(?:breakouts?|truss(?:es)?|rigging|brackets?|bum
 const PULL_MODEL_TAIL_WORDS = new Set(['rack', 'racks', 'case', 'cases', 'spare', 'spares', 'unit',
     'units', 'processor', 'processors', 'card', 'cards', 'box', 'boxes', 'frame', 'kit', 'backup',
     'pro', 'ea']);
+// A pull row's label past eight pieces (_pullCompressNames): listed whole
+// up to this many characters, else its first pieces up to the second
+// figure and "+N more".
+const PULL_LABEL_WHOLE = 72;
+const PULL_LABEL_KEPT = 48;
 
 class _PullList {
 
@@ -961,7 +966,8 @@ class _PullList {
     // ports 1-10 and their returns, read "1R … 1 (20)"; now "1-10,
     // 1R-10R"). A list still
     // longer than eight pieces after folding (a wall's worth of circuit
-    // labels) is said as its ends and a count.
+    // labels) and too long to read whole is said as its first pieces and
+    // how many more ("SR1-2, SR1-5, SR2-3, +6 more").
     // A run of MULTIS folds as a run of digit-ending distros does - two
     // read "PD UPSTG 1, PD UPSTG 2", three or more "PD UPSTG 1 … 3" -
     // never "PD UPSTG 1-3", which is how circuit 3 of multi PD UPSTG 1 is
@@ -1066,8 +1072,18 @@ class _PullList {
             out.push(prefix ? `${prefix} ${text}` : text);
         }
         const pieces = [...out, ...plain];
-        if (pieces.length > 8) return `${list[0]} … ${list[list.length - 1]} (${list.length})`;
-        return pieces.join(', ');
+        // A LONG LIST is its first pieces and how many more (QA 1.7.0): it
+        // was said as its first and last names and a count, "SR1-2 …
+        // SR5-3 (9)", which reads as a run from one to the other over
+        // names that do not follow on ("SR A-1 … SL B-4 (12)" spanned two
+        // positions' boxes). Now the form a binder cell folds to, "SR1-2,
+        // SR1-5, SR2-3, +6 more" - listed whole where it is short enough.
+        const whole = pieces.join(', ');
+        if (pieces.length <= 8 || whole.length <= PULL_LABEL_WHOLE) return whole;
+        const kept = [pieces[0]];
+        while (kept.length < pieces.length - 1
+               && [...kept, pieces[kept.length]].join(', ').length <= PULL_LABEL_KEPT) kept.push(pieces[kept.length]);
+        return `${kept.join(', ')}, +${pieces.length - kept.length} more`;
     }
 
     // Every multi's label on paper (distroBoxLabels), read once a tick -

@@ -166,6 +166,8 @@ def test_a_feet_workbook_keeps_the_template_s_feet():
     Cable Type wording, which reads Gear (2026-11-02)."""
     tpl = _template()
     tpl_lengths = _gear_lengths(tpl)
+    # (and its READ ME without the script the app never ships, QA 1.7.0)
+    pull_sheet._readme_workbook(tpl)
     tpl_readme = [pull_sheet.gear_spelling(pull_sheet.dash_spelling(pull_sheet.true1_spelling(c.value)))
                   for row in tpl[README].iter_rows() for c in row]
     tpl_keys = [tpl[CALC].cell(r, CALC_SORTKEY_COL).value

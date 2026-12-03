@@ -72,8 +72,11 @@ def test_the_workbook_template_text_has_no_spaced_hyphen_dash():
     assert wb['TOTALS']['A1'].value == 'TOTALS · SHOP PULL'
     readme = [c.value for row in wb[pull_sheet.README].iter_rows() for c in row if isinstance(c.value, str)]
     assert 'LED GEAR PULL SHEET: how it works' in readme, readme
-    assert any(t.endswith('Or use the one-click button (see APPS SCRIPT).') for t in readme), readme
-    assert any(t.endswith('automatically, no button needed there.') for t in readme), readme
+    # (the lines that pointed at the template's script are gone, QA 1.7.0:
+    # test_the_read_me_names_no_script_and_no_other_program)
+    assert 'ignored in the totals).' in readme and 'then rename the title.' in readme, readme
+    assert "TOTALS and Spares sort themselves: gear A-Z, lengths by actual size (3', 10', 100') with EA last." \
+        in readme, readme
     # a meters show reads the same
     data, _ = pull_sheet.build_workbook({'positions': []}, {'cable_unit': 'm'})
     wb = openpyxl.load_workbook(io.BytesIO(data))
@@ -81,6 +84,35 @@ def test_the_workbook_template_text_has_no_spaced_hyphen_dash():
     # the shipped template itself is untouched
     tpl = openpyxl.load_workbook(pull_sheet.TEMPLATE_PATH)
     assert tpl['TOTALS']['A1'].value == 'TOTALS  -  SHOP PULL'
+
+
+def test_the_read_me_names_no_script_and_no_other_program():
+    """QA 1.7.0: the copy's READ ME taught a menu added by a script the app
+    never ships, in another program. The copy drops those sections and
+    every pointer to them, closes the gaps up (a blank row between two
+    sections, each heading still bold), and says how TOTALS and Spares sort
+    under a SORTING heading - in a meters show's units too. The shipped
+    template is left as it is."""
+    openpyxl = pytest.importorskip('openpyxl')
+    for meta, example in (({}, "(3', 10', 100')"), ({'cable_unit': 'm'}, '(1 m, 3 m, 10 m)')):
+        data, _ = pull_sheet.build_workbook({'positions': [{'name': 'P', 'rows': [
+            {'type': 'Gaff', 'length': 'EA', 'qty': 1, 'label': '', 'notes': ''}]}]}, meta)
+        ws = openpyxl.load_workbook(io.BytesIO(data))[pull_sheet.README]
+        cells = [(r, ws.cell(r, 2).value, bool(ws.cell(r, 2).font.b)) for r in range(1, 60)]
+        texts = [t for _r, t, _b in cells if isinstance(t, str)]
+        said = ' '.join(texts)
+        for word in ('Script', 'SCRIPT', 'script', '.gs', 'menu', 'one-click', 'button'):
+            assert word not in said, (word, texts)
+        heads = [t for _r, t, b in cells if b and t]
+        assert heads == ['LED GEAR PULL SHEET: how it works', 'LAYOUT', 'DYNAMIC', 'ADD / CHANGE GEAR IN THE DROPDOWNS',
+                         'ADD MORE ROWS', 'ADD A POSITION', 'SPARES', 'SORTING'], heads
+        assert texts[-1] == f'TOTALS and Spares sort themselves: gear A-Z, lengths by actual size {example} with EA last.'
+        # closed up: one blank row before each heading after the first section
+        rows = {t: r for r, t, _b in cells if t}
+        for h in heads[2:]:
+            assert ws.cell(rows[h] - 1, 2).value is None and ws.cell(rows[h] - 2, 2).value is not None, h
+    tpl = openpyxl.load_workbook(pull_sheet.TEMPLATE_PATH)[pull_sheet.README]
+    assert any('PullSheetTools.gs' in str(c.value) for row in tpl.iter_rows() for c in row)
 
 
 # ── the browser ──────────────────────────────────────────────────────────

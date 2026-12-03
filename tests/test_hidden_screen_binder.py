@@ -383,9 +383,11 @@ def test_the_facts_sheet_has_no_row_for_a_hidden_screen(binders):
     shown = rows(hidden, '1 screen')
     assert [r[0] for r in shown] == ['SHOWN', 'Total'], _table(hidden, '1 screen')
     # the total is SHOWN's own row: its circuits and its four ports; its
-    # POWER IN its own distro, SHARED - never HID B's LONE
-    assert (shown[1][-3], shown[1][-1]) == (shown[0][-3], shown[0][-1]) and shown[0][-1] == '4', shown
-    assert shown[0][-2].startswith('SHARED') and shown[1][-2] == '', shown
+    # POWER IN its own distro, SHARED - never HID B's LONE; PROCESSOR (the
+    # last column, owner 2026-12-03) its rack and that rack's IP
+    assert (shown[1][-4], shown[1][-2]) == (shown[0][-4], shown[0][-2]) and shown[0][-2] == '4', shown
+    assert shown[0][-3].startswith('SHARED') and shown[1][-3] == '', shown
+    assert shown[0][-1].startswith('RACK SHARED · 10.0.0.10') and shown[1][-1] == '', shown
 
 
 def test_the_shared_distro_and_service_print_only_the_shown_screen(binders):

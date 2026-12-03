@@ -1,6 +1,6 @@
 """The SVG export (GitHub #12): a view's elements as separate, editable
-layers - vector shapes and real text - for final touches in Illustrator
-(every <g id> a named group) or as a smart object in Photoshop.
+layers - vector shapes and real text - for final touches in a drawing
+program (every <g id> a named group) or placed whole in an image editor.
 
 The export draws the view once through a RECORDING context (app-export-
 svg.js): a Context2D stand-in over the export canvas that paints as usual
@@ -153,8 +153,8 @@ def _groups(root):
 
 def test_the_format_option_is_served(client):
     html = client.get('/').get_data(as_text=True)
-    assert ('<option value="svg">SVG (Vector, editable in Illustrator, '
-            'smart object in Photoshop)</option>') in html
+    # plain words, no other program named (QA 1.7.0)
+    assert '<option value="svg">SVG (vector, editable in drawing programs)</option>' in html
     assert 'Supported by PNG, SVG and PSD.' in html
 
 

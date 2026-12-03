@@ -119,7 +119,7 @@ RENDER_JS = """([title]) => {
 
 # The binder packs the positions side by side on ONE pull sheet (3.1), a
 # column each under its name, the sheet named by what it carries.
-PULL = 'Pull - SR Beach, CENTER'
+PULL = 'Pull - CENTER, SR Beach'
 # The processor sheet (4.2) with the show's pull list in a column beside it.
 PROC = 'Processor - H9 · Pull list'
 
@@ -362,7 +362,7 @@ def test_a_qty_override_rides_into_the_wrapper_the_workbook_and_the_binder(page)
     # the binder's pull sheet (SR Beach's column of it) and its totals page
     # draw the same figure
     cols = _columns(pg, PULL)
-    assert list(cols) == ['', 'SR Beach', 'CENTER'], list(cols)
+    assert list(cols) == ['', 'CENTER', 'SR Beach'], list(cols)
     assert ('TRUE1', "10'", '7') in _triples(cols['SR Beach']) and ('TRUE1', "10'", '2') not in _triples(cols[''])
     assert ('TRUE1', "10'", '7') not in _triples(cols['CENTER'])
     # the show's pull list rides beside the processor (4.2) as its own
@@ -607,8 +607,8 @@ def test_undo_and_redo_step_one_edit_at_a_time(page):
     _set(pg, _cell(pg, ids['sr'], "Multi|100'", 'notes'), '')
     assert pg.evaluate(HIST_JS)['steps'] == after['steps']
     # Ctrl+Z from the board takes the label back and redraws the board
+    # (Esc would close the editor now, as its Close button does)
     _cell(pg, ids['sr'], "Multi|100'", 'qty').focus()
-    pg.keyboard.press('Escape')
     pg.evaluate("() => document.activeElement && document.activeElement.blur()")
     pg.keyboard.press('Control+z')
     pg.wait_for_timeout(700)
@@ -626,6 +626,51 @@ def test_undo_and_redo_step_one_edit_at_a_time(page):
     pg.wait_for_timeout(200)
     assert _cell(pg, ids['sr'], "Multi|100'", 'qty').input_value() == '3'
     _close(pg)
+
+
+def test_escape_closes_the_editor_as_its_close_button_does(page):
+    """Esc closes the Pull Sheet editor the way it closes Export and
+    Preferences (QA 1.7.0: it did nothing there). A cell being typed in
+    keeps what was typed, as a click on Close keeps it; opened from the
+    Export dialog, Esc goes back to it, as Close does."""
+    pg, ids = page
+    _open(pg)
+    # (the store as the tests before left it, put back at the end: the
+    # next test reads it)
+    was = pg.evaluate(STORE_JS)
+    pg.evaluate("""() => { const app = window.app;
+        if (app.project.pullSheetEdits) { delete app.project.pullSheetEdits; app._persistPullSheetEdits(); }
+        app.renderPullSheetEditor(); }""")
+    pg.wait_for_timeout(300)
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(200)
+    assert not pg.evaluate("() => window.app.isPullSheetEditorOpen()")
+    # typing in a cell, then Esc: closed, the typing kept
+    _open(pg)
+    cell = _cell(pg, ids['sr'], "Multi|100'", 'qty')
+    cell.click()
+    cell.fill('5')
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(400)
+    assert not pg.evaluate("() => window.app.isPullSheetEditorOpen()")
+    assert pg.evaluate(STORE_JS)['positions']['g1']['rows'] == [{'key': "Multi|100'", 'qty': 5}]
+    # opened from the Export dialog: Esc goes back to it
+    pg.evaluate("() => window.app.openPullSheetEditor({ fromExport: true })")
+    pg.wait_for_timeout(500)
+    assert pg.evaluate("() => window.app.isPullSheetEditorOpen()")
+    pg.evaluate("() => document.activeElement && document.activeElement.blur()")
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(400)
+    assert not pg.evaluate("() => window.app.isPullSheetEditorOpen()")
+    assert pg.locator('#export-modal').is_visible()
+    pg.keyboard.press('Escape')
+    pg.wait_for_timeout(300)
+    assert not pg.locator('#export-modal').is_visible()
+    pg.evaluate("""(was) => { const app = window.app;
+        if (was) app.project.pullSheetEdits = was; else delete app.project.pullSheetEdits;
+        app._persistPullSheetEdits(); }""", was)
+    pg.wait_for_timeout(400)
+    assert pg.evaluate(STORE_JS) == was
 
 
 def test_the_edits_persist_through_the_project_api(page):

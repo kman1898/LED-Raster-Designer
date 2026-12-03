@@ -174,8 +174,9 @@ def _ruler_numbers(sheet):
 
 
 def _screens_table(texts):
-    """A pull sheet's SCREENS table, its texts."""
-    return texts[texts.index('SCREENS') + 1:]
+    """A pull sheet's SCREENS table, its texts: the last position's - the
+    wall's, which the screen order (owner, 2026-12-03) prints after LONE."""
+    return texts[len(texts) - 1 - texts[::-1].index('SCREENS') + 1:]
 
 
 def _aspect(sheet):
@@ -416,7 +417,7 @@ def test_pull_sheet_names_the_group_it_prints(page):
     both sides, one WALL row with both walls' figures; on Screens, a row
     per member."""
     pg, ids, errors = page
-    out = _run(pg, ids, GROUP, titles=['Pull - WALL, LONE'])
+    out = _run(pg, ids, GROUP, titles=['Pull - LONE, WALL'])
     pull = [p['title'] for p in out['plan'] if p['kind'] == 'pull']
     assert pull, out['plan']
     out = _run(pg, ids, GROUP, titles=pull)
