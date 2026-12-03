@@ -462,6 +462,45 @@ def test_a_chassis_becomes_a_chassis_and_unplugs_the_slots_it_lacks(client):
     assert _pins(client) == []
 
 
+def test_a_model_that_takes_no_boxes_says_its_boxes_were_removed(client):
+    """An SX40 made an M2 (1.7.0 QA): the M2 has no trunks, so its XDs
+    are not waiting to be placed again. The note says they were removed,
+    never "Place them again"."""
+    pid, cid = _unit(client, 'brompton-sx40', 'SX')
+    titles = [b['displayTitle'] for b in _res_card(client, cid)['cvts']]
+    assert len(titles) == 4
+    body = _ok(_swap(client, pid, 'brompton-m2'))
+    assert body['note'] == (f'Swapped SX to M2. The M2 takes no boxes, so '
+                            f'{titles[0]}, {titles[1]}, {titles[2]} and '
+                            f'{titles[3]} were removed.')
+    assert 'again' not in body['note']
+    assert _res_card(client, cid)['cvts'] == []
+
+
+def test_one_box_on_a_model_with_no_boxes_reads_was_removed(client):
+    pid, cid = _unit(client, 'brompton-sx40', 'SX')
+    boxes = _res_card(client, cid)['cvts']
+    for box in boxes[1:]:
+        _ok(client.delete(f'/api/processors/{pid}/cvts/{box["id"]}'))
+    body = _ok(_swap(client, pid, 'brompton-s8'))
+    assert body['note'] == (f'Swapped SX to S8. The S8 takes no boxes, so '
+                            f'{boxes[0]["displayTitle"]} was removed.')
+
+
+def test_a_box_the_new_model_could_take_another_of_keeps_place_them_again(
+        client):
+    """A CVT10 on a UHD Jr, the unit made a CX80 Pro: its trunks are 40G,
+    so the 10G box goes, but a 40G box could go in its place, and the note
+    keeps asking for it to be placed again."""
+    pid, cid = _unit(client, UHD_JR, 'JR')
+    _ok(client.post(f'/api/processors/{pid}/cards/{cid}/cvts',
+                    json={'deviceId': CVT10, 'pair': False}), 201)
+    title = _res_card(client, cid)['cvts'][0]['displayTitle']
+    body = _ok(_swap(client, pid, 'novastar-cx80-pro'))
+    assert body['note'] == (f'Swapped JR to CX80 Pro. Box {title} was '
+                            f'unplugged. Place them again.')
+
+
 # ── Over the new model's limits: warned first (owner, 2026-12-02) ───────
 #
 # "warn first then have to click allow or cancel": POST .../model/check

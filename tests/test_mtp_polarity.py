@@ -155,7 +155,7 @@ def test_an_8_fiber_mtp_takes_1_to_4_then_9_to_12(client):
     assert [_links_of(client, b)['p1']['strands'] for b in boxes] == [[1, 2], [3, 4], [9, 10], [11, 12]]
     why = _refused(client.put(f'/api/processors/{pid}/cvts/{boxes[0]}/fiber-links/p1',
                               json={'cable': mtp['id'], 'strands': [5, 6]}))
-    assert why == 'MTP A has strands 1-4 and 9-12 - there is no strand 5.', why
+    assert why == 'MTP A has strands 1-4 and 9-12, so there is no strand 5.', why
     other, more = _h9_boxes(client, 1)
     why = _refused(client.put(f'/api/processors/{other}/cvts/{more[0]}/fiber-links/p1', json={'cable': mtp['id']}))
     assert why == 'MTP A is full: every strand is in use.', why
@@ -190,7 +190,7 @@ def test_a_count_change_keeps_the_strands_in_use(client):
     _ok(client.put(url, json={'strands': 12}))
     assert _links_of(client, boxes[1])['p1']['strands'] == [9, 10]
     # past the count still says it the old way
-    assert _refused(client.put(url, json={'strands': 6})).startswith('Strand 10 is in use - the count cannot')
+    assert _refused(client.put(url, json={'strands': 6})).startswith('Strand 10 is in use, so the count cannot')
 
 
 def test_an_old_8_fiber_mtp_reads_its_5_to_8_as_9_to_12(client):

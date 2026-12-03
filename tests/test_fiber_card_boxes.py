@@ -208,7 +208,7 @@ def test_a_port_on_a_bare_card_is_refused_as_on_an_sx40(client, card_device):
         'screens': sc})
     assert resp.status_code == 409, resp.get_data(as_text=True)
     assert resp.get_json()['error'].endswith(
-        'has no port 1 - on this device a port is only inside a breakout '
+        'has no port 1. On this device a port is only inside a breakout '
         'box.'), resp.get_json()
     # a whole-card fill (the card dragged onto the wall) is refused too
     resp = client.post('/api/port-assignments/place-overflow', json={

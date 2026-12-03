@@ -298,7 +298,7 @@ class _PullSheetEditor {
         const warnL = vocab.loaded && a.length && !vocab.lengths.includes(a.length);
         const pick = (f, list, v, warn, cls) =>
             `<td class="${warn ? 'pull-warn' : ''}"><input type="text" class="pull-cell ${cls}" data-field="${f}" list="${list}" value="${esc(v)}"`
-            + ` title="${warn ? 'Not in the GEAR LIST - the export adds it to the dropdown' : ''}">`
+            + ` title="${warn ? 'Not in the GEAR LIST. The export adds it to the dropdown.' : ''}">`
             + '<span class="pull-warn-mark" aria-hidden="true">!</span></td>';
         const cell = (f, cls) => `<td><input type="text" class="pull-cell ${cls}" data-field="${f}" value="${esc(a[f])}"`
             + (f === 'qty' ? ' inputmode="numeric"' : '') + '></td>';
@@ -361,7 +361,7 @@ class _PullSheetEditor {
                     const ok = !a[field] || !vocab.loaded
                         || (field === 'type' ? vocab.types : vocab.lengths).includes(a[field]);
                     input.closest('td').classList.toggle('pull-warn', !ok);
-                    input.title = ok ? '' : 'Not in the GEAR LIST - the export adds it to the dropdown';
+                    input.title = ok ? '' : 'Not in the GEAR LIST. The export adds it to the dropdown.';
                 }
             }
             return;

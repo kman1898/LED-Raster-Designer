@@ -244,7 +244,7 @@ def _launcher_failure_hint():
     return ('Windows or antivirus may be blocking part of the app. Try '
             'launching it once more. If it keeps happening, right-click the '
             'downloaded .zip, choose Properties, tick Unblock, then extract '
-            'it again - and send the log, which now records exactly what was '
+            'it again, and send the log, which now records exactly what was '
             'blocked.')
 
 

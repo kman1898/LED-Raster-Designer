@@ -91,7 +91,7 @@ def test_fifty_is_the_limit(client):
     for i in range(routes_layouts.MAX_LAYOUTS):
         assert client.put('/api/layouts', json={'name': f'L{i}', 'layout': _layout()}).status_code == 200
     r = client.put('/api/layouts', json={'name': 'one more', 'layout': _layout()})
-    assert r.status_code == 400 and 'delete one' in r.get_json()['error']
+    assert r.status_code == 400 and 'Delete one first' in r.get_json()['error']
     # replacing one already there is still fine
     assert client.put('/api/layouts', json={'name': 'L3', 'layout': _layout()}).status_code == 200
 

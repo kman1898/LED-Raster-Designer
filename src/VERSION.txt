@@ -678,8 +678,10 @@ ALSO NEW
   keeps its name, its screens on the same port numbers, its fiber and
   cable lengths, its backup pairing and its IP. Anything the new model
   can't hold is unplugged, and a message lists it so you can place it
-  again. One undo puts it all back. Models that can't be picked are
-  grayed out with the reason, and a locked screen is never unplugged.
+  again. Boxes behind a model that takes none are removed, and the
+  message says so. One undo puts it all back. Models that can't be
+  picked are grayed out with the reason, and a locked screen is never
+  unplugged.
 - NEW: A model change that would go past the new model's limits asks
   first. The warning lists each one, say screens wider than the new
   processor's canvas, or more pixels than a box's link carries. Allow
@@ -1323,6 +1325,11 @@ FIXES
 - FIX: Backed up on a processor offers only units with the same number of
   ports, the only ones it can pair with, and the processor's settings list
   its backup boxes, which work whatever that setting says.
+- FIX: A card's settings name its backup boxes when boxes set to Backup
+  back up its ports, as the processor's settings do. It used to say
+  redundancy was off.
+- FIX: In the Mirror or Backup question, Backup is the highlighted answer:
+  a box on a copy output is a backup unless you pick Mirror.
 - FIX: A group is one wall on the Header/Footer tab. Its footer runs only
   along the wall's bottom edge and its header only along its top edge,
   column by column, so a screen standing over another screen of the group

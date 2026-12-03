@@ -313,7 +313,7 @@ def test_the_4k_prime_takes_the_10g_boxes_and_refuses_the_40g_one():
     ok, why = catalog.can_add_cvt(card, 'novastar-cvt8-5g')
     assert not ok, 'the 4K-Prime took a CVT8-5G onto a 10G trunk'
     assert why == ('CVT8-5G hangs off a 40G trunk and the trunks on '
-                   '4K-Prime are 10G - the rates must match.'), why
+                   '4K-Prime are 10G. The rates must match.'), why
 
 
 def _mx40(boxes=0, halves=False):
@@ -2465,6 +2465,10 @@ def test_the_s8_pairs_fixed_adjacent_ports_by_the_2026_08_23_ruling(client):
                                 {'primary': '5', 'backup': '6'},
                                 {'primary': '7', 'backup': '8'}]
     assert '1 backs up to 2' in pairing['statement']
+    # the gear's tooltip says it in plain sentences, no dash (1.7.0 QA)
+    assert pairing['statement'] == (
+        '1 backs up to 2, 3 backs up to 4, 5 backs up to 6, 7 backs up to 8, '
+        'automatically. It is the only way this device pairs.')
     assert proc['ceiling'] == 8
     card = first_card(proc)
     assert card['redundancyShape'] == {'mode': 'sequential', 'forced': True,

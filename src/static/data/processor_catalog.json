@@ -469,7 +469,7 @@
       "family": "novastar-h",
       "accepts": ["novastar-h"],
       "slots": {"count": 2},
-      "note": "Documented as max OUTPUT CARDS, not physical slots - no NovaStar document states a slot count for any chassis."
+      "note": "Documented as max OUTPUT CARDS, not physical slots. No NovaStar document states a slot count for any chassis."
     },
     {
       "id": "novastar-h5",
@@ -500,7 +500,7 @@
       "family": "novastar-h",
       "accepts": ["novastar-h"],
       "slots": {"count": 10, "countByConnector": {"fiber": 10, "rj45": 5}},
-      "note": "10 for fiber/video cards, 5 for RJ45 sending cards - the sole card-type-dependent limit in the H series, so the chassis offers ten places and the limit drops to five as soon as an RJ45 card is in one. The 'two slots' explanation for it is unconfirmed."
+      "note": "10 for fiber/video cards, 5 for RJ45 sending cards: the sole card-type-dependent limit in the H series, so the chassis offers ten places and the limit drops to five as soon as an RJ45 card is in one. The 'two slots' explanation for it is unconfirmed."
     },
     {
       "id": "novastar-h15",

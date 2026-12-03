@@ -10,7 +10,7 @@ The owner's rulings (2026-10-04):
   as the card's `ceiling` (its reach); `modeCeiling` keeps the 40.
 * "we should throw an error but only do real ports beyond that" - a box
   missing between boxes leaves its trunk's ports gone. The card says so
-  ("OPT 2 has no box - ports 11-20 are missing.", in its gear and as an
+  ("OPT 2 has no box, so ports 11-20 are missing.", in its gear and as an
   error on the dock strip) and the split runs over the ports that exist:
   CVT10s on OPT 1, 3 and 4 are ports 1-10 and 21-40, so 1-10 and 21-25
   are backed by 26-40, and nothing is paired onto 11-20.
@@ -158,7 +158,7 @@ def test_a_box_missing_between_boxes_is_named_and_its_ports_are_gone(client):
     assert numbers == list(range(1, 11)) + list(range(21, 41))
     assert (card['defined'], card['ceiling']) == (30, 30)
     assert [g['message'] for g in card['gaps']] \
-        == ['OPT 2 has no box - ports 11-20 are missing.']
+        == ['OPT 2 has no box, so ports 11-20 are missing.']
     assert card['gaps'][0]['ports'] == list(range(11, 21))
     # ...and on the dock strip, as an error with the card's name on it
     res = client.post('/api/port-assignments/resolve', json={
@@ -167,7 +167,7 @@ def test_a_box_missing_between_boxes_is_named_and_its_ports_are_gone(client):
     gap = [i for i in res['issues'] if i['kind'] == 'card-trunk-gap']
     assert len(gap) == 1, res['issues']
     assert gap[0]['message'].endswith(
-        ': OPT 2 has no box - ports 11-20 are missing.'), gap
+        ': OPT 2 has no box, so ports 11-20 are missing.'), gap
     # a box back on OPT 2 closes it
     add_box(client, pid, cid)
     card = card_of(client, cid)
@@ -365,8 +365,8 @@ def test_the_gear_follows_the_boxes_and_says_the_gap(page):
     pg.wait_for_timeout(300)
     gear = pg.evaluate(GEAR_JS, [pid, cid])
     assert gear['cap'] == '15 / 15 ports · 15 backup', gear
-    assert gear['gaps'] == ['OPT 2 has no box - ports 11-20 are missing.']
+    assert gear['gaps'] == ['OPT 2 has no box, so ports 11-20 are missing.']
     assert gear['tip'] == 'Ports 26-40 carry the returns of 1-10, 21-25.', gear
-    assert any(t.endswith(': OPT 2 has no box - ports 11-20 are missing.')
+    assert any(t.endswith(': OPT 2 has no box, so ports 11-20 are missing.')
                for t in gear['strip']), gear['strip']
     assert errors == []

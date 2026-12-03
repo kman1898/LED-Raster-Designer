@@ -150,7 +150,7 @@ def test_a_cvt4k_takes_two_primary_links(client):
     assert _links(client, box) == {'p1': {'cable': tac['id'], 'strands': [1, 2]},
                                    'p2': {'cable': tac['id'], 'strands': [3, 4]}}
     why = _refused(_link(client, pid, box, 'p3', {'cable': tac['id']}))
-    assert 'has no link Link 3 - its links are OPT1, OPT2.' in why, why
+    assert 'has no link Link 3. Its links are OPT1, OPT2.' in why, why
 
 
 def test_the_refusals_say_why_and_store_nothing(client):

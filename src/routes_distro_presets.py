@@ -268,7 +268,7 @@ def save_distro_preset():
             return _unreadable_reply()
         items = [i for i in stored if _name_key(i) != name.lower()]
         if len(items) >= MAX_PRESETS:
-            return jsonify({'error': f'{MAX_PRESETS} presets are saved already - delete one first'}), 400
+            return jsonify({'error': f'{MAX_PRESETS} presets are saved already. Delete one first.'}), 400
         items.append({'name': name, 'distro': _clean_distro(body)})
         _write(items)
     log_event('distro_preset_saved', {'name': name})

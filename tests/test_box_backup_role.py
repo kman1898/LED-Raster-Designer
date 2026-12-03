@@ -387,6 +387,57 @@ def test_naming_the_boxes_and_backed_up_throw_nothing(e2e_server, pw_browser):
         context.close()
 
 
+# A card's gear line about redundancy: its text and its color.
+CARD_FACT_JS = """(cid) => {
+    const app = window.app;
+    const found = app._dockFindCard(cid);
+    const el = app._buildCardRedundancyFact(found.proc, found.card);
+    return el ? { text: el.textContent, color: el.style.color } : null;
+}"""
+
+
+def test_backup_is_the_default_answer_and_the_card_says_its_backup_box(
+        e2e_server, pw_browser):
+    """1.7.0 QA: the Mirror or Backup question lit Mirror as its primary
+    button, where Backup is what a box there is when nobody picks
+    (breakout box rulings: "Backup is the default"); and a card with a
+    backup box attached said "Redundancy: off" in its gear, with the
+    processor switch off, although the box backs its ports up by itself."""
+    context, page, seen = _open(pw_browser, e2e_server)
+    try:
+        ids = page.evaluate(SEED_JS, [UHD_JR])
+        cid = ids['procs'][0]['cid']
+        _add_box(page, cid, CVT4K)
+        # one box, no backup: the processor's switch is what there is
+        fact = page.evaluate(CARD_FACT_JS, cid)
+        assert fact['text'].startswith('Redundancy: off'), fact
+
+        page.evaluate("([cid, d]) => window.app._dockAddBox(cid, d)", [cid, CVT4K])
+        page.wait_for_selector('#copy-role-modal', state='visible')
+        buttons = page.evaluate("""() => [...document.querySelectorAll(
+            '#copy-role-modal button')].map(b => [b.id,
+            b.classList.contains('btn-primary')])""")
+        # Backup is the one primary button, last in the row like every
+        # dialog's main answer; Mirror is a plain button beside it
+        assert buttons == [['copy-role-cancel', False],
+                           ['copy-role-mirror', False],
+                           ['copy-role-backup', True]], buttons
+        page.locator('#copy-role-backup').click()
+        page.wait_for_timeout(200)
+        _quiet(page)
+
+        fact = page.evaluate(CARD_FACT_JS, cid)
+        assert fact == {'text': 'Redundancy: CVT4K-S C-D backs up CVT4K-S A-B',
+                        'color': GOLD}, fact
+        assert page.evaluate("(pid) => window.app._processorsResolved"
+                             ".find(p => p.id === pid).redundancy",
+                             ids['procs'][0]['pid']) is not True
+        assert seen['page'] == [], seen['page']
+        assert seen['console'] == [], seen['console']
+    finally:
+        context.close()
+
+
 def test_the_log_line_for_a_hidden_error_says_which_field():
     """The line names what the person was doing, so the next one shows the
     field without the raw entry."""

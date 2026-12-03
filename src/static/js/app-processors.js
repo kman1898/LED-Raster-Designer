@@ -674,6 +674,20 @@ class _Processors {
         return [...out.values()];
     }
 
+    // _cardLoopBackups' answer in words, one clause a backup box: "CVT4K-S
+    // C backs up CVT10-S A and CVT10-S B; CVT4K-S D backs up the unit's own
+    // ports". The processor's gear and a card's gear say it the same way.
+    _loopBackupsText(loops) {
+        const name = b => b.displayTitle || b.name || b.deviceName;
+        return loops.map(({ box, mains }) => {
+            const real = mains.filter(m => m && m.id !== box.id);
+            const what = real.length ? real.map(name).join(' and ')
+                : (mains.some(m => m && m.id === box.id) ? 'its own outputs'
+                    : 'the unit’s own ports');
+            return `${name(box)} backs up ${what}`;
+        }).join('; ');
+    }
+
     // THE DERIVED LEVEL. What the bar lights is read from what is stored,
     // never from what was clicked, so the bar can never claim a level
     // that is not there:
@@ -941,14 +955,7 @@ class _Processors {
             fact.style.fontSize = '11px';
             fact.style.color = '#c8a04a';
             fact.style.margin = '6px 0 0';
-            const name = b => b.displayTitle || b.name || b.deviceName;
-            fact.textContent = 'Backup boxes: ' + loops.map(({ box, mains }) => {
-                const real = mains.filter(m => m && m.id !== box.id);
-                const what = real.length ? real.map(name).join(' and ')
-                    : (mains.some(m => m && m.id === box.id) ? 'its own outputs'
-                        : 'the unit’s own ports');
-                return `${name(box)} backs up ${what}`;
-            }).join('; ') + '.';
+            fact.textContent = `Backup boxes: ${this._loopBackupsText(loops)}.`;
             fact.title = 'A box set to Backup on a copy output takes over its '
                 + 'primary’s ports by itself. The bar above is for a second '
                 + 'unit backing up this whole one.';
@@ -1706,7 +1713,7 @@ class _Processors {
             // A box missing between boxes on a box-fed card is an error
             // (owner, 2026-10-04: "we should throw an error but only do
             // real ports beyond that"): each empty trunk said in the
-            // server's words - "OPT 2 has no box - ports 11-20 are
+            // server's words - "OPT 2 has no box, so ports 11-20 are
             // missing." - in the capacity row's over-capacity red.
             (card.gaps || []).forEach(gap => {
                 const line = document.createElement('div');
@@ -2884,13 +2891,26 @@ class _Processors {
     // and where it is set. No control here, by design - see
     // _buildProcRedundancyBlock.
     _buildCardRedundancyFact(proc, card) {
-        if (!proc.redundancySupported) return null;
+        // Backup boxes on the card's copy outputs (an H_4xfiber in Backup
+        // mode, a box set to Backup on a NovaPro UHD Jr) back its ports up
+        // by themselves, whatever the processor's switch says, so the card
+        // never reads "off" with them attached (1.7.0 QA). The processor's
+        // gear lists them in the same words.
+        const loops = this._cardLoopBackups(card);
+        if (!proc.redundancySupported && !loops.length) return null;
         const fact = document.createElement('div');
         fact.className = 'hw-pop-red-fact';
         fact.style.marginTop = '6px';
         fact.style.fontSize = '11px';
         fact.style.color = 'var(--ps-dim, #c0c0c0)';
         fact.title = 'Set behind the processor\u2019s \u2699.';
+        if (loops.length && !card.backupFor) {
+            fact.style.color = '#c8a04a';
+            fact.textContent = `Redundancy: ${this._loopBackupsText(loops)}`;
+            fact.title = 'A box set to Backup on a copy output takes over its '
+                + 'primary\u2019s ports by itself.';
+            return fact;
+        }
         if (!proc.redundancy) {
             fact.textContent = 'Redundancy: off, set behind the '
                 + 'processor’s ⚙';

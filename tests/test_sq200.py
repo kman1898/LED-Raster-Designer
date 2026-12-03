@@ -213,7 +213,7 @@ def test_a_fill_that_pushes_a_box_past_its_10g_link_is_refused(client):
     _boxes(client, pid, cid, 1)
     resp = _fill(client, cid, [_screen('Main', [500_000] * 12)])
     why = _refused(resp, 409)
-    assert why == ('QD 1 A carries 6M px - over its 10G link\'s 5.25M at '
+    assert why == ('QD 1 A carries 6M px, over its 10G link\'s 5.25M at '
                    '8-bit 60 Hz. Lower the frame rate or bit depth.')
     assert resp.get_json()['linkCap'] is True
     assert _pins(client) == []
@@ -235,7 +235,7 @@ def test_a_placement_just_under_the_cap_goes_on_and_one_more_is_refused(
         'layerId': 'Side', 'index': 0, 'cardId': cid, 'port': 11,
         'screens': screens})
     why = _refused(resp, 409)
-    assert why.startswith('QD 1 A carries 5,251,000 px - over its 10G '
+    assert why.startswith('QD 1 A carries 5,251,000 px, over its 10G '
                           'link\'s 5,250,000 at 8-bit 60 Hz.'), why
     assert len(_pins(client)) == 10
     # released, the same socket takes it
@@ -260,7 +260,7 @@ def test_a_bit_depth_change_that_pushes_a_placed_box_over_is_refused(client):
         '/api/port-assignments/link-check',
         json={'before': now, 'screens': after})
     why = _refused(check([_screen('Main', [400_000] * 12, bit_depth=10)]), 409)
-    assert why == ('QD 1 A carries 4.8M px - over its 10G link\'s 4.2M at '
+    assert why == ('QD 1 A carries 4.8M px, over its 10G link\'s 4.2M at '
                    '10-bit 60 Hz. Lower the frame rate or bit depth.')
     why = _refused(check([_screen('Main', [400_000] * 12, ull=True)]), 409)
     assert 'over its 10G link\'s 2.62M at 8-bit 60 Hz ULL' in why, why

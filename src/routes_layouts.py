@@ -125,7 +125,7 @@ def save_layout():
     with _lock:
         items = [i for i in _read() if i['name'].lower() != name.lower()]
         if len(items) >= MAX_LAYOUTS:
-            return jsonify({'error': f'{MAX_LAYOUTS} layouts are saved already - delete one first'}), 400
+            return jsonify({'error': f'{MAX_LAYOUTS} layouts are saved already. Delete one first.'}), 400
         items.append({'name': name, 'layout': layout})
         _write(items)
     log_event('layout_saved', {'name': name})

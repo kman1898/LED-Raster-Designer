@@ -1764,7 +1764,7 @@ def _mix_reason(name, cards):
         if other:
             return (f'{name} cannot be loaded by both {card["deviceName"]} '
                     f'({_card_title(card)}) and {other["deviceName"]} '
-                    f'({_card_title(other)}) - NovaStar does not allow '
+                    f'({_card_title(other)}). NovaStar does not allow '
                     f'those cards to load the same screen.')
     for card in seen:
         device = catalog.get_device(card['deviceId']) or {}
@@ -1776,7 +1776,7 @@ def _mix_reason(name, cards):
                      None)
         if other:
             return (f'{name} cannot be loaded by {card["deviceName"]} cards '
-                    f'in different modes - {_card_title(card)} is in '
+                    f'in different modes: {_card_title(card)} is in '
                     f'{_mode_words(card)} and {_card_title(other)} is in '
                     f'{_mode_words(other)}. Only cards set in the same mode '
                     f'can load one screen.')
@@ -1827,8 +1827,8 @@ def _mix_issues(resolved_screens, by_id):
         why = _mix_reason(scr['name'], cards)
         if why:
             out.append({'kind': 'card-mix', 'layerId': scr['layerId'],
-                        'message': f'{why} Nothing has been unpinned - '
-                                   f'move the run onto one kind of card.',
+                        'message': f'{why} Nothing has been unpinned. '
+                                   f'Move the run onto one kind of card.',
                         'offers': [{'action': 'move-block',
                                     'layerId': scr['layerId'],
                                     'label': f'Move {scr["name"]}'}]})
@@ -1991,7 +1991,7 @@ def _platform_issues(resolved_screens, by_id):
                 'cardId': card['cardId'],
                 'message': (
                     f'{_platform_refusal(scr["name"], scr["platform"], card)}'
-                    f' Nothing has been unpinned - move the run to matching '
+                    f' Nothing has been unpinned. Move the run to matching '
                     f'gear, or release the pins.'),
                 'offers': [
                     {'action': 'move-block', 'layerId': scr['layerId'],
@@ -2258,7 +2258,7 @@ def link_cap_refusal(processors, screens_before, state_before,
         if load_text == cap_text:
             load_text, cap_text = f'{rec["load"]:,}', f'{cap:,}'
         link = f'{rec["rate"]} link' if rec['rate'] else 'link'
-        return (f'{rec["title"]} carries {load_text} px - over its {link}\'s '
+        return (f'{rec["title"]} carries {load_text} px, over its {link}\'s '
                 f'{cap_text} at {_settings_text(rec["settings"])}. Lower the '
                 f'frame rate or bit depth.')
     return None
@@ -2742,7 +2742,7 @@ def place_port(processors, screens, state, layer_id, index, card_id, port,
             # A box-fed device has no port outside a box (the 2026-09-24
             # ruling): the number may be inside the ceiling and still be
             # nobody's socket - box B's 11-20 with B removed.
-            return None, (f'{_card_title(card)} has no port {port} - on '
+            return None, (f'{_card_title(card)} has no port {port}. On '
                           f'this device a port is only inside a breakout '
                           f'box.'), None
         return None, (f'{_card_title(card)} has {card["capacity"]} ports, so '
@@ -2757,7 +2757,7 @@ def place_port(processors, screens, state, layer_id, index, card_id, port,
         main = role.get('label') \
             or (f'port {role.get("localPort", role.get("port"))} on '
                 f'{role.get("boxTitle") or role.get("cardTitle")}')
-        return None, (f'{_port_title(card, port)} backs up {main} - it is '
+        return None, (f'{_port_title(card, port)} backs up {main}. It is '
                       f'that port\'s return end, not a free port.'), None
 
     before, taken = _foreign_claims(processors, screens, state, layer_id, index)

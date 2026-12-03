@@ -639,7 +639,8 @@ def redundancy_pairing(device, redundancy_on, only=None):
                          for p in pairs)
     else:
         text = 'adjacent outputs back each other (A to B, C to D)'
-    statement = f'{text} - automatic, and the only way this device pairs.'
+    statement = (f'{text}, automatically. It is the only way this device '
+                 f'pairs.')
     if trunks:
         # Lettered loops are each optional ("you can do A to B or C to D or
         # A to B and C to D"), so the sentence reads the state, not a rule:
@@ -769,10 +770,10 @@ def mixed_redundancy_refusal(proc):
     device = get_device((proc or {}).get('deviceId')) or {}
     name = device.get('name', 'This processor')
     if not is_chassis(device) or len((proc or {}).get('slots') or []) < 2:
-        return (f'{name} is one unit - Mixed is for a chassis with more '
+        return (f'{name} is one unit. Mixed is for a chassis with more '
                 f'than one slot.')
     if ((device.get('redundancy') or {}).get('pairing')) == 'adjacent':
-        return (f'{name} pairs its outputs itself - there is nothing to '
+        return (f'{name} pairs its outputs itself, so there is nothing to '
                 f'mix.')
     for slot in (proc or {}).get('slots') or []:
         card = (slot or {}).get('card')
@@ -804,7 +805,7 @@ def across_pairing(proc, device, cards):
             'pairs': [{'primary': f'{near} {m}', 'backup': f'{far} {m}'}
                       for m in letters],
             'statement': (f'Each output of {near} loops to the same output '
-                          f'of {far} - {near} A to {far} A, through {near} '
+                          f'of {far}: {near} A to {far} A, through {near} '
                           f'{last} to {far} {last}. {note}'),
             'short': f'Loops {near} to {far}',
         }
@@ -1114,7 +1115,7 @@ def can_add_cvt(card, device_id, inputs=None):
     trunks = device.get('trunks') or 0
     name = device.get('name', 'This card')
     if not trunks:
-        return False, (f'{name} has no optical trunks - its ports come out on '
+        return False, (f'{name} has no optical trunks. Its ports come out on '
                        f'copper, so there is nothing to hang a box off.')
     box = get_device(device_id)
     if not box or box.get('kind') != 'cvt':
@@ -1123,7 +1124,7 @@ def can_add_cvt(card, device_id, inputs=None):
     # box before 2026-09-28 and is the SQ200's card now); it never goes on.
     if box.get('legacy'):
         return False, (f'The {box.get("name", device_id)} is not a breakout '
-                       f'box - it goes in an SQ200 OUT slot, and its outputs '
+                       f'box. It goes in an SQ200 OUT slot, and its outputs '
                        f'take the boxes.')
     # A BOX ONLY HANGS OFF ITS OWN VENDOR'S TRUNKS - vendor_mismatch above,
     # the same rule _fills_the_card declines to advise by, now refusing the
@@ -1132,7 +1133,7 @@ def can_add_cvt(card, device_id, inputs=None):
     if vendor_mismatch(device, box):
         return False, (f'{box.get("name", device_id)} is a '
                        f'{box.get("vendor")} box and {name} is '
-                       f'{device.get("vendor")} - a box only hangs off its '
+                       f'{device.get("vendor")}, and a box only hangs off its '
                        f'own vendor’s trunks.')
     # THE TRUNK'S LINE RATE IS PART OF THE METAL, the same way the trunk
     # count is. The user's ruling, verbatim: "40g fiber ports only worjks
@@ -1145,7 +1146,7 @@ def can_add_cvt(card, device_id, inputs=None):
     box_rate = box.get('trunkRate')
     if card_rate and box_rate and card_rate != box_rate:
         return False, (f'{box.get("name", device_id)} hangs off a {box_rate} '
-                       f'trunk and the trunks on {name} are {card_rate} - the '
+                       f'trunk and the trunks on {name} are {card_rate}. The '
                        f'rates must match.')
     # A PROCESSOR IN FIBER CONVERTER MODE goes only behind the senders
     # NovaStar's combination table lists it for (converter_ranges).
@@ -1701,7 +1702,7 @@ def check_cable_store(data, port_numbers, what='card', unit='ft'):
                 return f'{where}: ft must be a non-negative number.'
         conn = rec.get('connector')
         if conn not in (None, '') and conn not in ids:
-            return (f'{where}: unknown connector {conn!r} - one of '
+            return (f'{where}: unknown connector {conn!r}. Use one of '
                     f'{", ".join(sorted(ids))}, or null to follow the port.')
         return None
 
@@ -1733,7 +1734,7 @@ def check_cable_store(data, port_numbers, what='card', unit='ft'):
                                if allowed else '') + '.')
                 if n in seen:
                     return (f'{where}: socket {n} is already in another '
-                            f'snake - a port rides one snake.')
+                            f'snake, and a port rides one snake.')
                 seen.add(n)
             why = _check_cable(snake, where)
             if why:
@@ -2003,13 +2004,13 @@ def check_snake_members(raw_members, devices, taken, what='snake'):
     """
     if not isinstance(raw_members, list) or not raw_members:
         return (f'{what}: members must be a list of '
-                f'{{kind, id, socket}} - a snake holds at least one socket.')
+                f'{{kind, id, socket}}: a snake holds at least one socket.')
     seen = set()
     for raw in raw_members:
         member = _member(raw)
         if member is None:
             return (f'{what}: a member is {{kind: "card" or "cvt", id, '
-                    f'socket}} - got {raw!r}.')
+                    f'socket}}, not {raw!r}.')
         device = devices.get((member['kind'], member['id']))
         if device is None:
             word = 'breakout box' if member['kind'] == 'cvt' else 'card'
@@ -2028,7 +2029,7 @@ def check_snake_members(raw_members, devices, taken, what='snake'):
         seen.add(key)
         if key in taken:
             return (f'{what}: {device["title"]} socket {member["socket"]} '
-                    f'is already in {taken[key]} - a socket rides one '
+                    f'is already in {taken[key]}, and a socket rides one '
                     f'snake.')
     return None
 
@@ -3156,7 +3157,7 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
     title = fiber_box_title(entry)
     device = get_device(res.get('deviceId'))
     if key not in (res.get('fiberLinkKeys') or []):
-        return (f'{title} has no link {fiber_link_title(key, device)} - its '
+        return (f'{title} has no link {fiber_link_title(key, device)}. Its '
                 f'links are {", ".join(fiber_link_title(k, device) for k in res.get("fiberLinkKeys") or [])}.')
     cable = cables.get(cable_id)
     if cable is None:
@@ -3193,13 +3194,13 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
     if len(strands) != need:
         why = 'a BiDi link takes 1' if need == 1 else 'a link takes 2'
         return (f'{title} {fiber_link_title(key, device)} needs {need} '
-                f'strand{"" if need == 1 else "s"} - {why}.')
+                f'strand{"" if need == 1 else "s"}: {why}.')
     if len(set(strands)) != len(strands):
         return 'A strand is named twice.'
     positions = fiber_cable_positions(cable)
     for s in strands:
         if s not in positions:
-            return (f'{name} has strands {fiber_positions_text(positions)} - '
+            return (f'{name} has strands {fiber_positions_text(positions)}, so '
                     f'there is no strand {s}.')
     if taken is None:
         taken = fiber_strands_taken(boxes, (box_id, key))
@@ -3211,7 +3212,7 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
                                       .get('deviceId'))
             return (f'{name} strand {fiber_strand_name(s, cable)} is already '
                     f'used by {fiber_box_title(other)} '
-                    f'{fiber_link_title(held[1], other_device)} - a strand '
+                    f'{fiber_link_title(held[1], other_device)}, and a strand '
                     f'carries one link.')
     return None
 
@@ -3390,7 +3391,7 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
         return ('kind must be one of tac, mtp, opticalcon-duo, '
                 'opticalcon-quad or cat-snake.')
     if cable is not None and 'kind' in rec and rec['kind'] != kind:
-        return 'A cable’s kind cannot change - make a new cable instead.'
+        return 'A cable’s kind cannot change. Make a new cable instead.'
     snake = kind == CAT_SNAKE
     if snake and ('copper' in rec or cable is None) \
             and copper_link_max_ft(rec.get('copper')) is None:
@@ -3430,7 +3431,7 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
             have = fiber_positions_for(kind, value)
             lost = sorted(s for s in used if s not in have)
             if lost and lost[-1] > value:
-                return (f'Strand {lost[-1]} is in use - the count cannot '
+                return (f'Strand {lost[-1]} is in use, so the count cannot '
                         f'go below it. Move that link first.')
             if lost:
                 return (f'Strand {lost[0]} is in use, and an 8 fiber MTP '
@@ -5070,7 +5071,7 @@ def resolve_card(card, proc):
     # the boxes hold their trunks, so a box removed from between two others
     # leaves its trunk empty and its block of ports gone. Each such trunk is
     # said, by the name the card's face prints and the ports nobody now
-    # delivers - "OPT 2 has no box - ports 11-20 are missing." - and the
+    # delivers - "OPT 2 has no box, so ports 11-20 are missing." - and the
     # card works on with the ports that exist (halves_split). An empty trunk
     # past the last box is a card not finished yet, not a hole; and a trunk
     # whose block another box still delivers (a copy OPT) loses nothing.
@@ -5099,7 +5100,7 @@ def resolve_card(card, proc):
                 'trunkIndex': index,
                 'trunkTitle': title,
                 'ports': missing,
-                'message': (f'{title} has no box - '
+                'message': (f'{title} has no box, so '
                             f'{"ports" if many else "port"} '
                             f'{_number_spans(missing)} '
                             f'{"are" if many else "is"} missing.'),

@@ -4364,15 +4364,17 @@
 
     <!-- A box going on a copy output of a card that picks per box (the MX40
          Pro in 20-port mode): Mirror or Backup (app-mirror-screens.js
-         askCopyRole). -->
+         askCopyRole). Backup is the primary button: it is what such a box
+         is when nobody picks (a box saved before the choice reads Backup,
+         and the rulings make Backup the default on every per-box unit). -->
     <div id="copy-role-modal" class="modal" style="display: none;">
         <div class="modal-content" style="background: #252525; border-radius: 8px; padding: 24px; max-width: 460px; margin: 80px auto; border: 1px solid #3a3a3a;">
             <h2 style="margin-top: 0; color: #fff; margin-bottom: 8px; font-size: 18px;">Mirror or backup?</h2>
             <div id="copy-role-text" style="color: #aaa; font-size: 12px; margin-bottom: 16px;"></div>
             <div style="display: flex; justify-content: flex-end; gap: 8px;">
                 <button id="copy-role-cancel" class="btn" style="background: #3a3a3a; padding: 8px 16px;">Cancel</button>
-                <button id="copy-role-backup" class="btn" style="background: #3a3a3a; padding: 8px 16px;">Backup</button>
-                <button id="copy-role-mirror" class="btn btn-primary" style="padding: 8px 16px;">Mirror</button>
+                <button id="copy-role-mirror" class="btn" style="background: #3a3a3a; padding: 8px 16px;">Mirror</button>
+                <button id="copy-role-backup" class="btn btn-primary" style="padding: 8px 16px;">Backup</button>
             </div>
         </div>
     </div>

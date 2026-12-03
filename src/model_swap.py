@@ -766,6 +766,11 @@ def apply(project, proc, cvt_id, device, next_seq):
     return {
         'title': title, 'old': old, 'new': device.get('name', device['id']),
         'box': bool(cvt_id),
+        # Whether the new model has trunks to hang a box off at all: where
+        # it has none (an SX40 made an M2) the boxes that went are gone for
+        # good, and the message must not ask for them to be placed again.
+        'takesBoxes': bool(cvt_id) or catalog.is_chassis(device)
+        or bool(device.get('trunks')),
         # a chassis's ports are told card by card
         'chassis': not cvt_id and catalog.is_chassis(device),
         'pins': dropped, 'faces': faces,
@@ -789,7 +794,15 @@ def note(report, project, extra_pins=(), mirrors=()):
              for lid, l in _layers(project).items()}
     parts = [f'Swapped {report["title"]} to {report["new"]}.']
     replace = False
-    for title in report['boxesGone']:
+    boxes = list(report['boxesGone'])
+    if boxes and not report.get('takesBoxes', True):
+        # A model with no trunks takes no boxes: they are not waiting to
+        # be placed again, they are gone (one undo brings them back).
+        parts.append(f'The {report["new"]} takes no boxes, so '
+                     f'{and_list(boxes)} '
+                     f'{"was" if len(boxes) == 1 else "were"} removed.')
+        boxes = []
+    for title in boxes:
         parts.append(f'Box {title} was unplugged.')
         replace = True
     gone_cards = set(report['cardsGone'])
