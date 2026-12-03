@@ -753,8 +753,10 @@ ALSO NEW
   too.
 - NEW: The binder's Data and Power sheets print the screen's name on the
   wall itself, where you placed it on that tab, with the port or circuit
-  line under it as the app shows it. Untick that tab's Screen Name to
-  keep a wall clear on paper.
+  line under it as the app shows it. Where that spot would cover a port,
+  a circuit, a cable tag or a wire, the name moves to the nearest clear
+  spot on the wall. Untick that tab's Screen Name to keep a wall clear on
+  paper.
 - NEW: The binder export's warning names the screens with no power
   figure, along with the screens that cannot fit a circuit, so you can
   type the missing watts first.
@@ -833,7 +835,10 @@ ALSO NEW
   Simple gives each screen one Power Wiring and one Data Wiring sheet to
   hand a stagehand: the wiring drawing with its row and column numbers,
   as big as the sheet allows, and under it the circuits (with the rows
-  each one feeds) or the ports, and the cables. A screen with header or
+  each one feeds) or the ports, and the cables. Beside a tall, narrow
+  wall the tables stand on the empty paper next to the drawing, so the
+  wall prints as big as on the Full set's wiring sheet. No wire runs along
+  the row or column numbers. A screen with header or
   footer bars gets its Header/Footer sheet the same way, with every bar
   where it hangs and the header and footer totals by size. The overview,
   contents, fiber, pull and hardware sheets print as in Full, and Simple
@@ -905,6 +910,9 @@ FIXES
   REAR VIEW in the sheet's heading.
 - FIX: A screen past the processor's raster prints its circuits and labels
   on its binder sheets. They printed as empty circles.
+- FIX: On a binder Power sheet, a multi band that stacks a row above the
+  one next to it prints whole. The top of its label was cut off at the
+  top of the map.
 - FIX: A screen turned on the Pixel Map prints in the binder the way its
   tab shows it: the whole picture, its Header/Footer bars, the rulers, the
   multi brackets and the wiring runs on the right cabinets, front and

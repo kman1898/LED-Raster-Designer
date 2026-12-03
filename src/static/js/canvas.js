@@ -99,6 +99,10 @@ class CanvasRenderer {
         // a binder wiring sheet's map: its cable tags noted, not painted - the
         // sheet paints them after its runs (app-binder-wiring.js _bwPaintMap)
         this.binderTagsLater = false;
+        // a binder Power or Data sheet's map: its name plate kept off the
+        // wall's lettering, { shifts, avoid } (canvas-labels.js
+        // _binderNameDodge, set by app-binder.js _bPaintMap)
+        this.binderNameDodge = null;
         this.showGrid = true;
         this.viewMode = 'pixel-map'; // Default view mode
         this.exportMode = false; // When true, hides grid and raster boundary for clean export

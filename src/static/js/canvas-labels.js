@@ -1511,6 +1511,22 @@ Object.assign(CanvasRenderer.prototype, {
                 _linesDy = shift.dy;
             }
         }
+        // A binder sheet's name plate kept clear of the wall's lettering
+        // (_binderNameDodge): the stack slides as one, the lines with it
+        // unless they were dragged to a place of their own.
+        if (this.binderNameDodge && (nameBox || linesBox)) {
+            const together = linesBox && !linesBox.own;
+            const at = (b, dx, dy) => ({ x1: b.x1 + dx, y1: b.y1 + dy, x2: b.x2 + dx, y2: b.y2 + dy });
+            const boxes = [nameBox ? at(nameBox, _stackDx, _stackDy) : null,
+                           together ? at(linesBox, _linesDx, _linesDy) : null].filter(Boolean);
+            const key = `${groupLabelPass ? 'group' : 'screen'}:${cfg.id}:${layer.id}`;
+            const d = boxes.length ? this._binderNameDodge(key, boxes, bounds, layerWidth, layerHeight) : null;
+            if (d && (d.x || d.y)) {
+                _stackDx += d.x;
+                _stackDy += d.y;
+                if (together) { _linesDx += d.x; _linesDy += d.y; }
+            }
+        }
         if (drawName) drawName(_stackDx, _stackDy);
 
         if (linesBox) {
@@ -1679,6 +1695,85 @@ Object.assign(CanvasRenderer.prototype, {
         const slide = this._labelOffsetToStored(sdx, sdy);
         const at = { x: stored.x + slide.x, y: stored.y + slide.y };
         cfg[key] = { ...this._labelWorkspaceRect(layer, x, y, w, h), at };
+    },
+
+    // THE NAME PLATE ON A BINDER SHEET (release QA, 2026-12-03: on a Power
+    // Wiring sheet a home run crossed the plate and a circuit's disc and
+    // its OVER badge sat on it, so "SR - MAIN" read "· MAIN"; on a rear
+    // Power sheet the plate hid a circuit's cable tag). The plate stands
+    // where its tab puts it (the 2026-11-21 ruling) wherever that is clear.
+    // Where it would cover a disc, a cable tag, a 2fer pill, a load badge
+    // or a box tag - or a line the sheet hands it (`avoid`, the bitmap's
+    // pixels: a wiring sheet's runs it could not lay round the plate,
+    // app-binder-wiring.js _bwDrawHalf) - the plate and the lines under it
+    // take the nearest place on the wall that covers none of them, or the
+    // least of them where none is clear. Never hidden: the tab's Screen
+    // Name switch stays the only way off. Binder only: the sheet sets
+    // binderNameDodge = { shifts, avoid } for one map's paint
+    // (app-binder.js _bPaintMap); the canvas never moves a plate. The
+    // shift is worked out on the render that carries the label registry
+    // and kept by `key`, so the quiet passes that paint the map again (its
+    // split pair) put the plate in the same place. `boxes`: the plate (and
+    // its lines) in the frame being drawn in, the shift returned in it.
+    _binderNameDodge(key, boxes, bounds, layerWidth, layerHeight) {
+        const dodge = this.binderNameDodge;
+        if (dodge.shifts && dodge.shifts.has(key)) return dodge.shifts.get(key);
+        const probe = this.labelProbe;
+        if (!probe) return null;
+        let m = null;
+        try { m = this.ctx.getTransform(); } catch (e) { m = null; }
+        if (!m) return null;
+        const px = (b) => {
+            const pts = [[b.x1, b.y1], [b.x2, b.y1], [b.x1, b.y2], [b.x2, b.y2]]
+                .map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]);
+            const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+            return { x: Math.min(...xs), y: Math.min(...ys),
+                     w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+        };
+        const clearOf = new Set(['disc', 'tag', 'gang', 'load', 'box']);
+        const hair = 2;
+        const avoid = probe.filter(b => b && clearOf.has(b.kind) && b.w > 0 && b.h > 0)
+            .concat((dodge.avoid || []).filter(b => b && b.w >= 0 && b.h >= 0))
+            .map(b => ({ x1: b.x - hair, y1: b.y - hair, x2: b.x + b.w + hair, y2: b.y + b.h + hair }));
+        const mine = boxes.map(px);
+        // how much of the lettering the stack covers, moved (ox, oy) pixels
+        const cover = (ox, oy) => {
+            let s = 0;
+            for (const b of mine) {
+                const x1 = b.x + ox, y1 = b.y + oy, x2 = x1 + b.w, y2 = y1 + b.h;
+                for (const a of avoid) {
+                    const w = Math.min(x2, a.x2) - Math.max(x1, a.x1);
+                    if (w <= 0) continue;
+                    const h = Math.min(y2, a.y2) - Math.max(y1, a.y1);
+                    if (h > 0) s += w * h;
+                }
+            }
+            return s;
+        };
+        const keep = (v) => { if (dodge.shifts) dodge.shifts.set(key, v); return v; };
+        if (cover(0, 0) <= 0) return keep({ x: 0, y: 0 });
+        // the places the stack can stand inside the wall, a step apart
+        const u = { x1: Math.min(...boxes.map(b => b.x1)), y1: Math.min(...boxes.map(b => b.y1)),
+                    x2: Math.max(...boxes.map(b => b.x2)), y2: Math.max(...boxes.map(b => b.y2)) };
+        const span = (lo, hi) => (lo > hi ? [0, 0] : [Math.min(0, lo), Math.max(0, hi)]);
+        const [x0, x1] = span(bounds.x - u.x1, bounds.x + layerWidth - u.x2);
+        const [y0, y1] = span(bounds.y - u.y1, bounds.y + layerHeight - u.y2);
+        const step = Math.max(1, (u.y2 - u.y1) / 4, (x1 - x0) / 80, (y1 - y0) / 80);
+        const along = (lo, hi) => {
+            const out = [0, lo, hi];
+            for (let v = step; v <= Math.max(-lo, hi); v += step) { if (v <= hi) out.push(v); if (-v >= lo) out.push(-v); }
+            return [...new Set(out)];
+        };
+        const cands = [];
+        for (const dx of along(x0, x1)) for (const dy of along(y0, y1)) cands.push([dx, dy, Math.hypot(dx, dy)]);
+        cands.sort((a, b) => a[2] - b[2]);
+        let best = null;
+        for (const [dx, dy] of cands) {
+            const c = cover(m.a * dx + m.c * dy, m.b * dx + m.d * dy);
+            if (!best || c < best.c) best = { x: dx, y: dy, c };
+            if (c <= 0) break;
+        }
+        return keep(best ? { x: best.x, y: best.y } : { x: 0, y: 0 });
     },
 
     // Drop a layer's label-block grab rects (renderLayerLabels' hygiene).

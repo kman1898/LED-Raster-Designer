@@ -776,6 +776,40 @@ Object.assign(CanvasRenderer.prototype, {
     // bracket. `pendingOnly`
     // is the brackets-off pass, which draws that one bracket and nothing
     // else.
+    // The stacking rows of a screen's multi bands: each bracket on the
+    // first row its x-span is free on (a hair of clearance either side),
+    // so two that overlap or meet end to end stand one over the other.
+    // [{ s, r }] in the plan's order, brackets with no span left out.
+    _socaBandRows(plan) {
+        const rows = [];   // per row: list of [x1, x2]
+        return plan.map(s => {
+            if (!Number.isFinite(s.x1) || !Number.isFinite(s.x2)) return null;
+            let r = 0;
+            for (; ; r++) {
+                const row = rows[r] || (rows[r] = []);
+                if (row.every(([a, b]) => s.x2 + 12 < a || s.x1 - 12 > b)) { row.push([s.x1, s.x2]); break; }
+            }
+            return { s, r };
+        }).filter(Boolean);
+    },
+
+    // How far a screen's multi bands stand over the first row's, in world
+    // units: a row pitch for each row stacked over it (renderSocaBrackets),
+    // 0 where the bands are off or all on one row. The binder frames a
+    // power map with this much more room over the wall, so a stacked pill
+    // is not cut off the top of the map. Not on a picture turned a
+    // quarter, where the rows step out by their widest pill instead.
+    socaBandLift(layer) {
+        if (!layer || layer.showSocaBrackets !== true || (layer.type || 'screen') !== 'screen') return 0;
+        if (!window.app || typeof window.app.getSocaPlan !== 'function') return 0;
+        const deg = (((Number(layer.rotation) || 0) % 360) + 360) % 360;
+        if (deg === 90 || deg === 270) return 0;
+        const placed = this._socaBandRows(window.app.getSocaPlan(layer) || []);
+        const rows = Math.max(0, ...placed.map(p => p.r));
+        const labelSize = Math.max(11, (layer.powerLabelSize || 14) * 0.9);
+        return rows * (labelSize + 14);
+    },
+
     renderSocaBrackets(layer, pendingOnly) {
         if (!window.app || typeof window.app.getSocaPlan !== 'function') return;
         if ((layer.type || 'screen') !== 'screen') return;
@@ -833,16 +867,7 @@ Object.assign(CanvasRenderer.prototype, {
                                  Math.max(legFont * 0.7, baseGap - legPad - legTick * 1.5));
         const rowH = labelSize + 14;
         // assign stacking rows: first bracket whose x-span is free on a row
-        const rows = [];   // per row: list of [x1, x2]
-        const placed = plan.map(s => {
-            if (!Number.isFinite(s.x1) || !Number.isFinite(s.x2)) return null;
-            let r = 0;
-            for (; ; r++) {
-                const row = rows[r] || (rows[r] = []);
-                if (row.every(([a, b]) => s.x2 + 12 < a || s.x1 - 12 > b)) { row.push([s.x1, s.x2]); break; }
-            }
-            return { s, r };
-        }).filter(Boolean);
+        const placed = this._socaBandRows(plan);
 
         this.ctx.save();
         // Printer page: the bracket and its pill in black on white.

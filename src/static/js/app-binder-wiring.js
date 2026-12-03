@@ -570,7 +570,7 @@ class _BinderWiring {
     // a multi band or a ruler leg is the least of them. The boxes are the
     // ones canvas.js's label registry recorded for this very render.
     _bwCost(a, b, pad, labels, own) {
-        const PRICE = { disc: 1000, tag: 120, gang: 120, band: 30, rulerLabel: 10, rulerTick: 3 };
+        const PRICE = { disc: 1000, name: 400, tag: 120, gang: 120, band: 30, rulerLabel: 10, rulerTick: 3 };
         const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad;
         const y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
         // a HAIR of overlap is a rounding artefact of a rim's half width,
@@ -1300,6 +1300,17 @@ class _BinderWiring {
         // along it and two lanes of air - a side with no boxes and no lanes
         // takes none - and the wall then grows into whatever is left.
         const laneNeed = (n) => (n + 2) * LANE_STEP;
+        // THE RULERS' BAND (a simple sheet's, `A.band` in page units: the
+        // column ruler over the wall's head, the row ruler down its left).
+        // The rulers are the point of that sheet, and its lanes ran along
+        // the column ruler and struck its numbers (release QA, 2026-12-03).
+        // The band is kept clear beside the wall: the boxes, the lanes and
+        // the rails stand past it, so a run only crosses it straight on its
+        // way out of the wall, never travels or turns in it. The ways out
+        // are weighed against the wall itself, as on every sheet.
+        const band = { top: Math.max(0, (A.band && A.band.top) || 0), left: Math.max(0, (A.band && A.band.left) || 0) };
+        const BT = band.top / K, BL = band.left / K;
+        const outerOf = (w) => ({ x: w.x - band.left, y: w.y - band.top, w: w.w + band.left, h: w.h + band.top });
         // A side's rows of boxes: a box's height a row, and between two rows
         // the corridor the runs to the outer row turn in - ROW_GAP, or the
         // lanes those runs want where that is more (set once the rows are
@@ -1331,7 +1342,7 @@ class _BinderWiring {
         // `rail` kept either side for the runs that come down a rail, and
         // all the height between the lanes. Between, the room is the mix.
         const wallAt = (gap, grow) => {
-            const head = stackH('top', rowsOn.top) + gap.top;
+            const head = stackH('top', rowsOn.top) + gap.top + BT;
             const tail = gap.bottom + stackH('bottom', rowsOn.bottom);
             const roomH = Math.max(40, A.h / K - head - tail - foot);
             const t = grow ? grow.t : 0;
@@ -1339,9 +1350,16 @@ class _BinderWiring {
             const fullW = grow ? Math.max(wallRoomW, availW - 2 * grow.rail) : wallRoomW;
             const rw = wallRoomW + (fullW - wallRoomW) * t;
             const rh = baseH + (roomH - baseH) * t;
-            const room = { x: A.x + (PROTO_W - rw) / 2 * K, y: A.y + head * K,
-                           w: rw * K, h: rh * K };
-            const probe = this._bMeasureMap(book, spec, room);
+            let room = { x: A.x + (PROTO_W - rw) / 2 * K, y: A.y + head * K,
+                         w: rw * K, h: rh * K };
+            let probe = this._bMeasureMap(book, spec, room);
+            // (the rulers' band on the wall's left: the room gives it up
+            // only where the wall reaches the room's edge - a tall wall
+            // stands as it would without it, in the middle of the sheet)
+            if (band.left && probe && probe.wall.x - band.left < room.x - 0.5) {
+                room = { ...room, x: room.x + band.left, w: Math.max(1, rw - BL) * K };
+                probe = this._bMeasureMap(book, spec, room);
+            }
             const h = probe ? probe.area.h : 0;
             const spare = Math.max(0, (A.h - foot * K) - (head + tail) * K - h);
             const mapArea = { ...room, y: room.y + spare / 2, h: Math.max(1, h) };
@@ -1542,7 +1560,7 @@ class _BinderWiring {
         // the name - and the inputs on its row - to its head, the side no run
         // crosses, for the very reason the name went under the numbers.
         const placeBlocks = (Wc) => {
-            const wall = wallOf(Wc);
+            const wall = outerOf(wallOf(Wc));
             const gap = Wc.gap;
             // a row stands its corridor and a box's height further out
             // than the row inside it
@@ -1605,9 +1623,16 @@ class _BinderWiring {
         // and the lettering it REALLY laid down (the paint reads both off
         // the render - a splitter circuit's label sits at its fan-out, not
         // on its first panel, and only the renderer knows that).
-        const draw = (placed, letters, W2) => {
+        // `strict`: the runs laid for the sheet, a socket inside the rulers'
+        // band beside the wall reached by a rail past it, not dropped down
+        // the band (the wall's growth is weighed without it, as it always
+        // was: _bwPlanHalf's `grown`)
+        const draw = (placed, letters, W2, strict = false) => {
             const Wc = W2 || W;
             const wall = wallOf(Wc);
+            // (the wall with the rulers' band: what the lanes, the rails
+            // and the boxes stand clear of)
+            const outer = outerOf(wall);
             const { blocks, socketX, blockOf } = placeBlocks(Wc);
             const labels = letters || [];
             const pad = (RUN_W + CASE_EXTRA) / 2 * K;
@@ -1641,11 +1666,11 @@ class _BinderWiring {
             // the clear space the runs travel in: over the wall's head (up
             // to the boxes over it), under its foot (down to the boxes under
             // it), and beside it either way
-            const overTop = wall.y - Wc.gap.top * K + 2 * K, overBot = wall.y - 2 * K;
+            const overTop = outer.y - Wc.gap.top * K + 2 * K, overBot = outer.y - 2 * K;
             const underTop = wall.y + wall.h + 2 * K;
             const underBot = wall.y + wall.h + Wc.gap.bottom * K - 2 * K;
             const room = { x0: A.x + 3 * K, x1: A.x + (PROTO_W - 3) * K,
-                           y0: Math.min(overTop, wall.y), y1: Math.max(underBot, wall.y + wall.h) };
+                           y0: Math.min(overTop, outer.y), y1: Math.max(underBot, wall.y + wall.h) };
 
             // The lines that come in to each edge's lanes from the boxes on
             // that side - a drop into a socket, a run through a channel -
@@ -1832,7 +1857,7 @@ class _BinderWiring {
                 // discs' own rims (a wall grown to within two units of
                 // one did exactly that)
                 const clear = RAIL_OUT * K;
-                const left = tx < wall.x - clear, right = tx > wall.x + wall.w + clear;
+                const left = tx < (strict ? outer.x : wall.x) - clear, right = tx > wall.x + wall.w + clear;
                 const out = edge === 'left' ? left : edge === 'right' ? right : (left || right);
                 // and if it is not, the side it travels is the one its
                 // socket is nearer to, so the lane by the wall is short
@@ -1869,12 +1894,12 @@ class _BinderWiring {
             const railed = { left: bySide('left', 'bottom').concat(bySide('left', 'top')),
                              right: bySide('right', 'bottom').concat(bySide('right', 'top')) };
             for (const s of ['left', 'right']) {
-                const beside = s === 'left' ? wall.x - room.x0 : room.x1 - (wall.x + wall.w);
+                const beside = s === 'left' ? outer.x - room.x0 : room.x1 - (wall.x + wall.w);
                 const step = Math.min(RAIL_STEP * K,
                     Math.max(2 * K, (beside - RAIL_OUT * K) / Math.max(1, railed[s].length)));
                 railed[s].forEach((p, i) => {
                     const d = RAIL_OUT * K + i * step;
-                    railX.set(p, s === 'left' ? wall.x - d : wall.x + wall.w + d);
+                    railX.set(p, s === 'left' ? outer.x - d : wall.x + wall.w + d);
                 });
             }
 
@@ -1984,7 +2009,7 @@ class _BinderWiring {
             // that print as one are nudged apart (see _bwNudge) - and never
             // onto a box they were not already going into.
             const blockInk = blocks.map(b => ({ kind: 'block', x: b.x, y: b.y, w: b.w, h: b.h }));
-            this._bwNudge(runs, wall, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K);
+            this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K);
             return { discs, runs, blocks, over: nOver, under: nUnder, room,
                      railed: railed.left.concat(railed.right).map(p => p.w.stub.text + '>' + p.w.device.title + '#' + p.w.socket),
                      railedLeft: railed.left.length, railedRight: railed.right.length };
@@ -2052,11 +2077,11 @@ class _BinderWiring {
         placeDiscs(W.geo);
         const geo = W.geo;
         const wall = wallOf(W);
-        const first = draw(new Map(), null, W);
+        const first = draw(new Map(), null, W, true);
         const unplaced = facts.stubs.length - facts.wires.length;
         return { side, view, K, A, mapArea: W.mapArea, wallRoom: W.room, geo, wall, printer, isData,
                  blocks: first.blocks, discs: first.discs, runs: first.runs, room: first.room,
-                 redraw: (placed, letters) => draw(placed, letters, W),
+                 redraw: (placed, letters) => draw(placed, letters, W, true),
                  rows: nRows, rowsTop: arr.n.top, rowsBottom: arr.n.bottom,
                  gap: { top: W.gap.top * K, bottom: W.gap.bottom * K },
                  lanes: { over: first.over, under: first.under },
@@ -2276,7 +2301,12 @@ class _BinderWiring {
     // two - so wrapping that pair for the length of one paint reports every
     // disc's centre and radius without a word of the placement being
     // guessed here. A renderer that cannot be wrapped simply reports none.
-    _bwPaintMap(book, layer, view, area) {
+    // `redo(look)`: given the first render's { geo, discs, labels, names },
+    // the boxes (page units) its name plate must also stand clear of - the
+    // sheet's runs - where it is on one; the map is then rendered once more
+    // and what is returned is that render's (app-binder.js _bPaintMap's
+    // _bMapRedo).
+    _bwPaintMap(book, layer, view, area, redo = null) {
         // (`layer` may be a sheet subject - _bMap takes either)
         const r = window.canvasRenderer;
         if (!r || typeof r._layoutCircleLabel !== 'function' || typeof r._fillWrappedLabel !== 'function') {
@@ -2303,7 +2333,9 @@ class _BinderWiring {
         // lettering here.
         const carry = (used) => {
             if (!probe) return [];
-            const boxes = outer ? outer.slice(outerLen) : r.endLabelProbe();
+            return toPage(outer ? outer.slice(outerLen) : r.endLabelProbe(), used);
+        };
+        const toPage = (boxes, used) => {
             const w = (used ? used.w : area.w) * S, h = (used ? used.h : area.h) * S;
             return (boxes || [])
                 .filter(b => b && b.kind !== 'wallEdge'
@@ -2395,6 +2427,16 @@ class _BinderWiring {
         // registry runs - without it the sheet would not know where they are.
         const later = r.binderTagsLater;
         if (probe) r.binderTagsLater = true;
+        const hadRedo = this._bMapRedo;
+        this._bMapRedo = !redo ? null : (g, boxes) => {
+            const out = redo({ geo: g, discs: seen.slice(), names: names.slice(),
+                               labels: toPage(boxes, g && g.area).filter(k => !g || g.keep(k)) });
+            if (!out || !out.length) return null;
+            // (the render after is the map's: its discs and plate)
+            seen.length = 0;
+            names.length = 0;
+            return out;
+        };
         try {
             const geo = this._bMap(book, layer, view, area, GUT);
             // a member's sheet reads only the lettering left on its bitmap
@@ -2404,6 +2446,7 @@ class _BinderWiring {
             const image = geo && geo.area ? { x: geo.area.x, y: geo.area.y, w: geo.area.w, h: geo.area.h } : null;
             return { geo, discs: seen, labels, image, names };
         } finally {
+            this._bMapRedo = hadRedo;
             r.binderTagsLater = later;
             delete r.renderLayerLabels;
             if (ownNames) Object.defineProperty(r, 'renderLayerLabels', ownNames);
@@ -2467,15 +2510,29 @@ class _BinderWiring {
         // no head word over the wall: the sheet's own title names the side
         // the wall - the same render, painted now, its own discs on it and
         // noted as they go, so the runs leave the discs that are really there
-        const painted = this._bwPaintMap(book, subject, P.view, P.mapArea);
+        // the map: where its name plate stands on a run the runs cannot be
+        // laid round, it is rendered once more with the plate off them
+        const meets = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5
+            && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
+        const nameLetters = (names) => (names || []).map(n => ({ kind: 'name', text: '', ...n }));
+        const painted = this._bwPaintMap(book, subject, P.view, P.mapArea, !P.redraw ? null : (look) => {
+            if (!look.names.length) return null;
+            const again = P.redraw(this._bwSeat(P.facts, look.geo, look.discs),
+                                   (look.labels || []).concat(nameLetters(look.names)));
+            const boxes = this._bwRunBoxes(again.runs, K);
+            return boxes.some(b => look.names.some(n => meets(b, n))) ? boxes : null;
+        });
         const geo = painted.geo;
         if (P.redraw) {
             // The runs are laid again on what the wall REALLY drew: the
             // discs where the renderer put them, and its own lettering from
             // the label registry, so a run's way out of the wall is chosen
-            // knowing what is beside it.
+            // knowing what is beside it - the screen's name plate with it
+            // (release QA, 2026-12-03: a run across the plate read
+            // "SR - MAIN" as "· MAIN"), which the map stood clear of the
+            // wall's own lettering (canvas-labels.js _binderNameDodge)
             const seated = this._bwSeat(P.facts, geo, painted.discs);
-            const letters = painted.labels || [];
+            const letters = (painted.labels || []).concat(nameLetters(painted.names));
             if (seated.size || letters.length) {
                 const again = P.redraw(seated, letters);
                 P = { ...P, discs: again.discs, runs: again.runs, room: again.room,
@@ -2609,6 +2666,8 @@ class _BinderWiring {
         if (log) {
             log.tagsOnTop = onTop;
             log.tagSides = { moved: sides.moved, stayed: sides.stayed };
+            // the screen's name plate and its lines, where the map laid them
+            log.names = (painted.names || []).map(n => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
         }
 
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
@@ -2618,7 +2677,17 @@ class _BinderWiring {
         }
         this._bInkMark(book, null);
         if (log) book.log.wiring.halves.push(log);
-        // the wall it drew, for a caller that rules it (the simple sheet)
+        // the wall it drew, for a caller that rules it (the simple sheet):
+        // with the runs' boxes, for the ruler numbers they cross, and the
+        // furthest up and left the wall's lettering on the sheet reaches
+        if (geo) {
+            geo.runBoxes = this._bwRunBoxes(P.runs, K);
+            const img = painted.image;
+            const ink = (sides.labels || []).filter(k => k && k.kind !== 'wallEdge' && (!img
+                || (k.x < img.x + img.w && k.x + k.w > img.x && k.y < img.y + img.h && k.y + k.h > img.y)));
+            geo.sheetInk = { top: Math.min(geo.wall.y, ...ink.map(k => Math.max(k.y, img ? img.y : k.y))),
+                             left: Math.min(geo.wall.x, ...ink.map(k => Math.max(k.x, img ? img.x : k.x))) };
+        }
         return geo;
     }
 
@@ -2776,6 +2845,22 @@ class _BinderWiring {
     // solid disc at each corner (_bwSolid, which leaves no notch where a
     // quarter arc's end would), then its rim (_bwRound's outline). The
     // round ends of a one-line tag are two of those discs.
+    // Every segment of the runs as the box its line and white casing take
+    // on the sheet (page units).
+    _bwRunBoxes(runs, K) {
+        const out = [];
+        for (const r of runs || []) {
+            const pad = ((r.width || RUN_W * K) + CASE_EXTRA * K) / 2;
+            const pts = r.points || [];
+            for (let i = 1; i < pts.length; i++) {
+                const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
+                out.push({ x: Math.min(ax, bx) - pad, y: Math.min(ay, by) - pad,
+                           w: Math.abs(bx - ax) + 2 * pad, h: Math.abs(by - ay) + 2 * pad });
+            }
+        }
+        return out;
+    }
+
     _bwPill(ctx, x, y, w, h, r, fill, rim, width) {
         const rr = Math.max(0, Math.min(r, w / 2, h / 2));
         ctx.fillStyle = fill;
