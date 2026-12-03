@@ -3358,19 +3358,42 @@ export class LEDRasterApp {
         // a screen whose panel has no average figure is left out of the
         // average and named under it; the circuits over at max that fit at
         // average are counted beside the circuits (BYPASS).
-        const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '-');
+        // With no average figure at all the cell stays blank, never a dash
+        // (owner, 2026-11-03: empty cells are blank).
+        const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '');
+        // Only the amps the supplies carry (owner, 2026-12-03, "Match the
+        // distro"): the 1φ row where a screen is on a single-phase distro,
+        // the 3φ row where one is on a three-phase distro, both where the
+        // show mixes them or a screen is on no distro (getPowerCounts
+        // phases). `keys` names each row for the ids below.
         const powerGrid = (p) => {
+            const show = p.phases || { one: true, three: true };
             const cells = [['', 'Max', 'Average']];
+            const keys = [null];
             cells.push(['Watts', fmtWatts(p.totalWatts), avgOf(p, fmtWatts, p.totalWattsAvg)]);
+            keys.push('watts');
             if (p.voltageMismatch && Array.isArray(p.byVoltage) && p.byVoltage.length) {
                 p.byVoltage.forEach(b => {
-                    cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
-                    cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
+                    if (show.one) {
+                        cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
+                        keys.push(null);
+                    }
+                    if (show.three) {
+                        cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
+                        keys.push(null);
+                    }
                 });
             } else {
-                cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
-                cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
+                if (show.one) {
+                    cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
+                    keys.push('1ph');
+                }
+                if (show.three) {
+                    cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
+                    keys.push('3ph');
+                }
             }
+            cells.keys = keys;
             return cells;
         };
         const fillGrid = (grid, cells) => {
@@ -3405,12 +3428,14 @@ export class LEDRasterApp {
             // The single-figure readouts have nowhere to put two answers, so
             // they say which voltages are in play rather than printing one.
             const cells = powerGrid(Object.assign({}, pwrProject, { voltageMismatch: false }));
+            const ids = cells.keys;
             if (pwrProject.voltageMismatch) {
                 const volts = `mixed: ${(pwrProject.voltages || []).filter(v => v > 0).join(' / ')} V`;
-                cells[2] = ['Amps (1φ)', volts, volts];
-                cells[3] = ['Amps (3φ)', volts, volts];
+                ids.forEach((id, i) => {
+                    if (id === '1ph') cells[i] = ['Amps (1φ)', volts, volts];
+                    if (id === '3ph') cells[i] = ['Amps (3φ)', volts, volts];
+                });
             }
-            const ids = [null, 'watts', '1ph', '3ph'];
             fillGrid(grid, cells);
             // the figures keep their ids, so a reader finds them by name
             const spans = grid.querySelectorAll('span');

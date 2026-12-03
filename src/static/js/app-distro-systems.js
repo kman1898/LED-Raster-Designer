@@ -1284,18 +1284,49 @@ class _DistroSystems {
     // sidebar, the canvas label and the binder leave it out (owner,
     // 2026-11-11). A screen on no distro, or on a single-phase one, keeps it.
     screenOnThreePhase(layer) {
-        if (!layer || (layer.type || 'screen') !== 'screen') return false;
+        return this.screenSupplyPhase(layer) === 'three';
+    }
+
+    // And the other way (owner, 2026-12-03, "Match the distro"): a screen
+    // whose circuits are all on single-phase distros (120V 1φ, 120/240
+    // split-phase) shows its 1φ figure only; the balanced 3φ figure
+    // describes no supply there.
+    screenOnSinglePhase(layer) {
+        return this.screenSupplyPhase(layer) === 'one';
+    }
+
+    // The supply a screen's circuits are on: 'three' when every distro its
+    // multis are on is three-phase, 'one' when every one is single-phase,
+    // null on no distro or a mix of the two - those screens show both
+    // figures, as every screen did before a distro said which.
+    screenSupplyPhase(layer) {
+        if (!layer || (layer.type || 'screen') !== 'screen') return null;
         const ids = new Set(Object.values(layer.powerSocaDistro || {}).filter(Boolean));
-        if (!ids.size) return false;
+        if (!ids.size) return null;
         const distros = (typeof this.getDistros === 'function' ? this.getDistros() : []) || [];
-        let any = false;
+        const kinds = new Set();
         for (const id of ids) {
             const d = distros.find(x => x && x.id === id);
             if (!d) continue;
-            if (this.distroLegNames(d).length !== 3) return false;
-            any = true;
+            kinds.add(this.distroLegNames(d).length === 3 ? 'three' : 'one');
         }
-        return any;
+        return kinds.size === 1 ? [...kinds][0] : null;
+    }
+
+    // Which amps figures a set of screens shows (the Totals box): the 1φ
+    // where any is on a single-phase supply, the 3φ where any is on a
+    // three-phase one, and both for a screen on no distro or on both.
+    // { one, three }; both with no screen at all.
+    phaseAmpsShown(layers) {
+        const list = (layers || []).filter(l => l && (l.type || 'screen') === 'screen');
+        if (!list.length) return { one: true, three: true };
+        let one = false, three = false;
+        for (const l of list) {
+            const p = this.screenSupplyPhase(l);
+            if (p !== 'three') one = true;
+            if (p !== 'one') three = true;
+        }
+        return { one, three };
     }
 
     // ---- the screen's three-phase figure (bug fix 3) -------------------

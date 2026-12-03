@@ -690,6 +690,11 @@ Object.assign(CanvasRenderer.prototype, {
             const threeOnly = placed.length > 0 && typeof window.app.screenOnThreePhase === 'function'
                 && placed.every(m => window.app.screenOnThreePhase(m));
             if (threeOnly) return `${multis} Multi, ${circuits} Circuits | ${amps3.toFixed(2)}A 3φ${tail}`;
+            // and on single-phase distros the 1φ figure only (owner,
+            // 2026-12-03, "Match the distro")
+            const oneOnly = placed.length > 0 && typeof window.app.screenOnSinglePhase === 'function'
+                && placed.every(m => window.app.screenOnSinglePhase(m));
+            if (oneOnly) return `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ${tail}`;
             return `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ${tail}`;
         }
         return null;
@@ -1073,10 +1078,14 @@ Object.assign(CanvasRenderer.prototype, {
                 } else if (!peerServed) {
                     // On a 3-phase distro the 1φ figure describes no wire
                     // (owner, 2026-11-11): the label reads the 3φ one only.
-                    const threeOnly = typeof window.app.screenOnThreePhase === 'function'
-                        && window.app.screenOnThreePhase(layer);
-                    centerLines.push(threeOnly
+                    // On a single-phase distro the 3φ one describes no
+                    // supply (owner, 2026-12-03): the 1φ one only.
+                    const phase = typeof window.app.screenSupplyPhase === 'function'
+                        ? window.app.screenSupplyPhase(layer) : null;
+                    centerLines.push(phase === 'three'
                         ? `${multis} Multi, ${circuits} Circuits | ${amps3.toFixed(2)}A 3φ`
+                        : phase === 'one'
+                        ? `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ`
                         : `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ`);
                 }
             } else {

@@ -4786,8 +4786,8 @@ def test_sweep_right_click_deals_nfers_in_one_entry(dock_page):
 
 def test_whole_wall_right_click_batches_and_keeps_single_run_items(dock_page):
     """No selection: right-click a run and the batch entries act on the
-    whole screen ('2fer this screen'), beside the single-run share item,
-    which keeps working unchanged. (A 30 A circuit, as above: the deal
+    whole screen ('2fer this screen'), beside the single-run items, which
+    keep working unchanged. (A 30 A circuit, as above: the deal
     is within the amps; the Max splitter is 2fer, so no '3fer this
     screen'.)"""
     page, ids = dock_page
@@ -4804,8 +4804,16 @@ def test_whole_wall_right_click_batches_and_keeps_single_run_items(dock_page):
     assert items['shown'], items
     assert items['n0'] and items['n0']['label'].startswith('2fer this screen ('), items
     assert items['n1'] is None, items
-    assert items['share'] is not None, (
-        f'the single-run share must keep working with no sweep: {items}')
+    # The single-run items keep working with no sweep: the circuit's own
+    # Remove 2fer. Its Share with next run would make a 4fer past the 2fer
+    # Max splitter, so it is not offered at all (QA 2026-12-03: never a
+    # greyed fer bigger than the splitter size).
+    own = page.evaluate("""() => {
+        const el = document.querySelector('#context-menu [data-action="hw-unshare"]');
+        return el && el.style.display !== 'none' ? (el.textContent || '').trim() : null; }""")
+    assert own == 'Remove 2fer', (
+        f'the single-run items must keep working with no sweep: {own} {items}')
+    assert items['share'] is None, items
 
     page.locator('#context-menu [data-action="hw-batch-n0"]').click()
     landed(page)

@@ -555,9 +555,10 @@ DIFFERENT POWER ON ONE SCREEN
 - NEW: Unplug one kind of power in the middle of a screen and its
   circuits stay where they were, so the circuits after them never shift
   under their boxes. Right-click that gap on the canvas and pick Reset
-  these circuits to close it: the circuits from there to the end are laid
-  again with the next source's setting, and every box after it stays on
-  the circuits it fed. One undo puts the gap back.
+  these circuits to close it: the gap's own circuits are laid again with
+  the next source's setting, ready to plug in, and every circuit after it
+  stays as it was, on the box it was plugged into. One undo puts the gap
+  back.
 - NEW: The Soca two-fer: right-click a Socapex output in the Power tray and
   pick Add Soca two-fer. The output splits into two legs, A and B, shown as
   one pair, and each leg drags onto a screen like any multi. Both legs carry
@@ -846,8 +847,9 @@ ALSO NEW
   the bottom. Circuits over their limit, breakers and Soca two-fers over
   theirs, and screens with no power figure are listed under it, and the
   room on the screen sheets goes to the drawings. A binder of one screen,
-  or one with the Overview unticked, still gets its FACTS sheet, and a
-  show on 3-phase distros only has no amps 1φ column. A POWER IN column
+  or one with the Overview unticked, still gets its FACTS sheet. A show
+  on 3-phase distros only has no amps 1φ column, and one on single-phase
+  distros only has no amps 3φ column. A POWER IN column
   says what powers each screen and the legs it draws on, like "STAGE LEFT
   DISTRO · X Y Z", and the notes under the table give each service's load
   against its limit and a grouped wall's load.
@@ -864,6 +866,20 @@ ALSO NEW
 
 FIXES
 
+- FIX: A screen on a single-phase distro, 120V or 120/240V, showed a
+  Total Amps (3φ) figure that no wire on its supply carries. It shows
+  Total Amps (1φ) only now, on the sidebar, the canvas label and the
+  binder. The Totals on the Power tab show the 1φ row when a screen is on
+  a single-phase distro and the 3φ row when one is on a 3-phase distro,
+  and both when the show has both kinds. A screen on no distro still
+  shows both.
+- FIX: Watts/Circuit could show a fraction of a watt, like 2,662.4 for a
+  16 A breaker at 208V. It shows whole watts now.
+- FIX: Right-clicking a shared circuit offered a greyed Share with next
+  run via a splitter bigger than the Max splitter, like a 6fer at 3. A
+  splitter bigger than the Max splitter is no longer offered at all.
+- FIX: Esc closes the Balance phase legs dialog, the same as Leave it,
+  like every other dialog.
 - FIX: Whole wall works with Swap mode off: it lights every module in the
   picked color on its own, with nothing else on the wall, and the arrows
   and Mark wait until it is off. A tag in the panel and on the phone says

@@ -1900,6 +1900,17 @@ class _ScreenInfo {
         };
     }
 
+    // A screen whose cabinets no longer fit its grid: a count other than
+    // columns x rows, or a cabinet off the grid (columns or rows changed).
+    // Images and text have no grid.
+    _panelsOffGrid(layer) {
+        if (!layer || ['image', 'text'].includes(layer.type) || !Array.isArray(layer.panels)) return false;
+        const rows = parseInt(layer.rows, 10) || 0;
+        const cols = parseInt(layer.columns, 10) || 0;
+        if (layer.panels.length !== rows * cols) return true;
+        return layer.panels.some(p => !p || !(p.row >= 0 && p.row < rows && p.col >= 0 && p.col < cols));
+    }
+
     updateLayers(layers, saveHistory = false, historyAction = 'Update Layers') {
         if (!layers || layers.length === 0) return;
         if (!this.project || !this.project.layers) return;
@@ -1919,6 +1930,18 @@ class _ScreenInfo {
         // and nothing is PUT or recorded (app-port-assignment
         // _canvasGuardEdit). Every layer commit funnels through here.
         if (typeof this._canvasGuardEdit === 'function' && !this._canvasGuardEdit()) return;
+
+        // A grid the edit changed (its columns or rows) gets its
+        // cabinets now, built as the server builds them on this PUT
+        // (_canvasBuildPanels, app.py _build_panels' twin), so the undo
+        // step this edit takes reads the wall it made: a re-plan's unplug
+        // lands in THIS step, never on the next unrelated edit after the
+        // reply (QA 2026-12-03, app-replan-multis.js).
+        if (typeof this._canvasBuildPanels === 'function') {
+            layers.forEach(l => {
+                if (this._panelsOffGrid(l)) l.panels = this._canvasBuildPanels(l);
+            });
+        }
 
         // Bars the edit left short or long say so; they stay as they are
         // until the person presses Auto (app-rigging.js).

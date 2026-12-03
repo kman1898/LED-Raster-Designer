@@ -171,6 +171,8 @@ class _MenuBar {
             'logs-modal': 'logs-close',
             'whatsnew-modal': 'whatsnew-close',
             'preset-picker-modal': 'preset-picker-cancel',
+            // Balance phase legs: Esc is Leave it (or Close), never Apply
+            'balance-modal': 'balance-leave',
         };
         const top = [...document.querySelectorAll('.modal')]
             .filter(m => m.style.display !== 'none' && getComputedStyle(m).display !== 'none')

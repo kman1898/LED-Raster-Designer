@@ -9383,8 +9383,9 @@
         // and 13-14 (3 each). Unseen, VX's Socapex is dropped once more and
         // takes over at circuit 13 (the 6 cabinets left, one circuit), and
         // the box is unplugged: its circuits 7-12 stay where they were, a
-        // gap with fed circuits after it. Reset lays circuits 7 on again
-        // with the screen's own setting, 24 cabinets at 8, circuits 7-9.
+        // gap with fed circuits after it. Reset lays the gap alone again
+        // with the screen's own setting, its 18 cabinets at 8, circuits 7-9
+        // (8, 8, 2), and the Socapex circuit after it keeps its 6 as 10.
         resetHole: {
             since: '1.7.0',
             target: '#main-canvas', place: 'top', title: 'Closing a gap',
@@ -9431,8 +9432,8 @@
                 a._circuitTailCache = null;
                 var c = a.screenCircuits(l);
                 if (!c[6] || c[6].panels.length !== 8) return null;
-                return 'The gap is closed: circuits 7 on are laid again with TWO SOURCES\' own setting, '
-                    + '8 panels a circuit.';
+                return 'The gap is closed: its circuits are laid again with TWO SOURCES\' own setting, '
+                    + '8 panels a circuit, and the circuit after it stays on its Socapex.';
             }
         },
         // An Edison breakout's outlet follows the Amperage (1.7.0; the

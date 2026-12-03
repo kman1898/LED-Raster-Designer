@@ -497,10 +497,20 @@ class _Power {
         // "it should be what a real one would be plugged into";
         // app-power-sources.js ownPowerSpec).
         // (ownPowerSpec leaves a screen an older show keeps on its Amperage)
+        // An Edison output's outlet can hold the circuit below its breaker
+        // (a 5-15 on a 20 A breaker): the breaker is still 20 A, and the
+        // circuit packs as on the outlet (`packA`), named as the cap.
+        let packA = null;
+        let outletHit = null;
         if (!(fixedA > 0) && layer && (layer.type || 'screen') === 'screen'
                 && typeof this.ownPowerSpec === 'function') {
             const own = this.ownPowerSpec(layer);
-            if (own.plugged && own.breakerA > 0) breakerA = own.breakerA;
+            if (own.plugged && own.breakerA > 0) {
+                packA = own.breakerA;
+                breakerA = own.plugged.breakerA > 0 ? own.plugged.breakerA : own.breakerA;
+                outletHit = (own.plugged.hits || []).find(h => h.outlet && h.amps === own.breakerA
+                    && h.outlet.ratingA < h.breakerA) || null;
+            }
         }
         // A screen's circuits laid again for another kind of source
         // (app-power-sources.js _relayCustomPowerFrom) are cut at THAT
@@ -519,7 +529,16 @@ class _Power {
         }
         const pct = rule.pct;
         let amps = breakerA * pct;
-        const cap = this._circuitConnectorCap(layer);
+        let cap = this._circuitConnectorCap(layer);
+        // the outlet behind the breaker, where nothing holds it lower
+        if (packA > 0 && packA < breakerA && packA * pct < amps - 1e-9
+                && !(cap && cap.amps <= packA * pct + 1e-9)) {
+            const et = outletHit && outletHit.outlet;
+            cap = { amps: packA * pct, why: et
+                ? `Its circuits are on Edison ${et.name} outputs, which carry `
+                    + `${+(et.ratingA * pct).toFixed(1)} A continuous (${Math.round(pct * 100)}% of ${et.ratingA} A).`
+                : `Its circuits are held to ${+(packA * pct).toFixed(1)} A by the outputs they are plugged into.` };
+        }
         const capped = !!cap && breakerA > 0 && cap.amps < amps - 1e-9;
         if (capped) amps = cap.amps;
         return { voltage, breakerA, pct, amps, watts: voltage * amps,
@@ -614,10 +633,13 @@ class _Power {
     }
 
     // How a sentence names the circuit: "a 15 A circuit held to 12 A (80%)"
-    // on a US screen, "a 16 A circuit" at the breaker.
+    // on a US screen, "a 16 A circuit" at the breaker. A connector holding
+    // it lower (an Edison 5-15 on a 20 A breaker, an L21-30's 13.86 A) is
+    // no percentage of the breaker: "a 20 A circuit held to 12 A".
     circuitLimitText(layer) {
         const cap = this.circuitCapacity(layer);
         const breaker = +cap.breakerA.toFixed(2);
+        if (cap.cap) return `a ${breaker} A circuit held to ${+cap.amps.toFixed(2)} A`;
         if (cap.pct >= 1) return `a ${breaker} A circuit`;
         return `a ${breaker} A circuit held to ${+cap.amps.toFixed(2)} A `
             + `(${Math.round(cap.pct * 100)}%)`;
@@ -627,11 +649,21 @@ class _Power {
     // usable" on an 80% circuit, "20 A breaker · 20 A usable" at 100%.
     // Empty with no breaker typed.
     // A Multi -> Edison screen names its outlet too (owner, 2026-11-12):
-    // "15 A breaker · 12 A usable · Edison 5-15".
+    // "15 A breaker · 12 A usable · Edison 5-15". Plugged into a distro's
+    // Edison output, that output's outlet is the one named, on the row's
+    // own breaker (QA 2026-12-03): "20 A breaker · 12 A usable · Edison
+    // 5-15" for a 5-15 on a 20 A breaker, whatever the Amperage picks.
     circuitUsableText(layer) {
         const cap = this.circuitCapacity(layer);
         if (!(cap.breakerA > 0)) return '';
-        const et = typeof this.screenEdisonType === 'function' ? this.screenEdisonType(layer) : null;
+        let et = typeof this.screenEdisonType === 'function' ? this.screenEdisonType(layer) : null;
+        const own = typeof this.ownPowerSpec === 'function' && (layer.type || 'screen') === 'screen'
+            && !(Number(this.getPowerBreakout(layer).circuitA) > 0) ? this.ownPowerSpec(layer) : null;
+        const outlets = own && own.plugged ? own.plugged.hits.map(h => h.outlet).filter(Boolean) : [];
+        if (outlets.length) {
+            const plugged = outlets.reduce((m, o) => (o.ratingA < m.ratingA ? o : m));
+            if (!et || plugged.ratingA <= et.ratingA) et = plugged;
+        }
         return `${+cap.breakerA.toFixed(2)} A breaker · ${+cap.amps.toFixed(2)} A usable`
             + (et ? ` · Edison ${et.name}` : '');
     }
@@ -884,6 +916,8 @@ class _Power {
             if (sourceEl) { sourceEl.textContent = ''; sourceEl.style.display = 'none'; }
             const row1 = document.getElementById('power-total-amps-1ph-row');
             if (row1) row1.style.display = '';
+            const row3 = document.getElementById('power-total-amps-3ph-row');
+            if (row3) row3.style.display = '';
             const noteEl = document.getElementById('power-panel-watts-note');
             if (noteEl) { noteEl.textContent = ''; noteEl.style.display = 'none'; }
             return;
@@ -970,13 +1004,21 @@ class _Power {
         // beside the 3φ figure it made 208 V read as half the current
         // (owner, 2026-11-11). Hidden there; the 3φ line and the distro's
         // legs say it.
+        // And "Total Amps (3φ)" is a balanced three-phase figure: on a
+        // single-phase distro (120V 1φ, 120/240) no supply carries it, so
+        // only the 1φ line shows there (owner, 2026-12-03, "Match the
+        // distro"). On no distro, or on both kinds, both lines show.
+        const phase = typeof this.screenSupplyPhase === 'function' ? this.screenSupplyPhase(layer) : null;
         const row1 = document.getElementById('power-total-amps-1ph-row');
-        if (row1) {
-            row1.style.display = typeof this.screenOnThreePhase === 'function'
-                && this.screenOnThreePhase(layer) ? 'none' : '';
-        }
+        if (row1) row1.style.display = phase === 'three' ? 'none' : '';
+        const row3 = document.getElementById('power-total-amps-3ph-row');
+        if (row3) row3.style.display = phase === 'one' ? 'none' : '';
+        // Whole watts on the readout: a usable figure like 13.86 A x 208 V
+        // is 2,882.13 W, and a fraction of a watt says nothing to a crew.
+        // The packing below keeps the exact figure.
+        const wattsShown = Math.round(wattsPerCircuit).toLocaleString('en-US');
         if (wattsEl) {
-            wattsEl.textContent = wattsPerCircuit > 0 ? wattsPerCircuit.toLocaleString('en-US') : '0';
+            wattsEl.textContent = wattsPerCircuit > 0 ? wattsShown : '0';
             wattsEl.title = wattsPerCircuit > 0
                 ? `What one circuit carries: ${voltage} V × ${+capacity.amps.toFixed(2)} A usable `
                     + `(${Math.round(capacity.pct * 100)}% of the ${+capacity.breakerA.toFixed(2)} A breaker). `
@@ -988,7 +1030,7 @@ class _Power {
             panelsEl.title = wattsPerCircuit > 0 && packWatts > 0
                 ? `How many ${packWatts} W panels${byAverage ? ' (average power)' : ''} fit on one circuit: its `
                     + `${+capacity.amps.toFixed(2)} A usable of the ${+capacity.breakerA.toFixed(2)} A breaker, `
-                    + `${wattsPerCircuit.toLocaleString('en-US')} W.`
+                    + `${wattsShown} W.`
                 : '';
         }
         // Screens selected together on different voltages, breakers or
@@ -1316,8 +1358,8 @@ class _Power {
         // circuits is boxed on its own grid, from its own first circuit, at
         // its own box size (app-power-sources.js). Every other screen is
         // the one grid it always was.
-        const ranges = typeof this.powerSourceRanges === 'function'
-            ? this.powerSourceRanges(layer, n) : null;
+        const ranges = typeof this.socaGridRanges === 'function'
+            ? this.socaGridRanges(layer, n) : null;
         if (ranges) {
             const segs = [];
             for (const r of ranges) {
@@ -1349,8 +1391,8 @@ class _Power {
     // no split needed to put one there (the grid line, or a source's last
     // circuit on a screen fed from several kinds of source).
     _socaGridBoundary(layer, i, count) {
-        const ranges = typeof this.powerSourceRanges === 'function'
-            ? this.powerSourceRanges(layer, count) : null;
+        const ranges = typeof this.socaGridRanges === 'function'
+            ? this.socaGridRanges(layer, count) : null;
         if (!ranges) return i % this.socaBoxSize(layer) === 0;
         const r = ranges.find(x => x.start <= i && i <= x.end);
         return !r || i === r.end || (i - r.start + 1) % r.spec.boxSize === 0;
@@ -1360,8 +1402,8 @@ class _Power {
     // cell's size: the box grid from circuit 1, or from the first circuit
     // of `o`'s source on a screen fed from several kinds.
     _socaGridCell(layer, o, count) {
-        const ranges = typeof this.powerSourceRanges === 'function'
-            ? this.powerSourceRanges(layer, count) : null;
+        const ranges = typeof this.socaGridRanges === 'function'
+            ? this.socaGridRanges(layer, count) : null;
         if (!ranges) {
             const size = this.socaBoxSize(layer);
             return { start: Math.floor((o - 1) / size) * size + 1, size, end: count };
@@ -7464,8 +7506,17 @@ class _Power {
         // then the filters below keep every list byte-identical.
         const ownClaims = (typeof this._overrideClaims === 'function')
             ? this._overrideClaims(layer, 'power') : new Set();
-        const claimed = (ov && ov.claimed && ov.claimed.size)
+        let claimed = (ov && ov.claimed && ov.claimed.size)
             ? new Set([...ownClaims, ...ov.claimed]) : ownClaims;
+        // A pass held to some cabinets (a gap closed by Reset, its cabinets
+        // by key: app-power-sources.js _mixedPowerAssignments) walks those
+        // only; every other cabinet is the next source's.
+        if (ov && ov.only) {
+            claimed = new Set(claimed);
+            (plan ? plan.ordered.map(c => c.panel) : layer.panels).forEach(p => {
+                if (p && !ov.only.has(this.getScopedPanelKey(layerOfPanel(p).id, p))) claimed.add(p);
+            });
+        }
         const unclaimed = (panels) => (claimed.size === 0
             ? panels : panels.filter(p => !claimed.has(p)));
         // A BLANK cabinet draws no power - "they don't exist" (owner,

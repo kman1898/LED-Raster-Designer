@@ -389,12 +389,10 @@ class _DockMenus {
                 ? this.customShareBlock([{ layer, c }, { layer: nextAt.layer, c: next }])
                 : null;
             // An automatic share never builds a splitter past the wall's
-            // Max splitter (the owner, 2026-10-21).
-            const maxWays = sp.maxWays;
-            const tooBig = !this.isCustomPower(layer) && ways > maxWays
-                ? `A ${ways}fer is bigger than the Max splitter set in Power `
-                    + `Settings (${maxWays}fer), so ${label} shares no further.`
-                : null;
+            // Max splitter (the owner, 2026-10-21), and a fer bigger than it
+            // is never offered: the entry is left off, not greyed (QA
+            // 2026-12-03, a "via 6fer" at Max splitter 3).
+            const tooBig = !this.isCustomPower(layer) && ways > sp.maxWays;
             // The amps rule (app-power.js): in automatic mode a share whose
             // runs together draw past the screen's amps stays on the menu
             // DISABLED, the reason as its title - the gesture is found, the
@@ -405,7 +403,7 @@ class _DockMenus {
                 out.share = { label: 'Share with next run', disabled: true,
                               title: block };
             } else if (tooBig) {
-                out.share = { label: shareLabel, disabled: true, title: tooBig };
+                out.share = null;
             } else if (refusal) {
                 out.share = { label: shareLabel, disabled: true,
                               title: refusal.text };

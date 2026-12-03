@@ -331,14 +331,13 @@ def test_the_batch_offers_no_size_past_the_max_splitter(page):
 
 def test_auto_share_with_next_never_builds_past_the_max_splitter(page):
     """Auto at 3fer packs 3fers; sharing one with the next would make a
-    6fer, so the entry is disabled, naming the Max splitter."""
+    6fer, so the entry is not offered at all: a fer bigger than the Max
+    splitter is left off the menu, never greyed (QA 2026-12-03). The
+    circuit's own Remove 3fer is still there."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': {'powerAmperage': 50}}])
-    name = labels(page, wall)[0]
     out = share_at(page, pt(page, wall, 2, 0))
-    assert out['share'] and out['share']['disabled'], out
-    assert out['share']['label'] == 'Share with next run via 6fer', out
-    assert out['share']['title'] == ('A 6fer is bigger than the Max splitter set in Power '
-                                     f'Settings (3fer), so {name} shares no further.'), out
+    assert out['share'] is None, out
+    assert out['unshare'] and out['unshare']['label'] == 'Remove 3fer', out
 
 
 # ── 9. wording ────────────────────────────────────────────────────────────

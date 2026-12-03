@@ -17,7 +17,9 @@
    breaker, 240 V the same as 208 V and 110 V.
 4. Unplugging a source in the middle of a screen leaves a hole (the
    circuits after it do not shift), and "Reset these circuits" closes it
-   in one undo step, refused on a locked screen.
+   in one undo step, refused on a locked screen. Reset lays the gap
+   alone again (QA 2026-12-03: the boxes after it moved): every circuit
+   after it keeps its cabinets and its box.
 
 Every expected figure is worked from the formula in the comment beside it.
 
@@ -35,7 +37,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_power_mixed_sources import (  # noqa: E402,F401 - fixtures
-    _guard, page, seeded, setup, ev, PLUG_DROP, CIRCUITS,
+    _guard, page, seeded, setup, ev, PLUG_DROP, CIRCUITS, BOX_DROP, OLD_DISTRO,
 )
 
 # A 110 V Edison wall: 10 x 6 cabinets of 300 W.
@@ -217,7 +219,12 @@ def test_a_20a_screen_on_a_5_15_output_packs_to_12a_and_says_so(seeded):
     """A 20 A Edison wall (a 5-20 at the screen, 16 A, 5 cabinets a
     circuit) with its first circuit plugged into VX output 5, an Edison
     output picked 5-15 on a 20 A breaker. The output wins: 5-15 is 15 A,
-    80% = 12 A, 1,320 W, 4 cabinets a circuit, 15 circuits."""
+    80% = 12 A, 1,320 W, 4 cabinets a circuit, 15 circuits.
+
+    The sidebar states the row's real breaker (20 A) and its real outlet
+    (5-15, not the 5-20 the Amperage would pick), and says plainly that
+    the outlet is what holds the circuits to 12 A (QA 2026-12-03: it read
+    "15 A breaker · 12 A usable · Edison 5-20")."""
     pg, errors = seeded
     face = soca120(extra=[{'id': 'r2', 'connector': 'edison', 'count': 6, 'coupling': 'ln',
                            'breakerA': 20, 'edisonType': '5-15'}])
@@ -230,8 +237,23 @@ def test_a_20a_screen_on_a_5_15_output_packs_to_12a_and_says_so(seeded):
         A.powerSocaNumber = { 1: 5 };
         app._circuitTailCache = null;
     """ + CAP)
-    assert out['breakerA'] == 15 and out['amps'] == pytest.approx(12), out
+    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(12), out
+    assert out['watts'] == pytest.approx(1320), out
     assert out['n'] == [4] * 15, out['n']
+    assert out['usable'] == '20 A breaker · 12 A usable · Edison 5-15', out
+    assert out['source'] == ('Circuit 1 uses VX output 5 (Edison 5-15 on a 20 A breaker). A 5-15 outlet '
+                             'carries 12 A continuous (80% of 15 A), so its circuits are held to 12 A.'), out
+    assert ev(pg, "return app.circuitLimitText(A);") == 'a 20 A circuit held to 12 A'
+    # the row's breaker taken to 15 A: a 15 A breaker under the 20 A
+    # Amperage, said as before
+    out = ev(pg, """
+        const d = app.getDistros()[0];
+        app.updateDistro('g1', { outputRows: d.outputRows.map(r => r.id === 'r2'
+            ? Object.assign({}, r, { breakerA: 15 }) : r) });
+        app._circuitTailCache = null;
+    """ + CAP)
+    assert out['breakerA'] == 15 and out['amps'] == pytest.approx(12), out
+    assert out['usable'] == '15 A breaker · 12 A usable · Edison 5-15', out
     assert out['source'] == ('Circuit 1 uses VX output 5 (Edison 5-15, 15 A). Its circuits are on '
                              '15 A breakers, not the 20 A Amperage, which counts only on no distro.'), out
     assert not errors, errors
@@ -363,6 +385,7 @@ HOLE_FACE = {'id': 'g1', 'name': 'VX', 'system': '120/208', 'voltage': 208, 'pha
 STATE = """
     app._circuitTailCache = null;
     return { n: app.screenCircuits(A).map(c => c.panels.length),
+             cells: app.screenCircuits(A).map(c => c.panels.map(p => `${p.row},${p.col}`).sort().join(' ')),
              src: (A.powerSources || []).map(r => [r.from, r.own ? 'own' : r.breakout]),
              distro: A.powerSocaDistro, number: A.powerSocaNumber,
              holes: app.powerSourceHoles(A).map(h => [h.start, h.end]) };
@@ -416,10 +439,12 @@ def test_unplugging_a_middle_source_leaves_a_hole(seeded):
 
 
 def test_reset_closes_the_hole_and_one_undo_restores_it(seeded):
-    """Reset lays circuits 7 on again with the next source's setting, the
-    screen's own: 100 - 48 = 52 cabinets at 8 = 8 x 6 + 4, circuits 7-13.
-    Socapex output 2's multi moves down from index 3 to 2 and feeds 7-12;
-    13 is on no distro. No source is left. One undo puts the hole back."""
+    """Reset lays the gap's 18 cabinets alone again with the next source's
+    setting, the screen's own: 8 a circuit, 8 + 8 + 2, circuits 7-9. The
+    34 cabinets after it keep their circuits, 8, 8, 8, 8, 2, now 10-14,
+    and Socapex output 2 keeps them (its multi index 3 stays 3: the gap's
+    one multi is still one). The gap rides the screen's own setting now,
+    so it is no hole. One undo puts the hole back."""
     pg, errors = seeded
     before = _holed(pg)
     holed = ev(pg, STATE)
@@ -430,17 +455,120 @@ def test_reset_closes_the_hole_and_one_undo_restores_it(seeded):
         return { ok, actions: app.history.map(h => h.action) };""")
     assert out == {'ok': True, 'actions': ['Holed', 'Reset Circuits']}, out
     after = ev(pg, STATE)
-    assert after['n'] == [8] * 12 + [4], after
-    assert after['src'] == [], after
-    assert after['distro'] == {'1': 'g1', '2': 'g1'}, after
-    assert after['number'] == {'1': 1, '2': 2}, after
+    assert after['n'] == [8] * 6 + [8, 8, 2] + [8, 8, 8, 8, 2], after
+    # the circuits before the gap and after it hold the cabinets they did
+    assert after['cells'][:6] == holed['cells'][:6]
+    assert after['cells'][9:] == holed['cells'][12:], (after['cells'], holed['cells'])
+    assert sorted(' '.join(after['cells'][6:9]).split()) == sorted(' '.join(holed['cells'][6:12]).split())
+    assert [s[1] for s in after['src']] == ['own', 'own'] and [s[0] for s in after['src']] == [7, 10], after
+    assert after['distro'] == {'1': 'g1', '3': 'g1'}, after
+    # the box's own pin (output 5) goes with it; the others keep theirs
+    assert holed['number'] == {'1': 1, '2': 5, '3': 2}, holed
+    assert after['number'] == {'1': 1, '3': 2}, after
     assert after['holes'] == []
+    # the multis: 1-6 on output 1, the gap's 7-9 on none, 10-14 on output 2
+    boxes = ev(pg, """
+        return [...app._powerNaming(A).socas.values()].map(r =>
+            [r.circuits.length, r.distroId || null, r.distroId ? r.number : null]);""")
+    assert boxes == [[6, 'g1', 1], [3, None, None], [5, 'g1', 2]], boxes
     ev(pg, "app.undo();")
     pg.wait_for_timeout(400)
     # (ev reads the screen afresh: undo puts a new layer object in place)
     undone = ev(pg, STATE)
     assert undone == holed, (undone, holed)
     assert undone['n'] == before['n']
+    assert not errors, errors
+
+
+# The QA wall (2026-12-03): 10 x 12 cabinets of 200 W at 208 V on 20 A,
+# Organized across: a row is 2,000 W and a circuit holds 208 x 16 =
+# 3,328 W, so one row a circuit. At 110 V on the L21-30 Edison box (12 A,
+# 1,320 W) a row is cut in two, 6 + 4 cabinets, two circuits a row.
+QA_FACE = {'id': 'g1', 'name': 'VX', 'system': '120/208', 'voltage': 208, 'phase': 3,
+           'input': 'cam400', 'ratingA': 400,
+           'outputRows': [{'id': 'r1', 'connector': 'soca', 'count': 3, 'coupling': 'll', 'breakerA': 20},
+                          {'id': 'r2', 'connector': 'l2130e', 'count': 1, 'coupling': 'ln', 'breakerA': 30}]}
+QA_WALL = {'columns': 10, 'rows': 12, 'panelWatts': 200, 'powerOrganized': True,
+           'powerBreakoutType': 'soca-true1'}
+ROWS = lambda first, last: [' '.join(sorted(f'{r},{c}' for c in range(10))) for r in range(first, last + 1)]  # noqa: E731
+
+
+def test_reset_lays_only_the_gap_on_an_organized_wall(seeded):
+    """VX's Socapex 1 on rows 0-5 (circuits 1-6), the L21-30 Edison box
+    from circuit 7 on rows 6-8 (circuits 7-12, half rows at 110 V), VX's
+    Socapex 2 from circuit 13 on rows 9-11 (13-15). The box unplugged and
+    the gap reset: rows 6-8 are circuits 7-9, one row each at 208 V on no
+    distro, and Socapex 2 stays on rows 9-11, now circuits 10-12 (it moved
+    to rows 6-11 before the fix)."""
+    pg, errors = seeded
+    setup(pg, distros=[QA_FACE], wall=QA_WALL)
+    ev(pg, "app.resetHistory('Seed');")
+    for out in ('face:r1', 'face:r2', 'face:r1'):
+        assert ev(pg, PLUG_DROP, {'distro': 'g1', 'output': out})['steps'] == 1, out
+        if out == 'face:r2':
+            # the strip says it in a sentence (QA 2026-12-03: it read
+            # "WALL A: VX4-1 on ride 110V L21-30 Edison, ...")
+            said = ev(pg, "return app._dockSaid || '';")
+            assert said.startswith('WALL A: from VX') and ' on, circuits ride 110V L21-30 Edison, ' \
+                'laid again at 12 A a circuit. The circuits before it stay as they were.' in said, said
+    fed = ev(pg, STATE)
+    assert fed['n'] == [10] * 6 + [6, 4] * 3 + [10] * 3, fed
+    assert fed['cells'][12:] == ROWS(9, 11), fed
+    assert fed['src'] == [[7, 'l2130-edison'], [13, 'own']], fed
+    ev(pg, "app.setSocaDistro(A, 2, null);")
+    pg.wait_for_timeout(300)
+    holed = ev(pg, STATE)
+    assert holed['holes'] == [[7, 12]], holed
+    assert ev(pg, "app.resetHistory('Holed'); return app.resetPowerHole(A, 7);") is True
+    after = ev(pg, STATE)
+    assert after['n'] == [10] * 12, after
+    assert after['cells'] == ROWS(0, 11), after
+    assert after['distro'] == {'1': 'g1', '3': 'g1'}, after
+    boxes = ev(pg, """
+        return [...app._powerNaming(A).socas.values()].map(r =>
+            [r.circuits.slice(), r.distroId || null]);""")
+    assert boxes == [[[1, 2, 3, 4, 5, 6], 'g1'], [[7, 8, 9], None], [[10, 11, 12], 'g1']], boxes
+    assert after['holes'] == []
+    # the server holds it too: a reload reads the same
+    assert pg.evaluate("""async () => {
+        const app = window.app, id = app.project.layers[0].id;
+        await app._layerSavesSettled();
+        const p = await (await fetch('/api/project')).json();
+        const l = p.layers.find(x => x.id === id);
+        return [l.powerSocaDistro, (l.powerSources || []).map(r => r.from)];
+    }""") == [{'1': 'g1', '3': 'g1'}, [7, 10]]
+    assert not errors, errors
+
+
+def test_reset_keeps_the_boxes_after_unplugged_circuits_before_the_gap(seeded):
+    """The messier QA case: SL's first Socapex on circuit 1 only, so
+    circuits 2-6 sit on no distro before the gap. The L21-30 Edison box
+    on 7-12 (rows 6-8), SL's third box from 13 on rows 9-11. After the
+    box comes off and Reset: circuit 1 on box 1, 2-6 on none, the gap
+    7-9 on none, and box 3 on rows 9-11, circuits 10-12 (before the fix
+    it jumped to rows 1-5 and rows 6-11 came out unplugged)."""
+    pg, errors = seeded
+    setup(pg, distros=[OLD_DISTRO], wall=QA_WALL)
+    ev(pg, "app.resetHistory('Seed');")
+    assert ev(pg, BOX_DROP, {'distro': 'd1', 'number': 1, 'output': 'soca208', 'num': 1})['steps'] == 1
+    assert ev(pg, BOX_DROP, {'distro': 'd1', 'number': 2, 'output': 'l2130e', 'num': 7})['steps'] == 1
+    assert ev(pg, BOX_DROP, {'distro': 'd1', 'number': 3, 'output': 'soca208', 'num': 13})['steps'] == 1
+    fed = ev(pg, STATE)
+    assert fed['cells'][0] == ROWS(0, 0)[0] and fed['cells'][12:] == ROWS(9, 11), fed
+    owner = ev(pg, """
+        return [...app._powerNaming(A).socas.values()].map(r => [r.circuits[0], r.number || null, !!r.distroId]);""")
+    assert [o for o in owner if o[2]] == [[1, 1, True], [7, 2, True], [13, 3, True]], owner
+    ev(pg, """
+        const rec = [...app._powerNaming(A).socas.values()].find(r => r.circuits.includes(7));
+        app.setSocaDistro(A, rec.index, null);""")
+    pg.wait_for_timeout(300)
+    assert ev(pg, "return app.resetPowerHole(A, 7);") is True
+    after = ev(pg, STATE)
+    assert after['cells'] == ROWS(0, 11), after
+    boxes = ev(pg, """
+        return [...app._powerNaming(A).socas.values()].map(r =>
+            [r.circuits.slice(), r.distroId ? r.number : null]);""")
+    assert boxes == [[[1], 1], [[2, 3, 4, 5, 6], None], [[7, 8, 9], None], [[10, 11, 12], 3]], boxes
     assert not errors, errors
 
 

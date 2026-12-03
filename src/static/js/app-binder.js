@@ -8745,8 +8745,14 @@ class _Binder {
         const threeOnly = placed.length > 0 && typeof this.screenOnThreePhase === 'function'
             && screens.every(l => !(list.byScreen[l.id] && (list.byScreen[l.id].boxes || []).length)
                 || this.screenOnThreePhase(l));
+        // and no 3φ figure where every one is on single-phase distros
+        // (owner, 2026-12-03, "Match the distro")
+        const oneOnly = placed.length > 0 && typeof this.screenOnSinglePhase === 'function'
+            && screens.every(l => !(list.byScreen[l.id] && (list.byScreen[l.id].boxes || []).length)
+                || this.screenOnSinglePhase(l));
         const loadText = (b) => (threeOnly ? '' : `${this._bNum(b.amps1, 1)} A 1φ · `)
-            + `${this._bNum(b.amps3, 1)} A 3φ · ${this._bNum(b.watts / 1000, 1)} kW`;
+            + (oneOnly ? '' : `${this._bNum(b.amps3, 1)} A 3φ · `)
+            + `${this._bNum(b.watts / 1000, 1)} kW`;
         const loads = [];
         const one = byVoltage.size === 1 ? [...byVoltage.values()][0] : null;
         if (one && Math.abs(one.watts - watts) < 0.5) {
@@ -8949,6 +8955,10 @@ class _Binder {
             const watts = f.watts > 0 ? f.watts : 0;
             const threeOnly = typeof this.screenOnThreePhase === 'function'
                 && it.layers.every(l => this.screenOnThreePhase(l));
+            // on single-phase distros only, no 3φ figure (owner,
+            // 2026-12-03, "Match the distro")
+            const oneOnly = typeof this.screenOnSinglePhase === 'function'
+                && it.layers.every(l => this.screenOnSinglePhase(l));
             const amps = watts > 0 && f.voltage > 0;
             rows.push({ cells: [
                 it.name,
@@ -8957,16 +8967,18 @@ class _Binder {
                 `${Math.round(f.width)} × ${Math.round(f.height)}`,
                 watts > 0 ? this._bNum(watts, 0) : '',
                 amps && !threeOnly ? this._bNum(f.amps1, 1) : '',
-                amps ? this._bNum(f.amps3, 1) : '',
+                amps && !oneOnly ? this._bNum(f.amps3, 1) : '',
                 String(circuits),
                 powerIn.text,
                 String(ports),
             ] });
             total.panels += f.active; total.watts += watts; total.circuits += circuits; total.ports += ports;
             if (amps) {
-                const v = total.volts.get(f.voltage) || { watts: 0, amps1: 0, amps3: 0, threeOnly: false };
+                const v = total.volts.get(f.voltage)
+                    || { watts: 0, amps1: 0, amps3: 0, threeOnly: false, oneOnly: true };
                 v.watts += watts; v.amps1 += f.amps1; v.amps3 += f.amps3;
                 v.threeOnly = v.threeOnly || threeOnly;
+                v.oneOnly = v.oneOnly && oneOnly;
                 total.volts.set(f.voltage, v);
             } else if (watts > 0) total.unvolted = true;
             const note = (text) => {
@@ -8999,6 +9011,7 @@ class _Binder {
             total.watts += w;
             for (const b of fed) {
                 const v = total.volts.get(b.volts) || { watts: 0, amps1: 0, amps3: 0, threeOnly: false };
+                v.oneOnly = false;
                 v.watts += b.watts;
                 v.amps1 += b.watts / b.volts;
                 v.amps3 += b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73);
@@ -9016,18 +9029,20 @@ class _Binder {
         if (!one) {
             for (const [v, b] of volts) {
                 rows.push({ bold: true, cells: [`Total @ ${v} V`, '', '', '', this._bNum(b.watts, 0),
-                                                b.threeOnly ? '' : this._bNum(b.amps1, 1), this._bNum(b.amps3, 1), '', '', ''] });
+                                                b.threeOnly ? '' : this._bNum(b.amps1, 1),
+                                                b.oneOnly ? '' : this._bNum(b.amps3, 1), '', '', ''] });
             }
         }
         rows.push({ bold: true, cells: ['Total', '', this._bNum(total.panels, 0), '',
                                         total.watts > 0 ? this._bNum(total.watts, 0) : '',
                                         one && !one.threeOnly ? this._bNum(one.amps1, 1) : '',
-                                        one ? this._bNum(one.amps3, 1) : '',
+                                        one && !one.oneOnly ? this._bNum(one.amps3, 1) : '',
                                         String(total.circuits), '', String(total.ports)] });
         // The table as wide as it needs - every cell on one line where the
         // drawing area holds that - and never wider than the drawing area,
         // where the names wrap at their words. A show on 3-phase distros
-        // only has no 1φ figure anywhere: no AMPS 1φ column at all; a show
+        // only has no 1φ figure anywhere: no AMPS 1φ column at all, and one
+        // on single-phase distros only no AMPS 3φ column; a show
         // with no screen on a distro no POWER IN column (where it has
         // several, a screen's distros wrap one to a line).
         const da = book.geo.da;
@@ -9035,8 +9050,11 @@ class _Binder {
                     { title: 'resolution', w: 1.3 }, { title: 'watts', w: 1 }, { title: 'amps 1φ', w: 0.9 },
                     { title: 'amps 3φ', w: 0.9 }, { title: 'circuits', w: 0.9 }, { title: 'power in', w: 1.2, list: 4, words: true },
                     { title: 'ports', w: 0.8 }];
-        for (const at of [8, 5]) {
-            if (!rows.every(r => r.cells[at] === '')) continue;
+        // (the 3φ column goes only where the 1φ one has figures: a show with
+        // no amps at all keeps its two columns as it always did)
+        const no3 = rows.every(r => r.cells[6] === '') && rows.some(r => r.cells[5] !== '');
+        for (const at of [8, 6, 5]) {
+            if (at === 6 ? !no3 : !rows.every(r => r.cells[at] === '')) continue;
             cols = cols.filter((_c, i) => i !== at);
             rows.forEach(r => { r.cells = r.cells.filter((_c, i) => i !== at); });
         }
@@ -9108,8 +9126,9 @@ class _Binder {
             const c = this.getCarriedPowerLoad(carrier);
             if (!c || !c.peers.length) continue;
             const threeOnly = typeof this.screenOnThreePhase === 'function' && this.screenOnThreePhase(carrier);
+            const oneOnly = typeof this.screenOnSinglePhase === 'function' && this.screenOnSinglePhase(carrier);
             out.push(`Wall load: ${threeOnly ? '' : `${this._bNum(c.amps1, 1)} A 1φ · `}`
-                + `${this._bNum(c.amps3, 1)} A 3φ · ${this._bNum(c.watts / 1000, 1)} kW · `
+                + `${oneOnly ? '' : `${this._bNum(c.amps3, 1)} A 3φ · `}${this._bNum(c.watts / 1000, 1)} kW · `
                 + [carrier, ...c.peers].map(l => l.name).join(' + '));
         }
         return out;

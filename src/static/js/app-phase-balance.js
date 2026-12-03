@@ -1035,7 +1035,7 @@ class _PhaseBalance {
   <div style="padding:16px 20px; font-size:12px; line-height:1.55;">${body}${twoferHtml}${neutralHtml}</div>
   <div style="display:flex; gap:8px; justify-content:flex-end; padding:0 20px 16px;">
     <button class="btn btn-secondary balance-reset" title="Put every multi back on its natural breaker position and number the multis again in screen order">Reset offsets</button>
-    <button class="btn btn-secondary balance-close">${r.moves.length ? 'Leave it' : 'Close'}</button>
+    <button id="balance-leave" class="btn btn-secondary balance-close">${r.moves.length ? 'Leave it' : 'Close'}</button>
     ${r.moves.length ? '<button class="btn balance-apply">Apply</button>' : ''}
   </div>
 </div>`;

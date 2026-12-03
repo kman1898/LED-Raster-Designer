@@ -569,3 +569,106 @@ def test_voltage_tooltip_says_208_saves_circuits_not_amps(page):
                       ".closest('.info-row').getAttribute('data-tooltip')")
     assert '208V saves circuits and cable, not distro amps' in tip
     assert errors == []
+
+
+# ── 7. the amps figure the supply carries (owner, 2026-12-03) ────────────
+#
+# "Match the distro": a screen on a single-phase distro (120V 1φ, 120/240)
+# shows its 1φ figure only, one on a 3-phase distro its 3φ figure only, and
+# a screen on no distro both, as every screen did before. The Totals show
+# the 1φ row where a screen is on a single-phase supply, the 3φ row where
+# one is on a 3-phase supply, both when the show has both.
+
+PHASE_JS = """() => {
+    const app = window.app;
+    app._circuitTailCache = null;
+    app.updatePowerCapacityDisplay();
+    app.refreshTotalsSidebar();
+    const shown = (id) => document.getElementById(id).style.display !== 'none';
+    const grid = [...document.querySelectorAll('#power-totals-project-grid span')].map(s => s.textContent);
+    return { phase: app.project.layers.map(l => app.screenSupplyPhase(l)),
+             side1: shown('power-total-amps-1ph-row'), side3: shown('power-total-amps-3ph-row'),
+             totals: grid.filter((t, i) => i % 3 === 0 && t).filter(t => t.startsWith('Amps')),
+             cell3: !!document.getElementById('power-totals-project-3ph'),
+             counts: app.getPowerCounts().phases };
+}"""
+
+
+def test_a_single_phase_screen_shows_its_1_phase_amps_only(page):
+    """WALL A, 10 x 12 panels at 150 W = 18,000 W at 110 V, on a 120V 1φ
+    distro: 18,000 / 110 = 163.6 A 1φ, and no 3φ figure anywhere - the
+    sidebar, the Totals and the FACTS sheet."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12]])
+    setup(pg, walls=[{'powerVoltage': 110}], distros=[distro('s1', 'SP', 200, system='120')],
+          assign=[{'distro': 's1'}])
+    out = pg.evaluate(PHASE_JS)
+    assert out['phase'] == ['one'], out
+    assert out['side1'] and not out['side3'], out
+    assert out['totals'] == ['Amps (1φ)'] and not out['cell3'], out
+    assert out['counts'] == {'one': True, 'three': False}, out
+    rows, _notes = binder_facts(pg)
+    wall = next(r for r in rows if r['screen'] == 'WALL A')
+    assert 'amps 3φ' not in wall and wall['amps 1φ'] == '163.6', rows   # 18000 / 110
+    # on a 120/240 split-phase distro the same
+    setup(pg, walls=[{'powerVoltage': 110}], distros=[distro('s2', 'SPLIT', 200, system='120/240')],
+          assign=[{'distro': 's2'}])
+    out = pg.evaluate(PHASE_JS)
+    assert out['phase'] == ['one'] and out['side1'] and not out['side3'], out
+    assert errors == []
+
+
+def test_the_totals_show_each_supply_and_both_on_no_distro(page):
+    """WALL A on a 120/208 distro (3φ only), WALL B on a 120V 1φ distro (1φ
+    only): the Totals show both rows. Neither on a distro: both, as every
+    screen did before the distro said which."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12], ['WALL B', 4, 4]])
+    setup(pg, walls=[{}, {'powerVoltage': 110}],
+          distros=[distro('d1', 'D1', 400, input='cam400'), distro('s1', 'SP', 200, system='120')],
+          assign=[{'distro': 'd1'}, {'distro': 's1'}])
+    out = pg.evaluate(PHASE_JS)
+    assert out['phase'] == ['three', 'one'], out
+    assert not out['side1'] and out['side3'], out        # WALL A is current
+    assert out['counts'] == {'one': True, 'three': True}, out
+    assert out['totals'] == ['Amps (1φ)', 'Amps (3φ)'], out   # both kinds: both rows
+    setup(pg, walls=[{}, {}])
+    out = pg.evaluate(PHASE_JS)
+    assert out['phase'] == [None, None] and out['side1'] and out['side3'], out
+    assert out['totals'] == ['Amps (1φ)', 'Amps (3φ)'] and out['cell3'], out
+    # all on 3-phase: the 3φ row only
+    setup(pg, walls=[{}, {}], distros=[distro('d1', 'D1', 400, input='cam400')],
+          assign=[{'distro': 'd1'}, {'distro': 'd1'}])
+    out = pg.evaluate(PHASE_JS)
+    assert out['totals'] == ['Amps (3φ)'], out
+    assert errors == []
+
+
+def test_watts_per_circuit_reads_whole_watts(page):
+    """An L21-30 → TRUE1 wall holds a circuit to 24 / 1.732 = 13.856 A:
+    13.856 x 208 = 2,882.13 W, shown as 2,882 (QA 2026-12-03: it read
+    2,882.133)."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12]])
+    setup(pg, distros=[distro('d1', 'D1', 200, input='cam200')],
+          walls=[{'powerBreakoutType': 'l2130-true1'}], assign=[{'distro': 'd1'}])
+    out = pg.evaluate("""() => { const app = window.app; app.updatePowerCapacityDisplay();
+        const el = document.getElementById('power-watts-per-circuit');
+        return { text: el.textContent, tip: el.title, watts: app.circuitCapacity(app.project.layers[0]).watts }; }""")
+    assert out['watts'] == pytest.approx(24 / SQRT3 * 208)
+    assert out['text'] == '2,882', out
+    assert errors == []
+
+
+def test_the_totals_leave_an_empty_average_blank(page):
+    """A panel with no average figure: the Totals' Average cells are blank,
+    never a dash (owner, 2026-11-03: empty cells are blank)."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12]])
+    setup(pg, walls=[{'panelWattsAvg': None}])
+    out = pg.evaluate("""() => { const app = window.app; app.refreshTotalsSidebar();
+        const t = (id) => document.getElementById(id).textContent;
+        return [t('power-totals-project-watts'), t('power-totals-project-watts-avg'),
+                t('power-totals-project-1ph-avg'), t('power-totals-project-3ph-avg')]; }""")
+    assert out[0] == '18,000 W' and out[1:] == ['', '', ''], out
+    assert errors == []

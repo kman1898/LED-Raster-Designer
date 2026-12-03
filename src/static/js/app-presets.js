@@ -2534,7 +2534,7 @@ class _Presets {
             circuits: 0, totalWatts: 0, singlePhaseAmps: 0, threePhaseAmps: 0,
             voltage: 0, voltages: [], voltageMismatch: false, byVoltage: [],
             wattsUnset: [], totalWattsAvg: 0, singlePhaseAmpsAvg: 0, threePhaseAmpsAvg: 0,
-            avgUnset: [], bypassCircuits: 0,
+            avgUnset: [], bypassCircuits: 0, phases: { one: true, three: true },
         };
         if (!this.project || !this.project.layers) return empty;
         let totalCircuits = 0;
@@ -2548,6 +2548,8 @@ class _Presets {
         const voltages = [];
         const byVoltage = new Map();
         const wattsUnset = [];
+        // the screens counted, for which amps figures their supplies show
+        const counted = [];
         const hiddenCanvasIds = this._hiddenCanvasIdSet();
         // v0.8.6.3: same Show-Look-aware grouping as getPortCounts.
         const isShowView = !!(window.canvasRenderer && window.canvasRenderer.isShowLookView
@@ -2561,6 +2563,7 @@ class _Presets {
             if (onlyCanvasId && lcid !== onlyCanvasId) return;
             const activePanels = (layer.panels || []).filter(p => !p.blank && !p.hidden);
             if (activePanels.length === 0) return;
+            counted.push(layer);
             const voltage = Number(layer.powerVoltage) || 110;
             const panelWatts = parseFloat(layer.panelWatts) || 0;
             if (!(panelWatts > 0)) wattsUnset.push(layer.id);
@@ -2669,6 +2672,12 @@ class _Presets {
             avgUnset,
             // circuits over at max that fit at average (BYPASS)
             bypassCircuits,
+            // Which amps rows the Totals show (owner, 2026-12-03, "Match
+            // the distro"): the 1φ where a screen is on a single-phase
+            // supply, the 3φ where one is on a three-phase one, both for a
+            // screen on no distro (as every screen showed before) or a mix.
+            phases: typeof this.phaseAmpsShown === 'function'
+                ? this.phaseAmpsShown(counted) : { one: true, three: true },
         };
     }
 
