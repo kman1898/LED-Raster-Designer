@@ -248,7 +248,7 @@ export function anglesFromQuat(q) {
 // corner exactly at that point folds both sides evenly.
 //
 // `bar` (true) marks a corner whose header or footer piece is laid, the
-// "Header Bar - Corner" (rigging-math.js cornerPieces); it never changes
+// "Header Bar, Corner" (rigging-math.js cornerPieces); it never changes
 // the shape. A show without corners builds as it always did.
 export const CORNER_ANGLE = 90;
 export const CORNER_SIDES = ['interior', 'exterior'];
@@ -2188,7 +2188,11 @@ class _Stage3D {
             r.panX = -(ws.wx + b.x) * scale;
             r.panY = -(ws.wy + b.y) * scale;
             if (stages.includes('Screen name')) {
-                r.renderStages = new Set(stages.filter(n => n !== 'Screen name'));
+                // The face is the picture: the name plate goes on its own
+                // label sheet, and the canvas's dashed outline (a Pixel Map
+                // guide, drawn on top of everything) is left off, so it never
+                // paints a line along the panels' edges or into the 3D PNG.
+                r.renderStages = new Set(stages.filter(n => n !== 'Screen name' && n !== 'Canvas outline'));
                 r.render();
                 r.canvas = e.labelCanvas;
                 r.ctx = labelCtx;

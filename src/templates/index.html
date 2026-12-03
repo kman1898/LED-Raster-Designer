@@ -263,7 +263,8 @@
             <div class="menu-option movable-view-only" data-action="center-y" data-label="Center on Canvas Y"></div>
             <div class="menu-option movable-view-only" data-action="center-both" data-label="Center on Canvas"></div>
             <!-- Tab steps ports (circuits on Power); meaningless on the 3D
-                 tab, where the three leave (app-context-menu.js). -->
+                 and Header/Footer tabs, where the three leave
+                 (app-context-menu.js). -->
             <div class="menu-divider port-step-only"></div>
             <div class="menu-option port-step-only" data-action="prev-port" data-label="Previous Port" data-shortcut-mac="Shift+Tab" data-shortcut-win="Shift+Tab"></div>
             <div class="menu-option port-step-only" data-action="next-port" data-label="Next Port" data-shortcut-mac="Tab" data-shortcut-win="Tab"></div>
@@ -3032,7 +3033,7 @@
                     <input type="checkbox" id="export-transparent-bg" checked>
                     Transparent Background
                 </label>
-                <div style="margin-top: 4px; font-size: 11px; color: #777;">Removes the black background. Supported by PNG, SVG and PSD.</div>
+                <div id="export-transparent-note" style="margin-top: 4px; font-size: 11px; color: #777;">Removes the black background. Supported by PNG, SVG and PSD.</div>
             </div>
 
             <!-- Export Format -->

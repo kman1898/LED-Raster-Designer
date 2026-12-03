@@ -211,7 +211,7 @@ def test_the_owners_count_rule_in_the_box_and_on_the_pull_list(pg):
     def reads(n):
         assert total(p) == n
         assert p.locator('#rigging-total-breakdown').text_content() == f'Double: {n}'
-        assert [(r['type'], r['qty']) for r in pull_rig(p)] == [('Header Bar - Double', n)]
+        assert [(r['type'], r['qty']) for r in pull_rig(p)] == [('Header Bar, Double', n)]
 
     auto(p, 'A')
     reads(6)            # one 12 x 6 wall

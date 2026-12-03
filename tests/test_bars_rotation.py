@@ -193,7 +193,7 @@ def test_a_turned_screen_keeps_its_bars_on_its_columns_on_the_tab_in_3d_and_the_
     # the 3D tab stands the same bars, in the wall's column order
     assert stage_slices(page, a) == [{'row': 'header', 'bars': [[s, 2] for s in range(0, 12, 2)], 'fits': True}]
     # the pull list counts what it counts at 0
-    assert pull_rig(page) == [('Header Bar - Double', 6)]
+    assert pull_rig(page) == [('Header Bar, Double', 6)]
     s = open_3d_bars(page, a)
     row = s['bars'][0]
     assert row['bars'] == [2] * 6 and row['wallSlots'] == 12 and row['fits']
@@ -288,7 +288,7 @@ def test_a_bar_over_a_half_column_is_full_length_hangs_past_and_says_so(page):
     assert pic['x'] - bars[0]['x0'] == pytest.approx(pic['unit'] / 2, abs=1)
     assert bars[1]['x1'] == pytest.approx(pic['x'] + pic['w'], abs=1)
     # the pull list counts two doubles each, nothing cut
-    assert pull_rig(page) == [('Footer Bar - Double', 4)]
+    assert pull_rig(page) == [('Footer Bar, Double', 4)]
     # 3D stands them at full length too, hanging past the same end
     s = open_3d_bars(page, r)
     row = s['bars'][0]

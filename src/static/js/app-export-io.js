@@ -36,6 +36,16 @@ class _ExportIo {
         // this runs after them and would undo them.
         const objNote = document.getElementById('export-obj-note');
         if (objNote) objNote.style.display = format === 'obj' ? '' : 'none';
+        // The Transparent Background line says what it does for the format
+        // picked: for OBJ, only the Pixel Map PNG saved beside the model
+        // has a background to take away.
+        const clearNote = document.getElementById('export-transparent-note');
+        if (clearNote) {
+            const words = format === 'obj'
+                ? 'Removes the black background from the Pixel Map PNG saved with the model.'
+                : 'Removes the black background. Supported by PNG, SVG and PSD.';
+            if (clearNote.textContent !== words) clearNote.textContent = words;
+        }
 
         if (format === 'obj') {
             // Every file the export writes, one per line (app-obj-export.js).

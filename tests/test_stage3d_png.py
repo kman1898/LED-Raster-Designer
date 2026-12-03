@@ -22,6 +22,9 @@ What this file pins:
 * The background: the 3D view's, or transparent.
 * With the 3D tab never opened, the picture is still drawn, and the tab
   opens normally afterwards.
+* The canvas's dashed outline (a Pixel Map guide) is never painted on a
+  screen's face, so it is in neither the 3D view nor the picture (QA,
+  2026-12-03: a blue dashed line along the top and left of every face).
 
 Run locally:
     python -m pytest tests/test_stage3d_png.py -v -p no:cacheprovider
@@ -370,3 +373,38 @@ def test_the_picture_is_drawn_with_the_3d_tab_never_opened(e2e_server, pw_browse
         assert pg.errors == []
     finally:
         context.close()
+
+
+# Every call to the canvas outline, told apart by the pass it is in: a main
+# pass (Pixel Map's own drawing) or an export-mode pass (a 3D face's
+# texture is one).
+OUTLINE_SPY_JS = """() => {
+    const r = window.canvasRenderer;
+    window.__outline = { main: 0, export: 0 };
+    if (!r.__outlineSpied) {
+        const draw = r._drawCanvasOutline;
+        r._drawCanvasOutline = function (...args) {
+            window.__outline[this.exportMode ? 'export' : 'main'] += 1;
+            return draw.apply(this, args);
+        };
+        r.__outlineSpied = true;
+    }
+}"""
+
+
+def test_the_canvas_outline_is_never_painted_on_a_face(page):
+    page.evaluate(OUTLINE_SPY_JS)
+    open_tab(page, 'pixel-map')
+    reset(page, TWO)
+    page.evaluate("() => window.canvasRenderer.render()")
+    # Pixel Map draws its canvas's outline, so the spy sees it
+    assert page.evaluate("() => window.__outline.main") > 0
+    got = open_3d(page, 2)
+    assert got['loaded']
+    painted = page.evaluate("() => window.app._s3dDebug().screens.map(s => s.tex)")
+    assert all(painted), painted
+    out = render(page, 'outline', view='front', width=640, height=360)
+    assert out['inFrame'] == 2, out
+    assert page.evaluate("() => window.__outline.export") == 0
+    open_tab(page, 'pixel-map')
+    assert page.errors == []

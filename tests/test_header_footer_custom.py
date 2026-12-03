@@ -271,7 +271,7 @@ def test_footer_moves_the_bars_over_unchanged_in_one_step(pg):
     assert steps(p) == n + 1
     assert p.locator('.rigging-mode-btn[data-mode="footer"]').evaluate("b => b.classList.contains('active')")
     assert total(p, 'header') == 0 and total(p, 'footer') == 4
-    assert sorted(pull_rig(p)) == [['Footer Bar - Double', 1], ['Footer Bar - Quad', 1], ['Footer Bar - Triple', 2]]
+    assert sorted(pull_rig(p)) == [['Footer Bar, Double', 1], ['Footer Bar, Quad', 1], ['Footer Bar, Triple', 2]]
     # the canvas draws them under the wall now
     rows = p.evaluate("(id) => { window.canvasRenderer.render(); return window.canvasRenderer._riggingHits"
                       ".filter(h => h.layerId === id).map(h => h.row); }", p.ids['A'])
@@ -336,7 +336,7 @@ def test_an_old_show_with_both_opens_unchanged_and_asks_which_to_keep(pg):
     # nothing dropped: both rows draw, both count
     assert lay(p, 'A', 'riggingBars', 'riggingFooterBars') == {'riggingBars': [4, 4, 4], 'riggingFooterBars': [2] * 6}
     assert total(p, 'header') == 3 and total(p, 'footer') == 6
-    assert sorted(pull_rig(p)) == [['Footer Bar - Double', 6], ['Header Bar - Quad', 3]]
+    assert sorted(pull_rig(p)) == [['Footer Bar, Double', 6], ['Header Bar, Quad', 3]]
     assert p.locator('#rigging-fit-warning').is_visible()
     assert p.locator('#rigging-both-section').is_visible()
     assert not p.locator('#rigging-fit-section').is_visible()
@@ -469,6 +469,10 @@ def test_a_picked_bar_goes_with_delete_and_the_menu(pg):
     p.wait_for_timeout(200)
     item = p.locator('#context-menu [data-action="rigging-remove-bar"]')
     assert item.is_visible() and item.text_content() == 'Remove Bar'
+    # no port steps on this tab (QA, 2026-12-03): Tab steps nothing here
+    for action in ('prev-port', 'next-port'):
+        assert not p.locator(f'#context-menu [data-action="{action}"]').is_visible()
+    assert not p.locator('#context-menu .menu-divider.port-step-only').is_visible()
     item.click()
     p.wait_for_timeout(300)
     assert bars(p, 'A') == [[4, 2], [6, 2], [8, 2], [10, 2]]
@@ -479,6 +483,58 @@ def test_a_picked_bar_goes_with_delete_and_the_menu(pg):
     auto(p, 'A', size=2)
     assert bars(p, 'A') == [[i, 2] for i in range(0, 12, 2)]
     assert lay(p, 'A', 'riggingCustom', 'riggingBarStarts') == {'riggingCustom': False, 'riggingBarStarts': None}
+
+
+def test_a_pull_edit_saved_on_a_bars_old_name_still_lands(pg):
+    """The bars were named "Header Bar - Double" until the owner's comma
+    (2026-12-03, "Header Bar, Double"). A show saved by a 1.7.0 beta keeps
+    its pull sheet edits keyed on the old name; they land on the row."""
+    p = pg
+    tab(p)
+    auto(p, 'A', size=2)
+    assert pull_rig(p) == [['Header Bar, Double', 6]]
+    p.evaluate("""(id) => { const app = window.app;
+        const pos = app.buildPullList().positions.find(q => (q.layerIds || q.memberIds || []).includes(id)
+            || q.layerId === id);
+        app.project.pullSheetEdits = { positions: { [app.pullPositionKey(pos)]: {
+            rows: [{ key: 'Header Bar - Double|EA', qty: 9 }], added: [] } } }; }""", p.ids['A'])
+    assert pull_rig(p) == [['Header Bar, Double', 9]]
+
+
+def test_a_bar_on_its_own_drags_along_into_the_gap(pg):
+    """QA, 2026-12-03: a double laid at panel 1 of an 8 wide wall, dragged
+    right 3 panels, did nothing. Gaps are fine in a custom row, so a bar
+    with room beside it slides into it, whole panels, one undo step,
+    stopping at the next bar; touching bars still swap."""
+    p = pg
+    tab(p)
+    view(p)
+    sel(p, 'A')
+    custom(p, 2)
+    click_at(p, zone_point(p, 'A', 0))
+    custom(p, 1)
+    click_at(p, zone_point(p, 'A', 9))
+    assert bars(p, 'A') == [[0, 2], [9, 1]]
+    n = steps(p)
+    a = bar_point(p, 'A', 0)
+    unit = p.evaluate("(id) => window.canvasRenderer._riggingHits.find(h => h.layerId === id).unitPx", p.ids['A'])
+    drag(p, a, {'x': a['x'] + 3 * unit, 'y': a['y']})
+    assert bars(p, 'A') == [[3, 2], [9, 1]]
+    assert steps(p) == n + 1
+    # it stops at the next bar
+    a = bar_point(p, 'A', 0)
+    drag(p, a, {'x': a['x'] + 6 * unit, 'y': a['y']})
+    assert bars(p, 'A') == [[7, 2], [9, 1]]
+    # and the single beside it swaps as touching bars always have
+    s = bar_point(p, 'A', 1)
+    drag(p, s, {'x': s['x'] - 2 * unit, 'y': s['y']})
+    assert bars(p, 'A') == [[7, 1], [8, 2]]
+    undo(p)
+    assert bars(p, 'A') == [[7, 2], [9, 1]]
+    undo(p)
+    assert bars(p, 'A') == [[3, 2], [9, 1]]
+    undo(p)
+    assert bars(p, 'A') == [[0, 2], [9, 1]]
 
 
 def test_custom_on_a_locked_screen_refuses_and_says_so(pg):
@@ -530,7 +586,7 @@ def test_doubles_cross_the_seam_of_two_11_wide_walls(pg):
     assert p.locator('#rigging-status').text_content() == ''
     # one double straddles the seam, and it is counted once
     assert total(p) == 11
-    assert pull_rig(p) == [['Header Bar - Double', 11]]
+    assert pull_rig(p) == [['Header Bar, Double', 11]]
     assert not p.locator('#rigging-fit-warning').is_visible()
     # it draws as one bar running from PL over PR
     pl = p.evaluate("""(ids) => { const r = window.canvasRenderer; r.render();
@@ -635,7 +691,7 @@ def test_the_group_sheet_draws_the_row_and_counts_the_straddler_once(pg):
     assert 'PAIR - Header/Footer - Front View' in out['titles'], out['titles']
     texts = out['texts']
     head = texts[texts.index('HEADER BARS'):]
-    i = head.index('Header Bar - Double')
+    i = head.index('Header Bar, Double')
     assert head[i + 1:i + 3] == ['2', '11'], head
     # the map draws the row whole, each bar once, nothing dashed
     assert out['map'].count('2') == 11, out['map']
@@ -660,7 +716,7 @@ def test_a_member_sheet_shows_the_bar_continuing_on_the_neighbor(pg):
     # each sheet counts the bars that start on it: 6 on PL, 5 on PR
     for texts, qty in ((out['l'], '6'), (out['r'], '5')):
         head = texts[texts.index('HEADER BARS'):]
-        i = head.index('Header Bar - Double')
+        i = head.index('Header Bar, Double')
         assert head[i + 1:i + 3] == ['2', qty], head
     # each map draws its 5 or 6 own bars plus the straddling one, whose part
     # over the neighbor is dashed (a map laid as a fill and an overlay is

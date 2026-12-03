@@ -9897,7 +9897,7 @@ class _Binder {
 
     // The header and footer totals (owner, 2026-11-18: "Header foot should
     // have total numbers of headers and footers too"): each bar size in the
-    // pull sheet's words ("Header Bar - Double"), each corner piece, and
+    // pull sheet's words ("Header Bar, Double"), each corner piece, and
     // each side's total - a group's whole wall once, a bar across a seam on
     // the screen it starts on (RiggingMath.tally over each screen's own
     // row, as the Header/Footer tab counts them).

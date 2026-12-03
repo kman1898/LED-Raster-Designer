@@ -156,7 +156,9 @@ def test_a_panel_with_no_positions_cannot_be_curved_and_says_so(page):
         'This panel has no curve lock positions yet. Set them to curve this screen.'
     assert page.is_visible('#rigging-curve-lock-edit')
     assert page.is_disabled('#rigging-curve-on')
-    assert 'lock positions' in page.inner_text('#rigging-curve-note')
+    # said once, by the lock positions row, not again by the note
+    assert not page.is_visible('#rigging-curve-note')
+    assert page.inner_text('#rigging-curve').count('no curve lock positions') == 1
     # asked anyway (another way in than the checkbox): refused, said, nothing laid
     n = history_len(page)
     page.evaluate('window.app.setRiggingCurveOn(true)')

@@ -109,6 +109,10 @@ RESOLVE_CASES = [
     ("Multi|100'", ["Multi|100'"], "Multi|100'"),
     ('TRUE1 2fer|EA', ['powerCON 2fer|EA'], 'TRUE1 2fer|EA'),
     ('Tessera XD|EA', ['XD|EA'], 'XD|EA'),
+    # a bar's name took a comma (owner, 2026-12-03): a 1.7.0 beta's edit on
+    # the old name is the bar's row now
+    ('Header Bar - Double|EA', ['Header Bar, Double|EA'], 'Header Bar, Double|EA'),
+    ('Footer Bar - Corner (1 panel)|EA', [], 'Footer Bar, Corner (1 panel)|EA'),
     ("Cat6 Snake|100'|snake:a", ["Cat6 Snake|100'|snake:b"], "Cat6 Snake|100'|snake:a"),
 ]
 

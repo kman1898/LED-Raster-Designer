@@ -364,6 +364,12 @@
             if (!['pixel-map', 'cabinet-id', 'show-look', 'rigging'].includes(f.view)) {
                 return { skipped: 'this view draws over the cabinets' };
             }
+            // The read comes once the view has been quiet: a tab left in
+            // the meantime (the 3D tab draws nothing on this canvas, and a
+            // resize clears it) no longer shows the frame, so its pixels say
+            // nothing about the colours that frame drew (QA, 2026-12-03:
+            // Header/Footer then 3D logged "drew clear").
+            if (this.viewMode !== f.view) return { screen: screenName(cur), skipped: 'the view changed before the read' };
             const why = skipWhy(this, cur, f.view) || (app.pixelMapSelection && app.pixelMapSelection.size ? 'cabinets picked' : null);
             if (why) return { screen: screenName(cur), skipped: why };
             if (!f.samples.length) return { screen: screenName(cur), skipped: f.skip || 'not on screen' };

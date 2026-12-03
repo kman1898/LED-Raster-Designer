@@ -126,8 +126,8 @@ def test_bar_names_use_single_double_triple_quad():
 
 @needs_node
 def test_bar_name_is_the_pull_list_type():
-    assert _node('R.barName(4)') == 'Header Bar - Quad'
-    assert _node("R.barName(2, 'footer')") == 'Footer Bar - Double'
+    assert _node('R.barName(4)') == 'Header Bar, Quad'
+    assert _node("R.barName(2, 'footer')") == 'Footer Bar, Double'
 
 
 @needs_node
@@ -155,7 +155,7 @@ def test_a_row_that_no_longer_fits_carries_its_note_into_the_workbook():
     import pull_sheet
     note = 'Header bars cover 12 panels, the wall is 16. Press Auto on the Header/Footer tab.'
     pull_list = {'positions': [{'name': 'Wall', 'rows': [
-        {'type': 'Header Bar - Double', 'length': 'EA', 'qty': 6, 'label': 'Wall (bars no longer fit)',
+        {'type': 'Header Bar, Double', 'length': 'EA', 'qty': 6, 'label': 'Wall (bars no longer fit)',
          'notes': note, 'side': 'rigging'},
     ]}]}
     xlsx, _warnings = pull_sheet.build_workbook(pull_list, {'project_name': 'Show'})
@@ -171,12 +171,12 @@ def test_header_bar_rows_reach_the_pull_sheet_workbook():
     import io
     import pull_sheet
     pull_list = {'positions': [{'name': 'Wall', 'rows': [
-        {'type': 'Header Bar - Quad', 'length': 'EA', 'qty': 2, 'label': 'Wall', 'notes': '', 'side': 'rigging'},
+        {'type': 'Header Bar, Quad', 'length': 'EA', 'qty': 2, 'label': 'Wall', 'notes': '', 'side': 'rigging'},
     ]}]}
     xlsx, _warnings = pull_sheet.build_workbook(pull_list, {'project_name': 'Show'})
     wb = openpyxl.load_workbook(io.BytesIO(xlsx))
     seen = {str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.value is not None}
-    assert 'Header Bar - Quad' in seen
+    assert 'Header Bar, Quad' in seen
 
 
 def test_rigging_fields_save_and_come_back(client):
@@ -277,6 +277,42 @@ def test_a_moved_bar_stays_in_its_block_and_the_gap_stays_put():
     assert _pairs(out['placed']) == [[0, 3], [3, 1], [6, 2], [8, 2]] and out['index'] == 1
 
 
+# QA, 2026-12-03: a bar laid by hand on its own, or beside a gap, did not
+# move at all. In a custom row (`room`) a bar that swaps with nothing
+# slides into the empty panels beside it, stopping at the next bar, a
+# corner's panels and the wall's end; a row without room still only swaps.
+ROOM8 = {'width': 8, 'spots': [], 'segs': None}
+
+
+@needs_node
+@pytest.mark.parametrize('row, i, delta, want', [
+    ([[0, 2]], 0, 3, [[3, 2]]),                       # alone: slides 3 panels
+    ([[0, 2]], 0, 2.6, [[3, 2]]),                     # whole panels
+    ([[0, 2]], 0, 20, [[6, 2]]),                      # stops at the wall's end
+    ([[3, 2]], 0, -9, [[0, 2]]),                      # and at its start
+    ([[0, 2], [5, 1]], 0, 5, [[3, 2], [5, 1]]),       # stops at the next bar
+    ([[0, 2], [2, 2]], 1, 3, [[0, 2], [5, 2]]),       # off the end of a block into the gap
+])
+def test_a_bar_in_a_custom_row_slides_into_the_gap(row, i, delta, want):
+    out = _node(f"R.moveInBlock({_bars(row)}, {i}, {delta}, {json.dumps(ROOM8)})")
+    assert _pairs(out['placed']) == want and out['index'] == i
+
+
+@needs_node
+def test_a_swap_still_wins_over_a_slide():
+    out = _node(f"R.moveInBlock({_bars([[0, 1], [1, 3]])}, 0, 3, {json.dumps(ROOM8)})")
+    assert _pairs(out['placed']) == [[0, 3], [3, 1]] and out['index'] == 1
+
+
+@needs_node
+def test_a_slide_stops_at_a_corner_and_a_row_without_room_never_slides():
+    room = {'width': 8, 'spots': [{'start': 4, 'size': 2}], 'segs': None}
+    out = _node(f"R.moveInBlock({_bars([[0, 2]])}, 0, 5, {json.dumps(room)})")
+    assert _pairs(out['placed']) == [[2, 2]]
+    out = _node(f"R.moveInBlock({_bars([[0, 2]])}, 0, 3)")
+    assert _pairs(out['placed']) == [[0, 2]]
+
+
 def _rect(i, x, y, w, h, panels):
     return {'id': i, 'x': x, 'y': y, 'w': w, 'h': h, 'panels': panels}
 
@@ -370,8 +406,8 @@ def test_the_auto_or_custom_choice_is_saved_with_the_show(client):
 
 @needs_node
 def test_the_1_panel_and_2_panel_corner_bars_are_two_parts():
-    assert _node("R.cornerName(1)") == 'Header Bar - Corner (1 panel)'
-    assert _node("R.cornerName(2, 'footer')") == 'Footer Bar - Corner (2 panel)'
+    assert _node("R.cornerName(1)") == 'Header Bar, Corner (1 panel)'
+    assert _node("R.cornerName(2, 'footer')") == 'Footer Bar, Corner (2 panel)'
     assert _node("R.cornerWord(2)") == 'Corner (2 panel)'
 
 

@@ -199,11 +199,12 @@ class _ContextMenu {
                 el.style.display = canCenter ? '' : 'none';
             });
             // Previous/Next Port step the data walk, which means nothing on
-            // the 3D tab (Matt, 2026-11-08): the two leave there, with their
-            // divider. Every other tab keeps them.
-            const in3d = window.canvasRenderer && window.canvasRenderer.viewMode === '3d';
+            // the 3D tab (Matt, 2026-11-08) or on Header/Footer, where a
+            // right-click is on a bar or a wall (QA, 2026-12-03): the two
+            // leave there, with their divider. Every other tab keeps them.
+            const noPortStep = window.canvasRenderer && ['3d', 'rigging'].includes(window.canvasRenderer.viewMode);
             menu.querySelectorAll('.port-step-only').forEach(el => {
-                el.style.display = in3d ? 'none' : '';
+                el.style.display = noPortStep ? 'none' : '';
             });
             menu.querySelectorAll('.screen-export-only').forEach(el => {
                 el.style.display = this._binderMenuLayer ? '' : 'none';

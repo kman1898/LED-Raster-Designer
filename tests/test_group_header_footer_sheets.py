@@ -176,10 +176,10 @@ def test_group_prints_one_header_footer_sheet_for_the_wall(page):
     assert 'HEADER BARS' in texts and 'FOOTER BARS' in texts, texts
     header = texts[texts.index('HEADER BARS'):texts.index('FOOTER BARS')]
     footer = texts[texts.index('FOOTER BARS'):]
-    assert _qty_after(header, 'Header Bar - Double') == ['2', '3'], header
-    assert _qty_after(header, 'Header Bar - Single') == ['1', '2'], header
+    assert _qty_after(header, 'Header Bar, Double') == ['2', '3'], header
+    assert _qty_after(header, 'Header Bar, Single') == ['1', '2'], header
     assert header[header.index('Total') + 2] == '5', header
-    assert _qty_after(footer, 'Footer Bar - Quad') == ['4', '1'], footer
+    assert _qty_after(footer, 'Footer Bar, Quad') == ['4', '1'], footer
     assert footer[footer.index('Total') + 2] == '1', footer
     assert all(out['visible']), out
     assert not errors, errors

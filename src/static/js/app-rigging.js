@@ -62,8 +62,8 @@
 // Corners under the Curve, app-corners.js, every one 90 degrees) each
 // take a corner piece over the panels touching the corner (rigging-math.js
 // cornerPieces): the folded panel of a corner down a panel's middle, the
-// "Header Bar - Corner (1 panel)", or one panel either side of a corner
-// on a seam, the "Header Bar - Corner (2 panel)"; two different parts,
+// "Header Bar, Corner (1 panel)", or one panel either side of a corner
+// on a seam, the "Header Bar, Corner (2 panel)"; two different parts,
 // each its own line wherever bars are counted (owner, 2026-11-10).
 // Regular bars fill each side; none crosses a corner. Auto lays every corner's piece and fits each side on its own; Clear
 // takes them off with the bars. In Custom, a click or drag over a
@@ -984,8 +984,12 @@ class _Rigging {
         this._riggingWriteRow(d.rowObj, d.placed);
     }
 
+    // A bar dragged by its middle: past its neighbours, or in a custom row
+    // (gaps allowed) along into the empty panels beside it.
     riggingPreviewMove(d, panels) {
-        const moved = RiggingMath.moveInBlock(d.original, d.index, panels);
+        const row = d.rowObj;
+        const room = row.custom ? { width: row.width, spots: row.spots || [], segs: row.segs || null } : null;
+        const moved = RiggingMath.moveInBlock(d.original, d.index, panels, room);
         d.placed = moved.placed;
         d.current = moved.index;
         this._riggingWriteRow(d.rowObj, d.placed);

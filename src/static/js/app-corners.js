@@ -22,7 +22,7 @@
 // - A corner's seam carries no curve angle: the corner takes its place,
 //   and the Where list and the plan say so. The stored curve is left as
 //   it is, so taking the corner off brings the angle back.
-// - Bars split at a corner: its "Header Bar - Corner" (or Footer) covers
+// - Bars split at a corner: its "Header Bar, Corner" (or Footer) covers
 //   the panels touching it (app-rigging.js). Moving, adding or taking off
 //   a corner lays an Auto row again around the corners in the same step;
 //   in a custom row a bar on the corner's panels makes way for the
@@ -30,8 +30,8 @@
 //   a panel cannot both be set: those spots are grayed out.
 //
 // The owner's rulings of 2026-11-10:
-// - A corner down a panel's middle takes a "Header Bar - Corner (1
-//   panel)", one on a seam a "Header Bar - Corner (2 panel)": two parts,
+// - A corner down a panel's middle takes a "Header Bar, Corner (1
+//   panel)", one on a seam a "Header Bar, Corner (2 panel)": two parts,
 //   each its own line wherever bars are counted.
 // - Every corner takes its corner bar. With the Curve on, the corners
 //   split the screen into sides and each side is curved as its own wall
@@ -193,7 +193,7 @@ class _Corners {
             out.push(...this._riggingRowScreens(row));
         }
         if (became) {
-            this._toast(`${became === 1 ? 'A bar' : `${became} bars`} on a corner's panels made way for the ${word} Bar - ${pieceWord}. Lay the panels beside it again by hand, or press Auto.`, false, 7000);
+            this._toast(`${became === 1 ? 'A bar' : `${became} bars`} on a corner's panels made way for the ${word} Bar, ${pieceWord}. Lay the panels beside it again by hand, or press Auto.`, false, 7000);
         }
         return { others: out.filter((l, i) => out.indexOf(l) === i && !(layers || []).includes(l)), curved };
     }
@@ -254,7 +254,13 @@ class _Corners {
             ...(relay && relay.curved && relay.curved.length ? { curved: relay.curved.map(l => l.name) } : {}),
         }, `${action}: ` + changed.slice(0, 6).map(l => `${l.name} corners at `
             + (this.riggingCornersOf(l).map(c => `${c.at} ${c.side}`).join(', ') || 'none')).join('; '));
-        const all = changed.concat(relay ? relay.others : []);
+        let all = changed.concat(relay ? relay.others : []);
+        // a group with no Curve: the screens past the corner follow the
+        // fold in 3D, in this same step (app-curve.js riggingCornerChain)
+        if (typeof this.riggingCornerChain === 'function') {
+            const placed = this.riggingCornerChain(changed);
+            all = all.concat(placed.filter(l => !all.includes(l)));
+        }
         const curved = relay ? relay.curved : [];
         if (curved.length && typeof this.riggingCurveRelayLater === 'function'
             && this.riggingCurveRelayLater(curved, action, all)) return;
@@ -474,8 +480,10 @@ class _Corners {
             const curved = typeof this.riggingCurveOn === 'function' && this.riggingCurveOn(primary);
             // A curved group's row folds from the Build from point along
             // the whole row (app-curve.js _curveRowAnchor).
-            const row = curved && typeof this._curveRow === 'function' ? this._curveRow(primary) : null;
-            const multi = !!row && this._curveMulti(row);
+            // A group with no Curve folds as one wall from its middle
+            // (app-curve.js riggingCornerChain).
+            const row = typeof this._curveRow === 'function' ? this._curveRow(primary) : null;
+            const multi = !!row && (curved ? this._curveMulti(row) : this._curveRowChains(row));
             const words = multi
                 ? `${cornerAnchorWords(s3dCornerAnchor({ riggingCurve: this.riggingCurveFor(primary) }, row.width), row.width)} of the group`
                 : cornerAnchorWords(s3dCornerAnchor(primary, cols), cols);

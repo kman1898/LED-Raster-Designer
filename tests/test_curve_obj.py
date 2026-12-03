@@ -30,6 +30,7 @@ Run locally:
 import json
 import math
 import os
+import re
 import sys
 
 import pytest
@@ -547,6 +548,14 @@ def test_ways_to_build_it_lists_every_build_and_a_pick_holds_until_the_curve_cha
     open_more(page)
     assert page.is_visible('#rigging-curve-ways')
     assert 'in use' in page.inner_text('#rigging-curve-ways [data-way="7.5"]')
+    # each row in plain words (QA, 2026-12-03, was "3 bent, 0 flat, 5.6%,
+    # 8 7/8" off, over"): "15 joints bent, none flat. Builds 20.0% of a
+    # circle, 4.2 mm off the drawing."
+    lines = page.evaluate("[...document.querySelectorAll('#rigging-curve-ways [data-way]')]"
+                          ".map(r => r.firstElementChild.children[1].textContent)")
+    pattern = (r'^\d+ joints? bent, (\d+|none) flat\. Builds \d+\.\d% of a circle, '
+               r'.+ off the drawing(, farther than Close enough allows)?\.$')
+    assert lines and all(re.match(pattern, t) for t in lines), lines
     # Use this: the wall is built that way, one undo step
     n = history_len(page)
     act(page, lambda: page.click('#rigging-curve-ways [data-pick="2.5+7.5"]'))
@@ -889,6 +898,9 @@ def test_the_dialog_lists_the_files_and_saves_them_to_a_folder(page):
         page.wait_for_timeout(300)
         assert page.input_value('#export-format') == 'obj'
         assert page.is_visible('#export-obj-note')
+        # Transparent Background says what it does here: the Pixel Map PNG
+        # saved with the model is the only picture (QA, 2026-12-03)
+        assert page.inner_text('#export-transparent-note') ==             'Removes the black background from the Pixel Map PNG saved with the model.'
         assert not page.is_visible('#export-views-section')
         assert not page.is_visible('#export-canvases-section')
         page.fill('#export-name', 'Tour')

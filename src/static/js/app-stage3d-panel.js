@@ -675,6 +675,17 @@ class _Stage3DPanel {
         if (!s3dCurveOn(layer)) return 'No curve. The Curve on the Header/Footer tab bends the column joints.';
         const cannot = typeof this._curveCannot === 'function' ? this._curveCannot(layer) : '';
         if (cannot) return `The Curve is on but cannot be laid: ${cannot}.`;
+        // The calculator's answer for the screen as it stands: one it
+        // refused (QA, 2026-12-03: a 20% curve needing 24° a joint) lays
+        // nothing, and with no angle laid the readout says so in the
+        // tab's own words rather than reading angles off where the
+        // screens happen to stand. Angles laid before stay, and are what
+        // the readout then describes. Not worked out yet: asked for, and
+        // the readout is drawn again when it lands.
+        const solved = this._s3dCurveAnswer(layer);
+        if (solved && solved.errors && solved.errors.length && !this._s3dCurveLaid(layer, p)) {
+            return `The Curve is on but cannot be laid. ${solved.errors[0]} Every joint stands flat.`;
+        }
         // A grouped row's Curve runs across its screens: every joint of
         // the row, the seams between them too (app-curve.js).
         const row = typeof this.riggingCurveAcross === 'function' ? this.riggingCurveAcross(layer) : null;
@@ -698,6 +709,30 @@ class _Stage3DPanel {
         const at = `${bent.length} of ${angles.length} joints`;
         if (mags.length === 1) return `Curve: ${deg(mags[0])} at ${at}, ${bend}, ${total}.${tail}`;
         return `Curve: ${deg(mags[0])} to ${deg(mags[mags.length - 1])} at ${at}, ${bend}, ${total}.${tail}`;
+    }
+
+    // The Curve's answer for `layer` as it stands (app-curve.js), or null
+    // while it is worked out in the background; when it lands the panel's
+    // readouts are drawn again.
+    _s3dCurveAnswer(layer) {
+        if (typeof this.riggingCurveCached !== 'function') return null;
+        const hit = this.riggingCurveCached(layer);
+        if (hit || typeof this.riggingCurveRequest !== 'function') return hit;
+        const id = layer.id;
+        this.riggingCurveRequest(this._curveInput(layer)).then(() => {
+            const now = this._s3dCurrentScreen();
+            if (now && now.id === id) this._s3dPanelReadouts(now, this._s3dPlacementOf(now));
+        }, () => {});
+        return null;
+    }
+
+    // Does the screen (every screen of its grouped wall) stand at any curve
+    // angle the Curve laid: a column joint of its own not flat.
+    _s3dCurveLaid(layer, p) {
+        const bent = (table) => Object.values(table || {}).some(a => Math.abs(Number(a) || 0) > 1e-9);
+        const row = typeof this._curveRow === 'function' ? this._curveRow(layer) : null;
+        const all = row && this._curveMulti(row) ? this._curveAll(row) : [layer];
+        return all.some(m => bent(m === layer ? p.jointsCol : (this._s3dPlacementOf(m) || {}).jointsCol));
     }
 
     _s3dPanelReadouts(layer, p) {

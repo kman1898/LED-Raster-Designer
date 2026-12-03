@@ -231,15 +231,15 @@ def test_the_simple_header_footer_sheet_lists_the_bars_and_their_totals(page):
     tables = [t for s in rig for t in s['tables']]
     totals = [t for t in tables if t['title'] == 'Totals']
     # the wide wall: eighteen doubles
-    wide = {'rows': [['Header Bar - Double', '18'], ['Header total', '18']], 'bold': [False, True]}
+    wide = {'rows': [['Header Bar, Double', '18'], ['Header total', '18']], 'bold': [False, True]}
     assert any({'rows': t['rows'], 'bold': t['bold']} == wide for t in totals), totals
     bars = [t for t in tables if t['title'] == 'Bars']
-    wall = [r for t in bars for r in t['rows'] if r[0] == 'Header' and r[1] == 'Header Bar - Double']
-    assert ['Header', 'Header Bar - Double', '1-2'] in wall and ['Header', 'Header Bar - Double', '35-36'] in wall, wall
+    wall = [r for t in bars for r in t['rows'] if r[0] == 'Header' and r[1] == 'Header Bar, Double']
+    assert ['Header', 'Header Bar, Double', '1-2'] in wall and ['Header', 'Header Bar, Double', '35-36'] in wall, wall
     # the side fills, a group printed as one: L 2, 2, 2, 2 over a footer of
     # 4, 4; R 2, 1, 1, 2, 2 - the whole wall counted once
-    pair = [['Header Bar - Single', '2'], ['Header Bar - Double', '7'], ['Header total', '9'],
-            ['Footer Bar - Quad', '2'], ['Footer total', '2']]
+    pair = [['Header Bar, Single', '2'], ['Header Bar, Double', '7'], ['Header total', '9'],
+            ['Footer Bar, Quad', '2'], ['Footer total', '2']]
     assert any(t['rows'] == pair for t in totals), totals
     for s in rig:
         assert 'TOTALS' in s['texts'] and 'BARS' in s['texts'] and 'FACTS' not in s['texts'], s['title']
@@ -494,11 +494,11 @@ def test_the_bar_list_numbers_columns_as_the_ruler_does(page):
     foot = [r for r in rows if r[0] == 'DOWNSTAGE LEFT SIDE FILL · Footer']
     assert [r[2] for r in left] == ['1-2', '3-4', '5-6', '7-8'], rows
     assert [r[2] for r in right] == ['9-10', '11', '12', '13-14', '15-16'], rows
-    assert [r[1:3] for r in foot] == [['Footer Bar - Quad', '1-4'], ['Footer Bar - Quad', '5-8']], rows
+    assert [r[1:3] for r in foot] == [['Footer Bar, Quad', '1-4'], ['Footer Bar, Quad', '5-8']], rows
     # a double laid on the 36-column wall's last column: it hangs one panel
     # past the edge, and the list says so rather than cutting it to 36
     past = pg.evaluate(BARS_JS, ['UPSTAGE CENTER WIDE BACKDROP WALL', [2], [35]])
-    assert past == [['Header', 'Header Bar - Double', '36 · past the edge']], past
+    assert past == [['Header', 'Header Bar, Double', '36 · past the edge']], past
     assert errors == []
 
 

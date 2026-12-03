@@ -224,7 +224,7 @@ const RiggingMath = (() => {
 
     // The bar's name wherever it is listed: the pull list, the binder.
     function barName(size, kind) {
-        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar - ${sizeWord(size)}`;
+        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar, ${sizeWord(size)}`;
     }
 
     // A corner piece's own word, by the panels it covers: "Corner (1 panel)"
@@ -235,9 +235,9 @@ const RiggingMath = (() => {
         return `Corner (${panels} panel)`;
     }
 
-    // "Header Bar - Corner (1 panel)", "Footer Bar - Corner (2 panel)".
+    // "Header Bar, Corner (1 panel)", "Footer Bar, Corner (2 panel)".
     function cornerName(panels, kind) {
-        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar - ${cornerWord(panels)}`;
+        return `${kind === 'footer' ? 'Footer' : 'Header'} Bar, ${cornerWord(panels)}`;
     }
 
     // ---- corner pieces --------------------------------------------------------
@@ -246,8 +246,8 @@ const RiggingMath = (() => {
     // own piece covers the panels touching the corner, folded with them,
     // and regular bars fill each side. A corner down the middle of panel n
     // covers that one panel (its two halves either side of the fold), the
-    // "Header Bar - Corner (1 panel)"; a corner on the seam between panels
-    // n and n + 1 covers both of them, one either side, the "Header Bar -
+    // "Header Bar, Corner (1 panel)"; a corner on the seam between panels
+    // n and n + 1 covers both of them, one either side, the "Header Bar,
     // Corner (2 panel)". Two different parts (owner, 2026-11-10).
     // The piece is not stored with the bars: it rides on the corner itself
     // (riggingCorners[i].bar, app-corners.js), so it moves and goes with
@@ -491,7 +491,14 @@ const RiggingMath = (() => {
     // way moveBarWithSlot does, among the bars that touch it end to end, so
     // a gap in a custom row stays where it is. { placed, index } with where
     // the bar landed.
-    function moveInBlock(placed, i, deltaPanels) {
+    //
+    // `room` ({ width, spots, segs }, a custom row's) lets a bar that swaps
+    // with nothing SLIDE into the empty panels on the side it is dragged
+    // to, whole panels at a time (the changelog's gaps "say over a truss
+    // leg": a bar laid by hand on its own moves like any other). It stops
+    // at the next bar, a corner's piece, the end of the wall's edge
+    // (edgeRuns) and the wall's end, and never covers another bar.
+    function moveInBlock(placed, i, deltaPanels, room = null) {
         const list = (placed || []).map(x => ({ start: x.start, size: x.size }));
         if (!Number.isInteger(i) || i < 0 || i >= list.length) return { placed: list, index: i };
         let lo = i, hi = i;
@@ -499,9 +506,32 @@ const RiggingMath = (() => {
         while (hi < list.length - 1 && list[hi].start + list[hi].size === list[hi + 1].start) hi++;
         const block = list.slice(lo, hi + 1).map(b => b.size);
         const moved = moveBarWithSlot(block, i - lo, deltaPanels);
+        if (room && moved.slot === i - lo) return slideBar(list, i, deltaPanels, room);
         let at = list[lo].start;
         moved.bars.forEach((size, k) => { list[lo + k] = { start: at, size }; at += size; });
         return { placed: list, index: lo + moved.slot };
+    }
+
+    // Bar i of `list` (left to right) slid `deltaPanels` (rounded to whole
+    // panels) into the free panels beside it: { placed, index }.
+    function slideBar(list, i, deltaPanels, room) {
+        const bar = list[i];
+        const step = Math.round(Number(deltaPanels) || 0);
+        if (!step) return { placed: list, index: i };
+        const width = Math.max(0, Number(room.width) || 0);
+        const run = edgeRuns(width, room.spots || [], room.segs || null)
+            .find(([a, b]) => bar.start >= a && bar.start + bar.size <= b);
+        if (!run) return { placed: list, index: i };
+        let min = run[0], max = run[1] - bar.size;
+        list.forEach((b, k) => {
+            if (k === i) return;
+            if (b.start + b.size <= bar.start) min = Math.max(min, b.start + b.size);
+            else if (b.start >= bar.start + bar.size) max = Math.min(max, b.start - bar.size);
+        });
+        const start = Math.max(min, Math.min(max, bar.start + step));
+        if (start === bar.start) return { placed: list, index: i };
+        const out = list.map((b, k) => (k === i ? { start, size: b.size } : b));
+        return { placed: out, index: i };
     }
 
     // ---- rows across grouped screens -----------------------------------------

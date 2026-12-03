@@ -834,15 +834,18 @@ QUICKSTART_JS = os.path.join(SRC, 'static', 'js', 'quickstart.js')
 
 
 def test_guide_bodies_name_corner_bars_by_their_parts():
-    """QA, 2026-11-10: the Corner bars step said "Header Bar - Corner", a
-    part that does not exist. The corner bars are two parts, "Header Bar -
-    Corner (1 panel)" and "(2 panel)" (rigging-math.js cornerName): a step
-    that names one names a real part."""
+    """QA, 2026-11-10: the Corner bars step named a corner bar with no
+    panel count, a part that does not exist. The corner bars are two
+    parts, "Header Bar, Corner (1 panel)" and "(2 panel)" (rigging-math.js
+    cornerName): a step that names one names a real part, by its name
+    since 2026-12-03 (the owner: a comma, never " - ")."""
     bodies = re.findall(r"^\s*body: '((?:[^'\\]|\\.)*)'", _read(QUICKSTART_JS), re.M)
     assert len(bodies) > 100
-    wrong = [b for b in bodies if re.search(r'(Header|Footer) Bar - Corner(?! \([12] panel\))', b)]
+    wrong = [b for b in bodies if re.search(r'(Header|Footer) Bar, Corner(?! \([12] panel\))', b)]
     assert not wrong, wrong
-    assert any('Header Bar - Corner (1 panel)' in b and '(2 panel)' in b for b in bodies)
+    old = [b for b in bodies if re.search(r'(Header|Footer) Bar - ', b)]
+    assert not old, old
+    assert any('Header Bar, Corner (1 panel)' in b and '(2 panel)' in b for b in bodies)
 
 
 def test_the_curve_step_says_what_the_demo_wall_builds(guide_page):

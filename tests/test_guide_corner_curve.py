@@ -124,7 +124,7 @@ def _problems(tab, where, sides):
     if len(in_use) != max(1, sides):
         out.append(f"{where}: {len(in_use)} builds in use for {sides} sides: {tab['ways']}")
     for r in in_use:
-        if r['bottom'].endswith(', over') or r['color'] == ORANGE:
+        if r['bottom'].endswith(', farther than Close enough allows.') or r['color'] == ORANGE:
             out.append(f"{where}: the build in use is over Close enough: {r}")
     if len(tab['sides']) != sides:
         out.append(f"{where}: {len(tab['sides'])} sides on the tab, {sides} wanted: {tab['sides']}")

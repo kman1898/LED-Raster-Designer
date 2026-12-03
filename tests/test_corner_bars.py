@@ -2,8 +2,8 @@
 in app-rigging.js and rigging-math.js, the Curve in app-curve.js and
 curve-math.js screenCurve):
 
-* A corner down a panel's middle takes a "Header Bar - Corner (1 panel)"
-  and one on a seam a "Header Bar - Corner (2 panel)": two parts, each
+* A corner down a panel's middle takes a "Header Bar, Corner (1 panel)"
+  and one on a seam a "Header Bar, Corner (2 panel)": two parts, each
   its own line on the tab's totals, the pull list, the binder's
   Header/Footer sheet and its pull sheet.
 * Every corner is 90 degrees and takes its corner bar; one saved under 90
@@ -122,24 +122,24 @@ def test_1_panel_and_2_panel_corner_bars_are_separate_lines_everywhere(page):
         'Single: 3', 'Corner (1 panel): 1', 'Corner (2 panel): 1']
     assert page.inner_text('#rigging-total-count') == '5'
     # the pull list
-    assert pull_rig(page) == [['Header Bar - Corner (1 panel)', 1], ['Header Bar - Corner (2 panel)', 1],
-                              ['Header Bar - Single', 3]]
+    assert pull_rig(page) == [['Header Bar, Corner (1 panel)', 1], ['Header Bar, Corner (2 panel)', 1],
+                              ['Header Bar, Single', 3]]
     # the binder's Header/Footer sheet and its pull sheet
     out = binder_texts(page)
     head = out['sheet'][out['sheet'].index('HEADER BARS'):]
-    one = head.index('Header Bar - Corner (1 panel)')
-    two = head.index('Header Bar - Corner (2 panel)')
+    one = head.index('Header Bar, Corner (1 panel)')
+    two = head.index('Header Bar, Corner (2 panel)')
     assert head[one + 1:one + 3] == ['1', '1'], head
     assert head[two + 1:two + 3] == ['2', '1'], head
     assert one < two
     assert head[head.index('Total') + 1:head.index('Total') + 3] in (['', '5'], ['5']), head
-    assert 'Header Bar - Corner (1 panel)' in out['pull'] and 'Header Bar - Corner (2 panel)' in out['pull']
-    assert 'Header Bar - Corner' not in out['pull'] and 'Header Bar - Corner' not in out['sheet']
+    assert 'Header Bar, Corner (1 panel)' in out['pull'] and 'Header Bar, Corner (2 panel)' in out['pull']
+    assert 'Header Bar, Corner' not in out['pull'] and 'Header Bar, Corner' not in out['sheet']
     # the footer side has the same two parts
     page.click('#rigging-mode-picker .rigging-mode-btn[data-mode="footer"]')
-    settled(page, lambda: pull_rig(page), lambda r: ['Footer Bar - Corner (2 panel)', 1] in r)
-    assert pull_rig(page) == [['Footer Bar - Corner (1 panel)', 1], ['Footer Bar - Corner (2 panel)', 1],
-                              ['Footer Bar - Single', 3]]
+    settled(page, lambda: pull_rig(page), lambda r: ['Footer Bar, Corner (2 panel)', 1] in r)
+    assert pull_rig(page) == [['Footer Bar, Corner (1 panel)', 1], ['Footer Bar, Corner (2 panel)', 1],
+                              ['Footer Bar, Single', 3]]
     assert page.errors == []
 
 
@@ -152,7 +152,7 @@ def test_two_screens_add_up_each_part_on_its_own_line(page):
     page.evaluate(f"() => window.app.setSelectedLayersByIds({ids}, {ids[0]})")
     page.click('#rigging-tool-picker [data-tool="auto"]')
     settled(page, lambda: [pieces(page, i) for i in ids], lambda p: all(p))
-    assert pull_rig(page) == [['Header Bar - Corner (2 panel)', 2], ['Header Bar - Double', 4]]
+    assert pull_rig(page) == [['Header Bar, Corner (2 panel)', 2], ['Header Bar, Double', 4]]
     assert page.inner_text('#rigging-total-breakdown').split('\n') == ['Double: 4', 'Corner (2 panel): 2']
     assert page.errors == []
 
@@ -175,7 +175,7 @@ def test_a_corner_saved_under_90_takes_its_corner_bar_with_the_curve_on(page):
     assert pieces(page, ids[0]) == [[6.5, 5, 2]]
     assert layer(page, ids[0])['riggingCorners'] == [{'at': 6.5, 'angle': 90, 'side': 'interior', 'bar': True}]
     assert not any(s < 7 and 5 < s + z for s, z in placed(page, ids[0]))
-    assert pull_rig(page)[0] == ['Header Bar - Corner (2 panel)', 1]
+    assert pull_rig(page)[0] == ['Header Bar, Corner (2 panel)', 1]
     assert page.errors == []
 
 
@@ -277,7 +277,7 @@ def test_with_the_curve_on_each_side_of_a_corner_curves_as_its_own_wall(page):
     assert page.locator('#rigging-curve-sheet [data-angle="4"]').count() == 1
     assert page.locator('#rigging-curve-sheet [data-angle="6"]').count() == 1
     assert page.locator('#rigging-curve-plan svg [data-datum]').count() == 1
-    assert pull_rig(page)[0] == ['Header Bar - Corner (2 panel)', 1]
+    assert pull_rig(page)[0] == ['Header Bar, Corner (2 panel)', 1]
     assert not page.locator('#rigging-fit-warning').is_visible()
     assert 'stays put' in page.inner_text('#rigging-corner-hold')
     # Use this on the right side builds that side that way, the left side
@@ -333,8 +333,8 @@ def test_a_corner_down_a_panels_middle_curves_both_its_seams(page):
     assert 'Left side, 2.5 panels' in read and 'Right side, 9.5 panels' in read
     # Ways to build it counts each side's seams: two on the left
     rows = page.inner_text('#rigging-curve-ways [data-side="0"]')
-    assert all(int(b) + int(f) == 2 for b, f in
-               re.findall(r'(\d+) bent, (\d+) flat', rows)), rows
+    counts = re.findall(r'(\d+) joints? bent, (\d+|none) flat', rows)
+    assert counts and all(int(b) + (0 if f == 'none' else int(f)) == 2 for b, f in counts), rows
     assert page.locator('#rigging-curve-sheet [data-angle="1"]').count() == 1
     assert page.locator('#rigging-curve-sheet [data-angle="2"]').count() == 1
     assert page.errors == []

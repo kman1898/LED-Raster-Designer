@@ -7243,7 +7243,7 @@
             }
         },
         // Bars split at a corner (1.7.0): Auto lays the corner's own Header
-        // Bar - Corner over the panels touching it and fills each side. The
+        // Bar, Corner over the panels touching it and fills each side. The
         // Curve the Curve step left on stays on, so Auto lays the Curve
         // again: each side curved as its own wall right up to the fold. The
         // step waits for the Curve before Auto and after it, so the bars it
@@ -7252,7 +7252,7 @@
         riggingCornerBars: {
             since: '1.7.0',
             target: '#rigging-total-count', place: 'right', title: 'Corner bars',
-            body: 'Auto splits the bars at a corner: a Header Bar - Corner (1 panel), or (2 panel) on a seam, covers the panels touching it and bars fill each side. With the Curve on, each side curves as its own wall up to the fold.',
+            body: 'Auto splits the bars at a corner: a Header Bar, Corner (1 panel), or (2 panel) on a seam, covers the panels touching it and bars fill each side. With the Curve on, each side curves as its own wall up to the fold.',
             before: function () {
                 switchView('rigging');
                 var w = wall();

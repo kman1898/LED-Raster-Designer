@@ -1237,18 +1237,23 @@ class _Curve {
     // reset to Show Look). Each member's footer that came or went since the
     // last step raises or lowers it, as a placed screen's does
     // (app-stage3d.js _s3dFollowFooters). `opts.off` stores no joints.
+    // `opts.before` maps the row's screens to the same screens as they
+    // stood before the edit (their corners then), read for where the
+    // anchor stands; `opts.middle` holds the middle of the wall in place
+    // of the Curve's Build from point (a row with no Curve).
     _curveRowPlace(row, joints, seams, opts = {}, lower = null) {
         const ms = row.layers;
         const below = row.below || [];
         if (ms.length + below.length < 2 || typeof this._s3dPlacementOf !== 'function') return;
         const table = (list) => Object.fromEntries((list || []).map((a, j) => [String(j), a]));
         const lowJ = below.map((b, i) => (lower && lower[i]) || new Array(Math.max(0, b.panels - 1)).fill(0));
-        const now = this._curveRowNow(row, !!opts.flat);
-        const nowLow = this._curveRowNow(row, !!opts.flat, below.map(b => b.layer));
+        const was = typeof opts.before === 'function' ? opts.before : (list) => list;
+        const now = this._curveRowNow(row, !!opts.flat, was(ms));
+        const nowLow = this._curveRowNow(row, !!opts.flat, was(below.map(b => b.layer)));
         const edges = ms.map((m, i) => curveEdge(m, table(joints[i])));
         const lowEdges = below.map((b, i) => curveEdge(b.layer, table(lowJ[i])));
         if (now.some(n => !n.edge) || edges.some(e => !e) || nowLow.some(n => !n.edge) || lowEdges.some(e => !e)) return;
-        const anchor = this._curveRowAnchor(row, edges);
+        const anchor = opts.middle ? edges.reduce((t, e) => t + e.len, 0) / 2 : this._curveRowAnchor(row, edges);
         const here = frameAlong(now.map(n => n.edge), now, anchor);
         // the new chain in the first member's frame, each member at the
         // height it stands at against the first
@@ -1331,6 +1336,54 @@ class _Curve {
             all.forEach(m => { if (!out.includes(m)) out.push(m); });
         }
         return out;
+    }
+
+    // A CORNER ON A GROUPED SCREEN FOLDS THE WHOLE WALL (owner,
+    // 2026-12-03: "R follows the fold"). A group's screens standing edge to
+    // edge are one wall, so with no Curve a corner on one of them carries
+    // the screens past it round with the fold, each starting where the one
+    // before it ends, the seams between them flat. The middle of the whole
+    // wall stays where it stood before the edit, as the middle of a screen
+    // does (app-stage3d.js s3dCornerAnchor): read off the screens as the
+    // last undo step holds them, their corners then. A curved row is the
+    // Curve's to lay (riggingCurveRelayLater; a Curve the row cannot take,
+    // _curveCannot, lays nothing and the row stands flat round the fold
+    // here); a row that cannot stand as
+    // one wall (_curveRowChains) or that has a locked screen is left as it
+    // is. Run by a Corners edit (app-corners.js _cornerCommit) once the
+    // corners changed. Returns the screens it placed.
+    riggingCornerChain(layers) {
+        const out = [];
+        const seen = new Set();
+        const entry = Array.isArray(this.history) ? this.history[this.historyIndex] : null;
+        const was = new Map(((entry && entry.project && entry.project.layers) || []).map(l => [l.id, l]));
+        const before = (list) => list.map(m => was.get(m.id) || m);
+        for (const l of layers || []) {
+            const row = this._curveRow(l);
+            if (!row || seen.has(row.key)) continue;
+            seen.add(row.key);
+            if (!this._curveRowChains(row) || this.riggingCurveRowCurved(row)) continue;
+            const all = this._curveAll(row);
+            if (typeof this._layerLocked === 'function' && all.some(m => this._layerLocked(m))) continue;
+            const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
+            this._curveRowPlace(row, flat, new Array(row.layers.length - 1).fill(0), { off: true, middle: true, before });
+            all.forEach(m => { if (!out.includes(m)) out.push(m); });
+        }
+        if (out.length) {
+            sendClientLog('corner_group_follow', { screens: out.map(m => m.name) }, {
+                area: 'rigging',
+                msg: `Corner: ${listWords(out.map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
+            });
+        }
+        return out;
+    }
+
+    // Can a grouped row stand as one joined wall in 3D: more than one
+    // screen, and nothing that keeps one Curve off it for its shape (a
+    // stacked wall whose rows do not line up, a member beside it out of
+    // line, screens over one another).
+    _curveRowChains(row) {
+        return this._curveMulti(row) && !row.why && !(row.overlap && !row.all) && !this._curveBeside(row);
     }
 
     // A reset to Show Look on the 3D tab (app-stage3d.js _s3dReset) of
@@ -2105,13 +2158,15 @@ class _Curve {
             banner.style.display = text ? '' : 'none';
             if (banner.textContent !== text) banner.textContent = text;
         }
-        // The note under the switch: only what stands in the way.
+        // The note under the switch: only what stands in the way. A panel
+        // with no lock positions is said once, by the lock positions row
+        // right under the switch (_curveDrawLocks), so the note says
+        // nothing more while the Curve is off.
         const note = document.getElementById('rigging-curve-note');
         let said = cannot
             ? `${this._curveWho(primary)} cannot take a Curve: ${cannot}.`
-            : !hasLocks
-                ? (s.on ? 'This screen keeps the angles it was laid at until its panel\'s lock positions are set.'
-                    : 'This panel has no curve lock positions yet. Set them here, then turn the Curve on.')
+            : !hasLocks && s.on
+                ? 'This screen keeps the angles it was laid at until its panel\'s lock positions are set.'
                 : '';
         // A saved curve laid at angles its panel does not lock at opens as
         // it was, flagged, until Auto or Use this lays it from the list.
@@ -2305,9 +2360,14 @@ class _Curve {
                     id: o.id,
                     angles: twice.has(said(o)) && o.used_angles_deg.length ? counted(o) : said(o),
                     even: o.even && o.used_angles_deg.length > 0,
-                    joints: `${o.curved_joints} bent, ${o.flat_joints} flat`,
-                    builds: `${o.percent_circle.toFixed(1)}%`,
-                    off: `${formatSmall(o.deviation_m, system)} off${o.within_tolerance ? '' : ', over'}`,
+                    // in plain words (QA, 2026-12-03): "3 joints bent,
+                    // none flat. Builds 5.6% of a circle, 8 7/8" off the
+                    // drawing."
+                    joints: `${o.curved_joints} ${o.curved_joints === 1 ? 'joint' : 'joints'} bent, `
+                        + `${o.flat_joints ? `${o.flat_joints} flat` : 'none flat'}`,
+                    builds: `Builds ${o.percent_circle.toFixed(1)}% of a circle`,
+                    off: `${formatSmall(o.deviation_m, system)} off the drawing`
+                        + (o.within_tolerance ? '' : ', farther than Close enough allows'),
                     over: !o.within_tolerance,
                     chosen: o.id === r.chosen_option_id,
                     app: o.id === r.recommended_option_id,
@@ -2352,7 +2412,7 @@ class _Curve {
                 top.textContent = row.angles + (row.even ? ', even' : '') + (row.chosen ? ', in use' : (row.app ? ', the app\'s pick' : ''));
                 const bottom = document.createElement('div');
                 bottom.style.color = row.over ? '#f5a623' : '#999';
-                bottom.textContent = `${row.joints}, ${row.builds}, ${row.off}`;
+                bottom.textContent = `${row.joints}. ${row.builds}, ${row.off}.`;
                 text.append(top, bottom);
                 el.appendChild(text);
                 if (!row.chosen) {

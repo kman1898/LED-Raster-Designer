@@ -9,13 +9,13 @@ app-rigging.js and rigging-math.js, the shape in app-stage3d.js s3dBuild):
   angle, the corner takes its place, and every other seam keeps its own,
   the ones either side of a folded panel too. The stored angles are left
   as they are. The Where list and the plan say so.
-* Header and footer bars split at a corner: a "Header Bar - Corner" (or
-  "Footer Bar - Corner") covers the panels touching it, the folded panel
+* Header and footer bars split at a corner: a "Header Bar, Corner" (or
+  "Footer Bar, Corner") covers the panels touching it, the folded panel
   (250 mm + 250 mm on a 500 mm panel) or one either side of a seam (500 mm
   + 500 mm), regular bars fill the rest, and it is counted with the other
   bars on the tab, the pull sheet and the binder. In 3D it stands as an L.
   Since 2026-11-10 the 1 panel and the 2 panel piece are two parts,
-  "Header Bar - Corner (1 panel)" and "(2 panel)", each its own line
+  "Header Bar, Corner (1 panel)" and "(2 panel)", each its own line
   (tests/test_corner_bars.py has the rest of that day's rulings).
 * Custom: a click on a corner's panels lays its corner bar, a bar beside a
   corner stops at it or is refused, a bar laid by hand on a corner's
@@ -353,7 +353,7 @@ def test_corner_bars_for_a_mid_panel_corner_and_a_seam_corner(page):
     assert history_len(page) == n + 1
     assert page.inner_text('#rigging-total-count') == '4'
     assert page.inner_text('#rigging-total-breakdown').split('\n') == ['Double: 2', 'Single: 1', 'Corner (1 panel): 1']
-    assert sorted(pull_rig(page)) == [['Header Bar - Corner (1 panel)', 1], ['Header Bar - Double', 2], ['Header Bar - Single', 1]]
+    assert sorted(pull_rig(page)) == [['Header Bar, Corner (1 panel)', 1], ['Header Bar, Double', 2], ['Header Bar, Single', 1]]
     assert not page.locator('#rigging-fit-warning').is_visible()
     # the Header/Footer tab draws it, a hit of its own
     hits = page.evaluate("() => { window.canvasRenderer.render(); return window.canvasRenderer._riggingHits.map(h => [h.start, h.span, h.corner == null ? null : h.corner]); }")
@@ -389,15 +389,15 @@ def test_corner_bars_for_a_mid_panel_corner_and_a_seam_corner(page):
     # the binder's Header/Footer sheet and its pull sheet list it with the bars
     out = binder_texts(page)
     head = out['sheet'][out['sheet'].index('HEADER BARS'):]
-    i = head.index('Header Bar - Corner (2 panel)')
+    i = head.index('Header Bar, Corner (2 panel)')
     assert head[i + 1:i + 3] == ['2', '1'], head
     assert head[head.index('Total') + 1:head.index('Total') + 3] in (['', '3'], ['3']), head
-    assert 'Header Bar - Corner (2 panel)' in out['pull'] and 'Header Bar - Double' in out['pull']
-    # on the footer side it is the Footer Bar - Corner (2 panel)
+    assert 'Header Bar, Corner (2 panel)' in out['pull'] and 'Header Bar, Double' in out['pull']
+    # on the footer side it is the Footer Bar, Corner (2 panel)
     open_rigging(page)
     page.click('#rigging-mode-picker .rigging-mode-btn[data-mode="footer"]')
-    settled(page, lambda: pull_rig(page), lambda r: ['Footer Bar - Corner (2 panel)', 1] in r)
-    assert sorted(pull_rig(page)) == [['Footer Bar - Corner (2 panel)', 1], ['Footer Bar - Double', 2]]
+    settled(page, lambda: pull_rig(page), lambda r: ['Footer Bar, Corner (2 panel)', 1] in r)
+    assert sorted(pull_rig(page)) == [['Footer Bar, Corner (2 panel)', 1], ['Footer Bar, Double', 2]]
     # Clear takes the corner bar off with the rest
     page.click('#rigging-clear-btn')
     lay = settled(page, lambda: layer(page, ids[0]), lambda v: not v.get('riggingFooterBars'))
@@ -461,7 +461,7 @@ def test_custom_lays_the_corner_bar_and_stops_bars_at_the_corner(page):
     page.evaluate("(id) => { const a = window.app; const l = a.project.layers.find(x => x.id === id); a._riggingWrite(l, 'header', []); }", ids[0])
     assert page.evaluate(lay_js, [ids[0], 0, 5, 2]) == {'bars': [[0, 2], [4, 2]], 'corner': [[3.5, 2, 2]]}
     # nothing on a corner's panels is counted twice
-    assert sorted(pull_rig(page)) == [['Header Bar - Corner (2 panel)', 1], ['Header Bar - Double', 2]]
+    assert sorted(pull_rig(page)) == [['Header Bar, Corner (2 panel)', 1], ['Header Bar, Double', 2]]
     assert page.errors == []
 
 
@@ -480,8 +480,8 @@ def test_a_bar_laid_by_hand_across_a_new_corner_makes_way_for_the_corner_bar(pag
     # the double on panels 3 and 4 is where the corner bar goes: it makes way
     assert lay['riggingBars'] == [2]
     assert lay['riggingCorners'] == [{'at': 3.5, 'angle': 90, 'side': 'interior', 'bar': True}]
-    assert 'made way for the Header Bar - Corner (2 panel)' in toasts(page)
-    assert sorted(pull_rig(page)) == [['Header Bar - Corner (2 panel)', 1], ['Header Bar - Double', 1]]
+    assert 'made way for the Header Bar, Corner (2 panel)' in toasts(page)
+    assert sorted(pull_rig(page)) == [['Header Bar, Corner (2 panel)', 1], ['Header Bar, Double', 1]]
     assert page.errors == []
 
 
@@ -593,7 +593,7 @@ def test_a_show_without_corners_builds_counts_and_saves_as_before(page):
         return { same: JSON.stringify(a) === JSON.stringify(b), n: a.length }; }""", ids[0])
     assert out == {'same': True, 'n': 12}
     open_rigging(page)
-    assert pull_rig(page) == [['Header Bar - Double', 3]]
+    assert pull_rig(page) == [['Header Bar, Double', 3]]
     assert page.inner_text('#rigging-total-breakdown') == 'Double: 3'
     assert page.locator('#rigging-corner-hold').is_hidden()
     open_3d(page, 1)

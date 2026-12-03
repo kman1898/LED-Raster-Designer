@@ -58,8 +58,9 @@ Thanks to kcikcreative33 for this one.
   it starts on, and each screen's own binder sheet shows where it carries
   on next door. A copy of one of those screens keeps the bars over it, cut
   at its edges.
-- NEW: Drag a bar to move it, or the edge between two bars to widen one and
-  shorten the other. Each screen keeps its own bar and text colors.
+- NEW: Drag a bar to move it past its neighbors, or in Custom along into
+  empty panels beside it, or drag the edge between two bars to widen one
+  and shorten the other. Each screen keeps its own bar and text colors.
 - NEW: A group's binder sheet follows the tab's Names switch: one sheet for
   the group, a sheet per screen, or Both to ask at export. A Rear View
   binder mirrors the sheet.
@@ -268,7 +269,9 @@ inch, unless you change it.
   toward the audience and Exterior folds them away.
 - NEW: The side where the Curve's build starts stays where it stood in 3D
   and the rest of the screen folds away from it; without a Curve, the
-  middle stays put. The Corners block says which.
+  middle stays put. A group is one wall: a corner on one of its screens
+  folds the whole wall, the screens past the corner follow the fold, and
+  the middle of the group stays put. The Corners block says which.
 - NEW: A corner is the edge of the wall, so its seam takes no curve angle.
   The seams beside it keep theirs, the ones either side of a folded panel
   too. The Where list and the plan show which seams the curve bends, and

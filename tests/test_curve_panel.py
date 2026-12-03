@@ -125,7 +125,11 @@ def test_a_panel_with_no_lock_positions_shows_them_under_the_switch(page):
     ids = reset(page, locks=None)
     open_rigging(page)
     assert page.is_disabled('#rigging-curve-on')
-    assert 'no curve lock positions' in page.inner_text('#rigging-curve-note')
+    # said once (QA, 2026-12-03): by the lock positions row under the
+    # switch, not again by the note
+    assert not visible(page, '#rigging-curve-note')
+    assert page.inner_text('#rigging-curve-lock-none') ==         'This panel has no curve lock positions yet. Set them to curve this screen.'
+    assert page.inner_text('#rigging-curve').count('no curve lock positions') == 1
     assert visible(page, '#rigging-curve-locks-off #rigging-curve-locks')
     assert not visible(page, '#rigging-curve-fields')
     # set them there, and the switch can go on; the row stays where they

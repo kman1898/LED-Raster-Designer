@@ -213,7 +213,7 @@ def test_footer_auto_runs_along_the_walls_bottom_and_screen4_gets_none(pg):
     assert bars(p, 'CENTER') == [[i, 1] for i in range(16)]
     assert bars(p, 'Screen4') == []
     assert total(p) == 16
-    assert pull_rig(p) == [['Footer Bar - Single', 16]]
+    assert pull_rig(p) == [['Footer Bar, Single', 16]]
     assert not p.locator('#rigging-fit-warning').is_visible()
     # the tab draws 16 under CENTER and none at Screen4's bottom
     assert drawn(p, 'CENTER') == [['footer', 1]] * 16
@@ -232,7 +232,7 @@ def test_footer_auto_runs_along_the_walls_bottom_and_screen4_gets_none(pg):
         return { titles: plan.filter(x => x.kind === 'rigging').map(x => x.title), texts: r && r.texts }; }""", OPTS)
     assert 'CENTER - Header/Footer - Front View' in out['titles'], out['titles']
     foot = out['texts'][out['texts'].index('FOOTER BARS'):]
-    i = foot.index('Footer Bar - Single')
+    i = foot.index('Footer Bar, Single')
     assert foot[i + 1:i + 3] == ['1', '16'], foot
     # and Screen4's own sheet carries no footer bar
     sheet = p.evaluate("""(o) => { const a = window.app;

@@ -188,6 +188,33 @@ def test_a_view_switch_logs_what_it_drew_and_a_wrong_colour(page):
     assert pg.errors == []
 
 
+def test_a_view_left_before_its_read_is_not_a_wrong_colour(page):
+    """QA, 2026-12-03: a screen drawn on Header/Footer, then the 3D tab
+    opened at once, logged "Header/Footer shows Wall in the wrong colour
+    ... drew clear". The line is written once the view has been quiet, and
+    by then the 2D canvas no longer shows that frame (3D draws nothing on
+    it), so the read is skipped and said, never a warning."""
+    pg = page
+    # (two screens: the 3D stage's line is written only when the screens it
+    # stands change, and a later test reads that line for ONE alone)
+    ids = reset(pg, ONE + [dict(ONE[0], name='Side', offset_x=1000)])
+    open_tab(pg, 'pixel-map')
+    pg.evaluate(f"window.app.selectLayer(window.app.project.layers.find(l => l.id === {ids[0]}))")
+    pg.wait_for_timeout(1300)
+    start = log_len(pg)
+    open_tab(pg, 'rigging')
+    _fit(pg)
+    open_3d(pg, 2)
+    pg.wait_for_timeout(1500)
+    lines = [d for d in logged(pg, 'render_view', start) if d['view'] == 'rigging']
+    assert lines, logged(pg, 'render_view', start)
+    for line in lines:
+        assert line['_lvl'] == 'info' and 'wrong colour' not in line['_msg'], line
+        assert line['colours'].get('skipped') == 'the view changed before the read', line
+    open_tab(pg, 'pixel-map')
+    assert pg.errors == []
+
+
 def test_an_error_overlay_logs_when_its_set_changes(page):
     pg = page
     ids = reset(pg, ONE)
