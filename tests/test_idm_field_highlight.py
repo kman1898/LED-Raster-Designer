@@ -573,10 +573,12 @@ def test_hover_arrows_shift_space_and_esc_drive_the_highlight(page):
     page.mouse.move(pt['x'], pt['y'])
     got = settled(page, lambda: hl(page), lambda v: v == ['IdmA', '0,0,0,0'])
     assert got == ['IdmA', '0,0,0,0'], got
-    assert page.inner_text('#idm-hl-readout') == 'IdmA · A1 · Module A1'
+    # the readout names it as the swap list and the phone do: where it is
+    # first, then its screen, Cabinet ID and Module ID (1.7.0 QA)
+    assert page.inner_text('#idm-hl-readout') == 'Col 1, Row 1 · Top left module'
+    assert page.inner_text('#idm-hl-where') == 'IdmA · Cabinet A1 · Module A1'
     assert page.is_visible('#idm-status-readout')
-    assert page.inner_text('#idm-status-readout') == 'IdmA · A1 · Module A1'
-    assert 'Row 1, col 1' in page.inner_text('#idm-hl-where')
+    assert page.inner_text('#idm-status-readout') == 'IdmA · Col 1, Row 1 · Top left module'
     page.mouse.move(5, 5)
     # off the canvas the wall shows nothing; the arrows carry on from there
     settled(page, lambda: hl(page), lambda v: v is None)
@@ -585,10 +587,12 @@ def test_hover_arrows_shift_space_and_esc_drive_the_highlight(page):
     # one module at a time, across the cabinet edge
     page.keyboard.press('ArrowRight')
     assert hl(page) == ['IdmA', '0,0,1,0']
-    assert page.inner_text('#idm-hl-readout') == 'IdmA · A1 · Module B1'
+    assert page.inner_text('#idm-hl-readout') == 'Col 1, Row 1 · Top right module'
+    assert page.inner_text('#idm-hl-where') == 'IdmA · Cabinet A1 · Module B1'
     page.keyboard.press('ArrowRight')
     assert hl(page) == ['IdmA', '1,0,0,0']
-    assert page.inner_text('#idm-hl-readout') == 'IdmA · B1 · Module A1'
+    assert page.inner_text('#idm-hl-readout') == 'Col 2, Row 1 · Top left module'
+    assert page.inner_text('#idm-hl-where') == 'IdmA · Cabinet B1 · Module A1'
     page.keyboard.press('ArrowDown')
     assert hl(page) == ['IdmA', '1,0,0,1']
     page.keyboard.press('ArrowDown')
@@ -615,7 +619,8 @@ def test_hover_arrows_shift_space_and_esc_drive_the_highlight(page):
     assert hl(page) == ['IdmA', '2,0,1,0']
     page.keyboard.press('ArrowRight')
     assert hl(page) == ['IdmB', '0,0,0,0']
-    assert page.inner_text('#idm-hl-readout') == 'IdmB · A1 · Module A1'
+    assert page.inner_text('#idm-hl-readout') == 'Col 1, Row 1 · Whole cabinet'
+    assert page.inner_text('#idm-hl-where') == 'IdmB · Cabinet A1 · Module A1'
     page.keyboard.press('ArrowRight')
     page.keyboard.press('ArrowRight')
     assert hl(page) == ['IdmB', '1,0,0,0']        # IdmB's right edge
@@ -653,7 +658,7 @@ def test_hover_arrows_shift_space_and_esc_drive_the_highlight(page):
     assert not page.is_visible('#idm-status-readout')
     assert hl(page) == ['IdmA', '0,0,0,0']
     open_tab(page)
-    assert page.inner_text('#idm-status-readout') == 'IdmA · A1 · Module A1'
+    assert page.inner_text('#idm-status-readout') == 'IdmA · Col 1, Row 1 · Top left module'
     assert not page._errors, page._errors
 
 
@@ -719,7 +724,8 @@ def test_a_tablet_drives_the_highlight_on_the_host_output(page, e2e_server, pw_b
         got = settled(page, lambda: served_idm(page, 'IdmA'), lambda v: v and '1,1,0,1' in v['marks'])
         assert '1,1,0,1' in got['marks'], got
         settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,1,0,1' in v)
-        assert tab.inner_text('#idm-hl-readout') == 'IdmA · B2 · Module A2'
+        assert tab.inner_text('#idm-hl-readout') == 'Col 2, Row 2 · Bottom left module'
+        assert tab.inner_text('#idm-hl-where') == 'IdmA · Cabinet B2 · Module A2 · marked'
         # the host's output outlines the new module: x 128..192, y 192..256,
         # its mark (red) in view inside the outline, left as it is
         wait_pixel(out, 160, 224, (255, 26, 26))
@@ -1081,7 +1087,7 @@ def test_the_panel_follows_the_highlight_as_the_delete_reply_lands(page):
     assert hl(page) == ['IdmB', '1,1,0,0']
     before = page.evaluate(PANEL_JS)
     steps = page.evaluate("() => window.app.history.length")
-    assert before['readout'].startswith('IdmB'), before
+    assert before['readout'].startswith('Col ') and before['where'].startswith('IdmB · '), before
     assert 'IdmB' in before['list'], before
     page.evaluate("""(PANEL) => {
         const read = eval(PANEL), real = window.fetch;
@@ -1156,14 +1162,16 @@ def test_the_panel_follows_an_undo_or_redo_that_takes_the_module_away(page):
     # redo to the 1 x 1 layout: module 1,1,1,1 of the 2 x 2 goes
     page.evaluate("() => { const app = window.app; app._idmSetHighlight("
                   "app.project.layers.find(x => x.name === 'IdmB').id, '1,1,1,1'); }")
-    assert page.inner_text('#idm-hl-readout') == 'IdmB · B2 · Module B2'
+    assert page.inner_text('#idm-hl-readout') == 'Col 2, Row 2 · Bottom right module'
+    assert page.inner_text('#idm-hl-where') == 'IdmB · Cabinet B2 · Module B2'
     assert _panel_after(page, 'redo') == NOTHING_NAMED
     page.evaluate("() => window.app.undo()")
     page.wait_for_function("() => !window.app._restorePutPending && window.app.historyIndex === 1", timeout=10000)
     # undo to the screen with no modules set: the same module goes
     page.evaluate("() => { const app = window.app; app._idmSetHighlight("
                   "app.project.layers.find(x => x.name === 'IdmB').id, '1,1,1,1'); }")
-    assert page.inner_text('#idm-hl-readout') == 'IdmB · B2 · Module B2'
+    assert page.inner_text('#idm-hl-readout') == 'Col 2, Row 2 · Bottom right module'
+    assert page.inner_text('#idm-hl-where') == 'IdmB · Cabinet B2 · Module B2'
     assert _panel_after(page, 'undo') == NOTHING_NAMED
     assert page.evaluate("() => window.app.historyIndex") == 0
     assert not page._errors, page._errors

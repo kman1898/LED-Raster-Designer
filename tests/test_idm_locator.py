@@ -407,7 +407,15 @@ def test_the_eighth_tab_opens_with_its_panel_and_tools(page):
     page.wait_for_selector('#output-display-modal', state='visible')
     views = page.eval_on_selector_all('#output-display-view option', 'els => els.map(e => [e.value, e.textContent])')
     assert ['idm', 'IDM Locator'] in views, views
+    # it starts on the tab you are on (1.7.0 QA: it started on Pixel Map)
+    assert page.input_value('#output-display-view') == 'idm'
     page.evaluate("window.app.closeOutputDisplayDialog()")
+    page.click('.view-tab[data-mode="data-flow"]')
+    page.evaluate("window.app.handleMenuAction('output-to-display')")
+    page.wait_for_selector('#output-display-modal', state='visible')
+    assert page.input_value('#output-display-view') == 'data-flow'
+    page.evaluate("window.app.closeOutputDisplayDialog()")
+    open_tab(page)
     assert page.locator('#export-idm').count() == 0
     # leaving the tab hides the tools
     page.click('.view-tab[data-mode="pixel-map"]')

@@ -69,7 +69,7 @@ import {
     idmHighlightOf, idmTargetOf, idmStepFrom, idmStartModule, idmNextScreenFrom, idmNextCanvasFrom,
     idmCanvasList, idmActiveCanvas, idmCanvasIdOf, idmDescribe, idmMarkGroups, idmLockedBy, idmLockedMessage,
     idmBlockOf, idmApplyMark, idmApplySwapped, idmApplyUnswapped, idmSwappedGroups, idmCanonical,
-    idmFieldSanitize, idmColor, DEFAULT_COLOR, idmRowsFrom, idmRowsFromPicks, ROWS_FROM, idmSwapOf,
+    idmFieldSanitize, idmColor, DEFAULT_COLOR, idmRowsFrom, idmRowsFromPicks, idmRowsFromPeers, ROWS_FROM, idmSwapOf,
     idmClearListPlan,
 } from './idm-core.js';
 import {
@@ -897,12 +897,16 @@ function setField(color) {
 
 // A screen's Rows from picked on the swap list (owner, 2026-11-24): kept
 // with the show for that screen, on every device, never an undo step (it
-// rides in the field, as the tab sends it).
+// rides in the field, as the tab sends it). Grouped screens touching it
+// count as one screen and take the same pick (owner, 2026-12-03).
 function setRowsFrom(layerId, value) {
     if (blocked() || !Number.isInteger(layerId) || !ROWS_FROM.includes(value)) return;
     const cur = fieldNow();
-    const field = { ...cur, rowsFrom: { ...(idmRowsFromPicks(cur.rowsFrom) || {}), [String(layerId)]: value } };
     const layer = layerById(layerId);
+    const ids = layer ? idmRowsFromPeers(r, app.project, layer).map(l => l.id) : [layerId];
+    const picks = { ...(idmRowsFromPicks(cur.rowsFrom) || {}) };
+    ids.forEach(id => { picks[String(id)] = value; });
+    const field = { ...cur, rowsFrom: picks };
     plog('idm_phone_rows_from', { layerId, rowsFrom: value },
         { msg: `Phone counts the rows of ${(layer && layer.name) || 'Screen'} (#${layerId}) from the ${value}` });
     app.project.idmField = field;
@@ -920,9 +924,25 @@ function toast(text) {
     const el = $('ph-toast');
     if (!el) return;
     el.textContent = text;
+    placeToast(el);
     el.classList.add('show');
     clearTimeout(S.toastTimer);
     S.toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_MS);
+}
+
+// The note stands just above the Undo and Redo pair on show (the main
+// screen's or the swap list's), so it never hides their words (1.7.0 QA);
+// with neither on show, at the foot of the page.
+function placeToast(el) {
+    let top = null;
+    document.querySelectorAll('.ph-actions').forEach(bar => {
+        const b = bar.getBoundingClientRect();
+        if (!b.height || !b.width) return;
+        // the pair on top here, not one under an open sheet
+        const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        if (at && bar.contains(at)) top = top === null ? b.top : Math.min(top, b.top);
+    });
+    el.style.bottom = top === null ? '' : `${Math.max(16, Math.round(window.innerHeight - top + 8))}px`;
 }
 
 // What stands in the way of the controls, in plain words, or ''.
@@ -1091,7 +1111,7 @@ function renderReadout() {
     // Where it is first, read from the side the swap list is set to, then
     // its screen, Cabinet ID and Module ID.
     const back = S.side === 'back';
-    const bottom = !!t && idmRowsFrom(app.project, t.layer) === 'bottom';
+    const bottom = !!t && idmRowsFrom(app.project, t.layer, r) === 'bottom';
     const d = t ? idmDescribe(r, t.layer, t.key, { back, bottom, project: app.project }) : null;
     const mark = t && t.layer.idm && t.layer.idm.marks ? t.layer.idm.marks[t.key] : null;
     $('ph-place').textContent = d ? d.place : 'No module highlighted';

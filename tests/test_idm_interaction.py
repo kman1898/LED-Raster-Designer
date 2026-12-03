@@ -674,8 +674,11 @@ def test_a_half_cabinet_reads_1_1_at_its_own_first_module(page, which):
     # the highlight readout and the pad
     page.evaluate("""(k) => { const app = window.app;
         app._idmSetHighlight(app.project.layers.find(x => x.name === 'IdmA').id, k); }""", first)
-    assert page.inner_text('#idm-hl-readout').endswith('Module A1'), page.inner_text('#idm-hl-readout')
-    assert 'Row 1, col 1' in page.inner_text('#idm-hl-where')
+    # a half cabinet's first module, in words for the two it holds
+    readout = page.inner_text('#idm-hl-readout')
+    assert readout.startswith('Col ') and readout.endswith(
+        ('· Left module' if which in ('firstRow', 'lastRow') else '· Top module')), readout
+    assert page.inner_text('#idm-hl-where').endswith('Module A1'), page.inner_text('#idm-hl-where')
     # a mark round-trips: a click, the list, the server, a reload
     col, row, mx, my = (int(v) for v in first.split(','))
     pt = point(page, 'IdmA', col, row, mx, my)

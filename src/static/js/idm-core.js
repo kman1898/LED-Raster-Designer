@@ -371,13 +371,16 @@ export function idmNextCanvasFrom(r, project, canvasId) {
 // the front is the "Top right module", and past 3 x 3 its module col
 // counts from the viewer's left too.
 //
-// A grouped screen counts across its group (owner, 2026-12-02): Col 1 is
-// the group's first column, at the left from the front of the whole
-// group, and the numbers carry on across every member, so two 10-wide
-// screens side by side read Col 1 to 10 and Col 11 to 20. Its rows count
-// across the group the same way, the way the binder's group rulers number
-// a wall's columns and rows (the renderer's wallBands, where each member
-// stands on Show Look).
+// Grouped screens that touch are one screen (owner, 2026-12-03: "if the
+// group screens are touching then treat it as one screen; if they are
+// not then they are treated like separate screens"). Members whose edges
+// meet on Show Look (the renderer's wallPieces) count across each other:
+// Col 1 is the first column at the left from the front of them all, and
+// the numbers carry on, so two 10-wide screens side by side read Col 1 to
+// 10 and Col 11 to 20; their rows count across them the same way, the way
+// the binder's group rulers number a wall (the renderer's wallBands), and
+// they share one Rows from. A member standing apart counts from its own
+// 0,0 with its own Rows from.
 //
 // Rows from (owner, 2026-11-24): a ground-stacked wall is counted up from
 // the floor, so each screen counts its rows from the top or the bottom.
@@ -385,7 +388,9 @@ export function idmNextCanvasFrom(r, project, canvasId) {
 // module's row in its cabinet counts up too; the words ("Top left
 // module") never change. Each screen keeps its pick with the show
 // (project.idmField.rowsFrom); a screen nobody switched reads it from its
-// Header/Footer side (idmRowsFromDefault).
+// Header/Footer side (idmRowsFromDefault). Touching grouped screens share
+// one: the first of them (in the group's order) decides, and a pick on any
+// of them is written to all (idmRowsFromPeers).
 
 // A screen's Rows from with no pick: a footer (a ground-stacked wall)
 // counts from the bottom, a header (flown) or neither from the top. A
@@ -401,11 +406,26 @@ export function idmRowsFromDefault(layer) {
     return layer.riggingSide === 'footer' ? 'bottom' : 'top';
 }
 
-// A screen's Rows from: its pick, else its default.
-export function idmRowsFrom(project, layer) {
-    const picks = idmRowsFromPicks(project && project.idmField && project.idmField.rowsFrom);
-    const pick = picks && layer ? picks[String(layer.id)] : null;
-    return ROWS_FROM.includes(pick) ? pick : idmRowsFromDefault(layer);
+// A screen's Rows from: its pick, else its default. With the renderer
+// `r`, a grouped screen touching others reads the first one's (one screen,
+// one Rows from; owner, 2026-12-03), so members that disagree, as in a
+// show saved before, count the first one's way.
+export function idmRowsFrom(project, layer, r = null) {
+    const own = (l) => {
+        const picks = idmRowsFromPicks(project && project.idmField && project.idmField.rowsFrom);
+        const pick = picks && l ? picks[String(l.id)] : null;
+        return ROWS_FROM.includes(pick) ? pick : idmRowsFromDefault(l);
+    };
+    if (!r || !layer) return own(layer);
+    return own(idmRowsFromPeers(r, project, layer)[0]);
+}
+
+// The screens one Rows from pick is for: `layer` and the grouped screens
+// touching it (groupCountedWith), in the group's order; [layer] alone when
+// it touches none.
+export function idmRowsFromPeers(r, project, layer) {
+    const piece = groupCountedWith(r, project, layer);
+    return piece.length ? piece : (layer ? [layer] : []);
 }
 
 const ACROSS = { 2: ['left', 'right'], 3: ['left', 'middle', 'right'] };
@@ -432,24 +452,29 @@ function rowCountOf(layer) {
     return Math.max(n, 1);
 }
 
-// The members of `layer`'s group the swap list counts across: its
-// screens shown on the same canvas, `layer` among them; [] when it is not
-// in a group of two or more.
+// The members of `layer`'s group the swap list counts across as one
+// screen: its screens shown on the same canvas whose edges meet `layer`'s
+// on Show Look, directly or through other members (the renderer's
+// wallPieces), `layer` among them, in the group's order; [] when it
+// touches no other member (owner, 2026-12-03).
 function groupCountedWith(r, project, layer) {
     if (!layer || !layer.group_id || !project) return [];
+    if (!r || typeof r.wallPieces !== 'function') return [];
     const g = idmResolveGroup(project, layer.group_id);
     if (!g) return [];
     const canvas = idmCanvasIdOf(r, layer);
     const members = idmGroupMembers(project, g)
         .filter(m => isScreen(m) && m.visible !== false && idmCanvasIdOf(r, m) === canvas);
-    return members.length > 1 && members.includes(layer) ? members : [];
+    if (members.length < 2 || !members.includes(layer)) return [];
+    const piece = r.wallPieces(members, 'show-look', true).find(p => p.includes(layer)) || [];
+    return piece.length > 1 ? piece : [];
 }
 
 // The cabinet grid a screen's Col and Row count on: {rows, col(panel),
-// row(panel)}, col and row from 0. Its own grid, or a grouped screen's
-// whole group as the binder's group rulers number it (the renderer's
-// wallBands on Show Look, each member where it stands, its Pixel Map
-// rotation included), so the numbers carry on across the members.
+// row(panel)}, col and row from 0. Its own grid, or, for a grouped screen
+// touching others, those members as the binder's group rulers number them
+// (the renderer's wallBands on Show Look, each member where it stands, its
+// Pixel Map rotation included), so the numbers carry on across them.
 function gridOf(r, project, layer) {
     const own = { rows: rowCountOf(layer), col: p => p.col || 0, row: p => p.row || 0 };
     const members = groupCountedWith(r, project, layer);
@@ -486,8 +511,8 @@ function placeOf(grid, panel, cell, cells, back, bottom = false) {
 // One module, as the readouts print it: its screen, Cabinet ID and Module
 // ID (the Cabinet ID view's naming, canvas-idm idmModuleLabeler), the
 // module's row and column inside its cabinet (from the front), and where
-// it is (placeOf: Col the same from either side, counted across its group
-// when `project` is given and the screen is grouped; the module's words
+// it is (placeOf: Col the same from either side, counted across the
+// grouped screens it touches when `project` is given; the module's words
 // from the front or `back`, rows from the top or `bottom`). `ids` is
 // "Cabinet A1 · Module B1", `text` "Screen · A1 · Module B1". Null when
 // the module is not there.
@@ -518,9 +543,9 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false, proje
 // {key, panel, index, mx, my, cabinet, module, place, ids, style, color,
 // n}: `mx`, `my` the module's column and row in its cabinet from the
 // front, `place` where the module is (placeOf: its Col the same from
-// either side and counted across its group, its words from the front or
-// (back) from behind the wall, its rows from the top or (bottom) the
-// bottom), `ids` its Cabinet ID and Module ID, `n` a Swapped entry's
+// either side and counted across the grouped screens it touches, its
+// words from the front or (back) from behind the wall, its rows from the
+// top or (bottom) the bottom), `ids` its Cabinet ID and Module ID, `n` a Swapped entry's
 // order number.
 function rowsOf(r, project, layer, map, back, bottom) {
     const grid = gridOf(r, project, layer);
@@ -578,7 +603,7 @@ export function idmMarkGroups(r, project, { back = false } = {}) {
     if (!r || !project) return groups;
     for (const layer of layersOf(project)) {
         if (!isScreen(layer) || idmMarkCount(layer) === 0) continue;
-        const rowsFrom = idmRowsFrom(project, layer);
+        const rowsFrom = idmRowsFrom(project, layer, r);
         const rows = rowsOf(r, project, layer, layer.idm.marks, back, rowsFrom === 'bottom');
         rows.sort(columnOrder(rowsFrom === 'bottom'));
         if (rows.length) groups.push({ layer, rows, rowsFrom });
@@ -594,7 +619,7 @@ export function idmSwappedGroups(r, project, { back = false } = {}) {
     if (!r || !project) return groups;
     for (const layer of layersOf(project)) {
         if (!isScreen(layer) || idmSwappedCount(layer) === 0) continue;
-        const rowsFrom = idmRowsFrom(project, layer);
+        const rowsFrom = idmRowsFrom(project, layer, r);
         const rows = rowsOf(r, project, layer, layer.idm.swapped, back, rowsFrom === 'bottom');
         rows.sort((a, b) => (b.n - a.n) || (a.panel.row - b.panel.row) || (a.panel.col - b.panel.col) || (a.index - b.index));
         if (rows.length) groups.push({ layer, rows, rowsFrom, newest: rows[0].n });

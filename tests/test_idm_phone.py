@@ -61,10 +61,14 @@ What this file pins:
   of it prints in the binder or any export.
 * Col numbers never flip (owner, 2026-12-02: "Col 1 is col one regardless
   of what side you are on"): Back keeps every Col number and swaps only
-  the module's words. A grouped screen counts its Col and Row across the
-  group, as the binder's group rulers do: two 10-wide screens side by
-  side read Col 1 to 10 and Col 11 to 20, on the tab, the Swapped list,
-  the phone's list and its readout alike.
+  the module's words. Grouped screens that touch are one screen (owner,
+  2026-12-03): they count Col and Row across each other, as the binder's
+  group rulers do (two 10-wide screens side by side read Col 1 to 10 and
+  Col 11 to 20, on the tab, the Swapped list, the phone's list and its
+  readout alike), and share one Rows from, set from any of them on the
+  tab or the phone; members that disagree in a saved show count the
+  first one's way. A member standing apart, or meeting another only at a
+  corner, counts from its own 0,0 with its own Rows from.
 * Rows from (owner, 2026-11-24): each screen's heading on both lists, on
   the tab and the phone, has a Top / Bottom switch; Bottom counts its
   cabinet rows up from the bottom (and, past 3 x 3, a module's row in its
@@ -478,6 +482,16 @@ def toast_text(ph):
     return ph.inner_text('#ph-toast')
 
 
+def toast_clear_of(ph, sel):
+    """The phone's note on show sits wholly above `sel` (a bottom button)."""
+    return ph.evaluate("""(sel) => {
+        const t = document.getElementById('ph-toast').getBoundingClientRect();
+        const b = document.querySelector(sel).getBoundingClientRect();
+        return document.getElementById('ph-toast').classList.contains('show') && t.height > 0
+            && t.bottom <= b.top && t.top >= 0;
+    }""", sel)
+
+
 def open_swap(ph):
     """The swap list's own screen, from the header's button."""
     ph.tap('#ph-swap-open')
@@ -558,6 +572,8 @@ def test_the_phone_page_fits_a_phone_and_drives_the_wall(page, e2e_server, pw_br
         got = settled(page, lambda: served_idm(page, 'IdmA'), lambda v: v and v['marks'] == {})
         assert got['marks'] == {}, got
         assert 'Undone: Mark Module' in toast_text(ph)
+        # above the Undo and Redo pair, never over their words (1.7.0 QA)
+        assert toast_clear_of(ph, '#ph-undo') and toast_clear_of(ph, '#ph-redo')
         # a mark from the phone undone on the computer
         ph.tap('#ph-mark')
         settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,0,1' in v)
@@ -1066,10 +1082,12 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
                                            'Cabinet C2 · Module B1'], rows
     assert page.get_attribute('[data-idm-side="back"]', 'aria-pressed') == 'true'
     assert page.evaluate("() => localStorage.getItem('lrdIdmListSide')") == 'back'
-    # the tab's highlight readout stays as it was
+    # the tab's highlight readout reads the same way, and says so (1.7.0 QA)
     page.evaluate("""() => { const a = window.app.project.layers.find(x => x.name === 'IdmA');
         window.app._idmSetHighlight(a.id, '0,0,0,0'); }""")
-    assert page.inner_text('#idm-hl-readout') == 'IdmA · A1 · Module A1'
+    assert settled(page, lambda: page.inner_text('#idm-hl-readout'), lambda v: v == rows[0]['text']) \
+        == 'Col 1, Row 1 · Top right module'
+    assert page.inner_text('#idm-hl-where') == 'From the back · IdmA · Cabinet A1 · Module A1 · marked'
     page.click('[data-idm-side="front"]')
     rows = tab_rows(page)
     assert rows[0]['text'] == 'Col 1, Row 1 · Top left module' and rows[0]['ids'] == 'Cabinet A1 · Module A1', rows
@@ -1236,9 +1254,10 @@ def test_a_grouped_screen_counts_its_columns_across_the_group(page, e2e_server, 
     Col 1 to 10 and Col 11 to 20, from the front and the back alike (only
     the module's words swap). The count is the binder's group rulers'
     (the renderer's wallBands): members where they stand on Show Look, and
-    rows across stacked members too, each screen's Rows from kept. The
-    tab's list, its Swapped list, the phone's list and the phone's readout
-    all read the same."""
+    rows across stacked members too. Touching members are one screen
+    (owner, 2026-12-03), so they share one Rows from. The tab's list, its
+    Swapped list, the phone's list and the phone's readout all read the
+    same."""
     page.evaluate(GROUP_SHOW_JS)
     page.wait_for_function("() => { const ls = (window.app.project && window.app.project.layers) || [];"
                            " return ls.length === 2 && ls.every(l => l.name === 'WallL' || l.name === 'WallR'); }",
@@ -1309,13 +1328,98 @@ def test_a_grouped_screen_counts_its_columns_across_the_group(page, e2e_server, 
                                             '9,1,1,0': 'Col 10, Row 4 · Top right module'}
     assert places(page, 'WallR', True) == {'0,0,0,0': 'Col 1, Row 3 · Top right module',
                                            '9,1,1,0': 'Col 10, Row 4 · Top left module'}
-    # WallR's Rows from Bottom: row 1 is the group's bottom row
+    # WallR's Rows from Bottom: row 1 is the group's bottom row, and WallL,
+    # touching it, is the same screen and counts up from there too
     r_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallR').id")
+    l_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallL').id")
     page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'bottom')", [r_id])
     want = {'0,0,0,0': 'Col 1, Row 2 · Top left module', '9,1,1,0': 'Col 10, Row 1 · Top right module'}
     got = settled(page, lambda: places(page, 'WallR', False), lambda v: v == want)
     assert got == want, got
-    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'top')", [r_id])
+    assert places(page, 'WallL', False) == {'0,0,0,0': 'Col 1, Row 4 · Top left module',
+                                            '9,1,1,1': 'Col 10, Row 3 · Bottom right module'}
+    assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                   lambda v: v == {str(l_id): 'bottom', str(r_id): 'bottom'}) \
+        == {str(l_id): 'bottom', str(r_id): 'bottom'}
+    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'top')", [l_id])
+    assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                   lambda v: v == {str(l_id): 'top', str(r_id): 'top'}) == {str(l_id): 'top', str(r_id): 'top'}
+    page.evaluate("() => window.app._idmSetField({rowsFrom: {}})")
+
+
+def test_grouped_screens_apart_count_on_their_own(page, e2e_server, pw_browser):
+    """Owner, 2026-12-03: "if the group screens are touching then treat it
+    as one screen; if they are not then they are treated like separate
+    screens". Two grouped screens stacked with a gap, or meeting only at a
+    corner, each count from their own 0,0 with their own Rows from: two
+    cabinets set Top and Bottom no longer both read "Col 1, Row 1" from a
+    shared count. Touching again, they are one screen; a saved show whose
+    touching members disagree counts the first member's way, and a pick
+    from the phone sets them all."""
+    page.evaluate(GROUP_SHOW_JS)
+    page.wait_for_function("() => { const ls = (window.app.project && window.app.project.layers) || [];"
+                           " return ls.length === 2 && ls.every(l => l.name === 'WallL' || l.name === 'WallR'); }",
+                           timeout=10000)
+    page.wait_for_timeout(400)
+    open_tab(page)
+    assert page.evaluate(GROUP_JS), 'the two screens grouped'
+    settled(page, lambda: page.evaluate("""async () => (await (await fetch('/api/project')).json())
+        .layers.filter(l => l.group_id).length"""), lambda n: n == 2)
+    for name in ('WallL', 'WallR'):
+        set_layout(page, name, 2, 2)
+    put_marks(page, 'WallL', 2, 2, ['0,0,0,0', '9,1,1,1'])
+    put_marks(page, 'WallR', 2, 2, ['0,0,0,0', '9,1,1,0'])
+    l_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallL').id")
+    r_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallR').id")
+    own_l = {'0,0,0,0': 'Col 1, Row 1 · Top left module', '9,1,1,1': 'Col 10, Row 2 · Bottom right module'}
+    own_r = {'0,0,0,0': 'Col 1, Row 1 · Top left module', '9,1,1,0': 'Col 10, Row 2 · Top right module'}
+    # stacked on Show Look with a cabinet's gap: two screens
+    page.evaluate(SHOW_AT_JS, ['WallR', 0, 192])
+    assert places(page, 'WallL', False) == own_l
+    assert places(page, 'WallR', False) == own_r
+    # WallR set to Bottom counts its own rows up; WallL stays Top
+    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'bottom')", [r_id])
+    want_r = {'0,0,0,0': 'Col 1, Row 2 · Top left module', '9,1,1,0': 'Col 10, Row 1 · Top right module'}
+    assert settled(page, lambda: places(page, 'WallR', False), lambda v: v == want_r) == want_r
+    assert places(page, 'WallL', False) == own_l
+    assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                   lambda v: v == {str(r_id): 'bottom'}) == {str(r_id): 'bottom'}
+    # the readout counts the same way
+    page.evaluate(f"() => window.app._idmSetHighlight({r_id}, '9,1,1,0')")
+    assert settled(page, lambda: page.inner_text('#idm-hl-readout'), lambda v: v == want_r['9,1,1,0']) \
+        == want_r['9,1,1,0']
+    # meeting only at a corner: still two screens
+    page.evaluate(SHOW_AT_JS, ['WallR', 640, 128])
+    assert places(page, 'WallL', False) == own_l
+    assert places(page, 'WallR', False) == want_r
+    # touching again (side by side): one screen, whose first member decides
+    # Rows from, so the saved picks that disagree count WallL's way (Top)
+    page.evaluate(SHOW_AT_JS, ['WallR', 640, 0])
+    assert places(page, 'WallR', False) == {'0,0,0,0': 'Col 11, Row 1 · Top left module',
+                                            '9,1,1,0': 'Col 20, Row 2 · Top right module'}
+    assert places(page, 'WallL', False) == own_l
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        rows = settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['WallL', 'top'], ['WallR', 'top']])
+        assert rows == [['WallL', 'top'], ['WallR', 'top']], rows
+        # Bottom on WallR from the phone sets both; the tab follows live
+        ph.tap('#ph-list [data-ph-rows="bottom"][data-ph-layer="%d"]' % r_id)
+        assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
+                       lambda v: v == {str(l_id): 'bottom', str(r_id): 'bottom'}) \
+            == {str(l_id): 'bottom', str(r_id): 'bottom'}
+        assert settled(page, lambda: page.evaluate(ROWS_TAB_JS),
+                       lambda v: [w for _, w in v] == ['bottom', 'bottom']) \
+            == [['WallL · 2 marks', 'bottom'], ['WallR · 2 marks', 'bottom']]
+        assert settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['WallL', 'bottom'], ['WallR', 'bottom']]) \
+            == [['WallL', 'bottom'], ['WallR', 'bottom']]
+        assert [r['text'] for r in phone_rows(ph)] == [r['text'] for r in tab_rows(page)] == [
+            'Col 1, Row 2 · Top left module', 'Col 10, Row 1 · Bottom right module',
+            'Col 11, Row 2 · Top left module', 'Col 20, Row 1 · Top right module']
+        assert not ph._errors and not page._errors, (ph._errors, page._errors)
+    finally:
+        page.evaluate("() => window.app._idmSetField({rowsFrom: {}})")
+        ctx.close()
 
 
 # ── holding an arrow ──────────────────────────────────────────────────────

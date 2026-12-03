@@ -57,7 +57,9 @@ class _OutputDisplay {
     // ---- the dialog ---------------------------------------------------------
 
     // `canvasId`: the canvas to start on (the right-click menu passes the one
-    // under the cursor); otherwise the active canvas.
+    // under the cursor); otherwise the active canvas. The View starts on the
+    // tab you are on (1.7.0 QA: from the IDM Locator tab it started on Pixel
+    // Map); from the 3D tab, which cannot go out, it keeps the last pick.
     openOutputDisplayDialog(canvasId) {
         const modal = this._outputDisplayDialog();
         const canvases = this._outputDisplayCanvases();
@@ -73,6 +75,8 @@ class _OutputDisplay {
             canvasSel.appendChild(opt);
         });
         canvasSel.value = pick;
+        const tab = window.canvasRenderer && window.canvasRenderer.viewMode;
+        if (OUTPUT_VIEWS.some(([v]) => v === tab)) modal.querySelector('#output-display-view').value = tab;
         this._outputDisplayUpdateNote();
         this._outputDisplayFillScreens();
         this._outputDisplayRenderList();

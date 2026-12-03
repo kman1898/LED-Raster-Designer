@@ -473,7 +473,7 @@ def test_the_labels_follow_the_cabinet_id_style_and_match_the_list(page):
         const app = window.app, b = app.project.layers.find(x => x.name === 'IdmB');
         app._idmSetHighlight(b.id, '1,0,2,3');
     }""")
-    assert page.inner_text('#idm-hl-readout') == 'IdmB · 1,2 · Module 4,3'
+    assert page.inner_text('#idm-hl-where') == 'IdmB · Cabinet 1,2 · Module 4,3'
     page.evaluate("() => window.app._idmClearHighlight()")
 
 
@@ -607,7 +607,8 @@ def test_a_client_that_connects_later_shows_the_highlight_at_once(page, e2e_serv
         # straight from the project it loaded - no move needed
         assert hl(late) == ['IdmB', '1,1,0,1']
         open_tab(late)
-        assert late.inner_text('#idm-hl-readout') == 'IdmB · B2 · Module A2'
+        assert late.inner_text('#idm-hl-readout') == 'Col 2, Row 2 · Bottom left module'
+        assert late.inner_text('#idm-hl-where') == 'IdmB · Cabinet B2 · Module A2'
         assert not late.is_disabled('#idm-pad-mark')
         # and it is drawn there: the renderer outlines that module
         late.wait_for_function("""() => {

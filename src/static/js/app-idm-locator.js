@@ -106,7 +106,8 @@ import {
     idmMarkCount as markCount, idmTargetOf, idmStepFrom, idmStartModule, idmDescribe, idmMarkGroups,
     idmBlockOf, idmApplyMark, idmApplySwapped, idmApplyUnswapped, idmCanvasIdOf,
     idmSwappedGroups, idmSwappedOf, idmSwappedCount as swappedCount, idmRowsFromPicks, ROWS_FROM, idmClearListPlan,
-    DEFAULT_COLOR, FIELD_BORDERS, COLOUR_KEYS, PRESETS_MAX, ARROWS, idmSwapOf,
+    DEFAULT_COLOR, FIELD_BORDERS, COLOUR_KEYS, PRESETS_MAX, ARROWS, idmSwapOf, idmRowsFrom, idmRowsFromPeers,
+    FIELD_NO_BLACK,
 } from './idm-core.js';
 import { idmHoldStart } from './idm-pad.js';
 
@@ -134,6 +135,8 @@ const SWAP_PUT_MS = 150;
 // Swap mode and Whole wall refuse a move or a mark with a note, at most
 // this often.
 const SWAP_NOTE_MS = 2500;
+// How often a black field pick says why it is refused (_idmPickField).
+const BLACK_NOTE_MS = 3000;
 // The tag's tooltip: Swap mode on (with or without Whole wall), or Whole
 // wall on alone (_idmSyncSwap). index.html carries the first.
 const SWAP_TAG_TIP = 'Swap mode is on, The wall is black but for the modules still to swap. Click to go to the switch above the swap list and turn it off.';
@@ -333,8 +336,8 @@ class _IdmLocator {
                 this._idmBlurButton(btn);
             });
         });
-        on('idm-field-custom', 'input', (e) => this._idmSetField({ color: e.target.value }, { soon: true }));
-        on('idm-field-custom', 'change', (e) => this._idmSetField({ color: e.target.value }));
+        on('idm-field-custom', 'input', (e) => this._idmPickField(e.target, true));
+        on('idm-field-custom', 'change', (e) => this._idmPickField(e.target, false));
         document.querySelectorAll('[data-idm-border]').forEach(btn => {
             btn.addEventListener('click', () => {
                 this._idmSetField({ border: btn.dataset.idmBorder });
@@ -581,6 +584,28 @@ class _IdmLocator {
         };
         if (soon) st.fieldTimer = setTimeout(send, FIELD_PUT_MS);
         else send();
+    }
+
+    // A field colour from the custom swatch: its input (`soon`) and its
+    // change (the colour picker sends both for every colour it commits).
+    // Pure black is never the field (owner, 2026-11-24: Swap mode is for a
+    // black wall; 1.7.0 QA found the pick did nothing and said nothing): a
+    // note says why, and the swatch goes back to the colour the field has.
+    _idmPickField(input, soon) {
+        if (idmColor(input && input.value) !== FIELD_NO_BLACK) {
+            this._idmSetField({ color: input.value }, { soon });
+            return;
+        }
+        if (soon) return;
+        const st = this._idmState();
+        const kept = this._idmFieldNow().color;
+        input.value = kept;
+        // a slider held at black commits it on every move: one note
+        const now = Date.now();
+        if (st.blackNoteAt && now - st.blackNoteAt < BLACK_NOTE_MS) return;
+        st.blackNoteAt = now;
+        sendClientLog('idm_field_black_refused', { kept });
+        this._toast("Black can't be the field color: the modules would not show. Pick another color.");
     }
 
     // The field onto this window's project - and onto every history entry,
@@ -1454,8 +1479,8 @@ class _IdmLocator {
     // Screen · Cabinet ID · Module label for one module - the locator list's
     // own naming (_idmMarkGroups), the module label the Module ID labels
     // draw (canvas-idm idmModuleLabeler). Null when the module is not there.
-    // Its place counts a grouped screen's Col across the group, as the
-    // swap list does.
+    // Its place counts a grouped screen's Col across the grouped screens it
+    // touches, as the swap list does.
     _idmDescribe(layer, key, opts = {}) {
         return idmDescribe(window.canvasRenderer, layer, key, { project: this.project, ...opts });
     }
@@ -1472,32 +1497,37 @@ class _IdmLocator {
         if (this._idmState().active) this._idmRenderList();
     }
 
-    // The readout in the pad and in the status bar.
+    // The readout in the pad and in the status bar, in the swap list's and
+    // the phone's words and order (1.7.0 QA): where the module is first,
+    // read from the side Front / Back picks and its screen's Rows from
+    // ("Col 1, Row 1 · Top right module"), then its screen, Cabinet ID and
+    // Module ID, the way the phone's readout puts them.
     _idmRefreshReadout() {
         const st = this._idmState();
         const t = st.active ? this._idmHighlightTarget() : null;
-        const d = t ? this._idmDescribe(t.layer, t.key) : null;
+        const back = st.side === 'back';
+        const bottom = !!t && idmRowsFrom(this.project, t.layer, window.canvasRenderer) === 'bottom';
+        const d = t ? this._idmDescribe(t.layer, t.key, { back, bottom }) : null;
         const marked = !!(t && t.layer.idm && t.layer.idm.marks && t.layer.idm.marks[t.key]);
         // The pad's Mark and Clear too: a highlight on a module that is gone
         // reads as none, and dropping it a moment later changes only them.
         const padOn = !!this._idmHl() || !!st.hoverLast;
-        const key = JSON.stringify([st.active, d && d.text, d && d.row, d && d.col, marked, padOn]);
+        const ids = d
+            ? `${back ? 'From the back · ' : ''}${bottom ? 'Rows from the bottom · ' : ''}${d.screen} · ${d.ids}${marked ? ' · marked' : ''}`
+            : '';
+        const key = JSON.stringify([st.active, d && d.place, ids, padOn]);
         if (key === st.readoutKey) return;
         st.readoutKey = key;
         const out = document.getElementById('idm-hl-readout');
         const where = document.getElementById('idm-hl-where');
         const status = document.getElementById('idm-status-readout');
         if (out) {
-            out.textContent = d ? d.text : 'No module highlighted';
+            out.textContent = d ? d.place : 'No module highlighted';
             out.classList.toggle('idm-hl-none', !d);
         }
-        if (where) {
-            where.textContent = d
-                ? `Row ${d.row}, col ${d.col}${marked ? ' · marked' : ''}`
-                : 'Point at a module, tap it, or use the arrows.';
-        }
+        if (where) where.textContent = d ? ids : 'Point at a module, tap it, or use the arrows.';
         if (status) {
-            status.textContent = d ? d.text : '';
+            status.textContent = d ? `${d.screen} · ${d.place}` : '';
             status.hidden = !d;
         }
         this._idmSyncPad();
@@ -2072,13 +2102,18 @@ class _IdmLocator {
 
     // A screen's Rows from picked here: kept with the show for that screen,
     // on every device at once, never an undo step (it rides in the field,
-    // project.idmField.rowsFrom).
+    // project.idmField.rowsFrom). Grouped screens touching it count as one
+    // screen and take the same pick (owner, 2026-12-03; idmRowsFromPeers).
     _idmSetRowsFrom(layerId, value) {
         if (!this.project || !Number.isInteger(layerId) || !ROWS_FROM.includes(value)) return;
-        const picks = { ...(idmRowsFromPicks(this._idmFieldNow().rowsFrom) || {}), [String(layerId)]: value };
-        sendClientLog('idm_rows_from', { id: layerId, rowsFrom: value });
+        const layer = (this.project.layers || []).find(l => l && l.id === layerId);
+        const ids = layer ? idmRowsFromPeers(window.canvasRenderer, this.project, layer).map(l => l.id) : [layerId];
+        const picks = { ...(idmRowsFromPicks(this._idmFieldNow().rowsFrom) || {}) };
+        ids.forEach(id => { picks[String(id)] = value; });
+        sendClientLog('idm_rows_from', { id: layerId, ids, rowsFrom: value });
         this._idmSetField({ rowsFrom: picks });
         this._idmRenderList();
+        this._idmRefreshReadout();
     }
 
     // A row's Swapped tick (`on`) or untick: the module moves to the
@@ -2113,6 +2148,7 @@ class _IdmLocator {
         try { localStorage.setItem(SIDE_KEY, st.side); } catch (_) { /* per-viewer only */ }
         sendClientLog('idm_list_side', { side: st.side });
         this._idmRenderList();
+        this._idmRefreshReadout();
     }
 
     _idmSyncSide() {

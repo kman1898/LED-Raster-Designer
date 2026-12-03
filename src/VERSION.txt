@@ -418,7 +418,11 @@ Rows from beside each screen's name on the swap list, on the computer and
 the phone, counts that screen's rows from the top, or up from the bottom
 for a wall stacked on the ground: Row 1 is then the bottom row. A screen
 with a footer starts on Bottom, any other on Top, and each screen keeps
-its choice with the show, on every computer and phone at once. Click a row on the computer and the highlight
+its choice with the show, on every computer and phone at once. Grouped
+screens that touch count as one screen: their columns and rows run on
+across them, so two 10 wide screens side by side read Col 1 to 10 and
+Col 11 to 20, and Rows from set on one sets them all. A grouped screen
+standing apart counts on its own. Click a row on the computer and the highlight
 moves to that module, in the view and on the wall, and stays there until
 you move it on. Each row says where the module is first: the
 cabinet's column and row in its screen, then the module's place in plain
@@ -426,7 +430,7 @@ words, like "Col 1, Row 2 · Top left module", with its Cabinet ID and
 Module ID underneath. Front and Back above the list name each module's
 place from the side you stand on, so from behind the wall its left and
 right swap. The Col numbers never change: Col 1 is on your left from the
-front and on your right from behind. The phone names
+front and on your right from behind. The phone and the IDM panel name
 the highlighted module the same way. The swap list does not print in the
 binder.
 
@@ -982,8 +986,7 @@ FIXES
   not only around each cabinet, in the Border color.
 - FIX: The swap list's Col numbers stay the same from the front and the
   back: Col 1 is the screen's 0,0 column, left from the front and right
-  from behind, and a grouped screen counts its columns and rows across
-  the group. From behind, the numbers ran backwards.
+  from behind. From behind, the numbers ran backwards.
 - FIX: With the app open on two computers, a change made on one while
   the other is still saving the same screen no longer puts back what the
   other just did, like a Quick Palette's colors or a blanked cabinet.

@@ -1277,6 +1277,54 @@ class CanvasRenderer {
         return { bands, offs, drawn };
     }
 
+    // The screens of `layers` that touch on `view`, as pieces: each piece
+    // the screens whose edges meet (side by side or one above another,
+    // sharing some length of edge; a corner alone is not touching), the
+    // ones touching those, and on, the way a group's stacked wall is found
+    // for its curve (app-curve _curveStack). Each screen is where its shown
+    // cabinets draw (wallBands' drawn: its place on `view`, and its Pixel
+    // Map rotation when `turned`). [[layer, ...], ...], every piece in the
+    // order `layers` gives, the pieces by their first screen. A screen
+    // with no cabinets shown is a piece of its own.
+    wallPieces(layers, view, turned = false) {
+        const xs = this.wallBands(layers, view, 'x', turned);
+        const ys = this.wallBands(layers, view, 'y', turned);
+        const rects = new Map();
+        for (const l of layers) {
+            let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+            for (const p of (l.panels || [])) {
+                if (!p || p.hidden) continue;
+                const dx = xs.drawn(l, p), dy = ys.drawn(l, p);
+                x0 = Math.min(x0, dx.a); x1 = Math.max(x1, dx.a + dx.s);
+                y0 = Math.min(y0, dy.a); y1 = Math.max(y1, dy.a + dy.s);
+            }
+            rects.set(l, x0 <= x1 ? { x0, x1, y0, y1 } : null);
+        }
+        // edges meeting within a pixel, along a shared length of more than one
+        const touch = (a, b) => {
+            if (!a || !b) return false;
+            const alongY = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > 1;
+            const alongX = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > 1;
+            const meetX = a.x0 <= b.x1 + 1 && b.x0 <= a.x1 + 1;
+            const meetY = a.y0 <= b.y1 + 1 && b.y0 <= a.y1 + 1;
+            return (alongY && meetX) || (alongX && meetY);
+        };
+        const pieces = [], placed = new Set();
+        for (const l of layers) {
+            if (placed.has(l)) continue;
+            const piece = [l];
+            placed.add(l);
+            for (let k = 0; k < piece.length; k++) {
+                const r = rects.get(piece[k]);
+                for (const m of layers) {
+                    if (!placed.has(m) && touch(r, rects.get(m))) { piece.push(m); placed.add(m); }
+                }
+            }
+            pieces.push(layers.filter(m => piece.includes(m)));
+        }
+        return pieces;
+    }
+
     // Undo a layer's own rotation for the duration of `fn`, WITHOUT its own
     // save/restore - the caller's surrounding ctx.save() pops it. Returns true
     // if anything was applied.

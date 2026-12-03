@@ -58,6 +58,7 @@ Run locally:
     python -m pytest tests/test_idm_swap_mode.py -n 4 --dist loadfile --browser chromium
 """
 import os
+import re
 import sys
 
 import pytest
@@ -186,6 +187,16 @@ def test_a_show_saved_with_the_black_field_opens_on_the_default(client):
     assert got['idmField']['color'] == '#ffffff'
 
 
+def test_the_front_tooltip_says_rows_follow_rows_from():
+    """1.7.0 QA: the Front button said rows count from the top left, even
+    on a screen set to Rows from Bottom."""
+    with open(os.path.join(ROOT, 'src', 'templates', 'index.html'), encoding='utf-8') as fh:
+        html = fh.read()
+    tip = re.search(r'data-idm-side="front"[^>]*data-tooltip="([^"]*)"', html).group(1)
+    assert 'counted from the top left' not in tip, tip
+    assert 'counted from the left' in tip and 'Rows from' in tip, tip
+
+
 def test_no_black_swatch_is_left_on_the_tab_or_the_phone():
     for name in ('index.html', 'idm_phone.html'):
         with open(os.path.join(ROOT, 'src', 'templates', name), encoding='utf-8') as fh:
@@ -218,7 +229,7 @@ from test_idm_field_highlight import (  # noqa: E402
 )
 from test_idm_phone import (  # noqa: E402
     open_phone, open_swap, close_swap, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
-    open_menu, close_menu,
+    open_menu, close_menu, toast_clear_of,
 )
 
 
@@ -1054,6 +1065,9 @@ def test_the_phone_swap_list_has_its_own_undo_and_redo(page, e2e_server, pw_brow
         ph.tap('#ph-swap-undo')
         assert settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' in v)['1,0,1,1']['color'] == '#ff1a1a'
         assert 'Undone: Module Swapped' in ph.inner_text('#ph-toast')
+        # the note stands above the list's Undo and Redo, never over their
+        # words (1.7.0 QA)
+        assert toast_clear_of(ph, '#ph-swap-undo')
         assert ph.is_visible('#ph-swap-sheet')
         assert settled(ph, lambda: [r['key'] for r in phone_rows(ph)], lambda v: '1,0,1,1' in v)
         assert swapped_phone(ph) == []
@@ -1404,3 +1418,31 @@ def test_clear_all_marks_in_the_phone_menu_keeps_a_locked_screen(page, e2e_serve
             ctx.close()
     finally:
         lock(page, 'IdmB', False)
+
+
+def test_black_picked_for_the_field_says_why_and_keeps_the_color(page):
+    """1.7.0 QA: pure black from the custom field swatch did nothing and
+    said nothing (the field's sanitizer puts black back to white). The
+    field is never black (owner, 2026-11-24): a note says why, and the
+    field and the swatch keep the color they had."""
+    fresh(page)
+    page.evaluate("() => { const h = document.getElementById('app-toast-host'); if (h) h.innerHTML = ''; }")
+    page.evaluate("() => window.app._idmSetField({color: '#ff0000'})")
+    assert settled(page, lambda: (served_field(page) or {}).get('color'), lambda v: v == '#ff0000') == '#ff0000'
+    # the app's color picker commits a color as an input and a change
+    page.evaluate("""() => { const i = document.getElementById('idm-field-custom'); i.value = '#000000';
+        i.dispatchEvent(new Event('input', {bubbles: true}));
+        i.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    notes = page.evaluate("() => [...document.querySelectorAll('#app-toast-host > div')].map(e => e.textContent)")
+    assert notes == ["Black can't be the field color: the modules would not show. Pick another color."], notes
+    assert page.evaluate("() => window.app._idmFieldNow().color") == '#ff0000'
+    assert page.input_value('#idm-field-custom') == '#ff0000'
+    page.wait_for_timeout(400)
+    assert (served_field(page) or {}).get('color') == '#ff0000'
+    # any other color, however dark, is the field's
+    page.evaluate("""() => { const i = document.getElementById('idm-field-custom'); i.value = '#0a0a0a';
+        i.dispatchEvent(new Event('input', {bubbles: true}));
+        i.dispatchEvent(new Event('change', {bubbles: true})); }""")
+    assert settled(page, lambda: (served_field(page) or {}).get('color'), lambda v: v == '#0a0a0a') == '#0a0a0a'
+    page.evaluate("() => window.app._idmSetField({color: '#ffffff'})")
+    assert not page._errors, page._errors
