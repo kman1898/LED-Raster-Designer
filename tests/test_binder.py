@@ -324,7 +324,10 @@ def test_the_pdf_route_takes_letter_pages_and_no_stamped_label(client_with_layer
         'images': [{'name': 'Pixel Map', 'data': _png(), 'width': 100, 'height': 100}],
     })
     assert old.status_code == 200
-    assert re.search(rb'/MediaBox\s*\[\s*0\s+0\s+100\s+100\s*\]', old.data)
+    # (its label in a band of its own over the picture since the release
+    # QA of 2026-12-03, never on it: the page is the picture and the band)
+    from routes_export import PDF_LABEL_BAND
+    assert re.search(rb'/MediaBox\s*\[\s*0\s+0\s+100\s+%d\s*\]' % (100 + PDF_LABEL_BAND), old.data)
     assert b'Helvetica-Bold' in old.data
 
 
@@ -1273,6 +1276,10 @@ NAME_ON_MAP_JS = """([opts, title, a, set, name]) => {
     const r = window.canvasRenderer, had = Object.prototype.hasOwnProperty.call(r, '_fillText');
     const fill = r._fillText;
     const hits = [];
+    // (the sheet's runs not counted against the plate: this follows the
+    // drag alone; a plate kept off the runs is test_binder_qa_round2_1203's)
+    const note = r._noteRunForDodge;
+    r._noteRunForDodge = () => {};
     r._fillText = function (t, x, y, ...rest) {
         if (String(t) === name && this.ctx && this.ctx.canvas === app._binderMapCanvas) {
             const m = this.ctx.getTransform();
@@ -1285,6 +1292,8 @@ NAME_ON_MAP_JS = """([opts, title, a, set, name]) => {
         app.renderBinderPage(opts, idx);
     } finally {
         if (had) r._fillText = fill; else delete r._fillText;
+        delete r._noteRunForDodge;
+        if (r._noteRunForDodge !== note) r._noteRunForDodge = note;
         keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
     }
     return { hits, h: window.canvasRenderer.getLayerBounds(l).height };
@@ -1851,7 +1860,11 @@ def test_the_overview_maps_the_show_and_lists_the_contents(page):
 # 1600 W at either, so a show on two voltages prints a Load line PER
 # VOLTAGE, each naming its voltage, and no line adds the two together;
 # the kW total still prints either way.
-LOAD_LINE = re.compile(r'^(\d+\.\d) A 1φ · (\d+\.\d) A 3φ · (\d+\.\d) kW$')
+# Each amps figure only over the screens it fits (owner, 2026-12-03, "Match
+# the distro"): the 1φ over the screens on single-phase distros or none,
+# the 3φ over those on three-phase distros or none; a figure none of the
+# line's screens has is left out (_bPhaseAdd).
+LOAD_LINE = re.compile(r'^(?:(\d+\.\d) A 1φ · )?(?:(\d+\.\d) A 3φ · )?(\d+\.\d) kW$')
 LOAD_AT = re.compile(r'^Load @ (\d+) V$')
 
 
@@ -1869,7 +1882,22 @@ def _screen_amps(pg, ids):
     return pg.evaluate("""() => window.app.project.layers
         .filter(l => (l.type || 'screen') === 'screen')
         .map(l => { const f = window.app._bScreenFacts(l);
-                    return { name: l.name, voltage: f.voltage, watts: f.watts, amps1: f.amps1, amps3: f.amps3 }; })""")
+                    return { name: l.name, voltage: f.voltage, watts: f.watts, amps1: f.amps1, amps3: f.amps3,
+                             phase: window.app.screenSupplyPhase(l) }; })""")
+
+
+def _phase_sums(facts):
+    """The 1φ and 3φ figures a set of screens prints (LOAD_LINE): each
+    over the screens it fits, None where none does."""
+    one = [f for f in facts if f['phase'] != 'three']
+    three = [f for f in facts if f['phase'] != 'one']
+    return (sum(f['amps1'] for f in one) if one else None,
+            sum(f['amps3'] for f in three) if three else None)
+
+
+def _figure_is(got, want):
+    return (got is None and want is None) or (got is not None and want is not None
+                                              and abs(float(got) - want) <= 0.1)
 
 
 def _kw_today(facts):
@@ -1899,12 +1927,11 @@ def test_the_overview_load_line_carries_the_shows_amps_on_one_voltage(page):
     assert loads and [k for k, _v in loads] == ['Load'], totals
     m = LOAD_LINE.match(loads[0][1])
     assert m, loads[0][1]
-    amps1 = sum(f['amps1'] for f in facts)
-    amps3 = sum(f['amps3'] for f in facts)
-    assert abs(float(m.group(1)) - amps1) <= 0.1, (m.group(1), amps1)
-    assert abs(float(m.group(2)) - amps3) <= 0.1, (m.group(2), amps3)
+    amps1, amps3 = _phase_sums(facts)
+    assert _figure_is(m.group(1), amps1), (m.group(1), amps1, facts)
+    assert _figure_is(m.group(2), amps3), (m.group(2), amps3, facts)
     assert loads[0][1].endswith(' ' + _kw_today(facts)), (loads[0][1], _kw_today(facts))
-    assert amps1 > 0 and amps3 > 0 and abs(amps1 / amps3 - 1.73) < 0.01
+    assert amps1 or amps3
     # the other totals stand where they were, the Load in their midst
     assert keys[:4] == ['Screens', 'Panels', 'Circuits', 'Ports'] and keys[-2:] == ['Distros', 'Processors'], keys
     assert not [k for k in keys if LOAD_AT.match(k)], keys
@@ -1931,17 +1958,17 @@ def test_the_overview_prints_a_load_line_per_voltage_and_never_blends_them(page)
         m = LOAD_LINE.match(line)
         assert m, line
         mine = [f for f in facts if f['voltage'] == v]
-        a1, a3, kw = sum(f['amps1'] for f in mine), sum(f['amps3'] for f in mine), sum(f['watts'] for f in mine) / 1000
-        assert abs(float(m.group(1)) - a1) <= 0.1, (v, line, a1)
-        assert abs(float(m.group(2)) - a3) <= 0.1, (v, line, a3)
+        (a1, a3), kw = _phase_sums(mine), sum(f['watts'] for f in mine) / 1000
+        assert _figure_is(m.group(1), a1), (v, line, a1)
+        assert _figure_is(m.group(2), a3), (v, line, a3)
         assert m.group(3) == '%.1f' % kw, (v, line, kw)
         # this voltage's amps are its own screens', not the show's
-        assert abs(float(m.group(1)) - amps1) > 0.2 and abs(float(m.group(2)) - amps3) > 0.2, (v, line)
+        assert all(abs(float(g) - t) > 0.2 for g, t in ((m.group(1), amps1), (m.group(2), amps3)) if g), (v, line)
     # no line anywhere adds the two voltages' amps together
     for t in out['texts']:
         m = LOAD_LINE.match(t)
         if m:
-            assert abs(float(m.group(1)) - amps1) > 0.2 and abs(float(m.group(2)) - amps3) > 0.2, t
+            assert all(abs(float(g) - s) > 0.2 for g, s in ((m.group(1), amps1), (m.group(2), amps3)) if g), t
     blended = ['%.1f A' % amps1, '%.1f A' % amps3]
     assert not [t for t in out['texts'] if any(b in t for b in blended)], blended
     # the kW total, as today, still on the sheet

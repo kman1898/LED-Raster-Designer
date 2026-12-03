@@ -670,7 +670,7 @@ class _ExportIo {
                     const dataUrl = exportCanvas.toDataURL('image/png');
                     const svg = svgRecorder
                         ? this.buildSvgFromRecording(svgRecorder, rasterWidth, rasterHeight,
-                            { title: `${projectName} - ${viewNames[view] || view}` })
+                            { title: `${projectName} · ${viewNames[view] || view}` })
                         : null;
                     let stages = null;
                     if (elementsMode) {

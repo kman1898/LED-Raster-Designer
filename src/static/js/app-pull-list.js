@@ -3486,7 +3486,11 @@ class _PullList {
             // sure it describes the screens as they stand now.
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
-        const pullList = this.buildPullSheet();
+        const built = this.buildPullSheet();
+        // the positions in the Screen order, as the binder's pull sheets
+        // and the editor run them (pullPositionOrder)
+        const pullList = typeof this.pullPositionOrder === 'function'
+            ? { ...built, positions: this.pullPositionOrder(built).map(i => built.positions[i]) } : built;
         const settings = pullList.settings;
         const misfit = typeof this.riggingFitWarning === 'function' ? this.riggingFitWarning() : '';
         if (misfit && typeof this._toast === 'function') this._toast(misfit, true, 12000);

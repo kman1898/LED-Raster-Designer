@@ -262,7 +262,9 @@ def test_the_file_menu_opens_the_editor_laid_out_like_the_workbook(page):
     pg, ids = page
     _open(pg)
     names = pg.locator('.pull-pos .pull-pos-name').all_inner_texts()
-    assert names == ['SR Beach', 'CENTER', 'TOTALS']
+    # in the Screen order, as the binder's pull sheets run (release QA,
+    # 2026-12-03; alphabetical here): CENTER before SR Beach
+    assert names == ['CENTER', 'SR Beach', 'TOTALS']
     assert _pos(pg, ids['sr']).locator('.pull-pos-screens').inner_text() == 'WALL-A, WALL-B'
     # a loose screen is its own position; its name is not said twice
     assert _pos(pg, ids['center']).locator('.pull-pos-screens').inner_text() == ''
@@ -356,8 +358,9 @@ def test_a_qty_override_rides_into_the_wrapper_the_workbook_and_the_binder(page)
     sr = next(p for p in body['pull_list']['positions'] if p['name'] == 'SR Beach')
     assert {(r['type'], r['length']): r['qty'] for r in sr['rows']}[('TRUE1', "10'")] == 7
     ws = wb['Pull Sheet']
-    assert ws.cell(5, 1).value == 'SR Beach'
-    assert ('TRUE1', "10'", 7, 'SR1-1, SR1-2', None) in _block(ws, 0)
+    # (the workbook's positions in the Screen order, as the editor's)
+    assert ws.cell(5, 1).value == 'CENTER' and ws.cell(5, 7).value == 'SR Beach'
+    assert ('TRUE1', "10'", 7, 'SR1-1, SR1-2', None) in _block(ws, 1)
     assert pg.locator('#pull-sheet-modal').is_visible(), 'the editor stays up after an export'
     # the binder's pull sheet (SR Beach's column of it) and its totals page
     # draw the same figure
@@ -485,8 +488,8 @@ def test_an_added_row_with_a_new_type_lands_in_the_export_and_the_gear_list(page
     # the export: the row in the CENTER block, the type in the GEAR LIST
     wb, body = _export_xlsx(pg)
     ws = wb['Pull Sheet']
-    assert ws.cell(5, 7).value == 'CENTER'
-    assert ('Widget Cable', "12'", 3, 'X', 'new') in _block(ws, 1)
+    assert ws.cell(5, 1).value == 'CENTER'
+    assert ('Widget Cable', "12'", 3, 'X', 'new') in _block(ws, 0)
     gear = [wb['GEAR LIST'].cell(r, 1).value for r in range(4, 200) if wb['GEAR LIST'].cell(r, 1).value]
     assert 'Widget Cable' in gear
     lengths = [wb['GEAR LIST'].cell(r, 2).value for r in range(4, 61) if wb['GEAR LIST'].cell(r, 2).value]

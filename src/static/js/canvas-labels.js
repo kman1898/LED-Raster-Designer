@@ -1707,7 +1707,10 @@ Object.assign(CanvasRenderer.prototype, {
     // pixels: a wiring sheet's runs it could not lay round the plate,
     // app-binder-wiring.js _bwDrawHalf) - the plate and the lines under it
     // take the nearest place on the wall that covers none of them, or the
-    // least of them where none is clear. Never hidden: the tab's Screen
+    // least of them where none is clear. The map's own runs count too: an
+    // arrowhead or a run's end is never covered where a place will do,
+    // and a place on no run line beats one across it, the least line where
+    // every place crosses one (_noteRunForDodge). Never hidden: the tab's Screen
     // Name switch stays the only way off. Binder only: the sheet sets
     // binderNameDodge = { shifts, avoid } for one map's paint
     // (app-binder.js _bPaintMap); the canvas never moves a plate. The
@@ -1735,23 +1738,54 @@ Object.assign(CanvasRenderer.prototype, {
         const avoid = probe.filter(b => b && clearOf.has(b.kind) && b.w > 0 && b.h > 0)
             .concat((dodge.avoid || []).filter(b => b && b.w >= 0 && b.h >= 0))
             .map(b => ({ x1: b.x - hair, y1: b.y - hair, x2: b.x + b.w + hair, y2: b.y + b.h + hair }));
+        // The runs inside the wall (release QA, 2026-12-03: a tall wall's
+        // plate hid its row-6 runs, a rear sheet's the end of the row-1
+        // run): an arrowhead and a run's end are lettering too, never
+        // covered where any place will do; the runs' lines are covered as
+        // little as can be - none where a place covers none
+        // (_noteRunForDodge, noted as the runs were drawn).
+        avoid.push(...(dodge.marks || []));
+        const runs = dodge.runs || [];
         const mine = boxes.map(px);
-        // how much of the lettering the stack covers, moved (ox, oy) pixels
-        const cover = (ox, oy) => {
+        // the length of run line inside a box (a segment clipped to it)
+        const runIn = (x1, y1, x2, y2) => {
             let s = 0;
+            for (const [ax, ay, bx, by] of runs) {
+                let t0 = 0, t1 = 1;
+                const dx = bx - ax, dy = by - ay;
+                const clip = (p, q) => {
+                    if (p === 0) return q >= 0;
+                    const t = q / p;
+                    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+                    return true;
+                };
+                if (clip(-dx, ax - x1) && clip(dx, x2 - ax) && clip(-dy, ay - y1) && clip(dy, y2 - ay) && t1 > t0) {
+                    s += (t1 - t0) * Math.hypot(dx, dy);
+                }
+            }
+            return s;
+        };
+        // how much of the lettering the stack covers, moved (ox, oy)
+        // pixels: { hard, run } - the lettering's area, then the run line's
+        // length
+        const coverOf = (ox, oy) => {
+            let hard = 0, run = 0;
             for (const b of mine) {
                 const x1 = b.x + ox, y1 = b.y + oy, x2 = x1 + b.w, y2 = y1 + b.h;
                 for (const a of avoid) {
                     const w = Math.min(x2, a.x2) - Math.max(x1, a.x1);
                     if (w <= 0) continue;
                     const h = Math.min(y2, a.y2) - Math.max(y1, a.y1);
-                    if (h > 0) s += w * h;
+                    if (h > 0) hard += w * h;
                 }
+                if (runs.length) run += runIn(x1, y1, x2, y2);
             }
-            return s;
+            return { hard, run };
         };
         const keep = (v) => { if (dodge.shifts) dodge.shifts.set(key, v); return v; };
-        if (cover(0, 0) <= 0) return keep({ x: 0, y: 0 });
+        // clear of every mark and every run: where its tab puts it
+        const clearAt = (c) => c.hard <= 0 && c.run <= 0.5;
+        if (clearAt(coverOf(0, 0))) return keep({ x: 0, y: 0 });
         // the places the stack can stand inside the wall, a step apart
         const u = { x1: Math.min(...boxes.map(b => b.x1)), y1: Math.min(...boxes.map(b => b.y1)),
                     x2: Math.max(...boxes.map(b => b.x2)), y2: Math.max(...boxes.map(b => b.y2)) };
@@ -1767,11 +1801,15 @@ Object.assign(CanvasRenderer.prototype, {
         const cands = [];
         for (const dx of along(x0, x1)) for (const dy of along(y0, y1)) cands.push([dx, dy, Math.hypot(dx, dy)]);
         cands.sort((a, b) => a[2] - b[2]);
+        // the nearest place covering no mark and no run; else the least
+        // marks, then the least run line (a pixel either way is a tie, the
+        // nearer kept)
+        const better = (c, b) => (c.hard < b.hard - 1 || (c.hard <= b.hard + 1 && c.run < b.run - 1));
         let best = null;
         for (const [dx, dy] of cands) {
-            const c = cover(m.a * dx + m.c * dy, m.b * dx + m.d * dy);
-            if (!best || c < best.c) best = { x: dx, y: dy, c };
-            if (c <= 0) break;
+            const c = coverOf(m.a * dx + m.c * dy, m.b * dx + m.d * dy);
+            if (!best || better(c, best.c)) best = { x: dx, y: dy, c };
+            if (clearAt(c)) break;
         }
         return keep(best ? { x: best.x, y: best.y } : { x: 0, y: 0 });
     },

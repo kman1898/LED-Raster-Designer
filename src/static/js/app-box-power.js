@@ -658,9 +658,12 @@ class _BoxPower {
     }
 
     // The boxes fed straight off a distro, for the show's totals:
-    // [{ volts, watts }].
+    // [{ volts, watts, phase }], `phase` the distro's supply, 'three' or
+    // 'one', as screenSupplyPhase reads a screen's (the binder's totals
+    // show each amps figure only over the loads it fits).
     boxPowerDistroFedLoads() {
-        return this.boxPowerOnDistros().map(p => ({ volts: p.volts, watts: this._boxPowerChainWatts(p.chain, p.volts) }));
+        return this.boxPowerOnDistros().map(p => ({ volts: p.volts, watts: this._boxPowerChainWatts(p.chain, p.volts),
+                                                    phase: this.distroLegNames(p.d).length === 3 ? 'three' : 'one' }));
     }
 
     // The outputs of `d` a box is fed straight off: their numbers, held so

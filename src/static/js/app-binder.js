@@ -176,6 +176,9 @@ const ROW_H = 38;
 // LIST_H apart inside the row, and then it says how many more.
 const LIST_H = 30;
 const LIST_LINES = 3;
+// ...but a list of this many members or fewer is printed whole, a line
+// each where it must (_bListCap)
+const LIST_WHOLE = 8;
 const BAND_H = 46;
 const WRAP_WHOLE = 12;                // a wrap layout never splits a block this short (lines)
 // A wall that nothing reaches past (_bMemberOverhang), and the kinds of
@@ -2520,6 +2523,34 @@ class _Binder {
     // as the pull list keeps a device location last. `posOf` reads the
     // pull list's position off an item. A new array; the one given is
     // left as it is.
+    // THE PULL LIST'S POSITIONS IN THE SCREEN ORDER, off the binder (release
+    // QA, 2026-12-03: the binder's pull sheets followed the Screen order
+    // while the Pull Sheet editor and the workbook kept the layer array's):
+    // the order the binder's pull sheets run in, worked out the way
+    // _binderBook works it - each position where its first screen's sheets
+    // stand under project.binder.screenOrder (_bScreenRun), one with no
+    // screen of its own after them in the list's order. `list` the pull
+    // list (its positions and byScreen). The positions' indexes, in order.
+    pullPositionOrder(list) {
+        const all = (list && list.positions) || [];
+        const idx = all.map((_p, i) => i);
+        if (all.length < 2 || typeof this.getBinderInfo !== 'function') return idx;
+        try {
+            const layers = new Map(((this.project && this.project.layers) || []).map(l => [String(l.id), l]));
+            const book = { meta: { binder: this.getBinderInfo() }, list: { byScreen: {}, ...list } };
+            const positions = [];
+            for (const pos of all) {
+                const members = (pos.layerIds || []).map(id => layers.get(String(id))).filter(Boolean);
+                const own = (pos.memberIds || pos.layerIds || []).map(id => layers.get(String(id))).filter(Boolean);
+                if (members.length) positions.push({ pos, members, own });
+            }
+            const sheets = this._bScreenRun(book, positions);
+            return this._bPositionsInRun(idx, sheets, (i) => all[i]);
+        } catch (e) {
+            return idx;
+        }
+    }
+
     _bPositionsInRun(items, sheets, posOf = (p) => p) {
         const first = new Map();
         sheets.forEach((e, i) => { if (!first.has(e.pos)) first.set(e.pos, i); });
@@ -3683,6 +3714,18 @@ class _Binder {
     // printed its first line small and the rest full size). The fold shows
     // whole members only: a member it would cut is left out and counted in
     // "+N more".
+    // The lines a plain list cell (`list: true`, a pull sheet's LABEL) may
+    // take: every member of a short list, LIST_WHOLE names or fewer, so a
+    // crew reads each name (release QA, 2026-12-03: four screens printed
+    // "IMAG SR-1, IMAG SR-2, IMAG SR-5, +1 more"); a longer list, or one
+    // the pull list already folded to its own "+N more", LIST_LINES and
+    // then how many more.
+    _bListCap(text) {
+        const pieces = this._bCellPieces(String(text == null ? '' : text).trim(), false);
+        const folded = /^\+\d+ more$/.test(String(pieces[pieces.length - 1] || '').trim());
+        return !folded && pieces.length <= LIST_WHOLE ? Math.max(LIST_LINES, pieces.length) : LIST_LINES;
+    }
+
     _bCellLines(book, text, size, weight, maxWidth, maxLines, words, hard) {
         const ctxM = book.measureCtx;
         const font = this._bFont(size, weight);
@@ -4388,7 +4431,7 @@ class _Binder {
                 ? this._bPartLines(book, partsOf(i), weight, W[i] - padX * 2)
                 : c.list && (r.cells || [])[i]
                     ? this._bCellLines(book, r.cells[i], SZ.cell, weight,
-                                       W[i] - padX * 2, c.list === true ? LIST_LINES : c.list, c.words)
+                                       W[i] - padX * 2, c.list === true ? this._bListCap(r.cells[i]) : c.list, c.words)
                     : plainAt(i) && (r.cells || [])[i]
                         ? this._bPlainLines(book, r.cells[i], weight, W[i] - padX * 2)
                         : null));
@@ -8901,10 +8944,9 @@ class _Binder {
             const onWall = !!c && (c.peerIds.length > 0 || riding.has(String(l.id)));
             const w = onWall ? c.watts : f.watts;
             if (!(f.voltage > 0) || (onWall ? !(w > 0) : !(mine > 0))) continue;
-            const bucket = byVoltage.get(f.voltage) || { voltage: f.voltage, watts: 0, amps1: 0, amps3: 0 };
+            const bucket = byVoltage.get(f.voltage) || this._bPhaseBucket(f.voltage);
             bucket.watts += w;
-            bucket.amps1 += w / f.voltage;
-            bucket.amps3 += w / (this.threePhaseLineVoltage(l) * 1.73);
+            this._bPhaseAdd(bucket, this._bSupplyPhase([l]), w / f.voltage, w / (this.threePhaseLineVoltage(l) * 1.73));
             byVoltage.set(f.voltage, bucket);
         }
         // The breakout boxes fed straight off a distro (app-box-power.js):
@@ -8914,26 +8956,20 @@ class _Binder {
             for (const b of this.boxPowerDistroFedLoads()) {
                 if (!(b.watts > 0) || !(b.volts > 0)) continue;
                 watts += b.watts;
-                const bucket = byVoltage.get(b.volts) || { voltage: b.volts, watts: 0, amps1: 0, amps3: 0 };
+                const bucket = byVoltage.get(b.volts) || this._bPhaseBucket(b.volts);
                 bucket.watts += b.watts;
-                bucket.amps1 += b.watts / b.volts;
-                bucket.amps3 += b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73);
+                this._bPhaseAdd(bucket, b.phase || null, b.watts / b.volts,
+                                b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73));
                 byVoltage.set(b.volts, bucket);
             }
         }
-        // no 1φ figure where every screen with circuits is on 3-phase
-        // distros (owner, 2026-11-11, as on each screen's sheet)
-        const placed = screens.filter(l => Object.values(l.powerSocaDistro || {}).some(Boolean));
-        const threeOnly = placed.length > 0 && typeof this.screenOnThreePhase === 'function'
-            && screens.every(l => !(list.byScreen[l.id] && (list.byScreen[l.id].boxes || []).length)
-                || this.screenOnThreePhase(l));
-        // and no 3φ figure where every one is on single-phase distros
-        // (owner, 2026-12-03, "Match the distro")
-        const oneOnly = placed.length > 0 && typeof this.screenOnSinglePhase === 'function'
-            && screens.every(l => !(list.byScreen[l.id] && (list.byScreen[l.id].boxes || []).length)
-                || this.screenOnSinglePhase(l));
-        const loadText = (b) => (threeOnly ? '' : `${this._bNum(b.amps1, 1)} A 1φ · `)
-            + (oneOnly ? '' : `${this._bNum(b.amps3, 1)} A 3φ · `)
+        // Each voltage's amps as the FACTS sheet's TOTAL rows give them
+        // (owner, 2026-12-03, "Match the distro"): the 1φ figure summed
+        // over the loads on single-phase distros or on none, the 3φ over
+        // those on three-phase distros or on none; a figure no load of
+        // that voltage has is not printed (_bPhaseAdd).
+        const loadText = (b) => (b.has1 ? `${this._bNum(b.amps1, 1)} A 1φ · ` : '')
+            + (b.has3 ? `${this._bNum(b.amps3, 1)} A 3φ · ` : '')
             + `${this._bNum(b.watts / 1000, 1)} kW`;
         const loads = [];
         const one = byVoltage.size === 1 ? [...byVoltage.values()][0] : null;
@@ -9104,6 +9140,34 @@ class _Binder {
     // the Service sheet's words (_bFactsServiceNotes). The table runs on
     // to a second sheet only where one will not hold it, whole rows only
     // (_bColumnSheets).
+    // The supply a set of screens is on, for which amps figures they
+    // print: 'three' where every one is on 3-phase distros, 'one' where
+    // every one is on single-phase distros, null on no distro or a mix -
+    // both figures (screenSupplyPhase).
+    _bSupplyPhase(layers) {
+        const kinds = new Set((layers || []).map(l => (typeof this.screenSupplyPhase === 'function'
+            ? this.screenSupplyPhase(l) : null)));
+        return kinds.size === 1 ? [...kinds][0] : null;
+    }
+
+    // A total of mixed supplies (release QA, 2026-12-03: the overview said
+    // "48.0 A 1φ · 16.0 A 3φ" for 120 V screens all on a single-phase
+    // distro, and the FACTS sheet blanked a 208 V total's 1φ figure for
+    // the one screen on no distro). Each figure is summed only over the
+    // loads it describes - the 1φ over those on single-phase distros or
+    // on none, the 3φ over those on three-phase distros or on none - as
+    // the FACTS column above a TOTAL row prints them, and `has1` / `has3`
+    // say whether any load gave it one; a figure none gave is not printed.
+    _bPhaseBucket(voltage) {
+        return { voltage, watts: 0, amps1: 0, amps3: 0, has1: false, has3: false };
+    }
+
+    _bPhaseAdd(b, phase, amps1, amps3) {
+        if (phase !== 'three') { b.amps1 += amps1; b.has1 = true; }
+        if (phase !== 'one') { b.amps3 += amps3; b.has3 = true; }
+        return b;
+    }
+
     _bFactsPage(book, sheets) {
         const items = [];
         const seen = new Set();
@@ -9135,12 +9199,11 @@ class _Binder {
             const ports = scrs.reduce((s, x) => s + (x.ports || []).length, 0);
             const missing = it.layers.filter(l => hangs(l) && !powered(l));
             const watts = f.watts > 0 ? f.watts : 0;
-            const threeOnly = typeof this.screenOnThreePhase === 'function'
-                && it.layers.every(l => this.screenOnThreePhase(l));
+            // on 3-phase distros only, no 1φ figure (owner, 2026-11-11);
             // on single-phase distros only, no 3φ figure (owner,
             // 2026-12-03, "Match the distro")
-            const oneOnly = typeof this.screenOnSinglePhase === 'function'
-                && it.layers.every(l => this.screenOnSinglePhase(l));
+            const phase = this._bSupplyPhase(it.layers);
+            const threeOnly = phase === 'three', oneOnly = phase === 'one';
             const amps = watts > 0 && f.voltage > 0;
             rows.push({ cells: [
                 it.name,
@@ -9157,11 +9220,11 @@ class _Binder {
             ] });
             total.panels += f.active; total.watts += watts; total.circuits += circuits; total.ports += ports;
             if (amps) {
-                const v = total.volts.get(f.voltage)
-                    || { watts: 0, amps1: 0, amps3: 0, threeOnly: false, oneOnly: true };
-                v.watts += watts; v.amps1 += f.amps1; v.amps3 += f.amps3;
-                v.threeOnly = v.threeOnly || threeOnly;
-                v.oneOnly = v.oneOnly && oneOnly;
+                // a TOTAL row's amps are its column's: each figure summed
+                // over the rows that print it (_bPhaseAdd)
+                const v = total.volts.get(f.voltage) || this._bPhaseBucket(f.voltage);
+                v.watts += watts;
+                this._bPhaseAdd(v, phase, f.amps1, f.amps3);
                 total.volts.set(f.voltage, v);
             } else if (watts > 0) total.unvolted = true;
             // A note is said once per screen: every screen's own warning
@@ -9192,19 +9255,20 @@ class _Binder {
             ? this.boxPowerDistroFedLoads().filter(b => b.watts > 0 && b.volts > 0) : [];
         if (fed.length) {
             const w = fed.reduce((t, b) => t + b.watts, 0);
-            const a1 = fed.reduce((t, b) => t + b.watts / b.volts, 0);
-            const a3 = fed.reduce((t, b) => t + b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73), 0);
+            // each figure over the boxes on a supply it fits, as a
+            // screen's (the distro each box is fed off says which)
+            const row = this._bPhaseBucket(0);
+            const a3Of = (b) => b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73);
+            for (const b of fed) this._bPhaseAdd(row, b.phase || null, b.watts / b.volts, a3Of(b));
             const vs = [...new Set(fed.map(b => b.volts))];
             rows.push({ cells: [`${this._bPlural(fed.length, 'breakout box')} on distros`, '', '', '',
-                                this._bNum(w, 0), vs.length === 1 ? this._bNum(a1, 1) : '',
-                                vs.length === 1 ? this._bNum(a3, 1) : '', '', '', '', ''] });
+                                this._bNum(w, 0), vs.length === 1 && row.has1 ? this._bNum(row.amps1, 1) : '',
+                                vs.length === 1 && row.has3 ? this._bNum(row.amps3, 1) : '', '', '', '', ''] });
             total.watts += w;
             for (const b of fed) {
-                const v = total.volts.get(b.volts) || { watts: 0, amps1: 0, amps3: 0, threeOnly: false };
-                v.oneOnly = false;
+                const v = total.volts.get(b.volts) || this._bPhaseBucket(b.volts);
                 v.watts += b.watts;
-                v.amps1 += b.watts / b.volts;
-                v.amps3 += b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73);
+                this._bPhaseAdd(v, b.phase || null, b.watts / b.volts, a3Of(b));
                 total.volts.set(b.volts, v);
             }
         }
@@ -9219,14 +9283,14 @@ class _Binder {
         if (!one) {
             for (const [v, b] of volts) {
                 rows.push({ bold: true, cells: [`Total @ ${v} V`, '', '', '', this._bNum(b.watts, 0),
-                                                b.threeOnly ? '' : this._bNum(b.amps1, 1),
-                                                b.oneOnly ? '' : this._bNum(b.amps3, 1), '', '', '', ''] });
+                                                b.has1 ? this._bNum(b.amps1, 1) : '',
+                                                b.has3 ? this._bNum(b.amps3, 1) : '', '', '', '', ''] });
             }
         }
         rows.push({ bold: true, cells: ['Total', '', this._bNum(total.panels, 0), '',
                                         total.watts > 0 ? this._bNum(total.watts, 0) : '',
-                                        one && !one.threeOnly ? this._bNum(one.amps1, 1) : '',
-                                        one && !one.oneOnly ? this._bNum(one.amps3, 1) : '',
+                                        one && one.has1 ? this._bNum(one.amps1, 1) : '',
+                                        one && one.has3 ? this._bNum(one.amps3, 1) : '',
                                         String(total.circuits), '', String(total.ports), ''] });
         // The table as wide as it needs - every cell on one line where the
         // drawing area holds that - and never wider than the drawing area,
@@ -9302,6 +9366,15 @@ class _Binder {
         const distros = ((typeof this.getDistros === 'function' ? this.getDistros() : []) || [])
             .filter(d => d && ids.has(String(d.id)));
         const parts = distros.map(d => {
+            // A single hot has no legs to name: the screen's own amps on
+            // it, its circuits' amps summed - one wire carries them all
+            // (release QA, 2026-12-03: a 120V 1φ distro's screen read "P1"
+            // beside "S1 · X 25.2 · ..."). "P1 · 48.0".
+            if (!this.distroLegNames(d).length) {
+                const amps = units.filter(u => String(u.box.distroId) === String(d.id))
+                    .reduce((t, u) => t + (u.box.circuits || []).reduce((a, c) => a + (Number(c.amps) || 0), 0), 0);
+                return amps > 0.05 ? `${this.distroLabel(d)} · ${this._bNum(amps, 1)}` : this.distroLabel(d);
+            }
             const legs = s.kind === 'layer' ? this._bScreenLegsOn(s.layers[0], d.id)
                 : this._bSubjectLegsOn(s.carriers, d.id, listed);
             const on = legs ? this.distroLegNames(d).filter(k => (Number(legs[k]) || 0) > 0.05) : [];
@@ -9790,11 +9863,30 @@ class _Binder {
             band = this._bSimpleBand(book, blocks, Math.floor(band.h - short));
         }
         let area = roomOf(band, keyH);
+        let stackedG = null;
         if (power && keyH) {
             // the room reserved and the key still short: the brackets' last
             // resort (_bBracketGutter), as on the Full sheet
             const g = this._bMeasureMap(book, spec, area);
             if (g && g.bracketFit && g.bracketFit.keyShort) area = { ...roomOf(band), lastResort: true };
+            else stackedG = g;
+        }
+        // ...or the tables beside the map, where that makes its wall a
+        // quarter bigger (_bSimpleMapBeside); a bracket key short of room
+        // there keeps them under it
+        let mapW = da.w;
+        if (band.cols.length && !band.rest.length) {
+            const stacked = stackedG || this._bMeasureMap(book, spec, area);
+            const beside = stacked && this._bSimpleMapBeside(book, blocks, stacked.wall, (w, h) => {
+                const a = { ...this._bLessStageLine({ x: da.x, y: da.y, w, h }), ...(keyH ? { keyH } : {}) };
+                const g = this._bMeasureMap(book, spec, a);
+                return g && !(power && g.bracketFit && g.bracketFit.keyShort) ? { ...g, room: a } : null;
+            });
+            if (beside) {
+                band = beside.band;
+                area = beside.geo.room;
+                mapW = beside.w;
+            }
         }
         const drawH = band.drawH;
         const viewNo = ++book.views;
@@ -9803,18 +9895,21 @@ class _Binder {
             layerId: s.id, subject: s.name, position: pos ? pos.name : null,
             ...(s.groupId != null ? { groupId: s.groupId, layerIds: s.layers.map(l => l.id) } : {}),
             layout: 'simple', cols: band.cols.length, scale: 1, sides: { power, data: !power },
+            ...(band.beside ? { tables: 'beside' } : {}),
         }, () => {
             const geo = this._bScreenMap(book, s, side, area);
             const used = geo ? geo.area : area;
             // the stage line right under the map, the bubble under it (a
-            // data sheet's with its port cables line, as on the Full sheet)
+            // data sheet's with its port cables line, as on the Full sheet),
+            // both as wide as the map where the tables stand beside it
             const lineTop = Math.min(used.y + used.h, da.y + drawH - STAGE.h);
-            this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: da.w }, lineTop);
+            this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: mapW }, lineTop);
             this._bViewBubble(book, viewNo, sheetTitle, da.x + 20, lineTop + STAGE.h + 4,
-                              power ? null : this._bDataCableNote(s), da.w - 20);
+                              power ? null : this._bDataCableNote(s), mapW - 20);
             this._bSimpleTables(book, band);
             if (book.log) {
                 book.log.simple = { drew: 'map', drawH, rulers: !!geo, tablesY: band.y, colW: band.colW,
+                                    beside: !!band.beside,
                                     cols: band.cols.length, tables: this._bSimpleTableRects(book, band),
                                     drawing: geo ? { x: used.x, y: used.y, w: used.w, h: used.h } : null,
                                     wall: geo ? { x: geo.wall.x, y: geo.wall.y, w: geo.wall.w, h: geo.wall.h } : null };
@@ -9864,32 +9959,8 @@ class _Binder {
         }
         const clear = (R) => ink.every(k => !(k.x < R.x + R.w + COL_GAP && R.x < k.x + k.w + COL_GAP
                                               && k.y < R.y + R.h + COL_GAP && R.y < k.y + k.h + COL_GAP));
-        // (a table run on into the next column heads it "(CONT.)", as in
-        // the band under the drawing)
-        const heads = blocks.map(b => {
-            const t = b.lines && b.lines.titleLine, c = b.lines && b.lines.contTitleLine;
-            if (!t || !c) return b;
-            const hs = b.contHeads || b.lines.contHeads || b.lines.filter(l => l.head);
-            return { ...b, contHeads: hs.map(l => (l === t ? c : l)) };
-        });
-        const colW = Math.max(COL_W, ...blocks.map(b => this._bBlockMinW(b)));
+        const { colW, packIn, maxK } = this._bSimpleSidePacker(book, blocks);
         const top = da.y, foot = da.y + drawH - STAGE.h - COL_GAP;
-        // the tables in k columns as short as they go: { cols, w, h }
-        const packIn = (k, capH) => {
-            const total = heads.reduce((a, b) => a + b.lines.reduce((t, l) => t + l.h, 0), 0);
-            let lo = 1, hi = Math.max(1, Math.floor(capH));
-            if (this._bPack(heads, hi, k, SIMPLE_WHOLE).rest.length) return null;
-            lo = Math.min(hi, Math.max(lo, Math.floor(total / k)));
-            while (lo < hi) {
-                const mid = Math.floor((lo + hi) / 2);
-                if (this._bPack(heads, mid, k, SIMPLE_WHOLE).rest.length) lo = mid + 1; else hi = mid;
-            }
-            const pack = this._bPack(heads, lo, k, SIMPLE_WHOLE);
-            const cols = pack.cols.filter(c => c.items.length);
-            return { cols, w: cols.length * colW + (cols.length - 1) * COL_GAP,
-                     h: cols.reduce((m, c) => Math.max(m, c.h), 0) };
-        };
-        const maxK = Math.max(1, Math.floor((da.w + COL_GAP) / (colW + COL_GAP)));
         const places = [];
         // the strip down the right: from the drawing's right-most mark
         let x2 = -Infinity;
@@ -9914,6 +9985,70 @@ class _Binder {
         let x = at.x;
         for (const c of at.p.cols) { c.x = x; c.w = colW; x += colW + COL_GAP; }
         return { A, plan, band: { cols: at.p.cols, rest: [], colW, drawH, y: at.y, beside: true, h: at.p.h } };
+    }
+
+    // A simple sheet's tables packed for a place beside its drawing, every
+    // table whole: { colW, maxK, packIn(k, capH) }, packIn giving the
+    // tables in k columns as short as they go - { cols, w, h } - or null
+    // where k columns capH tall do not hold them.
+    _bSimpleSidePacker(book, blocks) {
+        const da = book.geo.da;
+        // (a table run on into the next column heads it "(CONT.)", as in
+        // the band under the drawing)
+        const heads = blocks.map(b => {
+            const t = b.lines && b.lines.titleLine, c = b.lines && b.lines.contTitleLine;
+            if (!t || !c) return b;
+            const hs = b.contHeads || b.lines.contHeads || b.lines.filter(l => l.head);
+            return { ...b, contHeads: hs.map(l => (l === t ? c : l)) };
+        });
+        const colW = Math.max(COL_W, ...blocks.map(b => this._bBlockMinW(b)));
+        const packIn = (k, capH) => {
+            const total = heads.reduce((a, b) => a + b.lines.reduce((t, l) => t + l.h, 0), 0);
+            let lo = 1, hi = Math.max(1, Math.floor(capH));
+            if (this._bPack(heads, hi, k, SIMPLE_WHOLE).rest.length) return null;
+            lo = Math.min(hi, Math.max(lo, Math.floor(total / k)));
+            while (lo < hi) {
+                const mid = Math.floor((lo + hi) / 2);
+                if (this._bPack(heads, mid, k, SIMPLE_WHOLE).rest.length) lo = mid + 1; else hi = mid;
+            }
+            const pack = this._bPack(heads, lo, k, SIMPLE_WHOLE);
+            const cols = pack.cols.filter(c => c.items.length);
+            return { cols, w: cols.length * colW + (cols.length - 1) * COL_GAP,
+                     h: cols.reduce((m, c) => Math.max(m, c.h), 0) };
+        };
+        return { colW, packIn, maxK: Math.max(1, Math.floor((da.w + COL_GAP) / (colW + COL_GAP))) };
+    }
+
+    // THE TABLES BESIDE A SIMPLE MAP (release QA, 2026-12-03: the owner's
+    // "tables beside the drawing when that makes the wall at least 25%
+    // bigger" is every Simple sheet's - the map sheets the Wiring tick off
+    // prints and the Header/Footer sheet kept a tall, narrow wall small
+    // over tables under it). The tables in the fewest columns that hold
+    // them whole down the sheet's height, in a strip down its right; the
+    // map laid out on the sheet's whole height in the width they leave
+    // (`measureAt(w)`, the map's geometry in the drawing area's left w).
+    // Taken where its wall comes out at least SIMPLE_BESIDE times the area
+    // it has over the tables (`stackedWall`). { band, w, geo }: the band
+    // as _bSimpleBand gives it, beside: true; w the map's width. Null
+    // where the tables stay under it.
+    _bSimpleMapBeside(book, blocks, stackedWall, measureAt) {
+        const da = book.geo.da;
+        if (!blocks.length || !stackedWall || !(stackedWall.w > 0)) return null;
+        const drawH = da.h - BUBBLE_H;
+        const capH = drawH - STAGE.h - COL_GAP;
+        const { colW, packIn, maxK } = this._bSimpleSidePacker(book, blocks);
+        let p = null;
+        for (let k = 1; k < maxK && !p; k++) p = packIn(k, capH);
+        if (!p) return null;
+        const w = Math.floor(da.w - p.w - 2 * COL_GAP);
+        if (!(w > COL_W)) return null;
+        const geo = measureAt(w, drawH);
+        if (!geo || !geo.wall) return null;
+        const area = (r) => r.w * r.h;
+        if (!(area(geo.wall) >= area(stackedWall) * SIMPLE_BESIDE)) return null;
+        let x = da.x + da.w - p.w;
+        for (const c of p.cols) { c.x = x; c.w = colW; x += colW + COL_GAP; }
+        return { w, geo, band: { cols: p.cols, rest: [], colW, drawH, y: da.y, beside: true, h: p.h } };
     }
 
     // How much more height a simple sheet's wiring drawing needs than `A`
@@ -9995,7 +10130,6 @@ class _Binder {
             if (!(short > 0.5)) break;
             band = this._bSimpleBand(book, blocks, Math.floor(band.h - short));
         }
-        const drawH = band.drawH;
         // (the bars' room over and under the wall only: the rulers' room is
         // kept at the drawing's head and left, SIMPLE_RULER, and nothing
         // stands beside the wall here)
@@ -10003,14 +10137,35 @@ class _Binder {
         const gutter = { left: 0, right: 0, top: full.top > MAP_GUTTER.bottom ? full.top : 0,
                          bottom: full.bottom > MAP_GUTTER.bottom ? full.bottom : 0 };
         // (the stage line at the drawing's foot, _bLessStageLine)
-        const area = this._bLessStageLine({ x: da.x + SIMPLE_RULER.left, y: da.y + SIMPLE_RULER.top,
-                                            w: da.w - SIMPLE_RULER.left, h: drawH - SIMPLE_RULER.top });
+        const roomIn = (w, h) => this._bLessStageLine({ x: da.x + SIMPLE_RULER.left, y: da.y + SIMPLE_RULER.top,
+                                                        w: w - SIMPLE_RULER.left, h: h - SIMPLE_RULER.top });
+        const measureIn = (a) => this._bMeasureMap(book, { measure: (m) => this._bMap(book, layer, 'rigging', m,
+            { ...gutter, ...this._bSimpleRiggingSides(book, s) }) }, a);
+        let area = roomIn(da.w, band.drawH);
+        // ...or the tables beside the bars' map, where that makes its wall
+        // a quarter bigger (_bSimpleMapBeside)
+        let mapW = da.w;
+        if (band.cols.length && !band.rest.length) {
+            const stacked = measureIn(area);
+            const beside = stacked && this._bSimpleMapBeside(book, blocks, stacked.wall, (w, h) => {
+                const a = roomIn(w, h);
+                const g = measureIn(a);
+                return g ? { ...g, room: a } : null;
+            });
+            if (beside) {
+                band = beside.band;
+                area = beside.geo.room;
+                mapW = beside.w;
+            }
+        }
+        const drawH = band.drawH;
         const viewNo = ++book.views;
         this._bPage(book, {
             kind: 'rigging', title, sheetTitle, viewName: sheetTitle, view: viewNo,
             layerId: s.id, subject: s.name, position: pos ? pos.name : null,
             ...(s.groupId != null ? { groupId: s.groupId, layerIds: s.layers.map(l => l.id) } : {}),
             layout: 'simple', cols: band.cols.length, scale: 1,
+            ...(band.beside ? { tables: 'beside' } : {}),
         }, () => {
             // (beside the wall too, where a turned picture puts its bars)
             const sided = { ...gutter, ...this._bSimpleRiggingSides(book, s) };
@@ -10027,16 +10182,18 @@ class _Binder {
                 inked = { ...inked, mapInkLeft: Math.min(typeof inked.mapInkLeft === 'number'
                     ? inked.mapInkLeft : geo.wall.x, geo.extent.x) };
             }
-            const rulers = inked ? this._bSimpleRulers(book, s, inked, { x: da.x, y: da.y, w: da.w, h: drawH }) : false;
+            const rulers = inked ? this._bSimpleRulers(book, s, inked, { x: da.x, y: da.y, w: mapW, h: drawH }) : false;
             const used = geo ? geo.area : area;
-            // the stage line right under the bars' map, the bubble under it
+            // the stage line right under the bars' map, the bubble under it,
+            // as wide as the map where the tables stand beside it
             const lineTop = Math.min(used.y + used.h, da.y + drawH - STAGE.h);
-            this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: da.w }, lineTop);
+            this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: mapW }, lineTop);
             this._bViewBubble(book, viewNo, sheetTitle, da.x + 20, lineTop + STAGE.h + 4,
-                              null, da.w - 20);
+                              null, mapW - 20);
             this._bSimpleTables(book, band);
             if (book.log) {
                 book.log.simple = { drawH, rulers, tablesY: band.y, colW: band.colW, cols: band.cols.length,
+                                    beside: !!band.beside,
                                     tables: this._bSimpleTableRects(book, band),
                                     drawing: geo ? { x: used.x, y: used.y, w: used.w, h: used.h } : null,
                                     wall: geo ? { x: geo.wall.x, y: geo.wall.y, w: geo.wall.w, h: geo.wall.h } : null };
@@ -10257,7 +10414,14 @@ class _Binder {
         for (const kind of ['header', 'footer']) {
             const word = kind === 'footer' ? 'Footer' : 'Header';
             for (const l of s.layers) {
-                const placed = typeof this.riggingPlaced === 'function' ? this.riggingPlaced(l, kind) : [];
+                // its corner pieces too, where they hang among the bars
+                // (release QA, 2026-12-03: the TOTALS counted a corner the
+                // list left out), each named as the totals name it
+                const pieces = typeof this.riggingCornerPiecesOf === 'function'
+                    && typeof this._riggingKindsOf === 'function' && this._riggingKindsOf(l).includes(kind)
+                    ? this.riggingCornerPiecesOf(l).map(pc => ({ start: pc.start, size: pc.size, corner: true })) : [];
+                const placed = (typeof this.riggingPlaced === 'function' ? this.riggingPlaced(l, kind) : [])
+                    .concat(pieces).sort((a, b) => a.start - b.start);
                 if (!placed.length) continue;
                 const out = this.riggingCurveOn && this.riggingCurveOn(l) && typeof this.riggingCurveSolve === 'function'
                     ? this.riggingCurveSolve(l) : null;
@@ -10275,9 +10439,9 @@ class _Binder {
                         span = on.length ? (on.length > 1 ? `${on[0]}-${on[on.length - 1]}` : String(on[0])) : '';
                         if (past) span = span ? `${span} · past the edge` : 'past the edge';
                     }
-                    const j = joints ? joints[b.start + b.size - 1] : null;
+                    const j = joints && !b.corner ? joints[b.start + b.size - 1] : null;
                     rows.push({ cells: [s.layers.length > 1 ? `${l.name} · ${word}` : word,
-                                        RiggingMath.barName(b.size, kind), span,
+                                        b.corner ? RiggingMath.cornerName(b.size, kind) : RiggingMath.barName(b.size, kind), span,
                                         Number.isFinite(j) ? `${+j.toFixed(1)}°` : ''] });
                 }
             }

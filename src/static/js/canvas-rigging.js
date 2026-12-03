@@ -383,7 +383,10 @@ Object.assign(CanvasRenderer.prototype, {
             ctx.fillRect(x, top, w, barH);
             line(on);
             ctx.strokeRect(x, top, w, barH);
-            this._drawRiggingFold(x + w / 2, top, barH, style.textColor);
+            // the fold stopped short of the word, never through it
+            // (release QA, 2026-12-03: the dashes struck "Corner")
+            const word = this._riggingCornerLabelSize(w, barH, style);
+            this._drawRiggingFold(x + w / 2, top, barH, style.textColor, word * 0.6);
             this._riggingCornerLabel(x, w, top, barH, style);
             if (hits) {
                 hits.push({ layerId: layer.id, row: row.kind, rowKey: row.key, index: -1, runIndex: -1,
@@ -403,29 +406,47 @@ Object.assign(CanvasRenderer.prototype, {
         }
     },
 
-    // The fold down a corner piece: a dashed line across the bar.
-    _drawRiggingFold(x, top, barH, color) {
+    // The fold down a corner piece: a dashed line across the bar, with a
+    // gap `half` either side of the bar's middle where its "Corner" word
+    // stands (0: the whole height).
+    _drawRiggingFold(x, top, barH, color, half = 0) {
         const ctx = this.ctx;
         ctx.save();
         ctx.strokeStyle = color;
         ctx.lineWidth = Math.max(1, barH * 0.04);
         ctx.setLineDash([Math.max(2, barH * 0.12), Math.max(2, barH * 0.08)]);
+        const mid = top + barH / 2;
+        const gap = Math.min(barH / 2, Math.max(0, half));
         ctx.beginPath();
-        ctx.moveTo(x, top);
-        ctx.lineTo(x, top + barH);
+        if (gap > 0) {
+            // each stub from its own end of the bar, so a dash starts there
+            if (mid - gap > top) { ctx.moveTo(x, top); ctx.lineTo(x, mid - gap); }
+            if (mid + gap < top + barH) { ctx.moveTo(x, top + barH); ctx.lineTo(x, mid + gap); }
+        } else {
+            ctx.moveTo(x, top);
+            ctx.lineTo(x, top + barH);
+        }
         ctx.stroke();
         ctx.restore();
+    },
+
+    // The size "Corner" is lettered at on a piece `w` wide: as big as fits.
+    _riggingCornerLabelSize(w, barH, style) {
+        const ctx = this.ctx;
+        let fontPx = Math.max(style.minFont || 10, barH * 0.5);
+        ctx.save();
+        ctx.font = `bold ${fontPx}px sans-serif`;
+        // never wider than the piece
+        const fit = (w * 0.85) / Math.max(1, ctx.measureText('Corner').width) * fontPx;
+        ctx.restore();
+        return Math.max(4, Math.min(fontPx, fit));
     },
 
     // "Corner" on a corner piece, as big as fits.
     _riggingCornerLabel(x, w, top, barH, style, color = null) {
         const ctx = this.ctx;
         const text = 'Corner';
-        let fontPx = Math.max(style.minFont || 10, barH * 0.5);
-        ctx.font = `bold ${fontPx}px sans-serif`;
-        // never wider than the piece
-        const fit = (w * 0.85) / Math.max(1, ctx.measureText(text).width) * fontPx;
-        fontPx = Math.max(4, Math.min(fontPx, fit));
+        const fontPx = this._riggingCornerLabelSize(w, barH, style);
         ctx.fillStyle = color || style.textColor;
         ctx.font = `bold ${fontPx}px sans-serif`;
         ctx.textAlign = 'center';

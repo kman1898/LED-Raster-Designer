@@ -592,6 +592,7 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.closePath();
                 this.ctx.fill();
             }
+            this._noteRunForDodge(portPanels, lineWidth * 3);
             collectJumps(portPanels);
             
             const firstPanel = portPanels[0];

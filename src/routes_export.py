@@ -230,6 +230,30 @@ VIEW_NAMES = {
 }
 
 
+# A view PDF's page label - "SHOW · Pixel Map" - stands in a band of its
+# own over the picture, never on it (release QA, 2026-12-03: it was printed
+# in white on the picture's top-left corner, over the first screen there).
+# The page is the picture's size plus the band; the picture fills the rest.
+PDF_LABEL_BAND = 48
+PDF_LABEL_SIZE = 24
+
+
+def _pdf_label_text(project_name, view_name):
+    return f"{project_name} · {view_name}"
+
+
+def _pdf_view_page(c, img_reader, width, height, label):
+    """One view's page: the picture `width` x `height`, the label in the
+    band over it."""
+    c.setPageSize((width, height + PDF_LABEL_BAND))
+    c.drawImage(img_reader, 0, 0, width=width, height=height)
+    c.setFillColorRGB(0, 0, 0)
+    c.rect(0, height, width, PDF_LABEL_BAND, stroke=0, fill=1)
+    c.setFillColorRGB(1, 1, 1)
+    c.setFont("Helvetica-Bold", PDF_LABEL_SIZE)
+    c.drawString(20, height + (PDF_LABEL_BAND - PDF_LABEL_SIZE * 0.7) / 2, label)
+
+
 def render_view_to_image(view_mode, include_borders=True):
     """Render a specific view mode to an image"""
     raster_width = app.current_project.get('raster_width', 1920)
@@ -290,15 +314,11 @@ def export_unified():
             # Add title
             view_name = VIEW_NAMES.get(view, view)
             
-            # Draw the image
+            # The image, its label in a band over it (_pdf_view_page)
             img_reader = ImageReader(img)
-            c.drawImage(img_reader, 0, 0, width=page_width, height=page_height)
-            
-            # Add label at top
-            c.setFillColorRGB(1, 1, 1)  # White text
-            c.setFont("Helvetica-Bold", 24)
-            c.drawString(20, page_height - 40, f"{project_name} - {view_name}")
-            
+            _pdf_view_page(c, img_reader, page_width, page_height,
+                           _pdf_label_text(project_name, view_name))
+
             c.showPage()
         
         c.save()
@@ -738,18 +758,16 @@ def export_pdf_from_images():
         else:
             page_width = int(img_info.get('width') or img.width or default_width)
             page_height = int(img_info.get('height') or img.height or default_height)
-        c.setPageSize((page_width, page_height))
         img_reader = ImageReader(img)
-        
-        # Draw image filling the page
-        c.drawImage(img_reader, 0, 0, width=page_width, height=page_height)
-        
-        # Add view name label at top
         if labels:
-            c.setFillColorRGB(1, 1, 1)  # White
-            c.setFont("Helvetica-Bold", 24)
-            c.drawString(20, page_height - 40, f"{project_name} - {img_info['name']}")
-        
+            # the view's name in a band over the picture (_pdf_view_page)
+            _pdf_view_page(c, img_reader, page_width, page_height,
+                           _pdf_label_text(project_name, img_info['name']))
+        else:
+            # Draw image filling the page
+            c.setPageSize((page_width, page_height))
+            c.drawImage(img_reader, 0, 0, width=page_width, height=page_height)
+
         c.showPage()
     
     c.save()
@@ -805,6 +823,79 @@ def _page_image_reader(data, ImageReader):
         reader = ImageReader(img)
     reader.getRGBData()
     return reader
+
+
+# THE PHASE SIGN (release QA, 2026-12-03). Helvetica has no φ, and reportlab
+# sets a character its font lacks in Symbol: a thin φ in a bold "AMPS 3φ"
+# heading, and one the viewer's own Symbol face draws wider than Symbol's
+# metrics, over the space after it ("3φ41.5 A"). The binder letters φ
+# itself instead: a bowl and a stem, drawn as lines in the text's colour
+# and weight, as wide as the page measured it (Helvetica-metric Arial's φ,
+# per 1 em: advance, bowl left/right, bowl foot/head, stem foot/head,
+# stroke). The text around it is set in Helvetica as before.
+_PHI = 'φ'
+_PHI_GLYPH = {
+    False: {'adv': 0.648, 'x0': 0.05, 'x1': 0.60, 'y0': -0.012, 'y1': 0.528, 'd': -0.203, 't': 0.70, 'sw': 0.083},
+    True: {'adv': 0.715, 'x0': 0.05, 'x1': 0.665, 'y0': -0.012, 'y1': 0.528, 'd': -0.203, 't': 0.70, 'sw': 0.135},
+}
+
+
+def _pdf_text_runs(text):
+    """The text in pieces: runs of plain text, and each φ on its own."""
+    out, cur = [], ''
+    for ch in text:
+        if ch == _PHI:
+            if cur:
+                out.append(cur)
+            out.append(ch)
+            cur = ''
+        else:
+            cur += ch
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _pdf_text_width(text, font, size, pdfmetrics):
+    bold = font.endswith('Bold')
+    return sum(_PHI_GLYPH[bold]['adv'] * size if run == _PHI else pdfmetrics.stringWidth(run, font, size)
+               for run in _pdf_text_runs(text))
+
+
+def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics):
+    """Set `text` with its baseline's start at (x, y) in the canvas's
+    current frame (y up): Helvetica runs, and each φ drawn (_PHI_GLYPH) in
+    the fill colour, which the caller has set as the stroke colour too."""
+    if _PHI not in text:
+        c.drawString(x, y, text)
+        return
+    bold = font.endswith('Bold')
+    g = _PHI_GLYPH[bold]
+    for run in _pdf_text_runs(text):
+        if run != _PHI:
+            c.drawString(x, y, run)
+            x += pdfmetrics.stringWidth(run, font, size)
+            continue
+        sw = g['sw'] * size
+        c.saveState()
+        c.setLineWidth(sw)
+        c.setDash([])
+        c.setLineCap(0)
+        # the bowl, its stroke inside the measured box
+        c.ellipse(x + g['x0'] * size + sw / 2, y + g['y0'] * size + sw / 2,
+                  x + g['x1'] * size - sw / 2, y + g['y1'] * size - sw / 2, stroke=1, fill=0)
+        # the stem through its middle, from under the baseline to over the bowl
+        mid = x + (g['x0'] + g['x1']) / 2 * size
+        c.line(mid, y + g['d'] * size, mid, y + g['t'] * size)
+        # and the character itself, unpainted (render mode 3), so the
+        # page's text still copies and searches as "3φ"
+        t = c.beginText(x, y)
+        t.setTextRenderMode(3)
+        t.setFont(font, size)
+        t.textOut(run)
+        c.drawText(t)
+        c.restoreState()
+        x += g['adv'] * size
 
 
 def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
@@ -888,13 +979,15 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
                 align = op.get('align') or 'left'
                 baseline = op.get('baseline') or 'alphabetic'
                 rotate = num(op.get('rotate', 0), 'rotate')
-                tw = pdfmetrics.stringWidth(text, font, size)
+                tw = _pdf_text_width(text, font, size, pdfmetrics)
                 dx = -tw / 2 if align == 'center' else (-tw if align in ('right', 'end') else 0.0)
                 # the canvas baselines, as an offset from the alphabetic one
                 # (canvas y grows down; these are in page-down terms)
                 dy = {'middle': size * 0.35, 'top': size * 0.8, 'hanging': size * 0.8,
                       'bottom': -size * 0.2, 'ideographic': -size * 0.2}.get(baseline, 0.0)
-                c.setFillColor(colour(op.get('color') or '#000000'))
+                ink = colour(op.get('color') or '#000000')
+                c.setFillColor(ink)
+                c.setStrokeColor(ink)
                 c.setFont(font, size)
                 if rotate:
                     c.saveState()
@@ -902,10 +995,10 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
                     # a canvas rotation is clockwise in a y-down space: the
                     # same turn in PDF's y-up space is the negative angle
                     c.rotate(-rotate * 180.0 / math.pi)
-                    c.drawString(dx, -dy, text)
+                    _pdf_draw_text(c, text, dx, -dy, font, size, pdfmetrics)
                     c.restoreState()
                 else:
-                    c.drawString(x + dx, ph - (y + dy), text)
+                    _pdf_draw_text(c, text, x + dx, ph - (y + dy), font, size, pdfmetrics)
             elif kind == 'image':
                 iid = op.get('id')
                 data = images.get(iid) if isinstance(iid, str) else None

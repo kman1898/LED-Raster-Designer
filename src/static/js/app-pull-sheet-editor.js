@@ -183,7 +183,13 @@ class _PullSheetEditor {
         const layers = new Map((this.project.layers || []).map(l => [String(l.id), l]));
 
         const html = [];
-        engine.positions.forEach((pos, i) => {
+        // the positions in the order the binder's pull sheets print them,
+        // the Screen order (pullPositionOrder); the edited list keeps the
+        // engine's indexes
+        const order = typeof this.pullPositionOrder === 'function'
+            ? this.pullPositionOrder(engine) : engine.positions.map((_p, i) => i);
+        order.forEach((i) => {
+            const pos = engine.positions[i];
             const key = this.pullPositionKey(pos);
             const pe = edits.positions[key] || { rows: [], added: [] };
             const edited = sheet.positions[i];

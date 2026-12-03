@@ -274,18 +274,58 @@ def test_the_name_plate_never_covers_the_walls_lettering(walls, view, title, mod
     assert errors == [], errors
 
 
+# The shift the binder gave a screen's plate on one sheet (the plate's own
+# frame, the screen's units), every render of it.
+SHIFT_JS = """([opts, title, name, set]) => {
+    const app = window.app, r = window.canvasRenderer;
+    const l = app.project.layers.find(x => x.name === name);
+    const keep = Object.keys(set).map(k => [k, l[k]]);
+    Object.assign(l, set);
+    const out = [];
+    const dodge = r._binderNameDodge;
+    r._binderNameDodge = function (key, ...rest) {
+        const v = dodge.call(this, key, ...rest);
+        if (key.endsWith(':' + String(l.id))) out.push(v);
+        return v;
+    };
+    try {
+        const idx = app.planBinder(opts).findIndex(p => p.title === title);
+        app.renderBinderPage(opts, idx);
+    } finally {
+        delete r._binderNameDodge;
+        keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
+    }
+    return out;
+}"""
+
+
 def test_a_plate_on_a_clear_spot_stays_where_it_was_put(walls):
+    """Put where the sheet found it clear, the plate stays exactly there,
+    and a hair further into the clear moves by exactly that. (Its tab spot
+    on this wall crosses the vertical runs, so the sheet moves it off them
+    first: release QA, 2026-12-03, a plate covers no run where a place on
+    the wall covers none.)"""
     pg, errors = walls
     name = 'UPSTAGE CENTER WIDE BACKDROP WALL'
     title = name + ' - Power - Front View'
     opts = _opts(sheet='tabloid')
-    base = pg.evaluate(PLATE_JS, [opts, title, name, {'showLabelNamePower': True}])
+    on = {'showLabelNamePower': True}
+    base = pg.evaluate(PLATE_JS, [opts, title, name, on])
     assert _plate_hits(base) == [], _plate_hits(base)
-    # and a hair lower: still clear, so moved by exactly that
-    moved = pg.evaluate(PLATE_JS, [opts, title, name, {'showLabelNamePower': True, 'screenNameOffsetYPower': 4}])
+    s0 = pg.evaluate(SHIFT_JS, [opts, title, name, on])[0]
+    put = {**on, 'screenNameOffsetXPower': s0['x'], 'screenNameOffsetYPower': s0['y']}
+    shifts = pg.evaluate(SHIFT_JS, [opts, title, name, put])
+    assert shifts and all(abs(v['x']) < 0.5 and abs(v['y']) < 0.5 for v in shifts), (put, shifts)
+    there = pg.evaluate(PLATE_JS, [opts, title, name, put])
+    b, t = base['renders'][0]['plate'][0], there['renders'][0]['plate'][0]
+    assert abs(t['x'] - b['x']) < 0.5 and abs(t['y'] - b['y']) < 0.5, (b, t)
+    # and a hair along the wall's foot, where the sheet put it: still
+    # clear, so moved by exactly that
+    deeper = {**put, 'screenNameOffsetXPower': s0['x'] + 4}
+    moved = pg.evaluate(PLATE_JS, [opts, title, name, deeper])
     assert _plate_hits(moved) == []
-    b, m = base['renders'][0]['plate'][0], moved['renders'][0]['plate'][0]
-    assert abs(m['x'] - b['x']) < 0.5 and m['y'] > b['y'] + 0.5, (b, m)
+    m = moved['renders'][0]['plate'][0]
+    assert abs(m['y'] - b['y']) < 0.5 and m['x'] > b['x'] + 0.5, (b, m, s0)
     assert errors == [], errors
 
 

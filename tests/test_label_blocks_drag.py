@@ -484,6 +484,10 @@ TEXT_AT_JS = """([mode, pattern, title, opts]) => {
     const had = Object.prototype.hasOwnProperty.call(r, '_fillText');
     const fill = r._fillText;
     const hits = [];
+    // (the sheet's runs not counted against the plate: this follows the
+    // drag alone; a plate kept off the runs is test_binder_qa_round2_1203's)
+    const note = r._noteRunForDodge;
+    r._noteRunForDodge = () => {};
     r._fillText = function (t, x, y, ...rest) {
         const target = mode === 'binder' ? app._binderMapCanvas : r.canvas;
         if (re.test(String(t)) && this.ctx && this.ctx.canvas === target) {
@@ -503,6 +507,8 @@ TEXT_AT_JS = """([mode, pattern, title, opts]) => {
         }
     } finally {
         if (had) r._fillText = fill; else delete r._fillText;
+        delete r._noteRunForDodge;
+        if (r._noteRunForDodge !== note) r._noteRunForDodge = note;
         r.render();
     }
     return { hits };
