@@ -1363,10 +1363,11 @@ class _DistroSystems {
     // The balanced 3φ figure of `watts` on `layer` (or on a bare
     // voltage, as threePhaseLineVoltage reads one). Owner, 2026-12-03,
     // "Match the legs": a screen on line-to-neutral circuits (110/120V on
-    // a 120/208 service) reads W / (3 x its own volts), what each of the
-    // three legs carries with its circuits spread over them, the same as
-    // its LEGS line (18,000 W at 110V is 54.5 A, not 18,000 / (208 x 1.73)
-    // = 50.0 A). Line to line (208V) stays W / (208 x 1.73).
+    // a 120/208 service, 220/230/240V on 230/400) reads W / (3 x its own
+    // volts), what each of the three legs carries with its circuits spread
+    // over them, the same as its LEGS line (18,000 W at 110V is 54.5 A, not
+    // 18,000 / (208 x 1.73) = 50.0 A). Line to line (208V, an L21-30's
+    // circuits) stays W / (208 x 1.73).
     threePhaseAmpsFor(watts, layer) {
         const bare = typeof layer === 'number' || typeof layer === 'string';
         const v = this.voltageNumber(bare ? layer : (layer && layer.powerVoltage));
@@ -1385,11 +1386,13 @@ class _DistroSystems {
     }
 
     // Whether circuits of `volts` ride one leg to neutral on a three-phase
-    // service of line voltage `lineV`: 110/120V on 120/208. (Only the US
-    // service the ruling names; a 230V screen on 230/400 keeps the
-    // line-to-line formula.)
+    // service of line voltage `lineV`: the volts are the line-to-neutral
+    // figure of a three-phase system of that line voltage (110/120V on
+    // 120/208, 220/230/240V on 230/400; owner, 2026-12-03, "Yes, match the
+    // legs" on EU too).
     lineToNeutralOn(volts, lineV) {
-        return this.voltsMatch(volts, 120) && this.voltsMatch(lineV, 208);
+        return DISTRO_SYSTEMS.some(sys => sys.legs.length === 3 && sys.vll > 0
+            && this.voltsMatch(lineV, sys.vll) && this.voltsMatch(volts, sys.vln));
     }
 
     // ---- checks (rulings 5 and 6) -----------------------------------------

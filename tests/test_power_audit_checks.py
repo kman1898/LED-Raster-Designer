@@ -645,7 +645,8 @@ def test_the_totals_show_each_supply_and_both_on_no_distro(page):
 
 
 # "Match the legs" (owner, 2026-12-03, QA round 2): a screen on
-# line-to-neutral circuits (110/120 V) on a 3-phase distro reads its 3φ
+# line-to-neutral circuits on a 3-phase distro (110/120 V on 120/208,
+# 220/230/240 V on 230/400, "Yes, match the legs" on EU too) reads its 3φ
 # amps as W / (3 x its volts), what each leg carries; a 208 V screen keeps
 # W / (208 x 1.73).
 LEGS_JS = """() => {
@@ -673,25 +674,37 @@ LEGS_JS = """() => {
 }"""
 
 
-@pytest.mark.parametrize('volts,want', [(110, '54.5'), (208, '50.0')])
-def test_a_110v_screen_on_a_3_phase_distro_reads_its_legs(page, volts, want):
-    """WALL A, 10 x 12 panels at 150 W = 18,000 W on a 120/208 distro.
-    At 110 V, line to neutral: 18,000 / (3 x 110) = 54.55 A 3φ, the average
-    of its legs, on the sidebar, the canvas label, the Totals, the FACTS
-    sheet and the distro's own Load line (it read 18,000 / (208 x 1.73) =
-    50.0 A). At 208 V it stays 18,000 / (208 x 1.73) = 50.02 A."""
+LEGS_CASES = [
+    # 18,000 / (3 x 110) = 54.55 A (it read 18,000 / (208 x 1.73) = 50.0 A)
+    (110, {'input': 'cam400'}, 18000 / (3 * 110), '54.5', True),
+    # line to line: 18,000 / (208 x 1.73) = 50.02 A, as ever
+    (208, {'input': 'cam400'}, 18000 / (208 * 1.73), '50.0', False),
+    # 230/400: 18,000 / (3 x 230) = 26.09 A (it read 18,000 / (400 x 1.73)
+    # = 26.0 A)
+    (230, {'system': '230/400'}, 18000 / (3 * 230), '26.1', True),
+]
+
+
+@pytest.mark.parametrize('volts,kw,amps,want,ln', LEGS_CASES)
+def test_a_line_to_neutral_screen_on_a_3_phase_distro_reads_its_legs(page, volts, kw, amps, want, ln):
+    """WALL A, 10 x 12 panels at 150 W = 18,000 W on a 3-phase distro. On
+    line-to-neutral circuits its 3φ figure is W / (3 x its volts), the
+    average of its legs, on the sidebar, the canvas label, the Totals, the
+    FACTS sheet and the distro's own Load line."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
-    setup(pg, walls=[{'powerVoltage': volts}], distros=[distro('d1', 'D1', 400, input='cam400')],
+    wall = {'powerVoltage': volts}
+    if volts == 230:
+        wall['powerAmperage'] = 16
+    setup(pg, walls=[wall], distros=[distro('d1', 'D1', 400 if volts != 230 else 63, **kw)],
           assign=[{'distro': 'd1'}])
     out = pg.evaluate(LEGS_JS)
-    amps = 18000 / (3 * 110) if volts == 110 else 18000 / (208 * 1.73)
     assert out['a3'] == pytest.approx(amps, abs=1e-9), out
     assert out['side'] == f'{amps:.2f} A', out
     assert out['total'] == f'{amps:.2f} A', out
     assert out['distro3'] == pytest.approx(amps, abs=1e-9), out
     assert any(f'{amps:.2f}A 3φ' in t for t in out['canvas']), out
-    if volts == 110:
+    if ln:
         # the same as each leg carries, its circuits spread over three
         assert out['legAvg'] == pytest.approx(amps, abs=1e-6), out
     rows, _notes = binder_facts(pg)

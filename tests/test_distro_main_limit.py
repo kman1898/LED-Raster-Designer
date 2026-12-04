@@ -285,8 +285,10 @@ def test_eu_63a_at_63a_is_ok_and_past_it_is_over(seeded):
     assert out['limitA'] == 63 and out['limitPct'] == 1
     assert not out['over'] and out['use'] == '63.0/63 A' and out['lim'] is None
     assert out['strip'] == []
-    # L1/L2/L3, and the total at 400 V: 43470 / (400 x 1.73) = 62.8 A
-    assert out['binderLoad'] == 'L1 63.0 · L2 63.0 · L3 63.0 A · 3φ 62.8 A · 43.5 kW', out['binderLoad']
+    # L1/L2/L3, and the 3φ total: 230V circuits line to neutral, what
+    # each leg carries, 43470 / (3 x 230) = 63.0 A (owner, 2026-12-03,
+    # "Match the legs"; it read 43470 / (400 x 1.73) = 62.8 A)
+    assert out['binderLoad'] == 'L1 63.0 · L2 63.0 · L3 63.0 A · 3φ 63.0 A · 43.5 kW', out['binderLoad']
     # 245 W: 6 x 2450 / 230 = 63.9 A - over the breaker, no 80% and no
     # main switch on an EU distro
     setup(pg, distros=[EU63], multis=3,
