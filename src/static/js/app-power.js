@@ -517,6 +517,10 @@ class _Power {
         // source's circuit; the % stays the distro's.
         const probe = this._specProbe;
         const rule = this._circuitPackRule(layer, voltage);
+        // A screen an older show keeps at 110V packs its 120V circuits'
+        // watts at 110V until its power is edited (app-power-sources.js
+        // keptPackVolts); everything else reads its own volts.
+        const packV = (v) => (typeof this.keptPackVolts === 'function' ? this.keptPackVolts(layer, v) : v);
         if (probe) {
             const v = Number(probe.volts) || 0;
             const a = Number(probe.breakerA) || 0;
@@ -524,7 +528,7 @@ class _Power {
             const usable = typeof this.specUsableA === 'function'
                 ? this.specUsableA(probe, rule.pct) : a * rule.pct;
             return { voltage: v, breakerA: a, pct: rule.pct, amps: usable,
-                     watts: v * usable, us: rule.us, rated100: rule.us && rule.pct >= 1,
+                     watts: packV(v) * usable, us: rule.us, rated100: rule.us && rule.pct >= 1,
                      byDistro: !!rule.byDistro, onDistro: !!rule.onDistro };
         }
         const pct = rule.pct;
@@ -541,7 +545,7 @@ class _Power {
         }
         const capped = !!cap && breakerA > 0 && cap.amps < amps - 1e-9;
         if (capped) amps = cap.amps;
-        return { voltage, breakerA, pct, amps, watts: voltage * amps,
+        return { voltage, breakerA, pct, amps, watts: packV(voltage) * amps,
                  us: rule.us, rated100: rule.us && pct >= 1 && !!rule.byDistro, byDistro: !!rule.byDistro,
                  onDistro: !!rule.onDistro, cap: capped ? cap : null,
                  oldRules: typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer) };
@@ -585,7 +589,7 @@ class _Power {
             }
             // The L21-30 feed: the strictest distro the screen is on, else
             // the US rule a 208V L21-30 runs under (80% of 30 A).
-            // (the 3 x 208V box only: the L21-30 Edison box's six 110V
+            // (the 3 x 208V box only: the L21-30 Edison box's six 120V
             // circuits sit two to a leg, line to neutral, so its own 15 A
             // circuit already keeps a leg at 24 A)
             if (!old && bt && bt.feedLegA > 0 && Number(bt.boxSize) === 3) {
@@ -1052,7 +1056,7 @@ class _Power {
             .filter(l => l && (l.type || 'screen') === 'screen');
         const differ = (key, dflt) => picked.length > 1 && picked.some(l =>
             String(l[key] ?? dflt) !== String(picked[0][key] ?? dflt));
-        if (differ('powerVoltage', 110) || differ('powerAmperage', 15)
+        if (differ('powerVoltage', 120) || differ('powerAmperage', 15)
                 || differ('panelWatts', '')
                 || (picked.some(l => l.powerPlanAverage)
                     && picked.some(l => this.packPanelWatts(l) !== this.packPanelWatts(picked[0])))) {
@@ -2350,7 +2354,7 @@ class _Power {
 
     // Breakout chain from the Soca/multi to the panels. Socas break out to
     // True1 or powerCON by default (panels take those directly - that's why
-    // a multi is 6 channels); Edison is the 110V option beside them (user
+    // a multi is 6 channels); Edison is the 120V option beside them (user
     // ruling, 2026-09-22: a 110V / 120V screen runs a multi with True1,
     // powerCON or Edison breakouts), and L6-20 breakouts add L6-20 ->
     // panel tails per circuit.
@@ -2368,7 +2372,7 @@ class _Power {
         return [
             { id: 'soca-true1', name: 'Multi → TRUE1', connector: 'TRUE1', boxSize: 6, breakoutItem: 'Multi breakouts → TRUE1' },
             { id: 'soca-powercon', name: 'Multi → powerCON', connector: 'powerCON', boxSize: 6, breakoutItem: 'Multi breakouts → powerCON' },
-            { id: 'soca-edison', name: 'Multi → Edison (110V)', connector: 'Edison', boxSize: 6, breakoutItem: 'Multi breakouts → Edison', tailItem: 'Edison → panels' },
+            { id: 'soca-edison', name: 'Multi → Edison (120V)', connector: 'Edison', boxSize: 6, breakoutItem: 'Multi breakouts → Edison', tailItem: 'Edison → panels' },
             { id: 'soca-l620', name: 'Multi → L6-20', connector: 'L6-20', boxSize: 6, breakoutItem: 'Multi breakouts → L6-20', tailItem: 'L6-20 → panels' },
             // The L21-30 breakout (user ruling, 2026-08-28): fed by an
             // L21-30 at 30 A per leg, splitting to 3 x 208V circuits on
@@ -2499,7 +2503,7 @@ class _Power {
     // figure is a Custom one, and powerVoltageCustom is where the custom
     // box's figure is cached. Kept beside setScreenVoltage, its only
     // reader, so the list cannot drift from the write.
-    _stockScreenVoltages() { return [110, 208, 220, 230, 240]; }
+    _stockScreenVoltages() { return [120, 208, 220, 230, 240]; }
 
     // THE one way a screen's voltage is written (2026-09-22). Stores
     // powerVoltage, keeps powerVoltageCustom in step when the figure is
@@ -2574,7 +2578,7 @@ class _Power {
         if (v > 0 && v <= 120) {
             return ['soca-true1', 'soca-powercon', 'soca-edison', 'l2130-edison'].includes(id);
         }
-        // The L21-30 Edison box is six 110V circuits: a screen up to 120V
+        // The L21-30 Edison box is six 120V circuits: a screen up to 120V
         // (or one with no voltage yet), like Edison.
         if (id === 'soca-edison' || id === 'l2130-edison') return v <= 0;
         if (id.startsWith('l2130-')) return v === 208;
@@ -2586,7 +2590,7 @@ class _Power {
         const v = this.voltageNumber(voltage);
         const at = v > 0 ? `at ${v}V` : 'until a voltage is set';
         const id = String(type && type.id);
-        if (id === 'l2130-edison') return `Not available ${at}: the L21-30 Edison box is six 110V circuits.`;
+        if (id === 'l2130-edison') return `Not available ${at}: the L21-30 Edison box is six 120V circuits.`;
         if (id.startsWith('l2130-')) return `Not available ${at}: L21-30 is 208V only.`;
         if (id === 'soca-edison') return `Not available ${at}: Edison is for screens up to 120V.`;
         return `Not available ${at}: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.`;
@@ -2717,10 +2721,10 @@ class _Power {
               glyph: 'l2130', faces: ['true1', 'powercon'], volts: [208],
               voltsExact: true,
               breakouts: ['l2130-true1', 'l2130-powercon'], badge: 'L21-30' },
-            // The second kind of L21-30 box (owner, 2026-11-11): six 110V
+            // The second kind of L21-30 box (owner, 2026-11-11): six 120V
             // Edison circuits, two per leg, 15 A each. The 3 × 208V box
             // above stays as it was.
-            { id: 'l2130e', name: 'L21-30 Edison', sub: '6 × 110V Edison', optIn: true,
+            { id: 'l2130e', name: 'L21-30 Edison', sub: '6 × 120V Edison', optIn: true,
               glyph: 'l2130', faces: ['edison'], volts: [110, 120],
               breakouts: ['l2130-edison'], badge: 'L21-30 EDISON' },
         ].map(t => Object.assign(t, shape(t.breakouts)));
@@ -3135,13 +3139,13 @@ class _Power {
     }
 
     // How a refusal names the screen's breakout - "set to L21-30", "set to
-    // Edison (110V)" - the connector the box is set to, said the way the
+    // Edison (120V)" - the connector the box is set to, said the way the
     // crew says it.
     _breakoutShortName(bt) {
         if (!bt) return 'an unknown breakout';
         if (bt.id === 'l2130-edison') return 'L21-30 Edison';
         if (String(bt.id).startsWith('l2130-')) return 'L21-30';
-        if (bt.id === 'soca-edison') return 'Edison (110V)';
+        if (bt.id === 'soca-edison') return 'Edison (120V)';
         return bt.name;
     }
 
@@ -3316,7 +3320,7 @@ class _Power {
                 // spread this multi's circuits across the legs - per
                 // CIRCUIT, through the one authority (distroCircuitLegs): a
                 // face box answers from its row and the distro, anything
-                // else from the circuit's own voltage, so a 110V multi
+                // else from the circuit's own voltage, so a 120V multi
                 // rides one leg per circuit while a 208V multi on the same
                 // service keeps its leg pairs - the mixed case sums
                 // correctly because both land in one phasor store.
@@ -4204,7 +4208,7 @@ class _Power {
     // in place has it un-shared on the way out (toggleCustomPowerMode).
     //
     // The load is the soca plan's own leg figure: each run's cabinets at
-    // their Watts per Panel over the screen's Voltage (110 V rides one
+    // their Watts per Panel over the screen's Voltage (120 V rides one
     // leg, so amps = watts / voltage on every voltage) - never a formula of
     // this rule's own.
 

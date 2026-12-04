@@ -12,16 +12,19 @@ new rules at the next edit of ITS power (a plug, its Amperage, its panel
 input, a row breaker it is on); a locked screen never changes.
 
 The show is built here, shaped the way a 1.7.0 beta 5 file is (no
-`powerRules` on it). Every wall is 10 x 6 cabinets, tl-h, not Organized:
+`powerRules` on it). Its 110 V screens open at 120 V (owner, 2026-12-04:
+"120v on all"), kept packed at 110 V like the rest of what they were
+saved with (tests/test_power_120v.py). Every wall is 10 x 6 cabinets,
+tl-h, not Organized:
   PLUGGED  110 V TRUE1, typed 15 A, 300 W, multi 1 on VX's 20 A Socapex
            (120 V, line to neutral) output 1.
              kept: 80% of 15 A = 12 A, 110 x 12 = 1,320 W, 4 cabinets a
                    circuit: 15 circuits of 4.
-             new:  80% of the output's 20 A = 16 A, 1,760 W, 5 cabinets:
-                   12 circuits of 5.
+             new:  80% of the output's 20 A = 16 A, at 120 V 1,920 W, 6
+                   cabinets: 10 circuits of 6.
   EDISON30 110 V Edison breakout typed 30 A, 300 W, no distro.
              kept: 80% of 30 A = 24 A, 2,640 W, 8 cabinets: 7 of 8 + 4.
-             new:  held to the 5-20's 16 A: 12 circuits of 5.
+             new:  held to the 5-20's 16 A at 120 V: 10 circuits of 6.
   V240     240 V, 20 A, 400 W, no distro.
              kept: the breaker (above 208 V on no distro), 4,800 W, 12
                    cabinets: 5 circuits of 12.
@@ -246,7 +249,7 @@ def test_an_older_show_opens_with_every_circuit_as_saved(page):
         assert got[name]['mark'] and got[name]['serverMark'], name
     assert not got['SAME']['mark'] and not got['SAME']['serverMark']
     # the project is this build's from here
-    assert got['_rules'] == 2 and got['_serverRules'] == 2, got
+    assert got['_rules'] == 3 and got['_serverRules'] == 3, got
     # the sidebar says the circuits are kept, and what an edit does
     assert got['PLUGGED']['line'] == ('Kept as the show was saved: 12 A a circuit. '
                                       "Any change to this screen's power packs them to 16 A.")
@@ -266,7 +269,7 @@ def test_save_reopen_and_reload_still_move_nothing(page):
     open_file(pg, show(pg))
     first = read(pg)
     saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 2
+    assert saved['powerRules'] == 3
     by = {l['name']: l for l in saved['layers']}
     assert by['PLUGGED']['powerOldRules']['sig'], by['PLUGGED'].get('powerOldRules')
     # reopened from the file this build saved
@@ -296,7 +299,7 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     got = read(pg)
     assert got['V240']['n'] == KEPT['V240'] and got['V240']['mark']
     # plugging PLUGGED's second multi: its circuits go on the output's
-    # 20 A breaker, 16 A, 12 circuits of 5
+    # 20 A breaker, 16 A at 120 V, 10 circuits of 6
     pg.evaluate("""() => {
         const app = window.app;
         const l = app.project.layers.find(x => x.name === 'PLUGGED');
@@ -304,7 +307,7 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['PLUGGED']['n'] == [5] * 12, got['PLUGGED']
+    assert got['PLUGGED']['n'] == [6] * 10, got['PLUGGED']
     assert not got['PLUGGED']['mark'] and not got['PLUGGED']['serverMark']
     assert got['PLUGGED']['line'].startswith('Circuits 1 to 6 use VX output 1 (Socapex, 20 A).')
     # V240's Amperage picked 15 A on the sidebar: 80% of 15 A = 12 A,
@@ -321,12 +324,13 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     _settle(pg)
     got = read(pg)
     assert got['V240']['n'] == KEPT['V240'] and got['V240']['mark'], got['V240']
-    # EDISON30's panel input (a connector) picked: held to the 5-20's 16 A
+    # EDISON30's panel input (a connector) picked: held to the 5-20's 16 A,
+    # 1,920 W at 120 V
     select(pg, 'EDISON30')
     pg.select_option('#power-panel-input', 'powercon')
     _settle(pg)
     got = read(pg)
-    assert got['EDISON30']['n'] == [5] * 12, got['EDISON30']
+    assert got['EDISON30']['n'] == [6] * 10, got['EDISON30']
     assert not got['EDISON30']['mark']
     # the others never moved
     for name in ('LOCKED', 'SAME', 'V240'):
@@ -336,7 +340,7 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
 
 def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one(page):
     """VX's row taken to 30 A: PLUGGED's circuits are on it, so it packs to
-    80% of 30 A = 24 A, 2,640 W, 8 cabinets: 7 of 8 + 4. LOCKED stays as
+    80% of 30 A = 24 A, 2,880 W at 120 V, 9 cabinets: 6 of 9 + 6. LOCKED stays as
     it was, and stays so once unlocked, until its own power is edited:
     then it packs the same as PLUGGED."""
     pg, errors, _ = page
@@ -348,7 +352,7 @@ def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['PLUGGED']['n'] == [8] * 7 + [4], got['PLUGGED']
+    assert got['PLUGGED']['n'] == [9] * 6 + [6], got['PLUGGED']
     assert not got['PLUGGED']['mark'] and not got['PLUGGED']['serverMark']
     assert got['LOCKED']['n'] == KEPT['LOCKED'] and got['LOCKED']['mark'], got['LOCKED']
     # unlocking is no power edit
@@ -368,17 +372,18 @@ def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['LOCKED']['n'] == [8] * 7 + [4], got['LOCKED']
+    assert got['LOCKED']['n'] == [9] * 6 + [6], got['LOCKED']
     assert not got['LOCKED']['mark']
     assert errors == [], errors
 
 
 def test_a_show_this_build_saved_is_never_kept(page):
     """A new show carries the rules from the start, so a file of it opens
-    by them: PLUGGED on the 20 A Socapex packs 12 circuits of 5."""
+    by them: PLUGGED on the 20 A Socapex packs 12 circuits of 5 (its 110 V
+    a Custom figure typed in this build, read as typed)."""
     pg, errors, _ = page
     project = show(pg)
-    project['powerRules'] = 2
+    project['powerRules'] = 3
     open_file(pg, project, 'new-show.json')
     got = read(pg)
     assert got['PLUGGED']['n'] == [5] * 12
@@ -386,7 +391,7 @@ def test_a_show_this_build_saved_is_never_kept(page):
     assert got['EDISON30']['n'] == [5] * 12
     assert not any(got[n]['mark'] for n in KEPT)
     fresh = pg.evaluate(replaces_show("async () => (await (await fetch('/api/project/new', {method: 'POST'})).json()).powerRules"))
-    assert fresh == 2
+    assert fresh == 3
     assert errors == [], errors
 
 
@@ -494,7 +499,7 @@ def test_a_kept_240v_screen_reads_us_connector_ratings(page):
     is no OVER, the same as the show saved by this build reads. Only
     EDISON30's 30 A breaker on its 5-20 is past a rating."""
     pg, errors, _ = page
-    for rules in (None, 2):
+    for rules in (None, 3):
         project = show(pg)
         if rules:
             project['powerRules'] = rules

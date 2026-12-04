@@ -2564,7 +2564,7 @@ class _Presets {
             const activePanels = (layer.panels || []).filter(p => !p.blank && !p.hidden);
             if (activePanels.length === 0) return;
             counted.push(layer);
-            const voltage = Number(layer.powerVoltage) || 110;
+            const voltage = Number(layer.powerVoltage) || 120;
             const panelWatts = parseFloat(layer.panelWatts) || 0;
             if (!(panelWatts > 0)) wattsUnset.push(layer.id);
             if (!voltages.includes(voltage)) voltages.push(voltage);
@@ -2611,7 +2611,7 @@ class _Presets {
         if (!onlyCanvasId && typeof this.boxPowerDistroFedLoads === 'function') {
             for (const b of this.boxPowerDistroFedLoads()) {
                 if (!(b.watts > 0)) continue;
-                const v = b.volts > 0 ? b.volts : 110;
+                const v = b.volts > 0 ? b.volts : 120;
                 totalWattsAll += b.watts;
                 totalWattsAvg += b.watts;
                 if (!voltages.includes(v)) voltages.push(v);
@@ -2638,9 +2638,9 @@ class _Presets {
             b.amps3phAvg = b.voltage > 0 ? amps3(b.wattsAvg, b.voltage) : 0;
         });
         const voltageMismatch = voltages.length > 1;
-        // No layers counted keeps the old 110 V stand-in so a project with
+        // No layers counted keeps a 120 V stand-in so a project with
         // nothing in it reports 0 A rather than dividing by zero.
-        const voltage = voltageMismatch ? null : (voltages[0] || 110);
+        const voltage = voltageMismatch ? null : (voltages[0] || 120);
         const singlePhaseAmps = voltageMismatch
             ? null : (voltage > 0 ? totalWattsAll / voltage : 0);
         const threePhaseAmps = voltageMismatch

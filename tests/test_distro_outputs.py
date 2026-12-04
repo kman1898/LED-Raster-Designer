@@ -607,13 +607,13 @@ def test_a_true1_screen_is_matched_by_its_voltage(page):
     assert pg.evaluate(POWER_STATE_JS, ids['bId'])['distro'] == {'1': d}
     assert pg.evaluate(HIST_JS, 1) == ['Assign Multi Distro']
     # 208V True1 (WALL A, the default breakout) against a Multi 120: its
-    # circuits would ride at 110V, said in the pill (not dropped here)
+    # circuits would ride at 120V, said in the pill (not dropped here)
     tgt = panel_point(pg, ids['aId'], {})
     plan = pg.evaluate("""([id, d]) => { const app = window.app;
         const l = app.project.layers.find(x => x.id === id);
         return app._plugDropPlan({ type: 'plug', distroId: d, output: 'soca120', title: 'PD' }, l); }""",
         [ids['aId'], d])
-    assert plan['ok'] and plan['mixed'] and plan['text'].startswith('PD → S1-1 on · 110V TRUE1'), plan
+    assert plan['ok'] and plan['mixed'] and plan['text'].startswith('PD → S1-1 on · 120V TRUE1'), plan
     # and the Multi 208 lands on it as its own
     sx, sy = chip_center(pg, f'plug-{d}-soca208')
     mid = drag(pg, sx, sy, tgt['x'], tgt['y'],
@@ -1255,12 +1255,12 @@ def test_the_group_dialog_s_voltage_reaches_the_sidebar_box(page):
 
 
 def test_a_sidebar_voltage_change_rewrites_an_ineligible_breakout(page):
-    """The sidebar's voltage select: 208 -> 110 on a screen stored L21-30
+    """The sidebar's voltage select: 208 -> 120 on a screen stored L21-30
     rewrites the breakout to Edison in the same 'Change Power Voltage'
-    step, and the server is sent the rewrite on that PUT; 110 -> 208 on
+    step, and the server is sent the rewrite on that PUT; 120 -> 208 on
     the Edison screen rewrites to True1. A stored eligible choice rides
     through untouched (powerCON at 120V stays powerCON at 208V). The
-    preference is Edison for the test, so the write-in at 110V is the
+    preference is Edison for the test, so the write-in at 120V is the
     preference and at 208V the class default."""
     pg, ids = page
     pg.evaluate(RESET_JS, ids)
@@ -1298,9 +1298,9 @@ def test_a_sidebar_voltage_change_rewrites_an_ineligible_breakout(page):
                      select: document.getElementById('power-breakout-type').value };
         }""", ids)
 
-    out = change('110')
-    assert out['local'] == [110, 'soca-edison'], out
-    assert out['served'] == [110, 'soca-edison'], out
+    out = change('120')
+    assert out['local'] == [120, 'soca-edison'], out
+    assert out['served'] == [120, 'soca-edison'], out
     assert out['last'] == 'Change Power Voltage', out
     assert out['select'] == 'soca-edison', out
     out = change('208')
@@ -1832,10 +1832,10 @@ def test_a_group_peer_handed_a_voltage_carries_an_eligible_breakout(page):
     """A screen group shares its voltage: the edited member's handler
     normalizes its own breakout, and the copy to the peers now runs the
     same normalize, so a peer holding L21-30 at 208V is written Edison
-    when the wall goes to 110V - on the SAME PUT and in the same entry.
+    when the wall goes to 120V - on the SAME PUT and in the same entry.
     The breakout itself is not shared: an eligible choice on the peer
     stands, and the edited member's choice is not copied across. The
-    preference is Edison for the test: the write-in at 110V is the
+    preference is Edison for the test: the write-in at 120V is the
     preference, at 208V the class default (True1)."""
     pg, ids = page
     pg.evaluate(RESET_JS, ids)
@@ -1859,7 +1859,7 @@ def test_a_group_peer_handed_a_voltage_carries_an_eligible_breakout(page):
             const a = app.project.layers.find(x => x.id === ids.aId);
             const b = app.project.layers.find(x => x.id === ids.bId);
             const snap = app._snapshotSharedFields([a]);
-            a.powerVoltage = 110;
+            a.powerVoltage = 120;
             app.normalizePowerBreakout(a);
             const peers = app._propagateChangedSharedFields([a], snap);
             const out = { peers: peers.map(p => p.id),
@@ -1873,20 +1873,20 @@ def test_a_group_peer_handed_a_voltage_carries_an_eligible_breakout(page):
         }""", ids)
         assert direct['peers'] == [ids['bId']], direct
         # the member holds True1 (the server wrote it for the reset's
-        # null, and it is eligible at 110V) so it stands; the peer's
+        # null, and it is eligible at 120V) so it stands; the peer's
         # L21-30 is rewritten to the preference
-        assert direct['a'] == [110, 'soca-true1'], direct
-        assert direct['b'] == [110, 'soca-edison'], direct
+        assert direct['a'] == [120, 'soca-true1'], direct
+        assert direct['b'] == [120, 'soca-edison'], direct
         # the sidebar's select on the current member alone: both members
-        # land at 110V on the server in one entry - the member keeps its
-        # True1 (eligible at 110V), the peer's L21-30 is rewritten Edison
+        # land at 120V on the server in one entry - the member keeps its
+        # True1 (eligible at 120V), the peer's L21-30 is rewritten Edison
         n = pg.evaluate(HIST_LEN_JS)
-        _fire(pg, 'power-voltage-select', '110')
+        _fire(pg, 'power-voltage-select', '120')
         pg.wait_for_timeout(300)
         a = pg.evaluate(VOLT_STATE_JS, ids['aId'])
         b = pg.evaluate(VOLT_STATE_JS, ids['bId'])
-        assert a['local'] == [110, 'soca-true1'] and a['served'] == [110, 'soca-true1'], a
-        assert b['local'] == [110, 'soca-edison'] and b['served'] == [110, 'soca-edison'], b
+        assert a['local'] == [120, 'soca-true1'] and a['served'] == [120, 'soca-true1'], a
+        assert b['local'] == [120, 'soca-edison'] and b['served'] == [120, 'soca-edison'], b
         assert a['n'] == n + 1 and a['last'] == 'Change Power Voltage', a
         # back to 208: Edison is out above 120V on the peer too
         _fire(pg, 'power-voltage-select', '208')

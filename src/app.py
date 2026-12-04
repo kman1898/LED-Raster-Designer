@@ -835,13 +835,14 @@ def _build_initial_project():
         # what keeps an undo snapshot of a fresh project from being mistaken
         # for a legacy file and "migrated" onto pins nobody placed.
         port_assignment.STATE_KEY: port_assignment.new_state(),
-        # The power rules this project's screens are laid out by (2, the
-        # rulings of 2026-11-12; app-power-sources.js POWER_RULES). A show
-        # file without it was saved before them, and opening it keeps each
-        # screen's circuits as they were laid out until that screen's power
-        # is edited (keepOldPowerRules). Born here, so a new project never
+        # The power rules this project's screens are laid out by (3: the
+        # rulings of 2026-11-12, and 110V screens read as 120V, 2026-12-04;
+        # app-power-sources.js POWER_RULES). A show file with a lower figure,
+        # or none, was saved before them, and opening it keeps each screen's
+        # circuits as they were laid out until that screen's power is
+        # edited (keepOldPowerRules). Born here, so a new project never
         # reads as an older show.
-        'powerRules': 2,
+        'powerRules': 3,
         'is_pristine': True,
     }
     # Pre-populate v0.8 fields so a fresh project already passes the
@@ -918,7 +919,7 @@ def initialize_default_layer():
 POWER_BREAKOUT_IDS = (
     'soca-true1', 'soca-powercon', 'soca-edison', 'soca-l620',
     'l2130-true1', 'l2130-powercon',
-    # the L21-30 Edison box: six 110V Edison circuits, two per leg
+    # the L21-30 Edison box: six 120V Edison circuits, two per leg
     'l2130-edison',
 )
 # Mirrors getPreferencesDefaults().breakoutType in app-preferences.js - the
@@ -1961,8 +1962,8 @@ def create_layer(name, columns, rows, cabinet_width, cabinet_height, offset_x=0,
         # the user's preference on top, same as bitDepth/frameRate.
         'lowLatency': False,
         # Power settings defaults
-        'powerVoltage': 110,
-        'powerVoltageCustom': 110,
+        'powerVoltage': 120,
+        'powerVoltageCustom': 120,
         'powerAmperage': 15,
         'powerAmperageCustom': 15,
         'panelWatts': 200,
@@ -2315,13 +2316,13 @@ GROUP_SHARED_SETTINGS = ('processorType', 'bitDepth', 'frameRate',
 def _group_setting_value(layer, field):
     """One member's value for a shared setting, read as the client reads
     it (_groupSettingValueOf): an absent Low Latency is off, an absent or
-    unreadable voltage is 110 and breaker 15 (what create_layer writes), and
+    unreadable voltage is 120 and breaker 15 (what create_layer writes), and
     '20' from a file is 20. Every other field is the raw value, None when
     missing."""
     if field == 'lowLatency':
         return bool(layer.get('lowLatency'))
     if field in ('powerVoltage', 'powerAmperage'):
-        default = 110 if field == 'powerVoltage' else 15
+        default = 120 if field == 'powerVoltage' else 15
         raw = layer.get(field)
         if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
             return default

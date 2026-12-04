@@ -18,7 +18,7 @@
 // circuit's place in the screen's circuit order, the same count the multi
 // splits use):
 //     [{ from: 25, type: 'l2130e', distroId, breakout: 'l2130-edison',
-//        volts: 110, amps: 15 },
+//        volts: 120, amps: 15 },
 //      { from: 37, own: true }]
 // Circuits 1..24 ride the screen's own setting (its breakout, voltage
 // and Amperage), 25..36 the L21-30 Edison box, 37 on the screen's own
@@ -35,8 +35,15 @@ import { LEDRasterApp } from './app-core.js';
 import { isZFlowPattern, isVerticalFlowPattern, sendClientLog } from './helpers.js';
 
 // The power rules a show this build writes is laid out by (keepOldPowerRules):
-// 2, the owner's rulings of 2026-11-12. A show without it is older.
-const POWER_RULES = 2;
+// 2, the owner's rulings of 2026-11-12; 3, the owner's ruling of 2026-12-04
+// that the 110V screen voltage is 120V ("120v on all. Set 110 to 120v"). A
+// show without it is older than both, a show at 2 older than the second.
+const POWER_RULES = 3;
+// The screen voltage the Voltage list offered until 2026-12-04, and the
+// figure it reads as since: every line-to-neutral circuit of a 120/208,
+// 120/240 or 120V service is 120V.
+const OLD_LOW_VOLTS = 110;
+const LOW_VOLTS = 120;
 
 class _PowerSources {
 
@@ -146,9 +153,28 @@ class _PowerSources {
     // reading as its own. Undo puts a mark back with the state it belongs
     // to. A copy never carries one (the layer POST and strip_copied_feeds
     // leave it behind).
+    //
+    // 110V IS 120V (owner, 2026-12-04: "They will all use 120v then" /
+    // "120v on all. Set 110 to 120v"). A show saved before it (powerRules
+    // under 3) opens with every screen at 110V on 120V, and every source
+    // record at 110V too (_voltsTo120): its circuits' amps, its legs, the
+    // 3φ figure and the totals all read 120V from the first frame. Its
+    // circuits are kept as they were packed, at 110V, the same way: the
+    // screen whose circuits 120V would pack differently gets a mark with
+    // `at110: true`, and while it holds, a 120V circuit of the screen packs
+    // the watts it held at 110V (circuitCapacity's `watts`, keptPackVolts).
+    // The next edit of the screen's power lets it go like any other mark,
+    // and the screen packs at 120V. A show saved after the 2026-11-12 rules
+    // (powerRules 2) keeps those rules on its new marks (`newRules: true`:
+    // only the voltage is held); a mark such a show already carries keeps
+    // holding what it held. A Custom voltage typed in this build, 110
+    // included, is a figure like any other: the show it is saved in reads
+    // 3 and is never moved.
 
-    // Whether `layer` packs as the show it came from was saved.
-    oldPowerRulesHold(layer) {
+    // Whether `layer`'s mark holds (see above): the screen packs as the
+    // show it came from was saved, by the old breaker rules (unless the
+    // mark says `newRules`) and at 110V (where it says `at110`).
+    _oldMarkHolds(layer) {
         if (this._ignoreOldRules) return false;
         const mark = layer && layer.powerOldRules;
         if (!mark || typeof mark !== 'object' || typeof mark.sig !== 'string') return false;
@@ -165,6 +191,68 @@ class _PowerSources {
         const holds = this._oldRulesSig(layer) === mark.sig;
         if (memo) memo.set(layer, holds);
         return holds;
+    }
+
+    // Whether `layer` packs by the breaker rules of the build that saved
+    // its show (before 2026-11-12): on its Amperage, no Edison outlet
+    // held, an L21-30 to its breaker, no distro above 208 V to its breaker.
+    oldPowerRulesHold(layer) {
+        return this._oldMarkHolds(layer) && !layer.powerOldRules.newRules;
+    }
+
+    // The volts a circuit of `volts` on `layer` packs its watts at: 110
+    // where the screen is kept as a show from before 120V was saved (see
+    // above) and the circuit is a 120V one, else `volts` itself.
+    keptPackVolts(layer, volts) {
+        const v = Number(volts) || 0;
+        if (Math.abs(v - LOW_VOLTS) > 1e-9 || !layer || !layer.powerOldRules) return v;
+        return this._oldMarkHolds(layer) && layer.powerOldRules.at110 ? OLD_LOW_VOLTS : v;
+    }
+
+    // A panel preset saved before 110V became 120V (no `powerVoltage120`
+    // on it) makes a screen at 120V where it says 110V, as an older show
+    // opens (see above). A copy, so the preset itself is untouched; one
+    // saved since keeps a typed 110.
+    presetAt120(presetData) {
+        if (!presetData || typeof presetData !== 'object' || presetData.powerVoltage120) return presetData;
+        const is110 = (v) => Math.abs(this.voltageNumber(v) - OLD_LOW_VOLTS) < 1e-9;
+        if (!is110(presetData.powerVoltage) && !is110(presetData.powerVoltageCustom)) return presetData;
+        const out = Object.assign({}, presetData);
+        if (is110(out.powerVoltage)) out.powerVoltage = LOW_VOLTS;
+        if (is110(out.powerVoltageCustom)) out.powerVoltageCustom = LOW_VOLTS;
+        sendClientLog('older_preset_110v_to_120v', { preset: presetData._presetName || null });
+        return out;
+    }
+
+    // An older show's screens and source records at 110V, read as 120V
+    // (see above). The voltage goes through setScreenVoltage, so the
+    // breakout rule runs on it as on any write (both figures are in the
+    // same class, so nothing moves); a cached Custom figure of 110 goes
+    // with it. Returns the screens that moved.
+    _voltsTo120(project) {
+        const moved = new Set();
+        const is110 = (v) => Math.abs(this.voltageNumber(v) - OLD_LOW_VOLTS) < 1e-9;
+        for (const l of (project && project.layers) || []) {
+            if (!l || (l.type || 'screen') !== 'screen') continue;
+            if (is110(l.powerVoltage)) {
+                this.setScreenVoltage(l, LOW_VOLTS);
+                moved.add(l);
+            }
+            if (is110(l.powerVoltageCustom)) l.powerVoltageCustom = LOW_VOLTS;
+            if (Array.isArray(l.powerSources)) {
+                l.powerSources.forEach(r => {
+                    if (r && typeof r === 'object' && is110(r.volts)) {
+                        r.volts = LOW_VOLTS;
+                        moved.add(l);
+                    }
+                });
+            }
+        }
+        if (moved.size) {
+            sendClientLog('older_show_110v_to_120v', {
+                layers: [...moved].map(l => ({ id: l.id, name: l.name })) });
+        }
+        return moved;
     }
 
     // The screen's power as the old rules hold it to (see above), hashed
@@ -245,35 +333,86 @@ class _PowerSources {
     }
 
     // One screen's circuit as it is kept and as today's rules would pack it:
-    // { kept, now } (circuitCapacity), or null where they agree.
+    // { kept, now, amps, watts } (circuitCapacity; `amps` true where the
+    // amps it packs to differ, `watts` where the watts do), or null where
+    // they agree.
     _oldRulesDiffer(layer) {
         const kept = this.circuitCapacity(layer);
         const now = this._withTodaysPowerRules(() => this.circuitCapacity(layer));
         const same = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 1e-9;
-        if (same(kept.breakerA, now.breakerA) && same(kept.pct, now.pct) && same(kept.amps, now.amps)) return null;
-        return { kept, now };
+        const amps = !(same(kept.breakerA, now.breakerA) && same(kept.pct, now.pct) && same(kept.amps, now.amps));
+        const watts = !same(kept.watts, now.watts);
+        if (!amps && !watts) return null;
+        return { kept, now, amps, watts };
+    }
+
+    // Whether a screen kept at 110V (see above) lays its circuits out
+    // differently at 120V: how many there are and how many cabinets each
+    // one carries, every source of the screen read.
+    _keptCircuitsDiffer(layer) {
+        const shape = () => {
+            this._circuitTailCache = null;
+            return JSON.stringify((this.screenCircuits(layer) || [])
+                .map(c => (c && Array.isArray(c.panels) ? c.panels.length : 0)));
+        };
+        const kept = shape();
+        const now = this._withTodaysPowerRules(shape);
+        this._circuitTailCache = null;
+        return kept !== now;
     }
 
     // Opening `project`: a show saved before these rules keeps each
     // screen's circuits as it was laid out (see above). Marks the screens
     // the rules would move, every member of a wall where any one would,
-    // and the project as this build's. Unrecorded: the load's own history
-    // reset takes it. Returns the screens marked.
+    // and the project as this build's. A show saved before 120V reads its
+    // 110V screens and sources as 120V first (_voltsTo120), and keeps
+    // their circuits packed at 110V the same way. Unrecorded: the load's
+    // own history reset takes it. Returns the screens marked.
     keepOldPowerRules(project = this.project) {
         if (!project) return [];
         const marked = [];
-        if (!project.powerRules) {
+        const rules = Number(project.powerRules) || 0;
+        if (rules < POWER_RULES) {
             const screens = (project.layers || []).filter(l => l && (l.type || 'screen') === 'screen');
             this._circuitTailCache = null;
             this._distroFaceMemo = null;
-            screens.forEach(l => { l.powerOldRules = { sig: this._oldRulesSig(l) }; });
-            const moves = new Set(screens.filter(l => this._oldRulesDiffer(l)));
-            screens.forEach(l => {
+            // A mark an older open left on a show of the 2026-11-12 rules
+            // keeps holding what it held: read before the voltage moves
+            // under its sig.
+            const held = new Set(rules ? screens.filter(l => this._oldMarkHolds(l)) : []);
+            const to120 = rules < 3 ? this._voltsTo120(project) : new Set();
+            this._circuitTailCache = null;
+            // The screens this open decides: every one of a show from
+            // before the 2026-11-12 rules, else those read at 120V now.
+            const decide = screens.filter(l => !rules || to120.has(l));
+            decide.forEach(l => {
+                const before = held.has(l) ? l.powerOldRules : null;
+                const mark = { sig: this._oldRulesSig(l) };
+                if (rules && !before) mark.newRules = true;
+                else if (before && before.newRules) mark.newRules = true;
+                if (to120.has(l) || (before && before.at110)) mark.at110 = true;
+                l.powerOldRules = mark;
+            });
+            const moves = new Set(decide.filter(l => {
+                const mark = l.powerOldRules;
+                if (!mark.newRules) {
+                    const d = this._oldRulesDiffer(l);
+                    if (d && d.amps) return true;
+                }
+                return !!mark.at110 && this._keptCircuitsDiffer(l);
+            }));
+            decide.forEach(l => {
                 const wall = l.group_id && typeof this.groupMembersOf === 'function'
                     ? this.groupMembersOf(l) : [];
                 if (moves.has(l) || wall.some(m => moves.has(m))) marked.push(l);
             });
-            screens.forEach(l => { if (!marked.includes(l)) delete l.powerOldRules; });
+            decide.forEach(l => {
+                if (marked.includes(l)) return;
+                // a mark an older open left keeps holding the old rules,
+                // on the screen's voltage now
+                if (held.has(l) && !l.powerOldRules.newRules) delete l.powerOldRules.at110;
+                else delete l.powerOldRules;
+            });
             this._circuitTailCache = null;
             if (marked.length) {
                 sendClientLog('older_show_power_kept', {
@@ -306,7 +445,8 @@ class _PowerSources {
                 const sig = this._oldRulesSig(l);
                 if (sig === l.powerOldRules.sig) continue;
                 if (typeof this._layerLocked === 'function' && this._layerLocked(l)) {
-                    l.powerOldRules = { sig };
+                    // (what it holds goes with it: `newRules`, `at110`)
+                    l.powerOldRules = Object.assign({}, l.powerOldRules, { sig });
                     out.push(l);
                 } else {
                     stale.add(l);
@@ -337,14 +477,22 @@ class _PowerSources {
 
     // The sidebar's line on a kept screen whose circuits today's rules would
     // pack differently: "Kept as the show was saved: 12.8 A a circuit. Any
-    // change to this screen's power packs them to 16 A." '' otherwise.
+    // change to this screen's power packs them to 16 A." A screen kept at
+    // 110V whose amps agree says the watts: "Kept as the show was saved at
+    // 110V: 1,320 W a circuit. Any change to this screen's power packs them
+    // at 120V, 1,440 W." '' otherwise.
     oldPowerRulesText(layer) {
-        if (!this.oldPowerRulesHold(layer)) return '';
+        if (!this._oldMarkHolds(layer)) return '';
         const diff = this._oldRulesDiffer(layer);
         if (!diff) return '';
-        const a = (x) => `${+Number(x).toFixed(2)} A`;
-        return `Kept as the show was saved: ${a(diff.kept.amps)} a circuit. `
-            + `Any change to this screen's power packs them to ${a(diff.now.amps)}.`;
+        if (diff.amps) {
+            const a = (x) => `${+Number(x).toFixed(2)} A`;
+            return `Kept as the show was saved: ${a(diff.kept.amps)} a circuit. `
+                + `Any change to this screen's power packs them to ${a(diff.now.amps)}.`;
+        }
+        const w = (x) => `${Math.round(Number(x) || 0).toLocaleString('en-US')} W`;
+        return `Kept as the show was saved at ${OLD_LOW_VOLTS}V: ${w(diff.kept.watts)} a circuit. `
+            + `Any change to this screen's power packs them at ${LOW_VOLTS}V, ${w(diff.now.watts)}.`;
     }
 
     // ---- the breaker a run of circuits is on (owner, 2026-11-12) ---------
@@ -570,9 +718,11 @@ class _PowerSources {
         if (!layer || (layer.type || 'screen') !== 'screen') return '';
         // a screen an older show keeps is on its Amperage still, and says so
         if (this.oldPowerRulesHold(layer)) return this.oldPowerRulesText(layer);
+        // one kept at 110V only says so where its outputs agree
+        const kept = this.oldPowerRulesText(layer);
         const typed = parseFloat(layer.powerAmperage) || 0;
         const plan = typeof this.getSocaPlan === 'function' ? this.getSocaPlan(layer) : [];
-        if (!plan.length) return '';
+        if (!plan.length) return kept;
         const distros = this.getDistros() || [];
         const groups = new Map();
         let differs = false;
@@ -597,7 +747,7 @@ class _PowerSources {
             s.legs.forEach(l => g.circuits.push(l.circuit));
             groups.set(key, g);
         }
-        if (!differs) return '';
+        if (!differs) return kept;
         const ranges = (list) => {
             const nums = [...new Set(list.map(Number).filter(Number.isFinite))].sort((a, b) => a - b);
             const parts = [];
@@ -640,6 +790,7 @@ class _PowerSources {
                 + (et ? `; it still picks the Edison breakout's ${et.name} outlet, `
                     + `${+(et.ratingA * 0.8).toFixed(1)} A continuous.` : '.'));
         }
+        if (kept) lines.push(kept);
         return lines.join(' ');
     }
 
@@ -744,8 +895,8 @@ class _PowerSources {
         return n;
     }
 
-    // How a chip or a label names a source: "110V Edison", "208V TRUE1",
-    // "110V L21-30 Edison". Said only on a screen fed from several kinds.
+    // How a chip or a label names a source: "120V Edison", "208V TRUE1",
+    // "120V L21-30 Edison". Said only on a screen fed from several kinds.
     powerSpecText(spec) {
         if (!spec) return '';
         const bt = spec.breakout || {};
@@ -901,13 +1052,12 @@ class _PowerSources {
 
     // The voltage a source of nominal `nominal` (120 or 208, or an EU
     // figure) puts on this screen's circuits: the screen's own typed
-    // figure where it is that nominal, else 110 for a 120V source (the
-    // app's own figure for a 110V screen: amps divide by the typed 110 as
-    // they always have) and the nominal itself otherwise.
+    // figure where it is that nominal, else the nominal itself (a 120V
+    // source is 120V, owner 2026-12-04: "120v on all").
     _sourceVoltsFor(layer, nominal) {
         const own = this.voltageNumber(layer && layer.powerVoltage);
         if (own > 0 && this.voltsMatch(own, nominal)) return own;
-        return Number(nominal) === 120 ? 110 : Number(nominal);
+        return Number(nominal);
     }
 
     // What a drop of an output puts on circuits that ride `atSpec` now:
@@ -949,7 +1099,7 @@ class _PowerSources {
             let volts;
             if (feedsV) volts = atSpec.volts;
             else if (this._outputFeedsVoltage(type, own.volts)) volts = own.volts;
-            else volts = (type.volts || []).includes(208) ? 208 : 110;
+            else volts = (type.volts || []).includes(208) ? 208 : LOW_VOLTS;
             const sys = this.distroSystem(d);
             if (sys && this.systemVoltsFor(sys, volts) === null) {
                 return { refuse: `${this.distroLabel(d)} gives ${this._systemFigures(sys).map(f => `${f}V`).join(' or ')}, `

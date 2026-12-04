@@ -76,7 +76,10 @@ class _Preferences {
             lowLatency: false,
             bitDepth: 8,
             frameRate: 60,
-            powerVoltage: 110,
+            powerVoltage: 120,
+            // A record saved by a build whose list offers 120V, not 110V
+            // (owner, 2026-12-04): a 110 in it was typed (getPreferences).
+            powerVoltage120: true,
             powerAmperage: 15,
             powerWatts: 200,
             canvasGap: 0,
@@ -298,6 +301,13 @@ class _Preferences {
                 && (saved.distroVoltage !== undefined || saved.distroPhase !== undefined)
                 && typeof this.preferenceDistroSystem === 'function') {
             out.distroSystem = this.preferenceDistroSystem(saved);
+        }
+        // A record saved before 110V became 120V (owner, 2026-12-04: "120v
+        // on all. Set 110 to 120v") reads its 110 as 120. One saved since
+        // carries `powerVoltage120`, and a 110 in it is a Custom figure
+        // somebody typed: it stays.
+        if (saved && !saved.powerVoltage120 && Math.abs(parseFloat(saved.powerVoltage) - 110) < 1e-9) {
+            out.powerVoltage = 120;
         }
         return out;
     }
@@ -969,6 +979,9 @@ class _Preferences {
             bitDepth: readNum('pref-bit-depth', defaults.bitDepth),
             frameRate: readNum('pref-frame-rate', defaults.frameRate),
             powerVoltage: voltageVal,
+            // saved where 110 is a typed figure, never the old list's
+            // (getPreferences)
+            powerVoltage120: true,
             powerAmperage: Number.isFinite(amperageVal) && amperageVal > 0 ? amperageVal : defaults.powerAmperage,
             powerWatts: readNum('pref-power-watts', defaults.powerWatts),
             canvasGap: readNum('pref-canvas-gap', defaults.canvasGap),

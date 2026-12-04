@@ -1691,13 +1691,13 @@ class _ScreenGroups {
         if (!layer) return null;
         if (field === 'lowLatency') return !!layer.lowLatency;
         // An absent voltage is not a third opinion - it is the default the app
-        // would use anyway (create_layer writes 110). Reading it as null made
+        // would use anyway (create_layer writes 120). Reading it as null made
         // a screen built without the key look like it DISAGREED with one that
         // has it, so grouping two perfectly ordinary screens raised a voltage
         // conflict over nothing. Same normalisation lowLatency gets above.
         if (field === 'powerVoltage') {
             const v = parseFloat(layer.powerVoltage);
-            return Number.isFinite(v) && v > 0 ? v : 110;
+            return Number.isFinite(v) && v > 0 ? v : 120;
         }
         // The same for the breaker: absent is the 15 A every new screen is
         // made with (create_layer), and '20' from a file is 20.

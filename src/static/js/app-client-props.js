@@ -317,7 +317,7 @@ class _ClientProps {
             layer.powerBreakoutType = this._preferenceBreakoutFor(prefs).id;
             // The preference voltage lands through setScreenVoltage, so
             // the pristine screen's breakout follows it (the sweep above
-            // normalized against the server's 110 V, not this figure).
+            // normalized against the server's 120 V, not this figure).
             this.setScreenVoltage(layer, prefs.powerVoltage);
             layer.powerVoltageCustom = prefs.powerVoltage;
             layer.powerAmperage = prefs.powerAmperage;

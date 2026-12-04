@@ -564,8 +564,8 @@ def test_a_new_multi_box_takes_the_preference_type(page):
 
 
 def test_a_new_screen_takes_the_breakout_and_splitter_preferences(page):
-    """After the round trip the preference says Multi -> Edison (110V) and
-    splitters on. A new screen at 110 V (the power preference) takes both;
+    """After the round trip the preference says Multi -> Edison (120V) and
+    splitters on. A new screen at 120 V (the power preference) takes both;
     the existing WALL keeps its own."""
     pg, ids = page
     wall_before = pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id);"
@@ -577,7 +577,7 @@ def test_a_new_screen_takes_the_breakout_and_splitter_preferences(page):
                        " const s = l[l.length - 1]; return { id: s.id, v: s.powerVoltage,"
                        " breakout: s.powerBreakoutType || null, splitters: s.powerSplitters.enabled }; }", n)
     assert made, 'no screen was added'
-    assert made['v'] == 110, made
+    assert made['v'] == 120, made
     assert made['breakout'] == 'soca-edison' and made['splitters'] is True, made
     wall_after = pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id);"
                              " return [l.powerBreakoutType || null, (l.powerSplitters || {}).enabled]; }", ids['id'])
@@ -592,7 +592,8 @@ def test_a_new_screen_takes_the_breakout_and_splitter_preferences(page):
 # localStorage, and the server.
 SET_PREFS_JS = """async (patch) => {
     const app = window.app;
-    const prefs = { ...app.getPreferences(), ...patch };
+    // a record this build saves: a 110 in it is a typed figure (getPreferences)
+    const prefs = { ...app.getPreferences(), ...patch, powerVoltage120: true };
     app._serverPreferences = prefs;
     try { localStorage.setItem('appPreferences', JSON.stringify(prefs)); } catch (e) {}
     await fetch('/api/preferences', { method: 'PUT',
@@ -631,7 +632,7 @@ def test_a_new_screen_ends_on_an_eligible_breakout(page):
         return made
 
     # the preference
-    for breakout, voltage, want in [('l2130-true1', 110, 'soca-edison'),
+    for breakout, voltage, want in [('l2130-true1', 120, 'soca-edison'),
                                     ('soca-edison', 208, 'soca-true1'),
                                     ('soca-powercon', 208, 'soca-powercon')]:
         pg.evaluate(SET_PREFS_JS, {'breakoutType': breakout, 'powerVoltage': voltage})
@@ -745,15 +746,15 @@ def test_the_breakout_preference_is_gated_by_the_voltage_preference(page):
         assert st['value'] == 'l2130-true1', st
         assert st['opts']['soca-edison'] == [True, 'Not available at 208V: Edison is for screens up to 120V.'], st
         assert st['opts']['l2130-powercon'][0] is False and st['opts']['soca-l620'][0] is False, st
-        # 110 V: the L21-30 pick snaps to Edison, the class default
-        _set(pg, 'pref-power-voltage-select', '110')
+        # 120 V: the L21-30 pick snaps to Edison, the class default
+        _set(pg, 'pref-power-voltage-select', '120')
         st = pg.evaluate(read)
         assert st['value'] == 'soca-edison', st
         for gone in ('soca-l620', 'l2130-true1', 'l2130-powercon'):
             assert st['opts'][gone][0] is True, (gone, st)
-        assert st['opts']['l2130-true1'][1] == 'Not available at 110V: L21-30 is 208V only.', st
+        assert st['opts']['l2130-true1'][1] == 'Not available at 120V: L21-30 is 208V only.', st
         assert st['opts']['soca-l620'][1] == \
-            'Not available at 110V: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.', st
+            'Not available at 120V: a screen up to 120V runs Multi → TRUE1, powerCON or Edison.', st
         for ok in ('soca-true1', 'soca-powercon', 'soca-edison'):
             assert st['opts'][ok] == [False, ''], (ok, st)
         # a custom 121 V (committed on change, never per keystroke - see
@@ -1288,7 +1289,7 @@ def test_a_custom_voltage_typed_digit_by_digit_keeps_the_breakout_pick(page):
         pg.evaluate(SET_PREFS_JS, {'powerVoltage': 208, 'breakoutType': 'l2130-powercon'})
         _open(pg)
         _tab(pg, 'power')
-        _set(pg, 'pref-power-voltage-select', '110')
+        _set(pg, 'pref-power-voltage-select', '120')
         assert pg.evaluate(VOLTAGE_UI_JS)['breakout'] == 'soca-edison'
         _set(pg, 'pref-power-voltage-select', '208')
         assert pg.evaluate(VOLTAGE_UI_JS)['breakout'] == 'l2130-powercon'

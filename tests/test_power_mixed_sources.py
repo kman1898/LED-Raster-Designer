@@ -8,10 +8,11 @@ Edison box (owner rulings, 2026-11-11).
     screen is set to": the circuits it takes over and every one after are
     laid again with the screen's own draw setting, packed to THAT source's
     circuit; the circuits before it are untouched;
-  * per-leg math stays real: a 110V circuit is line to neutral on one leg,
+  * per-leg math stays real: a 120V circuit is line to neutral on one leg,
     a 208V circuit line to line on a leg pair, mixed loads sum as phasors,
-    amps divide by each circuit's own source voltage (the typed 110);
-  * the L21-30 Edison box: six 110V Edison circuits, two per leg sharing
+    amps divide by each circuit's own source voltage (120V since
+    2026-12-04, a typed Custom 110 as typed);
+  * the L21-30 Edison box: six 120V Edison circuits, two per leg sharing
     the 30 A leg, 15 A per circuit packed to 12 A; each leg's two circuits
     stay at or under 24 A.
 
@@ -192,7 +193,7 @@ def test_page_loads_and_the_edison_box_is_a_type(seeded):
 def test_an_edison_box_on_a_208_true1_screen_relays_the_circuits_after_it(seeded):
     """The L21-30 Edison box dropped on circuit 7 of a 208V TRUE1 wall:
     allowed (it used to be refused), and circuits 7 on are laid again at
-    the box's circuit: 110 V x 15 A x 80% = 1,320 W, floor(1320 / 400) = 3
+    the box's circuit: 120 V x 15 A x 80% = 1,440 W, floor(1440 / 400) = 3
     cabinets each. 60 - 6 x 8 = 12 cabinets left -> 4 circuits of 3.
     Circuits 1-6 keep exactly the cabinets they had."""
     pg, _ = seeded
@@ -208,16 +209,16 @@ def test_an_edison_box_on_a_208_true1_screen_relays_the_circuits_after_it(seeded
             amps: s.legs.map(g => g.amps) })),
             box: app.distroBoxType(app.getDistros()[0], 2).type.id };""")
     assert plan['src'] == [{'from': 7, 'type': 'l2130e', 'distroId': 'd1',
-                            'breakout': 'l2130-edison', 'volts': 110, 'amps': 15}], plan
+                            'breakout': 'l2130-edison', 'volts': 120, 'amps': 15}], plan
     assert plan['box'] == 'l2130e'
     s1, s2 = plan['plan']
     # 8 x 400 W = 3,200 W at 208 V = 15.3846 A, on the screen's own circuits
     assert s1['v'] == 208 and s1['distro'] == 'd1'
     assert s1['amps'] == pytest.approx([3200 / 208] * 6)
-    # 3 x 400 W = 1,200 W at the typed 110 V = 10.909 A, under the 12 A
+    # 3 x 400 W = 1,200 W at the box's 120 V = 10.0 A, under the 12 A
     # (15 A x 80%) the box's circuits are held to
-    assert s2['v'] == 110 and s2['distro'] == 'd1' and s2['number'] == 2
-    assert s2['amps'] == pytest.approx([1200 / 110] * 4)
+    assert s2['v'] == 120 and s2['distro'] == 'd1' and s2['number'] == 2
+    assert s2['amps'] == pytest.approx([1200 / 120] * 4)
     assert max(s2['amps']) <= 12
 
 
@@ -225,14 +226,14 @@ def test_per_leg_amps_on_the_mixed_screen_are_the_phasor_sum(seeded):
     """SL carries the 208V multi (circuits 1-6, 15.3846 A each, line to
     line on paired legs XY XY ZX ZX YZ YZ: each 208V circuit puts its
     current on its first leg at +30 deg and its second at -30 deg) and the
-    L21-30 Edison box (circuits 7-10, 10.909 A each, line to neutral on
-    X Y Z X at 0 deg).
+    L21-30 Edison box (circuits 7-10, 1,200 W at 120 V = 10.0 A each, line
+    to neutral on X Y Z X at 0 deg).
       X: 2I(+30) from XY + 2I(-30) from ZX = 2I x 2cos30 = 2*sqrt3*I at 0;
-         plus circuits 7 and 10 = 2 x 10.909 at 0
-         -> 2 x 1.7321 x 15.3846 + 21.8182 = 53.2939 + 21.8182 = 75.1121 A
-      Y: 53.2939 + 10.9091 (circuit 8) = 64.2030 A
-      Z: 53.2939 + 10.9091 (circuit 9) = 64.2030 A
-    The Edison box's own feed: X 21.82, Y 10.91, Z 10.91 A, under 24 A."""
+         plus circuits 7 and 10 = 2 x 10.0 at 0
+         -> 2 x 1.7321 x 15.3846 + 20.0 = 53.2939 + 20.0 = 73.2939 A
+      Y: 53.2939 + 10.0 (circuit 8) = 63.2939 A
+      Z: 53.2939 + 10.0 (circuit 9) = 63.2939 A
+    The Edison box's own feed: X 20.0, Y 10.0, Z 10.0 A, under 24 A."""
     pg, _ = seeded
     _first_box_fed(pg)
     ev(pg, BOX_DROP, {'distro': 'd1', 'number': 2, 'output': 'l2130e', 'num': 7})
@@ -243,24 +244,24 @@ def test_per_leg_amps_on_the_mixed_screen_are_the_phasor_sum(seeded):
         return { legs: [b.legs.X.amps, b.legs.Y.amps, b.legs.Z.amps], feed: [feed.X, feed.Y, feed.Z],
                  mixed: b.legs.schemeMixed, limit: app.distroFeedLimit(app.getDistros()[0], 30).limitA };""")
     i208 = 3200 / 208
-    i110 = 1200 / 110
+    i120 = 1200 / 120
     base = 2 * SQRT3 * i208
-    assert out['legs'] == pytest.approx([base + 2 * i110, base + i110, base + i110], abs=1e-6), out
-    assert out['legs'][0] == pytest.approx(75.1121, abs=1e-3)
-    assert out['feed'] == pytest.approx([2 * i110, i110, i110], abs=1e-9)
+    assert out['legs'] == pytest.approx([base + 2 * i120, base + i120, base + i120], abs=1e-6), out
+    assert out['legs'][0] == pytest.approx(73.2939, abs=1e-3)
+    assert out['feed'] == pytest.approx([2 * i120, i120, i120], abs=1e-9)
     assert out['limit'] == pytest.approx(24)       # 30 A x 80%
     assert max(out['feed']) <= out['limit']
     assert out['mixed'] is True
 
 
-def test_the_mixed_screen_s_neutral_counts_only_its_110v_circuits(seeded):
+def test_the_mixed_screen_s_neutral_counts_only_its_120v_circuits(seeded):
     """The power in's neutral (app-neutral.js) on the mixed wall: the 208V
     circuits are line to line and put nothing on it; the Edison box's
-    110V circuits return on it, X 2 x 10.909, Y 10.909, Z 10.909 A.
-      line-to-neutral total = 4 x 10.909 = 43.636 A
-      fundamental = |21.818 at 0 + 10.909 at -120 + 10.909 at +120|
-                  = 21.818 - 10.909 = 10.909 A
-      triplens    = h x 43.636 (h the LED supply's triplen fraction)
+    120V circuits return on it, X 2 x 10.0, Y 10.0, Z 10.0 A.
+      line-to-neutral total = 4 x 10.0 = 40.0 A
+      fundamental = |20.0 at 0 + 10.0 at -120 + 10.0 at +120|
+                  = 20.0 - 10.0 = 10.0 A
+      triplens    = h x 40.0 (h the LED supply's triplen fraction)
       neutral     = sqrt(fundamental^2 + triplens^2)"""
     pg, _ = seeded
     _first_box_fed(pg)
@@ -268,19 +269,19 @@ def test_the_mixed_screen_s_neutral_counts_only_its_110v_circuits(seeded):
     out = ev(pg, """
         const n = app.getDistroLoads().find(x => x.id === 'd1').neutral;
         return { n, h: app.supplyTriplenFraction(A) };""")
-    i110 = 1200 / 110
+    i120 = 1200 / 120
     n, h = out['n'], out['h']
-    assert n['lnA'] == pytest.approx(4 * i110)
-    assert n['fundA'] == pytest.approx(i110)
-    assert n['triplenA'] == pytest.approx(h * 4 * i110)
-    assert n['amps'] == pytest.approx(math.hypot(i110, h * 4 * i110))
+    assert n['lnA'] == pytest.approx(4 * i120)
+    assert n['fundA'] == pytest.approx(i120)
+    assert n['triplenA'] == pytest.approx(h * 4 * i120)
+    assert n['amps'] == pytest.approx(math.hypot(i120, h * 4 * i120))
 
 
 def test_organized_screen_relays_by_whole_rows_from_the_source(seeded):
     """The re-lay follows the screen's own draw setting. Organized: a row
     of 10 x 400 W = 4,000 W is over the own circuit (3,328 W) and is cut
     into whole cabinets, 8 + 2; rows 1-3 make circuits 1-6. The Edison box
-    on circuit 7 lays rows 4-6 again at 1,320 W: each row cut 3 + 3 + 3 + 1,
+    on circuit 7 lays rows 4-6 again at 1,440 W: each row cut 3 + 3 + 3 + 1,
     four circuits a row."""
     pg, _ = seeded
     setup(pg, distros=[OLD_DISTRO],
@@ -299,7 +300,7 @@ def test_organized_screen_relays_by_whole_rows_from_the_source(seeded):
 
 def test_a_hand_drawn_screen_has_its_circuits_after_the_source_redrawn(seeded):
     """A custom (hand-drawn) screen packed full (Max Capacity): its drawn
-    circuits 7 on are redrawn at the Edison box's 1,320 W - 3 cabinets
+    circuits 7 on are redrawn at the Edison box's 1,440 W - 3 cabinets
     each, the last 12 cabinets making 4 circuits - and circuits 1-6 keep
     their drawing."""
     pg, _ = seeded

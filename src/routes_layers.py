@@ -231,7 +231,7 @@ def add_layer():
     # the class default - see app.normalize_power_breakout. The voltage the
     # rule reads is the one the layer holds NOW - the request's when it
     # named one (the loop above wrote it), else the donor's from
-    # _seed_data_with_canvas_defaults, else create_layer's 110 - so the
+    # _seed_data_with_canvas_defaults, else create_layer's 120 - so the
     # normalize runs after the field loop, never before it.
     app.normalize_power_breakout(layer)
     log_event('add_layer', {

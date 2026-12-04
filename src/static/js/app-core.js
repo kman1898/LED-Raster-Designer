@@ -3710,6 +3710,9 @@ export class LEDRasterApp {
             if (typeof this.openPresetPicker === 'function') this.openPresetPicker();
             return Promise.resolve(false);
         }
+        // A preset saved before 110V became 120V makes a 120V screen
+        // (app-power-sources.js presetAt120).
+        if (typeof this.presetAt120 === 'function') presetData = this.presetAt120(presetData);
         // A stored preference that is not a colour ('#FFF', 'abcdef', '')
         // must not reach the server verbatim; the literal is what shipped.
         // The tile colours take the same check (a 3-digit '#FFF' expands):
@@ -4019,6 +4022,9 @@ export class LEDRasterApp {
         Object.keys(ensuredDefaults).forEach(k => {
             if (out[k] === undefined) out[k] = ensuredDefaults[k];
         });
+        // Saved where 110V is a typed Custom figure, never the old list's
+        // (app-power-sources.js presetAt120).
+        out.powerVoltage120 = true;
         // A panel preset carries the jumper lengths the screen holds -
         // the ones somebody typed, null included (a blank is a decision).
         // One nobody typed is left out, so the preset's screens read the
@@ -4092,6 +4098,8 @@ export class LEDRasterApp {
             if (excluded.has(k)) return;
             if (serverKeys.has(k)) return;
             if (k.startsWith('_')) return;
+            // the preset's own mark, never the screen's (presetAt120)
+            if (k === 'powerVoltage120') return;
             if (k === 'powerCircuitColors') {
                 const given = presetData[k];
                 if (!given || typeof given !== 'object' || Array.isArray(given)) return;

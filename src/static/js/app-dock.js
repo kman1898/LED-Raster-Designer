@@ -4240,7 +4240,7 @@ class _HardwareDock {
             who.textContent = 'clash';
         } else {
             who.style.color = 'var(--ps-dim, #c0c0c0)';
-            // "WALL A · 110V Edison" on a screen fed from several kinds
+            // "WALL A · 120V Edison" on a screen fed from several kinds
             who.textContent = holders[0].src ? `${holders[0].who} · ${holders[0].src}` : holders[0].who;
         }
         face.appendChild(who);

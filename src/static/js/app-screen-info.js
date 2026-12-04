@@ -3206,7 +3206,7 @@ class _ScreenInfo {
             }
             select.value = '';
         };
-        const voltageCommon = getCommon(l => String(l.powerVoltage ?? 110));
+        const voltageCommon = getCommon(l => String(l.powerVoltage ?? 120));
         const amperageCommon = getCommon(l => String(l.powerAmperage ?? 15));
         markMixedSelect(powerVoltageSelect, voltageCommon.mixed);
         markMixedSelect(powerAmperageSelect, amperageCommon.mixed);
@@ -3217,12 +3217,12 @@ class _ScreenInfo {
             powerAmperageCustomInput.style.display = 'none';
         }
         if (powerVoltageSelect && powerVoltageCustomInput && !voltageCommon.mixed) {
-            const presets = ['110', '208', '220', '230', '240'];
-            const currentVoltage = String(primary.powerVoltage ?? 110);
+            const presets = ['120', '208', '220', '230', '240'];
+            const currentVoltage = String(primary.powerVoltage ?? 120);
             if (presets.includes(currentVoltage)) {
                 powerVoltageSelect.value = currentVoltage;
                 powerVoltageCustomInput.style.display = 'none';
-                powerVoltageCustomInput.value = primary.powerVoltageCustom ?? primary.powerVoltage ?? 110;
+                powerVoltageCustomInput.value = primary.powerVoltageCustom ?? primary.powerVoltage ?? 120;
             } else {
                 // The box shows the voltage the screen RUNS AT.
                 // powerVoltageCustom is only a cache of the last typed
@@ -3230,7 +3230,7 @@ class _ScreenInfo {
                 // screen a custom voltage without touching the cache.
                 powerVoltageSelect.value = 'custom';
                 powerVoltageCustomInput.style.display = 'inline-block';
-                powerVoltageCustomInput.value = primary.powerVoltage ?? primary.powerVoltageCustom ?? 110;
+                powerVoltageCustomInput.value = primary.powerVoltage ?? primary.powerVoltageCustom ?? 120;
             }
         }
         if (powerAmperageSelect && powerAmperageCustomInput && !amperageCommon.mixed) {

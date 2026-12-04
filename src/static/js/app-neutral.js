@@ -10,9 +10,9 @@
 // the neutral.
 //
 //   * Fundamental. A circuit's current here is the figure the app already
-//     shows for it: watts over the circuit's own typed voltage (110 stays
-//     ~9% conservative, and watts are read as VA, both kept as they are by
-//     the owner's choice). Read as the 60/50 Hz current, it is in phase
+//     shows for it: watts over the circuit's own voltage (120V on a
+//     120/208 leg since 2026-12-04, a typed Custom figure as typed; watts
+//     are read as VA, kept as they are by the owner's choice). Read as the 60/50 Hz current, it is in phase
 //     with its leg's line-to-neutral voltage. On a 3-phase wye the three
 //     legs sit 120 degrees apart (X 0, Y -120, Z +120), so the neutral's
 //     fundamental is the PHASOR sum of the legs' line-to-neutral currents:

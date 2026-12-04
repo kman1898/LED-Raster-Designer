@@ -6800,7 +6800,7 @@
         // harmonics, and Neutral behind the gear says 100% or 200%. It
         // follows Land it again, with multi 1 on the demo wall. The wall is
         // a 208V screen on a 208V multi output, line to line, so nothing
-        // returns on the neutral; for this step the guide puts it on 110V
+        // returns on the neutral; for this step the guide puts it on 120V
         // and the output on 120V, line to neutral (before), and puts both
         // back as the step is left (after), so the steps after find the
         // show as it was. The one action is the setting: 200% doubles the
@@ -6812,7 +6812,7 @@
             window: distroGearWindow,
             avoid: [function () { var d = distro(); return d ? '[data-lrd-field="distro-neutral-' + d.id + '"]' : null; },
                     function () { var d = distro(); return d ? '[data-lrd-neutral="' + d.id + '"]' : null; }],
-            body: 'On 110V here, N on the LEGS line is the neutral&rsquo;s current: LED supplies add harmonics even legs cannot cancel. Set a 100% or 200% neutral behind the &#9881;; past it, the Power tab warns.',
+            body: 'On 120V here, N on the LEGS line is the neutral&rsquo;s current: LED supplies add harmonics even legs cannot cancel. Set a 100% or 200% neutral behind the &#9881;; past it, the Power tab warns.',
             before: function () {
                 switchView('power'); closePopover();
                 var a = A(), w = wall(), d = distro();
@@ -6832,7 +6832,7 @@
                                 volts: w.powerVoltage, breakout: w.powerBreakoutType, layer: w.id };
                 moved.forEach(function (r) { r.coupling = 'ln'; });
                 a.updateDistro(d.id, { outputRows: rows }, 'Tutorial');
-                a.setScreenVoltage(w, 110);
+                a.setScreenVoltage(w, 120);
                 a.updateLayers([w]);
                 if (a.loadLayerToInputs) a.loadLayerToInputs();
                 if (a.renderHardwareDock) a.renderHardwareDock();
@@ -6844,7 +6844,7 @@
                 var reads = function () { var e = $('[data-lrd-neutral-reads="' + d.id + '"]'); return e ? e.textContent.trim() : ''; };
                 var chip = function () { var e = $('[data-lrd-neutral="' + d.id + '"]'); return e ? e.textContent.trim() : ''; };
                 return t.wait(function () { return distroNeutralNow(d) && chip(); }, 4000).then(function (ok) {
-                    if (!ok) throw new Error('the distro carries no 110V circuits to read a neutral from');
+                    if (!ok) throw new Error('the distro carries no 120V circuits to read a neutral from');
                     t.mem.chip = chip();
                     t.mem.amps = distroNeutralNow(d).amps;
                     return t.spot('[data-lrd-neutral="' + d.id + '"]').then(function () { return t.pause(900); });
@@ -6873,7 +6873,7 @@
             check: function (mem) {
                 var d = distro();
                 if (!d || d.neutral200 || !mem.at200 || !mem.at100 || !(mem.amps > 0)) return null;
-                return 'On 110V the neutral carries about ' + Math.round(mem.amps) + ' A with the LED supplies’ harmonics'
+                return 'On 120V the neutral carries about ' + Math.round(mem.amps) + ' A with the LED supplies’ harmonics'
                     + (mem.chip ? ' (' + mem.chip + ' on the LEGS line)' : '') + '. A 200% neutral is rated '
                     + mem.at200.split(',')[0] + '; back at 100%, ' + mem.at100.split(',')[0] + '.';
             },
@@ -9309,14 +9309,14 @@
         // 208 V x 20 A x 80% = 3,328 W, 8 cabinets, so 9 circuits. VX's
         // Socapex 208 takes circuits 1-6; the L21-30 Edison output dragged
         // on takes over at circuit 7, and circuits 7 on are laid again at
-        // the Edison box's circuit, 110 V x 15 A x 80% = 1,320 W, 3
+        // the Edison box's circuit, 120 V x 15 A x 80% = 1,440 W, 3
         // cabinets each. Circuits 1-6 stay as they were.
         mixedSources: {
             since: '1.7.0',
             target: function () { var d = mixedDistro(); return d ? '[data-hwdock="plug-' + d.id + '-l2130e"]' : '#hardware-dock-body'; },
             place: 'top', title: 'Two kinds of power on one screen',
             avoid: [function () { var d = mixedDistro(); return d ? '[data-hwdock="plug-' + d.id + '-l2130e"]' : null; }],
-            body: 'Drag the L21-30 Edison output onto TWO SOURCES, a 208V TRUE1 wall on a Socapex: the circuits from there on ride the box at 110V, laid again at 12 A each, and the ones before stay put.',
+            body: 'Drag the L21-30 Edison output onto TWO SOURCES, a 208V TRUE1 wall on a Socapex: the circuits from there on ride the box at 120V, laid again at 12 A each, and the ones before stay put.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A(), w = wall();
@@ -9374,7 +9374,7 @@
                 if (!src || src.from !== 7) return null;
                 var c = a.screenCircuits(l);
                 if (!c[6] || c[6].panels.length !== 3 || c[0].panels.length !== 8) return null;
-                return 'Circuits 7 on ride the L21-30 Edison box at 110V, 3 panels each; circuits 1 to 6 keep 8 on the Socapex.';
+                return 'Circuits 7 on ride the L21-30 Edison box at 120V, 3 panels each; circuits 1 to 6 keep 8 on the Socapex.';
             }
         },
         // A gap, and closing it (1.7.0, app-power-sources.js; the owner,
@@ -9438,7 +9438,7 @@
         },
         // An Edison breakout's outlet follows the Amperage (1.7.0; the
         // owner, 2026-11-12: "if I choose 20 amps, then it should be 5-20.
-        // If I choose 15, it should be 5-15"). EDISON WALL is a 110V wall
+        // If I choose 15, it should be 5-15"). EDISON WALL is a 120V wall
         // on Multi to Edison at 15 A: a 5-15, 12 A. 20 A makes it a 5-20,
         // 16 A, and the line beside the Amperage says so.
         edisonOutlet: {
@@ -9453,7 +9453,7 @@
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
                 return practiceWall('EDISON WALL', 6, 3, function (layer) {
-                    a.setScreenVoltage(layer, 110);
+                    a.setScreenVoltage(layer, 120);
                     layer.powerAmperage = 15;
                     layer.powerAmperageCustom = 15;
                     layer.panelWatts = 200;

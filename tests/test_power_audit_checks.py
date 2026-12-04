@@ -595,12 +595,12 @@ PHASE_JS = """() => {
 
 
 def test_a_single_phase_screen_shows_its_1_phase_amps_only(page):
-    """WALL A, 10 x 12 panels at 150 W = 18,000 W at 110 V, on a 120V 1φ
-    distro: 18,000 / 110 = 163.6 A 1φ, and no 3φ figure anywhere - the
+    """WALL A, 10 x 12 panels at 150 W = 18,000 W at 120 V, on a 120V 1φ
+    distro: 18,000 / 120 = 150.0 A 1φ, and no 3φ figure anywhere - the
     sidebar, the Totals and the FACTS sheet."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
-    setup(pg, walls=[{'powerVoltage': 110}], distros=[distro('s1', 'SP', 200, system='120')],
+    setup(pg, walls=[{'powerVoltage': 120}], distros=[distro('s1', 'SP', 200, system='120')],
           assign=[{'distro': 's1'}])
     out = pg.evaluate(PHASE_JS)
     assert out['phase'] == ['one'], out
@@ -609,9 +609,9 @@ def test_a_single_phase_screen_shows_its_1_phase_amps_only(page):
     assert out['counts'] == {'one': True, 'three': False}, out
     rows, _notes = binder_facts(pg)
     wall = next(r for r in rows if r['screen'] == 'WALL A')
-    assert 'amps 3φ' not in wall and wall['amps 1φ'] == '163.6', rows   # 18000 / 110
+    assert 'amps 3φ' not in wall and wall['amps 1φ'] == '150.0', rows   # 18000 / 120
     # on a 120/240 split-phase distro the same
-    setup(pg, walls=[{'powerVoltage': 110}], distros=[distro('s2', 'SPLIT', 200, system='120/240')],
+    setup(pg, walls=[{'powerVoltage': 120}], distros=[distro('s2', 'SPLIT', 200, system='120/240')],
           assign=[{'distro': 's2'}])
     out = pg.evaluate(PHASE_JS)
     assert out['phase'] == ['one'] and out['side1'] and not out['side3'], out
@@ -624,7 +624,7 @@ def test_the_totals_show_each_supply_and_both_on_no_distro(page):
     screen did before the distro said which."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12], ['WALL B', 4, 4]])
-    setup(pg, walls=[{}, {'powerVoltage': 110}],
+    setup(pg, walls=[{}, {'powerVoltage': 120}],
           distros=[distro('d1', 'D1', 400, input='cam400'), distro('s1', 'SP', 200, system='120')],
           assign=[{'distro': 'd1'}, {'distro': 's1'}])
     out = pg.evaluate(PHASE_JS)
@@ -645,7 +645,7 @@ def test_the_totals_show_each_supply_and_both_on_no_distro(page):
 
 
 # "Match the legs" (owner, 2026-12-03, QA round 2): a screen on
-# line-to-neutral circuits on a 3-phase distro (110/120 V on 120/208,
+# line-to-neutral circuits on a 3-phase distro (120 V on 120/208,
 # 220/230/240 V on 230/400, "Yes, match the legs" on EU too) reads its 3φ
 # amps as W / (3 x its volts), what each leg carries; a 208 V screen keeps
 # W / (208 x 1.73).
@@ -675,7 +675,9 @@ LEGS_JS = """() => {
 
 
 LEGS_CASES = [
-    # 18,000 / (3 x 110) = 54.55 A (it read 18,000 / (208 x 1.73) = 50.0 A)
+    # 120 V since 2026-12-04 ("120v on all"): 18,000 / (3 x 120) = 50.0 A
+    (120, {'input': 'cam400'}, 18000 / (3 * 120), '50.0', True),
+    # a Custom 110 typed is read as typed: 18,000 / (3 x 110) = 54.55 A
     (110, {'input': 'cam400'}, 18000 / (3 * 110), '54.5', True),
     # line to line: 18,000 / (208 x 1.73) = 50.02 A, as ever
     (208, {'input': 'cam400'}, 18000 / (208 * 1.73), '50.0', False),

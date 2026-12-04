@@ -207,14 +207,15 @@ def test_layer_add_stores_an_eligible_breakout(client, prefs, pref):
 
 
 def test_layer_add_with_no_voltage_at_all_takes_the_default_voltage_rung(client, prefs):
-    """No powerVoltage in the payload: create_layer's 110 V stands, and
-    the breakout follows it (the preference when it runs at 110 V)."""
+    """No powerVoltage in the payload: create_layer's 120 V stands (110 V
+    until 2026-12-04), and the breakout follows it (the preference when it
+    runs at 120 V)."""
     prefs('l2130-powercon')
     made = _add(client)
-    assert (made['powerVoltage'], made['powerBreakoutType']) == (110, 'soca-edison'), made
+    assert (made['powerVoltage'], made['powerBreakoutType']) == (120, 'soca-edison'), made
     prefs('soca-powercon')
     made = _add(client)
-    assert (made['powerVoltage'], made['powerBreakoutType']) == (110, 'soca-powercon'), made
+    assert (made['powerVoltage'], made['powerBreakoutType']) == (120, 'soca-powercon'), made
 
 
 @pytest.mark.parametrize('pref', (ABSENT, 'soca-powercon', 'l2130-true1', 'soca-edison'),
@@ -275,7 +276,7 @@ def test_a_new_project_s_default_screen_carries_one(client, prefs):
     prefs('l2130-true1')
     r = client.post('/api/project/new')
     layer = r.get_json()['layers'][0]
-    assert (layer['powerVoltage'], layer['powerBreakoutType']) == (110, 'soca-edison'), layer
+    assert (layer['powerVoltage'], layer['powerBreakoutType']) == (120, 'soca-edison'), layer
     prefs('soca-powercon')
     r = client.post('/api/project/new')
     layer = r.get_json()['layers'][0]
@@ -406,6 +407,11 @@ HELPERS = {
     # writes the client-props snapshot (not a layer); the re-fetch loop
     # that puts it back normalizes every layer it lands on
     ('app-screen-info.js', 'deleteLayer'): 'normalizer',
+    # 110V read as 120V (owner, 2026-12-04): the figure of a preference
+    # record or a panel preset, never a screen - the screen made from
+    # either lands through the writers above
+    ('app-preferences.js', 'getPreferences'): 'record',
+    ('app-power-sources.js', 'presetAt120'): 'record',
 }
 # app-preferences.js holds the preference record (prefs.powerVoltage), not
 # a screen: its `powerVoltage:` keys are never a layer write.
@@ -484,7 +490,9 @@ def test_set_screen_voltage_is_the_one_voltage_writer():
                 bare.append((name, _enclosing_method(_read(name).split('\n'), idx)))
     assert sorted(set(bare)) == [
         ('app-core.js', 'applyPreferencesToCurrentLayer'),
+        ('app-power-sources.js', 'presetAt120'),      # a preset record
         ('app-power.js', 'setScreenVoltage'),
+        ('app-preferences.js', 'getPreferences'),     # a preference record
     ], bare
 
 

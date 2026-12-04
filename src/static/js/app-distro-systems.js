@@ -83,10 +83,10 @@ export const DISTRO_CONNECTORS = [
       regions: ['us'], systems: ['120/208'], couple: 'll', feedLegA: 30, glyph: 'l2130',
       cable: 'L21-30' },
     // The L21-30 EDISON box (owner, 2026-11-11): an L21-30 output feeding
-    // a box of three 5-20 duplexes split-wired into six 110V circuits, two
+    // a box of three 5-20 duplexes split-wired into six 120V circuits, two
     // per leg, each planned at 15 A (`circuitA`). One box per output; its
     // feed-through is not modeled.
-    { id: 'l2130e', name: 'L21-30 Edison (6 × 110V)', short: 'L21-30 Edison', kind: 'multi', circuits: 6,
+    { id: 'l2130e', name: 'L21-30 Edison (6 × 120V)', short: 'L21-30 Edison', kind: 'multi', circuits: 6,
       regions: ['us'], systems: ['120/208'], couple: 'ln', feedLegA: 30, circuitA: 15, glyph: 'l2130',
       cable: 'L21-30' },
     { id: 'true1', name: 'TRUE1', short: 'TRUE1', kind: 'direct', circuits: 1,
@@ -1070,7 +1070,7 @@ class _DistroSystems {
         // A multi on its own source (a screen fed from several kinds)
         // reads that source's voltage and box.
         const circuitV = s.spec ? s.spec.volts : (parseFloat(layer.powerVoltage) || 0);
-        // The L21-30 Edison box: its six 110V circuits are wired to the
+        // The L21-30 Edison box: its six 120V circuits are wired to the
         // legs two apiece, X Y Z X Y Z (three duplexes, each split across
         // two legs), whatever the distro's phasing says.
         const bt = s.spec ? s.spec.breakout : this.getPowerBreakout(layer);
@@ -1113,7 +1113,7 @@ class _DistroSystems {
             return { legs: this._circuitLegs(ptail, 'paired-ll', 0, 3), ll: true };
         }
         if (pbox.conn.id === 'l2130e') {
-            // six 110V circuits, two per leg: X Y Z X Y Z
+            // six 120V circuits, two per leg: X Y Z X Y Z
             return { legs: names.length === 3 ? [['X', 'Y', 'Z'][(ptail - 1) % 3]] : [names[0]], ll: false };
         }
         const scheme = this._circuitSchemeFor(d, ll ? sys.vll : sys.vln);
@@ -1134,8 +1134,9 @@ class _DistroSystems {
     // the first of the cyclic pair and -30 on the second. Split-phase: the
     // two hots are 180 deg apart, so referred to each leg's own neutral a
     // 240V circuit is in phase on both - full current on each, at 0 deg.
-    // Line-to-neutral amps are the circuit's own voltage (a 110V circuit
-    // draws its watts at 110, ruling 2026-08-28); line-to-line amps are the
+    // Line-to-neutral amps are the circuit's own voltage (a 120V circuit
+    // draws its watts at 120, owner 2026-12-04; a Custom figure typed is
+    // read as typed); line-to-line amps are the
     // distro's line figure.
     //
     // A store carrying `ln` (getDistroLoads, app-neutral.js) also books a
@@ -1362,11 +1363,12 @@ class _DistroSystems {
 
     // The balanced 3φ figure of `watts` on `layer` (or on a bare
     // voltage, as threePhaseLineVoltage reads one). Owner, 2026-12-03,
-    // "Match the legs": a screen on line-to-neutral circuits (110/120V on
-    // a 120/208 service, 220/230/240V on 230/400) reads W / (3 x its own
-    // volts), what each of the three legs carries with its circuits spread
-    // over them, the same as its LEGS line (18,000 W at 110V is 54.5 A, not
-    // 18,000 / (208 x 1.73) = 50.0 A). Line to line (208V, an L21-30's
+    // "Match the legs": a screen on line-to-neutral circuits (120V on a
+    // 120/208 service, a typed 110 or 115 too, 220/230/240V on 230/400)
+    // reads W / (3 x its own volts), what each of the three legs carries
+    // with its circuits spread over them, the same as its LEGS line
+    // (18,000 W at 120V is 50.0 A, a typed 110V 54.5 A). Line to line
+    // (208V, an L21-30's
     // circuits) stays W / (208 x 1.73).
     threePhaseAmpsFor(watts, layer) {
         const bare = typeof layer === 'number' || typeof layer === 'string';

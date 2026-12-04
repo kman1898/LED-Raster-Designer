@@ -366,8 +366,9 @@ def test_a_mixed_source_on_the_l2130_edison_box_packs_to_12a(seeded):
     multi on a Socapex 208V output: 208 x 20 x 80% = 3,328 W, 8 cabinets a
     circuit. The L21-30 Edison box (output row breaker 30 A) dropped on
     next: its circuits are 15 A each, whatever the row's 30 A and the
-    screen's 20 A say - 110 x 15 x 80% = 1,320 W, 3 cabinets, 1,200 / 110
-    = 10.909 A a circuit, never past 12 A."""
+    screen's 20 A say - 120 x 15 x 80% = 1,440 W, 3 cabinets, 1,200 / 120
+    = 10.0 A a circuit, never past 12 A (the box's circuits are 120 V,
+    owner 2026-12-04)."""
     pg, errors = seeded
     face = {'id': 'g1', 'name': 'VX', 'system': '120/208', 'voltage': 208, 'phase': 3,
             'input': 'cam400', 'ratingA': 400,
@@ -385,7 +386,7 @@ def test_a_mixed_source_on_the_l2130_edison_box_packs_to_12a(seeded):
                  amps: plan.slice(1).flatMap(s => s.legs.map(l => l.amps)) };""")
     assert out['n'] == [8] * 6 + [3] * 4, out['n']
     assert out['breakerA'] == 15 and out['usable'] == pytest.approx(12), out
-    assert out['amps'] == pytest.approx([1200 / 110] * 4)
+    assert out['amps'] == pytest.approx([1200 / 120] * 4)
     assert max(out['amps']) <= 12
     assert not errors, errors
 
@@ -438,8 +439,8 @@ def _holed(pg):
     """A 208 V TRUE1 wall, 10 x 10 cabinets of 400 W, 20 A: 208 x 20 x 80%
     = 3,328 W, 8 cabinets a circuit.
       Socapex output 1 takes multi 1, circuits 1-6 (48 cabinets).
-      The L21-30 Edison box (output 5) takes over at circuit 7: 110 x 15
-      x 80% = 1,320 W, 3 cabinets a circuit, its box circuits 7-12 (18
+      The L21-30 Edison box (output 5) takes over at circuit 7: 120 x 15
+      x 80% = 1,440 W, 3 cabinets a circuit, its box circuits 7-12 (18
       cabinets).
       Socapex output 2 takes over at circuit 13, the screen's own again:
       100 - 48 - 18 = 34 cabinets, 8 + 8 + 8 + 8 + 2, circuits 13-17.
@@ -524,8 +525,8 @@ def test_reset_closes_the_hole_and_one_undo_restores_it(seeded):
 
 # The QA wall (2026-12-03): 10 x 12 cabinets of 200 W at 208 V on 20 A,
 # Organized across: a row is 2,000 W and a circuit holds 208 x 16 =
-# 3,328 W, so one row a circuit. At 110 V on the L21-30 Edison box (12 A,
-# 1,320 W) a row is cut in two, 6 + 4 cabinets, two circuits a row.
+# 3,328 W, so one row a circuit. At 120 V on the L21-30 Edison box (12 A,
+# 1,440 W) a row is cut in two, 7 + 3 cabinets, two circuits a row.
 QA_FACE = {'id': 'g1', 'name': 'VX', 'system': '120/208', 'voltage': 208, 'phase': 3,
            'input': 'cam400', 'ratingA': 400,
            'outputRows': [{'id': 'r1', 'connector': 'soca', 'count': 3, 'coupling': 'll', 'breakerA': 20},
@@ -537,7 +538,7 @@ ROWS = lambda first, last: [' '.join(sorted(f'{r},{c}' for c in range(10))) for 
 
 def test_reset_lays_only_the_gap_on_an_organized_wall(seeded):
     """VX's Socapex 1 on rows 0-5 (circuits 1-6), the L21-30 Edison box
-    from circuit 7 on rows 6-8 (circuits 7-12, half rows at 110 V), VX's
+    from circuit 7 on rows 6-8 (circuits 7-12, two a row at 120 V), VX's
     Socapex 2 from circuit 13 on rows 9-11 (13-15). The box unplugged and
     the gap reset: rows 6-8 are circuits 7-9, one row each at 208 V on no
     distro, and Socapex 2 stays on rows 9-11, now circuits 10-12 (it moved
@@ -551,10 +552,10 @@ def test_reset_lays_only_the_gap_on_an_organized_wall(seeded):
             # the strip says it in a sentence (QA 2026-12-03: it read
             # "WALL A: VX4-1 on ride 110V L21-30 Edison, ...")
             said = ev(pg, "return app._dockSaid || '';")
-            assert said.startswith('WALL A: from VX') and ' on, circuits ride 110V L21-30 Edison, ' \
+            assert said.startswith('WALL A: from VX') and ' on, circuits ride 120V L21-30 Edison, ' \
                 'laid again at 12 A a circuit. The circuits before it stay as they were.' in said, said
     fed = ev(pg, STATE)
-    assert fed['n'] == [10] * 6 + [6, 4] * 3 + [10] * 3, fed
+    assert fed['n'] == [10] * 6 + [7, 3] * 3 + [10] * 3, fed
     assert fed['cells'][12:] == ROWS(9, 11), fed
     assert fed['src'] == [[7, 'l2130-edison'], [13, 'own']], fed
     ev(pg, "app.setSocaDistro(A, 2, null);")

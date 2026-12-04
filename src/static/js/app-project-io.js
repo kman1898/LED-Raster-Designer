@@ -769,7 +769,7 @@ class _ProjectIo {
         // offered. Runs before the default below: it sets lowLatency itself.
         this.migrateLowLatencyProcessor(layer);
         if (layer.lowLatency === undefined) layer.lowLatency = false;
-        if (layer.powerVoltage === undefined) this.setScreenVoltage(layer, 110);
+        if (layer.powerVoltage === undefined) this.setScreenVoltage(layer, 120);
         if (layer.powerVoltageCustom === undefined) layer.powerVoltageCustom = layer.powerVoltage;
         if (layer.powerAmperage === undefined) layer.powerAmperage = 15;
         if (layer.powerAmperageCustom === undefined) layer.powerAmperageCustom = layer.powerAmperage;

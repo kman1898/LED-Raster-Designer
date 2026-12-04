@@ -1221,7 +1221,7 @@ def test_the_pristine_startup_screen_follows_the_breakout_preference(page):
     the preference breakout is written outright when the preference
     voltage allows it, else the class default: 208 / True1 -> New Project
     -> Breakout = powerCON, Save -> powerCON on both sides; L21-30 picked
-    and the voltage set to 110 (the dialog snaps to Edison) -> 110 /
+    and the voltage set to 120 (the dialog snaps to Edison) -> 120 /
     Edison on both sides; a reload keeps it; an edited screen keeps its
     own pair through a later Save."""
     pg, errors = page
@@ -1242,17 +1242,17 @@ def test_the_pristine_startup_screen_follows_the_breakout_preference(page):
 
         _open_power_tab(pg)
         _pref_field(pg, 'pref-breakout-type', 'l2130-true1')
-        _pref_field(pg, 'pref-power-voltage-select', '110')
+        _pref_field(pg, 'pref-power-voltage-select', '120')
         assert pg.evaluate("() => document.getElementById('pref-breakout-type').value") == 'soca-edison'
         _save_prefs(pg)
         st = pg.evaluate(STARTUP_POWER_JS)
-        assert st['live'] == [110, 'soca-edison'] and st['srv'] == [110, 'soca-edison'], st
+        assert st['live'] == [120, 'soca-edison'] and st['srv'] == [120, 'soca-edison'], st
         assert st['pristine'] is True and st['srvPristine'] is True, st
 
         # a relaunch: the startup overlay writes the same pair
         _reload(pg)
         st = pg.evaluate(STARTUP_POWER_JS)
-        assert st['live'] == [110, 'soca-edison'] and st['srv'] == [110, 'soca-edison'], st
+        assert st['live'] == [120, 'soca-edison'] and st['srv'] == [120, 'soca-edison'], st
         assert st['srvPristine'] is True, st
 
         # the user edits the screen: a later Save leaves its pair alone
@@ -1263,7 +1263,7 @@ def test_the_pristine_startup_screen_follows_the_breakout_preference(page):
         _pref_field(pg, 'pref-breakout-type', 'l2130-powercon')
         _save_prefs(pg)
         st = pg.evaluate(STARTUP_POWER_JS)
-        assert st['live'] == [110, 'soca-edison'] and st['srv'] == [110, 'soca-edison'], st
+        assert st['live'] == [120, 'soca-edison'] and st['srv'] == [120, 'soca-edison'], st
         assert st['columns'] == [6, 6] and st['pristine'] is False and st['srvPristine'] is False, st
         srv_prefs = pg.evaluate("async () => (await (await fetch('/api/preferences')).json())")
         assert (srv_prefs['powerVoltage'], srv_prefs['breakoutType']) == (208, 'l2130-powercon'), srv_prefs
