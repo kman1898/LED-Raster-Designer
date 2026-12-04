@@ -614,24 +614,6 @@ DIFFERENT POWER ON ONE SCREEN
   renumbered. If that panel no longer starts or ends a run, the box loses
   its power, and the Power tab and the binder say so.
 
-THE APP LOG
-
-- NEW: Each line of the app log is one plain sentence, with its time, its
-  level and the part of the app it comes from. An edit says what it
-  changed, from the old value to the new one, and holding a spinner or
-  dragging is one line, not one for every step.
-- NEW: Help > Show Logs opens a viewer. Filter by level, area, text or
-  screen, open a line to see its details, see the file as written with
-  Raw, and Copy the lines for a bug report. The copy hides email
-  addresses, phone numbers, network addresses and your user name.
-- NEW: The log says what each view drew, and so do the 3D view, the
-  outputs, the IDM phone page, the binder and the exports, so a wrong
-  picture can be tracked down. It warns when a picture doesn't match the
-  screen's colors, and each binder map sheet logs what its map drew.
-- NEW: The log says why, too: where ports were placed, how circuits were
-  planned, phase balance, distro edits, power warnings, Header/Footer Auto
-  and the Curve, and each guide step.
-
 ALSO NEW
 
 - NEW: Change a processor or a breakout box to another model in place.
@@ -1049,10 +1031,9 @@ FIXES
   Raster Designer isn't running" until it's back. On a Mac, Cmd+Q used to
   leave the app running.
 - FIX: A web page from another site, open in a browser on the computer
-  running the app or on the network, could reach the app: read the log,
-  write files, start a new show, quit the app or receive the whole show.
-  The app now answers only its own pages, and only the computer running
-  it can read its log.
+  running the app or on the network, could reach the app: write files,
+  start a new show, quit the app or receive the whole show. The app now
+  answers only its own pages.
 
 v1.6.0 - November 6, 2026
 ----------------------------
