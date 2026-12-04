@@ -1796,7 +1796,7 @@ class _IdmLocator {
     // keeps, in the words the phone's Menu uses (idmClearListPlan, owner
     // 2026-11-30). With only locked screens marked, the locked error.
     async _idmClearAll() {
-        const plan = idmClearListPlan(this.project);
+        const plan = idmClearListPlan(this.project, window.canvasRenderer);
         if (!plan.free.length) {
             this._toast(plan.locked || 'There are no marks to clear.');
             return;
@@ -1806,7 +1806,7 @@ class _IdmLocator {
         });
         if (!yes) return;
         // the screens as they are now, a lock taken since kept out
-        this._idmClearLayers(idmClearListPlan(this.project).free, 'Clear All Marks');
+        this._idmClearLayers(idmClearListPlan(this.project, window.canvasRenderer).free, 'Clear All Marks');
     }
 
     // Clear list under the swap list (owner, 2026-11-30): the swap list
@@ -1814,7 +1814,7 @@ class _IdmLocator {
     // every screen, after a confirm that says how many of each; one undo
     // step. A locked screen keeps its rows and the confirm says so.
     async _idmClearList() {
-        const plan = idmClearListPlan(this.project);
+        const plan = idmClearListPlan(this.project, window.canvasRenderer);
         if (!plan.free.length) {
             if (plan.locked) this._toast(plan.locked);
             return;
@@ -1824,7 +1824,7 @@ class _IdmLocator {
         });
         if (!yes) return;
         // the screens as they are now, a lock taken since kept out
-        const now = idmClearListPlan(this.project);
+        const now = idmClearListPlan(this.project, window.canvasRenderer);
         sendClientLog('idm_clear_list', { swapped: now.swapped, open: now.open, held: now.held.map(l => l.id) }, {
             area: 'idm',
             msg: `Swap list cleared: ${now.swapped} swapped, ${now.open} still to swap`
@@ -1965,8 +1965,8 @@ class _IdmLocator {
         // The highlighted module's row is a class on the rows as they
         // stand: the highlight moving never rebuilds the list, so a tick
         // box being reached for is never swapped out from under the pointer.
-        const shape = (list) => list.map(g => [g.layer.id, g.layer.name, g.rowsFrom,
-            g.rows.map(x => [x.key, x.place, x.ids, x.style, x.color, x.n])]);
+        const shape = (list) => list.map(g => [g.layer.id, g.name, g.rowsFrom,
+            g.rows.map(x => [x.layer.id, x.key, x.place, x.ids, x.style, x.color, x.n])]);
         const key = JSON.stringify([st.side, shape(groups), shape(done)]);
         if (key === st.listKey) {
             this._idmSyncListHere();
@@ -2006,11 +2006,12 @@ class _IdmLocator {
         }
     }
 
-    // One screen's rows in a list: its name and its Rows from switch, then
-    // a row per module, each with its Swapped tick (ticked on the Swapped
-    // list).
+    // One heading's rows in a list: its name (a screen's, or the group's
+    // for grouped screens that touch, one joined wall; idm-core
+    // listHeadings) and its Rows from switch, then a row per module, each
+    // with its Swapped tick (ticked on the Swapped list).
     _idmListGroup(host, g, here, swapped) {
-        const name = g.layer.name || 'Screen';
+        const name = g.name || g.layer.name || 'Screen';
         const head = document.createElement('div');
         head.className = 'idm-group';
         const label = document.createElement('span');
@@ -2023,8 +2024,8 @@ class _IdmLocator {
             const words = `${name} · ${x.place}`;
             const row = document.createElement('div');
             row.className = 'idm-row' + (swapped ? ' idm-row-swapped' : '');
-            if (here === `${g.layer.id}:${x.key}`) row.classList.add('active');
-            row.dataset.idmLayer = String(g.layer.id);
+            if (here === `${x.layer.id}:${x.key}`) row.classList.add('active');
+            row.dataset.idmLayer = String(x.layer.id);
             row.dataset.idmKey = x.key;
             row.title = `${words} (${x.ids})`;
             const go = document.createElement('button');
@@ -2059,7 +2060,7 @@ class _IdmLocator {
             box.dataset.idmSwap = '1';
             // its own id, so a rebuild hands a pointer on its way to it
             // the new box (the guides find it again by id)
-            box.id = `idm-${swapped ? 'swapped' : 'swap'}-${g.layer.id}-${x.key.replace(/,/g, '-')}`;
+            box.id = `idm-${swapped ? 'swapped' : 'swap'}-${x.layer.id}-${x.key.replace(/,/g, '-')}`;
             box.setAttribute('aria-label', `Swapped: ${words}`);
             tick.appendChild(box);
             tick.appendChild(document.createTextNode('Swapped'));
@@ -2081,7 +2082,7 @@ class _IdmLocator {
         const seg = document.createElement('span');
         seg.className = 'idm-seg idm-rows-seg';
         seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', `${g.layer.name || 'Screen'}: rows counted from the`);
+        seg.setAttribute('aria-label', `${g.name || g.layer.name || 'Screen'}: rows counted from the`);
         ROWS_FROM.forEach(v => {
             const on = g.rowsFrom === v;
             const btn = document.createElement('button');

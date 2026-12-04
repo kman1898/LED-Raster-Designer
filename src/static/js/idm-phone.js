@@ -578,7 +578,7 @@ function setSwapped(layerId, key, on = true) {
 // closes the Menu once it has cleared.
 function clearList(all = false) {
     if (blocked()) { render(); return; }
-    const plan = idmClearListPlan(app.project);
+    const plan = idmClearListPlan(app.project, r);
     if (!plan.free.length) {
         if (plan.locked) toast(plan.locked);
         render();
@@ -588,7 +588,7 @@ function clearList(all = false) {
     askConfirm(all ? plan.allText : plan.text, 'Clear').then(yes => {
         if (!yes || blocked()) return;
         // the screens as they are now, a lock taken since kept out
-        const now = idmClearListPlan(app.project);
+        const now = idmClearListPlan(app.project, r);
         const items = now.free.map(layer => {
             const before = idmBlockOf(r, layer);
             const after = { ...idmBlockOf(r, layer), marks: {} };
@@ -1147,7 +1147,7 @@ function renderReadout() {
     $('ph-clear').disabled = !hl();
     // Clear all marks: there while any screen has a mark or a Swapped
     // entry, as Clear list is on the swap list
-    const toClear = idmClearListPlan(app.project);
+    const toClear = idmClearListPlan(app.project, r);
     $('ph-clear-marks').hidden = !(toClear.free.length + toClear.held.length);
 }
 
@@ -1202,10 +1202,11 @@ function renderList() {
     done.forEach(g => listGroup(list, g, h, true));
 }
 
-// One screen's rows in a list: its name, then a row per module with its
-// Swapped tick (ticked on the Swapped list).
+// One heading's rows in a list: its name (a screen's, or the group's for
+// grouped screens that touch, one joined wall; idm-core listHeadings),
+// then a row per module with its Swapped tick (ticked on the Swapped list).
 function listGroup(host, g, h, swapped) {
-    const name = g.layer.name || 'Screen';
+    const name = g.name || g.layer.name || 'Screen';
     const head = document.createElement('div');
     head.className = 'ph-group';
     const label = document.createElement('span');
@@ -1240,8 +1241,8 @@ function listGroup(host, g, h, swapped) {
         const words = `${name} · ${x.place}`;
         const row = document.createElement('div');
         row.className = 'ph-row' + (swapped ? ' done' : '')
-            + (h && h.layerId === g.layer.id && h.key === x.key ? ' here' : '');
-        row.dataset.phLayer = String(g.layer.id);
+            + (h && h.layerId === x.layer.id && h.key === x.key ? ' here' : '');
+        row.dataset.phLayer = String(x.layer.id);
         row.dataset.phKey = x.key;
         const go = document.createElement('button');
         go.type = 'button';

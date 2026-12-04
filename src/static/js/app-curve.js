@@ -1390,19 +1390,34 @@ class _Curve {
     // `layers`: `apply` puts each back at its Show Look place, then each
     // curved grouped row among them is chained again from there, still
     // curved, its Build from point where it stands on the flat wall.
+    // A grouped row with no Curve and a corner along it stands joined round
+    // the fold again (owner, 2026-12-03: a reset keeps a cornered group one
+    // wall), as a corner edit stands it (riggingCornerChain): its screens
+    // chained flat at the seams, the middle of the whole wall where the
+    // middle of the flat wall stands on Show Look. Only `layers` move: a
+    // screen picked alone in the Screens list goes back to its own place on
+    // that joined wall, and the rest of its group stays where it is.
+    // `moves` (default `layers`): every screen the reset is for, placed in
+    // 3D or not, the ones a joined wall's fold is read for and written to.
     // Returns the screens it placed.
-    riggingCurveResetRows(layers, apply) {
+    riggingCurveResetRows(layers, apply, moves = layers) {
         const keep = [];
+        const fold = [];
         const seen = new Set();
         const own = (m, n) => {
             const t = (s3dSanitize(m.stage3d) || {}).jointsCol || {};
             return Array.from({ length: Math.max(0, n - 1) }, (_, j) => Number(t[String(j)]) || 0);
         };
-        for (const l of layers || []) {
+        for (const l of [...(layers || []), ...(moves || []).filter(m => !(layers || []).includes(m))]) {
             const row = this._curveRow(l);
             if (!this._curveMulti(row) || row.why || seen.has(row.key)) continue;
             seen.add(row.key);
-            if (!this._curveRowSettings(row).on) continue;
+            if (!this._curveRowSettings(row).on) {
+                const all = this._curveAll(row);
+                if (this._curveRowChains(row) && all.some(m => s3dCornersOn(m, Number(m.columns) || 0).length)) fold.push(row);
+                continue;
+            }
+            if (!(layers || []).includes(l)) continue;
             const seams = this._curveRowSeams(row);
             if (!seams) continue;
             const joints = row.layers.map((m, i) => own(m, row.panels[i]));
@@ -1411,7 +1426,25 @@ class _Curve {
         }
         apply();
         keep.forEach(({ row, joints, seams, lower }) => this._curveRowPlace(row, joints, seams, { flat: true }, lower));
-        return keep.flatMap(k => this._curveAll(k.row));
+        const placed = keep.flatMap(k => this._curveAll(k.row));
+        // where the middle of the flat wall stands: every screen of it at
+        // its Show Look place, straight
+        const flatWall = (list) => list.map(m => ({ ...m, stage3d: null, riggingCorners: [] }));
+        for (const row of fold) {
+            const all = this._curveAll(row);
+            const kept = new Map(all.filter(m => !moves.includes(m)).map(m => [m, m.stage3d]));
+            const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
+            this._curveRowPlace(row, flat, new Array(row.layers.length - 1).fill(0), { off: true, middle: true, before: flatWall });
+            kept.forEach((was, m) => { if (was === undefined) delete m.stage3d; else m.stage3d = was; });
+            all.forEach(m => { if (moves.includes(m) && !placed.includes(m)) placed.push(m); });
+        }
+        if (fold.length) {
+            sendClientLog('reset_group_follow', { screens: placed.map(m => m.name) }, {
+                area: 'rigging',
+                msg: `Reset to Show Look: ${listWords(fold.flatMap(r => this._curveAll(r)).map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
+            });
+        }
+        return placed;
     }
 
     // The angles a grouped row stands at, for the 3D panel: every joint

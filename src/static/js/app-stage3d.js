@@ -1286,8 +1286,8 @@ class _Stage3D {
             this._s3dShowHeld([layer]);
             return;
         }
-        const all = this._writableLayers([layer, ...this._s3dMovesWith(layer)].filter(l => l.stage3d));
-        if (!all.length) return;
+        const pick = this._writableLayers([layer, ...this._s3dMovesWith(layer)]);
+        const all = pick.filter(l => l.stage3d);
         const layout = this._s3dLayout();
         const back = () => all.forEach(l => {
             const own = s3dResolve(l, l.stage3d);
@@ -1295,12 +1295,16 @@ class _Stage3D {
                 ? { ...this._s3dShowLookPlacement(l, layout), jointsCol: own.jointsCol } : null;
         });
         // A curved group's screens stand chained again from their Show Look
-        // places, still curved (app-curve.js riggingCurveResetRows).
+        // places, still curved, and a group with a corner and no Curve
+        // stands joined round the fold, its screens never placed in 3D
+        // too, as a show saved before the fold joined it may have them
+        // (app-curve.js riggingCurveResetRows).
         if (typeof this.riggingCurveResetRows === 'function') {
-            this.riggingCurveResetRows(all, back).forEach(l => { if (!all.includes(l)) all.push(l); });
+            this.riggingCurveResetRows(all, back, pick).forEach(l => { if (!all.includes(l)) all.push(l); });
         } else {
             back();
         }
+        if (!all.length) return;
         this._s3dPickCorner(null);
         this.updateLayers(all, true, 'Reset 3D Placement');
         this._s3dSchedule();

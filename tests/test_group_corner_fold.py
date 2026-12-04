@@ -229,3 +229,220 @@ def test_the_corner_side_picked_is_lit(page):
     assert corners_of(page, left) == [(3.5, 'exterior')]
     assert page.evaluate(look, outside) == lit and page.evaluate(look, inside) == unlit
     assert page.errors == []
+
+
+# ── Reset to Show Look, a grid, a show saved un-joined (QA round 2) ────────
+
+def reset_3d(page, layer_id):
+    """The 3D tab's Reset to Show Look with `layer_id` clicked (the whole
+    group picked, as a click on the wall picks it)."""
+    page.evaluate(f"window.app.selectLayer(window.app.project.layers.find(l => l.id === {layer_id}))")
+    page.wait_for_timeout(150)
+    page.click('#s3d-reset')
+    page.wait_for_timeout(300)
+
+
+def same_edges(a, b):
+    return all(close(p, q) for e, f in zip(a, b) for p, q in zip(e, f))
+
+
+def test_reset_to_show_look_keeps_a_cornered_group_joined(page):
+    """QA round 2: Reset to Show Look tore a cornered pair apart: L folded
+    about its own middle and R stood where Show Look stands it, 1148 mm
+    off. The group stays joined (owner, 2026-12-03): the reset stands it
+    round the fold as the corner edit does, the middle of the group where
+    the middle of the flat wall stands, and the OBJ follows. A screen
+    picked alone in the Screens list goes back to its own place on that
+    joined wall."""
+    left, right = pair(page)
+    flat = wall_edges(page, [left, right])
+    page.click('#rigging-corner-add')
+    page.wait_for_timeout(300)
+    folded = wall_edges(page, [left, right])
+    open_3d(page, 2)
+    for picked in (left, right):
+        # moved off first, so the reset has something to put back
+        page.evaluate(f"""() => {{ const a = window.app;
+            a.project.layers.forEach(l => {{ if (l.stage3d) l.stage3d = {{ ...l.stage3d, z: l.stage3d.z + 2000 }}; }});
+            a.updateLayers(a.project.layers, true, 'Test Move'); }}""")
+        page.wait_for_timeout(200)
+        n = history_len(page)
+        reset_3d(page, picked)
+        assert history_len(page) == n + 1
+        edges = wall_edges(page, [left, right])
+        got = turns(joined(edges))
+        assert abs(got[2] - 90) < 1e-3 and all(abs(t) < 1e-3 for j, t in enumerate(got) if j != 2), got
+        assert same_edges(edges, folded), (picked, edges, folded)
+        assert close(edges[1][0], flat[1][0])
+    files = obj_files(page)
+    obj = read_obj(files['Test_Show_Group_1.obj'])
+    seam = (folded[1][0][0] / 1000, folded[1][0][1] / 1000)
+    assert has_point(obj_points(obj, 0), seam) and has_point(obj_points(obj, 1), seam)
+    end = (folded[0][0][0] / 1000, folded[0][0][1] / 1000)
+    assert has_point(obj_points(obj, 0), end), end
+    # R picked alone in the Screens list and moved, then reset: back to its
+    # place on the joined wall, L where it stands
+    page.evaluate(f"""() => {{ const a = window.app; const r = a.project.layers.find(l => l.id === {right});
+        r.stage3d = {{ ...r.stage3d, x: r.stage3d.x + 3000 }}; a.updateLayers([r], true, 'Test Move'); }}""")
+    page.wait_for_timeout(200)
+    page.evaluate(f"""() => {{ const a = window.app; const r = a.project.layers.find(l => l.id === {right});
+        a.selectLayer(r); a._listPickedMember = () => r; }}""")
+    try:
+        page.click('#s3d-reset')
+        page.wait_for_timeout(300)
+    finally:
+        page.evaluate("() => { delete window.app._listPickedMember; }")
+    assert same_edges(wall_edges(page, [left, right]), folded)
+    assert page.errors == []
+
+
+def test_a_pair_saved_unjoined_opens_as_saved_and_a_reset_joins_it(page):
+    """A show saved by a beta with a corner on one grouped screen and the
+    other left where it stood opens as saved (owner, 2026-12-03); Reset to
+    Show Look stands it joined, its screens never placed in 3D too."""
+    left, right = pair(page)
+    flat = wall_edges(page, [left, right])
+    page.evaluate(f"""() => {{ const a = window.app; const l = a.project.layers.find(x => x.id === {left});
+        l.riggingCorners = [{{ at: 3.5, angle: 90, side: 'interior' }}];
+        a.updateLayers([l], true, 'Saved By A Beta'); }}""")
+    page.wait_for_timeout(300)
+    edges = wall_edges(page, [left, right])
+    assert math.dist(edges[0][-1], edges[1][0]) > 500        # as saved: apart
+    assert not layer(page, left).get('stage3d') and not layer(page, right).get('stage3d')
+    open_3d(page, 2)
+    reset_3d(page, left)
+    edges = wall_edges(page, [left, right])
+    got = turns(joined(edges))
+    assert abs(got[2] - 90) < 1e-3, got
+    assert close(edges[1][0], flat[1][0])
+    assert page.errors == []
+
+
+# Four 4 x 2 screens of 500 mm panels in a 2 x 2 grid.
+GRID = [{'name': 'TL', 'columns': 4, 'rows': 2, 'offset_x': 0, 'offset_y': 0},
+        {'name': 'TR', 'columns': 4, 'rows': 2, 'offset_x': 512, 'offset_y': 0},
+        {'name': 'BL', 'columns': 4, 'rows': 2, 'offset_x': 0, 'offset_y': 256},
+        {'name': 'BR', 'columns': 4, 'rows': 2, 'offset_x': 512, 'offset_y': 256}]
+
+
+def grid(page, specs=GRID):
+    ids = reset(page, specs)
+    group_two(page, ids)
+    page.evaluate("window.app.resetHistory('Test Grid')")
+    open_rigging(page)
+    select(page, ids[0])
+    return ids
+
+
+def grid_joined(page, ids):
+    """Each row of the grid joined, and the bottom row folded under the top
+    one: (top edges, bottom edges)."""
+    tl, tr, bl, br = ids
+    top = wall_edges(page, [tl, tr])
+    bottom = wall_edges(page, [bl, br])
+    joined(top)
+    joined(bottom)
+    assert same_edges(top, bottom), (top, bottom)
+    return top, bottom
+
+
+def test_a_corner_on_one_screen_of_a_grid_folds_its_whole_column(page):
+    """QA round 2: in a 2 x 2 group a corner on the top left screen folded
+    it alone about its own middle, apart from the top right and floating
+    over the bottom left. Owner, 2026-12-03, "Groups are together": the
+    screens stacked with it fold at the same place, so the grid stands as
+    one joined wall, and moving, turning over and taking the corner off
+    follow too, each one undo step. Reset to Show Look keeps it joined."""
+    tl, tr, bl, br = ids = grid(page)
+    flat, _ = grid_joined(page, ids)
+    n = history_len(page)
+    page.click('#rigging-corner-add')
+    page.wait_for_timeout(300)
+    assert history_len(page) == n + 1
+    assert corners_of(page, tl) == [(2.5, 'interior')] and corners_of(page, bl) == [(2.5, 'interior')]
+    assert corners_of(page, tr) == [] and corners_of(page, br) == []
+    top, _ = grid_joined(page, ids)
+    got = turns(joined(top))
+    assert abs(got[1] - 90) < 1e-3 and all(abs(t) < 1e-3 for j, t in enumerate(got) if j != 1), got
+    assert close(top[1][0], flat[1][0])                     # the middle stays put
+    assert 'the middle of the group stays put' in page.inner_text('#rigging-corner-hold')
+    # undo takes the corner off both, redo puts it on both
+    page.evaluate("window.app.undo()")
+    page.wait_for_timeout(300)
+    assert corners_of(page, tl) == [] and corners_of(page, bl) == []
+    page.evaluate("window.app.redo()")
+    page.wait_for_timeout(300)
+    assert corners_of(page, bl) == [(2.5, 'interior')]
+    # moved on the bottom screen: the top one follows
+    select(page, bl)
+    page.evaluate("window.app.setRiggingCorner(2.5, 'at', '1.5')")
+    page.wait_for_timeout(300)
+    assert corners_of(page, tl) == [(1.5, 'interior')] and corners_of(page, bl) == [(1.5, 'interior')]
+    grid_joined(page, ids)
+    # turned over from the 3D tab's picker on the top one
+    page.evaluate(f"""() => {{ const a = window.app;
+        a.setRiggingCornerAt(a.project.layers.find(l => l.id === {tl}), 1.5, 'exterior'); }}""")
+    page.wait_for_timeout(300)
+    assert corners_of(page, bl) == [(1.5, 'exterior')]
+    grid_joined(page, ids)
+    # reset to Show Look: still one joined wall
+    open_3d(page, 4)
+    reset_3d(page, tl)
+    top, _ = grid_joined(page, ids)
+    assert close(top[1][0], flat[1][0])
+    # taken off: straight again, joined
+    open_rigging(page)
+    select(page, tl)
+    page.evaluate("window.app.removeRiggingCorner(1.5)")
+    page.wait_for_timeout(300)
+    assert corners_of(page, tl) == [] and corners_of(page, bl) == []
+    top, _ = grid_joined(page, ids)
+    assert all(abs(t) < 1e-3 for t in turns(joined(top)))
+    assert page.errors == []
+
+
+def test_a_grid_saved_folded_on_one_screen_joins_on_its_next_corner_edit(page):
+    """A show saved by a beta with the corner on the top left only opens
+    as saved, and the tab says why it cannot fold as one wall; the next
+    corner edit lays the corner down the whole column and joins it."""
+    tl, tr, bl, br = ids = grid(page)
+    page.evaluate(f"""() => {{ const a = window.app; const l = a.project.layers.find(x => x.id === {tl});
+        l.riggingCorners = [{{ at: 2.5, angle: 90, side: 'interior' }}];
+        a.updateLayers([l], true, 'Saved By A Beta'); }}""")
+    page.wait_for_timeout(300)
+    assert corners_of(page, bl) == []
+    select(page, tl)
+    hold = page.inner_text('#rigging-corner-hold')
+    assert 'cannot fold as one joined wall' in hold and 'corners of BL' in hold, hold
+    page.click('#rigging-corner-list [data-corner-side="exterior"]')
+    page.wait_for_timeout(300)
+    assert corners_of(page, tl) == [(2.5, 'exterior')] and corners_of(page, bl) == [(2.5, 'exterior')]
+    grid_joined(page, ids)
+    assert 'cannot fold' not in page.inner_text('#rigging-corner-hold')
+    assert page.errors == []
+
+
+def test_a_stacked_screen_whose_panels_do_not_line_up_keeps_its_corners(page):
+    """Different panel widths: a 1000 mm panel screen under a 500 mm one
+    folds with it where the place is one of its own seams, and where the
+    place falls inside one of its panels it keeps its corners and the tab
+    says so."""
+    specs = [dict(GRID[0]), {'name': 'WIDE', 'columns': 2, 'rows': 2, 'offset_x': 0, 'offset_y': 256,
+                             'cabinet_width': 256, 'panel_width_mm': 1000}]
+    top, wide = ids = reset(page, specs)
+    group_two(page, ids)
+    page.evaluate("window.app.resetHistory('Test Wide')")
+    open_rigging(page)
+    select(page, top)
+    page.evaluate("() => { const h = document.getElementById('app-toast-host'); if (h) h.innerHTML = ''; }")
+    # the seam between panels 2 and 3 is WIDE's seam between 1 and 2
+    page.click('#rigging-corner-add')
+    page.wait_for_timeout(300)
+    assert corners_of(page, top) == [(2.5, 'interior')] and corners_of(page, wide) == [(1.5, 'interior')]
+    # the middle of panel 1 falls inside WIDE's first panel
+    page.evaluate("window.app.setRiggingCorner(2.5, 'at', '1')")
+    page.wait_for_timeout(300)
+    assert corners_of(page, top) == [(1, 'interior')] and corners_of(page, wide) == []
+    said = page.inner_text('#app-toast-host')
+    assert 'WIDE stands stacked with it in the group, but its panels do not line up with the corner' in said, said
+    assert page.errors == []

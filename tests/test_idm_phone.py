@@ -1241,7 +1241,7 @@ def places(pg, name, back):
         const r = window.canvasRenderer, p = window.app.project;
         const out = {};
         for (const g of core.idmMarkGroups(r, p, {back}).concat(core.idmSwappedGroups(r, p, {back}))) {
-            if (g.layer.name === name) g.rows.forEach(x => { out[x.key] = x.place; });
+            g.rows.forEach(x => { if (x.layer.name === name) out[x.key] = x.place; });
         }
         return out;
     }""", [name, back])
@@ -1401,21 +1401,89 @@ def test_grouped_screens_apart_count_on_their_own(page, e2e_server, pw_browser):
     ctx, ph = open_phone(pw_browser, e2e_server)
     try:
         open_swap(ph)
-        rows = settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['WallL', 'top'], ['WallR', 'top']])
-        assert rows == [['WallL', 'top'], ['WallR', 'top']], rows
-        # Bottom on WallR from the phone sets both; the tab follows live
-        ph.tap('#ph-list [data-ph-rows="bottom"][data-ph-layer="%d"]' % r_id)
+        # one heading for the joined wall, the group's name, with one
+        # switch (owner, 2026-12-03)
+        rows = settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['Group 1', 'top']])
+        assert rows == [['Group 1', 'top']], rows
+        assert ph.locator('#ph-list [data-ph-rows="bottom"]').count() == 1
+        # Bottom from the phone sets both; the tab follows live
+        ph.tap('#ph-list [data-ph-rows="bottom"]')
         assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
                        lambda v: v == {str(l_id): 'bottom', str(r_id): 'bottom'}) \
             == {str(l_id): 'bottom', str(r_id): 'bottom'}
         assert settled(page, lambda: page.evaluate(ROWS_TAB_JS),
-                       lambda v: [w for _, w in v] == ['bottom', 'bottom']) \
-            == [['WallL · 2 marks', 'bottom'], ['WallR · 2 marks', 'bottom']]
-        assert settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['WallL', 'bottom'], ['WallR', 'bottom']]) \
-            == [['WallL', 'bottom'], ['WallR', 'bottom']]
+                       lambda v: [w for _, w in v] == ['bottom']) \
+            == [['Group 1 · 4 marks', 'bottom']]
+        assert settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['Group 1', 'bottom']]) \
+            == [['Group 1', 'bottom']]
         assert [r['text'] for r in phone_rows(ph)] == [r['text'] for r in tab_rows(page)] == [
             'Col 1, Row 2 · Top left module', 'Col 10, Row 1 · Bottom right module',
             'Col 11, Row 2 · Top left module', 'Col 20, Row 1 · Top right module']
+        assert not ph._errors and not page._errors, (ph._errors, page._errors)
+    finally:
+        page.evaluate("() => window.app._idmSetField({rowsFrom: {}})")
+        ctx.close()
+
+
+def test_touching_grouped_screens_list_under_one_heading(page, e2e_server, pw_browser):
+    """Owner, 2026-12-03 (round 2): grouped screens that touch list under
+    ONE heading per joined wall, the group's name, with one Rows from
+    switch, and the rows run in order across the whole wall in the usual
+    column order. Before, each member kept its own heading and switch and
+    its rows were ordered inside it: WallL stacked on WallR, Rows from
+    Bottom, read WallL's Row 4 and 3, then WallR's Row 2 and 1. The
+    Swapped list heads them the same way, Clear all counts the wall as one
+    screen, and members standing apart keep their own headings."""
+    page.evaluate(GROUP_SHOW_JS)
+    page.wait_for_function("() => { const ls = (window.app.project && window.app.project.layers) || [];"
+                           " return ls.length === 2 && ls.every(l => l.name === 'WallL' || l.name === 'WallR'); }",
+                           timeout=10000)
+    page.wait_for_timeout(400)
+    open_tab(page)
+    assert page.evaluate(GROUP_JS), 'the two screens grouped'
+    settled(page, lambda: page.evaluate("""async () => (await (await fetch('/api/project')).json())
+        .layers.filter(l => l.group_id).length"""), lambda n: n == 2)
+    for name in ('WallL', 'WallR'):
+        set_layout(page, name, 2, 2)
+    put_marks(page, 'WallL', 2, 2, ['0,0,0,0', '9,1,1,1'])
+    put_marks(page, 'WallR', 2, 2, ['0,0,0,0', '9,1,1,0'])
+    l_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallL').id")
+    r_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WallR').id")
+    # WallR stacked under WallL on Show Look, the wall counted from the bottom
+    page.evaluate(SHOW_AT_JS, ['WallR', 0, 128])
+    page.evaluate("([id]) => window.app._idmSetRowsFrom(id, 'bottom')", [l_id])
+    want = ['Col 1, Row 2 · Top left module', 'Col 1, Row 4 · Top left module',
+            'Col 10, Row 1 · Top right module', 'Col 10, Row 3 · Bottom right module']
+    assert settled(page, lambda: [r['text'] for r in tab_rows(page)], lambda v: v == want) == want
+    assert page.evaluate(ROWS_TAB_JS) == [['Group 1 · 4 marks', 'bottom']]
+    assert page.locator('#idm-list [data-idm-rows="bottom"]').count() == 1
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        open_swap(ph)
+        assert settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['Group 1', 'bottom']]) \
+            == [['Group 1', 'bottom']]
+        assert settled(ph, lambda: [r['text'] for r in phone_rows(ph)], lambda v: v == want) == want
+        # the Swapped list: one heading too, newest first
+        for lid, key in ((r_id, '9,1,1,0'), (l_id, '0,0,0,0')):
+            page.click(f'#idm-list .idm-row[data-idm-layer="{lid}"][data-idm-key="{key}"] input[data-idm-swap]')
+            settled(page, lambda: [r['key'] for r in swapped_tab(page)], lambda v, k=key: k in v)
+        swapped = ['Col 1, Row 4 · Top left module', 'Col 10, Row 1 · Top right module']
+        assert settled(page, lambda: [r['text'] for r in swapped_tab(page)], lambda v: v == swapped) == swapped
+        assert page.evaluate(ROWS_TAB_JS) == [['Group 1 · 2 marks', 'bottom'], ['Group 1 · 2 swapped', 'bottom']]
+        assert settled(ph, lambda: [r['text'] for r in swapped_phone(ph)], lambda v: v == swapped) == swapped
+        assert settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: len(v) == 2) \
+            == [['Group 1', 'bottom'], ['Group 1', 'bottom']]
+        # Clear all counts the joined wall as one screen
+        said = page.evaluate("""async () => (await import('/static/js/idm-core.js'))
+            .idmClearListPlan(window.app.project, window.canvasRenderer).allText""")
+        assert said == 'Clear all 2 marks and 2 swapped modules on 1 screen?', said
+        # standing apart (a cabinet's gap), each keeps its own heading
+        page.evaluate(SHOW_AT_JS, ['WallR', 0, 192])
+        assert settled(page, lambda: [n for n, _ in page.evaluate(ROWS_TAB_JS)], lambda v: len(v) == 4) \
+            == ['WallL · 1 mark', 'WallR · 1 mark', 'WallL · 1 swapped', 'WallR · 1 swapped']
+        said = page.evaluate("""async () => (await import('/static/js/idm-core.js'))
+            .idmClearListPlan(window.app.project, window.canvasRenderer).allText""")
+        assert said == 'Clear all 2 marks and 2 swapped modules on 2 screens?', said
         assert not ph._errors and not page._errors, (ph._errors, page._errors)
     finally:
         page.evaluate("() => window.app._idmSetField({rowsFrom: {}})")

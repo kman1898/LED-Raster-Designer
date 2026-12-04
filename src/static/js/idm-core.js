@@ -540,9 +540,11 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false, proje
 }
 
 // The rows of one screen's `map` (its marks or its Swapped entries), each
-// {key, panel, index, mx, my, cabinet, module, place, ids, style, color,
-// n}: `mx`, `my` the module's column and row in its cabinet from the
-// front, `place` where the module is (placeOf: its Col the same from
+// {layer, key, panel, index, mx, my, gc, gr, cabinet, module, place, ids,
+// style, color, n}: `layer` the screen it is on, `mx`, `my` the module's
+// column and row in its cabinet from the front, `gc`, `gr` its cabinet's
+// column and row (from 0, from the top) on the grid its Col and Row count
+// on (gridOf: across the grouped screens it touches), `place` where the module is (placeOf: its Col the same from
 // either side and counted across the grouped screens it touches, its
 // words from the front or (back) from behind the wall, its rows from the
 // top or (bottom) the bottom), `ids` its Cabinet ID and Module ID, `n` a Swapped entry's
@@ -567,7 +569,8 @@ function rowsOf(r, project, layer, map, back, bottom) {
         const cabinet = labelOf(panel);
         const module = moduleOf(cell, cells);
         rows.push({
-            key, panel, index: cells.indexOf(cell), mx: cell.mx, my: cell.my, cabinet, module,
+            layer, key, panel, index: cells.indexOf(cell), mx: cell.mx, my: cell.my, cabinet, module,
+            gc: grid.col(panel), gr: grid.row(panel),
             place: placeOf(grid, panel, cell, cells, back, bottom).place,
             ids: `Cabinet ${cabinet} · Module ${module}`,
             style: mark.style, color: mark.color, n: mark.n,
@@ -585,45 +588,77 @@ function rowsOf(r, project, layer, map, back, bottom) {
 // neither changes a Col number (owner, 2026-12-02: "Col 1 is col one
 // regardless of what side you are on"): Col 1 is listed first from either
 // side, on the right from behind.
+//
+// Grouped screens that touch list as one (owner, 2026-12-03: one heading
+// per joined wall), so the order runs on the wall's own grid (gc, gr):
+// Col 1 of the whole wall first, down it or up it through every screen
+// stacked in it, then Col 2.
 function columnOrder(bottom) {
     const down = bottom ? -1 : 1;
-    return (a, b) => ((a.panel.col || 0) - (b.panel.col || 0))
-        || down * ((a.panel.row || 0) - (b.panel.row || 0))
+    return (a, b) => (a.gc - b.gc)
+        || down * (a.gr - b.gr)
         || (a.mx - b.mx)
         || down * (a.my - b.my);
 }
 
-// Every mark, screen by screen: [{layer, rows, rowsFrom}] (rowsOf), each
-// screen's rows counted as its Rows from says. The screens keep the show's
-// order; each screen's rows run column by column from stage right
-// (columnOrder), so a row never moves when the side changes. A module
-// ticked Swapped is not here: it is on the Swapped list (idmSwappedGroups).
-export function idmMarkGroups(r, project, { back = false } = {}) {
-    const groups = [];
-    if (!r || !project) return groups;
+const listNames = (names) => (names.length <= 1 ? (names[0] || '')
+    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+
+// The screens with rows on a list, as the list heads them: grouped
+// screens that touch (idmRowsFromPeers, the same screens Col and Row
+// count across) under ONE heading, the group's name, with one Rows from
+// (owner, 2026-12-03: "touching grouped screens list under one heading
+// per joined wall"); any other screen under its own. [{layer, layers,
+// name, rowsFrom, rows}] in the show's order of each heading's first
+// screen with rows: `layer` the heading's first screen (its Rows from
+// switch sets them all), `layers` its screens, `rows` every row of them
+// (rowsOf; `has(screen)` whether it has rows, `map(screen)` the marks or
+// Swapped entries they are read from).
+function listHeadings(r, project, back, has, map) {
+    const out = [];
+    const taken = new Set();
     for (const layer of layersOf(project)) {
-        if (!isScreen(layer) || idmMarkCount(layer) === 0) continue;
+        if (!isScreen(layer) || taken.has(layer) || !has(layer)) continue;
+        const peers = idmRowsFromPeers(r, project, layer);
+        const layers = peers.length > 1 ? peers : [layer];
+        layers.forEach(l => taken.add(l));
         const rowsFrom = idmRowsFrom(project, layer, r);
-        const rows = rowsOf(r, project, layer, layer.idm.marks, back, rowsFrom === 'bottom');
-        rows.sort(columnOrder(rowsFrom === 'bottom'));
-        if (rows.length) groups.push({ layer, rows, rowsFrom });
+        const rows = [];
+        layers.forEach(l => { if (has(l)) rows.push(...rowsOf(r, project, l, map(l), back, rowsFrom === 'bottom')); });
+        if (!rows.length) continue;
+        const g = layers.length > 1 ? idmResolveGroup(project, layer.group_id) : null;
+        const name = (g && g.name) || (layers.length > 1
+            ? listNames(layers.map(l => l.name || 'Screen')) : (layer.name || 'Screen'));
+        out.push({ layer: layers[0], layers, name, rowsFrom, rows });
     }
+    return out;
+}
+
+// Every mark, heading by heading (listHeadings: a screen, or grouped
+// screens that touch as one): [{layer, layers, name, rows, rowsFrom}]
+// (rowsOf), each heading's rows counted as its Rows from says. The
+// headings keep the show's order; each heading's rows run column by
+// column from stage right across all its screens (columnOrder), so a row
+// never moves when the side changes. A module ticked Swapped is not here:
+// it is on the Swapped list (idmSwappedGroups).
+export function idmMarkGroups(r, project, { back = false } = {}) {
+    if (!r || !project) return [];
+    const groups = listHeadings(r, project, back, l => idmMarkCount(l) > 0, l => l.idm.marks);
+    groups.forEach(g => g.rows.sort(columnOrder(g.rowsFrom === 'bottom')));
     return groups;
 }
 
 // The Swapped list (owner, 2026-11-24): every module ticked Swapped,
-// screen by screen as idmMarkGroups, newest first: each screen's rows by
-// the order they were ticked, the screen ticked last on top.
+// heading by heading as idmMarkGroups (grouped screens that touch under
+// one), newest first: each heading's rows by the order they were ticked,
+// the heading ticked last on top.
 export function idmSwappedGroups(r, project, { back = false } = {}) {
-    const groups = [];
-    if (!r || !project) return groups;
-    for (const layer of layersOf(project)) {
-        if (!isScreen(layer) || idmSwappedCount(layer) === 0) continue;
-        const rowsFrom = idmRowsFrom(project, layer, r);
-        const rows = rowsOf(r, project, layer, layer.idm.swapped, back, rowsFrom === 'bottom');
-        rows.sort((a, b) => (b.n - a.n) || (a.panel.row - b.panel.row) || (a.panel.col - b.panel.col) || (a.index - b.index));
-        if (rows.length) groups.push({ layer, rows, rowsFrom, newest: rows[0].n });
-    }
+    if (!r || !project) return [];
+    const groups = listHeadings(r, project, back, l => idmSwappedCount(l) > 0, l => l.idm.swapped);
+    groups.forEach(g => {
+        g.rows.sort((a, b) => (b.n - a.n) || (a.gr - b.gr) || (a.gc - b.gc) || (a.index - b.index));
+        g.newest = g.rows[0].n;
+    });
     groups.sort((a, b) => b.newest - a.newest);
     return groups;
 }
@@ -674,7 +709,9 @@ export function idmLockedBy(project, layer) {
 // Clear all marks (the phone's Menu, owner 2026-11-30) clears the same
 // screens; `allText` is its confirm in the computer's words ("Clear all 4
 // marks and 2 swapped modules on 2 screens?"), with what a lock keeps.
-export function idmClearListPlan(project) {
+// With the renderer `r`, grouped screens that touch count as one screen,
+// as the list heads them (listHeadings, owner 2026-12-03).
+export function idmClearListPlan(project, r = null) {
     const screens = layersOf(project).filter(l => isScreen(l) && idmMarkCount(l) + idmSwappedCount(l) > 0);
     const free = screens.filter(l => !idmLockedBy(project, l).length);
     const held = screens.filter(l => !free.includes(l));
@@ -684,8 +721,13 @@ export function idmClearListPlan(project) {
     let text = `Clear the swap list? ${parts.join(', ')}.`;
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
     const what = [open ? plural(open, 'mark') : '', swapped ? plural(swapped, 'swapped module') : ''].filter(Boolean).join(' and ');
+    // the screens as the list heads them: a joined wall is one
+    const walls = new Set(free.map(l => {
+        const peers = r ? idmRowsFromPeers(r, project, l) : [l];
+        return (peers.length > 1 ? peers[0] : l).id;
+    }));
     // "Clear all" only when there is more than one: "Clear 1 mark on 1 screen?"
-    let allText = `Clear ${open + swapped > 1 ? 'all ' : ''}${what} on ${plural(free.length, 'screen')}?`;
+    let allText = `Clear ${open + swapped > 1 ? 'all ' : ''}${what} on ${plural(walls.size, 'screen')}?`;
     if (held.length) {
         const names = [...new Set(held.map(l => l.name || 'Screen'))];
         const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];

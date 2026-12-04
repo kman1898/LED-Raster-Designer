@@ -142,6 +142,147 @@ class _Corners {
         return spots.length ? spots[0] : null;
     }
 
+    // ---- groups are together -----------------------------------------------
+    //
+    // A CORNER FOLDS THE WHOLE COLUMN OF A GROUPED WALL (owner, 2026-12-03:
+    // "Groups are together"). In a group whose screens stand stacked (a 2 x 2
+    // grid, a screen over another), a corner on one screen is a fold down
+    // the whole wall at that place, so every screen stacked with it there
+    // folds there too and the grid stays one joined wall in 3D. Adding,
+    // moving, taking off or turning a corner over to Interior or Exterior
+    // on one screen does the same to the screens above and below it at the
+    // same place, in the same undo step.
+    //
+    // The place is a point across the wall (on Show Look, where the group
+    // stands): a screen stacked there takes its corner at its own panel
+    // middle or seam on that point. A stacked screen whose panels are a
+    // different width can only fold there when that point is one of its own
+    // panel middles or seams (a 500 mm panel's seam is a 250 mm panel's
+    // seam, but its middle falls on no spot of a 1000 mm panel); a screen
+    // on which it falls nowhere a panel can fold keeps its corners, the tab
+    // says so, and the wall cannot stand joined in 3D (app-curve.js
+    // _curveStack says why on the tab). A corner exactly on the edge
+    // between two screens is no screen's (after 1.7).
+
+    // The grouped screens stacked with `layer` (above and below it, and
+    // the ones above and below those) across the point of its corner spot
+    // `at`: { mates: [{ layer, at }], off: [screen] }, `at` each mate's own
+    // spot there, `off` the stacked screens with no spot there. A screen
+    // with a Pixel Map rotation is left out, as the Curve leaves it.
+    _cornerStackMates(layer, at) {
+        const out = { mates: [], off: [] };
+        const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(layer) : [];
+        if (members.length < 2 || !members.includes(layer) || typeof this._riggingRect !== 'function') return out;
+        const turned = (m) => typeof this.riggingTurned === 'function' && this.riggingTurned(m);
+        if (turned(layer)) return out;
+        const rects = new Map(members.map(m => [m.id, this._riggingRect(m)]));
+        const r0 = rects.get(layer.id);
+        const unit = (r) => r.w / Math.max(1, r.panels);
+        const x = r0.x + (at - 0.5) * unit(r0);
+        const across = (r) => x > r.x + 1 && x < r.x + r.w - 1;
+        const over = (a, b) => (Math.abs(a.y + a.h - b.y) <= 1 || Math.abs(b.y + b.h - a.y) <= 1)
+            && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1;
+        const column = [layer];
+        for (let k = 0; k < column.length; k++) {
+            const r = rects.get(column[k].id);
+            for (const m of members) {
+                if (column.includes(m) || turned(m)) continue;
+                const q = rects.get(m.id);
+                if (across(q) && over(r, q)) column.push(m);
+            }
+        }
+        for (const m of column.slice(1)) {
+            const q = rects.get(m.id);
+            const spot = (x - q.x) / unit(q) + 0.5;
+            const half = Math.round(spot * 2) / 2;
+            if (Math.abs(spot - half) * unit(q) <= 1 && cornerSpots(this._cornerCols(m)).includes(half)) {
+                out.mates.push({ layer: m, at: half });
+            } else {
+                out.off.push(m);
+            }
+        }
+        return out;
+    }
+
+    // The screens stacked with each corner edit in `ops` follow it, and
+    // every other corner of the walls they stand in is laid down its whole
+    // column too, so a show saved with a grid folded on one screen only
+    // stands joined after its next corner edit. Each op is { layer, from,
+    // to, side }: the corner that was at `from` (null: none) is now at `to`
+    // (null: taken off) on `side`. A mate already holding a corner at its
+    // spot takes the side; a spot too close to another corner is left as
+    // it is. `changed` (the screens edited) takes every mate changed;
+    // the screens that could not follow are said in a toast. Locked screens
+    // are never touched. Returns the mates whose corners came, went or
+    // moved (not only turned over), whose bars split again.
+    _cornerFollowStack(ops, changed) {
+        const next = new Map();
+        const listOf = (m) => (next.has(m) ? next.get(m) : this.riggingCornersOf(m));
+        const gone = new Map();
+        const off = [];
+        // a corner laid at `spot` on mate `m`; `rest` for the wall's other
+        // corners, which never turn a corner a mate already has over, nor
+        // bring back one this edit took off
+        const lay = (m, spot, side, rest) => {
+            const list = listOf(m);
+            const had = list.find(c => c.at === spot);
+            if (had) {
+                if (!rest && side && had.side !== side) next.set(m, list.map(c => (c.at === spot ? { ...c, side } : c)));
+                return;
+            }
+            if (rest && (gone.get(m) || new Set()).has(spot)) return;
+            if (!this._cornerSpotFree(spot, list.map(c => c.at))) return;
+            next.set(m, [...list, { at: spot, angle: CORNER_ANGLE, side: side || 'interior' }]);
+        };
+        const writable = (m) => !(typeof this._layerLocked === 'function' && this._layerLocked(m));
+        for (const op of ops || []) {
+            if (op.from !== null && op.from !== undefined && op.from !== op.to) {
+                if (!gone.has(op.layer)) gone.set(op.layer, new Set());
+                gone.get(op.layer).add(op.from);
+                for (const { layer: m, at } of this._cornerStackMates(op.layer, op.from).mates) {
+                    if (!writable(m)) continue;
+                    next.set(m, listOf(m).filter(c => c.at !== at));
+                    if (!gone.has(m)) gone.set(m, new Set());
+                    gone.get(m).add(at);
+                }
+            }
+            if (op.to !== null && op.to !== undefined) {
+                const found = this._cornerStackMates(op.layer, op.to);
+                found.mates.forEach(({ layer: m, at }) => { if (writable(m)) lay(m, at, op.side, false); });
+                found.off.forEach(m => { if (!off.includes(m)) off.push(m); });
+            }
+        }
+        // the rest of each wall's corners down their columns too
+        const walls = new Set();
+        for (const op of ops || []) {
+            const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(op.layer) : [];
+            members.forEach(m => walls.add(m));
+        }
+        for (const m of walls) {
+            for (const c of listOf(m)) {
+                for (const { layer: o, at } of this._cornerStackMates(m, c.at).mates) {
+                    if (writable(o)) lay(o, at, c.side, true);
+                }
+            }
+        }
+        const moved = [];
+        for (const [m, list] of next) {
+            const clean = s3dCleanCorners(list);
+            const was = this.riggingCornersOf(m);
+            if (JSON.stringify(clean) === JSON.stringify(was)) continue;
+            if (JSON.stringify(clean.map(c => c.at)) !== JSON.stringify(was.map(c => c.at))) moved.push(m);
+            m.riggingCorners = clean;
+            if (!changed.includes(m)) changed.push(m);
+        }
+        if (off.length) {
+            const names = off.map(m => m.name || `Screen ${m.id}`);
+            const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+            this._logCorner('corner_stack_off', { screens: names }, `Corner: ${list} stacked in the group cannot fold at the same place (panels do not line up there)`, 'warn');
+            this._toast(`${list} ${off.length === 1 ? 'stands' : 'stand'} stacked with it in the group, but ${off.length === 1 ? 'its' : 'their'} panels do not line up with the corner, so ${off.length === 1 ? 'it keeps its' : 'they keep their'} corners and the group cannot stand as one joined wall in 3D.`, true, 7000);
+        }
+        return moved;
+    }
+
     // After the corners of `layers` moved, came or went: the rows of bars
     // they sit on split at the corners again, in the same undo step. An
     // Auto row is laid again around its corners with its own lit sizes
@@ -270,13 +411,17 @@ class _Corners {
     addRiggingCorner() {
         const screens = this._cornerTargets();
         const changed = [];
+        const ops = [];
         for (const l of screens) {
             const list = this.riggingCornersOf(l);
             const at = this._cornerMiddle(l, new Set(list.map(c => c.at)));
             if (at === null) continue;
             l.riggingCorners = s3dCleanCorners([...list, { at, angle: CORNER_ANGLE, side: 'interior' }]);
             changed.push(l);
+            ops.push({ layer: l, from: null, to: at, side: 'interior' });
         }
+        // the screens stacked with each in its group fold there too
+        if (changed.length) this._cornerFollowStack(ops, changed);
         if (changed.length) this._cornerCommit(changed, this._cornerRelayBars(changed), 'Add Corner');
         else if (screens.length) {
             this._logCorner('corner_refused', { screens: screens.map(l => l.name), why: 'no room for another corner' },
@@ -304,6 +449,7 @@ class _Corners {
         }
         const changed = [];
         const blocked = [];
+        const ops = [];
         const before = key === 'at' ? this._cornerPiecesBefore(screens) : null;
         for (const l of screens) {
             const list = this.riggingCornersOf(l);
@@ -317,17 +463,25 @@ class _Corners {
             }
             const next = list.map((c, k) => (k === i ? { ...c, ...patch } : c));
             const clean = s3dCleanCorners(next);
+            // a screen already set this way still leads its stacked
+            // screens (a show saved with only one of them folded)
+            const now = { ...list[i], ...patch };
+            ops.push({ layer: l, from: at, to: now.at, side: now.side });
             if (JSON.stringify(clean) === JSON.stringify(list)) continue;
             l.riggingCorners = clean;
             changed.push(l);
         }
+        // the screens stacked with each in its group follow it
+        const moved = ops.length ? this._cornerFollowStack(ops, changed) : [];
         if (blocked.length) {
             this._logCorner('corner_refused', { at: patch.at, screens: blocked.map(l => l.name), why: 'taken or too close to another corner' },
                 `Corner move to ${patch.at} refused on ${blocked.map(l => l.name).join(', ')}: taken or too close to another corner`, 'warn');
             this._toast(`${cornerSpotLabel(patch.at)} is taken or too close to another corner on ${blocked.map(l => l.name || `Screen ${l.id}`).join(', ')}. Corners need a panel of their own for their corner bars.`, true, 6000);
         }
-        // A corner that moved splits its bars somewhere else.
-        const relay = patch.at !== undefined ? this._cornerRelayBars(changed) : null;
+        // A corner that moved splits its bars somewhere else, and so does
+        // one a stacked screen took on or gave up.
+        const relay = patch.at !== undefined ? this._cornerRelayBars(changed)
+            : (moved.length ? this._cornerRelayBars(moved) : null);
         if (before) this._cornerSayBare(new Map([...before].filter(([id]) => changed.some(l => l.id === id))));
         this._cornerCommit(changed, relay, 'Corner');
         this.refreshRiggingPanel();
@@ -344,6 +498,8 @@ class _Corners {
             l.riggingCorners = list.filter(c => c.at !== at);
             changed.push(l);
         }
+        // the screens stacked with each in its group go straight there too
+        if (changed.length) this._cornerFollowStack(changed.map(l => ({ layer: l, from: at, to: null })), changed);
         if (changed.length) {
             const relay = this._cornerRelayBars(changed);
             this._cornerSayBare(new Map([...before].filter(([id]) => changed.some(l => l.id === id))));
@@ -390,8 +546,13 @@ class _Corners {
             action = 'Add Corner';
         }
         layer.riggingCorners = s3dCleanCorners(next);
-        const relay = had && !off ? null : this._cornerRelayBars([layer]);
-        this._cornerCommit([layer], relay, action);
+        // the screens stacked with it in its group follow it
+        const changed = [layer];
+        const moved = this._cornerFollowStack([{
+            layer, from: had ? spot : null, to: off ? null : spot, side: off ? null : side,
+        }], changed);
+        const relay = had && !off ? (moved.length ? this._cornerRelayBars(moved) : null) : this._cornerRelayBars(changed);
+        this._cornerCommit(changed, relay, action);
         if (typeof this.refreshRiggingPanel === 'function') this.refreshRiggingPanel();
         if (window.canvasRenderer) window.canvasRenderer.render();
         return true;
@@ -487,9 +648,17 @@ class _Corners {
             const words = multi
                 ? `${cornerAnchorWords(s3dCornerAnchor({ riggingCurve: this.riggingCurveFor(primary) }, row.width), row.width)} of the group`
                 : cornerAnchorWords(s3dCornerAnchor(primary, cols), cols);
+            // A group that cannot stand as one wall says why, so a screen
+            // folding alone is never a surprise (1.7.0 QA).
+            let apart = '';
+            if (!curved && row && typeof this._curveMulti === 'function' && this._curveMulti(row) && !multi) {
+                const why = row.why || (typeof this._curveBeside === 'function' ? this._curveBeside(row) : '');
+                apart = ` ${this._curveWallName(row)} cannot fold as one joined wall${why ? `: ${why}` : ''}, so this screen folds on its own.`;
+            }
             const text = `In 3D, ${words} stays put and the rest folds away from it`
-                + (curved ? ' (where the Curve\'s build starts).' : '.');
+                + (curved ? ' (where the Curve\'s build starts).' : '.') + apart;
             if (hold.textContent !== text) hold.textContent = text;
+            hold.style.color = apart ? '#f5a623' : '#888';
         }
         this._cornerDrawPlan(document.getElementById('rigging-corner-plan'), primary);
     }
