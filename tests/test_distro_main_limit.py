@@ -234,9 +234,10 @@ def test_us_400a_at_330a_is_an_error(seeded):
         'D1, worst leg X 330.0 A / 320 A (80% of 400 A, continuous): OVER', out['strip']
     assert out['strip'][0]['offer'] == 'Accept overload'
     # the binder's one Load line: every leg, the three-phase total - by
-    # hand 118800 W / (208 V x 1.73) = 330.1 A - the power, the limit and
-    # the legs past it
-    assert out['binderLoad'] == ('X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.1 A · 118.8 kW · '
+    # hand 118800 W / (3 x 120 V) = 330.0 A, its 120V circuits line to
+    # neutral (owner, 2026-12-03, "Match the legs") - the power, the limit
+    # and the legs past it
+    assert out['binderLoad'] == ('X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.0 A · 118.8 kW · '
                                  'limit 320 A (80% of 400 A) · OVER on X, Y, Z'), out['binderLoad']
     # the legs live on the Load line: no Legs line of their own
     assert 'Legs' not in out['serviceKeys'] and out['serviceKeys'].count('Load') == 1, out['serviceKeys']
@@ -254,8 +255,10 @@ def test_us_400a_at_320a_is_ok(seeded):
     assert out['flag'] is None and out['bar'] == ''
     assert 'over' not in out['useClass']
     assert out['strip'] == []
-    # 115200 / (208 x 1.73) = 320.1 A
-    assert out['binderLoad'] == ('X 320.0 · Y 320.0 · Z 320.0 A · 3φ 320.1 A · 115.2 kW · '
+    # 120V circuits, line to neutral: 115200 / (3 x 120) = 320.0 A, the
+    # same as each leg (owner, 2026-12-03, "Match the legs"; it read
+    # 115200 / (208 x 1.73) = 320.1 A)
+    assert out['binderLoad'] == ('X 320.0 · Y 320.0 · Z 320.0 A · 3φ 320.0 A · 115.2 kW · '
                                  'limit 320 A (80% of 400 A)'), out['binderLoad']
 
 
@@ -266,7 +269,7 @@ def test_main_100_rated_lifts_the_limit_to_the_rating(seeded):
     assert out['limitA'] == 400 and out['limitPct'] == 1
     assert not out['over'] and out['use'] == '330.0/400 A' and out['lim'] is None
     assert out['strip'] == []
-    assert out['binderLoad'] == 'X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.1 A · 118.8 kW · 100% rated main'
+    assert out['binderLoad'] == 'X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.0 A · 118.8 kW · 100% rated main'
     # the breakers switch alone does not
     setup(pg, distros=[dict(US400, breakers100=True)], wall={'panelWatts': 198})
     assert read(pg)['over']
@@ -312,7 +315,7 @@ def test_accept_overload_turns_amber_notes_the_binder_and_undoes(seeded):
     assert out['legBars'] == ['hw-dock-bar-accepted'] * 3
     assert out['strip'] == [{'text': 'D1, worst leg X 330.0 A / 320 A (80% of 400 A, continuous)'
                                      ': over, accepted', 'mild': True, 'offer': None}], out['strip']
-    assert out['binderLoad'] == ('X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.1 A · 118.8 kW · '
+    assert out['binderLoad'] == ('X 330.0 · Y 330.0 · Z 330.0 A · 3φ 330.0 A · 118.8 kW · '
                                  'limit 320 A (80% of 400 A) · OVER on X, Y, Z · overload accepted')
     # it does not clear itself when the load changes - under the limit it
     # simply has nothing to say, and back over it is still accepted

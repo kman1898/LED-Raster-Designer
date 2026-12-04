@@ -259,6 +259,48 @@ def test_a_20a_screen_on_a_5_15_output_packs_to_12a_and_says_so(seeded):
     assert not errors, errors
 
 
+def test_a_15a_screen_on_a_5_20_output_packs_to_16a_and_says_so(seeded):
+    """QA 2026-12-03 round 2: a 15 A Edison wall (a 5-15 at the screen,
+    12 A, 4 cabinets a circuit) with its first circuit plugged into VX
+    output 5, an Edison output picked 5-20 on a 20 A breaker. The circuit
+    plugs into that 5-20, so the Amperage counts for nothing: 80% of 20 A
+    = 16 A, 110 x 16 = 1,760 W, 5 cabinets of 300 W, 12 circuits. The
+    packing, the usable line and the note all say the same thing (it
+    packed at 12 A and read "Edison 5-15" while the note said the 20 A
+    breaker won)."""
+    pg, errors = seeded
+    face = soca120(extra=[{'id': 'r2', 'connector': 'edison', 'count': 6, 'coupling': 'ln',
+                           'breakerA': 20, 'edisonType': '5-20'}])
+    setup(pg, distros=[face], wall=dict(EDISON, powerAmperage=15))
+    assert ev(pg, CAP)['n'] == [4] * 15
+    out = ev(pg, """
+        A.powerSocaSplits = [1];
+        A.powerSocaDistro = { 1: 'g1' };
+        A.powerSocaNumber = { 1: 5 };
+        app._circuitTailCache = null;
+    """ + CAP)
+    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(16), out
+    assert out['watts'] == pytest.approx(1760), out
+    assert out['n'] == [5] * 12, out['n']
+    assert out['usable'] == '20 A breaker · 16 A usable · Edison 5-20', out
+    assert out['source'] == ('Circuit 1 uses VX output 5 (Edison 5-20, 20 A). Its circuits are on '
+                             '20 A breakers, not the 15 A Amperage, which counts only on no distro.'), out
+    # on VX's 20 A Socapex instead, the circuits plug into the screen's own
+    # Multi -> Edison breakout, whose outlet the 15 A Amperage picks: a
+    # 5-15, 12 A, and the note says that is what the Amperage still does
+    out = ev(pg, """
+        A.powerSocaNumber = { 1: 1 };
+        app._circuitTailCache = null;
+    """ + CAP)
+    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(12), out
+    assert out['n'] == [4] * 15, out['n']
+    assert out['usable'] == '20 A breaker · 12 A usable · Edison 5-15', out
+    assert out['source'] == ('Circuit 1 uses VX output 1 (Socapex, 20 A). Its circuits are on 20 A '
+                             'breakers, not the 15 A Amperage, which counts only on no distro; it still '
+                             "picks the Edison breakout's 5-15 outlet, 12 A continuous."), out
+    assert not errors, errors
+
+
 def test_a_15a_screen_on_20a_socapex_packs_to_16a(seeded):
     """A 110 V TRUE1 wall typed 15 A (12 A, 1,320 W, 4 cabinets of 300 W)
     plugged into VX's 20 A Socapex: the circuits are on 20 A breakers, 80%
@@ -537,6 +579,52 @@ def test_reset_lays_only_the_gap_on_an_organized_wall(seeded):
         const l = p.layers.find(x => x.id === id);
         return [l.powerSocaDistro, (l.powerSources || []).map(r => r.from)];
     }""") == [{'1': 'g1', '3': 'g1'}, [7, 10]]
+    assert not errors, errors
+
+
+def test_a_grid_change_after_reset_lays_whole_circuits(seeded):
+    """QA 2026-12-03 round 2: after the reset above, Pixel Map Columns 10
+    -> 12. A row is now 12 x 200 = 2,400 W, still one row a circuit
+    (3,328 W), so the 12 rows make 12 circuits of 12 cabinets. Before
+    the fix the gap stayed held to its old cabinets: circuits 7-9 kept 10
+    cabinets and columns 10-11 of rows 6-8 became a 13th circuit of 6."""
+    pg, errors = seeded
+    setup(pg, distros=[QA_FACE], wall=QA_WALL)
+    for out in ('face:r1', 'face:r2', 'face:r1'):
+        assert ev(pg, PLUG_DROP, {'distro': 'g1', 'output': out})['steps'] == 1, out
+    ev(pg, "app.setSocaDistro(A, 2, null);")
+    pg.wait_for_timeout(300)
+    assert ev(pg, "return app.resetPowerHole(A, 7);") is True
+    assert ev(pg, "return (A.powerSources || []).some(r => Array.isArray(r.cells));") is True
+    pg.evaluate("""async () => {
+        const app = window.app;
+        await app._layerSavesSettled();
+        app.selectLayer(app.project.layers[0]);
+        app.loadLayerToInputs();
+    }""")
+    pg.locator('[data-mode="pixel-map"]').click()
+    pg.wait_for_timeout(300)
+    cols = pg.locator('#screen-columns')
+    cols.click()
+    pg.keyboard.press('Control+a')
+    pg.keyboard.type('12')
+    pg.keyboard.press('Enter')
+    pg.wait_for_timeout(400)
+    after = ev(pg, STATE)
+    rows12 = [' '.join(sorted(f'{r},{c}' for c in range(12))) for r in range(12)]
+    assert after['n'] == [12] * 12, after
+    assert after['cells'] == rows12, after
+    # the gap and the run after it keep their first circuits
+    assert [s[0] for s in after['src']] == [7, 10], after
+    assert ev(pg, "return (A.powerSources || []).some(r => Array.isArray(r.cells));") is False
+    # the server holds it too
+    assert pg.evaluate("""async () => {
+        const app = window.app, id = app.project.layers[0].id;
+        await app._layerSavesSettled();
+        const p = await (await fetch('/api/project')).json();
+        const l = p.layers.find(x => x.id === id);
+        return [l.columns, (l.powerSources || []).map(r => [r.from, !!r.cells])];
+    }""") == [12, [[7, False], [10, False]]]
     assert not errors, errors
 
 

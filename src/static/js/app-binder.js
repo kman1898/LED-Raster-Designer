@@ -2461,12 +2461,12 @@ class _Binder {
         const watts = sum('watts');
         const active = sum('active');
         const sizes = [...new Set(members.map(m => `${m.cabinet_width}×${m.cabinet_height}`))];
-        // the service's line-to-line voltage (1.5, bug fix 3)
-        const lineV = members.length ? this.threePhaseLineVoltage(members[0]) : voltage;
+        // the service's line-to-line voltage (1.5, bug fix 3), each leg's
+        // on line-to-neutral circuits (threePhaseAmpsFor)
         return {
             active, equivalent: sum('equivalent'), watts, voltage,
             amps1: voltage > 0 ? watts / voltage : 0,
-            amps3: lineV > 0 ? watts / (lineV * 1.73) : 0,
+            amps3: this.threePhaseAmpsFor(watts, members.length ? members[0] : voltage),
             pixels: sum('pixels'),
             width: Number.isFinite(x1) ? x2 - x1 : 0, height: Number.isFinite(y1) ? y2 - y1 : 0,
             screenText: `${members.map(m => `${m.columns} × ${m.rows}`).join(' + ')} · ${this._bPlural(active, 'panel')}`
@@ -8142,12 +8142,12 @@ class _Binder {
             + (typeof this.boxPowerScreenWatts === 'function' && layer.visible !== false
                 ? this.boxPowerScreenWatts(layer) : 0);
         const voltage = parseFloat(layer.powerVoltage) || 0;
-        // the service's line-to-line voltage (1.5, bug fix 3)
-        const lineV = this.threePhaseLineVoltage(layer);
+        // the service's line-to-line voltage (1.5, bug fix 3), each leg's
+        // on line-to-neutral circuits (threePhaseAmpsFor)
         return {
             active: active.length, equivalent, watts, voltage,
             amps1: voltage > 0 ? watts / voltage : 0,
-            amps3: lineV > 0 ? watts / (lineV * 1.73) : 0,
+            amps3: this.threePhaseAmpsFor(watts, layer),
             pixels: active.reduce((s, p) => s + this.getPanelPixelArea(p), 0),
             width: bounds.width, height: bounds.height,
             screenText: `${layer.columns} × ${layer.rows} · ${this._bPlural(active.length, 'panel')}`
@@ -9056,7 +9056,7 @@ class _Binder {
             if (!(f.voltage > 0) || (onWall ? !(w > 0) : !(mine > 0))) continue;
             const bucket = byVoltage.get(f.voltage) || this._bPhaseBucket(f.voltage);
             bucket.watts += w;
-            this._bPhaseAdd(bucket, this._bSupplyPhase([l]), w / f.voltage, w / (this.threePhaseLineVoltage(l) * 1.73));
+            this._bPhaseAdd(bucket, this._bSupplyPhase([l]), w / f.voltage, this.threePhaseAmpsFor(w, l));
             byVoltage.set(f.voltage, bucket);
         }
         // The breakout boxes fed straight off a distro (app-box-power.js):
@@ -9069,7 +9069,7 @@ class _Binder {
                 const bucket = byVoltage.get(b.volts) || this._bPhaseBucket(b.volts);
                 bucket.watts += b.watts;
                 this._bPhaseAdd(bucket, b.phase || null, b.watts / b.volts,
-                                b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73));
+                                this.threePhaseAmpsFor(b.watts, b.volts));
                 byVoltage.set(b.volts, bucket);
             }
         }
@@ -9368,7 +9368,7 @@ class _Binder {
             // each figure over the boxes on a supply it fits, as a
             // screen's (the distro each box is fed off says which)
             const row = this._bPhaseBucket(0);
-            const a3Of = (b) => b.watts / (this.threePhaseLineVoltage(b.volts) * 1.73);
+            const a3Of = (b) => this.threePhaseAmpsFor(b.watts, b.volts);
             for (const b of fed) this._bPhaseAdd(row, b.phase || null, b.watts / b.volts, a3Of(b));
             const vs = [...new Set(fed.map(b => b.volts))];
             rows.push({ cells: [`${this._bPlural(fed.length, 'breakout box')} on distros`, '', '', '',
@@ -11509,7 +11509,10 @@ class _Binder {
         if (names.length === 3) {
             const sys = typeof this.distroSystem === 'function' ? this.distroSystem(d) : null;
             const vll = (sys && sys.vll) || Number(d.voltage) || 0;
-            if (vll > 0) parts.push(`3φ ${this._bNum(load.watts / (vll * 1.73), 1)} A`);
+            // line-to-neutral circuits at what each leg carries (owner,
+            // 2026-12-03, "Match the legs": getDistroLoads amps3)
+            const a3 = load.amps3 != null ? load.amps3 : (vll > 0 ? load.watts / (vll * 1.73) : 0);
+            if (vll > 0) parts.push(`3φ ${this._bNum(a3, 1)} A`);
         }
         parts.push(`${this._bNum(load.watts / 1000, 1)} kW`);
         const rule = this.distroMainLimit(d);

@@ -253,7 +253,9 @@ def test_a_whole_socapex_on_one_leg_flags_over_where_the_balanced_figure_would_n
 
 def test_the_screens_3_phase_readout_uses_the_services_line_voltage(seeded):
     """Bug fix 3: "Total Amps (3φ)" divided by the screen voltage as if it
-    were line-to-line. A 120V screen rides 120/208: W / (208 x 1.73)."""
+    were line-to-line. A 120V screen rides 120/208, line to neutral: what
+    each leg carries, W / (3 x 120) (owner, 2026-12-03, "Match the legs"),
+    never W / (120 x 1.73)."""
     pg, _, _ = seeded
     setup(pg, walls={'a': {'powerVoltage': 120, 'powerAmperage': 25}})
     out = ev(pg, """
@@ -263,7 +265,7 @@ def test_the_screens_3_phase_readout_uses_the_services_line_voltage(seeded):
         const w = A.panels.filter(p => !p.blank && !p.hidden).length * 200;
         return { a3: A._powerTotalAmps3, w,
                  el: document.getElementById('power-total-amps-3ph').textContent };""")
-    assert out['a3'] == pytest.approx(out['w'] / (208 * 1.73), abs=1e-9), out
+    assert out['a3'] == pytest.approx(out['w'] / (3 * 120), abs=1e-9), out
 
 
 # ── a voltage the system does not have (bug fix 4) ──────────────────────

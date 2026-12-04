@@ -3,6 +3,25 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, clientLogLastAction, isSingleLineField } from './helpers.js';
 
+// Two values parsed from JSON hold the same figures, whatever order their
+// keys come in (an array's order counts).
+function sameJsonValue(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    if (Array.isArray(a) !== Array.isArray(b)) return false;
+    if (Array.isArray(a)) {
+        if (a.length !== b.length) return false;
+        for (let i = 0; i < a.length; i++) if (!sameJsonValue(a[i], b[i])) return false;
+        return true;
+    }
+    const ka = Object.keys(a);
+    if (ka.length !== Object.keys(b).length) return false;
+    for (const k of ka) {
+        if (!Object.prototype.hasOwnProperty.call(b, k) || !sameJsonValue(a[k], b[k])) return false;
+    }
+    return true;
+}
+
 class _History {
     // ===== HISTORY SYSTEM =====
     // An 'Initial State' history is the project as it was loaded, opened
@@ -202,17 +221,31 @@ class _History {
         // its own writes), and each no-op entry makes one Ctrl+Z that visibly
         // does nothing - and shifts a real step off the front once history is
         // full. Comparing serialized forms is exact: both sides went through
-        // the same stringify with the same replacer.
+        // the same stringify with the same replacer. The same figures in
+        // another key order are the same show too: a screen read back from
+        // the server (its keys sorted) and the same screen rebuilt in the
+        // page read alike, and a refused edit on a locked screen used to
+        // leave an empty 'Update Properties' step on that alone (QA
+        // 2026-12-03). Only a string of the very same length can be that.
         const current = this.history[this.historyIndex];
-        if (current && JSON.stringify(current.project) === json) {
-            sendClientLog('save_state_skipped_noop', {
-                action, historyIndex: this.historyIndex,
-            });
-            return;
+        let snapshot = null;
+        if (current) {
+            const was = JSON.stringify(current.project);
+            let same = was === json;
+            if (!same && was.length === json.length) {
+                snapshot = JSON.parse(json);
+                same = sameJsonValue(current.project, snapshot);
+            }
+            if (same) {
+                sendClientLog('save_state_skipped_noop', {
+                    action, historyIndex: this.historyIndex,
+                });
+                return;
+            }
         }
 
         // Save current project state
-        const snapshot = JSON.parse(json);
+        if (!snapshot) snapshot = JSON.parse(json);
         // The show's binder logo (a data URL up to a few hundred KB) is
         // one string shared by every entry that holds the same logo, not
         // a fresh copy per entry (_shareBinderLogo).

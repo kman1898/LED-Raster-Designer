@@ -1037,6 +1037,16 @@ class _MirrorScreens {
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape' && this._copyRoleResolve
                         && !escapeCovered(modal, e)) this._closeCopyRole(null);
+                // Enter answers Backup, the primary button, as in every
+                // other question the app asks (appAsk); on a button it is
+                // that button's own press (QA 2026-12-03: Enter did
+                // nothing here)
+                else if (e.key === 'Enter' && !e.isComposing && this._copyRoleResolve
+                        && modal.style.display !== 'none' && e !== this._copyRoleOpenedBy
+                        && !(e.target && e.target.tagName === 'BUTTON')) {
+                    e.preventDefault();
+                    this._closeCopyRole('backup');
+                }
             });
         }
         const text = document.getElementById('copy-role-text');
@@ -1055,6 +1065,13 @@ class _MirrorScreens {
         }
         if (this._copyRoleResolve) this._copyRoleResolve(null);
         modal.style.display = 'block';
+        // (a key that opened it is not its answer)
+        this._copyRoleOpenedBy = (typeof window !== 'undefined' && window.event) || null;
+        // the primary button has the focus, so Enter or Space picks it
+        const primary = document.getElementById('copy-role-backup');
+        if (primary) {
+            try { primary.focus({ preventScroll: true }); } catch (_) { /* not shown */ }
+        }
         return new Promise(resolve => { this._copyRoleResolve = resolve; });
     }
 

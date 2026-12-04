@@ -67,7 +67,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 6, "copyTrunks": "mirror"}]},
       "copyTrunksNote": "MX20 LED Display Controller Specifications V1.5.1 p.6 (User Manual V1.5.1 p.7 the same), OPT 1-2: \"OPT 1 transmits the data of Ethernet ports 1 to 6.\" \"OPT 2 is the copy channel of OPT 1.\" Copy only: no MX20 document says backup, so a box on OPT 2 feeds a mirror screen. The MX40 Pro's Mirror or Backup choice is the owner's ruling for the MX40 Pro alone.",
-      "note": "2x 10G OPT: OPT 1 transmits Ethernet ports 1-6 and OPT 2 is its copy channel - the unit's own six ports again, never more."
+      "note": "2x 10G OPT: OPT 1 transmits Ethernet ports 1-6 and OPT 2 is its copy channel: the unit's own six ports again, never more."
     },
     {
       "id": "novastar-ku20",
@@ -79,7 +79,7 @@
       "family": "novastar-mx",
       "connector": "rj45",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 6}]},
-      "note": "1x 10G OPT output is documented, but no sheet states what it carries - no port mapping, no copy statement - so no box hangs off it until that is settled."
+      "note": "1x 10G OPT output is documented, but no sheet states what it carries (no port mapping, no copy statement), so no box hangs off it until that is settled."
     },
     {
       "id": "novastar-cx40-pro",
@@ -90,7 +90,7 @@
       "family": "novastar-cx",
       "connector": "ethercon",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 6}]},
-      "note": "5GBASE-T. Its one optical port is 40Gbps - a rate the CVT8-5G takes - but no sheet states what the OPT carries, so no box hangs off it until that is settled. Same shape as the KU20."
+      "note": "5GBASE-T. Its one optical port is 40Gbps, a rate the CVT8-5G takes, but no sheet states what the OPT carries, so no box hangs off it until that is settled. Same shape as the KU20."
     },
     {
       "id": "novastar-cx80-pro",
@@ -106,7 +106,7 @@
       "trunkRate": "40G",
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 16}]},
-      "note": "5GBASE-T. 2x 40Gbps optical ports carrying the unit's own copper - OPT 1 corresponds to Ethernet 1-8 and OPT 2 to 9-16, each equal to 8x 5Gbps ports. 40G trunks take the CVT8-5G and only the CVT8-5G."
+      "note": "5GBASE-T. 2x 40Gbps optical ports carrying the unit's own copper: OPT 1 corresponds to Ethernet 1-8 and OPT 2 to 9-16, each equal to 8x 5Gbps ports. 40G trunks take the CVT8-5G and only the CVT8-5G."
     },
     {
       "id": "novastar-vx400",
@@ -303,7 +303,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 16, "copyTrunks": "per-box"}]},
       "copyTrunksNote": "MCTRL4K LED Display Controller Specifications V1.2.1 p.4, OPT1~OPT4: \"OPT3 is a duplicate channel of OPT1.\" \"OPT4 is a duplicate channel of OPT2.\" The novastar.tech MCTRL 4K product page: \"OPT3 and OPT4 are backup input/output ports.\" Copy and backup are both its own published words, so a box on OPT 3/4 is set per box to Mirror (it feeds a mirror screen) or Backup (it backs up OPT 1/2), as on the NovaPro UHD. Backup is the default.",
-      "note": "16x Neutrik Gigabit Ethernet on the unit. 4x 10G OPT carry them again - OPT1 transmits Ethernet 1-8, OPT2 transmits 9-16, OPT3/4 are their duplicate channels - so a box on any OPT is another place to plug into the same sixteen."
+      "note": "16x Neutrik Gigabit Ethernet on the unit. 4x 10G OPT carry them again (OPT1 transmits Ethernet 1-8, OPT2 transmits 9-16, OPT3/4 are their duplicate channels), so a box on any OPT is another place to plug into the same sixteen."
     },
     {
       "id": "novastar-mctrl660-pro",
@@ -321,7 +321,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 6, "copyTrunks": "backup"}]},
       "copyTrunksNote": "MCTRL660 PRO Independent Controller Specifications V1.4.1 p.4, OPT1 OPT2: \"OPT2 is the backup input or output port of OPT1.\" The novastar.tech product page says the same: \"The OPT2 works as the backup input or output port of OPT1.\" Neither names a copy role, so a box on OPT 2 is the backup of the box on OPT 1 and nothing else.",
-      "note": "2x 10G OPT: OPT1 corresponds to all 6 Gigabit Ethernet ports and OPT2 is its backup, each optical port equal to 6 Gigabit ports - the unit's own six again. In fiber converter mode the OPTs become inputs; the port count is 6 either way."
+      "note": "2x 10G OPT: OPT1 corresponds to all 6 Gigabit Ethernet ports and OPT2 is its backup, each optical port equal to 6 Gigabit ports: the unit's own six again. In fiber converter mode the OPTs become inputs; the port count is 6 either way."
     },
     {
       "id": "novastar-mctrl660",
@@ -332,7 +332,7 @@
       "family": "novastar-mctrl",
       "connector": "rj45",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 4}]},
-      "note": "Copper only: 4x RJ45 Gigabit Ethernet, 650,000 px per port. Its HDMI OUT / DVI OUT are video cascade connectors, not fiber - no box hangs off it."
+      "note": "Copper only: 4x RJ45 Gigabit Ethernet, 650,000 px per port. Its HDMI OUT / DVI OUT are video cascade connectors, not fiber, so no box hangs off it."
     },
     {
       "id": "novastar-mctrl-r5",
@@ -350,7 +350,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8, "copyTrunks": "per-box"}]},
       "copyTrunksNote": "MCTRL R5 LED Display Controller Specifications V1.0.5 p.4 and User Manual V1.0.5 p.3, OPT1-OPT2: \"OPT 2 is the copy channel of OPT 1.\" The novastar.tech MCTRL R5 product page: \"OPT2 serves as the backup for OPT1.\" Copy and backup are both its own published words, so a box on OPT 2 is set per box to Mirror (it feeds a mirror screen) or Backup (it backs up OPT 1), as on the NovaPro UHD. Backup is the default.",
-      "note": "8x RJ45 Gigabit Ethernet, 650,000 px per port on 8-bit and 325,000 on 10-bit; loads up to 3840x1080@60Hz. Supports port and screen rotation (10-bit input does not rotate). 2x 10G OPT carry the same eight ports - OPT 1 copies Ethernet 1-8 and OPT 2 is the copy channel of OPT 1 - so a box adds nothing."
+      "note": "8x RJ45 Gigabit Ethernet, 650,000 px per port on 8-bit and 325,000 on 10-bit; loads up to 3840x1080@60Hz. Supports port and screen rotation (10-bit input does not rotate). 2x 10G OPT carry the same eight ports (OPT 1 copies Ethernet 1-8 and OPT 2 is the copy channel of OPT 1), so a box adds nothing."
     },
     {
       "id": "novastar-mctrl700",
@@ -372,7 +372,7 @@
       "family": "novastar-mctrl",
       "connector": "rj45",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 4}]},
-      "note": "4x RJ45 Gigabit Ethernet, 650,000 px per port; input up to 1920x1200@60Hz. No optical ports. Its sheet states no device total - 4 x 650k is arithmetic, so none is claimed."
+      "note": "4x RJ45 Gigabit Ethernet, 650,000 px per port; input up to 1920x1200@60Hz. No optical ports. Its sheet states no device total; 4 x 650k is arithmetic, so none is claimed."
     },
     {
       "id": "novastar-mctrl300",
@@ -411,7 +411,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 16, "copyTrunks": "per-box"}]},
       "copyTrunksNote": "NovaPro UHD All-in-One Controller Specifications V1.2.0, Output table: \"OPT 3 is the copy/hot backup channel for OPT 1.\", \"OPT 4 is the copy/hot backup channel for OPT 2.\" Owner, 2026-11-02: a box on OPT 3/4 is set per box to Mirror (it feeds a mirror screen) or Backup (it backs up OPT 1/2), as on the MX40 Pro. Backup is the default.",
-      "note": "16x Neutrik Gigabit Ethernet out, max 10,400,000 px. The four 10G OPTs add no ports - OPT 1/2 carry Ethernet 1-8 / 9-16 and OPT 3/4 are their copy/hot backup channels - so a box on any OPT is another place to plug into ports the back of the unit already has. Its spec publishes no per-port pixel figure; the Jr's numbers are the Jr's."
+      "note": "16x Neutrik Gigabit Ethernet out, max 10,400,000 px. The four 10G OPTs add no ports (OPT 1/2 carry Ethernet 1-8 / 9-16 and OPT 3/4 are their copy/hot backup channels), so a box on any OPT is another place to plug into ports the back of the unit already has. Its spec publishes no per-port pixel figure; the Jr's numbers are the Jr's."
     },
     {
       "id": "novastar-novapro-uhd-jr",
@@ -429,7 +429,7 @@
       "trunkDelivery": "copy",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 16, "copyTrunks": "per-box"}]},
       "copyTrunksNote": "NovaPro UHD Jr All-in-One Controller Specifications V1.5.1, OPT 1-4: \"Copy and hot backup modes are available when four OPT ports are all used for output.\", \"OPT 3 serves as the copy/hot backup for OPT 1.\", \"OPT 4 serves as the copy/hot backup for OPT 2.\" Owner, 2026-11-02: a box on OPT 3/4 is set per box to Mirror (it feeds a mirror screen) or Backup (it backs up OPT 1/2), as on the MX40 Pro. Backup is the default.",
-      "note": "16x Neutrik Gigabit Ethernet out, max 10,400,000 px - per port 650,000 px on an 8-bit source, 320,000 on 10/12-bit. Same OPT shape as the NovaPro UHD: OPT 1/2 transmit Ethernet 1-8 / 9-16 and OPT 3/4 are their copy/hot backup, available when all four OPTs are used for output. The OPTs add no ports."
+      "note": "16x Neutrik Gigabit Ethernet out, max 10,400,000 px; per port 650,000 px on an 8-bit source, 320,000 on 10/12-bit. Same OPT shape as the NovaPro UHD: OPT 1/2 transmit Ethernet 1-8 / 9-16 and OPT 3/4 are their copy/hot backup, available when all four OPTs are used for output. The OPTs add no ports."
     },
     {
       "id": "novastar-novapro-hd",
@@ -440,7 +440,7 @@
       "family": "novastar-novapro",
       "connector": "ethercon",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 4}]},
-      "note": "4x Gigabit Ethernet LED outputs; max 3840 px wide, 1920 px high - its sheets publish no total or per-port pixel figure, so none is claimed. It also has 4 optical fiber outputs no document maps to any port; they are 1G per Matt and useless with the CVT line, which is why no box hangs off this device."
+      "note": "4x Gigabit Ethernet LED outputs; max 3840 px wide, 1920 px high. Its sheets publish no total or per-port pixel figure, so none is claimed. It also has 4 optical fiber outputs no document maps to any port; they are 1G per Matt and useless with the CVT line, which is why no box hangs off this device."
     },
     {
       "id": "novastar-4k-prime",
@@ -564,7 +564,7 @@
       "trunks": 0,
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 20}]},
       "screenExcludes": ["novastar-card-h-4xfiber", "novastar-card-h-4xfiber-enhanced"],
-      "note": "Occupies 2 chassis slots, but the documented chassis limits are card counts and are NOT halved for it - an H15 still takes 10. Copper only: no OPT, so no CVT can hang off it at all."
+      "note": "Occupies 2 chassis slots, but the documented chassis limits are card counts and are NOT halved for it: an H15 still takes 10. Copper only: no OPT, so no CVT can hang off it at all."
     },
     {
       "id": "novastar-card-h-16xrj45-2xfiber",
@@ -583,7 +583,7 @@
       "plugChoice": {"ports": 16},
       "plugChoiceNote": "OPT 1 copies Ethernet 1-8 and OPT 2 copies 9-16 (H15 Video Wall Splicer Specifications V1.15.0: \"two OPT ports that copy the outputs on Ethernet ports\"), and both get used on one card (owner, 2026-10-30: \"Yes, I've done it\"). Each port plugs in at ONE place, chosen per port: the card's own RJ45 or the box's socket.",
       "screenExcludes": ["novastar-card-h-4xfiber", "novastar-card-h-4xfiber-enhanced"],
-      "note": "The OPT ports copy Ethernet 1-8 / 9-16, so they add no ports - a breakout box on OPT 1 is another place to plug into ports 1-8, not eight more ports. Both deliveries are real and both get used: patch the copper on the card, or take the same ports out at a box across the room. Counted as an RJ45 sending card against the H9 Enhanced limit; no document says which side of that split a mixed card falls on."
+      "note": "The OPT ports copy Ethernet 1-8 / 9-16, so they add no ports: a breakout box on OPT 1 is another place to plug into ports 1-8, not eight more ports. Both deliveries are real and both get used: patch the copper on the card, or take the same ports out at a box across the room. Counted as an RJ45 sending card against the H9 Enhanced limit; no document says which side of that split a mixed card falls on."
     },
     {
       "id": "novastar-card-h-4xfiber",
@@ -638,7 +638,7 @@
       "screenExcludes": ["novastar-card-h-4xfiber", "novastar-card-h-20xrj45", "novastar-card-h-16xrj45-2xfiber"],
       "screenSameMode": true,
       "screenRuleNote": "H15 Video Wall Splicer Specifications V1.15.0 p.37-38: \"This card cannot be used together with the H_4xfiber sending card, H_20xRJ45 sending card or H_16xRJ45+2xfiber sending card to load the same screen\" and \"Only the cards set in the same modes can be used together to load a screen.\"",
-      "note": "EIGHT 10G connectors but still four primaries - OPT 5-8 back up or copy OPT 1-4 - and one OPT = 10 Ethernet ports. 4 x 10 = 40. Counting connectors gets this wrong in both directions: not 8, not 80. Max 26,000,000 px. Needs NovaLCT 5.8.0 or above."
+      "note": "EIGHT 10G connectors but still four primaries (OPT 5-8 back up or copy OPT 1-4), and one OPT = 10 Ethernet ports. 4 x 10 = 40. Counting connectors gets this wrong in both directions: not 8, not 80. Max 26,000,000 px. Needs NovaLCT 5.8.0 or above."
     },
     {
       "id": "novastar-card-mx-4x10g",
@@ -671,7 +671,7 @@
       "requiresDistribution": true,
       "requiresDistributionNote": "Owner, 2026-10-04: \"when using quad opt or quad opt enhanced which is 8 OPT's, you cannot show it as having 32 or 40/80 with backup without having CVT's\" - and every fiber-only card the same. No port of its own: every port comes out of a breakout box on an OPT, so a bare card has none.",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
-      "note": "The 40G card gives 8, not 40 - the fiber-to-logical ratio follows the line rate, never the connector. Its 40G trunk takes the CVT8-5G and only the CVT8-5G."
+      "note": "The 40G card gives 8, not 40: the fiber-to-logical ratio follows the line rate, never the connector. Its 40G trunk takes the CVT8-5G and only the CVT8-5G."
     },
 
     {
@@ -699,7 +699,7 @@
       "senderPortsNote": "Owner, 2026-12-02: \"follow the sheet of course\". NovaStar's row, sender by sender: input 1 gives the first range and input 2 the second. It replaces the 2026-11-03 rule that input 2 always starts at output 9: behind a 64B/66B VX or an MX30, MX40 Pro or MX 4x10G card the first fiber carries up to 10 ports and the second starts at 11. A sender the row does not name keeps inputOutputs. The H_4xfiber (enhanced) card is a 64B/66B sender of its own on the 2026 sheet: 1-10 or 11-16.",
       "inputOutputsNote": "Owner, 2026-11-03: \"the cvt 1-8 is locked to opt 1 always\". Outputs 1-8 belong to input 1 and input 2 always starts at output 9, whatever processor feeds it: on 4-port OPTs the main OPT is outputs 1-4 and the copy or backup OPT 9-12 (5-8 empty), on 6-port OPTs 1-6 and 9-14.",
       "singleInputNote": "Owner, 2026-09-26: \"it is technically possible on a UHD Junior that has four optical ports that I use for CVT 4K's. And each one only uses one optical port.\" On ONE OPT the box carries only that OPT's share - 8 of its 16 outputs, fewer where the trunk carries fewer - so on a UHD Jr OPT 1 = Ethernet 1-8, OPT 2 = 9-16, OPT 3/4 copies of them. Set per box with a switch on the box (inputs: 1).",
-      "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports - LC is duplex - and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
+      "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports (LC is duplex), and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
     },
 
     {
@@ -720,7 +720,7 @@
       "linkPortsSource": "https://oss.novastar.tech/uploads/2025/10/CVT10-Fiber-Converter-Specifications-V1.3.5.pdf",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 10}]},
       "capAtTrunk": true,
-      "note": "10 ports on a 10.3125 Gbps 64B/66B trunk, 8 on an 8B/10B one - the box fans out whatever the trunk carries, so its real count is capped by the card's ports per fiber."
+      "note": "10 ports on a 10.3125 Gbps 64B/66B trunk, 8 on an 8B/10B one. The box fans out whatever the trunk carries, so its real count is capped by the card's ports per fiber."
     },
 
     {
@@ -770,7 +770,7 @@
       "senderPortsNote": "Owner, 2026-12-02: \"follow the sheet of course\". NovaStar's row, sender by sender: input 1 gives the first range and input 2 the second. It replaces the 2026-11-03 rule that input 2 always starts at output 9: behind a 64B/66B VX or an MX30, MX40 Pro or MX 4x10G card the first fiber carries up to 10 ports and the second starts at 11. A sender the row does not name keeps inputOutputs. The H_4xfiber (enhanced) card is a 64B/66B sender of its own on the 2026 sheet: 1-10 or 11-16.",
       "inputOutputsNote": "Owner, 2026-11-03: \"the cvt 1-8 is locked to opt 1 always\". Outputs 1-8 belong to input 1 and input 2 always starts at output 9, whatever processor feeds it: on 4-port OPTs the main OPT is outputs 1-4 and the copy or backup OPT 9-12 (5-8 empty), on 6-port OPTs 1-6 and 9-14.",
       "singleInputNote": "Owner, 2026-09-26: \"it is technically possible on a UHD Junior that has four optical ports that I use for CVT 4K's. And each one only uses one optical port.\" On ONE OPT the box carries only that OPT's share - 8 of its 16 outputs, fewer where the trunk carries fewer - so on a UHD Jr OPT 1 = Ethernet 1-8, OPT 2 = 9-16, OPT 3/4 copies of them. Set per box with a switch on the box (inputs: 1).",
-      "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports - LC is duplex - and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
+      "note": "16x Neutrik etherCON out on 2 OPT in. Its four LC connectors are TWO optical ports (LC is duplex), and counting them as four would double the box. Two OPTs at 8 per trunk is exactly its 16, so behind an H_4xfiber it delivers the lot; one box also takes both OPTs of an H_16xRJ45+2xfiber and delivers all 16 there, where CVT10s need two boxes."
     },
 
     {
@@ -791,7 +791,7 @@
       "linkPortsSource": "https://oss.novastar.tech/uploads/2025/10/CVT10-Fiber-Converter-Specifications-V1.3.5.pdf",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 10}]},
       "capAtTrunk": true,
-      "note": "10 ports on a 10.3125 Gbps 64B/66B trunk, 8 on an 8B/10B one - the box fans out whatever the trunk carries, so its real count is capped by the card's ports per fiber."
+      "note": "10 ports on a 10.3125 Gbps 64B/66B trunk, 8 on an 8B/10B one. The box fans out whatever the trunk carries, so its real count is capped by the card's ports per fiber."
     },
 
     {
@@ -827,7 +827,7 @@
       "trunkRate": "40G",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
       "capAtTrunk": true,
-      "note": "8x 5GBASE-T out on 1x 40G in. The 5G rate is what a port carries, not how many there are. The box for 40G fiber, and only for 40G fiber - it does not hang off a 10G OPT, and the 10G boxes do not hang off a 40G one."
+      "note": "8x 5GBASE-T out on 1x 40G in. The 5G rate is what a port carries, not how many there are. The box for 40G fiber, and only for 40G fiber: it does not hang off a 10G OPT, and the 10G boxes do not hang off a 40G one."
     },
 
     {
@@ -1009,7 +1009,7 @@
       "defaultCvt": "brompton-xd",
       "redundancy": {"supported": true, "halvesPorts": true, "pairing": "adjacent"},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 40}]},
-      "note": "8 physical 10G connectors = 4 logical trunks, each auto-switching between the copper and fibre of a pair. It has NO 1G fixture ports of its own; fixtures hang off 10-port boxes, 10 per trunk - the XD by default (ruling, 2026-08-25: 'The sx40 by default has to use 10 port breakout boxes'), and the 12-port XD-S/XD-T still deliver only their first 10 here. Redundancy is opt-in per pair and pairs whole boxes, fixed adjacent - A backs up to B, C backs up to D - automatically; that is the only way redundancy runs on this device. It halves what is USABLE to 20 (10 per primary box), never the socket numbering: boxes A and C stay ports 1-10 and 21-30, and B (11-20) and D (31-40) carry their returns, because a tech patching socket 21 must find socket 21 on the drawing."
+      "note": "8 physical 10G connectors = 4 logical trunks, each auto-switching between the copper and fibre of a pair. It has NO 1G fixture ports of its own; fixtures hang off 10-port boxes, 10 per trunk: the XD by default (ruling, 2026-08-25: 'The sx40 by default has to use 10 port breakout boxes'), and the 12-port XD-S/XD-T still deliver only their first 10 here. Redundancy is opt-in per pair and pairs whole boxes, fixed adjacent (A backs up to B, C backs up to D), automatically; that is the only way redundancy runs on this device. It halves what is USABLE to 20 (10 per primary box), never the socket numbering: boxes A and C stay ports 1-10 and 21-30, and B (11-20) and D (31-40) carry their returns, because a tech patching socket 21 must find socket 21 on the drawing."
     },
     {
       "id": "brompton-s8",
@@ -1022,7 +1022,7 @@
       "canvas": {"says": "An S8", "presets": [[4096, 2160]], "custom": {"maxW": 4094, "maxH": 4095, "maxPixels": 9000000, "evenWidth": true}, "ull": {"maxH": 2047, "presets": false}, "source": "https://www.bromptontech.com/online-help/Content/Tessera%20User%20Manual/03.%20Features/06.3%20-%20Canvas%20Resolutions.htm", "sourceText": "Width: Minimum: 720 pixels Maximum: 4094 pixels It must be an even value. Height Minimum: 720 pixels Maximum: 4095 pixels. The maximum total number of supported pixels is 9,000,000. 4K DCI (4096x2160) or 4K UHD (3840x2160) can be selected as native resolutions.", "ullSource": "https://www.bromptontech.com/online-help/Content/Tessera%20User%20Manual/03.%20Features/12.2.4%20-%20Ultra%20Low%20Latency.htm", "ullSourceText": "Maximum (px): Height 2047, Width 4094"},
       "redundancy": {"supported": true, "halvesPorts": true, "pairing": "adjacent"},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
-      "note": "Redundancy pairs fixed adjacent ports - 1 backed by 2, 3 by 4, and so on - automatically; that is the only way this device pairs. The rule arrived by name (2026-08-23): the SX40 does A to B and C to D, 'and S8 does 1to2 and so on'. It names the S8 only: the S4 and M2 still halve and still claim no pairing shape."
+      "note": "Redundancy pairs fixed adjacent ports (1 backed by 2, 3 by 4, and so on) automatically; that is the only way this device pairs. The rule arrived by name (2026-08-23): the SX40 does A to B and C to D, 'and S8 does 1to2 and so on'. It names the S8 only: the S4 and M2 still halve and still claim no pairing shape."
     },
     {
       "id": "brompton-s4",
@@ -1096,7 +1096,7 @@
       "linkCapNote": "Each output is one 10G link, and a box on it carries at most 10 x the Brompton per-port capacity at the screen's bit depth and frame rate - 5.25M px at 8-bit 60 Hz, halved under ULL. Owner, 2026-09-28: \"The 5.25M pixels is right. the 12 is in case you dont max out each port on the unit then you have more bandwidth to be used on ports 11 and 12.\" Over it is refused, never warned.",
       "redundancy": {"supported": true, "pairing": "adjacent"},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 144}]},
-      "note": "Its own 1U unit on an SQ200 OUT port, modelled as that slot's card: 12 lettered 10G SFP+ outputs, A-L (\"up to 12 [XDs per QD-S] but with a max 10G capacity\"), each feeding an XD, XD-S or XD-T - the XD-S and XD-T deliver all 12 of their ports here, where an SX40 takes only 10. Brompton also lists G1 panels direct on an output; those are out of scope."
+      "note": "Its own 1U unit on an SQ200 OUT port, modelled as that slot's card: 12 lettered 10G SFP+ outputs, A-L (\"up to 12 [XDs per QD-S] but with a max 10G capacity\"), each feeding an XD, XD-S or XD-T. The XD-S and XD-T deliver all 12 of their ports here, where an SX40 takes only 10. Brompton also lists G1 panels direct on an output; those are out of scope."
     },
     {
       "id": "brompton-xd",
@@ -1126,7 +1126,7 @@
       "linkPorts": {"primary": ["X1"], "backup": ["X2"]},
       "linkPortsNote": "X1 takes the main processor, X2 the backup processor (owner, 2026-09-25: \"sx40 primary uses X1 and backup uses x2. x1 and 2 are on all XD boxes\").",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 12}]},
-      "note": "12 on the box, but both datasheets say only the first 10 work behind an SX40 - which is what the trunk cap produces. The XD-S product page contradicts them and claims 12 unqualified."
+      "note": "12 on the box, but both datasheets say only the first 10 work behind an SX40, which is what the trunk cap produces. The XD-S product page contradicts them and claims 12 unqualified."
     },
     {
       "id": "brompton-xd-t",
@@ -1169,7 +1169,7 @@
       "portsPerTrunk": 12,
       "requiresDistribution": true,
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
-      "note": "8x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports. The 100G QSFP is an INPUT; there is no 100G output anywhere in the line. The 8 is trunks, where the SX40's 40 is fixture ports - the source table counts the two vendors at different tiers and does not reconcile them."
+      "note": "8x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports. The 100G QSFP is an INPUT; there is no 100G output anywhere in the line. The 8 is trunks, where the SX40's 40 is fixture ports; the source table counts the two vendors at different tiers and does not reconcile them."
     },
     {
       "id": "megapixel-helios-4k",
@@ -1182,7 +1182,7 @@
       "ports": {
         "defaultMode": null,
         "conflict": true,
-        "conflictReason": "The 2025/2026 documents say 2 and the 2023 spec sheet says 3. The source table records the conflict and does not adjudicate it, so neither number is the default - pick the one matching the document you are working from.",
+        "conflictReason": "The 2025/2026 documents say 2 and the 2023 spec sheet says 3. The source table records the conflict and does not adjudicate it, so neither number is the default. Pick the one matching the document you are working from.",
         "modes": [
           {"id": "docs-2025", "label": "2025/2026 documents", "count": 2},
           {"id": "sheet-2023", "label": "2023 spec sheet", "count": 3}

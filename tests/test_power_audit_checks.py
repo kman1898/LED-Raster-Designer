@@ -644,6 +644,64 @@ def test_the_totals_show_each_supply_and_both_on_no_distro(page):
     assert errors == []
 
 
+# "Match the legs" (owner, 2026-12-03, QA round 2): a screen on
+# line-to-neutral circuits (110/120 V) on a 3-phase distro reads its 3φ
+# amps as W / (3 x its volts), what each leg carries; a 208 V screen keeps
+# W / (208 x 1.73).
+LEGS_JS = """() => {
+    const app = window.app;
+    app._circuitTailCache = null;
+    app.project.layers.forEach(l => { l.showPowerCircuitInfo = true; });
+    app.updatePowerCapacityDisplay();
+    app.refreshTotalsSidebar();
+    window.__ft = [];
+    const proto = CanvasRenderingContext2D.prototype;
+    if (!proto.__realFT) {
+        proto.__realFT = proto.fillText;
+        proto.fillText = function (t, x, y, m) {
+            (window.__ft || []).push(String(t));
+            return proto.__realFT.call(this, t, x, y, m);
+        };
+    }
+    window.canvasRenderer.render();
+    const load = app.getDistroLoads().find(x => x.id === 'd1');
+    const A = app.project.layers[0];
+    return { side: document.getElementById('power-total-amps-3ph').textContent,
+             a3: A._powerTotalAmps3, legAvg: load.legs.avgAmps, distro3: load.amps3,
+             total: (document.getElementById('power-totals-project-3ph') || {}).textContent || null,
+             canvas: [...new Set(window.__ft.filter(s => /A 3φ/.test(s)))] };
+}"""
+
+
+@pytest.mark.parametrize('volts,want', [(110, '54.5'), (208, '50.0')])
+def test_a_110v_screen_on_a_3_phase_distro_reads_its_legs(page, volts, want):
+    """WALL A, 10 x 12 panels at 150 W = 18,000 W on a 120/208 distro.
+    At 110 V, line to neutral: 18,000 / (3 x 110) = 54.55 A 3φ, the average
+    of its legs, on the sidebar, the canvas label, the Totals, the FACTS
+    sheet and the distro's own Load line (it read 18,000 / (208 x 1.73) =
+    50.0 A). At 208 V it stays 18,000 / (208 x 1.73) = 50.02 A."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12]])
+    setup(pg, walls=[{'powerVoltage': volts}], distros=[distro('d1', 'D1', 400, input='cam400')],
+          assign=[{'distro': 'd1'}])
+    out = pg.evaluate(LEGS_JS)
+    amps = 18000 / (3 * 110) if volts == 110 else 18000 / (208 * 1.73)
+    assert out['a3'] == pytest.approx(amps, abs=1e-9), out
+    assert out['side'] == f'{amps:.2f} A', out
+    assert out['total'] == f'{amps:.2f} A', out
+    assert out['distro3'] == pytest.approx(amps, abs=1e-9), out
+    assert any(f'{amps:.2f}A 3φ' in t for t in out['canvas']), out
+    if volts == 110:
+        # the same as each leg carries, its circuits spread over three
+        assert out['legAvg'] == pytest.approx(amps, abs=1e-6), out
+    rows, _notes = binder_facts(pg)
+    wall = next(r for r in rows if r['screen'] == 'WALL A')
+    assert wall['amps 3φ'] == want, rows
+    loads = [v for v in binder_pairs(pg, 'Load') if '3φ' in v]
+    assert loads and all(f'3φ {want} A' in v or f'{want} A 3φ' in v for v in loads), loads
+    assert errors == []
+
+
 def test_watts_per_circuit_reads_whole_watts(page):
     """An L21-30 → TRUE1 wall holds a circuit to 24 / 1.732 = 13.856 A:
     13.856 x 208 = 2,882.13 W, shown as 2,882 (QA 2026-12-03: it read

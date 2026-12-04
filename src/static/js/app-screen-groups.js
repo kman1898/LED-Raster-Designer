@@ -277,8 +277,8 @@ class _ScreenGroups {
             const fp = r && r.getLayerFootprintOffset ? r.getLayerFootprintOffset(m) : { dx: 0, dy: 0 };
             x = Math.min(x, (Number(m.offset_x) || 0) + fp.dx);
             y = Math.min(y, (Number(m.offset_y) || 0) + fp.dy);
-            showX = Math.min(showX, Number(m.showOffsetX ?? m.offset_x) || 0);
-            showY = Math.min(showY, Number(m.showOffsetY ?? m.offset_y) || 0);
+            showX = Math.min(showX, (Number(m.showOffsetX ?? m.offset_x) || 0) + fp.dx);
+            showY = Math.min(showY, (Number(m.showOffsetY ?? m.offset_y) || 0) + fp.dy);
         });
         return { x: Math.round(x), y: Math.round(y), showX: Math.round(showX), showY: Math.round(showY), members };
     }

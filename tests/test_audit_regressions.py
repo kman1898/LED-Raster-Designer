@@ -951,6 +951,45 @@ def test_turning_a_screen_shows_where_it_sits_now_in_x_and_y(page):
     assert seen[1] != seen[0] and seen[-1] == seen[0], seen
 
 
+def test_show_look_x_and_y_on_a_turned_screen_read_where_it_sits(page):
+    """QA 2026-12-03 round 2: at 90 degrees Pixel Map X/Y read the turned
+    footprint's top-left but Show Look X/Y read the unturned offset (0,0),
+    and a typed Show Look X of 500 drew the screen at 500 + the footprint's
+    shift. Show Look X/Y now work as Pixel Map X/Y do. A 6x4 screen of 128
+    px cabinets is 768 x 512; turned a quarter its footprint moves by
+    (768 - 512) / 2 = 128 right and 128 up."""
+    _fresh(page)
+    _settle(page)
+    page.locator('#screen-rotation').select_option('90')
+    _settle(page, 400)
+    read = """() => {
+        const l = window.app.currentLayer, fp = window.canvasRenderer.getLayerFootprintOffset(l);
+        const f = (id) => document.getElementById(id).value;
+        return { x: f('offset-x'), y: f('offset-y'), sx: f('show-offset-x'), sy: f('show-offset-y'),
+                 fp: [fp.dx, fp.dy], show: [l.showOffsetX ?? l.offset_x, l.showOffsetY ?? l.offset_y],
+                 drawn: [(Number(l.showOffsetX ?? l.offset_x) || 0) + fp.dx,
+                         (Number(l.showOffsetY ?? l.offset_y) || 0) + fp.dy] };
+    }"""
+    got = page.evaluate(read)
+    assert got['fp'] == [128, -128], got
+    assert (got['x'], got['y']) == ('128', '-128'), got
+    assert (got['sx'], got['sy']) == ('128', '-128'), got
+    assert page.evaluate("(a) => window.__set(a[0], a[1])", ['show-offset-x', '500']) == 'ok'
+    assert page.evaluate("(a) => window.__set(a[0], a[1])", ['show-offset-y', '40']) == 'ok'
+    _settle(page, 600)
+    got = page.evaluate(read)
+    assert got['drawn'] == [500, 40], got
+    assert got['show'] == [372, 168], got
+    assert (got['sx'], got['sy']) == ('500', '40'), got
+    # the Pixel Map place is untouched
+    assert (got['x'], got['y']) == ('128', '-128'), got
+    # turned back, the fields read the plain offsets again
+    page.locator('#screen-rotation').select_option('0')
+    _settle(page, 400)
+    got = page.evaluate(read)
+    assert (got['sx'], got['sy']) == ('372', '168'), got
+
+
 def test_unrotated_custom_marquee_picks_the_same_cabinets_as_before(page):
     """ASSERTS CURRENT BEHAVIOUR.
 

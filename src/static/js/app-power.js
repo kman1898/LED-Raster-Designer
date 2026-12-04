@@ -565,6 +565,8 @@ class _Power {
         // Edison breakout and its L21-30 to its breaker (app-power-sources.js
         // oldPowerRulesHold)
         const old = typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer);
+        const onOutlet = !old && typeof this.ownPowerSpec === 'function' && (layer.type || 'screen') === 'screen'
+            && !!this.ownPowerSpec(layer).outlet;
         for (const s of screens) {
             if (!s) continue;
             const bt = typeof this.getPowerBreakout === 'function' ? this.getPowerBreakout(s) : null;
@@ -572,7 +574,11 @@ class _Power {
             // A Multi -> Edison breakout's outlet, picked by the Amperage
             // box (owner, 2026-11-12: 15 A is a 5-15, 20 A a 5-20): 80% of
             // it, 12 A or 16 A, whatever breaker the circuit is on.
-            const et = !old && typeof this.screenEdisonType === 'function' ? this.screenEdisonType(s) : null;
+            // (not where the wall's own circuits all plug into a distro's
+            // Edison outputs: that outlet holds them, below; the Amperage
+            // counts only on no distro)
+            const et = !old && !onOutlet && typeof this.screenEdisonType === 'function'
+                ? this.screenEdisonType(s) : null;
             if (et) {
                 take(et.ratingA * 0.8, `Its Edison breakout is ${et.name}, which carries `
                      + `${+(et.ratingA * 0.8).toFixed(1)} A continuous (80% of ${et.ratingA} A).`);
@@ -652,13 +658,16 @@ class _Power {
     // "15 A breaker · 12 A usable · Edison 5-15". Plugged into a distro's
     // Edison output, that output's outlet is the one named, on the row's
     // own breaker (QA 2026-12-03): "20 A breaker · 12 A usable · Edison
-    // 5-15" for a 5-15 on a 20 A breaker, whatever the Amperage picks.
+    // 5-15" for a 5-15 on a 20 A breaker, "20 A breaker · 16 A usable ·
+    // Edison 5-20" for a 5-20, whatever the Amperage picks.
     circuitUsableText(layer) {
         const cap = this.circuitCapacity(layer);
         if (!(cap.breakerA > 0)) return '';
-        let et = typeof this.screenEdisonType === 'function' ? this.screenEdisonType(layer) : null;
         const own = typeof this.ownPowerSpec === 'function' && (layer.type || 'screen') === 'screen'
             && !(Number(this.getPowerBreakout(layer).circuitA) > 0) ? this.ownPowerSpec(layer) : null;
+        // all on distro Edison outputs: theirs, whatever the Amperage picks
+        let et = own && own.outlet ? own.outlet
+            : (typeof this.screenEdisonType === 'function' ? this.screenEdisonType(layer) : null);
         const outlets = own && own.plugged ? own.plugged.hits.map(h => h.outlet).filter(Boolean) : [];
         if (outlets.length) {
             const plugged = outlets.reduce((m, o) => (o.ratingA < m.ratingA ? o : m));
@@ -948,9 +957,10 @@ class _Power {
         const totalAmps1 = voltage > 0 ? totalWatts / voltage : 0;
         // The balanced 3φ figure divides by the SERVICE's line-to-line
         // voltage (1.5, bug fix 3) - a 120V screen on 120/208 is
-        // W / (208 x 1.73), never W / (120 x 1.73).
-        const lineV = this.threePhaseLineVoltage(layer);
-        const totalAmps3 = lineV > 0 ? totalWatts / (lineV * 1.73) : 0;
+        // W / (208 x 1.73), never W / (120 x 1.73); and a screen on
+        // line-to-neutral circuits reads what each leg carries,
+        // W / (3 x its volts) (owner, 2026-12-03, threePhaseAmpsFor).
+        const totalAmps3 = this.threePhaseAmpsFor(totalWatts, layer);
         layer._powerTotalAmps1 = totalAmps1;
         layer._powerTotalAmps3 = totalAmps3;
 
@@ -1148,9 +1158,8 @@ class _Power {
             const watts = (parseFloat(layer.panelWatts) || 0)
                 * panels.reduce((sum, p) => sum + this.getPanelLoadFactor(layer, p), 0)
                 + this.boxPowerScreenWatts(layer);
-            const lineV = this.threePhaseLineVoltage(layer);
             amps1 = v > 0 ? watts / v : 0;
-            amps3 = lineV > 0 ? watts / (lineV * 1.73) : 0;
+            amps3 = this.threePhaseAmpsFor(watts, layer);
         }
         const wallOf = (carriers) => {
             const loads = carriers.map(c => ({ c, load: this.getCarriedPowerLoad(c) }));
@@ -2232,9 +2241,9 @@ class _Power {
         out.peers = [...peers.values()];
         out.peerIds = out.peers.map(l => l.id);
         out.amps1 = voltage > 0 ? out.watts / voltage : 0;
-        // the service's line-to-line voltage (bug fix 3)
-        const lineV = this.threePhaseLineVoltage(layer);
-        out.amps3 = lineV > 0 ? out.watts / (lineV * 1.73) : 0;
+        // the service's line-to-line voltage (bug fix 3), each leg's on
+        // line-to-neutral circuits (threePhaseAmpsFor)
+        out.amps3 = this.threePhaseAmpsFor(out.watts, layer);
         return out;
     }
 
@@ -3299,6 +3308,7 @@ class _Power {
                     b.socas.push(fresh);
                 }
                 b.watts += s.watts;
+                this._bookLineToNeutral3(b, s.watts, s.spec ? s.spec.volts : circuitV);
                 // A single-hot distro reads its circuits' own amps (audit).
                 const own = b.distro ? this._singleHotAmps(b.distro, s.watts,
                     s.spec ? s.spec.volts : circuitV) : null;
@@ -3386,13 +3396,20 @@ class _Power {
                 amps = legs.worstAmps;
             }
             const neutral = d && names.length ? this.distroNeutral(d, b.ln) : null;
+            // The balanced 3φ figure of a three-leg distro: line-to-line
+            // circuits at W / (V_LL x 1.73), line-to-neutral ones at what
+            // each leg carries, W / (3 x their volts) (owner, 2026-12-03,
+            // "Match the legs"; threePhaseAmpsFor). Null on anything else.
+            const lineV = d && names.length === 3 ? this.distroLineVolts(d) : 0;
+            const amps3 = lineV > 0
+                ? (b.lnAmps3 || 0) + Math.max(0, b.watts - (b.lnWatts || 0)) / (lineV * 1.73) : null;
             return {
                 id: d ? d.id : null,
                 name: d ? this.distroLabel(d) : 'Unassigned',
                 location: (d && d.location) || null,
                 ratingA: rating, voltage: v, phase: d ? d.phase : null,
                 system: d ? (d.system || null) : null,
-                watts: b.watts, amps, balancedAmps,
+                watts: b.watts, amps, balancedAmps, amps3,
                 worstLeg: legs ? legs.worst : null,
                 pct: rating > 0 ? (amps / rating) * 100 : 0,
                 limitA: limit, limitPct: rule ? rule.pct : 1,
@@ -3414,6 +3431,18 @@ class _Power {
         this._distroThruLoads(out, distros);
         if (unassigned.socas.length) out.push(shape(unassigned));
         return out;
+    }
+
+    // A distro bucket's line-to-neutral share of `watts` at circuit volts
+    // `volts` (getDistroLoads amps3): booked where its circuits ride one
+    // leg to neutral on a three-leg distro (lineToNeutralOn).
+    _bookLineToNeutral3(b, watts, volts) {
+        const d = b && b.distro;
+        if (!d || this.distroLegNames(d).length !== 3 || typeof this.lineToNeutralOn !== 'function') return;
+        const v = Number(volts) || 0;
+        if (!(v > 0) || !this.lineToNeutralOn(v, this.distroLineVolts(d))) return;
+        b.lnWatts = (b.lnWatts || 0) + (Number(watts) || 0);
+        b.lnAmps3 = (b.lnAmps3 || 0) + (Number(watts) || 0) / (3 * v);
     }
 
     // DISTROS POWERED THRU ANOTHER (owner, 2026-11-11): a distro fed thru

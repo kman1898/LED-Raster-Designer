@@ -698,7 +698,14 @@ class _CrossLayerPaths {
     _repaintLockedFields() {
         if (typeof this.loadLayerToInputs !== 'function') return;
         const el = typeof document !== 'undefined' ? document.activeElement : null;
-        const keep = (el && el !== document.body && 'value' in el)
+        // Only a field being typed in keeps what is in it. A checkbox, a
+        // radio or a select holds focus after its one click, and has nothing
+        // half typed to lose: it snaps back like any other field (QA
+        // 2026-12-03: Turn labels with the screen, Size by Wall Dimensions
+        // and the Show Look ticks stayed ticked on a locked screen).
+        const oneClick = !!(el && ((el.tagName === 'INPUT' && ['checkbox', 'radio'].includes(el.type))
+            || el.tagName === 'SELECT'));
+        const keep = (el && el !== document.body && 'value' in el && !oneClick)
             ? { el, value: el.value, checked: el.checked } : null;
         if (keep) {
             try { keep.start = el.selectionStart; keep.end = el.selectionEnd; } catch (_) {}

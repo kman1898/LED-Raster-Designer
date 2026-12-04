@@ -665,7 +665,7 @@ class _ScreenInfo {
                 // something real to show instead of a blended figure.
                 amps1ph: voltage > 0 ? watts / voltage : 0,
                 // the service's line-to-line voltage (1.5, bug fix 3)
-                amps3ph: voltage > 0 ? watts / (this.threePhaseLineVoltage(layer) * 1.73) : 0,
+                amps3ph: voltage > 0 ? this.threePhaseAmpsFor(watts, layer) : 0,
                 ports,
                 circuits,
                 powerError,
@@ -690,10 +690,9 @@ class _ScreenInfo {
             const voltage = voltages.length === 1 ? voltages[0] : 0;
             totals.voltage = voltages.length === 1 ? voltage : null;
             totals.amps1ph = voltage > 0 ? totals.watts / voltage : 0;
-            const lineV = totals.members.length
-                ? this.threePhaseLineVoltage(this.project.layers.find(l => l.id === totals.members[0].id) || voltage)
-                : this.threePhaseLineVoltage(voltage);
-            totals.amps3ph = voltage > 0 ? totals.watts / (lineV * 1.73) : 0;
+            const first = totals.members.length
+                ? (this.project.layers.find(l => l.id === totals.members[0].id) || voltage) : voltage;
+            totals.amps3ph = voltage > 0 ? this.threePhaseAmpsFor(totals.watts, first) : 0;
         }
         return totals;
     }
@@ -1938,9 +1937,19 @@ class _ScreenInfo {
         // lands in THIS step, never on the next unrelated edit after the
         // reply (QA 2026-12-03, app-replan-multis.js).
         if (typeof this._canvasBuildPanels === 'function') {
+            const regrid = [];
             layers.forEach(l => {
-                if (this._panelsOffGrid(l)) l.panels = this._canvasBuildPanels(l);
+                if (this._panelsOffGrid(l)) {
+                    l.panels = this._canvasBuildPanels(l);
+                    regrid.push(l.id);
+                }
             });
+            // a Reset's gap held to the old cabinets lays whole circuits
+            // on the new grid (app-power-sources forgetResetCells)
+            if (regrid.length && typeof this.forgetResetCells === 'function') {
+                const freed = this.forgetResetCells(regrid).filter(l => !layers.includes(l));
+                if (freed.length) layers = layers.concat(freed);
+            }
         }
 
         // Bars the edit left short or long say so; they stay as they are
@@ -2473,8 +2482,15 @@ class _ScreenInfo {
                     layer.offset_y = offsetYVal - window.canvasRenderer.getLayerFootprintOffset(layer).dy;
                     if (linkedY) layer.showOffsetY = layer.offset_y;
                 }
-                if (applyShowOffsetX) layer.showOffsetX = showOffsetXVal;
-                if (applyShowOffsetY) layer.showOffsetY = showOffsetYVal;
+                // Show Look X / Y are the turned footprint's top-left too,
+                // as on Pixel Map (QA 2026-12-03: at 90 degrees they read
+                // 0,0 and a typed 500 drew the screen at 564)
+                if (applyShowOffsetX) {
+                    layer.showOffsetX = showOffsetXVal - window.canvasRenderer.getLayerFootprintOffset(layer).dx;
+                }
+                if (applyShowOffsetY) {
+                    layer.showOffsetY = showOffsetYVal - window.canvasRenderer.getLayerFootprintOffset(layer).dy;
+                }
             }
             if (isImage) {
                 if (imageScaleVal !== null && !Number.isNaN(imageScaleVal)) {
@@ -2806,9 +2822,10 @@ class _ScreenInfo {
         const origin = (l) => (this._groupOrigin && l !== listPicked ? this._groupOrigin(l) : null);
         setTextInput('offset-x', getCommon(l => { const o = origin(l); return o ? o.x : Math.round((Number(l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dx); }));
         setTextInput('offset-y', getCommon(l => { const o = origin(l); return o ? o.y : Math.round((Number(l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }));
-        // Show Look offsets, separate from processor offsets (Pixel Map).
-        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : ((l.showOffsetX ?? l.offset_x) || 0); }));
-        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : ((l.showOffsetY ?? l.offset_y) || 0); }));
+        // Show Look offsets, separate from processor offsets (Pixel Map),
+        // shown the same way: the turned footprint's top-left.
+        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : Math.round((Number(l.showOffsetX ?? l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dx); }));
+        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : Math.round((Number(l.showOffsetY ?? l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }));
         if (this._refreshGroupMoveNote) this._refreshGroupMoveNote(layers);
 
         // Image layer controls
@@ -3442,7 +3459,7 @@ class _ScreenInfo {
     }
 
     // Would the typed position move `layer`? `typed` holds the X / Y and
-    // Show Look X / Y typed into Screen Info, null where not typed. X / Y
+    // Show Look X / Y typed into Screen Info, null where not typed. All four
     // are the turned footprint's top-left, as the fields show them (rounded),
     // so typing back the number on show is no move.
     _offsetEditMoves(layer, typed) {
@@ -3453,8 +3470,8 @@ class _ScreenInfo {
         const oy = Number(layer.offset_y) || 0;
         if (typed.offsetX != null && Number(typed.offsetX) !== Math.round(ox + fp.dx)) return true;
         if (typed.offsetY != null && Number(typed.offsetY) !== Math.round(oy + fp.dy)) return true;
-        if (typed.showOffsetX != null && Number(typed.showOffsetX) !== (Number(layer.showOffsetX ?? ox) || 0)) return true;
-        if (typed.showOffsetY != null && Number(typed.showOffsetY) !== (Number(layer.showOffsetY ?? oy) || 0)) return true;
+        if (typed.showOffsetX != null && Number(typed.showOffsetX) !== Math.round((Number(layer.showOffsetX ?? ox) || 0) + fp.dx)) return true;
+        if (typed.showOffsetY != null && Number(typed.showOffsetY) !== Math.round((Number(layer.showOffsetY ?? oy) || 0) + fp.dy)) return true;
         return false;
     }
 

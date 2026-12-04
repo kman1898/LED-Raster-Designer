@@ -440,6 +440,7 @@ class _BoxPower {
             if (!b) continue;
             const watts = this._boxPowerChainWatts(p.chain, p.volts);
             b.watts += watts;
+            if (typeof this._bookLineToNeutral3 === 'function') this._bookLineToNeutral3(b, watts, p.volts);
             (b.boxes || (b.boxes = [])).push({ boxId: p.head.box.id, name: this.boxPowerTitle(p.head.box),
                                                watts, chain: p.chain.length });
             const own = this._singleHotAmps(p.d, watts, p.volts);

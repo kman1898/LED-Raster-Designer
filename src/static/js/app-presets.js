@@ -2625,15 +2625,17 @@ class _Presets {
         }
         // I = P / V single phase, I = P / (V_LL x 1.73) three phase - the
         // SERVICE's line-to-line voltage (1.5, bug fix 3: 120V screens
-        // ride a 208V service, 230V screens a 400V one).
-        const lineV = (v) => (typeof this.threePhaseLineVoltage === 'function'
-            ? this.threePhaseLineVoltage(v) : v);
+        // ride a 208V service, 230V screens a 400V one) - and on
+        // line-to-neutral circuits what each leg carries, P / (3 x V)
+        // (owner, 2026-12-03, threePhaseAmpsFor).
+        const amps3 = (w, v) => (typeof this.threePhaseAmpsFor === 'function'
+            ? this.threePhaseAmpsFor(w, v) : w / (v * 1.73));
         byVoltage.forEach(b => {
             b.amps1ph = b.voltage > 0 ? b.watts / b.voltage : 0;
-            b.amps3ph = b.voltage > 0 ? b.watts / (lineV(b.voltage) * 1.73) : 0;
+            b.amps3ph = b.voltage > 0 ? amps3(b.watts, b.voltage) : 0;
             b.wattsAvg = b.wattsAvg || 0;
             b.amps1phAvg = b.voltage > 0 ? b.wattsAvg / b.voltage : 0;
-            b.amps3phAvg = b.voltage > 0 ? b.wattsAvg / (lineV(b.voltage) * 1.73) : 0;
+            b.amps3phAvg = b.voltage > 0 ? amps3(b.wattsAvg, b.voltage) : 0;
         });
         const voltageMismatch = voltages.length > 1;
         // No layers counted keeps the old 110 V stand-in so a project with
@@ -2642,11 +2644,11 @@ class _Presets {
         const singlePhaseAmps = voltageMismatch
             ? null : (voltage > 0 ? totalWattsAll / voltage : 0);
         const threePhaseAmps = voltageMismatch
-            ? null : (voltage > 0 ? totalWattsAll / (lineV(voltage) * 1.73) : 0);
+            ? null : (voltage > 0 ? amps3(totalWattsAll, voltage) : 0);
         const singlePhaseAmpsAvg = voltageMismatch
             ? null : (voltage > 0 ? totalWattsAvg / voltage : 0);
         const threePhaseAmpsAvg = voltageMismatch
-            ? null : (voltage > 0 ? totalWattsAvg / (lineV(voltage) * 1.73) : 0);
+            ? null : (voltage > 0 ? amps3(totalWattsAvg, voltage) : 0);
         return {
             circuits: totalCircuits,
             totalWatts: totalWattsAll,

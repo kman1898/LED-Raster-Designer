@@ -612,6 +612,10 @@ class _Services {
         const past = (a) => limit > 0 && a > limit + 1e-9;
         const watts = rows.reduce((t, r) => t + ((r.load && r.load.watts) || 0), 0);
         let amps = rows.reduce((t, r) => t + ((r.load && r.load.amps) || 0), 0);
+        // the balanced 3φ figure, its distros' own added (getDistroLoads
+        // amps3); null where one has none
+        const amps3 = rows.every(r => !r.load || r.load.amps3 != null)
+            ? rows.reduce((t, r) => t + ((r.load && r.load.amps3) || 0), 0) : null;
         let legs = null;
         let imbalancePct = 0;
         if (names.length) {
@@ -653,7 +657,7 @@ class _Services {
             limitA: limit, limitPct: rule.pct, main100: !!rule.main100,
             distros: rows, ratingSum,
             ratingsOver: rating > 0 && ratingSum > rating + 1e-9,
-            watts, amps, legs, worstLeg: legs ? legs.worst : null, imbalancePct,
+            watts, amps, amps3, legs, worstLeg: legs ? legs.worst : null, imbalancePct,
             pct: rating > 0 ? (amps / rating) * 100 : 0,
             over: past(amps),
             // a service has no Accept overload: its OVER always reads red

@@ -500,8 +500,10 @@ def test_a_long_show_totals_key_never_runs_into_its_value(page):
     assert per['Load @ 208 V'] == _fmt(at208 / 208, at208 / (208 * 1.73), at208), per
     w110 = own[2]['watts']
     # 1.5, bug fix 3 (2026-10-16, "It must use the service's V_LL"): the
-    # 3φ figure of a 110V screen divides by its 120/208 service's 208V.
-    assert per['Load @ 110 V'] == _fmt(w110 / 110, w110 / (208 * 1.73), w110), per
+    # 3φ figure of a 110V screen divides by its 120/208 service's 208V;
+    # since 2026-12-03 ("Match the legs") it reads what each leg carries,
+    # its circuits line to neutral: W / (3 x 110).
+    assert per['Load @ 110 V'] == _fmt(w110 / 110, w110 / (3 * 110), w110), per
     # The FACTS sheet the same way: amps never blend across voltages - a
     # TOTAL row per voltage, the TOTAL row's amps blank, its watts the
     # show's.
@@ -509,5 +511,5 @@ def test_a_long_show_totals_key_never_runs_into_its_value(page):
     assert rows[-3:] == ['Total @ 208 V', 'Total @ 110 V', 'Total'], rows
     facts = _facts(out)
     assert _figures(facts['Total @ 208 V']) == _row(at208, at208 / 208, at208 / (208 * 1.73)), facts
-    assert _figures(facts['Total @ 110 V']) == _row(w110, w110 / 110, w110 / (208 * 1.73)), facts
+    assert _figures(facts['Total @ 110 V']) == _row(w110, w110 / 110, w110 / (3 * 110)), facts
     assert _figures(facts['Total']) == ('{:,}'.format(round(at208 + w110)), '', ''), facts

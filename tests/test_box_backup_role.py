@@ -438,6 +438,45 @@ def test_backup_is_the_default_answer_and_the_card_says_its_backup_box(
         context.close()
 
 
+def test_enter_answers_backup_in_the_mirror_or_backup_question(e2e_server, pw_browser):
+    """QA 2026-12-03 round 2: Enter did nothing in the Mirror or backup
+    question. Backup, its primary button, has the focus the moment it
+    opens, so Enter picks it as in every other question the app asks; Esc
+    still cancels and adds nothing."""
+    context, page, seen = _open(pw_browser, e2e_server)
+    try:
+        ids = page.evaluate(SEED_JS, [UHD_JR])
+        cid = ids['procs'][0]['cid']
+        _add_box(page, cid, CVT4K)
+        count = "(cid) => window.app._dockFindCard(cid).card.cvts.length"
+        assert page.evaluate(count, cid) == 1
+        # Esc: cancelled, nothing added
+        page.evaluate("([cid, d]) => window.app._dockAddBox(cid, d)", [cid, CVT4K])
+        page.wait_for_selector('#copy-role-modal', state='visible')
+        page.keyboard.press('Escape')
+        page.wait_for_selector('#copy-role-modal', state='hidden')
+        page.wait_for_timeout(200)
+        _quiet(page)
+        assert page.evaluate(count, cid) == 1
+        # Enter: Backup
+        page.evaluate("([cid, d]) => window.app._dockAddBox(cid, d)", [cid, CVT4K])
+        page.wait_for_selector('#copy-role-modal', state='visible')
+        assert page.evaluate("() => document.activeElement && document.activeElement.id") \
+            == 'copy-role-backup'
+        page.keyboard.press('Enter')
+        page.wait_for_selector('#copy-role-modal', state='hidden')
+        page.wait_for_timeout(200)
+        _quiet(page)
+        assert page.evaluate(count, cid) == 2
+        fact = page.evaluate(CARD_FACT_JS, cid)
+        assert fact == {'text': 'Redundancy: CVT4K-S C-D backs up CVT4K-S A-B',
+                        'color': GOLD}, fact
+        assert seen['page'] == [], seen['page']
+        assert seen['console'] == [], seen['console']
+    finally:
+        context.close()
+
+
 def test_the_log_line_for_a_hidden_error_says_which_field():
     """The line names what the person was doing, so the next one shows the
     field without the raw entry."""

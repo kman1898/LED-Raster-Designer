@@ -74,6 +74,17 @@ class _PowerSources {
             if (plugged.amps > 0) {
                 spec.breakerA = plugged.amps;
                 spec.plugged = plugged;
+                // Every own multi on a distro's Edison output: its circuits
+                // plug into that outlet, the 5-15 or 5-20 picked on the
+                // row (the strictest where they differ), never the one the
+                // Amperage picks for the screen's own breakout, which
+                // counts only on no distro (QA 2026-12-03: a 15 A screen on
+                // a 5-20 output packed at 12 A while the note said its
+                // 20 A breaker won).
+                const outs = plugged.hits.map(h => h.outlet);
+                if (outs.length && outs.every(Boolean)) {
+                    spec.outlet = outs.reduce((m, o) => (o.ratingA < m.ratingA ? o : m));
+                }
             }
         }
         return spec;
@@ -518,7 +529,10 @@ class _PowerSources {
         return types.find(t => t.id === want) || null;
     }
 
+    // A spec whose circuits plug into a distro's Edison output
+    // (ownPowerSpec `outlet`) is on that output's outlet.
     specEdisonType(spec) {
+        if (spec && spec.outlet) return spec.outlet;
         if (!spec || !spec.breakout || spec.breakout.id !== 'soca-edison') return null;
         return this.edisonTypeForAmps(spec.tailA);
     }
@@ -616,8 +630,15 @@ class _PowerSources {
         const own = this.ownPowerSpec(layer);
         const ownBreaker = own.plugged && own.plugged.breakerA > 0 ? own.plugged.breakerA : own.breakerA;
         if (own.plugged && typed > 0 && Math.abs(ownBreaker - typed) > 1e-9) {
+            // A Multi -> Edison breakout's own outlet is still the one
+            // its Amperage picks (on a multi, not a distro's Edison
+            // output: ownPowerSpec `outlet`), and the line says so rather
+            // than claim the Amperage counts for nothing
+            const et = own.outlet ? null : this.specEdisonType(own);
             lines.push(`Its circuits are on ${+ownBreaker.toFixed(1)} A breakers, not the `
-                + `${+typed.toFixed(1)} A Amperage, which counts only on no distro.`);
+                + `${+typed.toFixed(1)} A Amperage, which counts only on no distro`
+                + (et ? `; it still picks the Edison breakout's ${et.name} outlet, `
+                    + `${+(et.ratingA * 0.8).toFixed(1)} A continuous.` : '.'));
         }
         return lines.join(' ');
     }
@@ -1428,6 +1449,41 @@ class _PowerSources {
                 this._circuitTailCache = null;
             }
             if (dropped) changed.push(layer);
+        }
+        return changed;
+    }
+
+    // A screen whose grid changed (its columns or rows: updateLayers
+    // rebuilds its cabinets) lets go of the cabinets a Reset held its gap
+    // to (`cells`, resetPowerHole), on every screen whose gap holds one of
+    // its cabinets (a wall's owner holds its members'). The gap and the
+    // runs after it keep their first circuits and their box grid, and lay
+    // whole circuits again on the new grid; held to the old cabinets, the
+    // new ones fell to an extra circuit after the gap (QA 2026-12-03: 10 x
+    // 12, columns 10 to 12 gave circuits 7-9 ten wide and a 2 x 3 circuit
+    // 10). `regridIds` names the screens whose grid changed. Returns the
+    // screens it changed.
+    forgetResetCells(regridIds) {
+        const ids = new Set((regridIds || []).map(String));
+        if (!ids.size || !this.project || !Array.isArray(this.project.layers)) return [];
+        const changed = [];
+        for (const layer of this.project.layers) {
+            if (!layer || !Array.isArray(layer.powerSources)) continue;
+            let hit = false;
+            const next = layer.powerSources.map(r => {
+                if (!r || !Array.isArray(r.cells) || !r.cells.length) return r;
+                const touches = ids.has(String(layer.id))
+                    || r.cells.some(k => { const t = String(k); return ids.has(t.slice(0, t.lastIndexOf(':'))); });
+                if (!touches) return r;
+                hit = true;
+                const copy = Object.assign({}, r);
+                delete copy.cells;
+                return copy;
+            });
+            if (!hit) continue;
+            layer.powerSources = next;
+            this._circuitTailCache = null;
+            changed.push(layer);
         }
         return changed;
     }

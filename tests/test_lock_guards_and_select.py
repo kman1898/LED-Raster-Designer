@@ -882,6 +882,73 @@ def test_typing_x_or_y_on_a_locked_screen_is_refused_and_the_field_snaps_back(pa
     assert toasts(page) == [locked_msg('Lock A')]
 
 
+def _ticked(page, box_id):
+    return page.evaluate("(id) => document.getElementById(id).checked", box_id)
+
+
+@pytest.mark.parametrize('view,box_id,field', [
+    ('pixel-map', 'screen-rotate-labels', 'rotateLabels'),
+    ('pixel-map', 'size-by-dimensions', 'sizeByDimensions'),
+    ('show-look', 'show-label-size-show-look', 'showLabelSizePxShowLook'),
+    ('show-look', 'show-offset-show-look', 'showOffsetTLShowLook'),
+])
+def test_a_tick_on_a_locked_screen_is_refused_and_snaps_back(page, view, box_id, field):
+    """QA 2026-12-03 round 2: the toast showed and the screen was unchanged,
+    but the box stayed ticked. A checkbox keeps focus after its click, and
+    the snap-back left the focused field alone (that is for a field being
+    typed in). The box now snaps back like a typed field, and the refused
+    click adds no undo step."""
+    a, b, c = reset(page, locked=[0], selected=[0], current=0, view=view)
+    page.evaluate("(id) => document.getElementById(id).scrollIntoView({ block: 'center' })", box_id)
+    was = _ticked(page, box_id)
+    steps = history_len(page)
+    page.locator(f'#{box_id}').click()
+    saves_settled(page)
+    repaint_settled(page)
+    assert toasts(page) == [locked_msg('Lock A')]
+    assert _ticked(page, box_id) == was, f'{box_id} kept the refused tick'
+    assert bool(layer(page, a).get(field)) == was
+    assert bool(server_layer(page, a).get(field)) == was
+    assert history_len(page) == steps, page.evaluate("() => window.app.history.map(h => h.action)")
+
+
+def test_a_refused_edit_on_a_locked_screen_adds_no_undo_step(page):
+    """QA 2026-12-03 round 2: a typed Columns, X or Y on a locked screen was
+    refused and changed nothing, yet left an empty 'Update Properties' step.
+    The screen read back from the server keeps its keys in another order
+    than the same screen rebuilt in the page; the same figures in another
+    key order are the same show, so no step is taken."""
+    a, b, c = reset(page, locked=[0], selected=[0], current=0, view='pixel-map')
+    steps = history_len(page)
+    for field_id, text in [('screen-columns', '9'), ('offset-x', '50'), ('offset-y', '50')]:
+        page.evaluate("() => { window.__toasts = []; }")
+        type_into(page, field_id, text, commit='Enter')
+        assert toasts(page) == [locked_msg('Lock A')], field_id
+        assert history_len(page) == steps, (field_id, page.evaluate(
+            "() => window.app.history.map(h => h.action)"))
+    # the rule itself: a step whose show differs only in key order is none
+    out = page.evaluate("""() => {
+        const app = window.app;
+        app.resetHistory('Key order');
+        const l = app.project.layers[0];
+        const turn = (o) => {
+            const entries = Object.entries(o).reverse();
+            entries.forEach(([k]) => { delete o[k]; });
+            entries.forEach(([k, v]) => { o[k] = v; });
+        };
+        turn(l);
+        (l.panels || []).forEach(turn);
+        app.saveState('Update Properties');
+        const same = app.history.length;
+        l.offset_y = (Number(l.offset_y) || 0) + 1;
+        app.saveState('Update Properties');
+        const moved = app.history.length;
+        l.offset_y -= 1;
+        return { same, moved };
+    }""")
+    assert out == {'same': 1, 'moved': 2}, out
+
+
 def _drag_range(page, sel, frac_from, frac_to, steps=10):
     """A real mouse drag on a range input, from one fraction of its track to
     another. Returns the slider's value read mid-drag (just before the
