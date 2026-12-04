@@ -99,10 +99,6 @@ class CanvasRenderer {
         // a binder wiring sheet's map: its cable tags noted, not painted - the
         // sheet paints them after its runs (app-binder-wiring.js _bwPaintMap)
         this.binderTagsLater = false;
-        // a binder Power or Data sheet's map: its name plate kept off the
-        // wall's lettering, { shifts, avoid } (canvas-labels.js
-        // _binderNameDodge, set by app-binder.js _bPaintMap)
-        this.binderNameDodge = null;
         this.showGrid = true;
         this.viewMode = 'pixel-map'; // Default view mode
         this.exportMode = false; // When true, hides grid and raster boundary for clean export
@@ -612,33 +608,6 @@ class CanvasRenderer {
      * the box a rotated screen's label really covers.
      * A no-op, and no allocation at all, when the probe is off.
      */
-    // A data or power run, for a binder map's name plate (canvas-labels.js
-    // _binderNameDodge): its segments, panel centre to panel centre, and
-    // the marks a plate must never cover - each arrowhead (at a segment's
-    // middle, `arrowLen` long) and the run's two ends - in the bitmap's
-    // pixels. Nothing off a binder map (binderNameDodge unset).
-    _noteRunForDodge(panels, arrowLen) {
-        const d = this.binderNameDodge;
-        if (!d || !panels || panels.length < 1) return;
-        let m = null;
-        try { m = this.ctx.getTransform(); } catch (e) { m = null; }
-        if (!m) return;
-        const at = (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];
-        const k = Math.hypot(m.a, m.b) || 1;
-        const pts = panels.map(p => at(p.x + p.width / 2, p.y + p.height / 2));
-        const runs = d.runs || (d.runs = []);
-        const marks = d.marks || (d.marks = []);
-        const mark = ([x, y], r) => marks.push({ x1: x - r, y1: y - r, x2: x + r, y2: y + r });
-        const r = Math.max(2, arrowLen * k);
-        for (let i = 1; i < pts.length; i++) {
-            const [ax, ay] = pts[i - 1], [bx, by] = pts[i];
-            runs.push([ax, ay, bx, by]);
-            mark([(ax + bx) / 2, (ay + by) / 2], r);
-        }
-        mark(pts[0], r * 0.6);
-        mark(pts[pts.length - 1], r * 0.6);
-    }
-
     _noteLabelBox(kind, text, x, y, w, h, extra) {
         const probe = this.labelProbe;
         if (!probe) return;

@@ -9,12 +9,12 @@ multi bands and the simple sheet's drawing size (release QA, 2026-12-03).
     of the wall - and a number a run does cross stands on a white pad laid
     after the runs, so it reads whole.
   * NAME PLATE. On a Power Wiring sheet a run crossed the plate and a disc
-    with its OVER badge sat on it ("SR - MAIN" read "· MAIN"); on a rear
-    Power sheet the plate hid a cable tag; on a simple map sheet an OVER
-    badge sat under it. The plate stands where its tab puts it wherever
-    that is clear; where it would cover a disc, a cable tag, a 2fer pill,
-    a load badge or a box tag, it takes the nearest clear place on the
-    wall, and a wiring sheet lays its runs round it.
+    with its OVER badge sat on it ("SR - MAIN" read "· MAIN"). Owner,
+    2026-12-03: "Just put it on top. Keep plates where they are in the
+    app." The plate prints exactly where its tab has it, default spot or
+    dragged, and is drawn over everything else on the wall: on a wiring
+    sheet it is drawn apart from the map and laid after the runs and the
+    tags. It is never moved, and no run is laid round it.
   * BANDS. A power map whose multi bands stack a row higher (two brackets
     meeting end to end) had the second pill's glyphs cut off the top of
     the map. The map is framed with the rows over the gutter's one.
@@ -162,50 +162,51 @@ def test_no_run_travels_a_ruler_or_strikes_its_number(walls, sheet):
     assert errors == [], errors
 
 
-# The screen's name plate on a sheet, in the map bitmap's pixels, against
-# the map's own lettering: every render of a binder map that carries the
-# label registry, the plate's fillRect / fillText boxes (and the lines
-# under it) beside the discs, cable tags, 2fer pills, load badges and box
-# tags the same render noted. `set`: fields put on the screen for the
-# paint (a dragged name offset).
+# The screen's name plate on a sheet, against the map's own lettering, in
+# the map bitmap's pixels (the plate's own canvas, on a wiring sheet, is the
+# same size and frame): each painting render's discs, cable tags, 2fer pills,
+# load badges and box tags with the order the renderer noted them in, and
+# each time the plate was drawn - its box, where it was drawn (the map's
+# bitmap or a canvas of its own), the order, and the transform it was drawn
+# under. With the sheet's runs and display list, each op's box measured.
+# `set`: fields put on the screen for the paint (a dragged name offset).
 PLATE_JS = """([opts, title, name, set]) => {
     const app = window.app, r = window.canvasRenderer;
     const l = app.project.layers.find(x => x.name === name);
     const keep = Object.keys(set).map(k => [k, l[k]]);
     Object.assign(l, set);
-    const renders = [];
-    let cur = null;
-    const own = Object.getOwnPropertyDescriptor(r, 'render');
-    const ownL = Object.getOwnPropertyDescriptor(r, 'renderLayerLabels');
-    const render = r.render, labels = r.renderLayerLabels;
-    r.render = function (...a) {
-        const was = cur;
-        cur = (this.labelProbe && this.ctx && this.ctx.canvas === app._binderMapCanvas)
-            ? { start: this.labelProbe.length, plate: [] } : null;
-        try { return render.apply(this, a); }
-        finally {
-            if (cur) {
-                const keepKinds = ['disc', 'tag', 'gang', 'load', 'box'];
-                cur.marks = this.labelProbe.slice(cur.start).filter(b => keepKinds.includes(b.kind))
-                    .map(b => ({ kind: b.kind, text: b.text, x: b.x, y: b.y, w: b.w, h: b.h }));
-                renders.push(cur);
-            }
-            cur = was;
+    const marks = [], plates = [];
+    let seq = 0;
+    const own = ['render', 'renderLayerLabels', '_noteLabelBox'].map(k => [k, Object.getOwnPropertyDescriptor(r, k)]);
+    const note = r._noteLabelBox, labels = r.renderLayerLabels;
+    const kinds = ['disc', 'tag', 'gang', 'load', 'box'];
+    r._noteLabelBox = function (kind, text, ...rest) {
+        const n = this.labelProbe ? this.labelProbe.length : -1;
+        const out = note.call(this, kind, text, ...rest);
+        if (!app._binderQuietPass && this.labelProbe && this.labelProbe.length > n && kinds.includes(kind)) {
+            const b = this.labelProbe[this.labelProbe.length - 1];
+            marks.push({ kind, text: String(text), x: b.x, y: b.y, w: b.w, h: b.h, seq: ++seq });
         }
+        return out;
     };
     r.renderLayerLabels = function (...a) {
         const ctx = this.ctx;
-        if (!cur || !ctx) return labels.apply(this, a);
-        const box = (x, y, w, h) => {
-            const m = ctx.getTransform();
-            const pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
-                .map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
-            const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
-            cur.plate.push({ x: Math.min(...xs), y: Math.min(...ys),
-                             w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) });
-        };
+        if (app._binderQuietPass || !ctx || a[1] || a[0] !== l) return labels.apply(this, a);
         const fr = ctx.fillRect;
-        ctx.fillRect = function (x, y, w, h) { box(x, y, w, h); return fr.apply(this, arguments); };
+        let first = true;
+        ctx.fillRect = function (x, y, w, h) {
+            if (first) {
+                first = false;
+                const m = ctx.getTransform();
+                const pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
+                    .map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
+                const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+                plates.push({ x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs),
+                              h: Math.max(...ys) - Math.min(...ys), seq: ++seq, raw: [x, y, w, h],
+                              onMap: ctx.canvas === app._binderMapCanvas });
+            }
+            return fr.apply(this, arguments);
+        };
         try { return labels.apply(this, a); } finally { delete ctx.fillRect; }
     };
     let res = null;
@@ -213,14 +214,70 @@ PLATE_JS = """([opts, title, name, set]) => {
         const idx = app.planBinder(opts).findIndex(p => p.title === title);
         res = idx < 0 ? null : app.renderBinderPage(opts, idx);
     } finally {
-        delete r.render; if (own) Object.defineProperty(r, 'render', own);
-        delete r.renderLayerLabels; if (ownL) Object.defineProperty(r, 'renderLayerLabels', ownL);
+        for (const [k, d] of own) { delete r[k]; if (d) Object.defineProperty(r, k, d); }
         keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
     }
-    const h = res && res.wiring && res.wiring.halves && res.wiring.halves[0];
-    return { found: !!res, renders, names: h ? (h.names || []) : null, runs: h ? h.runs : null,
-             map: h ? h.map : (res ? res.map : null) };
+    if (!res) return { found: false };
+    const h = res.wiring && res.wiring.halves && res.wiring.halves[0];
+    const mc = document.createElement('canvas').getContext('2d');
+    const ops = res.record.ops.map((o, k) => {
+        if (o.op === 'text') {
+            mc.font = app._bFont(o.size, o.weight);
+            const w = mc.measureText(String(o.text)).width;
+            const x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x;
+            return { k, op: 'text', text: String(o.text), x, y: o.y - 0.72 * o.size, w, h: 0.72 * o.size };
+        }
+        if (o.op === 'line') return { k, op: 'line', points: o.points, width: o.width || 0 };
+        return { k, op: o.op, x: o.x, y: o.y, w: o.w, h: o.h, stroke: o.stroke || null, width: o.width || 0 };
+    });
+    return { found: true, marks, plates, laid: res.plates, names: h ? (h.names || []) : null,
+             runs: h ? h.runs : null, map: h ? h.map : res.map, ops, mapTexts: res.mapTexts };
 }"""
+
+# The plate as the app itself draws it on that tab (its canvas, not an
+# export), front or back as the sheet is: its box in the screen's own
+# drawing frame, the first fillRect of the screen's label pass.
+APP_PLATE_JS = """([name, view, set, side]) => {
+    const app = window.app, r = window.canvasRenderer;
+    const l = app.project.layers.find(x => x.name === name);
+    const keep = Object.keys(set).map(k => [k, l[k]]);
+    Object.assign(l, set);
+    const ownL = Object.getOwnPropertyDescriptor(r, 'renderLayerLabels');
+    const labels = r.renderLayerLabels;
+    const got = [];
+    r.renderLayerLabels = function (...a) {
+        const ctx = this.ctx;
+        if (!ctx || a[1] || a[0] !== l) return labels.apply(this, a);
+        const fr = ctx.fillRect;
+        let first = true;
+        ctx.fillRect = function (x, y, w, h) {
+            if (first) { first = false; got.push([x, y, w, h]); }
+            return fr.apply(this, arguments);
+        };
+        try { return labels.apply(this, a); } finally { delete ctx.fillRect; }
+    };
+    const was = r.viewMode;
+    try {
+        r.viewMode = view;
+        app._bWithPerspective(side, () => r.render());
+    } finally {
+        r.viewMode = was;
+        delete r.renderLayerLabels; if (ownL) Object.defineProperty(r, 'renderLayerLabels', ownL);
+        keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
+        r.render();
+    }
+    return got;
+}"""
+
+
+def _as_the_app_draws_it(sheet_plate, app_plates):
+    """The sheet's plate is the app's in the screen's own frame, to the
+    pixel each snaps its edges to (a world unit, or one of the sheet's
+    bitmap pixels where that is more)."""
+    raw = sheet_plate['raw']
+    tol = max(1.0, raw[2] / max(1e-6, sheet_plate['w'])) + 0.01
+    return len(app_plates) == 1 and all(abs(a - b) <= tol for a, b in zip(raw, app_plates[0]))
+
 
 # Where, in the screen's own units from its middle, a mark of the map
 # stands: the first circuit's (or port's) label disc - its first cabinet's
@@ -235,14 +292,40 @@ DISC_AT_JS = """([name, view]) => {
 }"""
 
 
-def _plate_hits(out):
-    bad = []
-    for rd in out['renders']:
-        for p in rd['plate']:
-            for m in rd['marks']:
-                if _meets(p, m, 1.0):
-                    bad.append((m['kind'], m['text']))
-    return bad
+def _px_meets(a, b, pad=1.0):
+    return _meets(a, b, pad)
+
+
+def _nothing_over(out):
+    """On a wiring sheet: the plate is laid once, as the sheet's last image,
+    and no op after it puts ink on it (the stage line and the rulers stand
+    outside the wall). The ops drawn after it that touch it."""
+    laid = out['laid']
+    assert len(laid) == 1, laid
+    p = laid[0]
+    imgs = [o for o in out['ops'] if o['op'] == 'image'
+            and abs(o['x'] - p['x']) < 0.05 and abs(o['y'] - p['y']) < 0.05 and abs(o['w'] - p['w']) < 0.05]
+    assert len(imgs) == 1, (p, [o for o in out['ops'] if o['op'] == 'image'])
+    k = imgs[0]['k']
+    return [o for o in out['ops'][k + 1:] if any(_meets(b, p, HAIR) for b in _ink(o))]
+
+
+def _ink(op):
+    """The boxes an op of the display list puts ink in (page units): a
+    line's segments and a stroked rect's edges, at their width; a fill,
+    a text or an image, its box."""
+    if op['op'] == 'line':
+        pad = op['width'] / 2
+        pts = op['points']
+        return [{'x': min(a[0], b[0]) - pad, 'y': min(a[1], b[1]) - pad,
+                 'w': abs(a[0] - b[0]) + 2 * pad, 'h': abs(a[1] - b[1]) + 2 * pad} for a, b in zip(pts, pts[1:])]
+    if op.get('w') is None or op.get('x') is None:
+        return []
+    if op['op'] == 'rect' and op.get('stroke'):
+        x, y, w, h, t = op['x'], op['y'], op['w'], op['h'], op['width'] / 2
+        return [{'x': x - t, 'y': y - t, 'w': w + 2 * t, 'h': 2 * t}, {'x': x - t, 'y': y + h - t, 'w': w + 2 * t, 'h': 2 * t},
+                {'x': x - t, 'y': y - t, 'w': 2 * t, 'h': h + 2 * t}, {'x': x + w - t, 'y': y - t, 'w': 2 * t, 'h': h + 2 * t}]
+    return [op]
 
 
 @pytest.mark.parametrize('view,title,mode', [
@@ -250,95 +333,66 @@ def _plate_hits(out):
     ('power', 'UPSTAGE CENTER WIDE BACKDROP WALL - Power - Rear View', 'rear'),
     ('data-flow', 'UPSTAGE CENTER WIDE BACKDROP WALL - Data - Front View', 'full'),
     ('power', 'UPSTAGE CENTER WIDE BACKDROP WALL - Power Wiring', 'full'),
+    ('power', 'UPSTAGE CENTER WIDE BACKDROP WALL - Power Wiring', 'rear'),
     ('power', 'UPSTAGE CENTER WIDE BACKDROP WALL - Power Wiring', 'simple'),
     ('power', 'UPSTAGE CENTER WIDE BACKDROP WALL - Power - Front View', 'simple-map'),
 ])
-def test_the_name_plate_never_covers_the_walls_lettering(walls, view, title, mode):
-    """The plate dragged onto the first circuit's (or port's) disc: on every
-    Power, Data, wiring and simple map sheet it stands clear of every disc,
-    tag, pill and badge the map drew - and, dragged to a clear spot, it
-    stays exactly where it was put."""
+def test_the_name_plate_prints_where_its_tab_has_it_on_top(walls, view, title, mode):
+    """Owner, 2026-12-03: "Just put it on top. Keep plates where they are
+    in the app." The plate in its own spot, and dragged onto the first
+    circuit's (or port's) disc, prints right where the app draws it on
+    that tab, on every Power, Data, wiring and simple sheet, front and
+    rear: still over the disc - never moved off it - and drawn after the
+    disc, the tags and the badges. On a wiring sheet it is drawn apart
+    from the map and laid after the runs and the tags, nothing after it
+    putting ink on it."""
     pg, errors = walls
     name = 'UPSTAGE CENTER WIDE BACKDROP WALL'
     opts = _opts(sheet='tabloid', mode='simple' if mode.startswith('simple') else 'full',
                  view='rear' if mode == 'rear' else 'front', wiring=mode != 'simple-map')
     at = pg.evaluate(DISC_AT_JS, [name, view])
     key = 'Power' if view == 'power' else 'DataFlow'
-    on_disc = {'screenNameOffsetX' + key: at['dx'], 'screenNameOffsetY' + key: at['dy'],
-               'showLabelName' + key: True, 'showPowerCableTags': True}
-    out = pg.evaluate(PLATE_JS, [opts, title, name, on_disc])
-    assert out['found'], title
-    assert out['renders'] and all(rd['plate'] for rd in out['renders']), ('no plate drawn', out['renders'])
-    # it would have sat on its disc: the registry has a disc under where it was put
-    assert _plate_hits(out) == [], (mode, title, _plate_hits(out)[:6])
-    assert errors == [], errors
-
-
-# The shift the binder gave a screen's plate on one sheet (the plate's own
-# frame, the screen's units), every render of it.
-SHIFT_JS = """([opts, title, name, set]) => {
-    const app = window.app, r = window.canvasRenderer;
-    const l = app.project.layers.find(x => x.name === name);
-    const keep = Object.keys(set).map(k => [k, l[k]]);
-    Object.assign(l, set);
-    const out = [];
-    const dodge = r._binderNameDodge;
-    r._binderNameDodge = function (key, ...rest) {
-        const v = dodge.call(this, key, ...rest);
-        if (key.endsWith(':' + String(l.id))) out.push(v);
-        return v;
-    };
-    try {
-        const idx = app.planBinder(opts).findIndex(p => p.title === title);
-        app.renderBinderPage(opts, idx);
-    } finally {
-        delete r._binderNameDodge;
-        keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
-    }
-    return out;
-}"""
-
-
-def test_a_plate_on_a_clear_spot_stays_where_it_was_put(walls):
-    """Put where the sheet found it clear, the plate stays exactly there,
-    and a hair further into the clear moves by exactly that. (Its tab spot
-    on this wall crosses the vertical runs, so the sheet moves it off them
-    first: release QA, 2026-12-03, a plate covers no run where a place on
-    the wall covers none.)"""
-    pg, errors = walls
-    name = 'UPSTAGE CENTER WIDE BACKDROP WALL'
-    title = name + ' - Power - Front View'
-    opts = _opts(sheet='tabloid')
-    on = {'showLabelNamePower': True}
-    base = pg.evaluate(PLATE_JS, [opts, title, name, on])
-    assert _plate_hits(base) == [], _plate_hits(base)
-    s0 = pg.evaluate(SHIFT_JS, [opts, title, name, on])[0]
-    put = {**on, 'screenNameOffsetXPower': s0['x'], 'screenNameOffsetYPower': s0['y']}
-    shifts = pg.evaluate(SHIFT_JS, [opts, title, name, put])
-    assert shifts and all(abs(v['x']) < 0.5 and abs(v['y']) < 0.5 for v in shifts), (put, shifts)
-    there = pg.evaluate(PLATE_JS, [opts, title, name, put])
-    b, t = base['renders'][0]['plate'][0], there['renders'][0]['plate'][0]
-    assert abs(t['x'] - b['x']) < 0.5 and abs(t['y'] - b['y']) < 0.5, (b, t)
-    # and a hair along the wall's foot, where the sheet put it: still
-    # clear, so moved by exactly that
-    deeper = {**put, 'screenNameOffsetXPower': s0['x'] + 4}
-    moved = pg.evaluate(PLATE_JS, [opts, title, name, deeper])
-    assert _plate_hits(moved) == []
-    m = moved['renders'][0]['plate'][0]
-    assert abs(m['y'] - b['y']) < 0.5 and m['x'] > b['x'] + 0.5, (b, m, s0)
+    on = {'showLabelName' + key: True, 'showPowerCableTags': True}
+    side = 'back' if mode == 'rear' else 'front'
+    home = {**on, 'screenNameOffsetX' + key: 0, 'screenNameOffsetY' + key: 0}
+    dragged = {**on, 'screenNameOffsetX' + key: at['dx'], 'screenNameOffsetY' + key: at['dy']}
+    base = pg.evaluate(PLATE_JS, [opts, title, name, home])
+    out = pg.evaluate(PLATE_JS, [opts, title, name, dragged])
+    assert base['found'] and out['found'], title
+    assert len(base['plates']) == 1 and len(out['plates']) == 1, ('one plate a sheet', base['plates'], out['plates'])
+    p = out['plates'][0]
+    for got, set_ in ((base['plates'][0], home), (p, dragged)):
+        app_plates = pg.evaluate(APP_PLATE_JS, [name, view, set_, side])
+        assert _as_the_app_draws_it(got, app_plates), (mode, title, 'not where the app has it', got, app_plates)
+    assert base['plates'][0]['raw'] != p['raw'], 'the drag did not move the plate: the test proves nothing'
+    # it covers the disc it was dragged onto: nothing moved it off
+    discs = [m for m in out['marks'] if m['kind'] == 'disc']
+    assert [m for m in discs if _px_meets(p, m)], (mode, title, p, discs[:4])
+    # and it is drawn over the map's lettering
+    wiring = mode != 'simple-map' and 'Wiring' in title
+    if wiring:
+        assert not p['onMap'], 'a wiring sheet draws the plate apart from the map'
+        assert _nothing_over(out) == [], (mode, _nothing_over(out)[:4])
+    else:
+        assert p['onMap']
+        assert all(m['seq'] < p['seq'] for m in out['marks']), (mode, title, 'lettering drawn after the plate')
+    assert any(name.split()[0] in t for t in out['mapTexts']), out['mapTexts'][:20]
     assert errors == [], errors
 
 
 @pytest.mark.parametrize('mode', ['full', 'simple'])
-def test_no_run_crosses_the_name_plate_on_a_wiring_sheet(walls, mode):
+def test_a_plate_on_a_run_prints_there_and_the_runs_stay(walls, mode):
     """The plate dragged onto a run's way across the wall (its middle on the
-    middle of a run's first stretch inside the wall): no run crosses it -
-    it steps off the disc there and the runs are laid round it."""
+    middle of a run's first stretch inside the wall) prints right there,
+    over the run: the runs are laid exactly as with the plate in its own
+    spot - none goes round it - and the plate is laid after them, nothing
+    drawn on it after."""
     pg, errors = walls
     name = 'STAGE LEFT VERTICAL IMAG TOWER'
     title = name + ' - Power Wiring'
     opts = _opts(sheet='tabloid', mode=mode)
-    first = pg.evaluate(PLATE_JS, [opts, title, name, {'showLabelNamePower': True}])
+    on = {'showLabelNamePower': True, 'showPowerCableTags': True}
+    first = pg.evaluate(PLATE_JS, [opts, title, name, {**on, 'screenNameOffsetXPower': 0, 'screenNameOffsetYPower': 0}])
     wall = first['map']
     # the middle of the first stretch of a run inside the wall (its stub
     # from the disc to the wall's edge, or its way along a seam)
@@ -354,15 +408,19 @@ def test_no_run_crosses_the_name_plate_on_a_wiring_sheet(walls, mode):
             break
     assert seg, ('no run inside the wall to drag the plate onto', first['runs'][:3])
     zoom = wall['zoom']
-    set_ = {'showLabelNamePower': True,
-            'screenNameOffsetXPower': (seg[0] - (wall['x'] + wall['w'] / 2)) / zoom,
-            'screenNameOffsetYPower': (seg[1] - (wall['y'] + wall['h'] / 2)) / zoom}
-    out = pg.evaluate(PLATE_JS, [opts, title, name, set_])
-    assert out['names'], 'the wiring sheet logged no plate'
-    struck = [(r['from'], n) for r in out['runs'] for _a, _b, box in _segments(r)
-              for n in out['names'] if _meets(box, n, 1.0)]
-    assert struck == [], (mode, struck[:4])
-    assert _plate_hits(out) == [], _plate_hits(out)[:4]
+    ox = (seg[0] - (wall['x'] + wall['w'] / 2)) / zoom
+    oy = (seg[1] - (wall['y'] + wall['h'] / 2)) / zoom
+    put = {**on, 'screenNameOffsetXPower': ox, 'screenNameOffsetYPower': oy}
+    out = pg.evaluate(PLATE_JS, [opts, title, name, put])
+    app_plates = pg.evaluate(APP_PLATE_JS, [name, 'power', put, 'front'])
+    assert _as_the_app_draws_it(out['plates'][0], app_plates), (mode, out['plates'], app_plates)
+    # the runs as they were: not one point moved for the plate
+    assert [r['points'] for r in out['runs']] == [r['points'] for r in first['runs']], mode
+    # it stands on a run, and is laid over it
+    laid = out['laid'][0]
+    struck = [r['from'] for r in out['runs'] for _a, _b, box in _segments(r) if _meets(box, laid, 1.0)]
+    assert struck, ('the plate is not on a run', laid)
+    assert _nothing_over(out) == [], (mode, _nothing_over(out)[:4])
     assert errors == [], errors
 
 

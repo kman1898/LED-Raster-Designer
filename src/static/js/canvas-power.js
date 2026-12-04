@@ -588,7 +588,6 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.closePath();
                 this.ctx.fill();
             }
-            this._noteRunForDodge(circuitPanels, lineWidth * 3);
             collectJumps(circuitPanels);
         };
 

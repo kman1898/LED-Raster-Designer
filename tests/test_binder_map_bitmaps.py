@@ -90,10 +90,14 @@ SHEETS_JS = """async ([opts, setup, undo, only]) => {
         plan.forEach((p, i) => {
             if (only && !only.includes(p.title)) return;
             const r = app.renderBinderPage(opts, i);
+            // (a wiring sheet's name plate is an image of its own laid
+            // last, not a map bitmap: app-binder.js _bLayPlates)
+            const plate = (o) => (r.plates || []).some(q => ['x', 'y', 'w', 'h'].every(k => Math.abs(o[k] - q[k]) < 0.05));
+            const img = (o) => ({ x: o.x, y: o.y, w: o.w, h: o.h, data: r.record.images[o.id] });
+            const ops = r.record.ops.filter(o => o.op === 'image');
             out.push({ title: p.title, kind: p.kind, mapBitmaps: r.mapBitmaps, wiring: r.wiring, map: r.map,
                        mapTexts: r.mapTexts,
-                       images: r.record.ops.filter(o => o.op === 'image')
-                           .map(o => ({ x: o.x, y: o.y, w: o.w, h: o.h, data: r.record.images[o.id] })) });
+                       images: ops.filter(o => !plate(o)).map(img), plates: ops.filter(plate).map(img) });
         });
         return out;
     } finally {
@@ -183,7 +187,8 @@ def test_every_map_bitmap_prints_at_300_dpi_and_an_arch_sheet_at_its_own_200(pag
             if s['kind'] == 'facts':
                 continue
             assert s['images'], s['title']
-            for im in s['images']:
+            # (a wiring sheet's name plate too: laid at the map's own density)
+            for im in s['images'] + s['plates']:
                 _h, img = _decode(im['data'])
                 k = dpi / PX_PER_IN
                 assert abs(img.size[0] - im['w'] * k) <= 1 and abs(img.size[1] - im['h'] * k) <= 1, \

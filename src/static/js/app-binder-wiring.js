@@ -258,6 +258,8 @@ class _BinderWiring {
             const geo = this._bwDrawHalf(book, subject, plan);
             this._bStageLine(book, band, geo && geo.wall, room, room.y + room.h);
             this._bViewBubble(book, view, sheetTitle, book.geo.da.x + 20, area.bubbleY, null, book.geo.da.w - 20);
+            // the screen's name plate last, over all of it (_bwDrawHalf)
+            if (geo && geo.layPlates) geo.layPlates();
         });
         book.geo = frame;
     }
@@ -570,7 +572,7 @@ class _BinderWiring {
     // a multi band or a ruler leg is the least of them. The boxes are the
     // ones canvas.js's label registry recorded for this very render.
     _bwCost(a, b, pad, labels, own) {
-        const PRICE = { disc: 1000, name: 400, tag: 120, gang: 120, band: 30, rulerLabel: 10, rulerTick: 3 };
+        const PRICE = { disc: 1000, tag: 120, gang: 120, band: 30, rulerLabel: 10, rulerTick: 3 };
         const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad;
         const y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
         // a HAIR of overlap is a rounding artefact of a rim's half width,
@@ -2301,12 +2303,11 @@ class _BinderWiring {
     // two - so wrapping that pair for the length of one paint reports every
     // disc's centre and radius without a word of the placement being
     // guessed here. A renderer that cannot be wrapped simply reports none.
-    // `redo(look)`: given the first render's { geo, discs, labels, names },
-    // the boxes (page units) its name plate must also stand clear of - the
-    // sheet's runs - where it is on one; the map is then rendered once more
-    // and what is returned is that render's (app-binder.js _bPaintMap's
-    // _bMapRedo).
-    _bwPaintMap(book, layer, view, area, redo = null) {
+    // The screen's name plate is not on this map's bitmap: it is rendered
+    // apart and handed back as `plates` ({ canvas, rect, ink },
+    // app-binder.js _bPaintMap's _binderPlatesLater), for the sheet to lay
+    // over its runs and tags (_bLayPlates), exactly where the map put it.
+    _bwPaintMap(book, layer, view, area) {
         // (`layer` may be a sheet subject - _bMap takes either)
         const r = window.canvasRenderer;
         if (!r || typeof r._layoutCircleLabel !== 'function' || typeof r._fillWrappedLabel !== 'function') {
@@ -2427,16 +2428,13 @@ class _BinderWiring {
         // registry runs - without it the sheet would not know where they are.
         const later = r.binderTagsLater;
         if (probe) r.binderTagsLater = true;
-        const hadRedo = this._bMapRedo;
-        this._bMapRedo = !redo ? null : (g, boxes) => {
-            const out = redo({ geo: g, discs: seen.slice(), names: names.slice(),
-                               labels: toPage(boxes, g && g.area).filter(k => !g || g.keep(k)) });
-            if (!out || !out.length) return null;
-            // (the render after is the map's: its discs and plate)
-            seen.length = 0;
-            names.length = 0;
-            return out;
-        };
+        // The name plate on top of all of it (owner, 2026-12-03: "Just put
+        // it on top. Keep plates where they are in the app."): the map is
+        // rendered without it and the plate alone onto a canvas of its own,
+        // laid by the sheet after its tags. Only where the tags wait too.
+        const hadPlates = this._binderPlatesLater;
+        const plates = probe ? { canvas: null, rect: null, ink: null } : null;
+        this._binderPlatesLater = plates;
         try {
             const geo = this._bMap(book, layer, view, area, GUT);
             // a member's sheet reads only the lettering left on its bitmap
@@ -2444,9 +2442,9 @@ class _BinderWiring {
             // where the map's bitmap lies on the sheet, which cuts what
             // stands past it
             const image = geo && geo.area ? { x: geo.area.x, y: geo.area.y, w: geo.area.w, h: geo.area.h } : null;
-            return { geo, discs: seen, labels, image, names };
+            return { geo, discs: seen, labels, image, names, plates };
         } finally {
-            this._bMapRedo = hadRedo;
+            this._binderPlatesLater = hadPlates;
             r.binderTagsLater = later;
             delete r.renderLayerLabels;
             if (ownNames) Object.defineProperty(r, 'renderLayerLabels', ownNames);
@@ -2510,29 +2508,18 @@ class _BinderWiring {
         // no head word over the wall: the sheet's own title names the side
         // the wall - the same render, painted now, its own discs on it and
         // noted as they go, so the runs leave the discs that are really there
-        // the map: where its name plate stands on a run the runs cannot be
-        // laid round, it is rendered once more with the plate off them
-        const meets = (a, b) => Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0.5
-            && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0.5;
-        const nameLetters = (names) => (names || []).map(n => ({ kind: 'name', text: '', ...n }));
-        const painted = this._bwPaintMap(book, subject, P.view, P.mapArea, !P.redraw ? null : (look) => {
-            if (!look.names.length) return null;
-            const again = P.redraw(this._bwSeat(P.facts, look.geo, look.discs),
-                                   (look.labels || []).concat(nameLetters(look.names)));
-            const boxes = this._bwRunBoxes(again.runs, K);
-            return boxes.some(b => look.names.some(n => meets(b, n))) ? boxes : null;
-        });
+        // (the screen's name plate rendered apart, laid last: below)
+        const painted = this._bwPaintMap(book, subject, P.view, P.mapArea);
         const geo = painted.geo;
         if (P.redraw) {
             // The runs are laid again on what the wall REALLY drew: the
             // discs where the renderer put them, and its own lettering from
             // the label registry, so a run's way out of the wall is chosen
-            // knowing what is beside it - the screen's name plate with it
-            // (release QA, 2026-12-03: a run across the plate read
-            // "SR - MAIN" as "· MAIN"), which the map stood clear of the
-            // wall's own lettering (canvas-labels.js _binderNameDodge)
+            // knowing what is beside it. Not the screen's name plate: it
+            // prints where its tab has it, over the runs (owner,
+            // 2026-12-03), and no run is laid round it.
             const seated = this._bwSeat(P.facts, geo, painted.discs);
-            const letters = (painted.labels || []).concat(nameLetters(painted.names));
+            const letters = painted.labels || [];
             if (seated.size || letters.length) {
                 const again = P.redraw(seated, letters);
                 P = { ...P, discs: again.discs, runs: again.runs, room: again.room,
@@ -2670,6 +2657,14 @@ class _BinderWiring {
             log.names = (painted.names || []).map(n => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
         }
 
+        // and the screen's name plate over everything - the runs, the tags,
+        // and the rulers, the wall's outline and the stage line the sheet
+        // draws after this - where its tab has it, never moved (owner,
+        // 2026-12-03: "Just put it on top. Keep plates where they are in
+        // the app."): laid by the sheet once it has drawn all of them,
+        // through the `layPlates` of the wall it hands back
+        const plates = painted.plates;
+
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
         if (P.unplaced) {
             this._bText(book, `${P.unplaced} of ${P.total} not placed on any ${this.showUnitWord()}, no run to draw`,
@@ -2681,6 +2676,12 @@ class _BinderWiring {
         // with the runs' boxes, for the ruler numbers they cross, and the
         // furthest up and left the wall's lettering on the sheet reaches
         if (geo) {
+            geo.layPlates = () => {
+                const laid = plates && plates.canvas ? this._bLayPlates(book, plates.canvas, plates.rect, plates.ink) : null;
+                if (plates && plates.canvas) { plates.canvas.width = 0; plates.canvas = null; }
+                if (log) log.plate = laid;
+                return laid;
+            };
             geo.runBoxes = this._bwRunBoxes(P.runs, K);
             const img = painted.image;
             const ink = (sides.labels || []).filter(k => k && k.kind !== 'wallEdge' && (!img

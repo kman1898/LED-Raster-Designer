@@ -1641,6 +1641,8 @@ class _Binder {
                  logo: log.logo || null, wiring: log.wiring || null, fiber: log.fiber || null,
                  simple: log.simple || null,
                  rulerKnockouts: log.rulerKnockouts || [],
+                 // the screen name plates laid over a wiring sheet (_bLayPlates)
+                 plates: log.plates || [],
                  viewBand: log.viewBand || null, stage: log.stage || null,
                  mapBitmaps: log.mapBitmaps || [],
                  // what the sheet's map drew, as its log line says it
@@ -6033,7 +6035,12 @@ class _Binder {
     // away, so what the painter read off the whole render stands alone.
     _bSplitMapPair(off, matte, passes) {
         const r = window.canvasRenderer;
-        const stages = (window.CanvasRenderer && window.CanvasRenderer.RENDER_STAGES) || [];
+        // (only the stages the map itself was rendered with: a wiring
+        // sheet's map leaves its name plate to a pass of its own,
+        // _bPlatePass)
+        const only = r.renderStages;
+        const stages = ((window.CanvasRenderer && window.CanvasRenderer.RENDER_STAGES) || [])
+            .filter(n => !only || only.has(n));
         if (!stages.includes('Panels')) return null;
         // 'Canvas outline' is drawn only when the stage list asks for it;
         // 'Background' is the export's own clear
@@ -6068,6 +6075,100 @@ class _Binder {
         fx.fillRect(0, 0, passes[0].width, passes[0].height);
         fx.restore();
         return [passes[0].toDataURL('image/jpeg', MAP_JPEG_QUALITY), passes[1].toDataURL('image/png')];
+    }
+
+    // THE NAME PLATE'S OWN PASS (_bPaintMap's `_binderPlatesLater`): the
+    // map's 'Screen name' stage alone - the plate and the lines under it,
+    // exactly as the app draws them on that tab - onto a canvas the size
+    // of the map's bitmap `off`, at the renderer's transform, so it lies
+    // on the map pixel for pixel. Not quiet: its text goes to the sheet's
+    // map log and its ink to the sheet's overlay line, as the map's did.
+    // { canvas, ink: [x1, y1, x2, y2] in the canvas's pixels, null where
+    // nothing was drawn, `whole` where it drew other than boxes and text
+    // and so is laid whole }. The renderer's probe is set aside: the plate
+    // is no entry of the label registry, and the walls' edges the render
+    // notes were noted once already.
+    _bPlatePass(book, off, mapStages) {
+        const r = window.canvasRenderer;
+        // (a canvas of its own each time: what this pass hangs on its
+        // context, and what the sheet's overlay line hangs there, is this
+        // sheet's alone)
+        const c = document.createElement('canvas');
+        c.width = off.width;
+        c.height = off.height;
+        const cx = c.getContext('2d', { alpha: true });
+        const out = { canvas: c, ink: null, whole: false };
+        const grow = (x, y, w, h) => {
+            const m = cx.getTransform();
+            for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
+                const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f;
+                if (!Number.isFinite(X) || !Number.isFinite(Y)) continue;
+                out.ink = out.ink ? [Math.min(out.ink[0], X), Math.min(out.ink[1], Y),
+                                     Math.max(out.ink[2], X), Math.max(out.ink[3], Y)] : [X, Y, X, Y];
+            }
+        };
+        const fillRect = cx.fillRect.bind(cx), fillText = cx.fillText.bind(cx);
+        cx.fillRect = (x, y, w, h) => { grow(x, y, w, h); return fillRect(x, y, w, h); };
+        cx.fillText = (t, x, y, w) => {
+            const mt = cx.measureText(String(t));
+            const left = mt.actualBoundingBoxLeft || 0, right = mt.actualBoundingBoxRight || mt.width;
+            const up = mt.actualBoundingBoxAscent || 0, down = mt.actualBoundingBoxDescent || 0;
+            grow(x - left, y - up, left + right, up + down);
+            if (book.log && book.log.mapTexts) book.log.mapTexts.push(String(t));
+            return w === undefined ? fillText(t, x, y) : fillText(t, x, y, w);
+        };
+        // anything else put down: the canvas is laid whole
+        for (const k of ['fill', 'stroke', 'strokeRect', 'strokeText', 'drawImage']) {
+            const real = cx[k].bind(cx);
+            cx[k] = (...a) => { out.whole = true; out.ink = [0, 0, c.width, c.height]; return real(...a); };
+        }
+        const saved = { canvas: r.canvas, ctx: r.ctx, stages: r.renderStages,
+                        probe: r.labelProbe, radii: r._labelProbeRadii };
+        r.labelProbe = null;
+        r._labelProbeRadii = null;
+        try {
+            r.canvas = c;
+            r.ctx = cx;
+            r.renderStages = new Set(['Screen name']);
+            r.render();
+        } finally {
+            r.canvas = saved.canvas;
+            r.ctx = saved.ctx;
+            r.renderStages = mapStages;
+            r.labelProbe = saved.probe;
+            r._labelProbeRadii = saved.radii;
+        }
+        return out;
+    }
+
+    // The name plate's canvas (_bPlatePass) laid on the sheet at `rect`
+    // ([x, y, w, h], the map bitmap's own rect), over everything the sheet
+    // drew before it: cut to the ink it holds (`ink`, its pixels, a hair
+    // past it for the type's anti-aliasing), so the record carries a small
+    // picture. The sheet's log gets the plate's place in page units.
+    _bLayPlates(book, canvas, rect, ink) {
+        if (!canvas || !rect || !ink || !canvas.width || !canvas.height) return null;
+        const [rx, ry, rw, rh] = rect;
+        const sx = canvas.width / Math.max(1e-6, rw), sy = canvas.height / Math.max(1e-6, rh);
+        const pad = 3;
+        const x1 = Math.max(0, Math.floor(ink[0]) - pad), y1 = Math.max(0, Math.floor(ink[1]) - pad);
+        const x2 = Math.min(canvas.width, Math.ceil(ink[2]) + pad), y2 = Math.min(canvas.height, Math.ceil(ink[3]) + pad);
+        if (x2 <= x1 || y2 <= y1) return null;
+        const crop = this._binderPlateCrop || (this._binderPlateCrop = document.createElement('canvas'));
+        crop.width = x2 - x1;
+        crop.height = y2 - y1;
+        crop.getContext('2d').drawImage(canvas, x1, y1, x2 - x1, y2 - y1, 0, 0, x2 - x1, y2 - y1);
+        const at = { x: rx + x1 / sx, y: ry + y1 / sy, w: (x2 - x1) / sx, h: (y2 - y1) / sy };
+        try {
+            crop._binderDataUrl = crop.toDataURL('image/png');
+            book.ctx.drawImage(crop, at.x, at.y, at.w, at.h);
+        } finally {
+            delete crop._binderDataUrl;
+            crop.width = 0;
+            crop.height = 0;
+        }
+        if (book.log) (book.log.plates || (book.log.plates = [])).push({ ...at });
+        return at;
     }
 
     // ---- the map ------------------------------------------------------------
@@ -6151,7 +6252,7 @@ class _Binder {
             printer: r.printerMode, viewMode: r.viewMode, zoom: r.zoom, panX: r.panX, panY: r.panY,
             hideNames: r.hideScreenNames,
             ignoreRaster: r.ignoreRasterBounds, noBadge: r.binderNoBadge,
-            nameDodge: r.binderNameDodge || null,
+            stages: r.renderStages,
             rigRoom: r.riggingTopRoom, rigRoomBelow: r.riggingBottomRoom, rigSolo: r.riggingSolo,
             rigSides: r.riggingSideRooms,
             active: this.project ? this.project.active_canvas_id : null,
@@ -6391,52 +6492,61 @@ class _Binder {
                 const outerLen = outerProbe ? outerProbe.length : 0;
                 const probe = outerProbe || ((typeof r.startLabelProbe === 'function')
                     ? r.startLabelProbe() : null);
-                // The name plate kept off the wall's lettering, on the
-                // sheets that print it (canvas-labels.js _binderNameDodge)
-                if (!binderHidesNames(view)) r.binderNameDodge = { shifts: new Map() };
-                const texts0 = book.log && book.log.mapTexts ? book.log.mapTexts.length : 0;
-                const dashes0 = book.log && book.log.dashes ? book.log.dashes.length : 0;
+                // THE NAME PLATE ON TOP (owner, 2026-12-03: "Just put it on
+                // top. Keep plates where they are in the app."). A sheet
+                // that lays its own ink over the map - a wiring sheet's
+                // runs, then its cable tags - asks for the plate apart
+                // (`_binderPlatesLater`, app-binder-wiring.js _bwPaintMap):
+                // the map renders without its 'Screen name' stage, and that
+                // stage alone renders onto a canvas of its own at the same
+                // size and transform, so the plate stands exactly where its
+                // tab has it, mirrored on a rear sheet as the map is. The
+                // sheet lays it after everything else (_bLayPlates). The
+                // plate is never moved and nothing is laid round it; the
+                // tab's Screen Name switch is the only way off.
+                const stagesAll = (window.CanvasRenderer && window.CanvasRenderer.RENDER_STAGES) || [];
+                const platesLater = this._binderPlatesLater && !binderHidesNames(view)
+                    && stagesAll.includes('Screen name') ? this._binderPlatesLater : null;
+                const mapStages = platesLater
+                    ? new Set(stagesAll.filter(n => n !== 'Screen name' && n !== 'Canvas outline' && n !== 'Background'
+                                                   && (!saved.stages || saved.stages.has(n))))
+                    : saved.stages;
+                r.renderStages = mapStages;
                 r.render();
-                // A sheet that lays lines over the map (a wiring sheet's
-                // runs) may ask for it once more, its name plate kept off
-                // those lines too (`_bMapRedo`, app-binder-wiring.js
-                // _bwPaintMap: given the map and the registry's boxes, it
-                // answers the lines' boxes in page units, or nothing). The
-                // first render is let go, its registry and log with it.
-                const redo = !binderHidesNames(view) && typeof this._bMapRedo === 'function'
-                    ? this._bMapRedo(geo, probe ? probe.slice(outerLen) : []) : null;
-                if (redo && redo.length) {
-                    if (probe) probe.length = outerLen;
-                    if (book.log && book.log.mapTexts) book.log.mapTexts.length = texts0;
-                    if (book.log && book.log.dashes) book.log.dashes.length = dashes0;
-                    r.binderNameDodge = { shifts: new Map(), avoid: redo.map(b => ({
-                        x: (b.x - area.x) * S, y: (b.y - area.y) * S, w: b.w * S, h: b.h * S })) };
-                    r.render();
-                }
                 const boxes = probe ? (outerProbe ? outerProbe.slice(outerLen) : r.endLabelProbe()) : [];
+                const plate = platesLater ? this._bPlatePass(book, off, mapStages) : null;
+                if (platesLater) {
+                    platesLater.canvas = plate && plate.ink ? plate.canvas : null;
+                    platesLater.ink = plate ? plate.ink : null;
+                    platesLater.rect = [area.x, area.y, used.w, used.h];
+                }
                 if (cut) {
                     // the other members off the bitmap, then everything past
-                    // this member's own room
+                    // this member's own room - off the plate's canvas too
                     const px = (rc) => [(rc.x - area.x) * S, (rc.y - area.y) * S, rc.w * S, rc.h * S];
-                    offCtx.save();
-                    offCtx.setTransform(1, 0, 0, 1, 0, 0);
-                    offCtx.globalCompositeOperation = 'destination-out';
-                    offCtx.fillStyle = '#000000';
-                    // a peer's wall a little past its edge (the outline the
-                    // renderer strokes round it), never into this member's
-                    offCtx.save();
-                    offCtx.beginPath();
-                    offCtx.rect(0, 0, off.width, off.height);
-                    offCtx.rect(...px(geo.wall));
-                    offCtx.clip('evenodd');
-                    const m = 24;
-                    for (const pr of cut.peers) {
-                        offCtx.fillRect(...px({ x: pr.x - m, y: pr.y - m, w: pr.w + 2 * m, h: pr.h + 2 * m }));
+                    for (const c of [off, plate && plate.ink ? plate.canvas : null]) {
+                        if (!c) continue;
+                        const cx = c.getContext('2d');
+                        cx.save();
+                        cx.setTransform(1, 0, 0, 1, 0, 0);
+                        cx.globalCompositeOperation = 'destination-out';
+                        cx.fillStyle = '#000000';
+                        // a peer's wall a little past its edge (the outline the
+                        // renderer strokes round it), never into this member's
+                        cx.save();
+                        cx.beginPath();
+                        cx.rect(0, 0, c.width, c.height);
+                        cx.rect(...px(geo.wall));
+                        cx.clip('evenodd');
+                        const m = 24;
+                        for (const pr of cut.peers) {
+                            cx.fillRect(...px({ x: pr.x - m, y: pr.y - m, w: pr.w + 2 * m, h: pr.h + 2 * m }));
+                        }
+                        cx.restore();
+                        cx.globalCompositeOperation = 'destination-in';
+                        cx.fillRect(...px(cut.keep));
+                        cx.restore();
                     }
-                    offCtx.restore();
-                    offCtx.globalCompositeOperation = 'destination-in';
-                    offCtx.fillRect(...px(cut.keep));
-                    offCtx.restore();
                     // what stands astride the wall's edge comes back whole
                     const astride = this._bAstride(boxes, px(geo.wall));
                     this._bRestoreLabels(off, view, astride, px(geo.wall));
@@ -6476,7 +6586,7 @@ class _Binder {
             r.hideScreenNames = saved.hideNames;
             r.ignoreRasterBounds = saved.ignoreRaster;
             r.binderNoBadge = saved.noBadge;
-            r.binderNameDodge = saved.nameDodge;
+            r.renderStages = saved.stages;
             r.printerMode = saved.printer;
             r.riggingTopRoom = saved.rigRoom;
             r.riggingBottomRoom = saved.rigRoomBelow;
@@ -9803,6 +9913,9 @@ class _Binder {
             this._bStageLine(book, bandSide, geo && geo.wall, { x: da.x, w: da.w }, da.y + drawH - STAGE.h);
             this._bViewBubble(book, viewNo, sheetTitle, da.x + 20, da.y + drawH + 4, null, da.w - 20);
             this._bSimpleTables(book, band);
+            // the screen's name plate last, over the runs, the tags, the
+            // rulers and the wall's outline (_bwDrawHalf)
+            if (geo && geo.layPlates) geo.layPlates();
             if (book.log) {
                 book.log.simple = { drew: 'wiring', drawH, rulers, tablesY: band.y, colW: band.colW, cols: band.cols.length,
                                     beside: !!band.beside,

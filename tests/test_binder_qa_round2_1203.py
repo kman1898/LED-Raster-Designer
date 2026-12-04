@@ -19,8 +19,8 @@ on S1 with a footer; an H9 at 10.0.0.20.
     the Screen order, as the binder's pull sheets do.
   * PULL CELLS. A short list (8 names or fewer) prints every name.
   * CORNER. The fold's dashes stop short of the "Corner" word.
-  * NAME PLATE. A plate moved off its tab spot covers no run where a place
-    on the wall covers none, and never an arrowhead or a run's end.
+  * NAME PLATE. "Just put it on top. Keep plates where they are in the
+    app.": the plate prints where the app draws it, over the runs.
   * PHASE SIGN AND VIEW PDF LABEL (server): φ is drawn in the text's own
     weight and as wide as the page measured it; a view PDF's label stands
     in a band over the picture, "SHOW · Pixel Map".
@@ -457,68 +457,61 @@ def test_the_corner_fold_stops_short_of_its_word(show):
     assert errors == [], errors
 
 
-# The plate and the runs of one binder map, in the bitmap's pixels: every
-# label pass's plate box and the dodge's runs and marks.
-PLATE_JS = """([opts, title, name, set]) => {
+# The screen's name plate on one binder sheet and in the app: each time
+# the sheet's paint drew it (its first fillRect, in the screen's own frame,
+# and whether on the map's bitmap or a canvas of its own), and the app's own
+# canvas on that tab, front or back as the sheet is. And where the sheet
+# laid a plate drawn apart, and how many ops it drew after it.
+PLATE_JS = """([opts, title, name, view, set]) => {
     const app = window.app, r = window.canvasRenderer;
     const l = app.project.layers.find(x => x.name === name);
     const keep = Object.keys(set).map(k => [k, l[k]]);
     Object.assign(l, set);
-    const got = [];
-    const dodge = r._binderNameDodge;
-    r._binderNameDodge = function (key, boxes, ...rest) {
-        const v = dodge.call(this, key, boxes, ...rest);
-        const d = this.binderNameDodge || {};
-        let m = null;
-        try { m = this.ctx.getTransform(); } catch (e) { m = null; }
-        const px = (b) => {
-            const pts = [[b.x1, b.y1], [b.x2, b.y2]].map(([x, y]) => [m.a * (x + v.x) + m.c * (y + v.y) + m.e,
-                                                                       m.b * (x + v.x) + m.d * (y + v.y) + m.f]);
-            return { x1: Math.min(pts[0][0], pts[1][0]), y1: Math.min(pts[0][1], pts[1][1]),
-                     x2: Math.max(pts[0][0], pts[1][0]), y2: Math.max(pts[0][1], pts[1][1]) };
+    const ownL = Object.getOwnPropertyDescriptor(r, 'renderLayerLabels');
+    const labels = r.renderLayerLabels;
+    let got = [];
+    r.renderLayerLabels = function (...a) {
+        const ctx = this.ctx;
+        if (app._binderQuietPass || !ctx || a[1] || a[0] !== l) return labels.apply(this, a);
+        const fr = ctx.fillRect;
+        let first = true;
+        ctx.fillRect = function (x, y, w, h) {
+            if (first) {
+                first = false;
+                const m = ctx.getTransform();
+                got.push({ raw: [x, y, w, h], px: Math.hypot(m.a, m.b), onMap: ctx.canvas === app._binderMapCanvas });
+            }
+            return fr.apply(this, arguments);
         };
-        if (m && key.endsWith(':' + String(l.id))) {
-            got.push({ plate: boxes.map(px), runs: (d.runs || []).slice(), marks: (d.marks || []).slice(), shift: v });
-        }
-        return v;
+        try { return labels.apply(this, a); } finally { delete ctx.fillRect; }
     };
-    let found = false;
+    let res = null, sheet = null, inApp = null;
+    const was = r.viewMode;
     try {
         const idx = app.planBinder(opts).findIndex(p => p.sheetTitle === title);
-        if (idx >= 0) { found = true; app.renderBinderPage(opts, idx); }
+        if (idx >= 0) res = app.renderBinderPage(opts, idx);
+        sheet = got;
+        got = [];
+        r.viewMode = view;
+        app._bWithPerspective(opts.view === 'rear' ? 'back' : 'front', () => r.render());
+        inApp = got;
     } finally {
-        delete r._binderNameDodge;
+        r.viewMode = was;
+        delete r.renderLayerLabels; if (ownL) Object.defineProperty(r, 'renderLayerLabels', ownL);
         keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
+        r.render();
     }
-    return { found, got };
+    if (!res) return { found: false };
+    const ops = res.record.ops;
+    const laid = res.plates || [];
+    const k = laid.length ? ops.findIndex(o => o.op === 'image' && Math.abs(o.x - laid[0].x) < 0.05
+                                                && Math.abs(o.y - laid[0].y) < 0.05) : -1;
+    return { found: true, sheet, inApp, laid, after: k < 0 ? null : ops.slice(k + 1).map(o => o.op) };
 }"""
 
 
-def _run_in(box, seg):
-    """The length of a segment inside a box (Liang-Barsky)."""
-    (ax, ay, bx, by) = seg
-    t0, t1 = 0.0, 1.0
-    dx, dy = bx - ax, by - ay
-    for p, q in ((-dx, ax - box['x1']), (dx, box['x2'] - ax), (-dy, ay - box['y1']), (dy, box['y2'] - ay)):
-        if p == 0:
-            if q < 0:
-                return 0.0
-            continue
-        t = q / p
-        if p < 0:
-            t0 = max(t0, t)
-        else:
-            t1 = min(t1, t)
-    return max(0.0, t1 - t0) * (dx * dx + dy * dy) ** 0.5
-
-
-def _overlaps(a, b):
-    return min(a['x2'], b['x2']) - max(a['x1'], b['x1']) > 0.5 and min(a['y2'], b['y2']) - max(a['y1'], b['y1']) > 0.5
-
-
 @pytest.mark.parametrize('name,title,mode,view,wiring,set', [
-    # the tall wall: every run crosses its middle rows; the wall's foot,
-    # under the runs' ends, is clear
+    # the tall wall: every run crosses its middle rows, the plate with them
     ('TALL NARROW', 'TALL NARROW · POWER · FRONT VIEW', 'simple', 'front', False, {}),
     ('TALL NARROW', 'TALL NARROW · DATA · FRONT VIEW', 'simple', 'front', False, {}),
     ('THREE PHASE', 'THREE PHASE · DATA · FRONT VIEW', 'full', 'front', True, {}),
@@ -526,14 +519,23 @@ def _overlaps(a, b):
     ('ONE PHASE', 'ONE PHASE · POWER WIRING · REAR VIEW', 'full', 'rear', True,
      {'screenNameOffsetXPower': -448, 'screenNameOffsetYPower': -192}),
 ])
-def test_the_name_plate_covers_no_run_where_a_clear_place_exists(show, name, title, mode, view, wiring, set):
+def test_the_name_plate_prints_where_the_app_has_it(show, name, title, mode, view, wiring, set):
+    """Owner, 2026-12-03: "Just put it on top. Keep plates where they are
+    in the app." Where the runs cross it, the plate is not moved off them:
+    it prints exactly where the app draws it on that tab (to the pixel the
+    sheet snaps it to), and a wiring sheet lays it after everything on the
+    wall - only the view bubble's and the tables' furniture can follow."""
     pg, errors = show
-    out = pg.evaluate(PLATE_JS, [_opts(mode=mode, view=view, wiring=wiring), title, name, set])
-    assert out['found'] and out['got'], out
-    for g in out['got']:
-        assert g['runs'], 'the map noted no runs'
-        for box in g['plate']:
-            assert not [m for m in g['marks'] if _overlaps(box, m)], ('an arrow or run end under the plate', box)
-            covered = sum(_run_in(box, s) for s in g['runs'])
-            assert covered < 1.0, (title, 'run under the plate', covered, box)
+    tab = 'data-flow' if 'DATA' in title else 'power'
+    out = pg.evaluate(PLATE_JS, [_opts(mode=mode, view=view, wiring=wiring), title, name, tab, set])
+    assert out['found'], title
+    assert len(out['sheet']) == 1 and len(out['inApp']) == 1, out
+    got, want = out['sheet'][0]['raw'], out['inApp'][0]['raw']
+    # (each snaps its edges to its own pixels: a world unit, or one of the
+    # sheet bitmap's where that is more)
+    tol = max(1.0, 1.0 / max(1e-6, out['sheet'][0]['px'])) + 0.01
+    assert all(abs(a - b) <= tol for a, b in zip(got, want)), (title, got, want, tol)
+    if 'WIRING' in title:
+        assert not out['sheet'][0]['onMap'] and len(out['laid']) == 1, out
+        assert out['after'] is not None and 'line' not in out['after'], (title, out['after'])
     assert errors == [], errors

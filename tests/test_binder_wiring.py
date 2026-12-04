@@ -688,7 +688,7 @@ WIRING_JS = """([opts, title]) => {
     const discPixels = (r.wiring ? r.wiring.halves : []).map(h => h.discs.map(k => ({
         text: k.text, middle: at(k.x, k.y),
         rim: Math.min(ring(k, 0.97), ring(k, 1.0), ring(k, 1.03)) })));
-    return { texts: r.texts, wiring: r.wiring, bubble: r.bubble, page: r.page,
+    return { texts: r.texts, wiring: r.wiring, bubble: r.bubble, page: r.page, plates: r.plates,
              plan: plan.map(p => [p.kind, p.number, p.title, p.view]),
              coloured, width: c.width, height: c.height, discPixels,
              ops: r.record.ops.map(o => o.op === 'line'
@@ -817,7 +817,13 @@ def _one_side(out, side):
     assert [h['side'] for h in page['halves']] == [side], page['halves']
     halves = out['wiring']['halves']
     assert [h['side'] for h in halves] == [side], [h['side'] for h in halves]
-    assert len([o for o in out['ops'] if o['op'] == 'image']) == 1, 'one wall on the sheet'
+    # (and the screen's name plate, where it is on: a small image of its
+    # own laid last, inside the wall's - app-binder.js _bLayPlates)
+    imgs = [o for o in out['ops'] if o['op'] == 'image']
+    plates = out['plates'] or []
+    walls = [o for o in imgs if not any(all(abs(o[k] - q[k]) < 0.05 for k in 'xywh') for q in plates)]
+    assert len(walls) == 1, 'one wall on the sheet'
+    assert len(imgs) == 1 + len(plates) and imgs[0] is walls[0], (imgs, plates)
     assert _rules_across(out) == [], ('a wiring sheet has no dividing rule', _rules_across(out))
     assert 'SIGNAL' not in out['texts'] and 'POWER' not in out['texts'], 'no head over the drawing'
     assert not [t for t in out['texts'] if re.search(r'\bsignal\b', t, re.I)], out['texts']

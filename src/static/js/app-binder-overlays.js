@@ -102,6 +102,8 @@ const GROUP_KINDS = {
 // `internal`: the map bitmap itself.
 const BINDER_OVERLAYS = {
     _bLayMapBitmap: { kind: 'map bitmap', internal: true },
+    // a wiring sheet's name plates, laid over its runs and tags (app-binder.js _bLayPlates)
+    _bLayPlates: { kind: 'map bitmap', internal: true },
     _bRulers: { kind: 'rulers', why: null, sides: 2 },
     _bRulersAcross: { kind: 'rulers', why: 'group', sides: 2 },
     _bSimpleRulers: { kind: 'rulers', why: null, sides: 2 },
@@ -604,7 +606,7 @@ for (const [name, spec] of Object.entries(BINDER_OVERLAYS)) {
                        internal: !!spec.internal, sides: !!spec.sides, call: ++callSeq });
         noteSeg(L);
         try {
-            if (name === '_bLayMapBitmap') this._bInkLaid(args[1], args[2]);
+            if (name === '_bLayMapBitmap' || name === '_bLayPlates') this._bInkLaid(args[1], args[2]);
             return real.apply(this, args);
         } finally {
             L.stack.pop();

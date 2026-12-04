@@ -859,10 +859,16 @@ def test_the_pdf_route_receives_one_display_list_per_sheet(page):
     # carry images - one map each, the ops naming the bitmaps the record
     # holds: one PNG, or the split pair (app-binder.js _bLayMapBitmap) - a
     # JPEG of the fills, then a PNG over it at the very same rect; a wiring
-    # sheet is one side, so one wall
+    # sheet is one side, so one wall - and, where the screen's name is on,
+    # its name plate laid last as a small PNG of its own, inside the map
+    # (app-binder.js _bLayPlates: "Just put it on top", 2026-12-03)
     PNG, JPEG = 'data:image/png;base64,', 'data:image/jpeg;base64,'
     for kind, ids_, ops_, kinds_, rects in zip(out['kindsByPage'], out['imageIds'], out['imageOps'],
                                                out['imageKinds'], out['imageRects']):
+        if kind == 'wiring' and len(rects) > 1 and kinds_[-1] == PNG:
+            (mx, my, mw, mh), (px, py, pw, ph) = rects[-2], rects[-1]
+            assert mx <= px and my <= py and px + pw <= mx + mw + 0.5 and py + ph <= my + mh + 0.5, (kind, rects)
+            ids_, ops_, kinds_, rects = ids_[:-1], ops_[:-1], kinds_[:-1], rects[:-1]
         if kind in ('overview', 'power', 'data', 'wiring'):
             assert ops_ == ids_ and kinds_ in ([PNG], [JPEG, PNG]), (kind, ids_, ops_, kinds_)
             assert len(set(map(tuple, rects))) == 1, (kind, rects)
@@ -1129,7 +1135,7 @@ def _record(pg, opts, title, bitmaps=False):
                                   ops: rec.ops, imageIds: Object.keys(rec.images),
                                   imageSizes: Object.fromEntries(Object.entries(rec.images).map(([k, v]) => [k, v.length])),
                                   dataUrl: rec.dataUrl ? rec.dataUrl.slice(0, 22) : null },
-                 map: r.map, brackets: r.brackets, bubble: r.bubble };
+                 map: r.map, brackets: r.brackets, bubble: r.bubble, plates: r.plates };
     }""", [opts, title, bitmaps])
     assert 'missing' not in out, out
     return out
@@ -1224,8 +1230,12 @@ def test_every_sheet_record_is_a_display_list_of_its_texts(page):
             assert len(circles) == 1, len(circles)
         elif kind == 'wiring':
             # the one side's wall, in the drawing area - a wiring sheet is
-            # one side on a page of its own; the view bubble under it
-            assert len(images) == 1 and [o['id'] for o in images] == rec['imageIds'], (title, images, rec['imageIds'])
+            # one side on a page of its own; the view bubble under it; the
+            # screen's name plate, where it is on, laid last (_bLayPlates)
+            assert [o['id'] for o in images] == rec['imageIds'], (title, images, rec['imageIds'])
+            plate = out['plates'][0] if out['plates'] else None
+            images = [o for o in images if not plate or any(abs(o[k] - plate[k]) > 0.05 for k in 'xywh')]
+            assert len(images) == 1, (title, images)
             im = images[0]
             assert im['w'] > 0 and im['h'] > 0 and im['x'] >= DA['x'] and im['x'] + im['w'] <= DA['x'] + DA['w'] + 1, im
             assert rec['imageSizes'][im['id']] > 1000
@@ -1276,10 +1286,6 @@ NAME_ON_MAP_JS = """([opts, title, a, set, name]) => {
     const r = window.canvasRenderer, had = Object.prototype.hasOwnProperty.call(r, '_fillText');
     const fill = r._fillText;
     const hits = [];
-    // (the sheet's runs not counted against the plate: this follows the
-    // drag alone; a plate kept off the runs is test_binder_qa_round2_1203's)
-    const note = r._noteRunForDodge;
-    r._noteRunForDodge = () => {};
     r._fillText = function (t, x, y, ...rest) {
         if (String(t) === name && this.ctx && this.ctx.canvas === app._binderMapCanvas) {
             const m = this.ctx.getTransform();
@@ -1292,8 +1298,6 @@ NAME_ON_MAP_JS = """([opts, title, a, set, name]) => {
         app.renderBinderPage(opts, idx);
     } finally {
         if (had) r._fillText = fill; else delete r._fillText;
-        delete r._noteRunForDodge;
-        if (r._noteRunForDodge !== note) r._noteRunForDodge = note;
         keep.forEach(([k, v]) => { if (v === undefined) delete l[k]; else l[k] = v; });
     }
     return { hits, h: window.canvasRenderer.getLayerBounds(l).height };
@@ -2512,7 +2516,7 @@ def test_a_logo_heads_the_title_block_on_every_sheet_and_reaches_the_pdf(page):
                     for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
                     pdf = { status: resp.status, b64: btoa(bin) };
                 }
-                return { texts: r.texts, logo: r.logo, sections: r.titleBlock.sections,
+                return { texts: r.texts, logo: r.logo, sections: r.titleBlock.sections, plates: r.plates,
                          images: r.record.ops.filter(o => o.op === 'image'), pdf };
             }""", [json.loads(_SHOW_JSON), title])
             secs = r['sections']
@@ -2524,7 +2528,9 @@ def test_a_logo_heads_the_title_block_on_every_sheet_and_reaches_the_pdf(page):
             assert im['y'] >= PAD + 18 and im['y'] + im['h'] <= PAD + h_logo - 18, (title, im)
             assert im['w'] == TB_W - 36 and abs(im['w'] / im['h'] - 4) < 0.05, (title, im)     # fitted to the width, 4:1
             assert abs((im['x'] + im['w'] / 2) - (TB_X + TB_W / 2)) <= 1 and abs((im['y'] + im['h'] / 2) - (PAD + h_logo / 2)) <= 1, (title, im)
-            assert len(r['images']) == {'overview': 2, 'power': 2, 'data': 2, 'wiring': 2}.get(kind, 1), (title, r['images'])
+            # (a wiring sheet's name plate is one more, laid last: _bLayPlates)
+            plate = 1 if kind == 'wiring' and r['plates'] else 0
+            assert len(r['images']) == {'overview': 2, 'power': 2, 'data': 2, 'wiring': 2}.get(kind, 1) + plate, (title, r['images'])
             assert not [t for t in r['texts'] if t in ('Notes', 'US', 'DS')], (title, r['texts'][:30])
             if r['pdf']:
                 first_full = r['pdf']
