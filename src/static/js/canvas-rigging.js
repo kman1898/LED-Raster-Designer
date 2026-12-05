@@ -15,7 +15,7 @@ Object.assign(CanvasRenderer.prototype, {
     // Every bar, edge and strip the mouse can find is kept in its wall's
     // own frame (`f`: the inverse of the drawing transform, and `s`, screen
     // pixels per unit of that frame), so a wall whose picture is turned by
-    // its Pixel Map rotation is found where its bars are drawn: along its
+    // its rotation as it hangs is found where its bars are drawn: along its
     // real bottom (owner, 2026-11-10). x0..y1 stay the screen box around it.
     _riggingLocal(f, mouseX, mouseY) {
         const p = f.inv.transformPoint(new DOMPoint(mouseX, mouseY));
@@ -138,7 +138,7 @@ Object.assign(CanvasRenderer.prototype, {
         if (!interactive && !rows.some(shows)) return;
 
         // The wall as built, unturned: its own columns along its own bottom.
-        // A Pixel Map rotation turns only the picture (owner, 2026-11-10),
+        // A rotation turns only the picture (owner, 2026-11-10),
         // so the bars are drawn in the wall's own frame and turned with the
         // picture about its middle: each bar stays by the cabinets it is
         // under on the wall, and the numbers stay upright.

@@ -275,10 +275,12 @@ class _ScreenGroups {
         let x = Infinity, y = Infinity, showX = Infinity, showY = Infinity;
         members.forEach(m => {
             const fp = r && r.getLayerFootprintOffset ? r.getLayerFootprintOffset(m) : { dx: 0, dy: 0 };
+            // Show Look: the footprint its Show Look rotation draws
+            const sfp = r && r.getLayerFootprintOffset ? r.getLayerFootprintOffset(m, 'show') : { dx: 0, dy: 0 };
             x = Math.min(x, (Number(m.offset_x) || 0) + fp.dx);
             y = Math.min(y, (Number(m.offset_y) || 0) + fp.dy);
-            showX = Math.min(showX, (Number(m.showOffsetX ?? m.offset_x) || 0) + fp.dx);
-            showY = Math.min(showY, (Number(m.showOffsetY ?? m.offset_y) || 0) + fp.dy);
+            showX = Math.min(showX, (Number(m.showOffsetX ?? m.offset_x) || 0) + sfp.dx);
+            showY = Math.min(showY, (Number(m.showOffsetY ?? m.offset_y) || 0) + sfp.dy);
         });
         return { x: Math.round(x), y: Math.round(y), showX: Math.round(showX), showY: Math.round(showY), members };
     }

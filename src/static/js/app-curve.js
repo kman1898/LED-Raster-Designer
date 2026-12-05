@@ -655,7 +655,7 @@ class _Curve {
     // it always was. `why` says, in plain words, why the wall cannot take
     // one Curve: a screen's seams do not line up with the bar row's, a
     // screen reaches past its ends, the bar row has a gap, their corners
-    // differ, a Pixel Map rotation, or bars on the other side.
+    // differ, a rotation, or bars on the other side.
     _curveStack(layer, side) {
         const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(layer) : [];
         if (members.length < 2 || !members.includes(layer)) return null;
@@ -693,7 +693,7 @@ class _Curve {
         const plural = (list, one, many) => (list.length === 1 ? one : many);
         if (sides.includes('both')) return refuse('');
         const turned = wall.filter(m => this.riggingTurned(m));
-        if (turned.length) return refuse(`a Pixel Map rotation turns ${listWords(turned.map(name))}, so one curve cannot run across them`);
+        if (turned.length) return refuse(`a rotation turns ${listWords(turned.map(name))}, so one curve cannot run across them`);
         // The bar row: the screens along the wall's top (or bottom) edge.
         const edgeY = (m) => { const r = rects.get(m.id); return kind === 'footer' ? r.y + r.h : r.y; };
         const extreme = kind === 'footer' ? Math.max(...wall.map(edgeY)) : Math.min(...wall.map(edgeY));
@@ -833,7 +833,7 @@ class _Curve {
             if (!touch) continue;
             let why;
             if (this.riggingTurned(m) || row.layers.some(l => this.riggingTurned(l))) {
-                why = 'a Pixel Map rotation turns one of them';
+                why = 'a rotation turns one of them';
             } else if (!this._riggingKindsOf(m).includes(row.kind)) {
                 why = `its bars are on the ${row.kind === 'header' ? 'footer' : 'header'}`;
             } else if (Math.abs(unit(r) - unit(rects[0])) > 1) {
@@ -847,7 +847,7 @@ class _Curve {
     }
 
     // Why a screen cannot take a Curve, or '' when it can.
-    // A Pixel Map rotation is no reason: it turns only the picture, and the
+    // A rotation is no reason: it turns only the picture, and the
     // bars and the joints stay the wall's own columns (owner, 2026-11-10).
     // A grouped row curves as one wall (owner, 2026-11-16) unless its
     // panels differ in width, share no lock position but flat, or a member
@@ -969,7 +969,7 @@ class _Curve {
     }
 
     // An answer's joints, in the screen's own column order: its bars and
-    // corner bars are in that order whatever its Pixel Map rotation.
+    // corner bars are in that order whatever its rotation as it hangs.
     _curveJoints(layer, out) {
         return out.joints;
     }

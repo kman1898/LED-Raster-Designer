@@ -100,6 +100,10 @@ def test_gradient_edit_is_stored_not_just_echoed(client_with_layer):
     ('rotateLabels', True),
     # Its "Turn X/Y with the screen" tick (1.7.1).
     ('rotateXY', True),
+    # Its Show Look rotation, how it hangs (1.7.1); null follows the Pixel
+    # Map rotation.
+    ('showRotation', 90),
+    ('showRotation', None),
     # The only two views whose screen-name offset was missing, so a dragged
     # screen name reverted on reload here and nowhere else.
     ('screenNameOffsetXPixelMap', 42),
@@ -216,6 +220,7 @@ APPEARANCE_FIELDS = {
     'transparentFill': True,
     'rotateLabels': True,
     'rotateXY': True,
+    'showRotation': 270,
     'screenNameOffsetXPixelMap': 42,
     'screenNameOffsetYPixelMap': -17,
     'screenNameOffsetXShowLook': 8,

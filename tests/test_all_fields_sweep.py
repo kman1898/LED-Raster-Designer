@@ -243,6 +243,15 @@ SKIP = {
     'power-harmonics-show-pct':
         'writes project.supplyHarmonics, not the layer; driven end-to-end by '
         'tests/test_power_neutral.py',
+    # The Match Show Look ticks (app-look-turn.js): one choice per tab for
+    # the whole show, view state through their own routes, and shown only
+    # while a screen's two rotations differ (never in the sweep's show).
+    'cabinet-match-show-look':
+        'writes project.cabinetIdLook through PUT /api/project/cabinet-id-look, '
+        'not the layer; driven end-to-end by tests/test_show_look_rotation.py',
+    'idm-match-show-look':
+        'writes project.idmField through PUT /api/project/idm-field, not the '
+        'layer; driven end-to-end by tests/test_show_look_rotation.py',
     # The Curve's lock positions editor (app-curve.js): a staging box for
     # Add; Save writes the show's list for the panel (project.panelCurveLocks).
     'rigging-curve-lock-input':

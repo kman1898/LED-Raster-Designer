@@ -1,5 +1,7 @@
 """Header and footer bars on a screen with a Pixel Map rotation, and on a
-wall with a half column (the owner's rulings, 2026-11-10).
+wall with a half column (the owner's rulings, 2026-11-10). The tab draws
+each screen by its Show Look rotation, which follows the Pixel
+Map rotation until it is set on its own (owner, 2026-12-05).
 
 * A Pixel Map rotation turns only the PICTURE. The bars follow the wall
   as built: one panel of bar to each of its columns, along its real
@@ -198,6 +200,50 @@ def test_a_turned_screen_keeps_its_bars_on_its_columns_on_the_tab_in_3d_and_the_
     row = s['bars'][0]
     assert row['bars'] == [2] * 6 and row['wallSlots'] == 12 and row['fits']
     assert row['lengthMm'] == pytest.approx(6000)
+    assert page.errors == []
+
+
+def test_the_tab_draws_each_screen_as_it_hangs(page):
+    """The owner, 2026-12-05: the Header/Footer tab draws a screen as it
+    hangs (its Show Look rotation), like Data and Power. A screen mapped
+    turned 90 but hung level draws level with its bars along its top;
+    one whose two turns match draws exactly as before, its bars beside
+    the turned picture; the bars, 3D and the pull list are the same."""
+    ids = seed(page, [{'add': {'name': 'A', 'columns': 12, 'rows': 6, 'offset_x': 0, 'offset_y': 0},
+                       'extra': {'rotation': 90, 'showRotation': 0}},
+                      {'add': {'name': 'B', 'columns': 12, 'rows': 6, 'offset_x': 0, 'offset_y': 2000},
+                       'extra': {'rotation': 90}}])
+    a, b = ids['A'], ids['B']
+    tab(page, 'rigging')
+    for lid in (a, b):
+        page.evaluate(f"window.app.setSelectedLayersByIds([{lid}], {lid})")
+        page.locator('#rigging-tool-picker [data-tool="auto"]').click()
+        page.wait_for_timeout(300)
+        assert lay(page, lid, 'riggingBars')['riggingBars'] == [2] * 6
+    # A: level, the bars along the top of the picture, left to right
+    pic = picture(page, a)
+    assert pic['w'] > pic['h'] * 1.9, pic
+    bars = sorted(hits(page, a), key=lambda h: h['start'])
+    assert [(h['start'], h['span']) for h in bars] == [(s, 2) for s in range(0, 12, 2)]
+    assert all(h['y1'] <= pic['y'] + 1 for h in bars), (bars, pic)
+    assert abs(sum(h['x1'] - h['x0'] for h in bars) - pic['w']) < 2
+    assert bars[0]['x0'] < bars[-1]['x0']
+    # B: turned as before, on the right of the picture, column 0 at the top
+    before = (picture(page, b), sorted(hits(page, b), key=lambda h: h['start']))
+    assert before[0]['h'] > before[0]['w'] * 1.9
+    assert all(h['x0'] >= before[0]['x'] + before[0]['w'] - 1 for h in before[1])
+    assert before[1][0]['y0'] < before[1][-1]['y0']
+    # and setting B's Show Look rotation to the same 90 changes nothing
+    page.evaluate(f"""() => {{ const l = window.app.project.layers.find(x => x.id === {b});
+        l.showRotation = 90; window.app.updateLayers([l]); }}""")
+    page.wait_for_timeout(300)
+    assert (picture(page, b), sorted(hits(page, b), key=lambda h: h['start'])) == before
+    for lid in (a, b):
+        assert stage_slices(page, lid) == [{'row': 'header', 'bars': [[s, 2] for s in range(0, 12, 2)], 'fits': True}]
+    assert pull_rig(page) == [('Header Bar, Double', 12)]
+    # the Curve takes A, hung level; B, turned, is still alone
+    assert page.evaluate(f"window.app.riggingTurn(window.app.project.layers.find(l => l.id === {a}))") == 0
+    assert page.evaluate(f"window.app.riggingTurn(window.app.project.layers.find(l => l.id === {b}))") == 90
     assert page.errors == []
 
 

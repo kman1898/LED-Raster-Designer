@@ -562,6 +562,9 @@ class _IdmLocator {
         }
         if (Array.isArray(p.markPresets)) next.markPresets = p.markPresets;
         if (p.rowsFrom && typeof p.rowsFrom === 'object') next.rowsFrom = p.rowsFrom;
+        // the Match Show Look tick (app-look-turn.js): 'hung' or the Pixel Map look
+        if (p.look === 'hung') next.look = 'hung';
+        else if (p.look === 'pixel') delete next.look;
         const clean = idmFieldSanitize(next);
         const stored = this.project.idmField;
         const same = !!stored && JSON.stringify(idmFieldSanitize(stored)) === JSON.stringify(clean);
@@ -1413,7 +1416,15 @@ class _IdmLocator {
         const r = window.canvasRenderer;
         this._idmBindLeave();
         let next = null;
-        if (st.active && st.pointerOn && r && Number.isFinite(worldX) && Number.isFinite(worldY)) {
+        if (st.active && st.pointerOn && r && Number.isFinite(worldX) && Number.isFinite(worldY)
+                && typeof r._turnSource === 'function' && r._turnSource('idm') === 'hung') {
+            // The view matches the Show Look, the wall is the Pixel Map look: the
+            // mouse goes where the same spot of the same screen is on the
+            // wall, and off the wall between screens.
+            const m = typeof r.idmPointToPixelLook === 'function' ? r.idmPointToPixelLook(worldX, worldY) : null;
+            const canvases = (this.project && Array.isArray(this.project.canvases)) ? this.project.canvases : [];
+            if (m) next = { canvasId: canvases.length ? m.canvasId : '', x: m.x, y: m.y };
+        } else if (st.active && st.pointerOn && r && Number.isFinite(worldX) && Number.isFinite(worldY)) {
             const canvases = (this.project && Array.isArray(this.project.canvases)) ? this.project.canvases : [];
             if (canvases.length) {
                 const c = typeof r._canvasAtPoint === 'function' ? r._canvasAtPoint(worldX, worldY) : null;

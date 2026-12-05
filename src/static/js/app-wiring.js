@@ -401,6 +401,8 @@ class _Wiring {
                 this.applyToSelectedLayers(l => {
                     l.showOffsetX = l.offset_x;
                     l.showOffsetY = l.offset_y;
+                    // and its turn: Same as Pixel Map (app-look-turn.js)
+                    if (l.showRotation != null) l.showRotation = null;
                     // v0.8.5: also clear the Show Look canvas override so
                     // the layer falls back to mirroring its Pixel Map
                     // canvas membership (canvas_id).
@@ -470,6 +472,8 @@ class _Wiring {
                     l.showOffsetX = l.offset_x;
                     l.showOffsetY = l.offset_y;
                     l.show_canvas_id = null;
+                    // every Show Look rotation back to Same as Pixel Map
+                    if (l.showRotation != null) l.showRotation = null;
                 });
                 const resetLocked = resetHold.release();
                 if (resetLocked.length) this._showLockedError(resetLocked);

@@ -261,6 +261,8 @@ class _Clipboard {
             // turn labels with the screen (an appearance, as the turn is)
             rotateLabels: layer.rotateLabels,
             rotateXY: layer.rotateXY,
+            // its Show Look rotation (null / absent: the Pixel Map's)
+            showRotation: layer.showRotation,
             color1: layer.color1,
             color2: layer.color2,
             panel_width_mm: layer.panel_width_mm,

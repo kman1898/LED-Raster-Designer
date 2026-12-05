@@ -337,6 +337,7 @@ ONE_STEP_EDITS = [
     ('screen-rotation', '90', 'rotation'),
     ('screen-rotate-labels', True, 'rotateLabels'),
     ('screen-rotate-xy', True, 'rotateXY'),
+    ('show-rotation', '0', 'showRotation'),
     ('processor-type', 'megapixel-1g', 'processorType'),
     ('bit-depth', '10', 'bitDepth'),
     ('frame-rate', '50', 'frameRate'),

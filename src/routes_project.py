@@ -924,6 +924,23 @@ def put_rigging_tool():
     return jsonify({'riggingTool': tool})
 
 
+@project_bp.route('/api/project/cabinet-id-look', methods=['PUT'])
+def put_cabinet_id_look():
+    """The Cabinet ID tab's Match Show Look tick, one for the show
+    (app-look-turn.js): 'hung' (ticked) draws every screen as Show Look does (its Show
+    Look rotation), anything else the Pixel Map look, which is also what a
+    show without it opens on. View state, not an edit, like the
+    Header/Footer tab's Auto | Custom: no undo entry on the client, saved
+    with the show."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    look = 'hung' if data.get('look') == 'hung' else 'pixel'
+    app.current_project['cabinetIdLook'] = look
+    log_event('cabinet_id_look', {'look': look})
+    return jsonify({'cabinetIdLook': look})
+
+
 @project_bp.route('/api/project/idm-field', methods=['PUT'])
 def put_idm_field():
     """The IDM Locator's field: one solid colour for every screen and the

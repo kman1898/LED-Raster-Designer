@@ -962,4 +962,23 @@ Object.assign(CanvasRenderer.prototype, {
         }
         return null;
     },
+
+    // A point on the view drawn to match the Show Look (the tab's tick),
+    // carried to the same spot of the same screen in the Pixel Map look,
+    // which is what the wall's output draws (app-output-display.js):
+    // {canvasId, x, y} in workspace coordinates, null off every screen.
+    idmPointToPixelLook(worldX, worldY) {
+        const hit = this.idmHitAt(worldX, worldY);
+        if (!hit) return null;
+        const layer = hit.layer;
+        const { dx, dy } = this.getLayerRenderOffset(layer);
+        const { wx, wy } = this._layerCanvasOffset(layer);
+        const up = this._unrotatePointForLayer(worldX - dx - wx, worldY - dy - wy, layer);
+        return this._withTurn('pixel', () => {
+            const p = this._rotatePointForLayer(up.x, up.y, layer);
+            const off = this.getLayerRenderOffset(layer);
+            const ws = this._layerCanvasOffset(layer);
+            return { canvasId: this._effectiveLayerCanvasId(layer) || '', x: p.x + off.dx + ws.wx, y: p.y + off.dy + ws.wy };
+        });
+    },
 });

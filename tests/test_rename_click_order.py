@@ -716,14 +716,29 @@ def _open_long_name(pg, sel):
     """A real double-click on a long name, with nothing done to the
     selection it leaves. The name is only on the field: Esc puts it back.
     A click first, so the double-click rebuilds no row (a read-only field
-    that leaves with its focus commits what it holds)."""
-    pg.locator(sel).click()
-    pg.evaluate("""([s, t]) => {
-        if (document.activeElement) document.activeElement.blur();
-        document.querySelector(s).value = t;
-    }""", [sel, LONG_NAME])
-    pg.locator(sel).dblclick()
-    _assert_editing(pg, sel, cls=False)
+    that leaves with its focus commits what it holds).
+
+    A page just opened may still rebuild the beach rows once: its first
+    processor refresh (app-processors.js refreshProcessors) ends in
+    renderBeaches, which lays the stored name back into a NEW field. Landing
+    between the long name and the double-click, that field held the stored
+    name and the double-click selected it whole (CI 2026-12-05: [0, 3], the
+    beach was "FOH"). The name is laid again and the double-click made again
+    when the field it was set on is gone."""
+    for _ in range(3):
+        pg.locator(sel).click()
+        pg.evaluate("""([s, t]) => {
+            if (document.activeElement) document.activeElement.blur();
+            const el = document.querySelector(s);
+            el.value = t;
+            window.__longNameField = el;
+        }""", [sel, LONG_NAME])
+        pg.locator(sel).dblclick()
+        _assert_editing(pg, sel, cls=False)
+        if pg.evaluate("(s) => document.querySelector(s) === window.__longNameField", sel):
+            break
+        pg.keyboard.press('Escape')
+        settled(pg, lambda: _field(pg, sel), lambda v: v and v['readOnly'])
     f = pg.evaluate("(s) => { const el = document.querySelector(s); return [el.selectionStart, el.selectionEnd]; }", sel)
     assert f == [0, len(LONG_NAME)], f'the double-click left {f} selected'
 

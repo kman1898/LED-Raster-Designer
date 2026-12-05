@@ -3294,6 +3294,11 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 /* The field, the live highlight and its pad (app-idm-locator.js). The pad
    is what a tablet at the wall drives, so its buttons are finger sized. */
 .idm-sub.idm-sub-first { margin-top: 0; padding-top: 0; border-top: none; }
+.look-turn-row[hidden] { display: none !important; }
+/* The Rotation switch over the field (app-look-turn.js): while it shows,
+   the Field heading under it is ruled off like any other. */
+#idm-look-row:not([hidden]) ~ .idm-sub.idm-sub-first { margin-top: 12px; padding-top: 6px;
+    border-top: 1px solid var(--ps-dark, #131313); }
 .idm-swatches { display: grid; grid-template-columns: repeat(5, minmax(0, 32px)); gap: 6px; margin-bottom: 8px; }
 .idm-swatch { width: 100%; aspect-ratio: 1; min-height: 0; padding: 0; border-radius: 4px; cursor: pointer; box-sizing: border-box;
     background: var(--idm-sw, #ffffff); color: transparent; font-size: 0; border: 1px solid var(--ps-dark, #131313);
