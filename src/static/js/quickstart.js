@@ -8492,6 +8492,78 @@
                 return 'Turned upside down, DEMO WALL kept its labels upright until the tick turned them with it, and it is back as it was.';
             }
         },
+        // The corner X,Y readouts on a turned screen (1.7.1, canvas-labels.js
+        // _cornerReadoutTurn): level on the wall turned upside down, turned
+        // with it by their own tick. The Top Left readout is shown for the
+        // step, and the step puts the wall back as it found it.
+        turnXY: {
+            since: '1.7.1',
+            target: '#screen-rotate-xy', place: 'right', title: 'X and Y on a turned screen',
+            ring: ['#screen-rotation', '#screen-rotate-xy'],
+            avoid: ['#screen-rotation', '#screen-rotate-xy', '#show-offset-tl'],
+            body: 'The X and Y readouts in a turned screen\'s corners read level. Tick Turn X/Y with the screen to turn them with it, the numbers stay the same.',
+            before: function () {
+                closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
+                var a = A(), w = wall();
+                if (w) a.setSelectedLayersByIds([w.id], w.id);
+                frameWalls();
+            },
+            act: function (t) {
+                if (!wall()) return Promise.reject(new Error('no demo wall'));
+                var field = function (k, v) {
+                    return function () { var q = wall(); return q && !!q[k] === v; };
+                };
+                var turned = function (deg) {
+                    return function () { var q = wall(); return q && ((Number(q.rotation) || 0) % 360) === deg; };
+                };
+                var box = $('#show-offset-tl');
+                t.mem.hadReadout = !!(wall().showOffsetTL);
+                return t.select('#screen-rotation', '180').then(function () {
+                    return t.wait(turned(180));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo wall did not turn');
+                    return t.mem.hadReadout ? null : t.click('#show-offset-tl');
+                }).then(function () {
+                    return t.wait(field('showOffsetTL', true));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the Top Left readout did not reach the demo wall');
+                    t.mem.level = !!(R() && R()._cornerReadoutTurn(wall()) === 0);
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('#screen-rotate-xy');
+                }).then(function () {
+                    return t.wait(field('rotateXY', true));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the tick did not reach the demo wall');
+                    t.mem.turnedWith = !!(R() && R()._cornerReadoutTurn(wall()) === 180);
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('#screen-rotate-xy');
+                }).then(function () {
+                    return t.wait(field('rotateXY', false));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the tick did not come off the demo wall');
+                    return t.mem.hadReadout || !box ? null : t.click('#show-offset-tl');
+                }).then(function () {
+                    return t.wait(field('showOffsetTL', t.mem.hadReadout));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the Top Left readout did not go back');
+                    return t.select('#screen-rotation', '0');
+                }).then(function () {
+                    return t.wait(turned(0));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo wall did not turn back');
+                    t.mem.back = true;
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var w = wall();
+                if (mode() !== 'pixel-map' || !mem || !mem.level || !mem.turnedWith || !mem.back || !w) return null;
+                if ((Number(w.rotation) || 0) % 360 !== 0 || w.rotateXY || !!w.showOffsetTL !== !!mem.hadReadout) return null;
+                return 'Turned upside down, DEMO WALL kept its X and Y level until the tick turned them with it, and it is back as it was.';
+            }
+        },
         exportBinder: {
             window: 'export:binder',
             target: '#btn-export', place: 'bottom', title: 'Export the binder',
@@ -11594,7 +11666,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'helpMenu', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,

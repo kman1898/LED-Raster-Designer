@@ -2063,7 +2063,7 @@ class _ScreenInfo {
                 'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
                 'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap',
                 'gradientEnabled',
-                'transparentFill', 'rotation', 'rotateLabels', 'gradientType',
+                'transparentFill', 'rotation', 'rotateLabels', 'rotateXY', 'gradientType',
                 'gradientScope', 'gradientPanelAlternate',
                 'gradientRadialCenterX', 'gradientRadialCenterY',
                 'gradientRadialRadius', 'gradientAngle',
@@ -3423,6 +3423,16 @@ class _ScreenInfo {
             const mixed = all.some(l => !!l.rotateLabels !== first);
             rotateLabelsEl.indeterminate = mixed;
             rotateLabelsEl.checked = mixed ? false : first;
+        }
+        // Turn X/Y with the screen: the same, for the corner readouts.
+        const rotateXYEl = document.getElementById('screen-rotate-xy');
+        if (rotateXYEl) {
+            const picked = layers.filter(l => l && (l.type || 'screen') === 'screen');
+            const all = picked.length ? picked : [primary];
+            const first = !!all[0].rotateXY;
+            const mixed = all.some(l => !!l.rotateXY !== first);
+            rotateXYEl.indeterminate = mixed;
+            rotateXYEl.checked = mixed ? false : first;
         }
         // The beach the selection sits on (mixed shows a dash).
         if (typeof this.loadBeachPicker === 'function') this.loadBeachPicker(this.getSelectedLayers());

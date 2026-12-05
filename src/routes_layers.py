@@ -167,6 +167,9 @@ def add_layer():
         # with its rotation (true) or reads upright (false, or absent in a
         # show saved before it).
         'rotateLabels',
+        # Its "Turn X/Y with the screen" tick: the corner X,Y readouts
+        # turn with its rotation (true) or read level (false, or absent).
+        'rotateXY',
         # Every label spot on every tab (LABEL_SPOT_FIELDS above).
         *LABEL_SPOT_FIELDS,
         # Production suite: same omission, same consequence. Duplicate/paste
@@ -600,7 +603,7 @@ def update_layer(layer_id):
                                               'mirrorOf': wanted})
 
     for key in ['name', 'columns', 'rows', 'cabinet_width', 'cabinet_height',
-                'offset_x', 'offset_y', 'rotation', 'rotateLabels', 'color1', 'color2',
+                'offset_x', 'offset_y', 'rotation', 'rotateLabels', 'rotateXY', 'color1', 'color2',
                 'panel_width_mm', 'panel_height_mm', 'panel_weight', 'weight_unit', 'visible',
                 # The panel saved on the screen (2026-10-22): its library
                 # model, its name and its halves' names.

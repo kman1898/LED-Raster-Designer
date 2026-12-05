@@ -353,7 +353,10 @@ class CanvasRenderer {
     //     page, against the screen's drawn footprint (_enterPageFrame).
     // The label registry notes each box where its upright ink lands
     // (_noteUprightBox). Rotations are quarter turns: any other angle a
-    // file holds draws the screen unturned (render()).
+    // file holds draws the screen unturned (render()). The corner X,Y
+    // readouts are drawn on the page and have their own tick, "Turn X/Y
+    // with the screen" (layer.rotateXY, canvas-labels.js
+    // _cornerReadoutTurn).
     //
     // A label's dragged place is stored in the screen's own frame, so it
     // keeps its spot on the screen whatever the turn and the tick:
@@ -3004,7 +3007,8 @@ class CanvasRenderer {
 
                     // v0.9.3: screen rotation (Pixel Map / Cabinet ID only). Rotate
                     // the cabinets and all labels around the screen's center. The
-                    // corner X,Y readouts stay upright, drawn after the restore.
+                    // corner X,Y readouts are drawn after the restore, level unless the
+                    // screen's Turn X/Y tick turns them (_cornerReadoutTurn).
                     const _rotDeg = this._layerRotationDeg(layer);
                     const _rotating = (_rotDeg === 90 || _rotDeg === 180 || _rotDeg === 270);
                     if (_rotating) {
@@ -3346,7 +3350,9 @@ class CanvasRenderer {
                 _inLayerFrame(layer, this._layersDrawnAfter(layer),
                     (rotating) => this._renderLayerWriting(layer, rotating),
                     () => {
-                        // The corner X,Y readouts (Pixel Map only), upright.
+                        // The corner X,Y readouts (Pixel Map and Show Look), on the
+                        // page: level, or turned by their own tick
+                        // (canvas-labels.js _cornerReadoutTurn).
                         this._svgGroup('Screen name', layer);
                         if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
                     });

@@ -2493,6 +2493,22 @@ class _Wiring {
             });
         }
 
+        // Turn X/Y with the screen (owner, 2026-12-05): the corner X,Y
+        // readouts' own tick, apart from the labels'. Off, they read level
+        // on a turned screen; on, they turn with it (canvas-labels.js
+        // _cornerReadoutTurn). The same one field to every selected screen,
+        // a locked one held and named.
+        const rotateXYEl = document.getElementById('screen-rotate-xy');
+        if (rotateXYEl) {
+            rotateXYEl.addEventListener('change', () => {
+                const on = !!rotateXYEl.checked;
+                rotateXYEl.indeterminate = false;
+                this.applyToSelectedLayers(layer => { layer.rotateXY = on; });
+                window.canvasRenderer.render();
+                this.updateLayers(this.getSelectedLayers(), true, 'Turn X/Y With Screen');
+            });
+        }
+
         // Beaches (2026-09-08): the Screen Info picker - pick one of the
         // project's beaches or make one; one 'Set Beach' entry either way.
         if (typeof this.setupBeachPicker === 'function') this.setupBeachPicker();
