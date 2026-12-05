@@ -17,6 +17,8 @@ const IMAGE_SHADOW_KEYS = [
     'imageShadowAngle', 'imageShadowDistance', 'imageShadowSpread',
     'imageShadowSize',
     'imageOpacity',
+    // Rotation (app-layer-turn.js): a copy of a turned logo is turned too.
+    'layerAngle',
 ];
 
 // A COPY of a screen never carries its feeds (owner ruling, 2026-09-23:
@@ -632,6 +634,8 @@ class _Clipboard {
                 fontBold: !!layer.fontBold,
                 fontItalic: !!layer.fontItalic,
                 fontUnderline: !!layer.fontUnderline,
+                // A turned label's copy is turned the same (app-layer-turn.js).
+                layerAngle: Number(layer.layerAngle) || 0,
                 ..._carryShow(layer, 50, 50),
             };
             return fetch('/api/layer/add-text', {
@@ -823,6 +827,8 @@ class _Clipboard {
                 fontBold: !!this.clipboard.fontBold,
                 fontItalic: !!this.clipboard.fontItalic,
                 fontUnderline: !!this.clipboard.fontUnderline,
+                // A turned label's copy is turned the same (app-layer-turn.js).
+                layerAngle: Number(this.clipboard.layerAngle) || 0,
                 ..._carryShow(this.clipboard, 50, 50),
             };
             fetch('/api/layer/add-text', {

@@ -2411,6 +2411,8 @@ class _Presets {
         if (boldBtn) boldBtn.classList.toggle('active', !!layer.fontBold);
         if (italicBtn) italicBtn.classList.toggle('active', !!layer.fontItalic);
         if (underlineBtn) underlineBtn.classList.toggle('active', !!layer.fontUnderline);
+        // Rotation (app-layer-turn.js).
+        if (typeof this._syncLayerTurnFields === 'function') this._syncLayerTurnFields();
     }
 
     // Aggregate data port counts across all visible screen layers.

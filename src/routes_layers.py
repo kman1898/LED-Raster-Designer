@@ -209,6 +209,8 @@ def add_layer():
         'imageShadowSize',
         # Image layer opacity (0-100), same road as the shadow block.
         'imageOpacity',
+        # An image or text layer's Rotation in degrees (app-layer-turn.js).
+        'layerAngle',
     ]
 
     half_fields = {'halfFirstColumn', 'halfLastColumn', 'halfFirstRow', 'halfLastRow'}
@@ -304,7 +306,7 @@ def add_image_layer():
     # not /api/layer/add, so the fields have to be carried here as well.
     for key in ('imageShadowEnabled', 'imageShadowColor', 'imageShadowOpacity',
                 'imageShadowAngle', 'imageShadowDistance', 'imageShadowSpread',
-                'imageShadowSize', 'imageOpacity'):
+                'imageShadowSize', 'imageOpacity', 'layerAngle'):
         if key in data:
             layer[key] = data[key]
     _assign_canvas_id(layer, data)
@@ -329,7 +331,10 @@ def add_text_layer():
     for key in ('fontSize', 'fontFamily', 'fontColor', 'bgColor', 'bgOpacity',
                 'textAlign', 'textPadding', 'showBorder', 'borderColor',
                 'showOnPixelMap', 'showOnCabinetId', 'showOnDataFlow', 'showOnPower',
-                'showRasterSize', 'dynamicInfoScope'):
+                'showRasterSize', 'dynamicInfoScope',
+                # Rotation: duplicate/paste of a text layer comes through
+                # here, so a turned label's copy is turned too.
+                'layerAngle'):
         if key in data:
             layer[key] = data[key]
     _assign_canvas_id(layer, data)
@@ -656,6 +661,9 @@ def update_layer(layer_id):
                 # Image layer opacity (0-100). Same trap as the shadow block:
                 # leave it out and the slider looks right until the reload.
                 'imageOpacity',
+                # Rotation of an image or text layer, any angle in degrees
+                # (app-layer-turn.js). The same trap again.
+                'layerAngle',
                 'locked', 'screenNameSizeCabinet', 'screenNameSizeDataFlow', 'screenNameSizePower',
                 'textContent', 'textContentPixelMap', 'textContentCabinetId',
                 'textContentShowLook', 'textContentDataFlow', 'textContentPower',

@@ -700,15 +700,13 @@ class _ContextMenu {
             const rasterH = (useShow && canvas.show_raster_height) || canvas.raster_height || 0;
             if (rasterW <= 0 || rasterH <= 0) return;
 
-            // getLayerBounds is the UNROTATED box, so swap for a 90/270 screen
-            // to get the visible footprint. The stored offset is the unrotated
-            // top-left, so subtract the footprint delta to turn a desired
+            // The visible footprint: a 90/270 screen's box swapped, a turned
+            // image or text layer's the box around it. The stored offset is
+            // the unturned top-left, so subtract the footprint delta to turn a desired
             // footprint position back into an offset.
-            const b = cr.getLayerBounds(layer);
-            const deg = (((Number(layer.rotation) || 0) % 360) + 360) % 360;
-            const swap = deg === 90 || deg === 270;
-            const fpW = swap ? b.height : b.width;
-            const fpH = swap ? b.width : b.height;
+            const fpBox = cr.getLayerFootprintBounds(layer);
+            const fpW = fpBox.width;
+            const fpH = fpBox.height;
             const fp = cr.getLayerFootprintOffset(layer);
             const centeredX = Math.round((rasterW - fpW) / 2 - fp.dx);
             const centeredY = Math.round((rasterH - fpH) / 2 - fp.dy);

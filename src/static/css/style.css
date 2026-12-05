@@ -1392,6 +1392,28 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     box-sizing: border-box;
 }
 
+/* Rotation's quick angles on an image or text layer (app-layer-turn.js):
+   four equal buttons under the field, the one matching the angle lit. */
+.layer-turn-quick {
+    display: flex;
+    gap: 4px;
+}
+.layer-turn-btn {
+    flex: 1;
+    padding: 4px 0;
+    font-size: 12px;
+    border-radius: 4px;
+    cursor: pointer;
+    background: #1a1a1a;
+    border: 1px solid #3a3a3a;
+    color: #e0e0e0;
+}
+.layer-turn-btn.active {
+    background: #2a6dd4;
+    border-color: #4a8df0;
+    color: #fff;
+}
+
 /* Text style toggle buttons (Bold/Italic/Underline) */
 .text-style-btn.active {
     background: #2a6dd4 !important;

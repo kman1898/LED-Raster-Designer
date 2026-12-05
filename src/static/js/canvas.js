@@ -992,6 +992,20 @@ class CanvasRenderer {
         const BIG = 1e7;
         later.forEach(other => {
             if (!other || other === layer || !other.visible) return;
+            // A turned image or text layer covers its turned shape, not the
+            // box around it: the part of it over this screen is clipped.
+            if (this._layerTurnDeg(other)) {
+                const poly = this._clipPolygonToBox(
+                    this._layerTurnCorners(other, this.getLayerBoundsInActiveView(other)), own);
+                if (poly.length < 3) return;
+                this.ctx.beginPath();
+                this.ctx.rect(-BIG, -BIG, 2 * BIG, 2 * BIG);
+                this.ctx.moveTo(poly[0].x - ox, poly[0].y - oy);
+                for (let i = 1; i < poly.length; i++) this.ctx.lineTo(poly[i].x - ox, poly[i].y - oy);
+                this.ctx.closePath();
+                this.ctx.clip('evenodd');
+                return;
+            }
             const b = rectOf(other);
             const x0 = Math.max(own.x, b.x), y0 = Math.max(own.y, b.y);
             const x1 = Math.min(own.x + own.width, b.x + b.width);
@@ -1078,8 +1092,17 @@ class CanvasRenderer {
         const w = b.width, h = b.height;
         const cx = b.x + w / 2, cy = b.y + h / 2;        // pivot = screen center
         const swap = (deg === 90 || deg === 270);
-        const fw = swap ? h : w;                          // footprint dims
-        const fh = swap ? w : h;
+        let fw = swap ? h : w;                            // footprint dims
+        let fh = swap ? w : h;
+        // An image or text layer turns by any angle (layerAngle,
+        // canvas-images.js): its footprint is the box around it turned,
+        // about the same centre. `deg` stays the screen's own quarter turn
+        // (0 here), which only the screen paths read.
+        if (typeof this._layerTurnDeg === 'function' && this._layerTurnDeg(layer)) {
+            const t = this._layerTurnSize(layer, w, h);
+            fw = t.w;
+            fh = t.h;
+        }
         // Rotate in place, the footprint may extend off-canvas; off-canvas
         // content is clipped at render time, never repositioned.
         return { deg, cx, cy, fw, fh, x: cx - fw / 2, y: cy - fh / 2 };
@@ -1115,6 +1138,12 @@ class CanvasRenderer {
     // the displayed X,Y matches the rotated screen's actual top-left; edits are
     // converted back. Uses layer.rotation directly (not the current view).
     getLayerFootprintOffset(layer) {
+        // A turned image or text layer: its bounding box shares its centre.
+        if (typeof this._layerTurnDeg === 'function' && this._layerTurnDeg(layer)) {
+            const b = this.getLayerBounds(layer);
+            const t = this._layerTurnSize(layer, b.width, b.height);
+            return { dx: (b.width - t.w) / 2, dy: (b.height - t.h) / 2 };
+        }
         const deg = (((Number(layer && layer.rotation) || 0) % 360) + 360) % 360;
         if (deg !== 90 && deg !== 270) return { dx: 0, dy: 0 };
         const b = this.getLayerBounds(layer);
@@ -3138,7 +3167,7 @@ class CanvasRenderer {
                             this.ctx.strokeStyle = (window.app.currentLayer && window.app.currentLayer.id === layer.id) ? '#00ccff' : '#4A90E2';
                             this.ctx.lineWidth = 2 / this.zoom;
                             this.ctx.setLineDash([8 / this.zoom, 4 / this.zoom]);
-                            this.ctx.strokeRect(bounds.x, bounds.y, layerWidth, layerHeight);
+                            this._strokeLayerOutline(layer, bounds);
                             this.ctx.setLineDash([]);
                         });
                     });
@@ -3156,12 +3185,7 @@ class CanvasRenderer {
                             this.ctx.strokeStyle = '#4A90E2';  // Blue highlight color
                             this.ctx.lineWidth = 3 / this.zoom;  // Scale with zoom
                             this.ctx.setLineDash([10 / this.zoom, 5 / this.zoom]);
-                            this.ctx.strokeRect(
-                                bounds.x,
-                                bounds.y,
-                                layerWidth,
-                                layerHeight
-                            );
+                            this._strokeLayerOutline(selectedLayer, bounds);
                             this.ctx.setLineDash([]);
                         });
                     }
@@ -3186,7 +3210,10 @@ class CanvasRenderer {
                             // with the selection rect (which is in workspace coords
                             //, captured from world-space mouse events).
                             const { wx, wy } = _layerWs(layer);
-                            const bounds = this.getLayerBoundsInActiveView(layer);
+                            // A turned image or text layer: the box around it.
+                            const bounds = this._layerTurnDeg(layer)
+                                ? this.getLayerFootprintInActiveView(layer)
+                                : this.getLayerBoundsInActiveView(layer);
                             const layerWidth = bounds.width;
                             const layerHeight = bounds.height;
                             const x1 = bounds.x + wx;
@@ -3782,10 +3809,12 @@ class CanvasRenderer {
         // v0.9.3: snap by the rotated FOOTPRINT. It's centered on the screen, so
         // its top-left sits at offset + fpD (fpD = 0 when unrotated). We snap the
         // footprint edges, then convert the result back to the layer offset.
+        // A turned image or text layer snaps by the box around it, the same
+        // way: its outermost points meet the edge.
         const b = this.getLayerBounds(currentLayer);
-        const swap = this._layerRotationDeg(currentLayer) === 90 || this._layerRotationDeg(currentLayer) === 270;
-        const layerWidth = swap ? b.height : b.width;
-        const layerHeight = swap ? b.width : b.height;
+        const fpGeom = this._layerRotationGeom(currentLayer, b);
+        const layerWidth = fpGeom.fw;
+        const layerHeight = fpGeom.fh;
         const fpDx = (b.width - layerWidth) / 2;
         const fpDy = (b.height - layerHeight) / 2;
 
@@ -3888,9 +3917,14 @@ class CanvasRenderer {
             });
         }
 
+        // A turned image or text layer's box sits a fraction of a pixel off
+        // its offset, so a whole-pixel offset would leave the snapped edge
+        // up to half a pixel short: its snapped offset is kept exact.
+        const exact = typeof this._layerTurnDeg === 'function' && !!this._layerTurnDeg(currentLayer);
+        const keep = (best, v) => (best && exact ? best.value : Math.round(best ? best.value : v));
         return {
-            x: Math.round(bestX ? bestX.value : offsetX),
-            y: Math.round(bestY ? bestY.value : offsetY)
+            x: keep(bestX, offsetX),
+            y: keep(bestY, offsetY)
         };
     }
     
