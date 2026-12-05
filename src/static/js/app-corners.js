@@ -7,13 +7,15 @@
 // gentler bends come from the Curve.
 //
 // Add corner puts an Interior corner in the middle of each selected
-// screen; each row then picks where it goes (any seam or panel middle)
-// and its side, and x takes it off. A small plan of the
+// screen; each row then picks where it goes (any seam or panel middle,
+// or the seam with a screen of its group standing beside it, below) and
+// its side, and x takes it off. A small plan of the
 // screen from above, as the 3D tab builds it, shows every corner and any
 // curve live. The 3D tab and Export > OBJ build the corners
 // (app-stage3d.js s3dBuild). The 3D tab sets them too: a click on a seam
-// or a panel's middle of the selected screen offers None, Interior 90 or
-// Exterior 90 (setRiggingCornerAt), the same data, so the tabs agree.
+// or a panel's middle of the selected screen, or on the seam with the
+// screen of its group beside it, offers None, Interior 90 or Exterior 90
+// (setRiggingCornerAt), the same data, so the tabs agree.
 //
 // The owner's rulings of 2026-11-09:
 // - Interior folds the sides toward the audience, Exterior away.
@@ -132,6 +134,93 @@ class _Corners {
         return !others.some(o => o === at || RiggingMath.cornersClash(o, at));
     }
 
+    // ---- the seam between two screens of a group -------------------------
+    //
+    // A CORNER ON THE SEAM BETWEEN TWO SCREENS OF A GROUP (owner,
+    // 2026-12-04: "Like a seam inside one screen"): two screens standing
+    // edge to edge in one row of bars (a main wall and its return) take a
+    // corner on the seam between them, picked, moved, turned over and
+    // taken off as one on a seam inside a screen is. On a screen the seam
+    // at its left end is spot 0.5 and the one at its right end its columns
+    // + 0.5; it is kept on the screen on the left (app-rigging.js
+    // riggingSeamCornerOf), and a screen shows the one on its left seam as
+    // its own. It changes both screens (the fold, and the piece across the
+    // seam), so a locked one on either side refuses it, named.
+
+    // Every spot a corner can go on `layer`: its own, and the seam at each
+    // end it shares with a screen of its group beside it.
+    _cornerSpotsOf(layer) {
+        const cols = this._cornerCols(layer);
+        const seam = typeof this.riggingSeamPartner === 'function';
+        const left = seam && this.riggingSeamPartner(layer, 'left');
+        const right = seam && this.riggingSeamPartner(layer, 'right');
+        return [...(left ? [0.5] : []), ...cornerSpots(cols), ...(right ? [cols + 0.5] : [])];
+    }
+
+    // The same spot seen from the screen on the other side of the seam, or
+    // null for a spot inside the screen: { layer, at }.
+    _cornerMirror(layer, at) {
+        if (typeof this.riggingSeamPartner !== 'function') return null;
+        if (at === 0.5) {
+            const left = this.riggingSeamPartner(layer, 'left');
+            return left ? { layer: left, at: this._cornerCols(left) + 0.5 } : null;
+        }
+        if (at === this._cornerCols(layer) + 0.5) {
+            const right = this.riggingSeamPartner(layer, 'right');
+            return right ? { layer: right, at: 0.5 } : null;
+        }
+        return null;
+    }
+
+    // Where the corner at spot `at` of `layer` is kept: the seam at its
+    // left end on the screen beside it there, any other spot on itself.
+    _cornerHome(layer, at) {
+        return at === 0.5 ? (this._cornerMirror(layer, at) || { layer, at }) : { layer, at };
+    }
+
+    // The corners `layer` shows, at its own spots: the ones that land on
+    // it, the one on its right seam, and the one on its left seam (0.5),
+    // kept on the screen beside it there. Left to right.
+    _cornerListOf(layer) {
+        const out = s3dCornersOn(layer, this._cornerCols(layer));
+        if (typeof this.riggingSeamCornerOf !== 'function') return out;
+        const strip = (c) => { const k = { at: c.at, angle: c.angle, side: c.side }; if (c.bar === true) k.bar = true; return k; };
+        const right = this.riggingSeamCornerOf(layer);
+        if (right) out.push(strip(right));
+        const left = this.riggingSeamPartner(layer, 'left');
+        const was = left ? this.riggingSeamCornerOf(left) : null;
+        if (was && was.partner === layer) out.unshift({ ...strip(was), at: 0.5 });
+        return out;
+    }
+
+    // Is spot `at` of `layer` free for a corner (the one at `except` moving
+    // from there left out): on this screen, and on a seam on the screen
+    // beside it too.
+    _cornerFreeAt(layer, at, except = null) {
+        const others = this._cornerListOf(layer).map(c => c.at).filter(a => a !== except);
+        if (!this._cornerSpotFree(at, others)) return false;
+        const mirror = this._cornerMirror(layer, at);
+        if (!mirror) return true;
+        const gone = except === null ? null : this._cornerMirror(layer, except);
+        const theirs = this._cornerListOf(mirror.layer).map(c => c.at)
+            .filter(a => !(gone && gone.layer === mirror.layer && gone.at === a));
+        return this._cornerSpotFree(mirror.at, theirs);
+    }
+
+    // A spot in words: "Middle of panel 3", "Between panels 3 and 4", or a
+    // seam with the screen beside it, "Seam with RETURN".
+    cornerSpotWords(layer, at) {
+        const mirror = this._cornerMirror(layer, at);
+        return mirror ? `Seam with ${mirror.layer.name || `Screen ${mirror.layer.id}`}` : cornerSpotLabel(at);
+    }
+
+    // The screens a corner at spot `at` of `layer` changes: the one it is
+    // kept on, and the one across the seam.
+    _cornerTouches(layer, at) {
+        const mirror = this._cornerMirror(layer, at);
+        return mirror ? [layer, mirror.layer] : [layer];
+    }
+
     // The middle of a screen, or the free spot nearest it.
     _cornerMiddle(layer, taken) {
         const cols = this._cornerCols(layer);
@@ -162,7 +251,10 @@ class _Corners {
     // on which it falls nowhere a panel can fold keeps its corners, the tab
     // says so, and the wall cannot stand joined in 3D (app-curve.js
     // _curveStack says why on the tab). A corner exactly on the edge
-    // between two screens is no screen's (after 1.7).
+    // between two screens side by side is the seam corner above, kept on
+    // the screen on its left; the screens stacked under a seam corner that
+    // run across that place fold there too, and ones whose own edges meet
+    // there hang off the row above as they always do.
 
     // The grouped screens stacked with `layer` (above and below it, and
     // the ones above and below those) across the point of its corner spot
@@ -259,7 +351,10 @@ class _Corners {
             members.forEach(m => walls.add(m));
         }
         for (const m of walls) {
-            for (const c of listOf(m)) {
+            // (a seam corner kept while its screens stand apart is not built,
+            // so nothing stacked follows it)
+            const lone = (c) => c.at === this._cornerCols(m) + 0.5 && !this.riggingSeamCornerOf(m);
+            for (const c of listOf(m).filter(k => !lone(k))) {
                 for (const { layer: o, at } of this._cornerStackMates(m, c.at).mates) {
                     if (writable(o)) lay(o, at, c.side, true);
                 }
@@ -343,6 +438,8 @@ class _Corners {
     // a Corners edit moves or takes it off: Map(id -> { layer, kind,
     // panels }). Auto rows are laid again and curved screens are the
     // Curve's, so only custom rows are kept.
+    // A seam corner's piece is half on each screen: each half is kept under
+    // the screen it is over.
     _cornerPiecesBefore(layers) {
         const out = new Map();
         for (const l of layers || []) {
@@ -352,9 +449,30 @@ class _Corners {
             const row = this.riggingRow(l, kind);
             if (!row.custom || this._riggingRowScreens(row).some(m => this._layerLocked(m))) continue;
             if (typeof this.riggingCurveOn === 'function' && this.riggingCurveOn(l)) continue;
-            const panels = new Set();
-            for (const pc of this.riggingCornerPiecesOf(l)) for (let k = pc.start; k < pc.start + pc.size; k++) panels.add(k);
-            if (panels.size) out.set(l.id, { layer: l, kind, panels });
+            const add = (m, k) => {
+                if (!out.has(m.id)) out.set(m.id, { layer: m, kind, panels: new Set() });
+                out.get(m.id).panels.add(k);
+            };
+            const cols = Number(l.columns) || 0;
+            for (const pc of this.riggingCornerPiecesOf(l)) {
+                for (let k = pc.start; k < pc.start + pc.size; k++) {
+                    if (k < cols) add(l, k);
+                    else if (pc.partner) add(pc.partner, k - cols);
+                }
+            }
+        }
+        return out;
+    }
+
+    // `layers` and the screens beside them across a seam a corner can go on.
+    _cornerWithSeams(layers) {
+        const out = [...(layers || [])];
+        if (typeof this.riggingSeamPartner !== 'function') return out;
+        for (const l of layers || []) {
+            for (const dir of ['left', 'right']) {
+                const m = this.riggingSeamPartner(l, dir);
+                if (m && !out.includes(m)) out.push(m);
+            }
         }
         return out;
     }
@@ -414,7 +532,7 @@ class _Corners {
         const ops = [];
         for (const l of screens) {
             const list = this.riggingCornersOf(l);
-            const at = this._cornerMiddle(l, new Set(list.map(c => c.at)));
+            const at = this._cornerMiddle(l, new Set(this._cornerListOf(l).map(c => c.at)));
             if (at === null) continue;
             l.riggingCorners = s3dCleanCorners([...list, { at, angle: CORNER_ANGLE, side: 'interior' }]);
             changed.push(l);
@@ -450,59 +568,92 @@ class _Corners {
         const changed = [];
         const blocked = [];
         const ops = [];
-        const before = key === 'at' ? this._cornerPiecesBefore(screens) : null;
+        // a corner moved onto or off a seam changes the screen across it
+        const touched = (l) => {
+            const out = this._cornerTouches(l, at);
+            if (patch.at !== undefined) this._cornerTouches(l, patch.at).forEach(m => { if (!out.includes(m)) out.push(m); });
+            return out;
+        };
+        const before = key === 'at' ? this._cornerPiecesBefore(this._cornerWithSeams(screens)) : null;
+        const done = new Set();
         for (const l of screens) {
-            const list = this.riggingCornersOf(l);
-            const i = list.findIndex(c => c.at === at);
-            if (i < 0) continue;
+            const shown = this._cornerListOf(l);
+            const had = shown.find(c => c.at === at);
+            if (!had) continue;
             if (patch.at !== undefined && patch.at !== at) {
-                const cols = this._cornerCols(l);
-                if (!cornerSpots(cols).includes(patch.at)) continue;
-                const others = list.filter(c => c.at !== at).map(c => c.at);
-                if (!this._cornerSpotFree(patch.at, others)) { blocked.push(l); continue; }
+                if (!this._cornerSpotsOf(l).includes(patch.at)) continue;
+                if (!this._cornerFreeAt(l, patch.at, at)) { blocked.push(l); continue; }
             }
-            const next = list.map((c, k) => (k === i ? { ...c, ...patch } : c));
-            const clean = s3dCleanCorners(next);
-            // a screen already set this way still leads its stacked
-            // screens (a show saved with only one of them folded)
-            const now = { ...list[i], ...patch };
-            ops.push({ layer: l, from: at, to: now.at, side: now.side });
-            if (JSON.stringify(clean) === JSON.stringify(list)) continue;
-            l.riggingCorners = clean;
-            changed.push(l);
+            if (this._lockedRefused(touched(l).filter(m => m !== l))) continue;
+            const now = { ...had, ...patch };
+            const from = this._cornerHome(l, at);
+            const to = this._cornerHome(l, now.at);
+            const key2 = `${from.layer.id}:${from.at}`;
+            if (done.has(key2)) continue;
+            done.add(key2);
+            // taken off where it was, laid where it goes (the same screen,
+            // or across the seam on the one beside it)
+            const write = (m, list) => {
+                const clean = s3dCleanCorners(list);
+                if (JSON.stringify(clean) === JSON.stringify(this.riggingCornersOf(m))) return;
+                m.riggingCorners = clean;
+                if (!changed.includes(m)) changed.push(m);
+            };
+            const mine = this.riggingCornersOf(from.layer);
+            const kept = mine.find(c => c.at === from.at) || { at: from.at, angle: CORNER_ANGLE, side: had.side };
+            if (from.layer === to.layer) {
+                write(from.layer, mine.map(c => (c.at === from.at ? { ...kept, at: to.at, side: now.side } : c)));
+                // a screen already set this way still leads its stacked
+                // screens (a show saved with only one of them folded)
+                ops.push({ layer: from.layer, from: from.at, to: to.at, side: now.side });
+            } else {
+                write(from.layer, mine.filter(c => c.at !== from.at));
+                write(to.layer, [...this.riggingCornersOf(to.layer), { ...kept, at: to.at, side: now.side }]);
+                ops.push({ layer: from.layer, from: from.at, to: null });
+                ops.push({ layer: to.layer, from: null, to: to.at, side: now.side });
+            }
         }
         // the screens stacked with each in its group follow it
         const moved = ops.length ? this._cornerFollowStack(ops, changed) : [];
         if (blocked.length) {
             this._logCorner('corner_refused', { at: patch.at, screens: blocked.map(l => l.name), why: 'taken or too close to another corner' },
                 `Corner move to ${patch.at} refused on ${blocked.map(l => l.name).join(', ')}: taken or too close to another corner`, 'warn');
-            this._toast(`${cornerSpotLabel(patch.at)} is taken or too close to another corner on ${blocked.map(l => l.name || `Screen ${l.id}`).join(', ')}. Corners need a panel of their own for their corner bars.`, true, 6000);
+            this._toast(`${this.cornerSpotWords(blocked[0], patch.at)} is taken or too close to another corner on ${blocked.map(l => l.name || `Screen ${l.id}`).join(', ')}. Corners need a panel of their own for their corner bars.`, true, 6000);
         }
         // A corner that moved splits its bars somewhere else, and so does
         // one a stacked screen took on or gave up.
         const relay = patch.at !== undefined ? this._cornerRelayBars(changed)
             : (moved.length ? this._cornerRelayBars(moved) : null);
-        if (before) this._cornerSayBare(new Map([...before].filter(([id]) => changed.some(l => l.id === id))));
+        if (before) this._cornerSayBare(new Map([...before].filter(([id]) => this._cornerWithSeams(changed).some(l => l.id === id))));
         this._cornerCommit(changed, relay, 'Corner');
         this.refreshRiggingPanel();
         if (window.canvasRenderer) window.canvasRenderer.render();
     }
 
+    // A corner on a seam with the screen beside it comes off the screen it
+    // is kept on; one kept but no longer built (its screens apart, or past
+    // the last column) comes off too.
     removeRiggingCorner(at) {
         const changed = [];
+        const ops = [];
         const targets = this._cornerTargets();
-        const before = this._cornerPiecesBefore(targets);
+        const before = this._cornerPiecesBefore(this._cornerWithSeams(targets));
         for (const l of targets) {
-            const list = this.riggingCornersOf(l);
-            if (!list.some(c => c.at === at)) continue;
-            l.riggingCorners = list.filter(c => c.at !== at);
-            changed.push(l);
+            const shown = this._cornerListOf(l).some(c => c.at === at);
+            if (!shown && !this.riggingCornersOf(l).some(c => c.at === at)) continue;
+            const home = shown ? this._cornerHome(l, at) : { layer: l, at };
+            if (shown && this._lockedRefused(this._cornerTouches(l, at).filter(m => m !== l))) continue;
+            const list = this.riggingCornersOf(home.layer);
+            if (!list.some(c => c.at === home.at)) continue;
+            home.layer.riggingCorners = list.filter(c => c.at !== home.at);
+            if (!changed.includes(home.layer)) changed.push(home.layer);
+            ops.push({ layer: home.layer, from: home.at, to: null });
         }
         // the screens stacked with each in its group go straight there too
-        if (changed.length) this._cornerFollowStack(changed.map(l => ({ layer: l, from: at, to: null })), changed);
+        if (changed.length) this._cornerFollowStack(ops, changed);
         if (changed.length) {
             const relay = this._cornerRelayBars(changed);
-            this._cornerSayBare(new Map([...before].filter(([id]) => changed.some(l => l.id === id))));
+            this._cornerSayBare(new Map([...before].filter(([id]) => this._cornerWithSeams(changed).some(l => l.id === id))));
             this._cornerCommit(changed, relay, 'Remove Corner');
         }
         this.refreshRiggingPanel();
@@ -516,17 +667,23 @@ class _Corners {
     // bars again and lays a Curve again, a side change does neither, and it
     // is one undo step. A locked screen is refused and named; a spot taken
     // or too close to another corner is refused and said. True when it
-    // changed something.
+    // changed something. A seam with a screen of its group beside it is a
+    // spot too (0.5 the seam on its left, its columns + 0.5 the one on its
+    // right): the corner there is kept on the screen on the left, and a
+    // locked screen on either side refuses it.
     setRiggingCornerAt(layer, at, side) {
         if (!layer || (layer.type || 'screen') !== 'screen') return false;
         const spot = Number(at);
-        if (!cornerSpots(this._cornerCols(layer)).includes(spot)) return false;
+        if (!this._cornerSpotsOf(layer).includes(spot)) return false;
         if (side !== null && side !== 'none' && side !== 'interior' && side !== 'exterior') return false;
+        // the seam on its left is the right end of the screen beside it
+        const home = this._cornerHome(layer, spot);
+        if (home.layer !== layer) return this.setRiggingCornerAt(home.layer, home.at, side);
         const off = side === null || side === 'none';
         const list = this.riggingCornersOf(layer);
         const had = list.find(c => c.at === spot) || null;
         if (off ? !had : (had && had.side === side)) return false;
-        if (this._lockedRefused(layer)) return false;
+        if (this._lockedRefused(this._cornerTouches(layer, spot))) return false;
         let next;
         let action;
         if (off) {
@@ -536,10 +693,11 @@ class _Corners {
             next = list.map(c => (c.at === spot ? { ...c, side } : c));
             action = 'Corner';
         } else {
-            if (!this._cornerSpotFree(spot, list.map(c => c.at))) {
+            if (!this._cornerFreeAt(layer, spot)) {
                 this._logCorner('corner_refused', { at: spot, screen: layer.name, why: 'too close to another corner' },
                     `Corner at ${spot} refused on ${layer.name}: too close to another corner`, 'warn');
-                this._toast(`${cornerSpotLabel(spot)} is too close to another corner on ${layer.name || 'this screen'}. Corners need a panel of their own for their corner bars.`, true, 6000);
+                const words = this.cornerSpotWords(layer, spot);
+                this._toast(`${words} is too close to another corner${this._cornerMirror(layer, spot) ? '' : ` on ${layer.name || 'this screen'}`}. Corners need a panel of their own for their corner bars.`, true, 6000);
                 return false;
             }
             next = [...list, { at: spot, angle: CORNER_ANGLE, side }];
@@ -570,19 +728,21 @@ class _Corners {
         if (!primary) return;
         const cols = this._cornerCols(primary);
         const all = this.riggingCornersOf(primary);
-        const list = s3dCornersOn(primary, cols);
-        const spots = cornerSpots(cols);
+        // its own corners and the ones on the seams at its ends
+        const list = this._cornerListOf(primary);
+        const spots = this._cornerSpotsOf(primary);
+        const words = (at) => this.cornerSpotWords(primary, at);
         // Rebuilt only when the rows change shape; otherwise each row is
         // brought up to date in place, so a field being typed in keeps its
         // focus (Tab from one row's control lands in the next one).
         // The angle the Curve gives each seam, as the screen
         // stands without its corners: a corner on a seam takes its place.
         const seamAngles = this._cornerSeamAngles(primary);
-        const sig = JSON.stringify([primary.id, cols, list.map(c => c.at)]);
+        const sig = JSON.stringify([primary.id, cols, list.map(c => c.at), spots.map(words)]);
         if (host.dataset.sig !== sig) {
             host.dataset.sig = sig;
             host.innerHTML = '';
-            list.forEach(c => host.appendChild(this._cornerRow(c, spots)));
+            list.forEach(c => host.appendChild(this._cornerRow(c, spots, words)));
         }
         const used = list.map(c => c.at);
         host.querySelectorAll('[data-corner]').forEach(row => {
@@ -590,14 +750,13 @@ class _Corners {
             if (!c) return;
             const sel = row.querySelector('[data-corner-at]');
             if (sel) {
-                const others = used.filter(a => a !== c.at);
                 [...sel.options].forEach(o => {
                     const v = Number(o.value);
-                    o.disabled = v !== c.at && !this._cornerSpotFree(v, others);
+                    o.disabled = v !== c.at && !this._cornerFreeAt(primary, v, c.at);
                     // A seam the Curve bends says so: a corner there takes
                     // the place of that angle.
                     const a = Number.isInteger(v) ? 0 : (seamAngles[Math.round(v - 1.5)] || 0);
-                    const text = cornerSpotLabel(v) + (a ? `, curve ${degWord(a)}` : '')
+                    const text = words(v) + (a ? `, curve ${degWord(a)}` : '')
                         + (o.disabled ? (used.includes(v) ? ', has a corner' : ', too close') : '');
                     if (o.textContent !== text) o.textContent = text;
                 });
@@ -621,7 +780,10 @@ class _Corners {
                 b.classList.toggle('active', b.dataset.cornerSide === c.side);
             });
         });
-        const off = all.length - list.length;
+        const unbuilt = all.filter(c => !list.some(x => x.at === c.at));
+        // a seam corner whose screen beside it no longer stands there
+        const lone = unbuilt.find(c => c.at === cols + 0.5);
+        const off = unbuilt.length - (lone ? 1 : 0);
         let note = host.querySelector('.rigging-corner-off');
         if (off > 0) {
             if (!note) {
@@ -633,6 +795,34 @@ class _Corners {
             note.textContent = `${off === 1 ? 'A corner is' : `${off} corners are`} past this screen's last column and not built. Add columns or remove it.`;
         } else if (note) {
             note.remove();
+        }
+        // Kept, but not built nor counted while its screens stand apart
+        // (app-rigging.js riggingSeamCornerOf), with a way to take it off.
+        let apartNote = host.querySelector('.rigging-corner-apart');
+        if (lone) {
+            if (!apartNote) {
+                apartNote = document.createElement('div');
+                apartNote.className = 'rigging-corner-apart';
+                apartNote.style.cssText = 'color: #f5a623; font-size: 11px; margin-top: 2px; display: flex; gap: 4px; align-items: center;';
+                const text = document.createElement('span');
+                text.style.flex = '1';
+                const remove = document.createElement('button');
+                remove.type = 'button';
+                remove.className = 'btn btn-secondary';
+                remove.setAttribute('data-corner-remove', '');
+                remove.textContent = 'Remove';
+                remove.setAttribute('data-tooltip', 'Remove the corner on the seam at this screen\'s right end.');
+                remove.style.setProperty('padding', '2px 6px', 'important');
+                remove.style.setProperty('font-size', '11px', 'important');
+                apartNote.append(text, remove);
+                host.appendChild(apartNote);
+            }
+            apartNote.dataset.corner = String(lone.at);
+            const said = 'The corner on the seam at this screen\'s right end is not built: no screen of its group stands edge to edge beside it there now. Put that screen back beside it, or remove the corner.';
+            const span = apartNote.querySelector('span');
+            if (span && span.textContent !== said) span.textContent = said;
+        } else if (apartNote) {
+            apartNote.remove();
         }
         // Which side stays put in 3D.
         const hold = document.getElementById('rigging-corner-hold');
@@ -675,7 +865,7 @@ class _Corners {
         }
     }
 
-    _cornerRow(c, spots) {
+    _cornerRow(c, spots, words = cornerSpotLabel) {
         const row = document.createElement('div');
         row.className = 'rigging-corner-row';
         row.dataset.corner = String(c.at);
@@ -687,11 +877,11 @@ class _Corners {
         const sel = document.createElement('select');
         sel.setAttribute('data-corner-at', '');
         sel.style.cssText = 'flex: 1; min-width: 0; padding: 2px 3px; font-size: 11px;';
-        sel.setAttribute('data-tooltip', 'Where, the seam between two panels or the middle of one panel the screen bends at. Columns only.');
+        sel.setAttribute('data-tooltip', 'Where, the seam between two panels or the middle of one panel the screen bends at, or the seam with a screen of its group beside it. Columns only.');
         spots.forEach(s => {
             const o = document.createElement('option');
             o.value = String(s);
-            o.textContent = cornerSpotLabel(s);
+            o.textContent = words(s);
             sel.appendChild(o);
         });
         const side = document.createElement('div');
@@ -735,7 +925,9 @@ class _Corners {
         try { placement = this._s3dPlacementOf(layer); } catch (_) { placement = null; }
         const built = s3dBuild(layer, placement || {});
         const n = built.colLen.length;
-        const bent = corners.length || built.colJ.some(a => a);
+        // a corner on the seam at either end, with the screen beside it
+        const ends = this._cornerListOf(layer).filter(c => c.at < 1 || c.at > this._cornerCols(layer));
+        const bent = corners.length || ends.length || built.colJ.some(a => a);
         if (!n || !bent) {
             host.innerHTML = '';
             host.dataset.sig = '';
@@ -753,6 +945,7 @@ class _Corners {
         }
         pts.push(at(n - 1, built.colLen[n - 1]));
         corners.filter(c => !Number.isInteger(c.at)).forEach(c => dots.push(at(c.at - 0.5, 0)));
+        ends.forEach(c => dots.push(c.at < 1 ? at(0, 0) : at(n - 1, built.colLen[n - 1])));
         // Gray: a seam the curve bends. A corner's seam is red only, with
         // no curve angle on it.
         const bends = [];

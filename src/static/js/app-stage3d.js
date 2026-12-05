@@ -2686,7 +2686,9 @@ class _Stage3D {
             const on = sel.has(e.id);
             e.lineMat.color.set(on ? accent : new T.Color(0x0a0a0a));
             e.lineMat.opacity = on ? 1 : 0.9;
-            const spot = st.corner && st.corner.layerId === e.id ? st.corner : null;
+            // a seam with the screen beside it is marked on both
+            const spot = !st.corner ? null : st.corner.layerId === e.id ? st.corner
+                : (st.corner.mirror && st.corner.mirror.layerId === e.id ? st.corner.mirror : null);
             const key = spot ? `${spot.at}:${e.geoKey.length}:${tokens.accent}` : '';
             if (e.seamKey === key && (key || !e.seam)) continue;
             e.seamKey = key;
@@ -2708,9 +2710,12 @@ class _Stage3D {
 
     // Where a corner spot `at` (half steps: 3 the middle of panel 3, 3.5
     // the seam between 3 and 4) lies on a built screen: the column and how
-    // far across it, or null off the screen.
+    // far across it, or null off the screen. 0.5 and the last column + 0.5
+    // are its two ends, the seams it shares with a screen beside it.
     _s3dSpotColumn(built, at) {
         const n = built.colLen.length;
+        if (n && at === 0.5) return { i: 0, u: 0 };
+        if (n && at === n + 0.5) return { i: n - 1, u: built.colLen[n - 1] };
         if (Number.isInteger(at)) {
             if (at < 1 || at > n) return null;
             return { i: at - 1, u: built.colLen[at - 1] / 2 };

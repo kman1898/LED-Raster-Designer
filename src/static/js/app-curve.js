@@ -66,7 +66,12 @@
 // ("left side", "right side", or "side 2" with more corners). The strip
 // and the plan show the whole screen. Any change to the corners lays the
 // Curve again in the same step. A pick saved for a side before sides ran
-// up to the fold no longer matches its key, so the app picks again.
+// up to the fold no longer matches its key, so the app picks again. A
+// corner on the seam between two screens of a grouped row (owner,
+// 2026-12-04, app-rigging.js riggingSeamCornerOf) splits the row the same
+// way: its piece is one of the row's corner bars, the seam between the
+// two takes the corner's 90 in 3D in place of a curve angle
+// (_curveSeamTurns), and each screen's side curves up to it.
 //
 // Stored on the layer as riggingCurve (curve-math.js cleanCurve holds its
 // shape); a show without it has every screen off, unchanged. The reference
@@ -736,7 +741,13 @@ class _Curve {
         }
         // Every screen in a column folds at the same corners.
         const cornersOf = (m, at) => s3dCornersOn(m, Number(m.columns) || 0).map(c => `${at + c.at}:${c.side}`);
-        const edgeCorners = row.layers.flatMap((m, i) => cornersOf(m, row.offsets[i]));
+        // the bar row's corners, on the seams between its screens too
+        // (app-rigging.js riggingSeamCornerOf): a screen below that runs
+        // across such a seam folds there as well
+        const edgeCorners = row.layers.flatMap((m, i) => {
+            const seam = typeof this.riggingSeamCornerOf === 'function' ? this.riggingSeamCornerOf(m) : null;
+            return cornersOf(m, row.offsets[i]).concat(seam ? [`${row.offsets[i] + seam.at}:${seam.side}`] : []);
+        });
         const folds = below.filter(b => {
             const inside = (key) => { const w = Number(key.split(':')[0]); return w > b.at + 0.75 && w < b.at + b.panels + 0.25; };
             const want = edgeCorners.filter(inside).sort();
@@ -1156,11 +1167,33 @@ class _Curve {
 
     // A row's joints (0-based, across the row) as each member's own and the
     // seams between members: { joints: [[...] per member], seams: [...] }.
+    // A seam between two members with a corner on it (app-rigging.js
+    // riggingSeamCornerOf) turns the corner's 90 in place of the Curve's
+    // angle there, as a corner's seam inside one screen does.
     _curveSplit(row, list) {
         const joints = row.layers.map((m, i) => Array.from({ length: Math.max(0, row.panels[i] - 1) },
             (_, j) => Number(list[row.offsets[i] + j]) || 0));
-        const seams = row.layers.slice(0, -1).map((m, i) => Number(list[row.offsets[i] + row.panels[i] - 1]) || 0);
+        const turns = this._curveSeamTurns(row);
+        const seams = row.layers.slice(0, -1).map((m, i) => turns[i] || Number(list[row.offsets[i] + row.panels[i] - 1]) || 0);
         return { joints, seams };
+    }
+
+    // The turn at each seam between a row's members, in degrees: a seam
+    // corner's 90 (interior positive, s3dCornerTurn), 0 where there is
+    // none. The seams a flat row stands at.
+    _curveSeamTurns(row) {
+        const ms = (row && row.layers) || [];
+        return ms.slice(0, -1).map((m, i) => {
+            const c = typeof this.riggingSeamCornerOf === 'function' ? this.riggingSeamCornerOf(m) : null;
+            return c && c.partner === ms[i + 1] ? s3dCornerTurn(c) : 0;
+        });
+    }
+
+    // Does a row have a corner along it: one of a screen's own, or one on
+    // a seam between two of its screens.
+    _curveRowHasCorner(row) {
+        return this._curveAll(row).some(m => s3dCornersOn(m, Number(m.columns) || 0).length)
+            || this._curveSeamTurns(row).some(t => t);
     }
 
     // The joints of a stacked wall's other screens (row.below), each the
@@ -1325,8 +1358,9 @@ class _Curve {
             if (!all.some(m => this.riggingCurveOf(m).on)) continue;
             const chain = this._curveMulti(row) && !row.why;
             if (chain) {
+                // flat, but a seam corner between two members still folds
                 const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-                this._curveRowPlace(row, flat, new Array(row.layers.length - 1).fill(0), { off: true });
+                this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true });
             }
             all.forEach(m => {
                 const s = this.riggingCurveOf(m);
@@ -1362,11 +1396,20 @@ class _Curve {
             const row = this._curveRow(l);
             if (!row || seen.has(row.key)) continue;
             seen.add(row.key);
-            if (!this._curveRowChains(row) || this.riggingCurveRowCurved(row)) continue;
+            if (!this._curveRowChains(row)) continue;
             const all = this._curveAll(row);
             if (typeof this._layerLocked === 'function' && all.some(m => this._layerLocked(m))) continue;
+            if (this.riggingCurveRowCurved(row)) {
+                // A curved row's seam corner turned over: its angles stay
+                // the Curve's, only the seam turns the other way (a corner
+                // that came, went or moved lays the Curve again instead).
+                this._curveRowTurnSeams(row, before).forEach(m => { if (!out.includes(m)) out.push(m); });
+                continue;
+            }
+            // the seams between them flat, but a corner on one (app-rigging.js
+            // riggingSeamCornerOf, owner 2026-12-04) turns its 90 there
             const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-            this._curveRowPlace(row, flat, new Array(row.layers.length - 1).fill(0), { off: true, middle: true, before });
+            this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true, middle: true, before });
             all.forEach(m => { if (!out.includes(m)) out.push(m); });
         }
         if (out.length) {
@@ -1376,6 +1419,25 @@ class _Curve {
             });
         }
         return out;
+    }
+
+    // A curved row stood again with each seam corner (app-rigging.js
+    // riggingSeamCornerOf) turning its own way, every other angle as laid:
+    // nothing changes unless a seam corner stands the other way round.
+    // `before` reads where the row stood before the edit. Returns the
+    // screens it placed.
+    _curveRowTurnSeams(row, before) {
+        const turns = this._curveSeamTurns(row);
+        const now = this._curveRowSeams(row);
+        if (!now || !turns.some((t, i) => t && Math.abs(now[i] - t) > 0.01)) return [];
+        const own = (m, n) => {
+            const t = (s3dSanitize(m.stage3d) || {}).jointsCol || {};
+            return Array.from({ length: Math.max(0, n - 1) }, (_, j) => Number(t[String(j)]) || 0);
+        };
+        const joints = row.layers.map((m, i) => own(m, row.panels[i]));
+        const lower = (row.below || []).map(b => own(b.layer, b.panels));
+        this._curveRowPlace(row, joints, now.map((a, i) => turns[i] || a), { before }, lower);
+        return this._curveAll(row);
     }
 
     // Can a grouped row stand as one joined wall in 3D: more than one
@@ -1414,7 +1476,7 @@ class _Curve {
             seen.add(row.key);
             if (!this._curveRowSettings(row).on) {
                 const all = this._curveAll(row);
-                if (this._curveRowChains(row) && all.some(m => s3dCornersOn(m, Number(m.columns) || 0).length)) fold.push(row);
+                if (this._curveRowChains(row) && all.length && this._curveRowHasCorner(row)) fold.push(row);
                 continue;
             }
             if (!(layers || []).includes(l)) continue;
@@ -1434,7 +1496,7 @@ class _Curve {
             const all = this._curveAll(row);
             const kept = new Map(all.filter(m => !moves.includes(m)).map(m => [m, m.stage3d]));
             const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-            this._curveRowPlace(row, flat, new Array(row.layers.length - 1).fill(0), { off: true, middle: true, before: flatWall });
+            this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true, middle: true, before: flatWall });
             kept.forEach((was, m) => { if (was === undefined) delete m.stage3d; else m.stage3d = was; });
             all.forEach(m => { if (moves.includes(m) && !placed.includes(m)) placed.push(m); });
         }
@@ -1455,13 +1517,15 @@ class _Curve {
         const row = this._curveRow(layer);
         if (!this._curveMulti(row) || !this._curveRowSettings(row).on) return null;
         const seams = this._curveRowSeams(row) || [];
+        // a seam corner between two members is a corner's, no curve angle
+        const turns = this._curveSeamTurns(row);
         const angles = [];
         row.layers.forEach((m, i) => {
             const cols = row.panels[i];
             const corners = s3dCornerSeams(m, cols);
             const t = (s3dResolve(m, m.stage3d) || {}).jointsCol || {};
             for (let j = 0; j < cols - 1; j++) if (!corners.has(j)) angles.push(Number(t[String(j)]) || 0);
-            if (i < seams.length) angles.push(seams[i]);
+            if (i < seams.length && !turns[i]) angles.push(seams[i]);
         });
         return { angles, name: this._curveWallName(row) };
     }
