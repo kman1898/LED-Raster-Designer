@@ -526,8 +526,12 @@ class _History {
             // The circuit redraw this entry had open comes back with it, and
             // one it did not have closes (app-run-overrides).
             if (typeof this._restorePowerRedraw === 'function') this._restorePowerRedraw(state.redraw);
-            // The Hue slider stays true of the colors put back.
-            if (typeof this._qpRestoreHistory === 'function') this._qpRestoreHistory(state.quickPalette);
+            // The Hue slider stays true of the colors put back, and Quick
+            // Palettes shows the eight on show before the undone step.
+            if (typeof this._qpRestoreHistory === 'function') {
+                const undoneQp = undoneStep ? undoneStep.quickPalette : null;
+                this._qpRestoreHistory(state.quickPalette, undoneQp ? undoneQp.before : null);
+            }
             // Both, not just the data side. loadLayerToInputs() below happens
             // to refresh the power one too, so this was only exposed on its
             // early-return paths - but an undo in Power view has no business
@@ -831,8 +835,11 @@ class _History {
             // The circuit redraw this entry had open comes back with it, and
             // one it did not have closes (app-run-overrides).
             if (typeof this._restorePowerRedraw === 'function') this._restorePowerRedraw(state.redraw);
-            // The Hue slider stays true of the colors put back.
-            if (typeof this._qpRestoreHistory === 'function') this._qpRestoreHistory(state.quickPalette);
+            // The Hue slider stays true of the colors put back, and Quick
+            // Palettes shows the eight the redone step left on show.
+            if (typeof this._qpRestoreHistory === 'function') {
+                this._qpRestoreHistory(state.quickPalette, state.quickPalette ? state.quickPalette.build : null);
+            }
             // Both, not just the data side. loadLayerToInputs() below happens
             // to refresh the power one too, so this was only exposed on its
             // early-return paths - but an undo in Power view has no business

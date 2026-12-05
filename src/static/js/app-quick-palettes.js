@@ -45,8 +45,8 @@ class _QuickPalettes {
             } catch (e) { /* storage blocked: the default style */ }
             this._quickPalette = {
                 style, baseHue: null, current: null, shuffled: false,
-                shift: 0, selectionKey: null, set: 0, anchors: new Map(),
-                moved: null, pressed: false,
+                shift: 0, selectionKey: null, set: 0, serial: 0, anchors: new Map(),
+                moved: null, pressed: false, before: null,
             };
         }
         return this._quickPalette;
@@ -255,7 +255,10 @@ class _QuickPalettes {
     _qpNewSet() {
         this._qpEndKeyRun();
         const st = this._qpState();
-        st.set += 1;
+        // Never a number used before, though undo can put an older set
+        // back on show: a step's slider belongs to its own set only.
+        st.serial = Math.max(st.serial, st.set) + 1;
+        st.set = st.serial;
         st.shift = 0;
         st.anchors = new Map();
     }
@@ -264,15 +267,50 @@ class _QuickPalettes {
     // A history entry carries the slider as it stood (saveState), so undo
     // and redo put it back with the colors it was measured from. An entry
     // taken on another set says nothing about this one: the slider reads 0.
-    _qpHistoryRecord() {
+    //
+    // It carries the eight too: `build`, the set on show as the step lands,
+    // and `before`, the set on show before it. Only a color typed in the
+    // Colors section builds the set again inside a step (_qpColorsEdited
+    // keeps the set it replaced), so for any other step the two are the
+    // same. Undo puts back the undone step's `before`, redo the step's
+    // `build`: an undone color brings back the eight it was picked from,
+    // not the eight built around the color taken away. Another page's step
+    // (`foreign`) leaves a typed color's set for the step it is waiting on.
+    _qpHistoryRecord(foreign = false) {
         const st = this._qpState();
-        return { set: st.set, shift: st.shift, anchors: [...st.anchors] };
+        const build = this._qpBuild();
+        const before = !foreign && st.before && st.before.key === st.selectionKey ? st.before : build;
+        if (!foreign) st.before = null;
+        return { set: st.set, shift: st.shift, anchors: [...st.anchors], build, before };
     }
 
-    _qpRestoreHistory(record) {
+    // The set on show, as a history entry keeps it.
+    _qpBuild() {
+        const st = this._qpState();
+        return {
+            set: st.set, key: st.selectionKey, current: st.current ? [...st.current] : null,
+            baseHue: st.baseHue, shuffled: st.shuffled,
+        };
+    }
+
+    // `build` is the set to show again (see _qpHistoryRecord). It is only
+    // put back on the screens it was built for; with others selected, the
+    // set on show stays theirs.
+    _qpRestoreHistory(record, build) {
         const st = this._qpState();
         st.moved = null;
-        this.loadQuickPalettes();
+        st.before = null;
+        if (build && build.key != null && build.key === this._qpSelectionKey()) {
+            st.set = build.set;
+            st.selectionKey = build.key;
+            st.current = build.current ? [...build.current] : null;
+            st.baseHue = build.baseHue;
+            st.shuffled = build.shuffled;
+            st.shift = 0;
+            st.anchors = new Map();
+        } else {
+            this.loadQuickPalettes();
+        }
         const same = !!record && record.set === st.set;
         st.shift = same ? record.shift : 0;
         st.anchors = new Map(same ? record.anchors : []);
@@ -284,6 +322,7 @@ class _QuickPalettes {
     _qpProjectChanged() {
         if (!this._quickPalette) return;
         this._quickPalette.moved = null;
+        this._quickPalette.before = null;
         this._quickPalette.selectionKey = null;
         this.loadQuickPalettes();
     }
@@ -372,9 +411,13 @@ class _QuickPalettes {
     // 1 is the colors the screen has now. An edit that changed nothing (a
     // locked screen, the same color again) leaves the set alone. A swatch
     // or the Hue slider never comes here, so they never move the set.
+    // The set it replaces is kept for the step the edit takes (the first
+    // one, when a drag in the picker builds it again and again).
     _qpColorsEdited(before) {
         if (before == null || before === this._qpColorsSig()) return;
-        this._qpState().selectionKey = null;
+        const st = this._qpState();
+        if (!st.before) st.before = this._qpBuild();
+        st.selectionKey = null;
         this.loadQuickPalettes();
     }
 

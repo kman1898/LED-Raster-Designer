@@ -795,6 +795,86 @@ def test_a_color_typed_in_the_colors_section_builds_the_eight_around_it(page):
     assert errors == []
 
 
+def _drawn(pg):
+    """The eight as the buttons show them, and the line under them."""
+    return pg.evaluate("""() => ({
+        pairs: [...document.querySelectorAll('#quick-palette-swatches .qp-swatch')]
+            .map(b => b.title.split(' / ')),
+        pressed: [...document.querySelectorAll('#quick-palette-swatches .qp-swatch')]
+            .map(b => b.getAttribute('aria-pressed') === 'true'),
+        note: document.getElementById('quick-palette-note').textContent,
+    })""")
+
+
+def test_undo_of_a_typed_color_brings_back_the_eight_it_was_picked_from(page):
+    """A color typed in the Colors section builds the eight around it, and
+    an Undo of it used to leave them there: the screen back on its old
+    pair, none of the eight pressed and no note. Undo and redo now leave
+    the palettes as they were when those colors were on the screen, for a
+    Color 1 edit, a Color 2 edit, a swatch pick, a shuffled set and a set
+    turned by the Hue slider."""
+    pg, errors = page
+    a, _ = _two_screens(pg)
+    pg.locator('#quick-palette-style-tonal').click()
+    own = 'Palette 1 is this screen’s colors.'
+    first = _drawn(pg)
+    assert first['pairs'][0] == SHIPPED and first['pressed'][0] and first['note'] == own
+
+    _type_hex(pg, 'color2-hex', '#CCDDCC')
+    second = _drawn(pg)
+    assert second['pairs'][0] == ['#404680', '#CCDDCC'] and second['note'] == own
+    _undo(pg)
+    assert _pair_of(pg, a) == SHIPPED
+    assert _drawn(pg) == first
+    assert _swatches(pg) == first['pairs']
+    _redo(pg)
+    assert _pair_of(pg, a) == ['#404680', '#CCDDCC']
+    assert _drawn(pg) == second
+
+    # Color 1 on top, then back through both
+    _type_hex(pg, 'color1-hex', '#2A7A20')
+    third = _drawn(pg)
+    assert third['pairs'][0] == ['#2A7A20', '#CCDDCC'] and third['note'] == own
+    _undo(pg)
+    assert _drawn(pg) == second
+    _undo(pg)
+    assert _drawn(pg) == first
+    _redo(pg)
+    _redo(pg)
+    assert _drawn(pg) == third
+
+    # a swatch pick: the set never moves, the pressed swatch follows
+    pg.locator('#quick-palette-3').click()
+    pg.wait_for_timeout(300)
+    assert _pair_of(pg, a) == third['pairs'][2]
+    picked = _drawn(pg)
+    assert picked['pairs'] == third['pairs'] and picked['pressed'][2]
+    _undo(pg)
+    assert _drawn(pg) == third
+    _redo(pg)
+    assert _drawn(pg) == picked
+
+    # a shuffled set comes back shuffled
+    pg.locator('#quick-palette-shuffle').click()
+    shuffled = _drawn(pg)
+    assert shuffled['pairs'] != picked['pairs']
+    _type_hex(pg, 'color2-hex', '#DDCCDD')
+    assert _drawn(pg)['pairs'][0] == [third['pairs'][2][0], '#DDCCDD']
+    _undo(pg)
+    assert _pair_of(pg, a) == third['pairs'][2]
+    assert _drawn(pg) == shuffled
+
+    # a turned set comes back turned, the slider where it was
+    _mouse_drag(pg, 40)
+    turned, shift = _drawn(pg), _hue(pg)
+    assert shift != 0
+    _type_hex(pg, 'color1-hex', '#7A2020')
+    assert _hue(pg) == 0
+    _undo(pg)
+    assert (_drawn(pg), _hue(pg)) == (turned, shift)
+    assert errors == []
+
+
 def test_a_slider_locked_after_it_moved_keeps_its_place(page):
     """Reset on a screen locked at +N is refused too: the screen keeps its
     colors, so the slider keeps saying +N."""

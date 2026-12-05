@@ -1646,7 +1646,7 @@ export class LEDRasterApp {
             project: snapshot,
             timestamp: Date.now(),
             redraw: typeof this._powerRedrawRecord === 'function' ? this._powerRedrawRecord() : null,
-            quickPalette: typeof this._qpHistoryRecord === 'function' ? this._qpHistoryRecord() : null,
+            quickPalette: typeof this._qpHistoryRecord === 'function' ? this._qpHistoryRecord(true) : null,
         };
         if (tip && tip.action === FOREIGN_STEP && atEnd) {
             // more from other pages since: the same step
