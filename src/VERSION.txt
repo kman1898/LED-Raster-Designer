@@ -1,6 +1,44 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.7.1 - December 5, 2026
+----------------------------
+
+Logos and text labels now turn to any angle, the X and Y readouts on a
+turned screen can turn with it, and the seam between two screens of a
+group takes a corner.
+
+TURN A LOGO OR A LABEL
+
+- NEW: Image and text layers have a Rotation setting: type any angle or
+  pick 0, 90, 180 or 270, and your logo or label turns around its center
+  on every tab, in every export and in the binder.
+
+X AND Y ON A TURNED SCREEN
+
+- NEW: Tick Turn X/Y with the screen in Screen Info and the X and Y
+  readouts in a turned screen's corners turn with it. Each stays in its
+  corner and its numbers stay the same. It works on its own, whether or
+  not Turn labels with the screen is ticked.
+
+A CORNER BETWEEN TWO SCREENS
+
+- NEW: The seam between two screens of a group standing side by side,
+  like a main wall and its return, takes a corner just like a seam inside
+  one screen. Click it in the 3D view with Add corners on, or pick Seam
+  with the other screen in the Corners list. The group folds there in 3D
+  and the OBJ, one Header Bar, Corner (2 panel) goes across the seam and
+  is counted once, and each screen keeps its own curve right up to the
+  corner.
+
+FIXES
+
+- FIX: Undo after you type a new Color 1 or Color 2 now brings back the
+  Quick Palettes you had before, with your screen's colors pressed again.
+- FIX: Turning a corner over between Interior and Exterior on a curved
+  group now turns the rest of the group around the corner with it.
+  Before, the group came apart at the seam in 3D and in the OBJ.
+
 v1.7.0 - December 3, 2026
 ----------------------------
 

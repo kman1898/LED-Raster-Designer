@@ -18,6 +18,21 @@
  *   h: short heading, d: one or two plain sentences. No markup, no emoji.
  */
 window.WHATS_NEW_CONTENT = {
+    '1.7.1': {
+        title: 'Turn a logo or a label, X and Y on a turned screen, and a corner between two screens',
+        items: [
+            { h: 'Turn a logo or a label',
+              d: 'Image and text layers have a Rotation setting: type any angle or pick 0, 90, 180 or 270. Your logo or label turns around its center on every tab and in every export.' },
+            { h: 'X and Y on a turned screen',
+              d: 'Tick Turn X/Y with the screen in Screen Info and the X and Y readouts in a turned screen\'s corners turn with it. The numbers stay the same.' },
+            { h: 'A corner between two screens',
+              d: 'Two screens of a group standing side by side take a corner on the seam between them: pick Seam with the other screen in the Corners list. The group folds there in 3D and one corner bar goes across the seam.' },
+            { h: 'Undo brings back your Quick Palettes',
+              d: 'Undo after you type a new Color 1 or Color 2 brings back the eight palettes you had before, with your screen\'s colors pressed again.' },
+            { h: 'Curved walls stay joined at a corner',
+              d: 'Turning a corner over between Interior and Exterior on a curved group turns the rest of the group around it, so the wall no longer comes apart at the seam in 3D.' },
+        ]
+    },
     '1.7': {
         title: 'Quick Palettes, header and footer bars, curves and corners, screens in 3D, a canvas on a second display, and the IDM Locator',
         items: [
