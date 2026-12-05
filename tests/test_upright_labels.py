@@ -23,7 +23,12 @@ renderer:
   shows a mixed selection as mixed, and a locked screen refuses it;
 * the tick is saved: it survives a reload, an undo takes it back, and a
   copy, a paste and a duplicate carry it;
-* the binder's Data sheet and the SVG export draw what the tab draws.
+* the binder's Data sheet and the SVG export draw what the tab draws;
+* the corner X,Y readouts have their own tick, "Turn X/Y with the screen"
+  (owner, 2026-12-05): level without it, turned with the screen with it,
+  each in its corner, inside the screen and clear of the others, with the
+  same figures, on Pixel Map, Show Look, the SVG export and the binder,
+  whatever the labels tick says.
 
 Run locally (the venv python, through the repo's runner):
     scripts/run_tests.py --files tests/test_upright_labels.py
@@ -198,7 +203,8 @@ def _reset(pg, ids):
         r.magneticSnap = false;
         const both = [ids.wall, ids.second].map(id => app.project.layers.find(x => x.id === id));
         for (const l of both) {
-            l.rotation = 0; l.locked = false; l.rotateLabels = false;
+            l.rotation = 0; l.locked = false; l.rotateLabels = false; l.rotateXY = false;
+            for (const k of ['showOffsetTL', 'showOffsetTR', 'showOffsetBL', 'showOffsetBR', 'showOffsetTLShowLook']) l[k] = false;
             l.visible = l.id === ids.wall;
             l.cabinetIdPosition = 'center';
             for (const k of Object.keys(l)) {
@@ -661,7 +667,7 @@ def test_a_copy_carries_the_tick(turned, how):
     _view(pg, 'pixel-map')
     before = pg.evaluate("""(id) => { const app = window.app;
         const l = app.project.layers.find(x => x.id === id);
-        l.rotation = 90; l.rotateLabels = true; app.updateLayers([l]);
+        l.rotation = 90; l.rotateLabels = true; l.rotateXY = true; app.updateLayers([l]);
         return app.project.layers.map(x => x.id); }""", ids['wall'])
     pg.wait_for_timeout(500)
     pg.evaluate("""([id, how]) => { const app = window.app;
@@ -671,9 +677,11 @@ def test_a_copy_carries_the_tick(turned, how):
     }""", [ids['wall'], how])
     copy = settled(pg, lambda: pg.evaluate("""(before) => fetch('/api/project').then(r => r.json()).then(p => {
             const fresh = p.layers.filter(l => !before.includes(l.id));
-            return fresh.length === 1 ? {rotateLabels: fresh[0].rotateLabels, rotation: fresh[0].rotation, id: fresh[0].id} : null; })""",
+            return fresh.length === 1 ? {rotateLabels: fresh[0].rotateLabels, rotateXY: fresh[0].rotateXY, rotation: fresh[0].rotation, id: fresh[0].id} : null; })""",
                                          before), lambda v: v and v['rotateLabels'] is True, timeout_ms=8000)
     assert copy and copy['rotateLabels'] is True, copy
+    # and the X/Y tick, its own field
+    assert copy['rotateXY'] is True, copy
     pg.evaluate("""(id) => { const app = window.app; const l = app.project.layers.find(x => x.id === id);
         if (l) app.deleteLayer(l.id); }""", copy['id'])
     pg.wait_for_timeout(300)
@@ -791,4 +799,292 @@ def test_the_svg_export_writes_what_the_tab_draws(turned, deg):
     files = pg.evaluate(EXPORT_JS, [ids['wall'], ['pixel-map'], deg, True])
     turns = _svg_text_turns(files[0])
     assert [k for t, k in turns if t == NAME] == [deg], turns[:10]
+    assert errors == []
+
+
+# ── the corner X,Y readouts: their own tick ─────────────────────────────
+#
+# Owner, 2026-12-05: "I want to be able to rotate the X and Y coordinates
+# if need be." The corner readouts (Pixel Map's four, Show Look's
+# Coordinates) read level on a turned screen whatever "Turn labels with the
+# screen" says; "Turn X/Y with the screen" (rotateXY) turns them with it,
+# each still in its corner and inside the screen, its figures unchanged.
+
+XY_FIELDS = ['showOffsetTL', 'showOffsetTR', 'showOffsetBL', 'showOffsetBR', 'showOffsetTLShowLook']
+
+# Every corner readout written on the renderer's canvas while
+# window.__xyLog is an array: its text, the turn it was drawn under and the
+# box its type covers, in the bitmap's pixels.
+XY_SPY_JS = """() => {
+    if (window.__xySpy) return;
+    const P = CanvasRenderingContext2D.prototype, orig = P.fillText;
+    P.fillText = function (t, x, y, ...rest) {
+        if (window.__xyLog && this.canvas === window.canvasRenderer.canvas
+                && /^X -?\\d+(\\.\\d+)?, Y -?\\d+(\\.\\d+)?$/.test(String(t))) {
+            const m = this.getTransform();
+            const w = this.measureText(String(t)).width, h = parseFloat(this.font) || 0;
+            const al = this.textAlign, bl = this.textBaseline;
+            const x0 = x - (al === 'right' || al === 'end' ? w : al === 'center' ? w / 2 : 0);
+            const y0 = y - (bl === 'bottom' || bl === 'alphabetic' ? h : bl === 'middle' ? h / 2 : 0);
+            const pts = [[x0, y0], [x0 + w, y0], [x0, y0 + h], [x0 + w, y0 + h]]
+                .map(([px, py]) => m.transformPoint(new DOMPoint(px, py)));
+            const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+            window.__xyLog.push({t: String(t),
+                turn: ((Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI) % 360) + 360) % 360,
+                x1: Math.min(...xs), y1: Math.min(...ys), x2: Math.max(...xs), y2: Math.max(...ys)});
+        }
+        return orig.call(this, t, x, y, ...rest);
+    };
+    window.__xySpy = true;
+}"""
+
+# The wall turned `deg` with both ticks as given and every readout on,
+# drawn once on the current tab: the readouts, the name's turn and the
+# wall's footprint in the bitmap's pixels.
+XY_DRAW_JS = """([id, deg, labels, xy, fields]) => {
+    const app = window.app, r = window.canvasRenderer;
+    const l = app.project.layers.find(x => x.id === id);
+    l.rotation = deg; l.rotateLabels = labels; l.rotateXY = xy;
+    for (const k of fields) l[k] = true;
+    r.zoom = 0.75; r.panX = 20; r.panY = 20;
+    window.__xyLog = []; window.__ftLog = [];
+    try { r.render(); } finally {
+        var xys = window.__xyLog, all = window.__ftLog;
+        window.__xyLog = null; window.__ftLog = null;
+    }
+    const name = all.filter(t => t.t === l.name)
+        .map(t => ((Math.round(Math.atan2(t.b, t.a) * 180 / Math.PI) % 360) + 360) % 360);
+    const foot = r.getLayerFootprintBounds(l);
+    return {xys, name, turn: typeof r._cornerReadoutTurn === 'function' ? r._cornerReadoutTurn(l) : null,
+            foot: {x1: foot.x * r.zoom + r.panX, y1: foot.y * r.zoom + r.panY,
+                   x2: (foot.x + foot.width) * r.zoom + r.panX, y2: (foot.y + foot.height) * r.zoom + r.panY},
+            figures: [foot.x, foot.y, foot.x + foot.width - 1, foot.y + foot.height - 1]};
+}"""
+
+
+def _xy(pg, ids, view, deg, labels, xy):
+    pg.evaluate(XY_SPY_JS)
+    _view(pg, view)
+    return pg.evaluate(XY_DRAW_JS, [ids['wall'], deg, labels, xy, XY_FIELDS])
+
+
+def _overlap(a, b):
+    return min(a['x2'], b['x2']) - max(a['x1'], b['x1']) > 0.5 and \
+        min(a['y2'], b['y2']) - max(a['y1'], b['y1']) > 0.5
+
+
+@pytest.mark.parametrize('labels', [False, True])
+@pytest.mark.parametrize('deg', TURNS)
+@pytest.mark.parametrize('view', ['pixel-map', 'show-look'])
+def test_the_corner_readouts_turn_by_their_own_tick(turned, view, deg, labels):
+    """Off, the readouts read level on a turned screen, whatever the labels
+    tick says; on, each turns with the screen by its rotation, its figures
+    the same, its type inside the screen and clear of the other readouts.
+    The name follows the labels tick alone: all four pairs work."""
+    pg, ids, errors = turned
+    level = _xy(pg, ids, view, deg, labels, False)
+    with_it = _xy(pg, ids, view, deg, labels, True)
+    want = 4 if view == 'pixel-map' else 1
+    assert len(level['xys']) == want, level['xys']
+    assert len(with_it['xys']) == want, with_it['xys']
+    assert [t['turn'] for t in level['xys']] == [0] * want, level['xys']
+    assert [t['turn'] for t in with_it['xys']] == [deg] * want, with_it['xys']
+    assert (level['turn'], with_it['turn']) == (0, deg)
+    # the numbers are the canvas figures of the corners, turned or not
+    assert sorted(t['t'] for t in with_it['xys']) == sorted(t['t'] for t in level['xys'])
+    if view == 'pixel-map':
+        x1, y1, x2, y2 = with_it['figures']
+        assert sorted(t['t'] for t in with_it['xys']) == sorted(
+            f'X {x}, Y {y}' for x in (x1, x2) for y in (y1, y2))
+    # inside the turned screen as drawn, and never over another readout
+    f = with_it['foot']
+    for t in with_it['xys']:
+        assert (t['x1'] >= f['x1'] - 0.5 and t['y1'] >= f['y1'] - 0.5
+                and t['x2'] <= f['x2'] + 0.5 and t['y2'] <= f['y2'] + 0.5), ('off the screen', t, f)
+    xys = with_it['xys']
+    assert not [(a['t'], b['t']) for i, a in enumerate(xys) for b in xys[i + 1:] if _overlap(a, b)]
+    # the name turns with the labels tick only
+    if view == 'pixel-map':
+        assert set(level['name']) == set(with_it['name']) == {deg if labels else 0}, (level['name'], with_it['name'])
+    assert errors == []
+
+
+def test_an_unturned_screen_and_a_wall_take_the_turn_they_should(turned):
+    """The tick turns nothing on an unturned screen (or a rotation the app
+    does not turn by). A group's wall readouts turn only when every screen
+    in it is turned the same quarter with its tick on."""
+    pg, ids, errors = turned
+    out = pg.evaluate("""() => {
+        const r = window.canvasRenderer;
+        const s = (rotation, rotateXY) => ({rotation, rotateXY});
+        const plan = (...m) => ({members: m});
+        return [r._cornerReadoutTurn(s(0, true)), r._cornerReadoutTurn(s(45, true)),
+                r._cornerReadoutTurn(s(-90, true)), r._cornerReadoutTurn(s(90, false)),
+                r._cornerReadoutTurn(s(90, true), plan(s(90, true), s(90, true))),
+                r._cornerReadoutTurn(s(90, true), plan(s(90, true), s(90, false))),
+                r._cornerReadoutTurn(s(90, true), plan(s(90, true), s(270, true))),
+                r._cornerReadoutTurn(s(180, true), plan(s(180, true), s(180, true)))];
+    }""")
+    assert out == [0, 0, 270, 0, 90, 0, 0, 180], out
+    # drawn: an unturned screen's readouts stay level with the tick on
+    drawn = _xy(pg, ids, 'pixel-map', 0, False, True)
+    assert [t['turn'] for t in drawn['xys']] == [0] * 4, drawn['xys']
+    assert errors == []
+
+
+def _xy_box(pg):
+    return pg.evaluate("""() => { const el = document.getElementById('screen-rotate-xy');
+        return {checked: el.checked, mixed: el.indeterminate, shown: el.offsetParent !== null}; }""")
+
+
+def test_the_xy_tick_sits_under_the_labels_tick_and_reads_off_for_an_older_show(turned):
+    pg, ids, errors = turned
+    _view(pg, 'pixel-map')
+    pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id); delete l.rotateXY; l.rotation = 90; }",
+                ids['wall'])
+    _select(pg, [ids['wall']], ids['wall'])
+    assert _xy_box(pg) == {'checked': False, 'mixed': False, 'shown': True}
+    row = pg.evaluate("""() => {
+        const el = document.getElementById('screen-rotate-xy'), row = el.closest('.info-row');
+        return {label: document.querySelector('label[for="screen-rotate-xy"]').textContent,
+                after: row.previousElementSibling.contains(document.getElementById('screen-rotate-labels')),
+                tip: row.getAttribute('data-tooltip')};
+    }""")
+    assert row['label'] == 'Turn X/Y with the screen', row
+    assert row['after'], 'the X/Y tick is not under Turn labels with the screen'
+    assert row['tip'].startswith('Turn X/Y with the screen, '), row
+    assert '\u2014' not in row['tip'] and '\u2013' not in row['tip'] and ' - ' not in row['tip'], row
+    assert pg.evaluate("(id) => window.canvasRenderer._cornerReadoutTurn(window.app.project.layers.find(x => x.id === id))",
+                       ids['wall']) == 0
+    assert errors == []
+
+
+def test_the_xy_tick_writes_only_itself_with_one_step_and_is_saved(turned):
+    """Two screens selected, one ticked: the box shows mixed, a click writes
+    rotateXY alone to both in one undo step, undo and redo take it back and
+    forth, and a reload reads it back from the show."""
+    pg, ids, errors = turned
+    _view(pg, 'pixel-map')
+    # the undo below lands on this, not on an earlier test's last step
+    pg.evaluate("""(id) => { const app = window.app;
+        app.project.layers.find(l => l.id === id).rotateXY = true;
+        app.resetHistory('X/Y Tick'); }""", ids['second'])
+    _select(pg, [ids['wall'], ids['second']], ids['wall'])
+    assert _xy_box(pg)['mixed'] is True
+    others = OTHER + ['rotateLabels']
+    before = {k: _layer(pg, k, *others) for k in (ids['wall'], ids['second'])}
+    n = pg.evaluate("() => window.app.historyIndex")
+    pg.locator('#screen-rotate-xy').click()
+    for k in (ids['wall'], ids['second']):
+        got = settled(pg, lambda k=k: _server(pg, k, 'rotateXY'), lambda v: v['rotateXY'] is True)
+        assert got['rotateXY'] is True, got
+        assert _layer(pg, k, *others) == before[k]
+    assert _xy_box(pg) == {'checked': True, 'mixed': False, 'shown': True}
+    assert pg.evaluate("() => window.app.historyIndex") == n + 1
+    pg.evaluate("() => window.app.undo()")
+    assert settled(pg, lambda: _layer(pg, ids['wall'], 'rotateXY')['rotateXY'], lambda v: not v) in (None, False)
+    pg.evaluate("() => window.app.redo()")
+    assert settled(pg, lambda: _layer(pg, ids['wall'], 'rotateXY')['rotateXY'], lambda v: v is True) is True
+    settled(pg, lambda: _server(pg, ids['wall'], 'rotateXY'), lambda v: v['rotateXY'] is True)
+    open_app(pg)
+    pg.evaluate("() => { const s = document.querySelector('#start-page'); if (s) s.style.display = 'none'; }")
+    pg.evaluate(SPY_JS)
+    pg.evaluate(TOASTS_JS)
+    assert _layer(pg, ids['wall'], 'rotateXY')['rotateXY'] is True
+    _view(pg, 'pixel-map')
+    _select(pg, [ids['wall']], ids['wall'])
+    assert _xy_box(pg)['checked'] is True
+    assert errors == []
+
+
+def test_a_locked_screen_refuses_the_xy_tick(turned):
+    pg, ids, errors = turned
+    _view(pg, 'pixel-map')
+    pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id); l.locked = true; }", ids['wall'])
+    _select(pg, [ids['wall'], ids['second']], ids['wall'])
+    pg.evaluate("() => { window.__toasts = []; }")
+    pg.locator('#screen-rotate-xy').click()
+    got = settled(pg, lambda: _server(pg, ids['second'], 'rotateXY'), lambda v: v['rotateXY'] is True)
+    assert got['rotateXY'] is True, 'the unlocked screen did not take the tick'
+    assert not _layer(pg, ids['wall'], 'rotateXY')['rotateXY']
+    assert not _server(pg, ids['wall'], 'rotateXY')['rotateXY']
+    toasts = settled(pg, lambda: pg.evaluate("() => window.__toasts.slice()"), lambda t: len(t) > 0)
+    assert any(NAME in t and LOCK_MSG in t for t in toasts), toasts
+    assert errors == []
+
+
+# The export through performExport with the readouts on and the X/Y tick
+# as given (EXPORT_JS's harness).
+XY_EXPORT_JS = """async ([id, views, deg, xy, fields]) => {
+    const app = window.app;
+    const l = app.project.layers.find(x => x.id === id);
+    l.rotation = deg; l.rotateLabels = false; l.rotateXY = xy;
+    for (const k of fields) l[k] = true;
+    const files = [];
+    const keep = { one: app.saveBlobWithPicker, many: app.saveMultipleFiles };
+    app.saveBlobWithPicker = async (blobOrFn, filename) => {
+        const blob = typeof blobOrFn === 'function' ? await blobOrFn() : blobOrFn;
+        files.push({ filename, text: await blob.text() });
+    };
+    app.saveMultipleFiles = async (list) => {
+        for (const f of list) files.push({ filename: f.filename, text: await f.blob.text() });
+    };
+    try {
+        await app.performExport('Show', 'svg', views, [app.project.active_canvas_id]);
+    } finally {
+        app.saveBlobWithPicker = keep.one;
+        app.saveMultipleFiles = keep.many;
+    }
+    return files;
+}"""
+
+
+@pytest.mark.parametrize('deg', [90, 270])
+def test_the_svg_export_turns_the_readouts_with_the_tick(turned, deg):
+    """The SVG export writes each readout level with the tick off and
+    turned with the screen with it on, on Pixel Map and Show Look."""
+    pg, ids, errors = turned
+    readout = re.compile(r'X -?\d+, Y -?\d+')
+    for xy, want in ((False, 0), (True, deg)):
+        files = pg.evaluate(XY_EXPORT_JS, [ids['wall'], ['pixel-map', 'show-look'], deg, xy, XY_FIELDS])
+        assert len(files) == 2, [f['filename'] for f in files]
+        for f in files:
+            turns = [k for t, k in _svg_text_turns(f) if t and readout.fullmatch(t)]
+            assert turns and set(turns) == {want}, (f['filename'], xy, turns)
+    assert errors == []
+
+
+# The binder's Overview (cover) page: the show map, drawn as Show Look,
+# with the wall's Coordinates readout on.
+BINDER_XY_JS = """([id, deg, xy]) => {
+    const app = window.app, r = window.canvasRenderer;
+    const l = app.project.layers.find(x => x.id === id);
+    l.rotation = deg; l.rotateXY = xy; l.showOffsetTLShowLook = true;
+    const opts = {sheet: 'tabloid', palette: 'colour', sides: {power: false, data: false},
+                  scope: {kind: 'show'}, cover: true, pull: false, hardware: false,
+                  fiber: false, network: false, rigging: false, wiring: false,
+                  titleBlock: true, view: 'front', mode: 'full'};
+    try {
+        const plan = app.planBinder(opts);
+        const i = plan.findIndex(p => p.kind === 'overview');
+        window.__xyLog = [];
+        try { app.renderBinderPage(opts, i); } finally {
+            var out = window.__xyLog; window.__xyLog = null;
+        }
+        return out;
+    } finally {
+        r.render();
+    }
+}"""
+
+
+@pytest.mark.parametrize('deg', [90, 270])
+def test_the_binder_turns_the_readouts_with_the_tick(turned, deg):
+    pg, ids, errors = turned
+    pg.evaluate(XY_SPY_JS)
+    level = pg.evaluate(BINDER_XY_JS, [ids['wall'], deg, False])
+    with_it = pg.evaluate(BINDER_XY_JS, [ids['wall'], deg, True])
+    assert level and [t['turn'] for t in level] == [0] * len(level), level
+    assert with_it and [t['turn'] for t in with_it] == [deg] * len(with_it), with_it
+    assert [t['t'] for t in level] == [t['t'] for t in with_it]
     assert errors == []

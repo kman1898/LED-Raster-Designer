@@ -888,6 +888,7 @@ def _ticked(page, box_id):
 
 @pytest.mark.parametrize('view,box_id,field', [
     ('pixel-map', 'screen-rotate-labels', 'rotateLabels'),
+    ('pixel-map', 'screen-rotate-xy', 'rotateXY'),
     ('pixel-map', 'size-by-dimensions', 'sizeByDimensions'),
     ('show-look', 'show-label-size-show-look', 'showLabelSizePxShowLook'),
     ('show-look', 'show-offset-show-look', 'showOffsetTLShowLook'),

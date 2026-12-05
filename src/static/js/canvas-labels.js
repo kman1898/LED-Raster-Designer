@@ -1837,12 +1837,35 @@ Object.assign(CanvasRenderer.prototype, {
         ];
     },
 
+    // The turn, in degrees, a screen's corner readouts are drawn under: its
+    // own quarter turn while its "Turn X/Y with the screen" tick (rotateXY,
+    // owner 2026-12-05) is on, 0 otherwise (they read level, whatever its
+    // "Turn labels with the screen" tick says). A wall's readouts (`plan`)
+    // turn only when every screen in it is turned the same quarter with
+    // its tick on: otherwise the wall has no one turn to take.
+    _cornerReadoutTurn(cfg, plan = null) {
+        const list = plan ? plan.members : [cfg];
+        const deg = this._layerRotationDeg(list[0]);
+        if (deg !== 90 && deg !== 180 && deg !== 270) return 0;
+        return list.every(l => l && l.rotateXY && this._layerRotationDeg(l) === deg) ? deg : 0;
+    },
+
     // Draws `cfg`'s ticked readouts at the corners of `bounds`, leaving out
     // any corner `skip` picks. A group's (`plan`, drawn by `host`) goes under
     // whatever covers the wall. `off`: the frame's render offset.
+    //
+    // A turned readout (_cornerReadoutTurn) is the level one turned with
+    // the screen: the same plate and the same figures, the plate grown
+    // inward from the same footprint corner (its width and height swapped
+    // on a quarter turn) and the text turned about the plate's middle. So
+    // it is the readout the unturned screen has in that corner of its own,
+    // carried round with the screen: never off the screen, and two plates
+    // share an edge only where they would on the screen unturned.
     _renderCornerReadouts(cfg, bounds, plan = null, host = null, skip = null, off = null) {
         const corners = this._cornerReadouts(cfg, bounds, off).filter(c => c.show && !(skip && skip(c)));
         if (!corners.length) return;
+        const turn = this._cornerReadoutTurn(cfg, plan);
+        const swap = turn === 90 || turn === 270;
 
         // Save context and clip to active raster bounds (translate-aware)
         this.ctx.save();
@@ -1881,37 +1904,52 @@ Object.assign(CanvasRenderer.prototype, {
             const metrics = this.ctx.measureText(corner.text);
             const textWidth = metrics.width;
             const textHeight = fontSize;
-            
+            // the plate as the page holds it: turned a quarter, on its side
+            const plateW = swap ? textHeight + padding * 2 : textWidth + padding * 2;
+            const plateH = swap ? textWidth + padding * 2 : textHeight + padding * 2;
+
             let bgX, bgY;
             if (corner.align === 'left') {
                 bgX = worldX;
             } else {
-                bgX = worldX - textWidth - padding * 2;
+                bgX = worldX - plateW;
             }
-            
+
             if (corner.baseline === 'top') {
                 bgY = worldY;
             } else {
-                bgY = worldY - textHeight - padding * 2;
+                bgY = worldY - plateH;
             }
             let slideX = 0;
             let slideY = 0;
             if (hang) {
                 const shift = this._labelHangShift(hang, { x1: bgX, y1: bgY,
-                    x2: bgX + textWidth + padding * 2, y2: bgY + textHeight + padding * 2 });
+                    x2: bgX + plateW, y2: bgY + plateH });
                 slideX = shift.dx;
                 slideY = shift.dy;
                 bgX += slideX;
                 bgY += slideY;
             }
-            
+
             // Draw background
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-            const snappedCornerRect = this.snapRect(bgX, bgY, textWidth + padding * 2, textHeight + padding * 2);
+            const snappedCornerRect = this.snapRect(bgX, bgY, plateW, plateH);
             this.ctx.fillRect(snappedCornerRect.x, snappedCornerRect.y, snappedCornerRect.width, snappedCornerRect.height);
-            
+
             // Draw text
             this.ctx.fillStyle = cfg.labelsColor || '#ffffff';
+            if (turn) {
+                // turned with the screen about the plate's middle, set in
+                // it the way the level text is set in a level plate
+                this.ctx.save();
+                this.ctx.translate(bgX + plateW / 2, bgY + plateH / 2);
+                this.ctx.rotate(turn * Math.PI / 180);
+                this.ctx.textAlign = 'left';
+                this.ctx.textBaseline = 'top';
+                this._fillText(corner.text, -textWidth / 2, -textHeight / 2);
+                this.ctx.restore();
+                return;
+            }
             this.ctx.textAlign = corner.align;
             this.ctx.textBaseline = corner.baseline;
             

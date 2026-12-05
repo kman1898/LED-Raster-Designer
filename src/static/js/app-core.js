@@ -1724,6 +1724,7 @@ export class LEDRasterApp {
             transparentFill: layer.transparentFill,
             rotation: layer.rotation,
             rotateLabels: layer.rotateLabels,
+            rotateXY: layer.rotateXY,
             gradientType: layer.gradientType,
             gradientScope: layer.gradientScope,
             gradientPanelAlternate: layer.gradientPanelAlternate,
