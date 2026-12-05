@@ -475,6 +475,10 @@
     function curveMiddle() {
         return screens().find(function (l) { return l.name === 'CURVE MIDDLE'; }) || null;
     }
+    // ...and its left screen, the seam corner step's.
+    function curveLeft() {
+        return screens().find(function (l) { return l.name === 'CURVE LEFT'; }) || null;
+    }
     function curveTabCleanFor(w) {
         var a = A();
         if (!w || !w.riggingCurve || !w.riggingCurve.on || a.riggingCurveBusy()) return false;
@@ -7546,6 +7550,62 @@
                     + Math.abs(mem.angle) + ' degrees, drawn in blue, and the Curve fits the other joints around it.';
             }
         },
+        // A corner on the seam between two screens of a group (1.7.1, the
+        // owner, 2026-12-04: "Like a seam inside one screen"): on the group
+        // the steps before curved, CURVE LEFT picked alone, Add corner puts
+        // a corner in its middle and its Where list moves it onto the seam
+        // with CURVE MIDDLE (app-corners.js _cornerSpotsOf). The corner is
+        // kept on CURVE LEFT, one Corner (2 panel) bar runs across the seam,
+        // and the Curve is laid again on each side of it. A practice step:
+        // its guide closes after it.
+        groupSeamCorner: {
+            since: '1.7.1',
+            target: '#rigging-corners', place: 'right', title: 'A corner between two screens',
+            body: 'Two screens of a group standing side by side take a corner on the seam between them. Add corner on the left one, then pick Seam with the screen beside it in the list.',
+            before: function () {
+                closePrefs(); hideMenus(); closePopover(); switchView('rigging');
+                var l = curveLeft();
+                if (l) A().setSelectedLayersByIds([l.id], l.id);
+                A().refreshRiggingPanel();
+            },
+            act: function (t) {
+                var a = A(), l = curveLeft();
+                if (!l) return Promise.reject(new Error('the curved group is missing'));
+                var seam = (Number(l.columns) || 0) + 0.5;
+                var corners = function () { var w = curveLeft(); return (w && Array.isArray(w.riggingCorners)) ? w.riggingCorners : []; };
+                var idle = function () { return !a.riggingCurveBusy(); };
+                return t.wait(idle, 10000).then(function () {
+                    return t.click('#rigging-corner-add');
+                }).then(function () {
+                    return t.wait(function () { return corners().length === 1 && idle(); }, 10000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the corner was not added');
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.select('#rigging-corner-list [data-corner-at]', String(seam));
+                }).then(function () {
+                    return t.wait(function () {
+                        var c = corners();
+                        return c.length === 1 && c[0].at === seam && idle() && a.riggingCornerPiecesOf(curveLeft()).length === 1;
+                    }, 10000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the corner did not go onto the seam');
+                    return t.spot($('#rigging-corners')).then(function () { return t.pause(PACE.opened); });
+                });
+            },
+            check: function () {
+                var a = A(), l = curveLeft();
+                var c = (l && l.riggingCorners) || [];
+                var seam = l ? a.riggingSeamCornerOf(l) : null;
+                var laid = l ? a.riggingCornerPiecesOf(l) : [];
+                if (c.length !== 1 || !seam || c[0].side !== 'interior' || laid.length !== 1 || !laid[0].seam) return null;
+                var row = $('#rigging-corner-list [data-corner-at]');
+                var shown = row && row.options[row.selectedIndex] ? row.options[row.selectedIndex].textContent : '';
+                if (shown !== 'Seam with ' + seam.partner.name) return null;
+                return l.name + ' and ' + seam.partner.name + ' fold 90° Interior on the seam between them, and one '
+                    + RiggingMath.cornerName(laid[0].size, a.riggingSideOf(l)) + ' runs across it.';
+            }
+        },
         // Services (1.5.3, app-services.js): the house power several
         // distros are fed from. One step adds the Service card, the next
         // drags the distro's header bar onto it.
@@ -11579,7 +11639,7 @@
     // later run or another guide's demo show.
     var DATA_PRACTICE = ['mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
                          'mtpPolarity', 'catSnake', 'boxModel'];
-    var HEADER_PRACTICE = ['groupCurve', 'curveCustom'];
+    var HEADER_PRACTICE = ['groupCurve', 'curveCustom', 'groupSeamCorner'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',
                           'boxPower', 'boxChain'];

@@ -44,7 +44,9 @@
 // as it stands, read-only, with a link to its settings. CORNERS are 90
 // degrees only, Interior or Exterior: with Add corners on (the switch in
 // this panel's Corners, off by default), a click on a seam, or on a panel's
-// middle, of the selected screen opens a small picker beside the cursor,
+// middle, of the selected screen (or on the seam at its end with a screen
+// of its group standing beside it, owner 2026-12-04, marked on both
+// screens) opens a small picker beside the cursor,
 // None / Interior 90 / Exterior 90, written through app-corners.js
 // setRiggingCornerAt, the same riggingCorners the Header/Footer tab
 // writes, so the two tabs always agree.
@@ -743,9 +745,12 @@ class _Stage3DPanel {
         }
         const host = document.getElementById('s3d-corner-info');
         if (host) {
-            const list = s3dCornersOn(layer, this._s3dGridCounts(layer).cols);
+            // its own corners and the ones on the seams at its ends
+            const list = typeof this._cornerListOf === 'function' ? this._cornerListOf(layer)
+                : s3dCornersOn(layer, this._s3dGridCounts(layer).cols);
+            const words = (at) => (typeof this.cornerSpotWords === 'function' ? this.cornerSpotWords(layer, at) : cornerSpotLabel(at));
             const lines = list.length
-                ? list.map(c => `${cornerSpotLabel(c.at)}: ${c.side === 'exterior' ? 'Exterior' : 'Interior'} 90°`)
+                ? list.map(c => `${words(c.at)}: ${c.side === 'exterior' ? 'Exterior' : 'Interior'} 90°`)
                 : ['None.'];
             const sig = lines.join('\n');
             if (host.dataset.sig !== sig) {
@@ -810,6 +815,12 @@ class _Stage3DPanel {
         if (q.ci > 0) cands.push([across, q.ci + 0.5]);
         if (q.ci < n - 1) cands.push([len - across, q.ci + 1.5]);
         cands.push([Math.abs(across - len / 2), q.ci + 1]);
+        // the seam at either end, with a screen of its group standing
+        // beside it there (app-corners.js _cornerSpotsOf, owner 2026-12-04)
+        const layer = ((this.project && this.project.layers) || []).find(l => l.id === hit.entry.id);
+        const ends = layer && typeof this._cornerSpotsOf === 'function' ? this._cornerSpotsOf(layer) : [];
+        if (q.ci === 0 && ends.includes(0.5)) cands.push([across, 0.5]);
+        if (q.ci === n - 1 && ends.includes(n + 0.5)) cands.push([len - across, n + 0.5]);
         const best = cands.filter(c => c[0] < near).sort((a, b) => a[0] - b[0])[0];
         if (!best) return null;
         // nearer a seam between two rows than to the column spot: nothing
@@ -838,6 +849,10 @@ class _Stage3DPanel {
             this._s3dCornerPopListen(false);
         } else {
             st.corner = { layerId, at };
+            // a seam with the screen beside it is marked on both screens
+            const layer = ((this.project && this.project.layers) || []).find(l => l.id === layerId);
+            const mirror = layer && typeof this._cornerMirror === 'function' ? this._cornerMirror(layer, at) : null;
+            if (mirror) st.corner.mirror = { layerId: mirror.layer.id, at: mirror.at };
             this._s3dFillCornerPop();
             if (pop) {
                 pop.hidden = false;
@@ -859,12 +874,13 @@ class _Stage3DPanel {
         if (!c || !pop) return;
         const layer = ((this.project && this.project.layers) || []).find(l => l.id === c.layerId);
         if (!layer) return;
-        const list = typeof this.riggingCornersOf === 'function' ? this.riggingCornersOf(layer) : [];
+        // the corners it shows, the ones on the seams at its ends too
+        const list = typeof this._cornerListOf === 'function' ? this._cornerListOf(layer) : [];
         const had = list.find(x => x.at === c.at) || null;
-        const free = had || typeof this._cornerSpotFree !== 'function'
-            || this._cornerSpotFree(c.at, list.map(x => x.at));
+        const free = had || typeof this._cornerFreeAt !== 'function' || this._cornerFreeAt(layer, c.at);
         const title = document.getElementById('s3d-corner-pop-title');
-        if (title) title.textContent = `Corner, ${cornerSpotLabel(c.at).toLowerCase()}`;
+        const words = typeof this.cornerSpotWords === 'function' ? this.cornerSpotWords(layer, c.at) : cornerSpotLabel(c.at);
+        if (title) title.textContent = `Corner, ${words.charAt(0).toLowerCase()}${words.slice(1)}`;
         pop.querySelectorAll('[data-s3d-corner]').forEach(b => {
             const side = b.dataset.s3dCorner;
             b.classList.toggle('active', side === (had ? had.side : 'none'));
@@ -984,9 +1000,11 @@ class _Stage3DPanel {
         const where = this._s3dSpotColumn(b, at);
         if (!where) return null;
         const k = Math.floor(b.rowLen.length / 2);
+        // the seam at its left end: 20 mm right of it, on this screen
         const local = where.u > 0
             ? b.point(where.i, where.u - 20, k, b.rowLen[k] / 3)
-            : b.point(where.i - 1, b.colLen[where.i - 1] - 20, k, b.rowLen[k] / 3);
+            : where.i === 0 ? b.point(0, 20, k, b.rowLen[k] / 3)
+                : b.point(where.i - 1, b.colLen[where.i - 1] - 20, k, b.rowLen[k] / 3);
         e.obj.updateMatrixWorld(true);
         const v = new st.T.Vector3(local[0], local[1], local[2]).applyMatrix4(e.obj.matrixWorld).project(st.camera);
         const rect = st.renderer.domElement.getBoundingClientRect();

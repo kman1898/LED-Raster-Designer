@@ -373,22 +373,47 @@ Object.assign(CanvasRenderer.prototype, {
         // Its corner pieces (app-rigging.js), each over the panels touching
         // its corner, "Corner" on it and a dashed line where it folds. A
         // click picks one (Delete takes it off); it never moves.
+        // A corner on the seam with the screen beside it (app-rigging.js
+        // riggingSeamCornerOf) is drawn by the screen on the left, over both;
+        // on the binder's sheet of one screen each draws its own half and
+        // a dashed outline over the other, as a bar across the seam is.
         for (const pc of (row.pieces || [])) {
-            if (pc.owner !== layer) continue;
+            const theirs = crossing && pc.seam && pc.partner === layer;
+            if (pc.owner !== layer && !theirs) continue;
             const { x, w } = this._riggingSpan(geo, pc.start - off, pc.size);
-            const on = !this.exportMode && ((p && p.kind === row.kind && p.layerId === layer.id && p.corner === pc.at)
+            const on = !this.exportMode && pc.owner === layer
+                && ((p && p.kind === row.kind && p.layerId === layer.id && p.corner === pc.at)
                 || (d && d.kind === 'place' && d.rowObj && d.rowObj.key === row.key
                     && (d.cornerAdds || []).includes(pc.at)));
-            ctx.fillStyle = fillOf(on);
-            ctx.fillRect(x, top, w, barH);
-            line(on);
-            ctx.strokeRect(x, top, w, barH);
-            // the fold stopped short of the word, never through it
-            // (release QA, 2026-12-03: the dashes struck "Corner")
-            const word = this._riggingCornerLabelSize(w, barH, style);
-            this._drawRiggingFold(x + w / 2, top, barH, style.textColor, word * 0.6);
-            this._riggingCornerLabel(x, w, top, barH, style);
-            if (hits) {
+            if (crossing && pc.seam) {
+                const lo = Math.max(x, box.x), hi = Math.min(x + w, box.x + box.width);
+                if (hi > lo) {
+                    ctx.fillStyle = fillOf(on);
+                    ctx.fillRect(lo, top, hi - lo, barH);
+                    line(on);
+                    ctx.strokeRect(lo, top, hi - lo, barH);
+                }
+                ctx.save();
+                ctx.strokeStyle = this.printerMode ? PRINTER_INK : this._riggingInkOnPaper(style);
+                ctx.lineWidth = 2;
+                ctx.setLineDash([Math.max(4, barH * 0.2), Math.max(3, barH * 0.12)]);
+                if (lo > x) ctx.strokeRect(x, top, lo - x, barH);
+                if (hi < x + w) ctx.strokeRect(Math.max(hi, x), top, x + w - Math.max(hi, x), barH);
+                ctx.restore();
+                this._drawRiggingFold(x + w / 2, top, barH, style.textColor);
+                if (hi > lo) this._riggingCornerLabel(lo, hi - lo, top, barH, style);
+            } else {
+                ctx.fillStyle = fillOf(on);
+                ctx.fillRect(x, top, w, barH);
+                line(on);
+                ctx.strokeRect(x, top, w, barH);
+                // the fold stopped short of the word, never through it
+                // (release QA, 2026-12-03: the dashes struck "Corner")
+                const word = this._riggingCornerLabelSize(w, barH, style);
+                this._drawRiggingFold(x + w / 2, top, barH, style.textColor, word * 0.6);
+                this._riggingCornerLabel(x, w, top, barH, style);
+            }
+            if (hits && pc.owner === layer) {
                 hits.push({ layerId: layer.id, row: row.kind, rowKey: row.key, index: -1, runIndex: -1,
                             start: pc.start - off, span: pc.size, corner: pc.at,
                             ...place(x, w), unitPx, dir });

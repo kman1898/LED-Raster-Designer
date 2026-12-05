@@ -75,7 +75,10 @@
 // sheets. A curved screen's Curve lays its bars on each side up to its
 // corners, and the pieces with them, each side curved as its own wall
 // right up to the fold, the piece's arm on that side included
-// (app-curve.js).
+// (app-curve.js). A corner on the seam between two screens of a group
+// standing edge to edge (owner, 2026-12-04) takes the 2 panel piece across
+// that seam, kept and counted on the screen on the left
+// (riggingSeamCornerOf).
 import { LEDRasterApp } from './app-core.js';
 import { setupColorPickerWithHex, sendClientLog } from './helpers.js';
 import { s3dCleanCorners, s3dCornersOn } from './app-stage3d.js';
@@ -202,11 +205,83 @@ class _Rigging {
 
     // Every corner of a screen with the panels its piece covers, in the
     // screen's own columns, left to right as the wall is built:
-    // [{ at, start, size, bar }], `bar` where the piece is laid.
+    // [{ at, start, size, bar }], `bar` where the piece is laid. A corner
+    // on the seam at its right end (riggingSeamCornerOf) is last: its
+    // piece starts on the screen's last panel and runs one panel onto the
+    // screen beside it, as a bar across a group's seam does (`seam` true,
+    // `partner` that screen). A corner of either screen already on one of
+    // those two panels keeps it, and the seam's piece is left out (the
+    // Corners rows never let both be set; this only reads an older list).
     riggingCornerSpots(layer) {
         if (!this._riggingCornersApply(layer)) return [];
         const cols = Number(layer.columns) || 0;
-        return RiggingMath.cornerPieces(s3dCornersOn(layer, cols), cols);
+        const out = RiggingMath.cornerPieces(s3dCornersOn(layer, cols), cols);
+        const seam = this.riggingSeamCornerOf(layer);
+        if (!seam || cols < 1) return out;
+        const p = seam.partner;
+        const pcols = Number(p.columns) || 0;
+        const theirs = RiggingMath.cornerPieces(s3dCornersOn(p, pcols), pcols);
+        if (out.some(sp => sp.start + sp.size > cols - 1) || theirs.some(sp => sp.start === 0)) return out;
+        out.push({ at: seam.at, start: cols - 1, size: 2, bar: seam.bar === true, seam: true, partner: p });
+        return out;
+    }
+
+    // ---- a corner on the seam between two screens of a group ------------
+    //
+    // LIKE A SEAM INSIDE ONE SCREEN (owner, 2026-12-04): two screens of a
+    // group standing edge to edge in one row of bars (riggingRow, a main
+    // wall and its return) are one wall, and the seam between them takes a
+    // corner as any seam of one screen does. It is kept on the screen on
+    // the left as the spot one past its last seam (`at` columns + 0.5, the
+    // seam after its last panel), so it is counted once, on that screen,
+    // wherever corners are, as a bar across the seam is counted on the
+    // screen it starts on. Its piece is the "Header Bar, Corner (2 panel)",
+    // a panel either side. In 3D the group folds there (app-curve.js
+    // riggingCornerChain); each screen's Curve runs right up to it on its
+    // own side and the corner itself takes no curve angle.
+    //
+    // It is built only while the two stand that way: ungrouped, moved
+    // apart or the right one deleted, the corner is kept on the left one
+    // but not built, folded nor counted, and the Corners block says so
+    // with a way to remove it, as a corner past a screen's last column is
+    // (app-corners.js). Standing beside each other again builds it again.
+
+    // The screen of `layer`'s group standing edge to edge beside it on the
+    // `dir` side ('right' or 'left') in its row of bars, or null: the same
+    // side of bars, no Pixel Map rotation, the same panel width, their bar
+    // edges lined up and touching (riggingRow).
+    riggingSeamPartner(layer, dir = 'right') {
+        if (!layer || (layer.type || 'screen') !== 'screen') return null;
+        const side = this.riggingSideOf(layer);
+        if (side === 'both') return null;
+        const run = this._riggingRunOf(layer, side);
+        const k = run.layers.indexOf(layer);
+        if (k < 0 || run.layers.length < 2) return null;
+        const left = dir === 'left';
+        const j = run.layers.findIndex((m, i) => i !== k && (left
+            ? run.offsets[i] + run.panels[i] === run.offsets[k]
+            : run.offsets[i] === run.offsets[k] + run.panels[k]));
+        if (j < 0) return null;
+        const m = run.layers[j];
+        if (this.riggingSideOf(m) !== side) return null;
+        const [a, b] = left ? [j, k] : [k, j];
+        const at = run.offsets[b];
+        // where members stand over one another: both columns on the wall's
+        // edge, in one unbroken stretch of it
+        if (run.overlap && Array.isArray(run.edge) && (run.edge[at - 1] !== a || run.edge[at] !== b)) return null;
+        if (Array.isArray(run.segs) && !run.segs.some(([s0, s1]) => s0 <= at - 1 && at < s1)) return null;
+        return m;
+    }
+
+    // The corner on the seam at `layer`'s right end while the screen
+    // beside it stands there: { at, angle, side, bar?, partner }, or null.
+    riggingSeamCornerOf(layer) {
+        if (!layer || !Array.isArray(layer.riggingCorners) || !layer.riggingCorners.length) return null;
+        const at = (Number(layer.columns) || 0) + 0.5;
+        const c = s3dCleanCorners(layer.riggingCorners).find(k => k.at === at);
+        if (!c) return null;
+        const partner = this.riggingSeamPartner(layer, 'right');
+        return partner ? { ...c, partner } : null;
     }
 
     // The corner pieces laid on a screen.
@@ -1552,9 +1627,12 @@ class _Rigging {
                          shared: row.layers.length > 1 && (row.overlap
                              ? this._riggingBarCrosses(row, k, b)
                              : ((k > 0 && b.start < o) || (k < row.layers.length - 1 && b.start + b.size > o + n))) }))
-            // its corner pieces, which never leave it
-            .concat((row.pieces || []).filter(p => p.owner === layer)
-                .map(p => ({ start: p.start - o, size: p.size, own: true, owner: layer, shared: false, corner: p.at })));
+            // its corner pieces, which never leave it, and the piece of a
+            // corner on the seam with the screen beside it, which runs one
+            // panel onto each (shared, counted on the screen on the left)
+            .concat((row.pieces || []).filter(p => p.owner === layer || (p.seam && p.partner === layer))
+                .map(p => ({ start: p.start - o, size: p.size, own: p.owner === layer, owner: p.owner,
+                             shared: !!p.seam, corner: p.at })));
     }
 
     // Does a bar of the row stand over a column where member `k` is the
@@ -1618,6 +1696,13 @@ class _Rigging {
             out[BAR_FIELD[kind]] = bars;
             out[START_FIELD[kind]] = starts;
         }
+        // nor the corner on the seam with the screen beside it: the copy
+        // has nothing beside it to fold onto
+        const seam = this.riggingSeamCornerOf(layer);
+        if (seam) {
+            out = out || {};
+            out.riggingCorners = s3dCleanCorners(layer.riggingCorners).filter(c => c.at !== seam.at);
+        }
         return out;
     }
 
@@ -1646,8 +1731,10 @@ class _Rigging {
                 .filter(b => (row.overlap && b.owner === layer)
                     || ((b.owner === layer || b.owner.visible !== false) && over(b)))
                 .map(b => ({ start: b.start - o, size: b.size }))
-                // its corner pieces, folded with the panels (s3dBarRows)
-                .concat((row.pieces || []).filter(p => p.owner === layer)
+                // its corner pieces, folded with the panels (s3dBarRows); a
+                // seam corner's piece stands half on each screen, each half
+                // on its own side of the fold
+                .concat((row.pieces || []).filter(p => p.owner === layer || (p.seam && p.partner === layer))
                     .map(p => ({ start: p.start - o, size: p.size, corner: true })))
                 .sort((a, b) => a.start - b.start);
             const out = { row: row.kind, bars, end, fits: !row.problem };
