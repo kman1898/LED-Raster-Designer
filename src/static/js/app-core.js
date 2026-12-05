@@ -1831,7 +1831,9 @@ export class LEDRasterApp {
             imageShadowSpread: layer.imageShadowSpread,
             imageShadowSize: layer.imageShadowSize,
             // Image layer opacity: same echo race as the shadow block.
-            imageOpacity: layer.imageOpacity
+            imageOpacity: layer.imageOpacity,
+            // An image or text layer's Rotation (app-layer-turn.js), the same.
+            layerAngle: layer.layerAngle
         };
     }
 
@@ -3653,6 +3655,8 @@ export class LEDRasterApp {
         this._wireLayerToolbar();
         // (the canvas's zoom controls are wired in init, before the rest)
         this._wireScreenInfo();
+        // Rotation of image and text layers (app-layer-turn.js).
+        this._wireLayerTurn();
         this._wireLabelsAndBorders();
         this._wireDataPanel();
         this._wirePowerPanel();

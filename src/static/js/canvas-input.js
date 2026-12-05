@@ -3126,6 +3126,12 @@ Object.assign(CanvasRenderer.prototype, {
             const by = bounds.y + wy;
             if (worldX >= bx && worldX <= bx + bounds.width &&
                 worldY >= by && worldY <= by + bounds.height) {
+                // A turned image or text layer is hit on its turned shape:
+                // the empty corners of the box around it fall through.
+                if (this._layerTurnDeg(layer)) {
+                    const own = this.getLayerBoundsInActiveView(layer);
+                    if (!this._pointOnTurnedLayer(layer, worldX - wx, worldY - wy, own)) continue;
+                }
                 return layer;
             }
         }

@@ -552,6 +552,16 @@
                             <div class="info-row">
                                 <input type="range" id="image-opacity-range" data-lrd-field="image-opacity-range" min="0" max="100" value="100" step="1" style="width: 100%;">
                             </div>
+                            <div class="info-row" data-tooltip="Rotation, Turn this image to any angle around its center, in degrees clockwise. Type an angle or pick 0, 90, 180 or 270. It turns the same on every tab and in every export.">
+                                <label for="image-rotation">Rotation (deg)</label>
+                                <input type="number" id="image-rotation" data-layer-turn-field value="0" step="1" autocomplete="off" style="width: 70px;">
+                            </div>
+                            <div class="info-row layer-turn-quick" data-layer-turn-for="image-rotation" data-tooltip="Rotation, Turn this image to any angle around its center, in degrees clockwise. Type an angle or pick 0, 90, 180 or 270. It turns the same on every tab and in every export.">
+                                <button type="button" class="layer-turn-btn" data-layer-turn="0" aria-label="Rotate to 0 degrees">0&deg;</button>
+                                <button type="button" class="layer-turn-btn" data-layer-turn="90" aria-label="Rotate to 90 degrees">90&deg;</button>
+                                <button type="button" class="layer-turn-btn" data-layer-turn="180" aria-label="Rotate to 180 degrees">180&deg;</button>
+                                <button type="button" class="layer-turn-btn" data-layer-turn="270" aria-label="Rotate to 270 degrees">270&deg;</button>
+                            </div>
                             <div class="info-row checkbox-row" data-tooltip="Drop Shadow, Cast a shadow behind this image. Off by default; the shadow is included in PNG and PDF exports.">
                                 <input type="checkbox" id="image-shadow-enabled">
                                 <label for="image-shadow-enabled">Drop Shadow</label>
@@ -2637,6 +2647,16 @@
                                 <label>Height</label>
                                 <input type="number" id="text-layer-height" value="100" min="20" style="width:100%;">
                             </div>
+                        </div>
+                        <div class="info-row" data-tooltip="Rotation, Turn this text label to any angle around its center, in degrees clockwise. Type an angle or pick 0, 90, 180 or 270. Its writing turns with it. It turns the same on every tab and in every export.">
+                            <label for="text-layer-rotation">Rotation (deg)</label>
+                            <input type="number" id="text-layer-rotation" data-layer-turn-field value="0" step="1" autocomplete="off" style="width: 70px;">
+                        </div>
+                        <div class="info-row layer-turn-quick" data-layer-turn-for="text-layer-rotation" data-tooltip="Rotation, Turn this text label to any angle around its center, in degrees clockwise. Type an angle or pick 0, 90, 180 or 270. Its writing turns with it. It turns the same on every tab and in every export.">
+                            <button type="button" class="layer-turn-btn" data-layer-turn="0" aria-label="Rotate to 0 degrees">0&deg;</button>
+                            <button type="button" class="layer-turn-btn" data-layer-turn="90" aria-label="Rotate to 90 degrees">90&deg;</button>
+                            <button type="button" class="layer-turn-btn" data-layer-turn="180" aria-label="Rotate to 180 degrees">180&deg;</button>
+                            <button type="button" class="layer-turn-btn" data-layer-turn="270" aria-label="Rotate to 270 degrees">270&deg;</button>
                         </div>
                         <div class="info-row">
                             <label>Font Color</label>

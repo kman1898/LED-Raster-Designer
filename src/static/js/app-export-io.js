@@ -1337,7 +1337,14 @@ class _ExportIo {
                 const cid = (isShowView && l.show_canvas_id) ? l.show_canvas_id : l.canvas_id;
                 return cid === view.canvasId;
             }).map(l => {
-                const b = this.getLayerBounds(l);
+                let b = this.getLayerBounds(l);
+                // A turned image or text layer's PSD layer is the box around
+                // it, or the crop would cut its corners off.
+                const cr = window.canvasRenderer;
+                if (cr && typeof cr._layerTurnDeg === 'function' && cr._layerTurnDeg(l)) {
+                    const f = cr.getLayerFootprintBounds(l);
+                    b = { x1: f.x, y1: f.y, x2: f.x + f.width, y2: f.y + f.height };
+                }
                 let x1 = b.x1, y1 = b.y1, x2 = b.x2, y2 = b.y2;
                 // v0.8.6.3: in Show Look the rendered image places each
                 // layer at panel + (showOffset - layer.offset). PSD layer

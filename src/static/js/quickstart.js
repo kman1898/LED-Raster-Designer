@@ -2586,6 +2586,13 @@
         r.render();
     }
     function frameWalls() { frameLayers([wall(), wall2()]); }
+    // The text label the Rotation step puts on the demo wall (turnLayer).
+    function turnLabel() {
+        var a = A();
+        return ((a && a.project && a.project.layers) || []).find(function (l) {
+            return (l.type || 'screen') === 'text' && l.name === 'DEMO LABEL';
+        }) || null;
+    }
     // Where a multi is dropped: the LAST circuit's middle cabinet, so the
     // span grows across the whole wall - when that cabinet can be brought
     // into the visible canvas; the first circuit's middle otherwise.
@@ -10174,6 +10181,72 @@
                 return 'The canvas is now ' + want.width + ' × ' + want.height + ', and no screen moved.';
             }
         },
+        // Rotation of an image or text layer (1.7.1, app-layer-turn.js): any
+        // angle about its centre. The step puts a text label on DEMO WALL
+        // (the one it made before, on a replay), types 30 into its Rotation,
+        // then turns it to 90 with a quick button. The label stays on the
+        // wall for the steps after it, which only open menus and windows.
+        turnLayer: {
+            since: '1.7.1',
+            target: '#text-layer-rotation', place: 'right', title: 'Turn a logo or a label',
+            ring: ['#text-layer-rotation', '[data-layer-turn-for="text-layer-rotation"]'],
+            avoid: ['#text-layer-rotation', '[data-layer-turn-for="text-layer-rotation"]'],
+            body: 'Rotation turns an image or a text label to any angle around its center: type the degrees, or pick 0, 90, 180 or 270. It turns the same on every tab and in every export.',
+            before: function () {
+                closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
+                var a = A(), w = wall();
+                var shown = function (l) {
+                    a.selectLayer(l);
+                    frameLayers([wall(), wall2(), l]);
+                    return l;
+                };
+                var have = turnLabel();
+                if (have) return shown(have);
+                if (!w) return null;
+                var b = R().getLayerBounds(w);
+                return j('POST', '/api/layer/add-text', {
+                    name: 'DEMO LABEL', textContent: 'DEMO LABEL',
+                    textWidth: 400, textHeight: 100,
+                    offset_x: Math.round(b.x + b.width / 2 - 200),
+                    offset_y: Math.round(b.y + b.height / 2 - 50),
+                    canvas_id: w.canvas_id
+                }).then(function (layer) {
+                    layer.fontSize = 48;
+                    layer.textAlign = 'center';
+                    a.upsertProjectLayer(layer);
+                    a.updateLayers([layer]);
+                    a.saveState('Add Text Layer');
+                    return shown(layer);
+                });
+            },
+            act: function (t) {
+                if (!turnLabel()) return Promise.reject(new Error('no demo label'));
+                var turned = function (deg) {
+                    return function () { var q = turnLabel(); return q && Number(q.layerAngle) === deg; };
+                };
+                return t.type('#text-layer-rotation', '30', { enter: true }).then(function () {
+                    return t.wait(turned(30));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo label did not turn to 30');
+                    t.mem.typed = true;
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('[data-layer-turn-for="text-layer-rotation"] [data-layer-turn="90"]');
+                }).then(function () {
+                    return t.wait(turned(90));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo label did not turn to 90');
+                    t.mem.quick = true;
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var l = turnLabel(), f = $('#text-layer-rotation');
+                if (mode() !== 'pixel-map' || !mem || !mem.typed || !mem.quick || !l) return null;
+                if (Number(l.layerAngle) !== 90 || !f || f.value !== '90') return null;
+                return 'DEMO LABEL turned to 30 degrees, then to 90 with one click, writing and all.';
+            }
+        },
         // An MTP's polarity (1.7.0; owner, 2026-11-18): Type A, B or C,
         // picked with its length in New MTP. The step makes an MTP 24 Type B
         // on OPT 1 of a CVT10 the mirror step put in (box2), so the demo
@@ -11654,7 +11727,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,

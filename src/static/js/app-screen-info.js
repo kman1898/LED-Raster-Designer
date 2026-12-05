@@ -1163,7 +1163,14 @@ class _ScreenInfo {
 
         const hits = this.project.layers.filter(layer => {
             if (layer.visible === false) return false;
-            const b = this.getLayerBounds(layer);
+            // A turned image or text layer is picked by the box around it
+            // as drawn in this view (canvas-images.js layerAngle).
+            const r = window.canvasRenderer;
+            let b = this.getLayerBounds(layer);
+            if (r && typeof r._layerTurnDeg === 'function' && r._layerTurnDeg(layer)) {
+                const f = r.getLayerFootprintInActiveView(layer);
+                b = { x1: f.x, y1: f.y, x2: f.x + f.width, y2: f.y + f.height };
+            }
             // Shift bounds by the layer's canvas's workspace offset so they
             // line up with the workspace-coord rect (rect is in screen-world
             // space; bounds are canvas-relative).
@@ -1874,7 +1881,9 @@ class _ScreenInfo {
                     imageWidth: this.currentLayer.imageWidth,
                     imageHeight: this.currentLayer.imageHeight,
                     imageScale: this.currentLayer.imageScale,
-                    imageOpacity: this.currentLayer.imageOpacity
+                    imageOpacity: this.currentLayer.imageOpacity,
+                    // An image or text layer's Rotation (app-layer-turn.js).
+                    layerAngle: this.currentLayer.layerAngle
                 };
                 
                 console.log('PRESERVING PROPS:', preservedProps);
@@ -2113,6 +2122,8 @@ class _ScreenInfo {
                 'imageShadowDistance', 'imageShadowSpread',
                 'imageShadowSize',
                 'imageOpacity',
+                // An image or text layer's Rotation (app-layer-turn.js).
+                'layerAngle',
                 // Production suite: the soca plan must survive the round-trip
                 // or the power map loses its home runs.
                 'powerSocaLengths', 'powerSocaPhaseOffset',
@@ -2904,6 +2915,10 @@ class _ScreenInfo {
                 imageSizeEl.textContent = '-';
             }
         }
+        // Rotation of the selected image and text layers (app-layer-turn.js),
+        // read off the layers whatever the selection, so neither field is
+        // ever left showing another layer's angle.
+        if (typeof this._syncLayerTurnFields === 'function') this._syncLayerTurnFields();
         setTextInput('cabinet-width', getCommon(l => l.cabinet_width));
         setTextInput('cabinet-height', getCommon(l => l.cabinet_height));
         setTextInput('screen-columns', getCommon(l => l.columns));

@@ -24,6 +24,14 @@ Object.assign(CanvasRenderer.prototype, {
         const y = Number(layer.offset_y) || 0;
         const prevSmoothing = this.ctx.imageSmoothingEnabled;
         this.ctx.imageSmoothingEnabled = true;
+        // Rotation (layerAngle): the picture turns about its own centre. Its
+        // drop shadow is drawn in the turned frame too, so the shadow's
+        // angle is given against the page: the light stays where it was.
+        const turn = this._layerTurnDeg(layer);
+        if (turn) {
+            this.ctx.save();
+            this._turnAboutCentre(turn, x, y, w, h);
+        }
         // Layer opacity, 0-100 (missing = 100, so every project from before
         // the slider draws byte for byte as it did). Applied through
         // globalAlpha - one multiply per draw, never per pixel - and every
@@ -31,6 +39,7 @@ Object.assign(CanvasRenderer.prototype, {
         // so they carry it too.
         const opacity = this._imageLayerOpacity(layer);
         const shadow = this._imageDropShadowParams(layer);
+        if (shadow && turn) shadow.angle = shadow.angle + turn;
         if (opacity < 1 && shadow) {
             // Image AND shadow fade as ONE: composite the pair offscreen at
             // full strength, then draw that once at the layer's alpha.
@@ -45,7 +54,129 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.drawImage(img, x, y, w, h);
             this.ctx.restore();
         }
+        if (turn) this.ctx.restore();
         this.ctx.imageSmoothingEnabled = prevSmoothing;
+    },
+
+    // ── Rotation of an image or text layer (layerAngle) ─────────────────
+    //
+    // Any angle, in degrees clockwise on the page, about the layer's own
+    // centre, the way a screen turns but not held to quarter turns. Only
+    // image and text layers carry it; a screen's own turn is `rotation`
+    // (canvas.js _layerRotationDeg). Missing, 0 or unreadable is unturned,
+    // so every show from before this existed draws as it always did.
+    // Every view, export and the binder draw through renderImageLayer /
+    // renderTextLayer, so they all turn it; the SVG export's recorder
+    // reads the turn off the transform and writes it on each element.
+    _layerTurnDeg(layer) {
+        if (!layer) return 0;
+        const type = layer.type || 'screen';
+        if (type !== 'image' && type !== 'text') return 0;
+        const n = Number(layer.layerAngle);
+        if (!Number.isFinite(n)) return 0;
+        const d = ((n % 360) + 360) % 360;
+        return (d < 1e-9 || 360 - d < 1e-9) ? 0 : d;
+    },
+
+    // cos and sin of `deg`, exact at the quarter turns (cos 90 is 6e-17 in
+    // floating point, which would leave a 90 deg logo's box a hair off a
+    // whole pixel).
+    _turnCosSin(deg) {
+        const rad = deg * Math.PI / 180;
+        const snap = (v) => (Math.abs(v) < 1e-12 ? 0 : Math.abs(Math.abs(v) - 1) < 1e-12 ? Math.sign(v) : v);
+        return { cos: snap(Math.cos(rad)), sin: snap(Math.sin(rad)) };
+    },
+
+    // Turn the context `deg` about the centre of the box (x, y, w, h). The
+    // caller saves and restores.
+    _turnAboutCentre(deg, x, y, w, h) {
+        const cx = x + w / 2, cy = y + h / 2;
+        this.ctx.translate(cx, cy);
+        this.ctx.rotate(deg * Math.PI / 180);
+        this.ctx.translate(-cx, -cy);
+    },
+
+    // The four corners of the box `b` ({x, y, width, height}) turned by
+    // the layer's Rotation about its centre: top-left, top-right,
+    // bottom-right, bottom-left as the unturned layer has them.
+    _layerTurnCorners(layer, b) {
+        const deg = this._layerTurnDeg(layer);
+        const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+        const { cos, sin } = this._turnCosSin(deg);
+        return [[b.x, b.y], [b.x + b.width, b.y], [b.x + b.width, b.y + b.height], [b.x, b.y + b.height]]
+            .map(([px, py]) => {
+                const dx = px - cx, dy = py - cy;
+                return { x: cx + dx * cos - dy * sin, y: cy + dx * sin + dy * cos };
+            });
+    },
+
+    // The size of the turned layer's bounding box (the box the snapping,
+    // the marquee and the fit use), for an unturned box of w x h.
+    _layerTurnSize(layer, w, h) {
+        const deg = this._layerTurnDeg(layer);
+        if (!deg) return { w, h };
+        const { cos, sin } = this._turnCosSin(deg);
+        const c = Math.abs(cos), s = Math.abs(sin);
+        return { w: w * c + h * s, h: w * s + h * c };
+    },
+
+    // Is (px, py) on the turned layer itself, `b` being its unturned box in
+    // the same frame as the point. The empty corners of the bounding box
+    // around a turned logo are not the logo, so a click there falls
+    // through to whatever is under it.
+    _pointOnTurnedLayer(layer, px, py, b) {
+        const deg = this._layerTurnDeg(layer);
+        const cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+        const rad = -deg * Math.PI / 180;
+        const dx = px - cx, dy = py - cy;
+        const lx = cx + dx * Math.cos(rad) - dy * Math.sin(rad);
+        const ly = cy + dx * Math.sin(rad) + dy * Math.cos(rad);
+        const e = 1e-6;
+        return lx >= b.x - e && lx <= b.x + b.width + e && ly >= b.y - e && ly <= b.y + b.height + e;
+    },
+
+    // The selection outline of a layer: the box `fp` (its footprint, as
+    // the caller has it), or for a turned image or text layer the turned
+    // shape itself, so the dashes hug the logo instead of a box around it.
+    // Both are in the active view's frame.
+    _strokeLayerOutline(layer, fp) {
+        if (!this._layerTurnDeg(layer)) {
+            this.ctx.strokeRect(fp.x, fp.y, fp.width, fp.height);
+            return;
+        }
+        const pts = this._layerTurnCorners(layer, this.getLayerBoundsInActiveView(layer));
+        this.ctx.beginPath();
+        this.ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) this.ctx.lineTo(pts[i].x, pts[i].y);
+        this.ctx.closePath();
+        this.ctx.stroke();
+    },
+
+    // The part of the convex polygon `pts` ([{x, y}]) inside the box `b`
+    // ({x, y, width, height}), one box edge at a time.
+    _clipPolygonToBox(pts, b) {
+        const edges = [
+            [p => p.x >= b.x, (p, q) => (b.x - p.x) / (q.x - p.x)],
+            [p => p.x <= b.x + b.width, (p, q) => (b.x + b.width - p.x) / (q.x - p.x)],
+            [p => p.y >= b.y, (p, q) => (b.y - p.y) / (q.y - p.y)],
+            [p => p.y <= b.y + b.height, (p, q) => (b.y + b.height - p.y) / (q.y - p.y)],
+        ];
+        let out = pts.slice();
+        for (const [inside, at] of edges) {
+            const src = out;
+            out = [];
+            for (let i = 0; i < src.length; i++) {
+                const p = src[i], q = src[(i + 1) % src.length];
+                const pin = inside(p), qin = inside(q);
+                if (pin) out.push(p);
+                if (pin !== qin) {
+                    const t = at(p, q);
+                    out.push({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+                }
+            }
+            if (!out.length) break;
+        }
+        return out;
     },
 
     // 0..1 from the layer's imageOpacity (0-100). Anything unset or unreadable
@@ -390,6 +521,12 @@ Object.assign(CanvasRenderer.prototype, {
 
         // Background
         this.ctx.save();
+        // Rotation (layerAngle): the box and its writing turn together about
+        // the box's centre: the writing is the layer, so it turns with it
+        // (a screen's labels keep their own upright rule). Undone by the
+        // restore at the end.
+        const turn = this._layerTurnDeg(layer);
+        if (turn) this._turnAboutCentre(turn, x, y, w, h);
         this.ctx.globalAlpha = bgOpacity;
         this.ctx.fillStyle = bgColor;
         this.ctx.fillRect(x, y, w, h);

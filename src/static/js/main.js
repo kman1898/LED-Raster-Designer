@@ -9,6 +9,8 @@ import './app-server-link.js';
 // every other key handler (app-controls.js).
 import './app-controls.js';
 import './app-wiring.js';
+// Rotation of image and text layers (the fields and their quick buttons).
+import './app-layer-turn.js';
 import './app-dialogs.js';
 import './app-client-props.js';
 import './app-presets.js';

@@ -576,7 +576,7 @@ class _ExportSvg {
         // The op's ink, as a device-space box that surely holds it: every
         // path point and control point, a whole circle for an arc, the
         // measured box for text, the stroke's reach added. null = unknown.
-        const opBox = (op) => {
+        const opInk = (op) => {
             let pts = [];
             let margin = 0;
             if (op.op === 'path') {
@@ -609,8 +609,47 @@ class _ExportSvg {
                 return null;
             }
             if (!pts.length) return null;
-            const b = bboxOf(pts);
-            return { x1: b.x1 - margin, y1: b.y1 - margin, x2: b.x2 + margin, y2: b.y2 + margin };
+            return { pts, margin };
+        };
+        const opBox = (op) => {
+            const ink = opInk(op);
+            if (!ink) return null;
+            const b = bboxOf(ink.pts);
+            const m = ink.margin;
+            return { x1: b.x1 - m, y1: b.y1 - m, x2: b.x2 + m, y2: b.y2 + m };
+        };
+        // A clip that is one rectangle at any turn (a turned text layer's
+        // own box, canvas-images.js layerAngle): its rectangle in its own
+        // frame and the inverse of that frame. null for any other shape.
+        const turnedClips = new Map();
+        const turnedClip = (cid) => {
+            if (turnedClips.has(cid)) return turnedClips.get(cid);
+            const c = rec.clips[cid];
+            let tc = null;
+            if (c && c.segs.length === 1 && c.segs[0].t === 'R') {
+                const s = c.segs[0], m = s.m;
+                const det = m[0] * m[3] - m[1] * m[2];
+                if (Math.abs(det) > 1e-12) {
+                    const inv = [m[3] / det, -m[1] / det, -m[2] / det, m[0] / det,
+                        (m[2] * m[5] - m[3] * m[4]) / det, (m[1] * m[4] - m[0] * m[5]) / det];
+                    tc = { inv, scale: Math.sqrt(Math.abs(det)),
+                        x1: Math.min(s.x, s.x + s.w), y1: Math.min(s.y, s.y + s.h),
+                        x2: Math.max(s.x, s.x + s.w), y2: Math.max(s.y, s.y + s.h) };
+                }
+            }
+            turnedClips.set(cid, tc);
+            return tc;
+        };
+        // Does the op's ink lie inside the turned rectangle clip `tc`: every
+        // point of it, read in the clip's own frame.
+        const insideTurned = (op, tc) => {
+            const ink = opInk(op);
+            if (!ink) return false;
+            const e = EPS + ink.margin / (tc.scale || 1);
+            return ink.pts.every(([x, y]) => {
+                const [lx, ly] = applyMatrix(tc.inv, x, y);
+                return lx >= tc.x1 - e && ly >= tc.y1 - e && lx <= tc.x2 + e && ly <= tc.y2 + e;
+            });
         };
         // The clips an op really needs: a rectangular clip the op's ink
         // lies inside changes nothing and is left off, so a cabinet drawn
@@ -632,7 +671,13 @@ class _ExportSvg {
             if (!box) return chain;
             return chain.filter(cid => {
                 const c = clipBox(cid);
-                if (!c) return true;
+                if (!c) {
+                    // A turned rectangle the ink lies inside changes nothing
+                    // either: a turned text layer's lines that fit its box
+                    // are plain text in the file, with no clipPath.
+                    const tc = turnedClip(cid);
+                    return !(tc && insideTurned(op, tc));
+                }
                 return !(box.x1 >= c.x1 - EPS && box.y1 >= c.y1 - EPS && box.x2 <= c.x2 + EPS && box.y2 <= c.y2 + EPS);
             });
         };
