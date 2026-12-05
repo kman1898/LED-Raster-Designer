@@ -640,7 +640,10 @@ class _ExportIo {
                     // the export pan must match or the captured PNG comes
                     // out shifted and missing layers that live at
                     // negative-relative show positions.
-                    const isShowExport = (view === 'show-look' || view === 'data-flow' || view === 'power' || view === 'rigging');
+                    // (Cabinet ID with Match Show Look ticked is laid out as Show Look is,
+                    // canvas.js isShowLookView)
+                    const isShowExport = (view === 'show-look' || view === 'data-flow' || view === 'power' || view === 'rigging')
+                        || (view === 'cabinet-id' && window.canvasRenderer.isShowLookView(view));
                     let wsx = 0, wsy = 0;
                     if (targetCanvas) {
                         if (isShowExport) {
@@ -1327,7 +1330,8 @@ class _ExportIo {
             // false, so PSD layer metadata always grouped by Pixel Map
             // canvas_id even for Show Look / Data / Power exports.
             const isShowView = view.view === 'show-look'
-                || view.view === 'data-flow' || view.view === 'power' || view.view === 'rigging';
+                || view.view === 'data-flow' || view.view === 'power' || view.view === 'rigging'
+                || (view.view === 'cabinet-id' && !!window.canvasRenderer && window.canvasRenderer.isShowLookView('cabinet-id'));
             const psdLayers = this.project.layers.filter(l => {
                 if (!view.canvasId) return true;
                 // Show Look / Data / Power exports use the layer's

@@ -2072,7 +2072,7 @@ class _ScreenInfo {
                 'labelLinesOffsetXPower', 'labelLinesOffsetYPower',
                 'labelInfoOffsetXPixelMap', 'labelInfoOffsetYPixelMap',
                 'gradientEnabled',
-                'transparentFill', 'rotation', 'rotateLabels', 'rotateXY', 'gradientType',
+                'transparentFill', 'rotation', 'rotateLabels', 'rotateXY', 'showRotation', 'gradientType',
                 'gradientScope', 'gradientPanelAlternate',
                 'gradientRadialCenterX', 'gradientRadialCenterY',
                 'gradientRadialRadius', 'gradientAngle',
@@ -2497,10 +2497,10 @@ class _ScreenInfo {
                 // as on Pixel Map (QA 2026-12-03: at 90 degrees they read
                 // 0,0 and a typed 500 drew the screen at 564)
                 if (applyShowOffsetX) {
-                    layer.showOffsetX = showOffsetXVal - window.canvasRenderer.getLayerFootprintOffset(layer).dx;
+                    layer.showOffsetX = showOffsetXVal - window.canvasRenderer.getLayerFootprintOffset(layer, 'show').dx;
                 }
                 if (applyShowOffsetY) {
-                    layer.showOffsetY = showOffsetYVal - window.canvasRenderer.getLayerFootprintOffset(layer).dy;
+                    layer.showOffsetY = showOffsetYVal - window.canvasRenderer.getLayerFootprintOffset(layer, 'show').dy;
                 }
             }
             if (isImage) {
@@ -2835,8 +2835,8 @@ class _ScreenInfo {
         setTextInput('offset-y', getCommon(l => { const o = origin(l); return o ? o.y : Math.round((Number(l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }));
         // Show Look offsets, separate from processor offsets (Pixel Map),
         // shown the same way: the turned footprint's top-left.
-        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : Math.round((Number(l.showOffsetX ?? l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dx); }));
-        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : Math.round((Number(l.showOffsetY ?? l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }));
+        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : Math.round((Number(l.showOffsetX ?? l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dx); }));
+        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : Math.round((Number(l.showOffsetY ?? l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dy); }));
         if (this._refreshGroupMoveNote) this._refreshGroupMoveNote(layers);
 
         // Image layer controls
@@ -3428,6 +3428,8 @@ class _ScreenInfo {
         if (transparentFillEl) transparentFillEl.checked = !!primary.transparentFill;
         const screenRotationEl = document.getElementById('screen-rotation');
         if (screenRotationEl) screenRotationEl.value = String((((Number(primary.rotation) || 0) % 360) + 360) % 360);
+        // The Show Look tab's Rotation (app-look-turn.js).
+        if (typeof this._lookTurnSyncField === 'function') this._lookTurnSyncField(layers, primary);
         // Turn labels with the screen: ticked, clear, or mixed across the
         // selection (an older show's screen, with no field, is clear).
         const rotateLabelsEl = document.getElementById('screen-rotate-labels');
@@ -3491,12 +3493,15 @@ class _ScreenInfo {
         if (!layer || !typed) return false;
         const fp = (window.canvasRenderer && window.canvasRenderer.getLayerFootprintOffset)
             ? window.canvasRenderer.getLayerFootprintOffset(layer) : { dx: 0, dy: 0 };
+        // Show Look X / Y read through the Show Look rotation
+        const sfp = (window.canvasRenderer && window.canvasRenderer.getLayerFootprintOffset)
+            ? window.canvasRenderer.getLayerFootprintOffset(layer, 'show') : { dx: 0, dy: 0 };
         const ox = Number(layer.offset_x) || 0;
         const oy = Number(layer.offset_y) || 0;
         if (typed.offsetX != null && Number(typed.offsetX) !== Math.round(ox + fp.dx)) return true;
         if (typed.offsetY != null && Number(typed.offsetY) !== Math.round(oy + fp.dy)) return true;
-        if (typed.showOffsetX != null && Number(typed.showOffsetX) !== Math.round((Number(layer.showOffsetX ?? ox) || 0) + fp.dx)) return true;
-        if (typed.showOffsetY != null && Number(typed.showOffsetY) !== Math.round((Number(layer.showOffsetY ?? oy) || 0) + fp.dy)) return true;
+        if (typed.showOffsetX != null && Number(typed.showOffsetX) !== Math.round((Number(layer.showOffsetX ?? ox) || 0) + sfp.dx)) return true;
+        if (typed.showOffsetY != null && Number(typed.showOffsetY) !== Math.round((Number(layer.showOffsetY ?? oy) || 0) + sfp.dy)) return true;
         return false;
     }
 

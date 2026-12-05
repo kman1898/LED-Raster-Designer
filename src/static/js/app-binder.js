@@ -5882,6 +5882,12 @@ class _Binder {
         const rects = screens.map(l => {
             const cid = r._effectiveLayerCanvasId(l);
             const ws = r._canvasWorkspace(canvases.find(c => c && c.id === cid) || null);
+            // the box the screen is drawn in on this map: turned on the show
+            // map, as it hangs; a screen sheet's map is one screen
+            if (view === 'show-look' && typeof this._bShowDrawnBox === 'function') {
+                const d = this._bShowDrawnBox(l);
+                return { x: ws.wx + d.x, y: ws.wy + d.y, w: d.w, h: d.h };
+            }
             const b = r.getLayerBounds(l);
             const { dx, dy } = r.getLayerRenderOffset(l);
             return { x: ws.wx + b.x + dx, y: ws.wy + b.y + dy, w: b.width, h: b.height };
@@ -6291,8 +6297,10 @@ class _Binder {
             const mirrored = !!(canvas && r._isCanvasMirrored(canvas));
             const crw = canvas ? ((canvas.show_raster_width) || canvas.raster_width || 0) : 0;
             const offs = new Map(subject.members.map(l => [l, r.getLayerRenderOffset(l)]));
-            // Each screen's Pixel Map rotation, as the renderer turns its
-            // picture about the wall's middle (canvas.js _layerDrawFrame).
+            // Each screen's turn on this sheet's view, as the renderer turns
+            // its picture about the wall's middle (canvas.js _layerDrawFrame,
+            // _turnSource): a Power or Data map the screen as it hangs (its
+            // Show Look rotation), a Header/Footer map its Pixel Map's.
             const turnOf = (l) => (typeof r._layerDrawFrame === 'function' ? r._layerDrawFrame(l) : null);
             const turns = new Map(subject.members.map(l => [l, turnOf(l)]));
             // A processor-coord rect of a screen (this layer unless named),
@@ -6381,6 +6389,9 @@ class _Binder {
                 reach, astride: [],
                 extent: { x: ox - reach.left - G.left, y: area.y,
                           w: Math.ceil(fw * zoom) + G.left + G.right, h: used.h },
+                // does this sheet draw `l` turned a quarter (its rows run
+                // across the sheet): the turn the map was painted with
+                swapOf: (l) => { const fr = turns.get(l || layer); return !!(fr && fr.swap); },
                 rect: (px, py, pw, ph, onLayer) => {
                     const l = local(px, py, pw, ph, onLayer || layer);
                     const p = toPage(l.x, l.y);
@@ -6460,7 +6471,7 @@ class _Binder {
                 // wall: the gutter's height, in canvas units at this zoom.
                 r.riggingTopRoom = view === 'rigging' ? Math.max(0, G.top - 8) / zoom : null;
                 r.riggingBottomRoom = view === 'rigging' ? Math.max(0, G.bottom - 8) / zoom : null;
-                // A screen whose picture is turned (its Pixel Map rotation)
+                // A screen whose picture is turned (as it hangs, its Show Look rotation)
                 // has its bars beside the wall: each side's strip, the sheet's
                 // left and right swapped on a mirrored rear view.
                 const room = (g) => Math.max(0, g - 8) / zoom;
@@ -6812,12 +6823,12 @@ class _Binder {
     _bRulers(book, layer, geo) {
         const panels = (layer.panels || []).filter(p => p && !p.hidden);
         if (!panels.length) return;
-        // A picture turned a quarter (its Pixel Map rotation) runs the
-        // wall's rows across the sheet and its columns down it: each
-        // ruler numbers the cabinets standing along it, by their own
-        // column or row.
-        const deg = (((Number(layer.rotation) || 0) % 360) + 360) % 360;
-        const swap = deg === 90 || deg === 270;
+        // A picture turned a quarter on this sheet (the turn its map was
+        // painted with, geo.swapOf) runs the wall's rows across the sheet
+        // and its columns down it: each ruler numbers the cabinets
+        // standing along it, by their own column or row.
+        const swap = typeof geo.swapOf === 'function' ? geo.swapOf(layer)
+            : [90, 270].includes(window.canvasRenderer ? window.canvasRenderer.pixelMapTurnDeg(layer) : 0);
         const cols = new Map(), rows = new Map();
         for (const p of panels) {
             const rc = geo.rect(p.x, p.y, p.width, p.height);
@@ -7952,7 +7963,7 @@ class _Binder {
     // The map's gutters for a header/footer sheet: the default's room above
     // the wall for the header bars, and - only on a screen with footer bars
     // over it - room below it for them too. A screen whose picture is
-    // turned (its Pixel Map rotation) has its bars on the picture's side
+    // turned (as it hangs, its Show Look rotation) has its bars on the picture's side
     // its wall's top or bottom turns to, and that side gets the room.
     // `base` is the gutters before the bars' room (the map's by default).
     _bRiggingGutter(target, base = MAP_GUTTER) {
@@ -10197,7 +10208,7 @@ class _Binder {
     }
 
     // A simple Header/Footer sheet's room beside the wall: none, but where
-    // a turned picture (its Pixel Map rotation) puts the bars on its left
+    // a turned picture (as it hangs, its Show Look rotation) puts the bars on its left
     // or right - the sheet's other side on a rear view, which is drawn
     // mirrored. { left, right }.
     _bSimpleRiggingSides(book, s) {
@@ -10502,7 +10513,7 @@ class _Binder {
     // numbering a group's columns and rows go by, the swap list's too.
     // { bands: [{ c, a, b, tol }], offs: Map(layer -> { dx, dy }),
     // drawn(layer, panel) -> { a, s } }. `turned`: each member's cabinets
-    // where its Pixel Map rotation draws them (the rulers' places), not
+    // where its rotation as it hangs draws them (the rulers' places), not
     // where they stand unturned.
     _bWallBands(layers, view, axis, turned = false) {
         const r = window.canvasRenderer;
@@ -10613,9 +10624,10 @@ class _Binder {
     // colour - so the outlines tell them apart ("the screens look
     // combined on SR and SL", 2026-09-08); where two touch, the two
     // outlines coincide into one rule, which is separation enough - no
-    // screen moves, no gap is added. A rotated screen is outlined by its
-    // axis-aligned bounds (getLayerBounds - the box its cabinets fill),
-    // not turned with it. The screen-name plates the renderer draws stay.
+    // screen moves, no gap is added. A turned screen is outlined, and the
+    // map framed, by the box it is drawn in: turned with its Show Look
+    // rotation, as the show output shows it (_bShowDrawnBox). The
+    // screen-name plates the renderer draws stay.
     _bShowMap(book, area) {
         // The overview is ALWAYS the front, whatever the set's View says
         // and whatever the workspace's toggles say.
@@ -10636,9 +10648,26 @@ class _Binder {
         }
     }
 
+    // A screen as the Show Look draws it, in its canvas's frame: the box
+    // its cabinets fill turned with its Show Look rotation (a quarter turn
+    // swaps its width and height about its middle, getLayerFootprintBounds)
+    // at its Show Look place. {x, y, w, h}. The unturned box framed a
+    // screen turned 90 by the wrong outline: its ends cut off the map and
+    // its outline run across its neighbours (1.7.0).
+    _bShowDrawnBox(layer) {
+        const r = window.canvasRenderer;
+        const b = r._withTurn('hung', () => r.getLayerFootprintBounds(layer));
+        const was = r.viewMode;
+        let off;
+        try { r.viewMode = 'show-look'; off = r.getLayerRenderOffset(layer); } finally { r.viewMode = was; }
+        return { x: b.x + off.dx, y: b.y + off.dy, w: b.width, h: b.height };
+    }
+
     // The screens' bounds in the show's world (every screen on a visible
     // canvas; the visible canvases where no screen shows), with a little
-    // air around them, and each screen's own world rect.
+    // air around them, and each screen's own world rect: each screen whole
+    // as the Show Look draws it (_bShowDrawnBox), turned the way the show
+    // output shows it.
     _bShowMapBounds() {
         const r = window.canvasRenderer;
         const canvases = (this.project && Array.isArray(this.project.canvases)) ? this.project.canvases : [];
@@ -10651,9 +10680,8 @@ class _Binder {
             const canvas = canvases.find(c => c && c.id === cid) || null;
             if (canvases.length && (!canvas || canvas.visible === false)) continue;
             const ws = r._canvasWorkspace(canvas);
-            const b = r.getLayerBounds(layer);
-            const { dx, dy } = r.getLayerRenderOffset(layer);
-            const wr = { id: layer.id, name: layer.name, x: ws.wx + b.x + dx, y: ws.wy + b.y + dy, w: b.width, h: b.height };
+            const b = this._bShowDrawnBox(layer);
+            const wr = { id: layer.id, name: layer.name, x: ws.wx + b.x, y: ws.wy + b.y, w: b.w, h: b.h };
             worldRects.push(wr);
             x1 = Math.min(x1, wr.x); y1 = Math.min(y1, wr.y);
             x2 = Math.max(x2, wr.x + wr.w); y2 = Math.max(y2, wr.y + wr.h);

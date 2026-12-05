@@ -582,6 +582,8 @@ class _OutputDisplay {
     _outputDisplayTrack(entry) {
         if (!Array.isArray(this._outputDisplayWindows)) this._outputDisplayWindows = [];
         this._outputDisplayWindows.push(entry);
+        // the IDM tab's note on what the wall shows (app-look-turn.js)
+        if (typeof this._lookTurnOnRender === 'function') this._lookTurnOnRender();
         if (!this._outputDisplayUnloadBound) {
             this._outputDisplayUnloadBound = true;
             // The outputs belong to this window: closing or reloading it
@@ -627,6 +629,7 @@ class _OutputDisplay {
         }
         this._outputDisplayWindows = all.filter(e => e !== entry);
         this._outputDisplayRenderList();
+        if (typeof this._lookTurnOnRender === 'function') this._lookTurnOnRender();
         sendClientLog('output_display_close', { id, native: !!(entry && entry.native) });
     }
 
@@ -833,7 +836,7 @@ class _OutputDisplay {
             viewMode: r.viewMode, zoom: r.zoom, panX: r.panX, panY: r.panY,
             canvas: r.canvas, ctx: r.ctx, exportMode: r.exportMode,
             exportTransparentBg: r.exportTransparentBg, renderStages: r.renderStages,
-            active: project.active_canvas_id,
+            active: project.active_canvas_id, turn: r._turnOverride,
         };
         const visibility = canvases.map(c => c.visible);
         try {
@@ -844,6 +847,11 @@ class _OutputDisplay {
             r.canvas = off;
             r.ctx = idm ? entry.baseCtx : entry.offCtx;
             r._idmNoHighlight = idm;
+            // The IDM Locator's output is ALWAYS the Pixel Map look, its
+            // turns and its places, whatever the tab's Match Show Look tick says
+            // (owner, 2026-12-05): the wall is mapped the processor's way,
+            // so the highlighted module lights where it is on the wall.
+            if (idm) r._turnOverride = 'pixel';
             r.exportMode = true;
             r.exportTransparentBg = false;
             r.renderStages = null;
@@ -868,6 +876,7 @@ class _OutputDisplay {
             entry.swapLit = idm && r._idmSwapDrawn ? r._idmSwapDrawn.lit : 0;
         } finally {
             r._idmNoHighlight = false;
+            r._turnOverride = saved.turn;
             canvases.forEach((c, i) => { c.visible = visibility[i]; });
             project.active_canvas_id = saved.active;
             r.canvas = saved.canvas;
@@ -990,10 +999,13 @@ class _OutputDisplay {
         // The highlight's place is worked out the way this view draws: the
         // Pixel Map positions, whatever tab the designer shows right now.
         const savedView = r.viewMode;
+        const savedTurn = r._turnOverride;
         const hasCanvases = this.project && Array.isArray(this.project.canvases) && this.project.canvases.length;
         let drawn = null;
         try {
             r.viewMode = 'idm';
+            // the Pixel Map look, as the frame under it (_outputDisplayRenderEntry)
+            r._turnOverride = 'pixel';
             ctx.save();
             ctx.translate(-ws.wx, -ws.wy);
             drawn = r.renderIdmHighlight(ctx, { exportMode: true, canvasId: hasCanvases ? entry.canvasId : undefined }) || null;
@@ -1007,6 +1019,7 @@ class _OutputDisplay {
             ctx.restore();
         } finally {
             r.viewMode = savedView;
+            r._turnOverride = savedTurn;
         }
         this._outputDisplayLogHighlight(entry, drawn, ws);
         try {

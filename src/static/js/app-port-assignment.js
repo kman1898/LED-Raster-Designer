@@ -948,7 +948,9 @@ class _PortAssignment {
         let y = Number(panel.y) || 0;
         let fw = w, fh = h;
         if (r && typeof r._layerDrawFrame === 'function') {
-            const frame = r._layerDrawFrame(layer);
+            // its Pixel Map rotation, whatever tab is open
+            const frame = typeof r._withTurn === 'function'
+                ? r._withTurn('pixel', () => r._layerDrawFrame(layer)) : r._layerDrawFrame(layer);
             if (frame && frame.rot) {
                 const c = r._drawnPoint(frame, x + w / 2, y + h / 2);
                 fw = frame.swap ? h : w;

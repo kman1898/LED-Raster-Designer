@@ -428,7 +428,7 @@
                             <input type="text" id="offset-y" value="0">
                         </div>
                         <div id="group-move-note" class="group-move-note" data-group-move-note="pixel-map" role="status" hidden></div>
-                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees. The cabinets turn on the 2D tabs and every label still reads the right way up, unless Turn labels with the screen is ticked. Only the picture turns: the header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
+                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees on the Pixel Map, the way the processor maps it. Every label still reads the right way up, unless Turn labels with the screen is ticked. Show Look, Data, Power and Header/Footer draw the screen with the Show Look tab's Rotation, which follows this one until you set it there. The header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
                             <label>Rotation</label>
                             <select id="screen-rotation">
                                 <option value="0">0&deg;</option>
@@ -707,6 +707,12 @@
                         <h2>Cabinet ID Settings</h2>
                     </div>
                     <div class="panel-content">
+                        <!-- Match Show Look (project.cabinetIdLook, app-look-turn.js):
+                             there only while a screen's two rotations differ. -->
+                        <div id="cabinet-look-row" class="info-row checkbox-row look-turn-row" hidden data-tooltip="Match Show Look, Draw the screens turned and placed as on the Show Look tab. Off shows them as on the Pixel Map. Shown when a screen is turned differently on the two tabs. Saved with the show.">
+                            <input type="checkbox" id="cabinet-match-show-look" data-look-view="cabinet-id">
+                            <label for="cabinet-match-show-look">Match Show Look</label>
+                        </div>
                         <div class="info-row checkbox-row" data-tooltip="Screen Name, Show or hide the screen name on the canvas in Cabinet ID view.">
                             <input type="checkbox" id="show-label-name-cabinet" checked>
                             <label for="show-label-name-cabinet">Screen Name</label>
@@ -826,6 +832,19 @@
                             <label>Show Offset Y</label>
                             <input type="text" id="show-offset-y" value="0">
                         </div>
+                        <!-- How the screen hangs (layer.showRotation,
+                             app-look-turn.js): Same as Pixel Map (null)
+                             follows the Pixel Map tab's Rotation. -->
+                        <div class="info-row" data-tooltip="Rotation, How this screen hangs on the stage: turn it 90, 180 or 270 degrees here when the processor maps it turned but it hangs another way. Show Look, Data, Power, Header/Footer and their binder sheets draw it this way, so the cables and bars read like the real wall. Same as Pixel Map follows the Pixel Map tab's Rotation, which is where every screen starts.">
+                            <label for="show-rotation">Rotation</label>
+                            <select id="show-rotation">
+                                <option value="">Same as Pixel Map</option>
+                                <option value="0">0&deg;</option>
+                                <option value="90">90&deg;</option>
+                                <option value="180">180&deg;</option>
+                                <option value="270">270&deg;</option>
+                            </select>
+                        </div>
                         <div id="group-move-note-show" class="group-move-note" data-group-move-note="show-look" role="status" hidden></div>
                         <div id="name-display-row-show-look" class="info-row name-display-row" data-tooltip="Names, How the selected group's screens are named on this tab. Screens draws each screen's own name, Group draws one name across the whole group, Both draws the group name plus every screen's. Sets the selected group, or every selected group at once; each group keeps its own choice on each tab. Shows only while a grouped screen is selected; ungrouped screens always keep their own name.">
                             <label>Names</label>
@@ -848,10 +867,10 @@
                             <label for="show-offset-show-look">Coordinates</label>
                         </div>
                         <div style="margin-top: 12px;">
-                            <button id="show-look-reset" class="btn" style="width:100%;" data-tooltip="Reset this screen's Show Look position to match its Pixel Map position. Also re-links its canvas's Show Look canvas size to its Pixel Map canvas size.">Reset to Pixel Map Position</button>
+                            <button id="show-look-reset" class="btn" style="width:100%;" data-tooltip="Reset this screen's Show Look position to match its Pixel Map position, and its Rotation to Same as Pixel Map. Also re-links its canvas's Show Look canvas size to its Pixel Map canvas size.">Reset to Pixel Map Position</button>
                         </div>
                         <div style="margin-top: 6px;">
-                            <button id="show-look-reset-all" class="btn" style="width:100%;" data-tooltip="Reset the ENTIRE Show Look across every canvas: all screen positions, show-canvas overrides, and Show Look canvas sizes snap back to mirror Pixel Map. Undoable.">Reset Entire Show Look</button>
+                            <button id="show-look-reset-all" class="btn" style="width:100%;" data-tooltip="Reset the ENTIRE Show Look across every canvas: all screen positions and rotations, show-canvas overrides, and Show Look canvas sizes snap back to mirror Pixel Map. Undoable.">Reset Entire Show Look</button>
                         </div>
                     </div>
                 </div>
@@ -2261,6 +2280,19 @@
                              nobody forgets it; a click takes you to its
                              switch. -->
                         <button type="button" id="idm-swap-tag" class="idm-swap-tag" hidden data-tooltip="Swap mode is on, The wall is black but for the modules still to swap. Click to go to the switch above the swap list and turn it off.">Swap mode is on</button>
+                        <!-- Match Show Look (project.idmField.look, app-look-turn.js):
+                             there only while a screen's two rotations differ.
+                             The swap list, Col and Row and the phone page
+                             follow it; Output to Display never does. -->
+                        <div id="idm-look-row" class="look-turn-row" hidden>
+                            <div class="info-row checkbox-row" data-tooltip="Match Show Look, Draw the screens turned and placed as on the Show Look tab, here and on the phone, so Col and Row and the module words match the wall in front of you. Off shows them as on the Pixel Map. The output to the wall always uses the Pixel Map. Saved with the show.">
+                                <input type="checkbox" id="idm-match-show-look" data-look-view="idm">
+                                <label for="idm-match-show-look">Match Show Look</label>
+                            </div>
+                            <!-- (app-look-turn.js) shown while it is ticked
+                                 and an IDM output is open -->
+                            <div id="idm-look-note" class="idm-note" hidden>The output to the wall always uses the Pixel Map.</div>
+                        </div>
                         <div class="idm-sub idm-sub-first">Field</div>
                         <div class="idm-swatches" role="group" aria-label="Field color">
                             <button type="button" class="idm-swatch" data-idm-field="#ffffff" style="--idm-sw: #ffffff" aria-label="White" data-tooltip="White, Every screen full white.">W</button>

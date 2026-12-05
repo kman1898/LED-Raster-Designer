@@ -133,6 +133,7 @@ class _ClientProps {
                         if (layerProps.rotation !== undefined) layer.rotation = layerProps.rotation;
                         if (layerProps.rotateLabels !== undefined) layer.rotateLabels = layerProps.rotateLabels;
                         if (layerProps.rotateXY !== undefined) layer.rotateXY = layerProps.rotateXY;
+                        if (layerProps.showRotation !== undefined) layer.showRotation = layerProps.showRotation;
                         if (layerProps.gradientType !== undefined) layer.gradientType = layerProps.gradientType;
                         if (layerProps.gradientScope !== undefined) layer.gradientScope = layerProps.gradientScope;
                         if (layerProps.gradientPanelAlternate !== undefined) layer.gradientPanelAlternate = layerProps.gradientPanelAlternate;
@@ -548,6 +549,7 @@ class _ClientProps {
                 rotation: layer.rotation,
                 rotateLabels: layer.rotateLabels,
                 rotateXY: layer.rotateXY,
+                showRotation: layer.showRotation,
                 gradientType: layer.gradientType,
                 gradientScope: layer.gradientScope,
                 gradientPanelAlternate: layer.gradientPanelAlternate,
@@ -579,6 +581,7 @@ class _ClientProps {
             rotation: layer.rotation,
             rotateLabels: layer.rotateLabels,
             rotateXY: layer.rotateXY,
+            showRotation: layer.showRotation,
             gradientType: layer.gradientType,
             gradientScope: layer.gradientScope,
             gradientPanelAlternate: layer.gradientPanelAlternate,

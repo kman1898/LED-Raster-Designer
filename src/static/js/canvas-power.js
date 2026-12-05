@@ -797,12 +797,13 @@ Object.assign(CanvasRenderer.prototype, {
     // units: a row pitch for each row stacked over it (renderSocaBrackets),
     // 0 where the bands are off or all on one row. The binder frames a
     // power map with this much more room over the wall, so a stacked pill
-    // is not cut off the top of the map. Not on a picture turned a
-    // quarter, where the rows step out by their widest pill instead.
+    // is not cut off the top of the map. Not on a screen hung turned a
+    // quarter (its Show Look rotation), where the rows step out by their widest pill instead.
     socaBandLift(layer) {
         if (!layer || layer.showSocaBrackets !== true || (layer.type || 'screen') !== 'screen') return 0;
         if (!window.app || typeof window.app.getSocaPlan !== 'function') return 0;
-        const deg = (((Number(layer.rotation) || 0) % 360) + 360) % 360;
+        // the turn the power map draws: the screen as it hangs
+        const deg = this.showLookTurnDeg(layer);
         if (deg === 90 || deg === 270) return 0;
         const placed = this._socaBandRows(window.app.getSocaPlan(layer) || []);
         const rows = Math.max(0, ...placed.map(p => p.r));

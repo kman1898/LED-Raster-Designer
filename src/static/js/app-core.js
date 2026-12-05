@@ -1725,6 +1725,7 @@ export class LEDRasterApp {
             rotation: layer.rotation,
             rotateLabels: layer.rotateLabels,
             rotateXY: layer.rotateXY,
+            showRotation: layer.showRotation,
             gradientType: layer.gradientType,
             gradientScope: layer.gradientScope,
             gradientPanelAlternate: layer.gradientPanelAlternate,
@@ -3658,6 +3659,9 @@ export class LEDRasterApp {
         this._wireScreenInfo();
         // Rotation of image and text layers (app-layer-turn.js).
         this._wireLayerTurn();
+        // A screen's Show Look rotation and the tabs' Match Show Look tick
+        // (app-look-turn.js).
+        this._wireLookTurn();
         this._wireLabelsAndBorders();
         this._wireDataPanel();
         this._wirePowerPanel();
@@ -3935,7 +3939,9 @@ export class LEDRasterApp {
         const dx = swap ? (w - h) / 2 : 0;
         const dy = swap ? (h - w) / 2 : 0;
         const boxes = screens.map(l => {
-            const b = r.getLayerFootprintBounds(l);
+            // where the Pixel Map draws it (its Pixel Map rotation)
+            const b = typeof r._withTurn === 'function'
+                ? r._withTurn('pixel', () => r.getLayerFootprintBounds(l)) : r.getLayerFootprintBounds(l);
             return { x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height };
         });
         const canvas = (p.canvases || []).find(c => c && c.id === activeId) || {};

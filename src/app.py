@@ -1563,6 +1563,11 @@ def sanitize_idm_field(value):
     rows = idm_rows_from(value.get('rowsFrom'))
     if rows:
         out['rowsFrom'] = rows
+    # The tab's Match Show Look tick: 'hung' draws every screen as Show Look does (its
+    # Show Look rotation); anything else is the Pixel Map look, which
+    # leaves no key.
+    if value.get('look') == 'hung':
+        out['look'] = 'hung'
     return out
 
 

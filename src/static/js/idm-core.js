@@ -130,6 +130,8 @@ export function idmFieldSanitize(value) {
     if (presets) out.markPresets = presets;
     const rows = idmRowsFromPicks(v.rowsFrom);
     if (rows && Object.keys(rows).length) out.rowsFrom = rows;
+    // the Match Show Look tick: 'hung' (ticked) or no key (the Pixel Map look)
+    if (v.look === 'hung') out.look = 'hung';
     return out;
 }
 
@@ -445,6 +447,14 @@ export function idmModuleSpot(ci, ri, across, down, bottom = false) {
     return words.charAt(0).toUpperCase() + words.slice(1) + ' module';
 }
 
+// The turn the IDM Locator draws every screen with, its Match Show Look tick:
+// 'hung' (each screen's Show Look rotation, as it hangs) or 'pixel' (its
+// Pixel Map rotation, the default).
+export function idmLookOf(project) {
+    const f = project && project.idmField;
+    return (f && typeof f === 'object' && f.look === 'hung') ? 'hung' : 'pixel';
+}
+
 // How many cabinet rows a screen has (its cabinets' own grid).
 function rowCountOf(layer) {
     let n = 0;
@@ -466,21 +476,22 @@ function groupCountedWith(r, project, layer) {
     const members = idmGroupMembers(project, g)
         .filter(m => isScreen(m) && m.visible !== false && idmCanvasIdOf(r, m) === canvas);
     if (members.length < 2 || !members.includes(layer)) return [];
-    const piece = r.wallPieces(members, 'show-look', true).find(p => p.includes(layer)) || [];
+    const piece = r.wallPieces(members, 'show-look', idmLookOf(project)).find(p => p.includes(layer)) || [];
     return piece.length > 1 ? piece : [];
 }
 
 // The cabinet grid a screen's Col and Row count on: {rows, col(panel),
 // row(panel)}, col and row from 0. Its own grid, or, for a grouped screen
 // touching others, those members as the binder's group rulers number them
-// (the renderer's wallBands on Show Look, each member where it stands, its
-// Pixel Map rotation included), so the numbers carry on across them.
+// (the renderer's wallBands on Show Look, each member where it stands,
+// turned the way the tab's Match Show Look tick draws it, idmLookOf), so the
+// numbers carry on across them.
 function gridOf(r, project, layer) {
     const own = { rows: rowCountOf(layer), col: p => p.col || 0, row: p => p.row || 0 };
     const members = groupCountedWith(r, project, layer);
     if (!members.length || !r || typeof r.wallBands !== 'function') return own;
-    const xs = r.wallBands(members, 'show-look', 'x', true);
-    const ys = r.wallBands(members, 'show-look', 'y', true);
+    const xs = r.wallBands(members, 'show-look', 'x', idmLookOf(project));
+    const ys = r.wallBands(members, 'show-look', 'y', idmLookOf(project));
     if (!xs.bands.length || !ys.bands.length) return own;
     // the band whose centre is nearest the cabinet's own centre
     const at = (w, p) => {

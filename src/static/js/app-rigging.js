@@ -50,7 +50,7 @@
 // say so too.
 //
 // THE BARS FOLLOW THE WALL AS BUILT (owner, 2026-11-10): one panel of bar
-// to each of its columns, along its real bottom. A Pixel Map rotation
+// to each of its columns, along its real bottom. A rotation
 // turns only the picture: the bars, their count, the pull list and the
 // binder are what they are at 0 degrees, the tab draws them turned with
 // the picture (canvas-rigging.js), a turned screen stands alone in its
@@ -197,7 +197,7 @@ class _Rigging {
     // ---- corner pieces (rigging-math.js cornerPieces) ------------------
 
     // Can a screen's corners split its row? Any screen's: its bars run
-    // along its columns whatever its Pixel Map rotation (owner,
+    // along its columns whatever its rotation as it hangs (owner,
     // 2026-11-10: the rotation only turns the picture).
     _riggingCornersApply(layer) {
         return !!layer && (layer.type || 'screen') === 'screen';
@@ -248,7 +248,7 @@ class _Rigging {
 
     // The screen of `layer`'s group standing edge to edge beside it on the
     // `dir` side ('right' or 'left') in its row of bars, or null: the same
-    // side of bars, no Pixel Map rotation, the same panel width, their bar
+    // side of bars, no rotation, the same panel width, their bar
     // edges lined up and touching (riggingRow).
     riggingSeamPartner(layer, dir = 'right') {
         if (!layer || (layer.type || 'screen') !== 'screen') return null;
@@ -374,7 +374,7 @@ class _Rigging {
         const showX = layer.showOffsetX != null ? Number(layer.showOffsetX) : procX;
         const showY = layer.showOffsetY != null ? Number(layer.showOffsetY) : procY;
         let x = b.x + showX - procX, y = b.y + showY - procY, w = b.width, h = b.height;
-        const deg = (((Number(layer.rotation) || 0) % 360) + 360) % 360;
+        const deg = this.riggingTurn(layer);
         if (deg === 90 || deg === 270) {
             const cx = x + w / 2, cy = y + h / 2;
             [w, h] = [h, w];
@@ -447,7 +447,7 @@ class _Rigging {
     // (`inside`) carries no bars on it. { layers, ids, offsets, panels,
     // width, inside, insideOffsets, edge, segs, overlap }.
     //
-    // A screen with a Pixel Map rotation stands alone: the rotation turns
+    // A screen with a rotation stands alone: the rotation turns
     // only its picture, so where its picture stands beside a neighbor's in
     // Show Look says nothing about where its columns run (owner, 2026-11-10).
     _riggingRunOf(layer, kind) {
@@ -830,7 +830,7 @@ class _Rigging {
                 curved.push(row.layers[0]);
                 return;
             }
-            // Across the wall's columns, whatever its Pixel Map rotation, and
+            // Across the wall's columns, whatever its rotation as it hangs, and
             // across every member of a group in line with it.
             if (!this._riggingFitRow(row, sizes)) misses.push(this._riggingRowName(row));
         });
@@ -1266,16 +1266,21 @@ class _Rigging {
     }
 
     // The wall's real width in panels: what an Auto row has to cover. Its
-    // columns, whatever its Pixel Map rotation (RiggingMath.wallPanels).
+    // columns, whatever its rotation as it hangs (RiggingMath.wallPanels).
     riggingWallPanels(layer) {
         return layer ? RiggingMath.wallPanels(layer.columns) : 0;
     }
 
-    // The screen's Pixel Map rotation: 0, 90, 180 or 270. It turns only
-    // the picture. The bars stay on the wall's own columns, and on the
-    // Header/Footer tab they turn with the picture, so each bar stays by
-    // the cabinets it is under on the wall (canvas-rigging.js).
+    // How the screen hangs: its Show Look rotation, 0, 90, 180 or 270
+    // (owner, 2026-12-05: the Header/Footer tab draws each screen as it
+    // hangs, like Data and Power; a screen never set on its own follows
+    // its Pixel Map rotation, so this is that). It turns only the picture.
+    // The bars stay on the wall's own columns, and on the Header/Footer
+    // tab they turn with the picture, so each bar stays by the cabinets it
+    // is under on the wall (canvas-rigging.js).
     riggingTurn(layer) {
+        const r = window.canvasRenderer;
+        if (r && typeof r.showLookTurnDeg === 'function') return r.showLookTurnDeg(layer);
         const deg = (((Number(layer && layer.rotation) || 0) % 360) + 360) % 360;
         return deg === 90 || deg === 180 || deg === 270 ? deg : 0;
     }
@@ -1375,7 +1380,7 @@ class _Rigging {
         return `${name}: the ${o.kind} ${what} at the ${o.side} end hangs ${len} past the wall.`;
     }
 
-    // A show saved when a screen turned a quarter by its Pixel Map rotation
+    // A show saved when a screen turned a quarter by its rotation as it hangs
     // laid its bars across its rows: as it opens, each such screen's Auto
     // row that no longer covers its columns is laid again along them with
     // its own lit sizes. A custom row is left as it is, and the tab's
@@ -1395,7 +1400,7 @@ class _Rigging {
         }
         if (!names.length) return '';
         const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-        return `Header/Footer bars on ${who} were laid again along the wall's columns. A Pixel Map rotation turns only the picture.`;
+        return `Header/Footer bars on ${who} were laid again along the wall's columns. A rotation turns only the picture.`;
     }
 
     // Every overhang on the screens the pull list counts, each a line.

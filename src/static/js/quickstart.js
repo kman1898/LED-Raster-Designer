@@ -8316,6 +8316,55 @@
                 return 'The Show Look now prints “' + size.text + '” and “' + at.text + '” on the wall, and its export carries the same.';
             }
         },
+        // A screen's Show Look rotation (1.7.1, app-look-turn.js): mapped one
+        // way in the processor, hung another. The demo wall is turned 90 on
+        // Show Look alone (its Pixel Map stays as it is), then put back to
+        // Same as Pixel Map, as the step found it. Plays in the Pixel Map
+        // guide only, outside every BUILD run.
+        showLookTurn: {
+            since: '1.7.1',
+            target: '#show-rotation', place: 'right', title: 'Turn a screen on the Show Look tab',
+            ring: ['#show-rotation'],
+            avoid: ['[data-mode="show-look"]', '#show-rotation'],
+            body: 'Rotation here turns a screen on Show Look alone, apart from its Pixel Map turn: Show Look, Data, Power and Header/Footer draw it this way. Same as Pixel Map follows the Pixel Map tab\'s Rotation.',
+            before: function () {
+                closePrefs(); hideMenus(); closePopover(); switchView('show-look');
+                var a = A(), w = wall();
+                if (w) a.setSelectedLayersByIds([w.id], w.id);
+                frameWalls();
+            },
+            act: function (t) {
+                var w0 = wall();
+                if (!w0) return Promise.reject(new Error('no demo wall'));
+                t.mem.pm = Number(w0.rotation) || 0;
+                var hung = function (deg) {
+                    return function () { var q = wall(); return !!q && !!R() && R().showLookTurnDeg(q) === deg; };
+                };
+                var turn = (t.mem.pm + 90) % 360;
+                return t.select('#show-rotation', String(turn)).then(function () {
+                    return t.wait(hung(turn));
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo wall did not turn on Show Look');
+                    var q = wall();
+                    t.mem.apart = !!q && R().pixelMapTurnDeg(q) === t.mem.pm && Number(q.showRotation) === turn;
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.select('#show-rotation', '');
+                }).then(function () {
+                    return t.wait(function () { var q = wall(); return !!q && q.showRotation == null; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the demo wall did not go back to Same as Pixel Map');
+                    t.mem.back = true;
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var w = wall();
+                if (mode() !== 'show-look' || !mem || !mem.apart || !mem.back || !w) return null;
+                if (w.showRotation != null || (Number(w.rotation) || 0) !== mem.pm) return null;
+                return 'DEMO WALL turned on Show Look while its Pixel Map stayed put, and it follows the Pixel Map again.';
+            }
+        },
         // The lines under the name and the info bar drag on their own
         // (1.7.0, owner 2026-11-27: "move the labels like resolution etc
         // with click and drag, not just screen name"). Info is ticked on the
@@ -11799,7 +11848,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'moveLabels', 'lineUpLabels', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,

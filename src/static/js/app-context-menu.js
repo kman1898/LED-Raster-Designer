@@ -704,10 +704,14 @@ class _ContextMenu {
             // image or text layer's the box around it. The stored offset is
             // the unturned top-left, so subtract the footprint delta to turn a desired
             // footprint position back into an offset.
-            const fpBox = cr.getLayerFootprintBounds(layer);
+            // The turn of the position being set: the Show Look rotation
+            // for the show position, the Pixel Map rotation otherwise.
+            const look = useShow ? 'hung' : 'pixel';
+            const fpBox = typeof cr._withTurn === 'function'
+                ? cr._withTurn(look, () => cr.getLayerFootprintBounds(layer)) : cr.getLayerFootprintBounds(layer);
             const fpW = fpBox.width;
             const fpH = fpBox.height;
-            const fp = cr.getLayerFootprintOffset(layer);
+            const fp = cr.getLayerFootprintOffset(layer, useShow ? 'show' : 'pixel');
             const centeredX = Math.round((rasterW - fpW) / 2 - fp.dx);
             const centeredY = Math.round((rasterH - fpH) / 2 - fp.dy);
 

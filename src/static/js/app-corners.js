@@ -260,7 +260,7 @@ class _Corners {
     // the ones above and below those) across the point of its corner spot
     // `at`: { mates: [{ layer, at }], off: [screen] }, `at` each mate's own
     // spot there, `off` the stacked screens with no spot there. A screen
-    // with a Pixel Map rotation is left out, as the Curve leaves it.
+    // with a rotation is left out, as the Curve leaves it.
     _cornerStackMates(layer, at) {
         const out = { mates: [], off: [] };
         const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(layer) : [];

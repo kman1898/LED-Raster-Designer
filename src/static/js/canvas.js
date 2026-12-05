@@ -261,7 +261,14 @@ class CanvasRenderer {
     isShowLookView(mode = this.viewMode) {
         // 3D stands the screens Show Look shows (app-stage3d.js), so the
         // Screens list and the totals group by the Show Look canvas there.
-        return mode === 'show-look' || mode === 'data-flow' || mode === 'power' || mode === 'rigging' || mode === '3d';
+        if (mode === 'show-look' || mode === 'data-flow' || mode === 'power' || mode === 'rigging' || mode === '3d') return true;
+        // Cabinet ID and the IDM Locator with Match Show Look ticked lay the screens out
+        // the way Show Look does, their places and their turns (owner,
+        // 2026-12-05: "so nothing overlaps"); on Pixel Map, as the Pixel Map.
+        if (mode === 'cabinet-id' || mode === 'idm' || (mode === 'pixel-map' && this._idmPass)) {
+            return this._turnSource(mode) === 'hung';
+        }
+        return false;
     }
 
     /**
@@ -1074,13 +1081,79 @@ class CanvasRenderer {
         this.ctx.clip();
     }
 
-    // v0.9.3: the screen's rotation for the CURRENT view, 0/90/180/270, only in
-    // Pixel Map / Cabinet ID (other views never rotate).
+    // TWO TURNS (owner, 2026-12-05: "maybe the pixel map is rotated but
+    // maybe the show output is not. And all cabling is normal"): a screen
+    // has its Pixel Map rotation (layer.rotation, the processor's turn)
+    // and its Show Look rotation (layer.showRotation, how it hangs). A
+    // screen whose Show Look rotation was never set (null or absent)
+    // follows its Pixel Map rotation, so an older show draws as it did.
+    // Which one a view draws (_turnSource):
+    //   - Pixel Map and 3D: the Pixel Map rotation;
+    //   - Show Look, Data, Power and Header/Footer: the Show Look
+    //     rotation, as it hangs;
+    //   - Cabinet ID and IDM Locator: their own switch, Pixel Map look
+    //     (the default) or, with their Match Show Look tick, the Show Look
+    //     rotation (project.cabinetIdLook,
+    //     project.idmField.look, 'hung' when ticked). Ticked also
+    //     lays the screens out where Show Look puts them (isShowLookView).
+    //     The IDM Locator's Output to Display is always the Pixel Map
+    //     look: the wall is mapped the processor's way
+    //     (app-output-display.js).
+    // _withTurn runs a measure under one source, whatever the view; on
+    // Cabinet ID and the IDM Locator it names their layout too.
+    static quarterTurn(v) {
+        const d = ((((Number(v) || 0) % 360) + 360) % 360);
+        return (d === 90 || d === 180 || d === 270) ? d : 0;
+    }
+
+    // The Pixel Map rotation, 0/90/180/270 (any other angle draws unturned).
+    pixelMapTurnDeg(layer) {
+        return CanvasRenderer.quarterTurn(layer && layer.rotation);
+    }
+
+    // The Show Look rotation: its own when set, the Pixel Map's otherwise.
+    showLookTurnDeg(layer) {
+        if (layer && layer.showRotation !== null && layer.showRotation !== undefined) {
+            return CanvasRenderer.quarterTurn(layer.showRotation);
+        }
+        return this.pixelMapTurnDeg(layer);
+    }
+
+    // Does any screen in the show draw differently on the two looks: the
+    // Cabinet ID and IDM Locator switches show only then.
+    anyLookTurnDiffers(project) {
+        const p = project || (window.app && window.app.project);
+        const layers = (p && Array.isArray(p.layers)) ? p.layers : [];
+        return layers.some(l => l && (l.type || 'screen') === 'screen'
+            && this.pixelMapTurnDeg(l) !== this.showLookTurnDeg(l));
+    }
+
+    // 'hung' (the Show Look rotation) or 'pixel' (the Pixel Map rotation):
+    // the turn `mode` draws. A _withTurn measure overrides it.
+    _turnSource(mode = this.viewMode) {
+        if (this._turnOverride === 'hung' || this._turnOverride === 'pixel') return this._turnOverride;
+        if (mode === 'show-look' || mode === 'data-flow' || mode === 'power' || mode === 'rigging') return 'hung';
+        const p = window.app && window.app.project;
+        if (mode === 'cabinet-id') return (p && p.cabinetIdLook === 'hung') ? 'hung' : 'pixel';
+        if (mode === 'idm' || (mode === 'pixel-map' && this._idmPass)) {
+            const f = p && p.idmField;
+            return (f && typeof f === 'object' && f.look === 'hung') ? 'hung' : 'pixel';
+        }
+        return 'pixel';
+    }
+
+    // `fn` with every turn read as `source` ('hung' / 'pixel'), then put back.
+    _withTurn(source, fn) {
+        const was = this._turnOverride;
+        this._turnOverride = source;
+        try { return fn(); } finally { this._turnOverride = was; }
+    }
+
+    // The screen's rotation for the CURRENT view, 0/90/180/270: the turn
+    // the view draws (_turnSource). The panels and arrows turn; the
+    // writing stands upright unless ticked (see ONE RULE above).
     _layerRotationDeg(layer) {
-        // v0.9.3: rotation applies to every screen view (Pixel Map, Cabinet ID,
-        // Show Look, Data, Power). The panels/arrows rotate but every view's
-        // writing is kept upright, see _uprightRad.
-        return ((((Number(layer && layer.rotation) || 0) % 360) + 360) % 360);
+        return this._turnSource() === 'hung' ? this.showLookTurnDeg(layer) : this.pixelMapTurnDeg(layer);
     }
 
     // v0.9.3: rotation geometry for a screen. Rotates AROUND THE SCREEN CENTER
@@ -1139,15 +1212,17 @@ class CanvasRenderer {
     // v0.9.3: how far the rotated footprint's top-left sits from the screen's
     // stored offset (0 unless rotated 90/270). Screen Info shows offset + this so
     // the displayed X,Y matches the rotated screen's actual top-left; edits are
-    // converted back. Uses layer.rotation directly (not the current view).
-    getLayerFootprintOffset(layer) {
+    // converted back. Not the current view's turn: `look` names the one,
+    // 'pixel' (the Pixel Map rotation, for X / Y) or 'show' (the Show Look
+    // rotation, for Show Offset X / Y).
+    getLayerFootprintOffset(layer, look = 'pixel') {
         // A turned image or text layer: its bounding box shares its centre.
         if (typeof this._layerTurnDeg === 'function' && this._layerTurnDeg(layer)) {
             const b = this.getLayerBounds(layer);
             const t = this._layerTurnSize(layer, b.width, b.height);
             return { dx: (b.width - t.w) / 2, dy: (b.height - t.h) / 2 };
         }
-        const deg = (((Number(layer && layer.rotation) || 0) % 360) + 360) % 360;
+        const deg = look === 'show' ? this.showLookTurnDeg(layer) : this.pixelMapTurnDeg(layer);
         if (deg !== 90 && deg !== 270) return { dx: 0, dy: 0 };
         const b = this.getLayerBounds(layer);
         return { dx: (b.width - b.height) / 2, dy: (b.height - b.width) / 2 };
@@ -1269,9 +1344,10 @@ class CanvasRenderer {
     // included - gathered by their centres, in the front's order.
     // { bands: [{ c, a, b, tol }], offs: Map(layer -> { dx, dy }),
     // drawn(layer, panel) -> { a, s } }. `turned`: each member's cabinets
-    // where its Pixel Map rotation draws them (the rulers' places), not
-    // where they stand unturned. The view is borrowed for the measuring
-    // and put back.
+    // where `view`'s turn draws them (the rulers' places), not where they
+    // stand unturned; 'pixel' or 'hung' names the turn instead (the IDM
+    // Locator's switch, _turnSource). The view is borrowed for the
+    // measuring and put back.
     wallBands(layers, view, axis, turned = false) {
         const offs = new Map(), frames = new Map();
         const was = this.viewMode;
@@ -1279,7 +1355,10 @@ class CanvasRenderer {
             this.viewMode = view;
             for (const l of layers) {
                 offs.set(l, typeof this.getLayerRenderOffset === 'function' ? this.getLayerRenderOffset(l) : { dx: 0, dy: 0 });
-                if (turned && typeof this._layerDrawFrame === 'function') frames.set(l, this._layerDrawFrame(l));
+                if (turned && typeof this._layerDrawFrame === 'function') {
+                    frames.set(l, (turned === 'pixel' || turned === 'hung') && typeof this._withTurn === 'function'
+                        ? this._withTurn(turned, () => this._layerDrawFrame(l)) : this._layerDrawFrame(l));
+                }
             }
         } finally { this.viewMode = was; }
         const drawn = (l, p) => {
@@ -1314,8 +1393,8 @@ class CanvasRenderer {
     // sharing some length of edge; a corner alone is not touching), the
     // ones touching those, and on, the way a group's stacked wall is found
     // for its curve (app-curve _curveStack). Each screen is where its shown
-    // cabinets draw (wallBands' drawn: its place on `view`, and its Pixel
-    // Map rotation when `turned`). [[layer, ...], ...], every piece in the
+    // cabinets draw (wallBands' drawn: its place on `view`, and its turn
+    // there when `turned`). [[layer, ...], ...], every piece in the
     // order `layers` gives, the pieces by their first screen. A screen
     // with no cabinets shown is a piece of its own.
     wallPieces(layers, view, turned = false) {
@@ -2707,6 +2786,11 @@ class CanvasRenderer {
         if (!this.exportMode && !this._idmPass && window.app && typeof window.app._outputDisplayOnRender === 'function') {
             window.app._outputDisplayOnRender();
         }
+        // The Cabinet ID and IDM Locator tabs' Match Show Look tick shows only
+        // while a screen's two turns differ (app-look-turn.js).
+        if (!this.exportMode && !this._idmPass && window.app && typeof window.app._lookTurnOnRender === 'function') {
+            window.app._lookTurnOnRender();
+        }
         // The IDM Locator tab (canvas-idm.js, app-idm-locator.js) stands
         // the cabinets where the Pixel Map does - the same raster positions,
         // the picture Output to Display puts on the wall - but draws every
@@ -3034,7 +3118,7 @@ class CanvasRenderer {
                     this._renderDx = dx;
                     this._renderDy = dy;
 
-                    // v0.9.3: screen rotation (Pixel Map / Cabinet ID only). Rotate
+                    // v0.9.3: screen rotation (the turn this view draws, _turnSource). Rotate
                     // the cabinets and all labels around the screen's center. The
                     // corner X,Y readouts are drawn after the restore, level unless the
                     // screen's Turn X/Y tick turns them (_cornerReadoutTurn).
