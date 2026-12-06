@@ -92,7 +92,7 @@ _PRESERVED_BY_LOWER = {w.lower(): w for w in PRESERVED}
 # PALETTES" is "Quick Palettes", never "Quick palettes". Matched as a whole
 # phrase, so "quick" or "palettes" on its own stays an ordinary word.
 PRESERVED_PHRASES = ("Quick Palettes", "IDM Locator", "Swap mode", "Header/Footer",
-                     "Output to Display")
+                     "Output to Display", "Show Look", "Pixel Map", "Cabinet ID", "X and Y")
 # A figure with its unit keeps the unit's capital: 110V, 30A, 200W.
 UNIT_TOKEN = re.compile(r"^\d+[VAW]$", re.I)
 # The token the case rules run over: a run of letters, digits and hyphens,
