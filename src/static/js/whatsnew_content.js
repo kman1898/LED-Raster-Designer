@@ -19,8 +19,10 @@
  */
 window.WHATS_NEW_CONTENT = {
     '1.7.1': {
-        title: 'Turn a logo or a label, X and Y on a turned screen, and a corner between two screens',
+        title: 'Turn a screen on the Show Look tab, turn a logo or a label, X and Y on a turned screen, and a corner between two screens',
         items: [
+            { h: 'Turn a screen on the Show Look tab',
+              d: 'Mapped turned in the processor but standing straight on stage? Set Rotation on the Show Look tab. Show Look, Data, Power, Header/Footer and the binder draw it that way, and Cabinet ID and the IDM Locator can tick Match Show Look to see it the same way.' },
             { h: 'Turn a logo or a label',
               d: 'Image and text layers have a Rotation setting: type any angle or pick 0, 90, 180 or 270. Your logo or label turns around its center on every tab and in every export.' },
             { h: 'X and Y on a turned screen',

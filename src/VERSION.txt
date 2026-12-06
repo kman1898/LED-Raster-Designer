@@ -4,9 +4,24 @@ LED RASTER DESIGNER - VERSION HISTORY
 v1.7.1 - December 5, 2026
 ----------------------------
 
-Logos and text labels now turn to any angle, the X and Y readouts on a
+A screen can turn one way on the Pixel Map and another on the Show Look
+tab, logos and text labels turn to any angle, the X and Y readouts on a
 turned screen can turn with it, and the seam between two screens of a
 group takes a corner.
+
+TURN A SCREEN ON THE SHOW LOOK TAB
+
+- NEW: Show Look has its own Rotation. When the processor maps a screen
+  turned but it stands another way on stage, set its Rotation on the Show
+  Look tab. Show Look, Data, Power and Header/Footer, their exports and
+  binder sheets draw it that way, so cables, circuits and bars read like
+  the real wall. Same as Pixel Map follows the Pixel Map's Rotation, and
+  is where every screen starts.
+- NEW: Cabinet ID and the IDM Locator have a Match Show Look tick, shown
+  when a screen is turned differently on the two tabs. Tick it to draw
+  the screens turned and placed as on the Show Look tab; the IDM's Col
+  and Row and the phone page follow it. The output to the wall always
+  uses the Pixel Map.
 
 TURN A LOGO OR A LABEL
 
@@ -33,6 +48,9 @@ A CORNER BETWEEN TWO SCREENS
 
 FIXES
 
+- FIX: The binder's overview shows every turned screen whole, turned the
+  way the Show Look shows it. A screen turned 90 was cut off top and
+  bottom, and its outline ran across its neighbors.
 - FIX: Undo after you type a new Color 1 or Color 2 now brings back the
   Quick Palettes you had before, with your screen's colors pressed again.
 - FIX: Turning a corner over between Interior and Exterior on a curved
