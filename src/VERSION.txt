@@ -1,7 +1,7 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
-v1.7.1 - December 5, 2026
+v1.7.1 - December 10, 2026
 ----------------------------
 
 A screen can turn one way on the Pixel Map and another on the Show Look
