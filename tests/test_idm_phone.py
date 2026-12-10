@@ -1490,6 +1490,132 @@ def test_touching_grouped_screens_list_under_one_heading(page, e2e_server, pw_br
         ctx.close()
 
 
+# A 3-high CENTER between two 4-high wings, 64 px cabinets, side by side.
+MIXED_SHOW_JS = replaces_show("""async () => {
+    const put = (url, body) => fetch(url, {method: 'PUT',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const post = (url, body) => fetch(url, {method: 'POST',
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const project = await (await fetch('/api/project')).json();
+    const first = Object.assign({}, project.canvases[0], {
+        raster_width: 1920, raster_height: 1080, show_raster_width: 1920, show_raster_height: 1080,
+        workspace_x: 0, workspace_y: 0, visible: true});
+    project.layers = []; project.groups = [];
+    project.canvases = [first];
+    project.active_canvas_id = first.id;
+    delete project.idmField;
+    await put('/api/project', project);
+    const add = (name, c, r, x) => post('/api/layer/add', {name, columns: c, rows: r,
+        cabinet_width: 64, cabinet_height: 64, offset_x: x, offset_y: 0, canvas_id: first.id});
+    await add('WingL', 3, 4, 0);
+    await add('CENTER', 4, 3, 192);
+    await add('WingR', 3, 4, 448);
+    window.app.closeAllOutputDisplays();
+    window.app._idmClearHighlight();
+    window.app.loadProject();
+}""")
+
+
+def test_rows_count_within_each_column_on_a_wall_of_mixed_heights(page, e2e_server, pw_browser):
+    """Owner, 2026-12-10: a 3-high CENTER grouped between two 4-high
+    wings read Row 2 to 4 (or 4 to 2) in its columns, as the rows were
+    counted on the whole joined wall's height: "it is showing 4 rows in
+    columns that have 3 rows". Rows count within each column's own
+    cabinets: CENTER's columns read Row 1 to 3 from their own top or their
+    own bottom cabinet, lined up at the top or at the bottom, from the
+    front or the back, either Match Show Look; the wings keep 1 to 4 and
+    Col still counts across the wall. A member stacked on another counts on
+    through it, and a column only one member tall counts its own. The
+    tab's list, the phone's list and the readout agree."""
+    page.evaluate(MIXED_SHOW_JS)
+    page.wait_for_function("() => { const ls = (window.app.project && window.app.project.layers) || [];"
+                           " return ls.length === 3 && ls.some(l => l.name === 'CENTER'); }", timeout=10000)
+    page.wait_for_timeout(400)
+    open_tab(page)
+    gid = page.evaluate("""async () => {
+        const app = window.app, ls = ['WingL', 'CENTER', 'WingR'].map(n => app.project.layers.find(x => x.name === n));
+        app.selectLayer(ls[0]);
+        app.selectedLayerIds = new Set(ls.map(l => l.id));
+        return await app.groupSelectedLayers(); }""")
+    assert gid, 'the three screens grouped'
+    settled(page, lambda: page.evaluate("""async () => (await (await fetch('/api/project')).json())
+        .layers.filter(l => l.group_id).length"""), lambda n: n == 3)
+    for name in ('WingL', 'CENTER', 'WingR'):
+        set_layout(page, name, 2, 2)
+    put_marks(page, 'WingL', 2, 2, ['2,0,0,0', '2,3,0,1'])
+    put_marks(page, 'CENTER', 2, 2, ['0,0,0,0', '0,1,0,0', '0,2,0,1'])
+    put_marks(page, 'WingR', 2, 2, ['0,0,0,0', '0,3,0,1'])
+    first = page.evaluate("() => window.app.project.layers.find(x => x.name === 'WingL').id")
+    center = {'0,0,0,0': 1, '0,1,0,0': 2, '0,2,0,1': 3}
+    wings = {'WingL': {'2,0,0,0': ('Col 3', 1), '2,3,0,1': ('Col 3', 4)},
+             'WingR': {'0,0,0,0': ('Col 8', 1), '0,3,0,1': ('Col 8', 4)}}
+
+    def rows(name, back):
+        return {k: v.split(' · ')[0] for k, v in places(page, name, back).items()}
+
+    def check(rows_from):
+        flip = (lambda n, tall: tall + 1 - n) if rows_from == 'bottom' else (lambda n, tall: n)
+        want = {k: f'Col 4, Row {flip(n, 3)}' for k, n in center.items()}
+        for back in (False, True):
+            for look in ('pixel', 'hung'):
+                page.evaluate("(look) => window.app._idmSetField({look})", look)
+                settled(page, lambda: rows('CENTER', back), lambda v: v == want)
+                assert rows('CENTER', back) == want, (rows_from, back, look, rows('CENTER', back))
+                for wing, keys in wings.items():
+                    assert rows(wing, back) == {k: f'{c}, Row {flip(n, 4)}' for k, (c, n) in keys.items()}, \
+                        (wing, rows_from, back, look)
+        page.evaluate("() => window.app._idmSetField({look: 'pixel'})")
+        return want
+
+    try:
+        for top in (0, 64):         # CENTER lined up with the wings' top, then their bottom
+            page.evaluate(SHOW_AT_JS, ['CENTER', 192, top])
+            for rows_from in ('top', 'bottom'):
+                page.evaluate("([id, v]) => window.app._idmSetRowsFrom(id, v)", [first, rows_from])
+                check(rows_from)
+        # the readout and both lists say the same (lined up at the bottom,
+        # Rows from Bottom): CENTER's bottom cabinet is Row 1
+        got = page.evaluate("""() => { const app = window.app, c = app.project.layers.find(x => x.name === 'CENTER');
+            return [app._idmDescribe(c, '0,2,0,1', {bottom: true}).place,
+                    app._idmDescribe(c, '0,0,0,0', {bottom: true}).place]; }""")
+        assert got == ['Col 4, Row 1 · Bottom left module', 'Col 4, Row 3 · Top left module'], got
+        page.evaluate("""() => { const c = window.app.project.layers.find(x => x.name === 'CENTER');
+            window.app._idmSetHighlight(c.id, '0,2,0,1'); }""")
+        assert settled(page, lambda: page.inner_text('#idm-hl-readout'),
+                       lambda v: v == 'Col 4, Row 1 · Bottom left module') == 'Col 4, Row 1 · Bottom left module'
+        want = ['Col 3, Row 1 · Bottom left module', 'Col 3, Row 4 · Top left module',
+                'Col 4, Row 1 · Bottom left module', 'Col 4, Row 2 · Top left module',
+                'Col 4, Row 3 · Top left module',
+                'Col 8, Row 1 · Bottom left module', 'Col 8, Row 4 · Top left module']
+        assert settled(page, lambda: [r['text'] for r in tab_rows(page)], lambda v: v == want) == want
+        ctx, ph = open_phone(pw_browser, e2e_server)
+        try:
+            open_swap(ph)
+            assert settled(ph, lambda: [r['text'] for r in phone_rows(ph)], lambda v: v == want) == want
+            close_swap(ph)
+            assert settled(ph, lambda: ph.inner_text('#ph-place'),
+                           lambda v: v == 'Col 4, Row 1 · Bottom left module') == 'Col 4, Row 1 · Bottom left module'
+            assert not ph._errors and not page._errors, (ph._errors, page._errors)
+        finally:
+            ctx.close()
+        # stacked: CENTER (3 high) set on top of WingL (4 high, 3 wide):
+        # WingL's columns count on through CENTER above them (Row 1 to 7),
+        # CENTER's fourth column, over nothing, counts its own 3
+        page.evaluate(SHOW_AT_JS, ['CENTER', 0, -192])
+        page.evaluate(SHOW_AT_JS, ['WingR', 1200, 0])     # off on its own
+        page.evaluate("([id, v]) => window.app._idmSetRowsFrom(id, v)", [first, 'bottom'])
+        put_marks(page, 'CENTER', 2, 2, ['0,0,0,0', '3,0,0,0', '3,2,0,1'])
+        want_c = {'0,0,0,0': 'Col 1, Row 7', '3,0,0,0': 'Col 4, Row 3', '3,2,0,1': 'Col 4, Row 1'}
+        assert settled(page, lambda: rows('CENTER', False), lambda v: v == want_c) == want_c
+        assert rows('WingL', False) == {'2,0,0,0': 'Col 3, Row 4', '2,3,0,1': 'Col 3, Row 1'}
+        page.evaluate("([id, v]) => window.app._idmSetRowsFrom(id, v)", [first, 'top'])
+        want_c = {'0,0,0,0': 'Col 1, Row 1', '3,0,0,0': 'Col 4, Row 1', '3,2,0,1': 'Col 4, Row 3'}
+        assert settled(page, lambda: rows('CENTER', False), lambda v: v == want_c) == want_c
+        assert rows('WingL', False) == {'2,0,0,0': 'Col 3, Row 4', '2,3,0,1': 'Col 3, Row 7'}
+    finally:
+        page.evaluate("() => window.app._idmSetField({rowsFrom: {}, look: 'pixel'})")
+
+
 # ── holding an arrow ──────────────────────────────────────────────────────
 
 HOLD_SPY_JS = """() => {

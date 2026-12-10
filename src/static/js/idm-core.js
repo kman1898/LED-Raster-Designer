@@ -379,10 +379,12 @@ export function idmNextCanvasFrom(r, project, canvasId) {
 // meet on Show Look (the renderer's wallPieces) count across each other:
 // Col 1 is the first column at the left from the front of them all, and
 // the numbers carry on, so two 10-wide screens side by side read Col 1 to
-// 10 and Col 11 to 20; their rows count across them the same way, the way
-// the binder's group rulers number a wall (the renderer's wallBands), and
-// they share one Rows from. A member standing apart counts from its own
-// 0,0 with its own Rows from.
+// 10 and Col 11 to 20, the way the binder's group rulers number a wall
+// (the renderer's wallBands), and they share one Rows from. Rows count
+// within each column's own cabinets (owner, 2026-12-10): a column 3
+// cabinets tall beside members 4 tall reads Row 1 to 3, from its own top
+// or bottom cabinet. A member standing apart counts from its own 0,0 with
+// its own Rows from.
 //
 // Rows from (owner, 2026-11-24): a ground-stacked wall is counted up from
 // the floor, so each screen counts its rows from the top or the bottom.
@@ -481,26 +483,47 @@ function groupCountedWith(r, project, layer) {
 }
 
 // The cabinet grid a screen's Col and Row count on: {rows, col(panel),
-// row(panel)}, col and row from 0. Its own grid, or, for a grouped screen
-// touching others, those members as the binder's group rulers number them
-// (the renderer's wallBands on Show Look, each member where it stands,
-// turned the way the tab's Match Show Look tick draws it, idmLookOf), so the
-// numbers carry on across them.
+// row(panel), span(panel)}, col and row from 0, span the first and last
+// row of the panel's column, {first, last}. Its own grid, or, for a
+// grouped screen touching others, those members as the binder's group
+// rulers number them (the renderer's wallBands on Show Look, each member
+// where it stands, turned the way the tab's Match Show Look tick draws
+// it, idmLookOf), so the Col numbers carry on across them.
+//
+// Rows count within each column's own cabinets (owner, 2026-12-10): on a
+// joined wall whose members differ in height, a column 3 cabinets tall
+// reads Row 1 to 3, never 4, down from its own top cabinet or up from its
+// own bottom cabinet, however tall the members beside it are.
 function gridOf(r, project, layer) {
-    const own = { rows: rowCountOf(layer), col: p => p.col || 0, row: p => p.row || 0 };
+    const rows = rowCountOf(layer);
+    const own = { col: p => p.col || 0, row: p => p.row || 0, span: () => ({ first: 0, last: rows - 1 }) };
     const members = groupCountedWith(r, project, layer);
     if (!members.length || !r || typeof r.wallBands !== 'function') return own;
     const xs = r.wallBands(members, 'show-look', 'x', idmLookOf(project));
     const ys = r.wallBands(members, 'show-look', 'y', idmLookOf(project));
     if (!xs.bands.length || !ys.bands.length) return own;
     // the band whose centre is nearest the cabinet's own centre
-    const at = (w, p) => {
-        const d = w.drawn(layer, p), c = d.a + d.s / 2;
+    const at = (w, l, p) => {
+        const d = w.drawn(l, p), c = d.a + d.s / 2;
         let best = 0;
         w.bands.forEach((b, i) => { if (Math.abs(b.c - c) < Math.abs(w.bands[best].c - c)) best = i; });
         return best;
     };
-    return { rows: ys.bands.length, col: p => at(xs, p), row: p => at(ys, p) };
+    // each wall column's first and last row, over every member's shown
+    // cabinets in it (the cabinets the bands are made of)
+    const spans = new Map();
+    members.forEach(m => (m.panels || []).forEach(p => {
+        if (!p || p.hidden) return;
+        const c = at(xs, m, p), y = at(ys, m, p), s = spans.get(c);
+        if (!s) spans.set(c, { first: y, last: y });
+        else { s.first = Math.min(s.first, y); s.last = Math.max(s.last, y); }
+    }));
+    const all = { first: 0, last: ys.bands.length - 1 };
+    return {
+        col: p => at(xs, layer, p),
+        row: p => at(ys, layer, p),
+        span: p => spans.get(at(xs, layer, p)) || all,
+    };
 }
 
 // Where a module is, its cabinet's Col and Row on `grid` (gridOf): Col
@@ -515,7 +538,8 @@ function placeOf(grid, panel, cell, cells, back, bottom = false) {
     if (back) ci = xs.length - 1 - ci;
     const spot = idmModuleSpot(ci, ys.indexOf(cell.my), xs.length, ys.length, bottom);
     const col = grid.col(panel) + 1;
-    const row = bottom ? grid.rows - grid.row(panel) : grid.row(panel) + 1;
+    const span = grid.span(panel);
+    const row = bottom ? span.last - grid.row(panel) + 1 : grid.row(panel) - span.first + 1;
     return { col, row, spot, place: `Col ${col}, Row ${row} · ${spot}` };
 }
 
