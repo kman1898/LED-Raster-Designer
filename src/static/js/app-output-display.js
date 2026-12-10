@@ -13,7 +13,10 @@
 // panning and zooming the designer costs one string compare, not a render.
 // Because the frames come from this window's project, the output follows
 // whatever this window shows - its own edits, undo, and the layer edits
-// other LAN clients push to it.
+// other LAN clients push to it. It keeps doing so while this window is
+// hidden behind another (owner, 2026-12-10): no timer or idle time stands
+// between a change and the wall then, and an open output keeps the browser
+// from freezing the page (_outputDisplayKeepAwake).
 //
 // Every output is 1:1: one canvas pixel per display pixel, at the
 // resolution the OS shows for that display, from the top-left corner (Matt,
@@ -556,27 +559,131 @@ class _OutputDisplay {
             entry.sending = false;
             if (entry.dirty && !entry.closed) this._outputDisplayNativeSend(entry);
         };
+        const post = (blob) => {
+            if (!blob || entry.closed) { done(); return; }
+            fetch(`/api/output/feed/${encodeURIComponent(entry.feed)}/frame`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'image/png', 'X-Output-Title': encodeURIComponent(entry.sendTitle || '') },
+                body: blob,
+            }).then(r => { if (r.status === 404) this._outputDisplayNativeGone(entry); })
+                .catch(() => {})
+                .finally(done);
+        };
         try {
-            src.toBlob((blob) => {
-                if (!blob || entry.closed) { done(); return; }
-                fetch(`/api/output/feed/${encodeURIComponent(entry.feed)}/frame`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'image/png', 'X-Output-Title': encodeURIComponent(entry.sendTitle || '') },
-                    body: blob,
-                }).then(r => { if (r.status === 404) this._outputDisplayNativeGone(entry); })
-                    .catch(() => {})
-                    .finally(done);
-            }, 'image/png');
+            // toBlob encodes in the page's idle time, which a hidden page
+            // may not get (the browser then waits a second before it
+            // encodes anyway): hidden, the frame is encoded at once.
+            if (document.visibilityState === 'hidden') post(this._outputDisplayPngNow(src));
+            else src.toBlob(post, 'image/png');
         } catch (err) {
             sendClientLog('output_display_present_failed', { message: String(err && err.message || err) });
             done();
         }
     }
 
+    // A frame as a PNG now, on this thread (toDataURL), for a hidden page.
+    _outputDisplayPngNow(src) {
+        const url = src.toDataURL('image/png');
+        const bin = atob(url.slice(url.indexOf(',') + 1));
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: 'image/png' });
+    }
+
     _outputDisplayNativeGone(entry) {
         if (entry.closed) return;
         entry.closed = true;
         this._outputDisplayRenderList();
+        this._outputDisplayKeepAwake();
+    }
+
+    // ---- this page hidden --------------------------------------------------
+    //
+    // The wall is fed by this page, so it must keep running whatever is in
+    // front of it. A browser saving power freezes a page that has been
+    // hidden a while (Chrome with Energy Saver on: hidden five minutes and
+    // busy), and a frozen page runs nothing at all until it is shown: the
+    // phone's marks and swaps wait in it, then all land at once (owner,
+    // 2026-12-10). A page with a live data channel is never frozen, and its
+    // timers are spared the once-a-minute throttling: while an output is
+    // open this page holds one, to itself (two connections in this page,
+    // nothing leaves the computer), and lets it go with the last output.
+    _outputDisplayKeepAwake() {
+        const want = (this._outputDisplayWindows || []).some(e => this._outputDisplayLive(e));
+        const held = this._outputDisplayAwake;
+        if (want && !held) {
+            this._outputDisplayAwake = this._outputDisplayAwakeOpen();
+        } else if (!want && held) {
+            this._outputDisplayAwake = null;
+            [held.channel, held.a, held.b].forEach(x => { try { if (x) x.close(); } catch (_) { /* gone */ } });
+            sendClientLog('output_keep_awake', { state: 'released' }, { area: 'output',
+                msg: 'No output open: the designer no longer keeps itself awake' });
+        }
+    }
+
+    _outputDisplayAwakeOpen() {
+        const held = { a: null, b: null, channel: null, state: 'none' };
+        if (typeof RTCPeerConnection !== 'function') {
+            sendClientLog('output_keep_awake', { state: 'unavailable' }, { area: 'output', level: 'warn',
+                msg: 'This browser has no data channel: it may pause the outputs while the designer is hidden' });
+            return held;
+        }
+        try {
+            const a = new RTCPeerConnection();
+            const b = new RTCPeerConnection();
+            held.a = a;
+            held.b = b;
+            held.state = 'connecting';
+            a.onicecandidate = (e) => { if (e.candidate) b.addIceCandidate(e.candidate).catch(() => {}); };
+            b.onicecandidate = (e) => { if (e.candidate) a.addIceCandidate(e.candidate).catch(() => {}); };
+            b.ondatachannel = (e) => { held.peer = e.channel; };
+            const channel = a.createDataChannel('output-keep-awake');
+            held.channel = channel;
+            channel.onopen = () => {
+                held.state = 'open';
+                sendClientLog('output_keep_awake', { state: 'open' }, { area: 'output',
+                    msg: 'Output open: the designer keeps itself awake while hidden' });
+            };
+            (async () => {
+                const offer = await a.createOffer();
+                await a.setLocalDescription(offer);
+                await b.setRemoteDescription(offer);
+                const answer = await b.createAnswer();
+                await b.setLocalDescription(answer);
+                await a.setRemoteDescription(answer);
+            })().catch((err) => {
+                // let go before it connected (the output closed at once)
+                if (this._outputDisplayAwake !== held) return;
+                held.state = 'failed';
+                sendClientLog('output_keep_awake', { state: 'failed', message: String(err && err.message || err) },
+                    { area: 'output', level: 'warn',
+                        msg: 'The designer could not keep itself awake: hidden, the browser may pause the outputs' });
+            });
+        } catch (err) {
+            held.state = 'failed';
+            sendClientLog('output_keep_awake', { state: 'failed', message: String(err && err.message || err) },
+                { area: 'output', level: 'warn',
+                    msg: 'The designer could not keep itself awake: hidden, the browser may pause the outputs' });
+        }
+        return held;
+    }
+
+    // Hidden, shown, frozen or woken, with outputs open: the log says so,
+    // and shown again or woken the outputs get a fresh frame at once.
+    _outputDisplayPageState(state) {
+        const live = (this._outputDisplayWindows || []).filter(e => this._outputDisplayLive(e));
+        if (!live.length) return;
+        const awake = this._outputDisplayAwake ? this._outputDisplayAwake.state : 'none';
+        const words = {
+            hidden: 'hidden: the outputs keep going',
+            visible: 'shown again',
+            freeze: 'frozen by the browser: the outputs wait until it is shown',
+            resume: 'woken by the browser',
+        };
+        sendClientLog('output_designer_state', { state, outputs: live.length, keepAwake: awake },
+            { area: 'output', level: state === 'freeze' ? 'warn' : 'info',
+                msg: `Designer ${words[state] || state} (${live.length} output${live.length === 1 ? '' : 's'} open, keep awake ${awake})` });
+        if (state === 'visible' || state === 'resume') this._outputDisplayRefresh(true);
     }
 
     _outputDisplayTrack(entry) {
@@ -584,11 +691,15 @@ class _OutputDisplay {
         this._outputDisplayWindows.push(entry);
         // the IDM tab's note on what the wall shows (app-look-turn.js)
         if (typeof this._lookTurnOnRender === 'function') this._lookTurnOnRender();
+        this._outputDisplayKeepAwake();
         if (!this._outputDisplayUnloadBound) {
             this._outputDisplayUnloadBound = true;
             // The outputs belong to this window: closing or reloading it
             // closes them too (the page also checks its opener each second).
             window.addEventListener('pagehide', () => this.closeAllOutputDisplays());
+            document.addEventListener('visibilitychange', () => this._outputDisplayPageState(document.visibilityState));
+            document.addEventListener('freeze', () => this._outputDisplayPageState('freeze'));
+            document.addEventListener('resume', () => this._outputDisplayPageState('resume'));
         }
     }
 
@@ -596,6 +707,7 @@ class _OutputDisplay {
     listOutputDisplays() {
         const all = Array.isArray(this._outputDisplayWindows) ? this._outputDisplayWindows : [];
         this._outputDisplayWindows = all.filter(e => this._outputDisplayLive(e));
+        if (this._outputDisplayAwake && !this._outputDisplayWindows.length) this._outputDisplayKeepAwake();
         return this._outputDisplayWindows.map(e => {
             const screenIndex = this._outputDisplayEntryScreen(e);
             return {
@@ -628,6 +740,7 @@ class _OutputDisplay {
             entry.win.close();
         }
         this._outputDisplayWindows = all.filter(e => e !== entry);
+        this._outputDisplayKeepAwake();
         this._outputDisplayRenderList();
         if (typeof this._lookTurnOnRender === 'function') this._lookTurnOnRender();
         sendClientLog('output_display_close', { id, native: !!(entry && entry.native) });
@@ -645,6 +758,7 @@ class _OutputDisplay {
         });
         this._outputDisplayNativeClose(feeds);
         this._outputDisplayWindows = [];
+        this._outputDisplayKeepAwake();
     }
 
     // Canvas · view, and the display it is on when the browser
@@ -733,8 +847,25 @@ class _OutputDisplay {
         // A redraw for the IDM Locator's highlight alone (app-idm-locator.js
         // _idmRepaint): the outputs get it through _outputDisplayOverlay.
         if (this._idmQuietRender) return;
-        if (this._outputDisplayBusy || this._outputDisplayTimer) return;
+        if (this._outputDisplayBusy) return;
         if (!Array.isArray(this._outputDisplayWindows) || !this._outputDisplayWindows.length) return;
+        // This page hidden (behind another window, minimized, another tab
+        // in front): its timers wait for the browser's throttled wake-ups,
+        // once a second and after a while once a minute, so the wall would
+        // wait with them (owner, 2026-12-10: phone marks and swaps showed on
+        // the wall only once the page was in front again). The refresh runs
+        // as soon as the change that drew this has finished: a socket
+        // message from a phone reaches the wall in its own task.
+        if (document.visibilityState === 'hidden') {
+            if (this._outputDisplaySoon) return;
+            this._outputDisplaySoon = true;
+            queueMicrotask(() => {
+                this._outputDisplaySoon = false;
+                this._outputDisplayRefresh();
+            });
+            return;
+        }
+        if (this._outputDisplayTimer) return;
         this._outputDisplayTimer = setTimeout(() => {
             this._outputDisplayTimer = null;
             this._outputDisplayRefresh();
@@ -942,6 +1073,9 @@ class _OutputDisplay {
             view: entry.view, raster: [w, h], native: !!entry.native, display, seq: f.seq, ms: f.ms, n,
             grid: RL.grid(off, entry.offCtx),
         };
+        // made while the designer was hidden (_outputDisplayOnRender)
+        const hidden = document.visibilityState === 'hidden';
+        if (hidden) details.designerHidden = true;
         let extra = '';
         if (entry.view === 'idm') {
             const r = window.canvasRenderer;
@@ -979,7 +1113,8 @@ class _OutputDisplay {
         }
         sendClientLog('output_frame', details, { area: 'output',
             msg: `Output ${entry.id} showed ${RL.viewWord(entry.view)} of ${details.canvas || 'the show'} ${w}x${h}`
-                + ` in a ${where}${display ? ` on ${display}` : ''} (frame ${f.seq}${f.ms != null ? `, ${f.ms} ms` : ''}${extra})` });
+                + ` in a ${where}${display ? ` on ${display}` : ''} (frame ${f.seq}${f.ms != null ? `, ${f.ms} ms` : ''}${extra}`
+                + `${hidden ? ', designer hidden' : ''})` });
     }
 
     // An IDM Locator output's frame: its last render (entry.base) with the
