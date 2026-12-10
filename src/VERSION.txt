@@ -56,6 +56,14 @@ FIXES
 - FIX: Turning a corner over between Interior and Exterior on a curved
   group now turns the rest of the group around the corner with it.
   Before, the group came apart at the seam in 3D and in the OBJ.
+- FIX: The wall output now keeps up while the app's page is behind
+  another window. Marks, Undo, Swap mode and Swapped ticks from the phone
+  show on the wall right away instead of waiting until you bring the page
+  back to the front.
+- FIX: On the IDM Locator swap list, grouped screens of different heights
+  count rows within each column, so a column three cabinets tall reads
+  Row 1 to 3 from its own top or bottom even when the screen beside it is
+  taller.
 
 v1.7.0 - December 3, 2026
 ----------------------------
