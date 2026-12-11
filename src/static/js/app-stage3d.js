@@ -1708,6 +1708,7 @@ class _Stage3D {
         if (!st.corners) this._s3dPickCorner(null);
         sendClientLog('stage3d_corners', { on: st.corners });
         this._s3dRefreshPanel();
+        if (st.root) this._s3dHighlight(this._s3dTokens());
         this._s3dRequestRender();
     }
 
@@ -2858,12 +2859,22 @@ class _Stage3D {
         this._s3dRequestRender();
     }
 
-    // The selected screens' seams in the accent colour, and the spot picked
+    // The screens drawn as picked: the ones that move, so on Group the whole
+    // wall and on This screen the one (owner, 2026-12-11: "whole wall").
+    // While Add corners is on, only the screen clicked: a corner goes on
+    // that one, and the marks say which.
+    _s3dLitIds() {
+        const sel = this._s3dSelectedIds();
+        if (this._s3dState().corners === true) return sel;
+        return new Set(this._s3dMoveSet([...sel]).map(l => l.id));
+    }
+
+    // The picked screens' seams in the accent colour, and the spot picked
     // for a corner (a seam or a panel's middle) as a strip down the screen.
     _s3dHighlight(tokens) {
         const st = this._s3dState();
         const T = st.T;
-        const sel = this._s3dSelectedIds();
+        const sel = this._s3dLitIds();
         const accent = new T.Color(tokens.accent);
         for (const e of st.entries.values()) {
             const on = sel.has(e.id);

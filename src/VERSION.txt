@@ -14,7 +14,8 @@ back along with the wall.
   you picked is in a group. Group moves the whole wall. This screen moves
   only that one, and a click on another screen of the group in the view
   picks that one next, so you can place each in turn. Picking a screen in
-  the Screens list lights This screen too.
+  the Screens list lights This screen too. What is about to move is
+  outlined in red: the whole wall on Group, the one screen on This screen.
 
 FIXES
 

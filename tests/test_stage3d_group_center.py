@@ -552,3 +552,39 @@ def test_opening_the_tab_and_the_switch_save_nothing(page):
     assert [stored(page, i) for i in ids] == [None, None]
     served = page.evaluate("async () => JSON.stringify(await (await fetch('/api/project')).json())")
     assert 'scope' not in served and '"one"' not in served
+
+
+def lit(page):
+    """The screens whose seams are drawn in the accent colour."""
+    return page.evaluate("""() => { const st = window.app._s3dState();
+        return [...st.entries.values()].filter(e => e.lineMat.color.getHex() !== 0x0a0a0a)
+            .map(e => e.id).sort((a, b) => a - b); }""")
+
+
+def test_what_moves_is_what_is_outlined(page):
+    ids = wall(page, HALVES + [{'name': 'Loose', 'columns': 3, 'rows': 2, 'offset_x': 0, 'offset_y': 900}], grouped=2)
+    left, right, loose = ids
+    open_3d(page, 3)
+    view_from(page, 'front')
+    both = sorted([left, right])
+    assert settled(page, lambda: lit(page), lambda v: v == both, 3000) == both
+    for i in (right, left):
+        click_on_stage(page, i)
+        assert settled(page, lambda: lit(page), lambda v: v == both, 2000) == both
+    page.click('#s3d-scope-one')
+    assert settled(page, lambda: lit(page), lambda v: v == [left], 2000) == [left]
+    click_on_stage(page, right)
+    assert settled(page, lambda: lit(page), lambda v: v == [right], 2000) == [right]
+    list_pick(page, left)
+    assert settled(page, lambda: lit(page), lambda v: v == [left], 2000) == [left]
+    page.click('#s3d-scope-group')
+    assert settled(page, lambda: lit(page), lambda v: v == both, 2000) == both
+    click_on_stage(page, loose)
+    assert settled(page, lambda: lit(page), lambda v: v == [loose], 2000) == [loose]
+    # adding corners: the one screen a corner would go on
+    click_on_stage(page, left)
+    page.click('#s3d-corners')
+    assert settled(page, lambda: lit(page), lambda v: v == [left], 2000) == [left]
+    page.click('#s3d-corners')
+    assert settled(page, lambda: lit(page), lambda v: v == both, 2000) == both
+    assert page.errors == []
