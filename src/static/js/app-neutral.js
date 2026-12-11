@@ -179,16 +179,16 @@ class _Neutral {
     // ---- the sidebar's two selects ----------------------------------------
 
     // Static controls in index.html (Power, under Watts per Panel), wired
-    // once; synced in place, a focused one left alone.
+    // once; synced in place, a percent being typed left alone.
     syncSupplyHarmonicsControls() {
         this._wireSupplyHarmonicsControls();
         const show = this.showSupplyHarmonics();
         const sel = document.getElementById('power-harmonics-show');
         const pct = document.getElementById('power-harmonics-show-pct');
-        if (sel && sel !== document.activeElement) sel.value = show.id;
+        if (sel) sel.value = show.id;
         if (pct) {
             pct.style.display = show.id === 'custom' ? '' : 'none';
-            if (pct !== document.activeElement) pct.value = show.id === 'custom' ? String(show.pct) : '';
+            if (!this._fieldHeldForTyping(pct)) pct.value = show.id === 'custom' ? String(show.pct) : '';
         }
         const layer = this.currentLayer;
         const screen = layer && (layer.type || 'screen') === 'screen';
@@ -198,11 +198,11 @@ class _Neutral {
         if (ssel) {
             const follow = ssel.querySelector('option[value=""]');
             if (follow) follow.textContent = `Same as show (${this.supplyHarmonicsText(show)})`;
-            if (ssel !== document.activeElement) ssel.value = own ? own.id : '';
+            ssel.value = own ? own.id : '';
         }
         if (spct) {
             spct.style.display = own && own.id === 'custom' ? '' : 'none';
-            if (spct !== document.activeElement) spct.value = own && own.id === 'custom' ? String(own.pct) : '';
+            if (!this._fieldHeldForTyping(spct)) spct.value = own && own.id === 'custom' ? String(own.pct) : '';
         }
     }
 

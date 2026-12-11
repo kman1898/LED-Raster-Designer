@@ -1457,6 +1457,22 @@ class _Naming {
         }, true);
     }
 
+    // Does this field keep what it shows while its panel is brought up to
+    // date? Only one being typed in does. A dropdown or a tick has no
+    // half-typed state, and keeps the focus after its pick: left alone for
+    // that, it went on showing the pick after an undo took it back (Max
+    // splitter read 2fer with 3fer stored), and picking it again did
+    // nothing. A number stepped with its arrows is stored at each step, so
+    // it is held only with typing not yet committed. A field with no key
+    // of its own has no record of that and is held while it has the focus.
+    _fieldHeldForTyping(el) {
+        if (!el || typeof document === 'undefined' || el !== document.activeElement) return false;
+        if (el.tagName === 'SELECT' || el.type === 'checkbox' || el.type === 'radio') return false;
+        const key = el.dataset ? el.dataset.lrdField : null;
+        if (!key) return true;
+        return !!(this._editorDraft && this._editorDraft.key === key);
+    }
+
     _preserveEditorFocus() {
         const active = document.activeElement;
         const key = active && active.dataset ? active.dataset.lrdField : null;

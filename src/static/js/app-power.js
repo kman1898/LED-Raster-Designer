@@ -3958,7 +3958,7 @@ class _Power {
                     opt.title = ok ? '' : this._breakoutIneligibleTitle(t, v);
                 });
             }
-            if (screen && sel !== document.activeElement) {
+            if (screen) {
                 sel.value = this.getPowerBreakout(layer).id;
             }
         }
@@ -3977,9 +3977,9 @@ class _Power {
             }
             const choice = !!(screen && this.breakoutHasPanelInputChoice(this.getPowerBreakout(layer)));
             if (inpRow) inpRow.style.display = choice ? 'flex' : 'none';
-            if (screen && inp !== document.activeElement) inp.value = this.panelInput(layer).id;
+            if (screen) inp.value = this.panelInput(layer).id;
         }
-        if (brk && brk !== document.activeElement) {
+        if (brk) {
             // OFF unless explicitly ticked (=== true, matching the canvas
             // gate): brackets started life on by default and the user asked
             // for them unselected. A field never touched now means off, on
@@ -4180,12 +4180,14 @@ class _Power {
         const mw = document.getElementById('power-splitters-maxways');
         const mwc = document.getElementById('power-splitters-maxways-custom');
         const stock = [2, 3, 4].includes(sp.maxWays);
-        if (mw && mw !== document.activeElement) {
+        // A dropdown always shows what is stored, focused or not: see
+        // _fieldHeldForTyping.
+        if (mw) {
             mw.value = stock ? String(sp.maxWays) : 'custom';
         }
         if (mwc) {
             mwc.style.display = stock ? 'none' : '';
-            if (mwc !== document.activeElement && !stock) {
+            if (!this._fieldHeldForTyping(mwc) && !stock) {
                 mwc.value = String(sp.maxWays);
             }
         }
