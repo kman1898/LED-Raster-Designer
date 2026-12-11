@@ -454,10 +454,10 @@ def test_a_right_click_on_a_cabinet_after_a_list_pick_is_the_whole_group(pg, mod
     assert_the_whole_group_moves(p)
 
 
-def test_a_click_on_the_screen_in_3d_after_a_list_pick_ends_the_pick(pg):
-    """3D picks one screen of a group on a click and moves the group with it
-    (its own rule); after a list pick the click there ends the one-screen
-    pick too, so Pixel Map's fields move the whole group again."""
+def test_group_on_the_3d_switch_after_a_list_pick_ends_the_pick(pg):
+    """3D has a Group | This screen switch for the same pick (the owner,
+    2026-12-11): a click on the screen there keeps it, and Group ends it, so
+    Pixel Map's fields move the whole group again."""
     p = pg
     tab(p, '3d')
     p.wait_for_function("() => { const d = window.app._s3dDebug(); return d.loaded && d.screens.length === 3; }",
@@ -466,6 +466,9 @@ def test_a_click_on_the_screen_in_3d_after_a_list_pick_ends_the_pick(pg):
     assert picked(p) == 'R'
     at = p.evaluate("(id) => window.app._s3dDebug().screens.find(s => s.id === id).at", p.ids['R'])
     p.mouse.click(*at)
+    p.wait_for_timeout(300)
+    assert picked(p) == 'R'
+    p.click('#s3d-scope-group')
     p.wait_for_timeout(300)
     assert picked(p) is None
     assert_the_whole_group_moves(p)

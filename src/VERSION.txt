@@ -4,10 +4,24 @@ LED RASTER DESIGNER - VERSION HISTORY
 v1.7.2 - December 11, 2026
 ----------------------------
 
-Undo puts the Power Settings boxes back along with the wall.
+In 3D a grouped wall moves and turns from its own middle, with a switch
+to move one screen of it instead, and undo puts the Power Settings boxes
+back along with the wall.
+
+3D
+
+- NEW: Group or This screen, at the top of 3D Placement when the screen
+  you picked is in a group. Group moves the whole wall. This screen moves
+  only that one, and a click on another screen of the group in the view
+  picks that one next, so you can place each in turn. Picking a screen in
+  the Screens list lights This screen too.
 
 FIXES
 
+- FIX: In 3D, X, Y, Z and the turn of a group are the whole wall's, from
+  the middle of its bottom edge, whichever screen of it you clicked. X 0
+  now centers the wall on the stage. Before, it centered the one screen
+  you clicked and left the rest hanging off to one side.
 - FIX: After an undo, Max splitter could go on reading 2fer with 3fer
   back in force. Lowering the watts then packed 3fers, and picking 2fer
   again did nothing. The box now always shows the size your screens are

@@ -3095,6 +3095,9 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
 .s3d-sub-unit { text-transform: none; letter-spacing: 0; color: var(--ps-dim, #c0c0c0); margin-left: 2px; }
 /* The screen's name and the ft | m switch share the top line. */
 .s3d-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 6px; }
+/* Group | This screen, under the name of a grouped screen. */
+.s3d-scope { margin: 0 0 6px; }
+.s3d-scope[hidden] { display: none; }
 /* Position and Rotation: three compact fields on one row, each with its
    axis tag colored as the view's arrows and rings (app-stage3d-handles.js:
    X and pitch red, Y and yaw green, Z and roll blue). They share the row

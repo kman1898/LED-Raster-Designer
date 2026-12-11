@@ -199,7 +199,7 @@ class _ScreenGroups {
     // ONE SCREEN OF A GROUP, PICKED IN THE SCREENS LIST (the owner's ruling,
     // 2026-11-11, #125: "these offsets should be allowed if they manually
     // select the screen via the side tab specifically"). Expanding a group
-    // in the Screens list and clicking one member's row is the one way to
+    // in the Screens list and clicking one member's row is the way to
     // move that member on its own: its Offset X / Y (Pixel Map) and Show
     // Offset X / Y (Show Look) then show and edit that screen alone, and
     // on the 3D tab (the owner, 2026-11-24) its X / Y / Z, its turn, a drag
@@ -207,8 +207,11 @@ class _ScreenGroups {
     // a screen of a group that curves as one wall is refused there). Every
     // other way of getting there still moves the whole group as one, as
     // ruled 2026-09-22: the group's own row, a click on the canvas (which
-    // selects the whole group, canvas.js _selectLayerFromCanvas), a canvas
-    // drag (_addGroupPeersToDrag) and a click on the wall in 3D.
+    // selects the whole group, canvas.js _selectLayerFromCanvas) and a
+    // canvas drag (_addGroupPeersToDrag). The 3D tab has a switch for the
+    // same pick, Group | This screen (the owner, 2026-12-11; app-stage3d.js
+    // _s3dSetScope); while it is on This screen a click on a grouped screen
+    // in the 3D view picks that one alone too.
     //
     // The row click marks the screen (app-layers-panel.js); every other way
     // of selecting clears the mark (selectLayer for another screen, the
@@ -220,7 +223,7 @@ class _ScreenGroups {
     // "Cabinet click is whole group" (the owner, 2026-11-12): after a list
     // pick, a press on a cabinet of that group on any tab's canvas ends the
     // pick and selects the group (canvas.js _endListPickOnCabinet; the IDM
-    // Locator press and the 3D click end it the same way).
+    // Locator press ends it the same way).
     _listPickedMember() {
         const id = this._listPickedLayerId;
         if (id == null) return null;

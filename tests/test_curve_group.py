@@ -281,7 +281,7 @@ def test_the_group_moves_as_one_in_3d_and_a_reset_keeps_it_curved(page):
     want = solve(page, ids[0])
     # moved and turned on the 3D tab: the group goes as one, still joined
     page.evaluate(f"""() => {{ const app = window.app; const l = app.project.layers.find(x => x.id === {ids[1]});
-        const p = app._s3dPlacementOf(l); app._s3dCommit(l, {{ ...p, x: p.x + 1000, yaw: 30 }}, 'Test Move'); }}""")
+        const p = app._s3dPanelShown(l); app._s3dCommitShown(l, {{ ...p, x: p.x + 1000, yaw: 30 }}, 'Test Move'); }}""")
     pts = joined(wall_edges(page, ids))
     for j, (a, b) in enumerate(zip(turns(pts), want['joints'])):
         assert abs(a - b) < 1e-3, (j, a, b)

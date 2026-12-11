@@ -5,8 +5,9 @@
 // The selected screens (and the rest of each one's group) carry one set of
 // handles at the point they turn about - a lone screen's bottom middle (the
 // point its X, Y and Z show, 2026-11-09: its footer's foot when it has one,
-// else the panels' bottom edge), several screens' or a group's the middle
-// of the bottom of their combined bounds - so a turn never lifts a screen
+// else the panels' bottom edge), a group's the middle of the whole wall's
+// bottom edge (the point its X, Y and Z show, _s3dGroupFrame), several
+// screens' the middle of the bottom of their combined bounds - so a turn never lifts a screen
 // off the floor and the arrows start where the fields measure:
 //
 //   Move (W)     an arrow per stage axis, X red, Y green, Z blue; a drag
@@ -41,7 +42,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { evaluateMathExpression, sendClientLog } from './helpers.js';
 import {
-    DEG, FT_MM, round, wrap180, quatFromPlacement, quatMul, quatRotate, anglesFromQuat, s3dSanitize,
+    DEG, FT_MM, round, wrap180, quatFromPlacement, quatInv, quatMul, quatRotate, anglesFromQuat, s3dSanitize,
 } from './app-stage3d.js';
 
 const RED = 0xe5484d, GREEN = 0x4cbb5a, BLUE = 0x3d7ef2, HOT = 0xffd200;
@@ -139,6 +140,22 @@ class _Stage3DHandles {
         if (!h) return;
         const sel = [...this._s3dSelectedIds()];
         h.ids = this._s3dMoveSet(sel).map(l => l.id).filter(id => st.entries.has(id));
+        // The current screen's group: its point and turn, kept against one
+        // of its screens so the handles follow a wall being dragged.
+        // `whole`: that group is all that carries the handles.
+        const cur = this._s3dCurrentScreen();
+        const f = cur && h.ids.includes(cur.id) ? this._s3dGroupFrame(cur) : null;
+        const ref = f ? (f.lead !== null ? f.lead : [...f.members][0]) : null;
+        h.frame = null;
+        if (f && st.entries.has(ref)) {
+            const p = f.at.get(ref);
+            const inv = quatInv(quatFromPlacement(p));
+            h.frame = {
+                ids: new Set(f.all.map(l => l.id)), ref, lead: f.lead !== null,
+                off: quatRotate(inv, [f.x - p.x, f.y - p.y, f.z - p.z]), turn: quatMul(inv, f.q),
+                whole: h.ids.length === f.members.size && h.ids.every(id => f.members.has(id)),
+            };
+        }
     }
 
     _s3dSetTool(tool) {
@@ -167,9 +184,10 @@ class _Stage3DHandles {
 
     // The handles' pivot and the three turn axes, from the screens as
     // drawn now (a drag holds its own pivot). One screen: its bottom middle,
-    // where its group stands it. Several: the middle of the bottom face of
-    // the box round them all - the lowest point of their combined bounds,
-    // under their middle. Null with nothing to carry.
+    // where its group stands it. A group: the point and the turn the panel
+    // shows for it (_s3dHandlesSync). Several: the middle of the bottom
+    // face of the box round them all - the lowest point of their combined
+    // bounds, under their middle. Null with nothing to carry.
     _s3dHandlesPose() {
         const st = this._s3dState();
         const h = st.handles;
@@ -180,8 +198,12 @@ class _Stage3DHandles {
         const primary = entries.find(e => this.currentLayer && e.id === this.currentLayer.id) || entries[0];
         let pivot;
         const datum = (e) => new T.Vector3().fromArray(this._s3dDatumWorld(e) || e.obj.position.toArray());
+        const group = h.frame && this.currentLayer && h.frame.ids.has(this.currentLayer.id) ? h.frame : null;
+        const ref = group ? st.entries.get(group.ref) : null;
         if (h.drag) {
             pivot = h.drag.pivot.clone();
+        } else if (ref && group.whole) {
+            pivot = new T.Vector3(...group.off).applyQuaternion(ref.obj.quaternion).add(ref.obj.position);
         } else if (entries.length === 1) {
             pivot = datum(primary);
         } else {
@@ -198,7 +220,9 @@ class _Stage3DHandles {
                 pivot.y = box.min.y;
             }
         }
-        const r = primary.obj.rotation;
+        let r = primary.obj.rotation;
+        if (ref && group.lead) r = ref.obj.rotation;
+        else if (ref) r = new T.Euler().setFromQuaternion(ref.obj.quaternion.clone().multiply(new T.Quaternion(...group.turn)), 'YXZ');
         const qYaw = new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), r.y);
         const qYawPitch = qYaw.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), r.x));
         return {
@@ -358,8 +382,10 @@ class _Stage3DHandles {
         const layout = this._s3dLayout();
         const starts = new Map(movers.map(l => [l.id, this._s3dPlacementOf(l, layout)]));
         const handle = n.handle;
+        const cur = this._s3dCurrentScreen();
         const d = {
-            kind: 'handle', handle, pivot: pose.pivot.clone(), movers, held, starts, active: true,
+            kind: 'handle', frame: cur && starts.has(cur.id) ? this._s3dGroupFrame(cur, layout) : null,
+            handle, pivot: pose.pivot.clone(), movers, held, starts, active: true,
             delta: [0, 0, 0], primaryId: starts.has(pose.primaryId) ? pose.primaryId : (movers[0] ? movers[0].id : null),
             next: null, snapped: false,
         };
@@ -394,7 +420,7 @@ class _Stage3DHandles {
                 d.line = [L[0] / len, L[1] / len];
             }
             const p = starts.get(d.primaryId);
-            d.startAngle = p ? Number(p[handle.name]) || 0 : 0;
+            d.startAngle = d.frame ? d.frame[handle.name] : (p ? Number(p[handle.name]) || 0 : 0);
         }
         h.drag = d;
         st.drag = d;
@@ -465,21 +491,27 @@ class _Stage3DHandles {
         }
     }
 
-    // Every screen of the drag turned `turnDeg` round the ring's axis
-    // through the drag's centre: the screen the ring belongs to changes
-    // only that angle; the others turn with it as one piece.
-    _s3dTurnPreview(d, turnDeg) {
-        const st = this._s3dState();
+    // The turn of `turnDeg` round the ring's axis.
+    _s3dRingTurn(d, turnDeg) {
         const half = turnDeg * DEG / 2;
         const a = d.axis;
-        const dq = [a.x * Math.sin(half), a.y * Math.sin(half), a.z * Math.sin(half), Math.cos(half)];
+        return [a.x * Math.sin(half), a.y * Math.sin(half), a.z * Math.sin(half), Math.cos(half)];
+    }
+
+    // Every screen of the drag turned `turnDeg` round the ring's axis
+    // through the drag's centre: the screen the ring belongs to (on a group
+    // every screen facing the wall's way) changes only that angle; the
+    // others turn with it as one piece.
+    _s3dTurnPreview(d, turnDeg) {
+        const st = this._s3dState();
+        const dq = this._s3dRingTurn(d, turnDeg);
         const c = d.pivot;
         d.turn = turnDeg;
         d.next = new Map();
         for (const [id, p] of d.starts) {
             const rel = quatRotate(dq, [p.x - c.x, p.y - c.y, p.z - c.z]);
             const out = { ...p, x: c.x + rel[0], y: c.y + rel[1], z: c.z + rel[2] };
-            if (id === d.primaryId) {
+            if (d.frame ? d.frame.same.has(id) : id === d.primaryId) {
                 out[d.handle.name] = p[d.handle.name] + turnDeg;
             } else {
                 const ang = anglesFromQuat(quatMul(dq, quatFromPlacement(p)));
@@ -726,13 +758,28 @@ class _Stage3DHandles {
         return `${round(wrap180(deg), 1)}°`;
     }
 
-    // The panel's fields follow the screen it shows while a drag or a
-    // nudge runs (the one being typed in is left alone).
+    // What the fields read part way through a drag of a group: its point
+    // and turn as they stood at the start, carried as far as the drag has
+    // carried the wall.
+    _s3dLiveFrame(d) {
+        const f = d.frame;
+        const { pitch, yaw, roll } = f;
+        if (!d.next) return { x: f.x + d.delta[0], y: f.y + d.delta[1], z: f.z + d.delta[2], pitch, yaw, roll };
+        const c = d.pivot;
+        const rel = quatRotate(this._s3dRingTurn(d, d.turn), [f.x - c.x, f.y - c.y, f.z - c.z]);
+        const out = { x: c.x + rel[0], y: c.y + rel[1], z: c.z + rel[2], pitch, yaw, roll };
+        out[d.handle.name] += d.turn;
+        return out;
+    }
+
+    // The panel's fields follow the screen it shows (or its group) while a
+    // drag or a nudge runs (the one being typed in is left alone).
     _s3dLiveFields(d) {
         const layer = this._s3dCurrentScreen();
         if (!layer || !d || !d.starts || !d.starts.has(layer.id)) return;
+        if (d.frame === undefined) d.frame = this._s3dGroupFrame(layer);
         const start = d.starts.get(layer.id);
-        const p = this._s3dShownOf(layer, d.next && d.next.has(layer.id) ? d.next.get(layer.id)
+        const p = d.frame ? this._s3dLiveFrame(d) : this._s3dShownOf(layer, d.next && d.next.has(layer.id) ? d.next.get(layer.id)
             : { ...start, x: start.x + d.delta[0], y: start.y + d.delta[1], z: start.z + d.delta[2] });
         const set = (id, value) => {
             const el = document.getElementById(id);

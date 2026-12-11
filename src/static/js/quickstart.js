@@ -11127,9 +11127,9 @@
         // (THREED_ONLY).
         s3dGroupMember: {
             since: '1.7.0',
-            target: '#s3d-group-note', ring: ['#s3d-group-note', '#s3d-z'], place: 'right', title: 'Move one screen of a group',
+            target: '#s3d-scope', ring: ['#s3d-scope', '#s3d-z'], place: 'right', title: 'Move one screen of a group',
             avoid: ['#layers-list', '#s3d-z'],
-            body: 'Open a group in the Screens list and click one of its screens: X, Y, Z, the turn and a drag then move that screen alone. Click the wall in the view to move the whole group.',
+            body: 'Press This screen, or click one screen of the group in the Screens list, and X, Y, Z, the turn and a drag move that screen alone. Press Group and they move the whole wall from its middle.',
             before: function () {
                 return open3d().then(function () {
                     var a = A(), w = wall(), w2 = wall2();
@@ -11170,6 +11170,19 @@
                     }, 2000);
                 }).then(function (ok) {
                     if (!ok) throw new Error('the screen was not picked on its own');
+                    // the switch over the figures makes the same pick
+                    return t.click('#s3d-scope-group');
+                }).then(function () {
+                    return t.wait(function () { return !picked() && $('#s3d-group-note').dataset.groupMove === 'group'; }, 2000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Group did not take the whole wall');
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('#s3d-scope-one');
+                }).then(function () {
+                    return t.wait(function () { return picked() && $('#s3d-group-note').dataset.groupMove === 'one'; }, 2000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('This screen did not pick the screen');
                     t.mem.note = $('#s3d-group-note').textContent;
                     t.mem.text = $('#s3d-z').value;
                     return t.type('#s3d-z', (Number(t.mem.text) + 2).toFixed(2));

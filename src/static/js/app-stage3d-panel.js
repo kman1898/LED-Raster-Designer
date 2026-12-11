@@ -40,6 +40,11 @@
 // Each section has a reset icon: Position goes back to the Show Look place,
 // Rotation to upright and facing the audience.
 //
+// GROUP | THIS SCREEN (owner, 2026-12-11), at the top for a grouped screen:
+// on Group every figure is the whole wall's, measured from and turned about
+// the middle of its bottom edge (app-stage3d.js _s3dGroupFrame); on This
+// screen they are that screen's own and the rest stay put.
+//
 // THE CURVE is the Header/Footer tab's (the owner's calculator): shown here
 // as it stands, read-only, with a link to its settings. CORNERS are 90
 // degrees only, Interior or Exterior: with Add corners on (the switch in
@@ -53,7 +58,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 import {
-    DEG, round, wrap180, s3dBuild, s3dCornersOn, s3dCornerSeams, s3dCurveOn, s3dParseLength, s3dStoredFrom,
+    DEG, round, wrap180, s3dBuild, s3dCornersOn, s3dCornerSeams, s3dCurveOn, s3dParseLength,
 } from './app-stage3d.js';
 import { cornerSpotLabel } from './app-corners.js';
 
@@ -218,9 +223,10 @@ class _Stage3DPanel {
         return strictMath(t.replace(/°/g, ''));
     }
 
-    // The screen's figure as the panel shows it (X, Y and Z at the datum).
+    // The figure as the panel shows it (X, Y and Z at the datum): the
+    // group's on Group, else the screen's.
     _s3dFieldModel(layer, key) {
-        return this._s3dShownOf(layer, this._s3dPlacementOf(layer))[key];
+        return this._s3dPanelShown(layer)[key];
     }
 
     // The six figures written into their fields: the one being typed in or
@@ -414,12 +420,14 @@ class _Stage3DPanel {
     _s3dFieldPreview(layer, values) {
         if (!layer) return;
         const st = this._s3dState();
-        const shown = { ...this._s3dShownOf(layer, this._s3dPlacementOf(layer)), ...values };
-        const plan = this._s3dPlanEdit(layer, s3dStoredFrom(layer, shown, this._s3dFooterMm(layer)));
-        if (!st.drag || st.drag.kind !== 'field') {
+        const held = st.drag && st.drag.kind === 'field' ? st.drag : null;
+        const frame = held ? held.frame : this._s3dGroupFrame(layer);
+        const shown = { ...(frame || this._s3dShownOf(layer, this._s3dPlacementOf(layer))), ...values };
+        const plan = this._s3dPlanShown(layer, shown, frame);
+        if (!held) {
             const layout = this._s3dLayout();
             st.drag = {
-                kind: 'field', active: true,
+                kind: 'field', active: true, frame,
                 starts: new Map([...plan.values()].map(({ layer: l }) => [l.id, this._s3dPlacementOf(l, layout)])),
             };
         }
@@ -538,7 +546,7 @@ class _Stage3DPanel {
 
     // Figures saved together: one undo step, the group following.
     _s3dFieldCommitValues(layer, values) {
-        const shown = this._s3dShownOf(layer, this._s3dPlacementOf(layer));
+        const shown = this._s3dPanelShown(layer);
         const keys = Object.keys(values).filter(k => Number.isFinite(values[k]));
         const changed = keys.filter(k => Math.abs((Number(shown[k]) || 0) - values[k]) >= 1e-9);
         if (!changed.length) {
@@ -557,17 +565,25 @@ class _Stage3DPanel {
     _s3dResetPosition() {
         const layer = this._s3dCurrentScreen();
         if (!layer) return;
+        const frame = this._s3dGroupFrame(layer);
+        if (frame) {
+            // the whole wall's point back where Show Look has it
+            const back = this._s3dGroupFrame(layer, null, true);
+            if (LENGTH_KEYS.every(k => Math.abs(frame[k] - back[k]) < 0.005)) return;
+            this._s3dCommitShown(layer, { ...frame, x: back.x, y: back.y, z: back.z }, 'Reset Position (3D)');
+            return;
+        }
         const p = this._s3dPlacementOf(layer);
         const home = this._s3dShowLookPlacement(layer);
         if (['x', 'y', 'z'].every(k => Math.abs(p[k] - home[k]) < 1e-6)) return;
-        this._s3dCommit(layer, { ...p, x: home.x, y: home.y, z: home.z }, 'Reset Position (3D)');
+        this._s3dCommitPlan(layer, () => this._s3dPlanEdit(layer, { ...p, x: home.x, y: home.y, z: home.z }), 'Reset Position (3D)');
     }
 
     // Upright and facing the audience, the point X, Y and Z show kept.
     _s3dResetRotation() {
         const layer = this._s3dCurrentScreen();
         if (!layer) return;
-        const shown = this._s3dShownOf(layer, this._s3dPlacementOf(layer));
+        const shown = this._s3dPanelShown(layer);
         if (!shown.pitch && !shown.yaw && !shown.roll) return;
         this._s3dCommitShown(layer, { ...shown, pitch: 0, yaw: 0, roll: 0 }, 'Reset Rotation (3D)');
     }
@@ -576,6 +592,8 @@ class _Stage3DPanel {
     // put them, an angle 0.
     _s3dFieldHome(layer, key) {
         if (!isLength(key)) return 0;
+        const group = this._s3dGroupFrame(layer, null, true);
+        if (group) return group[key];
         const p = this._s3dPlacementOf(layer);
         const home = this._s3dShowLookPlacement(layer);
         return this._s3dShownOf(layer, { ...p, x: home.x, y: home.y, z: home.z })[key];

@@ -625,6 +625,35 @@ export function s3dStoredFrom(layer, shown, footerMm) {
     return { ...shown, x: shown.x - off[0], y: shown.y - off[1], z: shown.z - off[2] };
 }
 
+// The points that hold a screen's outline, in its own frame: every
+// column's two ends (and its fold) along the top and the bottom edge, and
+// with a footer its foot under each bottom one. A curve and a corner bend
+// between columns only, so no cabinet reaches past them.
+export function s3dOutline(layer, placement, footerMm) {
+    const built = s3dBuild(layer || {}, s3dSanitize(placement) || {});
+    const last = built.rowLen.length - 1;
+    if (last < 0) return [];
+    const foot = s3dDatumOffset(layer, placement, footerMm);
+    const out = [];
+    built.colLen.forEach((len, i) => {
+        const f = built.foldAt(i);
+        (f === null ? [0, len] : [0, f, len]).forEach(u => {
+            const low = built.point(i, u, last, built.rowLen[last]);
+            out.push(built.point(i, u, 0, 0), low);
+            if (footerMm > 0) out.push(low.map((v, k) => v + foot[k]));
+        });
+    });
+    return out;
+}
+
+// Two turns are one when they differ by less than a ten-thousandth of a
+// degree (a placement is stored to a millionth).
+const SAME_TURN = 1e-4 * DEG;
+function quatSame(a, b) {
+    const d = quatMul(quatInv(a), b);
+    return 2 * Math.hypot(d[0], d[1], d[2]) < SAME_TURN;
+}
+
 // A length typed in the panel, in mm, or null. A figure with its own unit
 // is taken in it whatever the panel shows - 2m, 250 mm, 6'6", 6 ft 6 in, 18
 // in - and a plain figure or sum (10+2.5) is in the panel's unit.
@@ -1087,11 +1116,120 @@ class _Stage3D {
         return s3dShown(layer, p, this._s3dFooterMm(layer));
     }
 
+    // THE GROUP'S OWN POINT (the owner, 2026-12-11: "a grouped screen
+    // center point needs to be the center of it"). While `layer` moves with
+    // its group, the panel's X, Y and Z are the middle of the WHOLE wall's
+    // bottom edge, and a turn is about that point, the way a single
+    // screen's are (footers count, so Y 0 is on the floor). It used to be
+    // the picked screen's own middle, so X 0 on a two-screen wall centered
+    // one half and left the wall off center.
+    //
+    // Worked out from where the screens stand, never stored, and the same
+    // whichever of them is picked. It is measured in the wall's own frame,
+    // not the stage's: a box squared to the stage round a turned wall
+    // shifts as the wall turns, and the point with it.
+    //   A wall that curves, or folds round a corner, as one joined piece:
+    //     the middle of its length, facing the way it faces there
+    //     (app-curve.js riggingWallMiddle), as on a curved screen.
+    //   Any other group: it faces the way most of its screens do (the
+    //     group's first on a tie, so a screen turned alone does not turn
+    //     the reading), and the point is the middle of the box round them
+    //     all in that frame, at its lowest edge.
+    //
+    // Returns { x, y, z, pitch, yaw, roll } as the panel shows them, `q`
+    // the turn, `all` the screens that move, `at` their placements,
+    // `members` the ids of those measured, `same` the ids of those facing
+    // exactly the wall's way and `lead` the first of them. Null for a
+    // screen on its own: ungrouped, or picked alone. A screen not on the
+    // stage (hidden) moves along but is not measured.
+    // `home`: where the point stands on Show Look, the wall flat.
+    _s3dGroupFrame(layer, layout = null, home = false) {
+        const peers = this._s3dMovesWith(layer);
+        if (!peers.length) return null;
+        const lay = layout || this._s3dLayout();
+        const group = (this.project.groups || []).find(g => g && g.id === layer.group_id);
+        const order = new Map(((group && group.layer_ids) || []).map((id, i) => [id, i]));
+        const all = [layer, ...peers].sort((a, b) => order.get(a.id) - order.get(b.id));
+        const onStage = new Set(lay.items.map(i => i.layer.id));
+        const seen = all.filter(l => onStage.has(l.id));
+        const members = seen.length ? seen : all;
+        const at = new Map(all.map(l => [l.id, home ? this._s3dShowLookPlacement(l, lay) : this._s3dPlacementOf(l, lay)]));
+        const turns = new Map(members.map(l => [l.id, quatFromPlacement(at.get(l.id))]));
+        const wall = !home && typeof this.riggingWallMiddle === 'function' ? this.riggingWallMiddle(all[0]) : null;
+        const facing = (turn) => members.filter(l => quatSame(turns.get(l.id), turn));
+        let same = wall ? facing(wall.q) : [];
+        if (!wall) {
+            members.forEach(l => {
+                const list = facing(turns.get(l.id));
+                if (list.length > same.length) same = list;
+            });
+        }
+        const lead = same.length ? same[0].id : null;
+        const q = lead !== null ? turns.get(lead) : wall.q;
+        const a = lead !== null ? at.get(lead) : anglesFromQuat(q);
+        const angle = (k) => (lead !== null ? a[k] : round(wrap180(a[k]), 4));
+        const o = at.get(members[0].id);
+        const inv = quatInv(q);
+        const local = (p) => quatRotate(inv, [p[0] - o.x, p[1] - o.y, p[2] - o.z]);
+        const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+        members.forEach(l => {
+            const p = at.get(l.id), t = turns.get(l.id);
+            s3dOutline(home ? { ...l, riggingCorners: [] } : l, p, this._s3dFooterMm(l)).forEach(c => {
+                const r = quatRotate(t, c);
+                const v = local([p.x + r[0], p.y + r[1], p.z + r[2]]);
+                for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], v[k]); hi[k] = Math.max(hi[k], v[k]); }
+            });
+        });
+        if (!lo.every(Number.isFinite)) return null;
+        const mid = wall ? local(wall.p) : [(lo[0] + hi[0]) / 2, 0, (lo[2] + hi[2]) / 2];
+        const r = quatRotate(q, [mid[0], lo[1], mid[2]]);
+        return {
+            x: round(o.x + r[0], 4), y: round(o.y + r[1], 4), z: round(o.z + r[2], 4),
+            pitch: angle('pitch'), yaw: angle('yaw'), roll: angle('roll'),
+            q, all, at, members: new Set(members.map(l => l.id)), same: new Set(same.map(l => l.id)), lead,
+        };
+    }
+
+    // What the panel's six fields show: the group's own point and turn
+    // while `layer` moves with its group, else the screen's.
+    _s3dPanelShown(layer) {
+        return this._s3dGroupFrame(layer) || this._s3dShownOf(layer, this._s3dPlacementOf(layer));
+    }
+
+    // An edit made in the panel's terms, planned: the point the fields show
+    // goes where `shown` puts it and the wall turns about it, every screen
+    // of a group carried as one piece. A screen facing the wall's way takes
+    // the typed angles as they are, so 30 and back to 0 leaves no remainder.
+    // Placements by id, as _s3dPlanEdit returns them; changes nothing.
+    // `frame` is the group as it stood when the edit began (a drag on a
+    // field keeps the one it started with).
+    _s3dPlanShown(layer, shown, frame = this._s3dGroupFrame(layer)) {
+        if (!frame) return this._s3dPlanEdit(layer, s3dStoredFrom(layer, shown, this._s3dFooterMm(layer)));
+        const angles = ['pitch', 'yaw', 'roll'];
+        const next = {};
+        angles.forEach(k => { next[k] = round(wrap180(Number(shown[k]) || 0), 6); });
+        const turned = angles.some(k => Math.abs(wrap180(next[k] - frame[k])) > 1e-9);
+        const dq = turned ? quatMul(quatFromPlacement(next), quatInv(frame.q)) : null;
+        const out = new Map();
+        for (const l of frame.all) {
+            const p = frame.at.get(l.id);
+            const rel = [p.x - frame.x, p.y - frame.y, p.z - frame.z];
+            const moved = dq ? quatRotate(dq, rel) : rel;
+            const o = { ...p, x: round(shown.x + moved[0], 3), y: round(shown.y + moved[1], 3), z: round(shown.z + moved[2], 3) };
+            if (dq) {
+                const a = frame.same.has(l.id) ? next : anglesFromQuat(quatMul(dq, quatFromPlacement(p)));
+                angles.forEach(k => { o[k] = round(wrap180(a[k]), 6); });
+            }
+            out.set(l.id, { layer: l, placed: s3dSanitize(o) });
+        }
+        return out;
+    }
+
     // An edit made in the panel's terms, committed: that point stays where
     // the edit puts it (a turn or a curve leaves it where it was, so a
     // footer on the floor stays on the floor).
     _s3dCommitShown(layer, shown, action) {
-        this._s3dCommit(layer, s3dStoredFrom(layer, shown, this._s3dFooterMm(layer)), action);
+        this._s3dCommitPlan(layer, () => this._s3dPlanShown(layer, shown), action);
     }
 
     // The other screens of `layer`'s group: a group stands, moves and turns
@@ -1109,9 +1247,15 @@ class _Stage3D {
     // _listPickedMember) moves and turns on its own here too, as its X / Y
     // do on Pixel Map and Show Look: the panel's figures, a drag on the
     // stage, the handles, the arrow keys and G / R all carry that screen
-    // alone, and nothing else in the group moves. A click on the wall in
-    // the view ends the pick (_s3dClick), and the group moves as one again.
-    // Any other pick moves the whole group, as before.
+    // alone, and nothing else in the group moves. Any other pick moves the
+    // whole group.
+    //
+    // GROUP | THIS SCREEN (the owner, 2026-12-11: "a grouped screen needs
+    // to be able to be adjusted in 3D by group or individual screens"). The
+    // switch at the top of the panel shows that pick and makes it
+    // (_s3dSetScope). On This screen a click on another screen of a group
+    // in the view picks that one and the switch stays put (_s3dClick); this
+    // takes the place of the click that picked the whole group again.
     //
     // A group that CURVES AS ONE WALL (app-curve.js, 2026-11-17) is the
     // exception (the owner, 2026-11-24, "refuse, say why"): its screens are
@@ -1183,6 +1327,28 @@ class _Stage3D {
         return true;
     }
 
+    // The switch pressed: 'one' picks the current screen alone, as a click
+    // on its row in the Screens list does, 'group' lets that pick go.
+    _s3dSetScope(scope) {
+        const layer = this._s3dCurrentScreen();
+        if (!layer || !this._s3dGroupPeers(layer).length) return;
+        if (this._s3dState().nudge) this._s3dNudgeCommit();
+        const one = scope === 'one';
+        if (one === (this._listPickedMember() === layer)) return;
+        sendClientLog('stage3d_scope', { scope: one ? 'one' : 'group', id: layer.id });
+        this._listPickedLayerId = one ? layer.id : null;
+        const sel = this._s3dSelectedIds();
+        if (one && (sel.size !== 1 || !sel.has(layer.id))) {
+            this.selectLayer(layer);
+            if (typeof this.renderLayers === 'function') this.renderLayers();
+        } else if (typeof this.loadLayerToInputs === 'function') {
+            this.loadLayerToInputs();
+        }
+        if (window.canvasRenderer) window.canvasRenderer.render();
+        this._s3dRefreshPanel(true);
+        this._s3dSchedule();
+    }
+
     _s3dCurrentScreen() {
         const l = this.currentLayer;
         return (l && (l.type || 'screen') === 'screen') ? l : null;
@@ -1231,21 +1397,21 @@ class _Stage3D {
         return out;
     }
 
-    // The edit planned above, saved: one updateLayers call, one undo step.
+    // An edit planned (`plan()` gives _s3dPlanEdit's or _s3dPlanShown's
+    // map), saved: one updateLayers call, one undo step.
     //
     // A locked screen stays where it is, and a group with a locked member
     // counts as locked whole (app-cross-layer-paths.js _layerLocked), so
     // one check covers every peer below: the edit is refused, the screens
     // are named and the panel goes back to its figures.
-    _s3dCommit(layer, next, action) {
+    _s3dCommitPlan(layer, plan, action) {
         if (!layer) return;
         if (this._s3dRefused(layer)) {
             this._s3dRefreshPanel(true);
             return;
         }
-        const plan = this._s3dPlanEdit(layer, next);
         const changed = [];
-        for (const { layer: l, placed } of plan.values()) {
+        for (const { layer: l, placed } of plan().values()) {
             l.stage3d = placed;
             changed.push(l);
         }
@@ -1344,6 +1510,9 @@ class _Stage3D {
         document.querySelectorAll('[data-s3d-units]').forEach(btn => {
             btn.addEventListener('click', () => this._s3dSetUnits(btn.dataset.s3dUnits));
         });
+        document.querySelectorAll('[data-s3d-scope]').forEach(btn => {
+            btn.addEventListener('click', () => this._s3dSetScope(btn.dataset.s3dScope));
+        });
         on('s3d-mode-persp', 'click', () => this._s3dSetMode('perspective'));
         on('s3d-mode-ortho', 'click', () => this._s3dSetMode('ortho'));
         document.querySelectorAll('[data-s3d-view]').forEach(btn => {
@@ -1394,22 +1563,35 @@ class _Stage3D {
             return;
         }
         const p = this._s3dPlacementOf(layer);
-        const shown = this._s3dShownOf(layer, p);
-        const name = byId('s3d-screen-name');
-        if (name) name.textContent = layer.name || 'Screen';
+        const shown = this._s3dPanelShown(layer);
         const peers = this._s3dGroupPeers(layer);
+        const group = peers.length ? (this.project.groups || []).find(g => g && g.id === layer.group_id) : null;
+        // Group | This screen, for a grouped screen only: the pick the
+        // Screens list makes (_listPickedMember). `st.one` keeps it while
+        // no grouped screen is picked, so a click on the floor or on a
+        // loose screen between two screens of a group leaves it be.
+        const one = !!group && this._listPickedMember() === layer;
+        if (group) st.one = one;
+        const scope = byId('s3d-scope');
+        if (scope) scope.hidden = !group;
+        document.querySelectorAll('[data-s3d-scope]').forEach(el => {
+            const lit = (el.dataset.s3dScope === 'one') === one;
+            el.classList.toggle('active', lit);
+            el.setAttribute('aria-pressed', lit ? 'true' : 'false');
+        });
+        const name = byId('s3d-screen-name');
+        if (name) name.textContent = group && !one ? (group.name || 'Group') : (layer.name || 'Screen');
         const note = byId('s3d-group-note');
         if (note) {
-            const group = peers.length ? (this.project.groups || []).find(g => g && g.id === layer.group_id) : null;
-            // A screen picked alone in the Screens list: the words Pixel Map
-            // and Show Look show under their X / Y (_groupMoveOneWords), or
-            // why a screen of a curved wall stays put (_s3dCurvedPick).
+            // A screen picked alone: the words Pixel Map and Show Look show
+            // under their X / Y (_groupMoveOneWords), or why a screen of a
+            // curved wall stays put (_s3dCurvedPick).
             const curved = group ? this._s3dCurvedPick(layer) : null;
             const alone = group && !curved && this._s3dMovesAlone(layer);
             let text = '';
             if (curved) text = this._s3dCurvedWords(layer, curved);
-            else if (alone) text = `${this._groupMoveOneWords(layer)}. Click the wall in the view to move the whole group again.`;
-            else if (group) text = `Moves and turns with its group, ${group.name || 'Group'}. The group's screens standing together share one Curve, built from where its build starts; the corners are each screen's own.`;
+            else if (alone) text = `${this._groupMoveOneWords(layer)}.`;
+            else if (group) text = 'Moves the whole group, from the middle of its bottom edge.';
             note.hidden = !text;
             note.textContent = text;
             note.dataset.groupMove = curved ? 'held' : (alone ? 'one' : (group ? 'group' : ''));
@@ -1444,6 +1626,7 @@ class _Stage3D {
             st.bars = p.stage3dBars !== false;
             st.corners = p.stage3dCorners === true;
             st.corner = null;
+            st.one = false;
             st.cam = (p.stage3dCamera && Array.isArray(p.stage3dCamera.position)
                 && Array.isArray(p.stage3dCamera.target)) ? JSON.parse(JSON.stringify(p.stage3dCamera)) : null;
             // Applied by the next stage sync, once the library is in.
@@ -2880,15 +3063,14 @@ class _Stage3D {
         const layer = layers.find(l => l.id === hit.layerId);
         if (!layer) return;
         const multi = ev && (ev.shiftKey || ev.metaKey || ev.ctrlKey);
-        // A click on the group whose member was picked alone in the Screens
-        // list ends that pick (2026-11-12, "Cabinet click is whole group"):
-        // 3D keeps its own one-screen pick, which moves the group anyway,
-        // and Pixel Map and Show Look move the whole group again.
-        const listPicked = this._listPickedMember ? this._listPickedMember() : null;
-        if (listPicked && layer.group_id != null && layer.group_id === listPicked.group_id) {
-            this._listPickedLayerId = null;
-            if (typeof this.loadLayerToInputs === 'function') this.loadLayerToInputs();
-        }
+        // The panel's Group | This screen switch stays where it is (the
+        // owner, 2026-12-11): on This screen a grouped screen clicked here
+        // is picked alone, the same group's or another's, until Group is
+        // pressed. Several screens picked at once (a Shift or Ctrl click)
+        // move by their groups, as everywhere.
+        const cur = this._s3dCurrentScreen();
+        const one = this._listPickedMember() !== null
+            || (st.one === true && !(cur && this._s3dGroupPeers(cur).length));
         const sel = this._s3dSelectedIds();
         if (multi) {
             this.toggleLayerSelection(layer);
@@ -2896,6 +3078,9 @@ class _Stage3D {
         }
         if (!sel.has(layer.id) || sel.size > 1 || !this.currentLayer || this.currentLayer.id !== layer.id) {
             this._s3dPickCorner(null);
+            // Marked before selectLayer, as a click in the list is, so
+            // Screen Info fills with the screen's own X / Y.
+            if (one && this._s3dGroupPeers(layer).length) this._listPickedLayerId = layer.id;
             this.selectLayer(layer);
             if (typeof this.renderLayers === 'function') this.renderLayers();
             if (window.canvasRenderer) window.canvasRenderer.render();

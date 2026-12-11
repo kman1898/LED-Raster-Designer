@@ -9,8 +9,13 @@ whole group as one.
 The owner's ruling (2026-11-24): 3D follows the list pick, with the same
 gesture. While one member is picked alone in the Screens list, 3D's X / Y /
 Z, its turn and its drag move ONLY that screen, and the panel says so in
-the 2D note's words. A click on the wall in the view picks the whole group
-again. The default stays rigid.
+the 2D note's words. The default stays rigid.
+
+Since 2026-12-11 (the owner) the 3D panel carries a Group | This screen
+switch that shows and makes the same pick, and a click on the wall in the
+view no longer ends it: on This screen it picks the screen clicked, alone
+(tests/test_stage3d_group_center.py). Pressing Group moves the whole group
+again.
 
 A group that curves as one wall (the Header/Footer Curve, 2026-11-17) is
 refused (the owner, 2026-11-24, "refuse, say why"): its screens are chained
@@ -23,14 +28,14 @@ What this file pins, each through the gestures that follow it:
 * Typed fields and the rotation menu move only the picked member; the
   handles sit on it alone; one undo step each, undo and redo.
 * A drag in the view and the arrow keys move only it.
-* A click on the wall ends the pick: the note reads the group's again and
-  a typed figure moves every member rigidly.
+* Group on the switch ends the pick: the note reads the group's again and
+  a typed figure moves every member rigidly. A click on the wall does not.
 * Save, reload and a second page joined live show the member where it was
   moved, and the rest of the group where it stood.
 * The member's header bars and corners ride with it; the OBJ export
   writes it where it stands, the others unchanged.
-* A curved group refuses, says why and changes nothing; a click on the
-  wall then moves it whole.
+* A curved group refuses, says why and changes nothing; Group then moves
+  it whole.
 
 Run locally:
     python -m pytest tests/test_stage3d_member_alone.py -n 4 --dist loadfile
@@ -165,7 +170,7 @@ def test_typed_figures_and_a_turn_move_only_the_picked_member(page):
     # picked on the stage, the whole group moves (the default)
     click_on_stage(page, mid)
     text, shown, kind = note(page)
-    assert shown and kind == 'group' and text.startswith('Moves and turns with its group'), text
+    assert shown and kind == 'group' and text.startswith('Moves the whole group'), text
     assert handle_ids(page) == sorted([left, mid, right])
 
     list_pick(page, mid)
@@ -243,12 +248,16 @@ def test_a_drag_and_the_arrow_keys_move_only_the_picked_member(page):
     assert page.errors == []
 
 
-def test_a_click_on_the_wall_moves_the_whole_group_again(page):
+def test_group_on_the_switch_moves_the_whole_group_again(page):
     left, mid, right = make_wall(page)
     open_3d(page, 3)
     list_pick(page, mid)
     assert note(page)[2] == 'one'
+    # a click on the wall keeps the one-screen pick
     click_on_stage(page, mid)
+    assert picked(page) == mid and note(page)[2] == 'one'
+    page.click('#s3d-scope-group')
+    page.wait_for_timeout(300)
     assert picked(page) is None
     text, shown, kind = note(page)
     assert shown and kind == 'group', (text, kind)
@@ -391,8 +400,11 @@ def test_a_curved_group_refuses_to_move_one_member_and_says_why(page):
     # the panel shows where it still stands
     assert page.input_value('#s3d-x') == f"{screen(page, c2)['shown']['x'] / FT:.2f}"
 
-    # a click on the wall: the whole curved wall moves as one
+    # Group: the whole curved wall moves as one
     click_on_stage(page, c2)
+    assert note(page)[2] == 'held'
+    page.click('#s3d-scope-group')
+    page.wait_for_timeout(300)
     assert picked(page) is None
     assert note(page)[2] == 'group'
     type_field(page, 's3d-z', '5')

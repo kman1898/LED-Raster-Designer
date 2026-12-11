@@ -522,8 +522,9 @@ def test_a_group_moves_and_turns_as_one_wall(page):
     assert history_len(page) == start + 1
     a, b = stored(page, ids[0]), stored(page, ids[1])
     assert a['yaw'] == 90 and b['yaw'] == pytest.approx(90)
-    # turned about the edited screen's bottom middle: the peer went from +X
-    # to -Z (both stand on the floor, so the bottom middles share a line)
+    # turned as one piece about the middle of the wall's bottom edge: the
+    # peer went from +X to -Z (both stand on the floor, so the bottom
+    # middles share a line)
     assert b['x'] == pytest.approx(a['x'], abs=0.01)
     assert b['z'] - a['z'] == pytest.approx(-gap, abs=0.01)
 

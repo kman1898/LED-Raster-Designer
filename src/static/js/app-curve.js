@@ -1230,6 +1230,30 @@ class _Curve {
         });
     }
 
+    // The middle of the length of the wall a grouped screen is on, as it
+    // stands in 3D, and the way the wall faces there: { p, q }, the frame a
+    // single screen's X, Y, Z and turn are read at (app-stage3d.js
+    // _s3dGroupFrame). Only for a wall that curves or folds round a corner
+    // and stands joined, each screen starting where the one before it ends;
+    // null for a flat wall, or one with a screen moved off it on its own.
+    riggingWallMiddle(layer) {
+        const row = this._curveRow(layer);
+        if (!this._curveRowChains(row)) return null;
+        if (!this._curveRowSettings(row).on && !this._curveRowHasCorner(row)) return null;
+        const now = this._curveRowNow(row);
+        if (now.some(n => !n.edge)) return null;
+        const inv = quatInv(now[0].q);
+        for (let i = 0; i < now.length - 1; i++) {
+            const e = now[i].edge.at(now[i].edge.len, 'left'), s = now[i + 1].edge.at(0, 'right');
+            const end = vAdd(now[i].p, quatRotate(now[i].q, [e.x, 0, e.z]));
+            const start = vAdd(now[i + 1].p, quatRotate(now[i + 1].q, [s.x, 0, s.z]));
+            const gap = quatRotate(inv, vSub(end, start));
+            if (Math.hypot(gap[0], gap[2]) > 1) return null;
+        }
+        const edges = now.map(n => n.edge);
+        return frameAlong(edges, now, edges.reduce((t, e) => t + e.len, 0) / 2);
+    }
+
     // How far along a grouped row (mm, as `edges` build it) its members
     // stand put from: the Curve's Build from point, along the whole wall
     // (owner, 2026-11-17: a group builds from the point picked, as a screen
