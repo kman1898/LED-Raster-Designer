@@ -582,8 +582,22 @@ def _clean_screens(screens):
             # unplaced, so a fill or a drop skips it (QA, 1.6.0: a card
             # filled onto such a number drove no cabinets).
             'emptyPorts': _clean_indices(scr.get('emptyPorts')),
+            # The screen each port's run is on (index 0 = port 1), sent by
+            # the client - which owns which cabinets ride which port - only
+            # where a run sits on a group peer: a grouped wall's ports all
+            # belong to one member, and its socket names the screen the
+            # cable feeds, not that member (_occupancy; issue #134). Absent
+            # is "the screen's own name" for every port.
+            'portScreenNames': _clean_names(scr.get('portScreenNames')),
         })
     return out
+
+
+def _clean_names(values):
+    if not isinstance(values, list):
+        return None
+    return [v.strip() if isinstance(v, str) and v.strip() else None
+            for v in values]
 
 
 def _clean_indices(values):
@@ -834,6 +848,7 @@ def resolve(processors, screens, state=None, _legacy_auto=False):
             'split': len(used_cards) > 1,
             # The screen this one mirrors (mirror_sources), or None.
             'mirrorOf': mirrors.get(scr['layerId']),
+            'portScreenNames': scr.get('portScreenNames'),
         })
 
     issues.extend(_overlap_issues(overlapping, claims, by_id, screens))
@@ -993,16 +1008,24 @@ def _occupancy(resolved_screens):
     rather than the last one to win a dict key. Two screens on one port is a
     real state this module reports and refuses to fix, and a row that named one
     of them would hide half of exactly the thing the user needs to see.
+
+    A socket is NAMED by the screen its port's run is on (the client's
+    `portScreenNames`, sent where a run sits on a group peer), while
+    `layerId` and `number` stay the port's owner: that is the screen whose
+    port it is, and what every release and every run lookup keys on.
     """
     out = {}
     for scr in resolved_screens:
+        names = scr.get('portScreenNames') or []
         for port in scr['ports']:
             if not port['cardId']:
                 continue
+            index = port['index']
             on_card = out.setdefault(port['cardId'], {})
             on_card.setdefault(str(port['port']), []).append({
                 'layerId': scr['layerId'],
-                'name': scr['name'],
+                'name': (names[index] if index < len(names) and names[index]
+                         else scr['name']),
                 'number': port['number'],
                 'source': port['source'],
                 'overlap': port['overlap'],

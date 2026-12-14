@@ -153,6 +153,10 @@ class _PortAssignment {
                 if (canvas && ports > 0) {
                     Object.assign(scr, this._canvasFields(l, ports, ownerOf));
                 }
+                // The screen each port's run is on, where a run sits on a
+                // group peer (_portRunNames). Sent only where one does.
+                const runNames = ports > 0 ? this._portRunNames(l, ports, ownerOf) : null;
+                if (runNames) scr.portScreenNames = runNames;
                 return scr;
             })
             // A screen needing no ports has nothing to assign and would only
@@ -178,6 +182,39 @@ class _PortAssignment {
             if (!hits.length) out.push(n - 1);
         }
         return out;
+    }
+
+    // THE SCREEN A PORT FEEDS, by the cabinets its run is on (issue #134).
+    // A grouped wall's ports all belong to one member: a custom run is kept
+    // on the member it was drawn from (often the group's first, whichever
+    // screen it steps onto), and a wall routed as one walks every port on
+    // its first member. Named by that member, every socket in the
+    // processor's port list read the group's first screen. Each port's run
+    // is read cabinet by cabinet instead (_dockRunPanels, the chip fill's
+    // gathering), the way the binder names a box's screens (_bfBoxNote):
+    // a port crossing two members names both, "WALL SL, WALL SR". Index 0
+    // = port 1; null where every port is on the screen itself, so an
+    // ungrouped screen sends nothing new.
+    _portRunNames(layer, ports, ownerOf) {
+        if (typeof this.getPathScopeLayers !== 'function'
+                || this.getPathScopeLayers(layer).length < 2
+                || typeof this._dockRunPanels !== 'function') return null;
+        const nameOf = (l) => l.name || `Screen ${l.id}`;
+        const own = nameOf(layer);
+        const out = [];
+        let elsewhere = false;
+        for (let n = 1; n <= ports; n++) {
+            const names = [];
+            this._dockRunPanels(layer, n).forEach(panel => {
+                if (!panel || panel.hidden) return;
+                const name = nameOf(ownerOf(panel) || layer);
+                if (!names.includes(name)) names.push(name);
+            });
+            const text = names.length ? names.join(', ') : own;
+            if (text !== own) elsewhere = true;
+            out.push(text);
+        }
+        return elsewhere ? out : null;
     }
 
     // Whether any resolved box carries a link cap (resolve_card's
