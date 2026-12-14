@@ -266,6 +266,23 @@ def _first_click(pg, sel):
     pg.locator(sel).click()
 
 
+def _list_quiet(pg, sel, still_ms=500, tries=20):
+    """Wait until the field at `sel` stays put for `still_ms`. The test
+    before may leave a rename's answer still on its way: _server_name sees
+    the server hold the name, then the page takes the answer in, redraws
+    the Screens list and saves its history step (app-beaches.js
+    _beachRequest). Landing inside the next test's click, that redraw read
+    as the click's own (CI, 2026-12-13: the log showed the earlier test's
+    'Rename Beach' saved during this one)."""
+    for _ in range(tries):
+        pg.evaluate(HOLD_JS, sel)
+        pg.wait_for_timeout(still_ms)
+        held = pg.evaluate(HELD_JS, sel)
+        if held['connected'] and held['same']:
+            return
+    raise AssertionError(f'the Screens list never stopped redrawing {sel}')
+
+
 def _wait_replaced(pg, sel):
     got = settled(pg, lambda: pg.evaluate(HELD_JS, sel),
                   lambda v: not v['connected'] and pg.evaluate(
@@ -514,6 +531,7 @@ def test_a_single_click_on_a_canvas_group_or_beach_name_keeps_the_field(page):
     own (the header and row handlers skip a click on an input)."""
     pg, ids = page
     for sel in (_canvas(ids['canvases'][1]), _group(ids['groups'][0]), _beach(ids['beaches'][0])):
+        _list_quiet(pg, sel)
         _first_click(pg, sel)
         pg.wait_for_timeout(300)
         held = pg.evaluate(HELD_JS, sel)

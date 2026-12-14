@@ -752,8 +752,9 @@ def test_members_of_different_heights_curve_as_one(page):
 # group of 13, 13 and 4 columns curved from its middle laid singles over the
 # whole first screen and doubles on the others, for joints that mirror. The
 # calculator's layout search walked from the left end and kept the first of
-# every tie; between two bends the bars are now the fewest, the larger
-# nearest the Build from point (curve-math.js fewestBetweenBends). The group
+# every tie; between two bends the bars are now the fewest, laid largest
+# first from the left in every stretch (curve-math.js fewestBetweenBends;
+# owner, 2026-12-13). The group
 # lays what one 30 column screen lays, and a bar runs past a screen's edge
 # only across a seam into the next screen of the row, never past the wall.
 
@@ -830,11 +831,45 @@ def test_a_13_13_4_group_lays_the_bars_one_30_column_screen_lays(page, settings)
     for lo, hi in zip(cuts, cuts[1:]):
         inside = [n for s, n in wide if lo <= s < hi]
         assert sum(inside) == hi - lo and inside.count(1) == (hi - lo) % 2, (lo, hi, wide)
-    if settings['from'] == 'center' and want == want[::-1]:
-        assert sorted([30 - s - n, n] for s, n in wide) == wide, wide
+    # every stretch laid largest first, left to right, whatever the Build from
+    for lo, hi in zip(cuts, cuts[1:]):
+        inside = [n for s, n in wide if lo <= s < hi]
+        assert inside == sorted(inside, reverse=True), (lo, hi, wide)
     # the first screen is not all singles
     if settings['goal'] != 'tightest':
         assert any(n == 2 for s, n in row_bars(page, [ids[0]])), row_bars(page, [ids[0]])
+    assert page.errors == []
+
+
+# Owner's ruling (2026-12-13): a wall's bars between two bends go in the
+# same order the whole way across, the largest first from the left ("Can be
+# single, double, double or double double single, either one works"). His
+# 13, 13 and 4 column wall locking at -5, 0 and +5, 30 degrees, Even, from
+# the center, used to lay 1 2 2 | 1 2 2 | 1 2 2 | 2 2 1 | 2 2 1 | 2 2 1:
+# a mirror about the middle, two doubles back to back there. Across the
+# screen split it now lays double, double, single between every bend.
+
+def test_the_owners_group_lays_double_double_single_between_every_bend(page):
+    ids = reset(page, wide_and_group()[:3], locks=[-5, 0, 5])
+    group(page, ids)
+    open_rigging(page)
+    select(page, [ids[0]])
+    assert page.evaluate("() => window.app._riggingSizesOf(window.app.currentLayer)") == [1, 2]
+    for key, value in (('entry', 'degrees'), ('value', 30), ('goal', 'even'), ('from', 'center')):
+        page.evaluate("([k, v]) => window.app.setRiggingCurveField(k, v)", [key, value])
+        idle(page)
+    act(page, lambda: page.check('#rigging-curve-on'))
+    want = solve(page, ids[0])
+    assert want['errors'] == [], want
+    assert want['joints'] == [5 if j in (4, 9, 14, 19, 24) else 0 for j in range(29)], want['joints']
+    assert want['bars'] == [2, 2, 1] * 6, want['bars']
+    # the whole wall's bars as the screens store them, across both seams
+    wall = row_bars(page, ids)
+    assert [n for _, n in wall] == [2, 2, 1] * 6, wall
+    assert [s for s, _ in wall] == [0, 2, 4, 5, 7, 9, 10, 12, 14, 15, 17, 19, 20, 22, 24, 25, 27, 29], wall
+    # each screen's own joints its part of the wall's, the seams between
+    joints = own_joints(layer(page, ids[0])) + [None] + own_joints(layer(page, ids[1])) + [None] + own_joints(layer(page, ids[2]))
+    assert [a for a in joints if a is not None] == [a for j, a in enumerate(want['joints']) if j not in (12, 25)]
     assert page.errors == []
 
 

@@ -2,7 +2,7 @@
 // signed column-joint angles out (curve-math.js screenCurve, cleanCurve,
 // parseAngles). Run by tests/test_curve_math.py.
 import { describe, it, expect, report } from './harness.mjs';
-import { cleanCurve, CURVE_DEFAULTS, CURVE_MAX_JOINT_DEG, curvePickKey, curveSides, faceRadiusForAngle, parseAngles, screenCurve, sideName, solveCurve, makeCurve, stockCovers } from '../../src/static/js/curve-math.js';
+import { buildCurve, fitTurn, levelAngle, maxDeviation, rotatePoints, cleanCurve, CURVE_DEFAULTS, CURVE_MAX_JOINT_DEG, curvePickKey, curveSides, faceRadiusForAngle, parseAngles, screenCurve, sideName, solveCurve, makeCurve, stockCovers } from '../../src/static/js/curve-math.js';
 
 const on = (over = {}) => ({ ...CURVE_DEFAULTS, on: true, ...over });
 
@@ -460,8 +460,9 @@ describe('a curve is held to 20 degrees a joint', () => {
 // thirty panel wall built from its middle laid singles over its whole left
 // half and doubles on its right for joints that mirror: the layout search
 // walks from the left end and keeps the first of every tie. Between two
-// bends the bars are now the fewest, the larger nearest the Build from
-// point, so the two halves lay the same bars; the joints do not change.
+// bends the bars are now the fewest, laid in the same order in every
+// stretch, the largest first from the left (owner, 2026-12-13); the joints
+// do not change.
 describe('a thirty panel wall on singles and doubles lays the fewest bars between its bends', () => {
     const LOCKS = [2.5, 5, 7.5, 10];
     const wall = (over) => screenCurve({ panels: 30, panelWidthM: 0.5, sizes: [1, 2], settings: on(over), locks: LOCKS });
@@ -484,38 +485,139 @@ describe('a thirty panel wall on singles and doubles lays the fewest bars betwee
         }
         return bars;
     };
-    const mirror = (bars, n = 30) => bars.map((b) => ({ start: n - b.start - b.size, size: b.size })).sort((a, b) => a.start - b.start);
+    // every stretch between bends laid largest first, left to right
+    const largestFirst = (out, bars) => {
+        for (const [lo, hi] of stretches(out.joints)) {
+            const inside = bars.filter((b) => b.start >= lo && b.start < hi).map((b) => b.size);
+            expect(inside).toEqual([...inside].sort((a, b) => b - a));
+        }
+    };
     for (const [goal, value] of [['simplest', 20], ['simplest', 15], ['simplest', 25], ['simplest', 40], ['even', 20], ['even', 30]]) {
-        it(`${goal} at ${value}% from the center: the same bars either side of the middle`, () => {
+        it(`${goal} at ${value}% from the center: the joints mirror, every stretch largest first`, () => {
             const out = wall({ goal, value, from: 'center' });
             const bars = check(out);
             expect([...out.joints].reverse()).toEqual(out.joints);
-            expect(mirror(bars)).toEqual(bars);
+            largestFirst(out, bars);
         });
     }
     it('simplest at 20% from the center: the joints are the ones it always laid, and the left third takes doubles', () => {
         const out = wall({ goal: 'simplest', value: 20, from: 'center' });
         expect(out.joints).toEqual([5, 0, 0, 5, 0, 5, 5, 0, 0, 5, 0, 5, 0, 5, 0, 5, 0, 5, 0, 5, 0, 0, 5, 5, 0, 5, 0, 0, 5]);
-        expect(out.bars).toEqual([1, 1, 2, 2, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 1, 1]);
+        expect(out.bars).toEqual([1, 2, 1, 2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 1, 1, 2, 2, 1, 1]);
         // the first thirteen panels: not all singles
         expect(placed(out).filter((b) => b.start < 13 && b.size === 2).length >= 4).toBe(true);
     });
     for (const from of [19, 22, 24, 26.5, 25.5, 'left', 'right']) {
-        it(`simplest at 25% built from ${from}: the fewest bars between bends, the larger nearest the point`, () => {
+        it(`simplest at 25% built from ${from}: the fewest bars between bends, largest first whatever the point`, () => {
             const out = wall({ goal: 'simplest', value: 25, from });
-            const bars = check(out);
-            const at = from === 'left' ? 0 : from === 'right' ? 30 : from - 0.5;
-            for (const [lo, hi] of stretches(out.joints)) {
-                const inside = bars.filter((b) => b.start >= lo && b.start < hi).map((b) => b.size);
-                const mid = (lo + hi) / 2;
-                if (mid < at) expect(inside).toEqual([...inside].sort((a, b) => a - b));
-                if (mid > at) expect(inside).toEqual([...inside].sort((a, b) => b - a));
-            }
+            largestFirst(out, check(out));
         });
     }
     it('tightest lays the same joints with the fewest bars between them', () => {
         check(wall({ goal: 'tightest', value: 20, from: 'center' }));
     });
+});
+
+
+// Owner's ruling (2026-12-13): a wall's bars between two bends go in the
+// same order in every stretch, the whole way across, the largest first from
+// the left: "Can be single, double, double or double double single, either
+// one works". Built from the center the stretches used to mirror about the
+// middle (1 2 2 | ... | 2 2 1), putting two doubles back to back there.
+describe('the owner\'s thirty panel wall: the same bar order between every bend', () => {
+    const owner = (over = {}) => screenCurve({
+        panels: 30, panelWidthM: 0.5, sizes: [1, 2],
+        settings: { ...CURVE_DEFAULTS, on: true, entry: 'degrees', value: 30, angles: [5], goal: 'even', from: 'center', ...over },
+    });
+    const BARS = [2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1, 2, 2, 1];
+    const JOINTS = Array.from({ length: 29 }, (_, i) => ([4, 9, 14, 19, 24].includes(i) ? 5 : 0));
+    it('Even from the center: double, double, single in every stretch, 5 degrees after panels 5, 10, 15, 20, 25', () => {
+        const out = owner();
+        expect(out.errors).toEqual([]);
+        expect(out.bars).toEqual(BARS);
+        expect(out.joints).toEqual(JOINTS);
+    });
+    for (const over of [{ from: 'left' }, { from: 'right' }, { goal: 'simplest' }]) {
+        it(`${JSON.stringify(over)}: the same bars`, () => {
+            const out = owner(over);
+            expect(out.errors).toEqual([]);
+            expect(out.bars).toEqual(BARS);
+        });
+    }
+});
+
+// Owner, 2026-12-13 ("fix it"): the same thirty panel wall built from its
+// left end read 518 mm off the drawing, from the center 26 mm. The Build
+// from point is where the wall touches the drawing; it does not fix which
+// way the wall points. From an end or a dragged point the wall is measured
+// turned about the datum to fit the drawing best (fitTurn); a center build
+// is measured as it always was.
+describe('a wall built from an end reads the same against the drawing as from the center', () => {
+    const owner = (from, over = {}) => screenCurve({
+        panels: 30, panelWidthM: 0.5, sizes: [1, 2],
+        settings: { ...CURVE_DEFAULTS, on: true, entry: 'degrees', value: 30, angles: [5], goal: 'even', from, ...over },
+    });
+    const JOINTS = Array.from({ length: 29 }, (_, i) => ([4, 9, 14, 19, 24].includes(i) ? 5 : 0));
+    const center = owner('center');
+    it('from the center: 26.2 mm, as it always read', () => {
+        expect(center.joints).toEqual(JOINTS);
+        expect(center.result.max_arc_deviation_m).toBe(0.026178720417710324);
+    });
+    for (const from of ['left', 'right']) {
+        it(`from the ${from} end: the same joints, within a few mm of the center build, not half a meter off`, () => {
+            const out = owner(from);
+            expect(out.errors).toEqual([]);
+            expect(out.joints).toEqual(JOINTS);
+            const dev = out.result.max_arc_deviation_m;
+            expect(dev).toBeCloseTo(0.0246, 4);
+            expect(Math.abs(dev - center.result.max_arc_deviation_m) < 0.005).toBe(true);
+        });
+        it(`from the ${from} end: the drawn arc meets the wall at its end and the gap drawn is the gap quoted`, () => {
+            const r = owner(from).result;
+            const i = from === 'left' ? 0 : 30;
+            expect(Math.hypot(r.vertices[i].x - r.target_vertices[i].x, r.vertices[i].y - r.target_vertices[i].y)).toBeCloseTo(0, 9);
+            expect(maxDeviation(r.vertices, r.target_vertices)).toBeCloseTo(r.max_arc_deviation_m, 9);
+        });
+    }
+    it('29 and 31 degrees from either end: the same wall reads the same from both, tens of mm, not 393 and 643', () => {
+        for (const value of [29, 31]) {
+            const left = owner('left', { value }).result.max_arc_deviation_m;
+            const right = owner('right', { value }).result.max_arc_deviation_m;
+            expect(left).toBeCloseTo(right, 9);
+            expect(left < 0.05).toBe(true);
+        }
+    });
+    it('the built wall is drawn where it always was, level: only the dashed arc turns', () => {
+        const r = owner('left').result;
+        const built = buildCurve({ widths: new Array(30).fill(0.5), joints: JOINTS, direction: 'concave', anchor: 'left',
+            pivotOffsetM: r.config.hardware.pivot_offset_m, panelDepthM: r.config.panel.depth_m, wallHeightM: 1 });
+        const level = rotatePoints(built.vertices, levelAngle(built.placements));
+        expect(maxDeviation(r.vertices, level)).toBeCloseTo(0, 12);
+    });
+    it('a center build that mirrors is not turned: its numbers are exactly what they were', () => {
+        const common = { widths: new Array(30).fill(0.5), direction: 'concave', anchor: 'center', pivotOffsetM: 0, panelDepthM: 0.1, wallHeightM: 1 };
+        const wall = buildCurve({ ...common, joints: JOINTS });
+        const drawn = buildCurve({ ...common, joints: new Array(29).fill(1) });
+        const fit = fitTurn(wall.vertices, drawn.vertices);
+        expect(fit.turn).toBe(0);
+        expect(fit.deviation).toBe(maxDeviation(wall.vertices, drawn.vertices));
+    });
+    // Center builds read exactly as before the fix, to the last digit.
+    const PINNED = [
+        [{ panels: 30, sizes: [1, 2], entry: 'percent', value: 20, goal: 'simplest' }, 0.01998262703631397],
+        [{ panels: 16, sizes: [1], entry: 'percent', value: 20, goal: 'simplest' }, 0.013613954440939421],
+        [{ panels: 15, sizes: [1, 2], entry: 'degrees', value: 25, goal: 'simplest', angles: [5] }, 0.0145438976515828],
+        [{ panels: 24, sizes: [1, 2, 3], entry: 'percent', value: 16, goal: 'simplest' }, 0.01484084062780854],
+        [{ panels: 13, sizes: [1], entry: 'degrees', value: 40, goal: 'even', angles: [2.5, 5, 7.5] }, 0.10543935347078873],
+    ];
+    for (const [c, dev] of PINNED) {
+        it(`center, ${c.panels} panels, ${c.value} ${c.entry}, ${c.goal}: ${(dev * 1000).toFixed(1)} mm as before`, () => {
+            const out = screenCurve({ panels: c.panels, panelWidthM: 0.5, sizes: c.sizes,
+                settings: { ...CURVE_DEFAULTS, on: true, entry: c.entry, value: c.value, goal: c.goal, from: 'center', ...(c.angles ? { angles: c.angles } : {}) },
+                ...(c.panels === 30 ? { locks: [2.5, 5, 7.5, 10] } : {}) });
+            expect(out.result.max_arc_deviation_m).toBe(dev);
+        });
+    }
 });
 
 report();

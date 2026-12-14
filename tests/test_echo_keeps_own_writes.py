@@ -316,8 +316,14 @@ def test_quick_palettes_follows_the_page_s_own_save_coming_back_changed(e2e_serv
             else:
                 route.continue_()
         pg.route(f'**/api/layer/{layer_id}?*', changed)
+        # The save held until the pair sent reads pressed: let go at once,
+        # its changed answer could land before that read (CI, 2026-12-13:
+        # pressed -1 where the pair sent was 1).
+        pg.evaluate("() => { window.__gate.hold = 'put'; }")
         out = pg.evaluate(APPLY_PALETTE)
         assert pg.evaluate(PRESSED)['pressed'] == out['index']
+        pg.wait_for_function("() => window.__gate.waiting.length > 0", timeout=10000)
+        pg.evaluate("() => window.__gate.release()")
         pg.wait_for_function("(id) => window.app.project.layers.find(x => x.id === id).color1.g === 200",
                              arg=layer_id, timeout=10000)
         _settle(pg)

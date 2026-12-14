@@ -1,6 +1,23 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.7.3 - December 13, 2026
+----------------------------
+
+A curve lays its bars in the same order between every bend, and reads
+the same against the drawing whichever end it is built from.
+
+FIXES
+
+- FIX: A curve now lays its bars in the same order between every bend,
+  doubles first, all the way across. Built from the center, it used to
+  mirror them about the middle, so the doubles met back to back there.
+- FIX: A curve built from an end or from a dragged point is now measured
+  against the drawing turned the way it best fits, so the same wall reads
+  the same whichever end it is built from. Before, a wall built from the
+  left end could read half a meter off the drawing when it was right on
+  it.
+
 v1.7.2 - December 11, 2026
 ----------------------------
 

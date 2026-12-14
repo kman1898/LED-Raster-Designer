@@ -257,8 +257,11 @@ export function datumLabel(at) {
  * Walk the wall panel by panel, then sit it on its datum.
  *
  * The datum is where the wall and the drawing touch: the middle for a wall built
- * center out, or the fixed end for one built from an end. Deviation is measured
- * in this frame, so the anchor decides where drift shows up.
+ * center out, or the fixed end for one built from an end. It sets where the
+ * wall touches the drawing, not which way the wall points (owner, 2026-12-13):
+ * a wall built from an end or a dragged point is measured against the drawing
+ * turned about the datum the way it fits best (turnedDeviation), so the same
+ * wall reads the same from either end.
  *
  * Concave turns left (center of curvature in front of the screen, at +y);
  * convex turns right. Panel faces sit `pivotOffsetM` in front of the hinge
@@ -517,8 +520,9 @@ function sweepThrough(a, b, c) {
  * sits square to the frame and the rest of the wall sweeps away from it, which
  * on screen reads as the whole wall tilted over. Rotation is rigid, so it
  * changes no distance and no deviation; it is purely how the thing is looked at.
- * Both the built wall and the drawn arc must take the SAME rotation or they stop
- * lining up at the datum.
+ * The drawn arc takes the same rotation plus the turn the wall was measured at
+ * (fitTurn), or the two stop lining up at the datum and the gap drawn is not
+ * the gap quoted.
  */
 export function levelAngle(placements) {
   if (placements.length === 0) return 0;
@@ -548,6 +552,73 @@ export function maxDeviation(a, b) {
   let worst = 0;
   for (let i = 0; i < n; i++) worst = Math.max(worst, Math.hypot(a[i].x - b[i].x, a[i].y - b[i].y));
   return worst;
+}
+
+/**
+ * The built wall turned about its datum (the origin of both walls) to sit
+ * closest to the drawing: { turn, deviation }, where `turn` is the angle,
+ * in radians, the built wall turns through (counterclockwise) and
+ * `deviation` its worst corner's distance from the drawing once turned.
+ *
+ * Owner, 2026-12-13 ("fix it"): the Build from point is where the wall
+ * touches the drawing; it does not fix which way the wall points. Laid
+ * square to the frame at an end, the first straight run of a wall built
+ * from the left ran along the drawn arc's end tangent while the arc curved
+ * away under it, and a wall right on the drawing read half a meter off.
+ * Every build from an end or a dragged point is measured this way
+ * (turnedDeviation). A center build is measured as it sits, square to the
+ * middle, exactly as before: one that mirrors fits best that way already.
+ * A wall that sits best as it is is not turned at all.
+ */
+export function fitTurn(vertices, wanted) {
+  const base = maxDeviation(vertices, wanted);
+  const n = Math.min(vertices.length, wanted.length);
+  if (n < 2) return { turn: 0, deviation: base };
+  const at = (a) => {
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    let worst = 0;
+    for (let i = 0; i < n; i++) {
+      const v = vertices[i];
+      const d = Math.hypot(v.x * c - v.y * s - wanted[i].x, v.x * s + v.y * c - wanted[i].y);
+      if (d > worst) worst = d;
+    }
+    return worst;
+  };
+  // A scan across a wide window, then the best step narrowed down. Each
+  // corner's distance rises steadily either side of its own best turn, so
+  // the worst of them has one low point near the best step.
+  const STEP = rad(1);
+  const SPAN = 30;
+  let best = 0;
+  let bestDev = base;
+  for (let k = -SPAN; k <= SPAN; k++) {
+    if (k === 0) continue;
+    const d = at(k * STEP);
+    if (d < bestDev) { bestDev = d; best = k * STEP; }
+  }
+  let lo = best - STEP;
+  let hi = best + STEP;
+  const g = (Math.sqrt(5) - 1) / 2;
+  let a = hi - g * (hi - lo);
+  let b = lo + g * (hi - lo);
+  let fa = at(a);
+  let fb = at(b);
+  for (let i = 0; i < 60 && hi - lo > 1e-12; i++) {
+    if (fa < fb) { hi = b; b = a; fb = fa; a = hi - g * (hi - lo); fa = at(a); }
+    else { lo = a; a = b; fa = fb; b = lo + g * (hi - lo); fb = at(b); }
+  }
+  const mid = fa < fb ? a : b;
+  const midDev = Math.min(fa, fb);
+  if (midDev < bestDev) { bestDev = midDev; best = mid; }
+  // Not worth turning for less than a hundredth of a millimeter.
+  if (bestDev > base - 1e-5) return { turn: 0, deviation: base };
+  return { turn: best, deviation: bestDev };
+}
+
+/** A build against the drawing from its datum: turned to fit (fitTurn), but as it sits from the center. */
+export function turnedDeviation(vertices, wanted, anchor) {
+  return (anchor ?? 'center') === 'center' ? { turn: 0, deviation: maxDeviation(vertices, wanted) } : fitTurn(vertices, wanted);
 }
 
 /**
@@ -785,11 +856,14 @@ function nearest(value, options) {
  *
  * `center` mirrors about the middle, so both ends read the same on a build sheet
  * and the drift is shared between them. `left` / `right` walk from that end,
- * which is what a crew building off a fixed edge actually does, and then all
- * the drift lands at the far end, which is the honest picture.
+ * which is what a crew building off a fixed edge actually does.
  *
- * Both routes score candidate patterns on real distance from the drawn arc in
- * the same frame the wall is anchored in.
+ * Both routes score candidate patterns on real distance from the drawn arc,
+ * with the first panel laid square to the frame at the datum. That ranks
+ * patterns well, but it is not how a build is measured: from an end or a
+ * dragged point the wall is measured turned about its datum to fit the
+ * drawing best (turnedDeviation, owner 2026-12-13), and buildOptions
+ * measures every pattern offered that way.
  */
 export function fitJoints(
   jointCount,
@@ -1275,8 +1349,9 @@ export function describeStock(config, fmt) {
  * So layout and angles are searched together: walk the wall, and at every step
  * choose a footer size AND the angle of the joint after it, scoring candidates
  * on how far the panels stray from the drawn arc. Scoring runs in a left-anchored
- * frame with unit panel width; the caller re-measures the survivors in the
- * wall's real datum frame, which is why several are returned rather than one.
+ * frame with unit panel width; the caller re-measures the survivors on the
+ * wall's own datum, turned to fit (turnedDeviation), which is why several are
+ * returned rather than one.
  */
 
 export function searchLayouts(input) {
@@ -1460,9 +1535,9 @@ export function buildOptions(input) {
   const out = [];
 
   for (const subset of subsets(input.angles)) {
-    // Measure every candidate in the wall's real datum frame, the layout search
-    // scores from the left end, which ranks well but is not the frame the wall is
-    // built to.
+    // Measure every candidate on its datum, turned about it to fit the drawing
+    // best (turnedDeviation): the layout search scores from the left end, which ranks
+    // well but is not how the wall is measured.
     const scored = input.candidates(subset).map((candidate) => {
       const built = buildCurve({ ...input.build, joints: candidate.joints });
       const used = [...new Set(candidate.joints.filter((a) => a > 0))].sort((a, b) => a - b);
@@ -1471,7 +1546,7 @@ export function buildOptions(input) {
         built,
         used,
         even: isEven(candidate.joints),
-        deviation: maxDeviation(built.vertices, input.wanted),
+        deviation: turnedDeviation(built.vertices, input.wanted, input.build.anchor).deviation,
       };
     });
     if (!scored.length) continue;
@@ -1961,14 +2036,18 @@ function tile(run, sizes) {
  * doubles on the other for the same joints. The joints, and so the wall,
  * do not change.
  *
- * Within a stretch the larger bars sit nearest the Build from point
- * (`datum`, a panel edge from the left), so a wall curved from its middle
- * lays the same bars either side; a stretch centered on it is laid as a
- * mirror where its bars allow. A corner bar's arms (`fixed`) stay their own
- * bars, and a stretch the stock cannot make keeps the bars it had.
- * `run_m` back unchanged when nothing moves.
+ * Every stretch lays its bars in the same order, the largest first, left
+ * to right, whatever the Build from point (owner, 2026-12-13: a wall's bars
+ * between two bends go in the same order the whole way across; "Can be
+ * single, double, double or double double single, either one works", and
+ * doubles first is how the crew says it). This supersedes the earlier
+ * design, never an owner ruling, that laid the larger bars nearest the
+ * Build from point so a wall built from its middle mirrored its bars about
+ * it, which put two doubles back to back in the middle. A corner bar's arms
+ * (`fixed`) stay their own bars, and a stretch the stock cannot make keeps
+ * the bars it had. `run_m` back unchanged when nothing moves.
  */
-function fewestBetweenBends(joints, run_m, stockPanels, panelWidthM, panelToMeters, fixed, datum) {
+function fewestBetweenBends(joints, run_m, stockPanels, panelWidthM, panelToMeters, fixed) {
   const sizes = run_m.map((w) => panelsUnder(w, panelWidthM));
   const n = sizes.reduce((s, k) => s + k, 0);
   if (n !== joints.length + 1 || !stockPanels.length) return run_m;
@@ -1991,12 +2070,7 @@ function fewestBetweenBends(joints, run_m, stockPanels, panelWidthM, panelToMete
     if (arms.get(lo) === hi - lo) { out.push(...had); continue; }
     const bars = fewestBars(hi - lo, stockPanels);
     if (!bars) { out.push(...had); continue; }
-    const mid = (lo + hi) / 2;
-    let laid;
-    if (Math.abs(mid - datum) < 1e-9) laid = mirrored(bars);
-    else if (mid < datum) laid = [...bars].sort((a, b) => a - b);
-    else laid = [...bars].sort((a, b) => b - a);
-    out.push(...laid.map(panelToMeters));
+    out.push(...[...bars].sort((a, b) => b - a).map(panelToMeters));
   }
   const same = out.length === run_m.length && out.every((w, i) => w === run_m[i]);
   return same ? run_m : out;
@@ -2018,26 +2092,6 @@ function fewestBars(run, stock) {
   const bars = [];
   for (let r = run; r > 0; r -= last[r]) bars.push(last[r]);
   return bars;
-}
-
-/** Bars arranged as a mirror where they can be: pairs either side, the largest nearest the middle, one odd bar in it, any others at the ends. */
-function mirrored(bars) {
-  const counts = new Map();
-  for (const k of bars) counts.set(k, (counts.get(k) || 0) + 1);
-  const pairs = [];
-  const odd = [];
-  for (const [k, c] of counts) {
-    for (let i = 0; i < Math.floor(c / 2); i++) pairs.push(k);
-    if (c % 2) odd.push(k);
-  }
-  pairs.sort((a, b) => b - a);
-  odd.sort((a, b) => b - a);
-  const left = [...pairs].reverse();
-  const right = [...pairs];
-  const outerL = [];
-  const outerR = [];
-  while (odd.length >= 2) { outerL.unshift(odd.shift()); outerR.push(odd.shift()); }
-  return [...outerL, ...left, ...odd, ...right, ...outerR];
 }
 
 /** The datum as a position along the wall, in half-panel steps. */
@@ -2139,11 +2193,11 @@ export function solveCurve(config, system = 'metric') {
     return run;
   })();
   // Every build's bars laid again over its joints: the fewest bars between
-  // its bends, the larger nearest the Build from point (fewestBetweenBends).
-  const datumEdge = datumPosition(build_from, panel.count) - 0.5;
+  // its bends, the largest first from the left in every stretch
+  // (fewestBetweenBends).
   const fewest = (candidate) => {
     const run_m = fewestBetweenBends(candidate.joints, candidate.run_m, stockPanels, panel.width_m,
-                                     panelToMeters, fixed, datumEdge);
+                                     panelToMeters, fixed);
     if (run_m === candidate.run_m) return candidate;
     return { ...candidate, run_m, free: footerPlan(config, run_m).free };
   };
@@ -2204,8 +2258,8 @@ export function solveCurve(config, system = 'metric') {
   const common = {
     widths,
     direction,
-    // The wall sits on its datum: deviation is measured from where the build
-    // starts, so drift shows up where it really lands.
+    // The wall sits on its datum, where it touches the drawing; it is
+    // measured turned about it to fit the drawing best (turnedDeviation).
     anchor: build_from,
     pivotOffsetM: hardware.pivot_offset_m,
     panelDepthM: panel.depth_m,
@@ -2266,6 +2320,11 @@ export function solveCurve(config, system = 'metric') {
       : chosenPlan.maxPanels);
   const built = buildCurve({ ...common, joints: angles });
   const level = levelAngle(built.placements);
+  // The drawing turned about the datum to the wall as it was measured
+  // (turnedDeviation): the wall is drawn level as ever, and the dashed arc takes
+  // the turn back, so the two meet at the datum and the gap drawn is the
+  // gap quoted.
+  const { turn } = turnedDeviation(built.vertices, wanted.vertices, common.anchor);
   // The depth dimension's two ends are drawing aids, so they travel with the
   // leveled view. The depth itself is a distance and does not change.
   const [apex, foot] = rotatePoints([built.measurements.depth_apex, built.measurements.depth_foot], level);
@@ -2305,7 +2364,7 @@ export function solveCurve(config, system = 'metric') {
     // and a rigid rotation cannot change it.
     placements: rotatePlacements(built.placements, level),
     vertices: rotatePoints(built.vertices, level),
-    target_vertices: rotatePoints(wanted.vertices, level),
+    target_vertices: rotatePoints(wanted.vertices, level + turn),
     max_arc_deviation_m: deviation,
     uniform,
     footers: chosenPlan.footers,
