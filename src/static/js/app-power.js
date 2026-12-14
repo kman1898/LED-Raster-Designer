@@ -2117,14 +2117,12 @@ class _Power {
         }, 0);
     }
 
-    // ── Average power and BYPASS (owner, 2026-12-01) ──
+    // ── Average power (owner, 2026-12-01; 2026-12-14) ──
     //
-    // "when calculating power and a circuit overflows but doesnt overflow
-    // average power we need to show that as a bypass". A panel's AVERAGE
-    // watts (panelWattsAvg) is the library's watts_ave, filled when a panel
-    // is picked, or typed beside Watts per Panel. Blank where the sheet
-    // gives none, and then nothing is made up: the screen is left out of
-    // the average totals and its circuits are judged at max only.
+    // A panel's AVERAGE watts (panelWattsAvg) is the library's watts_ave,
+    // filled when a panel is picked, or typed beside Watts per Panel. Blank
+    // where the sheet gives none, and then nothing is made up: the screen
+    // is left out of the average totals and its circuits read at max.
     panelWattsAvgOf(layer) {
         const n = parseFloat(layer && layer.panelWattsAvg);
         return Number.isFinite(n) && n > 0 ? n : 0;
@@ -2162,21 +2160,26 @@ class _Power {
             : (parseFloat(layer && layer.panelWatts) || 0);
     }
 
+    // The amps a circuit is judged and shown by (owner, 2026-12-14):
+    // its average where it reads at average
+    // (`readsAvg`, circuitReadsAverage), else its max.
+    circuitReadAmps(amps, ampsAvg = null, readsAvg = false) {
+        return readsAvg && ampsAvg != null ? Number(ampsAvg) || 0 : Number(amps) || 0;
+    }
+
     // One circuit against `limitA`, the amps a circuit carries
     // (circuitCapacity: 80% of the breaker, the whole breaker on a distro
-    // with 100% rated breakers): null within it at max; 'bypass' past it
-    // at max but within it at average power (`ampsAvg`); 'over' past it
-    // even at average, or with no average figure to read.
-    circuitLoadState(limitA, amps, ampsAvg) {
-        if (!(limitA > 0) || !(Number(amps) > limitA + 1e-9)) return null;
-        const avg = ampsAvg == null ? NaN : Number(ampsAvg);
-        return Number.isFinite(avg) && avg <= limitA + 1e-9 ? 'bypass' : 'over';
+    // with 100% rated breakers), on the figure it reads (circuitReadAmps):
+    // 'over' past it, null within it. There is no third state.
+    circuitLoadState(limitA, amps, ampsAvg = null, readsAvg = false) {
+        if (!(limitA > 0)) return null;
+        return this.circuitReadAmps(amps, ampsAvg, readsAvg) > limitA + 1e-9 ? 'over' : null;
     }
 
     // The same for one circuit of `layer` (its circuitCapacity).
-    circuitState(layer, amps, ampsAvg) {
+    circuitState(layer, amps, ampsAvg = null, readsAvg = false) {
         if (!layer) return null;
-        return this.circuitLoadState(this.circuitCapacity(layer).amps, amps, ampsAvg);
+        return this.circuitLoadState(this.circuitCapacity(layer).amps, amps, ampsAvg, readsAvg);
     }
 
     // The limit one leg of multi `s` on `layer` is held to: its own
@@ -2203,11 +2206,33 @@ class _Power {
         return paren ? `${lim} A (${note})` : `${lim} A, ${note}`;
     }
 
-    // The hover words on a BYPASS circuit: "Over at max, fits at average
-    // power (17.1 A of 20 A, 100% rated)".
-    circuitBypassText(layer, ampsAvg, limitA) {
-        return `Over at max, fits at average power (${(Number(ampsAvg) || 0).toFixed(1)} A of `
-            + `${this.circuitLimitWords(layer, limitA)})`;
+    // ── A circuit planned by average reads at average (owner, 2026-12-14) ──
+    //
+    // "In situations where we use average we need to be calculating using
+    // that." A circuit of a screen that plans by average power reads its
+    // AVERAGE amps against its breaker everywhere a circuit's figure is
+    // shown - the map's tag, the tray's chip, the binder - as "17.1 A of
+    // 20 A", so the crew sees how far over or under each one is, and is
+    // OVER only past its limit at average (circuitLoadState). Its max is in
+    // the hover and the log. A circuit carrying cabinets of a screen planned
+    // by max (a group wall whose member has no average figure) reads at
+    // max, the safe figure: only a circuit whose every screen plans by
+    // average reads at average. Every other circuit reads as it always did.
+    circuitReadsAverage(layer, panels, srcLayers) {
+        if (!this.plansByAverage(layer)) return false;
+        const src = srcLayers || [];
+        for (let i = 0; i < (panels || []).length; i++) {
+            const p = panels[i];
+            if (!p || p.blank) continue;
+            const from = src[i];
+            if (from && from !== layer && from.id !== layer.id && !this.plansByAverage(from)) return false;
+        }
+        return this._circuitWattsAvg(layer, panels, srcLayers) != null;
+    }
+
+    // "17.1 A of 20 A": a circuit's average amps against its breaker.
+    circuitAvgText(ampsAvg, breakerA) {
+        return `${(Number(ampsAvg) || 0).toFixed(1)} A of ${+(Number(breakerA) || 0).toFixed(1)} A`;
     }
 
     // The load this screen's CIRCUITS carry - the wall's load when the
@@ -2267,6 +2292,8 @@ class _Power {
         // segmentation, not floor(/6) - identical while no split is stored.
         const segs = this._socaSegments(layer, circuits.length);
         const idxOf = this._socaIndexByOrdinal(segs);
+        const byAverage = this.plansByAverage(layer);
+        let ownBreakerA = null;
         circuits.forEach((c, ci) => {
             const n = idxOf[ci + 1];
             const leg = ci + 2 - segs[n - 1].start;
@@ -2287,10 +2314,18 @@ class _Power {
             const boxWatts = this.boxPowerCircuitWatts(layer, c.num, v);
             const watts = this._circuitWatts(layer, c.panels, c.layers) + boxWatts;
             // the same circuit at average power (null with no average
-            // figure), for the BYPASS test (circuitLoadState); a box rides
-            // at its own watts
+            // figure), the figure it reads where planned by average
+            // (circuitReadsAverage); a box rides at its own watts
             const avgW = this._circuitWattsAvg(layer, c.panels, c.layers);
             const wattsAvg = avgW == null ? null : avgW + boxWatts;
+            // planned by average, the circuit reads its average against
+            // its breaker (circuitReadsAverage): the breaker of its own
+            // source on a screen fed from several, else the screen's
+            const readsAvg = wattsAvg != null && byAverage
+                && this.circuitReadsAverage(layer, c.panels, c.layers);
+            const ofA = !readsAvg ? 0 : (spec && Number(spec.breakerA) > 0 ? Number(spec.breakerA)
+                : (ownBreakerA == null ? (ownBreakerA = Number(this.circuitCapacity(layer).breakerA) || 0)
+                    : ownBreakerA));
             const info = nm.socas.get(n);
             const s = socas.get(n) || {
                 soca: n,
@@ -2320,6 +2355,9 @@ class _Power {
                 // (only where there is an average figure: a leg without
                 // one keeps the shape it always had)
                 ...(wattsAvg == null ? {} : { wattsAvg, ampsAvg: v ? wattsAvg / v : 0 }),
+                // (only on a circuit that reads at average: every other
+                // leg keeps the shape it always had)
+                ...(readsAvg ? { readsAvg: true, breakerA: ofA } : {}),
                 x1: Number.isFinite(lx1) ? lx1 : null,
                 x2: Number.isFinite(lx2) ? lx2 : null
             });
@@ -7506,7 +7544,7 @@ class _Power {
 
         // Each cabinet at max, or at its average with the screen's Plan
         // circuits by average power on (packPanelWatts, owner 2026-12-01):
-        // a circuit then past its limit at max reads BYPASS.
+        // its circuits then read at average (circuitReadsAverage).
         const panelWatts = this.packPanelWatts(layer);
         // 80% of the breaker on a US screen (circuitCapacity).
         const wattsPerCircuit = ov ? ov.watts : this.circuitCapacityWatts(layer);
@@ -7979,6 +8017,18 @@ _Power.prototype._powerPlanSummary = function (layer) {
     const byAverage = typeof this.plansByAverage === 'function' && this.plansByAverage(layer);
     const packOf = (panels, owners) => (byAverage
         ? (this._circuitWattsAvg(layer, panels, owners) || 0) : wattsOf(panels, owners));
+    // Its circuits as the map and the tray read them (owner, 2026-12-14):
+    // planned by average, every circuit at its average amps against the
+    // breaker, "amps 17.1, 16.8 of 20 A at average power". A circuit with
+    // a screen planned by max on it reads at max, and so then do they all.
+    const atAverage = byAverage && rows.length > 0 && circuits.every((panels, i) =>
+        this.circuitReadsAverage(layer, panels, result.layers && result.layers[i]));
+    if (atAverage) {
+        rows.forEach((r, i) => {
+            const w = this._circuitWattsAvg(layer, circuits[i], result.layers && result.layers[i]) || 0;
+            r.amps = volts > 0 ? Math.round((w / volts) * 10) / 10 : null;
+        });
+    }
     let full = 0;
     let lineEnd = 0;
     for (let i = 0; i + 1 < circuits.length; i++) {
@@ -8008,6 +8058,9 @@ _Power.prototype._powerPlanSummary = function (layer) {
             pattern: typeof this.autoPowerPattern === 'function' ? this.autoPowerPattern(layer) : null,
             // [circuit, cabinets, amps] each, the first 24
             perCircuit: rows.slice(0, 24).map(r => [r.n, r.cabinets, r.amps]),
+            // (the breaker those amps are read against, only where they
+            // are the average)
+            ...(atAverage ? { ampsAtAverageOf: +(Number(cap.breakerA) || 0).toFixed(1) } : {}),
             splits: { full, lineEnd },
             ...(why.length ? { why } : {}),
             ...(error ? { error } : {}),
@@ -8024,7 +8077,7 @@ _Power.prototype._flushPowerPlanLog = function () {
     for (const id of ids) {
         const layer = this.project.layers.find(l => l && l.id === id);
         if (!layer) continue;
-        try { this._logPowerBypass(layer); } catch (e) { /* the log never breaks a plan */ }
+        try { this._logPowerCircuits(layer); } catch (e) { /* the log never breaks a plan */ }
         let plan = null;
         try { plan = this._powerPlanSummary(layer); } catch (e) { plan = null; }
         if (!plan) continue;
@@ -8042,6 +8095,7 @@ _Power.prototype._flushPowerPlanLog = function () {
                 ? `; ${d.splits.full} full, ${d.splits.lineEnd} end with a row or column` : '';
             d._msg = `Power plan: ${d.name} (#${d.id}): ${count} on ${d.limit || 'its circuit'}`
                 + `${ends}${amps ? `; amps ${amps}${d.circuits > 12 ? ', ...' : ''}` : ''}`
+                + (amps && d.ampsAtAverageOf != null ? ` of ${d.ampsAtAverageOf} A at average power` : '')
                 + `${d.why ? `; ${d.why.join('; ')}` : ''}${d.error ? `; ${d.error}` : ''}`;
             return d;
         }, (details) => {
@@ -8053,37 +8107,53 @@ _Power.prototype._flushPowerPlanLog = function () {
     }
 };
 
-// The log's line for a screen's BYPASS circuits (owner, 2026-12-01): over
-// their limit at max, within it at average power. Hand-drawn and automatic
-// alike, written when the list changes: "Power plan: VX1 (#3): VX1-3
-// BYPASS: 34.3 A at max, 17.1 A at average, within 20 A (100% rated)".
-// Its last line says when none are left.
-_Power.prototype._powerBypassList = function (layer) {
+// The log's line for the circuits a screen's map marks or reads at
+// average (owner, 2026-12-14), hand-drawn and
+// automatic alike, written when the list changes. A circuit that reads at
+// average says the figure its tag shows and its max, OVER where it is past
+// its limit at average: "Power plan: VX1 (#3): VX1-3: 17.1 A of 20 A at
+// average, 34.3 A at max, within 20 A (100% rated)" or "VX1-3 OVER: 17.1 A
+// of 20 A at average, 34.3 A at max, past 16 A (80% of 20 A)". A circuit
+// read at max is said only when it is OVER: "VX1-3 OVER: 34.3 A at max,
+// past 16 A (80% of 20 A)". Its last line says when none are left.
+_Power.prototype._powerCircuitList = function (layer) {
     if (!layer || (layer.type || 'screen') !== 'screen') return [];
     const out = [];
     for (const s of this.getSocaPlan(layer) || []) {
         const limitA = this.legLimitA(layer, s);
         for (const leg of s.legs || []) {
-            if (this.circuitLoadState(limitA, leg.amps, leg.ampsAvg) !== 'bypass') continue;
+            const state = this.circuitLoadState(limitA, leg.amps, leg.ampsAvg, leg.readsAvg);
+            if (!leg.readsAvg && state !== 'over') continue;
             out.push({ label: leg.label, amps: Math.round(leg.amps * 10) / 10,
-                       ampsAvg: Math.round(leg.ampsAvg * 10) / 10,
-                       limit: this.circuitLimitWords(layer, limitA, true) });
+                       ...(state === 'over' ? { over: true } : {}),
+                       limit: this.circuitLimitWords(layer, limitA, true),
+                       // planned by average, the figure the map shows
+                       ...(leg.readsAvg ? { ampsAvg: Math.round(leg.ampsAvg * 10) / 10,
+                                            reads: this.circuitAvgText(leg.ampsAvg, leg.breakerA) } : {}) });
         }
     }
     return out;
 };
 
-_Power.prototype._logPowerBypass = function (layer) {
-    const list = this._powerBypassList(layer);
-    const sig = list.map(b => [b.label, b.amps, b.ampsAvg, b.limit]);
-    sendClientLogOnChange(`power-bypass:${layer.id}`, sig, 'power_bypass', (first) => {
+// One entry of that list in the log's words.
+_Power.prototype._powerCircuitWords = function (b) {
+    const head = `${b.label}${b.over ? ' OVER' : ''}: `;
+    const lim = `${b.over ? 'past' : 'within'} ${b.limit}`;
+    return b.reads ? `${head}${b.reads} at average, ${b.amps} A at max, ${lim}`
+        : `${head}${b.amps} A at max, ${lim}`;
+};
+
+_Power.prototype._logPowerCircuits = function (layer) {
+    const list = this._powerCircuitList(layer);
+    const sig = list.map(b => [b.label, b.amps, b.ampsAvg == null ? null : b.ampsAvg, b.limit, !!b.over]);
+    sendClientLogOnChange(`power-circuits:${layer.id}`, sig, 'power_circuits', (first) => {
         if (first && !list.length) return null;
-        const said = list.slice(0, 12).map(b => `${b.label} BYPASS: ${b.amps} A at max, `
-            + `${b.ampsAvg} A at average, within ${b.limit}`).join('; ');
+        const said = list.slice(0, 12).map(b => this._powerCircuitWords(b)).join('; ');
         return {
-            id: layer.id, name: layer.name, bypass: list.slice(0, 24),
+            id: layer.id, name: layer.name, circuits: list.slice(0, 24),
             _msg: `Power plan: ${layer.name} (#${layer.id}): `
-                + (list.length ? `${said}${list.length > 12 ? '; ...' : ''}` : 'no BYPASS circuits now'),
+                + (list.length ? `${said}${list.length > 12 ? '; ...' : ''}`
+                    : 'no circuits over their limit now'),
         };
     }, (details) => {
         const msg = details._msg;

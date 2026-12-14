@@ -1523,9 +1523,9 @@
                         </div>
                         <!-- A panel's average watts (owner, 2026-12-01): filled from
                              the panel library's average figure, blank where the
-                             sheet gives none. BYPASS and the Totals' Average
-                             column read it. -->
-                        <div class="info-row" data-tooltip="Average Watts per Panel, A cabinet's average draw from its spec sheet, filled in when you pick a panel from the library. Blank when the sheet gives none. A circuit over its limit at max that fits at average power reads BYPASS, and the Totals show the average beside the max. Math OK.">
+                             sheet gives none. Plan circuits by average power
+                             and the Totals' Average column read it. -->
+                        <div class="info-row" data-tooltip="Average Watts per Panel, A cabinet's average draw from its spec sheet, filled in when you pick a panel from the library. Blank when the sheet gives none. Plan circuits by average power fills circuits by it, and the Totals show the average beside the max. Math OK.">
                             <label>Average Watts</label>
                             <input type="text" inputmode="decimal" id="power-panel-watts-avg" autocomplete="off" style="width: 64px;">
                         </div>
@@ -1804,7 +1804,7 @@
                                 <input type="checkbox" id="power-organized" checked>
                                 <label for="power-organized">Organized</label>
                             </div>
-                            <div class="info-row checkbox-row" id="power-plan-average-row" data-tooltip="Plan circuits by average power, Fill each circuit by the panels' average watts instead of their max. A circuit over its limit at max then reads BYPASS in amber. Needs Average Watts; off by default.">
+                            <div class="info-row checkbox-row" id="power-plan-average-row" data-tooltip="Plan circuits by average power, Fill each circuit by the panels' average watts instead of their max. Each circuit then shows its average amps against its breaker, and reads OVER only past its limit at average. Needs Average Watts; off by default.">
                                 <input type="checkbox" id="power-plan-average">
                                 <label for="power-plan-average">Plan circuits by average power</label>
                             </div>
@@ -1949,7 +1949,7 @@
                                 <span>Amps (1φ)</span><span id="power-totals-project-1ph">0</span><span id="power-totals-project-1ph-avg">0</span>
                                 <span>Amps (3φ)</span><span id="power-totals-project-3ph">0</span><span id="power-totals-project-3ph-avg">0</span>
                             </div>
-                            <div>Circuits: <span id="power-totals-project-circuits">0</span><span id="power-totals-project-bypass" class="power-totals-bypass" style="display: none;"></span></div>
+                            <div>Circuits: <span id="power-totals-project-circuits">0</span></div>
                             <div id="power-totals-project-avg-unset" style="display: none; color: #f5a623;"></div>
                             <div id="power-totals-project-unset" style="display: none; color: #f5a623;"></div>
                         </div>

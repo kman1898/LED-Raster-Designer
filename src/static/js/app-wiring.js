@@ -1754,7 +1754,7 @@ class _Wiring {
 
         // Plan circuits by average power (owner, 2026-12-01): per screen,
         // off by default. The automatic circuits repack at the panels'
-        // average; a circuit then over at max reads BYPASS.
+        // average, and read at it (circuitReadsAverage).
         const powerPlanAverageCheckbox = document.getElementById('power-plan-average');
         if (powerPlanAverageCheckbox) {
             powerPlanAverageCheckbox.addEventListener('change', () => {

@@ -2026,9 +2026,12 @@ class _PullList {
                 box.circuits.push({
                     num: leg.circuit, label: leg.label, tail: leg.leg,
                     tiles: leg.tiles, amps: leg.amps,
-                    // at average power too, for BYPASS (owner, 2026-12-01),
-                    // where the circuit has an average figure
+                    // at average power too (owner, 2026-12-01), where the
+                    // circuit has an average figure
                     ...(leg.ampsAvg == null ? {} : { ampsAvg: leg.ampsAvg }),
+                    // read at average against its breaker where planned by
+                    // average (circuitReadsAverage, owner 2026-12-14)
+                    ...(leg.readsAvg ? { readsAvg: true, breakerA: leg.breakerA } : {}),
                     cable: said ? said.text : null,
                     cableFt: said ? said.ft : null,
                     cableConnector: said ? this.pullPowerConnectorName(said.name || (cable && cable.name)) : null,

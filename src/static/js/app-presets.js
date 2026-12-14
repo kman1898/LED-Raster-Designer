@@ -1773,7 +1773,8 @@ class _Presets {
         // 2026-11-16: "panels with no power have no power").
         data.panelWatts = Number(panel.watts_max) > 0 ? Number(panel.watts_max) : null;
         // Its average watts where the sheet gives one (watts_ave), else
-        // none: BYPASS and the average totals read it (owner, 2026-12-01).
+        // none: the average totals and Plan circuits by average power read
+        // it (owner, 2026-12-01).
         data.panelWattsAvg = data.panelWatts != null && Number(panel.watts_ave) > 0
             ? Number(panel.watts_ave) : null;
         return data;
@@ -2536,7 +2537,7 @@ class _Presets {
             circuits: 0, totalWatts: 0, singlePhaseAmps: 0, threePhaseAmps: 0,
             voltage: 0, voltages: [], voltageMismatch: false, byVoltage: [],
             wattsUnset: [], totalWattsAvg: 0, singlePhaseAmpsAvg: 0, threePhaseAmpsAvg: 0,
-            avgUnset: [], bypassCircuits: 0, phases: { one: true, three: true },
+            avgUnset: [], phases: { one: true, three: true },
         };
         if (!this.project || !this.project.layers) return empty;
         let totalCircuits = 0;
@@ -2546,7 +2547,6 @@ class _Presets {
         // out of these and named (avgUnset), never counted at max.
         let totalWattsAvg = 0;
         const avgUnset = [];
-        let bypassCircuits = 0;
         const voltages = [];
         const byVoltage = new Map();
         const wattsUnset = [];
@@ -2581,15 +2581,6 @@ class _Presets {
             if (panelWatts > 0 && !hasAvg) avgUnset.push(layer.id);
             const layerWattsAvg = hasAvg ? avgWatts * equivalentPanels + boxWatts : 0;
             totalWattsAvg += layerWattsAvg;
-            // the circuits over at max that fit at average (circuitLoadState)
-            if (hasAvg && typeof this.getSocaPlan === 'function' && typeof this.circuitLoadState === 'function') {
-                for (const s of this.getSocaPlan(layer) || []) {
-                    const limitA = this.legLimitA(layer, s);
-                    for (const leg of s.legs || []) {
-                        if (this.circuitLoadState(limitA, leg.amps, leg.ampsAvg) === 'bypass') bypassCircuits += 1;
-                    }
-                }
-            }
             // The circuits the app DRAWS, not a bulk division. Worked example:
             // 3 columns x 6 rows, 200 W a cabinet, 110 V x 20 A = 2200 W a
             // circuit, Organized column-first. Each column is 6 x 200 =
@@ -2674,8 +2665,6 @@ class _Presets {
             singlePhaseAmpsAvg,
             threePhaseAmpsAvg,
             avgUnset,
-            // circuits over at max that fit at average (BYPASS)
-            bypassCircuits,
             // Which amps rows the Totals show (owner, 2026-12-03, "Match
             // the distro"): the 1φ where a screen is on a single-phase
             // supply, the 3φ where one is on a three-phase one, both for a

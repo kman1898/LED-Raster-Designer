@@ -1195,7 +1195,7 @@ NEW_IN_1_7 = [
     # Data
     'processorIp', 'fiberConverter', 'allProcLists', 'mtpPolarity', 'catSnake', 'boxModel',
     # Power
-    'breakerOver', 'avgBypass', 'edisonType', 'distroNeutral', 'distroCableList', 'mixedSources', 'resetHole', 'redrawCircuits',
+    'breakerOver', 'avgCircuits', 'edisonType', 'distroNeutral', 'distroCableList', 'mixedSources', 'resetHole', 'redrawCircuits',
     'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',
     'boxPower', 'boxChain',
     # Header/Footer and Curves

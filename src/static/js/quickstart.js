@@ -5997,20 +5997,21 @@
                 return 'At 30 A it read ' + mem.over + '. Back on ' + mem.back + ' A, it clears.';
             }
         },
-        // Average power and BYPASS (owner, 2026-12-01). The demo panel gets
-        // an average of half its watts; Plan circuits by average power
-        // packs the wall at that, so its circuits are over at max and fit
-        // at average: BYPASS in amber. Both go back as they were. The two
-        // controls sit far apart in the sidebar (Watts per Panel near the
-        // top, the tick under Circuits), too far for one ring at 1280 x 800,
-        // so the ring is on Average Watts while it is typed and moves to the
-        // tick (t.spot) for the two clicks.
-        avgBypass: {
+        // Average power (owner, 2026-12-01; 2026-12-14). The demo panel
+        // gets an average of half its watts; Plan circuits by average power
+        // packs the wall at that, and each circuit then reads its average
+        // amps against its breaker, OVER only past its limit at average.
+        // Both go back as they were. The two controls sit far apart in the
+        // sidebar (Watts per Panel near the top, the tick under Circuits),
+        // too far for one ring at 1280 x 800, so the ring is on Average
+        // Watts while it is typed and moves to the tick (t.spot) for the
+        // two clicks.
+        avgCircuits: {
             since: '1.7.0',
             target: '#power-panel-watts-avg',
-            place: 'right', title: 'Average power and BYPASS',
+            place: 'right', title: 'Average power',
             avoid: ['#power-panel-watts-avg', '#power-plan-average-row'],
-            body: 'Average Watts is the panel&rsquo;s average draw. With Plan circuits by average power on, a circuit over its limit at max that fits at average reads BYPASS in amber.',
+            body: 'Average Watts is the panel&rsquo;s average draw. With Plan circuits by average power on, each circuit shows its average amps against its breaker, like 17.1 A of 20 A, and reads OVER only past its limit at average.',
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();
@@ -6018,7 +6019,14 @@
                 var max = parseFloat(w.panelWatts) || 0;
                 if (!(max > 0)) throw new Error('the screen has no Watts per Panel');
                 var avg = Math.round(max / 2);
-                var bypass = function () { return A().getPowerCounts().bypassCircuits || 0; };
+                // the wall's circuits that read at average (getSocaPlan)
+                var atAvg = function () {
+                    var q = wall();
+                    if (!q) return 0;
+                    return (A().getSocaPlan(q) || []).reduce(function (n, s) {
+                        return n + (s.legs || []).filter(function (l) { return l.readsAvg; }).length;
+                    }, 0);
+                };
                 return t.type('#power-panel-watts-avg', String(avg), { enter: true }).then(function () {
                     return t.wait(function () { var q = wall(); return q && Number(q.panelWattsAvg) === avg; });
                 }).then(function (ok) {
@@ -6027,16 +6035,16 @@
                 }).then(function () {
                     return t.click('#power-plan-average');
                 }).then(function () {
-                    return t.wait(function () { var q = wall(); return q && q.powerPlanAverage === true && bypass() > 0; });
+                    return t.wait(function () { var q = wall(); return q && q.powerPlanAverage === true && atAvg() > 0; });
                 }).then(function (ok) {
-                    if (!ok) throw new Error('no circuit read BYPASS');
+                    if (!ok) throw new Error('no circuit read its average');
                     t.mem.avg = avg;
-                    t.mem.bypass = bypass();
+                    t.mem.atAvg = atAvg();
                     return t.pause(PACE.acted);
                 }).then(function () {
                     return t.click('#power-plan-average');
                 }).then(function () {
-                    return t.wait(function () { var q = wall(); return q && !q.powerPlanAverage && bypass() === 0; });
+                    return t.wait(function () { var q = wall(); return q && !q.powerPlanAverage && atAvg() === 0; });
                 }).then(function (ok) {
                     if (!ok) throw new Error('the circuits did not pack at max again');
                     return t.pause(PACE.rest);
@@ -6044,9 +6052,9 @@
             },
             check: function (mem) {
                 var w = wall();
-                if (!w || !mem.bypass || w.powerPlanAverage) return null;
-                return 'At ' + mem.avg + ' W average, ' + mem.bypass + ' circuit' + (mem.bypass === 1 ? '' : 's')
-                    + ' read BYPASS. Off again, the circuits pack at max.';
+                if (!w || !mem.atAvg || w.powerPlanAverage) return null;
+                return 'At ' + mem.avg + ' W average, ' + mem.atAvg + ' circuit' + (mem.atAvg === 1 ? '' : 's')
+                    + ' read their average amps. Off again, the circuits pack at max.';
             }
         },
         addDistro: {
@@ -11815,7 +11823,7 @@
                'allProcLists'],
         // Power: the distro, its multis, jumpers, cable stock, custom
         // circuits, balance and the service
-        power: ['panelWatts', 'panelInput', 'breakoutType', 'breakerOver', 'avgBypass', 'addDistro', 'nameDistro',
+        power: ['panelWatts', 'panelInput', 'breakoutType', 'breakerOver', 'avgCircuits', 'addDistro', 'nameDistro',
                 'distroPhase', 'distroRating', 'distroMain', 'distroPreset', 'distroRows', 'edisonType',
                 'dropMulti', 'clearCircuit', 'clearMultiByMenu', 'dropMultiAgain', 'distroNeutral',
                 'multiCableSheet', 'distroCableList', 'powerJumpers', 'jumperNames', 'pullPanels', 'cableUnit', 'cableStock', 'cableStockPerKind',

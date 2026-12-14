@@ -3360,8 +3360,7 @@ export class LEDRasterApp {
         // Each figure at MAX and at AVERAGE power side by side (owner,
         // 2026-12-01: "max and average amps. Right now just shows max"):
         // a screen whose panel has no average figure is left out of the
-        // average and named under it; the circuits over at max that fit at
-        // average are counted beside the circuits (BYPASS).
+        // average and named under it.
         // With no average figure at all the cell stays blank, never a dash
         // (owner, 2026-11-03: empty cells are blank).
         const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '');
@@ -3409,14 +3408,13 @@ export class LEDRasterApp {
                 grid.appendChild(cell);
             }));
         };
-        const bypassText = (p) => (p.bypassCircuits > 0 ? ` · ${p.bypassCircuits} BYPASS` : '');
         const avgUnsetText = (p) => (typeof this.noAveragePowerText === 'function'
             ? this.noAveragePowerText(p.avgUnset) : '');
         const powerRows = (p) => {
             const grid = document.createElement('div');
             grid.className = 'power-totals-grid';
             fillGrid(grid, powerGrid(p));
-            const rows = [grid, ['Circuits', `${p.circuits}${bypassText(p)}`]];
+            const rows = [grid, ['Circuits', `${p.circuits}`]];
             const noAvg = avgUnsetText(p);
             if (noAvg) rows.push(['No average figure', noAvg.replace(/^No average figure: /, ''), 'color: #f5a623;']);
             // Screens left out for want of a power figure are named, so
@@ -3450,13 +3448,6 @@ export class LEDRasterApp {
             });
         }
         setText('power-totals-project-circuits', pwrProject.circuits);
-        const bypassEl = document.getElementById('power-totals-project-bypass');
-        if (bypassEl) {
-            bypassEl.textContent = bypassText(pwrProject);
-            bypassEl.style.display = pwrProject.bypassCircuits > 0 ? '' : 'none';
-            bypassEl.title = pwrProject.bypassCircuits > 0
-                ? 'Circuits over their limit at max power that fit at average power.' : '';
-        }
         const avgUnsetEl = document.getElementById('power-totals-project-avg-unset');
         if (avgUnsetEl) {
             const said = avgUnsetText(pwrProject);

@@ -348,7 +348,7 @@ Object.assign(CanvasRenderer.prototype, {
             if (customIds) g.runIds.forEach(id => gangByRun.set(id, g));
         }
         // A circuit of one run past its limit carries the same pill, OVER
-        // or BYPASS alone (_circuitFlags, owner 2026-12-01).
+        // alone, and one read at average its figure (_circuitFlags).
         for (const g of this._circuitFlags(layer)) {
             if (!gangByRun.has(g.num)) gangByRun.set(g.num, g);
         }
@@ -1140,11 +1140,12 @@ Object.assign(CanvasRenderer.prototype, {
             const leg = byNum.get(c.num);
             const amps = leg ? leg.amps || 0 : 0;
             const ampsAvg = leg ? leg.ampsAvg : null;
-            // over at max but within the limit at average power: BYPASS,
-            // never OVER (owner, 2026-12-01; app circuitLoadState)
-            const state = this._circuitStateAt(cap, amps, ampsAvg);
+            // judged on the figure it reads: its average where planned by
+            // average (owner, 2026-12-14; app circuitLoadState)
+            const state = this._circuitStateAt(cap, amps, ampsAvg, !!(leg && leg.readsAvg));
             return { num: c.num, runIds: c.runIds.slice(), ways: c.runIds.length,
-                     over: state === 'over', bypass: state === 'bypass', amps, ampsAvg,
+                     over: state === 'over', amps, ampsAvg,
+                     ...this._circuitAvgReading(leg),
                      panels: c.panels, layers: c.layers };
         });
     },
@@ -1159,20 +1160,28 @@ Object.assign(CanvasRenderer.prototype, {
         return byNum;
     },
 
-    // 'over', 'bypass' or null for a circuit's amps against `cap`.
-    _circuitStateAt(cap, amps, ampsAvg) {
+    // A circuit planned by average power (app circuitReadsAverage, owner
+    // 2026-12-14) wears its average amps against its breaker on its tag,
+    // `avgText` "17.1 A of 20 A"; nothing on every other circuit.
+    _circuitAvgReading(leg) {
+        if (!leg || !leg.readsAvg || !window.app || typeof window.app.circuitAvgText !== 'function') return {};
+        return { avgText: window.app.circuitAvgText(leg.ampsAvg, leg.breakerA) };
+    },
+
+    // 'over' or null for a circuit against `cap`, on the figure it reads.
+    _circuitStateAt(cap, amps, ampsAvg, readsAvg = false) {
         if (window.app && typeof window.app.circuitLoadState === 'function') {
-            return window.app.circuitLoadState(cap, amps, ampsAvg);
+            return window.app.circuitLoadState(cap, amps, ampsAvg, readsAvg);
         }
         return cap > 0 && amps > cap + 1e-9 ? 'over' : null;
     },
 
     // The circuits of ONE run past their limit, as pill entries of their
-    // own ({ num, ways: 1, over, bypass }): a hand-drawn or redrawn circuit
-    // can carry more than an automatic one ever packs, and the wall says
-    // OVER, or BYPASS where it fits at average power (owner, 2026-12-01:
-    // "a circuit overflows but doesnt overflow average power we need to
-    // show that as a bypass"). Shared circuits are _nferGangs'.
+    // own ({ num, ways: 1, over }): a hand-drawn or redrawn circuit can
+    // carry more than an automatic one ever packs, and the wall says OVER.
+    // A circuit read at average (owner, 2026-12-14) is OVER only past its
+    // limit at average, and every one of them wears its figure (avgText).
+    // Shared circuits are _nferGangs'.
     _circuitFlags(layer) {
         if (!window.app || typeof window.app.screenCircuits !== 'function') return [];
         if ((layer.type || 'screen') !== 'screen') return [];
@@ -1188,9 +1197,12 @@ Object.assign(CanvasRenderer.prototype, {
         // it, at the screen's voltage): every frame of every other screen
         // stays as cheap as it was. A screen fed from several kinds of
         // source draws at each source's voltage, so it always reads it.
+        // A screen planned by average reads it too: every one of its
+        // circuits wears its average figure (_circuitAvgReading).
         const volts = parseFloat(layer.powerVoltage) || 0;
         const mixed = Array.isArray(layer.powerSources) && layer.powerSources.length > 0;
-        if (!mixed && typeof app._circuitWatts === 'function' && volts > 0) {
+        const byAverage = typeof app.plansByAverage === 'function' && app.plansByAverage(layer);
+        if (!mixed && !byAverage && typeof app._circuitWatts === 'function' && volts > 0) {
             const boxW = (c) => (typeof app.boxPowerCircuitWatts === 'function'
                 ? app.boxPowerCircuitWatts(layer, c.num, volts) : 0);
             const past = single.some(c => (app._circuitWatts(layer, c.panels, c.layers) + boxW(c)) / volts
@@ -1202,11 +1214,12 @@ Object.assign(CanvasRenderer.prototype, {
         for (const c of single) {
             const leg = legs.get(c.num);
             if (!leg) continue;
-            const state = this._circuitStateAt(cap, leg.amps || 0, leg.ampsAvg);
-            if (!state) continue;
+            const state = this._circuitStateAt(cap, leg.amps || 0, leg.ampsAvg, !!leg.readsAvg);
+            const reading = this._circuitAvgReading(leg);
+            if (!state && !reading.avgText) continue;
             out.push({ num: c.num, runIds: [c.num], ways: 1, over: state === 'over',
-                       bypass: state === 'bypass', amps: leg.amps || 0, ampsAvg: leg.ampsAvg,
-                       panels: c.panels, layers: c.layers });
+                       amps: leg.amps || 0, ampsAvg: leg.ampsAvg,
+                       ...reading, panels: c.panels, layers: c.layers });
         }
         return out;
     },
@@ -1227,9 +1240,16 @@ Object.assign(CanvasRenderer.prototype, {
                 `${layer.name || 'Screen'} (#${layer.id}): circuit ${gang.num} is OVER`
                 + (gang.ways > 1 ? ` (${gang.ways}fer)` : ''));
         }
-        // BYPASS (owner, 2026-12-01): over at max, fits at average power.
-        // A warning like OVER, so it prints with the tags off too.
-        const flag = gang.over ? 'OVER' : (gang.bypass ? 'BYPASS' : '');
+        const flag = gang.over ? 'OVER' : '';
+        // Planned by average power (owner, 2026-12-14): the circuit's
+        // average against its breaker leads, "17.1 A of 20 A", "· OVER"
+        // after it past its limit at average, on every circuit of the
+        // screen and with the tags off too - it is the circuit's reading,
+        // as OVER is its warning.
+        if (gang.avgText) {
+            const said = [gang.avgText, flag].filter(Boolean).join(' · ');
+            return gang.ways < 2 || tagsOff ? said : `${gang.ways}fer · ${said}`;
+        }
         // a circuit of one run wears the flag alone (_circuitFlags)
         if (gang.ways < 2) return flag || null;
         if (tagsOff && !flag) return null;
@@ -1245,8 +1265,6 @@ Object.assign(CanvasRenderer.prototype, {
     // for black on white in drawCableTag itself, OVER saying so in text.
     _nferTagColors(gang) {
         if (gang.over) return { fill: '#d05a52', rim: '#ffffff', ink: NFER_TAG_COLORS.ink };
-        // BYPASS wears amber, never the OVER red (owner, 2026-12-01)
-        if (gang.bypass) return { fill: '#e8a030', rim: '#ffffff', ink: '#1a1a1a' };
         return NFER_TAG_COLORS;
     },
 

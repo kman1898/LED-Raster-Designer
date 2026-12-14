@@ -1,11 +1,12 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
-v1.7.3 - December 13, 2026
+v1.7.3 - December 14, 2026
 ----------------------------
 
-A curve lays its bars in the same order between every bend, and reads
-the same against the drawing whichever end it is built from.
+Curves lay their bars the same way every time, circuits planned by
+average power show their real load, and processor ports name the right
+screen on grouped walls.
 
 FIXES
 
@@ -17,6 +18,16 @@ FIXES
   the same whichever end it is built from. Before, a wall built from the
   left end could read half a meter off the drawing when it was right on
   it.
+- FIX: On grouped screens with custom data paths, or routed as one
+  screen, every port in the processor's port list named the group's
+  first screen. Each port now names the screen its cables run to, and a
+  port crossing two screens names both.
+- FIX: A circuit on a screen that plans circuits by average power now
+  shows its average amps against the breaker, for example 17.1 A of
+  20 A, on the power map, the distro card and the binder, so you can see
+  how much room is left, and is only marked OVER when it is past its
+  limit at average. BYPASS is gone: a circuit planned by max that is
+  over at max is OVER. The max figure is in the hover.
 
 v1.7.2 - December 11, 2026
 ----------------------------
