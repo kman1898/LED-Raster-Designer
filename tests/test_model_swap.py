@@ -9,16 +9,16 @@ etc", and for NovaStar boxes "they have to match on that list".
 
 So (src/model_swap.py, GET and PUT .../model):
 * a box lists exactly what the + Box list offers behind its sender
-  (processor_catalog.can_add_cvt), greyed where its trunk rate or the room
+  (processor_catalog.can_add_cvt), grayed where its trunk rate or the room
   on the trunks refuses it; another vendor's box, or a fiber converter the
   maker's table does not list behind that sender, is not listed at all;
-* a processor lists every processor of its kind, greyed where a screen on
+* a processor lists every processor of its kind, grayed where a screen on
   it may not map to it (the platform wall);
 * the swap always goes through: the record keeps its id, name, screens on
   the same port numbers, links, cables, pairing and IP, and what the new
   model cannot hold is unplugged and named in the reply's note;
 * a swap that would unplug a locked screen is refused with the locked
-  message, and the model reads greyed with it;
+  message, and the model reads grayed with it;
 * one undo (the whole-project PUT of the prior snapshot) puts it all back.
 """
 
@@ -228,7 +228,7 @@ def test_a_uhd_jr_with_legacy_screens_never_offers_brompton_or_coex(client):
     assert _raw_proc(client, pid)['deviceId'] == UHD_JR
 
 
-def test_a_locked_screen_refuses_the_swap_and_greys_the_model(client):
+def test_a_locked_screen_refuses_the_swap_and_grays_the_model(client):
     pid, cid = _sq200(client, [XD_S])
     box = _res_card(client, cid)['cvts'][0]['id']
     sl = _layer(client, 'SL')
@@ -362,14 +362,14 @@ def test_a_novastar_box_offers_exactly_what_plus_box_offers(client, proc_id,
         box = _res_card(client, cid)['cvts'][0]['id']
         models = _models(client, pid, box)
         assert _offered(models) == addable - {a}, (a, models)
-        # whatever is listed and not offered is greyed for its rate or room
+        # whatever is listed and not offered is grayed for its rate or room
         for m in models.values():
             if m['reason']:
                 assert ' box, this ' in m['reason'] \
                     or m['reason'].startswith('Needs '), m
 
 
-def test_a_40g_card_greys_the_10g_boxes_and_refuses_them(client):
+def test_a_40g_card_grays_the_10g_boxes_and_refuses_them(client):
     st = _ok(client.post('/api/processors',
                          json={'deviceId': 'novastar-mx6000-pro'}), 201)
     pid = st['processors'][-1]['id']

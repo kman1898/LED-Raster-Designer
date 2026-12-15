@@ -5,7 +5,7 @@ drawn after the wires?").
 The fault: a Data Wiring sheet whose ports all start on the wall's foot,
 shoulder to shoulder, each with its length tag under its disc. No run in
 the middle of the row had a clear way out of the wall - a side is a
-neighbour's disc, the way up crosses one too - so each dropped down its own
+neighbor's disc, the way up crosses one too - so each dropped down its own
 column, through its own tag, and the line printed over the length ("2|5'").
 The map's tags were pixels in its bitmap and every run is drawn after it.
 Now the map notes its cable tags and 2fer pills and does not paint them,
@@ -24,7 +24,7 @@ Held here:
     keep their tags; the six between them drop down their own columns, so
     their tags move over their discs and no run crosses a tag; each tag
     is on the sheet once; every tag is painted after the last run line, its
-    pill and its length, nothing drawn over it after - on the colour and
+    pill and its length, nothing drawn over it after - on the color and
     the printer palette, on the Data Wiring sheet and on the Simple sheet,
     which draw with the same code;
   * the same row with the far side taken (the screen's name standing over
@@ -33,7 +33,7 @@ Held here:
     paints;
   * a pill past the map's edge is cut to it: on the sheet's canvas, in the
     display list (its ops carry the map's rectangle as `clip`) and through
-    the PDF export, which honours it;
+    the PDF export, which honors it;
   * every Data and Power Wiring sheet, full and simple, of the binder
     suite's seeded show with every tag switch on (its TRUE1 jumper tags and
     its 2fer pill): the same, for every cable tag and 2fer pill.
@@ -350,7 +350,7 @@ def test_a_tag_whose_far_side_is_taken_stays_and_is_drawn_over_its_run(page):
 
 # The map's bitmap under the sheet: each image op's bitmap laid where the
 # op lays it (a split map's JPEG and its PNG overlay in their order), and
-# the colour at each tag's middle read off that alone - no vector on top.
+# the color at each tag's middle read off that alone - no vector on top.
 BITMAP_AT_JS = """async ([opts, points]) => {
     const app = window.app;
     const plan = app.planBinder(opts);

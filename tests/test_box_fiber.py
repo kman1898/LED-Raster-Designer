@@ -439,9 +439,9 @@ def test_the_fiber_section_survives_a_tray_rebuild(page):
     assert ids['errors'] == []
 
 
-def test_the_pull_list_lists_the_boxs_fiber_once_and_nothing_is_unmodelled(page):
+def test_the_pull_list_lists_the_boxs_fiber_once_and_nothing_is_unmodeled(page):
     """Six ports ride the box; its fiber is ONE row - "12 Tac Fiber" 250'
-    qty 1, labelled with the box's title, on the data side - in the
+    qty 1, labeled with the box's title, on the data side - in the
     position and on the processor's hardware list; every port names its
     box; `unmodelled` is empty. Untyped, the row is "Fiber"; with no
     length, no row. (A 1.3 typed note: it prints as before while the box

@@ -1,5 +1,5 @@
 // canvas.js mixin: the IDM Locator view - every screen in one solid field
-// colour with its module and cabinet borders, the modules marked bad, the
+// color with its module and cabinet borders, the modules marked bad, the
 // live highlight, and the hit test that finds the module under the pointer.
 // Classic script. Loads after canvas.js (which declares class CanvasRenderer)
 // and before main.js; every method here lands on CanvasRenderer.prototype by
@@ -20,10 +20,10 @@
 // none. The geometry here is the server's idm_module_cells line for line.
 const IDM_MAX_MODULES = 64;
 const IDM_FIELD_DEFAULT_COLOR = '#ffffff';
-// The Black field colour is gone (owner, 2026-11-24: Swap mode is the black
+// The Black field color is gone (owner, 2026-11-24: Swap mode is the black
 // wall now): a pure black field draws the default (idm-core FIELD_NO_BLACK).
 const IDM_FIELD_NO_BLACK = '#000000';
-// Swap mode's colour when a show has none (idm-core SWAP_DEFAULT).
+// Swap mode's color when a show has none (idm-core SWAP_DEFAULT).
 const IDM_SWAP_DEFAULT_COLOR = '#ffffff';
 const IDM_FIELD_BORDERS = ['shade', 'lines', 'ticks', 'none'];
 // The shade style: alternate modules at 85% of the field, every module's
@@ -35,18 +35,18 @@ const IDM_SHADE_RING = 0.65;
 const IDM_SHADE_RING_MIN = 4;
 // Lines, ticks and Module ID numbers: the field's hue at these shares - 50%
 // for cabinet edges and the numbers, 70% for module edges. A field whose
-// brightest channel is under IDM_DARK_MAX counts as black (lit greys then).
+// brightest channel is under IDM_DARK_MAX counts as black (lit grays then).
 const IDM_INK_CABINET = 0.5;
 const IDM_INK_MODULE = 0.7;
 const IDM_DARK_MAX = 40;
 // How far apart (RGB distance) a mark and the field must be for the mark to
-// keep its own colour on the wall.
+// keep its own color on the wall.
 const IDM_MARK_MIN_DISTANCE = 110;
 // Module ID labels: the type's size as a share of a full module's smaller
-// side (centred, and the smaller corner label), the corner label's stand-off
+// side (centered, and the smaller corner label), the corner label's stand-off
 // from the module's edge, and the least size in bitmap pixels a label is
 // drawn at - below it no module on that screen is numbered (a smear reads
-// as nothing and would run into its neighbours).
+// as nothing and would run into its neighbors).
 const IDM_MODULE_ID_CENTRE = 0.5;
 const IDM_MODULE_ID_CORNER = 0.3;
 const IDM_MODULE_ID_INSET = 0.1;
@@ -66,7 +66,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // (row, col) -> is there a shown cabinet there. The half-cabinet anchor
-    // reads its neighbours the way _build_panels does (hidden only).
+    // reads its neighbors the way _build_panels does (hidden only).
     _idmVisibleLookup(layer) {
         const shown = new Set();
         ((layer && layer.panels) || []).forEach(p => {
@@ -164,7 +164,7 @@ Object.assign(CanvasRenderer.prototype, {
 
     // ── the field ───────────────────────────────────────────────────────
     //
-    // The tab draws every screen in ONE solid colour, the crew's dead-pixel
+    // The tab draws every screen in ONE solid color, the crew's dead-pixel
     // and bad-module check on the real wall, with a border style that says
     // where modules and cabinets meet. The project keeps it as
     //   idmField: {color: '#rrggbb', border: 'shade' | 'lines' | 'ticks' | 'none'}
@@ -175,7 +175,7 @@ Object.assign(CanvasRenderer.prototype, {
     // export pass) and the accent outline round the live highlight.
     //
     // Borders, all one LED pixel wide on the wall:
-    //   shade  every pixel stays lit. Modules alternate full colour and 85%
+    //   shade  every pixel stays lit. Modules alternate full color and 85%
     //          in a checker across the whole screen (a module edge reads as
     //          a brightness step), and each module's outermost pixel ring
     //          is drawn at 65% - a thin darker line, so every module has
@@ -185,7 +185,7 @@ Object.assign(CanvasRenderer.prototype, {
     //          ring always was; a module under IDM_SHADE_RING_MIN px a side
     //          keeps the checker alone.
     //          On a black (or nearly black) field the levels go UP instead:
-    //          very dark grey modules, a slightly lighter ring.
+    //          very dark gray modules, a slightly lighter ring.
     //   lines  a 1 px line at every module edge at 70% of the field, the
     //          cabinet's outer ring at 50%.
     //   ticks  short L ticks in each module's corners (length scaled to the
@@ -196,11 +196,11 @@ Object.assign(CanvasRenderer.prototype, {
     // inside a line or a number would hide a dead one, or pass for one, and
     // dead pixels are what the crew is looking for. Lines, ticks and the
     // Module ID numbers are the field's own hue, dimmer (idmInkLevels); on a
-    // black (or nearly black) field they are lit greys instead.
+    // black (or nearly black) field they are lit grays instead.
     //
-    // The Colours (one set for the show, each missing = Auto, the levels
+    // The Colors (one set for the show, each missing = Auto, the levels
     // above): labelColor, moduleEdgeColor, cabinetEdgeColor ('#rrggbb') and
-    // shade ('#rrggbb' or a percent of the field) - a colour the crew chose
+    // shade ('#rrggbb' or a percent of the field) - a color the crew chose
     // is drawn as chosen, black included (the panel warns about black).
     idmFieldSpec() {
         const app = window.app;
@@ -223,17 +223,17 @@ Object.assign(CanvasRenderer.prototype, {
     // While the crew swaps modules (owner, 2026-11-24) the project's
     //   idmSwap: {on, color}
     // turns the wall black and lights only the modules still to swap - the
-    // open marks, the ones not ticked Swapped - each filled solid in the one
-    // colour, whatever its own style or colour. Nothing else is drawn: no
+    // open marks, the ones not checked Swapped - each filled solid in the one
+    // color, whatever its own style or color. Nothing else is drawn: no
     // field, borders, Module IDs, highlight or mouse arrow, on the wall or
     // in the view (the view keeps a faint line round each screen, never on
-    // the wall, so the walls can be found on screen). A tick takes a module
-    // off the open marks, so it goes dark; an untick lights it again.
+    // the wall, so the walls can be found on screen). A check takes a module
+    // off the open marks, so it goes dark; an uncheck lights it again.
     // Whole wall (idmSwap.whole, owner 2026-11-30): every module of every
-    // screen lit solid in the one colour, still nothing else, so a new
-    // module can be held up against its neighbours in each colour. It
+    // screen lit solid in the one color, still nothing else, so a new
+    // module can be held up against its neighbors in each color. It
     // works on its own too (owner, 2026-12-02): with Swap mode off, Whole
-    // wall lights every module in the colour and draws nothing else, the
+    // wall lights every module in the color and draws nothing else, the
     // same as inside Swap mode, and moves and marks wait the same way
     // (app-idm-locator.js _idmSwapRefuses). Switched off, the wall is what
     // it was, marks and highlight included. Neither switch ever moves the
@@ -299,7 +299,7 @@ Object.assign(CanvasRenderer.prototype, {
         return this._idmHexOrNull(value);
     },
 
-    // What the field's borders are drawn in, the Colours applied over the
+    // What the field's borders are drawn in, the Colors applied over the
     // Auto levels: {alt, ring} for the shade style (the alternate modules,
     // every module's edge ring), {module, cabinet} for lines and ticks.
     idmBorderInks(field) {
@@ -360,9 +360,9 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // What lines, ticks and Module ID numbers are drawn in on a field (or a
-    // colour mark) of `rgb`: the same hue at 50% (cabinet edges, numbers)
+    // color mark) of `rgb`: the same hue at 50% (cabinet edges, numbers)
     // and 70% (module edges) - every pixel lit. On a black or nearly black
-    // field, where half is still dark, lit greys: 40% for the cabinet and
+    // field, where half is still dark, lit grays: 40% for the cabinet and
     // the numbers, 20% for the modules.
     idmInkLevels(rgb) {
         if (Math.max(rgb[0], rgb[1], rgb[2]) < IDM_DARK_MAX) {
@@ -372,9 +372,9 @@ Object.assign(CanvasRenderer.prototype, {
         return { cabinet: dim(IDM_INK_CABINET), module: dim(IDM_INK_MODULE) };
     },
 
-    // The colour a mark is DRAWN in: its own, unless that is too close to
+    // The color a mark is DRAWN in: its own, unless that is too close to
     // the field to see (a red mark on a red field) - then the contrasting
-    // colour. The stored colour never changes.
+    // color. The stored color never changes.
     idmMarkInk(color, fieldRgb) {
         const own = this._idmHexOrNull(color) || '#ff1a1a';
         if (this._idmDistance(this._idmRgb(own), fieldRgb) >= IDM_MARK_MIN_DISTANCE) return own;
@@ -461,7 +461,7 @@ Object.assign(CanvasRenderer.prototype, {
                 if (this._idmIsAlt(panel, c, counts)) ctx.fillRect(c.x, c.y, c.w, c.h);
             }
             // every module's own 1 px edge ring, then the cabinet's (the
-            // same colour; it closes a cabinet whose modules miss an edge)
+            // same color; it closes a cabinet whose modules miss an edge)
             ctx.fillStyle = this._idmCss(lv.ring);
             for (const c of cells) {
                 if (c.w >= IDM_SHADE_RING_MIN && c.h >= IDM_SHADE_RING_MIN) {
@@ -495,7 +495,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // A mark in its cell: a fill, or an X corner to corner. `inset` (0..0.5)
-    // draws a fill smaller than the module (the live highlight's centre).
+    // draws a fill smaller than the module (the live highlight's center).
     _idmDrawMark(ctx, c, mark, ink, unit, inset = 0) {
         if (mark.style === 'x') {
             ctx.save();
@@ -524,15 +524,15 @@ Object.assign(CanvasRenderer.prototype, {
     // Cabinet ID style run over the cabinet's module grid (idmModuleLabeler),
     // the locator list's and the highlight readout's own "Module A2" - in
     // the app and on the wall. Placed where the screen's Cabinet ID labels
-    // are (its cabinetIdPosition: centred, or the top-left corner), in the
+    // are (its cabinetIdPosition: centered, or the top-left corner), in the
     // project font the Cabinet ID view uses, one size per screen scaled to
     // a full module (a share of its smaller side, pulled in until the
     // widest label of a whole cabinet fits) and floored to whole bitmap
     // pixels so the wall's type is crisp. Under IDM_MODULE_ID_FLOOR_PX on
-    // the bitmap nothing is labelled; a module with no room for its label
+    // the bitmap nothing is labeled; a module with no room for its label
     // at that size (a half cabinet's sliver) goes without. Never black (see
     // the field above): the field's hue at 50% (idmInkLevels), or on a
-    // colour mark the mark's. Drawn in the screen's own frame, so a turned
+    // color mark the mark's. Drawn in the screen's own frame, so a turned
     // screen's labels turn with it as its Cabinet IDs do; the live
     // highlight is drawn over them.
 
@@ -545,7 +545,7 @@ Object.assign(CanvasRenderer.prototype, {
     // writing rule, canvas.js _uprightRad): it is fitted to its module as
     // drawn and the corner label hangs from the drawn module's top-left;
     // the site then carries `turn` (radians) and the type's own upright
-    // box `tw` x `th` about the ink box's centre.
+    // box `tw` x `th` about the ink box's center.
     idmModuleLabels(layer, opts = {}) {
         const out = { px: 0, position: 'center', sites: [] };
         const field = opts.field || this.idmFieldSpec();
@@ -560,7 +560,7 @@ Object.assign(CanvasRenderer.prototype, {
         }
         const counts = this.idmCounts(layer);
         const deg = this._layerRotationDeg(layer);
-        // upright unless the screen's "Turn labels with the screen" tick is on
+        // upright unless the screen's "Turn labels with the screen" checkbox is on
         const turn = this._layerLabelsUpright(layer) ? deg * Math.PI / 180 : 0;
         const swap = this._uprightSwap(turn);
         const fullW = Math.round(Number(layer.cabinet_width) || 0);
@@ -576,8 +576,8 @@ Object.assign(CanvasRenderer.prototype, {
         const labelOf = this.idmModuleLabeler(layer);
         const family = projectFontFamily();
         const marks = (layer.idm && layer.idm.marks && typeof layer.idm.marks === 'object') ? layer.idm.marks : {};
-        // The Colours' label colour, when chosen, everywhere (marks too);
-        // Auto is the field's hue at 50%, on a colour mark the mark's.
+        // The Colors' label color, when chosen, everywhere (marks too);
+        // Auto is the field's hue at 50%, on a color mark the mark's.
         const chosen = field.labelColor ? this._idmRgb(field.labelColor) : null;
         const fieldInk = chosen || this.idmInkLevels(field.rgb).cabinet;
         ctx.save();
@@ -624,7 +624,7 @@ Object.assign(CanvasRenderer.prototype, {
                         || by + H > ch - (centred ? 0 : 1)) continue;
                     let x = c.x + bx, y = c.y + by, w = m.w, h = H;
                     if (turn) {
-                        // the box's centre, turned back into the screen's frame
+                        // the box's center, turned back into the screen's frame
                         const at = this._uprightOffset(c.x + c.w / 2, c.y + c.h / 2,
                             bx + m.w / 2 - cw / 2, by + H / 2 - ch / 2, turn);
                         w = swap ? H : m.w;
@@ -691,7 +691,7 @@ Object.assign(CanvasRenderer.prototype, {
                 ctx.fillStyle = colour;
             }
             if (s.turn) {
-                // A turned screen's label, upright about its box's centre
+                // A turned screen's label, upright about its box's center
                 // (and un-mirrored on a Back view), the way _fillText
                 // stands a label up about its anchor.
                 ctx.save();
@@ -734,10 +734,10 @@ Object.assign(CanvasRenderer.prototype, {
             return;
         }
         // The on-screen grid sits over the wall's own 1 px edges, so an edge
-        // colour the crew CHOSE colours the grid's light core where the
+        // color the crew CHOSE colors the grid's light core where the
         // border draws that edge (module edges in Lines and Ticks, cabinet
         // edges in those and Shade, module edges in Shade too - in the
-        // Border colour, cabinetEdgeColor): the choice shows in the designer
+        // Border color, cabinetEdgeColor): the choice shows in the designer
         // at once, not only on the output. On Default the core stays light,
         // so the grid reads on any field.
         const edged = field.border === 'lines' || field.border === 'ticks';
@@ -773,7 +773,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
             if (onScreen) {
                 // The on-screen grid: a dark band with a light core, so it
-                // reads on any field colour. Module lines thin, the
+                // reads on any field color. Module lines thin, the
                 // cabinet's own edge stronger.
                 const xs = new Set(), ys = new Set();
                 for (const c of cells) {
@@ -874,8 +874,8 @@ Object.assign(CanvasRenderer.prototype, {
     // over a frame drawn without it): a steady outline round the highlighted
     // module, never a fill and never a blink (owner, 2026-11-18). A black
     // band at the module's edge and a white one inside it, both on the
-    // module, so it reads on any field and any module colour, at a screen's
-    // or the canvas's edge too, and the module's own field and mark (colour
+    // module, so it reads on any field and any module color, at a screen's
+    // or the canvas's edge too, and the module's own field and mark (color
     // or X) stay in view in its middle. The bands: _idmOutlineBands.
     // opts.canvasId keeps it to one canvas's output; opts.exportMode says
     // it is for the wall. Answers what it drew - {layerId, key, x, y, w, h,
@@ -963,7 +963,7 @@ Object.assign(CanvasRenderer.prototype, {
         return null;
     },
 
-    // A point on the view drawn to match the Show Look (the tab's tick),
+    // A point on the view drawn to match the Show Look (the tab's checkbox),
     // carried to the same spot of the same screen in the Pixel Map look,
     // which is what the wall's output draws (app-output-display.js):
     // {canvasId, x, y} in workspace coordinates, null off every screen.

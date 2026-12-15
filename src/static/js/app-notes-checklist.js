@@ -2,7 +2,7 @@
 // the Notes panel. project.notesChecklist = [{ id, text, done }], in order;
 // a project without it has an empty list and loads unchanged.
 //
-// Every edit (add, tick, text, remove, reorder) writes the list onto the
+// Every edit (add, check, text, remove, reorder) writes the list onto the
 // project and records one history step, so Ctrl+Z walks it like any other
 // edit. The server copy and the other clients follow through ONE path:
 // whenever the list drawn differs from the list last known to be on the

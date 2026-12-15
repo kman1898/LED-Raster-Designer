@@ -99,7 +99,7 @@ class _CustomRuns {
 
     // What ONE cabinet costs against the run it is being drawn onto. A data
     // run is NOT always the sum of these - see customRunLoad, which is what
-    // every judgement of a whole run goes through.
+    // every judgment of a whole run goes through.
     customHitLoad(kind, hitLayer, panel) {
         if (!panel) return 0;
         if (kind === 'power') {
@@ -724,7 +724,7 @@ class _CustomRuns {
         //
         // Applied HERE rather than in handleCustomArrowKey so the cross-member
         // handoff below inherits it too - stepping off the right-hand edge in
-        // Rear view has to look for the neighbour on the viewer's right.
+        // Rear view has to look for the neighbor on the viewer's right.
         if (dcol !== 0 && this._pathViewIsMirrored(last.layer)) dcol = -dcol;
         // Step inside the END STEP'S OWN grid first. row/col are per-layer
         // indices, and this branch is byte-for-byte what the key did before.
@@ -751,9 +751,9 @@ class _CustomRuns {
             .filter(l => l && l.id !== from.layer.id);
         if (peers.length === 0) return null;
         const p = from.panel;
-        // Probe a hair PAST the edge we just walked off, centred on the other
+        // Probe a hair PAST the edge we just walked off, centered on the other
         // axis. Aiming at "where the next cell would have been" instead would
-        // land exactly on a shared cabinet boundary whenever the neighbouring
+        // land exactly on a shared cabinet boundary whenever the neighboring
         // member's cabinets are a different size, and the hit-test is
         // inclusive at both edges - so it would be a coin flip which of the
         // peer's two cabinets answered.
@@ -986,7 +986,7 @@ class _CustomRuns {
     // tile never takes a screen out of custom mode (the owner's ruling,
     // 2026-10-16). Before this, a tile with no cabinets selected fell
     // through, wrote the pattern to the selection and its group, and the
-    // screen left custom mode while the box stayed ticked.
+    // screen left custom mode while the box stayed checked.
     //
     //   cabinets selected        the selection is filled, as it always was
     //   no cabinets, a screen    every cabinet of the selected screens the
@@ -1383,7 +1383,7 @@ class _CustomRuns {
 
         // Splitters on, the screen Organized: the fill shares the way the
         // automatic wall does (_chunkPicksIntoShares) - one run per line,
-        // neighbouring runs on one circuit through a 2fer / 3fer.
+        // neighboring runs on one circuit through a 2fer / 3fer.
         const sharing = isPower && this._customFillShares(owner);
         // Where each cabinet sits along its line, counted from the
         // pattern's start side: the Port numbers switch (and on power the
@@ -1486,7 +1486,7 @@ class _CustomRuns {
         // merges of the numbers it drew, in the custom id space, inside the
         // fill's own history entry. A gang holding a number the fill
         // overwrote or cleared dissolves first - whole, since what is left
-        // of it need not be neighbours any more - so a refill never keeps a
+        // of it need not be neighbors any more - so a refill never keeps a
         // gang the new drawing does not have. (A taken-over circuit carries
         // its runs on its own path instead - `heads` above.)
         if (sharing && cut.merges) {
@@ -1606,7 +1606,7 @@ class _CustomRuns {
     // The sharing fill's cut, the automatic splitter walk over the
     // selection: every LINE (a column for a vertical pattern, a row for a
     // horizontal one) is its own run, read in the pattern's direction and
-    // fed at its head - the auto wall's runs - and neighbouring runs share
+    // fed at its head - the auto wall's runs - and neighboring runs share
     // one circuit while their load fits the circuit and the splitter has a
     // way left (maxWays): _packPowerRuns' walk. A 3-column selection on a
     // wall whose circuit carries three columns is one 3fer of three
@@ -1677,7 +1677,7 @@ class _CustomRuns {
                 cells = cells.slice(piece.length);
             }
         }
-        // The circuits: neighbouring runs while they fit and ways remain.
+        // The circuits: neighboring runs while they fit and ways remain.
         const circuits = [];
         runs.forEach(run => {
             const cur = circuits[circuits.length - 1];

@@ -4,7 +4,7 @@ would be represented on the binder").
 
 In the app: the processor's gear has a NETWORK block - the unit's IP,
 subnet, gateway and note, its backup unit's under them, and the show's
-subnet and gateway, which fill any unit's blank ones (in grey). Each field
+subnet and gateway, which fill any unit's blank ones (in gray). Each field
 is one request and one undo step. A bad entry is marked red with its reason
 and stored as typed; two units on one IP are named in the gear, in the Data
 tray's warning strip and by the header's IP turning red. They survive a
@@ -14,7 +14,7 @@ On the binder: each processor's sheet has a NETWORK table, and a NETWORK
 page after the processor sheets lists every unit in order (a screen's Data
 sheet carried its processor's IP in FACTS until the screens' FACTS went,
 2026-11-18) - all only once a unit has an
-IP, empty cells blank, never for a single screen or with the tick off.
+IP, empty cells blank, never for a single screen or with the checkbox off.
 
 Run locally:
     python -m pytest tests/test_processor_network.py -v --browser chromium
@@ -201,7 +201,7 @@ def test_the_shows_subnet_and_gateway_fill_blank_units_and_a_unit_can_override(p
     _type(pg, 'show-net-gateway', '10.0.0.1')
     _wait(pg, pid, "show.gateway === '10.0.0.1'")
     assert pg.evaluate("() => window.app.history[window.app.historyIndex].action") == 'Edit Show Gateway'
-    # both units show the show's values in grey, their own boxes empty
+    # both units show the show's values in gray, their own boxes empty
     read = """(pid) => ['processor-net', 'processor-bu-net'].map(k => ['subnet', 'gateway'].map(f => {
         const el = document.querySelector(`#hw-gear-popover [data-lrd-field="${k}-${f}-${pid}"]`);
         return [el.value, el.placeholder, el.title.includes('prints')];
@@ -437,7 +437,7 @@ def test_without_an_ip_the_binder_prints_as_it_always_did(page):
             texts = _texts(pg, i)
             assert 'Network' not in texts and 'NETWORK' not in texts, (kind, texts)
             assert 'IP' not in texts and 'Backup IP' not in texts, (kind, texts)
-    # the export dialog offers no Network tick
+    # the export dialog offers no Network checkbox
     pg.evaluate("() => window.app.openExportModal('binder')")
     pg.wait_for_timeout(200)
     assert not pg.locator('#export-binder-network-label').is_visible()
@@ -499,11 +499,11 @@ def test_the_binder_prints_every_unit_on_the_network_page_the_processor_sheet_an
     for d in data_i:
         texts = _texts(pg, d)
         assert 'FACTS' not in texts and 'Backup IP' not in texts, texts
-    # one screen's binder has no Network page; nor has one with the tick off
+    # one screen's binder has no Network page; nor has one with the checkbox off
     one = dict(SHOW, scope={'kind': 'screen', 'layerId': str(ids['a'])})
     assert 'network' not in [k for _, k, _ in _plan(pg, one)]
     assert 'network' not in [k for _, k, _ in _plan(pg, dict(SHOW, network=False))]
-    # the dialog offers the tick, on
+    # the dialog offers the checkbox, on
     pg.evaluate("() => window.app.openExportModal('binder')")
     pg.wait_for_timeout(200)
     assert pg.locator('#export-binder-network-label').is_visible()

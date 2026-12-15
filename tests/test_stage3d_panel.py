@@ -957,12 +957,12 @@ def red_green(pg, wall):
     pg.evaluate(f"""() => {{ const a = window.app; const l = a.project.layers.find(x => x.id === {wall});
         l.color1 = {{r: 230, g: 30, b: 30}}; l.color2 = {{r: 30, g: 200, b: 30}};
         l.showLabelName = false; l.showLabelSizePx = false;
-        a.updateLayers([l], true, 'Test Colours'); }}""")
+        a.updateLayers([l], true, 'Test Colors'); }}""")
 
 
 def front_face(pg, wall):
     """The face as the view draws it from the front, nothing selected (no
-    seams in the accent colour, no handles over it)."""
+    seams in the accent color, no handles over it)."""
     pg.evaluate("window.app.setSelectedLayersByIds([], null)")
     view_from(pg, 'front')
     pg.wait_for_timeout(300)
@@ -1313,9 +1313,9 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
     because how else will we find bugs like this?" Entering 3D logs each
     screen with its canvas and whether its texture was drawn again or kept
     (stage3d_view); every texture drawn logs the screen, its canvas, the
-    view it was drawn in, its size, why, and colours read back from it
+    view it was drawn in, its size, why, and colors read back from it
     (stage3d_texture), on a tab switch, an edit and an undo alike. Corner
-    cabinets that are not the screen's own colours log
+    cabinets that are not the screen's own colors log
     stage3d_texture_mismatch with what was expected and what was drawn."""
     context = _context(pw_browser, CLIENT_LOG)
     pg = context.new_page()
@@ -1342,7 +1342,7 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
         assert w > 0 and h > 0
         assert len(tex['avg']) == 3 and len(tex['centre']) == 3
         assert sorted(tex['corners']) == ['bl', 'br', 'tl', 'tr']
-        # the top-left cabinet reads its own checker colour
+        # the top-left cabinet reads its own checker color
         want = own['c1'] if own['tl'] else own['c2']
         assert max(abs(a - b) for a, b in zip(tex['corners']['tl'], want)) <= 24, (tex, want)
         assert logged(pg, 'stage3d_texture_mismatch', start) == []
@@ -1353,12 +1353,12 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
         view = settled(pg, lambda: logged(pg, 'stage3d_view', start), lambda v: len(v) >= 1)
         assert view[0]['screens'][0]['texture'] == 'reused'
         assert logged(pg, 'stage3d_texture', start) == []
-        # an edit: the new colour is what the log reads back
+        # an edit: the new color is what the log reads back
         pg.wait_for_timeout(1100)
         start = log_len(pg)
         pg.evaluate(f"""() => {{ const a = window.app; const l = a.project.layers.find(x => x.id === {wall});
             l.color1 = {{r: 200, g: 20, b: 20}}; l.color2 = {{r: 20, g: 200, b: 20}};
-            a.updateLayers([l], true, 'Test Colours'); }}""")
+            a.updateLayers([l], true, 'Test Colors'); }}""")
         tex = settled(pg, lambda: logged(pg, 'stage3d_texture', start), lambda v: len(v) >= 1)[0]
         assert tex['why'] == 'edit'
         want = [200, 20, 20] if own['tl'] else [20, 200, 20]
@@ -1372,7 +1372,7 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
         want = own['c1'] if own['tl'] else own['c2']
         assert max(abs(a - b) for a, b in zip(tex['corners']['tl'], want)) <= 24, tex
         assert logged(pg, 'stage3d_texture_mismatch', start) == []
-        # a texture that is not the screen's own colours is said
+        # a texture that is not the screen's own colors is said
         pg.wait_for_timeout(1100)
         start = log_len(pg)
         pg.evaluate(f"""() => {{ const a = window.app, e = a._s3dState().entries.get({wall});
@@ -1406,7 +1406,7 @@ def test_the_log_says_what_each_3d_texture_draws(e2e_server, pw_browser):
         pg.evaluate(f"""() => {{ const a = window.app, e = a._s3dState().entries.get({wall});
             e.canvas.getContext = () => null;
             const l = a.project.layers.find(x => x.id === {wall});
-            l.color1 = {{r: 10, g: 10, b: 10}}; a.updateLayers([l], true, 'Test Colours'); }}""")
+            l.color1 = {{r: 10, g: 10, b: 10}}; a.updateLayers([l], true, 'Test Colors'); }}""")
         failed = settled(pg, lambda: logged(pg, 'stage3d_texture_failed', start), lambda v: len(v) >= 1)[0]
         assert failed['id'] == wall and failed['canvas'] == own['canvas'] and len(failed['size']) == 2
         assert 'context' in failed['reason']

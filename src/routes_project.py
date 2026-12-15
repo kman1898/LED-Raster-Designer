@@ -613,7 +613,7 @@ def save_project():
     # The IDM Locator's marks held to the screens as they stand (no mark on
     # a blanked cabinet or a module that is not there). Idempotent.
     app.normalize_idm(app.current_project)
-    # The IDM Locator's field colour and border style held to their shape.
+    # The IDM Locator's field color and border style held to their shape.
     app.normalize_idm_field(app.current_project)
     # ... and its Swap mode.
     app.normalize_idm_swap(app.current_project)
@@ -833,7 +833,7 @@ def restore_project():
     # now stand (after the geometry rebuild above). A file without the key
     # loads unchanged.
     app.normalize_idm(app.current_project)
-    # ... and the tab's field colour and border style (a file without the
+    # ... and the tab's field color and border style (a file without the
     # key loads without it and draws white with shaded borders).
     app.normalize_idm_field(app.current_project)
     # ... and its Swap mode (a file without the key opens with it off).
@@ -926,8 +926,8 @@ def put_rigging_tool():
 
 @project_bp.route('/api/project/cabinet-id-look', methods=['PUT'])
 def put_cabinet_id_look():
-    """The Cabinet ID tab's Match Show Look tick, one for the show
-    (app-look-turn.js): 'hung' (ticked) draws every screen as Show Look does (its Show
+    """The Cabinet ID tab's Match Show Look checkbox, one for the show
+    (app-look-turn.js): 'hung' (checked) draws every screen as Show Look does (its Show
     Look rotation), anything else the Pixel Map look, which is also what a
     show without it opens on. View state, not an edit, like the
     Header/Footer tab's Auto | Custom: no undo entry on the client, saved
@@ -943,10 +943,10 @@ def put_cabinet_id_look():
 
 @project_bp.route('/api/project/idm-field', methods=['PUT'])
 def put_idm_field():
-    """The IDM Locator's field: one solid colour for every screen and the
+    """The IDM Locator's field: one solid color for every screen and the
     border style drawn into it, whether each module's label is drawn, and
-    the tab's Colours - labels, edges, the shade level and the saved mark
-    colours (app.sanitize_idm_field). View state, not an
+    the tab's Colors - labels, edges, the shade level and the saved mark
+    colors (app.sanitize_idm_field). View state, not an
     edit - no undo entry on the client and a pristine project stays
     pristine - but saved with the show and told to every client on the LAN
     through `idm_field_updated`, so a tablet at the wall changes what the
@@ -970,7 +970,7 @@ def put_idm_field():
 @project_bp.route('/api/project/idm-swap', methods=['PUT'])
 def put_idm_swap():
     """The IDM Locator's Swap mode (app.sanitize_idm_swap): on, the wall goes
-    black and only the modules still to swap are lit, in its colour (with
+    black and only the modules still to swap are lit, in its color (with
     Whole wall, every module). An
     edit, not view state: each page that sent or heard it keeps it as an
     undo step, so it ends a pristine project. Saved with the show and told

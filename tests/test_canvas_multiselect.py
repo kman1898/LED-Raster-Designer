@@ -7,13 +7,13 @@ key held) against the live canvas element and assert on the ONE selection
 model everything downstream reads: app.selectedLayerIds, mirrored by the
 sidebar's .layer-item.active rows.
 
-Pinned behaviours:
+Pinned behaviors:
 
 * Ctrl/Cmd+click on an unselected layer ADDS it (selection grows, sidebar
   shows both rows active).
 * Ctrl/Cmd+click on a selected layer REMOVES it.
 * A PLAIN click still replaces the whole multi-selection with the clicked
-  layer - exactly the pre-existing behaviour.
+  layer - exactly the pre-existing behavior.
 * Ctrl/Cmd+click on empty canvas keeps the selection (plain-click semantics
   of "clear" do not apply to the toggle gesture).
 * Groups: the toggle unit is whatever a plain click would select - the WHOLE
@@ -61,12 +61,12 @@ def page(e2e_server, pw_browser):
 # ── helpers ───────────────────────────────────────────────────────────────
 
 # Three 2x2 screens of 128px cabinets (256x256 world units each), spaced
-# well apart so a click at a screen's centre can only hit that screen.
+# well apart so a click at a screen's center can only hit that screen.
 # Offsets are given to the real add endpoint so panel x/y are built to match.
 LAYER_OFFSETS = [(0, 0), (600, 0), (1200, 0)]
 
 # The app accepts either metaKey or ctrlKey. The tests must pick per platform:
-# on macOS, Chromium synthesises Ctrl+left-click as a RIGHT click (contextmenu),
+# on macOS, Chromium synthesizes Ctrl+left-click as a RIGHT click (contextmenu),
 # so only Cmd exercises the toggle path there; everywhere else Ctrl is the key
 # users actually press.
 MODIFIER = "Meta" if sys.platform == "darwin" else "Control"
@@ -121,7 +121,7 @@ def reset_project(page):
 
 
 def layer_center_client(page, index):
-    """Client (viewport) coords of the centre of the index-th test screen."""
+    """Client (viewport) coords of the center of the index-th test screen."""
     wx = LAYER_OFFSETS[index][0] + 128
     wy = LAYER_OFFSETS[index][1] + 128
     return world_to_client(page, wx, wy)

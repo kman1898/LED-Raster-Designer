@@ -412,7 +412,7 @@ def test_bracket_labels_never_reach_the_next_bracket(page):
                 for a, b in zip(stack, stack[1:]):
                     assert a['labelY2'] <= b['labelY1'] + 0.5, (sheet, a, b)
                 for b in stack:
-                    # centred on its own bracket, inside its room
+                    # centered on its own bracket, inside its room
                     mid = (b['y1'] + b['y2']) / 2
                     assert abs((b['labelY1'] + b['labelY2']) / 2 - mid) < 1, (sheet, b)
             for b in br:

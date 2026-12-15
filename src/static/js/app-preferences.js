@@ -8,10 +8,10 @@ import { sendClientLog, FLOW_AUTO_PATTERNS } from './helpers.js';
 import { normalizeQuickPalettes, shippedQuickPalettes } from './quick-palettes.js';
 
 // The single power jumper name shipped before the per-connector names: a
-// record still holding it never customised it, so nothing carries over.
+// record still holding it never customized it, so nothing carries over.
 const LEGACY_POWER_JUMP_NAME = 'Tru-1 Power Jump';
 
-// The six circuit colours that ship, A to F: the Power tab's "Circuit
+// The six circuit colors that ship, A to F: the Power tab's "Circuit
 // colors" default, and what any position of a stored set falls back to.
 const SHIPPED_CIRCUIT_COLORS = ['#BC382F', '#CC6B30', '#D2E94D', '#2CF82B', '#2145DC', '#7414F5'];
 
@@ -40,19 +40,19 @@ class _Preferences {
             color2: '#959CB8',
             borderColor: '#FFFFFF',
             // The Pixel Map tab's Quick Palettes (app-quick-palettes.js):
-            // 'auto' builds the eight round each screen's own colour;
+            // 'auto' builds the eight round each screen's own color;
             // 'custom' shows the user's own eight [Color 1, Color 2] pairs.
             quickPaletteSource: 'auto',
             quickPaletteColors: shippedQuickPalettes(),
-            // ---- Colours a NEW screen starts with (initializeLayerDefaults,
+            // ---- Colors a NEW screen starts with (initializeLayerDefaults,
             // and addLayer for the two the server sets: the info labels and
             // the cabinet ID text). A screen that exists keeps its own; the
-            // Screen Info panel changes those. The six circuit colours are
+            // Screen Info panel changes those. The six circuit colors are
             // A to F in order (getDefaultPowerCircuitColors keys them).
             //
             // screenNameColor is the layer's labelsColor: the Pixel Map
             // size / weight lines and the Data view's port-load plate. It
-            // does NOT colour the screen name - canvas-labels draws the name
+            // does NOT color the screen name - canvas-labels draws the name
             // black on a white plate on purpose. The key keeps its name so
             // a stored preference still reads; the dialog says "Info labels".
             screenNameColor: '#FFFFFF',
@@ -122,7 +122,7 @@ class _Preferences {
             // ---- Binder: what the export dialog's Binder block opens with
             // where the project has no value of its own (app-binder
             // getBinderInfo fills the blanks; the palette, maps and sheet
-            // ticks are seeded on open where the show has kept none from a
+            // checkboxes are seeded on open where the show has kept none from a
             // whole-show export, binderChoices).
             binderScreenOrder: 'alpha',
             binderPalette: 'colour',
@@ -162,7 +162,7 @@ class _Preferences {
             pullRev: '1.0',
             cableUnit: 'ft',
             // One power jumper name per panel input (owner, 2026-10-21);
-            // the old single powerJumpName, where customised, reads as the
+            // the old single powerJumpName, where customized, reads as the
             // TRUE1 one (getPreferences).
             powerJumpNameTrue1: 'TRUE1 Power Jump',
             powerJumpNamePowercon: 'powerCON Power Jump',
@@ -195,7 +195,7 @@ class _Preferences {
         };
     }
 
-    // The six circuit colour picker ids, A to F.
+    // The six circuit color picker ids, A to F.
     _circuitColorPrefIds() {
         return ['a', 'b', 'c', 'd', 'e', 'f'].map(l => `pref-power-circuit-color-${l}`);
     }
@@ -223,14 +223,14 @@ class _Preferences {
         });
     }
 
-    // The three tile colours (color1, color2, borderColor) as a checked
-    // #RRGGBB, upper case. What counts as a colour: 6 hex digits or 3
+    // The three tile colors (color1, color2, borderColor) as a checked
+    // #RRGGBB, upper case. What counts as a color: 6 hex digits or 3
     // (each doubled: '#FFF' and 'fff' are '#FFFFFF'; hexToRgb read the
     // short form as red), with or without the '#' - the same leniency
     // normalizeHexColor gives a bare 6-digit value, so 'abc' is '#AABBCC'
     // and a number such as 123 is '#112233'. Anything else ('', 'xyz',
     // '#12345', 'red', null, an object) falls back to the shipped literal
-    // - the same check the new screen colours take, so '' never reaches
+    // - the same check the new screen colors take, so '' never reaches
     // the server as a border.
     normalizeTileColor(value, fallback) {
         const raw = String(value == null ? '' : value).trim();
@@ -241,7 +241,7 @@ class _Preferences {
         return this.normalizeHexColor(raw, fallback);
     }
 
-    // The six circuit colours that SHIPPED, A to F, as a fresh list. What
+    // The six circuit colors that SHIPPED, A to F, as a fresh list. What
     // a screen that already exists fills a missing letter from
     // (normalizePowerCircuitColors): the preference is for a new screen
     // only, so changing it never repaints a circuit already drawn.
@@ -249,9 +249,9 @@ class _Preferences {
         return SHIPPED_CIRCUIT_COLORS.slice();
     }
 
-    // The preference's six circuit colours as a checked list, A to F: a
-    // stored entry that is not a hex colour (or a stored set that is not
-    // a list at all) falls back to the shipped colour in that position.
+    // The preference's six circuit colors as a checked list, A to F: a
+    // stored entry that is not a hex color (or a stored set that is not
+    // a list at all) falls back to the shipped color in that position.
     getPreferenceCircuitColorList(prefs) {
         const p = prefs || this.getPreferences();
         const list = Array.isArray(p.powerCircuitColors) ? p.powerCircuitColors : [];
@@ -288,7 +288,7 @@ class _Preferences {
             }
         }
         // A record from before the per-connector jumper names kept one
-        // powerJumpName: customised, it carries over to TRUE1 only.
+        // powerJumpName: customized, it carries over to TRUE1 only.
         if (saved && saved.powerJumpNameTrue1 === undefined) {
             const legacy = String(saved.powerJumpName == null ? '' : saved.powerJumpName).trim();
             if (legacy && legacy !== LEGACY_POWER_JUMP_NAME) out.powerJumpNameTrue1 = legacy;
@@ -470,8 +470,8 @@ class _Preferences {
     // it, with the sidebar select's own rule and reasons (user ruling,
     // 2026-09-22: the default breakout is a Preferences setting - "if
     // 208 is default then True1 is default, but that should be set in
-    // preferences"): Edison greyed above 120 V, the L21-30 boxes only at
-    // 208 V, L6-20 and the L21-30 greyed at or below 120 V. A selection
+    // preferences"): Edison grayed above 120 V, the L21-30 boxes only at
+    // 208 V, L6-20 and the L21-30 grayed at or below 120 V. A selection
     // the new voltage does not allow snaps to the voltage class default
     // (Edison up to 120 V, True1 above), so Save can never store a pair
     // no screen could carry - and the user's own pick (_prefsBreakoutPick:
@@ -738,11 +738,11 @@ class _Preferences {
         setVal('pref-label-font-size', prefs.labelFontSize);
         setVal('pref-data-label-size', prefs.dataLabelSize);
         setVal('pref-power-label-size', prefs.powerLabelSize);
-        // A colour picker given a value that is not #RRGGBB shows black,
+        // A color picker given a value that is not #RRGGBB shows black,
         // and a Save with no edit would then store that black. A stored
-        // preference that is not a colour ('#FFF', 'abcdef', '') shows the
+        // preference that is not a color ('#FFF', 'abcdef', '') shows the
         // shipped default instead, the same fallback a new screen takes.
-        // The three tile colours expand a 3-digit '#FFF' first.
+        // The three tile colors expand a 3-digit '#FFF' first.
         const defaults = this.getPreferencesDefaults();
         setVal('pref-color1', this.normalizeTileColor(prefs.color1, defaults.color1));
         setVal('pref-color2', this.normalizeTileColor(prefs.color2, defaults.color2));
@@ -818,7 +818,7 @@ class _Preferences {
         const storedVolts = Number(prefs.powerVoltage);
         this._prefsCustomVoltageInForce = Number.isInteger(storedVolts) && storedVolts >= 1 ? storedVolts : null;
         this._prefsBreakoutPick = prefs.breakoutType;
-        // Grey what the voltage just filled in does not allow, and snap a
+        // Gray what the voltage just filled in does not allow, and snap a
         // stored pair no screen could carry to the class default.
         this._syncPreferenceBreakoutOptions();
         setChecked('pref-splitters-enabled', prefs.splittersEnabled);
@@ -921,7 +921,7 @@ class _Preferences {
             if (!el || !dialogOpen) return keep;
             return this.parseJumperStockText(el.value) || keep;
         };
-        // A colour picker: stored the way the layer stores it, as
+        // A color picker: stored the way the layer stores it, as
         // upper-case #RRGGBB (a picker hands back lower case).
         const readColor = (id, fallback) => {
             const el = document.getElementById(id);

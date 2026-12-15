@@ -54,7 +54,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 SHOW_A_LIVE = private_fixture('live-show-a-live.json', 'LRD_LIVE_SHOW_A_JSON')
 
 # A HAIR, in the map bitmap's own pixels. The maps these tests read are
-# 3000-4300 pixels across, so a pixel of overlap is a rounding artefact of
+# 3000-4300 pixels across, so a pixel of overlap is a rounding artifact of
 # a rim's half width and nothing a reader could see; two pixels is ink on
 # ink.
 HAIR = 1.0
@@ -182,7 +182,7 @@ def _check_map(name, boxes):
                 bad.append('%s: %s sits on the wall\'s %s edge'
                            % (name, _name(b), e['text']))
 
-    # 4. a disc never overlaps its neighbour's disc or a cable tag
+    # 4. a disc never overlaps its neighbor's disc or a cable tag
     discs = [b for b in boxes if b['kind'] == 'disc']
     tags = [b for b in boxes if b['kind'] == 'tag']
     for i, a in enumerate(discs):
@@ -190,7 +190,7 @@ def _check_map(name, boxes):
             if _over(a, b):
                 bad.append('%s: %s overlaps %s' % (name, _name(a), _name(b)))
 
-    # 5. a pill hung UNDER or OVER a disc (centred on it) stands off it by
+    # 5. a pill hung UNDER or OVER a disc (centered on it) stands off it by
     #    at least half its own height - its corner radius. Any closer and
     #    the two rounded rims read as one thing, which is what "jammed
     #    into each other" looked like on the dense wall.
@@ -348,7 +348,7 @@ def test_live_show_b_writes_on_top_of_nothing(page, palette):
 # ('cabinetId', with the font size it was painted at) and the cabinet it
 # belongs to ('cabinet'), both in the bitmap's pixels, so these tests read
 # the geometry the ink got. The size is ONE per screen - the widest id fits
-# the smallest cabinet - so neighbours never carry two sizes of type.
+# the smallest cabinet - so neighbors never carry two sizes of type.
 
 # The wall: 12 x 6 of 64 px cabinets, at (40, 40) so its top-left edge is
 # not the raster's.
@@ -415,9 +415,9 @@ CAB_PROBE_JS = """([style, pos, rot, zoom, size]) => {
 # The export path, as performExport drives it: the renderer swapped onto a
 # canvas of the raster's size, exportMode on, zoom = the export scale (1 for
 # PNG and PDF), the pan putting the canvas's workspace origin at (0, 0).
-# Returns the registry AND a scan of the bitmap for the id's own colour -
-# magenta, which nothing else on the wall wears (the default cabinet colours
-# are blue-greys, the borders white) - counted inside the cabinets' inner
+# Returns the registry AND a scan of the bitmap for the id's own color -
+# magenta, which nothing else on the wall wears (the default cabinet colors
+# are blue-grays, the borders white) - counted inside the cabinets' inner
 # boxes and outside them.
 CAB_EXPORT_JS = """([style, pos, rot, size, inset]) => {
     const r = window.canvasRenderer, app = window.app;
@@ -446,8 +446,8 @@ CAB_EXPORT_JS = """([style, pos, rot, size, inset]) => {
         for (let y = 0; y < H; y++) {
             for (let x = 0; x < W; x++) {
                 const k = (y * W + x) * 4;
-                // magenta-ness: the id's colour, and its blends with the
-                // cabinet colours at a glyph's anti-aliased edge
+                // magenta-ness: the id's color, and its blends with the
+                // cabinet colors at a glyph's anti-aliased edge
                 if ((px[k] + px[k + 2]) / 2 - px[k + 1] < 60) continue;
                 const home = cabs.some(c => x + 0.5 >= c.x + inset && x + 0.5 <= c.x + c.w - inset
                                          && y + 0.5 >= c.y + inset && y + 0.5 <= c.y + c.h - inset);
@@ -548,7 +548,7 @@ def test_cabinet_ids_never_leave_their_cabinet(cabinet_page):
     """The wall zoomed out to ~18 px cabinets, the label size at the panel's
     maximum, the widest style ("1,10") and the column style ("A1"), both
     positions, unrotated and turned 90: every id the map drew lies inside
-    its own cabinet, clear of the pad, and over no neighbour, and all of
+    its own cabinet, clear of the pad, and over no neighbor, and all of
     them at one size. And at ~4 px
     cabinets, where no id could be read, none is drawn at all - the cabinets
     are recorded, the ids are not.
@@ -586,10 +586,10 @@ def test_cabinet_ids_stay_home_in_the_export(cabinet_page, pos, rot):
     legibility floor is judged at THAT scale: a 64 px cabinet prints its id
     even when the working view, zoomed out, shows none. Checked two ways on
     the export bitmap - the registry, and the pixels: every pixel of the
-    id's colour lies inside some cabinet's inner box, none in the pad or
+    id's color lies inside some cabinet's inner box, none in the pad or
     over the cabinet next door."""
     pg, ids = cabinet_page
-    # pixels of the id's colour must lie this far inside a cabinet's edge:
+    # pixels of the id's color must lie this far inside a cabinet's edge:
     # the corner stand-off, less a pixel for the glyph's anti-aliased fringe
     inset = CAB_CORNER - 1
     out = pg.evaluate(CAB_EXPORT_JS, ['row-col', pos, rot, CAB_LABEL_MAX, inset])

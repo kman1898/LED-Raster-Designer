@@ -2,7 +2,7 @@
 pull sheet include panel counts").
 
   * One row per panel type a screen hangs, EA, under the screen's own
-    position and labelled with its name; TOTALS add them up across the
+    position and labeled with its name; TOTALS add them up across the
     show. Two screens of one type on one position (a group's members)
     merge into one row, "WALL-A, WALL-B".
   * The type is the panel SAVED on the screen ("It has to be saved to the

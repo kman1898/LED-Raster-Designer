@@ -5,7 +5,7 @@
 // new person has:
 //
 //   middle-drag          orbit, round the point under the cursor when the
-//                        press lands on a screen (else the view's centre),
+//                        press lands on a screen (else the view's center),
 //                        so what is grabbed stays put
 //   Shift+middle-drag    pan; right-drag pans too
 //   wheel                zoom toward the point under the cursor
@@ -27,7 +27,7 @@
 //
 // Preferences > Controls (2026-11-18) sets the mouse per person: the
 // Standard preset above, Orbit first (a left drag on empty space orbits
-// round the view's centre, Shift or Cmd / Ctrl + drag draws the box, a drag
+// round the view's center, Shift or Cmd / Ctrl + drag draws the box, a drag
 // on a selected screen still moves it), then any action on its own button
 // and modifier. controls.js resolvePress reads a press against that map;
 // touch is never the map's.
@@ -290,7 +290,7 @@ class _Stage3DNav {
 
     // A press on empty space that travels turns into the camera move the
     // mouse map gives that drag (Orbit first: an orbit round the view's
-    // centre), and takes the travel so far along. Its release logs and
+    // center), and takes the travel so far along. Its release logs and
     // saves the camera like any camera move (_s3dPointerUp).
     _s3dPressToCamera(n, ev) {
         const st = this._s3dState();
@@ -482,7 +482,7 @@ class _Stage3DNav {
         this._s3dRequestRender();
     }
 
-    // Slide the camera and its centre across the view, by dx, dy page px
+    // Slide the camera and its center across the view, by dx, dy page px
     // measured at the depth of `depth`, so what was grabbed follows the
     // cursor.
     _s3dPanBy(dx, dy, depth) {
@@ -509,7 +509,7 @@ class _Stage3DNav {
     }
 
     // Zoom by `scale` (under 1 nears) toward the point under (clientX,
-    // clientY): a screen there, or the point at the view centre's depth.
+    // clientY): a screen there, or the point at the view center's depth.
     // That point stays under the cursor.
     _s3dZoomAt(clientX, clientY, scale) {
         const st = this._s3dState();
@@ -759,7 +759,7 @@ class _Stage3DNav {
         this._s3dRequestRender();
     }
 
-    // Round the centre, not through it: the direction swings the short
+    // Round the center, not through it: the direction swings the short
     // way round the vertical and over, the distance and zoom scale evenly.
     _s3dLerpPose(a, b, k) {
         const st = this._s3dState();

@@ -75,7 +75,7 @@ def page(e2e_server, pw_browser):
 # organized, five rows: a screen's `columns` IS its circuit count.
 #   CENTER   8 wide: multi 1 (circuits 1-6) pinned to VX 1, multi 2
 #            (circuits 7-8) pinned to VX 2, typed "TOP"; home runs 100' and
-#            50', cables on circuits 1 and 7, circuit 3 labelled by hand.
+#            50', cables on circuits 1 and 7, circuit 3 labeled by hand.
 #   OSR      5 wide: multi 1 on VX with no number picked, so it is dealt
 #            the lowest free one, 3, and holds it.
 #   OSL      5 wide: multi 1 pinned to VX 4.

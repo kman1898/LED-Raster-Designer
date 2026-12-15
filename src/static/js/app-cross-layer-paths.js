@@ -10,7 +10,7 @@ import { LEDRasterApp } from './app-core.js';
 const LOCK_EXEMPT_FIELD = (k) => k === 'locked' || k === 'visible' || k.charAt(0) === '_';
 
 // The events of a control that is still moving: a keystroke in a field, a
-// slider or colour drag. An edit the funnel holds back from a locked screen
+// slider or color drag. An edit the funnel holds back from a locked screen
 // during one of these is reported, but the fields are not repainted until
 // the commit (change, blur, pointer up) - a repaint mid-edit rewrote the very
 // field being typed in.
@@ -618,7 +618,7 @@ class _CrossLayerPaths {
     }
 
     // The error for an edit the funnel held back from locked screens, said
-    // ONCE PER ATTEMPT on a control: a colour drag or typing fires the
+    // ONCE PER ATTEMPT on a control: a color drag or typing fires the
     // handler on every input, and the commit (change / blur / release) runs
     // it once more - one error for all of it, Tab or Enter included.
     //
@@ -643,9 +643,9 @@ class _CrossLayerPaths {
             const target = ev && ev.target && ev.target.nodeType === 1 ? ev.target : null;
             const now = Date.now();
             const last = this._lastLockedEditReport;
-            // A native colour input fires `change` over and over while the
+            // A native color input fires `change` over and over while the
             // macOS picker is dragged: each is a commit, but one drag is one
-            // attempt, so a change on the same colour input moments after
+            // attempt, so a change on the same color input moments after
             // the last says nothing more.
             const colourStream = !!(last && target && target.type === 'color'
                 && last.el === target && now - last.at < 1500);
@@ -702,7 +702,7 @@ class _CrossLayerPaths {
         // radio or a select holds focus after its one click, and has nothing
         // half typed to lose: it snaps back like any other field (QA
         // 2026-12-03: Turn labels with the screen, Size by Wall Dimensions
-        // and the Show Look ticks stayed ticked on a locked screen).
+        // and the Show Look checkboxes stayed checked on a locked screen).
         const oneClick = !!(el && ((el.tagName === 'INPUT' && ['checkbox', 'radio'].includes(el.type))
             || el.tagName === 'SELECT'));
         const keep = (el && el !== document.body && 'value' in el && !oneClick)
@@ -833,7 +833,7 @@ class _CrossLayerPaths {
 
     // layerId is written ONLY when it differs from the owner, so a path that
     // never leaves its own screen is byte-for-byte the shape it has always
-    // been. (The server's prune pass normalises a self-pointer the same way,
+    // been. (The server's prune pass normalizes a self-pointer the same way,
     // so the two sides can never drift into writing different files.)
     makePathEntry(ownerLayer, panelLayer, panel) {
         if (!panel) return null;

@@ -231,7 +231,7 @@ SECTIONS = [
     ("What's new", "The headline of this release.",
      lambda i: i["kind"] == "NEW"),
     ("Changes worth knowing about",
-     "Behaviour that is deliberately different from the last version.",
+     "Behavior that is deliberately different from the last version.",
      lambda i: i["kind"] == "CHANGE"),
     ("Fixes that change numbers on drawings you already have",
      "These correct figures you may have already read off a drawing and "

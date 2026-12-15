@@ -34,7 +34,7 @@ from conftest import settled, replaces_show, open_app  # noqa: E402
 
 SX_LIMIT = ("An SX40's canvas is 4096 × 2160, or up to 4094 wide and 4095 "
             "tall within 9,000,000 px.")
-TOAST_RED = 'rgb(168, 50, 75)'   # _toast's error colour, #a8324b
+TOAST_RED = 'rgb(168, 50, 75)'   # _toast's error color, #a8324b
 
 # The dialog endpoints that would open a real window on the desktop: each
 # answers "cancelled" here.

@@ -423,11 +423,11 @@ def _texts(sheet, text):
     return [t for t in sheet['texts'] if t['text'] == text]
 
 
-def test_fiber_groups_carry_the_input_names_and_the_row_centres_on_them(fiber):
+def test_fiber_groups_carry_the_input_names_and_the_row_centers_on_them(fiber):
     """The Breakout boxes table, XD A: no PORTS column; FIBER's groups
     name the inputs - "X1" over "TAC A (TAC 24)" beside 1 Blue over 2
     Orange, "X2" beside 3 Green over 4 Brown, each outlined - and the
-    row's other cells sit centred on the groups, not at the top. XD B's
+    row's other cells sit centered on the groups, not at the top. XD B's
     X2 has nothing on it: its group reads "X2 no fiber"."""
     pg, ids, errors = fiber
     sheet = pg.evaluate(PAGE_JS, ['processor', 'WALL', False])
@@ -441,7 +441,7 @@ def test_fiber_groups_carry_the_input_names_and_the_row_centres_on_them(fiber):
     assert label and label[0]['x'] < blue['x'], (label, blue)
     assert [t for t in _texts(sheet, 'X2') if abs(t['y'] - green['y']) < 0.6]
     assert 'X2 no fiber' in words, words
-    # the box's name centred down its row: between X1's strands and X2's
+    # the box's name centered down its row: between X1's strands and X2's
     xd = _texts(sheet, 'XD A')[0]
     assert blue['y'] < xd['y'] < brown['y'], (xd, blue, brown)
     outlines = [r for r in sheet['rects'] if str(r.get('stroke') or '').lower() == '#666666'
@@ -651,7 +651,7 @@ def test_a_long_box_name_keeps_its_inputs_under_the_caption(fiber):
 def test_a_long_name_next_door_leaves_a_box_as_it_is(fiber):
     """XD A keeps its short caption beside XD B's long one: its groups stay
     under its caption, the cable names and all, side by side on ONE line, the
-    box the same height as its neighbour."""
+    box the same height as its neighbor."""
     pg, ids, errors = fiber
     sx, box = ids['sx'], ids['xds'][1]
     put = """async ([sx, box, name]) => {
@@ -725,7 +725,7 @@ def test_a_very_long_cable_name_takes_a_line_per_group(fiber):
 
 
 def test_the_data_wiring_inputs_print_numbers_where_the_cable_reads_in_numbers(fiber):
-    """A cable labelled by number: the same block reads "X1 TAC A (TAC 24)
+    """A cable labeled by number: the same block reads "X1 TAC A (TAC 24)
     2 1", no strand swatch."""
     pg, ids, errors = fiber
     pg.evaluate("""async (id) => {

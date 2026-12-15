@@ -3,7 +3,7 @@ ports feed (app-binder-fiber.js _bfBoxNote) - QA beta.5, 2026-11-03.
 
   - On a grouped wall routed as one, every port belongs to the group, so
     the port's screen used to read the group's FIRST member: the boxes
-    feeding the second member were labelled with the first one's name
+    feeding the second member were labeled with the first one's name
     ("WALL SL" under the XDs feeding WALL SR, "Screen1" under the ones
     feeding Screen2 and Screen3). A box now names the screens
     whose cabinets its ports actually run to, cabinet by cabinet, the way

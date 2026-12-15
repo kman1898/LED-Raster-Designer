@@ -5,7 +5,7 @@
 // Each unit - a processor, and its backup unit when one is on - has an IP,
 // a subnet mask, a gateway and a short note. The show keeps one subnet and
 // one gateway that every unit reads where its own is blank: the field shows
-// the show's value in grey, and that value is what prints. Breakout boxes
+// the show's value in gray, and that value is what prints. Breakout boxes
 // have none.
 //
 // Where it lives: the processor's ⚙ (app-processors.js
@@ -118,7 +118,7 @@ class _Network {
 
     // One field: its caption over its box, the box red with the reason in
     // its tooltip while its entry is not an address (live as it is typed),
-    // the show's value in grey where it stands in.
+    // the show's value in gray where it stands in.
     _netField(kind, caption, tip, value, placeholder, key, commit) {
         const cell = this._buildTextField(caption, value, placeholder, key, commit);
         cell.style.flex = '1 1 100px';
@@ -156,7 +156,7 @@ class _Network {
         lines.forEach(l => { l.className = 'hw-pop-net-line'; box.appendChild(l); });
         const prefix = unit.slot === 'bu' ? 'processor-bu-net' : 'processor-net';
         UNIT_FIELDS.forEach(([field, caption, tip], i) => {
-            // a blank subnet or gateway shows the show's in grey: the
+            // a blank subnet or gateway shows the show's in gray: the
             // placeholder, and the tooltip says it is the one that prints
             const inherited = (field === 'subnet' || field === 'gateway') ? (show[field] || '') : '';
             const fieldTip = inherited && !unit.own[field]

@@ -187,7 +187,7 @@ def _ungrouped_cases():
 # v0.11.0 had already taught the contour that a blank cabinet is not LED
 # surface, but the shape DECISION for a lone screen still asked the old
 # hidden-only question, so the correct outline was traced and then thrown away
-# - while the identical wall, grouped with a neighbour, became a Polygon. Those
+# - while the identical wall, grouped with a neighbor, became a Polygon. Those
 # two now export the Polygon that follows the cabinets, which is what the
 # grouped wall has always exported and what is physically there. Every shape in
 # these projects that has no knocked-out cabinet is byte-for-byte unmoved
@@ -389,7 +389,7 @@ def test_group_with_a_knocked_out_cabinet_is_smaller_than_the_full_wall():
 
 def test_realistic_mixed_size_wall_unions_correctly():
     """A 3m x 2m wall: four 1m JP5 cabinets on the left, a 1m-wide block of
-    eight 0.5m standard cabinets on the right. 128px per metre throughout.
+    eight 0.5m standard cabinets on the right. 128px per meter throughout.
 
     Every expectation is read back off the panels _build_panels produced, so
     this cannot bake in the arithmetic it is meant to check.

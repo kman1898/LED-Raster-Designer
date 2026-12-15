@@ -347,7 +347,7 @@ def test_live_show_b_svgs_carry_a_group_per_screen_and_per_element(live_show_b):
 
 def test_every_stage_of_the_render_names_its_group():
     """The recorder files ops under the group the renderer last named; a
-    stage whose hook is dropped files under its neighbour's name."""
+    stage whose hook is dropped files under its neighbor's name."""
     def read(name):
         with open(os.path.join(JS_DIR, name), encoding='utf-8') as fh:
             return fh.read()

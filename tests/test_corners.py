@@ -509,7 +509,7 @@ def test_the_obj_carries_the_corners_shape_mapping_and_image(page):
 
 def test_an_old_show_opens_with_nothing_moved_and_nothing_written(page):
     """A show saved before corners (no riggingCorners on any screen; first
-    beta 3D blocks that held the centre; a placed screen with a footer)
+    beta 3D blocks that held the center; a placed screen with a footer)
     opens, is looked at on every tab that builds corners, and is edited
     elsewhere, and nothing about its screens' places or shapes changes."""
     with open(CENTRE_BLOCKS, encoding='utf-8') as fh:

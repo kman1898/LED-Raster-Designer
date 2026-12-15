@@ -1,7 +1,7 @@
 """The 2fer / 3fer tag of a shared circuit, and the switch that hides it.
 
 "i need a way to disable the twofer/3fer text on the screen if i dont want it
-there." (user, 2026-09-06). The grey Nfer bracket that once ran under a
+there." (user, 2026-09-06). The gray Nfer bracket that once ran under a
 ganged circuit's feet is gone (2026-11-20: on its own it read as an
 unexplained line), so nothing under the runs marks a share; the tag pill - "2fer", "3fer", "2fer · OVER" - is TEXT the user may not want
 on the wall. Since 2026-09-15 the pill hangs off the shared circuit's label
@@ -196,11 +196,11 @@ def _served_flag(page, layer_id, expect, timeout_ms=4000):
 
 def test_a_fresh_screen_draws_the_tag_and_no_bracket(page):
     """Default ON: a screen that never had the key draws its 2fer tag - the
-    checkbox shows ticked, no bracket line under the runs, the pill says 2fer."""
+    checkbox shows checked, no bracket line under the runs, the pill says 2fer."""
     state = page.evaluate(STATE_JS)
     assert state['flag'] is True, state
     assert state['visible'] and state['checked'], (
-        f'the switch must sit ticked under Show Circuit Info: {state}')
+        f'the switch must sit checked under Show Circuit Info: {state}')
     out = page.evaluate(BRACKET_PASS_JS)
     assert not out['bracket'] and out['under'] == 0, f'no bracket under the shared runs: {out}'
     assert out['texts'] == ['2fer'], out
@@ -323,16 +323,16 @@ def test_an_over_gang_still_says_over_with_the_tags_off(page):
     assert page.evaluate(OVER_TEXTS_JS) == ['2fer']
 
 
-def test_the_gang_tag_never_wears_the_label_colour(page):
+def test_the_gang_tag_never_wears_the_label_color(page):
     """"when two fer is shown it should not be the same color as the power
     label due to it being hard to read" (2026-09-06): the pill is the
-    tray's gang chip - dark, white text, grey rim - whatever the label
-    colour is, so it never reads as one more label disc."""
+    tray's gang chip - dark, white text, gray rim - whatever the label
+    color is, so it never reads as one more label disc."""
     out = page.evaluate(BRACKET_PASS_JS)
     assert out['texts'] == ['2fer'], out
     assert out['pill']['fill'].lower() == '#ffffff', f'white text on the pill: {out}'
     assert out['pillStrokes'] == 1 and out['pill']['rim'].lower() == '#9aa4b2', out
-    # and it stays that way when the label colour is changed to the same grey
+    # and it stays that way when the label color is changed to the same gray
     out2 = page.evaluate("""() => {
         const l = window.app.currentLayer; const was = l.powerLabelBgColor;
         l.powerLabelBgColor = '#9aa4b2';
@@ -343,7 +343,7 @@ def test_the_gang_tag_never_wears_the_label_colour(page):
 
 def test_the_switch_reads_the_selected_screen(page):
     """loadLayerToInputs: the box follows the layer it shows. A screen
-    holding false shows unticked; select one holding true and it ticks."""
+    holding false shows unchecked; select one holding true and it checks."""
     out = page.evaluate("""() => {
         const app = window.app;
         const l = app.currentLayer;

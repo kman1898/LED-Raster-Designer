@@ -13,7 +13,7 @@
 4. A custom 2fer / 3fer's fill readout, badge and click cap count the
    WHOLE circuit, every leg; with no cap the badge leaves blanks out.
 5. "2fer / 3fer this screen" on an AUTO screen with sharing off is
-   offered: it ticks sharing and deals the screen in one history entry,
+   offered: it checks sharing and deals the screen in one history entry,
    and a locked member that would change is named.
 
 The wall is the nfer module's: 5 rows of 150 W cabinets on 208 V x 20 A,
@@ -217,7 +217,7 @@ def test_add_to_group_stores_the_groups_setting(page):
 
 def test_after_clear_circuit_the_field_reads_the_circuits_place(page):
     """Six single-column circuits, S1-3 cleared: drawn 4 reads 3 (it is
-    labelled S1-3 now), Next / Prev step over the gap, a typed 5 is the
+    labeled S1-3 now), Next / Prev step over the gap, a typed 5 is the
     fifth circuit and a typed 6 is the next free one."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 8, 'props': SHARING_OFF}])
     custom_on(page)
@@ -309,7 +309,7 @@ def test_with_no_cap_the_badge_counts_the_whole_circuit_without_blanks(page):
 def test_2fer_this_screen_in_auto_ticks_sharing_and_packs(page):
     """Auto, sharing off: the whole screen's 2fer entry is offered, worked
     out on the runs sharing gives (ten columns, five 2fers). Taking it
-    ticks sharing and deals the screen in one history entry; undo puts
+    checks sharing and deals the screen in one history entry; undo puts
     both back."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': SHARING_OFF}])
     items = menu_at(page, pt(page, wall, 0, 0))

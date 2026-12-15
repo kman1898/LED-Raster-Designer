@@ -494,7 +494,7 @@ class _History {
             const state = this.history[this.historyIndex];
             
             
-            // The IDM Locator's field colour and live highlight are view
+            // The IDM Locator's field color and live highlight are view
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held.
@@ -808,7 +808,7 @@ class _History {
             const state = this.history[this.historyIndex];
             
             
-            // The IDM Locator's field colour and live highlight are view
+            // The IDM Locator's field color and live highlight are view
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held.

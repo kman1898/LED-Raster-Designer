@@ -236,7 +236,7 @@ class _CableUnits {
     // length. A number is itself; text is a number alone or followed by
     // the unit's own suffix (LENGTH_SUFFIXES), any case, a space or none
     // between. Blank, zero, negative, anything else - and the OTHER unit's
-    // suffix - is null. Relabelling by number on a unit change is
+    // suffix - is null. Relabeling by number on a unit change is
     // untouched: a length is still stored as the number typed.
     parseCableLength(value, unit) {
         if (value === null || value === undefined || typeof value === 'boolean') return null;
@@ -577,7 +577,7 @@ class _CableUnits {
         const from = this.cableUnit();
         this.project.cableUnit = to;
         // The pull sheet's edits are keyed by the row's printed length
-        // ("Data Jump|2'"): the numbers keep, so the keys are relabelled
+        // ("Data Jump|2'"): the numbers keep, so the keys are relabeled
         // with them and an override stays on its row.
         const relabelled = this._relabelPullSheetEdits(from, to);
         // Project-level state, the distros' doctrine: snapshot after the
@@ -608,7 +608,7 @@ class _CableUnits {
     }
 
     // Every pull-sheet edit's row key (`type|length[|split]`) and every
-    // added row's length, relabelled from one unit to the other BY NUMBER:
+    // added row's length, relabeled from one unit to the other BY NUMBER:
     // each carries its number (`lengthNum`) so a round trip (m -> ft -> m)
     // lands on the key it started from, and an engine row's key follows
     // the number the engine prints. Returns true when something changed.
@@ -646,7 +646,7 @@ class _CableUnits {
     }
 
     // On the pull sheet's one POST queue (app-pull-list.js
-    // _postPullSheetState): the relabelled edits and an edit made a
+    // _postPullSheetState): the relabeled edits and an edit made a
     // moment later must land in the order they were made.
     _persistCableUnit(withEdits = false) {
         return this._postPullSheetState(withEdits ? ['cableUnit', 'pullSheetEdits'] : ['cableUnit']);
@@ -714,7 +714,7 @@ class _CableUnits {
         this._cableUnitControlsWired = true;
         document.querySelectorAll('select.cable-unit-select').forEach(sel => {
             sel.addEventListener('change', () => {
-                // A change the user cancelled must not leave it showing
+                // A change the user canceled must not leave it showing
                 // the unit they backed out of: the sync puts it back.
                 this.setCableUnit(sel.value);
                 this.syncCableUnitControls();

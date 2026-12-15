@@ -1,21 +1,21 @@
-"""The IDM Locator's field colour and live highlight (app-idm-locator.js,
+"""The IDM Locator's field color and live highlight (app-idm-locator.js,
 canvas-idm.js, app-output-display.js).
 
-The crew puts one solid colour on the real wall to spot dead pixels and bad
+The crew puts one solid color on the real wall to spot dead pixels and bad
 modules, and needs to see live on the wall which module they are pointing
 at. What this file pins:
 
 * The field: project.idmField = {color, border} held to its shape by the
   server (app.sanitize_idm_field) on its own route and in both project
   funnels; the route broadcasts it and leaves a pristine project pristine.
-  In the browser the quick colours and the border styles change the pixels
+  In the browser the quick colors and the border styles change the pixels
   the output window shows (white, the shade checker at 85% with a 1 px
   ring at 65% round every module, lines and corner ticks in the field's own hue at 70% / 50% -
   never black - a uniform field with none,
-  the lifted levels on a near black: the Black field colour is gone since
+  the lifted levels on a near black: the Black field color is gone since
   Swap mode, tests/test_idm_swap_mode.py), the designer's on-screen grid never reaches
-  the output, a mark the colour of the field is drawn in the contrasting
-  colour (its stored colour unchanged), the field reaches a second client,
+  the output, a mark the color of the field is drawn in the contrasting
+  color (its stored color unchanged), the field reaches a second client,
   is never an undo step, and survives save and load; an older project draws
   white with shaded borders.
 * The live highlight: the server relays it to every other client
@@ -63,7 +63,7 @@ from app import app as flask_app, socketio  # noqa: E402
 
 # ── 1. The server (no browser) ────────────────────────────────────────────
 
-def test_the_field_sanitizer_holds_colour_and_border():
+def test_the_field_sanitizer_holds_color_and_border():
     s = app_module.sanitize_idm_field
     assert s({'color': '#FF0000', 'border': 'lines'}) == {'color': '#ff0000', 'border': 'lines', 'moduleIds': False}
     assert s({'color': 'abc', 'border': 'ticks', 'stray': 1}) == {'color': '#aabbcc', 'border': 'ticks', 'moduleIds': False}
@@ -292,7 +292,7 @@ def hl(pg):
     }""")
 
 
-# The client point at the centre of one module (no rotation on these).
+# The client point at the center of one module (no rotation on these).
 POINT_JS = """([name, col, row, mx, my]) => {
     const app = window.app, r = window.canvasRenderer;
     const l = app.project.layers.find(x => x.name === name);
@@ -337,7 +337,7 @@ def wait_pixel(out, x, y, want, tol=3, timeout=6000):
     return got
 
 
-# The panel's quick field colours. Any other colour goes in the way the
+# The panel's quick field colors. Any other color goes in the way the
 # custom swatch puts it: a near black (NEAR_BLACK) since the Black swatch
 # went (owner, 2026-11-24: Swap mode is the black wall now).
 QUICK_FIELDS = ('#ffffff', '#ff0000', '#00ff00', '#0000ff')
@@ -389,7 +389,7 @@ def test_the_field_buttons_change_the_output_pixels(page):
         wait_pixel(out, 32, 32, (0, 255, 0))
         click_field(page, '#0000ff')
         wait_pixel(out, 32, 32, (0, 0, 255))
-        # A near black: the levels go up - dark grey modules, a lighter ring.
+        # A near black: the levels go up - dark gray modules, a lighter ring.
         click_field(page, NEAR_BLACK)
         wait_pixel(out, 32, 32, (10, 10, 10))
         wait_pixel(out, 96, 32, (36, 36, 36))
@@ -403,13 +403,13 @@ def test_the_field_buttons_change_the_output_pixels(page):
         wait_pixel(out, 127, 32, (128, 128, 128))
         wait_pixel(out, 32, 32, (255, 255, 255))
         wait_pixel(out, 96, 96, (255, 255, 255))
-        # ... the field's own hue on a colour field ...
+        # ... the field's own hue on a color field ...
         click_field(page, '#0000ff')
         wait_pixel(out, 0, 32, (0, 0, 128))
         wait_pixel(out, 64, 32, (0, 0, 179))
         click_field(page, '#ff0000')
         wait_pixel(out, 0, 32, (128, 0, 0))
-        # ... and lit greys on a near black.
+        # ... and lit grays on a near black.
         click_field(page, NEAR_BLACK)
         wait_pixel(out, 0, 32, (102, 102, 102))
         wait_pixel(out, 64, 32, (51, 51, 51))
@@ -444,7 +444,7 @@ def test_the_field_buttons_change_the_output_pixels(page):
     assert not page._errors, page._errors
 
 
-def test_a_mark_the_colour_of_the_field_is_drawn_to_contrast(page):
+def test_a_mark_the_color_of_the_field_is_drawn_to_contrast(page):
     cid = reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     out = open_output(page, cid)
@@ -458,7 +458,7 @@ def test_a_mark_the_colour_of_the_field_is_drawn_to_contrast(page):
         page.evaluate("() => window.app._idmClearHighlight()")
         # red on red would vanish: drawn white (the contrast of red)
         wait_pixel(out, 32, 32, (255, 255, 255))
-        # the stored colour is the mark's own
+        # the stored color is the mark's own
         assert marks_of(page, 'IdmA')['0,0,0,0'] == {'style': 'color', 'color': '#ff1a1a'}
         assert served_idm(page, 'IdmA')['marks']['0,0,0,0']['color'] == '#ff1a1a'
         # on a white field it is red again
@@ -473,7 +473,7 @@ def test_a_mark_the_colour_of_the_field_is_drawn_to_contrast(page):
         }""")
         click_field(page, '#00ff00')
         wait_pixel(out, 32, 32, (0, 0, 0))
-        # the list chip keeps the stored colour
+        # the list chip keeps the stored color
         chip = page.evaluate("() => getComputedStyle(document.querySelector('#idm-list .idm-chip')).backgroundColor")
         assert chip == 'rgb(0, 255, 16)', chip
     finally:
@@ -532,11 +532,11 @@ def test_the_field_survives_save_and_load_and_an_older_project_is_white_shade(pa
     assert served_field(page) is None
     assert page.evaluate("() => window.canvasRenderer.idmFieldSpec()") == {
         'color': '#ffffff', 'border': 'shade', 'rgb': [255, 255, 255], 'moduleIds': False,
-        # the Colours, all Auto (tests/test_idm_colours.py)
+        # the Colors, all Auto (tests/test_idm_colours.py)
         'labelColor': None, 'moduleEdgeColor': None, 'cabinetEdgeColor': None, 'shade': None}
     assert page.get_attribute('[data-idm-field="#ffffff"]', 'aria-pressed') == 'true'
     assert page.get_attribute('[data-idm-border="shade"]', 'aria-pressed') == 'true'
-    # a custom colour through the swatch (the app's colour picker writes
+    # a custom color through the swatch (the app's color picker writes
     # the input and fires its events)
     page.evaluate("""() => { const c = document.getElementById('idm-field-custom');
         c.value = '#336699'; c.dispatchEvent(new Event('input', {bubbles: true}));

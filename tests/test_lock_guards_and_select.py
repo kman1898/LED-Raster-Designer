@@ -895,7 +895,7 @@ def _ticked(page, box_id):
 ])
 def test_a_tick_on_a_locked_screen_is_refused_and_snaps_back(page, view, box_id, field):
     """QA 2026-12-03 round 2: the toast showed and the screen was unchanged,
-    but the box stayed ticked. A checkbox keeps focus after its click, and
+    but the box stayed checked. A checkbox keeps focus after its click, and
     the snap-back left the focused field alone (that is for a field being
     typed in). The box now snaps back like a typed field, and the refused
     click adds no undo step."""
@@ -907,7 +907,7 @@ def test_a_tick_on_a_locked_screen_is_refused_and_snaps_back(page, view, box_id,
     saves_settled(page)
     repaint_settled(page)
     assert toasts(page) == [locked_msg('Lock A')]
-    assert _ticked(page, box_id) == was, f'{box_id} kept the refused tick'
+    assert _ticked(page, box_id) == was, f'{box_id} kept the refused check'
     assert bool(layer(page, a).get(field)) == was
     assert bool(server_layer(page, a).get(field)) == was
     assert history_len(page) == steps, page.evaluate("() => window.app.history.map(h => h.action)")

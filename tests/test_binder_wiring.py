@@ -14,7 +14,7 @@ of its own, the whole drawing area, grouped by system:
     2.3  SR · DATA       2.4  SR · DATA WIRING
 
 A screen with no circuits has no Power sheet and so no Power Wiring sheet;
-the same for data. The export dialog's one "Wiring" tick takes both, and
+the same for data. The export dialog's one "Wiring" checkbox takes both, and
 they follow the Maps choice exactly as the map sheets do.
 
 The drawing is the one mocks/wiring-proto.html prototyped against two
@@ -55,7 +55,7 @@ side, top to bottom:
                 under it - so it reads over the wall's dark panels.
 
 The fault this replaced shipped twice: on the user's own DJ BOOTH sheet
-every run left its disc, travelled the whole width of the wall along the
+every run left its disc, traveled the whole width of the wall along the
 INSIDE of its own row - straight through that port's own "25'" cable tag,
 and over the screen's daisy-chain arrows - and then turned down through
 the wall's second row. On SR, "IMAG SR-6" printed as "IMAG R-6", the S
@@ -198,7 +198,7 @@ def _inside(r, area):
 
 
 def _c(v):
-    """A colour as the recorder writes it: the binder sets the screen's own
+    """A color as the recorder writes it: the binder sets the screen's own
     inks, which the project holds in either case."""
     return str(v).lower()
 
@@ -352,7 +352,7 @@ def _is_stub(a, b, d, w):
     disc's edge, out to one of the wall's four edges - reaching it, and
     never running past the disc the other way. A run whose middle is
     covered leaves a hair to one side of it, so the line is anywhere on the
-    disc rather than exactly through its centre."""
+    disc rather than exactly through its center."""
     if abs(b[1] - a[1]) < 0.01 and abs(b[0] - a[0]) >= 0.01:      # out at its own row
         if abs(a[1] - d['y']) > d['r'] + 0.01:
             return False
@@ -403,7 +403,7 @@ def _seam_lead(r, d, w):
 
 def _through_the_wall(half):
     """Every run segment with ink inside the wall's rectangle but for that
-    one stub. This is the fault the user pointed at: a run travelling the
+    one stub. This is the fault the user pointed at: a run traveling the
     inside of its own row across the whole wall, and turning down through
     the wall's other rows."""
     s = half['scale']
@@ -663,7 +663,7 @@ def page(e2e_server, pw_browser):
 
 # The sheet, its record, and - so "the discs are white with a black rim on
 # the printer page" is a reading and not a hope - the painted pixel at
-# every disc's centre and on its rim.
+# every disc's center and on its rim.
 WIRING_JS = """([opts, title]) => {
     const app = window.app;
     const plan = app.planBinder(opts);
@@ -868,12 +868,12 @@ def test_each_side_is_a_sheet_behind_its_own_map_and_runs_its_port_and_its_circu
     Each wiring sheet is ONE side on the whole drawing area: no rule, no
     SIGNAL / POWER head, one wall. DATA WIRING: the wall's own disc "SR-1"
     (no tag of ours over it), one CARD block "H9 SR · H_16xRJ45+2xfiber"
-    with 16 sockets - socket 1 green, the rest grey rings - and one run from
+    with 16 sockets - socket 1 green, the rest gray rings - and one run from
     the disc onto socket 1, cased in white. POWER WIRING: two orange discs,
     one BREAKOUT block "SR1 · Multi 208 TRUE1 breakout · 125'" with six sockets, 1
     and 2 orange, and two runs. The wall is sized by the room the sheet
     gives it, which is the whole page's; the printer sheets have no
-    colour."""
+    color."""
     pg, ids = page
     opts = json.loads(_SHOW_JSON)
     pw = _sheet(pg, opts, 'WALL-A - Power Wiring')
@@ -950,7 +950,7 @@ def test_each_side_is_a_sheet_behind_its_own_map_and_runs_its_port_and_its_circu
         assert not [t for t in texts if BOX_WORD.search(t) and 'breakout box' not in t.lower()], texts
         assert not _generic_breakout(texts), _generic_breakout(texts)
         assert not [t for t in texts if re.search(r'\btails?\b', t.lower())], texts
-    # the printer sheets: no colour, black runs
+    # the printer sheets: no color, black runs
     pr = {**opts, 'palette': 'printer'}
     ppw, pdw = _sheet(pg, pr, 'WALL-A - Power Wiring'), _sheet(pg, pr, 'WALL-A - Data Wiring')
     assert ppw['coloured'] == 0 and pdw['coloured'] == 0
@@ -1094,7 +1094,7 @@ def test_a_shared_multi_shows_the_other_screens_circuits_against_its_socket(page
 
 
 def test_the_wiring_tick_takes_both_sheets_and_they_follow_the_maps_choice(page):
-    """The dialog's "Wiring" tick - the id it always had, so a saved
+    """The dialog's "Wiring" checkbox - the id it always had, so a saved
     preference still reads - is on by default and stays on for a
     single-screen scope. Off, BOTH wiring sheets go and nothing else does:
     the rest of the set is the same sheets in the same order, the numbering
@@ -1166,7 +1166,7 @@ def test_the_wiring_tick_takes_both_sheets_and_they_follow_the_maps_choice(page)
         at = [i for i, p in enumerate(both) if p[2].startswith(name + ' - ')]
         assert at == list(range(at[0], at[0] + 4)), ('the four run together', at)
     assert [p[2] for p in both if p[0] == 'wiring'] == _wiring('CENTER') + _wiring('WALL-A') + _wiring('WALL-B')
-    # the tick off: both wiring sheets gone, nothing else
+    # the checkbox off: both wiring sheets gone, nothing else
     without = out['without']
     numbered(without)
     assert [p[2] for p in without] == [p[2] for p in both if p[0] != 'wiring'], without
@@ -1235,7 +1235,7 @@ def test_smoke_live_show_b_sr_main(page):
     from the wall's middle column, a step onto the seam beside it first) and
     straight down; a run whose socket stands UNDER the wall comes down a rail beside
     it and back along a lane under its foot. The wall is held to the height
-    rev 1.1 drew it at, so it stays narrow and centred and the outer fans
+    rev 1.1 drew it at, so it stays narrow and centered and the outer fans
     have room: SR3's and SR1's circuits drop straight - all but the one on
     the wall's top row, which leaves by the top, its breakout's own edge -
     and SR4's and SR2's go round, nesting inside them - so NO RUN CROSSES A
@@ -1249,7 +1249,7 @@ def test_smoke_live_show_b_sr_main(page):
     number widened the blocks until the pair wrapped); primaries solid,
     returns dashed, and not one socket note repeating its own number.
 
-    PRINTER: no colour anywhere, a dash of its own per device, and the
+    PRINTER: no color anywhere, a dash of its own per device, and the
     wall's discs white with a black rim - read off the painted pixels."""
     pg, ids = page
     with open(SCRATCH_FIXTURE, encoding='utf-8') as fh:
@@ -1438,7 +1438,7 @@ def test_smoke_live_show_b_sr_main(page):
     for pixels in printer['discPixels'] + dprinter['discPixels']:
         assert pixels, (printer['discPixels'], dprinter['discPixels'])
         for k in pixels:
-            # the centre falls between the label's lines: the disc's face
+            # the center falls between the label's lines: the disc's face
             assert k['middle'] > 200, ('a disc is white on the press', k)
             assert k['rim'] < 150, ('and wears a black rim', k)
     _check_blocks(ppwr)
@@ -1457,7 +1457,7 @@ def test_a_row_of_circuits_leaves_by_the_top_and_an_unplaced_port_draws_no_run(p
     """Live show A's SR, frozen: a VERTICAL FLOW - every circuit begins
     on the wall's TOP ROW, so the discs stand shoulder to shoulder along it
     with a cable tag between each pair. Only the two at the ends can leave
-    by a side; the rest are blocked both ways by their neighbours and go up
+    by a side; the rest are blocked both ways by their neighbors and go up
     out of their own column instead, and not one of them crosses the wall
     to get out. And the screen's six ports are on no card: the data side draws
     their discs, no run at all, and its Data Wiring sheet prints "6 of 6 not
@@ -1561,7 +1561,7 @@ def test_the_dj_booth_sheet_the_user_pointed_at(page, palette):
 #
 # The user's own export, rev 1.3: on page 4, DJ BOOTH's old signal + power sheet, the
 # label discs sit at the ENDS of a 9 x 2 wall's rows and the blocks under
-# its middle, so every run left its disc and travelled the INSIDE of its
+# its middle, so every run left its disc and traveled the INSIDE of its
 # own row the whole width of the wall - through that port's own "25'" cable
 # tag, over the screen's daisy-chain arrows - and then turned down through
 # the second row. On page 7, SR, the same fault ate the S of "IMAG SR-6".
@@ -1626,7 +1626,7 @@ def test_live_show_b_runs_travel_outside_the_wall(page, palette):
 # (2026-10-18): "there is a ton of vertical space it could fill before we
 # even start thinking about below where it is ... the bottom of the screens
 # lines up, it's the tops that don't". The wall was held to rev 1.1's
-# height and to a rail allowance guessed from the run count, and centred in
+# height and to a rail allowance guessed from the run count, and centered in
 # what was left. It now grows from there into its whole room - the lanes
 # over its head, the lanes under its foot and the blocks keep theirs - for
 # as long as the runs read no worse. What height it cannot use - a wide
@@ -2099,7 +2099,7 @@ EXIT_JS = """([discs, near]) => {
 
 def test_a_seam_is_never_drawn_through_a_disc_the_straight_way_misses(page):
     """Out by a seam where one is clear; but where every seam either side
-    of the disc's panel runs into a neighbour's disc and the straight way
+    of the disc's panel runs into a neighbor's disc and the straight way
     out runs into none, the run keeps the straight way - a run on a chain
     still reads, a name it covers does not - and claims no seam."""
     pg, _ids = page

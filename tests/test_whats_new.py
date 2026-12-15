@@ -110,7 +110,7 @@ def test_content_is_plain_text_no_emoji():
 def test_content_never_says_retired_words():
     """The splash is pure display text, so the whole file must stay clean
     of the words the app no longer says: 'tails' (circuits, not tails -
-    user ruling, 2026-08-30), 'Signal + Power' (the tick is Wiring; Power
+    user ruling, 2026-08-30), 'Signal + Power' (the checkbox is Wiring; Power
     Wiring and Data Wiring are sheets of their own), 'N-way' (a snake is an
     N channel snake) and 'Halves' (the port shape is OPT Split / Split).
     Same guard as tests/test_tour_anchors.py runs over the tours."""
@@ -850,7 +850,7 @@ def test_guide_bodies_name_corner_bars_by_their_parts():
 
 def test_the_curve_step_says_what_the_demo_wall_builds(guide_page):
     """QA, 2026-11-10: the Curve a wall step (the Header/Footer and Curves
-    guide's and What's New's) ticked Curve at the 20% default, which the demo's doubles and
+    guide's and What's New's) checked Curve at the 20% default, which the demo's doubles and
     triples locking at most 7.5 degrees cannot build: the tab said Sweep
     45 degrees, 12.5% of a circle, Out of range and 1' 1 3/4" off, and the
     step's note said the wall curves 20% of a circle, a number written into

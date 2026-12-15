@@ -1,7 +1,7 @@
-"""Issue 28: the colour defaults for a new screen, read from the sources
+"""Issue 28: the color defaults for a new screen, read from the sources
 and driven in the browser.
 
-Every colour picker the Preferences dialog gained (Look: info labels and
+Every color picker the Preferences dialog gained (Look: info labels and
 cabinet ID text; Data: line, arrow, primary and backup port; Power: line,
 arrow, circuit label, circuits A to F) is one id in index.html, one key in
 getPreferencesDefaults, one setColor in fillPreferencesUI, one readColor
@@ -10,11 +10,11 @@ the two the server sets, in addLayer's request). A picker that misses any
 of those is a swatch that does nothing; the source tests say which.
 
 The browser tests cover what the exploratory pass after the feature found:
-a new screen's colours reaching the server (so they survive a reload), an
-existing screen's circuit colours NOT following the preference, the
-pristine startup screen taking the colour defaults on Save, a malformed
-stored preference not turning black, paste carrying the Data colours the
-way duplicate does, and a preset with empty colour keys taking the default.
+a new screen's colors reaching the server (so they survive a reload), an
+existing screen's circuit colors NOT following the preference, the
+pristine startup screen taking the color defaults on Save, a malformed
+stored preference not turning black, paste carrying the Data colors the
+way duplicate does, and a preset with empty color keys taking the default.
 
 The dialog round trip (set, Save, add a screen) is in test_preferences.
 
@@ -55,7 +55,7 @@ PICKERS = {
 CIRCUIT_IDS = [f'pref-power-circuit-color-{l}' for l in 'abcdef']
 SHIPPED_CIRCUIT_COLORS = ['#BC382F', '#CC6B30', '#D2E94D', '#2CF82B', '#2145DC', '#7414F5']
 
-# layer property -> preference key, for the twelve single colours
+# layer property -> preference key, for the twelve single colors
 LAYER_OF = {
     'labelsColor': 'screenNameColor',
     'cabinetIdColor': 'cabinetIdColor',
@@ -70,7 +70,7 @@ LAYER_OF = {
     'powerLabelBgColor': 'powerLabelBgColor',
     'powerLabelTextColor': 'powerLabelTextColor',
 }
-# A set of colours no shipped default shares, upper case the way a saved
+# A set of colors no shipped default shares, upper case the way a saved
 # preference (and a layer) stores them.
 COLOURS = {
     'screenNameColor': '#112233', 'cabinetIdColor': '#223344',
@@ -98,7 +98,7 @@ def _section(html, key):
 
 # ── the sources ───────────────────────────────────────────────────────────
 
-def test_every_colour_picker_is_in_the_dialog_once_on_its_own_tab():
+def test_every_color_picker_is_in_the_dialog_once_on_its_own_tab():
     html = _read(INDEX_HTML)
     tabs = {'look': ['pref-color1', 'pref-color2', 'pref-border-color',
                      'pref-screen-name-color', 'pref-cabinet-id-color'],
@@ -111,7 +111,7 @@ def test_every_colour_picker_is_in_the_dialog_once_on_its_own_tab():
             assert f'<input type="color" id="{pid}"' in sec, (key, pid)
         # the note that says what the pickers are for, once per tab
         assert sec.count('Used for new screens. Change a screen\'s own colors on the Screen Info panel.') == 1, key
-    # the three pickers that were one unlabelled row are now named
+    # the three pickers that were one unlabeled row are now named
     look = _section(html, 'look')
     for label in ('Tile colors', 'Cabinet border', 'Info labels', 'Cabinet ID text'):
         assert f'<label>{label}</label>' in look, label
@@ -119,12 +119,12 @@ def test_every_colour_picker_is_in_the_dialog_once_on_its_own_tab():
     assert '<label>Labels</label>' not in look
 
 
-def test_the_info_label_picker_says_what_it_colours():
-    """labelsColor colours the Pixel Map size / weight lines and the Data
+def test_the_info_label_picker_says_what_it_colors():
+    """labelsColor colors the Pixel Map size / weight lines and the Data
     view's port-load plate - never the screen name, which canvas-labels
     draws black on a white plate on purpose. The row, its aria-label and
     its note say so; nothing in the dialog or the defaults calls it the
-    screen name colour."""
+    screen name color."""
     look = _section(_read(INDEX_HTML), 'look')
     row = look[look.index('<label>Info labels</label>'):look.index('<label>Cabinet ID text</label>')]
     assert 'id="pref-screen-name-color"' in row
@@ -138,7 +138,7 @@ def test_the_info_label_picker_says_what_it_colours():
     defaults = js[js.index('getPreferencesDefaults() {'):js.index('getLocalPreferences() {')]
     assert 'the two the server sets: the info labels and' in defaults
     assert 'the two the server sets: the screen name' not in defaults
-    assert 'It\n            // does NOT colour the screen name' in defaults
+    assert 'It\n            // does NOT color the screen name' in defaults
     # the reason: the name is drawn black on a white plate, whatever labelsColor is
     labels = _read(CANVAS_LABELS_JS)
     name = labels[labels.index('// Draw WHITE background'):labels.index('// Reset font for other labels')]
@@ -146,7 +146,7 @@ def test_the_info_label_picker_says_what_it_colours():
     assert 'labelsColor' not in name
 
 
-def test_every_colour_picker_has_a_default_a_load_and_a_save():
+def test_every_color_picker_has_a_default_a_load_and_a_save():
     js = _read(PREFS_JS)
     defaults = js[js.index('getPreferencesDefaults() {'):js.index('getLocalPreferences() {')]
     fill = js[js.index('fillPreferencesUI(prefs) {'):js.index('readPreferencesFromUI() {')]
@@ -155,18 +155,18 @@ def test_every_colour_picker_has_a_default_a_load_and_a_save():
         assert re.search(r'^\s+%s: \'%s\',' % (key, shipped), defaults, re.M), (key, shipped)
         assert f"setColor('{pid}', '{key}');" in fill, pid
         assert f"{key}: readColor('{pid}', defaults.{key})," in read, pid
-    # a stored value that is not a colour shows the shipped default, not black
+    # a stored value that is not a color shows the shipped default, not black
     assert 'const setColor = (id, key) => setVal(id, this.normalizeHexColor(prefs[key], defaults[key]));' in fill
     assert 'powerCircuitColors: SHIPPED_CIRCUIT_COLORS.slice(),' in defaults
     assert "const SHIPPED_CIRCUIT_COLORS = ['%s'];" % "', '".join(SHIPPED_CIRCUIT_COLORS) in js
     assert "['a', 'b', 'c', 'd', 'e', 'f'].map(l => `pref-power-circuit-color-${l}`)" in js
     assert 'this._circuitColorPrefIds().forEach((id, i) => setVal(id, circuitColors[i]));' in fill
     assert 'powerCircuitColors: this._circuitColorPrefIds().map((id, i) => readColor(id, defaults.powerCircuitColors[i])),' in read
-    # a saved colour is stored the way a layer stores it
+    # a saved color is stored the way a layer stores it
     assert 'return el && el.value ? this.normalizeHexColor(el.value, fallback) : fallback;' in read
 
 
-def test_a_new_screen_reads_every_colour_preference():
+def test_a_new_screen_reads_every_color_preference():
     presets = _read(PRESETS_JS)
     init = presets[presets.index('initializeLayerDefaults(layer) {'):]
     init = init[:init.index('layer.border_color_pixel')]
@@ -181,9 +181,9 @@ def test_a_new_screen_reads_every_colour_preference():
             # every add carries a panel (a pick, a preset or the last
             # screen's; never none, 2026-11-17), and checks its value with
             # the preference behind it (a preset 'nope' or 'red' is no
-            # colour: item 3 of the re-test)
+            # color: item 3 of the re-test)
             assert f"{prop}: color(presetData.{prop}, {prop})" in add, (pid, prop)
-            assert f"presetData.{prop} ||" not in add, f'{prop}: a junk preset colour must not pass on ||'
+            assert f"presetData.{prop} ||" not in add, f'{prop}: a junk preset color must not pass on ||'
             assert f'prefs.{key}' not in init, f'{key} is the server\'s to set'
         else:
             assert f"layer.{where} = color(prefs.{key}, '{shipped}');" in init, (pid, where)
@@ -194,7 +194,7 @@ def test_a_new_screen_reads_every_colour_preference():
     assert 'const list = this.getPreferenceCircuitColorList();' in fn
     assert 'return { A: list[0], B: list[1], C: list[2], D: list[3], E: list[4], F: list[5] };' in fn
     for colour in SHIPPED_CIRCUIT_COLORS:
-        assert colour not in fn, 'the shipped circuit colours live in app-preferences now'
+        assert colour not in fn, 'the shipped circuit colors live in app-preferences now'
 
 
 def test_a_new_screen_is_pushed_to_the_server_preset_or_not():
@@ -207,9 +207,9 @@ def test_a_new_screen_is_pushed_to_the_server_preset_or_not():
     assert 'if (appliedPreset) {\n                this.updateLayers([layer]);' not in add
 
 
-def test_an_existing_screen_fills_missing_circuit_colours_from_the_shipped_set():
+def test_an_existing_screen_fills_missing_circuit_colors_from_the_shipped_set():
     """normalizePowerCircuitColors runs on every load over every screen:
-    it must read the SHIPPED colours, not the preference, or changing the
+    it must read the SHIPPED colors, not the preference, or changing the
     preference repaints circuits on screens that already exist."""
     naming = _read(NAMING_JS)
     fn = naming[naming.index('normalizePowerCircuitColors(colors, project = this.project) {'):naming.index('getPowerCircuitLetter(circuitNum) {')]
@@ -370,7 +370,7 @@ SET_PREFS_JS = """async (patch) => {
     // Every save comes back to every page (preferences_updated) and the
     // page takes it as its preferences. The echo of the last test's save
     // can still be on its way and land after the values below: addLayer
-    // then read '#112233' where this test had set a malformed colour (CI).
+    // then read '#112233' where this test had set a malformed color (CI).
     // So this waits until its own save's echo, which comes after any
     // older one, has been taken in.
     const canon = (v) => Array.isArray(v) ? '[' + v.map(canon).join(',') + ']'
@@ -422,11 +422,11 @@ def _delete(pg, layer_id):
     pg.evaluate("() => { const app = window.app; app.selectLayer(app.project.layers[0]); }")
 
 
-def test_a_new_screen_keeps_its_preference_colours_on_reload(page):
-    """Defect 1: addLayer applied the Preferences colours in the browser
+def test_a_new_screen_keeps_its_preference_colors_on_reload(page):
+    """Defect 1: addLayer applied the Preferences colors in the browser
     and pushed the layer to the server only for a preset, so the server
     held create_layer's literals and a reload (or any re-fetch) put the
-    shipped colours back. The server's copy carries them now, and so does
+    shipped colors back. The server's copy carries them now, and so does
     the page after a reload."""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, COLOURS)
@@ -441,16 +441,16 @@ def test_a_new_screen_keeps_its_preference_colours_on_reload(page):
     _reload(pg)
     live = pg.evaluate(CLIENT_NEW_JS, before)
     assert 'error' not in live, live
-    assert _colours_of(live) == COLOURS_AS_LAYER, 'the reload lost the colours'
+    assert _colours_of(live) == COLOURS_AS_LAYER, 'the reload lost the colors'
     _delete(pg, srv['id'])
     assert errors == [], errors
 
 
-def test_an_existing_screen_does_not_follow_the_circuit_colour_preference(page):
-    """Defect 3: the preference's circuit colours are for a NEW screen. A
+def test_an_existing_screen_does_not_follow_the_circuit_color_preference(page):
+    """Defect 3: the preference's circuit colors are for a NEW screen. A
     screen that exists fills a letter it lacks and an entry that is not a
-    colour from the shipped set. (An old default green in D on a map that
-    differs anywhere else is a chosen colour and stays: see the old-green
+    color from the shipped set. (An old default green in D on a map that
+    differs anywhere else is a chosen color and stays: see the old-green
     test below.)"""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, {'powerCircuitColors': COLOURS['powerCircuitColors']})
@@ -466,20 +466,20 @@ def test_an_existing_screen_does_not_follow_the_circuit_colour_preference(page):
     assert got['fresh'] == COLOURS_AS_LAYER['powerCircuitColors'], got['fresh']
     assert got['none'] == shipped, got['none']
     assert got['partial'] == dict(shipped, A='#111111', D='#79FC4C'), got['partial']
-    # the seeded screen, loaded with no circuit colours of its own, has the shipped set
+    # the seeded screen, loaded with no circuit colors of its own, has the shipped set
     first = pg.evaluate("() => window.app.project.layers[0].powerCircuitColors")
     assert first == shipped, first
     assert errors == [], errors
 
 
-def test_a_malformed_stored_colour_shows_and_saves_the_shipped_default(page):
-    """Defect 5: a colour input handed '#12345' or 'abcdef' shows black,
+def test_a_malformed_stored_color_shows_and_saves_the_shipped_default(page):
+    """Defect 5: a color input handed '#12345' or 'abcdef' shows black,
     and a Save with no edit then stored that black. The dialog shows the
-    checked colour instead, Save stores it, and addLayer sends the
-    checked colour to the server whatever the stored preference holds."""
+    checked color instead, Save stores it, and addLayer sends the
+    checked color to the server whatever the stored preference holds."""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, {'screenNameColor': '#12345', 'cabinetIdColor': 'abcdef',
-                               'dataLineColor': 'not a colour'})
+                               'dataLineColor': 'not a color'})
     before = pg.evaluate(IDS_JS)
     pg.evaluate("() => window.app.addLayer()")
     _added(pg, before)
@@ -534,33 +534,33 @@ def _dress_and_copy(pg, how):
 
 
 @pytest.mark.parametrize('how', ['paste', 'duplicate'])
-def test_a_copy_carries_the_data_colours(page, how):
-    """Defect 6: paste sent none of the Data tab's colours and stamped only
-    the two text colours afterwards, so a pasted screen came out with the
-    shipped line, arrow and port colours. Duplicate stamped all six in the
+def test_a_copy_carries_the_data_colors(page, how):
+    """Defect 6: paste sent none of the Data tab's colors and stamped only
+    the two text colors afterwards, so a pasted screen came out with the
+    shipped line, arrow and port colors. Duplicate stamped all six in the
     browser and sent none. Both now carry the set, in the browser and to
     the server."""
     pg, errors = page
     state = _dress_and_copy(pg, how)
     live = pg.evaluate(CLIENT_NEW_JS, state['before'])
     assert 'error' not in live, (how, live)
-    assert {k: live.get(k) for k in DATA_COLOURS} == DATA_COLOURS, f'{how} lost a Data colour in the browser'
+    assert {k: live.get(k) for k in DATA_COLOURS} == DATA_COLOURS, f'{how} lost a Data color in the browser'
     srv = pg.evaluate(SERVER_NEW_JS, state['before'])
     assert {k: srv.get(k) for k in DATA_COLOURS_ON_SERVER} == DATA_COLOURS_ON_SERVER, \
-        f'{how} reached the server without its Data colours'
+        f'{how} reached the server without its Data colors'
     _delete(pg, live['id'])
     assert errors == [], errors
 
 
-def test_a_preset_with_empty_colour_keys_takes_the_defaults(page):
-    """Defect 7: a preset carrying a colour as null or '' landed it raw on
+def test_a_preset_with_empty_color_keys_takes_the_defaults(page):
+    """Defect 7: a preset carrying a color as null or '' landed it raw on
     the new screen. Those keys are skipped, so the Preferences default the
     screen was given stays."""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, COLOURS)
     before = pg.evaluate(IDS_JS)
     pg.evaluate("""() => window.app.addLayer({
-        columns: 2, rows: 2, _presetName: 'empty colours',
+        columns: 2, rows: 2, _presetName: 'empty colors',
         labelsColor: null, cabinetIdColor: '',
         arrowColor: null, dataFlowColor: '', primaryColor: null, backupTextColor: '',
         powerLineColor: '', powerLabelBgColor: null,
@@ -579,10 +579,10 @@ def test_a_preset_with_empty_colour_keys_takes_the_defaults(page):
     assert errors == [], errors
 
 
-def test_the_pristine_startup_screen_takes_the_colour_defaults_on_save(page):
+def test_the_pristine_startup_screen_takes_the_color_defaults_on_save(page):
     """Defect 4: on the untouched startup project, Save in Preferences
-    re-made the one screen from the preferences - tile colours included -
-    but left the new colour defaults alone. It is a new screen in all but
+    re-made the one screen from the preferences - tile colors included -
+    but left the new color defaults alone. It is a new screen in all but
     name, so it takes them too. Last in the module: it replaces the
     project (the module guard puts the seeded one back)."""
     pg, errors = page
@@ -610,9 +610,9 @@ def test_the_pristine_startup_screen_takes_the_colour_defaults_on_save(page):
         el.dispatch_event('change')
     _save_prefs(pg)
     live = pg.evaluate("() => window.app.project.layers[0]")
-    assert _colours_of(live) == COLOURS_AS_LAYER, 'the startup screen kept the shipped colours'
+    assert _colours_of(live) == COLOURS_AS_LAYER, 'the startup screen kept the shipped colors'
     srv = pg.evaluate("async () => (await (await fetch('/api/project')).json()).layers[0]")
-    assert _colours_of(srv) == COLOURS_AS_LAYER, 'the server did not get the colours'
+    assert _colours_of(srv) == COLOURS_AS_LAYER, 'the server did not get the colors'
     assert errors == [], errors
 
 
@@ -624,7 +624,7 @@ def test_a_chosen_old_green_stays_and_an_untouched_old_set_migrates(page):
     in D to the shipped green, so a preference set to the old green on
     purpose was repainted on every reload. The rule now: D migrates only
     when the stored map is, letter for letter, the OLD shipped set (a
-    screen nobody coloured); any letter that differs or is missing keeps
+    screen nobody colored); any letter that differs or is missing keeps
     the green; and a green equal to the preference's D was chosen and
     stays whatever the rest holds - through a reload. The maps here are
     checked against an UNVERSIONED project ({}: a file saved before the
@@ -673,11 +673,11 @@ def test_a_chosen_old_green_stays_and_an_untouched_old_set_migrates(page):
     assert errors == [], errors
 
 
-def test_a_preset_with_junk_colour_keys_takes_the_defaults(page):
+def test_a_preset_with_junk_color_keys_takes_the_defaults(page):
     """Item 3 (re-test): only null and '' were skipped, so a preset's
     'nope', 'red', [] or {} landed on the new screen (and 'nope' reached
     the server as labelsColor through addLayer's `||`). Every preset
-    colour now goes through normalizeHexColor with the preference default
+    color now goes through normalizeHexColor with the preference default
     behind it; a valid one lands upper case; the circuit map is checked a
     letter at a time, and [] is no map."""
     pg, errors = page
@@ -694,7 +694,7 @@ def test_a_preset_with_junk_colour_keys_takes_the_defaults(page):
         return live, srv
 
     live, srv = _add({
-        'columns': 2, 'rows': 2, '_presetName': 'junk colours',
+        'columns': 2, 'rows': 2, '_presetName': 'junk colors',
         'labelsColor': 'nope', 'cabinetIdColor': 'red',
         'arrowColor': [], 'dataFlowColor': {}, 'primaryColor': 'red', 'backupTextColor': 'nope',
         'powerLineColor': [], 'powerLabelBgColor': {}, 'powerLabelTextColor': 'nope',
@@ -705,7 +705,7 @@ def test_a_preset_with_junk_colour_keys_takes_the_defaults(page):
     assert _colours_of(live) == COLOURS_AS_LAYER, live
     assert _colours_of(srv) == COLOURS_AS_LAYER, srv
     assert (live['border_color_data'] or '').upper() == '#FFFFFF', live['border_color_data']
-    assert live['border_color_pixel'] == '#0B0B0B', 'a valid preset colour lands, upper case'
+    assert live['border_color_pixel'] == '#0B0B0B', 'a valid preset color lands, upper case'
     assert live['bitDepth'] == 10 and live['columns'] == 2, 'the rest of the preset still applies'
     _delete(pg, live['id'])
     live, srv = _add({'columns': 2, 'rows': 2, 'powerCircuitColors': {}})
@@ -724,8 +724,8 @@ def test_junk_tile_preferences_never_reach_the_server(page):
     """Item 5 (re-test): a stored color1 of '#FFF' parsed in the picker
     but hexToRgb read it as red, and a borderColor of '' went to the
     server as border_color and as all four per-view borders. The three
-    tile colours take the same check the new colours do: '#FFF' expands,
-    anything else that is not a colour falls back to the shipped literal
+    tile colors take the same check the new colors do: '#FFF' expands,
+    anything else that is not a color falls back to the shipped literal
     - in the dialog, on Save, and in addLayer."""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, {'color1': '#FFF', 'color2': 'nope', 'borderColor': ''})
@@ -936,12 +936,12 @@ def test_a_failed_add_is_logged_and_toasted_not_thrown(page):
     assert errors == [], errors
 
 
-def test_a_presets_tile_colours_take_the_same_check_as_the_rest(page):
+def test_a_presets_tile_colors_take_the_same_check_as_the_rest(page):
     """Round three, item 4: a preset's color1 / color2 skipped the check
     (`presetData.color1 || color1`), so 'nope' reached the server and drew
-    grey. Now a well-formed {r, g, b} lands as is, a hex string (3 or 6
+    gray. Now a well-formed {r, g, b} lands as is, a hex string (3 or 6
     digits, # or not) becomes the object the canvas draws from, and the
-    rest fall back to the preference's colour."""
+    rest fall back to the preference's color."""
     pg, errors = page
     pg.evaluate(SET_PREFS_JS, {'color1': '#404680', 'color2': '#959CB8'})
     cases = [
@@ -1130,7 +1130,7 @@ def test_an_opened_file_is_stamped_so_the_migration_runs_once(page):
     """Round four: File > Open of an unversioned file migrated the old set
     in the browser and PUT the project, but a load never stamps on the
     server, so the server copy carried no app_version and every page
-    reload ran the old-green migration again - on colours painted since.
+    reload ran the old-green migration again - on colors painted since.
     The client now stamps the opened project (after its migrations, before
     the load PUT): the server copy carries this build's version, and a
     whole old set painted on purpose after the open survives a reload.

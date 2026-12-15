@@ -12,7 +12,7 @@ of every show in localStorage and reopened the copy. On the Mac a full
 localStorage made the update throw after the file was written (so the
 copy froze at an old version, and File > Open was logged as failed), a
 show saved on the other machine opened as this machine's copy, two files
-of one name shared one entry, and a cancelled save still updated it. Now
+of one name shared one entry, and a canceled save still updated it. Now
 an entry with a known path keeps the path and reopening reads the file
 (the host's read-file route), through File > Open's own code.
 
@@ -402,7 +402,7 @@ def test_reopening_from_recent_gives_the_last_save(e2e_server, pw_browser, tmp_p
             context.close()
 
 
-def test_a_cancelled_save_leaves_recent_unchanged(e2e_server, pw_browser, tmp_path):
+def test_a_canceled_save_leaves_recent_unchanged(e2e_server, pw_browser, tmp_path):
     context, pg, problems = None, None, []
     dialogs = Dialogs()
     dialogs.save_answer = {'ok': False, 'cancelled': True, 'unavailable': False}

@@ -180,18 +180,18 @@ SKIP = {
     'power-label-bulk':
         'staging box for the Apply button (which stamps every circuit of '
         'the current screen)',
-    # The circuit-colour trio is the same shape, and app-wiring.js proves it:
+    # The circuit-color trio is the same shape, and app-wiring.js proves it:
     # the preset <select> handler only copies its value into the two sibling
     # boxes, and the picker is wired with setupColorPickerWithHex(..., () => {})
     # - an EMPTY callback. Nothing touches powerCircuitColors until "Apply to
     # selected circuits" is clicked, which is a button, not a field.
     'power-circuit-color-preset':
-        'fills the custom colour boxes; the Apply button is what writes '
+        'fills the custom color boxes; the Apply button is what writes '
         'powerCircuitColors (app-wiring.js: the picker callback is empty)',
     'power-circuit-color-custom':
-        'staging colour for the Apply button; its picker callback is empty',
+        'staging color for the Apply button; its picker callback is empty',
     'power-circuit-color-custom-hex':
-        'staging colour for the Apply button; its picker callback is empty',
+        'staging color for the Apply button; its picker callback is empty',
     # Group state, not layer state: the handler writes group.routeDataAsOne
     # through the group commit funnel (PUT /api/project), so the sweep's
     # layer-diff and /api/layer PUT log would both come up empty by design.
@@ -200,18 +200,18 @@ SKIP = {
     'route-group-as-one':
         'writes group.routeDataAsOne on the project, not the layer; driven '
         'end-to-end by tests/test_audit_cross_member.py',
-    # The IDM Locator's field colour is the PROJECT's view state
+    # The IDM Locator's field color is the PROJECT's view state
     # (project.idmField, its own route), the same for every screen and never
     # an undo step - not layer state.
     'idm-field-custom':
         'writes project.idmField through PUT /api/project/idm-field, not the '
         'layer; driven end-to-end by tests/test_idm_field_highlight.py',
-    # ... and so are its Colours (the same block, the same route).
+    # ... and so are its Colors (the same block, the same route).
     **{key: 'writes project.idmField through PUT /api/project/idm-field, not '
             'the layer; driven end-to-end by tests/test_idm_colours.py'
        for key in ('idm-label-color', 'idm-module-edge-color', 'idm-cabinet-edge-color',
                    'idm-shade-color', 'idm-shade-percent')},
-    # Swap mode's colour (app-idm-locator.js): the PROJECT's idmSwap, the
+    # Swap mode's color (app-idm-locator.js): the PROJECT's idmSwap, the
     # same for every screen, through its own route - not layer state.
     'idm-swap-color':
         'writes project.idmSwap through PUT /api/project/idm-swap, not the '
@@ -243,7 +243,7 @@ SKIP = {
     'power-harmonics-show-pct':
         'writes project.supplyHarmonics, not the layer; driven end-to-end by '
         'tests/test_power_neutral.py',
-    # The Match Show Look ticks (app-look-turn.js): one choice per tab for
+    # The Match Show Look checkboxes (app-look-turn.js): one choice per tab for
     # the whole show, view state through their own routes, and shown only
     # while a screen's two rotations differ (never in the sweep's show).
     'cabinet-match-show-look':
@@ -276,7 +276,7 @@ def test_the_sweep_found_the_panels_at_all():
 
 
 def test_the_mode_toggles_the_sweep_relies_on_still_exist():
-    """_MODE_TOGGLE names the checkbox a gated field needs ticked first. A
+    """_MODE_TOGGLE names the checkbox a gated field needs checked first. A
     renamed toggle would silently stop being clicked, and the field it gates
     would fail A1 for a reason that has nothing to do with the app."""
     keys = {f.key for f in ALL_FIELDS}
@@ -443,8 +443,8 @@ PROBE_JS = """(selector) => {
 }"""
 
 # Some controls are behind a disclosure their own enabling toggle owns: the
-# gradient rows appear only once Gradient is ticked, the custom voltage box
-# only once "Custom" is picked, the circuit colour list only in colour-coded
+# gradient rows appear only once Gradient is checked, the custom voltage box
+# only once "Custom" is picked, the circuit color list only in color-coded
 # view. Driving the enabling toggle instead would mean testing that toggle
 # twice and this field never, so the container is unhidden directly. The change
 # handler does not read visibility, so the edit path under test is unchanged -
@@ -772,7 +772,7 @@ def _plan(field, probe):
     if probe['type'] == 'radio':
         return 'radio', True
     if probe['type'] == 'color':
-        # A colour input cannot be typed into; the OS picker is out of reach of
+        # A color input cannot be typed into; the OS picker is out of reach of
         # a headless browser, so its value is set and its own two listeners
         # (input, change) are fired - the exact pair a real pick fires.
         return 'fire', '#3d7a1f' if probe['value'] != '#3d7a1f' else '#7a1f3d'
@@ -813,7 +813,7 @@ def _apply(page, field, mode, value):
 # hidden, but read past by the handler. Unhiding the container is not enough:
 # updateLayerFromInputs() ignores target-width unless layer.sizeByDimensions is
 # true, and the custom port/circuit boxes only mean anything in custom mode.
-# This maps a field to the mode toggle a user would have to tick first, and it
+# This maps a field to the mode toggle a user would have to check first, and it
 # is about gating relationships, not about which fields exist - the field list
 # is still the one scanned out of the template.
 _MODE_TOGGLE = {
@@ -834,7 +834,7 @@ def _prepare(page, field, mode):
     the group has to be moved elsewhere first, and if that move happened after
     the snapshot the two clicks would net out to no change and the field would
     be reported as failing A1 with nothing wrong with it. The mode toggles are
-    the same: ticking one is a change of its own, and it must not land inside
+    the same: checking one is a change of its own, and it must not land inside
     the diff attributed to the field under test.
     """
     toggle = _MODE_TOGGLE.get(field.key)
@@ -853,7 +853,7 @@ def _prepare(page, field, mode):
 
 
 # Keys the app fills in from another field when they are missing, rather than
-# reading as "not set". applyServerLayer materialises the Show Look position
+# reading as "not set". applyServerLayer materializes the Show Look position
 # from the processor position (app-core.js), and the renderer applies the same
 # fallback every frame (canvas.js: `showOffsetX != null ? showOffsetX : procX`).
 #
@@ -1015,7 +1015,7 @@ def test_field_round_trip(fresh, field):
 # Two surfaces still build their controls at runtime rather than in
 # index.html: the hardware dock (app-dock.js draws a port chip per card port,
 # each holding a keyed Name/Return editor, and wipes #hardware-dock-body with
-# `innerHTML = ''` on every render) and the circuit colour list. Those wipes
+# `innerHTML = ''` on every render) and the circuit color list. Those wipes
 # are the source of defect B, so the checks run over whatever rows the live
 # page has built. The container ids ARE in the template, which is what keeps
 # this from being a hand-written list of field names.
@@ -1049,16 +1049,16 @@ EDITOR_FIELDS_JS = """(listId) => {
 
 
 def test_power_circuit_color_list_rows_carry_keys(fresh):
-    """The colour list is genuinely checkboxes and colour swatches - the
-    colour itself is set by the picker above the list and applied to
-    whichever circuits are ticked. So there is no text to type and no caret
+    """The color list is genuinely checkboxes and color swatches - the
+    color itself is set by the picker above the list and applied to
+    whichever circuits are checked. So there is no text to type and no caret
     to lose, and every-row-carries-a-key is the whole contract here: it is
     what makes _preserveEditorFocus() able to work over this list if an
     editable field is ever added to a row."""
     page, ids = fresh
     assert page.evaluate(SELECT_JS, ids['screen'])
     _open_tab(page, 'power')
-    # The colour list only exists in colour-coded view, and that toggle is
+    # The color list only exists in color-coded view, and that toggle is
     # itself swept above - here it is just the way in.
     page.locator('#power-color-coded-view').click()
     page.wait_for_timeout(600)

@@ -11,13 +11,13 @@ or the binder. Now the RETURN marker reads the backup end the same way:
     pull list's own walker) -> dataPortCable(bb.cardId, bb.port). Null with
     no backup, or a backup socket carrying nothing.
   - canvas.js draws that reading's `text` on the return marker with the
-    same drawer, colours and placement the primary's tag uses, on screen
+    same drawer, colors and placement the primary's tag uses, on screen
     and in exportMode alike (the binder reads through the renderer).
 
 Where a tag hangs is the owner's run-side ruling (2026-09-25, power first,
 then the data map the same day - tests/test_power_tag_placement.py): by the
 way the run LEAVES the marker, ABOVE the disc for a run going down, right or
-left, UNDER it for one going up, centred on the disc. A return marker's run
+left, UNDER it for one going up, centered on the disc. A return marker's run
 leaves it the way the backup feeds it, from the last cabinet back to the one
 before. Every run of this fixture's two flows leaves its markers sideways,
 so every tag here hangs above its disc.
@@ -107,7 +107,7 @@ SEED_JS = replaces_show("""async () => {
 
 # One data-flow frame, interactively and in exportMode, read off the
 # renderer: every drawCableTag call (text, the circle edge it hangs off,
-# the side it hangs on, the colours, the lines it wraps to) with the pill
+# the side it hangs on, the colors, the lines it wraps to) with the pill
 # roundRect it drew; every fillText with its anchor; every arc. Plus the
 # screen's bounds in the same (panel-local) frame, each port's primary and
 # return label, and the two readings the tags come from. `opts.flag`
@@ -209,12 +209,12 @@ def _frame(pg, ids, **opts):
 
 
 def _marker(frame_pass, label):
-    """The centre a marker's label was painted at.
+    """The center a marker's label was painted at.
 
     A label with no space stacks at its seams since the 2026-09-07 rule -
     "SR-1R" is painted as "SR-" over "1R", two fillText calls at one x -
     so the pieces at a single x, read down the column, join back to the
-    label and the block's centre is their mean y (_fillWrappedLabel spaces
+    label and the block's center is their mean y (_fillWrappedLabel spaces
     the lines symmetrically about it). A label that fits on one line is
     that same reading with one piece.
     """
@@ -242,7 +242,7 @@ def _marker(frame_pass, label):
 
 
 def _disc_radius(frame_pass, x, y):
-    """The radius of the disc drawn at a marker's centre."""
+    """The radius of the disc drawn at a marker's center."""
     rads = {a['r'] for a in frame_pass['arcs'] if abs(a['x'] - x) < 1e-6 and abs(a['y'] - y) < 1e-6}
     assert len(rads) == 1, (x, y, rads)
     return rads.pop()
@@ -252,7 +252,7 @@ def _tag_over(frame_pass, text, x, y, radius):
     """The one drawCableTag call for `text` hanging off the circle at (x, y):
     hung ABOVE it (the run-side ruling - every run here leaves its markers
     sideways), anchored at the circle's top on its x, so the pill is
-    centred over the disc."""
+    centered over the disc."""
     hits = [t for t in frame_pass['tags'] if t['text'] == text
             and abs(t['x'] - x) < 1e-6 and abs(t['y'] - (y - radius)) < 1e-6]
     assert len(hits) == 1, (text, (x, y, radius),
@@ -265,7 +265,7 @@ def _tag_over(frame_pass, text, x, y, radius):
 def _check_pass(frame, frame_pass):
     """Six primaries wear "SR Primary"; six returns wear "SR Backup", port 1's
     "SR Backup +25'" (its backup socket's extension). Each tag hangs off its
-    own marker, in the data tag's colours, and every line it wraps to is
+    own marker, in the data tag's colors, and every line it wraps to is
     painted."""
     labels = frame['labels']
     want = {'SR Primary': 6, 'SR Backup': 5, "SR Backup +25'": 1}
@@ -376,7 +376,7 @@ def test_a_port_with_no_backup_draws_one_tag_only(page):
 def test_a_return_marker_at_the_right_edge_hangs_its_tag_inside(page):
     """A top-right, row-first flow ends every port's run in the right-hand
     column, so its return marker sits against the wall's right edge. Its
-    run leaves it sideways, so its tag hangs ABOVE it, centred on the disc,
+    run leaves it sideways, so its tag hangs ABOVE it, centered on the disc,
     and inside the screen - no longer a pill beside the marker that had to
     flip left to stay on the wall. The primaries, in the same column, the
     same. Same in exportMode."""

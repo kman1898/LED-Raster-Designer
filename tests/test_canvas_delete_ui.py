@@ -218,7 +218,7 @@ def test_confirm_does_not_claim_the_delete_cannot_be_undone(page):
 
 def test_overlap_warning_uses_the_rotated_footprint_not_the_unrotated_box(page):
     """A 4x1 at (0,0) turned 90 stands 128 wide by 512 tall about its
-    centre (x 192..320, y -192..320). Against a 2x2 at (400,0) the unrotated
+    center (x 192..320, y -192..320). Against a 2x2 at (400,0) the unrotated
     512x128 box overlapped and warned falsely; the drawn footprint does not."""
     out = _ask(page, 2, [
         {'name': 'Tall', 'canvas': 'c1', 'x': 0, 'y': 0, 'cols': 4, 'rows': 1,

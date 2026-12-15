@@ -1550,7 +1550,7 @@ def sync_next_processor_seq(project):
 # (user, 2026-09-09): one snake carries A-1..A-4 and B-1..B-4 together, so
 # it belongs to the SHOW and names its members (project['snakes'] - see the
 # show-snake section below). A device PUT may still carry ``snakes`` - old
-# clients, old undo snapshots - and that door is honoured by folding the
+# clients, old undo snapshots - and that door is honored by folding the
 # list straight into the show (apply_cable_store stores it, the route
 # migrates it, and the per-device key never survives the request).
 #
@@ -1762,7 +1762,7 @@ def check_cable_store(data, port_numbers, what='card', unit='ft'):
 def apply_cable_store(node, data, port_numbers, next_seq):
     """Store a checked ``snakes`` / ``portCables`` payload on a card or box.
 
-    Normalises as it stores: sockets sorted and unique per snake, an empty
+    Normalizes as it stores: sockets sorted and unique per snake, an empty
     snake dropped. A ``portCables`` entry on a snaked socket is KEPT: it is
     that socket's extension from the snake's fan-out (the module comment
     above). Either key alone is a valid PUT; the other store is left as it
@@ -1920,7 +1920,7 @@ def resolved_port_cables(node):
 # `socket` is the CARD-WIDE port number, the same key portCables and the
 # chips run on, and `kind`/`id` is the device that DELIVERS that socket
 # right now: the breakout box where one carries it, the card otherwise.
-# That normalisation (prune_show_snakes) is the whole reason a member is a
+# That normalization (prune_show_snakes) is the whole reason a member is a
 # pair rather than a socket: before it, a snake typed on a card went
 # invisible the moment a box was hung on that card, because every reader is
 # routed to the box and the box's store had never heard of it.
@@ -2561,7 +2561,7 @@ def fiber_strand_name(n, cable=None):
     Black/White"), then a double tracer ("26 Orange/Black x2"), a triple,
     and on. A cable in sub-units reads "Orange unit · 2 Orange" - the unit
     is ceil(N/12) in the same colors, the strand its plain color. A cable
-    labelled in numbers reads "14". A typed rename wins over all of it.
+    labeled in numbers reads "14". A typed rename wins over all of it.
     The JS twin is fiberStrandName in app-fiber.js; a test pins that the
     two agree.
     """
@@ -2610,7 +2610,7 @@ def fiber_cable_strand_count(cable):
 # AN 8 FIBER MTP IS BASE-8 (owner, 2026-11-18: "8-fiber MTP uses the
 # standard"): its eight fibers sit in ferrule positions 1-4 and 9-12, with
 # 5-8 empty (Panduit 00078EFL-DC), and its strands are numbered by those
-# positions - named and coloured by them too, 9 Yellow to 12 Aqua. Only an
+# positions - named and colored by them too, 9 Yellow to 12 Aqua. Only an
 # MTP: a TAC or an opticalCON of 8 keeps 1-8. The client's twin is
 # static/js/mtp-polarity.js fiberStrandPositions.
 MTP_BASE8_POSITIONS = (1, 2, 3, 4, 9, 10, 11, 12)
@@ -4046,7 +4046,7 @@ def derive_return_label(label):
     out, R1-1 back. P1-1R is two statements of "primary" wrapped round one of
     "redundant", and it is not what anyone on a loom calls the backup. Case
     follows the name (p1-1 back as r1-1) because the label is the name as the
-    hand typed it, not a normalised copy.
+    hand typed it, not a normalized copy.
 
     The P is a prefix only when what follows it is not a letter - a digit
     (P1-1), a separator (P-1), or nothing at all (P). A P that begins a word
@@ -4059,7 +4059,7 @@ def derive_return_label(label):
 
     This is the one statement of the rule. The client has a copy for the
     panel's placeholders and for the frame loop, and a test holds the two
-    byte-for-byte - which is why "letter" is spelt out as ASCII here rather
+    byte-for-byte - which is why "letter" is spelled out as ASCII here rather
     than asked of str.isalpha(), whose answer the client could not match."""
     if not label:
         return None
@@ -4141,7 +4141,7 @@ def return_port_name(card, number):
     keyed the same way. It is a separate store rather than a suffix rule on the
     primary because the whole point of typing one is that the house does NOT
     call the return end what derive_return_label says: the backup loom is
-    often labelled off its own series (BU-1 back for SR-1 out).
+    often labeled off its own series (BU-1 back for SR-1 out).
     """
     return _stored_port_name(card, 'returnPortNames', number)
 
@@ -4355,7 +4355,7 @@ def resolve_card(card, proc):
     # with eight fiber outs at 12 each: its trunks feed downstream boxes rather
     # than dividing up its own ports, and nothing documents them as copies of
     # one another. Rather than extrapolate a NovaStar card rule onto it, cards
-    # of that shape keep the behaviour they had before this model existed.
+    # of that shape keep the behavior they had before this model existed.
     per_trunk = device.get('portsPerTrunk')
     trunks = device.get('trunks') or 0
     block_count = (((ceiling + per_trunk - 1) // per_trunk)
@@ -4895,7 +4895,7 @@ def resolve_card(card, proc):
         #
         # The rules produce a whole card at a time - SR-1 to SR-16 - which is
         # what makes naming a card enough to label a wall. What they cannot
-        # produce is the one port that is not like its neighbours: the spare
+        # produce is the one port that is not like its neighbors: the spare
         # patched to the far side of the room, the port a house rig already
         # calls something else. That port used to be handled by overriding the
         # label on the SCREEN, and a screen's override no longer reaches an
@@ -4924,7 +4924,7 @@ def resolve_card(card, proc):
         #   2. the return template on the device naming the port - the
         #      "template spot for naming all backups the same way we do for
         #      primary", read off the same owner the primary reads, because
-        #      the backup loom is labelled off the same box the primary is;
+        #      the backup loom is labeled off the same box the primary is;
         #   3. the derived return (derive_return_label): the primary's
         #      leading P turned into an R - P1-1 out, R1-1 back - which is
         #      what P1 / R1 said before a processor was naming anything;

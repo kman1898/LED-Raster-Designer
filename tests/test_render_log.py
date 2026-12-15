@@ -1,26 +1,26 @@
 """What the app draws, in the app log (2026-11-19 logging audit, phase 2;
 the owner, 2026-11-18: render paths log their output, not just the saved
 data). A 3D texture once drew blue with a red corner while the screen's
-saved colours were blue, and the log said nothing.
+saved colors were blue, and the log said nothing.
 
 What this file pins (render-log.js, canvas.js, app-stage3d.js,
 app-output-display.js, app-export-io.js):
 
-* RenderLog's pure parts: colour parsing, the 3 x 3 grid, the line
+* RenderLog's pure parts: color parsing, the 3 x 3 grid, the line
   throttle (first at once, then folded with its `n`; nothing when the
   signature did not change).
 * A view switch writes one render_view line once the view is quiet: the
   view, the canvas, the screens drawn and the selected screen's cabinets
-  read back against their own colours. A picture that is not those colours
+  read back against their own colors. A picture that is not those colors
   makes it a warning with `mismatch`.
 * Entering 3D writes render_3d_sync (the stage's screens) and
   render_3d_paint (what each texture drew and why); a texture painted with
   a wrong corner makes render_3d_paint a warning naming the corner
   ("mismatch": ["bl"]).
-* An output frame writes output_frame (its size and colour grid), and the
+* An output frame writes output_frame (its size and color grid), and the
   frames that follow within 2 s fold into the next line's `n`.
 * An export writes export_rendered: each file's view, size, bytes and
-  colour grid, never the picture.
+  color grid, never the picture.
 
 Run locally:
     python -m pytest tests/test_render_log.py -p no:cacheprovider
@@ -140,7 +140,7 @@ def _fit(pg):
     pg.evaluate("""() => { const r = window.canvasRenderer; r.zoom = 0.5; r.panX = 40; r.panY = 40; r.render(); }""")
 
 
-def test_a_view_switch_logs_what_it_drew_and_a_wrong_colour(page):
+def test_a_view_switch_logs_what_it_drew_and_a_wrong_color(page):
     pg = page
     ids = reset(pg, ONE)
     wall = ids[0]
@@ -167,7 +167,7 @@ def test_a_view_switch_logs_what_it_drew_and_a_wrong_colour(page):
     pg.evaluate("() => { const r = window.canvasRenderer; r.panX += 30; r.render(); r.panX -= 30; r.render(); }")
     pg.wait_for_timeout(1300)
     assert logged(pg, 'render_view', start) == []
-    # a picture that is not the screen's colours: a warning naming the cabinets
+    # a picture that is not the screen's colors: a warning naming the cabinets
     start = log_len(pg)
     pg.evaluate(f"""() => {{
         const a = window.app, r = window.canvasRenderer;
@@ -181,16 +181,16 @@ def test_a_view_switch_logs_what_it_drew_and_a_wrong_colour(page):
     bad = settled(pg, lambda: logged(pg, 'render_view', start), lambda v: len(v) >= 1, 4000)[0]
     assert bad['_lvl'] == 'warn' and len(bad['colours']['mismatch']) == 2, bad
     assert all(v == '#FF0000' for v in bad['colours']['drew'].values()), bad
-    assert 'in the wrong colour' in bad['_msg'] and 'drew #FF0000' in bad['_msg'], bad['_msg']
+    assert 'in the wrong color' in bad['_msg'] and 'drew #FF0000' in bad['_msg'], bad['_msg']
     pg.evaluate(f"""() => {{ const l = window.app.project.layers.find(x => x.id === {wall});
         l.name = 'Wall'; window.canvasRenderer.render(); }}""")
     open_tab(pg, 'pixel-map')
     assert pg.errors == []
 
 
-def test_a_view_left_before_its_read_is_not_a_wrong_colour(page):
+def test_a_view_left_before_its_read_is_not_a_wrong_color(page):
     """QA, 2026-12-03: a screen drawn on Header/Footer, then the 3D tab
-    opened at once, logged "Header/Footer shows Wall in the wrong colour
+    opened at once, logged "Header/Footer shows Wall in the wrong color
     ... drew clear". The line is written once the view has been quiet, and
     by then the 2D canvas no longer shows that frame (3D draws nothing on
     it), so the read is skipped and said, never a warning."""
@@ -209,7 +209,7 @@ def test_a_view_left_before_its_read_is_not_a_wrong_colour(page):
     lines = [d for d in logged(pg, 'render_view', start) if d['view'] == 'rigging']
     assert lines, logged(pg, 'render_view', start)
     for line in lines:
-        assert line['_lvl'] == 'info' and 'wrong colour' not in line['_msg'], line
+        assert line['_lvl'] == 'info' and 'wrong color' not in line['_msg'], line
         assert line['colours'].get('skipped') == 'the view changed before the read', line
     open_tab(pg, 'pixel-map')
     assert pg.errors == []
@@ -270,7 +270,7 @@ def test_3d_logs_its_stage_and_each_paint_and_a_wrong_corner(page):
     start = log_len(pg)
     pg.evaluate(f"""() => {{ const a = window.app; const l = a.project.layers.find(x => x.id === {wall});
         l.color1 = {{r: 20, g: 20, b: 200}}; l.color2 = {{r: 30, g: 30, b: 210}};
-        a.updateLayers([l], true, 'Test Colours'); }}""")
+        a.updateLayers([l], true, 'Test Colors'); }}""")
     p = settled(pg, lambda: logged(pg, 'render_3d_paint', start), lambda v: len(v) >= 1, 5000)[0]
     assert p['_lvl'] == 'info' and {'color1', 'color2'} <= set(p['screens'][0]['reason']), p
     assert 'color1' in p['_msg'] and 'changed)' in p['_msg'], p['_msg']
@@ -288,7 +288,7 @@ def test_3d_logs_its_stage_and_each_paint_and_a_wrong_corner(page):
         }};
         const l = a.project.layers.find(x => x.id === {wall});
         l.color1 = {{r: 20, g: 20, b: 220}};
-        a.updateLayers([l], true, 'Test Colours');
+        a.updateLayers([l], true, 'Test Colors');
     }}""")
     try:
         bad = settled(pg, lambda: logged(pg, 'render_3d_paint', start), lambda v: len(v) >= 1, 5000)[0]
@@ -296,12 +296,12 @@ def test_3d_logs_its_stage_and_each_paint_and_a_wrong_corner(page):
         pg.evaluate("() => { delete window.app._s3dPaint; }")
     assert bad['_lvl'] == 'warn' and bad['mismatch'] == [{'id': wall, 'at': ['bl']}], bad
     assert bad['screens'][0]['drew'] == '#FF0000', bad
-    assert bad['_msg'].startswith(f'3D paint of Wall (#{wall}) does not match its colours at bl: drew #FF0000'), bad['_msg']
+    assert bad['_msg'].startswith(f'3D paint of Wall (#{wall}) does not match its colors at bl: drew #FF0000'), bad['_msg']
     open_tab(pg, 'pixel-map')
     assert pg.errors == []
 
 
-def test_an_output_frame_logs_its_size_and_colours_and_folds_the_next(page):
+def test_an_output_frame_logs_its_size_and_colors_and_folds_the_next(page):
     pg = page
     reset(pg, ONE)
     out = pg.evaluate("""async () => {

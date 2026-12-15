@@ -15,18 +15,18 @@ Two halves:
     asserted is where the ink actually landed. Nothing reads el.style - theme.css
     uses !important and inline styles never render.
 
-Tests named test_bug_* record a defect: they assert the WRONG behaviour that is
+Tests named test_bug_* record a defect: they assert the WRONG behavior that is
 in the tree today, with the correct value spelled out in the docstring, so the
 file passes on today's code and turns red the moment a fix lands. Tests named
-test_ok_* pin behaviour that was checked and found correct.
+test_ok_* pin behavior that was checked and found correct.
 
 The six CANVAS findings have since been FIXED, so their tests were flipped to
-assert the correct behaviour and renamed test_canvas_ok_*; each keeps a
+assert the correct behavior and renamed test_canvas_ok_*; each keeps a
 docstring saying what it used to do and why. All of them had one cause -
 rotation was ranked and bounded in unrotated space and then drawn inside a
 rotation transform - and one fix, the _layerDrawFrame / _drawnPanelRect pair in
 canvas.js that every consumer now maps a cabinet through. The EXPORT findings
-above are not touched by any of that and still assert today's behaviour.
+above are not touched by any of that and still assert today's behavior.
 
 Run the export half alone (fast, no server):
     python -m pytest tests/test_audit_render_export.py -q -k "not canvas"
@@ -68,7 +68,7 @@ def _guard(server_project_guard):
 
 def _screen(lid, name, rows, cols, cw=128, ch=128, ox=0, oy=0, states=None,
             canvas_id=None, visible=True, rgb=(255, 0, 0)):
-    """A screen layer with real _build_panels geometry, one flat colour."""
+    """A screen layer with real _build_panels geometry, one flat color."""
     layer = {
         'id': lid, 'name': name, 'type': 'screen', 'visible': visible,
         'rows': rows, 'columns': cols,
@@ -417,7 +417,7 @@ def test_ok_a_half_tile_column_shrinks_the_exported_rectangle():
 
 
 def test_ok_a_half_tile_seam_inside_a_group_tiles_flush():
-    """The half-width member is 192 wide, so its neighbour at x=192 joins it
+    """The half-width member is 192 wide, so its neighbor at x=192 joins it
     with no vertex on the seam: one 448 x 256 rectangle."""
     states = {(0, 0): {'halfTile': 'width'}, (1, 0): {'halfTile': 'width'}}
     a = _screen(1, 'A', 2, 2, states=states)
@@ -849,8 +849,8 @@ def _pattern(canvas, rot_a=0, rot_b=0, grouped=True, extra='', cfg=''):
 
 
 def test_canvas_ok_an_ungrouped_pair_still_draws_a_pattern_each(canvas):
-    """Baseline: 512x256 -> centre (256,128) r=0.4*256=102;
-    512x128 at y=256 -> centre (256,320) r=0.4*128=51."""
+    """Baseline: 512x256 -> center (256,128) r=0.4*256=102;
+    512x128 at y=256 -> center (256,320) r=0.4*128=51."""
     assert _pattern(canvas, grouped=False) == [
         {'x': 256, 'y': 128, 'r': 102},
         {'x': 256, 'y': 320, 'r': 51},
@@ -858,13 +858,13 @@ def test_canvas_ok_an_ungrouped_pair_still_draws_a_pattern_each(canvas):
 
 
 def test_canvas_ok_a_group_draws_one_pattern_sized_to_the_whole_wall(canvas):
-    """Union 0,0 512x384 -> centre (256,192), r = 0.4 * 384 = 153.6."""
+    """Union 0,0 512x384 -> center (256,192), r = 0.4 * 384 = 153.6."""
     assert _pattern(canvas) == [{'x': 256, 'y': 192, 'r': 154}]
 
 
 def test_canvas_ok_hiding_a_section_shrinks_the_pattern_to_what_is_lit(canvas):
     """With the 64 px strip hidden the group has one drawn member, so the
-    pattern is that member's own: centre (256,128), r 102."""
+    pattern is that member's own: center (256,128), r 102."""
     assert _pattern(canvas, extra='b.visible = false;') == [
         {'x': 256, 'y': 128, 'r': 102}]
 
@@ -921,14 +921,14 @@ def test_canvas_ok_a_rotated_host_keeps_the_group_pattern_on_the_wall(canvas):
     """WAS A BUG, FIXED. The group's pattern used to be positioned from
     UNROTATED union bounds (_groupUnionBounds, via getLayerBoundsInActiveView)
     and then drawn INSIDE the host member's rotation transform, so the union was
-    rotated about the HOST's centre rather than the wall's: with only the bottom
-    strip rotated 180, the wall's centre (256,192) was thrown to (256,448) - 64
+    rotated about the HOST's center rather than the wall's: with only the bottom
+    strip rotated 180, the wall's center (256,192) was thrown to (256,448) - 64
     px BELOW the bottom of a wall that ends at y=384.
 
     _groupUnionBounds now unions the members' DRAWN footprints, and both callers
     cancel the host's rotation first (_unrotateLayerInPlace), so the pattern
     spans the wall whatever any member's rotation. A 180 turn does not change a
-    footprint, so the wall is still 512x384: centre (256,192), r = 0.4*384.
+    footprint, so the wall is still 512x384: center (256,192), r = 0.4*384.
     """
     assert _pattern(canvas, rot_b=180) == [{'x': 256, 'y': 192, 'r': 154}]
 
@@ -936,16 +936,16 @@ def test_canvas_ok_a_rotated_host_keeps_the_group_pattern_on_the_wall(canvas):
 def test_canvas_ok_a_wall_rotated_ninety_degrees_is_measured_where_it_draws(canvas):
     """WAS A BUG, FIXED - same cause, with the whole wall turned on its side.
 
-    Both members carry rotation 90, each rotating about its OWN centre. The
+    Both members carry rotation 90, each rotating about its OWN center. The
     drawn footprints then span x 128..384, y -128..576, so the wall's real
-    centre is (256, 224) and its short side is 256 px (r = 102).
+    center is (256, 224) and its short side is 256 px (r = 102).
 
-    Before the fix: centre (384, 320) - the unrotated union centre (256,192)
+    Before the fix: center (384, 320) - the unrotated union center (256,192)
     pushed through the host's 90 degree turn - and r = 154, sized from the
     unrotated short side.
     """
     assert _pattern(canvas, rot_a=90, rot_b=90) == [{'x': 256, 'y': 224, 'r': 102}]
-    # ungrouped, each member's own pattern still lands on its own centre
+    # ungrouped, each member's own pattern still lands on its own center
     assert _pattern(canvas, rot_a=90, rot_b=90, grouped=False) == [
         {'x': 256, 'y': 128, 'r': 102},
         {'x': 256, 'y': 320, 'r': 51},
@@ -956,7 +956,7 @@ def test_canvas_ok_the_group_name_label_stays_on_the_wall(canvas):
     """WAS A BUG, FIXED - the same defect and the same fix: renderLayerLabels
     positions from _groupUnionBounds and now also cancels the host's rotation.
 
-    The wall's name is centred on the wall (y = 192) whatever the host's
+    The wall's name is centered on the wall (y = 192) whatever the host's
     rotation. Before the fix a host rotated 180 put it at y = 448, below a wall
     that ends at 384.
     """
@@ -1004,7 +1004,7 @@ def _cable(canvas, a_opts='{}', b_opts='{}', cfg='', canvases='undefined',
     """ % (canvases, cfg, min_len))
 
 
-def test_canvas_ok_a_crossing_cable_lands_on_every_cabinet_centre(canvas):
+def test_canvas_ok_a_crossing_cable_lands_on_every_cabinet_center(canvas):
     """A r0c0 (64,64) -> A r0c1 (192,64) -> B r0c0 (320,64) -> B r0c1 (448,64)."""
     assert _cable(canvas) == [
         {'x1': 64, 'y1': 64, 'x2': 192, 'y2': 64},
@@ -1015,7 +1015,7 @@ def test_canvas_ok_a_crossing_cable_lands_on_every_cabinet_centre(canvas):
 
 def test_canvas_ok_each_member_contributes_its_OWN_show_look_offset(canvas):
     """B is dragged 444 px right for the show (offset_x 256 -> showOffsetX 700),
-    so its cabinet centres move from 320/448 to 764/892. The owner's half must
+    so its cabinet centers move from 320/448 to 764/892. The owner's half must
     not move, the peer's half must."""
     assert _cable(canvas, b_opts='{ showOffsetX: 700 }') == [
         {'x1': 64, 'y1': 64, 'x2': 192, 'y2': 64},
@@ -1030,21 +1030,21 @@ def test_canvas_ok_each_member_contributes_its_OWN_show_look_offset(canvas):
 
 
 def test_canvas_ok_each_member_contributes_its_OWN_rotation(canvas):
-    """Owner rotated 90 about its own centre (128,128):
+    """Owner rotated 90 about its own center (128,128):
     (64,64)->(192,64) and (192,64)->(192,192). The peer is untouched."""
     assert _cable(canvas, a_opts='{ rotation: 90 }') == [
         {'x1': 192, 'y1': 64, 'x2': 192, 'y2': 192},
         {'x1': 192, 'y1': 192, 'x2': 320, 'y2': 64},
         {'x1': 320, 'y1': 64, 'x2': 448, 'y2': 64},
     ]
-    # peer rotated 270 about ITS centre (384,128): (320,64)->(320,192),
+    # peer rotated 270 about ITS center (384,128): (320,64)->(320,192),
     # (448,64)->(320,64)
     assert _cable(canvas, b_opts='{ rotation: 270 }') == [
         {'x1': 64, 'y1': 64, 'x2': 192, 'y2': 64},
         {'x1': 192, 'y1': 64, 'x2': 320, 'y2': 192},
         {'x1': 320, 'y1': 192, 'x2': 320, 'y2': 64},
     ]
-    # both 180: every cabinet centre mirrored through its own member's centre
+    # both 180: every cabinet center mirrored through its own member's center
     assert _cable(canvas, a_opts='{ rotation: 180 }', b_opts='{ rotation: 180 }') == [
         {'x1': 192, 'y1': 192, 'x2': 64, 'y2': 192},
         {'x1': 64, 'y1': 192, 'x2': 448, 'y2': 192},
@@ -1054,7 +1054,7 @@ def test_canvas_ok_each_member_contributes_its_OWN_rotation(canvas):
 
 def test_canvas_ok_a_crossing_cable_mirrors_correctly_in_back_perspective(canvas):
     """Canvas raster 1024 wide in Back view mirrors about x=1024, so every
-    cabinet centre becomes 1024 - x: 960, 832, 704, 576."""
+    cabinet center becomes 1024 - x: 960, 832, 704, 576."""
     canvases = ("[A.canvas('c1', { data_flow_perspective: 'back', "
                 "raster_width: 1024, show_raster_width: 1024 })]")
     assert _cable(canvas, canvases=canvases) == [
@@ -1244,7 +1244,7 @@ def test_canvas_ok_a_grid_style_labels_every_cabinet_of_the_wall_uniquely(canvas
 
 
 def test_canvas_ok_overlapping_members_fall_back_to_sequential_numbers(canvas):
-    """Two members sharing slot origins cannot be labelled uniquely by grid, so
+    """Two members sharing slot origins cannot be labeled uniquely by grid, so
     the whole group drops to the wall's sequential numbers rather than drawing
     two A1s."""
     ids = _js(canvas, """
@@ -1264,8 +1264,8 @@ def test_canvas_ok_overlapping_members_fall_back_to_sequential_numbers(canvas):
 def test_canvas_bug_hiding_the_top_section_leaves_the_wall_numbered_from_nine(canvas):
     """CONFIRMED, and DELIBERATE per canvas.js:5334-5342 - hiding a member must
     not renumber another. The crew-facing consequence is worth stating: with
-    the top half hidden, the wall on the drawing is labelled 9..16 and nothing
-    is labelled 1..8.
+    the top half hidden, the wall on the drawing is labeled 9..16 and nothing
+    is labeled 1..8.
     """
     ids = _js(canvas, """
     const a = A.screen({ id: 1, name: 'A', columns: 4, rows: 2, offset_y: 256,
@@ -1291,7 +1291,7 @@ def test_canvas_ok_a_rotated_member_numbers_by_where_it_draws(canvas):
     wall's x, so its two rows occupy lattice columns at x=128 and x=256 and its
     four columns occupy lattice rows at y=-128, 0, 128, 256. Reading order down
     the wall then starts at the drawn top-left cabinet, which is the rotated
-    member's R1C0 at drawn centre (192,-64), not its R0C0.
+    member's R1C0 at drawn center (192,-64), not its R0C0.
 
     The second member is untouched: it is unrotated, and 13 is still the fifth
     cabinet of its top row at (288,288).

@@ -94,7 +94,7 @@ class _ExportIo {
             // v0.11.0: the preview keeps .value-accent. It is the only thing in
             // its box and the accent reads as HIGHLIGHT there, unlike
             // Pixels/Port and Panels/Port, which share a box with error
-            // colours and so use .value-normal. Error colours stay inline.
+            // colors and so use .value-normal. Error colors stay inline.
             preview.classList.add('value-accent');
             preview.style.color = '';
             preview.textContent = `${projectName}.xml`;
@@ -346,10 +346,10 @@ class _ExportIo {
             formatSelect.dispatchEvent(new Event('change'));
         }
         if (typeof this.syncPullSheetControls === 'function') this.syncPullSheetControls();
-        // The Binder block's palette, maps and sheet ticks start from the
+        // The Binder block's palette, maps and sheet checkboxes start from the
         // show's remembered choices (else the preferences) each time the
         // dialog OPENS - not on every later sync, which would undo what
-        // was ticked in this dialog (app-binder.js binderChoices).
+        // was checked in this dialog (app-binder.js binderChoices).
         this._binderSeedChoices = true;
         if (typeof this.syncBinderControls === 'function') this.syncBinderControls();
         if (typeof this.syncStage3dPngControls === 'function') this.syncStage3dPngControls();
@@ -576,7 +576,7 @@ class _ExportIo {
         // flat render's canvas and pixels are exactly what they were) and
         // hand the stage images to downloadAsPsd, which files each as a
         // layer. The Background stage is synthesized by the server from a
-        // solid colour, never rendered.
+        // solid color, never rendered.
         const elementsMode = format === 'psd' && this.getExportPsdLayersMode() === 'elements';
         const stageNames = elementsMode
             ? (window.CanvasRenderer.RENDER_STAGES || []).filter(s => s !== 'Background')
@@ -640,7 +640,7 @@ class _ExportIo {
                     // the export pan must match or the captured PNG comes
                     // out shifted and missing layers that live at
                     // negative-relative show positions.
-                    // (Cabinet ID with Match Show Look ticked is laid out as Show Look is,
+                    // (Cabinet ID with Match Show Look checked is laid out as Show Look is,
                     // canvas.js isShowLookView)
                     const isShowExport = (view === 'show-look' || view === 'data-flow' || view === 'power' || view === 'rigging')
                         || (view === 'cabinet-id' && window.canvasRenderer.isShowLookView(view));
@@ -803,7 +803,7 @@ class _ExportIo {
     
     // What an export drew, file by file, in the log (export_rendered): its
     // view and canvas, its size, its PNG's size in bytes and a 3 x 3 grid
-    // of its colours, read off the picture as it was drawn - never the
+    // of its colors, read off the picture as it was drawn - never the
     // picture itself (2026-11-19 logging audit, phase 2).
     _exportLogRendered(format, items, info) {
         try {
@@ -859,7 +859,7 @@ class _ExportIo {
     // nativeSelectDirectory, and for the same reason.
     //
     // This used to return a bare path-or-null, and the caller read null as
-    // "the user cancelled" and stopped. That was survivable while the host at
+    // "the user canceled" and stopped. That was survivable while the host at
     // a LAN address was misclassified as remote, because the native path was
     // skipped entirely and the file still arrived as a browser download.
     // Once that misclassification was fixed, the same null began meaning
@@ -941,7 +941,7 @@ class _ExportIo {
     //
     // On the host, a chooser is what should happen, so failing to get one is a
     // real fault and the reason is worth surfacing. On a machine connected
-    // over the network, a plain download IS the expected behaviour - the files
+    // over the network, a plain download IS the expected behavior - the files
     // land on that machine, which is the point - so a warning there would be
     // crying wolf about something working as intended.
     //
@@ -1028,7 +1028,7 @@ class _ExportIo {
         return host === 'localhost' || host === '127.0.0.1' || host === '::1';
     }
 
-    // Memoised probe. Safe to call on every export; only the first one
+    // Memoized probe. Safe to call on every export; only the first one
     // reaches the server.
     async ensureHostCapability() {
         if (this._hostCapabilityProbe) return this._hostCapabilityProbe;

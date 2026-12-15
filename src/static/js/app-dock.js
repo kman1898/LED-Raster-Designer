@@ -128,7 +128,7 @@ class _HardwareDock {
             Math.floor((w + this._DOCK_GAP) / (this._DOCK_COL + this._DOCK_GAP)));
     }
 
-    // A single-track tray cannot honour a two-track span (the browser
+    // A single-track tray cannot honor a two-track span (the browser
     // would invent a second column and push the tray sideways), so the
     // body wears the fact and the CSS suppresses the span. Stamped on
     // every render and on every resize, never on a content change.
@@ -1245,7 +1245,7 @@ class _HardwareDock {
             const wrap = document.createElement('div');
             wrap.className = 'hw-dock-proc';
             // The processor's own strip: the NAME leads, edited inline,
-            // then the model in the secondary colour, then the
+            // then the model in the secondary color, then the
             // machine-level configuration (redundancy, slots, remove)
             // behind its ⚙ (owner, 2026-09-25, option 2 "Framed unit":
             // "make the different processors more obvious" - the wrap is
@@ -2242,7 +2242,7 @@ class _HardwareDock {
     // names both boxes - "XD  ISR A ↔ ISR B" - with a small gold
     // "loop" tag in the redundancy pill's family and the pair's count, so
     // folded it still says both are there (the far box used to vanish
-    // under the near one's fold). Open, two labelled rows of chips: the
+    // under the near one's fold). Open, two labeled rows of chips: the
     // near box, then the far one marked "· loop end", each row still its
     // own box - its own drag handle, name, count, ≡ and ⚙. The strip
     // folds as one, under the near box's fold key; its header drags the
@@ -2379,7 +2379,7 @@ class _HardwareDock {
     // (a loop's far box, a port-by-port backup's first row - never a
     // `cont` row, whose ≡ is elsewhere, nor the near box's own loop,
     // already in boxSheetPorts), that box's own sheet rows, under its
-    // name. A row of another box carries `sheetOwner`, so its keys, ticks
+    // name. A row of another box carries `sheetOwner`, so its keys, checkboxes
     // and stored entry are that box's, exactly as on its own sheet.
     _dockSheetPorts(proc, card, near, slices, primary) {
         const out = [...(primary || [])];
@@ -2573,7 +2573,7 @@ class _HardwareDock {
 
     // Turn a dock unit into one of the app's foldable sections: the header
     // becomes the section head (arrow, double-click, per-id persistence -
-    // app-core's _wireSectionCollapse owns the behaviour) and everything
+    // app-core's _wireSectionCollapse owns the behavior) and everything
     // that follows lives in the returned body. The header keeps being the
     // unit's DRAG handle: _dockArmDrag's 4px threshold already splits a
     // click from a drag, so the arrow's click folds and press-and-move past
@@ -3277,10 +3277,10 @@ class _HardwareDock {
                     offer: {
                         label: 'Accept overload',
                         title: `Accept ${this.distroLabel(d)}'s overload: the error turns `
-                            + 'amber and reads accepted, the figures stay. Untick it '
+                            + 'amber and reads accepted, the figures stay. Uncheck it '
                             + 'behind the distro\'s ⚙. One undoable step.'
                             + (rule.us && !rule.main100
-                                ? ' If the main is 100% rated, tick Main 100% rated '
+                                ? ' If the main is 100% rated, check Main 100% rated '
                                     + 'behind the ⚙ instead.' : ''),
                         run: () => {
                             this.updateDistro(d.id, { overloadAccepted: true },
@@ -3599,7 +3599,7 @@ class _HardwareDock {
     // when the leg is past it: red OVER, or amber "OVER · accepted". The
     // three are spans of their own so a narrow tray wraps between them,
     // never inside a figure. The bar fills against the rating (the real
-    // figure) and wears the flag's colour.
+    // figure) and wears the flag's color.
     _dockDistroGlance(d, load) {
         const rule = this.distroMainLimit(d);
         const limit = load.limitA > 0 ? load.limitA : load.ratingA;
@@ -3613,7 +3613,7 @@ class _HardwareDock {
         if (load.over) {
             extra.push(load.overloadAccepted
                 ? { cls: 'hw-dock-unit-flag hw-dock-unit-flag-ok', text: 'OVER · accepted',
-                    title: 'Overload accepted. Untick it behind the ⚙.' }
+                    title: 'Overload accepted. Uncheck it behind the ⚙.' }
                 : { cls: 'hw-dock-unit-flag', text: 'OVER',
                     title: thru && thru.over
                         ? `With ${thru.names.join(', ')} powered thru it, the busiest leg is past the limit.`
@@ -3653,7 +3653,7 @@ class _HardwareDock {
                 + `${thru.names.join(', ')} powered thru it, its power in carries ${amps.toFixed(1)} A. ` : '')
                 + `Busiest leg ${amps.toFixed(1)} A of a ${+limit.toFixed(1)} A limit`
                 + (note ? `, ${note}: a show load is continuous, and a standard main `
-                    + 'carries 80% of its rating continuously. Tick Main 100% rated '
+                    + 'carries 80% of its rating continuously. Check Main 100% rated '
                     + 'behind the ⚙ if it is.'
                     : (rule.main100 ? ', the main is 100% rated.' : ', the rating.')),
             extra,
@@ -3688,7 +3688,7 @@ class _HardwareDock {
             const bar = document.createElement('span');
             bar.className = 'hw-dock-legbar';
             const meat = document.createElement('i');
-            // a leg past the main's limit wears the header's flag colour
+            // a leg past the main's limit wears the header's flag color
             if (load.legs[k].over) {
                 meat.className = load.overloadAccepted
                     ? 'hw-dock-bar-accepted' : 'hw-dock-bar-over';
@@ -3938,7 +3938,7 @@ class _HardwareDock {
             });
         }
         // An L21-30 box's feed is rated per leg (30 A), and the box's
-        // circuits load the feed legs as phasors - the same maths the
+        // circuits load the feed legs as phasors - the same math the
         // distro's own LEGS line runs, scoped to this one feed. The leg is
         // held to the main's continuous rule (2026-10-18): 80% of 30 A -
         // 24 A - on a US system unless the distro's main is 100% rated
@@ -4469,7 +4469,7 @@ class _HardwareDock {
     // bottom (the distro cards' rack-bar, miniaturized), with the exact
     // figure on the hover title. The ground fill is a translucent layer
     // INSIDE the face, above the tile's occupied/clash ground but below the
-    // text - it tints the state colour rather than replacing it, so an
+    // text - it tints the state color rather than replacing it, so an
     // occupied chip stays readably lit and a clash stays readably red with
     // the meter riding on top. Over-capacity turns both layers red.
 
@@ -4534,7 +4534,7 @@ class _HardwareDock {
         }
         const over = load > capacity;
         // The badge's own clamp: a port that fits never prints past 100, an
-        // over one never prints under 101 - digits and colour always agree.
+        // over one never prints under 101 - digits and color always agree.
         const pct = over
             ? Math.max(101, Math.round((load / capacity) * 100))
             : Math.min(100, Math.round((load / capacity) * 100));
@@ -4702,7 +4702,7 @@ class _HardwareDock {
     // is off. A unit consumed whole as another's backup wears its role
     // instead - "backs up X" - and a consumed card's header already
     // carries that in its name, so it gets no pill. Gold is the backup
-    // role's family everywhere in the dock; a state colour never follows
+    // role's family everywhere in the dock; a state color never follows
     // the accent. A button, so the drag pickup skips it.
     _dockRedundancyPill(proc, card) {
         let text;
@@ -5019,7 +5019,7 @@ class _HardwareDock {
     // Where the holder is a multi of ONE circuit (the pip drop's product)
     // the multi IS the circuit: each cut the pip drop made around it goes
     // with it when the multi on the other side is unassigned too, and so
-    // does every cut between the unassigned leftovers its neighbours were
+    // does every cut between the unassigned leftovers its neighbors were
     // chopped into (user ruling, 2026-09-04), so the run falls back into
     // the natural box; a cut against a multi that is still fed stays, so
     // that multi keeps its circuits and tails (owner, 2026-11-02) -

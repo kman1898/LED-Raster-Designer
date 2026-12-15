@@ -11,14 +11,14 @@
 //
 // Its own recorder rather than the binder's (_bRecCtx, app-binder.js): that
 // one is shaped for the binder's sheets - page units with the sheet scale
-// undone, hex colours only, rects, polylines and text, an op shape the PDF
+// undone, hex colors only, rects, polylines and text, an op shape the PDF
 // route (routes_export.py) replays - and the views draw with the whole
 // Context2D: arcs and roundRects filled and stroked, clips, gradients,
 // globalAlpha, blend modes, a mirror or a rotation in the transform, text
 // with any baseline. Teaching the binder's recorder all of that would put
 // the PDF contract at risk for nothing the binder needs; the view recorder
 // keeps every op in the canvas's own terms (the CTM at the call, styles as
-// the context serialises them), which is also what lets the test replay
+// the context serializes them), which is also what lets the test replay
 // the record onto a canvas and compare it with the real render pixel for
 // pixel (tests/test_export_svg.py).
 import { LEDRasterApp } from './app-core.js';
@@ -57,9 +57,9 @@ function xmlId(name) {
     return out;
 }
 
-// The canvas's colour string as SVG paint: "#rrggbb" stays, "rgba(r, g, b,
-// a)" becomes the hex plus an opacity. Chrome serialises fill and stroke
-// styles this way (opaque colours as hex, the rest as rgba).
+// The canvas's color string as SVG paint: "#rrggbb" stays, "rgba(r, g, b,
+// a)" becomes the hex plus an opacity. Chrome serializes fill and stroke
+// styles this way (opaque colors as hex, the rest as rgba).
 function paintOf(color) {
     const s = String(color == null ? '' : color).trim();
     if (/^#[0-9a-f]{6}$/i.test(s)) return { color: s.toLowerCase(), opacity: 1 };
@@ -78,7 +78,7 @@ function paintOf(color) {
     return { color: s || '#000000', opacity: 1 };
 }
 
-// The canvas font shorthand, as the context serialises it: "[style]
+// The canvas font shorthand, as the context serializes it: "[style]
 // [variant] [weight] [stretch] size family". Sizes are px there.
 function parseFont(font) {
     const s = String(font || '').trim();
@@ -108,7 +108,7 @@ function applyMatrix(m, x, y) {
     return [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 }
 
-// roundRect's radii the way the canvas normalises them: one number or up to
+// roundRect's radii the way the canvas normalizes them: one number or up to
 // four (top-left, top-right, bottom-right, bottom-left), scaled down together
 // when they do not fit the box.
 function normRadii(radii, w, h) {
@@ -127,7 +127,7 @@ function normRadii(radii, w, h) {
     return [tl, tr, br, bl];
 }
 
-// The canvas arc's sweep, normalised the way the spec does: a whole circle
+// The canvas arc's sweep, normalized the way the spec does: a whole circle
 // where the angles span one or more, otherwise the span within (-2π, 2π).
 function arcSpan(a0, a1, ccw) {
     const TAU = Math.PI * 2;
@@ -879,7 +879,7 @@ class _ExportSvg {
             if (op.op === 'path') {
                 // a lone rect under the paint's own matrix is what fillRect
                 // / strokeRect recorded: drawn the same way, so the corner
-                // pixels of a fractional rect rasterise as they did
+                // pixels of a fractional rect rasterize as they did
                 const rect = op.segs.length === 1 && op.segs[0].t === 'R' && sameMatrix(op.segs[0].m, op.m)
                     ? op.segs[0] : null;
                 if (!rect) tracePath(op.segs);

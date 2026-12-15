@@ -279,7 +279,7 @@ def test_the_where_list_the_note_and_the_plan_show_the_seam_has_no_curve_angle(p
     assert labels['1'] == 'Middle of panel 1'
     note = page.inner_text(f"{row(page, 3.5)} .rigging-corner-replaces")
     assert 'no curve angle' in note and '5°' in note
-    # the plan: one red corner, four grey seams the curve bends
+    # the plan: one red corner, four gray seams the curve bends
     assert page.locator('#rigging-corner-plan svg [data-corner-dot]').count() == 1
     assert page.locator('#rigging-corner-plan svg [data-curve-dot]').count() == 4
     # the stored angles are left as they are

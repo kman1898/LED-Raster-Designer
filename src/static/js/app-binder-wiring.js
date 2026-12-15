@@ -34,7 +34,7 @@
 //                   ORIGIN: no second tag is drawn on it - an earlier
 //                   attempt hung rounded tags off the panels and they
 //                   covered the wall. The disc's place and size are the
-//                   renderer's own (its panel's centre, shifted inside
+//                   renderer's own (its panel's center, shifted inside
 //                   the screen by its radius), read here so a run can
 //                   leave its edge.
 //   the BLOCKS    - flat units spread across the width, EACH ON THE SIDE
@@ -86,7 +86,7 @@
 //
 // THE FAULT THIS REPLACED, on the user's own export (rev 1.3, page 4, DJ
 // BOOTH): the label discs sit at the ENDS of a 9 x 2 wall's rows and the
-// blocks under its middle, so every run left its disc and travelled the
+// blocks under its middle, so every run left its disc and traveled the
 // whole width of the wall along the INSIDE of its own row - straight
 // through that port's own "25'" cable tag, over the screen's daisy-chain
 // arrows - and then turned down through the second row. On page 7 the same
@@ -102,16 +102,16 @@
 // THE CASING. Every run is drawn twice: a white stroke ~3 units wider
 // underneath, then the run itself. That is what makes a line read where
 // it crosses the wall's dark panels, and it matters more on the printer
-// page than in colour.
+// page than in color.
 //
-// COLOUR: a hue per breakout on power - its rim, its sockets, its runs,
+// COLOR: a hue per breakout on power - its rim, its sockets, its runs,
 // and a ring of that hue around its own discs on the wall (the wall's
 // discs are the renderer's, so the hue is carried to them as a rim
 // rather than by repainting them). On data, the screen's own primary and
 // backup inks, the same the discs wear, a return dashed. PRINTER: no
-// colour at all - the runs are black and told apart by a dash pattern per
+// color at all - the runs are black and told apart by a dash pattern per
 // device; on data a primary is solid into a filled socket and a return
-// finely dashed into a hollow one; the wall's greys and its white discs
+// finely dashed into a hollow one; the wall's grays and its white discs
 // with black rims are the renderer's printer mode.
 //
 // A stub on no card draws its disc and no run, and the sheet prints
@@ -151,7 +151,7 @@ const MARGIN = 22;
 // sheet whose runs all come out of the wall's foot it left a band of
 // empty paper over the wall, and the wall printed far smaller than on its
 // own Data sheet - the owner, 2026-10-18: "there is a ton of vertical space
-// it could fill". So the wall grows from there towards the whole of its
+// it could fill". So the wall grows from there toward the whole of its
 // room - the lanes over its head, the lanes under its foot and the blocks
 // keep the room they need - for as long as the runs read no worse: no run
 // that dropped straight has to travel, none takes a rail it did not, and
@@ -183,7 +183,7 @@ const CAPTION_SZ = 10, NUMBER_SZ = 8, NOTE_SZ = 7.5, NOTE_PAD = 8;
 // to be stacked"; 2026-11-05, of the row beside the name: "the right two
 // are smaller and the left two are bigger. i like the smaller look"): each
 // input a group - "X1", the cable it is on, then its strands, each
-// strand's swatch where the cable reads in colours - in the thin outline
+// strand's swatch where the cable reads in colors - in the thin outline
 // the Breakout boxes table groups an input in, set at the caption's size,
 // the groups side by side on their own line directly under the caption,
 // never beside it, so no box is wider than its sockets, its caption and
@@ -206,7 +206,7 @@ const STRAIGHT = 1.2;
 const HUES = ['#c2410c', '#0f766e', '#6d28d9', '#a16207',
               '#b91c1c', '#1d4ed8', '#4d7c0f', '#9d174d'];
 const DASHES = [[], [9, 5], [2, 5], [13, 5, 2, 5], [18, 6], [1, 6], [6, 4, 1, 4], [22, 7]];
-const RETURN_DASH = [6, 4];              // a return in colour
+const RETURN_DASH = [6, 4];              // a return in color
 const PRINTER_RETURN_DASH = [3, 4];      // a return on the press
 const GREY_RING = '#aaaaaa';
 const GREY_INK = '#999999';
@@ -511,12 +511,12 @@ class _BinderWiring {
 
     // One label disc, in page units: its radius the renderer's own
     // (_layoutCircleLabel, measured on the dry context so nothing on the
-    // page is disturbed), its centre the panel's centre shifted inside the
+    // page is disturbed), its center the panel's center shifted inside the
     // screen by that radius, both carried onto the sheet through the map's
     // own rect(). A renderer that cannot be asked falls back to a third of
     // the panel.
     // `point`: no label stands there (a box fed from a run's last panel):
-    // a dot of a sixth of the panel at its centre.
+    // a dot of a sixth of the panel at its center.
     _bwDisc(book, rule, geo, panel, text, onLayer = null, point = false) {
         const p = panel;
         let rad = Math.min(p.width, p.height) / (point ? 6 : 3);
@@ -566,7 +566,7 @@ class _BinderWiring {
 
     // What a mark of this footprint costs in the map's own lettering, its
     // own disc apart: nothing where it is clear, and otherwise a price per
-    // kind. Covering a NEIGHBOUR'S DISC is the fault the user saw - "IMAG
+    // kind. Covering a NEIGHBOR'S DISC is the fault the user saw - "IMAG
     // SR-6" printed "IMAG R-6" - and a cable tag or a gang pill is a figure
     // he needs ("extensions shouldnt be covered either"); a thin line across
     // a multi band or a ruler leg is the least of them. The boxes are the
@@ -575,7 +575,7 @@ class _BinderWiring {
         const PRICE = { disc: 1000, tag: 120, gang: 120, band: 30, rulerLabel: 10, rulerTick: 3 };
         const x0 = Math.min(a[0], b[0]) - pad, x1 = Math.max(a[0], b[0]) + pad;
         const y0 = Math.min(a[1], b[1]) - pad, y1 = Math.max(a[1], b[1]) + pad;
-        // a HAIR of overlap is a rounding artefact of a rim's half width,
+        // a HAIR of overlap is a rounding artifact of a rim's half width,
         // not ink on ink - the same reading tests/test_map_label_collisions
         // takes of the map against itself
         const HAIR = 0.5;
@@ -600,7 +600,7 @@ class _BinderWiring {
     //
     // The nearer SIDE that is clear wins, because a run beside the wall
     // reads best and it is the drawing that was approved; then the nearer
-    // end - a row of discs blocks its own neighbours, and then the way out
+    // end - a row of discs blocks its own neighbors, and then the way out
     // is up or down its own column. Where nothing is clear the cheapest
     // way out stands, and a disc is never the thing given up.
     // Of two ends as near as each other, the one on the side the run's box
@@ -692,7 +692,7 @@ class _BinderWiring {
     // that crosses the least wall wins. Two runs never share a stretch of
     // the same seam (`taken`), so a seam is never nudged off its line.
     // `straight` is the straight way out it stands in for: kept where every
-    // seam would be drawn through a neighbour's disc and it is not - a run
+    // seam would be drawn through a neighbor's disc and it is not - a run
     // along a chain still reads, a name it covers does not ("IMAG SR-6"
     // printed "IMAG R-6", _bwCost).
     _bwSeamExit(d, wall, labels, own, pad, room, taken, straight = null) {
@@ -897,7 +897,7 @@ class _BinderWiring {
     // across the sheet does not hang on the wall's height.
     //
     // NO RUN EVER CROSSES A BOX. A side whose boxes take a second row used
-    // to centre that row too, so its box stood straight over the middle box
+    // to center that row too, so its box stood straight over the middle box
     // of the first and its runs went down through that box - its name, its
     // inputs, its sockets - and each lay on top of the inner box's own run
     // to the same socket number (owner, 2026-11-18, a sheet of eight
@@ -920,7 +920,7 @@ class _BinderWiring {
     // clear of every box. Each step is logged.
     //
     // `rows` = { top, bottom }, each a list of rows, inner first; a box is
-    // { key, w, lead (its first socket's centre from its left edge), pitch,
+    // { key, w, lead (its first socket's center from its left edge), pitch,
     // count, sockets: [{ id, n }], target (the mean of its points across
     // the width, or null) }. Returns { x: Map(key -> left edge), via:
     // Map(socket id -> { x, lane, s, ri, c0, c1 }), corridor and lanes per
@@ -1131,7 +1131,7 @@ class _BinderWiring {
     // whole drawing is laid out again at the largest K that does - the same
     // answer the binder gives any other drawing too big for its area
     // (_bFillScale: one uniform scale, as large as keeps it inside) - and
-    // stands centred across the area's width. Only as much smaller as it
+    // stands centered across the area's width. Only as much smaller as it
     // must be: a sheet that fits is laid out exactly as it always was.
     // `fit` false lays it out at K whatever it takes (the simple sheet asks
     // so first, and gives the drawing room from its tables before this).
@@ -1456,7 +1456,7 @@ class _BinderWiring {
         // side, if that side still holds it in one row: the runs to a second
         // row pass between the boxes of the first, and where that row fills
         // the width they go straight through a box, its sockets and its name.
-        // The box handed over is the one whose points lean least towards its
+        // The box handed over is the one whose points lean least toward its
         // own side.
         const arrange = () => {
             const all = pack(order);
@@ -1651,7 +1651,7 @@ class _BinderWiring {
             // A disc the map drew stands in for the run's own disc, so its
             // own stub is not read as covering it. Where the registry was
             // not to be had, the discs the sheet measured stand in for the
-            // lettering, which is enough to keep a run off its neighbours.
+            // lettering, which is enough to keep a run off its neighbors.
             const ink = labels.length ? labels
                 : discs.map(d => ({ kind: 'disc', text: d.text,
                                     x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r }));
@@ -1748,7 +1748,7 @@ class _BinderWiring {
             // the wall's edge on that side, and where one stands within a
             // pen's width of a stub the two print as one line. So a run that
             // is that close is slid along its channel, between its
-            // neighbours, to where it stands clear of every stub - nearest
+            // neighbors, to where it stands clear of every stub - nearest
             // its own socket where there is a choice - and the turns in the
             // corridor are nested again for the places the runs now have.
             // Where the corridor could not hold the lanes that would want,
@@ -1820,7 +1820,7 @@ class _BinderWiring {
                 // such runs each would have to be nearer than the other, and
                 // whichever is not prints its stub along the other's line.
                 // So a run in a ring steps along its channel, between its
-                // neighbours, off the other's stub - as little as it can -
+                // neighbors, off the other's stub - as little as it can -
                 // where the corridor still holds the turns that wants.
                 const onOf = (q) => (q.v ? q.tx : q.sx);
                 const ups = plans.filter(q => q.edge === s && Number.isFinite(q.stub.at));
@@ -2048,7 +2048,7 @@ class _BinderWiring {
         let L = layoutAt(null);
         // `grown`: the wall grows while the runs read no worse than they do
         // round the wall rev 1.1 drew - first the whole room, then halving
-        // back towards rev 1.1's wall until a growth that reads as well is
+        // back toward rev 1.1's wall until a growth that reads as well is
         // found. The rails keep the room the runs that take one need, and
         // where none does the wall may reach the sheet's margins - the
         // owner, 2026-10-18, of a wall held well inside them: "could be
@@ -2153,15 +2153,15 @@ class _BinderWiring {
     // touch".
     //
     // So once the lanes are placed, two parallel segments of DIFFERENT runs
-    // whose centrelines stand closer than one run's full drawn width (`pen`:
+    // whose centerlines stand closer than one run's full drawn width (`pen`:
     // the pen and the casing either side of it, at the sheet's scale) over a
     // stretch they share are pulled apart - one of them moves outward, away
     // from the wall, just far enough to clear the other. Only a segment
     // between two corners can move (a run's first leaves its disc, its last
-    // lands on its socket); its neighbours stretch to meet it, so the corners
+    // lands on its socket); its neighbors stretch to meet it, so the corners
     // stay joined and the run stays square. Of two that could move, the one
     // further from the wall - the later lane - goes. A move that would leave
-    // the room the runs travel in, fold a neighbour back on itself, or put
+    // the room the runs travel in, fold a neighbor back on itself, or put
     // the run on the map's lettering is not made. After every move the sheet
     // is looked at again, so a nudge that brings a run against a third one
     // moves that one on too. A run that touches nothing does not move by a
@@ -2231,7 +2231,7 @@ class _BinderWiring {
             const p = old.map(q => q.slice());
             p[s.j][s.k] = to;
             p[s.j + 1][s.k] = to;
-            // the corners either side keep their sense - a neighbour only
+            // the corners either side keep their sense - a neighbor only
             // stretches or shortens, it never folds back or vanishes
             for (const [q, r] of [[s.j - 1, s.j], [s.j + 2, s.j + 1]]) {
                 const was = old[r][s.k] - old[q][s.k], now = p[r][s.k] - p[q][s.k];
@@ -2239,7 +2239,7 @@ class _BinderWiring {
             }
             // and none of the three it touches lands on lettering it was not
             // already beside (the stub off its own disc is on that disc) -
-            // nor, moved towards the wall, on the wall itself
+            // nor, moved toward the wall, on the wall itself
             const marks = inward ? ink.concat([wallBox]) : ink;
             for (let j = s.j - 1; j <= s.j + 1; j++) {
                 const was = boxOf(old[j], old[j + 1]), now = boxOf(p[j], p[j + 1]);
@@ -2248,7 +2248,7 @@ class _BinderWiring {
             // and pulling two runs apart makes a run cross one it did not
             // cross before only where nothing else will part them: a run
             // through a channel nudged off a stub beside it went over its
-            // neighbour's line to the next socket. Two lines printed as one
+            // neighbor's line to the next socket. Two lines printed as one
             // are still worse than one more crossing.
             if (!crossing && crossOf(s.ri, p) > crossOf(s.ri, old)) return false;
             runs[s.ri].points = p;
@@ -2299,9 +2299,9 @@ class _BinderWiring {
     // The map painted for this half, with every label disc the renderer laid
     // down noted as it went. The renderer sizes a disc through
     // _layoutCircleLabel and then sets its lines through _fillWrappedLabel at
-    // the disc's own centre - the same `lines` array travels between the
+    // the disc's own center - the same `lines` array travels between the
     // two - so wrapping that pair for the length of one paint reports every
-    // disc's centre and radius without a word of the placement being
+    // disc's center and radius without a word of the placement being
     // guessed here. A renderer that cannot be wrapped simply reports none.
     // The screen's name plate is not on this map's bitmap: it is rendered
     // apart and handed back as `plates` ({ canvas, rect, ink },
@@ -2458,8 +2458,8 @@ class _BinderWiring {
 
     // Each stub against the disc the wall drew for it: the one whose label
     // reads the same (spaces are the wrap's, not the label's) and whose
-    // centre is nearest the panel the stub belongs to. A stub the render
-    // never labelled keeps the measured disc. `seen` is in page units
+    // center is nearest the panel the stub belongs to. A stub the render
+    // never labeled keeps the measured disc. `seen` is in page units
     // (_bwPaintMap), so a disc stands where the bitmap has it, whatever
     // frame it was painted in.
     _bwSeat(facts, geo, seen) {
@@ -2572,7 +2572,7 @@ class _BinderWiring {
                 // run comes into stands BESIDE that run, to its right and
                 // short of the next socket's run (owner's rule: no line
                 // crosses a box's lettering); a socket no run comes into
-                // keeps its note centred on it, short of the runs either
+                // keeps its note centered on it, short of the runs either
                 // side of it.
                 let noteBox = null;
                 if (sk.note && b.pitch > 0) {
@@ -2695,7 +2695,7 @@ class _BinderWiring {
     // THE TAGS OVER THE RUNS (owner, 2026-12-02: "all the cable tags are
     // covered"; "we can always have the tags drawn after the wires?"). A
     // row of ports shoulder to shoulder on the wall's foot, each with its
-    // "25'" under it, has no clear way out: a side is a neighbour's disc,
+    // "25'" under it, has no clear way out: a side is a neighbor's disc,
     // and the way up crosses one too, so the run drops down its own column,
     // through its own tag. So EVERY cable tag and 2fer / 3fer pill of the
     // map is painted here, after the runs, whether a run reaches it or not:
@@ -2739,7 +2739,7 @@ class _BinderWiring {
             const n = p.lines.length, size = p.size * f, lh = p.lineHeight * f, padX = p.padX * f;
             const cy = k.y + k.h / 2;
             // each line on its middle, set on the alphabetic baseline every
-            // text of the sheet is set on (its capitals centred, 0.36 of the
+            // text of the sheet is set on (its capitals centered, 0.36 of the
             // size under the middle, as the fiber page's cable pill sets it)
             p.lines.forEach((line, i) => {
                 this._bText(book, line, k.x + padX, cy + (i - (n - 1) / 2) * lh + size * 0.36,
@@ -2902,7 +2902,7 @@ class _BinderWiring {
     // real legs by its polarity, as FIBER CONNECTIONS' AT THE BREAKOUT
     // reads), named and swatched as the strand
     // map has them (_bStrandPiece - numbers with no swatch on a cable
-    // labelled by number, sub-unit names as it prints them), after the
+    // labeled by number, sub-unit names as it prints them), after the
     // cable they are on (`sub`, _bBoxCableWords: "TAC A (TAC 12 SM)", the
     // data sheet's band word for word - "just listing the colors and
     // numbers makes no sense on a show with multiple fiber runs", owner,

@@ -311,7 +311,7 @@ def test_the_load_badge_and_the_cable_tag_never_overlap(page, edge, back, tag_at
 
 
 def test_with_the_tags_off_the_badge_stays_under_its_marker(page):
-    """Nothing to make room for: the badge sits where it always has, centred
+    """Nothing to make room for: the badge sits where it always has, centered
     under its primary marker."""
     pg, errors = page
     boxes = _probe(pg, 'bottom', tags=False)
@@ -321,7 +321,7 @@ def test_with_the_tags_off_the_badge_stays_under_its_marker(page):
     for b in loads:
         d = _owner(b, boxes)
         if _where(b, d) != 'under' or abs(_cx(b) - _cx(d)) > HAIR:
-            bad.append('load of %s is not centred under it: %s' % (d['text'], _name(b)))
+            bad.append('load of %s is not centered under it: %s' % (d['text'], _name(b)))
     assert not bad, '\n'.join([''] + bad)
     assert errors == []
 

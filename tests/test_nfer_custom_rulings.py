@@ -499,7 +499,7 @@ def test_custom_on_wipes_the_labels_typed_by_hand(page):
 
 def test_custom_on_keeps_a_run_across_a_locked_member(page):
     """A locked screen is never changed: a path the open screen drew onto
-    its locked neighbour's cabinets stays when custom goes on, and the
+    its locked neighbor's cabinets stays when custom goes on, and the
     locked screen is named. Round 6: Left and Right are a half-locked group
     (an old file's), locked as a whole until the user picks Lock or Unlock,
     so Left keeps all its runs too."""
@@ -613,7 +613,7 @@ def test_batch_never_gangs_circuits_too_big_to_share(page):
     3 columns and 1 port and making it 3fer the single port"): a circuit
     that spans three columns as one run is split into its own three legs
     - "3fer this screen" makes three 3fers and leaves the lone column
-    plain - and is never joined with a neighbour: "2fer this screen" has
+    plain - and is never joined with a neighbor: "2fer this screen" has
     no circuit that fits a 2fer and joins nothing (it used to gang the
     last 3-column circuit with the lone column), so it stays on the menu
     disabled. Never a 45-cabinet OVER gang either way."""

@@ -209,7 +209,7 @@ READERS_JS = """(procId) => {
 @pytest.fixture(scope="module")
 def tray(e2e_server, pw_browser):
     context = pw_browser.new_context(viewport={'width': 1700, 'height': 950})
-    # Real Windows dialogs would pop on the desktop: answer them cancelled.
+    # Real Windows dialogs would pop on the desktop: answer them canceled.
     for name in ('save-file', 'open-file', 'select-directory'):
         context.route(f'**/api/native-dialog/{name}', lambda route: route.fulfill(
             status=200, content_type='application/json',

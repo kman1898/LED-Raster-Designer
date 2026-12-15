@@ -28,7 +28,7 @@ pw = pytest.importorskip("playwright.sync_api", reason="playwright not installed
 @pytest.fixture(scope="module", autouse=True)
 def _restore_server_project(server_project_guard):
     """Leave the shared server project exactly as this module found it -
-    the colour-picker tests persist colours onto the live first layer
+    the color-picker tests persist colors onto the live first layer
     (see conftest.server_project_guard)."""
 
 

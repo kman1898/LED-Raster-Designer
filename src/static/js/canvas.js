@@ -11,16 +11,16 @@ function projectFontFamily() {
 // .tag of snake-mock.html). One drawer, drawCableTag, takes either.
 const POWER_CABLE_TAG_COLORS = { fill: '#1c1c1c', rim: '#c8a04a', ink: '#f0d48a' };
 // The gang (2fer / 3fer) tag on the wall: the tray's gang chip, drawn -
-// dark pill, white text, grey rim - so it never reads as a label disc.
+// dark pill, white text, gray rim - so it never reads as a label disc.
 const NFER_TAG_COLORS = { fill: '#2e2e2e', ink: '#ffffff', rim: '#9aa4b2' };
 const DATA_CABLE_TAG_COLORS = { fill: '#10202c', rim: '#8fd0ff', ink: '#cfeaff' };
 
-// The PRINTER palette (binder-mock.html, the "Printer" page): every colour
+// The PRINTER palette (binder-mock.html, the "Printer" page): every color
 // the power and data passes pick goes through it when printerMode is on -
-// cabinets in two greys, every run black and told apart by a dash pattern
+// cabinets in two grays, every run black and told apart by a dash pattern
 // per circuit / port (eleven, cycled), label discs white with black text
 // and a black rim, tags white with a black rim, brackets black. ONE flag,
-// read where a colour is chosen; there is no second drawer.
+// read where a color is chosen; there is no second drawer.
 const PRINTER_INK = '#111111';
 const PRINTER_GREYS = ['#d6d6d6', '#e9e9e9'];
 const PRINTER_BORDER = '#999999';
@@ -106,7 +106,7 @@ class CanvasRenderer {
         // and want no name plate over the runs: they set this for the one
         // render and clear it after. The ordinary export leaves it false.
         this.hideScreenNames = false;
-        // The binder's printer page: greys, black runs with a dash per
+        // The binder's printer page: grays, black runs with a dash per
         // circuit, white discs - see PRINTER_* above and _ink / _runDash.
         this.printerMode = false;
         this.exportTransparentBg = false; // When true, export renders with transparent background
@@ -152,8 +152,8 @@ class CanvasRenderer {
      * view tab; writes route to the active canvas via the project model so
      * the toolbar Raster: W x H field edits the active canvas's raster.
      *
-     * Fallback behaviour (no canvases array, legacy / pre-Slice-1 project):
-     * read/write the _fallback* backing fields. Single-canvas behaviour is
+     * Fallback behavior (no canvases array, legacy / pre-Slice-1 project):
+     * read/write the _fallback* backing fields. Single-canvas behavior is
      * preserved exactly.
      */
     _installRasterAccessors() {
@@ -262,7 +262,7 @@ class CanvasRenderer {
         // 3D stands the screens Show Look shows (app-stage3d.js), so the
         // Screens list and the totals group by the Show Look canvas there.
         if (mode === 'show-look' || mode === 'data-flow' || mode === 'power' || mode === 'rigging' || mode === '3d') return true;
-        // Cabinet ID and the IDM Locator with Match Show Look ticked lay the screens out
+        // Cabinet ID and the IDM Locator with Match Show Look checked lay the screens out
         // the way Show Look does, their places and their turns (owner,
         // 2026-12-05: "so nothing overlaps"); on Pixel Map, as the Pixel Map.
         if (mode === 'cabinet-id' || mode === 'idm' || (mode === 'pixel-map' && this._idmPass)) {
@@ -324,8 +324,8 @@ class CanvasRenderer {
      * behavior for a back view (the cabinet's left edge becomes its right
      * in the tech's view).
      */
-    // The printer palette's answers. `_ink` is the colour a run, an arrow, a
-    // bracket or a rim takes: black on the printer page, the given colour
+    // The printer palette's answers. `_ink` is the color a run, an arrow, a
+    // bracket or a rim takes: black on the printer page, the given color
     // otherwise. `_runDash` is the dash pattern the Nth circuit / port
     // draws with on the printer page (scaled to the line width so a thin
     // run and a thick one read alike), and [] - solid - everywhere else.
@@ -345,7 +345,7 @@ class CanvasRenderer {
     // ONE RULE (owner, 2026-12-01: "by default we want them to not rotate
     // but we should have the option to rotate them"): a screen's picture
     // turns with its rotation, its writing does not, unless the screen's
-    // "Turn labels with the screen" tick (layer.rotateLabels) is on. Every
+    // "Turn labels with the screen" checkbox (layer.rotateLabels) is on. Every
     // view's label pass draws a turned screen's writing with
     // _keepTextUpright set from _layerLabelsUpright (render()'s
     // _inLayerFrame), and each piece of writing keeps its anchor on the
@@ -361,18 +361,18 @@ class CanvasRenderer {
     // The label registry notes each box where its upright ink lands
     // (_noteUprightBox). Rotations are quarter turns: any other angle a
     // file holds draws the screen unturned (render()). The corner X,Y
-    // readouts are drawn on the page and have their own tick, "Turn X/Y
+    // readouts are drawn on the page and have their own checkbox, "Turn X/Y
     // with the screen" (layer.rotateXY, canvas-labels.js
     // _cornerReadoutTurn).
     //
     // A label's dragged place is stored in the screen's own frame, so it
-    // keeps its spot on the screen whatever the turn and the tick:
+    // keeps its spot on the screen whatever the turn and the checkbox:
     // _labelOffsetToFrame / _labelOffsetToStored carry it to the frame the
     // label is laid out in and back, and labelStoredDelta turns a drag on
     // the page into the stored change (canvas-input.js).
 
     // Does `layer`'s writing stand upright on a turned screen: a quarter
-    // turn with the tick off. False on an unturned screen.
+    // turn with the checkbox off. False on an unturned screen.
     _layerLabelsUpright(layer) {
         const deg = this._layerRotationDeg(layer);
         return (deg === 90 || deg === 180 || deg === 270) && !(layer && layer.rotateLabels);
@@ -384,13 +384,13 @@ class CanvasRenderer {
         return (this._keepTextUpright && this._activeRotationRad) || 0;
     }
 
-    // The centre, in the layer frame, of an upright box of `w` x `h` (as
+    // The center, in the layer frame, of an upright box of `w` x `h` (as
     // the page reads it) hung from the layer-frame point (ax, ay) the way
     // an unturned box hangs from it: (fx, fy) is the point of the box at
     // the anchor, as fractions of the box along the screen's own axes (0.5,
     // 1: the middle of its foot). A quarter turn lays the box's width
     // along the screen's own height, so it hangs by its turned sides.
-    // The box itself is drawn about the centre (_drawUprightAt).
+    // The box itself is drawn about the center (_drawUprightAt).
     _uprightCentre(ax, ay, w, h, fx, fy, rad = this._uprightRad()) {
         const swap = this._uprightSwap(rad);
         const sw = swap ? h : w, sh = swap ? w : h;
@@ -461,9 +461,9 @@ class CanvasRenderer {
         return { x: m ? -x : x, y };
     }
 
-    // THE DRAWN CENTRE of a label piece, in workspace coordinates (the
+    // THE DRAWN CENTER of a label piece, in workspace coordinates (the
     // frame the pointer is read in): the middle of where its ink was drawn
-    // this frame, whatever the screen's turn, the tick and a Back view.
+    // this frame, whatever the screen's turn, the checkbox and a Back view.
     // `rect` is a piece's hit rect - layer._screenNameHitRect,
     // cfg._groupNameHitRect, cfg._labelLinesHitRect or
     // cfg._labelInfoHitRect - or null. The rect is the drawn box itself on
@@ -508,7 +508,7 @@ class CanvasRenderer {
     }
 
     // Lay writing out on the page rather than on the turned screen: the
-    // layer's own turn is cancelled about its centre (the caller's
+    // layer's own turn is canceled about its center (the caller's
     // ctx.save() / restore() brackets it) and _fillText's counter-turn is
     // held off, since the frame is upright already. The caller lays out
     // against getLayerFootprintBounds - the screen as drawn - and maps a
@@ -681,7 +681,7 @@ class CanvasRenderer {
      *     fits better" and, on how: "what about / SR / 3-5" (2026-09-07).
      *     Spaces win when present, so "SR A-1" still breaks only at its
      *     space. A label with none of these keeps the old grow-to-fit
-     *     behaviour unchanged;
+     *     behavior unchanged;
      *   - a label that fits the natural radius on one line never wraps;
      *   - among the candidate splits the smallest circle wins, and only
      *     beats the single line by a clear margin, so line count balances
@@ -699,7 +699,7 @@ class CanvasRenderer {
         // The registry rides the pair the way app-binder-wiring.js's own
         // probe does: the SAME `lines` array travels from here to
         // _fillWrappedLabel, so noting the radius against it there reports
-        // every disc's real centre and size without a word of the
+        // every disc's real center and size without a word of the
         // placement being guessed. Free when the probe is off.
         const keep = (out) => {
             if (this._labelProbeRadii) {
@@ -846,7 +846,7 @@ class CanvasRenderer {
      */
     _fillWrappedLabel(lines, x, y, fontPx, lineHeight) {
         // A disc: lines _layoutCircleLabel sized, drawn at their circle's
-        // centre. The cable tag's lines come from cableTagLayout instead
+        // center. The cable tag's lines come from cableTagLayout instead
         // and are noted by drawCableTag with the pill they land in.
         if (this._labelProbeRadii && this._labelProbeRadii.has(lines)) {
             const k = this._labelProbeRadii.get(lines);
@@ -911,7 +911,7 @@ class CanvasRenderer {
     // Locator's module IDs, the data or power runs with their discs, tags
     // and brackets, and the name plate with its sizes. On a turned screen
     // every piece of it stands upright on the page unless the screen's
-    // "Turn labels with the screen" tick is on (_keepTextUpright, set by
+    // "Turn labels with the screen" checkbox is on (_keepTextUpright, set by
     // the pass: see _layerLabelsUpright). The corner readouts are drawn
     // upright, by the pass itself.
     _renderLayerWriting(layer, rotating) {
@@ -936,7 +936,7 @@ class CanvasRenderer {
             // (canvas-power.js renderBoxPower)
             this.renderBoxPower(layer, 'feeds');
             this.renderPowerArrows(layer);
-            // No line under a ganged circuit's feet: the grey Nfer
+            // No line under a ganged circuit's feet: the gray Nfer
             // bracket (2026-08-30) lost its "2fer" pill to the label
             // disc on 2026-09-15 and then read as an unexplained mark
             // ("i have no idea what this is", 2026-11-20). The pill
@@ -946,14 +946,14 @@ class CanvasRenderer {
             // beside the screen it feeds), and its daisy chain
             // (app-box-power.js) - in exports too.
             this.renderBoxPower(layer, 'boxes');
-            // Brackets draw only when explicitly ticked (=== true,
+            // Brackets draw only when explicitly checked (=== true,
             // matching the soca panel's checkbox): the user asked
             // for them off by default.
             if (layer.showSocaBrackets === true) this.renderSocaBrackets(layer);
             // A plug drag over this screen previews its box as
             // a dashed bracket even with brackets off: gesture
-            // feedback, not paperwork, so it needs no tick -
-            // and with no drag on, an unticked screen draws no
+            // feedback, not paperwork, so it needs no checkbox -
+            // and with no drag on, an unchecked screen draws no
             // bracket at all (the multiselect suite pins it).
             else if (this._pendingPlugFor(layer)) this.renderSocaBrackets(layer, true);
         }
@@ -979,7 +979,7 @@ class CanvasRenderer {
     // screen's own pass. Clips away, in the canvas's frame (render()'s
     // _withLayerWs), where each later layer overlaps this screen. Writing
     // that hangs OUTSIDE the screen (a bracket under it, a tag) is never
-    // clipped: on a stacked wall it sits over its neighbour's cabinets.
+    // clipped: on a stacked wall it sits over its neighbor's cabinets.
     // `off` is the render offset of the frame the clip is made in, when
     // that frame is one screen's own (a group's writing, drawn in its host's
     // frame); null in the canvas's frame.
@@ -1092,9 +1092,9 @@ class CanvasRenderer {
     //   - Show Look, Data, Power and Header/Footer: the Show Look
     //     rotation, as it hangs;
     //   - Cabinet ID and IDM Locator: their own switch, Pixel Map look
-    //     (the default) or, with their Match Show Look tick, the Show Look
+    //     (the default) or, with their Match Show Look checkbox, the Show Look
     //     rotation (project.cabinetIdLook,
-    //     project.idmField.look, 'hung' when ticked). Ticked also
+    //     project.idmField.look, 'hung' when checked). Checked also
     //     lays the screens out where Show Look puts them (isShowLookView).
     //     The IDM Locator's Output to Display is always the Pixel Map
     //     look: the wall is mapped the processor's way
@@ -1151,7 +1151,7 @@ class CanvasRenderer {
 
     // The screen's rotation for the CURRENT view, 0/90/180/270: the turn
     // the view draws (_turnSource). The panels and arrows turn; the
-    // writing stands upright unless ticked (see ONE RULE above).
+    // writing stands upright unless checked (see ONE RULE above).
     _layerRotationDeg(layer) {
         return this._turnSource() === 'hung' ? this.showLookTurnDeg(layer) : this.pixelMapTurnDeg(layer);
     }
@@ -1172,7 +1172,7 @@ class CanvasRenderer {
         let fh = swap ? w : h;
         // An image or text layer turns by any angle (layerAngle,
         // canvas-images.js): its footprint is the box around it turned,
-        // about the same centre. `deg` stays the screen's own quarter turn
+        // about the same center. `deg` stays the screen's own quarter turn
         // (0 here), which only the screen paths read.
         if (typeof this._layerTurnDeg === 'function' && this._layerTurnDeg(layer)) {
             const t = this._layerTurnSize(layer, w, h);
@@ -1216,7 +1216,7 @@ class CanvasRenderer {
     // 'pixel' (the Pixel Map rotation, for X / Y) or 'show' (the Show Look
     // rotation, for Show Offset X / Y).
     getLayerFootprintOffset(layer, look = 'pixel') {
-        // A turned image or text layer: its bounding box shares its centre.
+        // A turned image or text layer: its bounding box shares its center.
         if (typeof this._layerTurnDeg === 'function' && this._layerTurnDeg(layer)) {
             const b = this.getLayerBounds(layer);
             const t = this._layerTurnSize(layer, b.width, b.height);
@@ -1307,7 +1307,7 @@ class CanvasRenderer {
     // including that member's own rotation and its own Show Look offset.
     //
     // Under a 90/270 rotation the cabinet's footprint swaps width and height;
-    // the rect is rebuilt around the ROTATED CENTRE so `x + width / 2` - the
+    // the rect is rebuilt around the ROTATED CENTER so `x + width / 2` - the
     // thing the arrow code and the lattice both ask for - still names the middle
     // of the cabinet as drawn.
     _drawnPanelRect(frame, panel) {
@@ -1341,7 +1341,7 @@ class CanvasRenderer {
     // (the binder's _bRulersAcross, the swap list's Col and Row on a
     // grouped screen): its members' cabinets where they draw on `view` -
     // each member's render offset on that view (its Show Look place)
-    // included - gathered by their centres, in the front's order.
+    // included - gathered by their centers, in the front's order.
     // { bands: [{ c, a, b, tol }], offs: Map(layer -> { dx, dy }),
     // drawn(layer, panel) -> { a, s } }. `turned`: each member's cabinets
     // where `view`'s turn draws them (the rulers' places), not where they
@@ -1441,9 +1441,9 @@ class CanvasRenderer {
     // if anything was applied.
     //
     // The render loop wraps each member's pass in _beginLayerRotation, which
-    // turns the ctx about THAT member's centre. Anything measured in the WALL's
+    // turns the ctx about THAT member's center. Anything measured in the WALL's
     // frame (a group's union bounds) must not be turned about one member's
-    // centre, so it cancels the rotation first and draws in the same space it
+    // center, so it cancels the rotation first and draws in the same space it
     // measured in.
     _unrotateLayerInPlace(layer) {
         if (!this._layerRotating) return false;
@@ -1727,7 +1727,7 @@ class CanvasRenderer {
      * v0.8 multi-canvas: return the workspace translate ({wx, wy}) for the
      * canvas a layer belongs to. Layers without a canvas_id (legacy / orphan)
      * and projects with no canvases array fall back to (0, 0) so single-canvas
-     * behaviour is unchanged.
+     * behavior is unchanged.
      */
     /**
      * v0.8.5.3: which workspace position does this canvas use in the active
@@ -1814,7 +1814,7 @@ class CanvasRenderer {
     }
 
     // Which name a grouped wall carries on the canvas. 'group' (the default,
-    // and the v0.11.0 behaviour): ONE name - the group's - over the whole
+    // and the v0.11.0 behavior): ONE name - the group's - over the whole
     // wall. 'screens': every member keeps its own name, the way the wall
     // read before it was grouped. 'both': the group's name headlines the
     // wall AND every member keeps its own. Stored on the GROUP, per tab
@@ -1851,7 +1851,7 @@ class CanvasRenderer {
     // Null unless `layer` is in a group with at least two drawn members - a
     // group of one has nothing to consolidate and keeps its own label.
     //   cfg   the group's FIRST member. Members can disagree on the label
-    //         toggles, sizes and colours; the first member wins, the same way
+    //         toggles, sizes and colors; the first member wins, the same way
     //         the group's name replaces the members' names.
     //   host  the LAST member in render order. The label is drawn in that
     //         member's pass so it lands on top of every member's cabinets.
@@ -1877,7 +1877,7 @@ class CanvasRenderer {
     // each member's footprint is brought back by the host's own render offset.
     //
     // v0.11.0: the footprint, not the bounds. A member carrying a screen
-    // rotation is drawn turned about its own centre, so its unrotated bounds
+    // rotation is drawn turned about its own center, so its unrotated bounds
     // name a rectangle that is nowhere on the wall - and a 90/270 turn changes
     // the wall's width and height, which is what sizes the circle-and-X.
     // getLayerFootprintInActiveView is exactly "where this member draws", and
@@ -1886,8 +1886,8 @@ class CanvasRenderer {
     //
     // The two callers must therefore also DRAW in this frame: both cancel the
     // host's rotation (_unrotateLayerInPlace) before using these bounds. Measure
-    // the wall, then rotate it about one member's centre, and the wall's own
-    // centre lands off the wall.
+    // the wall, then rotate it about one member's center, and the wall's own
+    // center lands off the wall.
     _groupUnionBounds(members, host) {
         const off = this.getLayerRenderOffset(host);
         let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
@@ -1972,7 +1972,7 @@ class CanvasRenderer {
         const centerX = bounds.x + bounds.width / 2;
         const centerY = bounds.y + bounds.height / 2;
 
-        // The dodge must clear the headline's WHOLE centre stack - the name
+        // The dodge must clear the headline's WHOLE center stack - the name
         // plus whatever rides under it (the size/weight lines on Pixel Map,
         // the port/circuit line on Data and Power) - or a member name pushed
         // past the name box just lands behind the next line down.
@@ -1990,9 +1990,9 @@ class CanvasRenderer {
         } else if (infoLines > 0) {
             stackBelow = 5 + infoLines * (nameSize + 4) + padding * 2;
         }
-        // Pixel Map (and Show Look) centre name + lines as one stack, so the
-        // name box sits above centre by half the lines' height. Every other
-        // tab centres the name itself and hangs the info line beneath it.
+        // Pixel Map (and Show Look) center name + lines as one stack, so the
+        // name box sits above center by half the lines' height. Every other
+        // tab centers the name itself and hangs the info line beneath it.
         let boxCenterY = centerY;
         if (this.viewMode === 'pixel-map' || this.viewMode === 'show-look') {
             boxCenterY = centerY - (nameHeight + stackBelow) / 2 + nameHeight / 2;
@@ -2083,7 +2083,7 @@ class CanvasRenderer {
     // So toggling an unselected member brings its whole group in, and toggling
     // a selected member takes the whole group out. Ungrouped layers delegate
     // to the app's own toggleLayerSelection so canvas and sidebar stay one
-    // behaviour. Selection is view state - no saveState anywhere on this path.
+    // behavior. Selection is view state - no saveState anywhere on this path.
     _toggleLayerSelectionFromCanvas(layer) {
         const app = window.app;
         if (!app || !layer) return;
@@ -2168,7 +2168,7 @@ class CanvasRenderer {
     // step learns where it landed, as `{row, col, layerId}`. app-power.js owns
     // the resolution helpers (resolvePathEntry, getResolvedPathPanels,
     // pathCrossesMembers, ...); everything here CALLS them and degrades to
-    // plain single-layer behaviour when they are absent, so the renderer never
+    // plain single-layer behavior when they are absent, so the renderer never
     // depends on load order.
     //
     // WHY A SEPARATE PASS. renderDataFlowArrows / renderPowerArrows run INSIDE
@@ -2299,7 +2299,7 @@ class CanvasRenderer {
     // _groupDrawnMembers), so the caller applies those once as a ctx transform.
     //
     // Under a 90/270 rotation the cabinet's footprint swaps width and height;
-    // the rect is rebuilt around the ROTATED CENTRE so `x + width / 2` - the
+    // the rect is rebuilt around the ROTATED CENTER so `x + width / 2` - the
     // only thing the arrow code ever asks for - still names the middle of the
     // cabinet as drawn.
     //
@@ -2579,7 +2579,7 @@ class CanvasRenderer {
         this.ctx.restore();
     }
 
-    // The underlay's colour is the app's accent - the same "target of the
+    // The underlay's color is the app's accent - the same "target of the
     // gesture" the dock's drop outline and the selected tiles wear - read
     // from the theme's variable at paint time so it follows the accent
     // picker. Translucent so it stays an underlay, not a line; the old
@@ -2594,7 +2594,7 @@ class CanvasRenderer {
                 return `rgba(${(v >> 16) & 255}, ${(v >> 8) & 255}, `
                     + `${v & 255}, 0.55)`;
             }
-        } catch (e) { /* fall through to the fixed colour */ }
+        } catch (e) { /* fall through to the fixed color */ }
         return 'rgba(120, 180, 255, 0.55)';
     }
 
@@ -2786,7 +2786,7 @@ class CanvasRenderer {
         if (!this.exportMode && !this._idmPass && window.app && typeof window.app._outputDisplayOnRender === 'function') {
             window.app._outputDisplayOnRender();
         }
-        // The Cabinet ID and IDM Locator tabs' Match Show Look tick shows only
+        // The Cabinet ID and IDM Locator tabs' Match Show Look checkbox shows only
         // while a screen's two turns differ (app-look-turn.js).
         if (!this.exportMode && !this._idmPass && window.app && typeof window.app._lookTurnOnRender === 'function') {
             window.app._lookTurnOnRender();
@@ -2794,7 +2794,7 @@ class CanvasRenderer {
         // The IDM Locator tab (canvas-idm.js, app-idm-locator.js) stands
         // the cabinets where the Pixel Map does - the same raster positions,
         // the picture Output to Display puts on the wall - but draws every
-        // screen in the tab's one field colour with its border style and the
+        // screen in the tab's one field color with its border style and the
         // marked modules, and the live highlight over everything. The Pixel
         // Map pass runs with _idmPass set; the per-layer loop below draws
         // the field inside each screen's own frame instead of the Pixel
@@ -2937,7 +2937,7 @@ class CanvasRenderer {
         // (selection overlays, error badges, pixel grid) can translate to
         // the layer's own canvas's workspace position. For pre-v0.8 projects
         // that haven't been migrated yet, fall back to a synthetic canvas at
-        // (0, 0) so single-canvas behaviour is unchanged.
+        // (0, 0) so single-canvas behavior is unchanged.
         const _canvasesArr = (window.app && window.app.project && Array.isArray(window.app.project.canvases))
             ? window.app.project.canvases
             : [];
@@ -3003,7 +3003,7 @@ class CanvasRenderer {
             // outline ON TOP. Empty + hidden canvases are skipped.
             // Pre-Slice-1 projects with no `canvases` array fall back to a
             // synthetic single canvas using project root raster fields so
-            // legacy single-canvas behaviour is identical to v0.7.7.4.
+            // legacy single-canvas behavior is identical to v0.7.7.4.
             const canvasesToRender = (_canvasesArr.length > 0)
                 ? _canvasesArr
                 : [{
@@ -3121,7 +3121,7 @@ class CanvasRenderer {
                     // v0.9.3: screen rotation (the turn this view draws, _turnSource). Rotate
                     // the cabinets and all labels around the screen's center. The
                     // corner X,Y readouts are drawn after the restore, level unless the
-                    // screen's Turn X/Y tick turns them (_cornerReadoutTurn).
+                    // screen's Turn X/Y checkbox turns them (_cornerReadoutTurn).
                     const _rotDeg = this._layerRotationDeg(layer);
                     const _rotating = (_rotDeg === 90 || _rotDeg === 180 || _rotDeg === 270);
                     if (_rotating) {
@@ -3462,7 +3462,7 @@ class CanvasRenderer {
                     (rotating) => this._renderLayerWriting(layer, rotating),
                     () => {
                         // The corner X,Y readouts (Pixel Map and Show Look), on the
-                        // page: level, or turned by their own tick
+                        // page: level, or turned by their own checkbox
                         // (canvas-labels.js _cornerReadoutTurn).
                         this._svgGroup('Screen name', layer);
                         if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
@@ -3592,8 +3592,8 @@ class CanvasRenderer {
     
     // The circle-and-X is a test pattern for THE WALL - you look at it to see
     // the wall is whole and square. A group is one wall, so it gets ONE
-    // pattern spanning its members, not a circle per screen: two half-metre
-    // sections beside a one-metre section would otherwise show three separate
+    // pattern spanning its members, not a circle per screen: two half-meter
+    // sections beside a one-meter section would otherwise show three separate
     // circles on a wall that is meant to read as one.
     //
     // Drawn in the HOST's pass (the last member in render order) so it lands
@@ -3631,7 +3631,7 @@ class CanvasRenderer {
 
         // v0.11.0: the group's pattern is measured across the whole wall
         // (_groupUnionBounds), so it must not be turned about the HOST member's
-        // centre - the render loop is inside _beginLayerRotation(host) here.
+        // center - the render loop is inside _beginLayerRotation(host) here.
         // Cancel that for the pattern only; the ctx.save above pops it. A lone
         // screen keeps rotating with its own pattern, as it always has.
         if (plan) this._unrotateLayerInPlace(layer);
@@ -4174,8 +4174,8 @@ class CanvasRenderer {
         // this runs per panel it took the WHOLE render down - one malformed
         // layer blanked the canvas rather than just itself. create_layer always
         // sets both, but a hand-built or hand-edited layer need not, and that
-        // was reliably breaking 31 browser tests. Fall back to the other colour,
-        // then to a neutral grey, rather than letting a missing field crash.
+        // was reliably breaking 31 browser tests. Fall back to the other color,
+        // then to a neutral gray, rather than letting a missing field crash.
         const rgb = (c) => (c && Number.isFinite(Number(c.r)) && Number.isFinite(Number(c.g))
             && Number.isFinite(Number(c.b))) ? c : null;
         const color = rgb(panel.is_color1 ? layer.color1 : layer.color2)
@@ -4360,7 +4360,7 @@ class CanvasRenderer {
         this.ctx.clip();
 
         // Each line is drawn on whole canvas pixels (the owner, 2026-11-16:
-        // the grid must be clearly visible on every cell colour). The edge's
+        // the grid must be clearly visible on every cell color). The edge's
         // place on the canvas is worked out through the context's transform
         // and rounded, and the line filled there with no transform, so it is
         // never smeared half and half over two pixels at any zoom, mirror or
@@ -4369,7 +4369,7 @@ class CanvasRenderer {
         // so a canvas pixel is a whole number of the display's pixels and
         // stays crisp. Every edge is a pair: a dark pixel just after it
         // and a light one just before it, so one of the two stands out on
-        // any colour under it (a dark or light cabinet, white, mid grey,
+        // any color under it (a dark or light cabinet, white, mid gray,
         // black, or the writing).
         const m = this.ctx.getTransform();
         const dev = (x, y) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f];

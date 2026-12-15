@@ -273,7 +273,7 @@ def _check_backup_card(card, card_id, backup_id):
     title, back_title = _card_title(card), _card_title(target)
     # A 1:1 backup mirrors port for port - main port N returns on backup
     # port N - so the counts must MATCH, and both must be settled: a backup
-    # with ports left over is mislabelled spare capacity, one with too few
+    # with ports left over is mislabeled spare capacity, one with too few
     # leaves mains with no return, and an unknown count could be either.
     if main_cap['count'] is None or back_cap['count'] is None:
         short = title if main_cap['count'] is None else back_title
@@ -1533,7 +1533,7 @@ def add_snake():
 @processors_bp.route('/api/snakes/loosen', methods=['POST'])
 def loosen_snake_members():
     """Take the members given out of whatever snakes hold them, in ONE
-    request: the sheet's "Unsnake" can tick sockets on several devices and
+    request: the sheet's "Unsnake" can check sockets on several devices and
     so touch several snakes, and one gesture has to be one undo step. An
     emptied snake goes with its last member. A member no snake holds is
     quietly nothing - unsnaking a loose socket is not an error.
@@ -1595,7 +1595,7 @@ def update_snake(snake_id):
 @processors_bp.route('/api/snakes/<snake_id>/members', methods=['PUT'])
 def set_snake_members(snake_id):
     """The whole membership of one snake at once - the bulk door the sheet's
-    tick + Snake and the tray's sweep both write through when they are
+    check + Snake and the tray's sweep both write through when they are
     adding to a snake that already exists."""
     snake = _find_snake(snake_id)
     if not snake:
@@ -1999,7 +1999,7 @@ def update_box_fiber(processor_id, cvt_id):
 # "we should also add the ability to change CVT or processor type on any
 # hardware item": a Model list behind the processor's gear and each box's.
 # GET lists the models the record may become (model_swap.candidates: the
-# current one, the rest offered or greyed with why); PUT {deviceId} swaps
+# current one, the rest offered or grayed with why); PUT {deviceId} swaps
 # it. The swap always goes through: what the new model cannot hold is
 # unplugged and the reply's note says what, so it can be placed again. One
 # request, so one undo step puts all of it back.
@@ -2062,7 +2062,7 @@ def _swap_target(processor_id, cvt_id):
 def _swap_pick(proc, cvt_id, device_id):
     """(the offered model, None) for `device_id`, or (None, the refusal):
     a model the record may not become is refused in the words the list
-    greys it with."""
+    grays it with."""
     project = app.current_project
     offered = model_swap.candidates(project, proc, cvt_id, _locked_layers)
     pick = next((m for m in offered if m['id'] == device_id), None)

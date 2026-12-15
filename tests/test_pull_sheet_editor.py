@@ -226,7 +226,7 @@ def _columns(pg, title, first='POWER CABLES'):
     `first`, one title for every column (a pull sheet's columns all open
     with POWER CABLES) or {name: title} for the columns it names - so a
     name that also appears as a label lower down (CENTER's power jumpers
-    are labelled CENTER) is not mistaken for a head. Also returns the
+    are labeled CENTER) is not mistaken for a head. Also returns the
     whole sheet under ''."""
     out = pg.evaluate("(t) => (%s)([t])" % RENDER_JS, title)
     assert 'missing' not in out, out

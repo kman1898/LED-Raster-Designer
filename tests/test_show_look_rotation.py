@@ -13,18 +13,18 @@ is normal").
 * Show Look, Data, Power and Header/Footer (and their binder sheets) draw
   a screen by its Show Look rotation; the Pixel Map by its Pixel Map
   rotation.
-* Cabinet ID and the IDM Locator each have a Match Show Look tick, off
+* Cabinet ID and the IDM Locator each have a Match Show Look checkbox, off
   (the Pixel Map look) by default, shown only while a screen's two turns
-  differ, saved with the show and never an undo step. Ticked lays the
+  differ, saved with the show and never an undo step. Checked lays the
   screens out as Show Look does, places and turns. The IDM's Col and Row
   on a grouped wall, and the phone page, follow it.
 * The IDM Locator's Output to Display is always the Pixel Map look, so a
-  module lights where it is on the wall; the tab says so while the tick
+  module lights where it is on the wall; the tab says so while the checkbox
   is on and an output is open.
 * The binder's overview frames and outlines every screen whole, turned the
   way the show output shows it (1.7.0 framed a screen turned 90 by its
   unturned box: about 6 of its 16 rows showed and its outline ran across
-  its neighbours), and a Power or Data sheet draws the screen by its Show
+  its neighbors), and a Power or Data sheet draws the screen by its Show
   Look rotation.
 * No displayed text says "as it hangs" (owner, 2026-12-05).
 
@@ -75,7 +75,7 @@ def test_the_show_rotation_rides_a_copy(client):
 
 def test_no_displayed_text_says_as_it_hangs():
     """The owner, 2026-12-05: "As it hangs is horrible name". The page,
-    the guides and What's New never say it; the tick is Match Show Look."""
+    the guides and What's New never say it; the checkbox is Match Show Look."""
     root = os.path.join(os.path.dirname(HERE), 'src')
     for rel in ('templates/index.html', 'static/js/quickstart.js', 'static/js/whatsnew_content.js',
                 'static/js/app-look-turn.js'):

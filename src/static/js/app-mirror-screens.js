@@ -1018,7 +1018,7 @@ class _MirrorScreens {
     // owner, 2026-10-30, "Either, you pick") an add that puts a box on a
     // copy OPT, or brings one there as the default pair, asks which it is
     // (resolve_card's nextBoxOnCopy). Resolves 'mirror', 'backup' or null
-    // (cancelled: nothing is added).
+    // (canceled: nothing is added).
     askCopyRole(card, landing = null) {
         const modal = document.getElementById('copy-role-modal');
         if (!modal) return Promise.resolve('backup');

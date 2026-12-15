@@ -22,7 +22,7 @@ it covers it, as it hides its cabinets. Exports never draw the grid.
 
 Each test draws one frame at 1200 % with the grid and without it, and walks
 the LED pixel edges inside the screen: every one must show a grid line, under
-the writing too. A case about one piece of writing centres the frame on it
+the writing too. A case about one piece of writing centers the frame on it
 and also checks enough of the edges walked lie under that writing.
 
 Run locally:
@@ -66,13 +66,13 @@ ZOOM = 12
 # One screen of 4 x 2 cabinets of 128 px at (1000, 600) on an 8192 raster,
 # unless `layers` lists the screens (`group` groups them all). `canvas` /
 # `extra` change the project's canvases, `at` is the point the frame is
-# centred on, in the workspace's coordinates (where the eye sees the screen
-# in that view). `find` recentres the frame on the first screen's name plate
+# centered on, in the workspace's coordinates (where the eye sees the screen
+# in that view). `find` recenters the frame on the first screen's name plate
 # (a grouped wall's own, 'name') or the label disc nearest `at` ('disc').
 # `writing` names the renderer method that draws the writing (or the error
 # box, the badge, the IDM highlight) under test. `find` 'idm' lights the
 # first module of the cabinet in column 2, row 2 in the IDM Locator and
-# centres on its top-left corner, where its outline's two bands straddle
+# centers on its top-left corner, where its outline's two bands straddle
 # a pixel edge on the screen's own pixels;
 # `idmField` is the IDM Locator's field.
 #
@@ -150,7 +150,7 @@ GRID_JS = """([mode, spec]) => {
         const M = spec.writing ? draw(['renderPixelGrid', spec.writing]) : G;
         const diff = (X, Y, i) => Math.abs(X[i] - Y[i]) + Math.abs(X[i + 1] - Y[i + 1])
             + Math.abs(X[i + 2] - Y[i + 2]);
-        // a pixel already the grid's own grey can't show a line over it
+        // a pixel already the grid's own gray can't show a line over it
         const grey = (X, i) => [0, 1, 2].every(k => Math.abs(X[i + k] - 80) <= 6);
         const px = ((Math.round(r.panX) % z) + z) % z;
         const py = ((Math.round(r.panY) % z) + z) % z;
@@ -235,7 +235,7 @@ def test_grid_at_the_show_look_position(page, mode):
 
 @pytest.mark.parametrize('mode', ['pixel-map', 'cabinet-id'])
 def test_grid_on_a_rotated_screen(page, mode):
-    """Turned 90 degrees about its centre (1256, 728), the 512 x 256 screen
+    """Turned 90 degrees about its center (1256, 728), the 512 x 256 screen
     stands 256 x 512 from 472 to 984 down: the frame looks below where the
     unturned screen would end."""
     spec = {'at': [1256, 920], 'layer': {'rotation': 90}}
@@ -295,7 +295,7 @@ def test_grid_over_the_corner_readout(page):
                                           ('power', 'renderPowerArrows')])
 def test_grid_over_the_run_line(page, mode, writing):
     """The data run (and the power circuit) between the first two cabinets'
-    centres, (1064, 664) to (1192, 664)."""
+    centers, (1064, 664) to (1192, 664)."""
     spec = {'at': [1128, 664], 'writing': writing}
     assert_grid_everywhere(grid(page, mode, spec), f'{mode} run line', under=20)
 
@@ -418,11 +418,11 @@ def test_the_panels_selected_count_stays_over_the_grid(page):
     assert out['crossed'] == 0, f'the grid crosses the count: {out}'
 
 
-# One screen, picked (its outline drawn in the current screen's colour), or
-# a screen marquee being dragged over it. The frame is centred on the
+# One screen, picked (its outline drawn in the current screen's color), or
+# a screen marquee being dragged over it. The frame is centered on the
 # screen's left edge. A as drawn, G without the grid, GS without the grid and
 # without the outline / marquee. A chrome pixel is one G shows in the
-# outline's own colour and GS does not; on every one of those A must be G:
+# outline's own color and GS does not; on every one of those A must be G:
 # the grid never crosses the outline.
 CHROME_JS = """([mode, kind]) => {
     const gc = window.__gc, r = window.canvasRenderer, app = window.app;
@@ -496,7 +496,7 @@ def test_the_selection_outline_and_marquee_stay_over_the_grid(page, mode, kind):
 # ── A screen over another ───────────────────────────────────────────────
 
 # Screen A (4 x 2 at 1000, 600) under screen B (2 x 1 at 1100, 650). The
-# frame is centred on B's top left corner. F is the frame as drawn, F_A the
+# frame is centered on B's top left corner. F is the frame as drawn, F_A the
 # frame with A's grid left out: inside B the two must match (A's grid is
 # under B, like A's cabinets), on A outside B they must not (A's grid is
 # drawn there). F_B leaves B's grid out: B's own grid shows on B.
@@ -607,9 +607,9 @@ def test_the_grid_is_drawn_after_everything_on_the_screens(page, mode, under, ov
         assert order.index(k) > max(grid_at), (k, order)
 
 
-# ── Seen on every colour ────────────────────────────────────────────────
+# ── Seen on every color ────────────────────────────────────────────────
 
-# One screen, every cabinet the one colour `rgb`, nothing written on it. At
+# One screen, every cabinet the one color `rgb`, nothing written on it. At
 # each LED pixel edge (device x / y = e) the grid draws on column / row e and
 # e - 1; the best of the two must differ from the bare cell by `delta` in
 # luminance. The columns / rows beyond (e + 1, e - 2) must be the bare cell:
@@ -673,12 +673,12 @@ CONTRAST_JS = """(rgb) => {
     ('dark checker', {'r': 64, 'g': 70, 'b': 128}),
     ('light checker', {'r': 149, 'g': 156, 'b': 184}),
     ('white', {'r': 255, 'g': 255, 'b': 255}),
-    ('mid grey', {'r': 128, 'g': 128, 'b': 128}),
+    ('mid gray', {'r': 128, 'g': 128, 'b': 128}),
     ('black', {'r': 0, 'g': 0, 'b': 0}),
 ])
-def test_the_grid_is_crisp_and_clear_on_every_cell_colour(page, name, rgb):
+def test_the_grid_is_crisp_and_clear_on_every_cell_color(page, name, rgb):
     """The owner (2026-11-16): the grid must be clearly visible on every cell
-    colour, each line crisp on whole pixels. Every edge reads at least 40
+    color, each line crisp on whole pixels. Every edge reads at least 40
     luminance off the bare cell, and no line spreads past its pixels."""
     out = page.evaluate(CONTRAST_JS, rgb)
     assert not page.errors, page.errors

@@ -355,7 +355,7 @@ def test_128px_minimum_load_width_applies_to_novastar_5g_only(page):
 def test_5g_narrow_port_penalty_is_a_property_of_the_port_not_of_low_latency(page):
     """NovaStar print the 128 px note under the general capacity table, and
     calculatePortAssignments reads novastarMinLoadWidth unconditionally. A 5G
-    screen with Low Latency OFF must still be penalised."""
+    screen with Low Latency OFF must still be penalized."""
     got = _js(page, """
         // one column of 64 px wide cabinets: load width 64, so every port
         // pays (128 - 64) x its own height.
@@ -649,7 +649,7 @@ def test_project_wide_circuit_total_is_the_real_map_not_a_bulk_division(page):
 
 # ── ports: one implementation, or four? ──────────────────────────────────
 
-def test_project_wide_port_total_honours_a_hand_drawn_port_map(page):
+def test_project_wide_port_total_honors_a_hand_drawn_port_map(page):
     """A screen wired by hand to 3 ports. getLayerPortsRequired - the one
     v0.11.0 collapsed the three copies into - says 3. getPortCounts, which
     feeds the on-canvas text layer, was a FOURTH copy: it re-ran the AUTOMATIC
@@ -675,7 +675,7 @@ def test_project_wide_port_total_honours_a_hand_drawn_port_map(page):
         'label say %d' % (got['project'], got['single']))
 
 
-def test_project_wide_circuit_total_honours_a_hand_drawn_power_map(page):
+def test_project_wide_circuit_total_honors_a_hand_drawn_power_map(page):
     """The power twin of the ports test above: getPowerCounts had the same
     blind spot for powerCustomPaths. A 2x2 screen hand-wired to 3 circuits is
     3 circuits on the label, in the group roll-up and in the project total.
@@ -760,7 +760,7 @@ def test_sidebar_label_and_group_rollup_agree_on_a_port_that_crosses_members(pag
 
 
 def test_partial_coverage_by_a_peer_still_counts_the_uncovered_cabinets(page):
-    """FIXED (assertion was already written for the fixed behaviour). Lower is
+    """FIXED (assertion was already written for the fixed behavior). Lower is
     a 2 x 20 wall. Upper's port picks up ONE of its 40 cabinets. Lower used to
     report 0 ports - the served-by-a-peer test was a bare `.some()` - so the
     other 39 cabinets were planned for with no port at all.

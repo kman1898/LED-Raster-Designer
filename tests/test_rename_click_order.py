@@ -38,7 +38,7 @@ asserted directly beside the drag.
 The third (1.6.0 QA, beta.6): the first drag after the double-click selected
 nothing, in all four kinds of name. Opening the edit selects the whole name, so
 the press lands on selected text and the browser starts a text drag: the rows'
-dragstart cancelled it and the highlight fell to a caret, and the group's ran.
+dragstart canceled it and the highlight fell to a caret, and the group's ran.
 The press now lets go of the selection first (helpers.js
 installNameDragSelects). The drags above set the caret first and missed it.
 

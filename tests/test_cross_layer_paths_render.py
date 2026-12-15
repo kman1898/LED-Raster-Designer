@@ -57,7 +57,7 @@ HELPERS_JS = r"""
 window.__xp = {
     // A screen shaped the way create_layer builds one. 2 x 2 of 128 px unless
     // the caller says otherwise, so panel (0,0) of a screen at offset_x = N
-    // covers N..N+128 and its centre is N + 64 - the number the assertions
+    // covers N..N+128 and its center is N + 64 - the number the assertions
     // below are written in.
     screen(opts) {
         const o = Object.assign({
@@ -233,8 +233,8 @@ window.__xp = {
         }));
     },
 
-    // Every fillRect issued in one frame, in world coords, with the colour it
-    // was filled in - how the colour-coded power view is asserted.
+    // Every fillRect issued in one frame, in world coords, with the color it
+    // was filled in - how the color-coded power view is asserted.
     fills() {
         const r = window.canvasRenderer;
         const ctx = r.ctx;
@@ -300,8 +300,8 @@ def page(e2e_server, pw_browser):
 
 #
 # B draws its own automatic port map and its own automatic circuits in its own
-# colours, which is exactly what a second screen does. Those are given
-# different colours from A's so the recorders can say "the cable A drew" - the
+# colors, which is exactly what a second screen does. Those are given
+# different colors from A's so the recorders can say "the cable A drew" - the
 # path under test belongs to A even where it lands on B's cabinets.
 
 WALL_JS = """
@@ -312,7 +312,7 @@ WALL_JS = """
                           dataFlowColor: '#3366ff', powerLineColor: '#3366ff' });
 """
 
-# Panel centres, so the assertions read as the geometry they are about.
+# Panel centers, so the assertions read as the geometry they are about.
 A00 = (64, 64)         # A panel (0,0), processor AND show (A is not dragged)
 A01 = (192, 64)        # A panel (0,1)
 B00_SHOW = (2064, 64)  # B panel (0,0) where the SHOW file puts it
@@ -368,7 +368,7 @@ def test_a_path_that_stays_home_draws_the_same_grouped_or_not(page):
 def test_a_path_that_stays_home_is_drawn_exactly_once(page):
     """The overlay pass must not draw it a second time on top.
 
-    A duplicate would be invisible on screen - same colour, same coordinates -
+    A duplicate would be invisible on screen - same color, same coordinates -
     and would only ever surface as doubled ink in an export, so it is asserted
     as a segment COUNT rather than by eye.
     """
@@ -485,7 +485,7 @@ def test_a_crossing_path_is_not_drawn_onto_a_member_on_another_canvas(page):
     ], segs
 
 
-# ── 3. THE COLOUR-CODED POWER FILL ────────────────────────────────────────
+# ── 3. THE COLOR-CODED POWER FILL ────────────────────────────────────────
 
 def test_a_crossing_circuit_tints_cabinets_in_both_members(page):
     """_powerPanelCircuitMap is per layer, so a circuit that crosses used to
@@ -493,8 +493,8 @@ def test_a_crossing_circuit_tints_cabinets_in_both_members(page):
     half stayed plain and read as unwired.
 
     B is put into custom power mode with no circuits of its own, so nothing but
-    A's circuit can be tinting it, and the colour asserted is the one A's
-    palette gives circuit 1 - the circuit belongs to A, so the colour does too.
+    A's circuit can be tinting it, and the color asserted is the one A's
+    palette gives circuit 1 - the circuit belongs to A, so the color does too.
     """
     got = page.evaluate("""() => {
         %s
@@ -608,7 +608,7 @@ def test_a_crossing_port_is_not_scored_across_two_processor_rasters(page):
 
     There is no honest rectangle across two rasters and no honest H for the
     (1 - Y/H) derate, so the port is not scored at all. Asserted as the absence
-    of the load badge, because "no number" is the behaviour that matters; a
+    of the load badge, because "no number" is the behavior that matters; a
     figure quietly unioned across two rasters would look perfectly plausible.
     """
     got = page.evaluate("""() => {

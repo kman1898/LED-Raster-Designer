@@ -21,7 +21,7 @@ Each test here is one finding from the beta.4 hand test, held to the fix:
   - The panel picker opens on the whole library, not the last search.
   - Help > Check for Updates answers in the app's own message, not alert().
   - The "Lock Selected" words toggle the lock.
-  - With no screen (the start-up picker cancelled), Screen Info is blank
+  - With no screen (the start-up picker canceled), Screen Info is blank
     and takes no typing.
 
 And from the beta.6 hand test:

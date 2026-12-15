@@ -659,7 +659,7 @@ class _DockDrag {
     // ("We should not be able to highlight anything that is already added
     // to a processor"): the take is the unplaced ports up to the hovered
     // one, capped at the unit's free sockets - a card's free count as the
-    // server summarised it, a box's free sockets inside its own span. No
+    // server summarized it, a box's free sockets inside its own span. No
     // hovered port (a drop on the screen's blank ground) asks for every
     // unplaced port. A screen with nothing unplaced takes nothing: "if the
     // whole card is already set then it cant be set again. it would need to
@@ -1225,7 +1225,7 @@ class _DockDrag {
     // screen in the power view - its cabinets on the canvas, or its
     // circuit chips in the tray - and "Add <type> from…" lists every
     // distro: the ones offering the screen's connector with their load,
-    // the rest greyed with the reason. Picking one is the plug drop,
+    // the rest grayed with the reason. Picking one is the plug drop,
     // verbatim - same resolution, same setter, same undo entry. The type
     // is the screen's own: its effective breakout and its voltage decide
     // what it can take, so an L21-30 screen asks for an L21-30, a 120V
@@ -1275,7 +1275,7 @@ class _DockDrag {
                 return {
                     label: `${name} does not offer ${type.name}`,
                     disabled: true,
-                    title: `Tick ${type.name} under ${name}'s ⚙ Outputs to `
+                    title: `Check ${type.name} under ${name}'s ⚙ Outputs to `
                         + 'offer it.',
                 };
             }
@@ -1805,7 +1805,7 @@ class _DockDrag {
         // mutates. A screen whose breakout no output type names
         // is refused naming the breakout, as its chip drops are; a distro
         // whose explicit OUTPUTS list leaves the type out is refused the
-        // way the right-click submenu greys it.
+        // way the right-click submenu grays it.
         for (const s of unassigned) {
             const refusal = this._distroDropRefusal(payload, layer, s);
             if (refusal) {
@@ -1908,7 +1908,7 @@ class _DockDrag {
         }
         if (!this.distroOffers(d, type.id)) {
             return `${this.distroLabel(d)} does not offer `
-                + `${type.name}. Tick ${type.name} under its `
+                + `${type.name}. Check ${type.name} under its `
                 + '⚙ Outputs first.';
         }
         const gate = this._plugGate({ distroId: d.id, output: type.id }, layer);

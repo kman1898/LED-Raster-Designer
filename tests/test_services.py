@@ -404,7 +404,7 @@ def test_a_distro_of_another_system_is_refused_with_the_reason(page):
 
 def test_leg_totals_against_the_80_percent_rule_and_100_percent_rated(page):
     """Two distros of five full multis each on a 400 A service: 330 A a leg,
-    the two distros' 165 A added, over 320 A (80% of 400 A); ticked 100%
+    the two distros' 165 A added, over 320 A (80% of 400 A); checked 100%
     rated, under 400 A."""
     pg, errors = page
     setup(pg, distros=[dict(US('d1', 'SL'), serviceId='s1'), dict(US('d2', 'SR'), serviceId='s1')],

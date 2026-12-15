@@ -11,9 +11,9 @@
 // default - the whole cabinet one module); a mark is keyed by the cabinet's
 // grid column and row and the module's column and row inside the full
 // cabinet, and keeps its own style ('color' fills the module, 'x' draws an
-// X corner to corner) and colour. `swapped` holds the modules ticked
+// X corner to corner) and color. `swapped` holds the modules checked
 // Swapped on the swap list (owner, 2026-11-24): the mark as it was, off the
-// wall, with its order number `n` (newest the highest); unticked, it is a
+// wall, with its order number `n` (newest the highest); unchecked, it is a
 // mark again. It is there only when something is swapped. The server's
 // app.sanitize_idm holds the shape (and drops marks a geometry change leaves on nothing); idmSanitize
 // below is its twin, so a restore never comes back "repaired".
@@ -26,7 +26,7 @@
 // strip_copied_idm_marks); a preset keeps the layout and never the marks.
 // Nothing here exports, prints or reaches the 3D view.
 //
-// The FIELD: the tab draws every screen in one solid colour (the crew puts it
+// The FIELD: the tab draws every screen in one solid color (the crew puts it
 // on the real wall to spot dead pixels and bad modules) with a border style
 // drawn into the raster - project.idmField = {color, border, moduleIds},
 // canvas-idm.js draws it. moduleIds (the Module ID switch) labels every
@@ -38,31 +38,31 @@
 // is stamped with the field as it changes, so an undo never puts an older
 // one back.
 //
-// The COLOURS ride in the same block, one set for the show: the Module ID
-// label colour, the module and cabinet edge colours, the shade level (a
-// colour or a percent of the field) and the saved mark colours beside the
+// The COLORS ride in the same block, one set for the show: the Module ID
+// label color, the module and cabinet edge colors, the shade level (a
+// color or a percent of the field) and the saved mark colors beside the
 // toolbar's mark swatch (labelColor, moduleEdgeColor, cabinetEdgeColor,
 // shade, markPresets). Each key is there only when the crew set it: missing
 // is Auto, drawn exactly as before (canvas-idm idmBorderInks). A chosen
-// colour is drawn as chosen; pure black gets a note in the panel. The
+// color is drawn as chosen; pure black gets a note in the panel. The
 // field itself is never pure black (owner, 2026-11-24): the Black field
-// colour went when Swap mode came, and a show saved with it opens on the
+// color went when Swap mode came, and a show saved with it opens on the
 // default field (idm-core idmFieldSanitize, app.sanitize_idm_field).
 //
 // SWAP MODE (owner, 2026-11-24): a switch at the top of the swap list, on
-// the computer and on the phone, with the quick colours (white, red, green,
-// blue) and a custom swatch under it (owner, 2026-11-30; the app's colour
+// the computer and on the phone, with the quick colors (white, red, green,
+// blue) and a custom swatch under it (owner, 2026-11-30; the app's color
 // picker opens on the swatch). On, the wall goes black and only the
-// modules still to swap - marked and not ticked Swapped - are lit, filled
-// solid in its one colour (white unless picked); a tick turns that module
-// dark, an untick lights it again. Whole wall beside the switch lights
-// every module of every screen in that colour instead, to check a new
-// module against its neighbours; neither switch ever moves the other.
+// modules still to swap - marked and not checked Swapped - are lit, filled
+// solid in its one color (white unless picked); a check turns that module
+// dark, an uncheck lights it again. Whole wall beside the switch lights
+// every module of every screen in that color instead, to check a new
+// module against its neighbors; neither switch ever moves the other.
 // Nothing else draws in Swap mode (canvas-idm.js idmSwapSpec):
 // no field, borders, labels, highlight or mouse arrow, and the arrows, the
 // pad, a controller, a click and Space move and mark nothing - they say
 // so instead. Whole wall works with Swap mode off too (owner,
-// 2026-12-02): every module lit in the colour and nothing else, and moves
+// 2026-12-02): every module lit in the color and nothing else, and moves
 // and marks wait the same way, saying Whole wall is on (_idmSwapLit);
 // switched off, the wall, its marks and the highlight are as they were.
 // Each stays on until it is switched off, wherever the app goes, with a
@@ -70,7 +70,7 @@
 // project keeps both as idmSwap = {on, color, whole}, saved with the
 // show and sent to every page (PUT /api/project/idm-swap,
 // `idm_swap_updated`). Unlike the field it is an edit: switching it and
-// picking its colour are undo steps, here and (as another page's change)
+// picking its color are undo steps, here and (as another page's change)
 // on every other computer.
 //
 // The LIVE HIGHLIGHT: the module the crew is pointing at - by mouse (hover),
@@ -124,12 +124,12 @@ export const SIDE_KEY = 'lrdIdmListSide';
 // is a pan (or nothing), never a mark: only a tap marks.
 const SPACE_TAP_MS = 500;
 const FIELD_PUT_MS = 150;
-// The saved mark colours a show starts with.
+// The saved mark colors a show starts with.
 const PRESETS_DEFAULT = ['#ff1a1a', '#ffff00', '#00ffff', '#ff00ff', '#ff8000'];
 // The live highlight: the least time between two sends to the other
 // clients (25 a second).
 const SEND_MS = 40;
-// Swap mode's colour, dragged in the picker: the save waits this long
+// Swap mode's color, dragged in the picker: the save waits this long
 // after the last move, and the drag is one undo step.
 const SWAP_PUT_MS = 150;
 // Swap mode and Whole wall refuse a move or a mark with a note, at most
@@ -227,10 +227,10 @@ class _IdmLocator {
                 active: false, wired: false, style, color, side,
                 stroke: null,
                 fieldsKey: '', listKey: '', fieldUiKey: '', readoutKey: '', presetsKey: '',
-                // Swap mode: what its switch shows, its colour's save held
+                // Swap mode: what its switch shows, its color's save held
                 // back while it is dragged, its last note (_idmSwapRefuses)
                 swapUiKey: '', swapTimer: null, swapPending: null, swapNoteAt: 0,
-                // the field's PUT, held back while a colour is dragged
+                // the field's PUT, held back while a color is dragged
                 fieldTimer: null, fieldPending: null,
                 // the one-off look that drops a highlight whose module has
                 // gone (the highlight itself is project.idmHighlight - _idmHl)
@@ -275,7 +275,7 @@ class _IdmLocator {
         on('idm-modules-x', 'change', () => this._idmCommitModules());
         on('idm-modules-y', 'change', () => this._idmCommitModules());
         // The swap list and the Swapped list under it: a row's words find
-        // the module, its tick moves it from one list to the other.
+        // the module, its checkbox moves it from one list to the other.
         ['idm-list', 'idm-swapped-list'].forEach(id => {
             on(id, 'click', (e) => {
                 // a screen's Rows from switch, in its heading
@@ -285,7 +285,7 @@ class _IdmLocator {
                     this._idmBlurButton(rows);
                     return;
                 }
-                // the Swapped tick is its own (the change below)
+                // the Swapped checkbox is its own (the change below)
                 if (e.target.closest('.idm-swap')) return;
                 const row = e.target.closest('[data-idm-key]');
                 if (!row) return;
@@ -305,7 +305,7 @@ class _IdmLocator {
                 this._idmBlurButton(btn);
             });
         });
-        // Swap mode: its switch, its swatch (the app's colour picker opens
+        // Swap mode: its switch, its swatch (the app's color picker opens
         // on it) and the tag at the top of the panel, which takes you to
         // the switch.
         on('idm-swap-mode', 'click', (e) => {
@@ -328,7 +328,7 @@ class _IdmLocator {
             this._idmBlurButton(e.currentTarget);
             this._idmShowSwapSwitch();
         });
-        // The field: the quick colours, the custom swatch (the app's colour
+        // The field: the quick colors, the custom swatch (the app's color
         // picker opens on it), the border styles.
         document.querySelectorAll('[data-idm-field]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -348,7 +348,7 @@ class _IdmLocator {
             this._idmSetField({ moduleIds: !this._idmFieldNow().moduleIds });
             this._idmBlurButton(e.currentTarget);
         });
-        // The Colours: each row's Default button and swatch (the app's colour
+        // The Colors: each row's Default button and swatch (the app's color
         // picker opens on it), the shade's percent.
         document.querySelectorAll('[data-idm-auto]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -362,8 +362,8 @@ class _IdmLocator {
             input.addEventListener('change', () => this._idmSetField({ [key]: input.value }));
         });
         on('idm-shade-percent', 'change', () => this._idmCommitShadePercent());
-        // The saved mark colours beside the mark swatch: a click picks one,
-        // its x or a right-click removes it, + saves the mark colour.
+        // The saved mark colors beside the mark swatch: a click picks one,
+        // its x or a right-click removes it, + saves the mark color.
         const presets = document.getElementById('idm-mark-presets');
         if (presets) {
             presets.addEventListener('click', (e) => {
@@ -535,10 +535,10 @@ class _IdmLocator {
         return idmFieldSanitize(this.project && this.project.idmField);
     }
 
-    // A change of colour, border, the Module ID switch or one of the
-    // Colours from this client: drawn at once, sent to the server (which
-    // tells every other client). A Colours key set to null goes back to
-    // Auto. `soon` holds the send back while a colour is being dragged in
+    // A change of color, border, the Module ID switch or one of the
+    // Colors from this client: drawn at once, sent to the server (which
+    // tells every other client). A Colors key set to null goes back to
+    // Auto. `soon` holds the send back while a color is being dragged in
     // the picker.
     _idmSetField(patch, { soon = false } = {}) {
         const st = this._idmState();
@@ -562,7 +562,7 @@ class _IdmLocator {
         }
         if (Array.isArray(p.markPresets)) next.markPresets = p.markPresets;
         if (p.rowsFrom && typeof p.rowsFrom === 'object') next.rowsFrom = p.rowsFrom;
-        // the Match Show Look tick (app-look-turn.js): 'hung' or the Pixel Map look
+        // the Match Show Look checkbox (app-look-turn.js): 'hung' or the Pixel Map look
         if (p.look === 'hung') next.look = 'hung';
         else if (p.look === 'pixel') delete next.look;
         const clean = idmFieldSanitize(next);
@@ -589,11 +589,11 @@ class _IdmLocator {
         else send();
     }
 
-    // A field colour from the custom swatch: its input (`soon`) and its
-    // change (the colour picker sends both for every colour it commits).
+    // A field color from the custom swatch: its input (`soon`) and its
+    // change (the color picker sends both for every color it commits).
     // Pure black is never the field (owner, 2026-11-24: Swap mode is for a
     // black wall; 1.7.0 QA found the pick did nothing and said nothing): a
-    // note says why, and the swatch goes back to the colour the field has.
+    // note says why, and the swatch goes back to the color the field has.
     _idmPickField(input, soon) {
         if (idmColor(input && input.value) !== FIELD_NO_BLACK) {
             this._idmSetField({ color: input.value }, { soon });
@@ -662,12 +662,12 @@ class _IdmLocator {
         }
     }
 
-    // ── the Colours ───────────────────────────────────────────────────────
+    // ── the Colors ───────────────────────────────────────────────────────
 
-    // The Colours rows say what the project holds: Auto pressed, or the
-    // swatch outlined with the chosen colour in it. On Auto a swatch shows
-    // the colour Auto draws in on this field (so the picker opens on it),
-    // and a chosen colour that comes out pure black carries the note.
+    // The Colors rows say what the project holds: Auto pressed, or the
+    // swatch outlined with the chosen color in it. On Auto a swatch shows
+    // the color Auto draws in on this field (so the picker opens on it),
+    // and a chosen color that comes out pure black carries the note.
     _idmSyncColours(f) {
         const r = window.canvasRenderer;
         if (!r || typeof r.idmBorderInks !== 'function') return;
@@ -684,7 +684,7 @@ class _IdmLocator {
                 set: !!f.cabinetEdgeColor,
                 value: f.cabinetEdgeColor || hex(f.border === 'shade' ? auto.ring : auto.cabinet),
             },
-            // the shade: Auto, a colour (the swatch outlined) or a percent
+            // the shade: Auto, a color (the swatch outlined) or a percent
             // (the percent box outlined, the swatch showing what it makes)
             shade: {
                 set: f.shade !== undefined,
@@ -693,7 +693,7 @@ class _IdmLocator {
             },
         };
         // A row shows only while what it colors is drawn: the labels with
-        // Module ID on, module edges in Lines and Ticks, the Border colour
+        // Module ID on, module edges in Lines and Ticks, the Border color
         // (cabinetEdgeColor: Lines and Ticks cabinet edges, Shade's module
         // edges) in every border but None, the shade level in Shade.
         const applies = {
@@ -748,7 +748,7 @@ class _IdmLocator {
         this._idmSetField({ shade: pct });
     }
 
-    // The show's saved mark colours (the defaults until the crew changes
+    // The show's saved mark colors (the defaults until the crew changes
     // them).
     _idmPresets() {
         const f = this._idmFieldNow();
@@ -781,7 +781,7 @@ class _IdmLocator {
     }
 
     // The preset buttons beside the mark swatch, rebuilt only when the
-    // list or the mark colour changed; the one that is the mark colour is
+    // list or the mark color changed; the one that is the mark color is
     // outlined.
     _idmRenderPresets() {
         const st = this._idmState();
@@ -831,16 +831,16 @@ class _IdmLocator {
     }
 
     // Swap mode or Whole wall on (owner, 2026-12-02: Whole wall works with
-    // Swap mode off too): the wall is the one colour alone, and moves and
+    // Swap mode off too): the wall is the one color alone, and moves and
     // marks wait (_idmSwapRefuses).
     _idmSwapLit() {
         const sw = this._idmSwapNow();
         return sw.on || sw.whole === true;
     }
 
-    // The switch, Whole wall, a quick colour or the swatch from this page
+    // The switch, Whole wall, a quick color or the swatch from this page
     // (`patch` {on, whole, color}): drawn at once, one undo
-    // step (a colour dragged in the picker is one step, and its save waits
+    // step (a color dragged in the picker is one step, and its save waits
     // for the drag to rest: `soon`), sent to the server, which tells every
     // other page.
     _idmSetSwap(patch, { soon = false } = {}) {
@@ -870,7 +870,7 @@ class _IdmLocator {
             }
             this._idmSwapChanged();
         }
-        // a colour let go: the drag's one step is taken now
+        // a color let go: the drag's one step is taken now
         if (!soon && typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
         st.swapPending = next;
         clearTimeout(st.swapTimer);
@@ -930,7 +930,7 @@ class _IdmLocator {
         if (window.canvasRenderer) window.canvasRenderer.render();
     }
 
-    // The switch, Whole wall, the colours and the tag say what the project
+    // The switch, Whole wall, the colors and the tag say what the project
     // holds.
     _idmSyncSwap() {
         const st = this._idmState();
@@ -1954,16 +1954,16 @@ class _IdmLocator {
         return idmMarkGroups(window.canvasRenderer, this.project, { back: this._idmState().side === 'back' });
     }
 
-    // The Swapped list (owner, 2026-11-24): every module ticked Swapped,
+    // The Swapped list (owner, 2026-11-24): every module checked Swapped,
     // newest first, under the open list (idm-core idmSwappedGroups).
     _idmSwappedGroups() {
         return idmSwappedGroups(window.canvasRenderer, this.project, { back: this._idmState().side === 'back' });
     }
 
-    // The swap list: one row per mark with its Swapped tick, and under it
-    // the Swapped list. A tick moves the row down there and takes the mark
+    // The swap list: one row per mark with its Swapped checkbox, and under it
+    // the Swapped list. A check moves the row down there and takes the mark
     // off the wall, and the count (what is left to swap) goes down; an
-    // untick down there puts the row and the mark back.
+    // uncheck down there puts the row and the mark back.
     _idmRenderList() {
         const st = this._idmState();
         const host = document.getElementById('idm-list');
@@ -1974,7 +1974,7 @@ class _IdmLocator {
         const done = this._idmSwappedGroups();
         const here = this._idmListHere();
         // The highlighted module's row is a class on the rows as they
-        // stand: the highlight moving never rebuilds the list, so a tick
+        // stand: the highlight moving never rebuilds the list, so a check
         // box being reached for is never swapped out from under the pointer.
         const shape = (list) => list.map(g => [g.layer.id, g.name, g.rowsFrom,
             g.rows.map(x => [x.layer.id, x.key, x.place, x.ids, x.style, x.color, x.n])]);
@@ -1988,7 +1988,7 @@ class _IdmLocator {
         const swapped = done.reduce((n, g) => n + g.rows.length, 0);
         if (count) count.textContent = total ? `(${total})` : '';
         host.innerHTML = '';
-        // with every row ticked, "All swapped" and Clear list say it all
+        // with every row checked, "All swapped" and Clear list say it all
         if (!groups.length && !swapped) {
             const empty = document.createElement('div');
             empty.className = 'idm-empty';
@@ -2020,7 +2020,7 @@ class _IdmLocator {
     // One heading's rows in a list: its name (a screen's, or the group's
     // for grouped screens that touch, one joined wall; idm-core
     // listHeadings) and its Rows from switch, then a row per module, each
-    // with its Swapped tick (ticked on the Swapped list).
+    // with its Swapped checkbox (checked on the Swapped list).
     _idmListGroup(host, g, here, swapped) {
         const name = g.name || g.layer.name || 'Screen';
         const head = document.createElement('div');
@@ -2063,8 +2063,8 @@ class _IdmLocator {
             const tick = document.createElement('label');
             tick.className = 'idm-swap';
             tick.dataset.tooltip = swapped
-                ? 'Swapped, Untick it if this module still needs swapping: its mark goes back on the wall and the row back on the list above.'
-                : 'Swapped, Tick it when this module has been replaced: its mark leaves the wall and the row moves to Swapped below. Untick it there to bring it back.';
+                ? 'Swapped, Uncheck it if this module still needs swapping: its mark goes back on the wall and the row back on the list above.'
+                : 'Swapped, Check it when this module has been replaced: its mark leaves the wall and the row moves to Swapped below. Uncheck it there to bring it back.';
             const box = document.createElement('input');
             box.type = 'checkbox';
             box.checked = swapped;
@@ -2128,7 +2128,7 @@ class _IdmLocator {
         this._idmRefreshReadout();
     }
 
-    // A row's Swapped tick (`on`) or untick: the module moves to the
+    // A row's Swapped checkbox (`on`) or uncheck: the module moves to the
     // Swapped list and its mark leaves the wall, or back, on every device;
     // one undo step either way. A locked screen refuses it.
     _idmSetSwapped(layerId, key, on = true) {
@@ -2138,7 +2138,7 @@ class _IdmLocator {
         if (!layer || !map || !map[key]) return false;
         if (this._layerLocked(layer)) {
             this._showLockedError([layer]);
-            // the tick goes back to what the screen holds
+            // the checkbox goes back to what the screen holds
             st.listKey = '';
             this._idmRenderList();
             return false;

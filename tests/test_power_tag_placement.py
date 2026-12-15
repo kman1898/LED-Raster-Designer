@@ -10,7 +10,7 @@ circuit's run LEAVES its label disc -
   - the run goes RIGHT, or LEFT                 -> the tags ABOVE the disc;
   - a circuit of one cabinet has no step        -> ABOVE;
 
-centred on the disc's x, the pill CENTRED on the tag ("3fer etc needs to
+centered on the disc's x, the pill CENTERED on the tag ("3fer etc needs to
 be centered under the TRUE1 extension"). The splitter pill is always the
 one next to the disc, in the row of every other splitter pill on the
 screen (the owner, 2026-11-03): above the disc the column reads tag, pill,
@@ -130,7 +130,7 @@ BUILD_JS = replaces_show("""async ([walls, pattern, rot]) => {
                     3: [{ row: 1, col: 2 }, { row: 1, col: 3 }] } },
         // PEDGE (QA 1.6.0): three hand-drawn circuits, each one row run
         // right from column 0, on cabinets 40 wide and 80 tall, so a pill
-        // centred on its disc is slid against the wall's left edge.
+        // centered on its disc is slid against the wall's left edge.
         PEDGE: { id: 11, name: 'PEDGE', columns: 4, rows: 3, offset_x: 0, offset_y: 0,
                  cabinet_width: 40, cabinet_height: 80, powerFlowPattern: 'custom', powerCustomIndex: 4,
                  powerSplitters: { enabled: false, maxWays: 3, manual: { merge: [], split: [] } },
@@ -259,7 +259,7 @@ def _faults(boxes, want):
     for d, t, p in _heads(boxes):
         name = '%s %r' % (d['text'], t['text'])
         if abs(_cx(t) - _cx(d)) > HAIR:
-            bad.append('%s: tag centre x %.1f, disc centre x %.1f' % (name, _cx(t), _cx(d)))
+            bad.append('%s: tag center x %.1f, disc center x %.1f' % (name, _cx(t), _cx(d)))
         column = [t] + ([p] if p else [])
         if want == 'above':
             if not all(b['y'] + b['h'] <= d['y'] + HAIR for b in column):
@@ -270,11 +270,11 @@ def _faults(boxes, want):
                 bad.append('%s: the column is not under the disc (disc bottom %.1f, %r)'
                            % (name, d['y'] + d['h'], [(b['text'], b['y'], b['h']) for b in column]))
         if p:
-            # the pill centred on the tag, a hair apart, between the tag
+            # the pill centered on the tag, a hair apart, between the tag
             # and the disc: beneath the tag above the disc, over it under
             # the disc
             if abs(_cx(p) - _cx(t)) > HAIR:
-                bad.append('%s: pill %s centre x %.1f, tag centre x %.1f' % (name, p['text'], _cx(p), _cx(t)))
+                bad.append('%s: pill %s center x %.1f, tag center x %.1f' % (name, p['text'], _cx(p), _cx(t)))
             if want == 'above':
                 gap = p['y'] - (t['y'] + t['h'])
                 where = 'beneath'
@@ -307,8 +307,8 @@ FLOWS = [
 @pytest.mark.parametrize('pattern,step,want', FLOWS, ids=[f[1] for f in FLOWS])
 def test_the_tags_hang_by_the_way_the_run_leaves_its_disc(page, pattern, step, want):
     """Each flow direction on the 5 x 5 wall: both shared heads (a 3fer and
-    a 2fer) hang tag and pill on the ruled side, centred on the disc, the
-    pill centred under the tag, nothing covered; the one-cabinet circuit
+    a 2fer) hang tag and pill on the ruled side, centered on the disc, the
+    pill centered under the tag, nothing covered; the one-cabinet circuit
     beside it hangs its tag above whatever the pattern."""
     pg, errors = page
     boxes = _probe(pg, ['WALL', 'ONE'], pattern)
@@ -361,7 +361,7 @@ def test_with_no_room_over_the_disc_the_tags_go_under_it(page):
     The ruling wants the tags over the heads, but a head sits on the top
     row and the column (tag, pill, stand-off) is taller than the room above
     it inside the screen - so the tags go to the OTHER side of the disc
-    (the owner, 2026-09-25: "we should go below"): UNDER it, centred on
+    (the owner, 2026-09-25: "we should go below"): UNDER it, centered on
     it, the pill next to the disc and the tag beneath it (2026-11-03),
     covering nothing."""
     pg, errors = page
@@ -381,9 +381,9 @@ def test_with_no_room_over_the_disc_the_tags_go_under_it(page):
             bad.append('%s: pill top %.1f is not under the disc (bottom %.1f)'
                        % (name, p['y'], d['y'] + d['h']))
         if abs(_cx(t) - _cx(d)) > HAIR:
-            bad.append('%s: tag centre x %.1f, disc centre x %.1f' % (name, _cx(t), _cx(d)))
+            bad.append('%s: tag center x %.1f, disc center x %.1f' % (name, _cx(t), _cx(d)))
         if abs(_cx(p) - _cx(t)) > HAIR:
-            bad.append('%s: pill centre x %.1f, tag centre x %.1f' % (name, _cx(p), _cx(t)))
+            bad.append('%s: pill center x %.1f, tag center x %.1f' % (name, _cx(p), _cx(t)))
         if not (-HAIR <= t['y'] - (p['y'] + p['h']) < 6):
             bad.append('%s: tag not directly beneath the pill' % name)
     ink = _kind(boxes, 'tag') + _kind(boxes, 'gang')
@@ -436,7 +436,7 @@ def _data_probe(pg, walls, pattern, backup=False, rot=0):
 @pytest.mark.parametrize('pattern,step,want', FLOWS, ids=[f[1] for f in FLOWS])
 def test_a_data_tag_hangs_by_the_way_the_port_run_leaves_its_disc(page, pattern, step, want):
     """The data map, each flow direction on a 5 x 5 wall of five ports:
-    every port's tag hangs on the ruled side of its primary marker, centred
+    every port's tag hangs on the ruled side of its primary marker, centered
     on it, covering nothing - the ISR B-8 head of the owner's show, whose
     run goes down, wore its "25'" LEFT of the disc. The one-cabinet port
     beside the wall hangs its tag above whatever the pattern."""
@@ -459,7 +459,7 @@ def test_a_return_marker_hangs_its_tag_by_the_way_the_backup_leaves_it(page):
     """Run down the columns with backups on: each primary's tag above its
     disc on the top row; each RETURN marker sits at its run's foot, where
     the backup feeds the run back up the column - so its tag hangs UNDER
-    the disc, centred on it, covering nothing."""
+    the disc, centered on it, covering nothing."""
     pg, errors = page
     boxes = _data_probe(pg, ['DWALL'], 'tl-v', backup=True)
     heads = _heads(boxes)
@@ -494,7 +494,7 @@ def test_a_data_tag_with_no_room_over_its_disc_goes_under_it(page):
     column (drawn as custom paths - a wall this small is one port).
     The ruling wants each tag over its head, but the heads sit on the top
     row and a tag over the disc would leave the screen - so it goes to the
-    OTHER side of the disc, UNDER it, centred on it (not beside it, where
+    OTHER side of the disc, UNDER it, centered on it (not beside it, where
     the data map used to put it), covering nothing."""
     pg, errors = page
     boxes = _data_probe(pg, ['DSHORT'], 'custom')
@@ -558,7 +558,7 @@ def test_every_head_of_a_screen_hangs_its_tags_on_one_side(page):
     """MIXED, run down from the top row: the 3fer with a length has no room
     for its tag and pill over its disc, while the 3fer with no length and
     the lone 25' tag would each fit there. Every head hangs under its disc
-    - the pill next to the disc, the tag centred under it; the lone 3fer
+    - the pill next to the disc, the tag centered under it; the lone 3fer
     pill in the same row as the stacked one (the owner, 2026-11-03: the
     splitter pills line up) - covering nothing."""
     pg, errors = page
@@ -581,13 +581,13 @@ def test_every_head_of_a_screen_hangs_its_tags_on_one_side(page):
         sides = [(d['text'], sorted(set(s for _, _, s in worn))) for d, worn in stacks]
         assert all(s == ['under'] for _, s in sides), sides
         bad = _faults(_wall_boxes(boxes, _heads(boxes)), 'under') + _covers(boxes)
-        # the lone pill stands where the stacked one does: centred under
+        # the lone pill stands where the stacked one does: centered under
         # its disc, the stand-off a pill keeps, in the same row; the lone
         # tag (head 3) stands where a tag with no pill does
         pill1 = [b for b in _kind(boxes, 'gang') if _gap(b, d1) < 20][0]
         tag3 = [b for b in _kind(boxes, 'tag') if b['text'] == "25' TRUE1"][0]
         if abs(_cx(pill2) - _cx(d2)) > HAIR:
-            bad.append('lone 3fer centre x %.1f, disc %.1f' % (_cx(pill2), _cx(d2)))
+            bad.append('lone 3fer center x %.1f, disc %.1f' % (_cx(pill2), _cx(d2)))
         p1 = pill1['y'] - (d1['y'] + d1['h'])
         p2 = pill2['y'] - (d2['y'] + d2['h'])
         t3 = tag3['y'] - (d3['y'] + d3['h'])
@@ -650,7 +650,7 @@ def _rim(label_size=14):
 
 
 def test_a_tag_slid_to_the_wall_edge_keeps_its_rim_inside(page):
-    """PEDGE: a pill centred under its disc on cabinets 40 wide slides
+    """PEDGE: a pill centered under its disc on cabinets 40 wide slides
     against the wall's left edge - and stops its rim's width short of it,
     so no ink prints past the wall (QA 1.6.0)."""
     pg, errors = page

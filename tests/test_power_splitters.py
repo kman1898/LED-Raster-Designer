@@ -2,7 +2,7 @@
 
 Real rigs gang multiple SHORT adjacent power runs onto ONE circuit through a
 splitter: a wall cabled top-down in 5-tall columns at a 15-tile circuit
-capacity feeds three adjacent columns from one feed labelled S1-1 on every
+capacity feeds three adjacent columns from one feed labeled S1-1 on every
 tile, through a 3fer. The feature under test:
 
   - layer.powerSplitters = {enabled, maxWays, manual: {merge, split}} -
@@ -15,7 +15,7 @@ tile, through a 3fer. The feature under test:
   - The engine (calculatePowerAssignments) forms one RUN per row/column unit
     and gangs CONSECUTIVE runs while the branch count stays within maxWays
     and the summed load fits the circuit - never skipping a run to pair two
-    non-neighbours. Return shape grows additively: {circuits, runs, runIds}
+    non-neighbors. Return shape grows additively: {circuits, runs, runIds}
     with circuits[i] still the concatenation, so every index-aligned
     consumer is untouched.
   - Custom-drawn screens are NEVER auto-packed (the numbering is user
@@ -169,7 +169,7 @@ window.__sp = {
 def test_three_adjacent_column_runs_share_one_circuit_via_3fer(page):
     """Three adjacent 5-tile column runs at a 15-tile capacity, organized
     tl-v, splitters enabled (maxWays 3): ONE circuit of three 5-tile
-    branches, every tile keyed to circuit 1 (= labelled S1-1), and a soca
+    branches, every tile keyed to circuit 1 (= labeled S1-1), and a soca
     plan of ONE leg carrying all 15 tiles."""
     out = page.evaluate("""() => {
         const sp = window.__sp;
@@ -293,7 +293,7 @@ def test_non_adjacent_runs_never_gang_across_a_big_middle_run(page):
 def test_manual_merge_of_two_drawn_custom_paths_shares_one_circuit(page):
     """Two drawn custom paths merged by hand: ONE circuit numbered by the
     first member, two branches, getLayerCircuitsRequired = 1, one soca leg,
-    and the sticker path covers BOTH member paths (every tile labelled)."""
+    and the sticker path covers BOTH member paths (every tile labeled)."""
     out = page.evaluate("""() => {
         const sp = window.__sp;
         const S = sp.screen({ id: 1, name: 'Cust', columns: 2, rows: 2,
@@ -452,10 +452,10 @@ def test_cen_srrr_tower_stale_custom_merges_stay_dormant_in_auto_pack(page):
     per-row drawn circuits and the merges authored against them (no space
     stamp - a legacy file). Auto packing must leave those groups dormant
     with the paths: same circuits as a tower with no manual state at all,
-    nothing over capacity. (Before the fix the stale groups were honoured -
+    nothing over capacity. (Before the fix the stale groups were honored -
     then rows 6-8 ganged at 4747.2W on the 4160W circuit. Since half tiles
     draw 50% (2026-10-21) rows 6-8 fit, so the stale groups here gang rows
-    4-6 instead: three full rows, 6192W, over the circuit if honoured.)"""
+    4-6 instead: three full rows, 6192W, over the circuit if honored.)"""
     stale = """(sp) => {
         const paths = {};
         for (let r = 0; r < 12; r++) {   // 12 rows once, path 12 now stale
@@ -751,7 +751,7 @@ PIN_ASSIGNMENTS = {
 # MIXED MULTI-SELECTION. The enable checkbox writes through _socaPanelTargets
 # to every selected screen, but it can only SHOW one state, and it shows the
 # screen the panel is displaying. The size row follows that same flag, so the
-# row never contradicts the box beside it; one tick settles both, because the
+# row never contradicts the box beside it; one checkbox settles both, because the
 # write lands on every selected screen.
 
 PANEL_INSTALL_JS = """(specs) => {
@@ -925,7 +925,7 @@ def test_splitter_size_row_hides_until_sharing_is_switched_on(page, panel):
     """Splitters off - the default - and the Max splitter row shows
     nothing: label, select and all. (The controls are static in the left
     sidebar since the consolidation, so the old absence is worn as
-    display:none.) Ticking the box shows it with no further gesture from
+    display:none.) Checking the box shows it with no further gesture from
     the user, and the write claims the panel rows' old history action."""
     off = panel({})
     assert off['enableBox'] and not off['checked'], 'fixture: sharing starts off'
@@ -939,7 +939,7 @@ def test_splitter_size_row_hides_until_sharing_is_switched_on(page, panel):
     assert on['checked'] and on['enabledFlags'] == [True], on
     assert on['actions'][-1] == 'Change Splitter Packing', on
     assert on['sizeRow'] and on['sizeSelect'] and on['sizeLabel'], (
-        f"ticking the box did not show the size row: {on}")
+        f"checking the box did not show the size row: {on}")
 
     page.locator('#power-splitters-enabled').click()
     page.wait_for_timeout(300)
@@ -1067,7 +1067,7 @@ def test_share_and_unshare_drive_the_merge_ops_from_the_chip(page, panel):
 def test_mixed_selection_shows_the_panel_screen_and_the_tick_settles_both(page, panel):
     """Two screens selected, the shown one off and the other on. The row
     follows the checkbox, which shows the screen the knobs are displaying -
-    so the block never states two things at once. The tick writes through to
+    so the block never states two things at once. The checkbox writes through to
     every selected screen, which makes the states agree."""
     mixed = panel({}, {'powerSplitters': {'enabled': True, 'maxWays': 3,
                                           'manual': {'merge': [], 'split': []}}})
@@ -1079,7 +1079,7 @@ def test_mixed_selection_shows_the_panel_screen_and_the_tick_settles_both(page, 
     page.wait_for_timeout(300)
     after = page.evaluate(PANEL_READ_JS)
     assert after['enabledFlags'] == [True, True], (
-        f"the tick did not reach every selected screen: {after}")
+        f"the checkbox did not reach every selected screen: {after}")
     assert after['checked'] and after['sizeRow'], after
 
 
@@ -1122,7 +1122,7 @@ SHARE_FULL_PROBE_JS = """(num) => {
 }"""
 
 # The batch verb over a sweep selection of `nums`, armed at the canvas's
-# centre (the selection names the screen; the point only has to be off
+# center (the selection names the screen; the point only has to be off
 # the dock): the entries' label / disabled / title.
 BATCH_PROBE_JS = """(nums) => {
     const app = window.app, r = window.canvasRenderer;

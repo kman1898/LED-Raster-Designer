@@ -846,7 +846,7 @@ def test_the_sweep_crosses_to_another_card_and_escape_clears(page):
 
 def test_the_card_sheet_types_loose_lengths_that_read_in_the_corner(page):
     """The card's ≡ (its loose sockets 9-16) flips the grid into the sheet:
-    FOUR columns (tick · port · screen · home run - no CONNECTOR column and
+    FOUR columns (checkbox · port · screen · home run - no CONNECTOR column and
     no select anywhere on it: CAT is the only data plug, so it is not
     asked; sheet-fit-mock.html Option A), the controls row ABOVE the rows
     reading Snake / Unsnake / all 100' / none, eight free rows with a
@@ -874,7 +874,7 @@ def test_the_card_sheet_types_loose_lengths_that_read_in_the_corner(page):
         'the data sheet asks no connector')
     # the controls ride on top, before the rows, and the word is Unsnake
     assert sheet['quickFirst'], sheet
-    # With ticked: Snake, Unsnake, then the typed length's Fill; Quick
+    # With checked: Snake, Unsnake, then the typed length's Fill; Quick
     # fill: the fixed lengths, then the typed length's all
     assert sheet['buttons'] == [
         f'data-cable-snake-{cid}', f'data-cable-loosen-{cid}',
@@ -934,7 +934,7 @@ def test_the_card_sheet_types_loose_lengths_that_read_in_the_corner(page):
 
 
 def test_the_sheet_ticks_and_snakes_and_undo_loosens(page):
-    """Option A whole: tick 11, 12, 13 in the card's sheet, press Snake -
+    """Option A whole: check 11, 12, 13 in the card's sheet, press Snake -
     ONE 'Snake Ports' entry and one new snake, named SNAKE B - the
     default letter is the first free one ACROSS THE SHOW now (2026-09-09:
     a snake is the show's, so two of them cannot both be SNAKE A just
@@ -1102,7 +1102,7 @@ def test_a_port_cleared_from_its_screen_keeps_its_snake(page):
 
 def test_the_canvas_tag_follows_the_switch_and_the_export(page):
     """Off (the default): the data pass paints no home-run text on screen
-    or in exportMode. Tick Show Cable Tags: one 'Toggle Data Tags'
+    or in exportMode. Check Show Cable Tags: one 'Toggle Data Tags'
     step, the flag lands on the server, and both passes paint FOH beside
     ports 1-6 (their sockets ride the snake). Undo un-ticks and un-paints."""
     pg, ids = page
@@ -1506,12 +1506,12 @@ def test_a_typed_length_fills_the_loose_ports_and_leaves_the_snake(page):
 
 
 def test_a_typed_length_with_ticked_writes_only_the_ticked_rows(page):
-    """"same with 'with ticked' - adding a length for all ticked boxes
-    only" (2026-09-24). Tick 14 and 15 of the card's rows, 42 in the
-    With ticked box and Fill: only those two carry 42, client and
-    server, 9 and 10 untouched, ONE 'Set Port Cable', and the ticks are
-    spent. Nothing ticked: nothing written, no entry, the status bar says
-    to tick first. A ticked snake member takes the length as what its
+    """"same with 'with checked' - adding a length for all checked boxes
+    only" (2026-09-24). Check 14 and 15 of the card's rows, 42 in the
+    With checked box and Fill: only those two carry 42, client and
+    server, 9 and 10 untouched, ONE 'Set Port Cable', and the checkboxes are
+    spent. Nothing checked: nothing written, no entry, the status bar says
+    to check first. A checked snake member takes the length as what its
     own row field writes - its EXTENSION ('Set Port Extension'), the
     snake untouched. Two undos restore."""
     pg, ids = page
@@ -1522,14 +1522,14 @@ def test_a_typed_length_with_ticked_writes_only_the_ticked_rows(page):
     index = pg.evaluate(STATE_JS, ids)['index']
     ticks = pg.evaluate(f"""() => [...document.querySelectorAll(
         '[data-lrd-field^="data-snake-tick-{cid}-"]')].filter(t => t.checked).length""")
-    assert ticks == 0, 'the module must reach here with nothing ticked'
-    # nothing ticked: the length is refused with a word, not written
+    assert ticks == 0, 'the module must reach here with nothing checked'
+    # nothing checked: the length is refused with a word, not written
     box.fill('42')
     btn.click()
     _settle(pg)
     st = pg.evaluate(STATE_JS, ids)
     assert st['index'] == index and '14' not in st['card']['cables'], st
-    assert _status(pg) == 'Tick the ports first, then Fill.', _status(pg)
+    assert _status(pg) == 'Check the ports first, then Fill.', _status(pg)
     pg.locator(f'[data-lrd-field="data-snake-tick-{cid}-14"]').check()
     pg.locator(f'[data-lrd-field="data-snake-tick-{cid}-15"]').check()
     box.fill('42')
@@ -1551,8 +1551,8 @@ def test_a_typed_length_with_ticked_writes_only_the_ticked_rows(page):
     ticks = pg.evaluate(f"""() => [...document.querySelectorAll(
         '[data-lrd-field^="data-snake-tick-{cid}-"]')].filter(t => t.checked)
         .map(t => t.dataset.lrdField)""")
-    assert ticks == [], f'the fill spends the ticks, as Snake does: {ticks}'
-    # a ticked member: its row field is the extension, so is the fill
+    assert ticks == [], f'the fill spends the checkboxes, as Snake does: {ticks}'
+    # a checked member: its row field is the extension, so is the fill
     pg.locator(f'[data-lrd-field="data-snake-tick-{cid}-12"]').check()
     box.fill('8')
     box.press('Enter')

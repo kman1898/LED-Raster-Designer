@@ -163,11 +163,11 @@ def add_layer():
         'gradientRadialCenterY', 'gradientRadialRadius', 'gradientAngle',
         'gradientOpacity', 'gradientBlend', 'gradientStops',
         'panelColorMode', 'panelColors', 'transparentFill',
-        # The screen's "Turn labels with the screen" tick: its writing turns
+        # The screen's "Turn labels with the screen" checkbox: its writing turns
         # with its rotation (true) or reads upright (false, or absent in a
         # show saved before it).
         'rotateLabels',
-        # Its "Turn X/Y with the screen" tick: the corner X,Y readouts
+        # Its "Turn X/Y with the screen" checkbox: the corner X,Y readouts
         # turn with its rotation (true) or read level (false, or absent).
         'rotateXY',
         # Its Show Look rotation, how it hangs: 0/90/180/270, or null
@@ -652,7 +652,7 @@ def update_layer(layer_id):
                 # Sizing a screen by physical dimensions, and the pattern a
                 # custom data path falls back to. Both were missing here, so
                 # the mode and its targets were dropped on every save: you set
-                # a wall by metres, reloaded, and got the checkbox off and the
+                # a wall by meters, reloaded, and got the checkbox off and the
                 # targets blank. lastFlowPattern's power twin was listed all
                 # along, one line up.
                 'sizeByDimensions', 'targetWidth', 'targetHeight', 'targetUnit',
@@ -770,7 +770,7 @@ def update_layer(layer_id):
                 # drops it and the screen repacks on reload. Left off the
                 # add route's list on purpose: a copy is a new screen.
                 'powerOldRules',
-                # v0.11.0: the gradient/panel-colour block was never on this
+                # v0.11.0: the gradient/panel-color block was never on this
                 # list - not removed, never added (git log -S finds no commit
                 # that took it out). The client has always PUT these fields and
                 # this route has always dropped them on the floor, then echoed

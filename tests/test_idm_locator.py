@@ -11,7 +11,7 @@ What this file pins:
 
 * The server's shape rule (app.sanitize_idm): module counts 1..64, marks
   only on modules that exist (not off the cabinet grid, not off the module
-  grid, not on a blanked cabinet), style and colour held, idempotent;
+  grid, not on a blanked cabinet), style and color held, idempotent;
   applied by the layer PUT (after a column change), the panel routes, the
   add route and both project funnels; server-side copies keep the layout
   and drop the marks.
@@ -22,7 +22,7 @@ What this file pins:
 * The tab: it is the eighth and last, draws the Pixel Map raster, the module
   fields edit the selection (mixed shows '-'), a click toggles a mark, a
   drag paints or clears (the first module decides) as one undo step,
-  colour and X marks survive the server, a reload, a load and undo/redo,
+  color and X marks survive the server, a reload, a load and undo/redo,
   a module change on a marked screen asks first and clears, a column
   shrink drops the marks that fall off, copies keep the layout but no
   marks, a locked screen cannot be marked, the locator list names the
@@ -69,7 +69,7 @@ def _served(client, layer_id):
                 if l['id'] == layer_id)
 
 
-def test_sanitize_holds_counts_styles_colours_and_keys(client):
+def test_sanitize_holds_counts_styles_colors_and_keys(client):
     layer = _layer(client)
     raw = {
         'modulesX': '2', 'modulesY': 2.9, 'stray': 1,
@@ -257,7 +257,7 @@ def _new_page(pw_browser, url, **context_args):
         "try{localStorage.setItem('lrd_quickstart_disabled','1');}catch(e){}")
     pg = context.new_page()
     pg.goto(url, wait_until='domcontentloaded')
-    # This viewer's last mark style and colour start at the defaults.
+    # This viewer's last mark style and color start at the defaults.
     pg.evaluate("() => { localStorage.removeItem('lrdIdmMarkStyle'); localStorage.removeItem('lrdIdmMarkColor'); }")
     open_app(pg)
     return context, pg
@@ -353,7 +353,7 @@ def set_layout(page, name, mx, my):
             lambda v: v and v['modulesX'] == mx and v['modulesY'] == my)
 
 
-# The client point at the centre of one module (no rotation on these).
+# The client point at the center of one module (no rotation on these).
 POINT_JS = """([name, col, row, mx, my]) => {
     const app = window.app, r = window.canvasRenderer;
     const l = app.project.layers.find(x => x.name === name);
@@ -570,7 +570,7 @@ def test_a_drag_paints_then_clears_as_one_step_each(page):
     wait_served_marks(page, 'IdmA', painted)
 
 
-def test_colour_and_x_marks_survive_the_server_a_reload_a_load_and_undo(page):
+def test_color_and_x_marks_survive_the_server_a_reload_a_load_and_undo(page):
     reset_project(page)
     set_layout(page, 'IdmB', 2, 2)
     # an X in green
@@ -618,7 +618,7 @@ def test_colour_and_x_marks_survive_the_server_a_reload_a_load_and_undo(page):
     open_app(page)
     assert marks_of(layer_of(page, 'IdmB')) == want
     open_tab(page)
-    # the tools remember this viewer's last style and colour
+    # the tools remember this viewer's last style and color
     assert page.evaluate("() => document.getElementById('idm-style-color').classList.contains('active')")
     assert page.input_value('#idm-color') == '#0000ff'
     page.evaluate("""() => { const c = document.getElementById('idm-color');
@@ -904,7 +904,7 @@ def test_the_output_window_shows_a_mark_as_it_is_made(page, e2e_server):
         page.mouse.move(3, 3)
         got = settled(out, lambda: pixel(224, 96), green, 6000)
         assert green(got), got
-        # and an X on another module, another colour, from another machine
+        # and an X on another module, another color, from another machine
         layer_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'IdmA').id")
         marks = dict(marks_of(served_layer(page, 'IdmA')))
         marks['0,1,0,0'] = {'style': 'x', 'color': '#0000ff'}
@@ -918,7 +918,7 @@ def test_the_output_window_shows_a_mark_as_it_is_made(page, e2e_server):
         blue = lambda px: px is not None and px[2] > 200 and px[0] < 60 and px[1] < 60  # noqa: E731
         got = settled(out, lambda: pixel(32, 160), blue, 6000)
         assert blue(got), got
-        # the X leaves the module's corners-to-edge-centre space unfilled
+        # the X leaves the module's corners-to-edge-center space unfilled
         assert not blue(pixel(32, 132)), pixel(32, 132)
     finally:
         out.close()

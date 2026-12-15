@@ -70,7 +70,7 @@ body, #app {
   box-shadow:inset 0 1px 0 rgba(255,255,255,0.22), 0 1px 1px rgba(0,0,0,0.4) !important;
   text-shadow:0 1px 1px rgba(0,0,0,0.3); }
 .btn-primary:hover, #btn-export:hover { filter:brightness(1.08); }
-/* v0.11.0: the .btn rule above forces colour+background with !important and
+/* v0.11.0: the .btn rule above forces color+background with !important and
    nothing declared a disabled state, so inert buttons (gradient stop Remove,
    palette Remove) looked fully live. */
 .btn:disabled, .btn[disabled], button.btn:disabled, button.btn[disabled] {
@@ -158,7 +158,7 @@ input.invalid, input.invalid:focus {
 /* v0.11.0: the accent fill is written INLINE by theme.js, so the !important
    flags here (background/height/border-radius) silently ate it and every
    slider read as an empty track. Nothing in style.css styles range inputs,
-   so plain declarations still win - drop the flags. The colour picker paints
+   so plain declarations still win - drop the flags. The color picker paints
    its own per-channel gradient tracks and sets its own sizing, so it opts
    out of this whole block (see color_picker.css .lrd-cw-range). */
 input[type="range"]:not(.lrd-cw-range) { -webkit-appearance:none; appearance:none; height:22px;
@@ -327,23 +327,23 @@ input[type="radio"] { accent-color:var(--ps-accent) !important; }
 /* v0.11.0: the Low Latency rules list under the Pixels/Port readout is helper
    text like the notes either side of it, but the rule above only reaches p /
    small / .hint - a ul and its li are not covered and would otherwise render in
-   the panel's bright body colour, louder than the notes it belongs with. Named
-   here so it stays hint grey, and so it can never be mistaken for a warning. */
+   the panel's bright body color, louder than the notes it belongs with. Named
+   here so it stays hint gray, and so it can never be mistaken for a warning. */
 #low-latency-rules, #low-latency-rules li { color:var(--ps-faint) !important; }
 
-/* ---- readout colours ---- */
+/* ---- readout colors ---- */
 /* v0.11.0: replaces the old `[style*="#4A90E2"] { color:… }` attribute hack,
    which matched any element with the legacy blue anywhere in its inline style
    and so made the *healthy* value of Pixels/Port, Panels/Port and the export
-   filename preview unrenderable while their error colours still showed.
-   .value-accent is for a readout where colour means HIGHLIGHT (the export
+   filename preview unrenderable while their error colors still showed.
+   .value-accent is for a readout where color means HIGHLIGHT (the export
    filename preview, the only thing in its box). */
 .value-accent { color:var(--ps-accent) !important; }
-/* v0.11.0: .value-normal is for a readout where colour would mean ALARM.
+/* v0.11.0: .value-normal is for a readout where color would mean ALARM.
    Pixels/Port and Panels/Port sit in the same box as #ff0000 (Panels/Port
    ERROR) and #ff6600 (N/A), and the default accent is red, so an accented
    healthy value read as a fault. A healthy figure is deliberately
-   unremarkable; colour in that box means something is wrong, and nothing else. */
+   unremarkable; color in that box means something is wrong, and nothing else. */
 .value-normal { color:var(--ps-text) !important; }
 
 /* ════════ NARROW-PANEL CHECKBOX ROWS ════════ */
@@ -477,7 +477,7 @@ select, .info-select {
    This section dresses them in the same language the old-guard panels
    wear: the titled-bar gradient with the accent left edge, the gray ladder
    (--ps-text / --ps-dim / --ps-faint), beveled tactile controls, and inset
-   fields. State colours (over-red, backup-gold, attach-green) stay their
+   fields. State colors (over-red, backup-gold, attach-green) stay their
    own families - they mean something and never follow the accent. */
 
 /* ---- dock header bar: a titled panel header, not a bare strip ---- */
@@ -504,7 +504,7 @@ select, .info-select {
    a rung up the ground ladder from the tray (--ps-panel over the body's
    --ps-panel-2), the lifted surfaces' top light and drop shadow, rounded,
    padded, and outlined in the ACCENT. var(--ps-accent), never a literal,
-   so the frame follows the Preferences colour live (theme.js rewrites the
+   so the frame follows the Preferences color live (theme.js rewrites the
    variable; nothing here re-renders). Only the top-level cell is framed:
    a backup machine nested inside a pair keeps its gold indent inside its
    main's frame, one unit. The distro side's cells are COLUMNS of several
@@ -522,7 +522,7 @@ select, .info-select {
              0 2px 5px rgba(0,0,0,0.5);
 }
 /* the strip on top of it: the NAME leads, big and bright; the model
-   follows in the secondary colour */
+   follows in the secondary color */
 .hw-dock-proc-name {
   color:var(--ps-dim) !important; font-size:10px !important;
   font-weight:600; letter-spacing:0 !important;
@@ -545,12 +545,12 @@ select, .info-select {
    titlebars. Grounds stay DARK below the chips' #0d0d0d/#1e1e1e rungs so
    an occupied chip keeps reading as the lit one. ----
    Outline pass (2026-08-30: "outline each processors and distro...right
-   now they are all grey and it is hard to read"): the hierarchy must read
+   now they are all gray and it is hard to read"): the hierarchy must read
    at a squint - UNIT > box > chip. A top-level unit (a processor card, a
    distro) wears the brightest frame on the tray plus a dark moat (a
    spread ring in the ground tone) so adjacent units separate even where
-   the gap is thin; a nested box keeps a clearly quieter grey one rung up
-   from invisible. State colours (clash red, backup gold) are declared
+   the gap is thin; a nested box keeps a clearly quieter gray one rung up
+   from invisible. State colors (clash red, backup gold) are declared
    AFTER these rules and still win. */
 .hw-dock-unit {
   background:var(--ps-inset) !important; border:1px solid #565656 !important;
@@ -747,7 +747,7 @@ select, .info-select {
    core lifts back out with a top light and a real drop shadow. A press
    pushes the plug back in. The recess is pure GEOMETRY (borders and
    shadows): the contents are never dimmed, so number / "free" / labels
-   hold option A's brightness ("grey on grey is hard to read").
+   hold option A's brightness ("gray on gray is hard to read").
    background-COLOR is untouched everywhere - the elevation is all
    background-image overlays and box-shadow layers - so the occupied
    ground stays the pinned rgb(30,30,30) and every state ground stays
@@ -814,7 +814,7 @@ select, .info-select {
    BACKUP, R per card, R seq - and opens the processor's ⚙ where it is
    set. Same geometry as the occupied chip above (top light, drop shadow,
    the press pushes it back in); the gold is the role's family across the
-   dock - the backup tiles, the pair edge - and a state colour never
+   dock - the backup tiles, the pair edge - and a state color never
    follows the accent. The header it sits on is uppercase caption text,
    so the pill resets case and tracking to read as the label it is. */
 /* It is the one header piece that may give way: in a tray too narrow for
@@ -911,7 +911,7 @@ select, .info-select {
 }
 /* captions and field labels: the Preferences cards' readable gray */
 #hw-gear-popover label { color:var(--ps-dim) !important; }
-/* the OUTPUTS ticks stay native checkboxes: the inset field skin below is
+/* the OUTPUTS checkboxes stay native checkboxes: the inset field skin below is
    for text inputs and selects */
 #hw-gear-popover input[type="checkbox"] {
   background:none !important; border:none !important; box-shadow:none !important;
@@ -975,10 +975,10 @@ select, .info-select {
 .hw-dock-attach-chip { color:#ffc4c4 !important; border-color:#7a3434 !important; }
 
 /* ---- port/circuit editors inside open chips: captioned like the
-   Preferences fields (the caption colour must beat the builders' inline
+   Preferences fields (the caption color must beat the builders' inline
    gray) ---- */
 #hardware-dock .lrd-tile-body label { color:var(--ps-dim) !important; }
-/* grey-on-grey sweep ("remember grey on grey is hard to read"): the two
+/* gray-on-gray sweep ("remember gray on gray is hard to read"): the two
    readouts still below the ladder get lifted a rung - the LEGS caption
    (#777 on the unit's inset ground) and the tray's empty-state note
    (#888 on the tray body). */
@@ -1039,7 +1039,7 @@ select, .info-select {
   background:linear-gradient(#2e2e2e,#383838) !important;
   box-shadow:inset 0 2px 4px rgba(0,0,0,0.55), 0 1px 1px rgba(0,0,0,0.3) !important;
 }
-/* the popover's Remove keeps its danger colours but gains the same
+/* the popover's Remove keeps its danger colors but gains the same
    elevation and sink */
 .hw-pop-remove {
   border:1px solid #161616 !important;
@@ -1068,7 +1068,7 @@ select, .info-select {
    ends rounded; the lit segment wears the accent exactly as the Balance
    dialog's Apply does. The per-slot chips are the same recipe one size
    down, the lit one in the backup role's gold as the mock draws it.
-   Legends are primary text ("grey on grey is hard to read"). ---- */
+   Legends are primary text ("gray on gray is hard to read"). ---- */
 /* ...and the same bar wherever it is drawn outside the popover: the
    PLUGS IN AT switch in a port chip's editor in the tray
    (app-mirror-screens.js _buildPlugSeg) */

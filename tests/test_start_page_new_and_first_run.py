@@ -21,7 +21,7 @@ asks: the first-run tests here run as a real browser does
 (navigator.webdriver reads false), the New tests set the documented
 window flags.
 
-The host's save, open and folder dialogs are stubbed to answer cancelled,
+The host's save, open and folder dialogs are stubbed to answer canceled,
 so no real dialog can open.
 
 Run locally (each session takes its own free port):
@@ -70,7 +70,7 @@ def _server_json(url, path):
 
 
 def _route_dialogs(target):
-    """The host's file and folder dialogs answer cancelled."""
+    """The host's file and folder dialogs answer canceled."""
     body = json.dumps({'ok': False, 'cancelled': True})
     for name in ('save-file', 'open-file', 'select-directory'):
         target.route(f'**/api/native-dialog/{name}',

@@ -146,7 +146,7 @@ def world_to_client(page, wx, wy):
     return pt['x'], pt['y']
 
 
-# Centre of a test screen, and a point in the gap between the two of them.
+# Center of a test screen, and a point in the gap between the two of them.
 def screen_center(index):
     return LAYER_OFFSETS[index][0] + 128, LAYER_OFFSETS[index][1] + 128
 

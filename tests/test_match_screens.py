@@ -42,7 +42,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from conftest import settled, replaces_show, open_app  # noqa: E402
 
-TOAST_RED = 'rgb(168, 50, 75)'   # _toast's error colour, #a8324b
+TOAST_RED = 'rgb(168, 50, 75)'   # _toast's error color, #a8324b
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -350,7 +350,7 @@ def test_a_hidden_screen_and_another_canvas_do_not_count(page):
 
 def test_a_rotated_screen_counts_as_drawn(page):
     """A 4 x 1 wall of 100 px cabinets at 1000,1000 is 400 x 100; turned 90
-    degrees about its centre it stands 100 wide and 400 tall, from 1150,850
+    degrees about its center it stands 100 wide and 400 tall, from 1150,850
     to 1250,1250. The canvas takes the turned edges, not 1400 x 1100."""
     pg, errors = page
     ids = _seed(pg, [_screen('TURNED', 1000, 1000, 4, 1, 100, 100, rotation=90)])

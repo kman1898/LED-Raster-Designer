@@ -134,13 +134,13 @@ def _served(page, want):
 def test_brackets_toggle_applies_to_every_selected_screen(page):
     # Brackets default OFF (user decision) - a fresh screen's field is unset
     # and its checkbox unchecked, so the multi-select edit under test is the
-    # tick that turns them ON.
+    # checkbox that turns them ON.
     before = page.evaluate(STATE_JS)
     assert before['a']['brackets'] is not True, "fixture: brackets start off"
     assert page.evaluate(
         "() => !document.getElementById('show-soca-brackets').checked"), \
-        "brackets must start unticked on a fresh screen"
-    page.locator('#show-soca-brackets').click()  # tick: on
+        "brackets must start unchecked on a fresh screen"
+    page.locator('#show-soca-brackets').click()  # check: on
 
     state = page.evaluate(STATE_JS)
     assert state['a']['brackets'] is True, "shown screen must take the edit"
@@ -185,13 +185,13 @@ def test_breakout_select_applies_to_every_selected_screen(page):
 
 def test_splitter_knobs_apply_to_every_selected_screen(page):
     """The splitter packing knobs (the retired Splitters panel's surviving
-    scalars) follow the same doctrine from Power Settings: the enable tick
+    scalars) follow the same doctrine from Power Settings: the enable checkbox
     and the size pick land on every selected screen; Solo is untouched.
     The size row shows only while sharing is on - refreshSplitterPanel
     wears the old panel's present-only-while-enabled rule as visibility on
     the static row. (Manual merge and split are not knobs any more: they
     are the right-click Share / Un-share on the circuit itself.)"""
-    page.locator('#power-splitters-enabled').click()  # tick: on
+    page.locator('#power-splitters-enabled').click()  # check: on
     page.wait_for_timeout(400)
     state = page.evaluate("""() => {
         const app = window.app;
@@ -289,7 +289,7 @@ def test_single_select_still_edits_only_the_shown_screen(page):
         "() => document.getElementById('show-soca-brackets').checked"), \
         "the checkbox did not follow the shown screen after re-selection"
     b_before = page.evaluate(STATE_JS)['b']['brackets']
-    page.locator('#show-soca-brackets').click()  # untick (both went on above)
+    page.locator('#show-soca-brackets').click()  # uncheck (both went on above)
 
     state = page.evaluate(STATE_JS)
     assert state['a']['brackets'] is False, "single-select edit missed its screen"
@@ -297,7 +297,7 @@ def test_single_select_still_edits_only_the_shown_screen(page):
         f"single-select edit leaked to an unselected screen: {state}")
 
 
-# ── brackets default OFF, drawn only when ticked ──────────────────────────
+# ── brackets default OFF, drawn only when checked ──────────────────────────
 #
 # "it should be unselected by default". showSocaBrackets used to default ON
 # (checked when !== false), so every screen drew brackets nobody asked for.
@@ -325,9 +325,9 @@ def test_brackets_draw_only_for_screens_stored_true(page):
 
 
 def test_stored_true_survives_a_reload_and_default_stays_off(page):
-    """A screen where the user explicitly ticked the box must still read as
+    """A screen where the user explicitly checked the box must still read as
     on after reload; a screen that never touched the field must come back
-    unticked."""
+    unchecked."""
     open_app(page)
     page.locator('[data-mode="power"]').click()
     page.wait_for_timeout(500)
@@ -349,9 +349,9 @@ def test_stored_true_survives_a_reload_and_default_stays_off(page):
         };
     }""")
     assert out['b']['stored'] is True and out['b']['checked'] is True, (
-        f"an explicitly ticked screen must survive the reload as on: {out}")
+        f"an explicitly checked screen must survive the reload as on: {out}")
     assert out['solo']['stored'] is not True and out['solo']['checked'] is False, (
-        f"an untouched screen must come back unticked: {out}")
+        f"an untouched screen must come back unchecked: {out}")
 
 
 # ── the dock's issue strip says WHY the plan is empty ─────────────────────
@@ -479,7 +479,7 @@ def test_legitimately_empty_states_keep_the_strip_silent(page):
 # name and home-run length, legible at a glance - rides the multi's own
 # hardware dock header now (one header per box, no static label while
 # occupied). The name field shows the DERIVED name as its placeholder while
-# unnamed, so following-the-distro (grey) vs named-by-hand (typed) is
+# unnamed, so following-the-distro (gray) vs named-by-hand (typed) is
 # visible at a glance - the same legibility rule as the phasing select's
 # deriving state - and the length field wears hw-dock-name-len with the
 # "100ft" hint as its caption.

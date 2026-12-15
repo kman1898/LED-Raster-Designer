@@ -58,7 +58,7 @@ def test_migrate_v07_project_creates_default_canvas(client):
     assert canvas['power_perspective'] == 'back'
     assert canvas['workspace_x'] == 0 and canvas['workspace_y'] == 0
     assert canvas['visible'] is True
-    assert canvas['color']  # palette colour present
+    assert canvas['color']  # palette color present
 
     assert data['active_canvas_id'] == 'c1'
     assert all(layer['canvas_id'] == 'c1' for layer in data['layers'])
@@ -476,7 +476,7 @@ def test_active_canvas_id_round_trips_on_save_load(client):
 
 def test_set_active_does_not_drop_layers(client_with_layer):
     """Slice 5: switching the active canvas must not delete or reassign
-    any layers. The selection-strip behaviour (clearing cross-canvas
+    any layers. The selection-strip behavior (clearing cross-canvas
     selected layer ids) lives on the client; the server's job is purely
     to record the new active_canvas_id and return the project unchanged.
     Guards against future refactors that might over-eagerly prune layers."""
@@ -873,7 +873,7 @@ def test_delete_canvas_group_tie_is_by_member_order_not_canvas_id(client_with_la
 
 
 def test_move_layer_to_canvas_still_detaches_a_single_mover(client_with_layer):
-    """_detach_from_cross_canvas_group keeps its behaviour for the move
+    """_detach_from_cross_canvas_group keeps its behavior for the move
     route: one member moved to another canvas leaves its group."""
     c = client_with_layer
     c.post('/api/canvas', json={})  # c2

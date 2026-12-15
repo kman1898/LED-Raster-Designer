@@ -456,7 +456,7 @@ STORED_JS = """(xd) => {
 def test_quick_fill_fills_a_hidden_screen_and_its_binder_stays_clean(page):
     """Quick fill still gives a hidden screen its lengths in the app: all
     100' on RACK SHARED's XD A writes SHOWN's ports and hidden HID A's,
-    never the two empty ones; a ticked empty port takes the ticked length;
+    never the two empty ones; a checked empty port takes the checked length;
     the multi's 10' writes hidden HID A's circuits. The binder prints none
     of HID A's; shown again, they are there."""
     pg, seed, errors = page
@@ -488,7 +488,7 @@ def test_quick_fill_fills_a_hidden_screen_and_its_binder_stays_clean(page):
     want = {str(n): 100 for n in seed['ports']['SHOWN'] + seed['ports']['HID A']}
     got = settled(pg, lambda: pg.evaluate(STORED_JS, xd), lambda c: c == want)
     assert got == want, got
-    # a ticked port with nothing on it takes the ticked length
+    # a checked port with nothing on it takes the checked length
     pg.locator(f'[data-lrd-field="data-snake-tick-{xd}-10"]').first.check()
     pg.locator(f'[data-lrd-field="data-cable-ticked-fill-{xd}"]').first.fill('42')
     pg.locator(f'[data-lrd-field="data-cable-ticked-fill-{xd}-btn"]').first.click()

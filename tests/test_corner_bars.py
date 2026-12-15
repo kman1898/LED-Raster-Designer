@@ -451,7 +451,7 @@ def _circumcenter(a, b, c):
 
 def _on_one_circle(edges, joint_r, face_r):
     """Every edge's ends on one circle of radius joint_r, its middle at
-    face_r[i] from the same centre (face_r one per edge), to 0.1 mm."""
+    face_r[i] from the same center (face_r one per edge), to 0.1 mm."""
     pts = [edges[0][0]] + [e[1] for e in edges]
     c = _circumcenter(pts[0], pts[len(pts) // 2], pts[-1])
     for (a, b), want in zip(edges, face_r):

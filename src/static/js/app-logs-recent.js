@@ -246,7 +246,7 @@ class _LogsRecent {
         const m = line.match(/"timestamp"\s*:\s*"([^"]+)"/);
         if (!m) return null;
         // v0.10.8: built as LOCAL time to match the writer, rather than relying
-        // on Date.parse's format-dependent UTC/local behaviour.
+        // on Date.parse's format-dependent UTC/local behavior.
         const p = m[1].match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})/);
         if (!p) return null;
         return new Date(+p[1], +p[2] - 1, +p[3], +p[4], +p[5], +p[6]).getTime();
@@ -760,7 +760,7 @@ class _LogsRecent {
     // show, and the copy went stale: a full localStorage (about 5 MB on
     // the Mac) made the update throw after the file was written, a show
     // saved on the other machine opened as this machine's copy, two files
-    // of one name shared one entry, and a cancelled save still updated it.
+    // of one name shared one entry, and a canceled save still updated it.
     //
     // An entry whose path is not known (a browser download, or a remote
     // client's save, or an entry from before 1.6.0) still keeps its copy,

@@ -38,7 +38,7 @@ import { sendClientLog, holdDragOff, nameFieldEnter, escapeCovered } from './hel
 import { stripScreenFeeds, SCREEN_FEED_KEYS } from './app-clipboard.js';
 import { s3dCopyPlacement } from './app-stage3d.js';
 
-// What the greyed "Route <group> as one screen" switch says when the
+// What the grayed "Route <group> as one screen" switch says when the
 // members' cabinet sizes differ (updateGroupRouteControl).
 const ROUTE_SIZES_DIFFER_TEXT =
     'Cabinet sizes differ, so runs stay per screen. Use Custom to run across.';
@@ -60,7 +60,7 @@ class _ScreenGroups {
     //
     // app.py's GROUP_SHARED_SETTINGS is the server's copy of this list. It is
     // only read by validate_group_settings, which no route calls today; it is
-    // kept in step with this one, the same normalisation included.
+    // kept in step with this one, the same normalization included.
     // powerVoltage is here because a GROUP is one wall, and one wall runs on
     // one supply. Two sections of the same wall on 110 V and 208 V is a wiring
     // error, not a configuration - so it is resolved at the point of grouping
@@ -93,7 +93,7 @@ class _ScreenGroups {
     //                     getGroupTotals sums each member's own figure
     //   weight_unit       half of panel_weight: the unit says what the
     //                     number means. Shared, a kg picked on one member
-    //                     relabelled every peer's lb figure as kg (45.19 lb
+    //                     relabeled every peer's lb figure as kg (45.19 lb
     //                     read 45.19 kg, and the wall's total jumped by
     //                     half again). Each member keeps its own unit;
     //                     getGroupTotals converts each one before it sums
@@ -320,7 +320,7 @@ class _ScreenGroups {
     // (_wireScreenGroupEl: "select the whole wall, which is what every
     // downstream edit then acts on"). Expanding the group and clicking one
     // member row selects that member alone, and gets the per-screen
-    // behaviour.
+    // behavior.
     //
     // This is the difference Duplicate was missing. The reported bug
     // (2026-09-09, v0.11.2): "when he duplicated grouped screens they only
@@ -366,7 +366,7 @@ class _ScreenGroups {
     //
     // Diffing rather than blanket-copying matters: nudging one member's offset
     // must not silently repaint its peers just because the two happened to
-    // disagree on a colour before they were ever grouped.
+    // disagree on a color before they were ever grouped.
 
     _snapshotSharedFields(layers) {
         const snapshot = new Map();
@@ -600,7 +600,7 @@ class _ScreenGroups {
     //   2. each issued commit takes a token; a response whose token is no
     //      longer the newest is logged and dropped instead of overwriting a
     //      project a newer commit already adopted.
-    // `_groupCommitDepth` is the flag the path sanitiser reads so it cannot
+    // `_groupCommitDepth` is the flag the path sanitizer reads so it cannot
     // prune wiring out of a project that is mid-commit.
     // `releaseScreensPorts` (Delete Group): the screens this commit takes out
     // forget the port cables on the sockets they held, as a released port
@@ -1015,7 +1015,7 @@ class _ScreenGroups {
 
     // Whether the members COULD route as one screen for data - the walk's own
     // gate with the switch held open. Read by the Data Settings switch, so it
-    // greys out on a group where crossing is never on offer (mixed
+    // grays out on a group where crossing is never on offer (mixed
     // resolution, different canvases, a hand-wired member) instead of
     // pretending there is a choice to make.
     _groupCanRouteDataAsOne(group) {
@@ -1090,7 +1090,7 @@ class _ScreenGroups {
         // Mixed cabinet sizes are the one reason that is said out loud, in
         // a line under the switch and not only in the tooltip: it is
         // permanent for the group, and the way across (Custom) is not
-        // obvious from a greyed box.
+        // obvious from a grayed box.
         const sizesDiffer = !canRoute && this._groupCabinetSizesDiffer(group);
         row.title = canRoute
             ? 'Off: each screen cables on its own'
@@ -1135,7 +1135,7 @@ class _ScreenGroups {
     // about a locked screen changes, and they are named.
 
     // { ok, locked }: ok false - nothing may change (the screens are all
-    // locked, named, or the question was cancelled); locked null - nobody
+    // locked, named, or the question was canceled); locked null - nobody
     // is locked, nothing to settle; true / false - the lock every member
     // takes with the grouping.
     async _settleGroupLock(screens) {
@@ -1376,7 +1376,7 @@ class _ScreenGroups {
         // the clones BEFORE the commit, or the copy's wiring reaches back into
         // the wall it was copied from - and then quietly disappears, because
         // the entry names a layer outside the copy's group and both the client
-        // sanitiser and the server prune drop exactly that. Unwired, the user
+        // sanitizer and the server prune drop exactly that. Unwired, the user
         // loses the wiring with no error; wired, the copy is a real copy.
         this.remapCopiedLayerPaths(members.map((source, i) => ({ source, clone: clones[i] })));
         if (!Array.isArray(this.project.groups)) this.project.groups = [];
@@ -1689,7 +1689,7 @@ class _ScreenGroups {
     // One member's value for a shared setting.
     //
     // lowLatency is a MODE, and "absent" is the same mode as "off" - a layer
-    // written before the field existed and one with the box unticked are the
+    // written before the field existed and one with the box unchecked are the
     // same screen, so they must not read as two values and open a dialog over
     // nothing.
     _groupSettingValueOf(layer, field) {
@@ -1699,7 +1699,7 @@ class _ScreenGroups {
         // would use anyway (create_layer writes 120). Reading it as null made
         // a screen built without the key look like it DISAGREED with one that
         // has it, so grouping two perfectly ordinary screens raised a voltage
-        // conflict over nothing. Same normalisation lowLatency gets above.
+        // conflict over nothing. Same normalization lowLatency gets above.
         if (field === 'powerVoltage') {
             const v = parseFloat(layer.powerVoltage);
             return Number.isFinite(v) && v > 0 ? v : 120;
@@ -1772,7 +1772,7 @@ class _ScreenGroups {
     }
 
     // Resolves to the values to write ({} when nothing had to be chosen), or
-    // null when the user cancelled.
+    // null when the user canceled.
     _resolveGroupSettings(layers, mode) {
         const check = this.validateGroupSettings(layers);
         if (check.ok) return Promise.resolve({});

@@ -31,7 +31,7 @@ than skipped:
   - test_move_layer_to_canvas_keeps_rack_allocation asserted the opposite
     half of the same rule: mode=move changes canvas_id but KEEPS
     rackAllocation, because the rack is project-global and a screen the
-    user merely reorganised must not silently unpatch.
+    user merely reorganized must not silently unpatch.
     Both went when the rackAllocation residue came out of routes_layers.py
     (whitelists + the clone-stamping line). Nothing in this tree writes the
     field, so the rules they pinned no longer exist to be tested; restore
@@ -67,7 +67,7 @@ def _guard(server_project_guard):
 
 @pytest.fixture(scope="module", autouse=True)
 def _restore_server_project(e2e_server):
-    """Keeps this module invisible to its neighbours. A Flask `client` test
+    """Keeps this module invisible to its neighbors. A Flask `client` test
     resets the module-global project (the conftest `client` fixture rebuilds
     it per test), and this file runs alphabetically BEFORE the browser-test
     files that share the live e2e server - they would inherit whatever
@@ -80,7 +80,7 @@ def _restore_server_project(e2e_server):
     residue (see the module docstring), so today it is a no-op standing
     guard: the file is currently all browser tests. Kept because it is
     autouse and free, and the next Flask-client test added here would
-    silently poison its neighbours without it."""
+    silently poison its neighbors without it."""
     import copy
     import app as app_module
     saved_project = copy.deepcopy(app_module.current_project)
@@ -218,7 +218,7 @@ def test_peer_served_member_has_empty_soca_plan(page):
 # c71722a) by running these exact layers through the old
 # screenCircuits / screenCircuitCount / getSocaPlan in the live app, then
 # hardcoded here. If reconciliation moves any of these, an ungrouped project
-# changed behaviour.
+# changed behavior.
 #
 # The upstream version of this fixture also probed screenPortCount and pinned
 # a `ports` figure per case. screenPortCount is the RACK-side port authority

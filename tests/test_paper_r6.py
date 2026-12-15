@@ -343,7 +343,7 @@ def _check_brackets(sheet, out, n):
             assert b['lines'][0].startswith(b['name'][:3]), (sheet, b)
             assert ''.join(b['lines']).replace(' ', '').startswith(b['name'].replace(' ', '')), (sheet, b)
         assert not [t for t in b['lines'] if t.endswith('…')], (sheet, b)
-        # inside its room, centred on its bracket (an edge label slid
+        # inside its room, centered on its bracket (an edge label slid
         # inward along it, round 7, says how far)
         assert b['labelY2'] - b['labelY1'] <= b['room'] + 0.5, (sheet, b)
         mid = (b['y1'] + b['y2']) / 2 + b.get('shift', 0)

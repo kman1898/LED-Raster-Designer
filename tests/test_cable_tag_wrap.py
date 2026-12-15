@@ -15,7 +15,7 @@ out through cableTagLayout(text, labelSize) -> { lines, width, height }:
   - a tag that fits, or has nowhere to break, draws exactly as before: one
     text call, a size + 4 pill;
   - a wrapped pill is lines x lineHeight + 4 tall, the widest line plus
-    padding wide, its lines left-aligned and centred on y, and it keeps
+    padding wide, its lines left-aligned and centered on y, and it keeps
     the one-line pill's corner radius;
   - cableTagWidth is the wrapped width (the flip-inside rule keeps working);
   - the greedy balanced split is ONE helper (_balancedSplit) shared with the
@@ -211,7 +211,7 @@ def test_a_tag_with_no_space_never_wraps(page):
 def test_a_long_tag_wraps_to_the_fewest_lines_under_the_cap(page):
     """"SR Primary Snake +10'" at label size 30 runs past 4.5 x 30 on one
     line and comes out as two, each under the cap, drawn in order as a
-    stack centred on y; the pill is lines x lineHeight + 4 tall, the widest
+    stack centered on y; the pill is lines x lineHeight + 4 tall, the widest
     line plus padding wide, and keeps the one-line corner radius."""
     reg = _register(page, 30)
     (one,) = _measure(page, [LONG], 30)
@@ -228,7 +228,7 @@ def test_a_long_tag_wraps_to_the_fewest_lines_under_the_cap(page):
     ys = [t['y'] for t in out['texts']]
     assert ys == sorted(ys), 'lines must draw top to bottom'
     assert ys[1] - ys[0] == pytest.approx(reg['size']), 'leading is the tag size'
-    assert sum(ys) / len(ys) == pytest.approx(100), 'the stack centres on y'
+    assert sum(ys) / len(ys) == pytest.approx(100), 'the stack centers on y'
     assert len({t['x'] for t in out['texts']}) == 1, 'lines are left-aligned'
 
     pill = out['rects'][0]
@@ -297,7 +297,7 @@ def test_printer_mode_draws_the_same_lines(page):
 
 def test_a_tall_tag_stays_inside_the_screen(page):
     """Handed the screen's top and bottom, a wrapped pill shifts inside
-    them; without them (or with room) it sits centred on y as always.
+    them; without them (or with room) it sits centered on y as always.
     Inside means its ink: the rim is stroked on the pill's edge, half of
     it outside the box, so a pill slid to an edge stops that half short
     of it (QA 1.6.0, test_power_tag_placement's rim rulings)."""
@@ -315,7 +315,7 @@ def test_a_tall_tag_stays_inside_the_screen(page):
     cp = clamped['rects'][0]
     assert cp['y'] - half == pytest.approx(top), (pill, cp)
     assert cp['h'] == pytest.approx(pill['h'])
-    # The text moved with the pill, still centred in it.
+    # The text moved with the pill, still centered in it.
     ys = [t['y'] for t in clamped['texts']]
     assert sum(ys) / len(ys) == pytest.approx(cp['y'] + cp['h'] / 2)
 

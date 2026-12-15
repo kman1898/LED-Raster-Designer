@@ -7,7 +7,7 @@
     (and ft -> m -> ft) keeps every edit key, and an edit on an engine row
     stays on it - never STALE, always exported;
   * the export dialog's unit select shows the show's unit after a change
-    the user cancelled, even while it has focus;
+    the user canceled, even while it has focus;
   * the cable unit and the pull-sheet edits POST on ONE queue, so a slow
     stale POST can never land after a newer one.
 
@@ -189,7 +189,7 @@ def test_ft_to_m_to_ft_keeps_every_edit_key(page):
     assert errors == [], errors
 
 
-def test_a_cancelled_unit_change_leaves_the_select_right(page):
+def test_a_canceled_unit_change_leaves_the_select_right(page):
     """The export dialog's unit select, focused, changed to meters on a
     show holding typed lengths: No keeps feet, and the select - still
     focused - says ft. Yes says m."""
@@ -219,7 +219,7 @@ def test_a_cancelled_unit_change_leaves_the_select_right(page):
 
 
 def test_the_unit_and_the_edits_post_on_one_queue(page):
-    """The cable unit's POST (with its relabelled edits) is slow; an edit
+    """The cable unit's POST (with its relabeled edits) is slow; an edit
     and another edit follow it. The server must end on the LATEST edits:
     the slow POST lands first, then one POST with the newest state - never
     the stale one last."""

@@ -9,7 +9,7 @@ each ONE run covering three columns):
 
 1. In a group, "Share circuits via splitters" - the enabled flag AND the
    splitter size - is ONE setting for the whole wall, in auto and custom:
-   "when grouped they should be sharing that setting". Ticking or
+   "when grouped they should be sharing that setting". Checking or
    changing it on any member writes every member in one history entry,
    and the sidebar shows the wall's value whichever member is selected.
    Members that disagree (an old file) read the first member's setting;
@@ -27,7 +27,7 @@ each ONE run covering three columns):
    amps; refused with the reason otherwise.
    2b. The batch ("3fer this screen") and the Alt-sweep share verbs apply
    the same model to custom circuits: a wide circuit splits into its own
-   legs and is never joined with a neighbour; single-column circuits
+   legs and is never joined with a neighbor; single-column circuits
    still join into Nfers.
 
 Run locally:
@@ -170,7 +170,7 @@ def test_the_wall_reads_its_first_members_setting(page):
 
 
 def test_ticking_the_box_on_one_member_sets_the_whole_wall(page):
-    """B alone selected, the box ticked: all three members share - one
+    """B alone selected, the box checked: all three members share - one
     history entry, saved to the server. The size picked on C reaches A
     and B; one undo puts the size back on every member."""
     a, b, c = old_wall(page)
@@ -204,7 +204,7 @@ def test_ticking_the_box_on_one_member_sets_the_whole_wall(page):
 
 
 def test_a_locked_member_blocks_the_wall_setting(page):
-    """C locked, its own flag off: ticking the box on B would change C, so
+    """C locked, its own flag off: checking the box on B would change C, so
     no member changes, C is named, and the box snaps back to the wall's
     value. A locked member already holding the new value blocks nothing."""
     a, b, c = old_wall(page, c_props=dict(SHARING_OFF, locked=True))
@@ -233,8 +233,8 @@ def test_a_locked_member_blocks_the_wall_setting(page):
 
 def test_a_custom_fill_on_a_member_follows_the_box_it_shows(page):
     """Custom group, nothing drawn, A sharing off: B selected shows the
-    box off; ticked there, a three-column fill on B is ONE 3fer of three
-    column runs (it used to tick B only, and the fill - which reads the
+    box off; checked there, a three-column fill on B is ONE 3fer of three
+    column runs (it used to check B only, and the fill - which reads the
     wall's owner, A - poured one 15-cabinet run)."""
     a, b, c = three(page)
     page.evaluate("""(ids) => {
@@ -259,7 +259,7 @@ def test_a_custom_fill_on_a_member_follows_the_box_it_shows(page):
 def test_an_auto_group_packs_every_member_by_the_wall_setting(page):
     """An auto group of two wattages (each member packs alone): A sharing
     off, B on. B packs by the wall's setting - plain circuits - and
-    ticking the box on B shares both."""
+    checking the box on B shares both."""
     a, b = make(page, [{'name': 'A', 'columns': 4, 'props': SHARING_OFF},
                        {'name': 'B', 'columns': 4, 'x': 1000,
                         'props': {'panelWatts': 100}}], group=True)
@@ -558,7 +558,7 @@ def test_3fer_it_on_a_locked_screen_is_refused(page):
 # share verbs apply the same model to custom circuits. A circuit that
 # already spans several columns as one run is split into its own legs
 # (ways = its columns, capped at the size picked, while the load fits) -
-# never joined with its neighbours. Single-column circuits still join into
+# never joined with its neighbors. Single-column circuits still join into
 # Nfers the way auto packs columns.
 
 def _batch_items(page, p):
@@ -571,7 +571,7 @@ def test_3fer_screen_on_the_old_group_makes_every_3_column_circuit_a_3fer(page):
     screen": every three-column circuit becomes a 3fer of its own three
     columns, none OVER, the single column stays plain - one history entry,
     adopted onto the wall's owner. (It used to pair the lone column with a
-    neighbour - "only 2fers".) "2fer this screen" is disabled: no circuit
+    neighbor - "only 2fers".) "2fer this screen" is disabled: no circuit
     here fits a 2fer and none is joined to another."""
     a, b, c = old_wall(page)
     items = _batch_items(page, pt(page, b, 2, 1))
@@ -630,7 +630,7 @@ def test_3fer_screen_splits_wide_circuits_and_joins_single_columns(page):
 # A shared custom circuit is several drawn run numbers (one per leg) under
 # the first leg's number. Whatever the user reads - the circuit labels on
 # the wall (a multi template like S1-# and a plain one like C#), the
-# colour-coded view, the multis and tails in the tray and the binder, the
+# color-coded view, the multis and tails in the tray and the binder, the
 # pull sheet - must count the shared circuit ONCE, exactly as auto prints
 # the same wall.
 

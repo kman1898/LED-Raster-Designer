@@ -851,7 +851,7 @@ class _Processors {
     // The same three levels the earlier ruling asked for ("if you need to
     // do processor redundancy i need to be able to set that. but also
     // sending card or port redundancy needs to be an option") and the
-    // same server behaviour; only the surface changed. A unit consumed as
+    // same server behavior; only the surface changed. A unit consumed as
     // somebody's backup gets no bar at all, just its role.
     _buildProcRedundancyBlock(proc) {
         const block = document.createElement('div');
@@ -990,7 +990,7 @@ class _Processors {
         }
 
         // Per card and per port: one row per populated slot, the slot and
-        // the card's name as the legend (primary text - "grey on grey is
+        // the card's name as the legend (primary text - "gray on gray is
         // hard to read"), then the one control that level offers.
         (proc.slots || []).forEach(slot => {
             const card = slot.card;
@@ -1034,7 +1034,7 @@ class _Processors {
     // say it is for redundancy." So every device's bar - the chassis's
     // four segments and the fixed-pairing pair alike - sits under a small
     // REDUNDANCY legend, the strip caption the dock wears over LEGS and
-    // OUTPUTS, in primary text (never grey on grey). The bar itself is
+    // OUTPUTS, in primary text (never gray on gray). The bar itself is
     // unchanged and keeps its field key; the caption is a label, not a
     // control.
     _buildRedundancyStrip(proc, segments, shown) {
@@ -1090,7 +1090,7 @@ class _Processors {
     }
 
     // One row under the bar: a legend and its one control. The legend is
-    // primary text at the popover's monospace, never the caption grey. A
+    // primary text at the popover's monospace, never the caption gray. A
     // chip trio needs the popover's whole width to spell its three words
     // ("Sequential" beside a slot legend truncated to "Sequ…"), so that
     // row wraps: legend above, chips below; a select row stays one line.
@@ -2037,7 +2037,7 @@ class _Processors {
     // cleared from its screen KEEPS its snake. Its own port cable runs to
     // the screen, so the release forgets it (owner, 2026-10-17 - the
     // server's /unpin, processor_catalog.forget_port_cables).
-    // The server validates and normalises (processor_catalog's cable
+    // The server validates and normalizes (processor_catalog's cable
     // stores and its show-snake section); this side only reads what comes
     // back resolved and writes through one request per gesture - a device
     // PUT for a port cable, /api/snakes for a snake - so every commit is

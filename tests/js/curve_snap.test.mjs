@@ -33,7 +33,7 @@ describe('what the hardware offers', () => {
     expect(usableDetents(hardware({ detents_deg: [-5, 5] }), 'concave')).toEqual([0, 5]);
   });
 
-  it('honours a direction limit, because concave usually fouls first', () => {
+  it('honors a direction limit, because concave usually fouls first', () => {
     const h = hardware({ max_concave_deg: 5, max_convex_deg: 10 });
     expect(usableDetents(h, 'concave')).toEqual([0, 2.5, 5]);
     expect(usableDetents(h, 'convex')).toEqual(DETENTS);

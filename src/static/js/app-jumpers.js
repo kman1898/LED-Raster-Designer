@@ -66,7 +66,7 @@
 // column is half as wide, so the center of the next cabinet is where it
 // really is), taken into the Show Look frame (showOffsetX / showOffsetY - the
 // real-world stage layout; the processor offset where a screen never moved)
-// and turned into millimetres by the screen's own pitch: panel_width_mm per
+// and turned into millimeters by the screen's own pitch: panel_width_mm per
 // cabinet_width pixels across, panel_height_mm per cabinet_height pixels
 // down. Within one screen that is exact. Between two members of a group the
 // pixel distance (and, for the seam test, the gap between the two cabinets'

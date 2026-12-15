@@ -148,7 +148,7 @@ def _scenario_hidden_and_blank(client):
 
 
 def _scenario_half_next_to_hidden(client):
-    """Half-tile in a MIXED row whose vertical neighbours are hidden - this is
+    """Half-tile in a MIXED row whose vertical neighbors are hidden - this is
     the ``_has_visible_neighbor`` anchoring branch in _build_panels."""
     layer = _add_screen(client, 'HalfNextToHidden', columns=3, rows=3)
     _hide(client, layer['id'], [(0, 1)])
@@ -235,10 +235,10 @@ def test_restore_preserves_hidden_and_blank_state(client):
     assert by_rc[(0, 1)]['blank'] is False
 
 
-# ── 1b. DEFECT: hiding a neighbour after a half-tile makes undo move it ────
+# ── 1b. DEFECT: hiding a neighbor after a half-tile makes undo move it ────
 
 def _half_then_hide(client, half_kind):
-    """Real user ordering: set a half-tile FIRST, then hide the neighbour on
+    """Real user ordering: set a half-tile FIRST, then hide the neighbor on
     the side the half-tile is anchored away from.
 
     ``toggle_panel_hidden`` / ``set_panels_hidden`` rebuild geometry as of
@@ -258,16 +258,16 @@ def _half_then_hide(client, half_kind):
 
 
 @pytest.mark.parametrize('half_kind,axis', [('height', 'y'), ('width', 'x')])
-def test_hiding_neighbour_after_half_tile_does_not_move_it_on_undo(
+def test_hiding_neighbor_after_half_tile_does_not_move_it_on_undo(
         client, half_kind, axis):
     project = _half_then_hide(client, half_kind)
     before = {(p['row'], p['col']): p[axis] for p in _panels_of(project)}
-    # The hidden neighbour removed the anchor on that side, so the half-tile
-    # must ALREADY sit against its remaining neighbour in the server's own
+    # The hidden neighbor removed the anchor on that side, so the half-tile
+    # must ALREADY sit against its remaining neighbor in the server's own
     # state - not only after a restore. Pins the fix to the hidden routes;
     # merely dropping the restore_project rebuild would not satisfy this.
     assert before[(1, 1)] == 192, (
-        f'half {half_kind} next to a hidden neighbour was not re-anchored by '
+        f'half {half_kind} next to a hidden neighbor was not re-anchored by '
         f'the hidden-toggle route: {axis}={before[(1, 1)]}, expected 192')
     after = {(p['row'], p['col']): p[axis]
              for p in _panels_of(_put(client, project))}
@@ -276,11 +276,11 @@ def test_hiding_neighbour_after_half_tile_does_not_move_it_on_undo(
 
 
 @pytest.mark.parametrize('half_kind', ['height', 'width'])
-def test_hidden_neighbour_anchoring_is_stable_after_the_first_restore(
+def test_hidden_neighbor_anchoring_is_stable_after_the_first_restore(
         client, half_kind):
     """Whatever the re-anchor does, it must converge on the first restore."""
     _assert_idempotent(client, _half_then_hide(client, half_kind),
-                       f'half {half_kind} + hidden neighbour')
+                       f'half {half_kind} + hidden neighbor')
 
 
 # ── 1d. the hidden routes' RESPONSE contract (client history depends on it) ─
@@ -623,10 +623,10 @@ def test_stale_legacy_flag_reapplies_half_tiles_the_user_removed(client):
     by_rc = {(p['row'], p['col']): p for p in _panels_of(restored)}
     resurrected = [rc for rc, p in by_rc.items()
                    if rc[0] == 0 and p['halfTile'] == 'height']
-    # Documenting current behaviour. The migration is unconditional on the
+    # Documenting current behavior. The migration is unconditional on the
     # flag, so it wins over the explicit per-panel 'none'.
     assert resurrected, (
-        'behaviour changed: legacy flag no longer overrides explicit '
+        'behavior changed: legacy flag no longer overrides explicit '
         "halfTile='none' - update this test")
     # It must at least be stable afterwards.
     _assert_idempotent(client, project, 'stale legacy flag')
@@ -742,7 +742,7 @@ def test_zero_row_screen_produces_no_panels(client):
     assert _panels_of(restored) == []
 
 
-def test_bogus_half_tile_value_is_normalised(client):
+def test_bogus_half_tile_value_is_normalized(client):
     restored = _put(client, EDGE_CASES['bogus_half_tile_value'])
     assert all(p['halfTile'] == 'none' for p in _panels_of(restored))
 

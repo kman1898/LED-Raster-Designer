@@ -145,7 +145,7 @@ class _Distros {
             this._logDistroRefused(d, 'edit', 'it is on a service, which sets its system');
             return null;
         }
-        // Ticking "100% rated breakers" (or a new system) moves the packing
+        // Checking "100% rated breakers" (or a new system) moves the packing
         // % of the screens on this distro. A locked screen stays unchanged
         // (owner, 2026-10-16), so a patch that would repack one is refused
         // whole, the locked screens named, and nothing changes.
@@ -228,7 +228,7 @@ class _Distros {
             if (patch.neutral200) d.neutral200 = true; else delete d.neutral200;
         }
         // Accept overload: a call made about this show's load, kept until
-        // somebody unticks it - it never clears itself when the load moves,
+        // somebody unchecks it - it never clears itself when the load moves,
         // and it never changes a figure, only how the error reads.
         if (patch.overloadAccepted !== undefined) {
             if (patch.overloadAccepted) d.overloadAccepted = true;

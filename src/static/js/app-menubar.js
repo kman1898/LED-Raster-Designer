@@ -74,7 +74,7 @@ class _MenuBar {
             if (target.classList.contains('menu-has-submenu')) return;
             // A disabled item is a sentence, not a control: it stays put so
             // its title (the reason) can be read, and clicking it neither
-            // acts nor closes the menu - native menu behaviour.
+            // acts nor closes the menu - native menu behavior.
             if (target.classList.contains('menu-disabled')) return;
             const action = target.dataset.action;
             if (!action) return;
@@ -99,7 +99,7 @@ class _MenuBar {
             this.globalContextMenuBound = true;
         }
 
-        // The File menu's printed accelerators are honoured here, on the
+        // The File menu's printed accelerators are honored here, on the
         // same dispatcher the menu items go through (handleMenuAction), so
         // a label never promises a key the app ignores. Bound once, like
         // the context menu above: setupMenuBar can run again.

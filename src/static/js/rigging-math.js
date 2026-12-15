@@ -10,7 +10,7 @@ const RiggingMath = (() => {
 
     // The sizes laid out left to right as symmetric as they can be: sizes
     // that appear an even number of times become mirrored pairs (largest
-    // nearest the middle); one leftover size sits dead centre; two or more
+    // nearest the middle); one leftover size sits dead center; two or more
     // leftovers become the outer bookends.
     function arrangeSymmetric(sizes) {
         const counts = new Map();
@@ -46,7 +46,7 @@ const RiggingMath = (() => {
     }
 
     // A single (a 1-panel bar) costs this much more than any other bar, so
-    // the tables below minimise singles first and bars second.
+    // the tables below minimize singles first and bars second.
     const SINGLE_COST = 10000;
 
     // Coin-change tables for 0..total: the cheapest way to make each width
@@ -87,7 +87,7 @@ const RiggingMath = (() => {
     //      layout is never worth extra singles (19 wide with 1s and 2s takes
     //      one single, not three);
     //   2. a mirror image where one exists at that many singles: the same
-    //      bars either side of the middle, at most one dead centre (8 wide
+    //      bars either side of the middle, at most one dead center (8 wide
     //      with every size is 4 + 4, not 6 + 2);
     //   3. the fewest bars.
     // When no mirror exists the singles stand at the left, then the rest in
@@ -100,7 +100,7 @@ const RiggingMath = (() => {
         if (table.cost[total] === Infinity) return null;
         const fewestSingles = table.singles(total);
 
-        // A mirror: each side is `half` panels wide, plus an optional centre
+        // A mirror: each side is `half` panels wide, plus an optional center
         // bar (an odd width needs one of an odd size).
         let best = null;
         for (const centre of [0, ...valid]) {
@@ -127,8 +127,8 @@ const RiggingMath = (() => {
 
     // Dragging bar `index` by `deltaPanels` panels (negative = left): the
     // bars keep their sizes and only change places, so the wall stays
-    // covered edge to edge. The dragged bar swaps with a neighbour once its
-    // leading edge passes that neighbour's middle, so a long bar can still
+    // covered edge to edge. The dragged bar swaps with a neighbor once its
+    // leading edge passes that neighbor's middle, so a long bar can still
     // reach either end of the wall.
     function moveBar(bars, index, deltaPanels) {
         return moveBarWithSlot(bars, index, deltaPanels).bars;
@@ -487,7 +487,7 @@ const RiggingMath = (() => {
         return out;
     }
 
-    // Bar i dragged by its middle: it swaps places with its neighbours the
+    // Bar i dragged by its middle: it swaps places with its neighbors the
     // way moveBarWithSlot does, among the bars that touch it end to end, so
     // a gap in a custom row stays where it is. { placed, index } with where
     // the bar landed.

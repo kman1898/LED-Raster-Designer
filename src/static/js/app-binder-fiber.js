@@ -92,14 +92,14 @@ const PROC_W = [200, 440];
 const BOX_W = [180, 420];
 // The least two drawing columns may be scaled to, to stay on one sheet.
 const TWO_MIN = 0.8;
-// Warnings ("no length") in the colour palette; ink on the press.
+// Warnings ("no length") in the color palette; ink on the press.
 const WARN = '#b00000';
 
 class _BinderFiber {
 
     // Whether the show uses fiber: a link of any box (or a QD-S's own) on
     // a fiber cable - a Cat snake is not one (binderUsesCatSnake). The page
-    // prints for nothing else, and the export dialog offers its tick only
+    // prints for nothing else, and the export dialog offers its checkbox only
     // then (or for a Cat snake).
     binderUsesFiber() {
         return this._bfUses(false);
@@ -1000,7 +1000,7 @@ class _BinderFiber {
         }
     }
 
-    // A tab: a grey box on the row's middle, its words centred.
+    // A tab: a gray box on the row's middle, its words centered.
     _bfTab(book, a, b, yc, text) {
         const ctx = book.ctx;
         ctx.fillStyle = book.meta.palette === 'printer' ? '#ffffff' : BAND_BG;

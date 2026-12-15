@@ -378,7 +378,7 @@ def test_a_save_keeps_a_source_it_cannot_read_yet(seeded):
     assert out == {'n': 0, 'src': [7]}, out
 
 
-def test_a_single_type_screen_is_untouched_and_unlabelled(seeded):
+def test_a_single_type_screen_is_untouched_and_unlabeled(seeded):
     """Nothing new for a screen of one kind: the same drop of its own
     type is the ordinary drop, no source is written, no label changes."""
     pg, _ = seeded

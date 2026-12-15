@@ -14,7 +14,7 @@ the main's continuous limit, not the bare rating:
   * Over the limit: a red error on the header, the OVER flag and the
     strip. "Accept overload" (`overloadAccepted`) turns it amber and says
     accepted - the figures stay, the binder's Load line notes it, it is
-    one undo step, and it stays until somebody unticks it.
+    one undo step, and it stays until somebody unchecks it.
   * An old show (no `main100`) is off and opens without a write.
   * Presets carry `main100`; the eleven built-in ones leave it off.
 
@@ -303,7 +303,7 @@ def test_accept_overload_turns_amber_notes_the_binder_and_undoes(seeded):
     setup(pg, distros=[US400], wall={'panelWatts': 198})
     pg.evaluate("() => { window.app.saveState('Setup'); window.app.renderHardwareDock(); }")
     before = pg.evaluate("() => window.app.historyIndex")
-    # the strip's offer is the tick, one undoable step
+    # the strip's offer is the checkbox, one undoable step
     pg.locator('#hw-dock-issues button', has_text='Accept overload').click()
     pg.wait_for_timeout(300)
     hist = pg.evaluate("() => [window.app.historyIndex, window.app.history[window.app.historyIndex].action]")
@@ -369,7 +369,7 @@ def test_the_gear_offers_main_100_beside_the_breakers_and_accept_while_over(seed
     assert '80%' in out['mainTip'] and 'continuous' in out['mainTip']
     assert 'tail' not in out['mainTip'].lower()
     assert out['accept'] == 'Accept overload: busiest leg 330.0 A of 320 A (80% of 400 A)'
-    # ticking Main 100% rated lifts the limit, one step, and the accept row goes
+    # checking Main 100% rated lifts the limit, one step, and the accept row goes
     pg.locator('[data-lrd-field="distro-main100-d1"]').check()
     pg.wait_for_timeout(300)
     assert pg.evaluate("() => window.app.getDistros()[0].main100") is True
@@ -413,7 +413,7 @@ def test_the_fields_persist_through_the_server_and_a_reload(e2e_server, pw_brows
     pg.wait_for_timeout(500)
     served = pg.evaluate("async () => (await (await fetch('/api/project')).json()).distros")
     assert served[0]['main100'] is True and served[0]['overloadAccepted'] is True, served
-    # unticking forgets the keys, the way an old show never had them
+    # unchecking forgets the keys, the way an old show never had them
     pg.evaluate("""async () => {
         window.app.updateDistro('d1', { overloadAccepted: false });
         await window.app._distroPushQueue;

@@ -284,7 +284,7 @@ BOXES_JS = """() => {
     return out;
 }"""
 
-# The client point over a cabinet's centre.
+# The client point over a cabinet's center.
 CABINET_JS = """(o) => {
     const app = window.app, r = window.canvasRenderer;
     r.render();
@@ -531,7 +531,7 @@ def test_open_distro_circuit_by_right_click(page):
     pg.evaluate("() => window.app.setHardwareDockMode ? window.app.setHardwareDockMode('power') : null")
     cvt = _boxes(pg)['novastar-cvt10'][0]
     before = pg.evaluate("() => window.app.getDistroLoads().find(x => x.id === 'd1').watts")
-    # an empty output: one greyed line, no submenu of boxes
+    # an empty output: one grayed line, no submenu of boxes
     empty = pg.evaluate(CHIP_JS, {'d': 'd1', 'number': 2, 'tail': 3})
     assert empty, 'no chip for output 2'
     menu = _right_click(pg, empty)
@@ -1628,7 +1628,7 @@ def test_wiring_runs_off_a_shared_disc_stand_apart_and_cross_no_note(page):
     turn: a circuit then feeds its multi's breakout AND a breakout box, so
     two runs leave its one disc. They used to leave it the same way, one
     on top of the other for some 64 units, and the box's note naming the
-    circuit ("SL1-2" against its socket 1) stood centred on the socket, so
+    circuit ("SL1-2" against its socket 1) stood centered on the socket, so
     the box's own run came down through it. Now the second run leaves the
     disc a pen's width off the first, and a note stands beside the run
     into its socket - no run crosses a socket's note."""

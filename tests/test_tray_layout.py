@@ -393,7 +393,7 @@ def test_the_audit_catches_the_tray_it_retired(tray):
     written against. Put the flex tray back as a stylesheet, open a card's
     cable sheet through the same audit every test below uses, and the
     audit must refuse it: on the flex tray that one click re-packs the
-    row - the neighbour grows, the cells move sideways. Then take the
+    row - the neighbor grows, the cells move sideways. Then take the
     stylesheet away and the same click is clean."""
     page, ids = tray
     open_view(page, 'data-flow')
@@ -764,7 +764,7 @@ def test_a_resized_tray_deals_its_columns_again(tray):
 
 # Each top-level processor cell's frame, its header, and the accent the
 # app's Preferences set - resolved to rgb through a probe, so it compares
-# with the computed border colour whatever form the variable was set in.
+# with the computed border color whatever form the variable was set in.
 FRAMES_JS = """() => {
     const probe = document.createElement('div');
     probe.style.color = 'var(--ps-accent)';

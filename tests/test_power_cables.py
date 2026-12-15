@@ -576,7 +576,7 @@ def test_clearing_the_circuit_forgets_its_cable(page):
 
 def test_the_canvas_tag_follows_the_switch(page):
     """Off (the default): the power pass paints no cable text, on screen or
-    in exportMode. Tick Show Cable Tags: one 'Toggle Cable Tags' step, the
+    in exportMode. Check Show Cable Tags: one 'Toggle Cable Tags' step, the
     flag lands on the server, and both passes paint 10' TRUE1 beside
     circuit 1 (and the others' cables). Undo un-ticks and un-paints."""
     pg, ids = page
@@ -627,7 +627,7 @@ TAG_SIDES_JS = """([pattern, labelSize]) => {
     const tags = texts.filter(t => /^\\d+(\\.\\d+)?' /.test(t[0]));
     // A label may stack at its seams ("S" over "1-1" at a big label size,
     // 2026-09-07): pieces drawn at one x, one under the other, are one
-    // label centred between them.
+    // label centered between them.
     const pieces = texts.filter(t => !/^\\d+(\\.\\d+)?' /.test(t[0]));
     const labels = [];
     const used = new Set();
@@ -783,7 +783,7 @@ TAG_PLACES_JS = """([pattern, labelSize, watts, circuits]) => {
 
 def _meets(rect, disc):
     """The pill's rect against a label disc: the nearest point of the rect
-    to the circle's centre inside the circle."""
+    to the circle's center inside the circle."""
     qx = max(rect['x'], min(disc['x'], rect['x'] + rect['w']))
     qy = max(rect['y'], min(disc['y'], rect['y'] + rect['h']))
     return (qx - disc['x']) ** 2 + (qy - disc['y']) ** 2 < disc['r'] ** 2 - 1e-6
@@ -799,7 +799,7 @@ def test_a_cable_tag_never_covers_another_label(page):
     a cabinet (a column is 2040 W, a thirteenth cabinet 2210 - over the
     2080 W circuit), so a column is a circuit and every label sits on row 1
     of the next column - labels at 30 px, "10' TRUE1" tags. Beside its own
-    label each tag would lie across its neighbour's disc; placed, no pill
+    label each tag would lie across its neighbor's disc; placed, no pill
     meets any disc but the one it hangs off, every pill is inside the
     screen, and the pill drawn is the pill that was placed. exportMode
     draws the same tags in the same places - "the same test in exportMode
@@ -822,10 +822,10 @@ def test_a_cable_tag_never_covers_another_label(page):
             assert not hit, (f'{pass_name}: a tag covers another label', c['text'], hit, c)
             assert _inside(c['rect'], c['bounds']), (pass_name, c)
         # the fixture must actually exercise the rule: beside its own label
-        # at least one of these tags would have lain across a neighbour
+        # at least one of these tags would have lain across a neighbor
         would = [c for c in calls
                  if any(_meets(c['beside'], d) for d in c['discs'] if not d['own'])]
-        assert would, (f'{pass_name}: the wall must put a tag over a neighbour '
+        assert would, (f'{pass_name}: the wall must put a tag over a neighbor '
                        f'before the rule moves it', calls)
         # the pill placed is the pill drawn
         pills = {(p['text'], round(p['x'], 3), round(p['y'], 3)) for p in out[pass_name]['pills']}

@@ -2217,7 +2217,7 @@ def test_a_run_on_a_card_clears_and_an_unattached_run_is_disabled_with_the_reaso
     assert 'not attached' in item['title'], item
     # a click on the disabled item performs NOTHING. The menu itself closes,
     # because this menu closes on every document click - the existing
-    # click-away behaviour, which applies to the item too.
+    # click-away behavior, which applies to the item too.
     take_clear(page)
     assert not page.evaluate(MENU_SHOWN_JS), (
         'the menu ignored the click-away rule it has everywhere else')
@@ -2352,7 +2352,7 @@ def test_right_click_on_a_circuit_clears_the_multi_in_one_step(dock_page):
     landed(page)
 
     # unassigned first: nothing to unplug, so no Unplug item at all (QA
-    # 1.6.0-beta.4: a greyed one read as an item that did nothing)
+    # 1.6.0-beta.4: a grayed one read as an item that did nothing)
     tgt = panel_point(page, ids['aId'], {'circuit': 0})
     item = right_click(page, tgt['x'], tgt['y'])
     assert item is None or not item['shown'], item
@@ -2969,7 +2969,7 @@ def test_the_slot_chip_offers_the_merge_for_its_split_off_part(dock_page):
     # so the box must be Multi 120 or the drop refuses as a plug would
     # (test_distro_outputs.py pins that refusal). Set by the chip's own
     # setter rather than counted clicks: what the spare reads by default
-    # depends on the distro's other boxes (the neighbour rung), so a click
+    # depends on the distro's other boxes (the neighbor rung), so a click
     # from an unknown start could land anywhere in the cycle.
     page.evaluate("(a) => window.app.setDistroBoxType(a[0], 1, 'soca120')",
                   [st['d2']])
@@ -3425,7 +3425,7 @@ def test_data_chips_fill_from_the_badges_own_stats(dock_page):
     """The occupied chip's meter and bar both measure exactly what the
     canvas badge measures - getPortLoadStats' load over ITS capacity - and
     the hover carries the figure; a free chip shows the empty track and no
-    ground fill; the occupied ground colour survives under the meter."""
+    ground fill; the occupied ground color survives under the meter."""
     page, ids = dock_page
     open_view(page, 'data-flow')
     page.evaluate(RESET_DATA_JS, ids)
@@ -3453,7 +3453,7 @@ def test_data_chips_fill_from_the_badges_own_stats(dock_page):
     assert '% ·' in out['title'] and ' px' in out['title'], (
         f'the hover must carry the exact figure: {out["title"]}')
     # the occupied ground is still the occupied ground - the meter layers
-    # over it inside the face instead of replacing the tile's state colour
+    # over it inside the face instead of replacing the tile's state color
     assert out['tileBg'] == 'rgb(30, 30, 30)', out
 
     # a free chip: empty track, no ground fill, no figure
@@ -4807,7 +4807,7 @@ def test_whole_wall_right_click_batches_and_keeps_single_run_items(dock_page):
     # The single-run items keep working with no sweep: the circuit's own
     # Remove 2fer. Its Share with next run would make a 4fer past the 2fer
     # Max splitter, so it is not offered at all (QA 2026-12-03: never a
-    # greyed fer bigger than the splitter size).
+    # grayed fer bigger than the splitter size).
     own = page.evaluate("""() => {
         const el = document.querySelector('#context-menu [data-action="hw-unshare"]');
         return el && el.style.display !== 'none' ? (el.textContent || '').trim() : null; }""")
@@ -4831,7 +4831,7 @@ def test_whole_wall_right_click_batches_and_keeps_single_run_items(dock_page):
 
 def test_batch_entries_gated_off_with_reason(dock_page):
     """Splitters off and circuits auto: the whole screen's entries are
-    offered and tick sharing as they deal (the owner's ruling,
+    offered and check sharing as they deal (the owner's ruling,
     2026-10-22). Runs picked by a sweep stay gated: their entries stay ON
     the menu, disabled, with the sharing gate as their title, and a click
     on one changes nothing."""

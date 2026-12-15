@@ -311,7 +311,7 @@ def test_a_grouped_wall_follows_its_names_choice(page):
     pg.locator('#show-offset-show-look').check()
     _settle(pg)
     srv = _server_layers(pg)
-    # One tick reaches the whole wall, and only the wall.
+    # One checkbox reaches the whole wall, and only the wall.
     assert _flags(srv['G1']) == (True, True) and _flags(srv['G2']) == (True, True)
     assert not any(_flags(srv['LEFT'])) and not any(_flags(srv['MID']))
     _names(pg, 'screens')

@@ -32,8 +32,8 @@ def test_save_file_dialog_returns_path(client):
     assert data['path'] == '/tmp/test_output.png'
 
 
-def test_save_file_dialog_cancelled(client):
-    """Native save dialog returns cancelled when user cancels."""
+def test_save_file_dialog_canceled(client):
+    """Native save dialog returns canceled when user cancels."""
     with patch('routes_dialog._native_choose_save_file', return_value=(None, 'cancelled')):
         resp = client.post('/api/native-dialog/save-file', json={
             'suggested_name': 'export.png',
@@ -78,8 +78,8 @@ def test_select_directory_returns_path(client):
     assert data['path'] == '/home/user/exports'
 
 
-def test_select_directory_cancelled(client):
-    """Directory picker returns cancelled when user cancels."""
+def test_select_directory_canceled(client):
+    """Directory picker returns canceled when user cancels."""
     with patch('routes_dialog._native_choose_directory', return_value=(None, 'cancelled')):
         resp = client.post('/api/native-dialog/select-directory')
     assert resp.status_code == 200
@@ -89,7 +89,7 @@ def test_select_directory_cancelled(client):
 
 
 def test_select_directory_unavailable_is_not_reported_as_a_cancel(client):
-    """A dialog that could not open must NOT read as the user cancelling.
+    """A dialog that could not open must NOT read as the user canceling.
 
     The client aborts on a cancel and falls back to a browser download on
     unavailable. Swap them and either the export is lost, or Cancel saves the

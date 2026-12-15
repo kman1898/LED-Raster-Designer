@@ -6,7 +6,7 @@ directly under it, grouped, NovaStar Armor at 8-bit / 60 Hz, top-left
 vertical, Organized. The owner's rulings, 2026-10-16:
 
 1. AUTO: "Only mixed sizes stay apart." A group whose cabinet sizes differ
-   keeps routing per screen, and the greyed "Route <group> as one screen"
+   keeps routing per screen, and the grayed "Route <group> as one screen"
    switch says why in plain words. A same-size group keeps the switch.
 2. A PATTERN TILE IN CUSTOM MODE never takes the screen out of custom mode.
    With no cabinets selected it fills the selected screen, or the selected
@@ -164,7 +164,7 @@ window.__gc = {
             : `.flow-pattern-btn:not(.power-flow-pattern-btn)[data-pattern="${pattern}"]`;
         document.querySelector(sel).click();
     },
-    // The client point of a cabinet's centre on the canvas.
+    // The client point of a cabinet's center on the canvas.
     clientOf(layer, panel) {
         const r = window.canvasRenderer;
         const rect = r.canvas.getBoundingClientRect();
@@ -350,7 +350,7 @@ def test_toggle_double_click_stays_in_sync(page, kind, view):
          {'view': view})
     # Two real clicks, back to back, each with its own pointer events: on,
     # then off. The old 600 ms guard dropped the second and left the box
-    # unticked over a custom wall; the echo guard must let both through.
+    # unchecked over a custom wall; the echo guard must let both through.
     page.click('#' + box_id)
     page.click('#' + box_id)
     out = _run(page, r"""

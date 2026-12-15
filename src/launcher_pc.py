@@ -57,7 +57,7 @@ def start_flask_server(settings):
         kwargs['keyfile'] = ssl_ctx[1]
 
     # Tell the app which address it is reachable at, so the native
-    # dialog routes can recognise this machine when the user opens it
+    # dialog routes can recognize this machine when the user opens it
     # at that address rather than at localhost.
     _app_module.BOUND_HOST = host
     socketio.run(app, **kwargs)

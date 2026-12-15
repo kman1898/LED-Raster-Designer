@@ -21,7 +21,7 @@ Object.assign(CanvasRenderer.prototype, {
     // An unscoped key is still accepted and read as the owner's own cabinet:
     // that is what one that arrives from an older Set, or from a caller that
     // predates the scoping, means, and treating it as owner-relative is exactly
-    // today's behaviour.
+    // today's behavior.
     _resolveSelectionKey(ownerLayer, key) {
         const app = window.app;
         if (!app || !ownerLayer || typeof key !== 'string') return null;
@@ -361,7 +361,7 @@ Object.assign(CanvasRenderer.prototype, {
         const layer = window.app.powerPathOwner(window.app.currentLayer);
         if (!window.app.isCustomPowerEditing(layer)) return;
         const circuitNum = layer.powerCustomIndex || 1;
-        // A leg of a custom 3fer is labelled by its circuit.
+        // A leg of a custom 3fer is labeled by its circuit.
         const label = window.app.getPowerCircuitLabel(layer,
             window.app._customCircuitHead(layer, circuitNum));
         const committedCount = this._getCustomPowerCircuitPanelCount(layer, circuitNum);
@@ -415,11 +415,11 @@ Object.assign(CanvasRenderer.prototype, {
     //  - `fill`      = app.customRunFill for the run: when a cap is known the
     //    committed pill reads "9/14 on circuit" against it (whole-cabinet
     //    equivalents, so a half-tile shows as a fraction) and "14/14 on
-    //    circuit · full" in the warning colour once another whole cabinet
+    //    circuit · full" in the warning color once another whole cabinet
     //    would not fit. No cap known, and the pill counts as it always has.
     // The text shown is kept on `_lastActiveBadge` so it can be read back
     // without scraping the DOM. `labelColor` is the view's green; the strip
-    // keys its label colour off `noun` (port = data, circuit = power).
+    // keys its label color off `noun` (port = data, circuit = power).
     _drawActiveBadge(label, committed, selected, labelColor, fill = null, noun = 'port') {
         const capped = !!(fill && fill.known);
         const isFull = capped && !!fill.full;

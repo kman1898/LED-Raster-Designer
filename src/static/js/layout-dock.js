@@ -277,7 +277,7 @@
 
   /* Fill the submenu from the server each time it is shown: another screen
      may have saved or deleted one since. The look this screen has now gets
-     a tick beside the layout it matches. */
+     a check mark beside the layout it matches. */
   function fillLayouts() {
     var box = document.getElementById('layouts-submenu');
     if (!box) return Promise.resolve();

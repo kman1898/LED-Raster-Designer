@@ -13,9 +13,9 @@ What this file pins:
   a cabinet of its own numbered from its own first module - in the app and in
   the output window's frame (pixels); off, none. Changing the style in the
   Cabinet ID tab changes them, and they sit where its Label Position puts
-  the cabinet IDs (centred or top-left). They are never black (an unlit
-  pixel would hide or fake a dead one): the field's hue at 50% (128 grey
-  on white, 128,0,0 on red), a lit grey on black, a colour mark's hue at
+  the cabinet IDs (centered or top-left). They are never black (an unlit
+  pixel would hide or fake a dead one): the field's hue at 50% (128 gray
+  on white, 128,0,0 on red), a lit gray on black, a color mark's hue at
   50% on the mark. They turn with a turned screen, and modules too small
   for a legible label carry none.
 * The stored highlight: project.idmHighlight = {layerId, key} | None, kept
@@ -267,7 +267,7 @@ def set_style(pg, name, style):
     }""", [name, style])
 
 
-# The output frame's pixels in a rectangle, against the colour the labels
+# The output frame's pixels in a rectangle, against the color the labels
 # should be drawn in (`ink`) and the field (`field`): how many are the ink
 # (within 3), how many the field (within 2), and how many are dark - every
 # channel under 40, an unlit LED. Never black means `dark` stays 0.
@@ -367,7 +367,7 @@ def test_the_labels_are_on_the_output_when_on_and_never_black(page):
         settled_ink(out, (0, 0, 64, 64), lambda v: v['field'] == v['total'])
         set_ids(page, True)
         # on: type in the middle of every module in the field's hue at 50%
-        # (white -> 128 grey) - never an unlit pixel - the rim untouched
+        # (white -> 128 gray) - never an unlit pixel - the rim untouched
         for x, y in [(16, 16), (64 + 16, 64 + 16), (256 + 64 + 16, 64 + 16)]:
             settled_ink(out, (x, y, 32, 32), lambda v: v['hit'] > 20 and v['dark'] == 0)
         assert ink(out, (0, 0, 6, 64))['field'] == 384
@@ -379,7 +379,7 @@ def test_the_labels_are_on_the_output_when_on_and_never_black(page):
         # blue: 0, 0, 128
         click_field(page, '#0000ff')
         settled_ink(out, (16, 16, 32, 32), lambda v: v['hit'] > 20, ink_rgb=(0, 0, 128), field=(0, 0, 255))
-        # a near black: half of it is still dark, so a lit grey
+        # a near black: half of it is still dark, so a lit gray
         click_field(page, '#0a0a0a')
         settled_ink(out, (16, 16, 32, 32), lambda v: v['hit'] > 20,
                     ink_rgb=(102, 102, 102), field=(10, 10, 10))
@@ -387,7 +387,7 @@ def test_the_labels_are_on_the_output_when_on_and_never_black(page):
         click_field(page, '#ffffff', 'shade')
         settled_ink(out, (64 + 16, 16, 32, 32), lambda v: v['hit'] > 20 and v['dark'] == 0,
                     field=(217, 217, 217))
-        # a colour mark (red on white): the mark's hue at 50%
+        # a color mark (red on white): the mark's hue at 50%
         page.evaluate("""() => {
             const app = window.app, l = app.project.layers.find(x => x.name === 'IdmA');
             l.idm = {modulesX: 2, modulesY: 2, marks: {'0,0,0,0': {style: 'color', color: '#ff1a1a'}}};
@@ -412,7 +412,7 @@ def test_the_labels_follow_the_cabinet_id_label_position(page):
     set_ids(page, True)
     out = open_output(page, cid)
     try:
-        # centred (the default): in the middle of the module, none in its corner
+        # centered (the default): in the middle of the module, none in its corner
         lab = labels(page, 'IdmA')
         assert lab['position'] == 'center'
         s = next(x for x in lab['sites'] if x['key'] == '0,0,0,0')
@@ -433,7 +433,7 @@ def test_the_labels_follow_the_cabinet_id_label_position(page):
         assert 64 + 2 < s['x'] < 64 + 12 and 2 < s['y'] < 12, s
         settled_ink(out, (64 + 2, 2, 28, 24), lambda v: v['hit'] > 10)
         settled_ink(out, (64 + 34, 30, 28, 30), lambda v: v['field'] == v['total'])
-        # IdmB was never changed: still centred
+        # IdmB was never changed: still centered
         assert labels(page, 'IdmB')['position'] == 'center'
     finally:
         out.close()
@@ -522,7 +522,7 @@ def test_the_labels_turn_with_a_turned_screen(page):
     """Turned 180 on the Pixel Map, A1's first module - and its label - is
     the screen's bottom-right corner. Its label reads upright there by
     default (owner, 2026-12-01: labels do not turn with the screen); with
-    the screen's "Turn labels with the screen" tick on it is the same
+    the screen's "Turn labels with the screen" checkbox on it is the same
     picture upside down (glyph edges rasterize a little differently turned
     over)."""
     cid = fresh(page)
@@ -558,7 +558,7 @@ def test_the_labels_turn_with_a_turned_screen(page):
         unlike = off_by(before, False)
         bad = settled(out, lambda: off_by(patch(out, (320, 192, 64, 64)), False), lambda n: n <= ink_px * 0.3)
         assert bad <= ink_px * 0.3 and bad * 3 < unlike, ('upright', bad, ink_px, unlike)
-        # turned with the screen, the tick on
+        # turned with the screen, the checkbox on
         turn(180, True)
         unlike = off_by(before, True)
         bad = settled(out, lambda: off_by(patch(out, (320, 192, 64, 64)), True), lambda n: n <= ink_px * 0.3)
@@ -576,7 +576,7 @@ def test_modules_too_small_carry_no_labels(page):
     cid = fresh(page)
     set_ids(page, True)
     set_layout(page, 'IdmA', 16, 16)      # 8 px modules: too small to read
-    set_layout(page, 'IdmB', 2, 2)        # 80 px modules: labelled
+    set_layout(page, 'IdmB', 2, 2)        # 80 px modules: labeled
     assert labels(page, 'IdmA') == {'px': 0, 'position': 'center', 'sites': []}
     assert len(labels(page, 'IdmB')['sites']) == 16
     out = open_output(page, cid)

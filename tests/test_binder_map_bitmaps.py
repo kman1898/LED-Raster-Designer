@@ -305,7 +305,7 @@ def test_a_screen_group_keeps_its_sheets_and_the_overview_one_png(page):
 def test_a_hidden_cabinet_keeps_its_screens_sheets_one_png(page):
     """A hidden cabinet draws a dashed ghost on its edge. A screen's own
     sheets paint without the per-cabinet clip, so half that line falls on
-    the neighbour painted next and is covered by its fill - split, it
+    the neighbor painted next and is covered by its fill - split, it
     would not be. Those sheets stay one PNG; the overview, which clips
     every cabinet to itself, still splits."""
     pg, _ = page

@@ -1,7 +1,7 @@
 """Rotation for image and text layers, any angle (owner, 2026-12-05).
 
 A logo or a text label carries `layerAngle`, degrees clockwise about its own
-centre, set from Rotation (deg) and its 0 / 90 / 180 / 270 buttons in the
+center, set from Rotation (deg) and its 0 / 90 / 180 / 270 buttons in the
 image section (#image-rotation) and the text label panel
 (#text-layer-rotation). app-layer-turn.js is the field; canvas-images.js
 turns the draw, so every 2D tab, every export and the binder turn alike.
@@ -48,8 +48,8 @@ def page(e2e_server, pw_browser):
     context.close()
 
 
-# A solid red 200 x 40 logo at (300, 300), centre (400, 320), and a solid
-# green 200 x 40 text label at (600, 300), centre (700, 320), on a screen
+# A solid red 200 x 40 logo at (300, 300), center (400, 320), and a solid
+# green 200 x 40 text label at (600, 300), center (700, 320), on a screen
 # kept clear of both (it sits below them).
 IMG = dict(x=300, y=300, w=200, h=40)
 TXT = dict(x=600, y=300, w=200, h=40)
@@ -131,7 +131,7 @@ def green(px):
 
 
 def along(cx, cy, deg, d):
-    """The point d along the layer's long axis from its centre, turned deg."""
+    """The point d along the layer's long axis from its center, turned deg."""
     a = math.radians(deg)
     return [cx + d * math.cos(a), cy + d * math.sin(a)]
 
@@ -163,7 +163,7 @@ def angle(pg, name):
 
 # ── the field ────────────────────────────────────────────────────────────
 
-def test_typed_angles_are_normalised_one_step_each_and_reach_the_server(page):
+def test_typed_angles_are_normalized_one_step_each_and_reach_the_server(page):
     pg, errors = page
     reset(pg)
     select(pg, 'LOGO')
@@ -240,7 +240,7 @@ def test_a_locked_layer_keeps_its_angle_and_says_why(page):
 
 # ── the draw ─────────────────────────────────────────────────────────────
 
-def test_the_logo_turns_about_its_centre_on_the_canvas(page):
+def test_the_logo_turns_about_its_center_on_the_canvas(page):
     pg, errors = page
     reset(pg)
     end0 = along(*LOGO_C, 0, 85)

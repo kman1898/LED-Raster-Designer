@@ -1,5 +1,5 @@
 """Writing on a turned screen reads upright, unless the screen's "Turn
-labels with the screen" tick is on (owner, 2026-12-01: "by default we want
+labels with the screen" checkbox is on (owner, 2026-12-01: "by default we want
 them to not rotate but we should have the option to rotate them if we so
 choose").
 
@@ -12,23 +12,23 @@ renderer:
   upright on the page at 90, 180 and 270, and a rotation the app does not
   turn by (45, or -90 and 450, which are 270 and 90) draws the same way;
 * the name, the info bar, a Cabinet ID, a Module ID, a multi's band and its
-  leg marks each stand upright, and with the tick on each turns with the
+  leg marks each stand upright, and with the checkbox on each turns with the
   screen by its rotation;
 * on a Back view the type still reads, never mirrored;
 * the Cabinet IDs ride their cabinets, fitted to them as drawn, and a long
   name wraps to the width the turned screen has on the page;
 * a dragged name moves under the pointer on a turned screen, keeps its spot
-  on the screen when the tick goes on, and Reset position puts it back;
-* the tick in Screen Info writes that field alone to every selected screen,
+  on the screen when the checkbox goes on, and Reset position puts it back;
+* the checkbox in Screen Info writes that field alone to every selected screen,
   shows a mixed selection as mixed, and a locked screen refuses it;
-* the tick is saved: it survives a reload, an undo takes it back, and a
+* the checkbox is saved: it survives a reload, an undo takes it back, and a
   copy, a paste and a duplicate carry it;
 * the binder's Data sheet and the SVG export draw what the tab draws;
-* the corner X,Y readouts have their own tick, "Turn X/Y with the screen"
+* the corner X,Y readouts have their own checkbox, "Turn X/Y with the screen"
   (owner, 2026-12-05): level without it, turned with the screen with it,
   each in its corner, inside the screen and clear of the others, with the
   same figures, on Pixel Map, Show Look, the SVG export and the binder,
-  whatever the labels tick says.
+  whatever the labels checkbox says.
 
 Run locally (the venv python, through the repo's runner):
     scripts/run_tests.py --files tests/test_upright_labels.py
@@ -189,7 +189,7 @@ def page(e2e_server, pw_browser):
 
 
 def _reset(pg, ids):
-    """The wall back as seeded: unturned, the tick off, unlocked, front
+    """The wall back as seeded: unturned, the checkbox off, unlocked, front
     views, both screens' labels at home, the wall alone selected and SECOND
     hidden (it is drawn only where a test shows it), magnetic snap off."""
     pg.evaluate("""async (ids) => {
@@ -232,7 +232,7 @@ def _view(pg, view):
     pg.wait_for_function("(v) => window.canvasRenderer.viewMode === v", arg=view)
 
 
-# The wall turned `deg` (the tick as given) and shown on `view`, drawn once
+# The wall turned `deg` (the checkbox as given) and shown on `view`, drawn once
 # with the spy and the label registry on: what was written and the boxes.
 DRAW_JS = """([id, deg, tick, pos, back]) => {
     const app = window.app, r = window.canvasRenderer;
@@ -324,7 +324,7 @@ KINDS = {
 @pytest.mark.parametrize('kind', list(KINDS))
 def test_each_kind_stands_upright_and_the_tick_turns_it(turned, kind, deg):
     """The name, the info bar, a Cabinet ID, a Module ID, a multi's band and
-    leg mark and the port line: upright by default; with the screen's tick
+    leg mark and the port line: upright by default; with the screen's checkbox
     on, turned with the screen by its rotation."""
     pg, ids, errors = turned
     view, match = KINDS[kind]
@@ -332,7 +332,7 @@ def test_each_kind_stands_upright_and_the_tick_turns_it(turned, kind, deg):
     assert up, '%s: no %s drawn' % (view, kind)
     assert all(_upright(t) for t in up), (kind, deg, up[:4])
     with_it = [t for t in _draw(pg, ids, view, deg, tick=True)['texts'] if match(t['t'])]
-    assert with_it, '%s: no %s drawn with the tick on' % (view, kind)
+    assert with_it, '%s: no %s drawn with the checkbox on' % (view, kind)
     assert all(_turn_of(t) == deg for t in with_it), (kind, deg, with_it[:4])
     assert errors == []
 
@@ -523,7 +523,7 @@ def test_a_dragged_name_moves_under_the_pointer_and_keeps_its_spot(turned, deg):
     wx, wy = dx / z, dy / z
     want = (wx * math.cos(rad) + wy * math.sin(rad), -wx * math.sin(rad) + wy * math.cos(rad))
     assert abs(after['ox'] - want[0]) < 1 and abs(after['oy'] - want[1]) < 1, (after, want)
-    # the tick on: the name turns with the screen and its offset puts it
+    # the checkbox on: the name turns with the screen and its offset puts it
     # the same way from its home (the stack it heads turns too, so the
     # home itself moves with the turn)
     away = _away(pg, ids['wall'])
@@ -549,7 +549,7 @@ def test_a_dragged_name_moves_under_the_pointer_and_keeps_its_spot(turned, deg):
     assert errors == []
 
 
-# ── the tick in Screen Info ─────────────────────────────────────────────
+# ── the checkbox in Screen Info ─────────────────────────────────────────────
 
 def _layer(pg, id_, *fields):
     return pg.evaluate("""([id, f]) => { const l = window.app.project.layers.find(x => x.id === id);
@@ -580,7 +580,7 @@ OTHER = ['name', 'rotation', 'offset_x', 'offset_y', 'columns', 'rows', 'cabinet
 def test_the_tick_sits_in_screen_info_and_reads_off_for_an_older_show(turned):
     pg, ids, errors = turned
     _view(pg, 'pixel-map')
-    # a screen from a show saved before the tick: no field at all
+    # a screen from a show saved before the checkbox: no field at all
     pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id); delete l.rotateLabels; l.rotation = 90; }",
                 ids['wall'])
     _select(pg, [ids['wall']], ids['wall'])
@@ -624,7 +624,7 @@ def test_a_locked_screen_refuses_the_tick(turned):
     pg.evaluate("() => { window.__toasts = []; }")
     pg.locator('#screen-rotate-labels').click()
     got = settled(pg, lambda: _server(pg, ids['second'], 'rotateLabels'), lambda v: v['rotateLabels'] is True)
-    assert got['rotateLabels'] is True, 'the unlocked screen did not take the tick'
+    assert got['rotateLabels'] is True, 'the unlocked screen did not take the checkbox'
     assert not _layer(pg, ids['wall'], 'rotateLabels')['rotateLabels']
     assert not _server(pg, ids['wall'], 'rotateLabels')['rotateLabels']
     toasts = settled(pg, lambda: pg.evaluate("() => window.__toasts.slice()"), lambda t: len(t) > 0)
@@ -680,7 +680,7 @@ def test_a_copy_carries_the_tick(turned, how):
             return fresh.length === 1 ? {rotateLabels: fresh[0].rotateLabels, rotateXY: fresh[0].rotateXY, rotation: fresh[0].rotation, id: fresh[0].id} : null; })""",
                                          before), lambda v: v and v['rotateLabels'] is True, timeout_ms=8000)
     assert copy and copy['rotateLabels'] is True, copy
-    # and the X/Y tick, its own field
+    # and the X/Y checkbox, its own field
     assert copy['rotateXY'] is True, copy
     pg.evaluate("""(id) => { const app = window.app; const l = app.project.layers.find(x => x.id === id);
         if (l) app.deleteLayer(l.id); }""", copy['id'])
@@ -724,7 +724,7 @@ BINDER_JS = """([id, deg, tick, view]) => {
 @pytest.mark.parametrize('deg', [90, 180])
 def test_the_binder_follows_the_tick(turned, deg, view):
     """The binder's Data and Power maps print a turned screen's name and its
-    lines upright, and turned with it when the tick is on."""
+    lines upright, and turned with it when the checkbox is on."""
     pg, ids, errors = turned
     up = pg.evaluate(BINDER_JS, [ids['wall'], deg, False, view])
     assert {'data', 'power'} <= set(up), sorted(up)
@@ -787,7 +787,7 @@ def _svg_text_turns(f):
 @pytest.mark.parametrize('deg', TURNS)
 def test_the_svg_export_writes_what_the_tab_draws(turned, deg):
     """The SVG export's <text> for a turned screen carries no turn, and the
-    screen's turn with the tick on."""
+    screen's turn with the checkbox on."""
     pg, ids, errors = turned
     files = pg.evaluate(EXPORT_JS, [ids['wall'], ['pixel-map', 'cabinet-id'], deg, False])
     assert len(files) == 2, [f['filename'] for f in files]
@@ -802,7 +802,7 @@ def test_the_svg_export_writes_what_the_tab_draws(turned, deg):
     assert errors == []
 
 
-# ── the corner X,Y readouts: their own tick ─────────────────────────────
+# ── the corner X,Y readouts: their own checkbox ─────────────────────────────
 #
 # Owner, 2026-12-05: "I want to be able to rotate the X and Y coordinates
 # if need be." The corner readouts (Pixel Map's four, Show Look's
@@ -838,7 +838,7 @@ XY_SPY_JS = """() => {
     window.__xySpy = true;
 }"""
 
-# The wall turned `deg` with both ticks as given and every readout on,
+# The wall turned `deg` with both checkboxes as given and every readout on,
 # drawn once on the current tab: the readouts, the name's turn and the
 # wall's footprint in the bitmap's pixels.
 XY_DRAW_JS = """([id, deg, labels, xy, fields]) => {
@@ -878,9 +878,9 @@ def _overlap(a, b):
 @pytest.mark.parametrize('view', ['pixel-map', 'show-look'])
 def test_the_corner_readouts_turn_by_their_own_tick(turned, view, deg, labels):
     """Off, the readouts read level on a turned screen, whatever the labels
-    tick says; on, each turns with the screen by its rotation, its figures
+    check says; on, each turns with the screen by its rotation, its figures
     the same, its type inside the screen and clear of the other readouts.
-    The name follows the labels tick alone: all four pairs work."""
+    The name follows the labels checkbox alone: all four pairs work."""
     pg, ids, errors = turned
     level = _xy(pg, ids, view, deg, labels, False)
     with_it = _xy(pg, ids, view, deg, labels, True)
@@ -903,16 +903,16 @@ def test_the_corner_readouts_turn_by_their_own_tick(turned, view, deg, labels):
                 and t['x2'] <= f['x2'] + 0.5 and t['y2'] <= f['y2'] + 0.5), ('off the screen', t, f)
     xys = with_it['xys']
     assert not [(a['t'], b['t']) for i, a in enumerate(xys) for b in xys[i + 1:] if _overlap(a, b)]
-    # the name turns with the labels tick only
+    # the name turns with the labels checkbox only
     if view == 'pixel-map':
         assert set(level['name']) == set(with_it['name']) == {deg if labels else 0}, (level['name'], with_it['name'])
     assert errors == []
 
 
 def test_an_unturned_screen_and_a_wall_take_the_turn_they_should(turned):
-    """The tick turns nothing on an unturned screen (or a rotation the app
+    """The checkbox turns nothing on an unturned screen (or a rotation the app
     does not turn by). A group's wall readouts turn only when every screen
-    in it is turned the same quarter with its tick on."""
+    in it is turned the same quarter with its checkbox on."""
     pg, ids, errors = turned
     out = pg.evaluate("""() => {
         const r = window.canvasRenderer;
@@ -926,7 +926,7 @@ def test_an_unturned_screen_and_a_wall_take_the_turn_they_should(turned):
                 r._cornerReadoutTurn(s(180, true), plan(s(180, true), s(180, true)))];
     }""")
     assert out == [0, 0, 270, 0, 90, 0, 0, 180], out
-    # drawn: an unturned screen's readouts stay level with the tick on
+    # drawn: an unturned screen's readouts stay level with the checkbox on
     drawn = _xy(pg, ids, 'pixel-map', 0, False, True)
     assert [t['turn'] for t in drawn['xys']] == [0] * 4, drawn['xys']
     assert errors == []
@@ -951,7 +951,7 @@ def test_the_xy_tick_sits_under_the_labels_tick_and_reads_off_for_an_older_show(
                 tip: row.getAttribute('data-tooltip')};
     }""")
     assert row['label'] == 'Turn X/Y with the screen', row
-    assert row['after'], 'the X/Y tick is not under Turn labels with the screen'
+    assert row['after'], 'the X/Y checkbox is not under Turn labels with the screen'
     assert row['tip'].startswith('Turn X/Y with the screen, '), row
     assert '\u2014' not in row['tip'] and '\u2013' not in row['tip'] and ' - ' not in row['tip'], row
     assert pg.evaluate("(id) => window.canvasRenderer._cornerReadoutTurn(window.app.project.layers.find(x => x.id === id))",
@@ -960,7 +960,7 @@ def test_the_xy_tick_sits_under_the_labels_tick_and_reads_off_for_an_older_show(
 
 
 def test_the_xy_tick_writes_only_itself_with_one_step_and_is_saved(turned):
-    """Two screens selected, one ticked: the box shows mixed, a click writes
+    """Two screens selected, one checked: the box shows mixed, a click writes
     rotateXY alone to both in one undo step, undo and redo take it back and
     forth, and a reload reads it back from the show."""
     pg, ids, errors = turned
@@ -968,7 +968,7 @@ def test_the_xy_tick_writes_only_itself_with_one_step_and_is_saved(turned):
     # the undo below lands on this, not on an earlier test's last step
     pg.evaluate("""(id) => { const app = window.app;
         app.project.layers.find(l => l.id === id).rotateXY = true;
-        app.resetHistory('X/Y Tick'); }""", ids['second'])
+        app.resetHistory('X/Y Checkbox'); }""", ids['second'])
     _select(pg, [ids['wall'], ids['second']], ids['wall'])
     assert _xy_box(pg)['mixed'] is True
     others = OTHER + ['rotateLabels']
@@ -1005,7 +1005,7 @@ def test_a_locked_screen_refuses_the_xy_tick(turned):
     pg.evaluate("() => { window.__toasts = []; }")
     pg.locator('#screen-rotate-xy').click()
     got = settled(pg, lambda: _server(pg, ids['second'], 'rotateXY'), lambda v: v['rotateXY'] is True)
-    assert got['rotateXY'] is True, 'the unlocked screen did not take the tick'
+    assert got['rotateXY'] is True, 'the unlocked screen did not take the checkbox'
     assert not _layer(pg, ids['wall'], 'rotateXY')['rotateXY']
     assert not _server(pg, ids['wall'], 'rotateXY')['rotateXY']
     toasts = settled(pg, lambda: pg.evaluate("() => window.__toasts.slice()"), lambda t: len(t) > 0)
@@ -1013,7 +1013,7 @@ def test_a_locked_screen_refuses_the_xy_tick(turned):
     assert errors == []
 
 
-# The export through performExport with the readouts on and the X/Y tick
+# The export through performExport with the readouts on and the X/Y checkbox
 # as given (EXPORT_JS's harness).
 XY_EXPORT_JS = """async ([id, views, deg, xy, fields]) => {
     const app = window.app;
@@ -1041,7 +1041,7 @@ XY_EXPORT_JS = """async ([id, views, deg, xy, fields]) => {
 
 @pytest.mark.parametrize('deg', [90, 270])
 def test_the_svg_export_turns_the_readouts_with_the_tick(turned, deg):
-    """The SVG export writes each readout level with the tick off and
+    """The SVG export writes each readout level with the checkbox off and
     turned with the screen with it on, on Pixel Map and Show Look."""
     pg, ids, errors = turned
     readout = re.compile(r'X -?\d+, Y -?\d+')

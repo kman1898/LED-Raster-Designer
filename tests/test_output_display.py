@@ -362,7 +362,7 @@ def _output_in(pw_browser, e2e_server, host, canvas_id, platform, dpr, screen, v
 
 
 def _shot_pixel(out, x, y):
-    """The colour the window shows at CSS (x, y): a screenshot, so it sees
+    """The color the window shows at CSS (x, y): a screenshot, so it sees
     what is on screen, not what the canvas holds."""
     from io import BytesIO
     from PIL import Image
@@ -557,7 +557,7 @@ def test_the_app_lists_its_displays_and_opens_full_screen_there(e2e_server, pw_b
             const app = window.app;
             const l = app.project.layers.find(x => x.name === 'OutA');
             l.color1 = {r: 0, g: 255, b: 0}; l.color2 = {r: 0, g: 255, b: 0};
-            app.saveState('Recolour OutA');
+            app.saveState('Recolor OutA');
             window.canvasRenderer.render();
         }""")
         got = settled(out, lambda: pixel(out, 450, 200), green, 8000)
@@ -643,12 +643,12 @@ def test_output_follows_local_edits_undo_and_other_clients(page, e2e_server):
         assert black(pixel(out, 1300, 100))
         green = lambda px: px is not None and px[1] > 200 and px[0] < 60 and px[2] < 60  # noqa: E731
 
-        # A local edit: the screen's cabinet colours.
+        # A local edit: the screen's cabinet colors.
         page.evaluate("""() => {
             const app = window.app;
             const l = app.project.layers.find(x => x.name === 'OutA');
             l.color1 = {r: 0, g: 255, b: 0}; l.color2 = {r: 0, g: 255, b: 0};
-            app.saveState('Recolour OutA');
+            app.saveState('Recolor OutA');
             window.canvasRenderer.render();
         }""")
         got = settled(out, lambda: pixel(out, 450, 200), green)

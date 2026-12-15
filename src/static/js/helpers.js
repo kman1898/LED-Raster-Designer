@@ -312,7 +312,7 @@ function refreshAllColorSwatches() {
 // every document-level shortcut asks before it fires, answered in ONE place.
 //
 // Found by an end-to-end pass (2026-09-23): Cmd+J did nothing while a
-// sidebar CHECKBOX held focus. Tick #power-custom-toggle (focus stays on
+// sidebar CHECKBOX held focus. Check #power-custom-toggle (focus stays on
 // the box), Cmd+click a second Screens row, press Cmd+J - nothing; blur the
 // box and the same key duplicates. Every guard read `tagName === 'INPUT'`,
 // and a checkbox IS an INPUT, so a control that takes no text at all ate
@@ -346,7 +346,7 @@ function isTypingTarget(el) {
     const tag = el.tagName;
     if (tag === 'TEXTAREA' || tag === 'SELECT') return true;
     if (tag !== 'INPUT') return false;
-    // el.type is the DOM's normalised type: missing or unknown reads 'text'.
+    // el.type is the DOM's normalized type: missing or unknown reads 'text'.
     const type = String(el.type || 'text').toLowerCase();
     return !CONTROL_INPUT_TYPES.has(type);
 }
@@ -367,7 +367,7 @@ function isTypingTarget(el) {
 // Document level, BUBBLE phase, so a field with its own Enter handler runs
 // first and keeps its own rule: preventDefault() or stopPropagation() opts
 // out (the canvas / group / beach renames, the pull sheet cells, the cable
-// sheet fill boxes, the preset name, the colour window's hex box, the
+// sheet fill boxes, the preset name, the color window's hex box, the
 // guided tour), and a handler that blurs the field itself (the Screens
 // panel rename, the zoom box) leaves nothing for this rule to do. The
 // release waits one tick so the change handler and any same-tick rebuild
@@ -729,7 +729,7 @@ function holdDragOff(...els) {
 // A drag inside a list name being edited selects text, the first drag too.
 // Opening the edit selects the whole name, so the next press lands on
 // selected text, and a browser takes that for a text drag: the app's own
-// dragstart handlers cancelled it and the highlight fell to a caret (screen,
+// dragstart handlers canceled it and the highlight fell to a caret (screen,
 // canvas, beach), or the text itself was dragged (group, which has none).
 // holdDragOff above cannot help, it covers the rows' drag and not this one.
 // Letting go of the selection before the browser reads the press makes it an

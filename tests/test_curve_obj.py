@@ -3,7 +3,7 @@
 
 What this file pins:
 
-* Ticking Curve lays the calculator's bars on the screen's side and writes
+* Checking Curve lays the calculator's bars on the screen's side and writes
   the angle at every column joint into its 3D place, one undo step; the
   form's edits and the lit sizes lay it again; undo, redo and a reload keep
   every step; Custom and Remove Bar leave a curved screen alone; Clear turns
@@ -768,7 +768,7 @@ def test_every_obj_face_sits_on_the_calculators_face_radius(page, n, angle):
     its closed forms, which must agree), not typed in; then every face of
     the exported OBJ, one at a time, sits with its middle on the face
     radius and both its edges on the joint radius, to 0.1 mm, about one
-    centre, and the ends are the chord apart."""
+    center, and the ends are the chord apart."""
     want = page.evaluate(CALC_JS, [[n, angle]])[0]
     assert want['face'] == pytest.approx(want['faceAgain'], abs=1e-9)
     assert want['joints'] == pytest.approx(want['jointsAgain'], abs=1e-9)
@@ -989,7 +989,7 @@ def test_settings_edited_with_the_curve_off_are_kept_and_lay_nothing(page):
     assert served(page, ids[0])['riggingCurve']['value'] == 30 and served(page, ids[0])['riggingCurve']['on'] is False
     assert history_len(page) == n + 2
     assert not layer(page, ids[0]).get('stage3d')
-    # ticking it lays the curve from those settings
+    # checking it lays the curve from those settings
     act(page, lambda: page.check('#rigging-curve-on'))
     on = layer(page, ids[0])
     assert on['riggingCurve']['value'] == 30 and on['riggingBars'] == [1] * 16

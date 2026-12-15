@@ -13,14 +13,14 @@ really drew, in the bitmap's pixels):
 
   - every shared circuit's disc carries a pill (kind 'gang', the name the
     collision guards and the binder's ink price know it by), directly
-    under or over that disc's cable tag, CENTRED on the tag's x - "3fer
+    under or over that disc's cable tag, CENTERED on the tag's x - "3fer
     etc needs to be centered under the True1 extension" (owner,
     2026-09-25; it used to sit flush with the tag's edge nearest the disc)
     - a hair of a gap between them;
   - an unshared circuit's disc gets none, and no pill sits away from a
     shared disc;
   - with Show Cable Tags off the pill takes the cable tag's place by the
-    disc (the slot nearest it, on the same side, centred the same); with
+    disc (the slot nearest it, on the same side, centered the same); with
     Show 2fer/3fer Tags off there is no pill at all (no bracket line is
     drawn under the feet since 2026-11-20);
   - the pill never covers a disc, a tag or another pill, and stays inside
@@ -112,7 +112,7 @@ SET_JS = """([cable, nfer]) => {
     }
 }"""
 
-# Zoom to `z` with the world point (wx, wy) at the canvas centre, render
+# Zoom to `z` with the world point (wx, wy) at the canvas center, render
 # under the label probe, and hand back the registry with the view.
 PROBE_JS = """([z, wx, wy]) => {
     const r = window.canvasRenderer;
@@ -131,7 +131,7 @@ PIXEL_JS = """(pts) => {
     return pts.map(([x, y]) => Array.from(ctx.getImageData(Math.round(x), Math.round(y), 1, 1).data).slice(0, 3));
 }"""
 
-# The pill's colours as canvas.js paints them (NFER_TAG_COLORS.fill and
+# The pill's colors as canvas.js paints them (NFER_TAG_COLORS.fill and
 # POWER_CABLE_TAG_COLORS.fill).
 NFER_FILL = (0x2e, 0x2e, 0x2e)
 CABLE_FILL = (0x1c, 0x1c, 0x1c)
@@ -205,7 +205,7 @@ def _world_x(view, box):
 
 
 def _wall_of(box, boxes):
-    """The wall whose four edges enclose the box's centre: its rect."""
+    """The wall whose four edges enclose the box's center: its rect."""
     cx, cy = box['x'] + box['w'] / 2, box['y'] + box['h'] / 2
     edges = _kind(boxes, 'wallEdge')
     for i in range(0, len(edges), 4):
@@ -245,18 +245,18 @@ def _stack_faults(view):
         gx, gy = _gap(p, d)
         if max(gx, gy) > 14 * view['zoom']:
             bad.append('%s stands %.1f px off %s - not beside it' % (p['text'], max(gx, gy), d['text']))
-        # stacked with the disc's cable tag: centred on the tag's x, a
+        # stacked with the disc's cable tag: centered on the tag's x, a
         # hair apart, one directly over the other
         mine = [t for t in tags if _nearest_disc(t, discs) is d]
         if tags and len(mine) != 1:
             bad.append('%s at %s has %d cable tags beside it' % (p['text'], d['text'], len(mine)))
         for t in mine:
-            # centred under (or over) the tag - the owner's 2026-09-25
+            # centered under (or over) the tag - the owner's 2026-09-25
             # ruling; until then it sat flush with the tag's edge nearest
             # the disc
             pcx, tcx = p['x'] + p['w'] / 2, t['x'] + t['w'] / 2
             if abs(pcx - tcx) > HAIR:
-                bad.append('%s centre x %.1f, its tag %s centre x %.1f' % (p['text'], pcx, t['text'], tcx))
+                bad.append('%s center x %.1f, its tag %s center x %.1f' % (p['text'], pcx, t['text'], tcx))
             gx, gy = _gap(p, t)
             if gx > -HAIR:
                 bad.append('%s is beside its tag %s, not over or under it' % (p['text'], t['text']))
@@ -280,7 +280,7 @@ def _stack_faults(view):
 @pytest.mark.parametrize('zoom', [1.0, 3.7])
 def test_every_shared_head_stacks_its_pill_under_the_cable_tag(unrotated, zoom):
     """Cable tags on, Nfer tags on: each shared disc carries tag and pill
-    as one column, the pill directly under the tag and centred on it; the
+    as one column, the pill directly under the tag and centered on it; the
     unshared wall's discs get none; nothing is covered."""
     view = _view(unrotated, True, True, zoom)
     bad = _stack_faults(view)
@@ -290,9 +290,9 @@ def test_every_shared_head_stacks_its_pill_under_the_cable_tag(unrotated, zoom):
 @pytest.mark.parametrize('zoom', [1.0, 3.7])
 def test_with_cable_tags_off_the_pill_takes_the_tags_place(unrotated, zoom):
     """The pill hangs where the head's column would: on the same side of
-    the disc, centred on the tag's x, in the slot NEAREST the disc. Hung
+    the disc, centered on the tag's x, in the slot NEAREST the disc. Hung
     beside the disc (the old placement, still a fallback) that is the tag's
-    own edge and centre line; hung ABOVE it (the power map's run side,
+    own edge and center line; hung ABOVE it (the power map's run side,
     2026-09-25 - both shared walls here run right or down, so above) the
     column's bottom, where the pill already sat under its tag; hung UNDER
     it, the tag's top."""
@@ -331,7 +331,7 @@ def test_with_cable_tags_off_the_pill_takes_the_tags_place(unrotated, zoom):
             pnear = p['x'] if tcx > dcx else p['x'] + p['w']
             assert abs(near - pnear) <= HAIR, 'pill edge %.1f, tag edge %.1f' % (pnear, near)
             assert abs(tcy - (p['y'] + p['h'] / 2)) <= HAIR, \
-                'pill centre %.1f, tag centre %.1f' % (p['y'] + p['h'] / 2, tcy)
+                'pill center %.1f, tag center %.1f' % (p['y'] + p['h'] / 2, tcy)
         seen += 1
     assert seen == 4
     assert 'above' in sides, ('the run-side rule must hang these heads above', sides)

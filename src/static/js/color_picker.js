@@ -791,7 +791,7 @@
             const ed = new window.EyeDropper();
             ed.open().then(res => {
                 if (res && res.sRGBHex) { this.rgb = hexToRgb(res.sRGBHex); this._afterRgbChange(); }
-            }).catch(() => { /* user cancelled */ });
+            }).catch(() => { /* user canceled */ });
         },
 
         isOpen() { return this.el && !this.el.hasAttribute('hidden'); },

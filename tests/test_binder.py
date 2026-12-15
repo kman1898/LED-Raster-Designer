@@ -52,8 +52,8 @@ generic noun: not "Box", not "Breakout"; the type's word is Multi, user
 Cables, and a Shared circuits table only when the screen has 2fers / 3fers
 (no Facts: the set's one FACTS sheet carries them since 2026-11-18).
 The brackets: one distance per side, a bracket stepping out only when its
-row span truly overlaps another's. Colour and Printer palettes - the
-renderer's printerMode (canvas.js) draws greys, black runs told apart by a
+row span truly overlaps another's. Color and Printer palettes - the
+renderer's printerMode (canvas.js) draws grays, black runs told apart by a
 dash per circuit, white discs. Every sheet is painted onto the book canvas
 (the pixels the tests read) and RECORDED as a display list - rects, lines,
 text and the map bitmap in page units - which /api/export/pdf-from-pages
@@ -244,7 +244,7 @@ def test_the_menu_items_the_format_option_and_the_section_are_served(client):
         assert f'<option value="{key}"' in sec, key
     assert '<option value="tabloid" selected>' in sec
     assert 'tail' not in sec.lower()
-    # the title block switch stands in the Binder block, ticked
+    # the title block switch stands in the Binder block, checked
     assert re.search(r'id="export-binder-title-block"[^>]*checked', sec)
     # the View row: one Front / Rear radio pair for the whole set, Front
     # checked, the tooltip in plain words - and it stands in the Binder
@@ -595,7 +595,7 @@ def test_the_sheets_come_in_series_by_subject(page):
     assert [p['sheetTitle'] for p in full][-3:] == ['PULL · CENTER, SR BEACH', 'DISTRO · SR', 'PROCESSOR · H9 · PULL LIST']
     assert [p['names'] for p in full][-3:] == [['CENTER', 'SR Beach'], ['SR'], ['H9', 'All positions']]
     assert ids['errors'] == []
-    # power only, no extras, the Wiring tick off: just the maps, 2.1 - 2.3
+    # power only, no extras, the Wiring checkbox off: just the maps, 2.1 - 2.3
     only = _plan(pg, SHOW.replace("data: true", "data: false")
                  .replace("cover: true, pull: true, hardware: true", "cover: false, pull: false, hardware: false, wiring: false"))
     # (the FACTS sheet prints with the screens' sheets, Overview or not)
@@ -663,17 +663,17 @@ def test_the_rulers_number_every_fifth_column_and_the_ends_in_bold(page):
     assert all(t['weight'] == 700 for t in rulers)
 
 
-def test_the_printer_sheet_has_no_colour_and_a_dash_per_circuit(page):
+def test_the_printer_sheet_has_no_color_and_a_dash_per_circuit(page):
     pg, ids = page
     printer = SHOW.replace("palette: 'colour'", "palette: 'printer'")
     out = _render(pg, printer, 'WALL-A - Power - Front View')
-    assert out['coloured'] == 0, f'{out["coloured"]} of {out["samples"]} samples carry colour'
+    assert out['coloured'] == 0, f'{out["coloured"]} of {out["samples"]} samples carry color'
     patterns = sorted({tuple(d) for d in out['dashes']})
     non_solid = [p for p in patterns if p]
     # two circuits: the first solid, the second its own dash
     assert len(non_solid) == 1 and non_solid[0][0] > 0, patterns
     assert () in patterns
-    # the same sheet in colour: colour on the wall, every run solid
+    # the same sheet in color: color on the wall, every run solid
     colour = _render(pg, SHOW, 'WALL-A - Power - Front View')
     assert colour['coloured'] > 0
     assert not [d for d in colour['dashes'] if d]
@@ -710,7 +710,7 @@ def test_a_single_screen_scope_yields_only_that_screens_sheets(page):
     assert ticked == [['facts', '1.1', 'Facts'],
                       ['power', '2.1', 'WALL-B - Power - Front View'], ['wiring', '2.2', 'WALL-B - Power Wiring'],
                       ['pull', '3.1', 'Pull - SR Beach'], ['totals', '4.1', 'Pull list - all positions']]
-    # the dialog: the canvas's right-click presets the scope and unticks the extras
+    # the dialog: the canvas's right-click presets the scope and unchecks the extras
     out = pg.evaluate("""(id) => {
         const app = window.app;
         const layer = app.project.layers.find(l => l.id === id);
@@ -729,7 +729,7 @@ def test_a_single_screen_scope_yields_only_that_screens_sheets(page):
     }""", ids['b'])
     assert out['format'] == 'binder' and out['scope'] == f"screen:{ids['b']}" and out['sheet'] == 'tabloid'
     assert (out['cover'], out['pull'], out['hardware']) == (False, False, False)
-    assert out['wiring'] is True and out['opts']['wiring'] is True, 'the wiring sheets are screen sheets: the tick stays on'
+    assert out['wiring'] is True and out['opts']['wiring'] is True, 'the wiring sheets are screen sheets: the checkbox stays on'
     assert out['section'] and not out['views'] and not out['canvases']
     assert out['preview'].endswith('WALL-B - binder rev 1.0.pdf')
     assert out['opts']['scope'] == {'kind': 'screen', 'layerId': str(ids['b'])} and out['opts']['sheet'] == 'tabloid'
@@ -1170,7 +1170,7 @@ def test_every_sheet_record_is_a_display_list_of_its_texts(page):
     the overview carry one image (the map, the raster) and no other sheet
     carries any; the brackets' labels are recorded turned a quarter with
     their anchor, never as a raw transform; every op is in
-    page units with its colour as hex; and the record has no bitmap of the
+    page units with its color as hex; and the record has no bitmap of the
     sheet unless asked."""
     pg, ids = page
     plan = _plan(pg, SHOW)
@@ -1262,7 +1262,7 @@ def test_every_sheet_record_is_a_display_list_of_its_texts(page):
                 # units, whatever the sheet's fill scale
                 assert o['align'] == 'center' and o['weight'] == 700 and abs(o['size'] - 28) < 0.02, (o, s)
                 # the anchor: 24 out from the bracket, the baseline 9 in
-                # from centre, turned - the text is centred on the span
+                # from center, turned - the text is centered on the span
                 dir_ = 1 if b['side'] == 'R' else -1
                 assert abs(o['x'] - (b['x'] + dir_ * 15)) < 0.6, (o, b, s)
                 assert abs(o['y'] - (b['y1'] + b['y2']) / 2) < 0.6, (o, b)
@@ -1397,7 +1397,7 @@ def test_the_map_takes_the_room_the_tables_leave(page):
     while that costs the map nothing. WALL-A (4 x 3 of 200 px, squat) over
     three short tables: STACK - the wall stopped by the HEIGHT the tables
     leave, so the type has nothing free to grow into and stays near 1, the
-    wall centred between its gutters (well under 3x), the sheet more than
+    wall centered between its gutters (well under 3x), the sheet more than
     75 % covered. CENTER (3 x 5 of 128 px, tall) beside
     four short tables: SIDE - and here THE SHEET IS FILLED FIRST
     (2026-09-09): the tables used to grow until the map had only its 45 %
@@ -1420,7 +1420,7 @@ def test_the_map_takes_the_room_the_tables_leave(page):
         s = p['scale']
         assert p['layout'] == 'stack' and p['cols'] == cols, p
         # the wall sets the scale: it is as large as it would be with the
-        # tables at 1 (within the half per cent that counts as free), and
+        # tables at 1 (within the half percent that counts as free), and
         # the type never reaches the width-filling scale at its expense
         row_w = cols * col_w + (cols - 1) * COL_GAP
         assert 1 <= s < int(MAP_DA['w'] / row_w * 1000) / 1000, (s, row_w)
@@ -1468,7 +1468,7 @@ def test_the_map_takes_the_room_the_tables_leave(page):
     zoom = _fit(room_w, MAP_DA['h'] - BUBBLE_H * s, 3 * 128, 5 * 128)
     assert abs(m['zoom'] - zoom) < 0.01 and zoom < MAP_ZOOM_CAP, (m, zoom)
     # the wall first: it is as large as it would be with the tables at 1
-    # (within the 2 per cent that counts as free - the bubble under it
+    # (within the 2 percent that counts as free - the bubble under it
     # grows with the type), and the type has grown into the width a tall
     # wall leaves beside it, short of the old 45 %-width scale that starved
     # the map
@@ -2039,7 +2039,7 @@ def test_the_sheets_row_keeps_every_box_inside_the_panel_on_one_line(page):
     """Four sheet boxes are wider than the modal. The row wraps, and each
     box keeps its own words on one line - a two-word box once broke
     mid-phrase and hung off the right edge of the panel. The fourth box is
-    "Wiring": one tick for both wiring sheets."""
+    "Wiring": one checkbox for both wiring sheets."""
     pg, ids = page
     out = pg.evaluate("""() => {
         document.getElementById('export-format').value = 'binder';
@@ -2440,7 +2440,7 @@ def test_a_logo_heads_the_title_block_on_every_sheet_and_reaches_the_pdf(page):
     (an SVG is refused with a message - the PDF draws bitmaps), downscaled
     to 1200 px on its long side before it is stored as a data URL. Set, a
     box at the top of every sheet's title block holds it fitted and
-    centred, drawn through the recorder's image op so the PDF page carries
+    centered, drawn through the recorder's image op so the PDF page carries
     it as an XObject; not set, there is no box at all. No sheet says
     Notes, US or DS."""
     pg, ids = page
@@ -3264,7 +3264,7 @@ def test_smoke_live_show_b(page):
     # the map: the wall 28 x 11 of 60 x 120 px, uniformly, in the width the
     # one table column leaves at its scale - at least 45 % of the area. The
     # column is the tables' own width since 2026-11-08 (_bMapLayout: it gave
-    # this wall 8 per cent more than a 3.5 in column), so the room is never
+    # this wall 8 percent more than a 3.5 in column), so the room is never
     # less than a COL_W column would leave
     m = main['map']
     want_main = (28 * 60) / (11 * 120)
@@ -3323,7 +3323,7 @@ def test_smoke_live_show_b(page):
         assert texts[k + 6] == band.split(' ')[0] + '-' + ('2' if band.startswith('SR2') else '1'), \
             (band, texts[k:k + 8])
     assert not [t for t in texts if '(cont.)' in t or '(CONT.)' in t]
-    # printer: no colour, ten distinct dashes across 22 circuits
+    # printer: no color, ten distinct dashes across 22 circuits
     printer = _render(pg, SHOW.replace("palette: 'colour'", "palette: 'printer'"), 'SR - MAIN - Power - Front View')
     assert printer['coloured'] == 0
     assert len({tuple(d) for d in printer['dashes'] if d}) == 10    # ten dashed patterns + the solid one
@@ -3580,7 +3580,7 @@ def test_the_fill_picks_the_layout_that_covers_most(page):
     assert 1 <= s <= 1.278 + 1e-9, (s, p)
     assert p['extent']['h'] >= MAP_DA['h'] * 0.98, p      # and the sheet is full to its foot
     assert p['coverage'] >= 0.75, p              # (0.8 with a FACTS block, before 2026-11-18)
-    # the map: at the area's top left under the band, the wall centred in
+    # the map: at the area's top left under the band, the wall centered in
     # it, its zoom the fit of the room the tables leave
     assert m['area']['x'] == MAP_DA['x'] and m['area']['y'] == MAP_DA['y'], m
     assert m['area']['w'] <= MAP_DA['w'], m

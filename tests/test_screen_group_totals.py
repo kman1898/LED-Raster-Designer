@@ -6,7 +6,7 @@ two layers (the per-layer grid is uniform), and today every total - cabinets,
 pixels, weight, watts, amps, ports, circuits - reads per layer.
 
 The roll-up lives in the client (app-screen-info.js: getGroupTotals), because
-that is where the per-layer maths it reuses already lives - getPanelLoadFactor,
+that is where the per-layer math it reuses already lives - getPanelLoadFactor,
 calculatePowerAssignments, calculatePortAssignments. So these are Playwright
 tests, driving the real app in a real browser.
 
@@ -44,7 +44,7 @@ def page(e2e_server, pw_browser):
     open_app(pg, e2e_server)
     pg.evaluate(HELPERS_JS)
     # The regression guard at the bottom reads the app's OWN live layer, so a
-    # neighbour suite that left its state on the shared server must fail HERE,
+    # neighbor suite that left its state on the shared server must fail HERE,
     # named, not as a TypeError halfway through a 45-line evaluate.
     inherited = pg.evaluate("""() => {
         const layers = window.app.project.layers || [];
@@ -326,7 +326,7 @@ def test_ports_and_circuits_are_the_sum_of_the_members_own_requirements(page):
     This wall is 1m JP5 cabinets (128 x 128 px) above 0.5m panels (64 x 64 px),
     which is exactly the case that may NOT cross: there is no single port
     capacity or circuit load that describes two different panels. So it keeps
-    the per-member behaviour, and this assertion is unchanged - it now pins the
+    the per-member behavior, and this assertion is unchanged - it now pins the
     OTHER side of the gate rather than a universal rule.
 
     Proven against the app's own per-layer answers rather than a constant.
@@ -633,14 +633,14 @@ def test_an_explicitly_hidden_member_is_excluded(page):
     assert t['cabinets'] == 4
 
 
-# ── A peer fed by a neighbour's crossing port must not also count its own ──
+# ── A peer fed by a neighbor's crossing port must not also count its own ──
 #
 # v0.11.0: getLayerPortsRequired guarded its whole custom branch on
 # `layer.customPortPaths` being present. A member in custom flow that had never
-# had its custom state initialised - a project saved before the key existed, or
+# had its custom state initialized - a project saved before the key existed, or
 # a peer that inherited the group's shared flowPattern without
 # ensureCustomFlowState running on it - fell through to the AUTOMATIC count.
-# On a wall where the neighbour's port already feeds every one of its cabinets
+# On a wall where the neighbor's port already feeds every one of its cabinets
 # that is a phantom extra port in the roll-up: the wall reads 2 Mains when one
 # cable does it. Same shape for circuits.
 
@@ -665,7 +665,7 @@ _FED_BY_PEER_JS = """(gt) => {
 }"""
 
 
-def test_a_peer_with_no_paths_object_still_counts_as_fed_by_its_neighbour(page):
+def test_a_peer_with_no_paths_object_still_counts_as_fed_by_its_neighbor(page):
     """One cable across the wall is one port, not one per section."""
     got = page.evaluate("""() => {
         const gt = window.__gt;
@@ -692,7 +692,7 @@ def test_a_peer_with_no_paths_object_still_counts_as_fed_by_its_neighbour(page):
 # zero. The rule, and the reason the two halves of it differ:
 #
 #   data   every member the same panel RESOLUTION (cabinet_width /
-#          cabinet_height). Physical millimetres are irrelevant - a 128 x 128
+#          cabinet_height). Physical millimeters are irrelevant - a 128 x 128
 #          cabinet chains the same whether its box is 500 mm or 600 mm.
 #   power  the same resolution AND the same panelWatts, because a circuit packs
 #          by load.
@@ -749,7 +749,7 @@ def _crossing_runs(runs, owner_id):
 
 # 6 wide x 6 tall, twice, one directly under the other. Different physical
 # cabinet sizes on purpose: 500 mm and 600 mm boxes at the SAME resolution, to
-# prove the gate is the panel's pixels and not its millimetres.
+# prove the gate is the panel's pixels and not its millimeters.
 TALL_PAIR_JS = """(gt) => {
     const a = gt.screen({ id: 1, name: 'Top', columns: 6, rows: 6,
         panel_width_mm: 500, panel_height_mm: 500,
@@ -854,7 +854,7 @@ def test_matching_resolution_but_not_watts_crosses_for_data_and_not_power(page):
     assert g['powerPlan'] is False
     assert _crossing_runs(_ports_of(g['portMap'][0]), 1), 'data did not cross'
     assert g['ports'] == [3, 0]
-    # Power keeps today's per-member behaviour, exactly.
+    # Power keeps today's per-member behavior, exactly.
     assert g['powerMap'][1] != [], 'the peer stopped packing its own circuits'
     assert not _crossing_runs(g['powerMap'][0], 1), 'a circuit crossed on mixed watts'
     assert g['circuits'] == r['apart']['circuits']

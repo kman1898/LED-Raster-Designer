@@ -8,7 +8,7 @@
    assignment past the screen's multis is stale and left out.
 2. The screen's amperage box is the BREAKER SIZE, and the usable amps show
    beside it ("20 A breaker · 16 A usable").
-3. Ticking "100% rated breakers" never silently repacks a locked screen.
+3. Checking "100% rated breakers" never silently repacks a locked screen.
 4. Two boxes typed with one name on different distros warn and ask for a
    rename; the circuits take no suffix.
 5. The distro display label: a hidden distro that still prints counts
@@ -236,7 +236,7 @@ def test_ticking_100_percent_breakers_refuses_a_locked_screen_it_repacks(page):
         return out;
     }""")
     assert checked == {'checked': False, 'heading': 'SL'}, checked
-    # unlocked, the tick takes
+    # unlocked, the checkbox takes
     page.evaluate("(id) => { window.__nf.layer(id).locked = false; }", wall)
     assert _tick(page, 'd1', True) == {'refused': False, 'rated': True}
     assert runs(page, wall) == [[25], [25]]
@@ -244,7 +244,7 @@ def test_ticking_100_percent_breakers_refuses_a_locked_screen_it_repacks(page):
 
 def test_a_locked_group_member_is_named_too(page):
     """B is locked and fed by nothing; A, in its group, is on the distro.
-    The wall packs as one, so the tick would repack B: refused, B named."""
+    The wall packs as one, so the checkbox would repack B: refused, B named."""
     a, b = make(page, [{'name': 'A', 'columns': 4, 'props': SHARING_OFF},
                        {'name': 'B', 'columns': 4, 'x': 800,
                         'props': dict(SHARING_OFF, locked=True)}], group=True)

@@ -164,7 +164,7 @@ def off_canvas_point(page):
 
 
 # The seeded Screen1 is 4x3 cabinets of 128px at offset (0,0): world
-# 0..512 x 0..384, so (256, 192) is its centre.
+# 0..512 x 0..384, so (256, 192) is its center.
 LAYER_CENTER_WORLD = (256, 192)
 
 

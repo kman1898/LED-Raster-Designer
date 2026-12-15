@@ -24,7 +24,7 @@ Object.assign(CanvasRenderer.prototype, {
         const y = Number(layer.offset_y) || 0;
         const prevSmoothing = this.ctx.imageSmoothingEnabled;
         this.ctx.imageSmoothingEnabled = true;
-        // Rotation (layerAngle): the picture turns about its own centre. Its
+        // Rotation (layerAngle): the picture turns about its own center. Its
         // drop shadow is drawn in the turned frame too, so the shadow's
         // angle is given against the page: the light stays where it was.
         const turn = this._layerTurnDeg(layer);
@@ -45,7 +45,7 @@ Object.assign(CanvasRenderer.prototype, {
             // full strength, then draw that once at the layer's alpha.
             // Fading each separately would let the shadow show through the
             // translucent image where the two overlap - a 40% white logo
-            // over its own black shadow came out grey (176) instead of white.
+            // over its own black shadow came out gray (176) instead of white.
             this._drawImageWithShadowFaded(img, x, y, w, h, shadow, opacity);
         } else {
             this.ctx.save();
@@ -61,7 +61,7 @@ Object.assign(CanvasRenderer.prototype, {
     // ── Rotation of an image or text layer (layerAngle) ─────────────────
     //
     // Any angle, in degrees clockwise on the page, about the layer's own
-    // centre, the way a screen turns but not held to quarter turns. Only
+    // center, the way a screen turns but not held to quarter turns. Only
     // image and text layers carry it; a screen's own turn is `rotation`
     // (canvas.js _layerRotationDeg). Missing, 0 or unreadable is unturned,
     // so every show from before this existed draws as it always did.
@@ -87,7 +87,7 @@ Object.assign(CanvasRenderer.prototype, {
         return { cos: snap(Math.cos(rad)), sin: snap(Math.sin(rad)) };
     },
 
-    // Turn the context `deg` about the centre of the box (x, y, w, h). The
+    // Turn the context `deg` about the center of the box (x, y, w, h). The
     // caller saves and restores.
     _turnAboutCentre(deg, x, y, w, h) {
         const cx = x + w / 2, cy = y + h / 2;
@@ -97,7 +97,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // The four corners of the box `b` ({x, y, width, height}) turned by
-    // the layer's Rotation about its centre: top-left, top-right,
+    // the layer's Rotation about its center: top-left, top-right,
     // bottom-right, bottom-left as the unturned layer has them.
     _layerTurnCorners(layer, b) {
         const deg = this._layerTurnDeg(layer);
@@ -274,7 +274,7 @@ Object.assign(CanvasRenderer.prototype, {
     // screen size at every zoom and come out the wrong size in every export.
     // They also leak into every later draw unless each path is wrapped in
     // save()/restore(). Everything below is measured in WORLD units and only
-    // rasterised at the transform's own scale, so it tracks zoom and export
+    // rasterized at the transform's own scale, so it tracks zoom and export
     // resolution the way the image itself does.
     _drawImageDropShadow(img, x, y, w, h, p) {
         const ctx = this.ctx;
@@ -329,7 +329,7 @@ Object.assign(CanvasRenderer.prototype, {
         let src = this._imageShadowScratch(0, cw, chh);
 
         // 1. The alpha silhouette, already tinted: draw the image, then paint
-        //    the shadow colour through its own alpha with source-in.
+        //    the shadow color through its own alpha with source-in.
         src.ctx.imageSmoothingEnabled = true;
         src.ctx.drawImage(img, pad * k, pad * k, w * k, h * k);
         src.ctx.globalCompositeOperation = 'source-in';
@@ -522,7 +522,7 @@ Object.assign(CanvasRenderer.prototype, {
         // Background
         this.ctx.save();
         // Rotation (layerAngle): the box and its writing turn together about
-        // the box's centre: the writing is the layer, so it turns with it
+        // the box's center: the writing is the layer, so it turns with it
         // (a screen's labels keep their own upright rule). Undone by the
         // restore at the end.
         const turn = this._layerTurnDeg(layer);
@@ -595,7 +595,7 @@ Object.assign(CanvasRenderer.prototype, {
         }
         // v0.8 Slice 10: dynamic data/power stats now honor a per-layer
         // scope: 'canvas' (text layer's parent canvas), 'project' (all
-        // canvases, original behaviour, default), or 'both' (renders one
+        // canvases, original behavior, default), or 'both' (renders one
         // line for the canvas, then one for the project total).
         const scope = layer.dynamicInfoScope || 'project';
         const wantsData = layer.showPrimaryPorts || layer.showBackupPorts;

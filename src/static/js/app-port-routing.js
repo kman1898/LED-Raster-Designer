@@ -46,7 +46,7 @@ class _PortRouting {
     // It used to be a fixed list of 19 rates, narrowed only by "<= 120 for
     // Armor" - so a NovaStar screen could be set to 48, 72, 100, 150, 180, 192
     // or 200 Hz, none of which NovaStar publish a figure for. lookupPortCapacity
-    // then INTERPOLATED between the neighbouring rows, and because capacity
+    // then INTERPOLATED between the neighboring rows, and because capacity
     // runs as 1/fps the straight line always sits ABOVE the curve: +11% at
     // 100 Hz, +8% at 72. Overstated capacity under-counts ports, which is the
     // direction that leaves a crew short on site. Brompton was never affected -
@@ -178,7 +178,7 @@ class _PortRouting {
         // port a column on a wall whose pattern runs along the rows.
         const pattern = (opts && opts.pattern) || this._portNumberPattern(layer);
         const usesRectangle = this.usesRectangleConstraint(processorType);
-        // v0.11.0: honour the layer's Port Mapping mode on EVERY processor.
+        // v0.11.0: honor the layer's Port Mapping mode on EVERY processor.
         // Rectangle-constraint processors (NovaStar Armor) used to be forced
         // into Organized; they now support Max Capacity as well, and the
         // reserved-rectangle rule is enforced in both branches below.
@@ -605,8 +605,8 @@ class _PortRouting {
                     })()
                     : unitPanelsAll.reduce((sum, p) => sum + this.getPanelPixelArea(p), 0);
                 // v0.11.0: judged against the capacity THIS unit has - on 5G a
-                // single narrow column is penalised in its own right, so the
-                // unpenalised table figure would let an over-filled unit past.
+                // single narrow column is penalized in its own right, so the
+                // unpenalized table figure would let an over-filled unit past.
                 //
                 // v1.6.0: a row (or column) too long for one port is SPLIT,
                 // not refused. The owner's ruling, 2026-11-01, on a 90-wide
@@ -1088,7 +1088,7 @@ class _PortRouting {
     // Fold this layer's overridden ports into an automatic assignment, in the
     // item shape every consumer already reads. `_autoPortsRequired` becomes
     // the highest port number in use - the number-skip can leave gaps, and a
-    // processor has to have output 11 for a run labelled P11, so the highest
+    // processor has to have output 11 for a run labeled P11, so the highest
     // number is the honest requirement (the same highest-drawn convention
     // whole-screen custom has always reported). A no-op returning the
     // assignment untouched for every layer without overrides.

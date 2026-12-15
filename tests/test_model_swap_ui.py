@@ -3,7 +3,7 @@
 The owner (2026-12-01): "we should also add the ability to change CVT or
 processor type on any hardware item". The gear's MODEL row
 (src/static/js/app-model-swap.js) shows the current model selected and
-the others the server offers (src/model_swap.py), greyed with why in a few
+the others the server offers (src/model_swap.py), grayed with why in a few
 words. A pick is one request and one undo step; the reply's note says
 what the new model unplugged; Undo puts it all back; the pull list and
 the binder read the new model.
@@ -125,7 +125,7 @@ def _open(pg, pop_id, field):
                    lambda v: v is not None, timeout_ms=8000)
 
 
-def test_the_model_lists_show_the_current_model_and_greyed_reasons(page):
+def test_the_model_lists_show_the_current_model_and_grayed_reasons(page):
     pg, ids = page
     box = _open(pg, f'box-{ids["cvt"]}', f'processor-cvt-model-{ids["cvt"]}')
     assert box, 'the box gear has no MODEL list'

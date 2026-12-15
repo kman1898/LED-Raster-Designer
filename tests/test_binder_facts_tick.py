@@ -1,23 +1,23 @@
-"""The binder export's Facts tick (owner, 2026-11-29: "Facts needs to be a
-box we can untick on binder export").
+"""The binder export's Facts checkbox (owner, 2026-11-29: "Facts needs to be a
+box we can uncheck on binder export").
 
-- The Export dialog's Sheets row has a Facts tick, right after Overview.
+- The Export dialog's Sheets row has a Facts checkbox, right after Overview.
   A new show, and a show whose stored choices were written before the
-  tick (no `facts` key), open with it as the Binder preference has it
-  (binderFacts, owner 2026-11-30), ticked by default.
-- Ticked, the binder prints its FACTS sheet right after the overview (and
-  its CONTENTS); unticked, it prints none, the CONTENTS has no line for it
+  check (no `facts` key), open with it as the Binder preference has it
+  (binderFacts, owner 2026-11-30), checked by default.
+- Checked, the binder prints its FACTS sheet right after the overview (and
+  its CONTENTS); unchecked, it prints none, the CONTENTS has no line for it
   and the sheets after it number on with no hole.
-- It is remembered per show with the other ticks: a whole-show export
+- It is remembered per show with the other checkboxes: a whole-show export
   writes it to project.binder.sheets, the dialog opens on it again, and a
   new show starts from the preference. A show's own choice beats the
   preference. The pull sheet editor's Export Binder, which reads the
   dialog without opening it, prints as the show keeps it.
-- Simple never prints the FACTS sheet (owner, 2026-11-30), the tick named
-  on or off: the tick is hidden while Simple is picked and shown again in
+- Simple never prints the FACTS sheet (owner, 2026-11-30), the checkbox named
+  on or off: the checkbox is hidden while Simple is picked and shown again in
   Full with the value it had. A single screen's export starts with Facts
-  as the show keeps it, as it printed its FACTS sheet before the tick,
-  and the tick applies there too.
+  as the show keeps it, as it printed its FACTS sheet before the checkbox,
+  and the checkbox applies there too.
 
 Run locally (each session takes its own free port):
     python -m pytest tests/test_binder_facts_tick.py -n 4 --dist loadfile
@@ -74,7 +74,7 @@ STUB_JS = """() => {
     app.saveBlobWithPicker = async () => {};
 }"""
 
-# The tick as the dialog shows it.
+# The checkbox as the dialog shows it.
 TICK_JS = """() => {
     const box = document.getElementById('export-binder-facts');
     const label = document.getElementById('export-binder-facts-label');
@@ -213,7 +213,7 @@ def _click_facts(pg, on):
 
 
 def test_the_tick_is_on_by_default_and_prints_the_facts_sheet(page):
-    """A show with no stored choices opens with Facts ticked, right after
+    """A show with no stored choices opens with Facts checked, right after
     Overview, and the set has its FACTS sheet after the overview, listed in
     the CONTENTS."""
     pg, errors = page
@@ -231,7 +231,7 @@ def test_the_tick_is_on_by_default_and_prints_the_facts_sheet(page):
 
 
 def test_unticked_there_is_no_facts_sheet_and_nothing_names_it(page):
-    """Unticked: no FACTS sheet, no CONTENTS line for it, and every sheet
+    """Unchecked: no FACTS sheet, no CONTENTS line for it, and every sheet
     after it numbers on with no hole - with the Overview and without it."""
     pg, errors = page
     _seed(pg)
@@ -246,7 +246,7 @@ def test_unticked_there_is_no_facts_sheet_and_nothing_names_it(page):
     assert 'FACTS' not in off['overviewTexts'], 'the CONTENTS still names a FACTS sheet'
     assert len(off['contents']) == len(on['contents']) - 1
     _numbers_run_on(off['plan'])
-    # the Overview unticked too: the screens open the set at 2.1, as they
+    # the Overview unchecked too: the screens open the set at 2.1, as they
     # do with no sheet in the overview's series
     bare = _plan(pg, {'cover': False})['plan']
     assert bare[0][:2] == ['power', '2.1'], bare
@@ -254,7 +254,7 @@ def test_unticked_there_is_no_facts_sheet_and_nothing_names_it(page):
     _numbers_run_on(bare)
     with_facts = _plan(pg, {'cover': False, 'facts': True})['plan']
     assert with_facts[0][:2] == ['facts', '1.1'] and with_facts[1:] == bare, with_facts
-    # ticked again, it is back where it was
+    # checked again, it is back where it was
     _click_facts(pg, True)
     assert _plan(pg)['plan'] == on['plan']
     _cancel(pg)
@@ -262,11 +262,11 @@ def test_unticked_there_is_no_facts_sheet_and_nothing_names_it(page):
 
 
 def test_the_choice_is_remembered_per_show(page):
-    """A whole-show export with Facts unticked keeps it on the show: the
-    dialog opens unticked again, after a reload and from the saved file,
+    """A whole-show export with Facts unchecked keeps it on the show: the
+    dialog opens unchecked again, after a reload and from the saved file,
     and the pull sheet editor's Export Binder prints no FACTS sheet. A new
-    show opens with it ticked, and so does a show whose stored choices
-    were written before the tick."""
+    show opens with it checked, and so does a show whose stored choices
+    were written before the checkbox."""
     pg, errors = page
     _seed(pg)
     _open_dialog(pg)
@@ -291,7 +291,7 @@ def test_the_choice_is_remembered_per_show(page):
     assert _open_dialog(pg)['checked'] is False
     _cancel(pg)
 
-    # File > New: ticked again
+    # File > New: checked again
     pg.evaluate("() => window.app.createNewProject()")
     pg.wait_for_function("() => window.app.project && !window.app.project.binder"
                          " && (window.app.project.layers || []).length <= 1", timeout=10000)
@@ -305,7 +305,7 @@ def test_the_choice_is_remembered_per_show(page):
     assert _open_dialog(pg)['checked'] is False
     _cancel(pg)
 
-    # a show stored before the tick (its choices name no `facts`): ticked
+    # a show stored before the checkbox (its choices name no `facts`): checked
     older = json.loads(text)
     sheets = older['binder']['sheets']
     sheets.pop('facts')
@@ -322,9 +322,9 @@ def test_the_choice_is_remembered_per_show(page):
 
 
 def test_simple_never_has_the_facts_sheet_and_hides_the_tick(page):
-    """Simple: no FACTS sheet and no CONTENTS line for it, the tick ticked
-    or not, and the tick hidden. Full again: the tick shows with the value
-    it had, ticked or not, and the set is Full's again."""
+    """Simple: no FACTS sheet and no CONTENTS line for it, the checkbox checked
+    or not, and the checkbox hidden. Full again: the checkbox shows with the value
+    it had, checked or not, and the set is Full's again."""
     pg, errors = page
     _seed(pg)
     _open_dialog(pg)
@@ -340,7 +340,7 @@ def test_simple_never_has_the_facts_sheet_and_hides_the_tick(page):
         assert not [c for c in simple['contents'] if 'FACTS' in c], simple['contents']
         assert 'FACTS' not in simple['overviewTexts'], 'the CONTENTS names a FACTS sheet in Simple'
         _numbers_run_on(simple['plan'])
-        # a caller naming the tick on gets none in Simple either
+        # a caller naming the checkbox on gets none in Simple either
         assert _plan(pg, {'facts': True})['plan'] == simple['plan']
         _pick_mode(pg, 'full')
         tick = pg.evaluate(TICK_JS)
@@ -353,9 +353,9 @@ def test_simple_never_has_the_facts_sheet_and_hides_the_tick(page):
 
 
 def test_a_simple_export_keeps_the_ticks_value_for_full(page):
-    """A whole-show export in Simple saves the Facts tick as it stood
+    """A whole-show export in Simple saves the Facts checkbox as it stood
     (hidden), so the show opens in Simple with it hidden and, Full picked,
-    shows it as it was. A new show opens in Full with the tick shown."""
+    shows it as it was. A new show opens in Full with the checkbox shown."""
     pg, errors = page
     _seed(pg)
     _open_dialog(pg)
@@ -378,9 +378,9 @@ def test_a_simple_export_keeps_the_ticks_value_for_full(page):
 
 
 def test_the_preference_sets_a_new_shows_tick(page):
-    """The Binder preference's Facts tick (on by default, right after
+    """The Binder preference's Facts checkbox (on by default, right after
     Overview) sets where a show with no Facts choice of its own starts: a
-    new show, and a show stored before the tick. A show's own choice beats
+    new show, and a show stored before the checkbox. A show's own choice beats
     the preference, either way round."""
     pg, errors = page
     original = pg.evaluate("() => window.app.getPreferences().binderFacts")
@@ -400,7 +400,7 @@ def test_the_preference_sets_a_new_shows_tick(page):
         tick = _open_dialog(pg)
         assert tick['checked'] is False and tick['shown'] is True, tick
         assert 'facts' not in [p[0] for p in _plan(pg)['plan']]
-        # ticked and exported: the show's own choice beats the preference
+        # checked and exported: the show's own choice beats the preference
         _click_facts(pg, True)
         _confirm(pg)
         assert _stored(pg)['facts'] is True
@@ -413,7 +413,7 @@ def test_the_preference_sets_a_new_shows_tick(page):
         assert _open_dialog(pg)['checked'] is False
         _cancel(pg)
 
-        # a show stored before the tick (no `facts` in its choices): the preference
+        # a show stored before the checkbox (no `facts` in its choices): the preference
         older = json.loads(text)
         older['binder']['sheets'].pop('facts')
         _reopen(pg, older)
@@ -421,8 +421,8 @@ def test_the_preference_sets_a_new_shows_tick(page):
         assert _open_dialog(pg)['checked'] is False
         _cancel(pg)
 
-        # the preference ticked: a new show starts ticked, the older show
-        # too, and a show that saved Facts unticked keeps its own choice
+        # the preference checked: a new show starts checked, the older show
+        # too, and a show that saved Facts unchecked keeps its own choice
         pg.evaluate(SET_PREFS_JS, {'binderFacts': True})
         _new_project(pg)
         assert _open_dialog(pg)['checked'] is True
@@ -442,8 +442,8 @@ def test_the_preference_sets_a_new_shows_tick(page):
 
 def test_a_single_screen_follows_the_tick(page):
     """A single screen's export starts with Facts as the show keeps it and
-    drops its FACTS sheet when unticked; the scope switch leaves the tick
-    alone. In Simple it has no FACTS sheet and the tick is hidden."""
+    drops its FACTS sheet when unchecked; the scope switch leaves the checkbox
+    alone. In Simple it has no FACTS sheet and the checkbox is hidden."""
     pg, errors = page
     ids = _seed(pg)
     pg.evaluate("(id) => window.app.openScreenBinderExport(window.app.project.layers.find(l => l.id === id))",
@@ -458,7 +458,7 @@ def test_a_single_screen_follows_the_tick(page):
     one_off = _plan(pg)['plan']
     assert one_off == one[1:], (one, one_off)
     _numbers_run_on(one_off)
-    # the scope switched to the whole show and back: the tick stands
+    # the scope switched to the whole show and back: the checkbox stands
     pg.evaluate("""() => { const s = document.getElementById('export-binder-scope');
                            const was = s.value; s.value = 'show'; s.dispatchEvent(new Event('change'));
                            s.value = was; s.dispatchEvent(new Event('change')); }""")

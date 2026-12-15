@@ -1,7 +1,7 @@
-"""Cancelling a save must save NOTHING - asserted in the real browser.
+"""Canceling a save must save NOTHING - asserted in the real browser.
 
 Reported twice, on both platforms: "i cancel and it auto saves to downloads
-anyways". The server side of that split (cancelled vs unavailable) is pinned
+anyways". The server side of that split (canceled vs unavailable) is pinned
 by test_native_dialog_contract.py. This module pins the CLIENT side: what
 app-export-io.js actually does with each status.
 
@@ -11,7 +11,7 @@ saveBlobWithPicker (project JSON, single PNG/PDF/XML) and saveMultipleFiles
 covers every flow. The dialog endpoints are intercepted in the page, no real
 OS dialog opens, and the assertions are:
 
-  cancelled    -> no browser download, no write-file call, quiet return
+  canceled    -> no browser download, no write-file call, quiet return
   unavailable  -> the browser download DOES happen (discarding an export
                   because the dialog was broken is worse than Downloads)
 """
@@ -58,7 +58,7 @@ def _arm(page, save_file=None, select_directory=None):
     browserDownload / downloadBlob are replaced with counters so nothing
     actually lands in the headless browser's download dir; write-file and
     write-multiple are routed to a counter that FAILS the write, so if a
-    cancelled flow ever reaches them the test sees it twice over.
+    canceled flow ever reaches them the test sees it twice over.
     """
     counters = {'write_calls': 0}
 
@@ -90,8 +90,8 @@ def _downloads(page):
 
 # ── cancel means nothing is written anywhere ──────────────────────────────
 
-def test_cancelling_a_single_file_save_downloads_nothing(page):
-    """The reported bug, from the client's side: the server says cancelled,
+def test_canceling_a_single_file_save_downloads_nothing(page):
+    """The reported bug, from the client's side: the server says canceled,
     and the ONLY correct response is to stop."""
     writes = _arm(page, save_file={'ok': False, 'cancelled': True,
                                    'unavailable': False})
@@ -101,12 +101,12 @@ def test_cancelling_a_single_file_save_downloads_nothing(page):
                                             'application/json');
     }""")
     assert _downloads(page) == 0, (
-        'cancelling the save dialog must not fall back to a browser download '
+        'canceling the save dialog must not fall back to a browser download '
         '- this is exactly "i cancel and it auto saves to downloads anyways"')
     assert writes['write_calls'] == 0
 
 
-def test_cancelling_a_multi_file_export_downloads_nothing(page):
+def test_canceling_a_multi_file_export_downloads_nothing(page):
     """Cancel on the folder chooser: none of the files may escape, not by
     download and not by per-file save dialogs."""
     writes = _arm(page, save_file={'ok': False, 'cancelled': True,

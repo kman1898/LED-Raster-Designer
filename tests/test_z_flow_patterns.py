@@ -262,7 +262,7 @@ ARROWS_JS = """([opts]) => {
         let from = null;
         const origMove = ctx.moveTo, origLine = ctx.lineTo;
         // Only the run lines: drawPort strokes each link as its own
-        // moveTo + lineTo pair from one cabinet centre to the next.
+        // moveTo + lineTo pair from one cabinet center to the next.
         ctx.moveTo = function (x, y) { from = [x, y]; return origMove.call(this, x, y); };
         ctx.lineTo = function (x, y) {
             if (from) segs.push([from, [x, y]]);
@@ -297,7 +297,7 @@ def test_the_canvas_draws_the_z_path_and_no_snake_turn(page, pattern):
     assert links[:len(want)] == want, (pattern, links)
     horizontal = '-h' in pattern
     for a, b in want:
-        # A snake turn joins the two ends of neighbouring lines: same
+        # A snake turn joins the two ends of neighboring lines: same
         # column (horizontal) or same row (vertical), one line apart.
         if horizontal:
             assert not (a[1] == b[1] and abs(a[0] - b[0]) == 1), (a, b)

@@ -111,7 +111,7 @@ class _ContextMenu {
         // Distro outputs, the click path (2026-08-31): on a screen in the
         // power view - its cabinets, or its circuit chips in the tray -
         // "Add <type> from…" opens a submenu of every distro, the ones
-        // offering the screen's connector with their load, the rest greyed
+        // offering the screen's connector with their load, the rest grayed
         // with the reason (app-dock.js _prepareOutputsMenu).
         const outs = (typeof this._prepareOutputsMenu === 'function')
             ? this._prepareOutputsMenu(x, y) : null;

@@ -11,7 +11,7 @@ import './app-controls.js';
 import './app-wiring.js';
 // Rotation of image and text layers (the fields and their quick buttons).
 import './app-layer-turn.js';
-// A screen's Show Look rotation, and the Match Show Look tick on Cabinet ID and
+// A screen's Show Look rotation, and the Match Show Look checkbox on Cabinet ID and
 // the IDM Locator.
 import './app-look-turn.js';
 import './app-dialogs.js';

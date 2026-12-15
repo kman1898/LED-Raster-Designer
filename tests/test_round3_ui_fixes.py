@@ -23,9 +23,9 @@ Each test is one finding from the third hand test, held to its fix:
     every question is the app's dialog (app-dialogs.js).
   - Ctrl+J with several screens selected copied only one.
   - Cosmetic: the Data tray's processor picker at 800 px, the Recent
-    submenu's grey, the pull sheet copy's "Tell me and I'll extend it.",
+    submenu's gray, the pull sheet copy's "Tell me and I'll extend it.",
     the binder's mixed type sizes and "+2 more" box names, "ports 1-1",
-    and twenty Cat6 runs labelled "1R … 1 (20)".
+    and twenty Cat6 runs labeled "1R … 1 (20)".
 
 Run locally (each session takes its own free port):
     python -m pytest tests/test_round3_ui_fixes.py -v --browser chromium

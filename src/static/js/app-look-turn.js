@@ -1,7 +1,7 @@
-// app-look-turn: a screen's Show Look rotation, and the Match Show Look tick
+// app-look-turn: a screen's Show Look rotation, and the Match Show Look checkbox
 // on the Cabinet ID and IDM Locator tabs (owner, 2026-12-05: "maybe the
 // pixel map is rotated but maybe the show output is not. And all cabling is
-// normal"; the tick: "Toggle like match Show look or pixel map").
+// normal"; the checkbox: "Toggle like match Show look or pixel map").
 //
 // A screen has two turns (canvas.js TWO TURNS): its Pixel Map rotation
 // (layer.rotation, Screen Info on the Pixel Map tab, the processor's turn)
@@ -15,17 +15,17 @@
 //
 // Show Look, Data, Power, Header/Footer and their exports and binder sheets
 // draw a screen as it hangs; the Pixel Map and 3D its Pixel Map rotation.
-// Cabinet ID and the IDM Locator draw either: their Match Show Look tick
+// Cabinet ID and the IDM Locator draw either: their Match Show Look checkbox
 // (#cabinet-match-show-look, #idm-match-show-look), off (the default) for
 // the Pixel Map look, is there only while some screen's two turns differ,
-// one choice per tab saved with the show and never an undo step. Ticked
+// one choice per tab saved with the show and never an undo step. Checked
 // lays the screens out the way Show Look does, places and turns (canvas.js
-// isShowLookView). Stored as a look, 'hung' when ticked and 'pixel' or
+// isShowLookView). Stored as a look, 'hung' when checked and 'pixel' or
 // nothing when not (project.cabinetIdLook through
 // /api/project/cabinet-id-look; the IDM Locator's in its field,
 // project.idmField.look, so the phone page and the swap list follow it).
 // The IDM Locator's Output to Display always uses the Pixel Map look, and
-// the tab says so while the tick is on and an output is open
+// the tab says so while the checkbox is on and an output is open
 // (#idm-look-note).
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
@@ -43,7 +43,7 @@ class _LookTurn {
                 this.setShowRotation(v);
             });
         }
-        // Match Show Look: ticked, the Show Look's places and turns
+        // Match Show Look: checked, the Show Look's places and turns
         document.querySelectorAll('input[data-look-view]').forEach(box => {
             box.addEventListener('change', () => {
                 const look = box.checked ? 'hung' : 'pixel';
@@ -92,7 +92,7 @@ class _LookTurn {
             : String(window.CanvasRenderer ? window.CanvasRenderer.quarterTurn(own) : own);
     }
 
-    // The Cabinet ID tab's tick: 'hung' or 'pixel', saved with the show,
+    // The Cabinet ID tab's checkbox: 'hung' or 'pixel', saved with the show,
     // never an undo step (onto the project and every history entry, so an
     // undo or redo never brings the other back).
     setCabinetIdLook(look) {
@@ -116,7 +116,7 @@ class _LookTurn {
         this._lookTurnOnRender();
     }
 
-    // The IDM Locator's tick, held in its field (app-idm-locator.js).
+    // The IDM Locator's checkbox, held in its field (app-idm-locator.js).
     setIdmLook(look) {
         const next = look === 'hung' ? 'hung' : 'pixel';
         if (typeof this._idmSetField === 'function') this._idmSetField({ look: next });
@@ -124,8 +124,8 @@ class _LookTurn {
         this._lookTurnOnRender();
     }
 
-    // After every redraw (canvas.js render): each tick shows only while a
-    // screen's two turns differ, ticked on the tab's choice. Touches the
+    // After every redraw (canvas.js render): each checkbox shows only while a
+    // screen's two turns differ, checked on the tab's choice. Touches the
     // page only when that changed.
     _lookTurnOnRender() {
         const r = window.canvasRenderer;

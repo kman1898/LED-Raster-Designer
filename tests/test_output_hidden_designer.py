@@ -1,7 +1,7 @@
 """The wall output keeps up while the designer page is hidden.
 
 Owner, 2026-12-10, at a show: the designer was behind another window while
-the crew marked modules and ticked swaps from the IDM phone page, and "no
+the crew marked modules and checked swaps from the IDM phone page, and "no
 changes were happening" on the wall until the page came back in focus.
 
 A hidden page gets no animation frames, its timers wait for the browser's
@@ -13,7 +13,7 @@ toBlob waits for idle time it may not get. The output's frames came from a
 Pinned here, with the designer hidden (a page whose timers run once a
 minute and whose animation frames never come, the worst the browser does to
 a hidden page short of freezing it): a phone's mark, its Undo, Swap mode
-and a Swapped tick reach the native output within a few seconds, the
+and a Swapped checkbox reach the native output within a few seconds, the
 designer takes each in as it comes (the server, the page and its undo steps
 agree, nothing waits for the page to be shown), a hidden frame is encoded
 at once rather than in idle time, and while an output is open the page
@@ -222,7 +222,7 @@ def test_phone_changes_reach_the_wall_while_the_designer_is_hidden(designer, e2e
         assert not black(pixel(out, 96, 96))
         # Swapped: the module goes dark with the rest
         ph.tap('#ph-list .ph-row[data-ph-key="0,0,1,1"] input')
-        _on_wall(out, 96, 96, black, 'a Swapped tick')
+        _on_wall(out, 96, 96, black, 'a Swapped checkbox')
         # Swap mode off: the field again, the swapped module unmarked
         ph.tap('[data-ph-swap="off"]')
         _on_wall(out, 288, 160, white, 'Swap mode off')

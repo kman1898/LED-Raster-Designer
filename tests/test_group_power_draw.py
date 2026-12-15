@@ -191,7 +191,7 @@ window.__gw = {
         });
         return out;
     },
-    // The screen point of a cabinet's centre, checked against the canvas's
+    // The screen point of a cabinet's center, checked against the canvas's
     // own hit test so a click lands on the cabinet named.
     cell(name, col, row) {
         const app = window.app, r = window.canvasRenderer;

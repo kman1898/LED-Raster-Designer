@@ -32,7 +32,7 @@
 //
 // 8 FIBER USES THE STANDARD (owner, 2026-11-18): an 8 fiber MTP numbers its
 // strands by plug position, 1, 2, 3, 4, 9, 10, 11, 12, with 5-8 empty, and
-// names and colours them by those positions (9 Yellow to 12 Aqua) -
+// names and colors them by those positions (9 Yellow to 12 Aqua) -
 // fiberStrandPositions. Only an MTP: a TAC or an opticalCON of 8 keeps
 // 1-8. The server's twin is processor_catalog.fiber_cable_positions, and
 // a show saved before reads its old 5-8 as 9-12 (migrate_mtp_base8).

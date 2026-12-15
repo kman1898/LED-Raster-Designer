@@ -12,7 +12,7 @@ class _DockMenus {
     // right-clicked, or null when the click landed on nothing clearable (the
     // item then stays off the menu entirely). Returns { label, title, run }
     // for a clear that can happen, { label, title, disabled: true } for one
-    // that cannot - disabled WITH the reason as the title, because "greyed
+    // that cannot - disabled WITH the reason as the title, because "grayed
     // out and silent" teaches nothing.
     //
     // Every clear here runs the release operations the dock's drag-back runs,
@@ -144,7 +144,7 @@ class _DockMenus {
         const name = rec.name || `multi ${rec.number}`;
         // A multi on no distro has nothing to unplug: the item is left off
         // the menu, as the merge item is with nothing to merge (QA
-        // 1.6.0-beta.4: offered greyed, it read as an item that did
+        // 1.6.0-beta.4: offered grayed, it read as an item that did
         // nothing).
         if (!rec.distroId) return null;
         // The multi is the BOX, (distro, number): every part on it goes,
@@ -390,7 +390,7 @@ class _DockMenus {
                 : null;
             // An automatic share never builds a splitter past the wall's
             // Max splitter (the owner, 2026-10-21), and a fer bigger than it
-            // is never offered: the entry is left off, not greyed (QA
+            // is never offered: the entry is left off, not grayed (QA
             // 2026-12-03, a "via 6fer" at Max splitter 3).
             const tooBig = !this.isCustomPower(layer) && ways > sp.maxWays;
             // The amps rule (app-power.js): in automatic mode a share whose
@@ -577,7 +577,7 @@ class _DockMenus {
         }
         if (!layer || !nums) return null;
         // "2fer / 3fer this screen" on an automatic screen with sharing off
-        // is offered too (the owner's ruling, 2026-10-22): picking it ticks
+        // is offered too (the owner's ruling, 2026-10-22): picking it checks
         // "Share circuits via splitters" and deals the screen in the one
         // step, so the entries are worked out on the runs sharing gives.
         if (scope === 'screen' && !this.usesCustomCircuits(layer)
@@ -619,8 +619,8 @@ class _DockMenus {
     }
 
     // The batch entries for `nums` (or a custom wall's `refs`) of `layer`.
-    // `ticking`: worked out with sharing on for a screen that has it off,
-    // so every entry ticks it, and nothing shared yet can be removed.
+    // `checking`: worked out with sharing on for a screen that has it off,
+    // so every entry checks it, and nothing shared yet can be removed.
     // `takeOvers`: the whole screen's circuits taken over with Alt, as
     // the deal will treat them (_batchTakeOvers, Matt 2026-12-01): the
     // ones taken over without a change go back to automatic and are
@@ -716,7 +716,7 @@ class _DockMenus {
                 + 'stay on circuits of their own.' : '';
             const legs = deal.splits.length ? ' A circuit drawn across several '
                 + 'columns splits into a run per column on its own circuit.' : '';
-            // "2fer / 3fer this screen" ticks the wall's "Share circuits via
+            // "2fer / 3fer this screen" checkboxes the wall's "Share circuits via
             // splitters" in the same step (batchShareCircuits tickSharing).
             // On a grouped wall the box is the group's: it goes on for
             // every member, and the title says so.

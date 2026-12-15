@@ -726,7 +726,7 @@ def test_a_power_drag_shows_its_selection_while_the_button_is_still_down(page):
 
 
 def test_a_data_drag_still_shows_its_selection_while_dragging(page):
-    """The behaviour the user is happy with - guard it."""
+    """The behavior the user is happy with - guard it."""
     got = page.evaluate("""() => {
         const cx = window.__cx;
         %s

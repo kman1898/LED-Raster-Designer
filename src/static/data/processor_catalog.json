@@ -4,7 +4,7 @@
   "sourceNote": "Every count here is transcribed from a cited row of that table. Nothing is inferred from a sibling model: two cards with four fiber connectors are 32 and 40 respectively because the line rate differs, so a connector count tells you nothing. A device the table could not settle carries unknown:true and no number - a wrong ceiling silently caps a wall, so unknowns stay unknown.",
   "labels": {
     "defaultTemplate": "{name}-#",
-    "note": "# is the port number within the nearest named device; {name} is that device's name. A port's label comes from the nearest named device upstream of it - CVT, then card, then processor. With nothing named upstream there is no processor-derived label at all, and the per-screen portLabelTemplatePrimary / portLabelTemplateReturn keep labelling exactly as they always did."
+    "note": "# is the port number within the nearest named device; {name} is that device's name. A port's label comes from the nearest named device upstream of it - CVT, then card, then processor. With nothing named upstream there is no processor-derived label at all, and the per-screen portLabelTemplatePrimary / portLabelTemplateReturn keep labeling exactly as they always did."
   },
   "devices": [
     {
@@ -1009,7 +1009,7 @@
       "defaultCvt": "brompton-xd",
       "redundancy": {"supported": true, "halvesPorts": true, "pairing": "adjacent"},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 40}]},
-      "note": "8 physical 10G connectors = 4 logical trunks, each auto-switching between the copper and fibre of a pair. It has NO 1G fixture ports of its own; fixtures hang off 10-port boxes, 10 per trunk: the XD by default (ruling, 2026-08-25: 'The sx40 by default has to use 10 port breakout boxes'), and the 12-port XD-S/XD-T still deliver only their first 10 here. Redundancy is opt-in per pair and pairs whole boxes, fixed adjacent (A backs up to B, C backs up to D), automatically; that is the only way redundancy runs on this device. It halves what is USABLE to 20 (10 per primary box), never the socket numbering: boxes A and C stay ports 1-10 and 21-30, and B (11-20) and D (31-40) carry their returns, because a tech patching socket 21 must find socket 21 on the drawing."
+      "note": "8 physical 10G connectors = 4 logical trunks, each auto-switching between the copper and fiber of a pair. It has NO 1G fixture ports of its own; fixtures hang off 10-port boxes, 10 per trunk: the XD by default (ruling, 2026-08-25: 'The sx40 by default has to use 10 port breakout boxes'), and the 12-port XD-S/XD-T still deliver only their first 10 here. Redundancy is opt-in per pair and pairs whole boxes, fixed adjacent (A backs up to B, C backs up to D), automatically; that is the only way redundancy runs on this device. It halves what is USABLE to 20 (10 per primary box), never the socket numbering: boxes A and C stay ports 1-10 and 21-30, and B (11-20) and D (31-40) carry their returns, because a tech patching socket 21 must find socket 21 on the drawing."
     },
     {
       "id": "brompton-s8",
@@ -1074,7 +1074,7 @@
       "slotsNote": "Its LED outputs are OUT 1 and OUT 2, two 100G QSFP28 ports, and each takes one QD-S - owner, 2026-09-28: \"so a max of 2 per SQ200\". Its ports are its boxes' sockets: every fixture port comes out of an XD, XD-S or XD-T on a QD-S output.",
       "redundancy": {"supported": true, "pairing": "adjacent", "acrossCards": "same-trunk", "provisional": true},
       "redundancyNote": "PROVISIONAL until verified in a Brompton manual - owner, 2026-09-28: \"at least until we can verify with a manual\". With ONE QD-S: \"if you jsut use one 100g then A loops to B on the same unit\" - its outputs pair adjacent, A-B, C-D, E-F, G-H, I-J, K-L, the SX40's way. With TWO: \"with dual 100G then Box 1 A loops to Box 2 A\" - QD 1 X loops to QD 2 X, letter for letter. One On/Off switch; the loop form follows from how many QD-S are fitted. A backup SQ200 is fed through each QD-S's IN 2 (\"Backup SQ200 is handled with the second port on the QDs\").",
-      "note": "2x 100G QSFP28 (OUT 1, OUT 2), each to a QD-S. No licence tier is checked (owner, 2026-09-28: \"Skip for now\")."
+      "note": "2x 100G QSFP28 (OUT 1, OUT 2), each to a QD-S. No license tier is checked (owner, 2026-09-28: \"Skip for now\")."
     },
     {
       "id": "brompton-card-qd-s",
@@ -1096,7 +1096,7 @@
       "linkCapNote": "Each output is one 10G link, and a box on it carries at most 10 x the Brompton per-port capacity at the screen's bit depth and frame rate - 5.25M px at 8-bit 60 Hz, halved under ULL. Owner, 2026-09-28: \"The 5.25M pixels is right. the 12 is in case you dont max out each port on the unit then you have more bandwidth to be used on ports 11 and 12.\" Over it is refused, never warned.",
       "redundancy": {"supported": true, "pairing": "adjacent"},
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 144}]},
-      "note": "Its own 1U unit on an SQ200 OUT port, modelled as that slot's card: 12 lettered 10G SFP+ outputs, A-L (\"up to 12 [XDs per QD-S] but with a max 10G capacity\"), each feeding an XD, XD-S or XD-T. The XD-S and XD-T deliver all 12 of their ports here, where an SX40 takes only 10. Brompton also lists G1 panels direct on an output; those are out of scope."
+      "note": "Its own 1U unit on an SQ200 OUT port, modeled as that slot's card: 12 lettered 10G SFP+ outputs, A-L (\"up to 12 [XDs per QD-S] but with a max 10G capacity\"), each feeding an XD, XD-S or XD-T. The XD-S and XD-T deliver all 12 of their ports here, where an SX40 takes only 10. Brompton also lists G1 panels direct on an output; those are out of scope."
     },
     {
       "id": "brompton-xd",

@@ -40,7 +40,7 @@ class _PhaseBalance {
     // that genuinely want every distro (clearPhaseBalance's preview, tests).
     //
     // Each target carries `fromFlat` - the tail every circuit sits on NOW,
-    // in walk order - and `circuits`, the plan records the leg maths books
+    // in walk order - and `circuits`, the plan records the leg math books
     // them from. A target on a LOCKED screen (any member of a shared box)
     // is flagged `locked`: the search holds it exactly where it is.
     _balanceTargets(distroId) {
@@ -1279,7 +1279,7 @@ class _PhaseBalance {
 
     // The circuit voltage this distro actually sees: whatever the screens
     // feeding it run at, walked in the SAME order getDistroLoads walks them so
-    // the select and the leg maths can never name two different schemes.
+    // the select and the leg math can never name two different schemes.
     //
     // A distro with nothing assigned yet has no evidence to read, so it is
     // taken at its word - a service whose circuits sit at the service voltage,

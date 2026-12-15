@@ -50,7 +50,7 @@
     z-index: 2;
 }
 
-/* The "no color" diagonal slash on the first grey-row cell */
+/* The "no color" diagonal slash on the first gray-row cell */
 .lrd-cp-cell.lrd-cp-none {
     background: #fff;
 }

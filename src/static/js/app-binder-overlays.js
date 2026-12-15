@@ -1,5 +1,5 @@
 // app-binder-overlays: what each binder map sheet put on its map, for the
-// log (owner, 2026-11-20). A thin grey line with ticks turned up under a
+// log (owner, 2026-11-20). A thin gray line with ticks turned up under a
 // wall on a Power sheet and nothing said what drew it. Now every sheet
 // that paints a map writes ONE info line naming every overlay it drew,
 // with its count and the setting or source that put it there:
@@ -70,7 +70,7 @@ const RENDER_OVERLAYS = {
         count: (r, [l]) => ((l && Array.isArray(l.riggingBars) ? l.riggingBars.length : 0)
             + (l && Array.isArray(l.riggingFooterBars) ? l.riggingFooterBars.length : 0)) || 1 },
     _drawRiggingFold: { kind: 'bar folds', why: 'riggingCurve' },
-    _drawRiggingGhost: { kind: 'bars over a neighbour (dashed)', why: 'a group seam' },
+    _drawRiggingGhost: { kind: 'bars over a neighbor (dashed)', why: 'a group seam' },
     _drawRiggingMisfit: { kind: 'bars that no longer fit', why: 'a misfit' },
     renderPerspectiveBadge: { kind: 'badge', why: 'Rear view', text: true },
     renderLayerLabels: { kind: 'screen labels', why: 'Screen name' },

@@ -740,7 +740,7 @@ FIT_JS = """(titles) => {
 }"""
 
 
-def test_the_binder_maps_every_strand_and_summarises_each_box(page):
+def test_the_binder_maps_every_strand_and_summarizes_each_box(page):
     """The strand map sits on the page of the processor feeding the cable's
     first link and nowhere else - TAC A on SR RACK's, "Also on BK RACK" on
     its own line under the header; TAC B (the loop's far box only) on BK
@@ -822,7 +822,7 @@ def test_the_binder_maps_every_strand_and_summarises_each_box(page):
     assert size.get("STRAND MAP · TAC A · TAC 24 · ST · SINGLE MODE · 1000'") == 25, sorted(k for k in size if 'STRAND' in k)
     assert size.get("STRAND MAP · TAC B · TAC 6 · LC DUPLEX · SINGLE MODE · 1000'") == 25
     # the data sheet's band: the box on its line, then the input as a
-    # group - the input over its cable, centred beside its strands, a
+    # group - the input over its cable, centered beside its strands, a
     # strand a line (2026-10-17) - every piece whole at the cell's size
     texts = [t['text'] for t in data]
     at = texts.index('CVT10-S A · OPT 1 · 8 ports')

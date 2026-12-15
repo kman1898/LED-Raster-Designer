@@ -303,7 +303,7 @@ def test_a_hidden_panels_tab_is_not_parked_at_the_window_edge(page):
     assert errors == [], errors
 
 
-def test_a_tab_follows_its_panel_while_a_neighbour_folds(page):
+def test_a_tab_follows_its_panel_while_a_neighbor_folds(page):
     """Two panels down the right: folding the outer one slides the inner one
     along without changing its size. Its tab is re-pinned every frame of the
     fold, not only once the fold has ended. (The tab eases to each new pin

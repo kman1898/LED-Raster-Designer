@@ -334,7 +334,7 @@ def test_a_box_at_its_beach_pulls_its_ports_rows_and_two_boxes_list_once(page):
     box's now (its snake of sockets 1-2 with a 10' extension on socket 1,
     its 50' cable on 3), so the snake, the extension and its `Cat6
     Barrel` (one per extension, 2026-09-07), CENTER's cable, every data
-    jumper, box A's fiber and ONE "CVT10 EA" row of qty 2 labelled "A, B"
+    jumper, box A's fiber and ONE "CVT10 EA" row of qty 2 labeled "A, B"
     land on SL Beach, whose layerIds are the three screens; the power rows
     stay where they were. The beaches lead the positions in THEIR order,
     a beach called like the group SR Beach folds the group into it, and

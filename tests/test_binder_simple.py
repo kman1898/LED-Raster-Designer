@@ -1,9 +1,9 @@
 """The binder's SIMPLE mode: a sheet per job to hand a stagehand.
 
 The owner, 2026-11-18, on a two-page example of his own: the export gets a
-Full | Simple choice, saved with the show like the binder's ticks. Simple
+Full | Simple choice, saved with the show like the binder's checkboxes. Simple
 keeps every sheet but the screens' own and the FACTS sheet, which it never
-has (owner, 2026-11-30; the Facts tick is hidden there). Each screen's (or
+has (owner, 2026-11-30; the Facts checkbox is hidden there). Each screen's (or
 group's) Power, Power Wiring, Data and Data Wiring sheets become ONE POWER
 WIRING sheet and ONE DATA WIRING sheet, and its Header/Footer sheet its
 simple one:
@@ -109,7 +109,7 @@ def test_simple_swaps_each_screens_sheets_for_a_sheet_per_job(page):
     sheet its simple one - named as the wiring sheets are, DATA never
     SIGNAL - and every other sheet of the set is the Full set's but the
     FACTS sheet, which Simple never has (its overview series closing up),
-    the Facts tick on or off."""
+    the Facts checkbox on or off."""
     pg, errors = page
     _walls(pg)
     full = pg.evaluate(SHEETS_JS, _opts(sheet='tabloid'))['plan']
@@ -127,7 +127,7 @@ def test_simple_swaps_each_screens_sheets_for_a_sheet_per_job(page):
             number = '1.%d' % n
         rest.append([number, kind, title])
     assert rest == [p[:3] for p in simple if p[1] not in screen_kinds], (full, simple)
-    # the Facts tick named on: still none in Simple
+    # the Facts checkbox named on: still none in Simple
     assert pg.evaluate(SHEETS_JS, _simple(sheet='tabloid', facts=True))['plan'] == simple
     mine = [p for p in simple if p[1] in screen_kinds]
     assert mine and not [p for p in mine if p[1] in ('power', 'data')], mine
@@ -504,8 +504,8 @@ def test_the_bar_list_numbers_columns_as_the_ruler_does(page):
 
 def test_the_wiring_tick_works_in_simple(page):
     """The owner, 2026-12-02: "wiring is an option so it needs to be
-    tickable". In Simple the Wiring tick is never greyed or disabled: it
-    unticks and ticks as in Full, the set reads it, and its one tooltip
+    tickable". In Simple the Wiring checkbox is never grayed or disabled: it
+    unchecks and checks as in Full, the set reads it, and its one tooltip
     says what it does in Simple too."""
     pg, errors = page
     out = pg.evaluate("""() => {
@@ -532,7 +532,7 @@ def test_the_wiring_tick_works_in_simple(page):
     simple, off, on = out['simple'], out['off'], out['on']
     assert simple['disabled'] is False and simple['opacity'] == '' and simple['checked'] is True, out
     assert simple['tip'] == out['full0']['tip'], out
-    assert 'In Simple, ticked' in simple['tip'] and 'unticked, they show the map' in simple['tip'], simple['tip']
+    assert 'In Simple, checked' in simple['tip'] and 'unchecked, they show the map' in simple['tip'], simple['tip']
     assert not re.search('[–—]', simple['tip']), simple['tip']
     assert off['checked'] is False and off['opts'] == {'mode': 'simple', 'wiring': False}, out
     assert on['checked'] is True and on['wiring'] is True, out
@@ -562,11 +562,11 @@ SIMPLE_DREW_JS = r"""(opts) => {
 
 
 def test_a_simple_binder_without_wiring_draws_the_maps(page):
-    """The owner, 2026-12-02: with Wiring unticked the simple sheets "show
+    """The owner, 2026-12-02: with Wiring unchecked the simple sheets "show
     the data like it already does without wiring". Each screen's simple
     Power and Data sheet draws the screen's map, as the Full map sheet does
     (cabinets, circuit or port numbers, rulers; no wiring drawing), over
-    the same tables, and the log says which it drew. Ticked, it is the
+    the same tables, and the log says which it drew. Checked, it is the
     wiring drawing as before. The page count, the sheet numbers and every
     other sheet are the same either way; the map sheets are named as the
     Full ones are."""
@@ -579,10 +579,10 @@ def test_a_simple_binder_without_wiring_draws_the_maps(page):
     # every sheet but the screens' own is the same
     same = [p for p in on['plan'] if p[1] not in ('power', 'data', 'wiring')]
     assert same == [p for p in off['plan'] if p[1] not in ('power', 'data', 'wiring')], (on['plan'], off['plan'])
-    # ticked: the wiring drawings
+    # checked: the wiring drawings
     drawn = [s for s in on['sheets'] if s['layout'] == 'simple']
     assert drawn and all(s['kind'] == 'wiring' and s['drew'] == 'wiring' and s['wiring'] for s in drawn), drawn
-    # unticked: the maps, sheet for sheet, named as the Full map sheets
+    # unchecked: the maps, sheet for sheet, named as the Full map sheets
     maps = [s for s in off['sheets'] if s['layout'] == 'simple']
     assert len(maps) == len(drawn), (len(maps), len(drawn))
     for w, m in zip(drawn, maps):
@@ -608,7 +608,7 @@ def test_a_simple_binder_without_wiring_draws_the_maps(page):
 
 
 def test_a_simple_map_stays_on_its_sheet_and_clear_of_its_tables(page):
-    """With Wiring unticked, each simple sheet's map keeps to the drawing
+    """With Wiring unchecked, each simple sheet's map keeps to the drawing
     area and never runs under its tables, at letter, A4 and tabloid."""
     pg, errors = page
     _walls(pg)

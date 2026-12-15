@@ -6,11 +6,11 @@ tagged managed DLL, so pythonnet cannot resolve Python.Runtime.Loader.
 Initialize, pywebview cannot start, and the app falls back to a browser
 window - which is where the "export goes to Downloads" report began.
 
-The documented workaround is "right-click the .zip, tick Unblock, extract
+The documented workaround is "right-click the .zip, check Unblock, extract
 again", which nobody does. The app now clears the tag from its own files on
 first run instead.
 
-Windows-only behaviour, so the mechanics are asserted by driving the walk
+Windows-only behavior, so the mechanics are asserted by driving the walk
 against a fake filesystem rather than by needing a Windows host.
 """
 
@@ -120,7 +120,7 @@ def test_a_locked_file_does_not_stop_the_rest(frozen_win, monkeypatch):
 
 
 def test_a_read_only_install_dir_still_clears(frozen_win, monkeypatch):
-    """The sentinel is an optimisation, not a precondition. If it cannot be
+    """The sentinel is an optimization, not a precondition. If it cannot be
     written the work must still happen - just again next launch."""
     (frozen_win / 'a.dll').write_text('x', encoding='utf-8')
     monkeypatch.setattr(lw.os, 'remove', lambda p: None)

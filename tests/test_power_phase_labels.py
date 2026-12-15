@@ -305,7 +305,7 @@ def test_explicit_override_survives_balancing_verbatim(page):
 
 def test_user_sr_shape_regression_wall_reads_in_order(page):
     """The exact SR shape from the report (merges [[1,2],[3,4],[5,6],[7,8]],
-    stale overrides on 6-9, stored [6,2,5,1,3]): the AUTO-labelled shared
+    stale overrides on 6-9, stored [6,2,5,1,3]): the AUTO-labeled shared
     circuits read S1-1, S1-2, S1-3 in wall order - never the permutation's
     S1-6, S1-2, S1-5 - and the overrides print verbatim, so the whole wall
     reads S1-1..S1-5 left to right."""
@@ -693,7 +693,7 @@ def test_wall_order_wins_brute_force_and_apply_stores_sorted(page):
 #
 # powerPhasingFor already derived the line-to-line scheme when the circuit
 # voltage matched the service voltage, and getDistroLoads already ran the leg
-# maths on it - the rollup was right the whole time. What was wrong was the
+# math on it - the rollup was right the whole time. What was wrong was the
 # SELECT: it marked its options from the rollup's schemeId, which is only set
 # once a multi has landed on the distro, so a distro with nothing assigned
 # marked nothing and the browser fell back to whichever option was first in
@@ -724,12 +724,12 @@ def test_a_deriving_distro_follows_the_circuit_voltage(page):
     panel reads have to agree - they are the same derivation."""
     ll = page.evaluate(PHASING_STATE_JS, {'circuitV': 208})
     assert ll['scheme'] == 'paired-ll', f"208V circuits did not land line-to-line: {ll}"
-    assert ll['rollup'] == 'paired-ll', f"the leg maths disagrees with the panel: {ll}"
+    assert ll['rollup'] == 'paired-ll', f"the leg math disagrees with the panel: {ll}"
     assert not ll['explicit'], f"nobody picked this scheme, so it is derived: {ll}"
 
     ln = page.evaluate(PHASING_STATE_JS, {'circuitV': 120})
     assert ln['scheme'] == 'rotating-ln', f"120V circuits did not land line-to-neutral: {ln}"
-    assert ln['rollup'] == 'rotating-ln', f"the leg maths disagrees with the panel: {ln}"
+    assert ln['rollup'] == 'rotating-ln', f"the leg math disagrees with the panel: {ln}"
 
 
 def test_a_distro_with_nothing_assigned_still_reports_a_scheme(page):
@@ -752,12 +752,12 @@ def test_an_explicit_scheme_survives_a_voltage_change(page):
     distro is wired, and 208V is predominantly but not always paired XY ZX
     YZ.
 
-    The choice governs the leg maths only while the circuits' own coupling
+    The choice governs the leg math only while the circuits' own coupling
     matches it. A 120V circuit is a leg and a neutral - no wiring choice can
     pair two legs into it - so under the single-leg ruling (2026-08-28) the
     rollup falls back to the derived line-to-neutral walk at 120V while the
     select keeps showing the choice (and its mismatch). At 208V the choice
-    is physically expressible and the leg maths obey it."""
+    is physically expressible and the leg math obey it."""
     for circuit_v in (120, 208):
         out = page.evaluate(PHASING_STATE_JS, {
             'circuitV': circuit_v, 'distro': {'phasing': 'paired-ll-alt'}})
@@ -766,7 +766,7 @@ def test_an_explicit_scheme_survives_a_voltage_change(page):
         assert out['explicit'], out
     assert page.evaluate(PHASING_STATE_JS, {
         'circuitV': 208, 'distro': {'phasing': 'paired-ll-alt'}})['rollup'] \
-        == 'paired-ll-alt', 'the leg maths ignored the explicit scheme at 208V'
+        == 'paired-ll-alt', 'the leg math ignored the explicit scheme at 208V'
     assert page.evaluate(PHASING_STATE_JS, {
         'circuitV': 120, 'distro': {'phasing': 'paired-ll-alt'}})['rollup'] \
         == 'rotating-ln', (
@@ -853,7 +853,7 @@ def test_the_select_offers_only_the_coupling_the_voltage_permits(page):
     line-to-neutral is service/sqrt(3), so the voltage DECIDES the coupling;
     the only genuine per-distro choice left is the ORDER axis. The select
     therefore offers only the orderings of the coupling the derivation picks
-    (the same comparison the leg maths runs), and the derive entry always
+    (the same comparison the leg math runs), and the derive entry always
     stays."""
     schemes = page.evaluate(SCHEMES_JS)
     ll_names = [s['name'] for s in schemes if s['lineToLine']]
@@ -993,7 +993,7 @@ def test_choosing_a_scheme_and_choosing_the_voltage_again_round_trips(page):
 # ── 8. ONE SCHEME, ONE NAME ───────────────────────────────────────────────
 #
 # A user asked "what is the difference between line to line and paired?".
-# The question only existed because the SAME scheme was labelled two ways:
+# The question only existed because the SAME scheme was labeled two ways:
 # "208V - paired, XY ZX YZ" in the list and "line-to-line" on the derived
 # entry. Both were true and they name DIFFERENT AXES, so showing one here and
 # the other there made two orthogonal things look like alternatives:
@@ -1004,7 +1004,7 @@ def test_choosing_a_scheme_and_choosing_the_voltage_again_round_trips(page):
 #
 # And the volts in those names were not merely untidy, they were wrong: the
 # distro voltage select offers 400V and 415V, where line-to-neutral is 230V,
-# so "120V - rotating" lied on every EU service. The leg maths was already
+# so "120V - rotating" lied on every EU service. The leg math was already
 # voltage-agnostic (V / sqrt(3)); only the labels assumed North America.
 
 SCHEMES_JS = """() => window.app.powerPhasingSchemes().map(s => ({
@@ -1030,7 +1030,7 @@ def test_every_scheme_name_gives_both_axes_and_none_leads_with_a_voltage(page):
         assert m, f"the name does not give both axes: {s}"
         coupling, order, pattern = m.groups()
         assert (coupling == 'Line-to-line') == s['lineToLine'], (
-            f"the name's coupling contradicts the leg maths: {s}")
+            f"the name's coupling contradicts the leg math: {s}")
         assert order == s['order'], f"the name's order is not the record's: {s}"
         assert pattern == s['pattern'], f"the name's pattern drifted: {s}"
         assert not re.search(r'\d\s*V', s['name']), (
@@ -1112,7 +1112,7 @@ def test_one_scheme_one_name_in_the_select_the_derived_entry_and_the_help(page):
         assert out['modalText'].count(name) >= 1, (
             f"{name!r} is missing from the help modal: {out['modalText']}")
     # the modal's circuit row is read out of _circuitLegs itself, so prose
-    # cannot drift from the maths
+    # cannot drift from the math
     assert out['modalSpreads'] == [
         'X Y Z X Y Z', 'X X Y Y Z Z', 'XY XY ZX ZX YZ YZ',
         'XY XY YZ YZ ZX ZX', 'XY XZ YZ XY XZ YZ'], out['modalSpreads']
@@ -2296,7 +2296,7 @@ def test_the_breakout_select_gates_on_the_screen_voltage(page):
     sheet, silently), so at 208V and 230V it is disabled along with, at
     230V, the L21-30. A blank custom voltage restricts only the L21-30,
     and its title says so instead of "Not available at null V.". No
-    stored choice is exempt from the greying: a screen always carries an
+    stored choice is exempt from the graying: a screen always carries an
     eligible breakout, so the select shows what is in force."""
     out = page.evaluate("""() => {
         const ph = window.__ph;
@@ -2348,7 +2348,7 @@ def test_the_breakout_select_gates_on_the_screen_voltage(page):
                     'l2130-true1': True, 'l2130-powercon': True,
                     'l2130-edison': True}, out
     # the stored Edison at 230V earns no exemption: the select shows the
-    # breakout in force (True1), and Edison stays greyed with the reason
+    # breakout in force (True1), and Edison stays grayed with the reason
     assert out['shown230'] == 'soca-true1', out
     t230 = {o['id']: o['title'] for o in out['at230']}
     assert t230['soca-edison'] == \

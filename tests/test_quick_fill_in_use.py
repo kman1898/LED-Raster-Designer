@@ -534,7 +534,7 @@ def test_none_still_clears_every_port_even_an_empty_one(page, shape):
 
 
 def test_a_ticked_backup_row_on_a_folded_loop_takes_the_typed_length(page):
-    """With ticked: Fill on a folded XD loop writes the ticked row of the
+    """With checked: Fill on a folded XD loop writes the checked row of the
     far box too (it is the sheet's row), as ONE undo step."""
     pg, errors = page
     seed = pg.evaluate(SEED_JS, 'xd-loop-two')
@@ -542,7 +542,7 @@ def test_a_ticked_backup_row_on_a_folded_loop_takes_the_typed_length(page):
     landed(pg)
     want = pg.evaluate(EXPECTED_JS, seed['wall'])
     _lay_out(pg, 'strips-folded')
-    # tick the first port of BIG and its backup on the far XD
+    # check the first port of BIG and its backup on the far XD
     picked = pg.evaluate("""(wallId) => {
         const app = window.app;
         const wall = app.project.layers.find(l => l.id === wallId);

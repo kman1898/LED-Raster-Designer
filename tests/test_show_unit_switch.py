@@ -205,7 +205,7 @@ def test_the_typed_lengths_note_rides_the_one_preferences_question(page):
     assert '1 cable length already typed keep their numbers: 25 ft becomes 25 m.' in q, q
     _wait_all_read(pg, 'm')
     _wait_server_unit(pg, 'm')
-    # the typed number keeps (relabelled, not converted)
+    # the typed number keeps (relabeled, not converted)
     assert pg.evaluate("() => window.app.project.layers[0].dataJumpV") == 2
     assert errors == [], errors
 

@@ -1,7 +1,7 @@
 // app-naming: the label engine for LEDRasterApp - port labels (processor
 // first, then per-layer overrides and templates), the return-label rule,
 // multi/circuit naming and shared-soca resolution, circuit letters and
-// colours. The label editors' focus-preserving rebuild helpers live here
+// colors. The label editors' focus-preserving rebuild helpers live here
 // with the editors they serve.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLogOnChange } from './helpers.js';
@@ -65,7 +65,7 @@ class _Naming {
     deriveReturnLabel(primary) {
         if (!primary) return null;
         const first = primary.charAt(0);
-        // ASCII letters only, spelt the same way the server spells it, so
+        // ASCII letters only, spelled the same way the server spells it, so
         // the two copies cannot disagree over what counts as a letter.
         const word = /^[A-Za-z]/.test(primary.slice(1, 2));
         if (!word) {
@@ -96,7 +96,7 @@ class _Naming {
         // labels reading SR-1 make a backup run impossible to trace, which is
         // the one job the return label has. The return end is nameable in the
         // Processors panel the same way the primary is - the house's backup
-        // loom is often labelled off its own series, BU-1 back for SR-1 out -
+        // loom is often labeled off its own series, BU-1 back for SR-1 out -
         // and a typed name arrives here through the return index. With none
         // typed the return is derived from the primary (deriveReturnLabel):
         // P1-1 out, R1-1 back - which is what P1 / R1 said before a
@@ -936,7 +936,7 @@ class _Naming {
     // history entry is taken. Each pass compares the numbers in force (store
     // + baseline) with what the store alone would deal; every multi that
     // differs gets its number written, and every entry the show no longer
-    // honours (its screen gone, its multi off that distro, pinned, or
+    // honors (its screen gone, its multi off that distro, pinned, or
     // outvoted by a pin) is dropped. Repeated until the two agree - each
     // pass writes at least one entry, so it ends; should it ever not have
     // after a generous number of passes, every number in force is written,
@@ -1276,8 +1276,8 @@ class _Naming {
         return { name, tail: pos[at - 1] || at };
     }
 
-    // The six circuit colours a screen starts with: the Power tab's
-    // "Circuit colors" preference, A to F, with the shipped colour behind
+    // The six circuit colors a screen starts with: the Power tab's
+    // "Circuit colors" preference, A to F, with the shipped color behind
     // any position the preference does not fill (app-preferences
     // getPreferenceCircuitColorList does the checking).
     getDefaultPowerCircuitColors() {
@@ -1318,11 +1318,11 @@ class _Naming {
 
     normalizePowerCircuitColors(colors, project = this.project) {
         // A screen that EXISTS: a letter it does not have, an entry that is
-        // not a colour, and the old default green all fill from the
+        // not a color, and the old default green all fill from the
         // SHIPPED set - never from the Preferences default, which is for a
         // NEW screen only (initializeLayerDefaults takes
         // getDefaultPowerCircuitColors). Reading the preference here made
-        // every load repaint a circuit the user never chose a colour for,
+        // every load repaint a circuit the user never chose a color for,
         // on every screen in the file, whenever the preference changed.
         // `project` is the one the map belongs to - the current project,
         // or the one being opened - and only its app_version is read.
@@ -1350,7 +1350,7 @@ class _Naming {
         // runs only when the stored map is, letter for letter, the set
         // that shipped alongside it - A #BC382F, B #CC6B30, C #D2E94D,
         // D #79FC4C, E #2145DC, F #7414F5 (compared upper case, so a
-        // lower-case file still counts): a screen nobody coloured,
+        // lower-case file still counts): a screen nobody colored,
         // carrying the old defaults whole. Any letter that differs, or is
         // missing, means a hand has been on this map and the green stays.
         // And a green that equals the Preferences default for D was
@@ -1392,7 +1392,7 @@ class _Naming {
     // before this circuit, comes off: a custom wall of 3fers reads 1, 2, 3
     // like auto, not 1, 4, 7. With no shares this is the drawn number
     // itself, gaps a clear left included, exactly as before. Cached for the
-    // render burst (every frame asks for every circuit's colour).
+    // render burst (every frame asks for every circuit's color).
     powerCircuitDisplayNum(layer, circuitNum) {
         const num = parseInt(circuitNum, 10);
         if (!layer || !Number.isFinite(num) || !this.usesCustomCircuits(layer)) return circuitNum;
@@ -1458,7 +1458,7 @@ class _Naming {
     }
 
     // Does this field keep what it shows while its panel is brought up to
-    // date? Only one being typed in does. A dropdown or a tick has no
+    // date? Only one being typed in does. A dropdown or a checkbox has no
     // half-typed state, and keeps the focus after its pick: left alone for
     // that, it went on showing the pick after an undo took it back (Max
     // splitter read 2fer with 3fer stored), and picking it again did

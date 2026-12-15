@@ -2,7 +2,7 @@
 
 A wall cabled top-down shares its columns two at a time through 2fers.
 The user redraws circuit 2 down to one column. Before this fix the walk
-read the columns either side of a redrawn circuit as neighbours: the
+read the columns either side of a redrawn circuit as neighbors: the
 column left over before a redrawn 2fer was ganged with the column after
 it, a 2fer whose cable jumped the other circuit and whose disc sat on
 that circuit's disc. Two discs and two 2fer pills read as one "4fer".

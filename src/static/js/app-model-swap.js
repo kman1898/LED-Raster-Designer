@@ -8,7 +8,7 @@
 // The select shows the current model. The rest are what the server says
 // the record may become (GET .../model, model_swap.candidates): a box gets
 // what the + Box list would offer behind its sender, a processor every
-// processor of its kind; a model that may not be picked here is greyed
+// processor of its kind; a model that may not be picked here is grayed
 // with why in a few words ("NovaStar (Legacy) screens on it", "40G box,
 // this card is 10G", "SL is locked. Unlock it to change it.").
 //
@@ -136,7 +136,7 @@ class _ModelSwap {
     }
 
     // Grouped by maker, as every device picker is; the current model
-    // selected, a greyed one reading "XD-T · Needs 2 OPTs, 1 free".
+    // selected, a grayed one reading "XD-T · Needs 2 OPTs, 1 free".
     _fillModelSelect(select, models, current) {
         select.innerHTML = '';
         const vendors = [];

@@ -7,7 +7,7 @@ the current transform. So every assertion here reads pixels back out of the
 canvas with getImageData; a state flag would pass with the whole render ripped
 out.
 
-Pinned behaviours:
+Pinned behaviors:
 
 * Shadow OFF renders exactly what the app rendered before this feature existed
   (the regression guard for every project already out there).
@@ -156,7 +156,7 @@ SAMPLE_JS = """(pts) => {
 }"""
 
 # Far from the image and from every canvas outline: the reference "nothing
-# drawn here" colour, read rather than hard-coded so the active-canvas tint
+# drawn here" color, read rather than hard-coded so the active-canvas tint
 # can change without breaking every assertion.
 BG_POINT = [700, 700]
 
@@ -189,7 +189,7 @@ SHADOW_OFF = {
     'imageShadowEnabled': False,
 }
 
-# Photoshop's own defaults, i.e. what ticking the checkbox gives you.
+# Photoshop's own defaults, i.e. what checking the checkbox gives you.
 SHADOW_DEFAULTS = {
     'imageShadowEnabled': True,
     'imageShadowColor': '#000000',
@@ -461,7 +461,7 @@ def test_sidebar_controls_reach_the_canvas_and_the_server(page):
 
     page.check('#image-shadow-enabled')
     page.wait_for_timeout(300)
-    # Ticking the box alone must already draw Photoshop's defaults.
+    # Checking the box alone must already draw Photoshop's defaults.
     draw(page, None)
     defaulted = sample(page, [[IMG_X + IMG_W + 2, IMG_Y + 50]])[0]
     assert defaulted[0] < bg[0] - 3, (defaulted, bg)
@@ -495,7 +495,7 @@ def test_sidebar_controls_reach_the_canvas_and_the_server(page):
         'size': 40, 'distance': 0, 'angle': 120,
     }, stored
 
-    # Unticking the box takes it back off the canvas.
+    # Unchecking the box takes it back off the canvas.
     page.uncheck('#image-shadow-enabled')
     page.wait_for_timeout(300)
     draw(page, None)
@@ -628,8 +628,8 @@ def test_opacity_is_baked_into_the_exported_png(page):
     assert 'error' not in out, out
     # The export may be on black or on a transparent ground (the dialog's
     # checkbox); a decoded transparent PNG hands back un-premultiplied
-    # colour with the blend in the alpha. Flatten over black so the same
-    # assertion holds either way: 50% red reads mid-red, 50% white mid-grey.
+    # color with the blend in the alpha. Flatten over black so the same
+    # assertion holds either way: 50% red reads mid-red, 50% white mid-gray.
     over_black = lambda px: [round(c * px[3] / 255) for c in px[:3]]
     image_px, shadow_px, clear_px = [over_black(p) for p in out['pixels']]
     assert _between(image_px[0], 60, 235), (image_px, out['pixels'])

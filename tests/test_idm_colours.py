@@ -1,8 +1,8 @@
-"""The IDM Locator's Colours (app-idm-locator.js, canvas-idm.js, app.py,
+"""The IDM Locator's Colors (app-idm-locator.js, canvas-idm.js, app.py,
 routes_project.py).
 
 One set for the whole show, kept in project.idmField next to the field
-colour and border style - saved with the show, told to every client through
+color and border style - saved with the show, told to every client through
 PUT /api/project/idm-field and `idm_field_updated`, never an undo step, and
 held to its shape by the server (app.sanitize_idm_field):
 
@@ -10,14 +10,14 @@ held to its shape by the server (app.sanitize_idm_field):
 * moduleEdgeColor   the Lines and Ticks module edges
 * cabinetEdgeColor  the Border row: the Lines and Ticks cabinet edges and
                     the Shade ring round every module (owner, 2026-12-02)
-* shade             the Shade checker's second level: a colour or a whole
+* shade             the Shade checker's second level: a color or a whole
                     percent of the field
-* markPresets       the saved mark colours beside the toolbar's mark swatch
+* markPresets       the saved mark colors beside the toolbar's mark swatch
 
 Each key is there only when the crew chose something; missing is Default
 (Auto in the code),
 drawn exactly as before (labels the field's hue at 50%, the mark's on a
-colour mark, a lit grey on black; module edges 70%, cabinet edges 50%;
+color mark, a lit gray on black; module edges 70%, cabinet edges 50%;
 shade 85%, the ring 65%), and a show without them has the five default
 presets. What this file pins: every setting changes the output window's
 pixels as chosen, Auto puts back the exact previous values, a chosen black
@@ -53,7 +53,7 @@ BLACK_NOTE = 'Black pixels can look like dead pixels on the wall.'
 
 # ── 1. The server (no browser) ────────────────────────────────────────────
 
-def test_the_sanitizer_keeps_chosen_colours_and_drops_the_rest():
+def test_the_sanitizer_keeps_chosen_colors_and_drops_the_rest():
     s = app_module.sanitize_idm_field
     base = {'color': '#ffffff', 'border': 'shade', 'moduleIds': False}
     # an older block gains nothing: Auto is no key at all
@@ -63,11 +63,11 @@ def test_the_sanitizer_keeps_chosen_colours_and_drops_the_rest():
     assert got == {**base, 'labelColor': '#ff0000', 'moduleEdgeColor': '#aabbcc',
                    'cabinetEdgeColor': '#000000', 'shade': '#00ff00', 'markPresets': ['#123456']}
     assert s(got) == got        # idempotent
-    # bad colours are Auto (no key) - black is a colour and is kept
+    # bad colors are Auto (no key) - black is a color and is kept
     for junk in ('auto', 'red', '#12', '#1234567', None, 5, True, ['#fff'], {'c': 1}):
         clean = s({'labelColor': junk, 'moduleEdgeColor': junk, 'cabinetEdgeColor': junk})
         assert clean == base, (junk, clean)
-    # the shade: a colour or a whole percent 0..100, rounded half up as the
+    # the shade: a color or a whole percent 0..100, rounded half up as the
     # client rounds
     assert s({'shade': 85})['shade'] == 85
     assert s({'shade': 0})['shade'] == 0
@@ -77,7 +77,7 @@ def test_the_sanitizer_keeps_chosen_colours_and_drops_the_rest():
     assert type(s({'shade': 70.0})['shade']) is int
     for junk in (-1, 100.5, 250, float('nan'), float('inf'), True, False, '85', '85%', 'auto', None, [85]):
         assert 'shade' not in s({'shade': junk}), junk
-    # the presets: colours only, no repeats, at most 12; not a list -> none
+    # the presets: colors only, no repeats, at most 12; not a list -> none
     # (the defaults); an empty list is the crew's own and is kept
     assert s({'markPresets': ['#F00', 'nope', '#ff0000', None, 7, '#00ff00']})['markPresets'] == ['#ff0000', '#00ff00']
     assert s({'markPresets': []})['markPresets'] == []
@@ -88,7 +88,7 @@ def test_the_sanitizer_keeps_chosen_colours_and_drops_the_rest():
     assert app_module.IDM_MARK_PRESETS_DEFAULT == tuple(DEFAULT_PRESETS)
 
 
-def test_the_route_and_the_funnels_carry_the_colours(client):
+def test_the_route_and_the_funnels_carry_the_colors(client):
     app_module.current_project['is_pristine'] = True
     sock = socketio.test_client(flask_app, flask_test_client=client)
     want = {'color': '#ff0000', 'border': 'lines', 'moduleIds': True,
@@ -118,7 +118,7 @@ def test_the_route_and_the_funnels_carry_the_colours(client):
     project['idmField'] = {**want, 'shade': 101}
     assert client.post('/api/project', json=project).status_code == 200
     assert 'shade' not in app_module.current_project['idmField']
-    # an older show's block loads exactly as it was: no Colours keys
+    # an older show's block loads exactly as it was: no Colors keys
     project['idmField'] = {'color': '#00ff00', 'border': 'ticks', 'moduleIds': False}
     restored = client.put('/api/project', json=project).get_json()
     assert restored['idmField'] == {'color': '#00ff00', 'border': 'ticks', 'moduleIds': False}
@@ -153,7 +153,7 @@ ROWS = ('labelColor', 'moduleEdgeColor', 'cabinetEdgeColor', 'shade')
 
 
 def set_colour(pg, key, hex_):
-    """A colour through a row's swatch, the way the app's colour picker
+    """A color through a row's swatch, the way the app's color picker
     writes it (the value, then input and change)."""
     pg.evaluate("""([key, hex]) => {
         const c = document.querySelector(`input[data-idm-color="${key}"]`);
@@ -205,13 +205,13 @@ def test_an_old_show_draws_on_auto_with_the_default_presets(page):
     click_field(page, None, 'lines')
     assert page.input_value('#idm-cabinet-edge-color') == '#808080'   # lines: 50%
     assert presets(page) == DEFAULT_PRESETS
-    # setting the field writes no Colours keys
+    # setting the field writes no Colors keys
     want = {'color': '#ffffff', 'border': 'lines', 'moduleIds': False}
     assert settled(page, lambda: served_field(page), lambda v: v == want) == want
     assert not page._errors, page._errors
 
 
-def test_the_shade_level_as_a_percent_or_a_colour_and_auto_puts_it_back(page):
+def test_the_shade_level_as_a_percent_or_a_color_and_auto_puts_it_back(page):
     cid = reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     out = open_output(page, cid)
@@ -229,7 +229,7 @@ def test_the_shade_level_as_a_percent_or_a_colour_and_auto_puts_it_back(page):
         assert page.input_value('#idm-shade-percent') == '50'
         assert auto_pressed(page)['shade'] is False
         assert page.input_value('#idm-shade-color') == '#808080'
-        # ... of a colour field too
+        # ... of a color field too
         click_field(page, '#ff0000')
         wait_pixel(out, 96, 32, (128, 0, 0), tol=0)
         click_field(page, '#ffffff')
@@ -239,7 +239,7 @@ def test_the_shade_level_as_a_percent_or_a_colour_and_auto_puts_it_back(page):
         settled(page, lambda: served_field(page).get('shade'), lambda v: v == 100)
         assert served_field(page)['shade'] == 100
         wait_pixel(out, 96, 32, (255, 255, 255), tol=0)
-        # a colour
+        # a color
         set_colour(page, 'shade', '#00ff00')
         wait_pixel(out, 96, 32, (0, 255, 0), tol=0)
         wait_pixel(out, 32, 32, (255, 255, 255), tol=0)
@@ -260,12 +260,12 @@ def test_the_shade_level_as_a_percent_or_a_colour_and_auto_puts_it_back(page):
     assert not page._errors, page._errors
 
 
-def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
+def test_the_edge_colors_change_lines_ticks_and_the_shade_ring(page):
     cid = reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     out = open_output(page, cid)
     try:
-        # the shade ring takes the Border colour, round the cabinet ...
+        # the shade ring takes the Border color, round the cabinet ...
         set_colour(page, 'cabinetEdgeColor', '#0000ff')
         wait_pixel(out, 0, 32, (0, 0, 255), tol=0)
         wait_pixel(out, 127, 32, (0, 0, 255), tol=0)
@@ -281,7 +281,7 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
         wait_pixel(out, 65, 32, (217, 217, 217), tol=0)
         wait_pixel(out, 32, 62, (255, 255, 255), tol=0)
         wait_pixel(out, 32, 65, (217, 217, 217), tol=0)
-        # Lines: module edges their own colour, cabinet edges the chosen one
+        # Lines: module edges their own color, cabinet edges the chosen one
         click_field(page, None, 'lines')
         wait_pixel(out, 64, 32, (179, 179, 179), tol=0)      # module edge on Auto
         wait_pixel(out, 63, 32, (255, 255, 255), tol=0)      # one line, as before
@@ -290,7 +290,7 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
         wait_pixel(out, 64, 32, (255, 0, 255), tol=0)
         wait_pixel(out, 32, 64, (255, 0, 255), tol=0)
         wait_pixel(out, 32, 32, (255, 255, 255), tol=0)
-        # chosen colours stay as chosen on another field
+        # chosen colors stay as chosen on another field
         click_field(page, '#00ff00')
         wait_pixel(out, 64, 32, (255, 0, 255), tol=0)
         wait_pixel(out, 0, 32, (0, 0, 255), tol=0)
@@ -321,7 +321,7 @@ def test_the_edge_colours_change_lines_ticks_and_the_shade_ring(page):
     assert not page._errors, page._errors
 
 
-def test_the_label_colour_and_auto_puts_it_back(page):
+def test_the_label_color_and_auto_puts_it_back(page):
     cid = reset_project(page)
     click_field(page, '#ffffff', 'none')
     set_layout(page, 'IdmA', 2, 2)
@@ -333,9 +333,9 @@ def test_the_label_colour_and_auto_puts_it_back(page):
         # chosen: drawn as chosen, everywhere
         set_colour(page, 'labelColor', '#ff0000')
         settled_ink(out, (16, 16, 32, 32), lambda v: v['hit'] > 20, ink_rgb=(255, 0, 0))
-        assert ink(out, (16, 16, 32, 32))['hit'] == 0           # no 128 grey left
+        assert ink(out, (16, 16, 32, 32))['hit'] == 0           # no 128 gray left
         settled_ink(out, (64 + 16, 64 + 16, 32, 32), lambda v: v['hit'] > 20, ink_rgb=(255, 0, 0))
-        # ... on a colour mark too (Auto there is the mark's hue at 50%)
+        # ... on a color mark too (Auto there is the mark's hue at 50%)
         page.evaluate("""() => {
             const app = window.app, l = app.project.layers.find(x => x.name === 'IdmA');
             l.idm = {modulesX: 2, modulesY: 2, marks: {'0,0,0,0': {style: 'color', color: '#ff1a1a'}}};
@@ -375,9 +375,9 @@ def test_a_black_choice_is_drawn_and_carries_the_note(page):
         wait_pixel(out, 0, 32, (0, 0, 0), tol=0)
         set_colour(page, 'labelColor', '#000000')
         settled_ink(out, (16, 16, 32, 32), lambda v: v['dark'] > 20, ink_rgb=(0, 0, 0))
-        # the shade: a black colour, or 0%
+        # the shade: a black color, or 0%
         click_field(page, None, 'shade')
-        # (sampled clear of module (1,0)'s centred label)
+        # (sampled clear of module (1,0)'s centered label)
         set_percent(page, 0)
         wait_pixel(out, 68, 6, (0, 0, 0), tol=0)
         # every note of a row on show; Shade's module edges are the Border
@@ -405,7 +405,7 @@ def test_a_black_choice_is_drawn_and_carries_the_note(page):
     assert not page._errors, page._errors
 
 
-def test_the_colours_reach_a_second_client_survive_save_and_load_and_are_never_undone(page, e2e_server, pw_browser):
+def test_the_colors_reach_a_second_client_survive_save_and_load_and_are_never_undone(page, e2e_server, pw_browser):
     reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     context, other = _new_page(pw_browser, e2e_server)
@@ -439,8 +439,8 @@ def test_the_colours_reach_a_second_client_survive_save_and_load_and_are_never_u
         assert page.get_attribute('[data-idm-auto="labelColor"]', 'aria-pressed') == 'true'
         set_colour(page, 'labelColor', '#112233')
         settled(other, lambda: other.evaluate("() => window.app.project.idmField"), lambda v: v == want)
-        # never an undo step: none so far; a mark (one step), a colour
-        # change (none), then undo takes the mark and leaves the colour
+        # never an undo step: none so far; a mark (one step), a color
+        # change (none), then undo takes the mark and leaves the color
         assert page.evaluate("() => window.app.historyIndex") == before
         pt = point(page, 'IdmA', 0, 0, 0, 0)
         page.mouse.click(pt['x'], pt['y'])
@@ -483,7 +483,7 @@ def test_the_mark_presets_pick_add_remove_and_persist(page, e2e_server, pw_brows
     set_layout(page, 'IdmA', 2, 2)
     assert presets(page) == DEFAULT_PRESETS
     assert page.is_visible('#idm-mark-presets [data-idm-preset="#ffff00"]')
-    # pick: the mark swatch takes it, and the next mark is that colour
+    # pick: the mark swatch takes it, and the next mark is that color
     page.click('#idm-mark-presets [data-idm-preset="#ffff00"]')
     assert page.input_value('#idm-color') == '#ffff00'
     assert page.get_attribute('[data-idm-preset="#ffff00"]', 'aria-pressed') == 'true'
@@ -493,7 +493,7 @@ def test_the_mark_presets_pick_add_remove_and_persist(page, e2e_server, pw_brows
     got = settled(page, lambda: served_idm(page, 'IdmA'), lambda v: v and '0,0,0,0' in v['marks'])
     assert got['marks']['0,0,0,0'] == {'style': 'color', 'color': '#ffff00'}
     page.mouse.move(5, 5)
-    # add: the mark swatch's colour joins the show's presets
+    # add: the mark swatch's color joins the show's presets
     page.evaluate("""() => { const c = document.getElementById('idm-color');
         c.value = '#123456'; c.dispatchEvent(new Event('input', {bubbles: true}));
         c.dispatchEvent(new Event('change', {bubbles: true})); }""")
@@ -604,7 +604,7 @@ def test_default_is_lit_while_in_use_and_puts_the_color_back(page):
 
 
 def test_the_border_row_and_the_shade_tooltip_say_what_they_draw(page):
-    # The cabinetEdgeColor row reads Border (owner, 2026-12-02): it colours
+    # The cabinetEdgeColor row reads Border (owner, 2026-12-02): it colors
     # every module's edge in Shade and the cabinet lines and corners in
     # Lines and Ticks. Only the words changed; the key and ids stay.
     reset_project(page)
@@ -674,7 +674,7 @@ def test_every_color_shows_in_the_designer_at_once(page):
     set_colour(page, 'cabinetEdgeColor', '#0000ff')
     wait_designer(page, 129.5, 32, (0, 0, 255))
     # ... and the module edges: the grid line between modules (0,0) and
-    # (1,0) at x = 64 takes the Border colour in Shade
+    # (1,0) at x = 64 takes the Border color in Shade
     wait_designer(page, 64.1, 40, (0, 0, 255))
     set_auto(page, 'cabinetEdgeColor')
     wait_designer(page, 129.5, 32, tuple(before))

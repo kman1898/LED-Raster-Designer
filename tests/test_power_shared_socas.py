@@ -2,7 +2,7 @@
 
 The reference show (live show C) does this entirely by hand today: ON SL STRIP
 and CEN SL STRIP both carry a multi named C2-3 - one box across two screens -
-and the second screen's circuits are labelled onto tails 4-6 purely through
+and the second screen's circuits are labeled onto tails 4-6 purely through
 typed powerLabelOverrides (C2-3-4, C2-3-5, C2-3-6). The costs of that
 workaround are exactly what this feature removes: the rollup counted each
 partial multi as its own soca (phantom multis at the distro), Balance could

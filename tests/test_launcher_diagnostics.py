@@ -1,4 +1,4 @@
-"""Launcher crash logging and window-fallback behaviour.
+"""Launcher crash logging and window-fallback behavior.
 
 The frozen Windows build is windowed (console=False), so a startup failure has
 nowhere to print. These cover the machinery that makes such a failure visible
@@ -110,7 +110,7 @@ def test_failure_hint_matches_dotnet_state(monkeypatch, release, expected):
 def test_the_blocked_hint_leads_with_relaunching_not_right_clicking(monkeypatch):
     """The app now clears Mark of the Web from its own files on first run, so
     a second launch usually fixes this by itself. The old hint sent the user
-    straight to "right-click the .zip and tick Unblock", which is a step
+    straight to "right-click the .zip and check Unblock", which is a step
     nobody performs - it should be the fallback, not the headline."""
     monkeypatch.setattr(launcher_window.sys, 'platform', 'win32')
     monkeypatch.setattr(launcher_window, '_windows_dotnet_release', lambda: 528040)

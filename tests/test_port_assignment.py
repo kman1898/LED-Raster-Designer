@@ -1,13 +1,13 @@
 """Screens onto sending-card ports: numbering, clashes, overflow, overrides.
 
 The rule this whole file is built to prove is that THE APP DETECTS AND OFFERS,
-IT NEVER SILENTLY REARRANGES. Looms are made up and labelled off the drawing
+IT NEVER SILENTLY REARRANGES. Looms are made up and labeled off the drawing
 days before anything is hung, so a numbering that changes by itself hands back
 a drawing that no longer matches the truck. Almost every test below is
 therefore in two halves: the problem is FOUND, and the numbering is UNCHANGED
 until somebody takes the offer.
 
-The four behaviours, and the reason each is awkward:
+The four behaviors, and the reason each is awkward:
 
 * NOTHING LANDS BY ITSELF. A port is on a card only because somebody put it
   there - a card drop fills a screen in order (place-overflow), a port drop
@@ -22,7 +22,7 @@ The four behaviours, and the reason each is awkward:
   another card is a patching decision with a physical consequence and
   belongs to a person.
 * A PIN HOLDS. Nothing re-packs around a release, nothing moves when a
-  neighbour moves, and a release leaves the port unattached until it is
+  neighbor moves, and a release leaves the port unattached until it is
   placed again.
 
 The reporting surface moved with the consolidation round: the retired Port
@@ -831,7 +831,7 @@ def test_a_block_move_clears_a_clash_without_touching_the_other_screen(one_card)
 
 def test_a_block_move_overrides_the_moving_screens_own_pins(one_card):
     """A named decision, and worth naming: the move re-pins every port of THIS
-    screen at the new block. Honouring its old pins would mean moving only
+    screen at the new block. Honoring its old pins would mean moving only
     the rest and tearing the run in two, which is what the move exists to
     prevent. Another screen's pins are obstacles and are never touched."""
     client, _pid, card = one_card
@@ -889,7 +889,7 @@ def test_a_block_move_with_nowhere_to_land_is_refused_not_half_done(one_card):
 # ── 3b. One port, placed by hand ──────────────────────────────────────────
 #
 # The block move is for a screen cabled as one run. This is for the port that
-# is not like its neighbours - the spare patched across the room, the run the
+# is not like its neighbors - the spare patched across the room, the run the
 # house rig was already made up to - and the rule it adds is that moving one
 # port moves ONE port.
 

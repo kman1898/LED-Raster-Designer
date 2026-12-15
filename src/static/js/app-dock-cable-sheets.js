@@ -1,6 +1,6 @@
 // app-dock-cable-sheets: the dock's cable sheets - a multi box or a data
 // device flipped into a per-tail / per-port table where cable lengths and
-// connectors are typed, the per-socket tick marks, and the localStorage
+// connectors are typed, the per-socket per-socket checkbox marks, and the localStorage
 // memory of which face a box shows. Moved verbatim out of app-dock.js and
 // attached to the prototype via the carrier class.
 import { LEDRasterApp } from './app-core.js';
@@ -777,7 +777,7 @@ class _DockCableSheets {
         return btn;
     }
 
-    // Tick state for the sheet's "With ticked" buttons - in memory, keyed
+    // Check state for the sheet's "With checked" buttons - in memory, keyed
     // by owner and socket, so it rides the tray's wholesale rebuilds the
     // way the open tile does and dies with the page like every gesture.
     _cableTickKey(owner, socket) {
@@ -796,7 +796,7 @@ class _DockCableSheets {
         else this._cableTicks.delete(key);
     }
 
-    // The same tick, addressed as a snake member - a tick lives on
+    // The same checkbox, addressed as a snake member - a checkbox lives on
     // (owner, socket) and a member IS an (owner, socket), so the two are
     // the same key seen from either end.
     _cableTickedMember(member) {
@@ -809,13 +809,13 @@ class _DockCableSheets {
                            member.socket, on);
     }
 
-    // EVERY ticked socket in the tray, on every card and every box, as
-    // snake members. The ticks already live in memory keyed by owner and
+    // EVERY checked socket in the tray, on every card and every box, as
+    // snake members. The checkboxes already live in memory keyed by owner and
     // socket, so they survive the tray's rebuilds and cross its units -
     // which is exactly what "ports 1-4 primary is snaked and backup 1-4
-    // are snaked. then i have 5 and 6 that i want to snake" needs: tick
+    // are snaked. then i have 5 and 6 that i want to snake" needs: check
     // A-5, A-6 on one sheet and B-5, B-6 on another, press Snake on
-    // either, and the four are ONE 4 channel snake. A tick on a socket that has
+    // either, and the four are ONE 4 channel snake. A check on a socket that has
     // since gone (a card cleared under it) is dropped here rather than
     // sent to be refused.
     _allTickedMembers() {
@@ -838,14 +838,14 @@ class _DockCableSheets {
         if (this._cableTicks) this._cableTicks.clear();
     }
 
-    // One record's sheet: tick · port · screen · home run - FOUR columns
+    // One record's sheet: checkbox · port · screen · home run - FOUR columns
     // (sheet-fit-mock.html Option A, 2026-09-07: "cat is the only option
     // we have in the app", so the plug is a fact of the port and not
     // asked; the stores keep `connector`, the pull list reads it through
     // dataPortConnectorId, nothing here writes it). A snake is a folded
-    // row (tick · "SNAKE A · 6 channel" · name · ft) with its members dim
+    // row (checkbox · "SNAKE A · 6 channel" · name · ft) with its members dim
     // under it carrying their extensions, a free socket dim. ABOVE the
-    // rows: "With ticked: Snake / Unsnake" and the quick fills - and on a
+    // rows: "With checked: Snake / Unsnake" and the quick fills - and on a
     // box, above those, its Fiber section (_dockBuildBoxFiberSection). Each
     // commit is ONE entry ('Set Port Cable' / 'Set Snake Home Run' /
     // 'Rename Snake' / 'Snake Ports' / 'Unsnake'); the DOM restates after
@@ -964,7 +964,7 @@ class _DockCableSheets {
         // number counts is named on the row one way or the other.
         // A row of ANOTHER box (`sheetOwner` - a loop's far box on its
         // primary's folded sheet, _dockSheetPorts) is that box's own row:
-        // its keys, its ticks, its stored entry. `sheetCaption` names the
+        // its keys, its checkboxes, its stored entry. `sheetCaption` names the
         // box above its first row.
         const sheetOwner = owner;
         ports.forEach(port => {
@@ -984,7 +984,7 @@ class _DockCableSheets {
             const spoken = port.localNumber || n;
             // A box backing up its own outputs: the backup output's row
             // (boxSheetPorts' `cableKey`) is a cable of its own - its own
-            // length, no snake, no tick (a snake holds the main output).
+            // length, no snake, no checkbox (a snake holds the main output).
             const own = port.cableKey || null;
             const snake = own ? null : this.dataPortSnake(owner, n);
             if (snake && !seenSnakes.has(snake.id)) {
@@ -993,7 +993,7 @@ class _DockCableSheets {
                 tr.className = 'hw-dock-cable-snake';
                 tr.dataset.lrdSnakeRow = snake.id;
                 const td0 = document.createElement('td');
-                // The whole snake ticks together, members on other devices
+                // The whole snake checks together, members on other devices
                 // included: Unsnake takes the loom apart, not the half of
                 // it this sheet happens to list.
                 const members = (snake.members || []);
@@ -1001,7 +1001,7 @@ class _DockCableSheets {
                     m => this._cableTickedMember(m));
                 td0.appendChild(tick(
                     `data-snake-tick-${owner.id}-s-${snake.id}`, all,
-                    'Tick the whole snake, wherever its sockets sit, for '
+                    'Check the whole snake, wherever its sockets sit, for '
                     + 'Unsnake above.',
                     (on) => members.forEach(
                         m => this._setCableTickMember(m, on))));
@@ -1077,9 +1077,9 @@ class _DockCableSheets {
             if (!own) td0.appendChild(tick(
                 `data-snake-tick-${owner.id}-${n}`,
                 this._cableTicked(owner, n),
-                snake ? 'Tick, then Unsnake above to take this port out of '
+                snake ? 'Check, then Unsnake above to take this port out of '
                         + 'its snake.'
-                    : 'Tick, then Snake above to form a snake of the ticked '
+                    : 'Check, then Snake above to form a snake of the checked '
                         + 'ports.',
                 (on) => this._setCableTick(owner, n, on)));
             tr.appendChild(td0);
@@ -1101,7 +1101,7 @@ class _DockCableSheets {
             // its home run, a member's is its EXTENSION from the snake's
             // fan-out to the panel ("ext 25 ft" - the shorter cable a
             // fan-out sometimes needs, 2026-09-07); the member row stays
-            // dim under its snake and still ticks for Unsnake. The entry's
+            // dim under its snake and still checks for Unsnake. The entry's
             // connector, if one was stored, rides the commit untouched.
             const stored = (owner.rec.portCables || {})[own || String(n)] || null;
             const ft = ftInput(`data-cable-ft-${owner.id}-${own || n}`,
@@ -1130,7 +1130,7 @@ class _DockCableSheets {
         // backups when using looped backup XD's and the processor is
         // minimized"). The quick fills skip a socket with nothing on it.
 
-        // With ticked: Snake / Unsnake. Quick fill: all 100' / none. On
+        // With checked: Snake / Unsnake. Quick fill: all 100' / none. On
         // TOP of the sheet, before the rows ("move snake and quick fill
         // to the top instead of the bottom", 2026-09-07).
         const quick = document.createElement('div');
@@ -1160,18 +1160,18 @@ class _DockCableSheets {
             quick.appendChild(g);
             return g;
         };
-        const ticked = group('With ticked:');
-        // ONE snake of EVERY ticked socket in the tray - this sheet's and
-        // any other's. "Any sockets, any device" (2026-09-09): the ticks
+        const ticked = group('With checked:');
+        // ONE snake of EVERY checked socket in the tray - this sheet's and
+        // any other's. "Any sockets, any device" (2026-09-09): the checkboxes
         // are the gesture, and the button they are pressed on is only
         // where the hand happened to be.
         ticked.appendChild(button('Snake', `data-cable-snake-${owner.id}`,
-            `Form one snake of every ticked port, on this ${this.unitWordForCard(owner.cardId)} or box or `
+            `Form one snake of every checked port, on this ${this.unitWordForCard(owner.cardId)} or box or `
             + 'any other. One name, one home run. One undo step.',
             () => {
                 const members = this._allTickedMembers();
                 if (members.length < 1) {
-                    this._dockSay('Tick the ports first, then Snake.');
+                    this._dockSay('Check the ports first, then Snake.');
                     return;
                 }
                 const away = members.filter(
@@ -1186,7 +1186,7 @@ class _DockCableSheets {
                 });
             }));
         ticked.appendChild(button('Unsnake', `data-cable-loosen-${owner.id}`,
-            `Take every ticked port out of its snake, on this ${this.unitWordForCard(owner.cardId)} or box `
+            `Take every checked port out of its snake, on this ${this.unitWordForCard(owner.cardId)} or box `
             + 'or any other. One undo step.',
             () => {
                 const members = this._allTickedMembers().filter(m => {
@@ -1194,19 +1194,19 @@ class _DockCableSheets {
                     return at && this.dataPortSnake(at, m.socket);
                 });
                 if (!members.length) {
-                    this._dockSay('Tick a port that is in a snake, then '
+                    this._dockSay('Check a port that is in a snake, then '
                         + 'Unsnake.');
                     return;
                 }
                 this._clearAllCableTicks();
                 this.loosenPorts(members).then(after);
             }));
-        // ...and a length for the ticked rows only ("same with 'with
-        // ticked' - adding a length for all ticked boxes only",
-        // 2026-09-24): each ticked row gets what its own field would
+        // ...and a length for the checked rows only ("same with 'with
+        // checked' - adding a length for all checked boxes only",
+        // 2026-09-24): each checked row gets what its own field would
         // take - a loose port its home run, a snaked one its extension.
         this._cableQuickAny(ticked, `data-cable-ticked-fill-${owner.id}`, 'Fill',
-            `Every ticked port on this ${this.unitWordForCard(owner.cardId)} or box gets the typed length: `
+            `Every checked port on this ${this.unitWordForCard(owner.cardId)} or box gets the typed length: `
             + 'a loose port as its home run, a snaked port as its extension. '
             + 'One undo step.',
             (ft) => this.fillTickedPortCables(owner, ft, ports).then(after));
@@ -2382,26 +2382,26 @@ class _DockCableSheets {
         ed.appendChild(done);
     }
 
-    // "With ticked: Fill" - the typed length into ONLY the ticked rows of
+    // "With checked: Fill" - the typed length into ONLY the checked rows of
     // this sheet, each taking what its own field takes: a loose socket's
     // entry is its home run, a snaked socket's its extension from the
     // fan-out (the same portCables store, read apart by whether the
     // socket is snaked - setPortCable's rule). A stored connector rides
-    // the write untouched. A ticked row of another box on this sheet (a
+    // the write untouched. A checked row of another box on this sheet (a
     // loop's far box on a folded sheet, `sheetOwner`) is written on that
-    // box's own store; ticks on cards or boxes this sheet does not list
+    // box's own store; checks on cards or boxes this sheet does not list
     // are not its rows. ONE entry however many boxes it wrote ('Set Port
-    // Cable', or 'Set Port Extension' when every ticked row is a member):
-    // each box is its own PUT, the last one the entry. The ticks are the
-    // gesture and the fill consumes them, as Snake does; nothing ticked
-    // says so and writes nothing. A ticked row is written whether or not
-    // a screen is on it: the tick is the pick.
+    // Cable', or 'Set Port Extension' when every checked row is a member):
+    // each box is its own PUT, the last one the entry. The checkboxes are the
+    // gesture and the fill consumes them, as Snake does; nothing checked
+    // says so and writes nothing. A checked row is written whether or not
+    // a screen is on it: the check is the pick.
     fillTickedPortCables(owner, ft, ports) {
-        // a self-backing box's backup output row has no tick of its own
+        // a self-backing box's backup output row has no checkbox of its own
         const list = (ports || owner.rec.ports || [])
             .filter(p => !p.cableKey && this._cableTicked(p.sheetOwner || owner, p.number));
         if (!list.length) {
-            this._dockSay('Tick the ports first, then Fill.');
+            this._dockSay('Check the ports first, then Fill.');
             return Promise.resolve();
         }
         const touched = new Map();

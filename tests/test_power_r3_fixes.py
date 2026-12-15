@@ -450,7 +450,7 @@ def test_menus_offer_only_what_they_can_do(page):
     """W1's circuit 1 on DISTRO 1's TRUE1 direct output, 2-6 split off it
     onto the Socapex 6: no "Merge back into DISTRO 1-1" (it piled five
     circuits onto one connector, then flagged its own result OVER). W2 is
-    on no distro: no "Unplug multi" (offered greyed, it did nothing). The
+    on no distro: no "Unplug multi" (offered grayed, it did nothing). The
     Add … from… entry for a distro that cannot take the screen names the
     distro once ("DISTRO 3: DISTRO 3 has no multi outputs")."""
     pg = page

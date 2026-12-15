@@ -96,9 +96,9 @@ def test_gradient_edit_is_stored_not_just_echoed(client_with_layer):
     ('panelColorMode', 'checker'),
     ('panelColors', ['#ff0000', '#00ff00']),
     ('transparentFill', True),
-    # The screen's "Turn labels with the screen" tick (1.7.0).
+    # The screen's "Turn labels with the screen" checkbox (1.7.0).
     ('rotateLabels', True),
-    # Its "Turn X/Y with the screen" tick (1.7.1).
+    # Its "Turn X/Y with the screen" checkbox (1.7.1).
     ('rotateXY', True),
     # Its Show Look rotation, how it hangs (1.7.1); null follows the Pixel
     # Map rotation.
@@ -288,7 +288,7 @@ def test_create_route_allow_list_covers_the_appearance_fields():
 
 
 def test_allow_list_covers_the_fields_this_bug_lost():
-    """Named explicitly, so deleting the parametrised test above cannot
+    """Named explicitly, so deleting the parametrized test above cannot
     quietly retire the coverage."""
     allowed = _put_allow_list()
     for field in ('gradientEnabled', 'gradientType', 'gradientScope',

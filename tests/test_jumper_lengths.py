@@ -280,7 +280,7 @@ def test_a_group_seam_is_short_where_the_cabinets_touch_and_long_where_they_do_n
         ['A', 0, 3, 'APART', 0, 0],             # 60 px of air
         ['A', 0, 3, 'BIGAPART', 0, 0],          # 120 px, mixed pitch
         ['A', 0, 3, 'CORNER', 0, 0],            # corners only
-        ['A', 0, 0, 'BESIDE', 0, 0],            # not the neighbour: across A
+        ['A', 0, 0, 'BESIDE', 0, 0],            # not the neighbor: across A
     ])
     ft = lambda mm: round(mm / 304.8 + 1, 3)
     assert got == [
@@ -653,7 +653,7 @@ def test_a_long_jump_wears_its_length_only_with_the_cable_tags_on(page):
         pg.locator(box).uncheck()
         pg.wait_for_timeout(500)
         assert pg.evaluate(TAGS_JS, mode) == [], mode
-    # the pill is centred on the jump's midpoint (in the layer's frame,
+    # the pill is centered on the jump's midpoint (in the layer's frame,
     # where the segment is drawn): read off the drawer's own call
     pg.locator('[data-mode="data-flow"]').click()
     pg.wait_for_timeout(300)

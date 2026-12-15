@@ -1,6 +1,6 @@
 """Each binder map sheet logs what its map drew (owner, 2026-11-20).
 
-A thin grey line with ticks turned up under a wall on a Power sheet and
+A thin gray line with ticks turned up under a wall on a Power sheet and
 the log said nothing about it. Every sheet that paints a map now writes
 ONE info line, "Binder 2.3 UPSTAGE · POWER · REAR: runs 11 (power), cable
 tags 5 (showPowerCableTags), ...", naming every overlay its map drew with

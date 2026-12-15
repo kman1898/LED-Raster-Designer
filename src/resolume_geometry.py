@@ -211,7 +211,7 @@ def _compute_layers_islands(layers):
     # Non-uniform coordinate lattice: every rect edge becomes a grid line, so
     # each band [xs[i], xs[i+1]] x [ys[j], ys[j+1]] is either wholly inside a
     # panel or wholly outside every panel. This degenerates to the plain
-    # cabinet grid on a uniform wall and generalises to mixed panel sizes.
+    # cabinet grid on a uniform wall and generalizes to mixed panel sizes.
     xs = sorted({v for (x1, _y1, x2, _y2) in rects for v in (x1, x2)})
     ys = sorted({v for (_x1, y1, _x2, y2) in rects for v in (y1, y2)})
     x_index = {v: i for i, v in enumerate(xs)}
@@ -300,7 +300,7 @@ def _compute_layers_islands(layers):
             # at a single vertex (two cabinets touching corner to corner is the
             # everyday case). Taking either one at random is how the old walk
             # produced a figure-of-eight that passed through the shared vertex
-            # twice - undefined for a warper. Turning towards the surface we are
+            # twice - undefined for a warper. Turning toward the surface we are
             # already tracing keeps each lobe a separate, simple ring.
             def turn(candidate, _in_dir=in_dir, _cur=current):
                 end = candidate[0]
@@ -386,7 +386,7 @@ def _layer_has_knockouts(layer):
     is not LED surface but left the SHAPE DECISION on the old hidden-only test,
     so a lone screen with a blanked corner traced a correct six-vertex outline
     and then threw it away and shipped a full rectangle - while the same wall
-    grouped with a neighbour correctly became a polygon. Two crews with the
+    grouped with a neighbor correctly became a polygon. Two crews with the
     same wall got two different Resolume files depending on whether anyone had
     pressed Group Screens.
     """

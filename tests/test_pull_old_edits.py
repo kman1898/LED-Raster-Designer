@@ -15,7 +15,7 @@ distro box the same way (owner rulings, 2026-10-21).
       - a 1.5.2 extension printed as "Ether-con|25'" stays on the home run.
     The writers (an edit, a hide, a restore, a reset) find the old edit
     the same way, so it takes the new key instead of leaving a twin.
-  * The breakout a second screen on a shared multi takes is labelled by
+  * The breakout a second screen on a shared multi takes is labeled by
     the box's own label, like its Multi and first Breakout.
   * Two boxes typed the same name read "-1" / "-2" on the binder's
     brackets (the per-screen boxes) and the map's band, as on the pull

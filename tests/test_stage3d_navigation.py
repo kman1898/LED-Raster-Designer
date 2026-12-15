@@ -6,7 +6,7 @@ and screens are moved and turned with on-screen handles.
 What this file pins, each with real mouse, wheel and key events:
 
 * Middle-drag orbits round the point under the cursor (it stays put on the
-  page), or round the view's centre from empty space; Shift+middle-drag and
+  page), or round the view's center from empty space; Shift+middle-drag and
   right-drag pan (what was grabbed follows the cursor, and the right
   button's menu does not open after a pan); Alt+drag orbits and
   Alt+Shift+drag pans for a mouse with no middle button.
@@ -112,7 +112,7 @@ def drag(page, start, end, button='left', steps=12, keys=(), before_up=None):
 
 
 def angle_of(cam):
-    """Azimuth and elevation of the camera round its centre, degrees."""
+    """Azimuth and elevation of the camera round its center, degrees."""
     dx, dy, dz = (cam['position'][i] - cam['target'][i] for i in range(3))
     return (math.degrees(math.atan2(dx, dz)),
             math.degrees(math.atan2(dy, math.hypot(dx, dz))))
@@ -184,7 +184,7 @@ def test_middle_drag_orbits_round_the_point_under_the_cursor(page):
     assert page.errors == []
 
 
-def test_middle_drag_on_empty_space_orbits_round_the_view_centre(page):
+def test_middle_drag_on_empty_space_orbits_round_the_view_center(page):
     fresh(page)
     view(page, 'front')
     rect = page.evaluate("document.getElementById('s3d-canvas').getBoundingClientRect().toJSON()")

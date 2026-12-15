@@ -1,12 +1,12 @@
-"""A dragged label locks onto the centre of the other labels.
+"""A dragged label locks onto the center of the other labels.
 
 The owner (2026-12-01): "when moving a label with click and drag we should
 have it magnetic lock with other labels and the snap will control it too.
 it will be to the center point of course". His rulings:
 
-  Lines up, slides along  While a label is dragged its centre locks onto
-                          another label's centre column (same X) and,
-                          separately, onto another label's centre row (same
+  Lines up, slides along  While a label is dragged its center locks onto
+                          another label's center column (same X) and,
+                          separately, onto another label's center row (same
                           Y); locked on one, it still slides along the
                           other. Screens side by side and screens above and
                           below alike: any label anywhere on the tab.
@@ -15,7 +15,7 @@ it will be to the center point of course". His rulings:
                           it is drawn now; never itself.
   Same snap rules         The lines and the info bar still drag on their
                           own, and with Snap on each also snaps onto its own
-                          screen's centre and edges, as the name does.
+                          screen's center and edges, as the name does.
   Snap turns it all off   Snap off is free dragging.
 
 While a lock holds, a thin guide line runs along the shared row or column;
@@ -127,9 +127,9 @@ def sel(p, name):
 
 def spot(p, name, which):
     """Where a label is seen after a fresh render, in canvas pixels: its
-    drawn centre (canvas.js labelDrawnCenter, a Back view turned round as
-    the eye sees it) and size, its screen's centre and size, and the
-    client point at its centre."""
+    drawn center (canvas.js labelDrawnCenter, a Back view turned round as
+    the eye sees it) and size, its screen's center and size, and the
+    client point at its center."""
     return p.evaluate(SPOT_JS, [p.ids[name], KEYS[which]])
 
 
@@ -190,7 +190,7 @@ def clear_of(value, targets, margin=REACH + 4):
 
 def all_spots(p):
     """Every label on the tab (canvas-input.js _labelLockPieces), its
-    centre in canvas pixels as seen."""
+    center in canvas pixels as seen."""
     return p.evaluate("""() => { const r = window.canvasRenderer; r.render();
         return r._labelLockPieces().map(q => { const c = r.labelDrawnCenter(q.rect);
             const s = r._labelLockSeen(c.x, c.y);
@@ -263,7 +263,7 @@ def test_an_info_bar_locks_onto_another_screens_name(pg):
     assert steps(p) == n + 1
 
 
-def test_an_info_bar_snaps_to_its_own_screens_centre_and_edges(pg):
+def test_an_info_bar_snaps_to_its_own_screens_center_and_edges(pg):
     p = pg
     sel(p, 'A')
     info = spot(p, 'A', 'info')
@@ -282,7 +282,7 @@ def test_an_info_bar_snaps_to_its_own_screens_centre_and_edges(pg):
     release(p)
     got2 = spot(p, 'A', 'info')
     assert abs((got2['y'] - got2['h'] / 2) - (sc['y'] - sc['h'] / 2)) < 0.6, (got2, sc)
-    # back onto the centre column, from 8 pixels right of it
+    # back onto the center column, from 8 pixels right of it
     press(p, got2)
     glide(p, got2, got2['cx'] + (sc['x'] - got2['x']) + 8, got2['cy'] + 30)
     release(p)
@@ -309,7 +309,7 @@ def test_snap_off_is_free_dragging(pg):
     p = pg
     sel(p, 'A')
     p.evaluate("() => { window.canvasRenderer.magneticSnap = false; }")
-    # an info bar, 5 pixels under its own screen's centre row
+    # an info bar, 5 pixels under its own screen's center row
     info = spot(p, 'A', 'info')
     sc = info['screen']
     press(p, info)
@@ -400,7 +400,7 @@ def test_a_back_view_locks_where_it_is_seen(pg):
 @pytest.mark.parametrize('turn_labels', [False, True], ids=['upright', 'turned-with-it'])
 def test_a_turned_screens_name_locks_where_it_is_seen(pg, turn_labels):
     """A quarter-turned screen, its writing upright (the default) or
-    turned with it (the "Turn labels with the screen" tick): its name
+    turned with it (the "Turn labels with the screen" checkbox): its name
     locks onto the row of the name beside it where the eye sees it."""
     p = pg
     tab(p, 'cabinet-id')

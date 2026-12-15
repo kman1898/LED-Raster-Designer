@@ -3,7 +3,7 @@
 A group is ONE screen built from more than one layer, because the per-layer
 grid is uniform: a wall of 1m JP5 cabinets AND 0.5m standard cabinets has to be
 two layers. Cabinet IDs were pure per-layer grid indices, so the second member
-restarted at A1 / 1 and one wall carried two cabinets labelled A1 - a tech
+restarted at A1 / 1 and one wall carried two cabinets labeled A1 - a tech
 reading the map could not tell them apart.
 
 The IDs are now derived from the cabinet's POSITION on the wall, pooled across
@@ -447,7 +447,7 @@ def test_a_hidden_cabinet_still_holds_its_column_letter(page):
     assert after['1'] == JP5_COLUMN_ROW, after['1']
 
 
-def test_a_blank_cabinet_is_still_labelled(page):
+def test_a_blank_cabinet_is_still_labeled(page):
     """Blank is a hole in the wall, not a missing slot - it keeps its ID."""
     after = _stacked(page, 'column-row', states="{'0,1': {blank: true}}")
     assert after['2'] == HALF_COLUMN_ROW, after['2']

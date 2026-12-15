@@ -18,7 +18,7 @@
   - Small ones: a drop that goes through clears an earlier refusal from
     the status bar; Save Screen as Preset offers the name selected; a
     guide puts back the Preferences tab the person had; a distro on a
-    service with nothing connected reads as not counted; a cancelled
+    service with nothing connected reads as not counted; a canceled
     project save says Save, not Export; the Pull Sheet's tiles wrap
     instead of running past the window; no en or em dash in the
     displayed strings of the page's code.
@@ -434,7 +434,7 @@ def test_a_distro_with_nothing_connected_reads_as_not_counted(e2e_server, pw_bro
             context.close()
 
 
-def test_a_cancelled_project_save_says_save(e2e_server, pw_browser):
+def test_a_canceled_project_save_says_save(e2e_server, pw_browser):
     dialogs = Dialogs()
     dialogs.save_answer = {'ok': False, 'cancelled': True, 'unavailable': False}
     context = None

@@ -6,7 +6,7 @@
     <meta name="color-scheme" content="dark">
     <!-- The IDM Locator on a phone (routes_idm_phone.py, idm-phone.js): a
          tech walking the wall moves the live highlight, marks modules and
-         ticks off the swap list. It loads the renderer's geometry
+         checks off the swap list. It loads the renderer's geometry
          (canvas.js, canvas-labels.js, canvas-idm.js) to name and step
          modules exactly as the tab does, and nothing else of the designer.
 
@@ -378,14 +378,14 @@
                     <span id="ph-all-swapped" class="ph-all-swapped" hidden>All swapped</span>
                     <button type="button" id="ph-clear-list" class="ph-btn ph-clear-list">Clear list</button>
                 </div>
-                <!-- the rows ticked Swapped, newest first (owner, 2026-11-24) -->
+                <!-- the rows checked Swapped, newest first (owner, 2026-11-24) -->
                 <div id="ph-swapped" class="ph-swapped" hidden>
                     <h3 class="ph-swapped-head">Swapped <span id="ph-swapped-count" class="ph-count"></span></h3>
                     <div id="ph-swapped-list"></div>
                 </div>
             </div>
             <!-- Undo and Redo on the list too (owner, 2026-11-30): the main
-                 screen's pair, so a tick is taken back without leaving it. -->
+                 screen's pair, so a check is taken back without leaving it. -->
             <div class="ph-actions ph-sheet-actions">
                 <button type="button" id="ph-swap-undo" class="ph-btn">Undo</button>
                 <button type="button" id="ph-swap-redo" class="ph-btn">Redo</button>

@@ -111,7 +111,7 @@ UNIT = '[data-lrd-distro="d1"]'
 ARROW = f'{UNIT} > .hw-dock-head-row .lrd-sec-arrow'
 
 # What the card shows: every plug chip with whether it is rendered, can be
-# reached by Tab, and is what a press at its centre would land on.
+# reached by Tab, and is what a press at its center would land on.
 CARD_JS = """() => {
     const unit = document.querySelector('[data-lrd-distro="d1"]');
     if (!unit) return null;

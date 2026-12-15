@@ -230,7 +230,7 @@ window.__cs = {
 
     // Every fillRect ONE overlay issues during a real frame, in WORLD coords.
     //
-    // Scoped to the overlay method rather than filtered by colour: the active
+    // Scoped to the overlay method rather than filtered by color: the active
     // port badge fills its background in the same rgba(0,0,0,0.6), and a test
     // that could not tell the two apart would pass on the badge alone. World
     // coords, because the whole point of the peer branch is that it draws under
@@ -328,7 +328,7 @@ def _run(page, body, grouped=True, view='data-flow'):
 
 
 def _boxes(fills):
-    """Just the geometry, so a colour change is a separate assertion."""
+    """Just the geometry, so a color change is a separate assertion."""
     return [{'x': f['x'], 'y': f['y'], 'w': f['w'], 'h': f['h']} for f in fills]
 
 

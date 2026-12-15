@@ -12,7 +12,7 @@
    shows 4 after a 10-column fill (not the drawn 10), Next / Prev step
    circuit by circuit, a typed 5 is the fifth circuit, and refusals name
    labels ("circuit S1-2", "S1-1 and S1-2"), never drawn numbers.
-7. "2fer / 3fer this screen" also ticks "Share circuits via splitters",
+7. "2fer / 3fer this screen" also checks "Share circuits via splitters",
    in the same history entry; the batch respects the Max splitter (no
    "4fer this screen" at 3fer), and Share with next in auto never builds
    past it.
@@ -136,7 +136,7 @@ def test_custom_share_never_joins_a_3fer(page):
     assert page.evaluate("(id) => window.app.mergeSplitterCircuits(window.__nf.layer(id), [7, 10])",
                          wall) is False
     assert manual(page, wall) == before and len(history(page)) == h0
-    assert s2  # four circuits, labelled
+    assert s2  # four circuits, labeled
 
 
 def test_custom_share_never_joins_a_wide_circuit(page):
@@ -280,11 +280,11 @@ def test_refusals_name_circuit_labels(page):
                      names[3], 'Runs 1 and 2'], texts
 
 
-# ── 7. the batch ticks sharing and respects the Max splitter ─────────────
+# ── 7. the batch checks sharing and respects the Max splitter ─────────────
 
 def test_3fer_this_screen_ticks_share_circuits_via_splitters(page):
     """Custom with sharing OFF, ten single-column circuits: "3fer this
-    screen" deals 3fers AND ticks "Share circuits via splitters", in the
+    screen" deals 3fers AND checks "Share circuits via splitters", in the
     one history entry; undo takes both back. Its hover says so."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': {
         'powerSplitters': {'enabled': False, 'maxWays': 3,
@@ -332,7 +332,7 @@ def test_the_batch_offers_no_size_past_the_max_splitter(page):
 def test_auto_share_with_next_never_builds_past_the_max_splitter(page):
     """Auto at 3fer packs 3fers; sharing one with the next would make a
     6fer, so the entry is not offered at all: a fer bigger than the Max
-    splitter is left off the menu, never greyed (QA 2026-12-03). The
+    splitter is left off the menu, never grayed (QA 2026-12-03). The
     circuit's own Remove 3fer is still there."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': {'powerAmperage': 50}}])
     out = share_at(page, pt(page, wall, 2, 0))

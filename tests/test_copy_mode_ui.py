@@ -393,7 +393,7 @@ def test_a_blank_cabinet_on_one_end_breaks_the_mirror(page):
 
 def test_an_edit_that_cannot_break_a_mirror_asks_the_server_nothing(page):
     """The shape rides only with the screens of a mirror, and only its
-    match inputs are in it: a colour change on the mirror re-resolves
+    match inputs are in it: a color change on the mirror re-resolves
     nothing."""
     pg, ids, errors = page
     calls = []

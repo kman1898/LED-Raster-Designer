@@ -13,15 +13,15 @@ canvas-labels.js now wraps every line of the label that is wider than the
 screen's drawn width (less the plate's pad each side) without shrinking
 the type: first at " | ", then at ", " and " · ", then at spaces, each
 level filling greedily; a single word wider than the screen stays on its
-own line. The screen name (or the group's name) stays centred on its own
-line(s) at the top with the info line(s) centred beneath it - "honestly
+own line. The screen name (or the group's name) stays centered on its own
+line(s) at the top with the info line(s) centered beneath it - "honestly
 the screen name should be centered and then 7 mains and backups should be
 under it anyways" - and a label that fits is drawn exactly as before.
 
 These tests read the text the renderer actually draws (every fillText of
 one render, with its font and position) rather than pixels, so they hold
 the label to its geometry: line widths against the wall, the lines' common
-centre x, their order top to bottom, and the drag hit rect around the name.
+center x, their order top to bottom, and the drag hit rect around the name.
 
 Run locally:
     python3 -m pytest tests/test_screen_label_wrap.py -v --browser chromium
@@ -70,7 +70,7 @@ SEED_JS = replaces_show("""async () => {
     delete proj.port_assignments; delete proj.pullSheet; delete proj.binder;
     // A canvas the whole wall stands on: a screen hanging past the canvas
     // edge has its labels slid onto the canvas (test_labels_stay_on_canvas),
-    // and these checks are of the labels centred on a wall.
+    // and these checks are of the labels centered on a wall.
     (proj.canvases || []).forEach(c => Object.assign(c, {raster_width: 2048, raster_height: 2304,
         show_raster_width: 2048, show_raster_height: 2304}));
     proj.raster_width = 2048; proj.raster_height = 2304;
@@ -233,7 +233,7 @@ def _pieces(line):
 def _check_wrapped(view, out, size, name):
     """The label as drawn: the name line(s) first, then the info line(s);
     every line inside the wall's inner width (a single word excepted);
-    every line on one centre x; the lines stacked top to bottom; and the
+    every line on one center x; the lines stacked top to bottom; and the
     info lines rejoin to the unwrapped line."""
     lines = _label_texts(out, size)
     assert lines, [t['t'] for t in out['texts']][:40]
@@ -242,7 +242,7 @@ def _check_wrapped(view, out, size, name):
         if ' ' in t['t']:
             assert t['w'] <= inner + 0.5, ('a label line wider than the wall', t, inner)
     xs = set(round(t['x'], 1) for t in lines)
-    assert len(xs) == 1, ('the label lines are not on one centre', [(t['t'], t['x']) for t in lines])
+    assert len(xs) == 1, ('the label lines are not on one center', [(t['t'], t['x']) for t in lines])
     ys = [t['y'] for t in lines]
     assert ys == sorted(ys), ('the label lines are not stacked in draw order', [(t['t'], t['y']) for t in lines])
     assert len(set(ys)) == len(ys), ('two label lines on one y', [(t['t'], t['y']) for t in lines])
@@ -272,7 +272,7 @@ def _check_wrapped(view, out, size, name):
 def test_the_data_port_line_wraps_at_the_bar_on_the_owners_wall(page):
     """7 x 8 at 256 px, size 150, Data view: "N Mains, N Backups | 2N
     Ports" is drawn on two (or more) lines, none wider than the wall, one
-    centre x, the name centred above them. The hit rect around the name is
+    center x, the name centered above them. The hit rect around the name is
     the name's own plate, inside the wall."""
     pg, seed = page
     out = pg.evaluate(DRAW_JS, ['data-flow', BIG, True, 'BIG', False])
@@ -315,7 +315,7 @@ def test_the_power_circuit_line_wraps_on_the_owners_wall(page):
 def test_a_label_that_fits_is_drawn_as_before(page):
     """At size 30 the port line fits the wall: one line, the bar kept, and
     the name's hit rect is the single-line plate of the old geometry - its
-    height one line plus the pad, its width the name plus the pad, centred
+    height one line plus the pad, its width the name plus the pad, centered
     on the wall."""
     pg, seed = page
     out = pg.evaluate(DRAW_JS, ['data-flow', SMALL, True, 'BIG', False])
@@ -326,7 +326,7 @@ def test_a_label_that_fits_is_drawn_as_before(page):
     name_w = next(t['w'] for t in _label_texts(out, SMALL) if t['t'] == 'BIG')
     assert rect['y2'] - rect['y1'] == pytest.approx(SMALL + LEAD + 2 * PAD, abs=0.01)
     assert rect['x2'] - rect['x1'] == pytest.approx(name_w + 2 * PAD, abs=0.01)
-    # centred on the wall (world coords; the wall sits at 100, 100 on canvas 1)
+    # centered on the wall (world coords; the wall sits at 100, 100 on canvas 1)
     assert abs((rect['x1'] + rect['x2']) / 2 - (b['x'] + b['width'] / 2)) <= 1.0, (rect, b)
     assert abs((rect['y1'] + rect['y2']) / 2 - (b['y'] + b['height'] / 2)) <= 1.0, (rect, b)
     # the info line hangs under the plate, 5 px clear of it
@@ -355,8 +355,8 @@ def test_a_long_name_wraps_and_the_hit_rect_covers_every_line(page):
     assert seed['errors'] == []
 
 
-def test_with_the_name_off_the_info_lines_stand_centred_on_their_own(page):
-    """Name toggle off: no name line, and the wrapped info lines are centred
+def test_with_the_name_off_the_info_lines_stand_centered_on_their_own(page):
+    """Name toggle off: no name line, and the wrapped info lines are centered
     on the wall by themselves - the block's middle on the wall's middle."""
     pg, seed = page
     out = pg.evaluate(DRAW_JS, ['data-flow', BIG, False, 'BIG', False])

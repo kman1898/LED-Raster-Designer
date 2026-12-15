@@ -94,7 +94,7 @@ def test_logs_filter_searches_whole_file_not_just_tail(client, log_file):
 def test_logs_lines_cap_applied_after_filtering(client, log_file):
     _write_lines(log_file, [_log_line(BASE + timedelta(minutes=i)) for i in range(120)])
     since = _epoch_ms(BASE)
-    # 50 is the smallest cap the endpoint honours
+    # 50 is the smallest cap the endpoint honors
     data = client.get(f'/api/logs?since={since}&lines=50').get_json()
     assert data['matched_count'] == 120   # everything matched
     assert len(data['lines']) == 50       # ...but only the most recent 50 came back

@@ -430,7 +430,7 @@ def test_typed_position_and_rotation_persist_and_undo(page):
     assert screen(page, upper)['stored']
 
 
-def test_metres_are_offered_and_kept_with_the_project(page):
+def test_meters_are_offered_and_kept_with_the_project(page):
     ids = reset(page)
     open_3d(page, 2)
     page.click('#s3d-units-m')

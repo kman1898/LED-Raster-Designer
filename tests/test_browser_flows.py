@@ -852,12 +852,12 @@ def test_megapixel_tables_have_no_8bit_row(page):
 
 def test_port_mapping_buttons_live_for_armor(page):
     """Both Port Mapping buttons stay live on an Armor layer (they used to be
-    greyed out with pointer events off, so Max Capacity was unreachable)."""
+    grayed out with pointer events off, so Max Capacity was unreachable)."""
     state = page.evaluate("""() => {
         const o = document.getElementById('mapping-organized');
         const m = document.getElementById('mapping-max-capacity');
         const saved = window.app.currentLayer;
-        // Force a stale greyed state first so a no-op would be caught.
+        // Force a stale grayed state first so a no-op would be caught.
         o.style.opacity = '0.5'; o.style.pointerEvents = 'none';
         m.style.opacity = '0.5'; m.style.pointerEvents = 'none';
         window.app.currentLayer = {
@@ -895,7 +895,7 @@ def test_port_mapping_buttons_not_latched_by_early_return(page):
     state = page.evaluate("""() => {
         const o = document.getElementById('mapping-organized');
         const m = document.getElementById('mapping-max-capacity');
-        // Force a stale greyed state, then take the no-current-layer path.
+        // Force a stale grayed state, then take the no-current-layer path.
         o.style.opacity = '0.5'; o.style.pointerEvents = 'none';
         m.style.opacity = '0.5'; m.style.pointerEvents = 'none';
         const saved = window.app.currentLayer;
@@ -929,7 +929,7 @@ MAPPING_HIGHLIGHT_JS = """() => {
     const paint = el => {
         const cs = getComputedStyle(el);
         // background is a gradient here, so backgroundColor alone is
-        // transparent in BOTH states -- fold in the image and text colour.
+        // transparent in BOTH states -- fold in the image and text color.
         return cs.backgroundImage + ' | ' + cs.backgroundColor + ' | ' + cs.color;
     };
     return {
@@ -1257,7 +1257,7 @@ def test_armor_max_capacity_normalized_on_recent_file_load(page, flows_server):
 
 
 # ── Per-layer Low Latency (v0.11.0) ──────────────────────────────────────
-# Low latency is not one number: it is a different behaviour per processor
+# Low latency is not one number: it is a different behavior per processor
 # family. Brompton ULL halves pixels-per-port; Megapixel HELIOS costs no
 # capacity at all; NovaStar is GEOMETRIC -- a 512 px port width cap on every
 # line, plus a (1 - Y/H) derate applied per port on COEX ONLY, never to the
@@ -1337,7 +1337,7 @@ def test_megapixel_low_latency_costs_no_capacity(page, processor):
     'novastar-5g',
 ])
 def test_novastar_low_latency_leaves_the_capacity_table_alone(page, processor):
-    """The NovaStar behaviour is GEOMETRIC, so the table lookup is the port's
+    """The NovaStar behavior is GEOMETRIC, so the table lookup is the port's
     TOTAL and must come back untouched from the capacity path. Substituting a
     fixed constant here (659,722 / 2,592,000) would freeze the derate at 8-bit
     60 Hz; the geometry is applied per port in calculatePortAssignments."""
@@ -1362,8 +1362,8 @@ def test_novastar_low_latency_leaves_the_capacity_table_alone(page, processor):
     assert state['yDerate'] is True, state
     assert state['off'] == state['table'] > 0, state
     assert state['on'] == state['table'], (
-        f"{processor}: the geometric behaviour leaked into the table: {state}")
-    assert state['note'], 'the behaviour still has to explain itself'
+        f"{processor}: the geometric behavior leaked into the table: {state}")
+    assert state['note'], 'the behavior still has to explain itself'
     # The note states the rule that actually applies now, and nothing about a
     # width cap that no longer exists.
     assert '512' not in state['note'], state
@@ -1431,7 +1431,7 @@ def test_novastar_5g_total_is_the_table_value(page):
         assert abs(efficiency - expected) < 0.005, (bits, efficiency)
 
 
-def test_implemented_low_latency_behaviours_are_not_flagged_pending(page):
+def test_implemented_low_latency_behaviors_are_not_flagged_pending(page):
     """The flag is about the MATH shipping, not about the derate being zero:
     Megapixel derates nothing and is still fully implemented, and the NovaStar
     geometry ships in calculatePortAssignments rather than in the lookup."""
@@ -1661,16 +1661,16 @@ def test_low_latency_notes_do_not_repeat_each_other(page, processor):
 
 @pytest.mark.parametrize('processor', ['novastar-5g', 'brompton'])
 def test_low_latency_rules_are_hint_text_not_a_warning(page, processor):
-    """The owner has reported healthy informational text in a warning colour
+    """The owner has reported healthy informational text in a warning color
     reading as an error. The rules are information, so they render in the same
-    hint grey as the note beside the checkbox and nothing here goes red."""
+    hint gray as the note beside the checkbox and nothing here goes red."""
     state = ll_rules(page, processor, True)
     assert state['colour'] == state['noteColour'], state
     channels = [int(v) for v in state['colour']
                 .removeprefix('rgb(').removesuffix(')').split(',')]
     red, green, blue = channels[0], channels[1], channels[2]
     assert not (red > 150 and green < 100 and blue < 100), state
-    # Grey, i.e. no channel pulling away from the others into a hue.
+    # Gray, i.e. no channel pulling away from the others into a hue.
     assert max(channels[:3]) - min(channels[:3]) < 24, state
 
 
@@ -2132,12 +2132,12 @@ def ll_port_starts(result):
 
 
 @pytest.mark.parametrize('processor', ['novastar-5g', 'novastar-armor'])
-def test_low_latency_honours_every_flow_pattern(page, processor):
+def test_low_latency_honors_every_flow_pattern(page, processor):
     """All eight patterns reach the map, and all eight reach it DIFFERENTLY.
 
     A tall 8 x 50 wall, so every pattern needs several ports and the orders
     have to differ pairwise rather than merely start somewhere else. Every
-    emission is re-checked against the capacity rules as well -- honouring the
+    emission is re-checked against the capacity rules as well -- honoring the
     pattern may not cost the hardware rule."""
     uses_rectangle = processor == 'novastar-armor'
     orders = {}
@@ -2171,7 +2171,7 @@ def test_low_latency_first_cabinet_is_the_pattern_corner(page, pattern, expect):
     assert ll_cable_order(r)[0] == expect, (pattern, ll_cable_order(r)[:4])
 
 
-def test_low_latency_both_axes_are_honoured_inside_one_port(page):
+def test_low_latency_both_axes_are_honored_inside_one_port(page):
     """A 4 x 6 wall fits one port, so a horizontal-first pattern and its
     vertical-first twin can only differ by the ROUTE. Both still open on the
     same corner -- it is the axis that moved, not the start."""
@@ -2187,7 +2187,7 @@ def test_low_latency_both_axes_are_honoured_inside_one_port(page):
             f"{corner}: the two axes disagree about the starting corner")
         assert ho != vo, (
             f"{corner}-h and {corner}-v snake the wall identically -- "
-            f"only the corner is being honoured, not the axis")
+            f"only the corner is being honored, not the axis")
 
 
 def test_low_latency_flow_pattern_moves_the_port_starts(page):
@@ -2714,7 +2714,7 @@ def test_color_picker_channel_tracks_show_their_ramp(page):
                 wrapped: rs.some(r => !!r.closest('.ps-slider-wrap'))};
     }""")
     page.evaluate("window.LRDColorWindow.close();")
-    assert res, "colour picker channel sliders did not render"
+    assert res, "color picker channel sliders did not render"
     assert res['n'] >= 3, f"expected RGB channel sliders, got {res['n']}"
     assert 'linear-gradient(to right' in res['track']['bgi'], (
         f"channel ramp flattened: {res['track']['bgi']}")
@@ -2792,7 +2792,7 @@ def test_disabled_btn_paints_differently(page):
     assert res, "#palette-remove not found"
     assert res['disabled']['bgi'] != res['enabled']['bgi'], (
         f"disabled button keeps the enabled gradient: {res['disabled']['bgi']}")
-    assert res['disabled']['color'] != res['enabled']['color'], "disabled text colour unchanged"
+    assert res['disabled']['color'] != res['enabled']['color'], "disabled text color unchanged"
     assert float(res['disabled']['op']) < float(res['enabled']['op']), "disabled button not dimmed"
 
 
@@ -2810,7 +2810,7 @@ def test_visibility_button_keeps_hidden_glyph_on_selected_card(page):
     }""")
     assert res, "no visibility button found"
     assert res['off']['color'] != res['plain']['color'], (
-        f"is-hidden glyph colour overridden: {res['off']['color']}")
+        f"is-hidden glyph color overridden: {res['off']['color']}")
     assert res['off']['bg'] != res['plain']['bg'], "is-hidden background not painted"
 
 
@@ -2876,7 +2876,7 @@ def test_invalid_watts_cue_shows_while_focused(page):
 def test_accent_readouts_are_renderable(page):
     """The export filename preview used to carry the legacy blue inline, which
     theme.css then overrode to plain text - the healthy value was unrenderable
-    while the error colours still showed. It is the only thing in its box, so
+    while the error colors still showed. It is the only thing in its box, so
     the accent reads as a highlight there and it keeps .value-accent."""
     accent = accent_rgb(page)
     res = page.evaluate("""() => ['export-preview']
@@ -2894,8 +2894,8 @@ def test_accent_readouts_are_renderable(page):
 def test_healthy_port_readouts_do_not_look_like_an_error(page):
     """v0.11.0 correction: Pixels/Port and Panels/Port sit in the same box as
     #ff0000 (Panels/Port ERROR) and #ff6600 (N/A), and the default accent is
-    red, so an accent-coloured healthy figure read as a fault. A healthy value
-    renders in the ordinary text colour and nothing else in that box does."""
+    red, so an accent-colored healthy figure read as a fault. A healthy value
+    renders in the ordinary text color and nothing else in that box does."""
     res = page.evaluate("""() => {
         const probe = (css) => { const p = document.createElement('span');
             p.style.color = css; document.body.appendChild(p);
@@ -2924,7 +2924,7 @@ def test_healthy_port_readouts_do_not_look_like_an_error(page):
         # A healthy figure, not one of the error strings.
         assert r['text'] not in ('N/A', 'ERROR', '-'), (key, r)
         assert r['color'] == res['text'], (
-            f"{key} is {r['color']}, not the ordinary text colour {res['text']}")
+            f"{key} is {r['color']}, not the ordinary text color {res['text']}")
         assert r['color'] != res['panelsError'], (key, r)
         assert r['color'] != res['capacityError'], (key, r)
         assert r['color'] != accent, (
@@ -3064,14 +3064,14 @@ def js_round(value):
 
 
 def expected_load_label(load, capacity):
-    """The percentage the badge must print, and the state that colours it.
+    """The percentage the badge must print, and the state that colors it.
 
     100% IS A GOOD PORT: filled exactly to capacity is legal, so a port
-    carrying 659,722 of 659,722 pixels reads 100 in the ordinary colour.
+    carrying 659,722 of 659,722 pixels reads 100 in the ordinary color.
     Only exceeding capacity is a fault. This previously treated
     load == capacity as over and drew a red badge on a port that fits.
 
-    The clamps keep the digits and the colour agreeing: a port that fits can
+    The clamps keep the digits and the color agreeing: a port that fits can
     never print above 100, and one that does not can never print below 101.
     Without them a 100.4% port would round to a passing-looking "100" while
     glowing red.
@@ -3104,7 +3104,7 @@ def test_port_load_percent_matches_the_emitted_map(page):
         assert stats['shown'] == expected, (
             f"port {p['port']}: showed {stats['shown']}%, "
             f"{p['pixelSum']}/{capacity} is {expected}%")
-        # The colour state follows the number the user reads, so the two can
+        # The color state follows the number the user reads, so the two can
         # never disagree: 90%+ warns, at/over capacity is over.
         assert stats['state'] == expected_state, p
         # A port the map itself emitted fits, so it must never read OVER 100%.
@@ -3384,7 +3384,7 @@ def test_5g_narrow_port_loses_the_unfilled_band(page):
                           capacity = 2,951,200 - 184,800  = 2,766,400
                           load     = 231 x 12,000         = 2,772,000  does not
 
-    Unpenalised the same port would have carried 245 cabinets, so this is a
+    Unpenalized the same port would have carried 245 cabinets, so this is a
     port that WOULD have been over-filled -- a section of wall going dark."""
     r = ll_port_map(page, rows=250, columns=1, cw=120, ch=100,
                     lowLatency=False, mode='max-capacity', pattern='tl-v')
@@ -3409,12 +3409,12 @@ def test_5g_narrow_port_loses_the_unfilled_band(page):
 
 @pytest.mark.parametrize('cw,penalty', [
     (127, 400),   # one pixel short of the band -> 1 x 400 px lost
-    (128, 0),     # THE BOUNDARY: "128 pixels or more" is not penalised
+    (128, 0),     # THE BOUNDARY: "128 pixels or more" is not penalized
     (129, 0),     # wider than the band -> nothing to reserve
     (200, 0),
 ])
 def test_5g_min_load_width_is_a_128_px_boundary(page, cw, penalty):
-    """Exactly 128 px wide is NOT penalised -- the rule reads "128 pixels or
+    """Exactly 128 px wide is NOT penalized -- the rule reads "128 pixels or
     more" -- and neither is anything wider. Two stacked cabinets, so the port is
     one cabinet wide and 400 px tall and the penalty is (128 - cw) x 400."""
     res = port_load(page, rows=2, columns=1, cw=cw, ch=200,
@@ -3436,9 +3436,9 @@ def test_5g_min_load_width_is_a_128_px_boundary(page, cw, penalty):
         expected_load_label(port['stats']['load'], expected), port
 
 
-def test_5g_two_60x120_cabinets_side_by_side_are_penalised(page):
+def test_5g_two_60x120_cabinets_side_by_side_are_penalized(page):
     """The owner's worked case, verbatim: a port carrying two 60 x 120 cabinets
-    loaded horizontally is 120 px wide, and 120 < 128, so it IS penalised.
+    loaded horizontally is 120 px wide, and 120 < 128, so it IS penalized.
 
     The load width is the PORT'S, not the cabinet's -- reading it as the
     cabinet's 60 px would charge (128 - 60) x 120 = 8,160 px instead.
@@ -3455,7 +3455,7 @@ def test_5g_two_60x120_cabinets_side_by_side_are_penalised(page):
     assert min_width_capacity(FIVE_G_8B60, 120, 120) == 2950240
     assert port['stats']['capacity'] == 2950240, port
     assert port['stats']['capacity'] < FIVE_G_8B60, (
-        'the owner-confirmed 120 px case was not penalised')
+        'the owner-confirmed 120 px case was not penalized')
     # The cabinet-width misreading, for the record: it would cost 8,160 px.
     assert min_width_capacity(FIVE_G_8B60, 60, 120) == FIVE_G_8B60 - 8160
     assert port['stats']['capacity'] != FIVE_G_8B60 - 8160, (
@@ -3463,7 +3463,7 @@ def test_5g_two_60x120_cabinets_side_by_side_are_penalised(page):
     assert port['stats']['load'] == 2 * 60 * 120, port
 
     # ...and the same two cabinets stacked VERTICALLY are 60 px wide, so the
-    # port is penalised harder -- the geometry of the port is doing the work.
+    # port is penalized harder -- the geometry of the port is doing the work.
     stacked = port_load(page, rows=2, columns=1, cw=60, ch=120,
                         processorType='novastar-5g', mode='max-capacity')
     tall = stacked['ports'][0]
@@ -3483,7 +3483,7 @@ def test_min_load_width_penalty_is_novastar_5g_only(page, processor):
     """THE SCOPE GUARD. The 128 px minimum load width is published on the
     NovaStar 5G page only. Armor, COEX 1G, Brompton and both Megapixel entries
     must be completely unaffected by a narrow port: a 60 px wide column carries
-    exactly floor(TOTAL / cabinet pixels) cabinets, the unpenalised figure, and
+    exactly floor(TOTAL / cabinet pixels) cabinets, the unpenalized figure, and
     every port is scored against the plain table value.
 
     Applying it "in the conservative direction" to these lines was rejected
@@ -3507,12 +3507,12 @@ def test_min_load_width_penalty_is_novastar_5g_only(page, processor):
         f"{processor} claims a minimum load width -- the 5G rule has leaked")
     assert guard['unchanged'] == 1000000, guard
 
-    # The emitted map: the first port carries the UNPENALISED count.
+    # The emitted map: the first port carries the UNPENALIZED count.
     unpenalised = total // 6000
     assert unpenalised > 1, (processor, total)
     assert r['ports'][0]['panels'] == unpenalised, (
         f"{processor}: first port carried {r['ports'][0]['panels']} of a "
-        f"60 px wide column, not the unpenalised {unpenalised}")
+        f"60 px wide column, not the unpenalized {unpenalised}")
     assert r['ports'][0]['width'] == 60, r['ports'][0]
 
     # ...and the readout agrees: the plain table figure, port after port.
@@ -3522,7 +3522,7 @@ def test_min_load_width_penalty_is_novastar_5g_only(page, processor):
             f"{processor}: port {p['port']} was scored against "
             f"{p['stats']['capacity']}, not the table's {res['baseCapacity']}")
 
-    # The guard is not vacuous: the SAME wall on 5G is penalised, and hard.
+    # The guard is not vacuous: the SAME wall on 5G is penalized, and hard.
     five_g = ll_port_map(page, processorType='novastar-5g', **spec)
     assert five_g['total'] == 2291312, five_g['total']
     # 128 x 100 x N <= TOTAL -- the reserved band is 128 px wide however narrow
@@ -3587,7 +3587,7 @@ def test_5g_penalty_stacks_on_the_low_latency_derate_in_that_order(page):
     assert ours < min_width_capacity(FIVE_G_8B60, 120, 22400)
 
 
-def test_5g_port_load_percent_uses_the_penalised_capacity(page):
+def test_5g_port_load_percent_uses_the_penalized_capacity(page):
     """The Data Flow percentage has to be measured against the capacity the
     port actually has. A 200-cabinet column of 120 x 100 px cabinets:
 
@@ -3596,7 +3596,7 @@ def test_5g_port_load_percent_uses_the_penalised_capacity(page):
         capacity = 2,951,200 - 160,000           = 2,791,200
         percent  = 2,400,000 / 2,791,200         = 86%
 
-    Scored against the unpenalised 2,951,200 it would read 81% -- a port
+    Scored against the unpenalized 2,951,200 it would read 81% -- a port
     reported as having a fifth of its capacity spare when it has a seventh."""
     res = port_load(page, rows=200, columns=1, cw=120, ch=100,
                     processorType='novastar-5g', mode='max-capacity',
@@ -3613,7 +3613,7 @@ def test_5g_port_load_percent_uses_the_penalised_capacity(page):
     assert port['stats']['capacity'] == capacity, port
     assert port['stats']['shown'] == expected_load_label(2400000, capacity)[0] == 86
     assert expected_load_label(2400000, FIVE_G_8B60)[0] == 81, (
-        'the unpenalised reading has to differ, or this test proves nothing')
+        'the unpenalized reading has to differ, or this test proves nothing')
 
 
 # ── Screen groups: the client-side half of the model (v0.11.0) ──────────

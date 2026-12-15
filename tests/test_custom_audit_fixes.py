@@ -333,7 +333,7 @@ def test_partial_group_tile_names_the_screen_it_unwired(page, kind, view):
     _tab(page, view)
     out = _run(page, GROUP_JS, {'kind': kind, 'view': view})
     noun = 'Circuits' if kind == 'power' else 'Runs'
-    # The ruling's behaviour stays: the crossing run was redone as a whole.
+    # The ruling's behavior stays: the crossing run was redone as a whole.
     assert out['lower'] == 0, out
     assert out['upper'] == 20, out
     assert (f"{noun} that crossed into Lower were redone, so "

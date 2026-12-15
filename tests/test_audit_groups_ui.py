@@ -288,7 +288,7 @@ def test_cross_canvas_group_sidebar(page):
 
 
 # ══════════════════════════════════════════════════════════════════════════
-# 6. group of one via the client + reorder normalisation
+# 6. group of one via the client + reorder normalization
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_group_dissolves_to_one_and_seq_does_not_reuse(page):

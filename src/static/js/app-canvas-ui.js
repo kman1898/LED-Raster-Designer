@@ -1745,7 +1745,7 @@ class _CanvasUi {
             } else if (e.key === 'Escape') {
                 // Undo audit: mark finished BEFORE tearing down, or the blur
                 // this re-render fires commits the typed name the user just
-                // cancelled - PUT, history entry and all.
+                // canceled - PUT, history entry and all.
                 renameFinished = true;
                 layer.name = currentName;
                 this.renderLayers();

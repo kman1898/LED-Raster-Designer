@@ -671,9 +671,9 @@ def test_past_its_10g_length_the_snake_warns_everywhere(page):
     assert ids['errors'] == []
 
 
-def test_a_metres_show_warns_in_metres(page):
-    """In a metres show a Cat5e snake past its 10G length says so in
-    metres, the way a single Cat link does, and its channel map says it
+def test_a_meters_show_warns_in_meters(page):
+    """In a meters show a Cat5e snake past its 10G length says so in
+    meters, the way a single Cat link does, and its channel map says it
     after its length."""
     pg, ids = page
     out = pg.evaluate("""() => {

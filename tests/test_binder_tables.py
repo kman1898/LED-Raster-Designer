@@ -374,7 +374,7 @@ def _ports_table(page):
     """The Ports table of a data sheet, read off its text ops: a list of
     sections {band: [lines], backup: [lines], groups: [{head: (primary,
     backup), rows}]}, a row being a dict keyed by the column headings, the
-    backup half's prefixed "B ". Every column stands centred (2026-10-18),
+    backup half's prefixed "B ". Every column stands centered (2026-10-18),
     each heading and its cells on one x; a band's lines read from their
     half's left edge and a snake heading indented past it, both drawn
     left-aligned. A table without OUTPUT reads the same, its rows without
@@ -392,8 +392,8 @@ def _ports_table(page):
     last = heads[-1]['x']
     keys = per_half + (['B ' + k for k in per_half] if split else []) + ['PANELS']
     xs = {round(h['x'], 1): k for h, k in zip(heads, keys)}
-    # the table's left edge is its title's; each centred heading then
-    # gives its column's width (twice its centre's distance from the
+    # the table's left edge is its title's; each centered heading then
+    # gives its column's width (twice its center's distance from the
     # column's left), so the backup half's left edge is exact
     title = max((o for o in texts if o['t'] == 'PORTS' and o['y'] < port['y']), key=lambda o: o['y'])
     edge, lefts = title['x'], []
@@ -409,7 +409,7 @@ def _ports_table(page):
                 + [float('inf')])
     # a band reads ABOVE its headings (2026-09-26), so the table starts
     # at its title, and a headings line - repeated under every band - is
-    # skipped; nothing of this table stands right of PANELS' centre
+    # skipped; nothing of this table stands right of PANELS' center
     right = min(right, last + 1)
     ops = [o for o in texts if o['y'] > title['y'] + 1 and title['x'] - 1 <= o['x'] < right
            and o['t'] not in ('PRIMARY', 'BACKUP')]
@@ -632,7 +632,7 @@ def test_a_same_unit_pairing_is_one_section(seeded):
 # space in the same table so we can look at examples of cleaning that up
 # and sizing it dynamically" (owner, 2026-10-18, picking the merged
 # layout): every column of the Ports table is its content's width, HOME RUN
-# and PANELS stand centred under their headings, and OUTPUT is left out
+# and PANELS stand centered under their headings, and OUTPUT is left out
 # where every row of the sheet, both halves, only repeats its port's name
 # ("SR A-1" landing on "SR A · 1"). A custom label, a sending card's name or
 # "—" where nothing is placed keeps OUTPUT - for every row - and a table
@@ -779,11 +779,11 @@ def test_output_stays_where_nothing_is_placed(variants):
     assert rows and all(r['OUTPUT'] == '' for r in rows), rows
 
 
-def test_every_column_stands_centred_under_its_heading(seeded, variants):
-    """Every column is drawn centred (2026-10-18: "center every column in
+def test_every_column_stands_centered_under_its_heading(seeded, variants):
+    """Every column is drawn centered (2026-10-18: "center every column in
     every binder table"), each heading and every cell under it on one x -
     never a short "25'" stranded at the left of a wide column; PORT and
-    OUTPUT, which read from the left before, stand centred too."""
+    OUTPUT, which read from the left before, stand centered too."""
     want = 'center'
     for page in (seeded['MAIN - Data - Front View'], _sheet(variants['tabloid'], 'LOOSE - Data - Front View')):
         heads = _heads_line(page)
@@ -812,7 +812,7 @@ def page_cell_size(page):
 def test_each_column_is_its_contents_width(variants):
     """LOOSE's one-half table: each column exactly as wide as its heading or
     its widest cell and the pad either side - every heading on its
-    column's centre, so PORT's centre to OUTPUT's is half of each one's
+    column's center, so PORT's center to OUTPUT's is half of each one's
     need, and so on - so the table is far narrower than the old fixed
     1020."""
     page = _sheet(variants['tabloid'], 'LOOSE - Data - Front View')

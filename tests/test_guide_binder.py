@@ -83,7 +83,7 @@ _MARK_SCRATCH_JS = r"""() => {
 
 def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
     """The race behind the Fiber page step failing at random (a hidden
-    Fiber tick, 2026-11-17): the scratch show's first resolve was answered
+    Fiber checkbox, 2026-11-17): the scratch show's first resolve was answered
     after the guide had put its demo show on the page, while the demo
     show's restore still waited behind the scratch screen's own PUT. The
     server had read it after the scratch show's second resolve (two

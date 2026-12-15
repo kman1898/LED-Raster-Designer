@@ -11,7 +11,7 @@ The one thing worth knowing before reading this file is why the client sends
 its screens on every request instead of the server reading them off the
 project. How many ports a screen needs is not a property of the screen - it
 falls out of the cabinet grid, the flow pattern, any custom path the user drew,
-and ports that cross into a group peer - and that maths lives in
+and ports that cross into a group peer - and that math lives in
 getLayerPortsRequired on the client. Sending the answer keeps ONE implemen-
 tation of it. It also means nothing derived is ever stored: the project holds
 pins (and the retired-auto stamp), and everything else is worked out fresh.
@@ -401,7 +401,7 @@ def resolve_assignments():
 def link_check():
     """Whether a PROCESSING change may go ahead: `before` is the screens as
     they are, `screens` as they would be with the new bit depth, frame rate
-    or ULL - pixels and settings both, from the client's port maths. The
+    or ULL - pixels and settings both, from the client's port math. The
     pins stay as stored. 409 with the reason where a box behind a QD-S
     would be pushed past its link cap (port_assignment.link_cap_refusal) -
     the client then leaves the setting as it was - else 200. Read-only:
@@ -412,7 +412,7 @@ def link_check():
                                       _state(), _screens(), _state())
     if why:
         return jsonify({'error': why, 'linkCap': True}), 409
-    # Low latency lowers an SX40's canvas height and the port maths moves
+    # Low latency lowers an SX40's canvas height and the port math moves
     # with the bit depth, so a Processing change is held to the canvas too.
     why = assignment.canvas_refusal(_processors(), data.get('before') or [],
                                     _state(), _screens(), _state())

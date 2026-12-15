@@ -542,7 +542,7 @@ def _sheet_open(page, kind, owner_id, want_open=True):
 
 
 def test_five_and_six_at_both_ends_are_one_four_way(page):
-    """His example, whole. Tick A-5 and A-6 on box A's sheet, tick B-5 and
+    """His example, whole. Check A-5 and A-6 on box A's sheet, check B-5 and
     B-6 on box B's, press Snake on either: ONE 4 channel snake, ONE 'Snake Ports'
     entry. Both sheets show the SAME row - the same name field, "4 channel",
     and the members from the other box named dim beside it - and both
@@ -617,7 +617,7 @@ def test_five_and_six_at_both_ends_are_one_four_way(page):
     pull = pg.evaluate(PULL_JS)
     rows = [r for _name, rs in pull['rows'] for r in rs]
     snakes = [r for r in rows if r[0] == 'etherCON Snake']
-    # labelled by its ports, its name and size in Notes (2026-10-21)
+    # labeled by its ports, its name and size in Notes (2026-10-21)
     assert snakes == [['etherCON Snake', "150'", 1, 'BOX A-5, BOX A-6, BOX B-5, BOX B-6',
                        '5-6 PAIR · 4 channel']], rows
     barrels = [r for r in rows if r[0] == 'etherCON Barrel']

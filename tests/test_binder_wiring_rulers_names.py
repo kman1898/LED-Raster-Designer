@@ -1,7 +1,7 @@
 """Binder wiring and map sheets: the rulers, the name plate, the stacked
 multi bands and the simple sheet's drawing size (release QA, 2026-12-03).
 
-  * RULERS. A simple wiring sheet's home runs travelled along its column
+  * RULERS. A simple wiring sheet's home runs traveled along its column
     ruler and struck "1", "5", "10", "22"; a data sheet's runs left their
     discs straight through the row numbers 4, 7, 10. Now the layout keeps
     a band clear beside the wall for the rulers - its boxes, lanes and

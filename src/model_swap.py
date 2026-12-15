@@ -32,7 +32,7 @@ WHAT IS NEVER OFFERED, because an existing rule refuses it, never warns:
   and any rule added there later), or one that would push the boxes beside
   it onto other trunks;
 - a swap that would unplug a locked screen (the locked-screens rule).
-Each comes back greyed with its reason in a few words.
+Each comes back grayed with its reason in a few words.
 
 WHAT IS WARNED, FIRST (owner, 2026-12-02: "warn first then have to click
 allow or cancel"): a swap that would leave the new model past its canvas,
@@ -331,12 +331,12 @@ def _box_reason(proc, card, cvt, device):
     or None where the + Box list would not offer it behind this sender at
     all (another vendor's box, a fiber converter the maker's table does
     not list behind it, any rule can_add_cvt grows later) - such a model
-    is left out of the list rather than greyed.
+    is left out of the list rather than grayed.
 
     can_add_cvt is the gate, run on the card without this box, so every
     rule the + Box list and the add route keep applies here unchanged.
     Two of its refusals are about THIS spot rather than the pairing and
-    come back greyed with their reason: the trunk rate (a 40G box on a 10G
+    come back grayed with their reason: the trunk rate (a 40G box on a 10G
     card, the owner's own example) and room on the trunks."""
     rest = dict(card, cvts=[c for c in card.get('cvts') or []
                             if c.get('id') != cvt.get('id')])
@@ -407,7 +407,7 @@ def candidates(project, proc, cvt_id=None, locked_layers=None):
 
     A box lists what the + Box list offers behind its sender (owner,
     2026-12-01: "All XD's can swap", and for NovaStar "they have to match
-    on that list"); a processor lists every processor of its kind, greyed
+    on that list"); a processor lists every processor of its kind, grayed
     where a screen on it may not map to it."""
     out = []
     if cvt_id:

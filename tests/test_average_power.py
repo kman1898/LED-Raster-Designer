@@ -337,7 +337,7 @@ def test_plan_by_average_packs_at_the_average_and_reads_at_it(page):
     assert on['circuits'] < off['circuits'], (off, on)
     assert all(on['reads']) and on['pastAtMax'] > 0, on
     assert all(s is None for s in on['states']), on
-    # the checkbox is the screen's own and starts off; ticking it is one
+    # the checkbox is the screen's own and starts off; checking it is one
     # undoable step
     setup(pg, hand=False, breakers100=True)
     ticked = ev(pg, """return (async () => {

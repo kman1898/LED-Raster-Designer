@@ -7,7 +7,7 @@ changes all week.
 
 The one rule that shapes everything below is that THE APP DETECTS AND OFFERS,
 IT NEVER SILENTLY REARRANGES. By the time a numbering is wrong, cable has
-usually been built to it - looms are made up and labelled off the drawing days
+usually been built to it - looms are made up and labeled off the drawing days
 before anything is hung - so an app that quietly renumbered to fix a clash
 would hand back a drawing that no longer matches the truck. Every problem this
 module can find is therefore reported as an issue with an OFFER attached, and
@@ -47,7 +47,7 @@ bug until you know it is the point:
   because something ELSE on it changed - that is the whole of why a pin is
   the only way onto a card.
 
-Port counts come in from the caller, never from here. The maths for "how many
+Port counts come in from the caller, never from here. The math for "how many
 ports does this screen need" lives in getLayerPortsRequired / calculate-
 PortAssignments on the client and is subtle enough already (custom flow, ports
 that cross into a group peer, Low Latency derating); a second implementation
@@ -530,7 +530,7 @@ def _clean_screens(screens):
             count = 0
         # The layer's Processing setting rides with the port count, because
         # the two travel from the same place (the client owns the layer the
-        # same way it owns the port maths) and compatibility needs it on
+        # same way it owns the port math) and compatibility needs it on
         # every path. Absent stays absent - platform_allows treats a screen
         # with no platform as free to land anywhere.
         platform = scr.get('platform')
@@ -545,7 +545,7 @@ def _clean_screens(screens):
             'platform': platform or None,
             # The pixels each port carries (index 0 = port 1) and the
             # settings its capacity is read at - sent by the client, which
-            # owns the port maths, only where a box has a link cap to hold
+            # owns the port math, only where a box has a link cap to hold
             # (link_cap_refusal). Absent is "not measured": such a screen
             # adds nothing to a box's load and is refused nothing.
             'portPixels': _clean_pixels(scr.get('portPixels')),
@@ -882,7 +882,7 @@ def _legacy_auto_pass(cards, screens, claims, placed, claim):
     ports for all of them, failing that onto the first card with any free
     port, skipping a card the screen's platform cannot drive; within the
     card they take the lowest free numbers ascending. It has to stay
-    byte-for-byte the old behaviour because its one job is to reproduce the
+    byte-for-byte the old behavior because its one job is to reproduce the
     drawing a pre-ruling file was saved with, so the migration can pin the
     ports exactly where the truck was packed to. Nothing outside the
     migration may call it: a resolve that ran this would be auto-numbering
@@ -2192,7 +2192,7 @@ def _capacity_issues(cards, screens):
 # on the unit then you have more bandwidth to be used on ports 11 and 12."
 # So a box's cap is 10 x the vendor's per-port capacity at the screen's bit
 # depth and frame rate (5.25M px at 8-bit 60 Hz; ULL halves it the way the
-# port table does), read off the one table the port maths already uses.
+# port table does), read off the one table the port math already uses.
 #
 # Over it is REFUSED, never warned: a placement, a drag or a fill that would
 # push a box's summed pixels past its cap writes nothing, and neither does a
@@ -2201,7 +2201,7 @@ def _capacity_issues(cards, screens):
 # has one - the SX40's XDs do not, by the owner's ruling on this rig alone.
 #
 # The pixels come from the client with the screens (portPixels, per port),
-# for the same reason the port counts do: the port maths lives there.
+# for the same reason the port counts do: the port math lives there.
 
 def _mpx(n):
     """Megapixels to two places, ROUNDED DOWN like every capacity figure
@@ -2294,7 +2294,7 @@ def link_cap_refusal(processors, screens_before, state_before,
 # bounding box, in Pixel Map pixels, of every visible cabinet whose data
 # reaches it - through its own ports, its cards' or any box on it - read
 # off the pins and the rect each pinned port covers (portRects, from the
-# client's port maths). A backup unit mirrors its main and carries no pin
+# client's port math). A backup unit mirrors its main and carries no pin
 # of its own, so only the main is measured. Over the canvas is REFUSED for
 # a mapping (owner, 2026-10-07: "throw an error and not allow it"); a show
 # already over is left alone and flagged (resolve's `canvas`).
@@ -2667,7 +2667,7 @@ def pin_to_card(processors, screens, state, layer_id, index, card_id,
 #
 # The block move relocates a screen's whole run, because a screen is normally
 # cabled as one. This is the other half of the same decision, for the port that
-# genuinely is not like its neighbours: the spare patched across the room, the
+# genuinely is not like its neighbors: the spare patched across the room, the
 # run that has to land on the socket the house rig was made up to. Underneath
 # it is still a pin - every placement is - and what is different is only that
 # a person names WHICH socket rather than which card.
@@ -2846,7 +2846,7 @@ def move_block(processors, screens, state, layer_id, card_id=None,
     The move overrides this screen's own pins and re-pins every port at the new
     block - the unattached ones included, which is how a screen with nothing
     on a card lands whole. That is a real decision and it is worth naming:
-    honouring the old pins would mean moving only the rest and tearing the
+    honoring the old pins would mean moving only the rest and tearing the
     run in two, which defeats the purpose of the move. Other screens' pins
     are never touched - they are obstacles the block has to clear.
 

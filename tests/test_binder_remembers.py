@@ -5,12 +5,12 @@ project. New projects reset these check boxes." Then: "Same thing when
 using logos added to binders".
 
 - A WHOLE-SHOW export from the Export dialog keeps its palette, maps and
-  six sheet ticks on the show (project.binder.sheets), in the one undo
+  six sheet checkboxes on the show (project.binder.sheets), in the one undo
   entry the export's revision takes. The dialog opens on them again, after
-  a reload, and in the file. Ticking boxes and cancelling writes nothing.
+  a reload, and in the file. Checking boxes and canceling writes nothing.
 - A show with none (a new show, an older show) opens on the Binder
   preferences, as before.
-- A single-screen export writes nothing: its show sheets start unticked
+- A single-screen export writes nothing: its show sheets start unchecked
   whatever the show keeps, and the show's choices stand.
 - The logo is the show's (project.binder.logo): set on one show, a new
   show has none, the first show still has it. A show saved before 1.7.0
@@ -93,7 +93,7 @@ STUB_JS = """() => {
     app.saveBlobWithPicker = async () => {};
 }"""
 
-# What the dialog shows: the palette, the maps, the six ticks, the scope.
+# What the dialog shows: the palette, the maps, the six checkboxes, the scope.
 DIALOG_JS = """() => {
     const on = (id) => document.getElementById(id).checked;
     const maps = ['power', 'data', 'both'].filter(m => on(`export-binder-side-${m}`));
@@ -135,7 +135,7 @@ def _open_dialog(pg):
 
 
 def _set_tick(pg, key, on):
-    # the Fiber tick is offered only to a show that uses fiber, so it is
+    # the Fiber checkbox is offered only to a show that uses fiber, so it is
     # set as the dialog's own control, shown or not
     pg.evaluate("([k, v]) => { document.getElementById(`export-binder-${k}`).checked = v; }", [key, on])
 
@@ -174,10 +174,10 @@ def _new_project(pg):
 
 
 def test_a_whole_show_export_is_remembered_per_show(page):
-    """Hardware and Fiber unticked, Printer and the Power maps picked, the
+    """Hardware and Fiber unchecked, Printer and the Power maps picked, the
     whole show exported: the show keeps them, in the revision's one undo
     entry; the dialog opens on them again, after a reload and from the
-    saved file. Ticking then cancelling writes nothing. File > New opens on
+    saved file. Checking then canceling writes nothing. File > New opens on
     the preferences again, and the saved show still on its own."""
     pg, errors = page
     _seed(pg)
@@ -189,7 +189,7 @@ def test_a_whole_show_export_is_remembered_per_show(page):
 
     _set_tick(pg, 'hardware', False)
     _set_tick(pg, 'fiber', False)
-    # the Network tick (2026-11-09) is remembered with the rest
+    # the Network checkbox (2026-11-09) is remembered with the rest
     _set_tick(pg, 'network', False)
     pg.locator('#export-binder-printer').check()
     pg.locator('#export-binder-side-power').check()
@@ -222,8 +222,8 @@ def test_a_whole_show_export_is_remembered_per_show(page):
     same = _state(pg)
     assert same['history'] == redone['history'] and same['index'] == redone['index'], (redone, same)
 
-    # ticking boxes and cancelling writes nothing, and the next open
-    # starts from the show's choices, not from the cancelled ticks
+    # checking boxes and canceling writes nothing, and the next open
+    # starts from the show's choices, not from the canceled checkboxes
     _open_dialog(pg)
     _set_tick(pg, 'hardware', True)
     pg.locator('#export-binder-colour').check()
@@ -233,7 +233,7 @@ def test_a_whole_show_export_is_remembered_per_show(page):
     assert _choices(_open_dialog(pg)) == want
     pg.locator('#export-cancel').click()
 
-    # the Whole show scope picked again restores the show's set, not every tick
+    # the Whole show scope picked again restores the show's set, not every checkbox
     pg.evaluate("""() => { const s = document.getElementById('export-binder-scope');
                            s.value = s.options[1].value; s.dispatchEvent(new Event('change'));
                            s.value = 'show'; s.dispatchEvent(new Event('change')); }""")
@@ -270,7 +270,7 @@ def test_a_whole_show_export_is_remembered_per_show(page):
 
 def test_a_single_screen_export_leaves_the_shows_choices_alone(page):
     """The show keeps Hardware and Fiber off. A screen's own export starts
-    with the show sheets unticked as it always has; ticked on and exported,
+    with the show sheets unchecked as it always has; checked on and exported,
     it still writes nothing to the show: the Whole show scope opens on the
     show's set again."""
     pg, errors = page
@@ -300,7 +300,7 @@ def test_a_single_screen_export_leaves_the_shows_choices_alone(page):
     assert after['history'] == before['history'], (before, after)
 
     # opened again (the screen still the scope) and back to the whole show:
-    # the show's set, not the screen export's ticks or palette
+    # the show's set, not the screen export's checkboxes or palette
     reopened = _open_dialog(pg)
     assert reopened['scope'] == f"screen:{ids['b']}" and reopened['palette'] == 'colour', reopened
     pg.evaluate("() => { const s = document.getElementById('export-binder-scope'); s.value = 'show';"

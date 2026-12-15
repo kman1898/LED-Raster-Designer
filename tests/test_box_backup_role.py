@@ -13,7 +13,7 @@ V1.5.1: "OPT 3 serves as the copy/hot backup for OPT 1"). What failed was
 what he saw:
 
   * the backup box's tray row read each screen port in the primary's plain
-    grey, where an SX40's XD B reads "P1 return" in the backup gold; the
+    gray, where an SX40's XD B reads "P1 return" in the backup gold; the
     same on a VX1000 Pro's CVT4K-S backing up its own outputs;
   * "+ Box" offered "CVT4K-S" and "CVT4K-S on OPT 3-4", one and the same
     box, and the Mirror or Backup question said only "OPT 3 copies OPT 1";
@@ -450,7 +450,7 @@ def test_enter_answers_backup_in_the_mirror_or_backup_question(e2e_server, pw_br
         _add_box(page, cid, CVT4K)
         count = "(cid) => window.app._dockFindCard(cid).card.cvts.length"
         assert page.evaluate(count, cid) == 1
-        # Esc: cancelled, nothing added
+        # Esc: canceled, nothing added
         page.evaluate("([cid, d]) => window.app._dockAddBox(cid, d)", [cid, CVT4K])
         page.wait_for_selector('#copy-role-modal', state='visible')
         page.keyboard.press('Escape')

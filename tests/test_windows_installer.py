@@ -143,7 +143,7 @@ def test_a_running_copy_is_closed_first():
 
 def test_only_the_apps_own_update_reopens_it():
     """Update in the app (2026-11-08) runs setup with /RELAUNCH and the
-    setup reopens the app. An ordinary install keeps its tick box, and a
+    setup reopens the app. An ordinary install keeps its checkbox, and a
     silent one without the flag (an admin's) leaves the app closed."""
     run = _section(_iss(), "Run")
     assert ('Filename: "{app}\\{#AppExeName}"; Description: "{cm:LaunchProgram,{#AppName}}"; '

@@ -152,7 +152,7 @@ def _crowd(pg, cables):
 
 def test_the_crowded_output_is_the_flagged_error_state(walls):
     """The repro's footing: six circuits on PD4, a TRUE1, flagged by the
-    strip's own check and labelled PD4-1..PD4-6."""
+    strip's own check and labeled PD4-1..PD4-6."""
     pg, _ = walls
     _crowd(pg, [10, 15, 20, 25, 30, 35])
     out = ev(pg, """

@@ -1,7 +1,7 @@
 """Pull sheet labels, edits that reach the binder, distro feeders and a
 cable stock list per kind (owner rulings, 2026-10-21).
 
-  * A box's rows on the pull sheet are labelled by the box's OWN name
+  * A box's rows on the pull sheet are labeled by the box's OWN name
     ("SR1", "DISTRO 1-1"), never the distro's name glued to the number
     ("DISTRO 11").
   * Name folding folds only a true run of numbered siblings sharing a
@@ -183,7 +183,7 @@ def test_lone_names_stay_whole_and_only_runs_fold(seeded):
     assert errors == [], errors
 
 
-def test_a_box_is_labelled_by_its_own_name(seeded):
+def test_a_box_is_labeled_by_its_own_name(seeded):
     """A distro whose name ends in a digit ("DISTRO 1") names its boxes
     DISTRO 1-1 and DISTRO 1-2: the Multi, Breakout and hardware rows say
     that - never "DISTRO 11" / "DISTRO 12" or a folding of them."""

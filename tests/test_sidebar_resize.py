@@ -3,7 +3,7 @@ hardware dock, the same system turned on its side.
 
 The resize code (theme.js) is a table of panels, the same shape as the
 collapse table in app-core.js initSidebarToggles, and these tests pin the
-behaviour that table has to keep producing. The Signal and Power middle
+behavior that table has to keep producing. The Signal and Power middle
 columns were rows of both tables once; the consolidation retired them - the
 hardware itself (processors, cards, boxes, distros, multis) lives in the
 hardware dock now, and the per-screen knobs moved into the LEFT sidebar's
@@ -886,9 +886,9 @@ def test_the_distro_gear_popover_shows_its_controls_inside_its_own_box(page):
     gear now. Clicking the gear must produce a visible popover whose
     controls all sit inside it - the popover's box is the new column the
     old rating row had to fit. The OUTPUTS checklist (2026-08-31, three
-    tick rows: Multi 208, Multi 120, L21-30; the L21-30 Edison box joined
-    them 2026-11-11, unticked on a distro that never ticked it, since the
-    tick is where a distro offers it) is part of the same box and the
+    check rows: Multi 208, Multi 120, L21-30; the L21-30 Edison box joined
+    them 2026-11-11, unchecked on a distro that never checked it, since the
+    check is where a distro offers it) is part of the same box and the
     same rule - the concept mock's rows ran past its edge, and this is the
     pin that keeps the real ones inside."""
     reset_widths(page, 'power')
@@ -905,7 +905,7 @@ def test_the_distro_gear_popover_shows_its_controls_inside_its_own_box(page):
         assert m['fields'] > 0, (
             f"the gear popover opened empty - no data-lrd-field controls: {m}")
         assert m['outputs'] == 4, (
-            f"the gear popover carries no OUTPUTS checklist (four ticks): {m}")
+            f"the gear popover carries no OUTPUTS checklist (four checkboxes): {m}")
         assert not m['strays'], (
             f"gear popover controls overflow the popover's own box: "
             f"{m['strays']} (popover is {m['w']}x{m['h']}px)")
@@ -1049,7 +1049,7 @@ DOCK_HANDLE_JS = """() => {
     if (getComputedStyle(h).display === 'none') return null;
     const r = h.getBoundingClientRect();
     if (r.width < 1 || r.height < 1) return null;
-    // x deliberately off-centre: the collapse toggle sits over the strip's
+    // x deliberately off-center: the collapse toggle sits over the strip's
     // middle, exactly as the sidebar toggles sit over theirs.
     return { x: r.left + 80, y: r.top + r.height / 2,
              top: r.top, left: r.left, width: r.width };

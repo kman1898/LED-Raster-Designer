@@ -183,7 +183,7 @@ describe('curves the hardware cannot build', () => {
   });
 });
 
-describe('errors stop the maths rather than poisoning it', () => {
+describe('errors stop the math rather than poisoning it', () => {
   it('zeroes everything and explains why', () => {
     const result = solveCurve(curve((c) => (c.panel.count = 1)));
     expect(result.errors).toEqual(['A curve needs at least 2 panels across.']);
@@ -345,7 +345,7 @@ describe('audit findings: warnings judged against the build actually chosen', ()
   });
 });
 
-describe('audit findings: input the maths cannot use', () => {
+describe('audit findings: input the math cannot use', () => {
   const errs = (f) => inputErrors(curve(f));
 
   it('refuses an empty angle list with a clear message', () => {
@@ -467,7 +467,7 @@ describe('an even curve, or the closest one', () => {
   });
 });
 
-describe('the plan is drawn level, whatever datum the maths used', () => {
+describe('the plan is drawn level, whatever datum the math used', () => {
   it('lays the wall flat on screen from any datum', () => {
     // Anchored at an end, that end sits square to the frame and the rest sweeps
     // away, on screen the whole wall looked tilted. Rotation is rigid, so it

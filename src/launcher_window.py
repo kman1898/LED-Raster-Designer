@@ -243,7 +243,7 @@ def _launcher_failure_hint():
                 'window.')
     return ('Windows or antivirus may be blocking part of the app. Try '
             'launching it once more. If it keeps happening, right-click the '
-            'downloaded .zip, choose Properties, tick Unblock, then extract '
+            'downloaded .zip, choose Properties, check Unblock, then extract '
             'it again, and send the log, which now records exactly what was '
             'blocked.')
 
@@ -319,7 +319,7 @@ def start_flask_server(settings):
     _server_running = True
     try:
         # Tell the app which address it is reachable at, so the native dialog
-        # routes can recognise this machine when the user opens it at that
+        # routes can recognize this machine when the user opens it at that
         # address rather than at localhost.
         _app_module.BOUND_HOST = host
         socketio.run(app, **kwargs)
@@ -428,7 +428,7 @@ def _on_closing_for(api):
     of quitting; closing the launcher would stop the server for every
     connected device. Quit lives in the window and the icon menu. The macOS
     app menu's Quit and Cmd+Q arrive here too, and they quit
-    (_closing_is_app_quit): the close is cancelled and the Quit goes the
+    (_closing_is_app_quit): the close is canceled and the Quit goes the
     way the menu bar's does, asking first when the show is unsaved."""
     def on_closing():
         if _closing_is_app_quit():
@@ -967,7 +967,7 @@ def _setup_launcher_debug_log():
 # app silently falls back to a browser window - which is where the "export
 # goes to Downloads" report actually began.
 #
-# The documented workaround is "right-click the .zip, tick Unblock, extract
+# The documented workaround is "right-click the .zip, check Unblock, extract
 # again". Nobody does that, and they should not have to.
 #
 # So the app clears the tag from ITS OWN bundled files on first run. This is

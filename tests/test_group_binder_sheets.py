@@ -596,7 +596,7 @@ def test_a_beach_picked_on_a_member_is_the_walls(page):
 
 def test_a_groups_jumpers_are_a_row_per_member_counted_once(page):
     """In the group's section each member's jumpers are their own row,
-    labelled by the screen they sit on; a jumper joining the two walls is
+    labeled by the screen they sit on; a jumper joining the two walls is
     counted once, on its first cabinet's screen; the totals still read
     every jumper once."""
     pg, ids, errors = page

@@ -37,7 +37,7 @@ const IMAGE_SHADOW_KEYS = [
 // (powerSocaSplits), the splitter groups (powerSplitters), the keying
 // stamp (powerSocaKeying - without it the copy's stores would be rekeyed
 // a second time) and the bracket toggle, the way the voltage, the
-// breakout, the colours and the drawn runs do.
+// breakout, the colors and the drawn runs do.
 //
 // The data side has no twin on the layer: card ports are pins in
 // project.port_assignments keyed by layer id, and a copy has a new id
@@ -126,7 +126,7 @@ class _Clipboard {
     // path wired to the wrong wall is not.
     //
     // An entry naming the SOURCE OWNER itself becomes a plain {row, col}. The
-    // writer normalises that away (see makePathEntry), but a hand-edited file
+    // writer normalizes that away (see makePathEntry), but a hand-edited file
     // can still hold one, and "this layer" stays true after a copy whatever id
     // the copy ends up with - which is also why this works for duplicate/paste,
     // where the new id does not exist until the server answers.
@@ -219,7 +219,7 @@ class _Clipboard {
     // used to build its own server body and its own client-props blob by
     // hand - four lists for one intent - and every field added to one list
     // and not the others was the same bug wearing a new face: the gradient
-    // (v0.11.0), the Data colours and per-view borders (2026-09-22), and
+    // (v0.11.0), the Data colors and per-view borders (2026-09-22), and
     // then the processing settings, which Duplicate stamped and Paste never
     // did, so a pasted COEX screen came back on the default processor with
     // its port mapping gone - under a comment saying the two "now produce
@@ -394,7 +394,7 @@ class _Clipboard {
             lowLatency: layer.lowLatency,
             portMappingMode: layer.portMappingMode,
             portNumberOrder: layer.portNumberOrder,
-            // Data tab: pattern, lines, labels and the six colours.
+            // Data tab: pattern, lines, labels and the six colors.
             flowPattern: layer.flowPattern,
             arrowLineWidth: layer.arrowLineWidth,
             arrowSize: layer.arrowSize,
@@ -420,7 +420,7 @@ class _Clipboard {
             customPortOverrides: (layer.customPortOverrides || []).slice(),
             // Power tab: the voltage, the breakout that rides with it
             // (without it a 208 V powerCON screen's copy read True1), the
-            // circuits, their colours, labels and hand-drawn runs. NOT the
+            // circuits, their colors, labels and hand-drawn runs. NOT the
             // feeds, nor the circuit cables that belong to them - see
             // SCREEN_FEED_KEYS at the top of this file.
             powerVoltage: layer.powerVoltage,
@@ -868,7 +868,7 @@ class _Clipboard {
         // Copy/Paste and Duplicate are the same intent, and since 2026-09-23
         // they read the same list, so they produce the same screen - on the
         // client and on the server. Paste used to keep its own two lists and
-        // lost, in turn, the gradient, the Data colours, the per-view borders
+        // lost, in turn, the gradient, the Data colors, the per-view borders
         // and the processing settings that Duplicate carried.
         const { body, clientProps } = this._screenCopyPayload(
             this.clipboard, getNextName(this.clipboard.name), 50, 50);

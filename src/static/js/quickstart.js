@@ -888,11 +888,11 @@
         return { x: r.left + r.width * 0.5, y: hr.top + Math.min(14, hr.height / 2), again: dockDropPoint };
     }
 
-    // ── the tray, normalised for the demo ────────────────────────────────
+    // ── the tray, normalized for the demo ────────────────────────────────
     // The person's tray is theirs: folded to nothing, dragged to any
     // height, every unit and strip folded as they left it (Matt, 2026-09-15,
     // testing on his own machine with the tray folded and a multi strip
-    // minimised: the chip the step dragged had no size, and the drag began
+    // minimized: the chip the step dragged had no size, and the drag began
     // from the wrong element). The tour records that state, sets the tray
     // up for the demo - open, at a working height, every section unfolded -
     // and puts it all back on exit. Mid-tour, every gesture on a tray
@@ -1040,7 +1040,7 @@
         try { if (a && a.renderHardwareDock) a.renderHardwareDock(); } catch (e) {}
     }
 
-    // ── the side panels, normalised for the demo ─────────────────────────
+    // ── the side panels, normalized for the demo ─────────────────────────
     // The same rule as the tray, for the two sidebars and the sections in
     // them (a friend of Matt's, 2026-09-16, Firefox on Windows: Screen Info
     // folded and the right panel folded away - step 3 reported
@@ -1185,7 +1185,7 @@
     // The canvas's backing store follows #canvas-wrapper (canvas.js
     // setupCanvas), and only on a resize or a staged settle: a frame set
     // while the wrapper was taller (the tray hidden in Pixel Map, or
-    // folded) centres the wall on a height the wrapper no longer has, and
+    // folded) centers the wall on a height the wrapper no longer has, and
     // the bottom rows end up under the tray - where a release reads as a
     // clear (app-dock.js _dockHitTest tests the tray's rectangle first).
     // Matt, 2026-09-15: "the first part of this step is to clear the
@@ -1371,7 +1371,7 @@
                 var e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
                 var px = x0 + (x - x0) * e, py = y0 + (y - y0) * e;
                 setCursor(px, py);
-                if (onFrame) { try { onFrame(px, py); } catch (err) { /* keep travelling */ } }
+                if (onFrame) { try { onFrame(px, py); } catch (err) { /* keep traveling */ } }
                 if (k < 1) requestAnimationFrame(frame);
                 else resolve();
             }
@@ -1827,7 +1827,7 @@
     // press aimed at Next mid-slide lands where Next no longer is, on the
     // overlay, and the shield swallows it (a snapshot build waited 120 s
     // on a Next that never came). A box that moves on a settled step (a
-    // window resize re-places it) greys its buttons for the slide.
+    // window resize re-places it) grays its buttons for the slide.
     var STILL_LIMIT = 3000;   // ms: a slide that never ends is let go, and said
     var slideSeq = 0;
     function moveBox(x, y) {
@@ -1910,7 +1910,7 @@
         setSpot(step.center ? null : (el || keep ? rectOf(target) : stepRect(step, target)));
         // Whether the callout was placed beside a real target: a step whose
         // target only exists after its first click (a view tab, a menu)
-        // starts centred and earns ONE move beside the target when it appears.
+        // starts centered and earns ONE move beside the target when it appears.
         S.placedWithTarget = !!spotRect;
         place(step, avoid);
     }
@@ -2053,7 +2053,7 @@
         if (!target) return null;
         if (target.nodeType === 1) {
             try { target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
-            // The element's own centre, or nothing: an element with no
+            // The element's own center, or nothing: an element with no
             // size (folded away, hidden) is reported by moveTo, never
             // stood in for by an ancestor that happens to have one - a
             // drag begun from the wrong element is worse than no drag.
@@ -2564,7 +2564,7 @@
 
     // Frames within the wrapper as it IS: the backing store is brought up
     // to the wrapper's size first, so a tray that just grew or a view that
-    // just hid it cannot leave the wall centred on a stale height.
+    // just hid it cannot leave the wall centered on a stale height.
     function frameLayers(layers) {
         var a = A(), r = R();
         layers = (layers || []).filter(Boolean);
@@ -2609,7 +2609,7 @@
         name: null, list: [], idx: -1,
         running: false, pendingEnd: null,
         // The callout sliding to a new spot (moveBox): its buttons are
-        // greyed until it is still.
+        // grayed until it is still.
         moving: false,
         // The restore a guide's end is making, until it lands (show waits).
         ending: null,
@@ -2715,7 +2715,7 @@
         var jump = els.callout.querySelector('#qs-jump');
         if (jump) jump.onchange = function () { jumpTo(Number(jump.value)); };
         // Drawn while the step is still being entered: its buttons stay
-        // greyed until it settles (go, runAct).
+        // grayed until it settles (go, runAct).
         setState(S.running ? 'running' : step.act ? 'pending' : 'idle');
         respot();
     }
@@ -3506,7 +3506,7 @@
     }
 
     // Preferences are shared state a step can write (the binder's title
-    // block tick, screen order, sheet size are preferences), so the tour
+    // block checkbox, screen order, sheet size are preferences), so the tour
     // carries the server's copy and the app's caches and puts them back.
     function capturePrefs() {
         var a = A();
@@ -4036,7 +4036,7 @@
     // ── 1.6: the 3D tab, Output to Display, the IDM Locator, the checklist ──
     // The person's own state these steps touch that is NOT on the project
     // (the project itself comes back whole on exit): the Notes panel's
-    // fold, the IDM Locator's next-mark style and colour (kept per viewer
+    // fold, the IDM Locator's next-mark style and color (kept per viewer
     // in localStorage), the Output to Display dialog's view (the
     // dialog keeps them between openings), and the 3D view's camera, which
     // is this machine's within one project - restore3d makes the next 3D
@@ -4130,7 +4130,7 @@
         if (!l || !a || !a._s3dShownOf) return null;
         try { return a._s3dShownOf(l, a._s3dPlacementOf(l)).y; } catch (e) { return null; }
     }
-    // The client point of a screen's centre on the stage, as drawn now.
+    // The client point of a screen's center on the stage, as drawn now.
     function stagePoint(l) {
         var d = s3dDebug();
         var e = d && l ? d.screens.find(function (s) { return s.id === l.id; }) : null;
@@ -4229,7 +4229,7 @@
         only(wall2());
         frameWalls();
     }
-    // The client point of one module's centre (key "col,row,mx,my"): the
+    // The client point of one module's center (key "col,row,mx,my"): the
     // module's workspace rectangle (canvas-idm.js idmModuleRects) through
     // the view's zoom and pan, the walk cabinetPoint makes for a cabinet.
     function modulePoint(l, key) {
@@ -4260,7 +4260,7 @@
             });
         }).then(function () { return t.pause(PACE.rest); });
     }
-    // The modules the IDM steps mark: one in colour, one with an X, and the
+    // The modules the IDM steps mark: one in color, one with an X, and the
     // one the arrow keys reach (right three times, then down) and Space marks.
     var MARK_COLOR = '1,1,0,0', MARK_X = '3,2,1,1', MARK_KEYS = '1,0,0,1';
     function idmRows() { return $$('#idm-list .idm-row'); }
@@ -5047,7 +5047,7 @@
         },
         cableSheet: {
             target: '#hardware-dock-body .hw-dock-cablebtn-data', place: 'top', title: 'The cable sheet',
-            body: 'The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: tick, port, screen and home run, one row per port.',
+            body: 'The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: checkbox, port, screen and home run, one row per port.',
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#hardware-dock-body .hw-dock-cablebtn-data').then(function () {
@@ -5109,7 +5109,7 @@
         },
         dataCableTags: {
             target: '#show-data-cable-tags', place: 'right', title: 'Show Cable Tags',
-            body: 'Per screen, off by default: tick it and every port prints its snake or its length beside the port on the wall and in the export.',
+            body: 'Per screen, off by default: check it and every port prints its snake or its length beside the port on the wall and in the export.',
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#show-data-cable-tags').then(function () {
@@ -6002,9 +6002,9 @@
         // packs the wall at that, and each circuit then reads its average
         // amps against its breaker, OVER only past its limit at average.
         // Both go back as they were. The two controls sit far apart in the
-        // sidebar (Watts per Panel near the top, the tick under Circuits),
+        // sidebar (Watts per Panel near the top, the checkbox under Circuits),
         // too far for one ring at 1280 x 800, so the ring is on Average
-        // Watts while it is typed and moves to the tick (t.spot) for the
+        // Watts while it is typed and moves to the checkbox (t.spot) for the
         // two clicks.
         avgCircuits: {
             since: '1.7.0',
@@ -6138,8 +6138,8 @@
         },
         // The main's continuous limit (1.5, 2026-10-18): a US distro's
         // busiest leg is held to 80% of its rating unless Main 100% rated
-        // is ticked. Shown on the setting, not by overloading the demo:
-        // ticked the header reads the full rating, unticked 80% again, so
+        // is checked. Shown on the setting, not by overloading the demo:
+        // checked the header reads the full rating, unchecked 80% again, so
         // the steps after find the distro as it was.
         distroMain: {
             since: '1.5.0',
@@ -6163,14 +6163,14 @@
                 return openDistroGear(t, d).then(function () {
                     var cb = $(box);
                     if (!cb) throw new Error('Main 100% rated is not on this distro');
-                    if (cb.checked) throw new Error('Main 100% rated is already ticked');
+                    if (cb.checked) throw new Error('Main 100% rated is already checked');
                     return t.click(cb, { rest: PACE.acted });
                 }).then(function () {
                     return t.wait(function () { var q = distro(); return q && q.main100 && reads(1); });
                 }).then(function (on) {
                     if (!on) throw new Error('the header did not read the full rating');
                     t.mem.full = distroUse(distro());
-                    // The popover was rebuilt with the change; the tick is
+                    // The popover was rebuilt with the change; the checkbox is
                     // found again by its key.
                     return t.click(box, { rest: PACE.rest });
                 }).then(function () {
@@ -6183,7 +6183,7 @@
                 var use = distroUse(d);
                 var lim = (Number(d.ratingA) || 0) * 0.8;
                 if (!new RegExp('/' + (+lim.toFixed(1)) + ' A$').test(use)) return null;
-                return 'Main 100% rated read ' + mem.full + '; unticked, ' + (d.name || 'the distro')
+                return 'Main 100% rated read ' + mem.full + '; unchecked, ' + (d.name || 'the distro')
                     + ' is held to ' + use + (distroLim(d) ? ' ' + distroLim(d) : '') + '.';
             },
             after: function () { closePopover(); }
@@ -6522,7 +6522,7 @@
             window: 'prefs:stock',
             target: '#pref-cable-stock-per-kind', place: 'bottom', title: 'A list for each kind of cable',
             avoid: ['#pref-cable-stock-per-kind', '#pref-cable-stock-multi-ft', '#pref-cable-stock-feeder-ft', '#preferences-save'],
-            body: 'Tick A list for each kind of cable and each kind gets its own lengths. Here the multis keep 25, 50 and 100, and the power in cables come in 50 and 100.',
+            body: 'Turn on A list for each kind of cable and each kind gets its own lengths. Here the multis keep 25, 50 and 100, and the power in cables come in 50 and 100.',
             before: function () {
                 switchView('power');
                 openPrefsTab('stock');
@@ -6572,7 +6572,7 @@
         },
         powerCableTags: {
             target: '#show-power-cable-tags', place: 'right', title: 'Show Cable Tags (power)',
-            body: 'Tick it and each circuit&rsquo;s cable prints as a gold tag beside its label on the wall and in the export.',
+            body: 'Check it and each circuit&rsquo;s cable prints as a gold tag beside its label on the wall and in the export.',
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('#show-power-cable-tags').then(function () {
@@ -6620,7 +6620,7 @@
         splitters: {
             target: '#power-splitters-enabled', place: 'right', title: 'Share runs through 3fers',
             avoid: ['#power-splitters-enabled', '#main-canvas'],
-            body: 'Tick Share circuits via splitters and each column, or each row on a wall cabled across, becomes a run of its own, with neighbors sharing one circuit through a 2fer or 3fer while the load fits.',
+            body: 'Turn on Share circuits via splitters and each column, or each row on a wall cabled across, becomes a run of its own, with neighbors sharing one circuit through a 2fer or 3fer while the load fits.',
             before: function () { switchView('power'); },
             act: function (t) {
                 return t.click('#power-splitters-enabled').then(function () {
@@ -6715,7 +6715,7 @@
         // The fill: drag across the wall (custom mode's own drag selects
         // cabinets), press a pattern button. With sharing on the fill cuts
         // the way automatic mode does (app-custom-runs.js
-        // _chunkPicksIntoShares): a run per column, neighbours on one
+        // _chunkPicksIntoShares): a run per column, neighbors on one
         // circuit while the load fits.
         customDraw: {
             since: '1.5.3',
@@ -6964,7 +6964,7 @@
         // Header/Footer (app-rigging.js): the bars above and below each
         // wall. Seven steps - the tab, the sizes, Auto, dragging a bar,
         // Custom, the side, the totals - and the binder's Header/Footer
-        // tick (riggingSheet) with the exports.
+        // checkbox (riggingSheet) with the exports.
         riggingTab: {
             since: '1.7.0',
             target: '.view-tab[data-mode="rigging"]', place: 'bottom', title: 'The Header/Footer tab',
@@ -7192,7 +7192,7 @@
                         function (c) { return c.textContent; }).join(', ') + ', set by you.' : null;
             }
         },
-        // The Header/Footer tab's Curve (1.7.0, app-curve.js): ticked, the
+        // The Header/Footer tab's Curve (1.7.0, app-curve.js): checked, the
         // curve calculator lays the wall's bars from the lit sizes and sets
         // the angle at every join between them. Left on, so the 3D steps
         // show the wall curved. The curve asked for is one the demo's
@@ -7404,10 +7404,10 @@
         // A grouped wall curves as one (1.7.0, owner's report 2026-11-16:
         // "groups arent allowing curve which is not correct"). Three
         // screens of the demo's panel, four columns each, stand edge to
-        // edge under everything and are grouped; Curve ticked with the
+        // edge under everything and are grouped; Curve checked with the
         // middle one picked lays one curve across all twelve columns, the
         // seams between the screens joints like any other. They take DEMO
-        // WALL's panel, lit sizes and Curve settings (its Curve ticked
+        // WALL's panel, lit sizes and Curve settings (its Curve checked
         // off), so the row asks the calculator what the Curve a wall step
         // asked of the demo's twelve columns, which the demo's lock
         // positions reach cleanly; the step does not pass while the tab
@@ -8274,7 +8274,7 @@
         },
         // Show Look's Screen Size and Coordinates (1.7.0, #124): a Show Look
         // export handed to content designers as a template carries each
-        // screen's size and its Show Look X, Y. Both boxes are ticked on the
+        // screen's size and its Show Look X, Y. Both boxes are checked on the
         // grouped demo wall, which reads them the way its Names choice on
         // Show Look says. Plays in the Pixel Map guide only, outside every
         // BUILD run, so no other guide's demo show carries the labels.
@@ -8375,7 +8375,7 @@
         },
         // The lines under the name and the info bar drag on their own
         // (1.7.0, owner 2026-11-27: "move the labels like resolution etc
-        // with click and drag, not just screen name"). Info is ticked on the
+        // with click and drag, not just screen name"). Info is checked on the
         // demo wall, its bar is dragged up on its own, and the right-click's
         // Reset position puts it back, so the steps after this one find the
         // bar where it was. Plays in the Pixel Map guide only, outside every
@@ -8451,7 +8451,7 @@
                 return 'The info bar moved up on its own, the name stayed put, and Reset position put the bar back.';
             }
         },
-        // A dragged label locks onto the centre of the other labels with
+        // A dragged label locks onto the center of the other labels with
         // Snap on (1.7.0, owner 2026-12-01: "magnetic lock with other
         // labels ... to the center point"). The demo wall's info bar is
         // dragged out to the side and back onto the column of the label
@@ -8473,7 +8473,7 @@
                 var w = wall();
                 if (!w) return Promise.reject(new Error('no demo wall'));
                 // Snap on, the way a person turns it on: the toolbar's box
-                // (ticked again if it shows ticked while Snap is off).
+                // (checked again if it shows checked while Snap is off).
                 var snap = $('#magnetic-snap');
                 var on = R().magneticSnap || !snap ? Promise.resolve()
                     : snap.checked ? t.click('#magnetic-snap').then(function () { return t.click('#magnetic-snap'); })
@@ -8491,7 +8491,7 @@
                 }).then(function (from) {
                     if (!from) throw new Error('the info bar is not drawn');
                     // The column it locks onto: the label drawn nearest the
-                    // bar's own centre column (the name, or the lines under it).
+                    // bar's own center column (the name, or the lines under it).
                     // Each label's column as seen, in client pixels.
                     var r = R(), owner = r._labelBlockOwner(wall()), box = r.canvas.getBoundingClientRect();
                     var seenX = function (rect) {
@@ -8558,14 +8558,14 @@
         },
         // Labels on a turned screen (1.7.0, canvas.js _layerLabelsUpright):
         // the wall turned upside down keeps its writing upright, and the
-        // tick turns the writing with it. A half turn keeps the wall's
+        // checkbox turns the writing with it. A half turn keeps the wall's
         // footprint, and the step puts the wall back as it found it.
         turnLabels: {
             since: '1.7.0',
             target: '#screen-rotate-labels', place: 'right', title: 'Labels on a turned screen',
             ring: ['#screen-rotation', '#screen-rotate-labels'],
             avoid: ['#screen-rotation', '#screen-rotate-labels'],
-            body: 'Turn a screen with Rotation and its labels still read the right way up. Tick Turn labels with the screen to turn them with it.',
+            body: 'Turn a screen with Rotation and its labels still read the right way up. Check Turn labels with the screen to turn them with it.',
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -8591,7 +8591,7 @@
                 }).then(function () {
                     return t.wait(ticked(true));
                 }).then(function (ok) {
-                    if (!ok) throw new Error('the tick did not reach the demo wall');
+                    if (!ok) throw new Error('the checkbox did not reach the demo wall');
                     t.mem.turnedWith = !(R() && R()._layerLabelsUpright(wall()));
                     return t.pause(PACE.acted);
                 }).then(function () {
@@ -8599,7 +8599,7 @@
                 }).then(function () {
                     return t.wait(ticked(false));
                 }).then(function (ok) {
-                    if (!ok) throw new Error('the tick did not come off the demo wall');
+                    if (!ok) throw new Error('the checkbox did not come off the demo wall');
                     return t.select('#screen-rotation', '0');
                 }).then(function () {
                     return t.wait(turned(0));
@@ -8613,19 +8613,19 @@
                 var w = wall();
                 if (mode() !== 'pixel-map' || !mem || !mem.upright || !mem.turnedWith || !mem.back || !w) return null;
                 if ((Number(w.rotation) || 0) % 360 !== 0 || w.rotateLabels) return null;
-                return 'Turned upside down, DEMO WALL kept its labels upright until the tick turned them with it, and it is back as it was.';
+                return 'Turned upside down, DEMO WALL kept its labels upright until the checkbox turned them with it, and it is back as it was.';
             }
         },
         // The corner X,Y readouts on a turned screen (1.7.1, canvas-labels.js
         // _cornerReadoutTurn): level on the wall turned upside down, turned
-        // with it by their own tick. The Top Left readout is shown for the
+        // with it by their own checkbox. The Top Left readout is shown for the
         // step, and the step puts the wall back as it found it.
         turnXY: {
             since: '1.7.1',
             target: '#screen-rotate-xy', place: 'right', title: 'X and Y on a turned screen',
             ring: ['#screen-rotation', '#screen-rotate-xy'],
             avoid: ['#screen-rotation', '#screen-rotate-xy', '#show-offset-tl'],
-            body: 'The X and Y readouts in a turned screen\'s corners read level. Tick Turn X/Y with the screen to turn them with it, the numbers stay the same.',
+            body: 'The X and Y readouts in a turned screen\'s corners read level. Check Turn X/Y with the screen to turn them with it, the numbers stay the same.',
             before: function () {
                 closePrefs(); hideMenus(); closePopover(); switchView('pixel-map');
                 var a = A(), w = wall();
@@ -8658,7 +8658,7 @@
                 }).then(function () {
                     return t.wait(field('rotateXY', true));
                 }).then(function (ok) {
-                    if (!ok) throw new Error('the tick did not reach the demo wall');
+                    if (!ok) throw new Error('the checkbox did not reach the demo wall');
                     t.mem.turnedWith = !!(R() && R()._cornerReadoutTurn(wall()) === 180);
                     return t.pause(PACE.acted);
                 }).then(function () {
@@ -8666,7 +8666,7 @@
                 }).then(function () {
                     return t.wait(field('rotateXY', false));
                 }).then(function (ok) {
-                    if (!ok) throw new Error('the tick did not come off the demo wall');
+                    if (!ok) throw new Error('the checkbox did not come off the demo wall');
                     return t.mem.hadReadout || !box ? null : t.click('#show-offset-tl');
                 }).then(function () {
                     return t.wait(field('showOffsetTL', t.mem.hadReadout));
@@ -8685,7 +8685,7 @@
                 var w = wall();
                 if (mode() !== 'pixel-map' || !mem || !mem.level || !mem.turnedWith || !mem.back || !w) return null;
                 if ((Number(w.rotation) || 0) % 360 !== 0 || w.rotateXY || !!w.showOffsetTL !== !!mem.hadReadout) return null;
-                return 'Turned upside down, DEMO WALL kept its X and Y level until the tick turned them with it, and it is back as it was.';
+                return 'Turned upside down, DEMO WALL kept its X and Y level until the checkbox turned them with it, and it is back as it was.';
             }
         },
         exportBinder: {
@@ -8738,7 +8738,7 @@
         wiringTick: {
             window: 'export:binder',
             target: '#export-binder-wiring', place: 'left', title: 'The wiring sheets',
-            body: 'One Wiring tick puts a Power Wiring sheet after each Power map and a Data Wiring sheet after each Data map.',
+            body: 'One Wiring checkbox puts a Power Wiring sheet after each Power map and a Data Wiring sheet after each Data map.',
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-wiring');
@@ -8756,7 +8756,7 @@
         },
         // Full or Simple (1.7.0, app-binder.js _bSimplePage): Simple gives
         // each screen one Power Wiring and one Data Wiring sheet to hand a
-        // stagehand, and no FACTS sheet (owner, 2026-11-30: the Facts tick
+        // stagehand, and no FACTS sheet (owner, 2026-11-30: the Facts checkbox
         // hidden there). Simple is picked, the set planned until its simple
         // sheets are in it, and Full picked back; nothing is saved until an
         // export.
@@ -8866,7 +8866,7 @@
                     return t.wait(fed, 8000);
                 }).then(function (ok) {
                     if (!ok) throw new Error('the wall did not go on ' + (d.name || 'the distro'));
-                    // (the sheet asked for whatever the Facts tick or
+                    // (the sheet asked for whatever the Facts checkbox or
                     // Full or Simple was last left at: this step shows
                     // the sheet, which only Full prints)
                     var opts = Object.assign(a.readBinderOptions(), { facts: true, mode: 'full' });
@@ -8897,18 +8897,18 @@
                     + ', and the notes give the service’s load' + (f.wall ? ' and the wall load.' : '.');
             }
         },
-        // The Facts tick (1.7.0; owner, 2026-11-29: "Facts needs to be a box
-        // we can untick on binder export"): off, the binder plans no FACTS
+        // The Facts checkbox (1.7.0; owner, 2026-11-29: "Facts needs to be a box
+        // we can uncheck on binder export"): off, the binder plans no FACTS
         // sheet and the overview's series numbers on without it; on again,
-        // it is back. Two clicks from wherever the tick stands, so it ends
-        // ticked; nothing is saved until an export. Simple never prints the
-        // sheet and hides the tick (owner, 2026-11-30), so Full is picked
+        // it is back. Two clicks from wherever the checkbox stands, so it ends
+        // checked; nothing is saved until an export. Simple never prints the
+        // sheet and hides the checkbox (owner, 2026-11-30), so Full is picked
         // first where Simple is.
         factsTick: {
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-facts-label', place: 'left', title: 'Leave out the FACTS sheet',
-            body: 'Untick Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up. The show keeps the choice, a new show starts from Preferences, and Simple never prints it.',
+            body: 'Uncheck Facts and the binder prints no FACTS sheet, its contents and sheet numbers closing up. The show keeps the choice, a new show starts from Preferences, and Simple never prints it.',
             before: function () {
                 openExport();
                 var full = $('#export-binder-mode-full');
@@ -8920,7 +8920,7 @@
             act: function (t) {
                 var a = A();
                 var box = $('#export-binder-facts');
-                if (!box) return Promise.reject(new Error('no Facts tick'));
+                if (!box) return Promise.reject(new Error('no Facts checkbox'));
                 var factsAt = function () {
                     var hit = a.planBinder(a.readBinderOptions()).find(function (p) { return p.kind === 'facts'; });
                     return hit ? hit.number : null;
@@ -8930,7 +8930,7 @@
                 }).then(function () {
                     return t.wait(function () { return !$('#export-binder-facts').checked && !factsAt(); }, 4000);
                 }).then(function (ok) {
-                    if (!ok) throw new Error('the binder still planned a FACTS sheet with Facts unticked');
+                    if (!ok) throw new Error('the binder still planned a FACTS sheet with Facts unchecked');
                     t.mem.off = true;
                     return t.pause(PACE.acted);
                 }).then(function () {
@@ -8943,31 +8943,31 @@
                         return n;
                     }, 4000);
                 }).then(function (n) {
-                    if (!n) throw new Error('the binder planned no FACTS sheet with Facts ticked');
+                    if (!n) throw new Error('the binder planned no FACTS sheet with Facts checked');
                     return t.pause(200);
                 });
             },
             check: function (mem) {
                 var box = $('#export-binder-facts');
                 return box && box.checked && mem.off && mem.number
-                    ? 'Unticked, the binder had no FACTS sheet; ticked again, it prints as sheet ' + mem.number + '.' : null;
+                    ? 'Unchecked, the binder had no FACTS sheet; checked again, it prints as sheet ' + mem.number + '.' : null;
             },
             after: closeExport
         },
         // The Cat snake page (1.7.0, app-binder-fiber.js binderCatSnakePage;
         // owner, 2026-11-18): XD links on a Cat snake print a page of their
-        // own, after the Fiber page, and the export dialog's tick names it.
+        // own, after the Fiber page, and the export dialog's checkbox names it.
         // The guide's show has no XD, so an SX40 of its own feeding a small
         // screen of its own, XD WALL, goes in, and XD A's X1 rides a 4
         // channel Cat6A snake, 150 ft (the guide's picks, as in A Cat snake
         // to the XDs). It closes the guide, so nothing it adds reaches
-        // another step. The tick goes off and on, and the set is planned
+        // another step. The checkbox goes off and on, and the set is planned
         // until the page is in it.
         catSnakePage: {
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-fiber-label', place: 'left', title: 'The Cat snake page',
-            body: 'An XD on a Cat snake, put in here with a screen of its own, gets a Cat snake page after the Fiber page: a row per channel with its output and breakout box input. The tick now reads Fiber, Cat snake.',
+            body: 'An XD on a Cat snake, put in here with a screen of its own, gets a Cat snake page after the Fiber page: a row per channel with its output and breakout box input. The checkbox now reads Fiber, Cat snake.',
             before: function () { closePrefs(); hideMenus(); closePopover(); closeExport(); },
             act: function (t) {
                 var a = A(), w = wall(), cardId = null, xd = null, layer = null;
@@ -9020,7 +9020,7 @@
                         return exportOpen() && l && l.style.display !== 'none' && /Cat snake/.test(l.textContent) ? l : null;
                     });
                 }).then(function (l) {
-                    if (!l) throw new Error('the tick does not read Cat snake');
+                    if (!l) throw new Error('the checkbox does not read Cat snake');
                     return t.spot($('#export-modal .modal-content')).then(function () { return t.pause(PACE.opened); });
                 }).then(function () {
                     var box = $('#export-binder-fiber');
@@ -9046,7 +9046,7 @@
                 var box = $('#export-binder-fiber'), l = $('#export-binder-fiber-label');
                 if (!exportOpen() || !box || !box.checked || mem.mid || !mem.pages) return null;
                 if (!l || !/Cat snake/.test(l.textContent)) return null;
-                return 'The tick reads ' + l.textContent.trim() + ', and the Cat snake page prints as sheet ' + mem.pages.snake
+                return 'The checkbox reads ' + l.textContent.trim() + ', and the Cat snake page prints as sheet ' + mem.pages.snake
                     + (mem.pages.fiber ? ', right after the Fiber page, ' + mem.pages.fiber + '.' : '.');
             },
             after: closeExport
@@ -9056,7 +9056,7 @@
         // the guide's breakout box took a TAC in Fiber to the box - every
         // processor to its breakout
         // boxes, a row per link, with the strand maps and the fiber cables
-        // to pull. The tick shows only on a show with fiber; it goes off
+        // to pull. The checkbox shows only on a show with fiber; it goes off
         // and on, and the set is planned until the page is in it.
         fiberPage: {
             since: '1.6.0',
@@ -9066,7 +9066,7 @@
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-fiber');
-                if (!box) return Promise.reject(new Error('no Fiber tick'));
+                if (!box) return Promise.reject(new Error('no Fiber checkbox'));
                 return (box.checked ? t.click(box).then(function () { return t.pause(500); }) : Promise.resolve()).then(function () {
                     t.mem.mid = $('#export-binder-fiber').checked;
                     return t.click('#export-binder-fiber');
@@ -9094,7 +9094,7 @@
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-rigging', place: 'left', title: 'The header/footer sheets',
-            body: 'The Header/Footer tick adds a sheet for each screen or group with bars: the wall with its bars, and a table of what to pull. The PNG, SVG, PSD and PDF exports have a Header/Footer view too.',
+            body: 'The Header/Footer checkbox adds a sheet for each screen or group with bars: the wall with its bars, and a table of what to pull. The PNG, SVG, PSD and PDF exports have a Header/Footer view too.',
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-rigging');
@@ -9116,7 +9116,7 @@
             body: 'Off, the drawing takes the whole sheet inside a small margin; on, every sheet wears its border and the title block column.',
             before: openExport,
             act: function (t) {
-                // Two clicks from wherever the preference stands: the tick
+                // Two clicks from wherever the preference stands: the checkbox
                 // goes over and back, and the note reads where it landed.
                 t.mem.start = $('#export-binder-title-block').checked;
                 return t.click('#export-binder-title-block').then(function () {
@@ -9137,7 +9137,7 @@
         },
         // Every export in the File menu (1.5.2, app-menubar.js): Export
         // SVG, Export PDF and Export Resolume XML open the Export dialog
-        // with that format picked. Opened and cancelled; nothing is saved.
+        // with that format picked. Opened and canceled; nothing is saved.
         fileExports: {
             since: '1.5.2',
             target: '[data-menu="file"]', place: 'bottom', title: 'Exports in the File menu',
@@ -10311,7 +10311,7 @@
             }
         },
         // Rotation of an image or text layer (1.7.1, app-layer-turn.js): any
-        // angle about its centre. The step puts a text label on DEMO WALL
+        // angle about its center. The step puts a text label on DEMO WALL
         // (the one it made before, on a replay), types 30 into its Rotation,
         // then turns it to 90 with a quick button. The label stays on the
         // wall for the steps after it, which only open menus and windows.
@@ -11561,9 +11561,9 @@
         },
         idmSwap: {
             since: '1.7.0',
-            target: '#idm-list', ring: ['#idm-list', '.idm-side-bar'], place: 'right', title: 'Tick off the swaps',
+            target: '#idm-list', ring: ['#idm-list', '.idm-side-bar'], place: 'right', title: 'Check off the swaps',
             avoid: [function () { return idmRows()[0] || null; }, '[data-idm-side="back"]'],
-            body: 'Back names each module from behind the wall: its left and right swap, the Col numbers stay. Tick Swapped once a module is replaced: its mark leaves the wall and the row moves down to Swapped.',
+            body: 'Back names each module from behind the wall: its left and right swap, the Col numbers stay. Check Swapped once a module is replaced: its mark leaves the wall and the row moves down to Swapped.',
             before: function () {
                 openIdm();
                 var a = A();
@@ -11613,7 +11613,7 @@
             // goes once it is empty: the ring holds both
             target: '#idm-list', ring: ['#idm-list', '#idm-swapped'], place: 'right', title: 'Put a swap back',
             avoid: [function () { return idmSwappedRows()[0] || null; }],
-            body: 'Untick a row on the Swapped list if that module still needs swapping. Its mark goes back on the wall and the row back on the list above.',
+            body: 'Uncheck a row on the Swapped list if that module still needs swapping. Its mark goes back on the wall and the row back on the list above.',
             before: openIdm,
             act: function (t) {
                 var row = idmSwappedRows()[0];
@@ -11667,7 +11667,7 @@
             since: '1.7.0',
             target: '.idm-swapmode-bar', ring: ['.idm-swapmode-bar', '#idm-list'], place: 'right', title: 'Swap mode',
             avoid: ['#idm-swap-mode'],
-            body: 'Turn on Swap mode and the wall goes black but for the modules still to swap, lit in one color; tick one Swapped and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.',
+            body: 'Turn on Swap mode and the wall goes black but for the modules still to swap, lit in one color; check one Swapped and it goes dark. It stays on until you turn it off, and a tag at the top of the panel says so.',
             before: openIdm,
             act: function (t) {
                 return t.click('#idm-swap-mode').then(function () {
@@ -11736,7 +11736,7 @@
             since: '1.7.0',
             target: '#notes-panel', place: 'left', title: 'A checklist in the Notes',
             avoid: ['#notes-checklist-add'],
-            body: 'Under the notes, + Add item starts a to-do and its box ticks it off. The list saves with the show.',
+            body: 'Under the notes, + Add item starts a to-do and its box checks it off. The list saves with the show.',
             // The panel folds again, so the steps after it find the Screens
             // list the height they know.
             after: function () { setNotesCollapsed(true); },
@@ -11764,7 +11764,7 @@
                 var it = checklist().find(function (i) { return i.id === mem.id; });
                 var title = $('#notes-checklist .notes-checklist-title');
                 return it && it.done && it.text === 'Walk the wall'
-                    ? (title ? title.textContent : 'Checklist') + ': Walk the wall is ticked off.' : null;
+                    ? (title ? title.textContent : 'Checklist') + ': Walk the wall is checked off.' : null;
             }
         },
         outroQuick: {

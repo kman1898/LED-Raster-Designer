@@ -14,7 +14,7 @@ after the screens, before the pull sheets, the Fiber page first).
   * Where no Fiber page prints, the Cat snake page also lists the links on
     a Cat cable of their own, under CAT CABLES (owner, 2026-11-19: every
     data cable on some patch page); with a Fiber page they stay on it.
-  * The export dialog's tick is offered when either page would print, and
+  * The export dialog's checkbox is offered when either page would print, and
     says what it prints: "Fiber", "Cat snake", or both.
 
 Run locally (each session takes its own free port):
@@ -92,7 +92,7 @@ FACTS_JS = """() => {
 
 
 def _tick(pg):
-    """The export dialog's Fiber tick, the dialog open on the binder."""
+    """The export dialog's Fiber checkbox, the dialog open on the binder."""
     try:
         pg.evaluate("window.app.openExportModal('binder')")
         pg.wait_for_function("document.getElementById('export-format').value === 'binder'")
@@ -141,7 +141,7 @@ def page(e2e_server, pw_browser):
 def test_a_cat_snake_show_with_no_fiber_gets_a_cat_snake_page(page):
     """No fiber at all: no Fiber page, one CAT SNAKE page in its place -
     after the screens, before the pull sheets, numbered 3.1 - and the
-    dialog's tick offered as "Cat snake"."""
+    dialog's checkbox offered as "Cat snake"."""
     pg, ids = page
     plan = pg.evaluate(PLAN_JS, _opts())
     kinds = [p['kind'] for p in plan]
@@ -154,7 +154,7 @@ def test_a_cat_snake_show_with_no_fiber_gets_a_cat_snake_page(page):
     assert facts['fiber'] is False and facts['snake'] is True, facts
     assert facts['fiberPage']['procs'] == [] and facts['fiberPage']['cables'] == [], facts['fiberPage']
     assert _tick(pg) == {'shown': True, 'text': 'Cat snake', 'opts': True}
-    # the Fiber tick off: neither page
+    # the Fiber checkbox off: neither page
     assert 'catsnake' not in [p['kind'] for p in pg.evaluate(PLAN_JS, _opts(fiber=False))]
     # one screen's export: no page (as the Fiber page)
     lid = pg.evaluate("() => String(window.app.project.layers.find(l => l.name === 'WALL').id)")
@@ -217,7 +217,7 @@ def test_the_sheet_paints_the_cat_snake_and_never_the_word_fiber(page):
 def test_fiber_and_a_cat_snake_each_get_their_own_page(page):
     """With a TAC on the H9's CVT10 too: the Fiber page (3.1) draws the TAC
     only and the Cat snake page (3.2) the snake only, both before the pull
-    sheets; the tick reads "Fiber, Cat snake"."""
+    sheets; the checkbox reads "Fiber, Cat snake"."""
     pg, ids = page
     tac = pg.evaluate(TAC_JS, ids)
     try:

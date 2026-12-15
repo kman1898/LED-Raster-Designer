@@ -1,6 +1,6 @@
 """
 The IDM Locator's phone page: a tech walks the wall with a phone on the same
-network and drives the live highlight, marks modules and ticks off the swap
+network and drives the live highlight, marks modules and checks off the swap
 list from it.
 
   GET /idm-phone                  the page (templates/idm_phone.html,

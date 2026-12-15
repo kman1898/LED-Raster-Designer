@@ -14,7 +14,7 @@ Two things made that fail silently:
 * WinForms dialogs need a single-threaded apartment, and with no owner window
   the dialog can open BEHIND the browser where nobody sees it. Now launched
   with -STA and given a TopMost owner.
-* _run_dialog_command returned a bare None for BOTH "user cancelled" and "the
+* _run_dialog_command returned a bare None for BOTH "user canceled" and "the
   dialog could not open", and the caller treated both as "fall back to a
   browser download". So pressing Cancel still dumped every file into Downloads,
   and a genuine failure gave no clue anywhere. It now reports which happened.
@@ -112,7 +112,7 @@ def test_an_osascript_cancel_is_a_cancel_not_a_broken_dialog(monkeypatch):
         returncode=1, stderr='15:63: execution error: User canceled. (-128)')
     assert path is None
     assert status == 'cancelled', (
-        'a cancelled export must save nothing - classing this as unavailable '
+        'a canceled export must save nothing - classing this as unavailable '
         'is what sent the files to Downloads')
 
 
@@ -124,7 +124,7 @@ def test_an_osascript_cancel_is_a_cancel_not_a_broken_dialog(monkeypatch):
 def test_a_cancel_on_a_non_english_system_is_still_a_cancel(monkeypatch, stderr):
     """THE reason this matches the error number and not the sentence.
 
-    osascript localises the message beside the code but never the code, so
+    osascript localizes the message beside the code but never the code, so
     matching "User canceled" would have left every non-English machine with
     the original bug and no sign of it in an English-language log.
     """
@@ -275,7 +275,7 @@ def test_select_directory_reports_an_unopenable_dialog_as_unavailable(client, mo
     body = client.post('/api/native-dialog/select-directory').get_json()
     assert body['ok'] is False
     assert body['cancelled'] is False, (
-        'a dialog that failed to open must not read as the user cancelling - '
+        'a dialog that failed to open must not read as the user canceling - '
         'the client would then save nothing at all')
     assert body['unavailable'] is True
 

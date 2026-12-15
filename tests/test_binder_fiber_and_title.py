@@ -1,4 +1,4 @@
-"""The binder's fiber strands by colour, its title block's people, and a
+"""The binder's fiber strands by color, its title block's people, and a
 new Rev logging its row as it is committed (2026-10-17).
 
 "why don't the colors come through on the binder for fiber?" The
@@ -12,11 +12,11 @@ strands by number only ("X1 TAC A (TAC 8) 1-2 · X2 TAC A 3-4"). Now:
   B  the Breakout boxes table's FIBER: the input on its line, then each
      strand on a line of its own, swatched;
   C  the swatches bigger (24 px), STRAND MAP's strand cell tinted its own
-     colour and its name bold - the name stays, so black and white still
+     color and its name bold - the name stays, so black and white still
      reads - and the tracer past 12 a stripe that reaches the PDF;
   FIBER CONNECTIONS puts one strand to a line, every row alike.
 
-A cable labelled by number prints its strands as numbers in A and B with
+A cable labeled by number prints its strands as numbers in A and B with
 no swatch beside them; sub-unit labels read as the strand map reads them.
 
 The title block: the Engineer (the preference, getEngineerName) under the
@@ -185,10 +185,10 @@ def _outline_round(sheet, texts):
 
 # ── A: the data sheet's band ─────────────────────────────────────────────
 
-def test_the_data_sheets_band_names_each_strand_by_its_colour_a_line_each(page):
+def test_the_data_sheets_band_names_each_strand_by_its_color_a_line_each(page):
     """Over XD A's ports: the box on its line, then each input as a group
     (2026-10-17: "group each strand pair with its input") - "X1" over
-    "TAC A (TAC 24)" centred beside "1 Blue" over "2 Orange", then X2's 3
+    "TAC A (TAC 24)" centered beside "1 Blue" over "2 Orange", then X2's 3
     Green and 4 Brown - the strands in one column, each with its 24 px
     swatch, each input in its own thin outline; the backup half's XD B
     reads 13 Blue/Black and 14 Orange/Black, each swatch carrying its black
@@ -201,7 +201,7 @@ def test_the_data_sheets_band_names_each_strand_by_its_colour_a_line_each(page):
     ops = sheet['texts'][at:at + 8]
     s = sheet['scale']
     head, sub, blue, orange = ops[0], ops[1], ops[2], ops[3]
-    # the label centred on its strands: its two lines on the strands' two
+    # the label centered on its strands: its two lines on the strands' two
     assert abs((head['y'] + sub['y']) / 2 - (blue['y'] + orange['y']) / 2) < 0.6, (head, sub, blue, orange)
     assert abs((orange['y'] - blue['y']) - 30 * s) < 0.6, (blue, orange)  # a strand to a line
     assert abs(orange['x'] - blue['x']) < 0.5 and abs(ops[6]['x'] - blue['x']) < 0.5, ops
@@ -232,13 +232,13 @@ def test_the_processor_sheet_stacks_and_swatches_every_strand(page):
     Orange each on its own line, swatched. FIBER CONNECTIONS: one strand to
     a line in AT THE PROCESSOR and AT THE BREAKOUT, every row alike, no
     " ·" after a strand. C:
-    the swatches 24 px; STRAND MAP's strand cell tinted its own colour, its
+    the swatches 24 px; STRAND MAP's strand cell tinted its own color, its
     name bold; White keeps its ink ring."""
     pg, ids = page
     sheet = _sheet(pg, 'processor')
     words = _words(sheet)
     s = sheet['scale']
-    # B, grouped (2026-10-17): "X1" over "TAC A (TAC 24)" centred beside 1
+    # B, grouped (2026-10-17): "X1" over "TAC A (TAC 24)" centered beside 1
     # Blue over 2 Orange, outlined; X2 its own group
     at = _run(words, ['X1', 'TAC A (TAC 24)', '1 Blue', '2 Orange', 'X2', 'TAC A', '3 Green', '4 Brown'])
     assert at >= 0, words[:120]
@@ -336,7 +336,7 @@ def test_a_cable_read_in_numbers_prints_numbers_and_no_swatch_in_the_band_and_th
                            ".find(p => p.id === sx))[0].rows.slice(0, 3)"
                            ".map(r => [r.cells[0], r.swatch])", ids['sx'])
         assert maps == [['1', None], ['2', None], ['3', None]], maps
-        # sub-units, coloured again
+        # sub-units, colored again
         pg.evaluate(PUT_CABLE_JS, [ids['cable'], {'labels': 'colors', 'subunits': True}])
         sheet = _sheet(pg, 'data')
         words = _words(sheet)
@@ -479,13 +479,13 @@ def test_committing_a_new_rev_logs_its_row_once_and_one_undo_takes_both_back(pag
     today = _today()
     try:
         pg.evaluate(REV_SETUP_JS)
-        pg.evaluate(COMMIT_JS, ['export-binder-revision-note', 'Fiber colours'])
+        pg.evaluate(COMMIT_JS, ['export-binder-revision-note', 'Fiber colors'])
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '1.1'])
         st = pg.evaluate(STATE_JS)
-        row = {'no': 1, 'rev': '1.1', 'date': today, 'by': 'MK', 'description': 'Fiber colours'}
+        row = {'no': 1, 'rev': '1.1', 'date': today, 'by': 'MK', 'description': 'Fiber colors'}
         assert st['revs'] == [row] and st['servedRevs'] == [row], st
         assert st['rev'] == '1.1' and st['servedRev'] == '1.1', st
-        assert st['listed'] == ['Fiber colours'] and st['actions'] == ['Log Revision'], st
+        assert st['listed'] == ['Fiber colors'] and st['actions'] == ['Log Revision'], st
         # the same rev again, and a rev that already has its row: nothing
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '1.1'])
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '1.2'])
@@ -539,10 +539,10 @@ def test_the_note_lands_in_the_row_just_logged_and_the_export_adds_no_second(pag
     try:
         pg.evaluate(REV_SETUP_JS)
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '3.0'])
-        pg.evaluate(COMMIT_JS, ['export-binder-revision-note', 'Strand colours'])
+        pg.evaluate(COMMIT_JS, ['export-binder-revision-note', 'Strand colors'])
         st = pg.evaluate(STATE_JS)
-        assert [(r['rev'], r['description']) for r in st['revs']] == [('3.0', 'Strand colours')], st
-        assert st['servedRevs'][0]['description'] == 'Strand colours'
+        assert [(r['rev'], r['description']) for r in st['revs']] == [('3.0', 'Strand colors')], st
+        assert st['servedRevs'][0]['description'] == 'Strand colors'
         assert st['actions'] == ['Log Revision', 'Edit Revision'], st['actions']
         # the export at 3.0: no second row, no history entry
         out = pg.evaluate("""async () => {
@@ -563,13 +563,13 @@ def test_the_note_lands_in_the_row_just_logged_and_the_export_adds_no_second(pag
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '3.1'])
         st = pg.evaluate(STATE_JS)
         assert [(r['rev'], r['description']) for r in st['revs']] == \
-            [('3.0', 'Strand colours'), ('3.1', '')], st['revs']
+            [('3.0', 'Strand colors'), ('3.1', '')], st['revs']
         assert st['note'] == ''
         # a row that is no longer the Rev's takes no note: back on 3.0
         pg.evaluate(COMMIT_JS, ['export-binder-rev', '3.0'])
         pg.evaluate(COMMIT_JS, ['export-binder-revision-note', 'for the next rev'])
         st = pg.evaluate(STATE_JS)
-        assert [r['description'] for r in st['revs']] == ['Strand colours', ''], st['revs']
+        assert [r['description'] for r in st['revs']] == ['Strand colors', ''], st['revs']
     finally:
         pg.evaluate(REV_TEARDOWN_JS)
     assert ids['errors'] == []

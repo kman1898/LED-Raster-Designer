@@ -209,12 +209,12 @@ SHEET_JS = """([opts, title]) => {
         const seen = parts.map(([x1, y1, x2, y2]) => share(x1 + 1, y1 + 1, x2 - 1, y2 - 1, round));
         return { ...b, shares: seen };
     });
-    // What the map's own bitmap holds past the wall towards the other
+    // What the map's own bitmap holds past the wall toward the other
     // member, away from every label astride it. The bitmap alone: the row
     // ruler, the brackets and the outline are drawn on the page over it,
     // and a ruler digit's pixels differ by platform. A side-by-side wall
     // is read left and right along its height, a stacked one over and
-    // under along its width: the grey 2fer bracket under a wall's foot, or
+    // under along its width: the gray 2fer bracket under a wall's foot, or
     // beside a wall of rows, is that wall's own and not on the seam's side.
     const off = app._binderMapCanvas, oc = off.getContext('2d');
     const px = oc.getImageData(0, 0, off.width, off.height).data;
@@ -342,7 +342,7 @@ def test_the_wide_walls_are_on_the_wrap_layout(page):
 @pytest.mark.parametrize('title', [t for t, v in SIDES if 'Wiring' not in t and v == 'front'])
 def test_only_the_labels_come_back(page, title):
     """Nothing else of the other member comes back with them: past the wall
-    towards it, the map's bitmap holds the labels astride and no other ink."""
+    toward it, the map's bitmap holds the labels astride and no other ink."""
     pg, _ids, _errors = page
     out = _sheet(pg, title)
     assert out['stray']['count'] == 0, (title, out['stray'])

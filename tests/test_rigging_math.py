@@ -28,7 +28,7 @@ def _fit(total, sizes):
     (8, [1, 2, 3, 4, 5, 6], [4, 4]),        # a mirror beats the shorter 6 + 2
     (8, [2, 3, 4], [4, 4]),
     (7, [1, 2, 3, 4, 5, 6], [2, 3, 2]),     # a mirror beats the shorter 4 + 3, and takes no single
-    (9, [1, 2], [2, 2, 1, 2, 2]),           # one single, dead centre: a mirror at no extra singles
+    (9, [1, 2], [2, 2, 1, 2, 2]),           # one single, dead center: a mirror at no extra singles
     (21, [1, 2], [2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2]),
     (12, [2, 3], [3, 3, 3, 3]),
     (10, [3, 4], [3, 4, 3]),                # lone bar sits in the middle
@@ -98,7 +98,7 @@ def test_move_bar_reorders_without_resizing(bars, index, delta, expected):
     ([4, 4], 0, 1, [4, 4]),                  # both at the limit: nothing to give
     ([8], 0, 1, [8]),                        # one bar has no edge to drag
 ])
-def test_resize_boundary_trades_panels_between_neighbours(bars, boundary, delta, expected):
+def test_resize_boundary_trades_panels_between_neighbors(bars, boundary, delta, expected):
     script = (f"const R = require({json.dumps(MATH_JS)});"
               f"console.log(JSON.stringify(R.resizeBoundary({json.dumps(bars)}, {boundary}, {delta})));")
     out = json.loads(subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True).stdout)

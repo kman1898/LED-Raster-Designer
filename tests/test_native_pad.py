@@ -3,7 +3,7 @@ src/native_pad.py) for the IDM Locator (owner, 2026-11-17).
 
 What this file pins, with no controller and no browser:
 
-* The reader's normalisation: SDL's controller buttons and axes come out in
+* The reader's normalization: SDL's controller buttons and axes come out in
   the browser's standard layout (the numbers app-idm-gamepad.js reads), the
   triggers as buttons 6 and 7, the touchpad's click and the mute button
   dropped; a finger's slide comes out as how far it moved (the height
@@ -73,7 +73,7 @@ def _wait(cond, timeout=15.0, step=0.05):
     return cond()
 
 
-# ── normalisation ─────────────────────────────────────────────────────────
+# ── normalization ─────────────────────────────────────────────────────────
 
 def _pad(norm=None, name='DualSense Wireless Controller'):
     norm = norm or PadNormaliser()
@@ -193,7 +193,7 @@ def test_status_names_the_pads_battery_and_touchpad():
     assert norm.pads[4].touchpad
 
 
-def test_pygame_events_become_the_normaliser_s_tuples():
+def test_pygame_events_become_the_normalizer_s_tuples():
     class Ev:
         def __init__(self, type, **kw):
             self.type = type

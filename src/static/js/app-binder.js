@@ -19,7 +19,7 @@
 //        (the CONTENTS whole on a sheet of its own, 1.2, where it does not
 //        fit beside the map), then the FACTS sheet - one row per screen
 //        (or per group printed as one), its totals and its warnings -
-//        where the Facts tick is on, in Full only (Simple never prints it)
+//        where the Facts checkbox is on, in Full only (Simple never prints it)
 //   2.n  the SCREENS: in the pull list's position order, a position's own
 //        screens in the SCREEN ORDER the project keeps (project.binder
 //        .screenOrder, the export dialog's "Screen order" - alphabetical
@@ -36,7 +36,7 @@
 //        side's two sheets
 //   3.n  the FIBER page (app-binder-fiber.js) - every processor to its
 //        breakout boxes, only where the show uses fiber and the Fiber
-//        tick is on, never for one screen (owner, 2026-11-04: "the fiber
+//        checkbox is on, never for one screen (owner, 2026-11-04: "the fiber
 //        patch sheet also needs to come before the pull sheets"); then
 //        the CAT SNAKE page, the same for the XD links on a Cat snake, a
 //        channel each (owner, 2026-11-18), with fiber or without
@@ -46,7 +46,7 @@
 //        the processors with the show's pull list beside them where it fits,
 //        then the NETWORK page (app-network.js) - every processor and
 //        backup unit with its IP, subnet, gateway and note - where a unit
-//        has an IP and the Network tick is on
+//        has an IP and the Network checkbox is on
 // The overview and the screens keep 1 and 2 whatever prints; the series
 // after them number in the order they print (_bPage, SUBJECT), so a set
 // without the Fiber page reads pull 3.n and hardware 4.n, and one without
@@ -88,7 +88,7 @@
 // TABLES' type scale s, 1 to FILL_CAP, grows only while that costs the
 // map nothing - so a screen's Power and Data sheets draw the same wall
 // the same size however long their tables are. The layout with the
-// larger wall wins; within 3 per cent, the one that covers more of the
+// larger wall wins; within 3 percent, the one that covers more of the
 // drawing area - the wall with its gutters plus the tables' box. The tables,
 // their bands and the view bubble are painted at s (base
 // sizes below, the context scaled, the recorder writing the scaled page
@@ -210,7 +210,7 @@ const COL_W = 700;
 // to read across a room (2026-10-17: "bigger, bolder color").
 const SWATCH = 24;
 // AN INPUT AND ITS STRANDS AS ONE GROUP (owner, 2026-10-17): the input's
-// label centred beside its strands, a thin outline round the lot, GROUP_GAP
+// label centered beside its strands, a thin outline round the lot, GROUP_GAP
 // between one input's outline and the next.
 const GROUP_GAP = 10;
 const GROUP_PAD = 6;
@@ -254,8 +254,8 @@ const VIEW_BANDS = {
     front: { fill: '#123f8c', words: 'FRONT VIEW · AUDIENCE SIDE' },
     rear: { fill: '#b3121b', words: 'REAR VIEW · BEHIND THE WALL' },
 };
-// The printer palette has no colour: the rear band black, the front a dark
-// grey, the white words reading the same on both.
+// The printer palette has no color: the rear band black, the front a dark
+// gray, the white words reading the same on both.
 const VIEW_BANDS_PRINTER = { front: '#4d4d4d', rear: '#111111' };
 // THE STAGE LINE (owner, 2026-11-20: the words up the sides got lost beside
 // multi names like "STAGE LEFT POWER DISTRO RACK A9"): ONE line under every
@@ -263,7 +263,7 @@ const VIEW_BANDS_PRINTER = { front: '#4d4d4d', rear: '#111111' };
 // at its right, each arrow pointing out - the crew behind a rear-view wall
 // face the audience, so a rear sheet reads "< STAGE LEFT ... STAGE RIGHT >"
 // and a front sheet "< STAGE RIGHT ... STAGE LEFT >". Where the wall is too
-// narrow for both at its edges they stand `gap` apart, centred under it.
+// narrow for both at its edges they stand `gap` apart, centered under it.
 // The line takes `h` from the foot of the drawing's room
 // (_bLessStageLine), so it never meets the drawing, the view bubble under
 // it or the tables (_bStageLine).
@@ -385,31 +385,31 @@ const LOGO_PER_SHOW_SINCE = '1.7.0';
 const LOGO_DATA_URL = /^data:image\/(png|jpeg);base64,/;
 // BINDER CHOICES (owner, 1.7.0: "the options I select like hardware and
 // fiber need to be remembered ... New projects reset these check boxes"):
-// the palette, the maps and the six sheet ticks a WHOLE-SHOW export
+// the palette, the maps and the six sheet checkboxes a WHOLE-SHOW export
 // printed, kept as project.binder.sheets = { palette, maps, cover, pull,
 // hardware, wiring, fiber, rigging, network }. The dialog opens on them; a show
 // with none (a new one, one saved before 1.7.0) opens on the Binder
-// preferences. Written at the export, never per tick, so ticking and
-// cancelling leaves the show as it was; a single-screen export writes
-// nothing (its show sheets start unticked whatever the show keeps).
-// (the Network page's tick since 1.7.0 too, 2026-11-09: a show stored
-// before it reads it on, as every tick it does not name)
-// (the FACTS sheet's tick too, owner 2026-11-29: "Facts needs to be a box
-// we can untick on binder export". Not a SHOW_TICK: a single screen's
-// export printed its FACTS sheet before the tick, and starts with it as
+// preferences. Written at the export, never per checkbox, so checking and
+// canceling leaves the show as it was; a single-screen export writes
+// nothing (its show sheets start unchecked whatever the show keeps).
+// (the Network page's checkbox since 1.7.0 too, 2026-11-09: a show stored
+// before it reads it on, as every checkbox it does not name)
+// (the FACTS sheet's checkbox too, owner 2026-11-29: "Facts needs to be a box
+// we can uncheck on binder export". Not a SHOW_TICK: a single screen's
+// export printed its FACTS sheet before the checkbox, and starts with it as
 // the show keeps it.) Owner, 2026-11-30: its Binder preference
 // (binderFacts, on by default) is where a show with no choices of its own
-// starts, and where a show stored before the tick (its choices name no
-// `facts`) starts too - unlike the ticks before it, which read on there.
-// Simple never prints the FACTS sheet: the tick is hidden while Simple is
+// starts, and where a show stored before the checkbox (its choices name no
+// `facts`) starts too - unlike the checkboxes before it, which read on there.
+// Simple never prints the FACTS sheet: the checkbox is hidden while Simple is
 // picked and keeps its value for Full (_syncBinderModeControls).
 const BINDER_TICKS = ['cover', 'facts', 'pull', 'hardware', 'wiring', 'fiber', 'rigging', 'network'];
-// each tick's Binder preference (app-preferences.js), where a show with no
+// each checkbox's Binder preference (app-preferences.js), where a show with no
 // choices of its own starts
 const BINDER_TICK_PREFS = { cover: 'binderCover', facts: 'binderFacts', pull: 'binderPull',
                             hardware: 'binderHardware', wiring: 'binderWiring', fiber: 'binderFiber',
                             rigging: 'binderRigging', network: 'binderNetwork' };
-// the ticks a single screen's export starts unticked: the show's own sheets
+// the checkboxes a single screen's export starts unchecked: the show's own sheets
 const SHOW_TICKS = ['cover', 'pull', 'hardware', 'fiber', 'network'];
 const BINDER_MAPS = ['power', 'data', 'both'];
 // Full or Simple (owner, 2026-11-18): Simple swaps each screen's sheets for
@@ -483,7 +483,7 @@ class _Binder {
                 if (typeof this.updateExportPreview === 'function') this.updateExportPreview();
             });
         }
-        // Full or Simple: the Facts tick shows or hides (_syncBinderModeControls)
+        // Full or Simple: the Facts checkbox shows or hides (_syncBinderModeControls)
         for (const m of BINDER_MODES) {
             const radio = document.getElementById(`export-binder-mode-${m}`);
             if (radio) radio.addEventListener('change', () => this._syncBinderModeControls());
@@ -573,7 +573,7 @@ class _Binder {
     }
 
     // The section shown only for the binder format, the picture sections
-    // hidden then (a set of sheets has no canvas list or view ticks), the
+    // hidden then (a set of sheets has no canvas list or view checkboxes), the
     // scope list rebuilt from the screens as they stand.
     syncBinderControls() {
         if (typeof this.syncCableUnitControls === 'function') this.syncCableUnitControls();
@@ -590,15 +590,15 @@ class _Binder {
         show('export-options-section', false);
         show('export-pull-sheet-section', false);
         // On open (openExportModal raises the flag): the palette, the
-        // maps and the sheet ticks start from what the show's last
+        // maps and the sheet checkboxes start from what the show's last
         // whole-show export printed, else from the Binder preferences
         // (binderChoices). Ahead of the scope logic below, which still
-        // unticks the show sheets for a single screen.
+        // unchecks the show sheets for a single screen.
         if (this._binderSeedChoices) {
             this._binderSeedChoices = false;
             this._seedBinderChoices();
         }
-        // The Fiber tick is offered only to a show that uses fiber or a Cat
+        // The Fiber checkbox is offered only to a show that uses fiber or a Cat
         // snake: its pages print for nothing else (app-binder-fiber.js). It
         // says what it prints: "Fiber", "Cat snake" or "Fiber, Cat snake".
         const fiberTick = document.getElementById('export-binder-fiber-label');
@@ -609,7 +609,7 @@ class _Binder {
             const text = [...fiberTick.childNodes].reverse().find(n => n.nodeType === 3);
             if (text && words.length) text.textContent = ` ${words.join(', ')}`;
         }
-        // ...and the Network tick to a show where a processor has an IP:
+        // ...and the Network checkbox to a show where a processor has an IP:
         // the page prints for nothing else (app-network.js).
         const netTick = document.getElementById('export-binder-network-label');
         if (netTick) netTick.style.display = this.binderUsesNetwork() ? 'flex' : 'none';
@@ -661,9 +661,9 @@ class _Binder {
         this._renderBinderGroupRows();
     }
 
-    // The dialog's palette, maps and sheet ticks set to the show's choices
+    // The dialog's palette, maps and sheet checkboxes set to the show's choices
     // (binderChoices). The scope is left alone: a single screen's show
-    // sheets are unticked by the caller, as before.
+    // sheets are unchecked by the caller, as before.
     _seedBinderChoices() {
         const c = this.binderChoices();
         const tick = (id, on) => { const el = document.getElementById(id); if (el) el.checked = !!on; };
@@ -676,7 +676,7 @@ class _Binder {
         return c;
     }
 
-    // The same, then a single screen's show sheets unticked when that is
+    // The same, then a single screen's show sheets unchecked when that is
     // the scope the dialog holds: the pull sheet editor's Export Binder,
     // which reads the dialog's controls without opening it.
     seedBinderChoicesForScope() {
@@ -709,7 +709,7 @@ class _Binder {
         return { ...out, saved: false };
     }
 
-    // The Facts tick's Binder preference (binderFacts, on unless set off):
+    // The Facts checkbox's Binder preference (binderFacts, on unless set off):
     // where a show with no Facts choice of its own starts.
     _binderFactsPref() {
         const prefs = (typeof this.getPreferences === 'function') ? this.getPreferences() : {};
@@ -732,7 +732,7 @@ class _Binder {
             mode: BINDER_MODES.includes(raw.mode) ? raw.mode : 'full',
         };
         for (const k of BINDER_TICKS) out[k] = raw[k] !== false;
-        // a show stored before the Facts tick: the preference
+        // a show stored before the Facts checkbox: the preference
         if (typeof raw.facts !== 'boolean') out.facts = this._binderFactsPref();
         return out;
     }
@@ -764,8 +764,8 @@ class _Binder {
     }
 
     // Simple never prints the FACTS sheet (owner, 2026-11-30), so the Facts
-    // tick is hidden there; its value stands, shown again in Full. The
-    // Wiring tick works in both (owner, 2026-12-02: "wiring is an option so
+    // checkbox is hidden there; its value stands, shown again in Full. The
+    // Wiring checkbox works in both (owner, 2026-12-02: "wiring is an option so
     // it needs to be tickable"): in Simple, off, each screen's sheets draw
     // its map in place of the wiring drawing (_bSimpleMapPage). Its one
     // tooltip says what it does in each.
@@ -858,7 +858,7 @@ class _Binder {
             scope,
             cover: on('export-binder-cover', scope.kind === 'show'),
             // the FACTS sheet (_bFactsPage): on whatever the scope, as it
-            // printed before it had a tick. The tick as it stands, Simple
+            // printed before it had a checkbox. The checkbox as it stands, Simple
             // or not: Simple keeps it for Full (the plan prints no FACTS
             // sheet in Simple), and an export saves it so.
             facts: on('export-binder-facts', true),
@@ -870,7 +870,7 @@ class _Binder {
             // the Network page (app-network.js): a show's, printed only
             // where a processor has an IP
             network: on('export-binder-network', scope.kind === 'show'),
-            // the Wiring tick - one for both wiring sheets, each following
+            // the Wiring checkbox - one for both wiring sheets, each following
             // its own map through the Maps choice - is a SCREEN sheet's: on
             // whatever the scope
             wiring: on('export-binder-wiring', true),
@@ -956,7 +956,7 @@ class _Binder {
     }
 
     // The canvas's right-click: "Export this screen..." opens the same
-    // dialog preset to the binder with only that screen's sheets ticked.
+    // dialog preset to the binder with only that screen's sheets checked.
     openScreenBinderExport(layer) {
         if (typeof this._standInHoldsFiles === 'function' && this._standInHoldsFiles('export-screen-binder')) return;
         if (!layer || (layer.type || 'screen') !== 'screen') return;
@@ -1432,7 +1432,7 @@ class _Binder {
     // Sheets rendered, one PDF back, saved straight to disk through the
     // same picker path every export takes - no window, no print dialog.
     // `run.remember` (the Export dialog's own export): a whole-show export
-    // keeps its palette, maps and sheet ticks on the show (BINDER
+    // keeps its palette, maps and sheet checkboxes on the show (BINDER
     // CHOICES); any other caller prints and writes nothing.
     async exportBinder(projectName, run = {}) {
         const binderT0 = performance.now();
@@ -1725,9 +1725,9 @@ class _Binder {
         positions.splice(0, positions.length, ...this._bPositionsInRun(positions, sheets, (e) => e.pos));
         if (opts.cover) this._bOverviewPage(book);
         // The FACTS sheet prints with the screens' own sheets, the Overview
-        // ticked or not (a one-screen export starts with it off): wherever
+        // checked or not (a one-screen export starts with it off): wherever
         // a power or a data side prints, right after the overview and its
-        // CONTENTS where they print, else first - unless the Facts tick is
+        // CONTENTS where they print, else first - unless the Facts checkbox is
         // off (opts.facts false; a caller that never names it gets it) or
         // the set is Simple, which never prints it (owner, 2026-11-30).
         // Off, nothing else names it: the CONTENTS lists the sheets that
@@ -1744,7 +1744,7 @@ class _Binder {
         const simple = opts.mode === 'simple';
         const emit = (subject, pos, side) => {
             // SIMPLE: one sheet per side, the wiring drawing with its rulers
-            // over its tables (_bSimplePage) - or, with the Wiring tick
+            // over its tables (_bSimplePage) - or, with the Wiring checkbox
             // off, the side's map in its place (_bSimpleMapPage); a power
             // side with nothing to wire (a screen that cannot fit a
             // circuit) keeps its map sheet and the note saying why
@@ -1829,8 +1829,8 @@ class _Binder {
         // breakout"): the show's, right after the screens and before the
         // pull sheets (owner, 2026-11-04: "the fiber patch sheet also
         // needs to come before the pull sheets"), only where fiber is
-        // used and only when asked (opts.fiber - the dialog's Fiber tick).
-        // The CAT SNAKE page follows it, on the same tick, where an XD link
+        // used and only when asked (opts.fiber - the dialog's Fiber checkbox).
+        // The CAT SNAKE page follows it, on the same checkbox, where an XD link
         // rides a Cat snake (owner, 2026-11-18: with fiber or without).
         if (opts.fiber === true && !scopeLayer) {
             this._bFiberSheets(book);
@@ -1862,7 +1862,7 @@ class _Binder {
         // unit with its IP, subnet, gateway and note, one place to set the
         // laptops up from - with the hardware, right after the processor
         // sheets, only where a unit has an IP and only when asked (the
-        // dialog's Network tick). Never for one screen.
+        // dialog's Network checkbox). Never for one screen.
         if (opts.network === true && !scopeLayer) this._bNetworkSheets(book);
         return this._binderFinish(book);
     }
@@ -2887,7 +2887,7 @@ class _Binder {
         const opts = { size: VIEW_BAND.size, weight: 800, align: 'center', color: '#ffffff',
                        maxWidth: room, shrink: true, minSize: 24 };
         // (the size _bText will shrink it to, so the capitals can be
-        // centred on the band's middle: cap height ~0.72 em)
+        // centered on the band's middle: cap height ~0.72 em)
         const mc = book.measureCtx;
         let size = VIEW_BAND.size;
         mc.font = this._bFont(size, 800);
@@ -2907,7 +2907,7 @@ class _Binder {
     // wall's left edge, "STAGE RIGHT >" to its right edge on a rear sheet
     // (the words the other way round on a front one), on the line whose
     // top is `top`, never past `room`'s sides. Where the wall is too narrow
-    // for both at its edges, the pair stands centred under it, `gap` apart;
+    // for both at its edges, the pair stands centered under it, `gap` apart;
     // where the room is too narrow even for that, the words shrink.
     _bStageLine(book, side, wall, room, top) {
         if (!book.page || !book.page.painting || !wall || !(wall.w > 0) || !room) return;
@@ -2928,13 +2928,13 @@ class _Binder {
         const lo = room.x, hi = room.x + room.w;
         let x0 = Math.max(lo, wall.x), x1 = Math.min(hi, wall.x + wall.w);
         if (x1 - x0 < wl + wr + STAGE.gap) {
-            // centred under the wall, kept inside the room
+            // centered under the wall, kept inside the room
             const total = wl + wr + STAGE.gap;
             const start = Math.max(lo, Math.min(hi - total, wall.x + wall.w / 2 - total / 2));
             x0 = start;
             x1 = start + total;
         }
-        // the capitals centred on the line (cap height ~0.72 em)
+        // the capitals centered on the line (cap height ~0.72 em)
         const y = top + STAGE.h / 2 + size * 0.36;
         const opts = { size, weight: 800 };
         this._bText(book, left, x0, y, { ...opts, align: 'left' });
@@ -3020,7 +3020,7 @@ class _Binder {
         let y = tb.y;
         const sections = {};
 
-        // 1. the logo, fitted inside its box and centred
+        // 1. the logo, fitted inside its box and centered
         if (logo) {
             this._bLogo(book, logo, { x, y, w, h: hLogo }, pad);
             sections.logo = { y, h: hLogo };
@@ -3236,7 +3236,7 @@ class _Binder {
         return whole;
     }
 
-    // The logo fitted inside its box, centred, through the recorder's
+    // The logo fitted inside its box, centered, through the recorder's
     // image op so it reaches the PDF (mask='auto' there keeps a
     // transparent PNG clean).
     _bLogo(book, logo, box, pad) {
@@ -3254,7 +3254,7 @@ class _Binder {
     // book's real context - every call and property goes through, so the
     // canvas is painted exactly as before (the tests and any preview read
     // its pixels) - and records each drawing op as an entry of the sheet's
-    // display list, in PAGE units (book.scale undone) with colours as hex:
+    // display list, in PAGE units (book.scale undone) with colors as hex:
     //   { op: 'rect', x, y, w, h, fill }                 fillRect
     //   { op: 'rect', x, y, w, h, stroke, width }        strokeRect
     //   { op: 'line', points: [[x, y]…], width, dash, stroke }
@@ -3309,8 +3309,8 @@ class _Binder {
         // the uniform scale in force (exact where nothing is turned)
         const k = () => (xf.b === 0 && xf.c === 0 ? Math.abs(xf.a) : Math.hypot(xf.a, xf.b));
         const round = (v) => Math.round(v * 100) / 100;
-        // a colour as #rrggbb: the binder sets hex; anything else is read
-        // back from the real context, which serialises opaque colours as
+        // a color as #rrggbb: the binder sets hex; anything else is read
+        // back from the real context, which serializes opaque colors as
         // hex and the rest as rgb(a)
         const hex = (v) => {
             let s = String(v == null ? '' : v).trim();
@@ -3324,7 +3324,7 @@ class _Binder {
         };
         const fillHex = () => hex(t.fillStyle);
         const strokeHex = () => hex(t.strokeStyle);
-        // the font the real context holds, as it serialises it: "bold 24px
+        // the font the real context holds, as it serializes it: "bold 24px
         // …", "800 24px …", "24px …"
         const font = () => {
             const f = String(t.font || '');
@@ -3850,7 +3850,7 @@ class _Binder {
 
     // The columns' widths inside the column this block is MEASURED in: the
     // declared fractions, except that a column whose heading or whose
-    // widest cell would be cut takes the room its neighbours are not using
+    // widest cell would be cut takes the room its neighbors are not using
     // - "CIRCUITS" printed "CIRC…" in the Screens table's six columns while
     // SCREEN sat half empty beside it (2026-09-09). Nothing is ever taken
     // below what its own content needs, so a table that already fits is
@@ -4211,8 +4211,8 @@ class _Binder {
         // THE PROCESSOR / AT THE BREAKOUT stand as one block on the column's
         // middle, as wide as the column's widest strand, and every line
         // starts at the block's left edge - the swatches (or the numbers,
-        // on a cable labelled by number) in one line down the column. Each
-        // line centred on its own used to set every swatch at a different x.
+        // on a cable labeled by number) in one line down the column. Each
+        // line centered on its own used to set every swatch at a different x.
         const strandBlock = new Map();
         const strandBlockW = (i) => {
             if (strandBlock.has(i)) return strandBlock.get(i);
@@ -4434,12 +4434,12 @@ class _Binder {
             const partsOf = (i) => (cols[i].parts && r.parts && r.parts[i] && r.parts[i].length
                 ? r.parts[i] : null);
             // AN INPUT COLUMN (the Breakout boxes table's FIBER): each input
-            // a group - its label centred beside its strands, outlined -
+            // a group - its label centered beside its strands, outlined -
             // and the row as tall as its groups; every other cell of that
-            // row sits centred on them rather than hanging at the top.
+            // row sits centered on them rather than hanging at the top.
             const inputsAt = cols.findIndex((c, i) => c.inputs && r.inputs && r.inputs[i] && r.inputs[i].length);
             // a plain cell too long for its column wraps at its words
-            // rather than being cut (_bPlainLines) - not a tick, a strand's
+            // rather than being cut (_bPlainLines) - not a checkbox, a strand's
             // swatch cell or an input column, which draw their own way
             const plainAt = (i) => !cols[i].list && !cols[i].tick && !cols[i].swatch && i !== inputsAt;
             const wrapped = cols.map((c, i) => (partsOf(i)
@@ -4516,7 +4516,7 @@ class _Binder {
                         return;
                     }
                     if (cols[i].swatch && (r.swatch || cell != null && cell !== '')) {
-                        // the strand's cell tinted its own colour and its
+                        // the strand's cell tinted its own color and its
                         // name bold; the name stays, so a black-and-white
                         // print still says which strand it is
                         if (r.swatch) {
@@ -4648,7 +4648,7 @@ class _Binder {
         return need;
     }
 
-    // A fiber strand's swatch, SWATCH square, at x and centred on the text
+    // A fiber strand's swatch, SWATCH square, at x and centered on the text
     // standing on `baseline`: its color, the tracer past 12 as a stripe
     // across its middle, ringed in ink so White reads on white paper. The
     // tracer is a rect, not a filled path - the recorder writes rects and
@@ -4668,7 +4668,7 @@ class _Binder {
         ctx.strokeRect(x, y, S, S);
     }
 
-    // A colour mixed toward the paper: `k` of the colour, the rest white.
+    // A color mixed toward the paper: `k` of the color, the rest white.
     _bTint(hex, k) {
         const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ''));
         if (!m) return '#eeeeee';
@@ -4681,7 +4681,7 @@ class _Binder {
     // it always read (the first bold; { text, bold } where _bWrapStack has
     // wrapped it), and an input group ({ group } - _bBoxBandLines) on as
     // many lines as it needs, a GROUP_GAP ahead of it: its strands a line
-    // each, its label - the input over its cable - centred beside them, the
+    // each, its label - the input over its cable - centered beside them, the
     // lot in a thin outline (_bDrawGroup). Every group's strands stand in
     // one column. A stack _bWrapStack laid into `maxWidth` fits it at the
     // cell size; only one that was not shrinks, the groups together.
@@ -4811,11 +4811,11 @@ class _Binder {
 
     // ONE INPUT GROUP drawn, its first line's baseline at `top`: the
     // strands a line each in the column `head` leaves, each its swatch and
-    // its name; the input over its cable centred down those lines; the
+    // its name; the input over its cable centered down those lines; the
     // thin outline round the lot. A group of words alone ({ text }) is its
     // words on one line, outlined the same. Returns the texts it drew.
     // `log` false where the caller logs the cell as one text (a table's).
-    // `boxW`: the outline that wide rather than the group's own (a centred
+    // `boxW`: the outline that wide rather than the group's own (a centered
     // input column draws every group's outline alike, _bInputsCell).
     _bDrawGroup(book, ctx, g, x, top, head, maxWidth, size, weight, log = true, boxW = 0) {
         const drawn = [];
@@ -4850,7 +4850,7 @@ class _Binder {
     }
 
     // The widest group in an input column (_bGroupsWide over every row's
-    // groups), its label column `head` included - the width a centred
+    // groups), its label column `head` included - the width a centered
     // column draws every outline at.
     _bInputsWide(book, rows, i, head) {
         return this._bGroupsWide(book.measureCtx, (rows || []).flatMap(r => (r.inputs || {})[i] || []), SZ.cell, head);
@@ -4887,7 +4887,7 @@ class _Binder {
     }
 
     // An input column's cell drawn at (ax, y), logged as ONE text, the
-    // whole cell, the way a list cell is. `wide` (a centred column): every
+    // whole cell, the way a list cell is. `wide` (a centered column): every
     // group's outline that wide - the column's widest group - and the lot
     // standing on the cell's middle, so the outlines line up one under
     // another and their labels and strands with them.
@@ -5400,9 +5400,9 @@ class _Binder {
         // only while that costs the map nothing (a wall stopped by the
         // sheet's height has width to spare beside it; a wall stopped by
         // the width has height to spare under it).
-        // "Costs nothing" is within 2 per cent: the view bubble under the map
+        // "Costs nothing" is within 2 percent: the view bubble under the map
         // grows with the type, so every step of type costs a wall stopped by
-        // the height a sliver, and a half per cent rule froze the type at
+        // the height a sliver, and a half percent rule froze the type at
         // 1.09 beside a small tall wall with half the sheet empty.
         const FREE = 0.98;
         // (from the hundredth at or under the top, never over it: rounded
@@ -5553,7 +5553,7 @@ class _Binder {
         }
 
         // The layout with the larger wall wins; where two walls are within
-        // 3 per cent of each other, the one that covers more of the sheet
+        // 3 percent of each other, the one that covers more of the sheet
         // (stack on a tie). Wrap takes the sheet only where its wall is
         // WRAP_GAIN larger: it is for the sheet side and stack leave half
         // empty, and a sheet they already lay out well keeps its layout
@@ -5872,7 +5872,7 @@ class _Binder {
     //   - a cabinet is hidden on a map painted without the per-cabinet clip
     //     (`clipped` false: a screen's own sheets, ignoreRasterBounds): its
     //     dashed ghost outline straddles its edge, and the half that falls
-    //     on a neighbour painted after it is under that neighbour's fill.
+    //     on a neighbor painted after it is under that neighbor's fill.
     // Everything else is painted after every fill it could touch: a
     // screen's borders sit inside its own cabinets, its name and sizes are
     // clipped to its own bounds, and the crossing runs, the held-back group
@@ -5933,7 +5933,7 @@ class _Binder {
 
     // Whether the page already carries ink under a map's rect (`rect` in
     // the context's units, as drawImage takes it) - anything but a fill of
-    // `matte`, the sheet's white or the overview's grey, and anything a
+    // `matte`, the sheet's white or the overview's gray, and anything a
     // later matte fill covers whole - by the display list written so far.
     // A split pair's JPEG is opaque and would hide it.
     // Text is measured in the sheet's own face and given an em above and
@@ -5955,7 +5955,7 @@ class _Binder {
             let b;
             if (op.op === 'rect' && !op.stroke) {
                 // a fill of the matte: whatever it covers whole is gone, and
-                // it is the very colour the JPEG is flattened onto
+                // it is the very color the JPEG is flattened onto
                 if (op.fill === matte) { if (covers(op)) found = null; continue; }
                 b = op;
             } else if (op.op === 'rect') {
@@ -6000,7 +6000,7 @@ class _Binder {
     // recording context, as whichever comes out smaller:
     //   - one PNG of `off`, lossless, exactly as drawn; or
     //   - its SPLIT PAIR at the same rect: the cabinet fills alone (the
-    //     Panels stage) flattened onto `matte` - the colour the page has
+    //     Panels stage) flattened onto `matte` - the color the page has
     //     under the map - as a JPEG, and everything else (every other
     //     stage) as a transparent PNG laid over it. The text, runs, discs,
     //     tags and borders stay lossless; only the fills take the JPEG,
@@ -6391,7 +6391,7 @@ class _Binder {
                             top: over.top * zoom, bottom: over.bottom * zoom };
             const used = { x: area.x, y: area.y, w: area.w,
                            h: Math.round(drawH + reach.top + reach.bottom + G.top + G.bottom) };
-            // the wall's sheet origin, the frame centred across the room
+            // the wall's sheet origin, the frame centered across the room
             const ox = inner.x + (inner.w - fw * zoom) / 2 + reach.left;
             const oy = inner.y + reach.top;
             const toPage = (lx, ly) => ({ x: ox + (lx - wall.x) * zoom, y: oy + (ly - wall.y) * zoom });
@@ -6757,7 +6757,7 @@ class _Binder {
         ic.beginPath();
         for (const b of astride) {
             // past the label's box by its rim: a tag's as it noted it, half
-            // of it outside the box, the printer disc's stroke, and a colour
+            // of it outside the box, the printer disc's stroke, and a color
             // disc has none
             const pad = b.rim ? b.rim * r.zoom + 1
                 : b.kind === 'disc' && !r.printerMode ? 0.75 : Math.max(1.5, b.h * 0.03);
@@ -6796,7 +6796,7 @@ class _Binder {
     // A GROUP's rulers number straight through the wall ("both just depends
     // on label", 2026-10-01): the columns and the rows are the members'
     // cabinets as they stand on the sheet, gathered by position - a column
-    // is the cabinets whose centres line up, whatever member they are on -
+    // is the cabinets whose centers line up, whatever member they are on -
     // and numbered from the front's left (from the right on a Back view,
     // where the front's first column is drawn), the top row 1.
     _bRulersAcross(book, layers, geo) {
@@ -6993,7 +6993,7 @@ class _Binder {
 
     // The brackets outside the wall: one per soca / L21-30 on the screen,
     // spanning the rows its circuits feed, on the side its circuits live,
-    // labelled "SR1 · 125'" (the name and the home run - the band over the
+    // labeled "SR1 · 125'" (the name and the home run - the band over the
     // circuits says the type).
     //
     // One bracket distance per side (2026-09-07, "why the socas on the
@@ -7001,7 +7001,7 @@ class _Binder {
     // overlaps another's on the same side - two brackets that share an
     // edge (rows 1-6 over rows 7-11) sit at the same distance. A stepped
     // bracket takes the nearest free level. The text stays vertical,
-    // centred on the span.
+    // centered on the span.
     //
     // On a grouped wall's sheet (`subject`, _bSubject) the multis are the
     // sheet's own (_bSubjectBoxes) and a bracket spans their cabinets on the
@@ -7145,7 +7145,7 @@ class _Binder {
     //     slide inward along its own bracket: the gutter at its own size or
     //     grown a little (round 7: a 36 x 6 wall's three "UPSTAGE LEFT
     //     POWER DISTRO A1 · 125'" had dropped their length to fit a closer
-    //     step) - the largest labels on a wall within 15 per cent of the
+    //     step) - the largest labels on a wall within 15 percent of the
     //     largest;
     //   * every bracket a short TAG and the map a KEY (_bBracketTags,
     //     _bBracketKey) - a dense map, a deep stack of long names, a label
@@ -7239,7 +7239,7 @@ class _Binder {
         const firstWhole = first.fits && allWhole(first.n.lay);
         if (firstWhole && first.compact <= 2) return { G: first.G, compact: first.compact };
         // ranked: every label whole; then the largest labels on a wall
-        // within 15 per cent of the largest, the larger wall on a tie
+        // within 15 percent of the largest, the larger wall on a tie
         const slide = { slide: true };
         const minSize = (lay) => Math.min(...['L', 'R'].flatMap(side =>
             lay.placed[side].flatMap(b => b.lines.map(l => l.size))));
@@ -7261,7 +7261,7 @@ class _Binder {
             return { G: best.G, compact: best.compact, mode: slide };
         }
         // tags plus a key: the key's type as large as costs the wall little
-        // (within 8 per cent of the best), right of the brackets or under
+        // (within 8 percent of the best), right of the brackets or under
         // the wall, whichever leaves the larger wall. The tags by the
         // distros' codes first; where those fit nowhere (round 8: "SR-1-12"
         // down a dense wall), the brackets counted down the sheet
@@ -7351,7 +7351,7 @@ class _Binder {
         // - and a run on one line wherever that lets the key print larger
         // (round 8: sixty tags down a 10 x 60 wall's key at 14, where "1 to
         // 60" would read at 20)
-        // (`big`: of those within 8 per cent of the largest wall, tags at
+        // (`big`: of those within 8 percent of the largest wall, tags at
         // 20 or more first)
         const choose = (all, big = false) => {
             if (!all.length) return null;
@@ -7395,7 +7395,7 @@ class _Binder {
         // (_bMapSheets says so with area.lastResort), the tags at the
         // floor - a tag is never cut - with the key under the wall, the
         // gutters as wide as they need and the wall as large as that
-        // leaves; the larger key on a wall within 8 per cent of the largest.
+        // leaves; the larger key on a wall within 8 percent of the largest.
         // Here the depth step may close by 2 of its spare 3 (_bBracketStep
         // closes it so): a tag still clears the next bracket's tick.
         for (const t of area.lastResort ? sets : []) {
@@ -7647,11 +7647,11 @@ class _Binder {
     // - each placed bracket { box, side, y1, y2, ya, yb, depth, room,
     // lines: [{ text, size }], gap, thick }.
     //
-    // A LABEL NEVER REACHES ITS NEIGHBOUR'S (2026-10-23: on a dense map
-    // "SR-1-1 · no length" ran into the next bracket's): it is centred on
+    // A LABEL NEVER REACHES ITS NEIGHBOR'S (2026-10-23: on a dense map
+    // "SR-1-1 · no length" ran into the next bracket's): it is centered on
     // its own bracket and may use the bracket's height and half the gap to
     // the next bracket on its side at its distance, either way - the
-    // neighbour takes the other half. With no neighbour one way it may run
+    // neighbor takes the other half. With no neighbor one way it may run
     // to the map's edge that way (round 6: a 58-letter name had a floor of
     // 80 and was cut). The label, in the order tried:
     //   * "SR1 · 125'" on one line, where it fits at full size;
@@ -7664,7 +7664,7 @@ class _Binder {
     // Where a label will not fit even so, its bracket and every other one
     // at its distance step out by turns - one in two, one in three, up to
     // BR_LANES - so each has the room of the brackets between it and its
-    // next neighbour (round 6: a 10 x 60 wall with a multi per circuit
+    // next neighbor (round 6: a 10 x 60 wall with a multi per circuit
     // printed sixty overlapping "S…"). Only a label no layout fits is cut,
     // inside its room, never over another.
     // `compact` (_bBracketGutter, for a stack too deep for its gutter): 1
@@ -7677,7 +7677,7 @@ class _Binder {
     // of whole; none draws exactly as above):
     //   * slide - a label whole nowhere else may slide inward along its
     //     own bracket, its middle never off the bracket: an edge
-    //     bracket's has the map's edge one way and its neighbour the other
+    //     bracket's has the map's edge one way and its neighbor the other
     //     (round 7: the last of thirty multis printed "DIST…" while every
     //     other label fitted). The placed bracket's `shift` says how far;
     //   * tags - box -> tag (_bBracketTags): the label is the tag alone,
@@ -7914,7 +7914,7 @@ class _Binder {
     // (`view`), its rulers - straight through a group ("both just depends
     // on label"), from 1 on a screen of its own - and on power the
     // brackets outside the wall. The Full map sheet paints it so, and a
-    // simple sheet with its Wiring tick off paints the same
+    // simple sheet with its Wiring checkbox off paints the same
     // (_bSimpleMapPage). The map's geometry, or null.
     _bScreenMap(book, target, view, area) {
         const s = this._bSubject(target);
@@ -8461,7 +8461,7 @@ class _Binder {
 
     // One strand as the binder prints it - STRAND MAP, FIBER CONNECTIONS,
     // a data sheet's band, the Breakout boxes table: its name
-    // (fiberStrandName - a colour, a number, a sub-unit, a typed name) and
+    // (fiberStrandName - a color, a number, a sub-unit, a typed name) and
     // its swatch, unless the cable reads in numbers: "If it is numbers only
     // then don't use colors as they won't have colors in real life" (owner,
     // 2026-10-17) - no swatch, and no tint in the strand map, anywhere.
@@ -8492,7 +8492,7 @@ class _Binder {
     }
 
     // A BOX'S INPUTS AS GROUPS (owner, 2026-10-17: "group each strand pair
-    // with its input" - the input's label centred beside its strands, a thin
+    // with its input" - the input's label centered beside its strands, a thin
     // outline round them, each input its own): one per link in the box's
     // order (primaries, then the backup inputs), { head: 'X1', sub: 'TAC A
     // (TAC 8)', strands: [{ text, swatch }] } - the cable's kind in brackets
@@ -8551,7 +8551,7 @@ class _Binder {
 
     // THE BAND OVER A BOX'S PORTS (the data sheet): the box on the first
     // line, then each input as a group (_bBoxInputGroups) - { group } -
-    // the input and its cable centred beside its strands, outlined, the way
+    // the input and its cable centered beside its strands, outlined, the way
     // the Breakout boxes table's FIBER reads (_bBandStack draws it). Null
     // where the box has no fiber: its band is _bBoxBandParts, word for word.
     _bBoxBandLines(box) {
@@ -9842,7 +9842,7 @@ class _Binder {
     // (it keeps MAP_MIN_FRAC of the area) run on to the next sheet,
     // "(cont.)". The sheets are named as the wiring sheets are, "SCREEN A ·
     // POWER WIRING · REAR VIEW" - the word is DATA, never SIGNAL.
-    // The Wiring tick is the set's in Simple as in Full (owner, 2026-12-02:
+    // The Wiring checkbox is the set's in Simple as in Full (owner, 2026-12-02:
     // "wiring is an option so it needs to be tickable"): `o.wiring` false,
     // and each sheet draws the side's map in place of the wiring drawing,
     // over the same tables (_bSimpleMapPage).
@@ -9943,11 +9943,11 @@ class _Binder {
         this._bSimpleRest(book, band, title, sheetTitle, s, pos);
     }
 
-    // A simple sheet with the Wiring tick off (owner, 2026-12-02: the
+    // A simple sheet with the Wiring checkbox off (owner, 2026-12-02: the
     // simple sheets "show the data like it already does without wiring"):
     // the side's MAP where the wiring drawing stands, painted as the Full
     // map sheet paints it (_bScreenMap: the cabinets, the circuit or port
-    // colours and numbers, the rulers, the brackets on power; no wires),
+    // colors and numbers, the rulers, the brackets on power; no wires),
     // on the room its tables leave. The tables are the wiring sheet's
     // (`blocks`), in the same band, their "(cont.)" sheets after it as
     // there; one sheet a side, as with the wiring drawing. Named as the
@@ -10150,7 +10150,7 @@ class _Binder {
 
     // THE TABLES BESIDE A SIMPLE MAP (release QA, 2026-12-03: the owner's
     // "tables beside the drawing when that makes the wall at least 25%
-    // bigger" is every Simple sheet's - the map sheets the Wiring tick off
+    // bigger" is every Simple sheet's - the map sheets the Wiring checkbox off
     // prints and the Header/Footer sheet kept a tall, narrow wall small
     // over tables under it). The tables in the fewest columns that hold
     // them whole down the sheet's height, in a strip down its right; the
@@ -10429,7 +10429,7 @@ class _Binder {
     }
 
     // What a simple sheet's band could not hold, on the sheets after it
-    // (`kind` the sheet's own: a map sheet's, where the Wiring tick is off).
+    // (`kind` the sheet's own: a map sheet's, where the Wiring checkbox is off).
     _bSimpleRest(book, band, title, sheetTitle, s, pos, kind = 'wiring') {
         if (!band.rest.length) return;
         this._bColumnSheets(book, {
@@ -10625,8 +10625,8 @@ class _Binder {
     // rect op so it reaches the PDF as vector - at the page position the
     // same world -> page mapping the crop used gives it. Walls that sit
     // edge to edge (his SR / SL MAINs and Returns) read as one wall in
-    // the bitmap - one grey in the printer palette, the Returns one
-    // colour - so the outlines tell them apart ("the screens look
+    // the bitmap - one gray in the printer palette, the Returns one
+    // color - so the outlines tell them apart ("the screens look
     // combined on SR and SL", 2026-09-08); where two touch, the two
     // outlines coincide into one rule, which is separation enough - no
     // screen moves, no gap is added. A turned screen is outlined, and the
@@ -10658,7 +10658,7 @@ class _Binder {
     // swaps its width and height about its middle, getLayerFootprintBounds)
     // at its Show Look place. {x, y, w, h}. The unturned box framed a
     // screen turned 90 by the wrong outline: its ends cut off the map and
-    // its outline run across its neighbours (1.7.0).
+    // its outline run across its neighbors (1.7.0).
     _bShowDrawnBox(layer) {
         const r = window.canvasRenderer;
         const b = r._withTurn('hung', () => r.getLayerFootprintBounds(layer));

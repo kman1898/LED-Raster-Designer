@@ -4,7 +4,7 @@ A held Label Size spinner wrote about five lines a tick, one of them the
 whole screen (about 10 KB): thirty ticks were about 150 lines. Now the
 screen's save says what changed and is named by the gesture, and the
 ticks of one hold fold into one line. The viewer shows readable lines
-(time, level, area, message), warnings and errors coloured, debug hidden
+(time, level, area, message), warnings and errors colored, debug hidden
 until asked for, filters by level, area, text and screen, a line opening
 to its details, and Raw for the file's own lines.
 

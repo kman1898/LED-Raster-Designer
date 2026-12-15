@@ -380,7 +380,7 @@ def test_a_box_is_named_the_way_its_multi_is(page):
 
 def test_a_run_past_its_limit_reads_over_not_full(page):
     """The custom run readout beside Fit: 14 on an 11-cabinet circuit says
-    over, in its own colour; a run at its limit still says full."""
+    over, in its own color; a run at its limit still says full."""
     pg = page
     out = pg.evaluate("""() => {
         const r = window.canvasRenderer;

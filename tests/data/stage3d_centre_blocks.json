@@ -1,5 +1,5 @@
 {
- "about": "stage3d blocks as the first 1.7.0 betas saved them (x, y, z = the screen centre, no pivot marker) and every cabinet corner in stage mm as those betas stood it, computed with app-stage3d.js at ff788956. tests/test_stage3d_pivot.py holds every old block to these corners after the move to the bottom pivot.",
+ "about": "stage3d blocks as the first 1.7.0 betas saved them (x, y, z = the screen center, no pivot marker) and every cabinet corner in stage mm as those betas stood it, computed with app-stage3d.js at ff788956. tests/test_stage3d_pivot.py holds every old block to these corners after the move to the bottom pivot.",
  "cases": [
   {
    "name": "Flat, turned all three ways",

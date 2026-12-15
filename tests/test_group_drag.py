@@ -8,7 +8,7 @@ and those worked in every view, but the row itself could not be dragged at
 all, so a group could neither be dropped on another canvas nor dragged up
 and down its canvas. One real fault in the buttons: the canvas they stepped
 in was read off the group's newest member, so once a Show Look move had put
-that member on a later canvas than the row, the arrows stepped (and greyed
+that member on a later canvas than the row, the arrows stepped (and grayed
 out) against the other canvas's rows.
 
 Now (app-screen-groups.js, app-canvas-ui.js, app-layers-panel.js):
@@ -235,7 +235,7 @@ def test_the_arrows_move_the_group_in_every_view(page, mode):
 def test_the_arrows_step_in_the_canvas_the_row_is_drawn_in(page):
     """Show Look: B, the group's newest member, alone on C2. The row stays on
     C1 with A, and its arrows step among C1's rows; they used to step (and
-    grey out) against C2's."""
+    gray out) against C2's."""
     pg, errors = page
     seed = _seed(pg, 'show-look')
     ids, gid = seed['ids'], seed['gid']

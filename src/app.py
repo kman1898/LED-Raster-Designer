@@ -1036,7 +1036,7 @@ def normalize_power_breakout(layer, prefs=None):
 # describes the screen's OWN plan stays: the circuit boundaries its multis
 # split at (powerSocaSplits), the splitter groups (powerSplitters), the
 # keying stamp (powerSocaKeying) and the bracket toggle - like the voltage,
-# the breakout, the colours and the drawn runs.
+# the breakout, the colors and the drawn runs.
 #
 # The data side has no twin on the layer: a screen's card ports are pins in
 # project['port_assignments'] keyed by layer id, and a copy has a new id
@@ -1077,7 +1077,7 @@ def strip_copied_feeds(layer):
 # ── 3D view (app-stage3d.js) ─────────────────────────────────────────────
 # A screen's place on the stage lives on the layer as `stage3d`:
 #   {x, y, z}            the middle of its bottom edge, in mm (Y up, +Z
-#                        towards the audience): Y is the bottom edge's
+#                        toward the audience): Y is the bottom edge's
 #                        height, 0 on the floor (2026-11-09)
 #   {pitch, yaw, roll}   degrees, turned about that same point
 #   jointsCol            the Curve's angle at each joint between two
@@ -1091,7 +1091,7 @@ def strip_copied_feeds(layer):
 #                        load, so such a screen opens flat between its rows.
 #   pivot                'bottom': x, y and z are the bottom middle. A
 #                        block without it was saved by the first 1.7.0
-#                        betas, whose x, y and z were the screen's centre;
+#                        betas, whose x, y and z were the screen's center;
 #                        the client reads it as that and moves it to the
 #                        bottom middle by the screen's own shape and turn
 #                        (app-stage3d.js s3dResolve), so it stands where it
@@ -1216,11 +1216,11 @@ def sanitize_stage3d_camera(value):
 #                      module's column and row inside the FULL cabinet;
 #                      style 'color' (a fill) or 'x' (corner to corner),
 #                      color '#rrggbb'
-# swapped              the modules ticked Swapped on the swap list (owner,
+# swapped              the modules checked Swapped on the swap list (owner,
 #                      2026-11-24): the mark as it was, off the wall and off
 #                      the open list, with `n` its place in the order they
-#                      were ticked (the newest the highest), so the Swapped
-#                      list runs newest first and an untick puts the very
+#                      were checked (the newest the highest), so the Swapped
+#                      list runs newest first and an uncheck puts the very
 #                      mark back. A module is never in both: a new mark on
 #                      it takes it off the Swapped list. The key is there
 #                      only when something is swapped, so a show from
@@ -1255,7 +1255,7 @@ def _idm_count(value):
 
 
 def idm_color(value):
-    """'#rrggbb' (lower case), or None when `value` is not a colour."""
+    """'#rrggbb' (lower case), or None when `value` is not a color."""
     if not isinstance(value, str):
         return None
     text = value.strip()
@@ -1288,7 +1288,7 @@ def _idm_blank(panel):
 def idm_module_cells(layer, panel, modules_x, modules_y, visible_at=None):
     """The modules of one cabinet as [(mx, my, x, y, w, h)], in the screen's
     own (processor) pixels, clipped to the cabinet as drawn. Empty for a
-    blanked cabinet. `visible_at(row, col)` answers whether a neighbour is a
+    blanked cabinet. `visible_at(row, col)` answers whether a neighbor is a
     shown cabinet (half-cabinet anchoring, as _build_panels decides it)."""
     if not isinstance(panel, dict) or _idm_blank(panel):
         return []
@@ -1362,7 +1362,7 @@ def sanitize_idm(value, layer):
     """The `idm` block held to its shape against `layer`'s cabinets: module
     counts as integers 1..64, every mark on a module that exists (inside the
     cabinet grid, inside the module grid, not on a blanked cabinet), style
-    'color' or 'x', colour '#rrggbb' and nothing else. The Swapped entries
+    'color' or 'x', color '#rrggbb' and nothing else. The Swapped entries
     the same, each with its order number `n` (a whole number from 1), never
     on a module that is marked, and the key only when one is left. None
     when `value` is not a dict or the layer is not a screen (the key is then
@@ -1445,7 +1445,7 @@ def strip_copied_idm_marks(layer):
                         'marks': {}}
 
 
-# The IDM Locator tab draws every screen in ONE solid field colour (the crew
+# The IDM Locator tab draws every screen in ONE solid field color (the crew
 # puts it on the wall to find dead pixels and bad modules), with a border
 # style that says where the modules and cabinets meet. The project keeps it as
 #   idmField: {color: '#rrggbb', border: 'shade' | 'lines' | 'ticks' | 'none',
@@ -1457,15 +1457,15 @@ def strip_copied_idm_marks(layer):
 # to every client on the LAN, never an undo step. A project without the key
 # draws white with shaded borders and no module numbers.
 #
-# The tab's Colours, one set for the whole show, each key present only when
+# The tab's Colors, one set for the whole show, each key present only when
 # the crew chose something (missing = Auto, drawn exactly as before):
 #   labelColor        '#rrggbb'  the Module ID labels
 #   moduleEdgeColor   '#rrggbb'  Lines and Ticks module edges
-#   cabinetEdgeColor  '#rrggbb'  the Border colour: Lines and Ticks cabinet
+#   cabinetEdgeColor  '#rrggbb'  the Border color: Lines and Ticks cabinet
 #                                edges, the Shade style's module rings
 #   shade             '#rrggbb' or a whole percent 0..100 of the field: the
 #                     Shade style's second (alternate) level
-#   markPresets       ['#rrggbb', ...] the saved mark colours beside the
+#   markPresets       ['#rrggbb', ...] the saved mark colors beside the
 #                     mark swatch (missing = IDM_MARK_PRESETS_DEFAULT; an
 #                     empty list is the crew's own choice and stays empty)
 #   rowsFrom          {"<screen id>": 'top' | 'bottom'}: how the swap list
@@ -1477,7 +1477,7 @@ def strip_copied_idm_marks(layer):
 #                     top), so an older show opens on the defaults.
 IDM_FIELD_BORDERS = ('shade', 'lines', 'ticks', 'none')
 IDM_FIELD_DEFAULT = {'color': '#ffffff', 'border': 'shade', 'moduleIds': False}
-# The one colour the field never takes: pure black (see sanitize_idm_field).
+# The one color the field never takes: pure black (see sanitize_idm_field).
 IDM_FIELD_NO_BLACK = '#000000'
 IDM_FIELD_COLOUR_KEYS = ('labelColor', 'moduleEdgeColor', 'cabinetEdgeColor')
 IDM_MARK_PRESETS_DEFAULT = ('#ff1a1a', '#ffff00', '#00ffff', '#ff00ff', '#ff8000')
@@ -1516,7 +1516,7 @@ def idm_rows_from(value):
 
 
 def idm_mark_presets(value):
-    """The saved mark colours: a list of '#rrggbb', junk and repeats
+    """The saved mark colors: a list of '#rrggbb', junk and repeats
     dropped, at most IDM_MARK_PRESETS_MAX. None when `value` is not a list."""
     if not isinstance(value, list):
         return None
@@ -1531,16 +1531,16 @@ def idm_mark_presets(value):
 
 
 def sanitize_idm_field(value):
-    """The field block held to its shape: colour '#rrggbb' (white when it is
-    not a colour), border one of IDM_FIELD_BORDERS (shade otherwise),
-    moduleIds a bool (only a real true turns it on), and the Colours above
+    """The field block held to its shape: color '#rrggbb' (white when it is
+    not a color), border one of IDM_FIELD_BORDERS (shade otherwise),
+    moduleIds a bool (only a real true turns it on), and the Colors above
     kept only when usable (anything else is Auto and leaves no key). None
     when `value` is not a dict. Idempotent."""
     if not isinstance(value, dict):
         return None
     border = value.get('border')
     color = idm_color(value.get('color'))
-    # A pure black field was the Black field colour, held only for what
+    # A pure black field was the Black field color, held only for what
     # Swap mode does now (owner, 2026-11-24): it is gone, and a show saved
     # with it opens on the default field.
     if color == IDM_FIELD_NO_BLACK:
@@ -1563,7 +1563,7 @@ def sanitize_idm_field(value):
     rows = idm_rows_from(value.get('rowsFrom'))
     if rows:
         out['rowsFrom'] = rows
-    # The tab's Match Show Look tick: 'hung' draws every screen as Show Look does (its
+    # The tab's Match Show Look checkbox: 'hung' draws every screen as Show Look does (its
     # Show Look rotation); anything else is the Pixel Map look, which
     # leaves no key.
     if value.get('look') == 'hung':
@@ -1724,15 +1724,15 @@ def prune_idm_highlight_on(layer):
 
 # Swap mode (owner, 2026-11-24): while the crew swaps modules, the IDM
 # Locator's wall goes black and only the modules still to swap (marked and
-# not ticked Swapped) are lit, all in one colour. The project keeps it as
+# not checked Swapped) are lit, all in one color. The project keeps it as
 #   idmSwap: {on: bool, color: '#rrggbb', whole: true}
 # on its own route (routes_project.py PUT /api/project/idm-swap), told to
 # every page through `idm_swap_updated`. Unlike the field it is an edit: a
-# toggle or a colour is an undo step on every computer, so undo and redo
+# toggle or a color is an undo step on every computer, so undo and redo
 # carry it in the snapshot and the load funnels hold it to its shape. A
 # show without the key is off, lit in white. Whole wall (owner,
-# 2026-11-30): `whole` lights every module of every screen in the colour,
-# to hold a new module up against its neighbours, with Swap mode on or off
+# 2026-11-30): `whole` lights every module of every screen in the color,
+# to hold a new module up against its neighbors, with Swap mode on or off
 # (owner, 2026-12-02); neither switch moves the other. It is kept only
 # while it is true, so a show from before it is unchanged.
 IDM_SWAP_DEFAULT = {'on': False, 'color': '#ffffff'}
@@ -1740,7 +1740,7 @@ IDM_SWAP_DEFAULT = {'on': False, 'color': '#ffffff'}
 
 def sanitize_idm_swap(value):
     """Swap mode held to its shape: on a bool (only a real true turns it
-    on), color '#rrggbb' (white when it is not a colour), whole: True only
+    on), color '#rrggbb' (white when it is not a color), whole: True only
     when it is a real true (dropped otherwise). None when `value` is not a
     dict. Idempotent."""
     if not isinstance(value, dict):
@@ -1787,8 +1787,8 @@ def normalize_power_breakouts(project, at=None):
 def _assign_canvas_id(layer, data=None):
     """Stamp a layer with a canvas_id (caller-provided or active canvas).
 
-    Centralised so all add-layer paths (screen / image / text) get the same
-    behaviour: respect a client-supplied canvas_id if it matches an existing
+    Centralized so all add-layer paths (screen / image / text) get the same
+    behavior: respect a client-supplied canvas_id if it matches an existing
     canvas, otherwise fall back to the project's active canvas. Guarantees
     layer['canvas_id'] is set to a non-empty string when at least one
     canvas exists.
@@ -1840,7 +1840,7 @@ def _seed_data_with_canvas_defaults(data):
     # v0.11.0: `group_id` is deliberately NOT inheritable. Everything in this
     # tuple is a *setting* the user would have to retype; group membership is a
     # structural decision about which screens are one wall. Adding a second
-    # screen next to a grouped one must not silently enrol it in that group -
+    # screen next to a grouped one must not silently enroll it in that group -
     # the totals, export and numbering that later steps hang off the group
     # would change under the user without them asking. Joining a group stays
     # an explicit action.
@@ -2022,7 +2022,7 @@ def create_layer(name, columns, rows, cabinet_width, cabinet_height, offset_x=0,
         'showOffsetTR': False,
         'showOffsetBL': False,
         'showOffsetBR': False,
-        # Show Look's Screen Size and Coordinates (#124): off until ticked
+        # Show Look's Screen Size and Coordinates (#124): off until checked
         'showLabelSizePxShowLook': False,
         'showOffsetTLShowLook': False,
         'panels': []
@@ -2303,7 +2303,7 @@ def _next_duplicate_canvas_name(src_name):
 # panel identity, _build_panels, the rebuild funnel or any traversal.
 #
 # `layer_ids` is the authoritative side of the relationship and `group_id` is
-# the mirror, which is what _enforce_group_integrity repairs towards. That
+# the mirror, which is what _enforce_group_integrity repairs toward. That
 # matches how the rest of the app reads membership (walk the group, collect
 # its layers) and gives a single answer when the two disagree.
 # ---------------------------------------------------------------------------
@@ -2313,7 +2313,7 @@ def _next_duplicate_canvas_name(src_name):
 # against - two members on different processors have no single answer.
 # The client's copy (app-screen-groups.js GROUP_SHARED_SETTINGS) is the one
 # the grouping dialog reads; this one is kept in step with it, the same
-# normalisation included (_group_setting_value).
+# normalization included (_group_setting_value).
 GROUP_SHARED_SETTINGS = ('processorType', 'bitDepth', 'frameRate',
                          'lowLatency', 'powerVoltage', 'powerAmperage')
 
@@ -2841,12 +2841,12 @@ def _enforce_group_integrity(project):
     if not isinstance(project, dict):
         return project
     if not isinstance(project.get('groups'), list):
-        # Missing (pre-v0.11.0 file) or malformed. Normalise to the empty
+        # Missing (pre-v0.11.0 file) or malformed. Normalize to the empty
         # array so every consumer can assume the shape, same as the canvas
         # migrator does for `canvases`.
         project['groups'] = []
     # Before any pruning below, so a group about to be dropped still counts
-    # towards the floor and its id can never be handed out again. Seeds the
+    # toward the floor and its id can never be handed out again. Seeds the
     # counter on a project that predates it; never lowers one already ahead.
     sync_next_group_seq(project)
 
@@ -2983,7 +2983,7 @@ def _prune_cross_layer_paths(project):
                         # Points at its own layer, which is just the plain form
                         # written the long way (the client does this when a
                         # path starts on the owner and the user later drags the
-                        # whole thing back). Normalise instead of dropping so
+                        # whole thing back). Normalize instead of dropping so
                         # the stored shape is identical to a never-crossed
                         # path, and so restoring twice cannot keep churning.
                         plain = {k: v for k, v in step.items() if k != 'layerId'}

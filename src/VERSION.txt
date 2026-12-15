@@ -28,6 +28,8 @@ FIXES
   how much room is left, and is only marked OVER when it is past its
   limit at average. BYPASS is gone: a circuit planned by max that is
   over at max is OVER. The max figure is in the hover.
+- FIX: The app now uses American spelling throughout (color, center,
+  gray), and says check, checked and uncheck for checkboxes.
 
 v1.7.2 - December 11, 2026
 ----------------------------
@@ -73,8 +75,8 @@ TURN A SCREEN ON THE SHOW LOOK TAB
   binder sheets draw it that way, so cables, circuits and bars read like
   the real wall. Same as Pixel Map follows the Pixel Map's Rotation, and
   is where every screen starts.
-- NEW: Cabinet ID and the IDM Locator have a Match Show Look tick, shown
-  when a screen is turned differently on the two tabs. Tick it to draw
+- NEW: Cabinet ID and the IDM Locator have a Match Show Look checkbox, shown
+  when a screen is turned differently on the two tabs. Check it to draw
   the screens turned and placed as on the Show Look tab; the IDM's Col
   and Row and the phone page follow it. The output to the wall always
   uses the Pixel Map.
@@ -87,10 +89,10 @@ TURN A LOGO OR A LABEL
 
 X AND Y ON A TURNED SCREEN
 
-- NEW: Tick Turn X/Y with the screen in Screen Info and the X and Y
+- NEW: Check Turn X/Y with the screen in Screen Info and the X and Y
   readouts in a turned screen's corners turn with it. Each stays in its
   corner and its numbers stay the same. It works on its own, whether or
-  not Turn labels with the screen is ticked.
+  not Turn labels with the screen is checked.
 
 A CORNER BETWEEN TWO SCREENS
 
@@ -113,7 +115,7 @@ FIXES
   group now turns the rest of the group around the corner with it.
   Before, the group came apart at the seam in 3D and in the OBJ.
 - FIX: The wall output now keeps up while the app's page is behind
-  another window. Marks, Undo, Swap mode and Swapped ticks from the phone
+  another window. Marks, Undo, Swap mode and Swapped checkboxes from the phone
   show on the wall right away instead of waiting until you bring the page
   back to the front.
 - FIX: On the IDM Locator swap list, grouped screens of different heights
@@ -534,19 +536,19 @@ another device. A controller paired with the phone works there with the same
 buttons, and the menu lists them. If the app is set to this computer only, the dialog says what
 to change.
 
-The list of marks is a swap list that counts down: tick Swapped once a
+The list of marks is a swap list that counts down: check Swapped once a
 module has been replaced and its mark clears from the wall, the row moves
 to a Swapped list under the open one, newest first, on every computer and
-phone, and the count of what is left goes down. Untick a row on the
+phone, and the count of what is left goes down. Uncheck a row on the
 Swapped list and the row and its mark come back. Undo takes back either.
 Marking a swapped module again puts it back on the open list, and Clear
 all marks clears both lists.
 
 Swap mode, at the top of the swap list on the computer and the phone,
 turns the wall black and lights only the modules still to swap, in
-white, red, green, blue or a color you pick beside it. Tick a module
+white, red, green, blue or a color you pick beside it. Check a module
 Swapped and it goes dark;
-untick it and it lights again. Nothing else shows on the wall while it is
+uncheck it and it lights again. Nothing else shows on the wall while it is
 on, and the arrows and Mark wait. It stays on until you turn it off, with
 a Swap mode tag in the panel and on the phone's main screen so nobody
 forgets, and Undo takes it back.
@@ -582,11 +584,11 @@ binder.
   works with Swap mode on or off. While it's on, a Whole wall tag shows in
   the panel and on the phone, and the arrows and Mark do nothing; turn it
   off to move the highlight or mark modules again. Undo takes it back.
-- NEW: The swap list on the phone has its own Undo and Redo, so a tick
+- NEW: The swap list on the phone has its own Undo and Redo, so a check
   can be taken back without leaving the list.
 - NEW: Clear list under the swap list, on the computer and the phone,
   empties it when the job is done: every swapped module and every mark
-  still to swap, so the next job starts clean. Once every row is ticked
+  still to swap, so the next job starts clean. Once every row is checked
   it sits beside All swapped. It asks first and says how many of each
   go, a locked screen keeps its rows, and Undo brings it all back.
   Clear all marks is in the phone's Menu too, as on the computer, and on
@@ -610,7 +612,7 @@ IP ADDRESSES ON THE PROCESSORS
   screen's Data sheet shows its processor's IP, the FACTS sheet has a
   PROCESSOR column with each screen's processor and IP, and a new Network
   page puts every unit in one table, so the crew can set up their laptops
-  from one place. It has its own tick in the export dialog.
+  from one place. It has its own checkbox in the export dialog.
 
 PROCESSORS AS FIBER CONVERTERS
 
@@ -632,7 +634,7 @@ POWER CHECKS
   average power reads BYPASS in amber instead of a red OVER, on the wall,
   in the Power tray, on the distro and in the binder. The limit is 80% of
   the breaker, or the whole breaker on a distro with 100% rated breakers.
-  Tick Plan circuits by average power on a screen and its circuits are
+  Check Plan circuits by average power on a screen and its circuits are
   filled at the average. The Totals show watts and amps at max and at
   average, with the BYPASS count, and name any screen whose panel has no
   average figure. An older show opens with Average Watts blank.
@@ -779,7 +781,7 @@ ALSO NEW
   panels' supplies under LED Supply Harmonics on the Power tab: Active PFC
   (the default), No PFC or your own percent, for the show or one screen.
   The binder's distro sheet and the Balance dialog print the neutral too.
-- NEW: The Notes panel has a checklist under the notes: add items, tick
+- NEW: The Notes panel has a checklist under the notes: add items, check
   them off, drag to reorder. It saves with the show and follows on every
   connected window.
 - NEW: Help > License > Third-party notices lists the library that draws
@@ -789,7 +791,7 @@ ALSO NEW
   box's cable sheet, in the binder and on the pull sheet, and the link's
   list now reads just Cat6A, Cat6 and Cat5e.
 - NEW: The binder remembers what you export for each show: the sheets you
-  tick, Color or Printer, the maps and the logo. A new show starts from
+  check, Color or Printer, the maps and the logo. A new show starts from
   your Preferences with no logo, and a show saved before this keeps the
   logo it printed.
 - NEW: Drag a group in the Screens list onto another canvas to move the
@@ -822,7 +824,7 @@ ALSO NEW
 - NEW: The binder's Data and Power sheets print the screen's name on the
   wall itself, exactly where you placed it on that tab, with the port or
   circuit line under it as the app shows it. It's drawn on top of the
-  wires and cable tags, so it always reads. Untick that tab's Screen Name
+  wires and cable tags, so it always reads. Uncheck that tab's Screen Name
   to keep a wall clear on paper.
 - NEW: The binder export's warning names the screens with no power
   figure, along with the screens that cannot fit a circuit, so you can
@@ -875,7 +877,7 @@ ALSO NEW
   runs and bars turn with the screen, and its name, sizes, info bar,
   Cabinet IDs, Module IDs, port and circuit labels, multi bands and leg
   marks stay upright in their places on it, on every tab, in the binder
-  and in every export. Tick Turn labels with the screen, under Rotation in
+  and in every export. Check Turn labels with the screen, under Rotation in
   Screen Info, to turn a screen's labels with it instead. It works on
   several screens at once. A show saved before this opens with its labels
   upright.
@@ -919,7 +921,7 @@ ALSO NEW
   the bottom. Circuits over their limit, breakers and Soca two-fers over
   theirs, and screens with no power figure are listed under it, and the
   room on the screen sheets goes to the drawings. A binder of one screen,
-  or one with the Overview unticked, still gets its FACTS sheet. A POWER
+  or one with the Overview unchecked, still gets its FACTS sheet. A POWER
   IN column says what powers each screen and that screen's own amps on
   each leg, like "STAGE LEFT DISTRO · X 38.7 · Y 44.5 · Z 31.9", or on a
   single-phase distro its amps, like "P1 · 48.0". For each voltage, the
@@ -927,11 +929,11 @@ ALSO NEW
   distros or none, and 3φ amps for the screens on 3-phase distros or
   none. The notes under the table give each screen's warnings, each
   service's load against its limit and a grouped wall's load.
-- NEW: A Facts tick in the binder export, next to Overview, leaves the
+- NEW: A Facts checkbox in the binder export, next to Overview, leaves the
   FACTS sheet out, and the contents and sheet numbers close up without it.
-  It is saved with the show like the other sheet ticks, and a new show
-  starts from the Facts tick in Preferences, which starts ticked. Simple
-  never prints the FACTS sheet, so the tick shows only in Full.
+  It is saved with the show like the other sheet checkboxes, and a new show
+  starts from the Facts checkbox in Preferences, which starts checked. Simple
+  never prints the FACTS sheet, so the checkbox shows only in Full.
 - NEW: The ≡ at the top of the hardware tray opens every processor's cable
   list at once, or on the Power tab every distro's, and closes them all
   again. Each distro has a ≡ of its own now, like a processor's: one list
@@ -1087,7 +1089,7 @@ FIXES
   on every tab.
 - FIX: A refused edit on a locked screen puts the field back and leaves
   no empty undo step: typed X or Y says the screen is locked and shows its
-  real position, and a tick like Size by Wall Dimensions unticks again.
+  real position, and a checkbox like Size by Wall Dimensions unchecks again.
 - FIX: X and Y update as soon as you change a screen's Rotation, and on a
   turned screen Show Look X and Y show where it sits, like Pixel Map X and
   Y, and a typed number puts it there.
@@ -1458,7 +1460,7 @@ FIXES
   it to its neighbors.
 - FIX: In a group, Share circuits via splitters is one setting for the
   whole wall. Before, each screen had its own, and a fill followed the
-  first screen's even when another screen showed it ticked.
+  first screen's even when another screen showed it checked.
 - FIX: 3fers drawn by hand number their circuits 1, 2, 3, the same as
   automatic mode, and the pull sheet and binder count 4fers and wider.
 - FIX: Grouping locked and unlocked screens asks whether to lock or unlock
@@ -1840,7 +1842,7 @@ FIXES
   second after a fold.
 - FIX: A show opened with a side panel folded is fitted to the canvas
   it ends up with. Before, the fit could be made while the panel was
-  still folding, and the wall loaded off-centre until you pressed Fit.
+  still folding, and the wall loaded off-center until you pressed Fit.
 - FIX: Making a new fiber cable puts the cursor in the next box every
   time. Before, if the hardware tray redrew at that moment, the cursor
   landed nowhere and typing did nothing.
@@ -2011,8 +2013,8 @@ v1.3.1 - September 24, 2026
   box.
 - FIX: The cable sheets' quick fill takes any length: type a figure and
   press all to fill every circuit of a multi, or every loose port of a
-  card or box. The card sheet's With ticked row has the same, writing
-  only the ticked ports; a ticked snake member gets its extension.
+  card or box. The card sheet's With checked row has the same, writing
+  only the checked ports; a checked snake member gets its extension.
 - FIX: US spelling in the app's text.
 - FIX: Enter in any single-line field finishes the edit: the value saves
   and the field lets go, as clicking away does. Tab still moves to the
@@ -2200,7 +2202,7 @@ CHANGE A SCREEN'S CABINET TYPE
 
 Right-click a screen on the canvas or in the Screens panel, or click the
 cabinet button next to the eye, and pick a different cabinet from the
-catalog. Only the cabinet changes: its pixels, millimetres, weight and
+catalog. Only the cabinet changes: its pixels, millimeters, weight and
 watts. The screen keeps its columns, rows, position, name, beach, group,
 ports and circuits. Select several screens to change them all at once,
 with one undo. A screen in a group changes on its own; the other screens
@@ -2241,7 +2243,7 @@ Hardware in a tray 🔌 Papers that match the rack 📐 Guides that show you eac
 With 1.0 the app no longer stops at the wall. Since 0.11 every screen has
 had its ports and its circuits; what it never had was the rack. 1.0 puts the processors, the cards, the breakout
 boxes, the distros and the multis in the app, wires them to the screens by
-dragging, does the maths on every leg, and prints the whole thing as a
+dragging, does the math on every leg, and prints the whole thing as a
 drawing set a shop can build from.
 
 It took a while. 0.12 never shipped - it kept growing until it was this,
@@ -2293,11 +2295,11 @@ what the box has free; while you drag, the circuits it will feed light up
 with a pending bracket and a pill that says the amps. A 110 V screen takes
 Edison only, and each of its circuits rides one leg of the same
 three-phase distro. The L21-30 is three 208 V circuits off a 30 A per leg
-feed, checked by the same maths and flagged when over.
+feed, checked by the same math and flagged when over.
 
 Two or three short runs can share one circuit through a 2fer or 3fer: hold
 Alt, sweep the runs, right-click, 2fer them. A share never passes the
-circuit's amps in automatic mode - the menu greys out with the reason,
+circuit's amps in automatic mode - the menu grays out with the reason,
 "Runs 1 and 2 together draw 23.1 A on a 20 A circuit". In custom mode,
 where you own the runs, it is allowed and the chip flags OVER. Custom
 drawing stops at capacity too: a circuit or a port takes only as many
@@ -2342,7 +2344,7 @@ third of the size the old pages were.
 Each screen gets a Power sheet and a Data sheet, the wall drawn as the
 canvas draws it and grown to fill the page, with its circuits by multi, its
 ports by card and box, its cables and its facts: the load, the circuits,
-and the screen's own amps on each leg of the distro that feeds it. Tick
+and the screen's own amps on each leg of the distro that feeds it. Check
 Wiring and a Power Wiring sheet sits behind every Power sheet and a Data
 Wiring sheet behind every Data sheet - each circuit wired to its slot on
 the breakout, each port to its socket on its card or box, every run leaving
@@ -2371,7 +2373,7 @@ The Quick Start, What's New and Advanced Guide no longer describe the app;
 they run it. Every step performs one real action in front of you on a
 scratch Demo Show: a cursor travels to the control, the wall is sized, the
 processor dragged onto it, the ports snaked, the multi landed, the binder
-ticked, and a line under the step says what just happened - at a person's
+checked, and a line under the step says what just happened - at a person's
 pace, so you can see what the hand did. Enter is Next, a Go to box jumps to
 any step, Back and Replay do one again. Your own project, view and
 preferences come back the moment you leave. Quick Start is 10 steps, the
@@ -2411,7 +2413,7 @@ FIX LIST
 - FIX (IMPORTANT): Duplicating a group of screens copies every screen in
   it, not just one, and moving a group to another canvas carries the whole
   wall over.
-- FIX (IMPORTANT): Cancelling a save or export saves nothing. On Mac,
+- FIX (IMPORTANT): Canceling a save or export saves nothing. On Mac,
   Cancel in the file dialog used to send the export to Downloads anyway.
 - FIX: Undo during a drag sticks, and File > New can no longer resurrect
   the previous project on the first undo.
@@ -2430,7 +2432,7 @@ v1.0.0.beta - September 15, 2026 (the seven beta cuts, in full)
 The 1.0 series went out as seven betas. This is the full record as it was
 written cut by cut, kept for the figures it explains; the post above is
 the short of it.
-- NEW: A distro says what it offers. Tick the connector types a distro
+- NEW: A distro says what it offers. Check the connector types a distro
   carries (Soca 208, Soca 120, L21-30) behind its gear, and each one
   becomes a plug you drag onto a screen. While you drag, the exact
   circuits the drop will feed light up with a pending bracket and a pill
@@ -2512,7 +2514,7 @@ the short of it.
 - NEW: Ports snake. Hold Alt and sweep the port chips of a card or box,
   right-click "Snake these 6", and they share one home run under a blue
   bracket - "SNAKE A · 6-way · 100'". Or open the card's cable sheet
-  (the ≡ on its header), tick the ports and press Snake. A port outside
+  (the ≡ on its header), check the ports and press Snake. A port outside
   a snake carries its own home run; the connector follows the socket,
   CAT or fiber. Snakes and home runs belong to the socket, so clearing a
   port off a wall keeps them. Show Cable Tags has a data-side switch.
@@ -2548,7 +2550,7 @@ the short of it.
   in the export dialog's Pull Sheet section.
 
 - CHANGE: A 2fer or 3fer tag on the wall wears its own dark pill with a
-  grey rim instead of the power label's color, so it no longer reads
+  gray rim instead of the power label's color, so it no longer reads
   as another circuit label. OVER stays red.
 
 - NEW: Export Binder. File > Export Binder saves one PDF: a cover, a
@@ -2639,11 +2641,11 @@ the short of it.
   narrow for its columns scrolls sideways rather than cutting an input
   off.
 
-- CHANGE: The data cable sheet is four columns - tick, port, screen,
+- CHANGE: The data cable sheet is four columns - checkbox, port, screen,
   home run. The plug column is gone, since CAT is the only data plug the
   app knows; the power sheet keeps its plug choices. The sheet sizes to
   its rows with a floor and grows as names grow instead of taking the
-  whole tray row, With ticked and Quick fill sit above the rows on both
+  whole tray row, With checked and Quick fill sit above the rows on both
   sheets, and Loosen is now Unsnake.
 
 - FIX: A chip's length reads. The "10'" in a chip's corner sat over the
@@ -2726,7 +2728,7 @@ the short of it.
   - backups as their own blocks - with numbered sockets, green where a
   primary lands, red where a return does. Below it the same wall with a
   stub per circuit wired to a breakout block per multi, captioned with its
-  type and length. Ticked on by default in the export modal.
+  type and length. Checked on by default in the export modal.
 
 - CHANGE: The tables set a sheet's scale. Both layouts - map beside the
   tables, map above them - are weighed with the tables' type scale chosen
@@ -2753,7 +2755,7 @@ the short of it.
 
 - CHANGE (IMPORTANT): A snake belongs to the show, not to the card or box
   it was typed on, so one snake can hold ports off two boxes, or a card
-  and a box. Ticks hold across cable sheets - tick 5 and 6 on one box and
+  and a box. Checks hold across cable sheets - check 5 and 6 on one box and
   5 and 6 on its backup, press Snake on either, and it is one 4-way - and
   an Alt-sweep runs along the tray's own chip order, so a sweep from one
   unit into the next lights both. Each unit draws its own bracket with a
@@ -2781,7 +2783,7 @@ the short of it.
   screen map arrives as one bitmap, the binder strokes its own rulers and
   brackets over that rectangle, and the tables and title block are drawn
   beside it. Each layer now has a check that fails when it writes on
-  itself or on a neighbour, run against real shows.
+  itself or on a neighbor, run against real shows.
   What that found and fixed: a leg tick of the map's own circuit ruler ran
   through the multi band pill, so "S1-1 - 250 - 65.8A" read "S1-4"; the
   binder's bold column number printed inside that same pill; the 2fer
@@ -2849,10 +2851,10 @@ the short of it.
   it. A Pixel Map export still stops at the raster, where a panel outside
   it really is outside the picture.
 
-- NEW: Border and title block, a tick in the Binder block of the export
+- NEW: Border and title block, a checkbox in the Binder block of the export
   dialog, on by default. Turn it off and a sheet drops its border, the
   title block column down its right edge and the rev line in the corner,
-  and the drawing takes that room - 17 per cent more width on Tabloid - so
+  and the drawing takes that room - 17 percent more width on Tabloid - so
   the screens fill the page. The numbered bubble and the sheet's name stay
   at the foot, so the set is still named and in order. Remembered as a
   preference.
@@ -2875,7 +2877,7 @@ the short of it.
   Each side now has a whole page, and a screen's set runs as a power pair
   then a data pair - POWER, POWER WIRING, DATA, DATA WIRING - so each
   wiring sheet sits behind the map it wires. The runs route exactly as
-  before. The export dialog's tick is now Wiring and follows the Maps
+  before. The export dialog's checkbox is now Wiring and follows the Maps
   choice, so Power alone makes no Data Wiring sheet.
 
 - CHANGE (IMPORTANT): A backup box is its own section in the Ports table.
@@ -2935,7 +2937,7 @@ the short of it.
   Every step of the Quick Start, What's New and Advanced Guide now
   performs one real action in front of you: a cursor travels to the
   control, the wall is sized, the processor dragged onto it, the ports
-  snaked, the multi landed, the binder ticked - and a line under the step
+  snaked, the multi landed, the binder checked - and a line under the step
   says what just happened. It all runs on a scratch Demo Show; your own
   project, history, view and preferences come back the moment you leave,
   and if a tour is ever interrupted they are put back on the next launch.
@@ -2970,11 +2972,11 @@ the short of it.
 - CHANGE: The tour's callout keeps one spot. The intro sits in the middle
   of the window; the first Next moves the callout to its place in the
   right sidebar under the canvas cards and it stays there for the whole
-  tour, the ring alone travelling to each control. The Cabinet size and
+  tour, the ring alone traveling to each control. The Cabinet size and
   Columns and rows steps ring both of their fields.
 - NEW: Select any screens, right-click one on the canvas or in the
   Screens panel, and Put on beach lists the project's beaches with a
-  tick on the one they all stand on, then + New beach - one undo for
+  check mark on the one they all stand on, then + New beach - one undo for
   the lot. The Screen Info picker takes the same path.
 - CHANGE: The tours move at a person's pace: the cursor travels at a
   hand's speed, rests on a control before it presses and after, types a
@@ -2985,7 +2987,7 @@ the short of it.
 - NEW: Ten more tour steps. Clear a port with a right-click, clear the
   whole card, put it all back, clear the whole multi and land it again;
   add a breakout box behind the unit's gear, set the distro's rating,
-  take it to one phase and back, untick a plug on its OUTPUTS row, and
+  take it to one phase and back, uncheck a plug on its OUTPUTS row, and
   put two screens on a beach from the right-click menu. Advanced is 55
   steps, What's New 34.
 - NEW: An image layer has an Opacity slider, under Scale, with a live
@@ -3009,7 +3011,7 @@ the short of it.
   tray comes back as it was. The beach step clicks one screen's row and
   Cmd-clicks the other so the selection is seen.
 - CHANGE: A shared circuit never passes its amps in automatic mode. Share
-  (right-click or the tray's batch sizes) greys out with the reason -
+  (right-click or the tray's batch sizes) grays out with the reason -
   "Runs 1 and 2 together draw 23.1 A on a 20 A circuit" - when the runs
   together would pass the circuit's rating. Custom mode, where you own
   the runs, still allows the share and flags the chip OVER; leaving
@@ -3150,7 +3152,7 @@ FIXES THAT CHANGE NUMBERS ON DRAWINGS YOU ALREADY HAVE
   at a different width; now the tray drops to two columns (or one) with
   every column the same size, and re-deals live as the window changes.
 
-- FIX (IMPORTANT): Cancelling a save or export now saves NOTHING. On Mac,
+- FIX (IMPORTANT): Canceling a save or export now saves NOTHING. On Mac,
   pressing Cancel in the file dialog used to send the export to Downloads
   anyway; a cancel is now a cancel on every platform, and only a genuinely
   broken dialog falls back to a browser download.
@@ -3378,7 +3380,7 @@ EXPORT, AND THE APP OPENING IN A BROWSER (WINDOWS)
   what you want - it just does not get asked where, because browsers only
   offer a folder chooser over a secure connection.
 
-- FIX: Cancelling the folder chooser now cancels. It used to save everything
+- FIX: Canceling the folder chooser now cancels. It used to save everything
   to your downloads folder anyway.
 
 - FIX: If the folder chooser cannot open at all, the files still get saved -
@@ -3488,8 +3490,8 @@ minute of your time.
 
 LOW LATENCY, ON EVERY PROCESSOR
 
-- NEW: Low Latency is now a tickbox on any screen, instead of being buried as
-  a separate "Brompton Tessera (ULL)" entry in the processor list. Tick it and
+- NEW: Low Latency is now a checkbox on any screen, instead of being buried as
+  a separate "Brompton Tessera (ULL)" entry in the processor list. Check it and
   the app applies what your processor actually does:
   - Brompton: halves the pixels per port, matching Brompton's own published
     Ultra Low Latency figures. (ULL is an SX40/S8 feature; HDMI in, no SDI.)
@@ -3503,7 +3505,7 @@ LOW LATENCY, ON EVERY PROCESSOR
     manuals are out of date and are being revised. You need a receiving card
     that supports it; MRV328 and MRV336 do not.
 
-- NEW: Ticking Low Latency lists the rules it is applying, under the
+- NEW: Checking Low Latency lists the rules it is applying, under the
   Pixels/Port readout, for whichever processor that screen is set to. Brompton
   tells you pixels per port is halved. Megapixel tells you pixels per port are
   unchanged but the daisy chain is halved. NovaStar lists the vertical and
@@ -3515,9 +3517,9 @@ LOW LATENCY, ON EVERY PROCESSOR
 PORT MAPPING
 
 - NEW: Port Mapping now works on NovaStar (Legacy). "Organized" and "Max
-  Capacity" were both greyed out on Legacy screens. That processor reserves a
+  Capacity" were both grayed out on Legacy screens. That processor reserves a
   pixel rectangle around each port, and only Organized knew about it; Max
-  Capacity now does the same maths, so both modes work and every port stays
+  Capacity now does the same math, so both modes work and every port stays
   inside its limit. This matters most on wide walls: a screen whose full row
   was too big for one port could not be mapped at all before - it just showed
   a capacity error - and Max Capacity can now split it into ports that work.
@@ -3545,7 +3547,7 @@ CAPACITY FIGURES - WORTH RE-CHECKING YOUR PORT COUNTS
   screens will show different port counts than before. These are NovaStar's
   published numbers.
   Projects saved as "Brompton Tessera (ULL)" open as Brompton with Low Latency
-  ticked. 46 of the 48 old figures come out identical. The other two differ by
+  checked. 46 of the 48 old figures come out identical. The other two differ by
   a single pixel per port, because halving an odd published figure rounds down:
   12-bit at 144 Hz reads 72,916 where the old table said 72,917, and at 192 Hz
   54,687 where it said 54,688. One pixel in roughly 73,000 cannot change how
@@ -3601,11 +3603,11 @@ EVERYTHING ELSE
   same cause:
   - Sliders were drawn as empty bars; they show their colored fill again.
   - The color picker's red/green/blue and hue/saturation sliders were flat
-    grey, so you could not see the color you were dragging through. Their
+    gray, so you could not see the color you were dragging through. Their
     ramps are back.
   - The primary screen in a multi-selection had no highlight.
   - Hidden screens lost their red striped look in the screen list.
-  - Greyed-out buttons looked clickable: the up/down reorder arrows on the
+  - Grayed-out buttons looked clickable: the up/down reorder arrows on the
     selected screen, and the Remove buttons for gradient stops and palette
     colors. Disabled buttons look disabled everywhere now.
   - Renaming a screen or a canvas gave no sign you were editing.
@@ -3787,12 +3789,12 @@ v0.10.2 - July 15, 2026
 - FEATURE: Size by Wall Dimensions. A new checkbox in Screen Info lets you
   enter the wall size you want (in ft, m, or px) and the app works out the
   number of tiles for you - handy for quoting when you know the wall, not
-  the panel math. Pick a panel preset for the pitch, tick the box, type the
+  the panel math. Pick a panel preset for the pitch, check the box, type the
   target width/height, and columns/rows fill in automatically (rounded to
   the nearest whole tile - 17 ft on 500 mm tiles gives 10 tiles because
   16.40 ft is closer than 18.04 ft). A readout shows the tile count and
   the actual built size in m, ft, and px. Columns/Rows lock while the mode
-  is on; untick to edit them by hand again. The mode and targets are saved
+  is on; uncheck to edit them by hand again. The mode and targets are saved
   per screen.
 
 v0.10.1 - July 15, 2026
@@ -4614,7 +4616,7 @@ Bug fixes the multi-canvas work uncovered:
 - Undo now reverts exactly one action. Previously every v0.8 mutation
   (drag, canvas CRUD, cross-canvas move) called saveState BEFORE the
   mutation, so one Cmd+Z silently reverted two actions. Every v0.8
-  saveState now runs AFTER the mutation, restoring v0.7 behaviour.
+  saveState now runs AFTER the mutation, restoring v0.7 behavior.
 - 0-byte JSON saves on cloud-synced folders fixed. Skip Chrome's
   showSaveFilePicker on localhost (Chrome rejects createWritable on
   Nextcloud / iCloud / Dropbox paths) and route through the native
@@ -4649,7 +4651,7 @@ v0.7.7.4 - May 1, 2026
   layer was visually inside the new raster bounds.
   Root cause: each renderer had its own
     ctx.rect(0, 0, rasterWidth, rasterHeight); ctx.clip();
-  inside the per-layer ctx.translate(dx, dy) block. Centralised the
+  inside the per-layer ctx.translate(dx, dy) block. Centralized the
   pattern into a translate-aware _clipToActiveRaster() helper that
   compensates for the active per-layer translate so the clip always
   lands on the screen-space raster boundary.
@@ -6770,7 +6772,7 @@ currentLayer = null; // Clear BEFORE dialog
 if (confirm("Delete?")) {
   delete layer;
 } else {
-  currentLayer = temp; // Restore if cancelled
+  currentLayer = temp; // Restore if canceled
 }
 ```
 
@@ -7448,7 +7450,7 @@ v0.1.5.2 - January 27, 2026
 MAJOR FIXES
 
 Panel Modes Simplified:
-- **Removed "blank" mode** - No more grey/dimmed panels
+- **Removed "blank" mode** - No more gray/dimmed panels
 - **Only two states now**: Normal (colored) and Hidden (ghost outline with Alt+click)
 - Right-click/Ctrl+click no longer toggles blank mode
 

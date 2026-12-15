@@ -151,7 +151,7 @@ export function formatShortLength(m, system) {
  * Plan-view geometry.
  *
  * Everything the app reports is measured off a polyline that is actually built
- * panel by panel, rather than read out of an idealised arc formula. That matters
+ * panel by panel, rather than read out of an idealized arc formula. That matters
  * the moment the joints carry mixed detents: the shape is then a polygon that no
  * single radius describes, and only the built geometry tells the truth about
  * where the ends land.
@@ -1720,7 +1720,7 @@ export function inputErrors(config, system = 'metric') {
 
   // Footers. A footer narrower than a panel cannot hold it; one that is not a
   // whole number of panels wide would straddle a joint by a fraction, which no
-  // rigging does and the maths cannot represent.
+  // rigging does and the math cannot represent.
   const run = hardware.footer_widths_m;
   if (!run.length) errors.push('Light at least one bar size.');
   if (run.some((w) => !(w > 0))) errors.push('Bar widths must be greater than zero.');
@@ -2360,7 +2360,7 @@ export function solveCurve(config, system = 'metric') {
     achieved,
     joints,
     pattern: runLength(angles),
-    // Drawn level, whatever datum the maths used: deviation was measured above,
+    // Drawn level, whatever datum the math used: deviation was measured above,
     // and a rigid rotation cannot change it.
     placements: rotatePlacements(built.placements, level),
     vertices: rotatePoints(built.vertices, level),

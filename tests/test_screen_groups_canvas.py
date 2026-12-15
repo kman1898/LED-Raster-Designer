@@ -359,8 +359,8 @@ def test_the_group_label_shows_combined_figures_not_one_members(page):
 def test_the_group_label_sits_on_the_groups_bounding_box(page):
     """Positioned against the union of the members' bounds, not one member's.
 
-    The name is centred on the whole wall (y = 640 of 0..1280), which is well
-    below the first member's own centre (y = 576) and nowhere near the second
+    The name is centered on the whole wall (y = 640 of 0..1280), which is well
+    below the first member's own center (y = 576) and nowhere near the second
     member's (y = 1216).
     """
     result = page.evaluate("""() => {
@@ -383,8 +383,8 @@ def test_the_group_label_sits_on_the_groups_bounding_box(page):
         });
     }""" % MIXED_WALL_JS)
     assert len(result) == 1, result
-    # The name sits at the top of the centred label stack, so allow the stack's
-    # own height - what matters is that it tracks the UNION's centre (640) and
+    # The name sits at the top of the centered label stack, so allow the stack's
+    # own height - what matters is that it tracks the UNION's center (640) and
     # not either member's (576 / 1216).
     assert result[0]['x'] == pytest.approx(1280, abs=1)
     assert 600 < result[0]['y'] < 680, result
@@ -616,7 +616,7 @@ def test_an_edit_writes_only_the_field_changed_even_from_a_stale_panel(page):
 
 # ── Ungrouped layers are completely unaffected ────────────────────────────
 
-def test_an_ungrouped_neighbour_is_untouched_by_a_group_drag(page):
+def test_an_ungrouped_neighbor_is_untouched_by_a_group_drag(page):
     """Pin a lone screen's label and position across a group drag beside it."""
     result = page.evaluate("""() => {
         const gc = window.__gc;
@@ -694,11 +694,11 @@ def test_a_group_of_one_keeps_its_own_label(page):
 # square. A group IS one wall, so three sections must not show three circles.
 #
 # The mixed wall is 2560 x 1152 (JP5) stacked on 2560 x 128 (half panels):
-#   union            2560 x 1280, centre (1280, 640)
+#   union            2560 x 1280, center (1280, 640)
 #   radius           min(2560, 1280) * 0.40 = 512
 # Ungrouped, each section gets its own:
-#   JP5              centre (1280, 576),  r = min(2560, 1152) * 0.40 = 461
-#   half panels      centre (1280, 1216), r = min(2560, 128)  * 0.40 = 51
+#   JP5              center (1280, 576),  r = min(2560, 1152) * 0.40 = 461
+#   half panels      center (1280, 1216), r = min(2560, 128)  * 0.40 = 51
 
 _CIRCLE_ON = "jp5.show_circle_with_x = true; half.show_circle_with_x = true;"
 
@@ -753,7 +753,7 @@ def test_a_hidden_member_does_not_stretch_the_pattern(page):
 # PER TAB since 2026-10-01 ("Yes, per tab"): project.groupNameDisplayByView
 # holds each view's value, and the single project.groupNameDisplay these
 # tests set is what an old show carries, read as every tab's fallback
-# (app.groupNameDisplayFor) - so setting it is still an old show's drawing. 'group' is the default and the behaviour above: one name, the
+# (app.groupNameDisplayFor) - so setting it is still an old show's drawing. 'group' is the default and the behavior above: one name, the
 # group's. 'screens' hands every member its own name back (exactly the
 # ungrouped path); 'both' draws the group's headline AND the member names.
 # The combined figures stay consolidated on the group's single label in all
@@ -844,13 +844,13 @@ def test_ungrouped_screens_ignore_the_name_display(page):
 
 
 # The dodge: 'both' puts the group's headline where the main member's own
-# name already sits (a wall's main section centres about where the wall
+# name already sits (a wall's main section centers about where the wall
 # does). Resolved the way the label stack resolves its own collisions - the
 # headline keeps its place, the member name steps below it with the stack's
 # 5px gap. A member clear of the headline never moves.
 #
-# The pair is built so the collision is real: a 4x4 of 128px (centre y=256)
-# under a 64px strip (union 0..576, centre 288). Name boxes are 46px tall
+# The pair is built so the collision is real: a 4x4 of 128px (center y=256)
+# under a 64px strip (union 0..576, center 288). Name boxes are 46px tall
 # (30px font + 4 + 2x6 padding), |288 - 256| = 32 < 46 -> they collide.
 
 DODGE_PAIR_JS = """
@@ -870,7 +870,7 @@ DODGE_PAIR_JS = """
 
 
 def _dodge_hits(page, extra=""):
-    """Name-label centres by text, in 'both' display."""
+    """Name-label centers by text, in 'both' display."""
     return page.evaluate("""() => {
         const gc = window.__gc;
         %s
@@ -894,7 +894,7 @@ def _dodge_hits(page, extra=""):
 def test_the_headline_dodge_steps_the_colliding_member_name_below(page):
     """Main Section's name would sit under the headline; it steps to just
     below the headline's box (bottom 311) + 5px gap + half its own height
-    (23) = 339. The strip's name never moves from its own centre (544)."""
+    (23) = 339. The strip's name never moves from its own center (544)."""
     hits = _dodge_hits(page)
     assert 'Dodge Wall' in hits and 'Main Section' in hits, hits
     assert hits['Dodge Wall']['y'] == pytest.approx(288, abs=1)
@@ -905,7 +905,7 @@ def test_the_headline_dodge_steps_the_colliding_member_name_below(page):
 def test_the_dodge_is_never_healed_into_the_stored_offsets(page):
     """The step is a draw-time dodge. The offset self-heal must keep writing
     the member's REAL offset (0), not the dodged position - or leaving
-    'both' would strand every main section's name below centre."""
+    'both' would strand every main section's name below center."""
     offsets = _dodge_hits(page, """
             window.canvasRenderer.render();
     """)
@@ -1127,13 +1127,13 @@ def test_export_mode_bakes_the_display_choice(page):
 # place". In 'screens' the members drew their names but every figure - the
 # "W x H" size line, the weight, the info bar, the Data ports line, the Power
 # circuits line - still consolidated onto ONE label at the group union's
-# centre and bottom edge, which on a two-section wall is the seam between the
+# center and bottom edge, which on a two-section wall is the seam between the
 # sections or empty raster under the gap. Now a 'screens' wall has no group
 # label: each member's whole label draws against its own bounds and its own
 # stored offset, byte for byte where it draws ungrouped.
 
-# Two same-panel screens with a gap between them, so the union's centre and
-# bottom edge are nowhere near either member's own centre.
+# Two same-panel screens with a gap between them, so the union's center and
+# bottom edge are nowhere near either member's own center.
 APART_PAIR_JS = """
     const a = gc.screen({
         id: 1, name: 'Alpha', columns: 6, rows: 4,
@@ -1204,7 +1204,7 @@ def _labels_grouped_vs_ungrouped(page, view, decorate, mode='screens',
 def test_screens_display_draws_every_member_where_it_draws_ungrouped(page, view, decorate):
     """Both names land on the very same device pixel grouped-'screens' as
     ungrouped, in every view, with Bravo's own offsets, Show Look move and
-    rotation honoured; the group's name is nowhere on the wall."""
+    rotation honored; the group's name is nowhere on the wall."""
     res = _labels_grouped_vs_ungrouped(page, view, decorate)
     names_u = {c['t']: (c['x'], c['y']) for c in res['ungrouped'] if c['t'] in ('Alpha', 'Bravo')}
     names_g = {c['t']: (c['x'], c['y']) for c in res['grouped'] if c['t'] in ('Alpha', 'Bravo')}
@@ -1231,7 +1231,7 @@ def test_screens_display_keeps_each_members_own_figures_on_the_member(page, deco
 def test_screens_display_hangs_the_port_and_circuit_line_under_its_member(page, view):
     """Data and Power: every figures line drawn sits exactly where that
     member's own line sits ungrouped - under its own name, never at the
-    union's centre. (The figure itself follows the group-aware authority:
+    union's center. (The figure itself follows the group-aware authority:
     a crossing wall's one combined walk is carried by the first member and
     a peer-served member draws no line, as the Data label always has.)"""
     res = _labels_grouped_vs_ungrouped(page, view, False)
@@ -1272,8 +1272,8 @@ def test_screens_display_power_line_says_the_load_its_circuits_carry(page):
 
 
 def test_both_display_puts_the_headline_on_the_wall_and_each_name_on_its_member(page):
-    """'both': the group's name once, centred on the union (x = 706 for a
-    0..1412 wall), and every member's name on that member's own centre x."""
+    """'both': the group's name once, centered on the union (x = 706 for a
+    0..1412 wall), and every member's name on that member's own center x."""
     res = _labels_grouped_vs_ungrouped(page, 'cabinet-id', False, mode='both')
     by_text = {c['t']: (c['x'], c['y']) for c in res['grouped']}
     assert sum(1 for c in res['grouped'] if c['t'] == 'Apart Wall') == 1, res['grouped']
@@ -1308,7 +1308,7 @@ def test_screens_display_exports_the_frame_it_shows(page, view):
 def test_a_dragged_member_name_offset_survives_leaving_and_rejoining_the_group(page):
     """Drag Bravo's name in 'screens': the offset is stored on BRAVO and read
     back from Bravo - after the group is dissolved and after it is formed
-    again the name draws at Bravo's own centre plus that offset, exactly
+    again the name draws at Bravo's own center plus that offset, exactly
     where the same lone screen with the same offset draws it."""
     res = page.evaluate("""() => {
         const gc = window.__gc;

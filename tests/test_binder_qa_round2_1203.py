@@ -11,7 +11,7 @@ on S1 with a footer; an H9 at 10.0.0.20.
     - the 1φ over single-phase and no-distro screens, the 3φ over
     three-phase and no-distro ones - the same on both sheets.
   * POWER IN on a single hot names its amps, "P1 · 48.0".
-  * SIMPLE SHEETS BESIDE. The map a Simple set prints with the Wiring tick
+  * SIMPLE SHEETS BESIDE. The map a Simple set prints with the Wiring checkbox
     off, and the Simple Header/Footer sheet, put a tall narrow wall's
     tables beside it where that makes the wall a quarter bigger.
   * BARS. The simple BARS table lists the corner piece where it hangs.

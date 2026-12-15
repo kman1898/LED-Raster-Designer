@@ -8,7 +8,7 @@ is why neither was obvious:
   Duplicate  the browser applied the gradient to the response afterwards
              (clientProps), so the copy LOOKED right and the server held a
              screen with no gradient. Gone on the next reload.
-  Paste      pasteClientProps is eight colours and nothing else, so nothing
+  Paste      pasteClientProps is eight colors and nothing else, so nothing
              papered over it. The pasted screen came out plain immediately.
 
 Both are the same defect and both are checked here against the SERVER's copy,

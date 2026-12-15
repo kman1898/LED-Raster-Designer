@@ -28,7 +28,7 @@ next request would then start in the middle of it, so it is never kept
 alive.
 
 Only the tests use this. The app itself still runs the stock handler.
-tests/test_e2e_keepalive.py pins the behaviour against the installed
+tests/test_e2e_keepalive.py pins the behavior against the installed
 server library.
 """
 

@@ -3,7 +3,7 @@
 One wide screen on a two-card processor feeds eight breakout boxes, four
 primaries over the wall and their four backups under it. Four boxes do not
 fit one row across the sheet, so each side takes a second row - and that
-row used to be centred like the first, its one box standing straight over
+row used to be centered like the first, its one box standing straight over
 the first row's middle box. Its ten runs then went down through that box,
 across its name, its input line and its sockets, each lying on top of the
 inner box's own run to the same socket number: neither box could be read.
@@ -339,7 +339,7 @@ def _outside_the_drawing(h):
 
 
 def test_an_outer_box_stands_over_a_channel_of_the_inner_row(page):
-    """The outer row's box is not centred over the inner row's middle box:
+    """The outer row's box is not centered over the inner row's middle box:
     some of its sockets stand clear of every inner box, and the runs to
     those go straight in. The log names the gap each of its runs took."""
     pg, _ = page

@@ -12,7 +12,7 @@
 // smaller than the pad, so a big cabinet's corner id sits where it always
 // did. An id that would paint smaller than CABINET_ID_FLOOR_PX on the
 // bitmap it lands on is not drawn: a 2 px smear reads as nothing, and hides
-// the cabinet's colour under it (5 px until 2026-10-17, when the owner
+// the cabinet's color under it (5 px until 2026-10-17, when the owner
 // asked for the ids to stay longer on a zoom-out). The floor is judged at
 // the DRAW scale (read off the ctx), not the working view's zoom, so an
 // export at scale 1 still prints the ids a zoomed-out workspace does not
@@ -28,7 +28,7 @@ Object.assign(CanvasRenderer.prototype, {
     // A group is ONE screen built from more than one layer, so its cabinet IDs
     // have to read as one screen too. Per layer they are grid indices, so the
     // second member restarts at A1 / 1 and the wall carries two cabinets
-    // labelled A1 - a tech reading the map cannot tell them apart.
+    // labeled A1 - a tech reading the map cannot tell them apart.
     //
     // Both families of ID are re-derived from the cabinet's ACTUAL POSITION on
     // the wall, pooled across every member, so the label is what someone
@@ -61,12 +61,12 @@ Object.assign(CanvasRenderer.prototype, {
     // slot origin, i.e. when members physically overlap. Uniqueness is a hard
     // requirement, so the plan CHECKS it rather than trusting the geometry: a
     // grid style that cannot label this group uniquely is dropped for the
-    // whole group in favour of the wall's sequential numbers (one consistent
+    // whole group in favor of the wall's sequential numbers (one consistent
     // map, every cabinet distinct) rather than drawing two A1s or inventing a
     // sub-number.
     //
     // Hidden and blank cabinets keep today's treatment exactly: both consume a
-    // number (panel.number counts every grid cell), blank ones are labelled,
+    // number (panel.number counts every grid cell), blank ones are labeled,
     // hidden ones are not - so hidden cabinets are ranked too, and their
     // columns and rows still take their place.
     //
@@ -126,7 +126,7 @@ Object.assign(CanvasRenderer.prototype, {
     // a different place on the wall in each member - that is the entire point.
     // The panel's own index is the fallback for a panel whose layer is not in
     // the list, so a caller handing over something outside the scope degrades
-    // to today's behaviour rather than throwing mid-render or returning NaN.
+    // to today's behavior rather than throwing mid-render or returning NaN.
     //
     // A single-member list is meaningful and ranks that one screen's own slots:
     // for a uniform grid the ranks then equal the panels' own indices, which is
@@ -336,7 +336,7 @@ Object.assign(CanvasRenderer.prototype, {
         // below then reads exactly as it always did.
         const plan = this._groupNumberingPlan(layer);
         // A grid style that cannot label this group uniquely is dropped for
-        // the whole group in favour of the wall's sequential numbers -
+        // the whole group in favor of the wall's sequential numbers -
         // 'sequential' is not a stored style, it is the name of the switch's
         // default arm below.
         const idStyle = plan
@@ -415,7 +415,7 @@ Object.assign(CanvasRenderer.prototype, {
         };
         // How the id's glyphs stand about their anchor, in world units, at
         // the current font: the extent above the anchor line and below it.
-        // Centred, the anchor is the cabinet's centre, so the taller of the
+        // Centered, the anchor is the cabinet's center, so the taller of the
         // two sides decides the fit; at the corner the anchor is the top
         // line and the glyphs hang below it.
         const extentOf = (text, px) => {
@@ -446,7 +446,7 @@ Object.assign(CanvasRenderer.prototype, {
         // First pass: every drawn cabinet's id and its inner box. The size is
         // ONE per screen - the user's size shrunk until the widest and the
         // tallest id on the layer fit the smallest inner box on the layer
-        // (a half-tile's, where there is one) - so neighbouring cabinets
+        // (a half-tile's, where there is one) - so neighboring cabinets
         // never carry two sizes of type. Simpler than a size per cabinet
         // size, and a half-tile is rare enough to pay for.
         const sites = [];
@@ -712,7 +712,7 @@ Object.assign(CanvasRenderer.prototype, {
         // stored offset, byte for byte the ungrouped path, and the group draws
         // no label at all. Drawn the old way (member names, one consolidated
         // figure set at the union) the wall's "W x H" and info bar landed
-        // wherever the union's centre and bottom edge happened to fall: over
+        // wherever the union's center and bottom edge happened to fall: over
         // one member's edge, in the gap between sections, in empty raster
         // below the wall - figures that read as nobody's. So a 'screens' wall
         // has no group plan here; only the circle-and-X still spans the group.
@@ -784,8 +784,8 @@ Object.assign(CanvasRenderer.prototype, {
 
         // v0.11.0: a group's label belongs to THE WALL, and _groupUnionBounds
         // measures the wall. The render loop has the ctx turned about the host
-        // member's own centre, so cancel that before the label is positioned -
-        // otherwise the wall's centre is thrown wherever one member's rotation
+        // member's own center, so cancel that before the label is positioned -
+        // otherwise the wall's center is thrown wherever one member's rotation
         // sends it. The ctx.save above pops it.
         // A turned screen's own label is laid out the same way, on the page
         // over the screen as drawn (2026-11-27: the labels stay upright), so
@@ -794,7 +794,7 @@ Object.assign(CanvasRenderer.prototype, {
         // places stay in the screen's frame (_labelTurn, canvas.js
         // _labelOffsetToFrame), so a dragged label keeps its spot on the
         // screen; a group's label is the wall's and stored as the page
-        // reads it. With the screen's "Turn labels with the screen" tick
+        // reads it. With the screen's "Turn labels with the screen" checkbox
         // on, its label is drawn turned with it, in its own frame.
         const pageFrame = !!gplan || !!this._uprightRad();
         const prevLabelTurn = this._labelTurn;
@@ -820,7 +820,7 @@ Object.assign(CanvasRenderer.prototype, {
 
         // v0.11.0: and its figures are the COMBINED figures, straight from the
         // step-2 roll-up. No calculation is repeated here.
-        // The canvas being drawn is passed through: a group is labelled once
+        // The canvas being drawn is passed through: a group is labeled once
         // per canvas, and its figures must describe the members ON that canvas
         // rather than every member wherever it sits. Without it the label under
         // a two-section wall could carry the weight of a third section drawn
@@ -1035,13 +1035,13 @@ Object.assign(CanvasRenderer.prototype, {
                 // leg's on line-to-neutral circuits (threePhaseAmpsFor)
                 let amps3 = voltage > 0 ? (typeof window.app.threePhaseAmpsFor === 'function'
                     ? window.app.threePhaseAmpsFor(totalWatts, layer) : totalWatts / (voltage * 1.73)) : 0;
-                // A group member labelling itself (the 'screens' display)
+                // A group member labeling itself (the 'screens' display)
                 // reads the same circuit authority the roll-up does, and on a
                 // crossing wall that authority hands the wall's ONE combined
                 // walk to the first member and zero to every peer. The amps
                 // must say the same thing the circuits do: a peer-served
                 // member draws no line at all (its cabinets are on the
-                // neighbour's circuits, counted there - exactly what the
+                // neighbor's circuits, counted there - exactly what the
                 // Data label already does for ports), and the member that
                 // carries every circuit of the wall carries the wall's load,
                 // so its amps come from the roll-up rather than from its own
@@ -1176,7 +1176,7 @@ Object.assign(CanvasRenderer.prototype, {
         }
 
         const screenNameLineHeight = screenNameSize + 4;
-        // The centre lines' lead, from the font they are DRAWN in - on Data
+        // The center lines' lead, from the font they are DRAWN in - on Data
         // and Power that is the screen-name size the branch above just put
         // in fontSize, not the Pixel Map slider. Taken before that branch,
         // a 150 px port line was spaced (and boxed) as 30 px type; one line
@@ -1187,10 +1187,10 @@ Object.assign(CanvasRenderer.prototype, {
         // (the whole wall's, for a group) less a pad each side, in the same
         // world units the text is measured in, so zoom cancels out. Every
         // line wider than this is wrapped (_wrapLabelLine) at its own size:
-        // the port/circuit and size/weight lines here at the centre-line
+        // the port/circuit and size/weight lines here at the center-line
         // font, the name below at its own font. The wrapped lines replace
         // the originals in place, so everything downstream - the block's
-        // height, its vertical centring, the plate and the text - counts
+        // height, its vertical centering, the plate and the text - counts
         // real lines. A line that fits comes back unchanged.
         const maxLabelWidth = Math.max(layerWidth - padding * 2, 1);
 
@@ -1207,8 +1207,8 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.font = `bold ${fontSize}px ${projectFontFamily()}`;
         }
 
-        // Pixel Map and Show Look centre the name and the lines under it as
-        // one stack; the other tabs centre the name and hang their line
+        // Pixel Map and Show Look center the name and the lines under it as
+        // one stack; the other tabs center the name and hang their line
         // beneath it.
         const stacked = this.viewMode === 'pixel-map' || this.viewMode === 'show-look';
 
@@ -1301,7 +1301,7 @@ Object.assign(CanvasRenderer.prototype, {
 
             // The 'both' display keeps the group's headline AND the member
             // names on the wall at once, and they must never sit on top of
-            // each other - the wall's main section centres exactly where the
+            // each other - the wall's main section centers exactly where the
             // headline does. Resolved the way the label stack already
             // resolves its own collisions: the headline keeps its place and
             // the member name steps BELOW it, with the stack's own 5px gap.
@@ -1372,8 +1372,8 @@ Object.assign(CanvasRenderer.prototype, {
                 const snappedNameRect = this.snapRect(plateX, plateY, nameWidth, nameHeight);
                 this.ctx.fillRect(snappedNameRect.x, snappedNameRect.y, snappedNameRect.width, snappedNameRect.height);
 
-                // Draw BLACK text - each of the name's lines centred on the
-                // plate; a single line sits at the plate's centre exactly as
+                // Draw BLACK text - each of the name's lines centered on the
+                // plate; a single line sits at the plate's center exactly as
                 // before the wrap existed.
                 this.ctx.fillStyle = '#000000';
                 let nameLineY = plateY + padding + screenNameLineHeight / 2;
@@ -1470,8 +1470,8 @@ Object.assign(CanvasRenderer.prototype, {
             // Home: where the block sits with the name at its own home. On
             // Pixel Map and Show Look it is the stack under the name; on
             // Data / Power it hangs under the name plate, and with no name
-            // drawn (2026-09-23) it is centred on the wall on its own
-            // instead of hanging its top edge from the centre.
+            // drawn (2026-09-23) it is centered on the wall on its own
+            // instead of hanging its top edge from the center.
             const homeX = centerX - bgWidth / 2;
             const homeY = stacked
                 ? currentY
@@ -1636,7 +1636,7 @@ Object.assign(CanvasRenderer.prototype, {
     // dragged follows exactly as it always has, so a show drawn before
     // the blocks moved on their own draws the same. A block with its own
     // place is kept whole on the screen the way the name is (on an axis
-    // where it is bigger than the screen it is centred), and a stored
+    // where it is bigger than the screen it is centered), and a stored
     // offset past that is healed back to where it is drawn, as the name's
     // is - not while that block is being dragged, nor in an export.
     _placeLabelBlock(block, cfg, homeX, homeY, w, h, bounds, followX, followY) {
@@ -1689,7 +1689,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // A label is never cut by the canvas edge (2026-11-20). When a screen
-    // hangs past the edge of the canvas it is drawn on, its centred labels
+    // hangs past the edge of the canvas it is drawn on, its centered labels
     // (the name, the lines under it, the info bar) slide inward until they
     // are whole on the canvas, inside the part of the screen on it. Returns
     // that frame, in the current drawing frame (the Show Look shift taken
@@ -1758,7 +1758,7 @@ Object.assign(CanvasRenderer.prototype, {
         // (the owner, 2026-11-16: "both shows both"). Screens: each screen
         // its own. Group: the wall's only, at the corners of the outline
         // its label is placed against, drawn once by the host with the
-        // first member's choice of corners, size and colour. Both: each
+        // first member's choice of corners, size and color. Both: each
         // screen's and the wall's, the wall leaving out a corner a screen
         // already reads out on the same spot. Show Look follows the same
         // switch, each figure read where its screen stands in the Show
@@ -1782,7 +1782,7 @@ Object.assign(CanvasRenderer.prototype, {
         }
     },
 
-    // The corner readouts of `bounds`, with `cfg`'s ticks. `off` is the
+    // The corner readouts of `bounds`, with `cfg`'s checkboxes. `off` is the
     // frame's render offset ({dx, dy}, the Show Look shift): `x`/`y` are
     // where a readout is drawn in the frame, `vx`/`vy` where that is on the
     // canvas, and the text reads the canvas figures.
@@ -1838,11 +1838,11 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // The turn, in degrees, a screen's corner readouts are drawn under: its
-    // own quarter turn while its "Turn X/Y with the screen" tick (rotateXY,
+    // own quarter turn while its "Turn X/Y with the screen" checkbox (rotateXY,
     // owner 2026-12-05) is on, 0 otherwise (they read level, whatever its
-    // "Turn labels with the screen" tick says). A wall's readouts (`plan`)
+    // "Turn labels with the screen" checkbox says). A wall's readouts (`plan`)
     // turn only when every screen in it is turned the same quarter with
-    // its tick on: otherwise the wall has no one turn to take.
+    // its checkbox on: otherwise the wall has no one turn to take.
     _cornerReadoutTurn(cfg, plan = null) {
         const list = plan ? plan.members : [cfg];
         const deg = this._layerRotationDeg(list[0]);
@@ -1850,7 +1850,7 @@ Object.assign(CanvasRenderer.prototype, {
         return list.every(l => l && l.rotateXY && this._layerRotationDeg(l) === deg) ? deg : 0;
     },
 
-    // Draws `cfg`'s ticked readouts at the corners of `bounds`, leaving out
+    // Draws `cfg`'s checked readouts at the corners of `bounds`, leaving out
     // any corner `skip` picks. A group's (`plan`, drawn by `host`) goes under
     // whatever covers the wall. `off`: the frame's render offset.
     //

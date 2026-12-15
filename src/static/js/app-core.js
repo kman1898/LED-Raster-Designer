@@ -258,7 +258,7 @@ export class LEDRasterApp {
             this.initProcessorPanel();
             this.initPortAssignmentPanel();
             // The hardware dock draws the same processor and distro state
-            // the panels do, so it initialises alongside them.
+            // the panels do, so it initializes alongside them.
             this.initHardwareDock();
             sendClientLog('app_init', { ua: navigator.userAgent });
             // Background-check upstream panel catalog after the rest of boot
@@ -347,9 +347,9 @@ export class LEDRasterApp {
                     btn.style.top = sideTop;
                 } else {
                     // Across the top or bottom: the tab sits on the panel's
-                    // inner edge, centred on it - "hug the inner edge" turned
+                    // inner edge, centered on it - "hug the inner edge" turned
                     // on its side. Its CSS translate makes these coordinates
-                    // the tab's centre and its side against that edge.
+                    // the tab's center and its side against that edge.
                     btn.style.left = `${Math.round(rect.left + rect.width / 2 + step)}px`;
                     btn.style.top = `${Math.round(edge === 'top' ? rect.bottom : rect.top)}px`;
                     btn.style.right = '';
@@ -427,7 +427,7 @@ export class LEDRasterApp {
      * Collapsible sections, one mechanism for every titled block.
      *
      * Every section title bar carried a ▾ glyph (theme.css ::after) that did
-     * nothing. It is now the collapse affordance, with one behaviour
+     * nothing. It is now the collapse affordance, with one behavior
      * everywhere it appears (user spec, fixed):
      *
      *   - a single click on the ARROW collapses/expands the section
@@ -611,7 +611,7 @@ export class LEDRasterApp {
      * Tiles: a port or a multi drawn as one dense cell of a wrapping grid,
      * with its editor folded inside it (style.css .lrd-tile). Clicking the
      * face opens the editor in place; one editor per box at a time, so
-     * opening a tile closes whichever neighbour was open.
+     * opening a tile closes whichever neighbor was open.
      *
      * Which tile is open lives HERE (`_openTiles`, boxId -> tileId), never
      * in the DOM: both panels that draw tiles rebuild wholesale on every
@@ -2067,7 +2067,7 @@ export class LEDRasterApp {
                 const initialFit = (attempt = 0) => {
                     // A panel saved folded folds again as the app starts. A
                     // fit made mid-fold measured a canvas that was still
-                    // changing size and left the wall off-centre until the
+                    // changing size and left the wall off-center until the
                     // user pressed Fit, so a running fold is waited out.
                     const folding = (document.getAnimations ? document.getAnimations() : []).filter(a =>
                         a.playState === 'running' && a.effect && a.effect.target
@@ -2156,7 +2156,7 @@ export class LEDRasterApp {
                     if (!entry || typeof entry !== 'object') return true;
                     if (entry.layerId === undefined || entry.layerId === null) return true;
                     if (entry.layerId === layer.id) {
-                        // "this layer", written the long way. Normalise it to
+                        // "this layer", written the long way. Normalize it to
                         // the plain form the renderers fast-path on.
                         delete entry.layerId;
                         return true;
@@ -2313,7 +2313,7 @@ export class LEDRasterApp {
         this.currentLayer.screenNameSizeCabinet = prefs.labelFontSize;
         this.currentLayer.screenNameSizeDataFlow = prefs.labelFontSize;
         this.currentLayer.screenNameSizePower = prefs.labelFontSize;
-        // The tile colours the same way the new colours below are checked:
+        // The tile colors the same way the new colors below are checked:
         // a stored '#FFF' expands, '' or 'abc' falls back to the shipped
         // literal (hexToRgb('#FFF') read as red; '' landed on the server).
         const tile = (value, fallback) => this.normalizeTileColor(value, fallback);
@@ -2331,11 +2331,11 @@ export class LEDRasterApp {
         this.currentLayer.powerLineWidth = prefs.powerLineWidth;
         this.currentLayer.powerLabelSize = prefs.powerLabelSize;
         // The pristine startup screen is, in effect, a new screen: it takes
-        // every colour default the Preferences dialog holds (the same set
+        // every color default the Preferences dialog holds (the same set
         // initializeLayerDefaults and addLayer give a screen that is added),
-        // not only the tile colours. The literal behind each is what shipped
+        // not only the tile colors. The literal behind each is what shipped
         // before the preference existed, for a stored value that is not a
-        // colour. The circuit colours are the preference's A to F.
+        // color. The circuit colors are the preference's A to F.
         const color = (value, fallback) => this.normalizeHexColor(value, fallback);
         this.currentLayer.labelsColor = color(prefs.screenNameColor, '#FFFFFF');
         this.currentLayer.cabinetIdColor = color(prefs.cabinetIdColor, '#FFFFFF');
@@ -3503,7 +3503,7 @@ export class LEDRasterApp {
      * group with no value of its own reads (groupNameDisplayFor), so a new
      * group starts on it, and what an old show's groups are given as it
      * opens (migrateGroupNameDisplay). 'group' is the default and the
-     * pre-switch behaviour.
+     * pre-switch behavior.
      */
     setupNameDisplayToggles() {
         document.querySelectorAll('.name-display-btn').forEach(btn => {
@@ -3650,7 +3650,7 @@ export class LEDRasterApp {
         this._wireScreenInfo();
         // Rotation of image and text layers (app-layer-turn.js).
         this._wireLayerTurn();
-        // A screen's Show Look rotation and the tabs' Match Show Look tick
+        // A screen's Show Look rotation and the tabs' Match Show Look checkbox
         // (app-look-turn.js).
         this._wireLookTurn();
         this._wireLabelsAndBorders();
@@ -3713,9 +3713,9 @@ export class LEDRasterApp {
         // A preset saved before 110V became 120V makes a 120V screen
         // (app-power-sources.js presetAt120).
         if (typeof this.presetAt120 === 'function') presetData = this.presetAt120(presetData);
-        // A stored preference that is not a colour ('#FFF', 'abcdef', '')
+        // A stored preference that is not a color ('#FFF', 'abcdef', '')
         // must not reach the server verbatim; the literal is what shipped.
-        // The tile colours take the same check (a 3-digit '#FFF' expands):
+        // The tile colors take the same check (a 3-digit '#FFF' expands):
         // hexToRgb('#FFF') read as red, and a '' border landed as-is on
         // the server and on all four per-view borders.
         const color = (value, fallback) => this.normalizeHexColor(value, fallback);
@@ -3725,16 +3725,16 @@ export class LEDRasterApp {
         const borderColor = tile(prefs.borderColor, '#FFFFFF');
         const labelsColor = color(prefs.screenNameColor, '#FFFFFF');
         const cabinetIdColor = color(prefs.cabinetIdColor, '#FFFFFF');
-        // A preset's two tile colours take the same check as the rest of
-        // its colours. The canvas draws a tile from an {r, g, b} object
+        // A preset's two tile colors take the same check as the rest of
+        // its colors. The canvas draws a tile from an {r, g, b} object
         // (canvas-render's rgb()), which is what a layer stores and what a
         // preset saved from one carries; a hand-edited preset may hold a
         // hex string instead, and anything else ('', 'nope', [], {r: 'x'})
-        // is no colour. So: a well-formed {r, g, b} lands as is, a hex
+        // is no color. So: a well-formed {r, g, b} lands as is, a hex
         // string (3 or 6 digits, # or not) becomes the object, and the
-        // rest fall back to the preference's colour - which until
+        // rest fall back to the preference's color - which until
         // 2026-09-22 only '' and null did, so 'nope' reached the server
-        // and drew grey.
+        // and drew gray.
         const tileRgb = (value, fallback) => {
             if (value && typeof value === 'object' && !Array.isArray(value)) {
                 const ch = ['r', 'g', 'b'].map(k => Number(value[k]));
@@ -3768,10 +3768,10 @@ export class LEDRasterApp {
             border_color: tile(presetData.border_color, borderColor),
             panel_weight: weight,
             weight_unit: weight === undefined ? undefined : (presetData.weight_unit || prefs.weightUnit),
-            // The two colours the server sets on a new layer (create_layer);
+            // The two colors the server sets on a new layer (create_layer);
             // the Look tab's "Info labels" and "Cabinet ID text" preferences.
-            // A preset value that is not a colour ('nope', 'red', [], {})
-            // is no colour: the preference default applies, the same
+            // A preset value that is not a color ('nope', 'red', [], {})
+            // is no color: the preference default applies, the same
             // rule applyPresetClientProps holds for the rest.
             labelsColor: color(presetData.labelsColor, labelsColor),
             cabinetIdColor: color(presetData.cabinetIdColor, cabinetIdColor),
@@ -3857,18 +3857,18 @@ export class LEDRasterApp {
             this.saveClientSideProperties();
 
             // IMPORTANT: the server only knows the structural fields sent via
-            // /api/layer/add (columns, cabinet dims, tile colours, the two
-            // label colours); create_layer stores its own literal defaults
+            // /api/layer/add (columns, cabinet dims, tile colors, the two
+            // label colors); create_layer stores its own literal defaults
             // for everything else. Every client-side default that
             // initializeLayerDefaults just set - the Data and Power tab
-            // colours, the circuit colours, bitDepth, frameRate, flowPattern,
+            // colors, the circuit colors, bitDepth, frameRate, flowPattern,
             // line widths, label sizes - and any preset value on top lives
             // only on the client at this point. Any subsequent server
             // re-fetch (delete_layer, reload, file load) would clobber them
             // with the literals. Push the enriched layer back now, preset or
             // not, so server + client stay in sync. (Until 2026-09-22 only
             // the preset branch did this, so a new screen lost its
-            // Preferences colours on the next reload unless it was saved.)
+            // Preferences colors on the next reload unless it was saved.)
             this.updateLayers([layer]);
         })
         .catch(error => {
@@ -3993,7 +3993,7 @@ export class LEDRasterApp {
             // The scoped twins carry the same per-frame render data keyed by
             // layer as well as row/col, so a circuit crossing members can tint
             // both. Same lifetime as the unscoped maps above - rebuilt every
-            // frame, and Maps besides, so serialising them writes `{}` into a
+            // frame, and Maps besides, so serializing them writes `{}` into a
             // preset and leaves a dead key behind on load.
             '_powerPanelCircuitScopedMap', '_powerPanelIndexScopedMap',
             '_powerCircuitOwners',
@@ -4075,15 +4075,15 @@ export class LEDRasterApp {
         // Server-side structural props already applied via /api/layer/add; skip them here.
         const serverKeys = new Set(['columns', 'rows', 'cabinet_width', 'cabinet_height',
             'color1', 'color2', 'border_color', 'panel_weight', 'weight_unit']);
-        // A colour key a preset carries as anything but a hex colour - null,
+        // A color key a preset carries as anything but a hex color - null,
         // '', 'nope', 'red', [], {} (a hand-edited file, or one saved from
-        // a layer that never had the colour) - is "no colour", not a
-        // colour: the default initializeLayerDefaults (or the server, for
-        // the two label colours) already gave the layer stays, with the
+        // a layer that never had the color) - is "no color", not a
+        // color: the default initializeLayerDefaults (or the server, for
+        // the two label colors) already gave the layer stays, with the
         // shipped literal behind it should the layer somehow lack one.
-        // Every preset colour goes through normalizeHexColor, so a valid
+        // Every preset color goes through normalizeHexColor, so a valid
         // one lands upper case the way the layer stores it. The circuit
-        // map is checked letter by letter: a letter that is not a colour
+        // map is checked letter by letter: a letter that is not a color
         // keeps the default in that position, and a map that is not a
         // plain object ([] included) is no map at all.
         const colorKeys = {
@@ -4160,7 +4160,7 @@ export class LEDRasterApp {
         }
     }
 
-    // v0.11.0: Low Latency behaviour per processor family. Single source of
+    // v0.11.0: Low Latency behavior per processor family. Single source of
     // truth for both the capacity math (calculatePortCapacity) and the note
     // shown next to the Low Latency control.
     //
@@ -4212,7 +4212,7 @@ export class LEDRasterApp {
     // `cards`: receiving cards, shown as the note's tooltip. Informational -
     // the app does not model cards, so nothing in the math reads this.
     //
-    // v0.11.0: `rules` is the same behaviour written out as the rules the user
+    // v0.11.0: `rules` is the same behavior written out as the rules the user
     // is actually working under, listed in the Data sidebar under the
     // Pixels/Port readout whenever Low Latency is on (setLowLatencyRules in
     // app-screen-info.js). It lives HERE, next to the capacity block it
@@ -4423,7 +4423,7 @@ export class LEDRasterApp {
 
     // The formula behind the tables that ARE formula-derived, so a frame rate
     // between two published rows gets its own exact figure instead of a
-    // straight line between its neighbours. Capacity runs as 1 / frame rate,
+    // straight line between its neighbors. Capacity runs as 1 / frame rate,
     // so a straight line always sits ABOVE the curve: Armor 8-bit 72 Hz read
     // 593,749 by interpolation where the formula gives 549,768 (+8%).
     //

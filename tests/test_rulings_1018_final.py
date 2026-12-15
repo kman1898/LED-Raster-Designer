@@ -1,12 +1,12 @@
 """The last rulings for 1.5 (owner, 2026-10-18).
 
-1. Every column of every binder table stands centred - headings and
-   values, names and labels included. A wrapped list centres each line; a
-   strand list centres each line, its swatch with it; a strand's tinted
-   cell centres its swatch and name together; an outlined fiber group
-   centres in its cell; the tick box centres in its column; the group
-   headings (PRIMARY / BACKUP) centre over their halves. The title block's
-   revisions log centres its four columns too. A band over a run of rows
+1. Every column of every binder table stands centered - headings and
+   values, names and labels included. A wrapped list centers each line; a
+   strand list centers each line, its swatch with it; a strand's tinted
+   cell centers its swatch and name together; an outlined fiber group
+   centers in its cell; the checkbox centers in its column; the group
+   headings (PRIMARY / BACKUP) center over their halves. The title block's
+   revisions log centers its four columns too. A band over a run of rows
    still reads from the table's left edge - it is a heading across the
    table, not a column.
 2. "LEN" is "LENGTH" wherever it is a heading: the binder's Cables this
@@ -29,7 +29,7 @@
 The figures, by hand:
   * Table 1: four columns at fractions 0.5 / 1 / 0.5 / 1 of 900, each
     holding its content, so 150 / 300 / 150 / 300 wide - middles 75, 300,
-    525 and 750; the tick box (24) at 75 - 12 = 63.
+    525 and 750; the checkbox (24) at 75 - 12 = 63.
   * Table 2: two halves of 450 - PRIMARY's middle 225, BACKUP's 675.
   * L21-30: 5 x 600 W cabinets a circuit at 208 V is 3000 / 208 =
     14.423 A; two circuits on one box share a feed leg at 14.423 x sqrt(3)
@@ -81,7 +81,7 @@ def page(e2e_server, pw_browser):
     context.close()
 
 
-# ── 1. every column of every table stands centred ────────────────────────
+# ── 1. every column of every table stands centered ────────────────────────
 
 # A table drawn line by line into a context that writes down every text it
 # fills (with the alignment in force), every rect it strokes and fills.
@@ -124,7 +124,7 @@ def _table(pg, spec):
 def test_every_column_heading_and_cell_stands_on_its_middle(page):
     """NAME, QTY (right-aligned before) and LABEL - headings and cells - on
     their columns' middles, 300, 525 and 750; the wrapped label list on
-    several lines, each centred; the tick box in its column's middle."""
+    several lines, each centered; the checkbox in its column's middle."""
     pg, errors = page
     labels = ', '.join(f'S1-{n}' for n in range(1, 31))
     texts, calls = _table(pg, {
@@ -141,18 +141,18 @@ def test_every_column_heading_and_cell_stands_on_its_middle(page):
     for t in cells:
         assert t['align'] == 'center', t
         assert min(abs(t['x'] - x) for x in mid.values()) < 0.01, t
-    # the long label list wrapped onto lines of its own, every one centred
+    # the long label list wrapped onto lines of its own, every one centered
     listed = [t for t in cells if t['t'].startswith('S1-')]
     assert len(listed) >= 2 and all(abs(t['x'] - 750) < 0.01 for t in listed), listed
     # the title stays at the table's left edge
     assert next(t for t in texts if t['t'] == 'CABLES')['align'] == 'left'
-    # the tick box: 24 square, centred on 75
+    # the checkbox: 24 square, centered on 75
     ticks = [c for c in calls if c['op'] == 'stroke' and c['w'] == 24 and c['h'] == 24]
     assert len(ticks) == 2 and all(abs(c['x'] + 12 - 75) < 0.01 for c in ticks), ticks
     assert errors == []
 
 
-def test_the_group_headings_centre_over_their_halves_and_a_band_reads_from_the_left(page):
+def test_the_group_headings_center_over_their_halves_and_a_band_reads_from_the_left(page):
     pg, _ = page
     texts, _calls = _table(pg, {
         'title': 'Ports', 'width': 900,
@@ -169,12 +169,12 @@ def test_the_group_headings_centre_over_their_halves_and_a_band_reads_from_the_l
 BLUE, ORANGE = '#1f5fd6', '#f08a24'
 
 
-def test_strands_swatches_and_fiber_groups_centre_in_their_cells(page):
+def test_strands_swatches_and_fiber_groups_center_in_their_cells(page):
     """Three 300 wide columns: a strand list (one strand a line), a
     strand's tinted cell, and an outlined fiber group - the strand list as
     one block (its lines on one left edge, owner 2026-10-20: "the
     color/number to all match in the X coordinate"), the tinted cell's
-    swatch and name, and the group's outline all centred on 150, 450 and
+    swatch and name, and the group's outline all centered on 150, 450 and
     750."""
     pg, _ = page
     sw = lambda c: {'base': c}  # noqa: E731
@@ -208,11 +208,11 @@ def test_strands_swatches_and_fiber_groups_centre_in_their_cells(page):
     assert abs(lead[0]['x'] - lead[1]['x']) < 0.01, lead          # one left edge
     assert abs(parts[0]['x'] - parts[1]['x']) < 0.01, parts
     block = (lead[0]['x'] + max(t['x'] + t['w'] for t in parts)) / 2
-    assert abs(block - 150) < 0.6, (block, parts)                  # the block centred
+    assert abs(block - 150) < 0.6, (block, parts)                  # the block centered
     tinted = next(t for t in texts if t['t'] == '1 Blue' and in_col(t, 300, 600))
     assert abs(centre(tinted) - 450) < 0.6, tinted
     # two groups of different widths: one outline width, one under the
-    # other, the pair centred
+    # other, the pair centered
     outline = [c for c in calls if c['op'] == 'stroke' and c['w'] > 30 and c['x'] >= 600]
     assert len(outline) == 2, outline
     assert abs(outline[0]['x'] - outline[1]['x']) < 0.01 and abs(outline[0]['w'] - outline[1]['w']) < 0.01
@@ -256,10 +256,10 @@ SEED_JS = replaces_show("""async (o) => {
 }""")
 
 
-def test_the_revisions_log_centres_its_columns(page):
+def test_the_revisions_log_centers_its_columns(page):
     """The title block's revisions: No., Date, By and Description each
-    centred over its column, and the logged revision's figures each
-    centred under its heading."""
+    centered over its column, and the logged revision's figures each
+    centered under its heading."""
     pg, errors = page
     pages = pg.evaluate(SEED_JS, {'revisions': [
         {'no': 1, 'rev': '1.0', 'date': '10/18/26', 'by': 'MK', 'description': 'First issue'}]})

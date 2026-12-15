@@ -431,7 +431,7 @@ def build_multi_screen_scr(screens_list):
                 rec = bytearray(17)
                 # Per-cabinet geometry when the caller has it. A uniform grid
                 # (screen_x + col*pw) is only right for a wall of identical
-                # cabinets on exact centres; real walls mix sizes and sit off
+                # cabinets on exact centers; real walls mix sizes and sit off
                 # the grid, and flattening that lost 360 bytes on one show.
                 _g = panel_map.get((col, app_row), {})
                 struct.pack_into('<H', rec, 0, _g.get('x', screen_x + col * pw))

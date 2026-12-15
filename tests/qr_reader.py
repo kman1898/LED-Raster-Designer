@@ -36,7 +36,7 @@ BLOCK_TABLE = {
           9: (22, [(3, 36), (2, 37)]), 10: (26, [(4, 43), (1, 44)])},
 }
 
-# The standard's alignment pattern centres, versions 1 to 10.
+# The standard's alignment pattern centers, versions 1 to 10.
 ALIGN = {1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34],
          7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50]}
 

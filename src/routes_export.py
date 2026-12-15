@@ -745,7 +745,7 @@ def export_pdf_from_images():
     # The binder (app-binder.js) sends finished pages: it asks for real
     # letter-landscape pages in points (`page_size`) with the bitmap scaled
     # to fill them, and no stamped view label (`labels: false`) - its pages
-    # carry their own headers. Every other caller keeps today's behaviour:
+    # carry their own headers. Every other caller keeps today's behavior:
     # one page per image at the image's pixel size, the label on top.
     labels = data.get('labels', True)
 
@@ -810,8 +810,8 @@ def _page_image_reader(data, ImageReader):
         raise ValueError('not a PNG or JPEG data URL')
     raw = base64.b64decode(data[data.index(',') + 1:], validate=True)
     if kind == 'JPEG':
-        # reportlab's JPEG path reads the colour space off the component
-        # count, and anything but grey or RGB it takes for CMYK
+        # reportlab's JPEG path reads the color space off the component
+        # count, and anything but gray or RGB it takes for CMYK
         with Image.open(io.BytesIO(raw)) as probe:
             if probe.format != 'JPEG' or probe.mode not in ('RGB', 'L'):
                 raise ValueError('not an RGB JPEG')
@@ -829,7 +829,7 @@ def _page_image_reader(data, ImageReader):
 # sets a character its font lacks in Symbol: a thin φ in a bold "AMPS 3φ"
 # heading, and one the viewer's own Symbol face draws wider than Symbol's
 # metrics, over the space after it ("3φ41.5 A"). The binder letters φ
-# itself instead: a bowl and a stem, drawn as lines in the text's colour
+# itself instead: a bowl and a stem, drawn as lines in the text's color
 # and weight, as wide as the page measured it (Helvetica-metric Arial's φ,
 # per 1 em: advance, bowl left/right, bowl foot/head, stem foot/head,
 # stroke). The text around it is set in Helvetica as before.
@@ -865,7 +865,7 @@ def _pdf_text_width(text, font, size, pdfmetrics):
 def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics):
     """Set `text` with its baseline's start at (x, y) in the canvas's
     current frame (y up): Helvetica runs, and each φ drawn (_PHI_GLYPH) in
-    the fill colour, which the caller has set as the stroke colour too."""
+    the fill color, which the caller has set as the stroke color too."""
     if _PHI not in text:
         c.drawString(x, y, text)
         return
@@ -931,7 +931,7 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
         try:
             return HexColor(v if isinstance(v, str) and v else '#000000')
         except Exception:
-            raise ValueError(f'bad colour {v!r}')
+            raise ValueError(f'bad color {v!r}')
 
     readers = {}
 

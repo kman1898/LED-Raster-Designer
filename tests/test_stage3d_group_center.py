@@ -555,7 +555,7 @@ def test_opening_the_tab_and_the_switch_save_nothing(page):
 
 
 def lit(page):
-    """The screens whose seams are drawn in the accent colour."""
+    """The screens whose seams are drawn in the accent color."""
     return page.evaluate("""() => { const st = window.app._s3dState();
         return [...st.entries.values()].filter(e => e.lineMat.color.getHex() !== 0x0a0a0a)
             .map(e => e.id).sort((a, b) => a - b); }""")

@@ -371,7 +371,7 @@ const Controls = (() => {
                 { action: 'pan', button: 'left', mods: ['alt', 'shift'] },
             ],
         },
-        // A left drag on empty stage orbits round the view's centre;
+        // A left drag on empty stage orbits round the view's center;
         // Shift (or Cmd / Ctrl) + drag draws the box; a drag on a selected
         // screen still moves it.
         orbitFirst: {

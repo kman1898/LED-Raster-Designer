@@ -38,7 +38,7 @@ than re-derived:
 Getting either wrong took a round trip from 0.6% to 7-8% differing bytes, so
 they are not re-litigated in this file.
 
-The port and chain maths is a port of calculatePortAssignments() in
+The port and chain math is a port of calculatePortAssignments() in
 src/static/js/app-export-io.js and the helpers it leans on in app-screen-info.js
 and app-colors.js. It is deliberately a transcription: where the JS is odd, this
 is odd the same way, because the two have to agree about which cabinet is on
@@ -172,7 +172,7 @@ PORT_CAPACITY_TABLES = {
     },
 }
 
-# app-core.js lowLatencyProfiles, reduced to the two fields the maths reads.
+# app-core.js lowLatencyProfiles, reduced to the two fields the math reads.
 # The notes/rules/cards text is UI copy and has no business here.
 LOW_LATENCY_PROFILES = {
     'novastar-armor': {'supported': True, 'capacity': {'kind': 'novastar-ll', 'yDerate': True}},
@@ -223,7 +223,7 @@ def formula_port_capacity(processor_type, bit_depth, whole_rate):
 
 
 def lookup_port_capacity(bit_depth, frame_rate, processor_type):
-    """Raw manufacturer-table lookup, before any Low Latency behaviour.
+    """Raw manufacturer-table lookup, before any Low Latency behavior.
 
     A rate between two published rows is never interpolated - capacity runs
     as 1/frame rate, so a straight line overstates it. Formula-derived tables
@@ -952,7 +952,7 @@ def calculate_port_assignments(layer, canvas_height=0, warnings=None, stats=None
                 single_unit_load = sum(panel_pixel_area(p) for p in all_in_unit)
 
             # Judged against the capacity THIS unit has: on 5G a single narrow
-            # column is penalised in its own right.
+            # column is penalized in its own right.
             #
             # v1.6.0: a line too long for one port is SPLIT along its length
             # (the owner's ruling, 2026-11-01): the port in hand closes, the
@@ -1296,7 +1296,7 @@ def _canvas_offsets(layer):
     """How much to add to a panel's x/y to reach canvas coordinates.
 
     The server builds panels with the layer offset ALREADY in them - a layer at
-    offset_x 2580 has its first column at x 2580 - and the app's own maths
+    offset_x 2580 has its first column at x 2580 - and the app's own math
     relies on that. A project written by hand may not, so the two are told
     apart by whether the leftmost cabinet already sits at the offset. They only
     coincide when the offset is 0, where the answer is the same either way.

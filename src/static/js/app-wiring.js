@@ -718,7 +718,7 @@ class _Wiring {
         
     }
 
-    // Cabinet ID style / position / colour, the per-tab border colours,
+    // Cabinet ID style / position / color, the per-tab border colors,
     // border width and visibility (mirrored across the four tabs), the
     // label / offset checkboxes, info label size and per-tab screen names.
     _wireLabelsAndBorders() {
@@ -980,7 +980,7 @@ class _Wiring {
     // route-group-as-one, port mapping mode, the flow-pattern tiles (data
     // AND power - the power tiles register here, in the original order),
     // arrow width / size, port label templates, custom flow editing and
-    // random data colours.
+    // random data colors.
     _wireDataPanel() {
         // Processor Type, Bit Depth and Frame Rate controls for port capacity
         const processorSelect = document.getElementById('processor-type');
@@ -1048,8 +1048,8 @@ class _Wiring {
         }
 
         // "Route <group> as one screen" (Data Settings). Unlike its
-        // neighbours this writes the GROUP, not the selected layers, so it
-        // goes through the group commit funnel - one history entry labelled
+        // neighbors this writes the GROUP, not the selected layers, so it
+        // goes through the group commit funnel - one history entry labeled
         // 'Toggle Group Data Routing', and the commit's own renderLayers /
         // loadLayerToInputs pass re-syncs the row. The row is only visible
         // while the shown screen belongs to a group (updateGroupRouteControl),
@@ -1161,7 +1161,7 @@ class _Wiring {
                 // pattern (applyPatternTileInCustom says how). Falling
                 // through here used to set flowPattern on the selection and
                 // its group - the screen silently left custom mode while
-                // the box stayed ticked (2026-10-16).
+                // the box stayed checked (2026-10-16).
                 this._logPatternTile('data', pattern);
                 if (this.applyPatternTileInCustom('data', pattern)) {
                     this._dropPatternTileFocus(btn, e);
@@ -1509,7 +1509,7 @@ class _Wiring {
     }
 
     // Power Settings: voltage / amperage / watts, line and label sizes,
-    // maximize / organized, random and colour-coded circuits, the port /
+    // maximize / organized, random and color-coded circuits, the port /
     // circuit / cable tag switches, power label templates and custom
     // power editing.
     _wirePowerPanel() {
@@ -1585,11 +1585,11 @@ class _Wiring {
             });
         };
 
-        // There used to be a second copy of the circuit-colour row builder
+        // There used to be a second copy of the circuit-color row builder
         // here, identical to updatePowerCircuitColorEditor() except that its
         // rows carried no data-lrd-field and it did not preserve focus. Both
         // wrote the same container, so whichever ran last won - and this one
-        // ran on the colour-coded-view toggle, which quietly undid the keys
+        // ran on the color-coded-view toggle, which quietly undid the keys
         // the other one had just set. One builder now, in app-power.js beside
         // the other two editors.
         const updatePowerCircuitColorSection = () => {
@@ -1948,7 +1948,7 @@ class _Wiring {
                 window.canvasRenderer.render();
             });
         }
-        // Same shape as Show Circuit Info: one tick writes every selected
+        // Same shape as Show Circuit Info: one checkbox writes every selected
         // screen, one history step. It hides only the tag text - the
         // bracket stays, since the user wanted the TEXT gone, not the
         // share ("disable the twofer/3fer text", 2026-09-06).
@@ -2208,8 +2208,8 @@ class _Wiring {
         
     }
 
-    // The colour pickers (data flow, arrows, ports, power lines / labels,
-    // fill colours), label and screen-name sizes, transparent fill,
+    // The color pickers (data flow, arrows, ports, power lines / labels,
+    // fill colors), label and screen-name sizes, transparent fill,
     // rotation, the beach picker and the gradient / palette editors.
     _wireColorsAndSizes() {
         // Data Flow Color
@@ -2406,11 +2406,11 @@ class _Wiring {
         //
         // #labels-color is NOT wired here. setupColorPickerWithHex already
         // owns it (search "Labels color with hex sync"), the way it owns every
-        // other colour picker in the sidebar: write the value, render, and on
+        // other color picker in the sidebar: write the value, render, and on
         // a COMMIT record one debounced undo step. A plain change listener
         // here called updateLayerFromInputs() -> saveState() as well, and
-        // saveState() flushes the pending debounce first - so one colour
-        // commit landed two snapshots that BOTH already held the new colour,
+        // saveState() flushes the pending debounce first - so one color
+        // commit landed two snapshots that BOTH already held the new color,
         // and the first Ctrl+Z did nothing.
         const labelsFontSizeInput = document.getElementById('labels-fontsize');
         if (labelsFontSizeInput) {
@@ -2435,7 +2435,7 @@ class _Wiring {
             // Native <input type=color> fires 'change' continuously while the
             // system picker is dragged, so record ONE coalesced undo step per
             // drag (debounced) instead of one per frame - the latter buries the
-            // real history under dozens of 1-value colour steps.
+            // real history under dozens of 1-value color steps.
             if (isFinal) {
                 this.updateLayers(this.getSelectedLayers());
                 this.debouncedSaveState('Change Fill Color', 400, 'color1-picker');
@@ -2498,7 +2498,7 @@ class _Wiring {
         }
 
         // Turn X/Y with the screen (owner, 2026-12-05): the corner X,Y
-        // readouts' own tick, apart from the labels'. Off, they read level
+        // readouts' own checkbox, apart from the labels'. Off, they read level
         // on a turned screen; on, they turn with it (canvas-labels.js
         // _cornerReadoutTurn). The same one field to every selected screen,
         // a locked one held and named.
@@ -2710,7 +2710,7 @@ class _Wiring {
                 document.getElementById('status-message').textContent = 'Exporting binder...';
                 try {
                     // the dialog's own export: a whole-show one keeps its
-                    // palette, maps and sheet ticks on the show
+                    // palette, maps and sheet checkboxes on the show
                     await this.exportBinder(projectName, { remember: true });
                     document.getElementById('status-message').textContent = 'Export complete!';
                     setTimeout(() => { document.getElementById('status-message').textContent = 'Ready'; }, 3000);
@@ -2786,7 +2786,7 @@ class _Wiring {
             // checklist. If the project has no canvases array (legacy /
             // pre-Slice-1 fallback), pass [null] so performExport treats it
             // as a single synthetic canvas using project-root raster dims,
-            // matching v0.7 export behaviour exactly.
+            // matching v0.7 export behavior exactly.
             const canvasIds = this.getSelectedExportCanvasIds();
             if (canvasIds.length === 0) {
                 this._toast('Pick at least one canvas to export.', true);

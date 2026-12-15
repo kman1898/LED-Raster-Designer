@@ -17,7 +17,7 @@ the seam lines, depth tested so a screen truly in front still hides it.
 
 Each test draws the same frame twice: as it is, and with the one line that
 could cover the label switched off. Where the second frame has label ink (the
-text's own colour), the first must have it too: a line drawn over the text
+text's own color), the first must have it too: a line drawn over the text
 changes those pixels, a line drawn under it does not.
 
 The 2D tests run against SYNTHETIC projects (test_screen_groups_canvas's
@@ -66,8 +66,8 @@ def page(e2e_server, pw_browser):
 # line under test, no-op'd for the second drawing. `kind` says where the
 # label is: the target screen's name plate ('name', black text), its first
 # label disc in the Data / Power view ('disc', black text), or one IDM module
-# ID ('module', in the label colour the field is given). The frame is zoomed
-# to `zoom` and centred on the label. Returns how many pixels of the second
+# ID ('module', in the label color the field is given). The frame is zoomed
+# to `zoom` and centered on the label. Returns how many pixels of the second
 # drawing are label ink and how many of those the first drawing changed.
 INK_JS = """([mode, spec]) => {
     const gc = window.__gc, r = window.canvasRenderer, app = window.app;
@@ -351,7 +351,7 @@ def test_a_later_wall_covers_the_groups_corner_readout(page):
 
 
 # A wall of three screens (4, 4 and 2 columns side by side) with the top
-# right and bottom left readouts ticked on every screen. `drop` lowers the
+# right and bottom left readouts checked on every screen. `drop` lowers the
 # last screen 64 px, so the wall's corners are no screen's corners. Returns
 # every readout drawn in one frame.
 READOUTS_JS = """([names, drop]) => {
@@ -479,7 +479,7 @@ def open_3d(page, count):
 
 # The 3D frame, drawn twice: as it is, and with every screen's seam lines
 # put away. Nothing selected (no move handles), the seams in their plain
-# dark. In a box round the screen's centre - its name plate and size
+# dark. In a box round the screen's center - its name plate and size
 # readout sit there, across the middle seam - the pixels that are light in
 # the second frame (the plates' white, the readout's white text) must stay
 # light in the first. `light` is the count of those pixels, `changed` how

@@ -143,7 +143,7 @@ SDL_AXIS_TO_STANDARD = {0: ('axis', 0), 1: ('axis', 1), 2: ('axis', 2), 3: ('axi
 AXIS_MAX = 32767.0
 
 # The touchpad is about twice as wide as it is tall, but SDL gives both as
-# 0..1: the height is scaled so a finger moving a centimetre goes as far
+# 0..1: the height is scaled so a finger moving a centimeter goes as far
 # either way.
 TOUCH_ASPECT = 0.5
 # A jump larger than this between two reports is a finger swap or a glitch,

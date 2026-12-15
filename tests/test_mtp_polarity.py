@@ -19,7 +19,7 @@ that printed an MTP's stored strands at both ends and "crosses inside"):
     cable map" at the far end: no number is made up.
 
 Synthetic shows only: an SX40 whose XD A (strands 1-2) and XD B (3-4)
-share MTP A, labelled by number, its count and polarity set per case.
+share MTP A, labeled by number, its count and polarity set per case.
 
 Run locally (each session takes its own free port):
     python -m pytest tests/test_mtp_polarity.py -v --browser chromium
@@ -398,7 +398,7 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     out = _read(pg, ids)
     assert out['a']['p'] == '1 · 2' and out['a']['b'] == ' · '.join(leg_a), out['a']
     assert out['b']['p'] == '3 · 4' and out['b']['b'] == ' · '.join(leg_b), out['b']
-    # a cable labelled by number has no swatches, at either end
+    # a cable labeled by number has no swatches, at either end
     assert [x['swatch'] for x in out['a']['bParts']] == [False, False], out['a']
     m = out['map']
     assert m['title'] == f"Strand map · MTP A · MTP {count} Type {polarity} · 300'", m
@@ -441,8 +441,8 @@ def test_an_undocumented_mtp_says_see_cable_map(page, count, polarity):
     assert ids['errors'] == []
 
 
-def test_colour_legs_are_named_and_swatched_by_their_own_number(page):
-    """On a cable in colours each leg at the breakout is named and swatched
+def test_color_legs_are_named_and_swatched_by_their_own_number(page):
+    """On a cable in colors each leg at the breakout is named and swatched
     by its own number there: MTP-24 Type A's 1 Blue · 2 Orange arrive on
     13 and 14, read 14 Orange/Black · 13 Blue/Black."""
     pg, ids = page
@@ -596,7 +596,7 @@ def test_the_painted_sheets_carry_the_legs(page):
 def test_an_8_fiber_mtp_shows_its_strands_by_position(page):
     """Owner, 2026-11-18: an 8 fiber MTP is Base-8 everywhere it is shown.
     Its strand map and the Fiber page's spares walk 1-4 and 9-12, named
-    and coloured by position (9 Yellow to 12 Aqua); a strand chip's pick
+    and colored by position (9 Yellow to 12 Aqua); a strand chip's pick
     offers those eight; the cable's editor names those eight."""
     pg, ids = page
     a, mtp = ids['xds'][0], ids['mtp']

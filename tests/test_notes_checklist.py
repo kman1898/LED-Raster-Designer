@@ -2,9 +2,9 @@
 
 project.notesChecklist = [{id, text, done}], in order. Pinned here:
 
-* add / tick / edit / remove / drag-reorder, each through the panel the way
+* add / check / edit / remove / drag-reorder, each through the panel the way
   a hand does it, each ONE undo step that undo and redo walk;
-* a ticked item reads struck through;
+* a checked item reads struck through;
 * Enter in an item's text is the app's one rule - it commits and lets go -
   and adds no row;
 * the list reaches the server (PUT /api/project/notes-checklist) and every

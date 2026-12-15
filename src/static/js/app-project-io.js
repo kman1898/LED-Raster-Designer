@@ -117,7 +117,7 @@ class _ProjectIo {
             { save: true }
         );
         // Recent Files lists the show only once its file is written: a
-        // cancelled or failed save leaves the list as it was. The path,
+        // canceled or failed save leaves the list as it was. The path,
         // when the host's dialog chose it, is what the entry keeps
         // (addToRecentFiles, which never throws).
         if (!result || !result.saved) return result;
@@ -216,7 +216,7 @@ class _ProjectIo {
 
     // Resolves true when the project may be replaced: nothing unsaved,
     // Don't Save, or Save and the file was written. Cancel, Esc, or a Save
-    // whose dialog was cancelled resolve false and nothing changes.
+    // whose dialog was canceled resolve false and nothing changes.
     // `what` finishes the question: 'open', 'new' or 'update' (Install and
     // restart, updater.js).
     async confirmUnsavedChanges(what) {
@@ -855,7 +855,7 @@ class _ProjectIo {
     // calculatePortAssignments forced Organized on it no matter what the layer
     // said. Projects saved in that window can carry 'max-capacity' on an Armor
     // screen while having been drawn (and printed) as Organized the whole time.
-    // Now that Armor honours both modes, opening such a file would silently
+    // Now that Armor honors both modes, opening such a file would silently
     // redraw an already-issued map, so pin those layers back to the mode they
     // really rendered with. LOAD PATHS ONLY: switching a layer to Armor by hand
     // is a deliberate choice, and undo/redo must never re-apply this.

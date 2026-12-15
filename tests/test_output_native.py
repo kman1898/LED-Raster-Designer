@@ -310,7 +310,7 @@ def test_mac_covers_the_whole_display_whatever_the_spaces_setting(monkeypatch, s
 
 
 def test_a_titled_window_under_separate_spaces_is_the_bug_and_is_logged(monkeypatch):
-    """The 1.7.0 beta behaviour, kept as proof of the cause: left titled (as
+    """The 1.7.0 beta behavior, kept as proof of the cause: left titled (as
     pywebview's frameless window is), the LED display's own menu bar takes
     the top of the output. If AppKit ever does that again, the log says so
     plainly."""

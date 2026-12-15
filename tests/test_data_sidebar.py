@@ -224,7 +224,7 @@ def test_the_canvas_starts_at_the_left_sidebars_edge(page, mode):
 
 def test_the_dock_is_in_layout_only_in_the_hardware_views(page):
     """The light check only - the deep dock geometry (height stolen and
-    returned, fold behaviour) lives in tests/test_sidebar_resize.py and
+    returned, fold behavior) lives in tests/test_sidebar_resize.py and
     tests/test_hardware_dock.py. Plus the outcome the old distro-list test
     pinned: project-level power hardware paints in Power view and nowhere
     else, even though the project still has its distro."""
@@ -498,7 +498,7 @@ def test_tabbing_out_of_the_last_static_power_field_lands_somewhere_real(page):
 # ── collapsible sections: the ▾ works everywhere it appears ───────────────
 #
 # Every titled section bar carried a decorative ▾ (theme.css ::after) that
-# did nothing. It is a real arrow button with ONE behaviour everywhere
+# did nothing. It is a real arrow button with ONE behavior everywhere
 # (user spec, exact): a single click on the ARROW toggles the section, a
 # DOUBLE-click anywhere on the header does the same, and a single click on
 # the header does NOTHING - stray clicks are harmless. State persists per
@@ -752,7 +752,7 @@ def test_the_processor_cards_fold_by_the_same_machinery(page):
     is a generated section head (data-lrd-sec="hwdock-card-<cardId>") wired
     by the SAME _wireSectionCollapse as every bar this file pins - a real
     arrow per card, per-id keys under the ledRasterPanelCollapsed_
-    convention, one behaviour, one card at a time. The deep dock coverage
+    convention, one behavior, one card at a time. The deep dock coverage
     (drags, glances, gear popovers) lives in tests/test_hardware_dock.py."""
     open_view(page, 'data-flow')
     ids = page.evaluate("""async () => {
@@ -824,7 +824,7 @@ def test_the_processor_cards_fold_by_the_same_machinery(page):
             'the folded body left the DOM - collapse must hide, never detach')
         assert folded[0]['stored'] == '1', folded[0]
         assert not folded[1]['collapsed'], (
-            f'folding one card took its neighbour: {folded[1]}')
+            f'folding one card took its neighbor: {folded[1]}')
     finally:
         # the shared server serves every module after this one
         page.evaluate("""async (ids) => {

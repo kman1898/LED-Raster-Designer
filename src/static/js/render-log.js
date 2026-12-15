@@ -1,26 +1,26 @@
 // render-log: what the app DRAWS, in the app log (2026-11-19 logging
 // audit, phase 2). The owner, 2026-11-18: the log has to say what a view
 // drew, not only what was saved - a 3D texture drew blue with a red corner
-// while the screen's saved colours were blue, and nothing in the log said
+// while the screen's saved colors were blue, and nothing in the log said
 // so. A line that read `mismatch: ["bl"]` would have.
 //
 // A classic script, loaded after canvas.js (templates/index.html), so the
 // renderer's mixins below are on CanvasRenderer before main.js builds it;
 // app-stage3d.js, app-output-display.js, app-export-io.js and app-binder.js
-// use window.RenderLog for the colour reads and the line throttle.
+// use window.RenderLog for the color reads and the line throttle.
 // tests/test_render_log.py holds it to all of this.
 //
 // The rules every render line keeps:
 //   * never per frame: a line is written when what was drawn changed (its
 //     signature), at most one a target a second, and it carries `n`, the
 //     repaints folded into it;
-//   * colours are read 1 x 1 at a few points (getImageData), never the
+//   * colors are read 1 x 1 at a few points (getImageData), never the
 //     picture: no data URL, no bytes, ever reaches the log;
 //   * a cabinet read is held against CanvasRenderer._panelBaseFill, the
-//     colour the screen's own settings give it, 20% in from a corner (clear
-//     of the seams and the centred number); off by more than 6 a channel is
+//     color the screen's own settings give it, 20% in from a corner (clear
+//     of the seams and the centered number); off by more than 6 a channel is
 //     a mismatch and the line is a warning. A gradient, a see-through fill,
-//     the printer palette or a test pattern has no one colour to hold it
+//     the printer palette or a test pattern has no one color to hold it
 //     against: the line says the check was skipped and why.
 (function () {
     'use strict';
@@ -35,7 +35,7 @@
         return ('#' + h(rgb[0]) + h(rgb[1]) + h(rgb[2])).toUpperCase();
     }
 
-    // A CSS colour as the renderer writes it ('#rrggbb', '#rgb',
+    // A CSS color as the renderer writes it ('#rrggbb', '#rgb',
     // 'rgb(r, g, b)', 'rgba(...)') as [r, g, b], or null.
     function parse(fill) {
         const text = String(fill || '').trim();
@@ -78,7 +78,7 @@
         return off(a, b) <= tol;
     }
 
-    // A 3 x 3 grid of a canvas's colours: its corners, edge middles and
+    // A 3 x 3 grid of a canvas's colors: its corners, edge middles and
     // middle (at 1/6, 1/2 and 5/6 of each side), as words. Nine 1 x 1
     // reads; null for an empty canvas.
     const GRID = [['tl', 1, 1], ['t', 3, 1], ['tr', 5, 1], ['l', 1, 3], ['c', 3, 3], ['r', 5, 3],
@@ -98,7 +98,7 @@
         }
     }
 
-    // Why a screen's cabinets have no one colour to hold a read against,
+    // Why a screen's cabinets have no one color to hold a read against,
     // or null when they do. The circle-and-X is drawn on the Pixel Map
     // only (and on by default), so it skips the check there alone.
     function skipWhy(renderer, layer, view) {
@@ -111,8 +111,8 @@
         return null;
     }
 
-    // The colour a cabinet of `layer` should read, as [r, g, b]: the
-    // screen's own checker or palette colour (_panelBaseFill).
+    // The color a cabinet of `layer` should read, as [r, g, b]: the
+    // screen's own checker or palette color (_panelBaseFill).
     function expected(renderer, panel, layer) {
         if (!renderer || typeof renderer._panelBaseFill !== 'function') return null;
         try { return parse(renderer._panelBaseFill(panel, layer)); } catch (_) { return null; }
@@ -268,8 +268,8 @@
         // A cabinet of the selected screen just filled (renderPixelMap,
         // renderCabinetID): where two of its points landed on the page,
         // for the read once the view is quiet. One cabinet of each of its
-        // colours (two for a checker), each read at two points: a label
-        // over one point is not a wrong colour, so a cabinet counts as
+        // colors (two for a checker), each read at two points: a label
+        // over one point is not a wrong color, so a cabinet counts as
         // wrong only when both are off.
         _rlPanel(panel, layer) {
             const f = this._rlFrame;
@@ -277,7 +277,7 @@
             const app = window.app;
             const cur = app && app.currentLayer;
             if (!cur || cur.id !== layer.id) return;
-            // a one-colour screen has no second colour to find: stop looking
+            // a one-color screen has no second color to find: stop looking
             // after a few cabinets, so a big wall costs nothing per frame
             f.tries = (f.tries || 0) + 1;
             if (f.tries > 64) return;
@@ -356,7 +356,7 @@
         },
 
         // The selected screen's cabinets as the page shows them now, against
-        // the colours its settings give them.
+        // the colors its settings give them.
         _rlColourCheck(f) {
             const app = window.app;
             const cur = app && app.currentLayer;
@@ -367,7 +367,7 @@
             // The read comes once the view has been quiet: a tab left in
             // the meantime (the 3D tab draws nothing on this canvas, and a
             // resize clears it) no longer shows the frame, so its pixels say
-            // nothing about the colours that frame drew (QA, 2026-12-03:
+            // nothing about the colors that frame drew (QA, 2026-12-03:
             // Header/Footer then 3D logged "drew clear").
             if (this.viewMode !== f.view) return { screen: screenName(cur), skipped: 'the view changed before the read' };
             const why = skipWhy(this, cur, f.view) || (app.pixelMapSelection && app.pixelMapSelection.size ? 'cabinets picked' : null);
@@ -413,7 +413,7 @@
                 }
                 // Swap mode (canvas-idm.js idmSwapSpec): the wall black and
                 // `lit` (counted as drawn, _rlCount) the modules still to
-                // swap, in its colour, or every module with Whole wall,
+                // swap, in its color, or every module with Whole wall,
                 // which also works with Swap mode off; no field.
                 if (typeof this.idmSwapSpec === 'function') {
                     try {
@@ -459,7 +459,7 @@
             if (counts.errors) msg += `, ${counts.errors} error overlay${counts.errors === 1 ? '' : 's'}`;
             if (bad) {
                 const k = colours.mismatch[0];
-                msg = `${viewWord(f.view)} shows ${colours.screen} in the wrong colour at ${colours.mismatch.join(', ')}: `
+                msg = `${viewWord(f.view)} shows ${colours.screen} in the wrong color at ${colours.mismatch.join(', ')}: `
                     + `drew ${colours.drew[k]}, saved ${colours.expect[k]}`;
             }
             send('render_view', details, { level: bad ? 'warn' : 'info', area: 'render', msg });

@@ -31,13 +31,13 @@ class _Capacity {
         return Object.keys(table[bitDepth]).map(Number).sort((a, b) => a - b);
     }
     
-    // v0.11.0: descriptor for a processor's Low Latency behaviour, or null when
+    // v0.11.0: descriptor for a processor's Low Latency behavior, or null when
     // the processor has no entry (a stale value like the retired brompton-ull).
     getLowLatencyProfile(processorType) {
         return this.lowLatencyProfiles[processorType || 'novastar-armor'] || null;
     }
 
-    // v0.11.0: true when the processor's Low Latency behaviour is real but its
+    // v0.11.0: true when the processor's Low Latency behavior is real but its
     // math has not shipped yet ('y-derate' / 'port-width' in pass 1). Callers
     // must SAY so rather than let the displayed capacity imply it is included.
     isLowLatencyCapacityPending(processorType) {
@@ -47,7 +47,7 @@ class _Capacity {
         return !this.lowLatencyImplementedKinds.includes(kind);
     }
 
-    // v0.11.0: apply the processor's Low Latency capacity behaviour on top of a
+    // v0.11.0: apply the processor's Low Latency capacity behavior on top of a
     // table lookup.
     //   'factor'      - Brompton publishes ULL as the normal column halved and
     //                   floored, so floor here too. Flooring also means we
@@ -154,7 +154,7 @@ class _Capacity {
     // "load width" is the ETHERNET PORT'S load width - the horizontal pixel
     // extent of the cabinets carried on that port - not one cabinet's width.
     // A port carrying two 60 x 120 cabinets side by side is 120 px wide, so
-    // 120 < 128 and it IS penalised.
+    // 120 < 128 and it IS penalized.
     //
     // Physically the controller reserves a band at least 128 px wide: a port
     // filling only 120 px of it wastes (128 - 120) x height, and the usable
@@ -172,7 +172,7 @@ class _Capacity {
 
     // Calculate port capacity: the published table, or the formula behind it
     // for a rate between two rows (see lookupPortCapacity).
-    // v0.11.0: `lowLatency` layers the processor's Low Latency behaviour on
+    // v0.11.0: `lowLatency` layers the processor's Low Latency behavior on
     // top of the raw lookup. Split in two so pass 2, which needs per-port
     // geometry, has a seam that does not disturb the table lookup.
     calculatePortCapacity(bitDepth, frameRate, processorType, lowLatency = false) {
@@ -193,7 +193,7 @@ class _Capacity {
         return floorDiv(budget, perPixel * wholeRate);
     }
 
-    // Raw manufacturer-table lookup, before any Low Latency behaviour.
+    // Raw manufacturer-table lookup, before any Low Latency behavior.
     //
     // A rate with a published row reads that row. A rate BETWEEN two rows is
     // never interpolated: capacity runs as 1 / frame rate, so a straight line
@@ -279,7 +279,7 @@ class _Capacity {
     
     // v0.11.0: keep the Low Latency checkbox and its note in step with the
     // selected layer's processor. The note is the descriptor's own text; when
-    // the behaviour is a pass-2 geometric one the note says the constraint is
+    // the behavior is a pass-2 geometric one the note says the constraint is
     // NOT in the figures, so nobody reads an unchanged Pixels/Port as proof
     // that low latency has been accounted for.
     //

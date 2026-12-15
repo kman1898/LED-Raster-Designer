@@ -5,10 +5,10 @@ all, so the question this file answers is: does the plain, ungrouped,
 single-screen app still behave exactly as it did in v0.10.8.1, and is undo
 trustworthy?
 
-Two kinds of test live here and they are labelled as such:
+Two kinds of test live here and they are labeled as such:
 
-  ASSERTS CURRENT BEHAVIOUR - the "unchanged" deliverable. These pass, and they
-  are the regression net: change the behaviour and they fail.
+  ASSERTS CURRENT BEHAVIOR - the "unchanged" deliverable. These pass, and they
+  are the regression net: change the behavior and they fail.
 
   ASSERTS A BUG - a defect reproduced here so the fix has a test to turn green.
   Each one is named ..._is_broken / documents the wrong answer explicitly, so
@@ -367,7 +367,7 @@ ONE_STEP_EDITS = [
                          ids=[c[0] for c in ONE_STEP_EDITS])
 def test_one_committed_edit_is_one_undo_step_that_restores_value_and_field(
         page, control_id, value, prop):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     A committed edit (typed and tabbed out, checkbox toggled, dropdown picked)
     is one thing the user did, so it owes exactly one Ctrl+Z - and that Ctrl+Z
@@ -422,17 +422,17 @@ def test_panel_borders_checkbox_is_one_undo_step(page):
     assert page.evaluate("() => window.app.currentLayer.show_panel_borders") is True
 
 
-def test_labels_colour_is_one_undo_step(page):
-    """FLIPPED. Was: ASSERTS A BUG (two undo steps for one colour commit).
+def test_labels_color_is_one_undo_step(page):
+    """FLIPPED. Was: ASSERTS A BUG (two undo steps for one color commit).
 
     #labels-color was wired twice:
       app-wiring.js:606   setupColorPickerWithHex -> debouncedSaveState('Change Label Color')
       app-wiring.js:1922  a plain change listener -> updateLayerFromInputs()
                           -> saveState('Update Properties')
-    saveState() flushes the pending debounce first, so ONE colour commit landed
-    two snapshots that BOTH already held the new colour - the first Ctrl+Z was
+    saveState() flushes the pending debounce first, so ONE color commit landed
+    two snapshots that BOTH already held the new color - the first Ctrl+Z was
     a no-op. The plain listener is gone; the picker is now wired exactly like
-    every other colour picker in the sidebar.
+    every other color picker in the sidebar.
     """
     _fresh(page)
     _settle(page)
@@ -442,20 +442,20 @@ def test_labels_colour_is_one_undo_step(page):
     after = page.evaluate("() => ({h: window.__h(), v: window.app.currentLayer.labelsColor})")
     assert after['v'] == '#0000ff', after
     assert after['h']['n'] - before['h']['n'] == 1, (
-        "one label-colour commit produced %d undo steps (history tail: %r)"
+        "one label-color commit produced %d undo steps (history tail: %r)"
         % (after['h']['n'] - before['h']['n'], after['h']['acts'][-3:]))
     page.evaluate("() => window.app.undo()")
     page.wait_for_timeout(800)
     assert page.evaluate("() => window.app.currentLayer.labelsColor") == before['v'], (
-        "one undo did not put the label colour back")
+        "one undo did not put the label color back")
 
 
 def test_redo_after_undoing_a_delete_deletes_again(page):
-    """ASSERTS CURRENT BEHAVIOUR (FLIPPED - this asserted the bug).
+    """ASSERTS CURRENT BEHAVIOR (FLIPPED - this asserted the bug).
 
     deleteCurrentLayer() used to snapshot BEFORE it deleted, against the app's
     own post-mutation convention (deleteLayer in app-screen-info.js already
-    snapshotted after). The history entry labelled 'Delete Layer' therefore
+    snapshotted after). The history entry labeled 'Delete Layer' therefore
     held the project WITH the layer still in it, so redo restored the screen
     instead of removing it: Delete -> Ctrl+Z -> Ctrl+Shift+Z left the screen on
     screen with no way to get the delete back except doing it again.
@@ -494,7 +494,7 @@ def test_redo_after_undoing_a_delete_deletes_again(page):
 
 
 def test_undo_after_a_delete_keeps_the_edit_that_came_before_it(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     The counterpart to the redo bug above: even though the 'Delete Layer'
     snapshot is taken early, ONE Ctrl+Z after a delete must not also throw away
@@ -545,7 +545,7 @@ LIFECYCLE_ACTIONS = [
 @pytest.mark.parametrize("label,js,action", LIFECYCLE_ACTIONS,
                          ids=[a[0] for a in LIFECYCLE_ACTIONS])
 def test_lifecycle_action_is_one_undo_step_that_round_trips(page, label, js, action):
-    """ASSERTS CURRENT BEHAVIOUR: layer/canvas lifecycle ops undo cleanly."""
+    """ASSERTS CURRENT BEHAVIOR: layer/canvas lifecycle ops undo cleanly."""
     _fresh(page)
     _add_screen(page)
     page.evaluate("""() => {
@@ -581,7 +581,7 @@ def test_lifecycle_action_is_one_undo_step_that_round_trips(page, label, js, act
 
 
 def test_group_and_ungroup_are_one_undo_step_each(page):
-    """ASSERTS CURRENT BEHAVIOUR (the v0.11.0 feature itself, undo side)."""
+    """ASSERTS CURRENT BEHAVIOR (the v0.11.0 feature itself, undo side)."""
     _fresh(page)
     _add_screen(page)
     # Screens in a group have to agree on processor, bit depth and frame rate;
@@ -591,7 +591,7 @@ def test_group_and_ungroup_are_one_undo_step_each(page):
     # the fixtures genuinely disagree on it: __fresh writes 208 V, while the
     # preset-added screen takes the 110 V default. That is a real conflict and
     # the dialog is right to open on it - but this test is about the undo step,
-    # so normalise it here alongside the others. powerAmperage joined them
+    # so normalize it here alongside the others. powerAmperage joined them
     # too (1.6.0-beta.4 QA: one wall is cut on one breaker size).
     page.evaluate("""() => {
         window.app.project.layers.forEach(l => {
@@ -647,7 +647,7 @@ def test_group_and_ungroup_are_one_undo_step_each(page):
 
 
 def test_panel_state_edits_undo_with_their_geometry(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     Half-tiles and blanking resize the whole screen, and that math only exists
     server-side. Both bulk paths wait for the rebuilt layer before snapshotting
@@ -685,7 +685,7 @@ def test_panel_state_edits_undo_with_their_geometry(page):
 
 
 def test_alt_paint_hide_undoes_and_leaves_client_and_server_agreeing(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     Alt+click paints cabinets blank straight from the canvas
     (canvas.js handleMouseUp -> saveState('Toggle Panel Visibility') then a
@@ -777,7 +777,7 @@ CUSTOM_PATH_ACTIONS = [
 @pytest.mark.parametrize("label,seed,js,action", CUSTOM_PATH_ACTIONS,
                          ids=[a[0] for a in CUSTOM_PATH_ACTIONS])
 def test_custom_path_edit_is_one_undo_step_that_round_trips(page, label, seed, js, action):
-    """ASSERTS CURRENT BEHAVIOUR: hand-drawn ports and circuits undo cleanly
+    """ASSERTS CURRENT BEHAVIOR: hand-drawn ports and circuits undo cleanly
     on a screen with no group anywhere near it."""
     _fresh(page, flowPattern='custom', powerFlowPattern='custom')
     if seed:
@@ -807,7 +807,7 @@ def test_custom_path_edit_is_one_undo_step_that_round_trips(page, label, seed, j
 
 
 def test_undo_never_jumps_more_than_one_step(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     Five distinct committed edits, five Ctrl+Z, five values coming back one at
     a time and in reverse order. A debounce that folds two edits together, or a
@@ -849,7 +849,7 @@ def test_undo_never_jumps_more_than_one_step(page):
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_group_machinery_is_inert_without_a_group(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     Every group entry point resolves to "no group" for a plain screen, so the
     grouped code paths are never entered - the structural version of "nothing
@@ -878,10 +878,10 @@ def test_group_machinery_is_inert_without_a_group(page):
 
 
 def test_an_ungrouped_screen_still_draws_its_own_circle_and_x(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     v0.11.0 made the circle-and-X span a whole group. A screen with no group
-    draws exactly one circle, centred on itself, exactly as before.
+    draws exactly one circle, centered on itself, exactly as before.
     """
     arcs = page.evaluate("""() => {
         const ar = window.__ar;
@@ -889,12 +889,12 @@ def test_an_ungrouped_screen_still_draws_its_own_circle_and_x(page):
         return ar.withProject([s], 'pixel-map', () => ar.frame().arcs);
     }""")
     assert len(arcs) == 1, f"one ungrouped screen drew {len(arcs)} circles: {arcs}"
-    # 6x4 of 128px = 768 x 512, centre (384, 256), radius = half the short side
+    # 6x4 of 128px = 768 x 512, center (384, 256), radius = half the short side
     assert arcs[0] == [384, 256, 205], f"circle moved: {arcs[0]}"
 
 
 def test_two_ungrouped_screens_still_draw_a_circle_each(page):
-    """ASSERTS CURRENT BEHAVIOUR: the grouped 'one circle' rule needs a group."""
+    """ASSERTS CURRENT BEHAVIOR: the grouped 'one circle' rule needs a group."""
     arcs = page.evaluate("""() => {
         const ar = window.__ar;
         const a = ar.screen({ id: 1, columns: 4, rows: 4, show_circle_with_x: true });
@@ -912,7 +912,7 @@ def test_two_ungrouped_screens_still_draw_a_circle_each(page):
     (270, ["0,3", "0,4", "1,3", "1,4"]),
 ])
 def test_pixel_map_marquee_is_unchanged_at_every_rotation(page, rotation, expected):
-    """ASSERTS CURRENT BEHAVIOUR (identical to v0.10.8.1).
+    """ASSERTS CURRENT BEHAVIOR (identical to v0.10.8.1).
 
     Pixel Map's marquee has un-rotated its box since v0.9.3 and v0.11.0 did not
     touch it. These are the v0.10.8.1 answers, verbatim. Since 1.5 the keys
@@ -993,7 +993,7 @@ def test_show_look_x_and_y_on_a_turned_screen_read_where_it_sits(page):
 
 
 def test_unrotated_custom_marquee_picks_the_same_cabinets_as_before(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     v0.11.0 re-keyed customSelection / powerCustomSelection from `row,col` to
     `layerId:row,col`. On an UNROTATED ungrouped screen the set of CABINETS is
@@ -1029,7 +1029,7 @@ def test_unrotated_custom_marquee_picks_the_same_cabinets_as_before(page):
     (270, ["0,0", "0,1", "0,2", "1,0", "1,1", "1,2"], ["0,3", "0,4", "1,3", "1,4"]),
 ])
 def test_rotated_custom_marquee_now_unrotates_the_box(page, rotation, before_v0109, now):
-    """ASSERTS CURRENT BEHAVIOUR - the ONE deliberate change outside a group.
+    """ASSERTS CURRENT BEHAVIOR - the ONE deliberate change outside a group.
 
     v0.11.0 release notes: "Drag-select on a rotated screen now selects the
     cabinets under the box... Pixel Map already worked this way; Data and Power
@@ -1062,7 +1062,7 @@ def test_rotated_custom_marquee_now_unrotates_the_box(page, rotation, before_v01
 @pytest.mark.parametrize("pattern", ['tl-h', 'tl-v', 'tr-h', 'tr-v',
                                      'bl-h', 'bl-v', 'br-h', 'br-v'])
 def test_flow_patterns_on_an_ungrouped_screen_are_unchanged(page, pattern):
-    """ASSERTS CURRENT BEHAVIOUR (identical to v0.10.8.1).
+    """ASSERTS CURRENT BEHAVIOR (identical to v0.10.8.1).
 
     v0.11.0 made patterns follow where cabinets physically sit across a group.
     On one screen the order is still the plain grid walk, so the labels the
@@ -1079,7 +1079,7 @@ def test_flow_patterns_on_an_ungrouped_screen_are_unchanged(page, pattern):
 
 
 def test_ungrouped_port_and_circuit_counts_are_unchanged(page):
-    """ASSERTS CURRENT BEHAVIOUR (identical to v0.10.8.1).
+    """ASSERTS CURRENT BEHAVIOR (identical to v0.10.8.1).
 
     6x4 of 128px Brompton 8-bit/60 and 200 W at 208 V / 20 A. These are the
     v0.10.8.1 numbers; v0.11.0 changed the NovaStar 5G and Megapixel tables
@@ -1119,7 +1119,7 @@ def test_ungrouped_port_and_circuit_counts_are_unchanged(page):
     ('megapixel-2.5g', 1205000, 73),        # was 1,275,000 / 77
 ])
 def test_pixels_per_port_at_8bit_60hz(page, processor, capacity, per_port):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     A CHANGE outside a group, and a deliberate, documented one: NovaStar 5G and
     both Megapixel entries moved in v0.11.0. Brompton and the two NovaStar
@@ -1136,7 +1136,7 @@ def test_pixels_per_port_at_8bit_60hz(page, processor, capacity, per_port):
 
 @pytest.mark.parametrize("dims", [(12, 8), (30, 3), (40, 2)])
 def test_legacy_organized_port_mapping_is_unchanged(page, dims):
-    """ASSERTS CURRENT BEHAVIOUR (identical to v0.10.8.1).
+    """ASSERTS CURRENT BEHAVIOR (identical to v0.10.8.1).
 
     v0.11.0 taught Max Capacity the NovaStar Legacy rectangle rule. Organized
     already knew it, and every one of these walls maps exactly as it did.
@@ -1162,7 +1162,7 @@ def test_legacy_organized_port_mapping_is_unchanged(page, dims):
 
 @pytest.mark.parametrize("dims", [(60, 2), (100, 1), (45, 6)])
 def test_legacy_max_capacity_now_maps_walls_it_used_to_refuse(page, dims):
-    """ASSERTS CURRENT BEHAVIOUR - another deliberate change outside a group.
+    """ASSERTS CURRENT BEHAVIOR - another deliberate change outside a group.
 
     In v0.10.8.1 these returned a capacity error and NO assignments at all
     (auto = 0, byPort = {}). v0.11.0 gives them a real map.
@@ -1187,7 +1187,7 @@ def test_legacy_max_capacity_now_maps_walls_it_used_to_refuse(page, dims):
 
 @pytest.mark.parametrize("dims", [(60, 2), (100, 1), (45, 6)])
 def test_legacy_organized_splits_a_row_wider_than_one_port(page, dims):
-    """ASSERTS CURRENT BEHAVIOUR - a deliberate change in v1.5.4.
+    """ASSERTS CURRENT BEHAVIOR - a deliberate change in v1.5.4.
 
     Until v1.5.4 Organized kept whole rows on one port, so a 60-cabinet row
     it could not fit was a capacity error and no map at all. The owner's
@@ -1232,8 +1232,8 @@ def test_legacy_organized_splits_a_row_wider_than_one_port(page, dims):
     assert set(got['rowsPerPort']) == ({1, min(stack, rows)} if stack else {1})
 
 
-def test_a_screen_with_no_fill_colours_no_longer_blanks_the_canvas(page):
-    """ASSERTS CURRENT BEHAVIOUR - a fix, outside a group.
+def test_a_screen_with_no_fill_colors_no_longer_blanks_the_canvas(page):
+    """ASSERTS CURRENT BEHAVIOR - a fix, outside a group.
 
     In v0.10.8.1 _panelBaseFill threw on a layer missing color1, which aborted
     the whole render and took every other screen down with it.
@@ -1250,7 +1250,7 @@ def test_a_screen_with_no_fill_colours_no_longer_blanks_the_canvas(page):
             return { err, texts };
         });
     }""")
-    assert got['err'] is None, f"render still throws on a colourless screen: {got['err']}"
+    assert got['err'] is None, f"render still throws on a colorless screen: {got['err']}"
     assert 'B' in got['texts'], "the healthy screen must still draw its label"
 
 
@@ -1276,7 +1276,7 @@ def test_sliders_draw_their_accent_fill(page):
         f"slider track has no fill (backgroundImage={got['bgImg']!r})")
 
 
-def test_colour_picker_channel_sliders_keep_their_ramps(page):
+def test_color_picker_channel_sliders_keep_their_ramps(page):
     got = page.evaluate("""() => {
         const t = document.getElementById('color1-picker');
         window.LRDColorWindow.open(t, '#3366cc');
@@ -1286,7 +1286,7 @@ def test_colour_picker_channel_sliders_keep_their_ramps(page):
         window.LRDColorWindow.close && window.LRDColorWindow.close();
         return out;
     }""")
-    assert got, "the colour window has no channel sliders"
+    assert got, "the color window has no channel sliders"
     for s in got:
         assert s['enhanced'] is None, (
             "theme.js repainted a picker slider as a flat accent fill")
@@ -1394,7 +1394,7 @@ def test_an_invalid_watts_entry_outlines_the_field_while_it_is_focused(page):
     assert 'invalid' not in got['good']['cls'], "the warning did not clear"
 
 
-def test_bold_italic_underline_follow_the_accent_colour(page):
+def test_bold_italic_underline_follow_the_accent_color(page):
     got = page.evaluate("""() => {
         const b = document.querySelector('.text-style-btn');
         if (!b) return null;
@@ -1423,9 +1423,9 @@ def test_pixels_per_port_and_panels_per_port_carry_the_normal_value_class(page):
     })""")
     assert 'value-normal' in got['capacity']['cls'], (
         "a healthy Pixels/Port still has no .value-normal, so it cannot show "
-        "the ordinary text colour")
+        "the ordinary text color")
     assert 'value-normal' in got['perPort']['cls']
-    # .value-normal must resolve to the panel text colour, never an alarm colour.
+    # .value-normal must resolve to the panel text color, never an alarm color.
     assert got['capacity']['color'] == got['perPort']['color']
     assert got['capacity']['color'] not in ('rgb(255, 0, 0)', 'rgb(255, 102, 0)')
 
@@ -1457,7 +1457,7 @@ def test_the_port_mapping_highlight_follows_the_mode(page):
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_brompton_ull_opens_as_brompton_with_low_latency(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     'Brompton Tessera (ULL)' is gone from the processor list, so every load
     path has to migrate it or the layer resolves to a processor that can no
@@ -1489,7 +1489,7 @@ def test_brompton_ull_opens_as_brompton_with_low_latency(page):
 
 
 def test_brompton_ull_capacities_survive_the_migration(page):
-    """ASSERTS CURRENT BEHAVIOUR, and pins two cells that DO NOT match.
+    """ASSERTS CURRENT BEHAVIOR, and pins two cells that DO NOT match.
 
     The release notes say an old ULL project calculates "exactly as before -
     checked against all 48 of the old figures". 46 of 48 match. Two do not,
@@ -1520,7 +1520,7 @@ def test_brompton_ull_capacities_survive_the_migration(page):
 
 
 def test_max_capacity_on_a_legacy_screen_opens_as_organized(page):
-    """ASSERTS CURRENT BEHAVIOUR.
+    """ASSERTS CURRENT BEHAVIOR.
 
     Legacy ignored Max Capacity before v0.11.0, so a file carrying that flag
     was actually drawn Organized. Now that Max Capacity works, opening such a
@@ -1543,7 +1543,7 @@ def test_max_capacity_on_a_legacy_screen_opens_as_organized(page):
 
 
 def test_a_pre_v0109_file_with_no_groups_key_loads_and_calculates(client):
-    """ASSERTS CURRENT BEHAVIOUR (server side, no browser).
+    """ASSERTS CURRENT BEHAVIOR (server side, no browser).
 
     The shape of every project written before v0.11.0: no `groups`, no
     `next_group_seq`, no `group_id` on the layers, and manual paths whose
@@ -1590,7 +1590,7 @@ def test_a_pre_v0109_file_with_no_groups_key_loads_and_calculates(client):
 
 
 def test_restoring_the_same_old_project_twice_changes_nothing(client):
-    """ASSERTS CURRENT BEHAVIOUR: every undo goes through restore_project, so
+    """ASSERTS CURRENT BEHAVIOR: every undo goes through restore_project, so
     it has to be idempotent or repeated undos would keep mutating the file."""
     client.post('/api/layer/add', json={
         'name': 'Old', 'columns': 5, 'rows': 3,
@@ -1610,7 +1610,7 @@ def test_restoring_the_same_old_project_twice_changes_nothing(client):
 
 
 def test_a_plain_ungrouped_screen_still_exports_as_a_rectangle(client):
-    """ASSERTS CURRENT BEHAVIOUR (server side).
+    """ASSERTS CURRENT BEHAVIOR (server side).
 
     v0.11.0 changed the Resolume export to trace the real cabinet outline. A
     plain rectangular wall must still come out as a Slice, not a Polygon, and a
@@ -1629,7 +1629,7 @@ def test_a_plain_ungrouped_screen_still_exports_as_a_rectangle(client):
 
 
 def test_a_wall_with_a_half_height_bottom_row_exports_its_real_height(client):
-    """ASSERTS CURRENT BEHAVIOUR: 3 full rows + one half row of 128px cabinets
+    """ASSERTS CURRENT BEHAVIOR: 3 full rows + one half row of 128px cabinets
     is 448px tall, not 512."""
     resp = client.post('/api/layer/add', json={
         'name': 'Half', 'columns': 6, 'rows': 4,
@@ -1665,7 +1665,7 @@ def test_blanked_cabinets_still_export_as_a_polygon(client):
 # ══════════════════════════════════════════════════════════════════════════
 
 def test_single_panel_toggles_are_unreachable_dead_code(page):
-    """ASSERTS CURRENT BEHAVIOUR, as a tripwire.
+    """ASSERTS CURRENT BEHAVIOR, as a tripwire.
 
     togglePanelHidden / togglePanelBlank (app-screen-info.js) used to post
     on their own and take NO history snapshot. Since 2026-11-27 they are

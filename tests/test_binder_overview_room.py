@@ -205,7 +205,7 @@ def test_the_tables_share_a_band_and_the_drawing_takes_the_width(page):
                     'h': da['y'] + da['h'] - BUBBLE_H - STAGE_H - (da['y'] + band['h'] + COL_GAP)}, area
     # as large as its room holds it - the whole width, or (since the view
     # band and the stage line took their share, 2026-11-19) the whole
-    # height, centred across
+    # height, centered across
     assert abs(m['w'] - area['w']) <= 1 or abs(m['h'] - area['h']) <= 1, (m, area)
     assert abs((m['x'] + m['w'] / 2) - (area['x'] + area['w'] / 2)) <= 1, (m, area)
     assert m['h'] <= area['h'] and abs((m['y'] - area['y']) - (area['y'] + area['h'] - m['y'] - m['h'])) <= 1, m

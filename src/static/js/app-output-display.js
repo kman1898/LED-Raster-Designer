@@ -979,7 +979,7 @@ class _OutputDisplay {
             r.ctx = idm ? entry.baseCtx : entry.offCtx;
             r._idmNoHighlight = idm;
             // The IDM Locator's output is ALWAYS the Pixel Map look, its
-            // turns and its places, whatever the tab's Match Show Look tick says
+            // turns and its places, whatever the tab's Match Show Look checkbox says
             // (owner, 2026-12-05): the wall is mapped the processor's way,
             // so the highlighted module lights where it is on the wall.
             if (idm) r._turnOverride = 'pixel';
@@ -1040,8 +1040,8 @@ class _OutputDisplay {
     // changed, never per frame), the first at once and then at most one
     // line every 2 s, the frames between folded into its `n`. The output,
     // its canvas and view, the raster size, native window or browser, the
-    // frame's number and render time, and a 3 x 3 grid of the colours it
-    // sent; an IDM Locator output adds its field colour and the modules
+    // frame's number and render time, and a 3 x 3 grid of the colors it
+    // sent; an IDM Locator output adds its field color and the modules
     // marked. A canvas gone from the show says so.
     _outputDisplayLogFrame(entry, info) {
         const RL = window.RenderLog;

@@ -454,7 +454,7 @@ def _reset_tray(pg):
 
 # Every header in the tray: each control inside its card and inside the
 # dock's visible body, and each must-reach button (gear, Balance, ≡) the
-# element a click at its centre lands on.
+# element a click at its center lands on.
 CARDS_JS = """(must) => {
     const dock = document.getElementById('hardware-dock');
     const scroller = document.getElementById('hardware-dock-body');

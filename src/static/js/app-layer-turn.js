@@ -1,5 +1,5 @@
 // app-layer-turn: Rotation for image and text layers (owner, 2026-12-05).
-// A logo or a text label turns by ANY angle about its own centre, the way
+// A logo or a text label turns by ANY angle about its own center, the way
 // a screen turns but not held to quarter turns. The angle is the layer's
 // `layerAngle`, in degrees clockwise on the page, 0 up to 360 (a typed
 // -30 is 330, 400 is 40). Missing is 0, so an older show opens unturned.

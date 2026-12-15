@@ -54,7 +54,7 @@ Two rulings, pinned here:
   2. A MULTI DROPPED ON A CIRCUIT TAKES THE BOX'S FIRST CIRCUITS, UP TO
      ITS FREE ONES. Anchored at the START of the box cell (2026-09-05:
      "data and power when dragged onto a screen in bulk starts say s1-6
-     and then as you drag towards 1-1 it fills all 6 circuits. i need it
+     and then as you drag toward 1-1 it fills all 6 circuits. i need it
      to start at 1-1 instead and increase to 1-6 instead. it is backwards
      for how it should work." - "start at the 1st circuit regardless of
      naming. should just be in order."): the span runs from the cell's
@@ -339,7 +339,7 @@ def test_uncleared_multis_keep_their_identity_under_the_new_index(page):
     assert read(page, lid) == before, 'one undo did not restore everything'
 
 
-def test_a_cleared_run_never_welds_onto_a_fed_neighbour(page):
+def test_a_cleared_run_never_welds_onto_a_fed_neighbor(page):
     """[1-2] kept on the box, [3-6] cleared: the cut after 2 stays, so the
     kept multi holds its two circuits and its two tails exactly as before
     and [3-6] just sits unplugged. Owner (2026-11-02): "when i clear a
@@ -370,7 +370,7 @@ def test_a_cleared_run_flanked_by_kept_multis_keeps_both_cuts(page):
     """[1-2] on No. 1, [3] cleared, [4-6] on No. 2: forgetting either cut
     would weld two multis that were not cleared into one and lose the
     second's number - so the cleared circuit stays its own unassigned
-    multi between them and both neighbours keep their identity."""
+    multi between them and both neighbors keep their identity."""
     ids = seed(page, [{'name': 'W', 'columns': 6, 'fields': {
         'powerSocaSplits': [2, 3],
         'powerSocaDistro': {'1': 'dtk', '2': 'dtk', '3': 'dtk'},
@@ -477,7 +477,7 @@ def test_leftovers_flanked_by_two_fed_multis_keep_their_cuts(page):
     the leftovers [9] [10] [11-12] behind it. Clearing No. 3 welds cell
     two back onto the grid (its own edge cut AND the cuts between the
     leftovers), while cell one, which the clear never touched, keeps both
-    cuts: forgetting either would weld a fed multi into its neighbour."""
+    cuts: forgetting either would weld a fed multi into its neighbor."""
     ids = seed(page, [{'name': 'W', 'columns': 12, 'fields': {
         'powerSocaSplits': [2, 3, 8, 9, 10],
         'powerSocaDistro': {'1': 'dtk', '3': 'dtk', '4': 'dtk'},
@@ -525,7 +525,7 @@ def test_a_cut_against_an_assigned_multi_stays(page):
         ('S1', None), ('S2', None), ('FAR', 'dtk')], out
 
 
-def test_clear_circuit_chip_welds_the_neighbouring_leftovers_too(page):
+def test_clear_circuit_chip_welds_the_neighboring_leftovers_too(page):
     """S1[1-6] pinned; then the pip-drop trail [7] unassigned, [8] on
     No. 2 tail 3, [9] unassigned, [10-12] unassigned. The chip's clear on
     circuit 8 forgets its own two cuts AND the cut after 9 between the

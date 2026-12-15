@@ -7,29 +7,29 @@ What this file pins:
   (app.sanitize_idm_swap) on its own route and in both project funnels;
   the route stores it, tells every page (`idm_swap_updated`, with the
   sender's origin) and ends a pristine project (it is an edit); a show
-  without the key opens with it off. The Black field colour is gone: a
+  without the key opens with it off. The Black field color is gone: a
   show saved with it opens on the default field, on the server and in the
   browser, and no Black swatch is left on the tab or the phone.
 * The wall: switched on from the computer, every screen goes pure black
-  and the modules still to swap (marked, not ticked Swapped) are filled
-  solid in one colour, white by default, an X mark too. Nothing else
+  and the modules still to swap (marked, not checked Swapped) are filled
+  solid in one color, white by default, an X mark too. Nothing else
   draws: no field, borders, Module IDs or highlight, on the wall output or
   in the view (where only a faint line round each screen shows). The
-  colour picked on its swatch applies; a tick turns that module black and
-  an untick lights it again. The arrow keys, the pad's arrows and a click
+  color picked on its swatch applies; a check turns that module black and
+  an uncheck lights it again. The arrow keys, the pad's arrows and a click
   move and mark nothing and say why. It stays on through a reload, the
   tag at the top of the panel says so, and switching it and changing its
-  colour are undo steps (undo and redo, on the server too).
-* Whole wall and the quick colours (owner, 2026-11-30): White, Red,
+  color are undo steps (undo and redo, on the server too).
+* Whole wall and the quick colors (owner, 2026-11-30): White, Red,
   Green and Blue beside the custom swatch, on the computer and the phone,
   set idmSwap.color; Whole wall (idmSwap.whole, kept only while true)
   lights every module of every screen in it, is an undo step, and the
   log says so. The phone's swap list has its own Undo and Redo.
 * Whole wall on its own (owner, 2026-12-02): with Swap mode off it still
-  lights every module solid in the colour with nothing else drawn, the
-  quick colours apply, the tag reads "Whole wall is on" on the computer
+  lights every module solid in the color with nothing else drawn, the
+  quick colors apply, the tag reads "Whole wall is on" on the computer
   and the phone, Mark and the arrows do nothing and say so (the phone's
-  buttons stay live, never greyed), and switching it off brings back the
+  buttons stay live, never grayed), and switching it off brings back the
   wall exactly as it was, marks and highlight included. Neither switch
   ever moves the other, and the phone and the computer agree.
 * The swap list's order (owner, 2026-11-30): column by column from stage
@@ -48,11 +48,11 @@ What this file pins:
 * The phone: its swap list has the same switch and the colors under it; the
   computer and the phone follow each other live; closing the swap list
   leaves it on; while it is on a tag on the main screen says so (a tap
-  opens the swap list) and the arrows and Mark wait; a tick there darkens
+  opens the swap list) and the arrows and Mark wait; a check there darkens
   the module on the wall; its change is one undo step on the computer and
   its own Undo takes it back.
 * The log: the view's render_view line and the output's output_frame line
-  say Swap mode is on, its colour and how many modules it lit.
+  say Swap mode is on, its color and how many modules it lit.
 
 Run locally:
     python -m pytest tests/test_idm_swap_mode.py -n 4 --dist loadfile --browser chromium
@@ -76,10 +76,10 @@ from app import app as flask_app, socketio  # noqa: E402
 
 # ── 1. The server (no browser) ────────────────────────────────────────────
 
-def test_the_swap_sanitizer_holds_on_and_colour():
+def test_the_swap_sanitizer_holds_on_and_color():
     s = app_module.sanitize_idm_swap
     assert s({'on': True, 'color': '#FF0000'}) == {'on': True, 'color': '#ff0000'}
-    # only a real true turns it on; a colour that is not one is white
+    # only a real true turns it on; a color that is not one is white
     assert s({'on': 'yes', 'color': 'red'}) == {'on': False, 'color': '#ffffff'}
     assert s({}) == app_module.IDM_SWAP_DEFAULT == {'on': False, 'color': '#ffffff'}
     assert s({'on': True, 'color': 'abc', 'stray': 1}) == {'on': True, 'color': '#aabbcc'}
@@ -171,12 +171,12 @@ def test_the_funnels_hold_swap_mode_and_an_old_show_opens_with_it_off(client):
 
 
 def test_a_show_saved_with_the_black_field_opens_on_the_default(client):
-    """Owner, 2026-11-24: the Black field colour was held only for what Swap
+    """Owner, 2026-11-24: the Black field color was held only for what Swap
     mode does; it is gone, and a show that had it opens on white."""
     s = app_module.sanitize_idm_field
     assert s({'color': '#000000', 'border': 'lines'})['color'] == '#ffffff'
     assert s({'color': '#000', 'border': 'lines'})['color'] == '#ffffff'
-    # a dark colour of the crew's own is kept as it is
+    # a dark color of the crew's own is kept as it is
     assert s({'color': '#0a0a0a'})['color'] == '#0a0a0a'
     project = client.get('/api/project').get_json()
     project['idmField'] = {'color': '#000000', 'border': 'ticks', 'moduleIds': True}
@@ -339,7 +339,7 @@ def wall_is(out, colour):
 
 
 def set_swap_colour(pg, colour):
-    """The swatch beside the switch, as the app's colour picker writes it."""
+    """The swatch beside the switch, as the app's color picker writes it."""
     pg.evaluate("""(c) => { const el = document.getElementById('idm-swap-color');
         el.value = c; el.dispatchEvent(new Event('input', {bubbles: true}));
         el.dispatchEvent(new Event('change', {bubbles: true})); }""", colour)
@@ -366,7 +366,7 @@ def test_swap_mode_lights_only_the_modules_still_to_swap(page):
         assert page.evaluate("() => window.app.history[window.app.historyIndex].action") == 'Swap Mode On'
         # the wall: pure black but for the open marks, solid white (the X too)
         wall_is(out, (255, 255, 255))
-        # nothing else: the highlighted, labelled module and a whole cabinet
+        # nothing else: the highlighted, labeled module and a whole cabinet
         # with no mark are pure black, edges and all
         assert region_max(out, 64, 0, 64, 64) == 0
         assert region_max(out, 128, 0, 128, 64) == 0
@@ -388,7 +388,7 @@ def test_swap_mode_lights_only_the_modules_still_to_swap(page):
         assert settled(page, lambda: page.evaluate("() => document.activeElement && document.activeElement.id"),
                        lambda v: v == 'idm-swap-mode') == 'idm-swap-mode'
         page.evaluate("() => document.activeElement && document.activeElement.blur()")
-        # the log says what was drawn: Swap mode, its colour, three lit
+        # the log says what was drawn: Swap mode, its color, three lit
         view = settled(page, lambda: [d for d in logs(page, 'render_view')
                                       if d.get('view') == 'idm' and d['counts'].get('swapMode') == 'on'],
                        lambda v: len(v) >= 1, 6000)
@@ -397,14 +397,14 @@ def test_swap_mode_lights_only_the_modules_still_to_swap(page):
         frame = settled(page, lambda: [d for d in logs(page, 'output_frame') if d.get('swapMode') == 'on'],
                         lambda v: len(v) >= 1, 6000)
         assert frame and frame[-1]['lit'] == 3 and frame[-1]['swapColor'] == '#ffffff', frame
-        # the colour: picked on the swatch, one undo step, the wall follows
+        # the color: picked on the swatch, one undo step, the wall follows
         h1 = history_index(page)
         set_swap_colour(page, '#00ff00')
         wall_is(out, (0, 255, 0))
         assert settled(page, lambda: served_swap(page), lambda v: v and v['color'] == '#00ff00')['on'] is True
         assert settled(page, lambda: history_index(page), lambda v: v == h1 + 1) == h1 + 1
         assert page.evaluate("() => window.app.history[window.app.historyIndex].action") == 'Swap Mode Color'
-        # a tick: that module goes black; an untick lights it again
+        # a check: that module goes black; an uncheck lights it again
         page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
         wait_pixel(out, 224, 96, (0, 0, 0), tol=0)
         wait_pixel(out, 288, 160, (0, 255, 0), tol=0)
@@ -413,7 +413,7 @@ def test_swap_mode_lights_only_the_modules_still_to_swap(page):
         page.click('#idm-swapped-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
         wait_pixel(out, 224, 96, (0, 255, 0), tol=0)
         assert '1,0,1,1' in marks_of(page, 'IdmA')
-        # ... and once more, the next tick goes dark too
+        # ... and once more, the next check goes dark too
         page.click('#idm-list .idm-row[data-idm-key="2,1,0,0"] input[data-idm-swap]')
         wait_pixel(out, 288, 160, (0, 0, 0), tol=0)
         wait_pixel(out, 224, 96, (0, 255, 0), tol=0)
@@ -490,7 +490,7 @@ def test_swap_mode_is_undone_and_redone_and_survives_a_reload(page):
     out = open_output(page, cid)
     try:
         wall_is(out, (255, 0, 0))
-        # undo the colour: white again, on the server too
+        # undo the color: white again, on the server too
         page.evaluate("() => window.app.undo()")
         assert swap_of(page) == {'on': True, 'color': '#ffffff'}
         assert settled(page, lambda: served_swap(page), lambda v: v and v['color'] == '#ffffff')['on'] is True
@@ -513,7 +513,7 @@ def test_swap_mode_is_undone_and_redone_and_survives_a_reload(page):
         wall_is(out, (255, 0, 0))
     finally:
         out.close()
-    # a reload keeps it on, in its colour, with the tag
+    # a reload keeps it on, in its color, with the tag
     open_app(page)
     open_tab(page)
     assert swap_of(page) == {'on': True, 'color': '#ff0000'}
@@ -615,12 +615,12 @@ def test_the_phone_and_the_computer_follow_each_other(page, e2e_server, pw_brows
         ph.go_back()
         ph.wait_for_selector('#ph-swap-sheet', state='hidden')
         assert served_swap(page)['on'] is True and ph.is_visible('#ph-swap-tag')
-        # a tick on the phone darkens that module on the wall
+        # a check on the phone darkens that module on the wall
         open_swap(ph)
         ph.tap('#ph-list .ph-row[data-ph-key="1,0,1,1"] input')
         wait_pixel(out, 224, 96, (0, 0, 0), tol=0)
         wait_pixel(out, 288, 160, (255, 255, 255), tol=0)
-        # untick it there: lit again
+        # uncheck it there: lit again
         ph.tap('#ph-swapped-list .ph-row[data-ph-key="1,0,1,1"] input')
         wait_pixel(out, 224, 96, (255, 255, 255), tol=0)
         # a row tapped moves no highlight
@@ -684,7 +684,7 @@ def test_the_phone_tag_fits_the_main_screen(page, e2e_server, pw_browser, size):
         settled(page, lambda: served_swap(page), lambda v: v and not v['on'])
 
 
-# ── 3. Whole wall, the quick colours, the order (owner, 2026-11-30) ───────
+# ── 3. Whole wall, the quick colors, the order (owner, 2026-11-30) ───────
 
 # IdmA (3 x 2 cabinets of 128 at 0, 0) and IdmB (2 x 2 of 160 at 600, 0),
 # each module lit with Whole wall; between them is off the screens.
@@ -703,7 +703,7 @@ def off_colour(out, x, y, w, h, rgb):
 
 
 def whole_is(out, rgb):
-    """Whole wall: every pixel of every screen in the one colour, nothing
+    """Whole wall: every pixel of every screen in the one color, nothing
     else on them (no borders, IDs or highlight), off the screens black."""
     for box in SCREENS:
         assert settled(out, lambda: off_colour(out, *box, rgb), lambda n: n == 0, 6000) == 0, (box, rgb)
@@ -714,7 +714,7 @@ def last_action(pg):
     return pg.evaluate("() => window.app.history[window.app.historyIndex].action")
 
 
-def test_whole_wall_and_the_quick_colours_on_the_computer(page):
+def test_whole_wall_and_the_quick_colors_on_the_computer(page):
     cid = fresh(page)
     page.evaluate(LOG_SPY_JS)
     # Module IDs and a highlight: neither shows on the whole wall
@@ -740,7 +740,7 @@ def test_whole_wall_and_the_quick_colours_on_the_computer(page):
         whole_is(out, (255, 255, 255))
         assert page.inner_text('#idm-swap-tag') == 'Swap mode is on · Whole wall'
         assert view_px(page, 96, 32) == [255, 255, 255]
-        # each quick colour: one undo step, the wall follows, its button alone pressed
+        # each quick color: one undo step, the wall follows, its button alone pressed
         for hexc, rgb in QUICK:
             h1 = history_index(page)
             page.click(f'[data-idm-swap-color="{hexc}"]')
@@ -761,7 +761,7 @@ def test_whole_wall_and_the_quick_colours_on_the_computer(page):
                              ".closest('.idm-swatch-custom').classList.contains('active')")
         page.click('[data-idm-swap-color="#ff0000"]')
         whole_is(out, (255, 0, 0))
-        # a tick still works: the row moves to Swapped, the wall stays whole
+        # a check still works: the row moves to Swapped, the wall stays whole
         page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
         settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' not in v)
         assert page.locator('#idm-swapped-list .idm-row[data-idm-key="1,0,1,1"]').count() == 1
@@ -808,7 +808,7 @@ def test_whole_wall_and_the_quick_colours_on_the_computer(page):
         page.evaluate("() => window.app._idmSetField({moduleIds: false})")
 
 
-def test_the_phone_picks_the_colour_and_whole_wall(page, e2e_server, pw_browser):
+def test_the_phone_picks_the_color_and_whole_wall(page, e2e_server, pw_browser):
     cid = fresh(page)
     out = open_output(page, cid)
     page.click('#idm-swap-mode')
@@ -818,7 +818,7 @@ def test_the_phone_picks_the_colour_and_whole_wall(page, e2e_server, pw_browser)
         open_swap(ph)
         assert ph.is_visible('#ph-swap-colors')
         assert ph.get_attribute('[data-ph-whole="off"]', 'aria-pressed') == 'true'
-        # each colour from the phone: the computer, its buttons and the wall follow
+        # each color from the phone: the computer, its buttons and the wall follow
         for hexc, rgb in QUICK:
             ph.tap(f'[data-ph-swap-color="{hexc}"]')
             assert settled(page, lambda: swap_of(page)['color'], lambda v: v == hexc) == hexc
@@ -859,7 +859,7 @@ def test_the_phone_picks_the_colour_and_whole_wall(page, e2e_server, pw_browser)
             'Whole wall is on'
         close_swap(ph)
         assert ph.is_visible('#ph-swap-tag') and ph.inner_text('#ph-swap-tag-main') == 'Whole wall is on'
-        # a colour from the phone with Swap mode off: the whole wall follows
+        # a color from the phone with Swap mode off: the whole wall follows
         open_swap(ph)
         ph.tap('[data-ph-swap-color="#00ff00"]')
         assert settled(page, lambda: swap_of(page)['color'], lambda v: v == '#00ff00') == '#00ff00'
@@ -905,7 +905,7 @@ def steady_print(out):
 
 def test_whole_wall_alone_lights_every_module_and_off_restores_the_wall(page):
     """Owner, 2026-12-02: Whole wall works with Swap mode off. Every
-    module solid in the colour and nothing else, the quick colours apply,
+    module solid in the color and nothing else, the quick colors apply,
     the switches never move each other, and off brings the wall back to
     the pixel."""
     cid = fresh(page)
@@ -936,7 +936,7 @@ def test_whole_wall_alone_lights_every_module_and_off_restores_the_wall(page):
         assert settled(page, lambda: page.evaluate("() => document.activeElement && document.activeElement.id"),
                        lambda v: v == 'idm-swap-whole') == 'idm-swap-whole'
         page.evaluate("() => document.activeElement && document.activeElement.blur()")
-        # the quick colours and the swatch, Swap mode still off
+        # the quick colors and the swatch, Swap mode still off
         for hexc, rgb in QUICK:
             page.click(f'[data-idm-swap-color="{hexc}"]')
             assert settled(page, lambda: served_swap(page)['color'], lambda v: v == hexc) == hexc
@@ -1049,7 +1049,7 @@ def test_mark_and_the_arrows_wait_while_whole_wall_is_on(page, e2e_server, pw_br
 
 
 def test_the_phone_swap_list_has_its_own_undo_and_redo(page, e2e_server, pw_browser):
-    """Owner, 2026-11-30: a tick on the phone's swap list is undone and
+    """Owner, 2026-11-30: a check on the phone's swap list is undone and
     redone from the list itself, the main screen's pair under it."""
     fresh(page)
     ctx, ph = open_phone(pw_browser, e2e_server)
@@ -1075,7 +1075,7 @@ def test_the_phone_swap_list_has_its_own_undo_and_redo(page, e2e_server, pw_brow
         # the main screen's pair says the same
         assert ph.evaluate("() => [document.getElementById('ph-undo').disabled,"
                            " document.getElementById('ph-redo').disabled]") == [True, False]
-        # Redo on the list ticks it again
+        # Redo on the list checks it again
         ph.tap('#ph-swap-redo')
         settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' not in v)
         assert settled(ph, lambda: [r['key'] for r in swapped_phone(ph)], lambda v: v == ['1,0,1,1']) == ['1,0,1,1']
@@ -1274,7 +1274,7 @@ def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_bro
     ctx, ph = open_phone(pw_browser, e2e_server)
     try:
         open_swap(ph)
-        # every row ticked: All swapped, with Clear list the next step
+        # every row checked: All swapped, with Clear list the next step
         for name, k in (('IdmA', '0,0,0,0'), ('IdmA', '1,0,1,1'), ('IdmA', '2,1,0,0'), ('IdmB', '0,0,0,0')):
             lid = page.evaluate("(n) => window.app.project.layers.find(x => x.name === n).id", name)
             ph.tap(f'#ph-list .ph-row[data-ph-layer="{lid}"][data-ph-key="{k}"] input')

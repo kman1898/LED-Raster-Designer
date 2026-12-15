@@ -142,7 +142,7 @@ class _ScreenInfo {
     // what does not is every TOTAL, which still reads per layer, so the user
     // building that wall gets two half-answers and adds them up by hand.
     //
-    // There is no new maths below. Each figure is the per-layer figure the app
+    // There is no new math below. Each figure is the per-layer figure the app
     // already computes, evaluated against EACH member's own cabinet size,
     // weight and wattage, and then summed:
     //
@@ -211,7 +211,7 @@ class _ScreenInfo {
     // cable in it.
     //
     // v0.11.0 audit fix: this used to be a bare `.some()` - ONE cabinet
-    // claimed by a neighbour zeroed the WHOLE member. A 20 x 2 Brompton wall
+    // claimed by a neighbor zeroed the WHOLE member. A 20 x 2 Brompton wall
     // needing 2 ports of its own reported 0 because a peer's cable had picked
     // up a single cabinet, so 39 cabinets were planned for with no port at
     // all. Counting is the whole point of the change: the caller can now tell
@@ -258,7 +258,7 @@ class _ScreenInfo {
 
     // Ports required for ONE member, derived exactly as
     // updatePortCapacityDisplay derives it for the selected layer:
-    // calculatePortAssignments does all the maths (and stamps
+    // calculatePortAssignments does all the math (and stamps
     // _autoPortsRequired on the way through), and a custom flow overrides the
     // automatic figure with the highest port the user actually drew. Split out
     // here rather than called through the display function because that one
@@ -281,11 +281,11 @@ class _ScreenInfo {
             || a.reduce((max, x) => Math.max(max, (x && x.port) || 0), 0);
         // The paths object is defaulted rather than required. Guarding the whole
         // branch on `layer.customPortPaths` meant a member in custom flow that
-        // had never had its custom state initialised - a project saved before
+        // had never had its custom state initialized - a project saved before
         // the key existed, or a peer that inherited the group's flow pattern
         // without ensureCustomFlowState running on it - skipped the
         // served-by-a-peer check below and reported its AUTOMATIC port count.
-        // On a wall where a neighbour's port already feeds every one of its
+        // On a wall where a neighbor's port already feeds every one of its
         // cabinets that is a phantom extra port in the roll-up.
         if (this.isCustomFlow(layer)) {
             const paths = layer.customPortPaths || {};
@@ -294,8 +294,8 @@ class _ScreenInfo {
                 .filter(p => (paths[p] || []).length > 0);
             if (customPorts.length > 0) return Math.max(...customPorts);
             // FULL coverage by a peer's port is the only honest zero - every
-            // cabinet here is on the neighbour's cable, and that cable is
-            // counted on the neighbour.
+            // cabinet here is on the neighbor's cable, and that cable is
+            // counted on the neighbor.
             if (this._layerFullyServedByPeerPath(layer, 'customPortPaths')) return 0;
             // PARTIAL coverage falls through to this member's OWN requirement.
             //
@@ -309,7 +309,7 @@ class _ScreenInfo {
             // remaining cabinets need. Removing cabinets can never make the
             // automatic walk need more ports, so the whole member's own figure
             // is a true upper bound on what the remainder needs - at worst one
-            // port too many on the order sheet, where the old behaviour was
+            // port too many on the order sheet, where the old behavior was
             // 39 cabinets with nothing to plug them into.
             //
             // WHICH GRID is that walk over? THIS member's, here - reaching this
@@ -483,7 +483,7 @@ class _ScreenInfo {
             // Same rule as the ports twin above, and the same reasoning for
             // partial coverage: only a member whose every cabinet is on a
             // peer's circuit contributes nothing. One cabinet picked up by the
-            // neighbour must not zero the circuits the rest of the wall draws.
+            // neighbor must not zero the circuits the rest of the wall draws.
             if (this._layerFullyServedByPeerPath(layer, 'powerCustomPaths')) return 0;
             return auto > 0 ? auto : (layer.powerCustomIndex || 1);
         }
@@ -710,7 +710,7 @@ class _ScreenInfo {
     // WHEN MAY IT CROSS. Every member has to be the same panel, because the
     // walk packs one uniform run of cabinets:
     //   data   same RESOLUTION - cabinet_width and cabinet_height equal. The
-    //          physical millimetres are irrelevant; a 128x128 cabinet chains the
+    //          physical millimeters are irrelevant; a 128x128 cabinet chains the
     //          same whether its box is 500 mm or 600 mm.
     //   power  same resolution AND the same panelWatts, because a circuit is
     //          packed by load.
@@ -724,7 +724,7 @@ class _ScreenInfo {
     // derived from them. Their reduced load is already carried per cabinet by
     // getPanelPixelArea / getPanelLoadFactor.
     //
-    // MIXED RESOLUTION KEEPS TODAY'S BEHAVIOUR - each member routes its own
+    // MIXED RESOLUTION KEEPS TODAY'S BEHAVIOR - each member routes its own
     // grid and the user wires the seam with a custom path. The lattice below
     // orders a mixed wall perfectly well (tests/test_audit_cross_member.py
     // proves it across all eight patterns on a 1m + 0.5m wall); the gate is
@@ -747,7 +747,7 @@ class _ScreenInfo {
         // routing, cabled exactly as ungrouped screens. DATA only: a circuit
         // packs by load and the power gate below reads exactly as it did.
         // `ignoreToggle` lets the Data Settings row ask whether the wall
-        // COULD cross, so the switch can grey out where crossing is never on
+        // COULD cross, so the switch can gray out where crossing is never on
         // offer.
         if (kind === 'data' && !ignoreToggle) {
             const own = (typeof this.getGroupOfLayer === 'function')
@@ -2508,7 +2508,7 @@ class _ScreenInfo {
                     layer.imageScale = Math.max(0.01, imageScaleVal);
                 }
             } else {
-                // A hand change of the cabinet's pixels or millimetres means
+                // A hand change of the cabinet's pixels or millimeters means
                 // another panel: the saved one (its library model, name and
                 // halves) is forgotten, so it never names the wrong panel.
                 // Weight and watts edits keep it.
@@ -3057,7 +3057,7 @@ class _ScreenInfo {
         setCheckbox('show-offset-bl', getCommon(l => l.showOffsetBL || false));
         setCheckbox('show-offset-br', getCommon(l => l.showOffsetBR || false));
         
-        // Show Look's Screen Size and Coordinates (#124), off unless ticked.
+        // Show Look's Screen Size and Coordinates (#124), off unless checked.
         if (document.getElementById('show-label-size-show-look')) {
             setCheckbox('show-label-size-show-look', getCommon(l => l.showLabelSizePxShowLook || false));
         }
@@ -3335,12 +3335,12 @@ class _ScreenInfo {
         }
         const showPowerNferTagsEl = document.getElementById('show-power-nfer-tags');
         if (showPowerNferTagsEl) {
-            // Default ON: only an explicit false unticks it.
+            // Default ON: only an explicit false unchecks it.
             showPowerNferTagsEl.checked = primary.showPowerNferTags !== false;
         }
         const showPowerCableTagsEl = document.getElementById('show-power-cable-tags');
         if (showPowerCableTagsEl) {
-            // Default OFF: only an explicit true ticks it.
+            // Default OFF: only an explicit true checks it.
             showPowerCableTagsEl.checked = primary.showPowerCableTags === true;
         }
         const showDataCableTagsEl = document.getElementById('show-data-cable-tags');
@@ -3430,7 +3430,7 @@ class _ScreenInfo {
         if (screenRotationEl) screenRotationEl.value = String((((Number(primary.rotation) || 0) % 360) + 360) % 360);
         // The Show Look tab's Rotation (app-look-turn.js).
         if (typeof this._lookTurnSyncField === 'function') this._lookTurnSyncField(layers, primary);
-        // Turn labels with the screen: ticked, clear, or mixed across the
+        // Turn labels with the screen: checked, clear, or mixed across the
         // selection (an older show's screen, with no field, is clear).
         const rotateLabelsEl = document.getElementById('screen-rotate-labels');
         if (rotateLabelsEl) {
@@ -3520,7 +3520,7 @@ class _ScreenInfo {
 
     // True when `el` no longer shows what was last displayed. With no
     // baseline yet (or an input added since), it counts as edited - the
-    // behaviour before the baseline existed.
+    // behavior before the baseline existed.
     _screenInfoTouched(el) {
         const shown = this._screenInfoShown;
         if (!shown || !shown.has(el.id)) return true;

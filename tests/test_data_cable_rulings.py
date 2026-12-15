@@ -15,7 +15,7 @@
      multi needs none (tests/test_cable_stock.py counts them on the stock).
   6. An extension is a type of its own, so its "ext · <snake>" note never
      rides onto the home runs of the same length. It and its barrel are
-     labelled by the socket's own port label; a snake by its ports, its
+     labeled by the socket's own port label; a snake by its ports, its
      name and size in Notes, and two snakes never merge.
   7. A blank cabinet counts nothing on a hand-drawn data path.
   8. A fiber cable with no length is flagged on every surface.
@@ -294,11 +294,11 @@ def test_an_extension_keeps_its_note_off_the_home_runs(page):
         ('Cat6 Extension', "25'", 1, out['aLabel'], 'ext · SNAKE A')], out['totals']
 
 
-def test_a_snake_is_labelled_by_its_ports_and_its_name_moves_to_notes(page):
+def test_a_snake_is_labeled_by_its_ports_and_its_name_moves_to_notes(page):
     """The owner's rulings of 2026-10-21 on the card renamed VX A: a snake's
     LABEL is the port labels of its sockets, folded ("VX A-3 … A-5"), its
     own name in NOTES beside its size ("SNAKE B · 3 channel"); an
-    extension and its barrel are labelled by the socket's own port label
+    extension and its barrel are labeled by the socket's own port label
     ("VX A-3"), the note still "ext · SNAKE B". SNAKE A (2 channel) and
     SNAKE B (3 channel), both 100', stay two rows everywhere - totals,
     the processor's pull list - and each keeps its own edit key."""

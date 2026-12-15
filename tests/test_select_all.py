@@ -114,7 +114,7 @@ def reset_project(page):
 
 
 def _mod(page):
-    """The modifier the dispatcher honours - the client platform through
+    """The modifier the dispatcher honors - the client platform through
     app._isMacPlatform(), the same read the printed labels use."""
     return 'Meta' if page.evaluate('window.app._isMacPlatform()') else 'Control'
 

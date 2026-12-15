@@ -1190,8 +1190,8 @@ Object.assign(CanvasRenderer.prototype, {
                 // frame: the drag is turned back into it (canvas.js
                 // labelStoredDelta, the turn its hit rect was drawn under).
                 // Snap on: the label lock (_labelLockSnap) moves the
-                // pointer's travel onto its own screen's centre and edges,
-                // its home, and every other label's centre column and row.
+                // pointer's travel onto its own screen's center and edges,
+                // its home, and every other label's center column and row.
                 // The name's rect is on the layer that draws the label (a
                 // grouped wall's first member).
                 const _owner = layer._screenNameHitRect ? layer : (this._labelBlockOwner(layer) || layer);
@@ -1228,7 +1228,7 @@ Object.assign(CanvasRenderer.prototype, {
         } else if (this.isDraggingGroupName) {
             // The 'both' display's group headline drag: same visual-space
             // delta, mirror compensation and snap (the label lock) as a
-            // screen name's, its own edges and centre the whole wall's,
+            // screen name's, its own edges and center the whole wall's,
             // stored on the group object under the per-view field names.
             const group = this._dragGroupNameGroup;
             const layer = window.app && window.app.currentLayer;
@@ -1466,7 +1466,7 @@ Object.assign(CanvasRenderer.prototype, {
                 if (layer) {
                     // Undo audit: same contract as setPanelsBlankBulk (the
                     // sidebar twin of this gesture). Hiding a panel re-anchors
-                    // neighbouring half-tiles and that rebuild only happens
+                    // neighboring half-tiles and that rebuild only happens
                     // server-side, so the snapshot must wait for the rebuilt
                     // layer - taken here it paired the new flags with the old
                     // geometry, and it recorded even when the POST failed.
@@ -2232,7 +2232,7 @@ Object.assign(CanvasRenderer.prototype, {
         // the app - helpers.js isTypingTarget, aliased on window for this
         // classic script. It used to be an inline `tagName === 'INPUT'`
         // here, which counted a focused CHECKBOX as typing and swallowed
-        // Cmd+J after a tick of #power-custom-toggle (end-to-end pass,
+        // Cmd+J after a check of #power-custom-toggle (end-to-end pass,
         // 2026-09-23). The finding and the rule live on the predicate.
         let isTyping = window.isTypingTarget(document.activeElement);
         // Is this press the action's key? Every key below is the person's,
@@ -2818,8 +2818,8 @@ Object.assign(CanvasRenderer.prototype, {
     // One move of a block's drag: the same visual-space delta and mirror
     // turn as the name's drag, written to the block's own fields. Snap
     // follows the name's rules (_labelLockSnap): its home spot (its place
-    // with the name at home), its own screen's centre and edges, and every
-    // other label's centre column and row.
+    // with the name at home), its own screen's center and edges, and every
+    // other label's center column and row.
     _labelDragMove(worldX, worldY) {
         const d = this._labelDrag;
         if (!d) return;
@@ -2868,17 +2868,17 @@ Object.assign(CanvasRenderer.prototype, {
     // have it magnetic lock with other labels and the snap will control it
     // too. it will be to the center point of course". While a label (a
     // name, a group's headline, the lines under a name or Pixel Map's info
-    // bar) is dragged with Snap on, its centre locks onto the centre column
-    // of any other label on the tab, and separately onto the centre row of
+    // bar) is dragged with Snap on, its center locks onto the center column
+    // of any other label on the tab, and separately onto the center row of
     // any, wherever its screen is; locked on one, it still slides along the
-    // other. It also snaps onto its own screen's centre and edges, and onto
+    // other. It also snaps onto its own screen's center and edges, and onto
     // its own home spot. Each axis takes the closest of everything in
     // reach; on a tie another label wins, so its guide line shows. Snap
     // off: free dragging.
     //
-    // Every label is matched at its drawn centre (canvas.js
+    // Every label is matched at its drawn center (canvas.js
     // labelDrawnCenter: where its ink is, whatever the screen's turn, the
-    // "Turn labels with the screen" tick and a Back view), read as the eye
+    // "Turn labels with the screen" checkbox and a Back view), read as the eye
     // sees it: a Back view's canvas is turned round (_unmirrorWorldX). The
     // reach is 20 screen pixels, whatever the zoom. A drag moves its label
     // under the pointer (canvas.js labelStoredDelta), so the lock moves the
@@ -3003,7 +3003,7 @@ Object.assign(CanvasRenderer.prototype, {
             tryX(s.x, p);
             tryY(s.y, p);
         }
-        // Its own screen: the centre, and flush with each edge.
+        // Its own screen: the center, and flush with each edge.
         const b = L.box;
         if (b) {
             const xa = toSeenX(b.x1), xb = toSeenX(b.x2);
@@ -3032,7 +3032,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // While a dragged label is locked onto another, a thin line runs along
-    // the shared column or row from the other label's centre to the
+    // the shared column or row from the other label's center to the
     // dragged one's, with a dot at each end: a light line on a dark edge,
     // so it reads over the dark canvas and over light cabinets alike.
     // Drawn on the working canvas only (render() asks), from where both

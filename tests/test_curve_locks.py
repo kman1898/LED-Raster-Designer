@@ -11,7 +11,7 @@ What this file pins:
   joints are only those, Ways to build it offers only 5 degree builds, and
   the 3D stage and the OBJ stand exactly the angles laid.
 * A panel with no positions cannot be curved: the Curve says so, its
-  checkbox waits, and ticking it is refused; set them and it curves.
+  checkbox waits, and checking it is refused; set them and it curves.
 * A list set by the user is saved with the show for that panel, used by
   every screen of that panel, undone and redone in one step, kept on a
   reload, and carried by a panel preset into a show that has none.

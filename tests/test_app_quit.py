@@ -5,7 +5,7 @@ that is not proper functionality". Two things were wrong:
 
 * On macOS, the app menu's Quit and Cmd+Q reached the launcher window's
   closing handler, which treats every close as the red X: it hid the window
-  and cancelled the quit, so the server went on serving every page.
+  and canceled the quit, so the server went on serving every page.
 * A page whose server had gone said "Disconnected" in its status bar and
   nothing else: every menu, key and edit still worked on its own copy, and
   when the app came back the page carried on with that stale copy.

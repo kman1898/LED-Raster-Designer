@@ -3,7 +3,7 @@ the binder.
 
 A binder sheet draws ONE screen on its own page, framed on its wall, so the
 raster is not what bounds it (app-binder.js sets ignoreRasterBounds while a
-map paints). The cabinets and runs already honoured that, but the label and
+map paints). The cabinets and runs already honored that, but the label and
 tag passes still clipped to the raster (canvas.js _clipToActiveRaster): a
 screen below or beside the raster printed its circuit and port discs as
 empty circles, their text and fill cut away.

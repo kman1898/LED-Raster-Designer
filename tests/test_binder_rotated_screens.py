@@ -136,8 +136,8 @@ SHEETS_JS = """([ids, deg, opts, names]) => {
             let picture = null, strips = null;
             if (m) {
                 const at = (fx, fy) => inked(m.x + m.w * fx, m.y + m.h * fy);
-                // the middle sampled above the centre: the Data and Power
-                // sheets print the screen's name plate (white) on the centre
+                // the middle sampled above the center: the Data and Power
+                // sheets print the screen's name plate (white) on the center
                 picture = [at(0.04, 0.04), at(0.96, 0.04), at(0.04, 0.96), at(0.96, 0.96), at(0.45, 0.15)];
                 // ink in the strip just past each edge of the wall, along
                 // its middle half
@@ -162,9 +162,9 @@ SHEETS_JS = """([ids, deg, opts, names]) => {
             // where each ruler prints its "1": the column ruler over the
             // wall (its x), the row ruler left of it (its y). The row
             // ruler's numbers are bold digits set right of their anchor
-            // left of the wall; the column ruler's are their size, centred
+            // left of the wall; the column ruler's are their size, centered
             // over the wall (a multi's socket numbers over the wall on a
-            // wiring sheet are bold and centred too).
+            // wiring sheet are bold and centered too).
             const rowNos = m ? rec.ops.filter(o => o.op === 'text' && o.weight === 700 && o.align === 'right'
                 && /^[0-9]+$/.test(String(o.text)) && o.x < m.x && o.y >= m.y - 1 && o.y <= m.y + m.h + 20) : [];
             const size = rowNos.length ? rowNos[0].size : null;

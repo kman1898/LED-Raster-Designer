@@ -70,7 +70,7 @@ Object.assign(CanvasRenderer.prototype, {
     //
     // v0.11.0: the NovaStar 5G narrow-port penalty is then subtracted, from
     // this port's OWN bounding box, in the same order calculatePortAssignments
-    // uses (table value -> Y-derate -> penalty). Without it a penalised 5G port
+    // uses (table value -> Y-derate -> penalty). Without it a penalized 5G port
     // would be scored as a percentage of a capacity it does not have.
     //
     // v0.11.0 screen groups: `layer` is always the port's OWNER, even when the
@@ -149,11 +149,11 @@ Object.assign(CanvasRenderer.prototype, {
     // processor, image layer), so callers draw nothing rather than "NaN%".
     //
     // 100% IS A GOOD PORT. A port filled exactly to capacity is legal and
-    // reads 100 in the ordinary colour; only one that exceeds capacity is a
+    // reads 100 in the ordinary color; only one that exceeds capacity is a
     // fault. This used to treat load == capacity as over, which drew a red
     // badge on a port that fits.
     //
-    // The digits and the colour still always agree, which is the property
+    // The digits and the color still always agree, which is the property
     // worth keeping: a port that fits can never print more than 100, and one
     // that does not can never print less than 101. Without those clamps a
     // 100.4% port would round to a passing-looking "100" while glowing red,
@@ -177,7 +177,7 @@ Object.assign(CanvasRenderer.prototype, {
             // amber 90%+ "warn" band, which made sense while 100% was a fault
             // and you wanted warning before it. Now that a port filled exactly
             // to capacity is legal, amber marked good ports as suspect - and a
-            // drawing where every healthy port is plain means any colour on it
+            // drawing where every healthy port is plain means any color on it
             // is a real problem.
             state: over ? 'over' : 'ok'
         };

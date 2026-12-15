@@ -428,7 +428,7 @@ class _Presets {
     //     "Panel" or "Size") or its own "WxH" is taken out - a full model
     //     named with no size word at all ("CB5 MKII") is its whole name;
     //   - its size is exactly half the full model's on the halved axis
-    //     and equal on the other, in millimetres and in pixels;
+    //     and equal on the other, in millimeters and in pixels;
     //   - its pixel pitch is the same;
     //   - it has a weight.
     // Anything less - a near size, another series, two halves that weigh
@@ -556,7 +556,7 @@ class _Presets {
     //                     BP2V2", or what somebody typed in Screen Info
     //   panelModelHalves  { height, width }: the library's matching half
     //                     along each axis by name, null where it has none
-    // A hand change of the cabinet's pixels or millimetres forgets all
+    // A hand change of the cabinet's pixels or millimeters forgets all
     // three (the figures no longer describe that panel); a weight or
     // watts edit keeps them.
     catalogModelId(mfr, p) {
@@ -1596,7 +1596,7 @@ class _Presets {
 
     // The cabinet figures in preset-shaped data - a catalog panel through
     // _panelToPresetData or a saved preset file - and nothing else. A saved preset carries the whole layer (columns,
-    // rows, colours, ports, circuits); this is the allow-list that keeps
+    // rows, colors, ports, circuits); this is the allow-list that keeps
     // all of that off a Change cabinet.
     _cabinetFieldsFrom(data) {
         const out = {};
@@ -1638,7 +1638,7 @@ class _Presets {
     // Change cabinet…, the write. Every named screen gets ONLY the cabinet
     // figures from `data` (_cabinetFieldsFrom); columns, rows, position,
     // name, rotation, beach, group, ports, circuits, custom paths, labels
-    // and colours are untouched. A grouped screen changes alone - per-
+    // and colors are untouched. A grouped screen changes alone - per-
     // cabinet figures never travel between members (app-screen-groups.js
     // GROUP_SHARED_LAYER_FIELDS leaves them out, and nothing here
     // propagates). A screen sized by wall dimensions re-derives its
@@ -1836,7 +1836,7 @@ class _Presets {
             ? `What's wrong with "${panelRef}"?\n\nDescribe the discrepancy. After you click OK we'll open a GitHub issue, drag any spec sheet PDF or a photo of the panel back into the comment box there to attach it.`
             : `Tell us about "${panelRef}", paste any specs you have (cabinet mm, pixels, weight, max watts).\n\nAfter you click OK we'll open a GitHub issue, drag the official spec sheet PDF or a photo of the panel back into the comment box to attach it.`;
         const notes = await this.appPrompt(notesPrompt, '', { id: 'panel-correction-notes-modal', title: 'Submit a correction' });
-        if (notes === null) return;  // cancelled
+        if (notes === null) return;  // canceled
 
         const versionEl = document.querySelector('h1 span');
         const appVersion = (versionEl && versionEl.textContent) || '';
@@ -2305,8 +2305,8 @@ class _Presets {
         //
         // These two used to have their own picker/hex wiring, which did
         // everything the field handlers above do EXCEPT call updateLayers().
-        // So recolouring a text label looked right and stayed right until the
-        // page reloaded: nothing ever PUT it, and the server kept the colour
+        // So recoloring a text label looked right and stayed right until the
+        // page reloaded: nothing ever PUT it, and the server kept the color
         // the layer was created with. Going through the shared helper fixes
         // that and gets the isFinal distinction with it - the live drag
         // re-renders, and only the commit hits the server.
@@ -2472,7 +2472,7 @@ class _Presets {
     //             which ignores row/column packing entirely and can only ever
     //             UNDER-count. It now comes from the map the app actually
     //             draws, through the same getLayerCircuitsRequired the group
-    //             roll-up uses, so a hand-drawn circuit map is honoured too -
+    //             roll-up uses, so a hand-drawn circuit map is honored too -
     //             and, since v0.12, so is a group whose members are the same
     //             panel and the same wattage, where ONE combined walk's figure
     //             is reported by the group's first member and by nobody else.
@@ -2725,9 +2725,9 @@ class _Presets {
         if ((layer.type || 'screen') === 'text') {
             return;
         }
-        // The colours are preferences (the Data and Power tabs); the
+        // The colors are preferences (the Data and Power tabs); the
         // literal is what shipped before they were, and what a stored
-        // value that is not a colour falls back to.
+        // value that is not a color falls back to.
         const color = (value, fallback) => this.normalizeHexColor(value, fallback);
         layer.arrowLineWidth = prefs.dataLineWidth;  // Default line width for data flow
         layer.arrowColor = color(prefs.dataArrowColor, '#0042AA');

@@ -28,7 +28,7 @@
 //
 // The beaches are managed (renamed, reordered, removed) on a BEACHES line in
 // the SCREENS panel on the right, under the canvases: it is where the project's
-// other organising things (canvases, groups) are already renamed by
+// other organizing things (canvases, groups) are already renamed by
 // double-click and reordered by drag, so the idiom is the panel's own.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, holdDragOff, nameFieldEnter } from './helpers.js';
@@ -146,7 +146,7 @@ class _Beaches {
     // Wire a filled picker: a pick calls `onPick(beachId | null)`; the last
     // entry prompts for a name, makes the beach (no entry of its own) and
     // picks it. `onPick` owns the history entry, so a create-and-pick is one
-    // undo. A cancelled or blank prompt puts the select back.
+    // undo. A canceled or blank prompt puts the select back.
     wireBeachPicker(select, onPick) {
         if (!select) return select;
         select.addEventListener('change', async () => {
@@ -235,7 +235,7 @@ class _Beaches {
     // selection on it, so the create-and-put is one undo: Ctrl+Z takes the
     // screens back off it AND takes the beach away, because the snapshot
     // before the 'Set Beach' entry is the project without that beach.
-    // Resolves to the beach, or null when the prompt was cancelled or
+    // Resolves to the beach, or null when the prompt was canceled or
     // blank or nothing is selected.
     async putSelectionOnNewBeach() {
         if (!this.getSelectedScreenLayers().length) return null;
@@ -256,7 +256,7 @@ class _Beaches {
     // never over the hardware dock (a chip is hardware, not a screen).
     // Answers null (no item) or the submenu's content: one entry per beach
     // in the project's order, `checked` on the beach the WHOLE selection
-    // already stands on (a mixed selection ticks nothing), and the
+    // already stands on (a mixed selection checks nothing), and the
     // "+ New beach…" entry. With no beaches the submenu holds only that.
     _prepareBeachMenu(x, y) {
         const under = document.elementFromPoint(x, y);
@@ -286,7 +286,7 @@ class _Beaches {
     }
 
     // Write the submenu's rows from what _prepareBeachMenu answered: the
-    // beaches as beach-<n> (ticked where `checked`), a divider when there
+    // beaches as beach-<n> (checked where `checked`), a divider when there
     // are any, then "+ New beach…" as beach-new. Dispatched through
     // handleMenuAction like every hw-<n> slot.
     _fillBeachSubmenu(sub, beach) {

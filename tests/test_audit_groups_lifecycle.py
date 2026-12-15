@@ -307,7 +307,7 @@ def test_delete_member_dissolves_group_and_prunes_paths(client):
     out = r.get_json()
     assert out['groups'] == []
     assert _layer(out, a)['group_id'] is None
-    # the CROSS step goes; the owner's own step stays (documented behaviour)
+    # the CROSS step goes; the owner's own step stays (documented behavior)
     assert _layer(out, a).get('customPortPaths') == {'1': [{'row': 0, 'col': 0}]}
     assert _layer(out, a).get('powerCustomPaths') == {'1': [{'row': 1, 'col': 0}]}
 
@@ -334,7 +334,7 @@ def test_delete_canvas_holding_one_member(client):
                       json={'canvas_id': c2id, 'mode': 'move'}).status_code == 200
     out = client.delete(f'/api/canvas/{c2id}').get_json()
     assert out['groups'] == []
-    # the CROSS step goes; the owner's own step stays (documented behaviour)
+    # the CROSS step goes; the owner's own step stays (documented behavior)
     assert _layer(out, a).get('customPortPaths') == {'1': [{'row': 0, 'col': 0}]}
 
 
@@ -453,7 +453,7 @@ def test_duplicate_canvas_on_a_project_with_no_groups_key(client):
     p.pop('groups', None)
     p.pop('next_group_seq', None)
     _put(client, p)
-    # restore normalises groups back to []; drop it again the way a POST save
+    # restore normalizes groups back to []; drop it again the way a POST save
     # of a hand-edited file would
     app_module.current_project.pop('groups', None)
     src = app_module.current_project['active_canvas_id']

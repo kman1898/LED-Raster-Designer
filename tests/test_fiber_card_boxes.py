@@ -17,7 +17,7 @@ dialog" for the SX40 and HELIOS. So:
 * A PORT NO BOX COVERS IS REFUSED, with the SX40's own sentence.
 * A SHOW SAVED WITH PORTS MAPPED ON A BARE CARD STILL LOADS. Its pins stay
   as stored - the SX40's path for a pin outside every box: kept, read
-  beyondCapacity, labelled by nothing - and a box on the OPT makes them
+  beyondCapacity, labeled by nothing - and a box on the OPT makes them
   sockets again.
 * ADDING ONE OPENS THE "+ BOX" LIST on the new card - from the Add
   processor button (a HELIOS Standard) and from a slot's card pick (each

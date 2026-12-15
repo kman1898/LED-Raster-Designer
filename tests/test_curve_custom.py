@@ -21,7 +21,7 @@ What this file pins:
   seam straight, a seam set by hand bends there in 3D, and the pull list
   counts the bars once.
 * Remove Bar on a curved row takes the bar off and the angles follow.
-* Curve ticked on over bars laid by hand on a plain header lays the
+* Curve checked on over bars laid by hand on a plain header lays the
   Curve's own bars, as it always did.
 
 Run locally:

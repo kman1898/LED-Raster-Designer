@@ -29,7 +29,7 @@ Object.assign(CanvasRenderer.prototype, {
     riggingBarAt(mouseX, mouseY) {
         const hits = this._riggingHits || [];
         // A zoomed-out bar can be a few pixels tall: the grab area is never
-        // thinner than this, centred on the bar.
+        // thinner than this, centered on the bar.
         const MIN_GRAB = 18;
         for (let i = hits.length - 1; i >= 0; i--) {
             const h = hits[i];
@@ -168,7 +168,7 @@ Object.assign(CanvasRenderer.prototype, {
             ctx.rotate(deg * Math.PI / 180);
             ctx.translate(-cx, -cy);
             // the bar numbers stand upright unless the screen's "Turn
-            // labels with the screen" tick is on (canvas.js
+            // labels with the screen" checkbox is on (canvas.js
             // _layerLabelsUpright)
             this._keepTextUpright = !layer.rotateLabels;
             this._activeRotationRad = deg * Math.PI / 180;

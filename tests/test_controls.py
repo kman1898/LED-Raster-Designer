@@ -10,7 +10,7 @@ rulings, 2026-11-18).
   rules did, Orbit first and a per action change read theirs.
 - The Controls tab in the browser: every action listed by area with its
   keys, the search box, a key recorded by clicking its chip and pressing
-  the new one, Esc cancelling the recording, a key in use asking to swap in
+  the new one, Esc canceling the recording, a key in use asking to swap in
   the app's own dialog (Yes moves it, No keeps both), Reset per action
   (no question) and Reset all (asks), keys the browser keeps refused, a
   change kept by Save and still there after a reload, and the new key
@@ -739,7 +739,7 @@ def test_orbit_first_left_drag_on_empty_space_orbits_and_shift_drag_boxes(page):
     after = camera(page)
     a0, a1 = angle_of(before), angle_of(after)
     assert abs(a1[0] - a0[0]) > 10 and abs(a1[1] - a0[1]) > 2, (before, after)
-    assert after['target'] == pytest.approx(before['target'], abs=0.5), 'the orbit did not turn round the view centre'
+    assert after['target'] == pytest.approx(before['target'], abs=0.5), 'the orbit did not turn round the view center'
     assert history_len(page) == steps and selected(page) == [ids[1]]
     assert page.evaluate("(() => { const b = document.getElementById('s3d-box'); return !b || b.hidden; })()")
     # a click on empty space still lets go

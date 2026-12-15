@@ -1,5 +1,5 @@
 """The Preferences dialog: ten tabs, every field once, Save / Cancel /
-Reset Defaults at the foot - and every new default honoured only where the
+Reset Defaults at the foot - and every new default honored only where the
 app CREATES something (a distro, a binder block on a project with no
 values of its own, a snake, a loose port cable, a power cable).
 
@@ -92,9 +92,9 @@ ALL_IDS = [i for ids in TABS.values() for i in ids]
 # (2026-11-18). The binder's Facts default (2026-11-30).
 assert len(ALL_IDS) == 127
 
-# Issue 28: the colour defaults a NEW screen starts with, id -> (the colour
+# Issue 28: the color defaults a NEW screen starts with, id -> (the color
 # the dialog is given, the preference key, the layer property it lands on).
-# A colour picker hands back lower-case hex; the preference stores it the
+# A color picker hands back lower-case hex; the preference stores it the
 # way a layer does, upper case.
 COLOR_FIELDS = [
     ('pref-screen-name-color', '#112233', 'screenNameColor', 'labelsColor'),
@@ -433,7 +433,7 @@ def test_the_dialog_fits_1440_by_900_with_nothing_clipped(page):
 
 def test_the_power_jumper_names_have_a_row_of_their_own(page):
     """Pull sheet & cables: the TRUE1 and powerCON jumper names sit on
-    their own labelled row, each with its caption, wide enough to read a
+    their own labeled row, each with its caption, wide enough to read a
     name ("TRUE1 Power Jump"), not squeezed in beside the lengths."""
     pg, ids = page
     _open(pg)
@@ -520,7 +520,7 @@ def test_the_binder_tab_has_no_logo_and_save_keeps_the_old_one(page):
         pg.evaluate(put, '')
 
 
-# ── the defaults, honoured at creation ────────────────────────────────────
+# ── the defaults, honored at creation ────────────────────────────────────
 
 def test_a_new_distro_takes_the_preference(page):
     """After the round trip above the preference says 200 A, 120 V, 1φ:
@@ -548,7 +548,7 @@ def test_a_new_distro_takes_the_preference(page):
 
 def test_a_new_multi_box_takes_the_preference_type(page):
     """A spare box on a distro that has nothing typed, no member and no
-    neighbour reads the preference's multi type (Multi 120 after the round
+    neighbor reads the preference's multi type (Multi 120 after the round
     trip); a box with a stored type keeps it."""
     pg, ids = page
     d = pg.evaluate("() => window.app.addDistro({name: 'SPARE'})")
@@ -721,9 +721,9 @@ def test_normalize_prefers_the_preference_breakout_on_both_sides(page):
 def test_the_breakout_preference_is_gated_by_the_voltage_preference(page):
     """In the dialog the breakout select sits under the default voltage
     and follows it with the sidebar select's own rule and reasons: at 208
-    V Edison is greyed (and the L21-30 boxes open), at 110 V L6-20 and
-    the L21-30 boxes are greyed, at a custom 121 V Edison and the L21-30
-    boxes are greyed. A selection the new voltage refuses snaps to the
+    V Edison is grayed (and the L21-30 boxes open), at 110 V L6-20 and
+    the L21-30 boxes are grayed, at a custom 121 V Edison and the L21-30
+    boxes are grayed. A selection the new voltage refuses snaps to the
     class default, and Save stores the gated pair."""
     pg, ids = page
     saved = pg.evaluate("() => window.app.getPreferences()")
@@ -896,11 +896,11 @@ def test_new_cables_take_the_preference_length(page):
     assert pg.evaluate("(id) => window.app.getShowSnake(id).ft", made['id']) == 175
 
 
-def test_a_new_screen_takes_the_colour_preferences(page):
-    """Issue 28: every colour picker on the Look, Data and Power tabs is a
+def test_a_new_screen_takes_the_color_preferences(page):
+    """Issue 28: every color picker on the Look, Data and Power tabs is a
     default for a NEW screen - the screen name, the cabinet ID text, the
     data line, arrow and port labels, the power line, arrow and circuit
-    label, and the six circuit colours A to F. Set them, Save, add a
+    label, and the six circuit colors A to F. Set them, Save, add a
     screen: the screen carries them. The existing WALL keeps its own."""
     pg, ids = page
     wall_before = pg.evaluate("(id) => { const l = window.app.project.layers.find(x => x.id === id);"
@@ -1006,7 +1006,7 @@ def test_reset_defaults_asks_first_and_lands_on_save(page):
     pg.wait_for_timeout(300)
     _save(pg)
     served = _served(pg)
-    # a colour input hands back its hex in lower case; the same colour
+    # a color input hands back its hex in lower case; the same color
     norm = lambda d: {k: (v.lower() if isinstance(v, str) and v.startswith('#') else v)
                       for k, v in d.items()}
     served, defaults = norm(served), norm(defaults)
@@ -1137,7 +1137,7 @@ def test_the_dialog_s_tabs_leave_the_workspace_alone(page):
 # ── the custom voltage box ────────────────────────────────────────────────
 
 # The Power tab's voltage pair as the dialog shows it, the figure the
-# gate reads (the one Save stores), and which breakouts are greyed.
+# gate reads (the one Save stores), and which breakouts are grayed.
 VOLTAGE_UI_JS = """() => {
     const app = window.app;
     const sel = document.getElementById('pref-breakout-type');

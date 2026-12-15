@@ -1,17 +1,17 @@
 // app-stage3d: the 3D tab. Every screen Show Look shows stands on the stage
 // in three dimensions, built from its own cabinets - their physical size in
 // mm, blanked cabinets left out, half cabinets at half size - with its Pixel
-// Map drawing on the front and plain dark grey behind.
+// Map drawing on the front and plain dark gray behind.
 //
 // Each screen keeps its place on the layer as `stage3d` (mm, Y up, +Z
-// towards the audience; pitch / yaw / roll in degrees; the Curve's angle at
+// toward the audience; pitch / yaw / roll in degrees; the Curve's angle at
 // every joint between columns - the server's app.sanitize_stage3d holds
 // the shape). X, Y and Z are the middle of the screen's bottom edge (the
 // owner's ruling, 2026-11-09): Y is how high the bottom edge stands, so a
 // screen on the floor reads 0, and the screen turns about that point, so a
 // screen on the floor stays on it. The block says so with `pivot:
 // 'bottom'`; a block without it (the first 1.7.0 betas stored the screen's
-// centre) is read as the centre and moved to the bottom middle on read
+// center) is read as the center and moved to the bottom middle on read
 // (s3dResolve), the screen standing exactly where it stood. A screen
 // without one stands where its Show Look position puts it, so older files
 // open unchanged. Every edit goes through updateLayers
@@ -23,7 +23,7 @@
 // The drawing library (three.js, MIT, static/vendor/three) is imported the
 // first time the tab opens, so nothing about start-up changes for anyone who
 // never opens it. Everything that edits placement works without it - the
-// rotation maths below is plain arithmetic - so the panel still places
+// rotation math below is plain arithmetic - so the panel still places
 // screens where WebGL is not available.
 import { LEDRasterApp } from './app-core.js';
 import { evaluateMathExpression, sendClientLog } from './helpers.js';
@@ -49,7 +49,7 @@ const TEX_MIN = 1024;            // small screens are drawn up to this
 const DETAIL_SIDE = 8192;
 const DETAIL_TEXELS = 8192 * 4096;
 const TEX_LOG_MS = 1000;         // stage3d_texture: one per screen a second at most
-const TEX_MATCH_TOLERANCE = 24;  // a corner cabinet this far off its own colour is logged
+const TEX_MATCH_TOLERANCE = 24;  // a corner cabinet this far off its own color is logged
 const PAINT_LOG_QUIET_MS = 500;  // render_3d_paint: the paints of half a second, one line
 const PAINT_LOG_MAX_MS = 2000;   // ... and never held longer than this
 const DETAIL_AT = 1.5;           // a texel this many page px wide asks for it
@@ -62,7 +62,7 @@ const NEAR_MIN = 0.05, NEAR_MAX = 20;
 const SYNC_MS = 120;             // edits settle this long before a rebuild
 export const DEG = Math.PI / 180;
 
-// The view buttons' directions, from the stage's middle towards the camera
+// The view buttons' directions, from the stage's middle toward the camera
 // (_s3dPreset; the 3D PNG's preset views, app-stage3d-png.js).
 export const S3D_VIEW_DIRS = {
     front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
@@ -308,10 +308,10 @@ export const s3dCornerTurn = (c) => (c.side === 'exterior' ? -CORNER_ANGLE : COR
 // ── Building a screen from its cabinets ──────────────────────────────────
 
 // One chain of rigid segments (the columns across, or the rows down) that
-// turns `joints[i]` degrees between segment i and i + 1, re-centred so the
+// turns `joints[i]` degrees between segment i and i + 1, re-centered so the
 // middle of its length sits at the origin heading straight along the first
-// axis - a curve bends about the screen's own centre and never walks off.
-// Positive turns towards the second axis (the audience), so both ends of a
+// axis - a curve bends about the screen's own center and never walks off.
+// Positive turns toward the second axis (the audience), so both ends of a
 // positively curved screen come forward.
 function s3dWalk(lengths, joints) {
     const n = lengths.length;
@@ -405,8 +405,8 @@ function s3dChain(lengths, joints) {
 // middle of the curve, not of the chord across it) at the foot of the row
 // chain. A screen curved only across keeps it straight under its middle;
 // one bent along its rows (an arch, a kick) has it at the foot of the
-// bottom row, as bent. `base` is that point in the frame centred on the
-// screen (the chains' own middle) - what an old block's centre is moved by.
+// bottom row, as bent. `base` is that point in the frame centered on the
+// screen (the chains' own middle) - what an old block's center is moved by.
 //
 // Columns and rows are the panels' own slots. The column chain bends the
 // screen about the upright (a curved wall), the row chain about the
@@ -518,7 +518,7 @@ export function s3dBuild(layer, placement) {
         const h = cc.heads[s] || 0, o = cc.starts[s] || [0, 0];
         const g = rc.heads[k] || 0, q = rc.starts[k] || [0, 0];
         const down = q[0] + w * Math.cos(g);       // along the row chain's first axis (down)
-        const fwd = q[1] + w * Math.sin(g);        // towards the audience
+        const fwd = q[1] + w * Math.sin(g);        // toward the audience
         const yy = -down;
         const dX = Math.cos(h), dZ = Math.sin(h);  // the column's across direction
         const nX = -Math.sin(h), nZ = Math.cos(h); // the column's front
@@ -563,15 +563,15 @@ export function s3dBuild(layer, placement) {
     };
 }
 
-// The middle of the bottom edge in the frame centred on the screen (see
+// The middle of the bottom edge in the frame centered on the screen (see
 // s3dBuild): it hangs on the screen's cabinets and its row bends only.
 export function s3dBaseOffset(layer, placement) {
     return s3dBuild(layer || {}, s3dSanitize(placement) || {}).base;
 }
 
 // `block` as the placement it stands for: X, Y and Z the middle of the
-// bottom edge. A block saved before the marker held the screen's centre:
-// the centre is moved to the bottom middle by the screen's own turn, so
+// bottom edge. A block saved before the marker held the screen's center:
+// the center is moved to the bottom middle by the screen's own turn, so
 // every cabinet stands exactly where it stood. Null with no block.
 //
 // THE ONLY JOINT ANGLES ARE THE CURVE'S (owner, 2026-11-10: corners are 90
@@ -1017,7 +1017,7 @@ class _Stage3D {
         return { items, lift: Number.isFinite(floor) ? -floor : 0, byId };
     }
 
-    // Where `layer` stands: its own stage3d (an old centre block moved to
+    // Where `layer` stands: its own stage3d (an old center block moved to
     // the bottom middle, s3dResolve), or - with none - upright and flat at
     // its Show Look position, facing the audience, Z 0: X the middle of its
     // bottom edge, Y that edge's height (0 for the lowest screen, which
@@ -1855,7 +1855,7 @@ class _Stage3D {
     }
 
     // Frame every screen (or only `opts.ids`), looking along `dir` (from the
-    // target towards the camera) - the current direction when none is given.
+    // target toward the camera) - the current direction when none is given.
     // `opts.animate` glides there (app-stage3d-nav.js _s3dCameraTo); the
     // opening fit and a restored show jump.
     _s3dFit(save = false, dir = null, opts = {}) {
@@ -2083,7 +2083,7 @@ class _Stage3D {
 
     // One BufferGeometry per screen: a quad per cabinet with its UVs on the
     // screen's drawing, shared by the front (the drawing) and the back (dark
-    // grey) meshes; the seams are line pairs a hair in front of each face.
+    // gray) meshes; the seams are line pairs a hair in front of each face.
     _s3dBuildMesh(e, layer, placement) {
         const st = this._s3dState();
         const T = st.T;
@@ -2174,7 +2174,7 @@ class _Stage3D {
 
     // The screen's header and footer bars (s3dBarRows): one mesh per row,
     // its own drawing in the screen's bar and text colors with each bar's
-    // size on it, the back the cabinets' dark grey. Children of the
+    // size on it, the back the cabinets' dark gray. Children of the
     // screen's group, so they move, turn and curve with it; never picked,
     // so a click on a bar does not land on a cabinet or a seam.
     _s3dBuildBars(e, layer, slices) {
@@ -2483,9 +2483,9 @@ class _Stage3D {
     // texture is drawn (never per frame) the log gets stage3d_texture: the
     // screen and its canvas, the view the picture was drawn in and the one
     // the 2D renderer was in, the texture's size, why it was drawn, and a
-    // few colours read back from it: the average, a point in each corner
+    // few colors read back from it: the average, a point in each corner
     // cabinet and the middle. When the corner cabinets are not the screen's
-    // own checker or palette colours, stage3d_texture_mismatch says what
+    // own checker or palette colors, stage3d_texture_mismatch says what
     // was expected and what was drawn. At most one of each per screen a
     // second: a burst logs its first and its last.
 
@@ -2574,7 +2574,7 @@ class _Stage3D {
         }, TEX_LOG_MS - (now - last));
     }
 
-    // The colours read back from a screen's texture, and the corner cabinets
+    // The colors read back from a screen's texture, and the corner cabinets
     // they were read from: the texture drawn down to 8 x 8 and the five
     // points copied beside it into one small sheet, read back once.
     // Changes nothing.
@@ -2675,7 +2675,7 @@ class _Stage3D {
                 mode: layer.panelColorMode || 'checker', viewWas: before ? before.view : null,
                 color1: layer.color1 || null, color2: layer.color2 || null, wrong, level: 'warning',
             }, { area: '3d', level: 'warn',
-                msg: `3D paint of ${layer.name || 'Screen'} (#${layer.id}) does not match its colours at `
+                msg: `3D paint of ${layer.name || 'Screen'} (#${layer.id}) does not match its colors at `
                     + `${wrong.map(w => w.corner).join(', ')}: drew ${hexOf(wrong[0].got)}, saved ${hexOf(wrong[0].expected)}` });
         }
     }
@@ -2706,7 +2706,7 @@ class _Stage3D {
 
     // The paints of half a second, one line (render_3d_paint): "3D
     // repainted 3 screens (color1)", or for one screen its size and what
-    // changed. A screen whose corner cabinets are not its own colours makes
+    // changed. A screen whose corner cabinets are not its own colors makes
     // the line a warning that says where and what was drawn.
     _s3dPaintNote(rec) {
         const st = this._s3dState();
@@ -2742,7 +2742,7 @@ class _Stage3D {
         let msg;
         if (bad.length) {
             const x = bad[0];
-            msg = `3D paint of ${label(x)} does not match its colours at ${x.mismatch.join(', ')}: drew ${x.drew}, saved ${x.saved}`
+            msg = `3D paint of ${label(x)} does not match its colors at ${x.mismatch.join(', ')}: drew ${x.drew}, saved ${x.saved}`
                 + (bad.length > 1 ? ` (and ${bad.length - 1} more screen${bad.length > 2 ? 's' : ''})` : '');
         } else if (items.length === 1) {
             const x = items[0];
@@ -2869,7 +2869,7 @@ class _Stage3D {
         return new Set(this._s3dMoveSet([...sel]).map(l => l.id));
     }
 
-    // The picked screens' seams in the accent colour, and the spot picked
+    // The picked screens' seams in the accent color, and the spot picked
     // for a corner (a seam or a panel's middle) as a strip down the screen.
     _s3dHighlight(tokens) {
         const st = this._s3dState();
@@ -3138,7 +3138,7 @@ class _Stage3D {
     // ── read-only hook for the tests ──────────────────────────────────────
 
     // What the stage holds right now: each screen's cabinet count, place,
-    // texture size and on-screen centre. Changes nothing.
+    // texture size and on-screen center. Changes nothing.
     _s3dDebug() {
         const st = this._s3dState();
         const screens = [];

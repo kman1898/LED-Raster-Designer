@@ -1,7 +1,7 @@
 """A label is never cut by the canvas edge (2026-11-20, from #124).
 
 A screen may hang past the edge of its canvas, on Pixel Map and on Show
-Look. Its labels used to be centred on the whole screen and cut at the
+Look. Its labels used to be centered on the whole screen and cut at the
 canvas edge ("512 X H 256" printed for W 512 X H 256). The rule:
 
   * When a screen hangs past the canvas, every label drawn for it (the
@@ -212,7 +212,7 @@ def test_every_label_is_whole_on_the_canvas_on_screen(page, view):
     names = [s[0] for s in SCREENS]
     log = pg.evaluate(CANVAS_JS, view)
     texts = _drawn(log, names)
-    # Every screen is labelled: a hanging screen keeps its name.
+    # Every screen is labeled: a hanging screen keeps its name.
     for n in names:
         assert n in texts, (n, texts)
     assert 'W 512 X H 256' in texts

@@ -799,7 +799,7 @@ class _Services {
         const limit = load.limitA > 0 ? load.limitA : load.ratingA;
         const note = this.distroMainLimitNote(rule);
         const title = `Busiest leg ${load.amps.toFixed(1)} A of a ${+limit.toFixed(1)} A limit`
-            + (note ? `, ${note}: a show load is continuous. Tick 100% rated behind the ⚙ if `
+            + (note ? `, ${note}: a show load is continuous. Check 100% rated behind the ⚙ if `
                 + 'the service is.' : (rule.main100 ? '. The service is 100% rated.' : ', the rating.'));
         const use = document.createElement('span');
         use.className = 'hw-dock-unit-use' + (load.over ? ' hw-dock-unit-use-over' : '');

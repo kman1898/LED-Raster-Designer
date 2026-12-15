@@ -8,8 +8,8 @@ that never renders reads back as a false pass.
 
 SEVEN TESTS IN HERE FAILED ON PURPOSE. They are the findings, pinned as
 executable repros. A, B and C have since been FIXED; the tests that always
-asserted the correct behaviour pass unchanged, and the two that pinned the
-WRONG behaviour by asserting it are marked FLIPPED in their own docstrings.
+asserted the correct behavior pass unchanged, and the two that pinned the
+WRONG behavior by asserting it are marked FLIPPED in their own docstrings.
 The findings, most severe first:
 
   A. HIDDEN MEMBER LEAK - FIXED. getPathScopeLayers (app-cross-layer-paths.js) deliberately
@@ -408,7 +408,7 @@ def test_selection_overlay_ignores_a_key_naming_an_unreachable_layer(page):
     assert fills == ['0,0'], fills
 
 
-def test_ungrouped_marquee_cannot_reach_the_neighbouring_screen(page):
+def test_ungrouped_marquee_cannot_reach_the_neighboring_screen(page):
     """Regression guard: no group, no cross-member anything."""
     result = _run(page, MIXED, """
         const app = window.app;
@@ -542,7 +542,7 @@ def test_side_by_side_members_with_different_row_counts(page):
 
 
 def test_half_overlapping_rows_split_into_their_own_lattice_bands(page):
-    """B is offset half a cabinet down. Records the ACTUAL behaviour.
+    """B is offset half a cabinet down. Records the ACTUAL behavior.
 
     Every member gets its own lattice row band, so the serpentine reverses
     after only A's two cabinets and jumps to the far right of the wall.
@@ -756,7 +756,7 @@ def test_arrow_right_hands_off_to_the_physically_adjacent_peer_cabinet(page):
         app.handleCustomArrowKey(ax.key('ArrowRight'));
         return ax.pathKeys(a, 1);
     """)
-    # A R0C2 spans y 0..128; its vertical centre y=64 is exactly B's row
+    # A R0C2 spans y 0..128; its vertical center y=64 is exactly B's row
     # boundary, and the inclusive hit-test resolves to the upper cabinet.
     assert result == ['1:0,2', '2:0,0'], result
 
@@ -768,7 +768,7 @@ def test_arrow_left_hands_back_from_the_peer_onto_the_owner(page):
         app.handleCustomArrowKey(ax.key('ArrowLeft'));
         return ax.pathKeys(a, 1);
     """)
-    # B R0C0 spans y 0..64; centre y=32 lands in A's R0C2 (y 0..128).
+    # B R0C0 spans y 0..64; center y=32 lands in A's R0C2 (y 0..128).
     assert result == ['2:0,0', '1:0,2'], result
 
 
@@ -874,7 +874,7 @@ def test_marquee_does_not_select_cabinets_of_a_hidden_member(page):
 
 
 def test_click_to_add_cannot_reach_a_hidden_member(page):
-    """The reference behaviour the marquee is being measured against."""
+    """The reference behavior the marquee is being measured against."""
     result = _run(page, MIXED, """
         const r = window.canvasRenderer;
         b.visible = false;
@@ -1019,7 +1019,7 @@ def test_hidden_member_selection_wires_cabinets_nobody_can_see(page):
     assert result['onHidden'] == 0, result
 
 
-def test_marquee_honours_a_peers_own_show_look_offset(page):
+def test_marquee_honors_a_peers_own_show_look_offset(page):
     """Members can carry different Show Look offsets. The marquee has to
     hit-test the peer where the SHOW view draws it, exactly like getPanelAt."""
     result = _run(page, MIXED, """
@@ -1313,7 +1313,7 @@ def test_a_crossing_automatic_circuit_tints_the_peers_cabinet_not_the_owners(pag
     """layer._powerPanelCircuitMap is keyed `${row},${col}`, which names two
     cabinets at once inside a group: the peer's R3C4 and the owner's. The scoped
     twin has to be populated for an automatic crossing circuit too, or the
-    colour-coded power view paints the OWNER's R3C4 and leaves the peer's
+    color-coded power view paints the OWNER's R3C4 and leaves the peer's
     cabinet on whatever the owner's own map happened to say."""
     result = _run(page, AUTO_STACK, """
         const r = window.canvasRenderer;
@@ -1345,7 +1345,7 @@ def test_a_crossing_automatic_circuit_tints_the_peers_cabinet_not_the_owners(pag
     # unscoped `${row},${col}` map cannot express at all: circuit 3 holds a
     # cabinet at row 0 col 0, and so does circuit 1.
     #
-    # The rows hold LAYER IDS with all-home rows normalised to null (see
+    # The rows hold LAYER IDS with all-home rows normalized to null (see
     # canvas.js _powerOwnerIdRows): a row holding the layer OBJECT put the
     # layer inside its own cache, made the project circular, and broke every
     # JSON.stringify of it - saveState first among them.
@@ -1563,9 +1563,9 @@ def test_route_switch_copies_with_duplicate_group(page):
 
 # Reading the panel row is the same few lookups in every test below, so the
 # reader is shared: shown is the row's own display (absent-vs-present is the
-# design - an ungrouped screen gets NO row, not a greyed one), the label is
+# design - an ungrouped screen gets NO row, not a grayed one), the label is
 # where the group's name lands, and the hint is the row title that carries
-# the "no choice here" reason when the box greys out.
+# the "no choice here" reason when the box grays out.
 ROUTE_ROW_READ_JS = r"""
 window.__rtRow = () => {
     const row = document.getElementById('route-group-as-one-row');
@@ -1587,11 +1587,11 @@ def _rt_row(page, body):
     return _rt(page, body)
 
 
-def test_route_switch_panel_row_checks_toggles_and_greys_out(page):
+def test_route_switch_panel_row_checks_toggles_and_grays_out(page):
     """Where the switch LIVES: the Data Settings panel, beside Port Mapping,
-    labelled with the group's own name so it reads as group-wide. Checked
+    labeled with the group's own name so it reads as group-wide. Checked
     while the wall routes as one, driving the same stored flag and the same
-    undo entry as before, and greyed out - with the reason in the tooltip -
+    undo entry as before, and grayed out - with the reason in the tooltip -
     on a group whose members could never route as one anyway."""
     out = _rt_row(page, r"""
         const gid = await rt.fresh();
@@ -1631,7 +1631,7 @@ def test_route_switch_panel_row_checks_toggles_and_greys_out(page):
 
 def test_route_switch_row_exists_only_while_a_grouped_screen_is_shown(page):
     """The row describes a GROUP, so an ungrouped screen gets no row at all -
-    absent, not greyed - and it comes and goes as the selection moves between
+    absent, not grayed - and it comes and goes as the selection moves between
     grouped and ungrouped screens."""
     out = _rt_row(page, r"""
         const gid = await rt.fresh();

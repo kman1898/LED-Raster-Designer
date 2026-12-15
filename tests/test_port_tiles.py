@@ -680,7 +680,7 @@ def test_the_whole_cycle_works_from_the_keyboard(panel_page):
 # comparison grows from the fixture's 1280 rather than shrinking below it,
 # because the canvas element's backing store pins the column's min-content
 # at its load-time size - a window smaller than that clips the layout
-# instead of narrowing the tray, which is the app's standing behaviour and
+# instead of narrowing the tray, which is the app's standing behavior and
 # not this feature's to change.
 
 GRID_FIT_JS = """() => {

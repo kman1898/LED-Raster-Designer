@@ -78,7 +78,7 @@ def test_position_survives_the_canvas_change(client, mode):
 
     assert (moved['offset_x'], moved['offset_y']) == (640, 360), (
         f"{mode} put the layer at {moved['offset_x']},{moved['offset_y']} - it "
-        'should stay where it was. Landing at 0,0 was the old behaviour and '
+        'should stay where it was. Landing at 0,0 was the old behavior and '
         'meant dragging every moved screen back into place by eye.')
 
 

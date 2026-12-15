@@ -24,7 +24,7 @@
 //   * data: `Cat6` (or `etherCON`, where the box's output is etherCON -
 //     dataCableWord) + length for a loose port cable, `Cat6` with an empty
 //     length and "no length" in Notes for a port with none typed, one
-//     `Cat6 Snake` row per snake (qty 1, labelled by the port labels of
+//     `Cat6 Snake` row per snake (qty 1, labeled by the port labels of
 //     its sockets folded - "VX A-1 … A-4" - with "SNAKE A · 6 channel" in
 //     Notes, 2026-10-21 - the type already says Snake, so snakeSizeText
 //     does not say it again - two snakes are never merged, `apart`),
@@ -140,7 +140,7 @@
 //
 //   * PANELS, EA (owner, 2026-10-22: "we need to have the pull sheet
 //     include panel counts"): one row per panel type a screen hangs, under
-//     the screen's own position, labelled with the screen's name - two
+//     the screen's own position, labeled with the screen's name - two
 //     screens of one type on one position (a group's members) merge into
 //     one row, "WALL SL, WALL SR". Blank and hidden cabinets, and hidden
 //     screens, count none. A HALF TILE is a row of its own. The type is
@@ -185,7 +185,7 @@ const PULL_SHEET_DEFAULTS = {
 };
 
 // The one power jumper name a project or a preference kept before the
-// per-connector names (2026-10-21). Customised, it carries over to TRUE1
+// per-connector names (2026-10-21). Customized, it carries over to TRUE1
 // only; still the shipped one, it carries nothing.
 const LEGACY_POWER_JUMP_NAME = 'Tru-1 Power Jump';
 
@@ -318,7 +318,7 @@ class _PullList {
         return out;
     }
 
-    // The old single power jumper name where somebody customised it, else
+    // The old single power jumper name where somebody customized it, else
     // null: it carries over to TRUE1 only.
     _legacyPowerJumpName(value) {
         const v = String(value == null ? '' : value).trim();
@@ -573,8 +573,8 @@ class _PullList {
         return title ? `${title} ${own}` : own;
     }
 
-    // Every port on a snake, labelled as _pullSocketLabel says, in member
-    // order: what the snake's row is labelled with.
+    // Every port on a snake, labeled as _pullSocketLabel says, in member
+    // order: what the snake's row is labeled with.
     _pullSnakePortLabels(snake) {
         const out = [];
         for (const m of ((snake && snake.members) || [])) {
@@ -694,7 +694,7 @@ class _PullList {
 
     // ---- panels ------------------------------------------------------------
 
-    // A half's size as a panel row tells it apart: always millimetres,
+    // A half's size as a panel row tells it apart: always millimeters,
     // "250 × 1000 mm", in a feet show too (owner, 2026-10-22) - "64 × 128
     // px" where the screen has no size in mm.
     _pullPanelSizeText(wmm, hmm, wpx, hpx) {
@@ -998,7 +998,7 @@ class _PullList {
             if (!g.names.includes(name)) { g.names.push(name); g.nums.push(num); }
             groups.set(key, g);
         };
-        // A port number's return end, spelt by the one rule that spells
+        // A port number's return end, spelled by the one rule that spells
         // it (app-naming deriveReturnLabel): 1 back as 1R.
         const back = (k) => this.deriveReturnLabel(String(k));
         for (const n of list) {
@@ -1397,7 +1397,7 @@ class _PullList {
     //                              ports, snakes, jumpers: {data, power},
     //                              jumperLengths: {data: {ft: n}, power: {ft: n}} } },
     //     hardware: [{ kind: 'distro'|'processor', id, name, rows }],
-    //     settings, unmodelled: [strings] }
+    //     settings, unmodeled: [strings] }
     // where a row is { type, length, qty, label, notes, side } and side is
     // 'power', 'data' or 'panel' (a screen's panels, EA). A
     // position's memberIds are the screens whose own position it is;
@@ -2318,7 +2318,7 @@ class _PullList {
                     // An extension is a type of its own ("Cat6 Extension"),
                     // so its note never rides onto the home runs of the same
                     // length when the rows merge. It and its barrel are
-                    // labelled by the socket's own port label, "VX A-1"
+                    // labeled by the socket's own port label, "VX A-1"
                     // (owner, 2026-10-21), the note still naming the snake.
                     const sockLabel = this._pullSocketLabel(owner, socket, label);
                     push(joined(row(`${extWord} Extension`, this.pullCableLength(cable.ext, 'data'), 1, sockLabel,
@@ -2343,7 +2343,7 @@ class _PullList {
                 out.snakes.push({ name: s.name || '', ways, ft: s.ft || null,
                                   connector: connId || null, owner: owner.kind,
                                   ownerId: owner.id, id: s.id });
-                // Labelled by the ports on it, folded ("VX A-1 … A-4"),
+                // Labeled by the ports on it, folded ("VX A-1 … A-4"),
                 // the snake's own name in Notes beside its size, "SNAKE A
                 // · 4 channel" (owner, 2026-10-21). `apart` keeps it its
                 // own row: two snakes never merge, whatever their channels.
@@ -2684,7 +2684,7 @@ class _PullList {
     }
 
     // The jumper names an old file keyed its power jumper rows on: the
-    // shipped "Tru-1 Power Jump" and a single name somebody customised.
+    // shipped "Tru-1 Power Jump" and a single name somebody customized.
     _pullLegacyJumpNames() {
         const stored = (this.project && this.project.pullSheet) || {};
         const custom = stored.powerJumpNameTrue1 == null ? this._legacyPowerJumpName(stored.powerJumpName) : null;

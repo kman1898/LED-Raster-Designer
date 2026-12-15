@@ -171,7 +171,7 @@ QUICKSTART_JS = os.path.join(os.path.dirname(__file__), '..', 'src', 'static',
 
 # Words the app no longer says, and where each was retired:
 #   tails            - circuits, not tails (user ruling, 2026-08-30)
-#   Signal + Power   - the export tick is Wiring; Power Wiring and Data
+#   Signal + Power   - the export checkbox is Wiring; Power Wiring and Data
 #                      Wiring are sheets of their own (2026-09-12)
 #   N-way            - a snake is an "N channel snake" (2026-09-12)
 #   Halves           - the port shape reads OPT Split / Split (2026-09-11)
@@ -190,7 +190,7 @@ QUICKSTART_JS = os.path.join(os.path.dirname(__file__), '..', 'src', 'static',
 RETIRED_WORDING = [
     (r'\btails?\b(?!-)', 'circuits, not tails'),
     (r'Signal \+ Power', 'the wiring sheets are Power Wiring and Data Wiring; '
-                         'the tick is Wiring'),
+                         'the checkbox is Wiring'),
     (r'-way\b', 'a snake is an N channel snake, never N-way'),
     (r'\bhalves\b', 'the port shape is OPT Split / Split, never Halves'),
     (r'\bgangs?\b|un-gang', 'shared circuits, never gangs (Matt, 2026-09-15)'),
@@ -243,7 +243,7 @@ def test_retired_wording_guard_catches_each_word():
 # prose: the guide copy, What's New, the release being shipped (the top
 # entry of VERSION.txt, which becomes the GitHub release post) and the
 # README (owner rulings, 2026-10-18 and 2026-10-22). Commas, colons and
-# full stops do the job a " - " or an em dash was doing.
+# periods do the job a " - " or an em dash was doing.
 #
 # Only text a user sees is checked: in a .js file that is its string
 # literals, never its comments. "metre" and "metres" are also unit words
@@ -278,11 +278,11 @@ PLAIN_US_WORDING = [
     # An en dash in a numeric range ("8–16") is allowed (owner ruling,
     # 2026-10-22); anywhere else it is a dash, like an em dash.
     (r'—|(?<!\d)–|–(?!\d)', 'no em dashes, and en dashes only in a range like 8–16; '
-                             'use a comma, colon or full stop'),
-    (r'(?<=\S) - (?=\S)', 'no " - " as a dash; use a comma, colon or full stop'),
+                             'use a comma, colon or period'),
+    (r'(?<=\S) - (?=\S)', 'no " - " as a dash; use a comma, colon or period'),
     # the same dash where the text wraps: "on -" ending a line of
     # VERSION.txt or the README, its sentence going on below
-    (r'(?<=\S) -[ \t]*(?=\n)', 'no " - " as a dash at a line end; use a comma, colon or full stop'),
+    (r'(?<=\S) -[ \t]*(?=\n)', 'no " - " as a dash at a line end; use a comma, colon or period'),
 ]
 
 # Words a string may be on its own without being prose (see above).
@@ -800,7 +800,7 @@ PREFS_JS = """async (patch) => {
 
 
 def test_tour_leaves_preferences_alone(page):
-    """A step that writes a PREFERENCE (the binder's title block tick is
+    """A step that writes a PREFERENCE (the binder's title block checkbox is
     one) must not leave it changed: a user whose title block was off ends
     the tour with it off, on the server and in the dialog."""
     original = page.evaluate(PREFS_JS, None)
@@ -818,7 +818,7 @@ def test_tour_leaves_preferences_alone(page):
         page.wait_for_timeout(300)
         assert not page.evaluate(
             "document.getElementById('export-binder-title-block').checked"
-        ), 'the export dialog ticks the title block the tour turned on'
+        ), 'the export dialog checks the title block the tour turned on'
         page.evaluate("document.getElementById('export-modal').style.display = 'none'")
     finally:
         page.evaluate(PREFS_JS, {'binderTitleBlock': original.get('binderTitleBlock', True)})

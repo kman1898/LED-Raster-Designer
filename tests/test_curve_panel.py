@@ -19,7 +19,7 @@ What this file pins:
   the same curve in the other two units; a typed radius lays the same wall
   as the % it stands for.
 * The selected button of every Curve button row lights up like the app's
-  other button rows (it used to stay grey).
+  other button rows (it used to stay gray).
 * The answer reads as an instruction: "Lock 9 joints at 7.5°, 6 stay flat".
 * A joint set by hand: "1 joint set by you (blue)", the joint's own App
   sets it, and Undo mine hands it back in one undo step.

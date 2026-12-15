@@ -935,7 +935,7 @@ def test_the_same_card_in_independent_mode_gives_every_trunk_its_own_ports(clien
 def test_the_mx40_pros_optical_modes_follow_the_same_rule(client):
     """Its sheet says OPT 3/4 are copies of OPT 1/2 in 20-port mode and carry
     ports 21-40 in 40-port mode. Nothing in the code knows it is an MX40: the
-    behaviour falls out of the mode's own port count."""
+    behavior falls out of the mode's own port count."""
     state = add_processor(client, 'novastar-mx40-pro')
     pid = only(state)['id']
     card_id = first_card(only(state))['id']
@@ -1173,7 +1173,7 @@ def test_a_device_whose_trunks_are_not_its_own_ports_is_left_alone(client):
 
     Extrapolating a NovaStar card rule onto a Megapixel rig would be exactly
     the kind of "safe direction" guess that is not safe. Devices of that shape
-    keep the behaviour they had before the model existed - boxes taking
+    keep the behavior they had before the model existed - boxes taking
     consecutive ports from 1 - and this test is what stops the guard being
     quietly deleted as dead code."""
     state = add_processor(client, 'megapixel-helios-8k')
@@ -1359,7 +1359,7 @@ def test_a_new_card_stores_no_label_template(client):
     assert 'portLabelTemplate' not in stored['slots'][0]['card'], (
         'a fresh card carries the default template as if somebody typed it')
 
-    # The fallback still does the labelling exactly as before (the MX20
+    # The fallback still does the labeling exactly as before (the MX20
     # is a one-box unit, so the name goes on the unit - its one slot).
     resp = client.put(f'/api/processors/{pid}', json={'name': 'SR'})
     named = first_card(only(resp.get_json()))
@@ -1450,7 +1450,7 @@ def test_one_port_named_by_hand_outranks_the_whole_ladder(client):
     """A rank above the nearest named device upstream, and the only one that
     can be aimed at a single port. The ladder produces a whole card at a time,
     which is what makes naming a card enough to label a wall; what it cannot
-    produce is the one port that is not like its neighbours. Since a screen's
+    produce is the one port that is not like its neighbors. Since a screen's
     own override no longer reaches an assigned port, this is where that port is
     named. tests/test_processor_labels.py carries the rest of the rule."""
     state = add_processor(client, 'novastar-h9')
@@ -3313,7 +3313,7 @@ def test_the_arrow_folds_a_card_and_nothing_leaves_the_dom(panel_page):
     assert s['stored'] == '1', f'the fold did not persist: {s}'
     assert fold_state(panel_page,
                       card_sec(ids, 'mxCard'))['collapsed'] is False, (
-        'folding one card took its neighbour')
+        'folding one card took its neighbor')
     # hidden, never detached: a port field inside the folded body still
     # answers the focus-restore lookup by its unchanged key
     assert panel_page.evaluate(
@@ -3354,7 +3354,7 @@ def test_the_glance_reads_the_occupancy_and_never_renumbers(panel_page):
             mx: byCard[ids.mxCard] || null,
             // the strip leads with the ⋮⋮ drag grip (2026-09-09, reorder
             // by drag), then the NAME, then the model in the secondary
-            // colour (2026-09-25, option 2 "Framed unit")
+            // color (2026-09-25, option 2 "Framed unit")
             stripModel: strip.querySelector('.hw-dock-proc-model')
                 .textContent,
             stripName: strip.querySelector('input').value,
@@ -3560,7 +3560,7 @@ def test_double_click_toggles_except_on_the_name_field(panel_page):
 
 def test_fold_state_survives_reload_and_new_cards_arrive_open(panel_page):
     """Per-section persistence: the folded SX40 card comes back folded, its
-    open neighbour open, and a processor added afterwards - about to be
+    open neighbor open, and a processor added afterwards - about to be
     configured - arrives with its card expanded without touching either."""
     pytest.importorskip("playwright.sync_api", reason="playwright not installed")
     ids = seed_fold(panel_page)
@@ -3733,7 +3733,7 @@ def test_the_dock_fold_hides_all_and_gives_each_section_back_its_state(
     """Two levels, two sets of keys: the header's chevron folds the WHOLE
     tray (proxying the one dock collapse the hanging tab owns), and
     unfolding it is not a reset - the folded SX40 card is still folded,
-    its open neighbour still open."""
+    its open neighbor still open."""
     pytest.importorskip("playwright.sync_api", reason="playwright not installed")
     ids = seed_fold(panel_page)
     sec_arrow(panel_page, card_sec(ids, 'sxCard')).click()
@@ -4496,7 +4496,7 @@ def test_the_bar_is_raised_and_the_lit_segment_wears_the_accent(panel_page):
     segment is a raised button - a gradient ground (a background-image,
     never 'none'), a rim and a drop shadow - and the lit one wears the
     accent with white text, the way the Balance dialog's Apply does. The
-    legend under it is primary text, not caption grey ("grey on grey is
+    legend under it is primary text, not caption gray ("gray on gray is
     hard to read"). The old checkbox switch is gone from the DOM and
     from the stylesheet."""
     pytest.importorskip("playwright.sync_api",
@@ -4545,7 +4545,7 @@ def test_the_bar_is_raised_and_the_lit_segment_wears_the_accent(panel_page):
     assert 'rgb(226, 35, 48)' in out['lit']['bgImage'], out['lit']
     assert out['lit']['color'] == 'rgb(255, 255, 255)', out['lit']
     assert out['lit']['border'] == 'rgb(143, 18, 24)', out['lit']
-    # Unlit: the popover's grey recipe, primary text.
+    # Unlit: the popover's gray recipe, primary text.
     assert 'rgb(226, 35, 48)' not in out['dim']['bgImage'], out['dim']
     assert out['dim']['color'] == 'rgb(240, 240, 240)', out['dim']
     assert out['keyColor'] == 'rgb(240, 240, 240)', out

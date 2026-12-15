@@ -9,7 +9,7 @@ setting for the group set from any member.
 
 What this file pins:
 
-* Ticking Curve on one member of a three screen group curves the whole
+* Checking Curve on one member of a three screen group curves the whole
   wall: every member's Curve is on with the same settings, the bars cover
   the row, each member's joints are its part of the calculator's answer for
   a wall as wide as the row, and that answer is the one a single screen of
@@ -470,7 +470,7 @@ def test_a_two_row_stack_curves_as_one_wall(page):
                        {'name': 'LOW', 'columns': 4, 'rows': 2, 'offset_x': 256, 'offset_y': 256}])
     group(page, ids)
     open_rigging(page)
-    # ticked from the lower screen: it is the wall's Curve all the same
+    # checked from the lower screen: it is the wall's Curve all the same
     select(page, [ids[1]])
     singles_only(page)
     page.evaluate("window.app.setRiggingCurveField('value', 10)")
@@ -785,7 +785,7 @@ def row_bars(page, ids):
 
 
 def curve_wide_and_group(page, ids, settings):
-    """The same Curve on the group and on the wide screen, each ticked on."""
+    """The same Curve on the group and on the wide screen, each checked on."""
     for pick in ([ids[3]], [ids[0]]):
         select(page, pick)
         for key, value in settings.items():

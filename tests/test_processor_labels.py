@@ -11,7 +11,7 @@ anymore, it will be autolabeled by default", and the rule that gets there is:
 
 Everything below is that rule and the two things it must not break:
 
-* A PORT THAT IS NOT ASSIGNED KEEPS THE OLD BEHAVIOUR, EXACTLY. So does every
+* A PORT THAT IS NOT ASSIGNED KEEPS THE OLD BEHAVIOR, EXACTLY. So does every
   port of a project with no processor. Drawings have been issued off those
   labels; a release that blanked them would be wrong on paper that is already
   in a truck.
@@ -242,7 +242,7 @@ def test_an_all_in_one_labels_its_ports_off_its_own_name(client):
 # ── 2. One port, named by hand ────────────────────────────────────────────
 
 def test_a_name_typed_on_one_port_beats_the_generated_one(client):
-    """The one port that is not like its neighbours - the spare patched across
+    """The one port that is not like its neighbors - the spare patched across
     the room, the port the house rig already calls something else. It used to
     be handled by overriding the label on the screen, and a screen's override
     no longer reaches an assigned port, so this is the override now."""
@@ -258,7 +258,7 @@ def test_a_name_typed_on_one_port_beats_the_generated_one(client):
     assert card['ports'][2]['label'] == 'HOUSE-LEFT'
     assert card['ports'][2]['labelSource'] == 'manual'
     assert card['ports'][3]['label'] == 'SR-4', (
-        'naming one port renamed its neighbours')
+        'naming one port renamed its neighbors')
 
     res = assigned(client, ('Main', 4))
     assert labels(res, 'Main') == ['SR-1', 'SR-2', 'HOUSE-LEFT', 'SR-4']
@@ -804,7 +804,7 @@ def test_port_names_are_read_whichever_way_the_key_arrives(number, stored):
 
 # ── 7. Naming the return end itself ───────────────────────────────────────
 #
-# The derived return is right until the house's backup loom is labelled off
+# The derived return is right until the house's backup loom is labeled off
 # its own series - BU-1 back for SR-1 out - and then it is exactly wrong. So
 # the return end is nameable the way the primary is: typed on the port, on
 # the card, in the Processors panel. The ladder for an assigned port's return
@@ -813,7 +813,7 @@ def test_port_names_are_read_whichever_way_the_key_arrives(number, stored):
 # from before this existed.
 
 def test_a_typed_return_name_reaches_the_resolution_the_canvas_reads(client):
-    """BU-1 back for SR-1 out. The primary is untouched, the neighbours keep
+    """BU-1 back for SR-1 out. The primary is untouched, the neighbors keep
     deriving, and it is the RESOLUTION that carries all of it - which is what
     the canvas indexes, so this is the string the drawing prints."""
     state = add_processor(client, 'novastar-h9')
@@ -878,7 +878,7 @@ def test_a_card_named_p1_returns_as_r1(client):
 
 def test_the_derived_return_keeps_the_case_the_name_was_typed_in(client):
     """p1-1 back as r1-1. The label is the name as the hand typed it; the
-    rule swaps the letter, it does not normalise the name around it."""
+    rule swaps the letter, it does not normalize the name around it."""
     state = add_processor(client, 'novastar-vx400')
     pid = only(state)['id']
     card_id = first_card(only(state))['id']
@@ -1335,7 +1335,7 @@ def test_the_template_placeholder_is_the_rule_applied_to_the_real_name(
 #
 # The three data-redundancy modes turn a card's return ends into PHYSICAL
 # sockets: 1:1 maps main port N onto the backup unit's port N, sequential
-# maps each odd port onto its even neighbour, manual maps exactly the ports
+# maps each odd port onto its even neighbor, manual maps exactly the ports
 # somebody named. The mapped socket's own primary label becomes the main's
 # return label - a main card P1 mirrored by a card R1 reads P1-1 out, R1-1
 # back, which is precisely what derive_return_label promised before any
@@ -1482,7 +1482,7 @@ def test_manual_maps_only_the_ports_somebody_named(client):
 # Mirror of the power-side ruling (2026-09-03, "should check data too for
 # the same issue"): getPortLabelText(layer, n) for a 1-based port n must
 # name port n everywhere - the HUD badge drawing under n, the bubble once n
-# is drawn, the dock chip - and never its neighbour. On the data side the
+# is drawn, the dock chip - and never its neighbor. On the data side the
 # label rides the resolution keyed by the SCREEN's own port number
 # (`number` = index + 1, the client's _indexAssignmentLabels reads exactly
 # that key), and the port count sent is the highest number drawn, so a gap
@@ -1491,7 +1491,7 @@ def test_manual_maps_only_the_ports_somebody_named(client):
 # of an SX40 (ports 10/11 and 20/21, boxes A/B and B/C) and on a single
 # card.
 
-def test_a_port_is_labelled_by_its_own_number_across_the_sx40_boxes(client):
+def test_a_port_is_labeled_by_its_own_number_across_the_sx40_boxes(client):
     """Twenty-two ports on a boxed SX40 with its four XDs named A-D: port
     10 is A-10 and port 11 is B-1, port 20 is B-10 and port 21 is C-1, and
     every entry's `number` is its 1-based position - the key the drawing
@@ -1517,7 +1517,7 @@ def test_a_port_is_labelled_by_its_own_number_across_the_sx40_boxes(client):
     assert (by_return[10], by_return[11]) == ('A-10R', 'B-1R'), by_return
 
 
-def test_a_port_is_labelled_by_its_own_number_on_a_single_card(client):
+def test_a_port_is_labeled_by_its_own_number_on_a_single_card(client):
     """The single-card case the boxes are a special case of: a 20-port
     card named SR, ports 10 and 11 read SR-10 and SR-11 under numbers 10
     and 11."""

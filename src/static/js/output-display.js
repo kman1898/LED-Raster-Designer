@@ -92,7 +92,7 @@
     }
 
     // What this window holds, read off its own canvas: a 3 x 3 grid of
-    // colours (nine single pixels, never the picture).
+    // colors (nine single pixels, never the picture).
     function gridOf() {
         var out = {};
         var keys = [['tl', 1, 1], ['t', 3, 1], ['tr', 5, 1], ['l', 1, 3], ['c', 3, 3], ['r', 5, 3],

@@ -21,7 +21,7 @@
 //     near the voltage peaks, rich in the 3rd harmonic (and the 9th, 15th,
 //     ...). Three times 120 degrees is 360, so the triplens of the three
 //     legs are IN PHASE and add arithmetically on the neutral instead of
-//     cancelling. With `h` the supply's effective triplen fraction (the
+//     canceling. With `h` the supply's effective triplen fraction (the
 //     triplens' RMS over the fundamental, sqrt(h3^2 + h9^2 + ...)) the
 //     neutral's triplen current is sum over legs of h x I_leg.
 //   * The two are different frequencies, so they add as RMS:

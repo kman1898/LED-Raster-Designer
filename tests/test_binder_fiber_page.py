@@ -8,7 +8,7 @@ Pinned here, on synthetic shows only:
   - the page prints only where a link of the show is on a fiber cable, once,
     right after the screens and before the pull sheets (owner, 2026-11-04:
     "the fiber patch sheet also needs to come before the pull sheets"), and
-    only when the dialog's Fiber tick asks for it - never in a single
+    only when the dialog's Fiber checkbox asks for it - never in a single
     screen's set;
   - the sheets number in the order they print: with the page, 1.1, 2.n
     screens, 3.n Fiber, 4.n pull, 5.n hardware; without it, pull 3.n and
@@ -169,13 +169,13 @@ def test_the_page_prints_only_with_fiber_once_after_the_screens(page):
     # the DUAL H9 has boxes but nothing picked, so no link to draw
     drawn = [t for col in fiber['fiber']['procs'] for t in col]
     assert drawn == ['WALL SR', 'NOVA', 'SQ A'], drawn
-    # the Fiber tick off, a single screen's set: no page
+    # the Fiber checkbox off, a single screen's set: no page
     assert 'fiber' not in [p['kind'] for p in pg.evaluate(PLAN_JS, _opts(fiber=False))]
     layer = pg.evaluate("window.app.project.layers[0].id")
     assert 'fiber' not in [p['kind'] for p in pg.evaluate(
         PLAN_JS, _opts(scope={'kind': 'screen', 'layerId': layer}))]
     # the same show with no fiber cable (copper and empty links only, read
-    # in the page; nothing is written): no page, and no tick offered
+    # in the page; nothing is written): no page, and no checkbox offered
     out = pg.evaluate("""(opts) => {
         const app = window.app;
         const keep = app.project.fiberCables;
@@ -235,7 +235,7 @@ CONTENTS_JS = r"""(opts) => {
 
 def test_the_sheets_number_in_print_order_fiber_3_pull_4_hardware_5_and_no_gap_without_it(page):
     """With the Fiber page: 1.1 the Overview, 2.n the screens, 3.n Fiber,
-    4.n pull, 5.n hardware. Without it (the tick off) pull stays 3.n and the
+    4.n pull, 5.n hardware. Without it (the checkbox off) pull stays 3.n and the
     hardware 4.n, as before the page moved; with the pull sheets off the
     hardware follows the Fiber page as 4.n. The CONTENTS lists the same
     numbers in the same order."""

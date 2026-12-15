@@ -235,7 +235,7 @@ class _Stage3DHandles {
         };
     }
 
-    // Every frame: the handles at the selection's centre, their size held
+    // Every frame: the handles at the selection's center, their size held
     // on the page, the arrow pointing at the camera put away.
     _s3dHandlesFrame() {
         const st = this._s3dState();
@@ -499,7 +499,7 @@ class _Stage3DHandles {
     }
 
     // Every screen of the drag turned `turnDeg` round the ring's axis
-    // through the drag's centre: the screen the ring belongs to (on a group
+    // through the drag's center: the screen the ring belongs to (on a group
     // every screen facing the wall's way) changes only that angle; the
     // others turn with it as one piece.
     _s3dTurnPreview(d, turnDeg) {

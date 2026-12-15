@@ -141,10 +141,10 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // v0.11.0: the load badge that sits beside a port's primary marker.
-    // Healthy reads in the ordinary label colour - the owner reported
-    // coloured healthy readouts being taken for faults - and only the
-    // over-capacity (#ff0000) state gets a colour. Drawn on the house dark
-    // plate so it stays legible over any cabinet colour, and sized from the
+    // Healthy reads in the ordinary label color - the owner reported
+    // colored healthy readouts being taken for faults - and only the
+    // over-capacity (#ff0000) state gets a color. Drawn on the house dark
+    // plate so it stays legible over any cabinet color, and sized from the
     // layer's own data-flow label size so it tracks the slider like the P/R
     // markers do.
     //
@@ -183,7 +183,7 @@ Object.assign(CanvasRenderer.prototype, {
     // over / under, then beside the marker, right then left. The first
     // spot inside the screen that covers no other disc and no pill wins;
     // when none is clear the one that covers least (_tagCover, the tags'
-    // own scoring). An over / under badge is centred on its marker and
+    // own scoring). An over / under badge is centered on its marker and
     // slides along the screen's edge rather than hang over it, as before.
     // Returns the plate's rect.
     placePortLoadBadge(badge, own, ownTag, bounds, discs, taken) {
@@ -229,7 +229,7 @@ Object.assign(CanvasRenderer.prototype, {
     // Paints a badge placePortLoadBadge put at `rect`, in the upright frame
     // `F` (_tagFrame). On a rotated or mirrored screen the plate is painted
     // under the same counter-turn drawCableTag gives a pill, about the
-    // layer-frame point the plate's centre came from, so plate and text
+    // layer-frame point the plate's center came from, so plate and text
     // stand up together; otherwise it lands on the pixel grid as before.
     // Noted in the label registry as 'load'.
     drawPortLoadBadge(layer, badge, rect, F) {
@@ -267,7 +267,7 @@ Object.assign(CanvasRenderer.prototype, {
     // hangs a fixed gap off its own disc, and a disc grows with its label
     // ("UL B-10" against "UL B-9"), so the tags under one row of discs
     // stepped by a few pixels where a label ran longer. The tags placeTagHeads
-    // hung clear on one side of discs that share a centre line are lined
+    // hung clear on one side of discs that share a center line are lined
     // up with the one farthest out (the lowest under the row, the highest
     // over it), each only where it lands clear there - inside the screen,
     // off every disc and every other pill - else it stays where it was.
@@ -333,7 +333,7 @@ Object.assign(CanvasRenderer.prototype, {
         const lineColor = this._ink(layer.dataFlowColor || '#FFFFFF');
         const arrowColor = this._ink(layer.arrowColor || '#0042AA');
         const useRandomColors = (layer.randomDataColors || false) && !printer;
-        // The disc's rim on the printer page - a white disc on a grey
+        // The disc's rim on the printer page - a white disc on a gray
         // cabinet has no edge without one.
         const rimDisc = (x, y, radius) => {
             if (!printer) return;
@@ -470,7 +470,7 @@ Object.assign(CanvasRenderer.prototype, {
             // well as of the discs - see placeCableTag.
             const taken = [];
             // The jump tags first: they sit where their segment is, so the
-            // label tags are the ones that move off them. Centred on the
+            // label tags are the ones that move off them. Centered on the
             // midpoint (a 'right' hang whose gap is taken back off x).
             for (const j of pendingJumps) {
                 const u = F.toU(j.x, j.y);
@@ -517,7 +517,7 @@ Object.assign(CanvasRenderer.prototype, {
         };
 
         // A run's step off a marker - its cabinet to the next one along,
-        // centre to centre, in the frame the ports are drawn in (a custom
+        // center to center, in the frame the ports are drawn in (a custom
         // path's own order; drawCableTags turns it upright). Null for a
         // port of one cabinet. The tag's side is read off it (2026-09-25).
         const runStep = (a, b) => (a && b)
@@ -679,7 +679,7 @@ Object.assign(CanvasRenderer.prototype, {
             // "the same option for data homeruns" (2026-09-06), per screen,
             // default OFF, and the same test in exportMode so the PDF is
             // what was asked for. The power tag's drawer, in the data
-            // cable's colours.
+            // cable's colors.
             // Every label disc of this pass, for the tags' placement:
             // a tag beside one label must never cover another.
             const primaryDisc = { x: px, y: py, r: primaryFit.radius };
@@ -695,7 +695,7 @@ Object.assign(CanvasRenderer.prototype, {
                 // OTHER label's disc. A wrapped tag is
                 // taller than its label circle, so it carries the
                 // screen's top and bottom too and shifts inside them the
-                // way the circle's centre was shifted.
+                // way the circle's center was shifted.
                 // The tag reads the LENGTH only ("25'", owner 2026-11-02,
                 // dataMapTagText): the connector is named once in the
                 // binder, under the screen's name.

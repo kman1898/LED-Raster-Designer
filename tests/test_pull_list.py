@@ -8,7 +8,7 @@ is one `Multi` row plus one `<connector> Breakout`, a circuit's cable is
 its connector's name plus its length, a 2fer / 3fer is `<connector> 2fer`
 EA, a loose port cable is `Cat6` + length (`etherCON` where the box's
 output is etherCON), a snake is one
-`Cat6 Snake` row labelled by the ports on it with its name and channel
+`Cat6 Snake` row labeled by the ports on it with its name and channel
 count in Notes ("SNAKE A · 2 channel"), an extension off a snake is
 `Cat6 Extension` + length under its socket's port label with "ext ·
 <snake>" in Notes plus ONE
@@ -662,7 +662,7 @@ def test_a_snake_of_two_with_two_extensions_is_two_barrels(page):
     barrel so a snake of four with four extensions would be four ethercon
     barrels" (2026-09-07). SNAKE A carries WALL-A's and WALL-B's sockets;
     an extension on each (25' and 10') is two `Cat6 Extension` rows and ONE
-    `Cat6 Barrel | EA | 2` row labelled with both ports - in SR Beach,
+    `Cat6 Barrel | EA | 2` row labeled with both ports - in SR Beach,
     on the processor's hardware rows and in TOTALS. CENTER's loose 50'
     stays barrel-less; with the extensions gone, so are the barrels."""
     pg, ids = page

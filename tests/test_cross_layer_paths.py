@@ -204,7 +204,7 @@ def test_owner_losing_its_group_drops_its_cross_layer_entries(client):
     assert _paths(restored, a) == {'1': [{'row': 0, 'col': 0}]}
 
 
-def test_entry_pointing_at_its_own_layer_is_normalised(client):
+def test_entry_pointing_at_its_own_layer_is_normalized(client):
     """Not an error - just the plain form written the long way."""
     project, _gid, (a, b) = _grouped_pair(client)
     _set_paths(client, a, 'customPortPaths', {
@@ -218,7 +218,7 @@ def test_entry_pointing_at_its_own_layer_is_normalised(client):
     }
 
 
-def test_self_reference_is_normalised_even_without_a_group(client):
+def test_self_reference_is_normalized_even_without_a_group(client):
     lid = _add_screen(client, 'Solo')['id']
     _set_paths(client, lid, 'powerCustomPaths', {
         '2': [{'row': 1, 'col': 1, 'layerId': lid}],

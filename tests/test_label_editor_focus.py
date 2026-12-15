@@ -192,7 +192,7 @@ def _open_port_chip(page, card_id, port):
     tile_key = f'port-{card_id}-{port}'
     if _chip_is_open(page, tile_key):
         return
-    # An open neighbour grows past the dock body's visible area, so scroll
+    # An open neighbor grows past the dock body's visible area, so scroll
     # the face into view first - what locator.click() would do anyway, made
     # explicit so a miss fails here with the chip's name.
     page.evaluate(
@@ -414,7 +414,7 @@ def test_a_rebuild_with_nothing_focused_neither_throws_nor_grabs_focus(page):
 def test_a_rebuild_does_not_steal_focus_from_a_field_outside_the_dock(page):
     """Only fields the dock's editors own carry a key; everything else must
     be left exactly where it is. The Fallback Labels template box in the
-    left sidebar's Data Settings panel is the nearest neighbour."""
+    left sidebar's Data Settings panel is the nearest neighbor."""
     pg, ids = page
     _open(pg, 'data-flow')
     pg.evaluate("""() => {

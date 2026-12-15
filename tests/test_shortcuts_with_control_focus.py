@@ -1,6 +1,6 @@
-"""Shortcuts fire past a focused checkbox, radio, range or colour control.
+"""Shortcuts fire past a focused checkbox, radio, range or color control.
 
-Found by an end-to-end pass (2026-09-23): on the Power tab, tick
+Found by an end-to-end pass (2026-09-23): on the Power tab, check
 ``#power-custom-toggle`` (focus stays on the box), Cmd+click a second
 Screens row so two screens are selected, press Cmd+J - nothing. With
 ``document.activeElement.id === 'power-custom-toggle'`` the keydown guard

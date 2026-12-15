@@ -1059,7 +1059,7 @@ class _Rigging {
         this._riggingWriteRow(d.rowObj, d.placed);
     }
 
-    // A bar dragged by its middle: past its neighbours, or in a custom row
+    // A bar dragged by its middle: past its neighbors, or in a custom row
     // (gaps allowed) along into the empty panels beside it.
     riggingPreviewMove(d, panels) {
         const row = d.rowObj;

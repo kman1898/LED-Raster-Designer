@@ -1,5 +1,5 @@
 // idm-phone: the IDM Locator on a phone (templates/idm_phone.html). A tech
-// walking the wall moves the live highlight, marks and clears modules, ticks
+// walking the wall moves the live highlight, marks and clears modules, checks
 // off the swap list and changes the field from here, by touch or with a
 // game controller paired to the phone.
 //
@@ -9,9 +9,9 @@
 // module geometry is the renderer's own (canvas.js, canvas-labels.js,
 // canvas-idm.js), on a renderer that never draws.
 //
-// Every change goes the way the tab sends it: a mark, or a Swapped tick
+// Every change goes the way the tab sends it: a mark, or a Swapped checkbox
 // (the module's mark leaves the wall and its row moves to the Swapped list
-// under the open one, newest first; an untick puts both back), is a PUT of
+// under the open one, newest first; an uncheck puts both back), is a PUT of
 // the screen's idm block (PUT /api/layer/<id>, the page named as
 // ?client=, so each computer keeps it as one undo step of its own), the
 // field is PUT /api/project/idm-field, the highlight the `idm_highlight`
@@ -23,22 +23,22 @@
 // Holding an arrow repeats it, faster the longer it is held (owner,
 // 2026-11-24; idm-pad.js idmHoldStart, the computer's arrow keys and a
 // held D-pad alike): every repeat is the single step a tap makes, and it
-// stops the moment the finger lifts, the touch is cancelled or the page
+// stops the moment the finger lifts, the touch is canceled or the page
 // is put away. The highlight goes to the computer at most every SEND_MS,
 // the newest last.
 //
 // Undo here takes back this phone's own last change (a mark, a paint, a
-// tick), and only while the screen still holds what the phone left: a
+// check), and only while the screen still holds what the phone left: a
 // screen changed since by another device is left alone, with a note.
 // Redo (owner, 2026-11-24) puts back what this phone's Undo took back, the
 // same way: a PUT of the screen's block, one step on the computer. It is
 // there only while the screen still holds what the Undo left, so it goes
-// grey the moment another device changes that screen (an undo or a redo
+// gray the moment another device changes that screen (an undo or a redo
 // on the computer too) and comes back if that change is taken back. A new
 // change here ends the redo steps, as it does on the computer.
 //
 // Swap mode (owner, 2026-11-24) is switched at the top of the swap list,
-// with its colours and Whole wall under it (owner, 2026-11-30): the wall
+// with its colors and Whole wall under it (owner, 2026-11-30): the wall
 // goes black but for the modules still to swap, or with Whole wall every
 // module is lit (PUT /api/project/idm-swap, `idm_swap_updated`,
 // one undo step on the computer and on this phone's Undo). It stays on
@@ -553,8 +553,8 @@ function commit(layer, before, after, action) {
     render();
 }
 
-// A Swapped tick (`on`): the module's mark leaves the wall and its row
-// moves to the Swapped list on every device; an untick there puts both
+// A Swapped checkbox (`on`): the module's mark leaves the wall and its row
+// moves to the Swapped list on every device; an uncheck there puts both
 // back. Undo takes either back.
 function setSwapped(layerId, key, on = true) {
     if (blocked()) { render(); return; }
@@ -1014,7 +1014,7 @@ function renderSwap() {
     $('ph-swap-tag-sub').textContent = sw.whole
         ? 'Every module is lit in one color. Tap to open the swap list.'
         : 'Only the modules still to swap are lit. Tap to open the swap list.';
-    // Swap mode waits with the arrows and Mark greyed; Whole wall alone
+    // Swap mode waits with the arrows and Mark grayed; Whole wall alone
     // leaves them live, and a tap says Whole wall is on (swapRefuses).
     document.querySelectorAll('[data-ph-move], #ph-mark, [data-ph-step]').forEach(b => { b.disabled = sw.on; });
     if (sw.on || sw.whole) holdStop();
@@ -1181,7 +1181,7 @@ function renderList() {
     $('ph-count').textContent = total ? `(${total})` : '';
     $('ph-swap-open').textContent = total ? `Swap list (${total})` : 'Swap list';
     host.innerHTML = '';
-    // with every row ticked, "All swapped" and Clear list say it all
+    // with every row checked, "All swapped" and Clear list say it all
     if (!groups.length && !swapped) {
         const empty = document.createElement('div');
         empty.className = 'ph-empty';
@@ -1204,7 +1204,7 @@ function renderList() {
 
 // One heading's rows in a list: its name (a screen's, or the group's for
 // grouped screens that touch, one joined wall; idm-core listHeadings),
-// then a row per module with its Swapped tick (ticked on the Swapped list).
+// then a row per module with its Swapped checkbox (checked on the Swapped list).
 function listGroup(host, g, h, swapped) {
     const name = g.name || g.layer.name || 'Screen';
     const head = document.createElement('div');
@@ -1363,7 +1363,7 @@ let socket = null;
 function wire() {
     document.querySelectorAll('[data-ph-move]').forEach(b => {
         // A press starts the hold; the finger lifting, the touch being
-        // cancelled (a scroll, a call) or the button losing it ends it.
+        // canceled (a scroll, a call) or the button losing it ends it.
         b.addEventListener('pointerdown', (e) => {
             if (e.button !== undefined && e.button !== 0) return;
             e.preventDefault();
@@ -1435,7 +1435,7 @@ function wire() {
         });
     });
     // the open list and the Swapped list: a row's words find the module,
-    // its tick moves it from one list to the other
+    // its checkbox moves it from one list to the other
     ['ph-list', 'ph-swapped-list'].forEach(id => {
         const list = $(id);
         list.addEventListener('click', (e) => {

@@ -148,9 +148,9 @@ def _swatches(pg):
     return pg.evaluate("() => window.app.getQuickPalettes()")
 
 
-def test_the_maths_keeps_every_pair_readable_and_even(page):
+def test_the_math_keeps_every_pair_readable_and_even(page):
     """Every style at every whole-ten base hue: eight different pairs,
-    Color 1 dark enough for white cabinet IDs (4.5:1), the two colours far
+    Color 1 dark enough for white cabinet IDs (4.5:1), the two colors far
     enough apart to tell cabinets apart, and Color 1 within a narrow band
     of brightness across the eight (the point of working in OKLCH)."""
     pg, errors = page
@@ -192,14 +192,14 @@ def test_the_maths_keeps_every_pair_readable_and_even(page):
     assert errors == []
 
 
-def test_palette_1_is_the_screen_s_own_colours_and_a_click_applies_a_pair(page, e2e_server):
+def test_palette_1_is_the_screen_s_own_colors_and_a_click_applies_a_pair(page, e2e_server):
     pg, errors = page
     _fresh_screen(pg)
     sw = _swatches(pg)
     assert sw[0] == SHIPPED
     assert pg.locator('#quick-palette-1').get_attribute('aria-pressed') == 'true'
     # a screen on a palette pattern, drawn see-through: a pair puts it back
-    # on the plain checkerboard so the colours show
+    # on the plain checkerboard so the colors show
     pg.evaluate("() => { const l = window.app.currentLayer; l.panelColorMode = 'diagonal'; l.transparentFill = true; }")
     pg.locator('#quick-palette-4').click()
     got = _layer(pg)

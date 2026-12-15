@@ -8,7 +8,7 @@
     (the template's own "Tru-1" words read TRUE1), the binder, the map
   * one power jumper name per panel input, "TRUE1 Power Jump" and
     "powerCON Power Jump", one row per connector AND length, each link named
-    by its cabinet's own screen; an old customised single name carries over
+    by its cabinet's own screen; an old customized single name carries over
     to TRUE1 only, and edits saved on "Tru-1 ..." rows answer to the TRUE1 row
   * an Edison / L6-20 screen lists one "Edison → TRUE1 cable" per circuit
     (never "tail"; an edit saved on the old "… tail" row answers to it),
@@ -349,7 +349,7 @@ def test_a_direct_outputs_cable_names_both_ends_where_they_differ(page):
 
 
 def test_the_old_names_carry_over(page):
-    """A customised single powerJumpName (project or preference) is the
+    """A customized single powerJumpName (project or preference) is the
     TRUE1 jumper's name; the shipped "Tru-1 Power Jump" carries nothing.
     An edit saved on a "Tru-1 ..." row answers to its TRUE1 row."""
     pg, errors = page

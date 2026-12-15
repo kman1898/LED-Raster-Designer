@@ -423,7 +423,7 @@ def test_new_beach_from_the_picker_creates_and_selects_in_one_step(page):
     assert pg.evaluate("() => document.getElementById('layer-beach').value") == 'b3'
     after = _history(pg)
     assert after['action'] == 'Set Beach' and after['index'] == before['index'] + 1
-    # a cancelled prompt makes nothing and puts the select back
+    # a canceled prompt makes nothing and puts the select back
     pg.select_option('#layer-beach', '__new_beach__')
     answer_app_dialog(pg, accept=False)
     pg.wait_for_timeout(500)
@@ -752,7 +752,7 @@ def test_round_trip_through_save_and_load_in_the_browser(page):
 # "we should be able to select multiple screens right click them and add
 # them to a beach." With one or more SCREEN layers selected - on the canvas
 # or on a Screens panel row - the context menu carries a "Put on beach"
-# submenu: every beach (a tick on the one the whole selection stands on),
+# submenu: every beach (a check mark on the one the whole selection stands on),
 # a divider, "+ New beach…". A pick stamps every selected screen in ONE
 # 'Set Beach' entry; the new-beach entry prompts, creates and puts in one
 # undo, the shape the Screen Info picker's last entry has.
@@ -777,7 +777,7 @@ LAYER_POINT_JS = """(layerId) => {
 
 # The menu as the user sees it: whether it is up, whether "Put on beach"
 # is on it and what it says, and the submenu's rows - [action, text,
-# ticked] - the beaches then the maker.
+# checked] - the beaches then the maker.
 BEACH_MENU_JS = """() => {
     const menu = document.getElementById('context-menu');
     const item = menu.querySelector('[data-action="beach-menu"]');
@@ -838,7 +838,7 @@ def test_the_menu_puts_a_multi_selection_on_a_beach_in_one_step(page):
     assert st['label'] == 'Put on beach'
     # the right-click on a selected screen kept the selection
     assert st['selected'] == sorted([left, spare])
-    # every beach in the project's order, none ticked (mixed), then the maker
+    # every beach in the project's order, none checked (mixed), then the maker
     assert st['rows'] == [['beach-0', 'SR', False], ['beach-1', 'Stage Left', False],
                           ['beach-new', '+ New beach…', False]]
     assert st['dividers'] == 1
@@ -852,7 +852,7 @@ def test_the_menu_puts_a_multi_selection_on_a_beach_in_one_step(page):
     # Stage Left keeps CENTER and the distro
     assert pg.evaluate(PANEL_JS)['rows'] == [['b1', 'SR', '4'], ['b2', 'Stage Left', '2']]
     assert not pg.evaluate(BEACH_MENU_JS)['menuShown']
-    # reopened, the beach the whole selection stands on is ticked
+    # reopened, the beach the whole selection stands on is checked
     st = _right_click_screen(pg, left)
     assert st['rows'][0] == ['beach-0', 'SR', True] and st['rows'][1][2] is False
     _close_menu(pg)
@@ -864,7 +864,7 @@ def test_the_item_needs_a_screen_selected(page):
     center = ids['c']
     pg.locator('[data-mode="pixel-map"]').click()
     pg.wait_for_timeout(400)
-    # one screen: the item is there, its beach ticked
+    # one screen: the item is there, its beach checked
     _select_layer(pg, center)
     st = _right_click_screen(pg, center)
     assert st['shown'] and st['selected'] == [center], st
@@ -949,7 +949,7 @@ def test_new_beach_from_the_menu_creates_and_puts_in_one_undo(page):
     pg.wait_for_timeout(900)
     assert pg.evaluate(BEACH_OF_JS, [left, spare]) == [nb, nb]
     assert [b['id'] for b in pg.evaluate(PANEL_JS)['beaches']] == ['b1', 'b2', nb]
-    # a cancelled prompt makes nothing and takes no entry
+    # a canceled prompt makes nothing and takes no entry
     at = _history(pg)
     st = _right_click_screen(pg, left)
     assert st['rows'][2] == ['beach-2', 'Stage Right', True], st
@@ -972,7 +972,7 @@ def test_the_screens_panel_row_offers_the_same_menu(page):
     st = pg.evaluate(BEACH_MENU_JS)
     assert st['menuShown'] and st['shown'], st
     assert st['selected'] == sorted([wall_a, center])
-    # WALL-A on SR, CENTER on Stage Left: mixed, nothing ticked
+    # WALL-A on SR, CENTER on Stage Left: mixed, nothing checked
     assert [r[2] for r in st['rows']] == [False, False, False, False]
     _close_menu(pg)
     # a right-click on a row OUTSIDE the selection selects that row first

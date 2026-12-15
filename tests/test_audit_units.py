@@ -253,7 +253,7 @@ def test_a_unit_picked_on_one_member_leaves_the_peers_figure_alone(page):
 
 def test_the_group_row_reads_kg_when_the_members_units_differ(page):
     """Mixed units on a wall still give one figure: the row converts each
-    member and says kg - the total, not one member's number relabelled."""
+    member and says kg - the total, not one member's number relabeled."""
     pg, _errors = page
     _seed(pg, [
         {'name': 'WALL A', 'columns': 4, 'rows': 5, 'weight': 20.5, 'unit': 'kg', 'group': 'g1'},

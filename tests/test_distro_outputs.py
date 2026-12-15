@@ -3,7 +3,7 @@
 A distro declares the connector TYPES it offers (types only, no counts) in
 its ⚙ popover's OUTPUTS checklist - Multi 208 (True1 / powerCON, 208V
 screens), Multi 120 (Edison / True1 / powerCON, 110V / 120V screens - the
-ruling of 2026-09-22), L21-30 (3 × 208V). The tray shows one plug chip per ticked type
+ruling of 2026-09-22), L21-30 (3 × 208V). The tray shows one plug chip per checked type
 on a slim OUTPUTS row under the distro's LEGS line, and dragging a chip onto
 a screen lands one box of that type: the screen's next unassigned multi
 (split-aware plan order) goes on that distro, numbered by the distro's own
@@ -13,16 +13,16 @@ the release will do; a type mismatch (the connector against the screen's
 effective breakout) lights nothing, turns the pill red with the fix, and the
 drop is refused on the status strip. The right-click path is the same drop
 through a submenu: "Add <type> from…" lists every distro that offers the
-screen's connector with its load, the rest greyed with the reason. The
+screen's connector with its load, the rest grayed with the reason. The
 opt-in soca brackets carry the type as a text badge, on screen and in
 export.
 
 Pinned here, with real pointer drags and real right-clicks:
-  * the popover's three tick rows, all inside the popover's own box; a
+  * the popover's three checkbox rows, all inside the popover's own box; a
     distro with no `outputs` key reads as offering everything (legacy
     files keep dragging), an explicit list stands as written, and each
-    tick is one 'Edit Distro' entry that redraws the chips
-  * chips render per ticked type; nothing ticked = no row, and the
+    check is one 'Edit Distro' entry that redraws the chips
+  * chips render per checked type; nothing checked = no row, and the
     whole-distro handle stays
   * preview == result: the circuits lit mid-drag are the circuits the drop
     assigns, the pill's box name is the number the box actually gets,
@@ -52,7 +52,7 @@ Pinned here, with real pointer drags and real right-clicks:
     wall carries one
   * the pill warns amber (still allowed) when the box would push the
     distro's legs past its rating
-  * the submenu lists offering distros with their loads, greys the rest
+  * the submenu lists offering distros with their loads, grays the rest
     with the reason, and a pick is the same drop
   * brackets wear the type badge on screen and in export mode
   * the type lives on the BOX too (2026-09-05, "Type chip on the spare
@@ -241,7 +241,7 @@ CHIPS_JS = """(distroId) => {
     };
 }"""
 
-# The popover's outputs block: every tick row, and whether every element of
+# The popover's outputs block: every checkbox row, and whether every element of
 # the popover sits inside the popover's own box (the resize suite's rule).
 POPOVER_JS = """() => {
     const pop = document.getElementById('hw-gear-popover');
@@ -358,7 +358,7 @@ def test_the_popover_ticks_three_outputs_inside_its_box_and_writes_them(page):
     assert pop, 'the distro gear opened no popover'
     assert pop['names'] == ['Multi 208', 'Multi 120', 'L21-30', 'L21-30 Edison'], pop
     # legacy shape: no key reads as everything offered but the L21-30
-    # Edison box (2026-11-11), which a distro offers once it is ticked
+    # Edison box (2026-11-11), which a distro offers once it is checked
     assert [t['checked'] for t in pop['ticks']] == [True, True, True, False], pop
     assert not pop['strays'], (
         f"outputs rows overflow the popover's box: {pop['strays']} "
@@ -374,7 +374,7 @@ def test_the_popover_ticks_three_outputs_inside_its_box_and_writes_them(page):
                     .style.display !== 'none'};
     }""", ids['distroId'])
     assert out['outputs'] == ['soca208', 'l2130'], out
-    assert out['popOpen'], 'the tick closed the popover'
+    assert out['popOpen'], 'the checkbox closed the popover'
     assert pg.evaluate(HIST_LEN_JS) == before + 1
     assert pg.evaluate(HIST_JS, 1) == ['Edit Distro']
     chips = pg.evaluate(CHIPS_JS, ids['distroId'])
@@ -404,7 +404,7 @@ def test_chips_render_per_ticked_type_under_the_legs_line(page):
     assert chips['row'] and chips['legsBeforeRow'], chips
     assert chips['chips'] == [f'plug-{d}-soca208', f'plug-{d}-soca120',
                               f'plug-{d}-l2130'], chips
-    # an explicit list stands as written; nothing ticked = no row, and the
+    # an explicit list stands as written; nothing checked = no row, and the
     # whole-distro handle stays
     pg.evaluate("""(id) => {
         window.app.updateDistro(id, {outputs: []});
@@ -741,7 +741,7 @@ def test_the_submenu_lists_offering_distros_with_loads(page):
             # of a 400 A US distro's rating (2026-10-18)
             ('PD 0/320 A', False),
             ('SR does not offer Multi 208', True)], m
-        assert 'Tick Multi 208 under SR' in m['entries'][1]['title'], m
+        assert 'Check Multi 208 under SR' in m['entries'][1]['title'], m
         # hover opens the submenu; the pick is the drop
         pg.locator('#context-menu [data-action="hw-outputs"]').hover()
         pg.wait_for_timeout(200)
@@ -754,7 +754,7 @@ def test_the_submenu_lists_offering_distros_with_loads(page):
                                ".style.display === 'block'"), 'menu stayed up'
         # the load moved with it (the roll-up's own figure - six 1600 W
         # circuits on a 208 V 3φ service, I = P / (V × 1.73) = 27 A), and
-        # the greyed entry cannot act
+        # the grayed entry cannot act
         pg.mouse.click(tgt['x'], tgt['y'], button='right')
         pg.wait_for_timeout(400)
         m = pg.evaluate(MENU_JS)
@@ -1357,7 +1357,7 @@ def test_a_whole_distro_drag_passes_the_plug_gate(page):
     assert pg.evaluate(POWER_STATE_JS, ids['aId'])['distro'] == {}, \
         'a refused whole-distro drop assigned a multi'
     assert pg.evaluate(STATUS_JS) == \
-        'PD does not offer Multi 208. Tick Multi 208 under its ⚙ Outputs first.'
+        'PD does not offer Multi 208. Check Multi 208 under its ⚙ Outputs first.'
     assert pg.evaluate(HIST_LEN_JS) == n, 'a refused drop earned an entry'
     # an L6-20 screen: no multi feeds the breakout - it takes an L6-20
     # cable off a distro's L6-20 output (the owner's ruling, 2026-11-03)
@@ -1510,7 +1510,7 @@ def test_the_spare_box_wears_the_first_offered_type_and_a_click_cycles_it(page):
     }""", d)
     assert served == {'1': 'l2130'}, served
     # the cycle is the distro's OWN list: offering only two, the spare box
-    # reads the first offered and the click skips the unticked one
+    # reads the first offered and the click skips the unchecked one
     pg.evaluate("""(id) => {
         const app = window.app;
         const dd = app.getDistros().find(x => x.id === id);

@@ -4,7 +4,7 @@ The owner, 2026-11-19: stage hands misread a rear-view binder because the
 small "· REAR VIEW" in the sheet heading went unnoticed. Picked from
 mockups:
 
-  * a thick colour band across the top of every map sheet's drawing area,
+  * a thick color band across the top of every map sheet's drawing area,
     the words in big white capitals - red "REAR VIEW · BEHIND THE WALL" on
     a rear set, blue "FRONT VIEW · AUDIENCE SIDE" on a front one - dark
     enough to read on a black and white printout;
@@ -267,7 +267,7 @@ def _check_stage(s, view):
     """The stage line: ONE line under the wall, "< STAGE LEFT" and "STAGE
     RIGHT >" on a rear sheet ("< STAGE RIGHT" and "STAGE LEFT >" on a front
     one, the Overview always), each at its edge of the wall - or the pair
-    centred under a wall too narrow for that - over the view bubble, inside
+    centered under a wall too narrow for that - over the view bubble, inside
     the drawing area, touching no mark of the sheet and no inked pixel of a
     map bitmap. Each word printed once."""
     st = s['stage']
@@ -283,7 +283,7 @@ def _check_stage(s, view):
     assert wall, (s['n'], s['title'])
     # under the wall
     assert L['y0'] >= wall['y'] + wall['h'] - 0.5, (s['title'], st, wall)
-    # at the wall's edges, or centred under a narrow one
+    # at the wall's edges, or centered under a narrow one
     if wall['w'] >= (L['x1'] - L['x0']) + (R['x1'] - R['x0']) + 48:
         assert abs(L['x0'] - wall['x']) < 1 and abs(R['x1'] - (wall['x'] + wall['w'])) < 1, (s['title'], st, wall)
     else:
@@ -344,9 +344,9 @@ PRINTER_JS = r"""(opts) => {
 
 
 @pytest.mark.parametrize('view', ['front', 'rear'])
-def test_the_printer_palette_band_is_grey_and_still_reads(walls, view):
-    """The printer palette has no colour: the rear band black, the front a
-    dark grey, the same white words on both."""
+def test_the_printer_palette_band_is_gray_and_still_reads(walls, view):
+    """The printer palette has no color: the rear band black, the front a
+    dark gray, the same white words on both."""
     pg, errors = walls
     out = pg.evaluate(PRINTER_JS, _opts(view=view, palette='printer'))
     band = out['band']

@@ -374,7 +374,7 @@ def test_modifier_is_a_stamped_span_not_literal_text():
         'write the modifier as <span data-sc-mod>Ctrl</span>, not literally')
 
 
-# ── (d) the File menu's printed accelerators are honoured ────────────────
+# ── (d) the File menu's printed accelerators are honored ────────────────
 
 MENUBAR_JS = os.path.join(JS_DIR, 'app-menubar.js')
 
@@ -448,7 +448,7 @@ def _dispatcher_cases():
     return out
 
 
-# File-menu accelerators honoured by canvas-input's handleKeyDown instead
+# File-menu accelerators honored by canvas-input's handleKeyDown instead
 # (it owns the Cmd+Z/C/V/J/, family): chord -> (action, the source text
 # that handles it there).
 CANVAS_INPUT_FILE_CHORDS = {
@@ -485,7 +485,7 @@ def test_file_menu_labels_and_dispatcher_agree():
 def test_file_new_prints_no_accelerator():
     """The app runs in the user's browser, and Chrome, Edge and Firefox
     reserve Cmd/Ctrl+N (New Window) before the page can see it - so File
-    > New must not print a key it can never honour."""
+    > New must not print a key it can never honor."""
     labels = _file_menu_labels()
     assert 'new' in labels
     assert labels['new'] == (None, None), labels['new']
@@ -598,7 +598,7 @@ def stubbed(page):
 
 
 def _mod(page):
-    """The modifier the dispatcher honours: it reads the client platform
+    """The modifier the dispatcher honors: it reads the client platform
     through app._isMacPlatform(), the same read the labels are printed
     with (window.LRD_PLATFORM is the server's platform - the same machine
     here, but the keyboard belongs to the client)."""
@@ -644,7 +644,7 @@ def test_alt_s_chords_export(stubbed):
     assert _calls(page) == ['export-png', 'export-psd']
 
 
-def test_unlabelled_chords_do_nothing(stubbed):
+def test_unlabeled_chords_do_nothing(stubbed):
     """Shift added, the other platform's modifier, or a key the menu never
     prints: nothing dispatches."""
     page = stubbed

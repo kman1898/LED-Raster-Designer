@@ -145,8 +145,8 @@ body { font-family: Arial, sans-serif; background: #1a1a1a; color: #e0e0e0; over
 }
 /* A top or bottom panel's toggle is the same chevron turned on its side: a
    wide, short tab on the panel's inner edge. JS (initSidebarToggles) pins
-   left to the panel's centre and top to that edge; the translate makes
-   those the tab's centre and its side against the edge, so it sits flush
+   left to the panel's center and top to that edge; the translate makes
+   those the tab's center and its side against the edge, so it sits flush
    ON the edge the way the side toggles hug theirs. */
 .sidebar-toggle:is([data-lrd-edge="top"],[data-lrd-edge="bottom"]) {
     width: 56px;
@@ -839,7 +839,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 /* A menu item that cannot act right now. It keeps pointer events - the
    title carries the REASON and a tooltip needs hover - so the click guard
    lives in handleMenuClick, and this only takes away the affordances.
-   !important because theme.css sets .menu-option colours with it. */
+   !important because theme.css sets .menu-option colors with it. */
 .menu-option.menu-disabled {
     color: #666 !important;
     cursor: default;
@@ -888,9 +888,9 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .menu-has-submenu:hover > .menu-submenu {
     display: block;
 }
-/* A ticked submenu row (the beach the whole selection stands on). Every
-   row in a submenu that can tick keeps the tick's column, so the names
-   line up whether or not one is ticked. */
+/* A checked submenu row (the beach the whole selection stands on). Every
+   row in a submenu that can be checked keeps the check mark's column, so the names
+   line up whether or not one is checked. */
 #beach-submenu .menu-option {
     position: relative;
     padding-left: 30px;
@@ -915,8 +915,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 }
 .recent-file-date {
     font-size: 11px;
-    /* QA round 3: #666 on the menu's grey could hardly be read. The
-       secondary text colour (6:1 on the submenu), and the row's own text
+    /* QA round 3: #666 on the menu's gray could hardly be read. The
+       secondary text color (6:1 on the submenu), and the row's own text
        on hover. */
     color: var(--ps-dim, #c0c0c0);
     flex-shrink: 0;
@@ -1216,7 +1216,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
    keep the strip on one line */
 #preferences-modal .pm-tabstrip .view-tab { padding-left: 12px !important; padding-right: 12px !important; white-space: nowrap; }
 /* one body height - the tallest tab's (Look, since issue 28 gave it the
-   colour defaults; Binder before) - so the dialog never resizes as the
+   color defaults; Binder before) - so the dialog never resizes as the
    tabs change */
 #preferences-modal .pm-body {
     padding: 14px 16px;
@@ -1795,7 +1795,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 }
 .lrd-tile-open > .lrd-tile-body { padding: 0 5px 5px; min-width: 0; }
 /* Idle and occupied told apart at a squint: the occupied tile is the lit
-   one - a background rung up the same grey ladder the text uses, not a
+   one - a background rung up the same gray ladder the text uses, not a
    badge. A clash keeps the issue boxes' red ground. */
 .lrd-tile-occupied { background: #1e1e1e; border-color: #4a4a4a; }
 .lrd-tile-clash { background: #1a1010; border-color: #3a2a28; }
@@ -1921,8 +1921,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 }
 /* The processor's strip leads with its NAME (2026-09-25, option 2 "Framed
    unit"): the name field at heading size, the model after it in the
-   secondary colour - "WALL SR Main  SX40", where it used to read a
-   small grey "SX40" and then the name. One line at the 440px
+   secondary color - "WALL SR Main  SX40", where it used to read a
+   small gray "SX40" and then the name. One line at the 440px
    track: the model and the pills give way (ellipsis) before the name
    does, and the name itself shrinks to a floor rather than push the gear
    out of the cell. */
@@ -1967,7 +1967,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 /* A LOOP pair (2026-09-25, "option 2" - app-dock.js _dockBuildLoopPair):
    one strip for an SX40's XD A and the XD B its loop comes home on (or a
    NovaStar same-card backup box), framed like one box, holding the two
-   boxes as labelled ROWS. A row keeps its box's header and chips but none
+   boxes as labeled ROWS. A row keeps its box's header and chips but none
    of the box's frame - the strip is the frame - and the far row is set
    off by a rule above it. */
 .hw-dock-loop { margin-top: 6px; }
@@ -2022,7 +2022,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
    left-to-right like a meter, and a crisp rack-bar row sits along the
    chip's bottom. The ground fill is a translucent layer INSIDE the face -
    above the tile's occupied/clash ground, below the text - so it TINTS the
-   state colour instead of replacing it: an occupied chip stays lit grey
+   state color instead of replacing it: an occupied chip stays lit gray
    under green, a clash stays red-grounded (and the fill itself turns the
    red family when the load is over). pointer-events off so the meter never
    swallows the face's click/drag. */
@@ -2261,7 +2261,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 /* ── the gear popover ─────────────────────────────────────────────────────
    The menu idiom worn by a configuration panel: anchored at the gear,
    floating over everything, closed by click-away/Escape
-   (app-dock.js _hwPopoverToggle and friends own the behaviour). */
+   (app-dock.js _hwPopoverToggle and friends own the behavior). */
 #hw-gear-popover {
     position: fixed; z-index: 1000; display: none;
     width: 300px; max-width: calc(100vw - 16px); box-sizing: border-box;
@@ -2489,7 +2489,7 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     font: 10.5px ui-monospace, Menlo, monospace;
 }
 .hw-dock-cable-connector:focus { outline: none; border-color: var(--ps-accent, #ef3340); }
-/* the controls row - With ticked: Snake / Unsnake · Quick fill - sits on
+/* the controls row - With checked: Snake / Unsnake · Quick fill - sits on
    TOP of both sheets, right under the sheet's top edge, before the rows
    ("move snake and quick fill to the top instead of the bottom",
    2026-09-07) */
@@ -2499,7 +2499,7 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     font-size: 11px; color: #bbbbbb;
 }
 /* a caption with its buttons and typed-length box folds as ONE unit, so
-   a narrow sheet breaks the row between "With ticked" and "Quick fill",
+   a narrow sheet breaks the row between "With checked" and "Quick fill",
    never between a length box and the button that fires it */
 .hw-dock-cable-quick-group {
     display: flex; gap: 6px; align-items: center; flex: 0 0 auto;
@@ -2510,7 +2510,7 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
    the backup unit's X2, OPT 2-4 tinted; a loop's two boxes in one block):
    the cable select, the strands as swatched chips or a copper length,
    Edit. A block of its own, not a table row: it is a fact of the box, and
-   no quick fill or ticked fill reaches it. */
+   no quick fill or checked fill reaches it. */
 .hw-dock-cable-fiber {
     display: flex; flex-direction: column; gap: 3px;
     padding: 2px 4px 5px; margin-bottom: 3px;
@@ -2954,7 +2954,7 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 #hw-gear-popover .hw-pop-svc-name { font-size: 11px; }
 /* ── fold reflow, data side ──────────────────────────────────────────────
    2026-08-30 gave a folded card a natural width capped at 300px so its
-   expanded neighbours grew into the room; 2026-09-09 retired it with the
+   expanded neighbors grew into the room; 2026-09-09 retired it with the
    flex tray. A folded card is SHORT, not narrow: it keeps its cell's
    width, and the room it gives back is the height the rows below slide
    up into. Nothing here sizes a unit by its own state any more.
@@ -3019,7 +3019,7 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
     background: #2a2a2a; color: #e0e0e0; border: 1px solid #4A90E2; box-shadow: 0 6px 16px rgba(0,0,0,0.5);
 }
 .lrd-panel-menu { position: fixed; }
-/* View › Layouts: the tick on the layout this screen's look matches, and
+/* View › Layouts: the check mark on the layout this screen's look matches, and
    the small save / delete dialogs (layout-dock.js). */
 .menu-option.lrd-layout-current::after { content: "\2713"; float: right; margin-left: 16px; color: #4A90E2; }
 .lrd-layout-dialog { position: fixed; inset: 0; z-index: 4000; background: rgba(0, 0, 0, 0.5); display: flex; align-items: center; justify-content: center; }
@@ -3036,7 +3036,7 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
 /* ── 3D tab (app-stage3d.js) ─────────────────────────────────────────────
    The viewport sits over the 2D canvas inside #canvas-wrapper while the tab
    is open; the camera bar takes the place of the raster and zoom controls
-   in the same strip, so the canvas keeps its height. Colours come from the
+   in the same strip, so the canvas keeps its height. Colors come from the
    theme tokens, the viewport background from --ps-canvas. */
 #canvas-container.s3d-on #canvas-controls > :not(#s3d-toolbar) { display: none !important; }
 /* The bar holds one row from a 1280 px window up (buttons a little tighter
@@ -3184,7 +3184,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 /* ── IDM Locator tab (app-idm-locator.js) ─────────────────────────────────
    The marking tools sit in the canvas strip beside the raster and zoom
    controls while the tab is open; the side panel holds the module layout
-   and the list of marked modules. Colours come from the theme tokens. */
+   and the list of marked modules. Colors come from the theme tokens. */
 #idm-toolbar { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 10px; }
 #idm-toolbar[hidden] { display: none; }
 #idm-toolbar .idm-bar-gap { width: 8px; }
@@ -3211,7 +3211,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-rows .idm-seg { margin: 0; }
 .idm-rows .idm-seg .idm-seg-btn { flex: 0 0 auto; padding: 1px 8px; font-size: 11px; }
 /* The swap list: a row is the mark (a click finds it in the view) and its
-   Swapped tick, which clears the mark and takes the row away. */
+   Swapped checkbox, which clears the mark and takes the row away. */
 .idm-row { display: flex; align-items: flex-start; gap: 4px; width: 100%; padding: 0; font-size: 11px;
     color: var(--ps-text, #f0f0f0); border: 1px solid transparent; border-radius: 3px; box-sizing: border-box; }
 .idm-row:hover { background: var(--ps-tile, #3c3c3c); }
@@ -3245,10 +3245,10 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-side-label { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ps-faint, #969696); }
 .idm-side-bar .idm-seg { flex: 0 0 auto; margin: 0; }
 .idm-side-bar .idm-seg .idm-seg-btn { padding: 4px 10px; }
-/* the tab's labels are capitals; the tick's word is not */
+/* the tab's labels are capitals; the checkbox's word is not */
 .idm-row .idm-swap { text-transform: none; letter-spacing: 0; }
 .idm-phone-open { width: 100%; margin: 0 0 4px; }
-/* The phone dialog (app-idm-phone.js): centred in the window in the app's
+/* The phone dialog (app-idm-phone.js): centered in the window in the app's
    dialog style (the title bar from theme.css), the QR code on white, so any
    phone reads it in either theme. */
 #idm-phone-modal { align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
@@ -3306,7 +3306,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-seg .idm-seg-btn.active { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
     color: var(--ps-on-accent, #fff) !important; border-color: var(--ps-accent-deep, #8f1218) !important; }
 .idm-module-ids, .idm-pointer { display: block; width: 100%; margin: 4px 0 2px; padding: 4px 6px; }
-/* The Colours: one tight line per setting - the swatch, the name, the
+/* The Colors: one tight line per setting - the swatch, the name, the
    shade's percent, Default - with the black note under a row that needs it.
    Default is a small plain button, lit (pressed, accent edge) while the
    default is in use. A row is hidden while what it colors is not drawn. */
@@ -3321,7 +3321,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-color-row .idm-default.active { color: var(--ps-text, #f0f0f0) !important; background: var(--ps-inset, #1c1c1c) !important;
     border-color: var(--ps-accent, #e22330) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5); }
 .idm-color-row .idm-color-swatch { flex: 0 0 18px; width: 18px; height: 18px; aspect-ratio: auto; background: none; border-radius: 3px; }
-/* the swatch IS the colour in use (the default's, or the chosen one) */
+/* the swatch IS the color in use (the default's, or the chosen one) */
 .idm-color-row .idm-color-swatch input[type="color"] { width: 100%; height: 100%; border: none; border-radius: 3px; }
 .idm-color-row .idm-color-swatch input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
 .idm-color-row .idm-color-swatch input[type="color"]::-webkit-color-swatch { border: none; border-radius: 3px; }
@@ -3331,7 +3331,7 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .idm-pct-sign { font-size: 10px; color: var(--ps-faint, #969696); }
 .idm-black-note { margin: 0 0 2px; color: var(--ps-accent-hi, #ef3340); }
 .idm-black-note[hidden] { display: none; }
-/* The show's mark colour presets beside the toolbar's mark swatch: each a
+/* The show's mark color presets beside the toolbar's mark swatch: each a
    small swatch with an x that shows on hover (right-click removes too). */
 .idm-presets { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 3px; }
 .idm-preset { position: relative; display: inline-flex; }

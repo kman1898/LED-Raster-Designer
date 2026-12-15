@@ -118,7 +118,7 @@ and Binder and Exports.
 | **Power** | Circuits across the wall the same way, wired to the distro and the multi that feed them, with the amps on every leg. |
 | **Header/Footer** | The header and footer bars above and below each wall, laid by Auto from the sizes you stock or by hand, and counted on the pull sheet. Curve a wall with the bars you have and the app gives the angle to lock at every joint, or fold it at a 90 degree corner. |
 | **3D** | Every Show Look screen on a stage, built from its cabinets with its Pixel Map on the front, curved and cornered as set. Move and turn screens by dragging, and export the stage as a picture or each screen as a 3D model. |
-| **IDM Locator** | Find bad modules on the wall: mark them, point at them live on the wall output from the computer, a game controller or a phone, and tick them off a swap list as they're replaced. |
+| **IDM Locator** | Find bad modules on the wall: mark them, point at them live on the wall output from the computer, a game controller or a phone, and check them off a swap list as they're replaced. |
 
 ### Screens
 
@@ -184,7 +184,7 @@ Everything saves straight to a file, with no print dialogs.
 | **OBJ** | Each screen as a 3D model in meters, bent and curved as it stands on the 3D stage, with every cabinet mapped to where it sits in its canvas, plus a PNG of the canvas's Pixel Map. |
 | **3D PNG** | A picture of the stage as the 3D view draws it, from your view or a preset like Front or Top, at the view's size, HD, 4K or 8K. |
 | **Pull Sheet** | A filled copy of the shop's pull-sheet workbook: one block per beach, multis with their home runs, TRUE1 or powerCON cables by length, Cat6 or etherCON data, power in cables, 2fers and 3fers, breakouts, snakes, extensions, barrels, jumpers and a count of your panels. File > Pull Sheet edits the list in the app first. |
-| **Binder** | One PDF as numbered sheets: overview, a FACTS sheet with every screen's size, power and ports, a Power and a Data sheet per screen with the wall, its circuits, ports and cables, a Header/Footer sheet for each wall with bars, a Fiber page, a Cat snake page, a Network page with every processor's IP address, pull sheets and hardware. Tabloid by default, or Letter, ARCH C, ARCH D, A4, A3. Every sheet carries a border and a title block with your logo and a revision log. Tick Wiring and each map gets a wiring sheet behind it, every run drawn port to socket, or pick Simple for just a Power Wiring and a Data Wiring sheet per screen to hand a stagehand. Real text in the PDF, so it is sharp and searchable. Right-click a screen for Export this screen. |
+| **Binder** | One PDF as numbered sheets: overview, a FACTS sheet with every screen's size, power and ports, a Power and a Data sheet per screen with the wall, its circuits, ports and cables, a Header/Footer sheet for each wall with bars, a Fiber page, a Cat snake page, a Network page with every processor's IP address, pull sheets and hardware. Tabloid by default, or Letter, ARCH C, ARCH D, A4, A3. Every sheet carries a border and a title block with your logo and a revision log. Check Wiring and each map gets a wiring sheet behind it, every run drawn port to socket, or pick Simple for just a Power Wiring and a Data Wiring sheet per screen to hand a stagehand. Real text in the PDF, so it is sharp and searchable. Right-click a screen for Export this screen. |
 
 ### Preferences
 
@@ -238,7 +238,7 @@ you'd use it.
 
 Most people should [download a release](../../releases/latest). To build the
 app yourself you'll need **Python 3.10 or newer** from
-[python.org](https://www.python.org/downloads/). On Windows, tick **Add Python
+[python.org](https://www.python.org/downloads/). On Windows, check **Add Python
 to PATH** during the install.
 
 - **Mac:** open Terminal in the project folder and run `make mac`, then open

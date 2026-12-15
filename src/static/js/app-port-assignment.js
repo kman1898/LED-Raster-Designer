@@ -5,7 +5,7 @@
 // per-port pin/move/release rows - pointing a socket at a screen is a
 // drag, and taking an assignment back is a drag to the tray or a right-click
 // on the run or the chip. What stays here is the part a drag cannot replace:
-// the REPORTING. Looms are made up and labelled off the drawing days before
+// the REPORTING. Looms are made up and labeled off the drawing days before
 // anything is hung, so a numbering that shifted on its own would hand back a
 // drawing that no longer matches what is in the truck. Every problem - a
 // clash, a pin whose card is gone - is drawn as a slim strip row under the
@@ -93,7 +93,7 @@ class _PortAssignment {
         // THE LINK CAP (a box behind a Brompton QD-S carries at most its
         // 10G link - port_assignment.link_cap_refusal) is held on the
         // server, off the pixels each port carries - which only the port
-        // maths here knows. So where any box has a cap, every screen sends
+        // math here knows. So where any box has a cap, every screen sends
         // its per-port pixels and the settings its capacity is read at;
         // everywhere else the payload is what it always was.
         const capped = limits || this._linkCapsInPlay();
@@ -394,9 +394,9 @@ class _PortAssignment {
                 // A move that worked still has something to say: which socket
                 // it landed on, and the parts nobody asked for - a run that
                 // now spans two cards, a socket deliberately shared. It reads
-                // where an error would but not in an error's colour: a move
+                // where an error would but not in an error's color: a move
                 // that did exactly what it was told is not a warning, and
-                // colouring the two alike trains people past both.
+                // coloring the two alike trains people past both.
                 this._assignmentError = null;
                 this._assignmentNote = (data.moved && data.moved.note) || null;
                 // The mirror screens this edit unplugged - the copy itself
@@ -477,7 +477,7 @@ class _PortAssignment {
     // answer wrote the old show's pins over the new one's, and a restore
     // still waiting behind a screen PUT carried them to the server: the
     // scratch show's empty pins over the Binder guide's demo show, its
-    // wall off SR, SR off the binder, and the Fiber tick hidden with it.
+    // wall off SR, SR off the binder, and the Fiber checkbox hidden with it.
     _assignmentReadOutlived(asked, restoreSeq) {
         const restoring = this._restorePutsInFlight;
         return this.project !== asked
@@ -663,7 +663,7 @@ class _PortAssignment {
         // An unknown port count and a card whose boxes cannot reach its
         // ceiling are CONDITIONS - true, worth knowing, nothing to answer
         // right now. A clash, an overflow or a stranded pin is a question
-        // waiting on a person. Colouring them the same would train people
+        // waiting on a person. Coloring them the same would train people
         // to skim past the ones that matter.
         const mild = ['capacity-unknown',
                       'card-short-of-its-ceiling'].includes(issue.kind);
@@ -687,7 +687,7 @@ class _PortAssignment {
         btn.textContent = offer.label || offer.action;
         // A block move re-pins the WHOLE run, this screen's existing pins
         // included. That is a real decision and the button should say so
-        // before it is pressed, not after: honouring the old pins would move
+        // before it is pressed, not after: honoring the old pins would move
         // only the rest and tear the run in two, which is the thing the
         // move exists to prevent. Other screens' pins are never touched.
         if (offer.action === 'move-block') {
@@ -921,7 +921,7 @@ class _PortAssignment {
     // Map pixels, of every visible cabinet riding one of its pinned ports.
     // The server holds a MAPPING to the canvas (port_assignment.
     // canvas_refusal) off the rect each port covers, which only the port
-    // maths here knows - so where a canvas is in play every screen sends
+    // math here knows - so where a canvas is in play every screen sends
     // its portRects. A layer EDIT (columns, rows, cabinet size, a move,
     // rotation, half tiles, showing cabinets) is held here, in
     // _canvasGuardEdit, because it has to be refused before the screen's

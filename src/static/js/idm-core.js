@@ -12,14 +12,14 @@ export const DEFAULT_COLOR = '#ff1a1a';
 // The field's border styles; white with shaded borders when unset.
 export const FIELD_BORDERS = ['shade', 'lines', 'ticks', 'none'];
 export const FIELD_DEFAULT = { color: '#ffffff', border: 'shade', moduleIds: false };
-// The one colour the field never takes (app.IDM_FIELD_NO_BLACK): the Black
-// field colour went when Swap mode came (owner, 2026-11-24), and a show
+// The one color the field never takes (app.IDM_FIELD_NO_BLACK): the Black
+// field color went when Swap mode came (owner, 2026-11-24), and a show
 // saved with it opens on the default field.
 export const FIELD_NO_BLACK = '#000000';
 // Swap mode (app.sanitize_idm_swap): off, lit in white, when a show has none.
 export const SWAP_DEFAULT = { on: false, color: '#ffffff' };
-// The Colours (app.sanitize_idm_field): the three plain colour settings,
-// and how many saved mark colours a show may keep.
+// The Colors (app.sanitize_idm_field): the three plain color settings,
+// and how many saved mark colors a show may keep.
 export const COLOUR_KEYS = ['labelColor', 'moduleEdgeColor', 'cabinetEdgeColor'];
 export const PRESETS_MAX = 12;
 // How the swap list counts a screen's rows (app.IDM_ROWS_FROM), and how
@@ -38,7 +38,7 @@ export function idmCount(value) {
     return Math.max(1, Math.min(MAX_MODULES, Math.trunc(n)));
 }
 
-// '#rrggbb' (lower case), or null when `value` is not a colour.
+// '#rrggbb' (lower case), or null when `value` is not a color.
 export function idmColor(value) {
     if (typeof value !== 'string') return null;
     const text = value.trim();
@@ -63,7 +63,7 @@ export function idmKey(value) {
 }
 
 // One mark held to its shape (app.sanitize_idm): style 'color' or 'x' and
-// a colour.
+// a color.
 export function idmMarkOf(mark) {
     return {
         style: mark && mark.style === 'x' ? 'x' : 'color',
@@ -81,7 +81,7 @@ export function idmShadeLevel(value) {
     return idmColor(value);
 }
 
-// The saved mark colours: '#rrggbb' each, no repeats, at most PRESETS_MAX;
+// The saved mark colors: '#rrggbb' each, no repeats, at most PRESETS_MAX;
 // null when not a list (app.idm_mark_presets).
 export function idmMarkPresets(value) {
     if (!Array.isArray(value)) return null;
@@ -111,7 +111,7 @@ export function idmRowsFromPicks(value) {
 
 // The field block held to its shape (the client's copy of
 // app.sanitize_idm_field): the defaults for anything unusable, and a
-// Colours key only when it holds something usable (missing = Auto).
+// Colors key only when it holds something usable (missing = Auto).
 export function idmFieldSanitize(value) {
     const v = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
     const color = idmColor(v.color);
@@ -130,7 +130,7 @@ export function idmFieldSanitize(value) {
     if (presets) out.markPresets = presets;
     const rows = idmRowsFromPicks(v.rowsFrom);
     if (rows && Object.keys(rows).length) out.rowsFrom = rows;
-    // the Match Show Look tick: 'hung' (ticked) or no key (the Pixel Map look)
+    // the Match Show Look checkbox: 'hung' (checked) or no key (the Pixel Map look)
     if (v.look === 'hung') out.look = 'hung';
     return out;
 }
@@ -139,7 +139,7 @@ export function idmFieldSanitize(value) {
 // {on, color, whole}, off and white for anything unusable. While it is on
 // the wall is black and only the modules still to swap are lit, in
 // `color`; with `whole` (owner, 2026-11-30) every module of every screen
-// is lit in it instead, to hold a new module up against its neighbours.
+// is lit in it instead, to hold a new module up against its neighbors.
 // `whole` is there only when it is true, as the server keeps it.
 export function idmSwapOf(value) {
     const v = (value && typeof value === 'object' && !Array.isArray(value)) ? value : {};
@@ -195,7 +195,7 @@ export function idmSwappedCount(layer) {
 export const SWAPPED_N_MAX = 2147483647;
 
 // One Swapped entry held to its shape (app.sanitize_idm): the mark's style
-// and colour and its order number `n`, a whole number from 1.
+// and color and its order number `n`, a whole number from 1.
 export function idmSwappedOf(entry) {
     const n = entry && entry.n;
     return {
@@ -449,7 +449,7 @@ export function idmModuleSpot(ci, ri, across, down, bottom = false) {
     return words.charAt(0).toUpperCase() + words.slice(1) + ' module';
 }
 
-// The turn the IDM Locator draws every screen with, its Match Show Look tick:
+// The turn the IDM Locator draws every screen with, its Match Show Look checkbox:
 // 'hung' (each screen's Show Look rotation, as it hangs) or 'pixel' (its
 // Pixel Map rotation, the default).
 export function idmLookOf(project) {
@@ -487,7 +487,7 @@ function groupCountedWith(r, project, layer) {
 // row of the panel's column, {first, last}. Its own grid, or, for a
 // grouped screen touching others, those members as the binder's group
 // rulers number them (the renderer's wallBands on Show Look, each member
-// where it stands, turned the way the tab's Match Show Look tick draws
+// where it stands, turned the way the tab's Match Show Look checkbox draws
 // it, idmLookOf), so the Col numbers carry on across them.
 //
 // Rows count within each column's own cabinets (owner, 2026-12-10): on a
@@ -502,7 +502,7 @@ function gridOf(r, project, layer) {
     const xs = r.wallBands(members, 'show-look', 'x', idmLookOf(project));
     const ys = r.wallBands(members, 'show-look', 'y', idmLookOf(project));
     if (!xs.bands.length || !ys.bands.length) return own;
-    // the band whose centre is nearest the cabinet's own centre
+    // the band whose center is nearest the cabinet's own center
     const at = (w, l, p) => {
         const d = w.drawn(l, p), c = d.a + d.s / 2;
         let best = 0;
@@ -674,7 +674,7 @@ function listHeadings(r, project, back, has, map) {
 // (rowsOf), each heading's rows counted as its Rows from says. The
 // headings keep the show's order; each heading's rows run column by
 // column from stage right across all its screens (columnOrder), so a row
-// never moves when the side changes. A module ticked Swapped is not here:
+// never moves when the side changes. A module checked Swapped is not here:
 // it is on the Swapped list (idmSwappedGroups).
 export function idmMarkGroups(r, project, { back = false } = {}) {
     if (!r || !project) return [];
@@ -683,10 +683,10 @@ export function idmMarkGroups(r, project, { back = false } = {}) {
     return groups;
 }
 
-// The Swapped list (owner, 2026-11-24): every module ticked Swapped,
+// The Swapped list (owner, 2026-11-24): every module checked Swapped,
 // heading by heading as idmMarkGroups (grouped screens that touch under
-// one), newest first: each heading's rows by the order they were ticked,
-// the heading ticked last on top.
+// one), newest first: each heading's rows by the order they were checked,
+// the heading checked last on top.
 export function idmSwappedGroups(r, project, { back = false } = {}) {
     if (!r || !project) return [];
     const groups = listHeadings(r, project, back, l => idmSwappedCount(l) > 0, l => l.idm.swapped);
@@ -824,10 +824,10 @@ export function idmApplyMark(block, key, mode, style, color) {
     }
 }
 
-// A module ticked Swapped on the swap list (owner, 2026-11-24, after
+// A module checked Swapped on the swap list (owner, 2026-11-24, after
 // 2026-11-17's "count down as they are checked off"): its mark leaves the
 // wall and the open list for the Swapped list, kept as it was with the
-// next order number, so the count of what is left goes down and an untick
+// next order number, so the count of what is left goes down and an uncheck
 // can put it back. True when the block changed.
 export function idmApplySwapped(block, key) {
     const mark = block.marks[key];
@@ -841,7 +841,7 @@ export function idmApplySwapped(block, key) {
     return true;
 }
 
-// A row unticked on the Swapped list: the mark goes back on the wall and
+// A row unchecked on the Swapped list: the mark goes back on the wall and
 // the row back on the open list, as it was. True when the block changed.
 export function idmApplyUnswapped(block, key) {
     const entry = block.swapped && block.swapped[key];

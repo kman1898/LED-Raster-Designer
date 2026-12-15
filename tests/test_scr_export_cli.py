@@ -37,7 +37,7 @@ def _layer(layer_id, canvas_id, cols, rows, cw=100, ch=100, ox=0, oy=0,
     """A screen layer with a full cols x rows grid of cabinets.
 
     Panel x/y carry the layer offset, which is what the server writes - the
-    app's own geometry maths depends on it. `relative=True` leaves it out to
+    app's own geometry math depends on it. `relative=True` leaves it out to
     exercise the other reading.
     """
     panels = []

@@ -20,7 +20,7 @@ ever sees the file:
   grid indices and a member built from a different cabinet size has a
   completely different index space, so "row + 1" is meaningless the instant it
   crosses the boundary. Asserted against members with DIFFERENT cabinet sizes
-  for exactly that reason - equal sizes would pass with the naive maths too.
+  for exactly that reason - equal sizes would pass with the naive math too.
 * ACCOUNTING. A port drawn across two members is ONE port. Three near-identical
   ports-required implementations existed; a group that reports two mains for a
   wall with one cable in it is the failure this pins.
@@ -442,7 +442,7 @@ def test_cabinet_claimed_by_a_peers_port_reads_as_taken(page):
     draw(page, ids[0], ids[0], 0, 0)     # A drawing its own R0C0 - taken
     page.wait_for_timeout(500)
 
-    # Nothing appended. (The empty port key is pre-existing behaviour: the
+    # Nothing appended. (The empty port key is pre-existing behavior: the
     # active port's array is created before the conflict check runs, and an
     # empty path is filtered out of every count.)
     assert paths_of(page, ids[0]).get('1') == [], paths_of(page, ids[0])
@@ -542,7 +542,7 @@ def test_port_spanning_two_members_counts_once(page):
 
     FIXTURE CORRECTED (v0.11.0 audit, finding 1). This used to put ONE of B's
     nine cabinets on A's port and still expect B to report 0 - which is the
-    finding, not the feature: a single cabinet picked up by a neighbour zeroed
+    finding, not the feature: a single cabinet picked up by a neighbor zeroed
     the whole member, so B's other eight cabinets were planned for with no port
     at all. "The member being fed" means fed, so the cable now runs across
     every one of B's cabinets, and the zero is real."""

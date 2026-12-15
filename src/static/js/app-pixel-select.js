@@ -179,9 +179,9 @@ class _PixelSelect {
         this.updateCustomPowerUI();
     }
 
-    // The checkbox face of one side: ticked exactly when the shown screen is
+    // The checkbox face of one side: checked exactly when the shown screen is
     // in whole-screen custom mode (the pattern reads 'custom'). An open
-    // per-run override is not custom mode, so it leaves the box unticked.
+    // per-run override is not custom mode, so it leaves the box unchecked.
     _syncCustomModeBox(kind) {
         const box = document.getElementById(kind === 'power'
             ? 'power-custom-toggle' : 'custom-flow-toggle');
@@ -909,7 +909,7 @@ class _PixelSelect {
         // the direction the majority of its panels would auto-detect to, then
         // apply that uniformly. Avoids a row of selected panels splitting into
         // different directions when one happens to be an interior panel. Each
-        // screen votes against its own neighbours, so two separate screens
+        // screen votes against its own neighbors, so two separate screens
         // each get the edge they actually have.
         groups.forEach(g => {
             let resolved = halfTile;
@@ -946,7 +946,7 @@ class _PixelSelect {
 
     /**
      * Bulk hide/show panels, what the UI calls "Set Blank" (matching the
-     * Alt+click behaviour, which toggles the per-panel `hidden` flag so the
+     * Alt+click behavior, which toggles the per-panel `hidden` flag so the
      * cabinet disappears from the wall layout). On every screen the panels
      * sit on, as one undo step (_pixelMapBulkPost).
      */
@@ -967,7 +967,7 @@ class _PixelSelect {
         // Showing cabinets can widen a processor's canvas span.
         if (typeof this._canvasGuardEdit === 'function' && !this._canvasGuardEdit()) return;
         if (window.canvasRenderer) window.canvasRenderer.render();
-        // v0.10.8.1: hiding a panel re-anchors any neighbouring half-tile,
+        // v0.10.8.1: hiding a panel re-anchors any neighboring half-tile,
         // and that rebuild only happens server-side - same contract as the
         // half-tile verb above.
         await this._pixelMapBulkPost(groups, 'set_hidden',

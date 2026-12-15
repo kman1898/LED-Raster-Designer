@@ -402,7 +402,7 @@ def test_the_repack_refusal_says_why_and_the_locked_screen_itself_does_not(page)
     landed(page)
     assert toasts(page) == ['B is locked. Unlock it to change it.'], toasts(page)
     # A distro change that repacks a locked screen it feeds says why: LK
-    # (locked, in no group) on SR packs at 80%, and ticking SR's 100%
+    # (locked, in no group) on SR packs at 80%, and checking SR's 100%
     # rated breakers would pack it at the breaker.
     (lk,) = make(page, [{'name': 'LK', 'columns': 4, 'props': dict(SHARING_OFF, locked=True)}])
     set_distros(page, [_distro('sr', 'SR')], {lk: {1: 'sr'}})

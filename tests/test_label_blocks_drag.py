@@ -115,7 +115,7 @@ def pg(browser_page):
     tab(p, 'pixel-map')
     p.ids = p.evaluate(SEED_JS)
     # Snap off: these drags pin the exact travel of the mouse. With Snap
-    # on a label locks onto the other labels' centres and its own screen's
+    # on a label locks onto the other labels' centers and its own screen's
     # (tests/test_label_lock.py).
     p.evaluate("() => { window.canvasRenderer.magneticSnap = false; }")
     p.wait_for_timeout(300)
@@ -136,7 +136,7 @@ def sel(p, name):
 
 
 def frame(p, *names):
-    """Zoom so the named screens fill about 60% of the canvas, centred."""
+    """Zoom so the named screens fill about 60% of the canvas, centered."""
     p.evaluate("""(ids) => {
         const r = window.canvasRenderer, a = window.app;
         const ls = ids.map(id => a.project.layers.find(l => l.id === id));
@@ -152,7 +152,7 @@ def frame(p, *names):
 
 def rects(p, owner='A'):
     """Where the name, the lines and the info bar are drawn (world units),
-    with the client point at each one's centre, or None where not drawn."""
+    with the client point at each one's center, or None where not drawn."""
     return p.evaluate("""([id, keys]) => {
         const r = window.canvasRenderer, l = window.app.project.layers.find(x => x.id === id);
         r.render();

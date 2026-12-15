@@ -2,7 +2,7 @@
 
 The list used to be a fixed 19 rates, narrowed only by "<= 120 Hz for Armor".
 NovaStar publish no figure at 48, 72, 100, 150, 180, 192 or 200 Hz, so picking
-one made lookupPortCapacity INTERPOLATE between the neighbouring published
+one made lookupPortCapacity INTERPOLATE between the neighboring published
 rows. Capacity runs as 1/fps, so a straight line between two points on that
 curve always sits ABOVE it:
 

@@ -302,7 +302,7 @@ def test_grouped_project_restore_is_idempotent(client):
 # ── 3. PERSISTENCE - paths group membership must NOT travel ───────────────
 
 def test_add_layer_does_not_accept_group_id(client):
-    """Nothing in the add payload can enrol a new screen in a group; joining
+    """Nothing in the add payload can enroll a new screen in a group; joining
     is an explicit action, not a side effect of creating a layer."""
     project, gid, ids = _grouped_project(client)
     created = _add_screen(client, 'Sneaky', group_id=gid)
@@ -792,7 +792,7 @@ def test_name_display_survives_undo_and_a_file_load(client):
 
 
 def test_a_fresh_project_has_no_name_display_field(client):
-    """Absent means 'group', the pre-switch behaviour - a new project must
+    """Absent means 'group', the pre-switch behavior - a new project must
     not pin the field so older builds keep reading the file untouched; nor
     the per-tab field that replaced it (2026-10-01)."""
     client.post('/api/project/new')

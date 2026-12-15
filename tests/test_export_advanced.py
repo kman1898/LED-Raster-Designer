@@ -22,7 +22,7 @@ def no_pytoshop(monkeypatch):
 
     The PSD routes do `import pytoshop` inside a try/except and return a 500
     telling the user to install it, so the missing-library path is real
-    behaviour that ships. It used to be untestable wherever pytoshop WAS
+    behavior that ships. It used to be untestable wherever pytoshop WAS
     installed, and those tests just skipped - which meant the error path was
     never exercised on the machines that actually run CI.
 

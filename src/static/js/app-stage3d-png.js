@@ -27,7 +27,7 @@
 // keeps to one row).
 //
 // The log: render_3d_png says what was drawn (source, view, mode, size,
-// background, the screens and how many are in frame, a few colours read
+// background, the screens and how many are in frame, a few colors read
 // off the picture, the marks left out); export_3d_png where it went;
 // export_3d_png_refused a size refused and why.
 import { LEDRasterApp } from './app-core.js';
@@ -40,7 +40,7 @@ const VIEW_WORDS = {
     current: 'Current view', front: 'Front', back: 'Back', left: 'Left',
     right: 'Right', top: 'Top', iso: 'Iso',
 };
-// A seam's own colour when its screen is not selected (_s3dHighlight).
+// A seam's own color when its screen is not selected (_s3dHighlight).
 const SEAM_COLOR = 0x0a0a0a;
 const SEAM_OPACITY = 0.9;
 // The near plane, as the tab sets it (_s3dFitNear).
@@ -357,7 +357,7 @@ class _Stage3DPng {
             let colors, inFrame = 0;
             try {
                 r2.render(st.scene, cam);
-                // a few colours read off the picture (never the picture)
+                // a few colors read off the picture (never the picture)
                 const read = (fx, fy) => {
                     const px = new Uint8Array(4);
                     gl.readPixels(Math.floor(fx * (w - 1)), Math.floor((1 - fy) * (h - 1)), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);

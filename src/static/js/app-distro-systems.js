@@ -663,7 +663,7 @@ class _DistroSystems {
     // face of ONE Socapex, and every multi past it read "not on VX's
     // face". The rows that cover every multi in use, numbered as the
     // multis are (1 up to the highest in use, a gap a spare of its
-    // neighbour's kind), each run of one kind a row: what the editor
+    // neighbor's kind), each run of one kind a row: what the editor
     // shows and builds on, and what an older show opens with.
     // Null when the distro has rows, no system, or no multi in use.
     _inUseFaceRows(d) {
@@ -2390,7 +2390,7 @@ class _DistroSystems {
             cb.checked = !!on;
             cb.dataset.lrdField = `distro-${field}-${d.id}`;
             cb.addEventListener('change', () => {
-                // A refused tick (a locked screen it would repack) puts
+                // A refused check (a locked screen it would repack) puts
                 // the box back the way the distro still is.
                 if (patch({ [key]: cb.checked }) === null) {
                     const live = this.getDistros().find(x => x.id === d.id);
@@ -2441,7 +2441,7 @@ class _DistroSystems {
             ns.title = 'How big the neutral in this distro\'s power in is: 100% is the '
                 + 'same size as each leg, 200% is twice it. LED panel power supplies '
                 + 'put third-harmonic current on the neutral that adds up instead of '
-                + 'cancelling, so a neutral can carry more than a leg even when the '
+                + 'canceling, so a neutral can carry more than a leg even when the '
                 + 'legs are even. The Power tab warns when it is over.';
             ns.addEventListener('change', () => {
                 if (patch({ neutral200: ns.value === '200' }) === null) {
@@ -2463,8 +2463,8 @@ class _DistroSystems {
             wrap.appendChild(r5);
         }
         // Accept overload: offered while the busiest leg is past the
-        // limit, and kept on show while ticked - an acceptance stays until
-        // somebody unticks it, whatever the load does after.
+        // limit, and kept on show while checked - an acceptance stays until
+        // somebody unchecks it, whatever the load does after.
         if ((load && load.over) || d.overloadAccepted) {
             const r4 = this._distroGearRow();
             const why = load && load.over
@@ -2475,7 +2475,7 @@ class _DistroSystems {
                 `Accept overload: ${why}`,
                 'Accept this distro\'s overload: its error turns amber and reads '
                 + 'accepted. The figures stay as they are, and the acceptance '
-                + 'stays until you untick it.', 'overloadAccepted'));
+                + 'stays until you uncheck it.', 'overloadAccepted'));
             wrap.appendChild(r4);
         }
     }

@@ -3,7 +3,7 @@
 "They can't carry over because then they would be duplicates on the same
 multi or processor." A copy starts with no distro outputs on its circuits
 and no processor card ports; it is fed by a fresh drop. Everything that
-describes the screen itself carries: voltage, breakout, colours, borders,
+describes the screen itself carries: voltage, breakout, colors, borders,
 hand-drawn runs, processing settings, where its multis split.
 
 Found by an end-to-end pass: Duplicate Canvas carried powerSocaDistro onto

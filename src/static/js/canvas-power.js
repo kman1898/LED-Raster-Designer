@@ -1,4 +1,4 @@
-// canvas.js mixin: The power pass: circuit colours and keys, the run arrows, soca brackets, cable tags and gang (Nfer) pills, the power error overlay.
+// canvas.js mixin: The power pass: circuit colors and keys, the run arrows, soca brackets, cable tags and gang (Nfer) pills, the power error overlay.
 // Classic script. Loads after canvas.js (which declares class CanvasRenderer)
 // and before main.js; every method here lands on CanvasRenderer.prototype by
 // name, so a name defined in two canvas-*.js files is a silent overwrite -
@@ -100,7 +100,7 @@ Object.assign(CanvasRenderer.prototype, {
                     panels: hits.map(h => h.panel) };
             });
             // Manual splitter merges collapse drawn circuits into ONE shared
-            // circuit keyed (and labelled) by the first member's number, so
+            // circuit keyed (and labeled) by the first member's number, so
             // every tile of the group tints and reads as the one circuit.
             const groups = (window.app && typeof window.app.appliedSplitterGroups === 'function')
                 ? window.app.appliedSplitterGroups(layer, circuitNums).merge : [];
@@ -147,7 +147,7 @@ Object.assign(CanvasRenderer.prototype, {
             // v0.12: an automatic circuit that crosses into a group peer names
             // the screen each cabinet is on. Null for every non-crossing plan,
             // which keeps the unscoped `${row},${col}` map below - and therefore
-            // the colour-coded tinting of every ungrouped screen - exactly as it
+            // the color-coded tinting of every ungrouped screen - exactly as it
             // was. Without it a crossing circuit tints the OWNER's R3C4 instead
             // of the peer's, because that key cannot tell the two apart.
             circuitOwners = this._powerOwnerIdRows(layer, assignments.layers);
@@ -226,9 +226,9 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.lineCap = 'round';
         this.ctx.lineJoin = 'round';
 
-        // A circuit's colour and dash go by the number the user reads - a
+        // A circuit's color and dash go by the number the user reads - a
         // shared custom circuit counted once (app-naming.js
-        // powerCircuitDisplayNum), so a custom wall of 3fers colours like
+        // powerCircuitDisplayNum), so a custom wall of 3fers colors like
         // the same wall in auto.
         const shownNum = (n) => ((window.app && typeof window.app.powerCircuitDisplayNum === 'function')
             ? window.app.powerCircuitDisplayNum(layer, n) : n);
@@ -376,7 +376,7 @@ Object.assign(CanvasRenderer.prototype, {
             // The pills already down: a tag is placed clear of them as
             // well as of the discs - see placeCableTag.
             const taken = [];
-            // The jump tags first, centred on their segment's midpoint in
+            // The jump tags first, centered on their segment's midpoint in
             // the upright frame (a 'right' hang whose gap is taken back off
             // x); the label tags then move off them.
             for (const j of pendingJumps) {
@@ -388,7 +388,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
             pendingJumps.length = 0;
             // Every head's stack - its cable pill, the 2fer / 3fer pill
-            // centred under it - on ONE side of the discs for the whole
+            // centered under it - on ONE side of the discs for the whole
             // screen (placeTagHeads, owner 2026-10-30): the side the owner
             // ruled for the run (_tagRunSide) when every head fits there,
             // else the other side when they all fit there, else the side
@@ -444,7 +444,7 @@ Object.assign(CanvasRenderer.prototype, {
             // left of it, and off any other label's disc. A wrapped tag is
             // taller than its label circle, so it carries the screen's top
             // and bottom too and shifts inside them the way the circle's
-            // centre was shifted.
+            // center was shifted.
             let cableText = null;
             if (layer.showPowerCableTags === true && circuitNum != null
                     && window.app
@@ -470,8 +470,8 @@ Object.assign(CanvasRenderer.prototype, {
             const gang = circuitNum != null ? gangByRun.get(circuitNum) || null : null;
             if (cableText || gang) pendingTags.push({ text: cableText, disc, gang, step, run: circuitNum });
         };
-        // The run's first step - its first cabinet to its second, centre
-        // to centre, in the frame the daisy is drawn in (a custom path's
+        // The run's first step - its first cabinet to its second, center
+        // to center, in the frame the daisy is drawn in (a custom path's
         // own order; drawCableTags turns it upright). Null for a circuit
         // of one cabinet. The tags' side is read off it (2026-09-25).
         const firstStep = (a, b) => (a && b)
@@ -523,7 +523,7 @@ Object.assign(CanvasRenderer.prototype, {
                     this._deferCrossMemberPath(layer, path);
                     return;
                 }
-                // dock drag: colour-coded view draws no daisy, so the
+                // dock drag: color-coded view draws no daisy, so the
                 // underlay is the whole of the run highlight here
                 this._dockRunUnderlay(circuitPanels, layer, circuitNum);
                 drawCircuitLabel(circuitPanels[0], circuitPanels[1], circuitNum);
@@ -640,7 +640,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.restore();
             // The fan-out disc names every branch; its tags go by the
             // first branch that has a step (the runs of one splitter leave
-            // their heads the same way on an organised wall).
+            // their heads the same way on an organized wall).
             const lead = live.find(b => b.length > 1);
             drawLabelBubble(layout, px, py, circuitNum, lead ? firstStep(lead[0], lead[1]) : null);
         };
@@ -1256,9 +1256,9 @@ Object.assign(CanvasRenderer.prototype, {
         return tagsOff ? flag : `${gang.ways}fer${flag ? ` · ${flag}` : ''}`;
     },
 
-    // The Nfer pill's colours: the tray's gang tag is the model - a dark
-    // pill, white text, a grey rim - and red with a white rim when OVER.
-    // Its own colour, never the label's: a gang tag in the power label's
+    // The Nfer pill's colors: the tray's gang tag is the model - a dark
+    // pill, white text, a gray rim - and red with a white rim when OVER.
+    // Its own color, never the label's: a gang tag in the power label's
     // orange sat on the wall as one more orange disc - "when two fer is
     // shown it should not be the same color as the power label due to it
     // being hard to read" (2026-09-06). The printer page swaps the family
@@ -1362,14 +1362,14 @@ Object.assign(CanvasRenderer.prototype, {
     // and the placement read the same rect, so a placement tested clear
     // of a label is the pill that lands. `opts.side` says where the pill
     // hangs off the anchor (x, y):
-    //   'right' (the default) - x is the circle's RIGHT edge, y its centre
-    //   'left'  (opts.flip)   - x is the circle's LEFT edge, y its centre
-    //   'below' / 'above'     - x is the circle's CENTRE, y its bottom /
-    //                           top edge; the pill is centred under / over
+    //   'right' (the default) - x is the circle's RIGHT edge, y its center
+    //   'left'  (opts.flip)   - x is the circle's LEFT edge, y its center
+    //   'below' / 'above'     - x is the circle's CENTER, y its bottom /
+    //                           top edge; the pill is centered under / over
     // `opts.top` / `opts.bottom` are the screen's edges: a pill taller than
-    // the room shifts inside them the way the circle's centre was shifted
+    // the room shifts inside them the way the circle's center was shifted
     // inside the screen. `opts.left` / `opts.right` do the same for a
-    // below / above pill, which is centred on its label rather than hung
+    // below / above pill, which is centered on its label rather than hung
     // off its edge and so has no side of its own to keep: it slides along
     // the screen's edge instead of hanging over it. A pill hung LEFT or
     // RIGHT is never slid - it would leave the label it names.
@@ -1380,7 +1380,7 @@ Object.assign(CanvasRenderer.prototype, {
         // A pill hung off a label's SIDE stands a quarter-label away, as
         // it always has. One hung UNDER or OVER stands further off
         // (2026-09-09): a disc is at its widest exactly where a stacked
-        // pill is centred, so the quarter-label that reads as a gap
+        // pill is centered, so the quarter-label that reads as a gap
         // beside a label read as a pill welded to it on a dense wall -
         // "the label discs and their cable tags are jammed into each
         // other". More than the pill's own corner radius, so the two
@@ -1473,7 +1473,7 @@ Object.assign(CanvasRenderer.prototype, {
     // stack reads tag, pill, disc top to bottom; hung UNDER it the tag
     // stands that pill lower, so it reads disc, pill, tag (it read disc,
     // tag, pill until then, and an under-the-disc 2fer with a cable sat a
-    // pill lower than the 2fers without one). An above / under pill is centred
+    // pill lower than the 2fers without one). An above / under pill is centered
     // on the disc's x. With `place` given, a candidate that the screen's
     // edge has slid back onto its OWN disc counts as covering it - a head
     // on the wall's top row whose tag cannot stand over it moves on rather
@@ -1536,7 +1536,7 @@ Object.assign(CanvasRenderer.prototype, {
                            left: bounds.left, right: bounds.right };
             const rect = this.cableTagRect(text, a.x, a.y, labelSize, opts);
             // the column the cost is read over: the pill, and the one
-            // stacked centred with it when there is one - over it when the
+            // stacked centered with it when there is one - over it when the
             // pill hangs under the disc (the splitter next to the disc),
             // under it everywhere else
             let cover = rect;
@@ -1815,7 +1815,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     // Where a second pill goes in a head's tag stack: directly UNDER the
-    // pill already there (`base`, a rect placeCableTag returned), CENTRED
+    // pill already there (`base`, a rect placeCableTag returned), CENTERED
     // on the base's x - "3fer etc needs to be centered under the True1
     // extension" (owner, 2026-09-25; until then it sat flush with the
     // base's edge nearest the disc) - and a hair of a gap between them, so
@@ -1881,7 +1881,7 @@ Object.assign(CanvasRenderer.prototype, {
         });
     },
 
-    // Where the run's line starts on the page - its first cabinet's centre,
+    // Where the run's line starts on the page - its first cabinet's center,
     // { x, y } - or null (no step, or a step that does not carry it).
     _tagRunLine(step, F) {
         if (!step || !Number.isFinite(step.ax) || !Number.isFinite(step.ay)) return null;
@@ -1946,7 +1946,7 @@ Object.assign(CanvasRenderer.prototype, {
         const left = rc.x;
         // The anchor as given: the pivot is the layer-frame point it came
         // from, so the counter-rotation below is taken about IT - not about
-        // the pill's centre, which an above / under hang (or a pill slid
+        // the pill's center, which an above / under hang (or a pill slid
         // inside the screen's edge) puts somewhere else (2026-09-25: a
         // 3fer stacked under a tag hung over its disc printed across the
         // tag on a 90-degree screen).
@@ -1982,7 +1982,7 @@ Object.assign(CanvasRenderer.prototype, {
                                      // the side of its label it hangs on, how far off,
                                      // and the label's edge it hangs from (x, y as
                                      // given: a stacked pill's anchor is its disc's
-                                     // centre and its bottom or top), where the
+                                     // center and its bottom or top), where the
                                      // registry notes the box
                                      side: rc.side, gap: rc.gap, anchor: this._tagAnchor(x, anchorY) } });
         // ...and on that sheet's map the pill is noted and not painted: the
@@ -2013,7 +2013,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
         } else {
             // One line is _fillText, the same call as before the wrap; a
-            // stack is left-aligned at the pill's text edge, centred on y.
+            // stack is left-aligned at the pill's text edge, centered on y.
             this._fillWrappedLabel(tag.lines, left + padX, y, size, lineHeight);
         }
         this.ctx.restore();
@@ -2022,7 +2022,7 @@ Object.assign(CanvasRenderer.prototype, {
     // POWERED BREAKOUT BOXES (owner, 2026-11-18): each box a pill with its
     // name just OUTSIDE the screen's edge nearest the cabinet it is fed at
     // - the circuit's first cabinet for the start, its last
-    // for the end - with a line in the circuit's colour from that cabinet;
+    // for the end - with a line in the circuit's color from that cabinet;
     // its daisy chain runs on along the edge, box to box, a dashed TRUE1
     // line between each (gold where the chain is past the thru's rating).
     // A box fed straight off a distro sits over the top left of the first
@@ -2092,7 +2092,7 @@ Object.assign(CanvasRenderer.prototype, {
         // the page, outside the edge of the screen AS DRAWN nearest their
         // cabinet, and the feed runs from where that cabinet is drawn
         // (canvas.js _enterPageFrame). With the screen's "Turn labels with
-        // the screen" tick on they turn with it (_uprightRad is 0).
+        // the screen" checkbox on they turn with it (_uprightRad is 0).
         const leavePageFrame = this._uprightRad() ? this._enterPageFrame(layer) : null;
         const drawnFrame = leavePageFrame ? this._layerDrawFrame(layer) : null;
         const b = drawnFrame ? this.getLayerFootprintBounds(layer) : this.getLayerBounds(layer);
@@ -2112,7 +2112,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.strokeStyle = this.printerMode ? PRINTER_INK : (overBox.has(boxId) ? '#c8963a' : rimColor);
             this.ctx.stroke();
             this.ctx.fillStyle = this.printerMode ? PRINTER_INK : '#ffffff';
-            // centred in the pill, so a Back view's un-mirrored text
+            // centered in the pill, so a Back view's un-mirrored text
             // (_fillText) stays in it
             this.ctx.textAlign = 'center';
             this.ctx.textBaseline = 'middle';
@@ -2291,12 +2291,12 @@ Object.assign(CanvasRenderer.prototype, {
 
         const paintFill = this._stageOn('Panels');
         let fillHex = null;
-        // The printer page has no colour to code with: the cabinets stay
-        // grey and the circuits are told apart by their dashes.
+        // The printer page has no color to code with: the cabinets stay
+        // gray and the circuits are told apart by their dashes.
         if (layer.powerColorCodedView && !layer._powerError && !this.printerMode) {
             // v0.11.0: the circuit tinting this cabinet is usually one of this
             // layer's own, but a group peer's circuit can have claimed it - and
-            // then the COLOUR is the peer's, because the palette and the circuit
+            // then the COLOR is the peer's, because the palette and the circuit
             // number both belong to the layer that owns the circuit. Without
             // this a cross-member circuit tinted only the half of itself that
             // happened to sit on the layer being drawn.

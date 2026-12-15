@@ -231,7 +231,7 @@
                  _prepareBeachMenu (app-beaches.js) whenever one or more
                  SCREEN layers are selected, on the canvas or a Screens
                  panel row; never on the dock. The submenu is written at
-                 open time: every beach (a tick on the one the whole
+                 open time: every beach (a check mark on the one the whole
                  selection stands on) as beach-<n>, a divider, then
                  "+ New beach…" as beach-new. -->
             <div class="menu-divider beach-menu-only" style="display: none;"></div>
@@ -332,7 +332,7 @@
                  view (its cabinets, or its circuit chips in the tray),
                  "Add <type> from…" opens a submenu of every distro - the
                  ones offering the screen's connector with their load, the
-                 rest greyed with the reason. Armed by _prepareOutputsMenu
+                 rest grayed with the reason. Armed by _prepareOutputsMenu
                  (app-dock.js); entries are written at open time and act
                  through hw-out-<n>. -->
             <div class="menu-divider hw-out-only" style="display: none;"></div>
@@ -428,7 +428,7 @@
                             <input type="text" id="offset-y" value="0">
                         </div>
                         <div id="group-move-note" class="group-move-note" data-group-move-note="pixel-map" role="status" hidden></div>
-                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees on the Pixel Map, the way the processor maps it. Every label still reads the right way up, unless Turn labels with the screen is ticked. Show Look, Data, Power and Header/Footer draw the screen with the Show Look tab's Rotation, which follows this one until you set it there. The header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
+                        <div class="info-row screen-only" data-tooltip="Rotation, Turn this screen's picture 90, 180 or 270 degrees on the Pixel Map, the way the processor maps it. Every label still reads the right way up, unless Turn labels with the screen is checked. Show Look, Data, Power and Header/Footer draw the screen with the Show Look tab's Rotation, which follows this one until you set it there. The header and footer bars stay along the wall's own bottom row, and the 3D tab builds the wall as it is built. Stand it another way there with Pitch, Yaw and Roll.">
                             <label>Rotation</label>
                             <select id="screen-rotation">
                                 <option value="0">0&deg;</option>
@@ -437,7 +437,7 @@
                                 <option value="270">270&deg;</option>
                             </select>
                         </div>
-                        <div class="info-row screen-only" data-tooltip="Turn labels with the screen, Off: on a turned screen the name, the Cabinet IDs and every other label read the right way up. On: they turn with the screen, the way the cabinets do. The corner X,Y readouts have their own tick, Turn X/Y with the screen.">
+                        <div class="info-row screen-only" data-tooltip="Turn labels with the screen, Off: on a turned screen the name, the Cabinet IDs and every other label read the right way up. On: they turn with the screen, the way the cabinets do. The corner X,Y readouts have their own checkbox, Turn X/Y with the screen.">
                             <label for="screen-rotate-labels">Turn labels with the screen</label>
                             <input type="checkbox" id="screen-rotate-labels">
                         </div>
@@ -857,7 +857,7 @@
                         <!-- Size and position readouts for a content
                              template (#124): drawn on the Show Look and in
                              every Show Look export, per screen, in the
-                             Pixel Map's label size and colour. -->
+                             Pixel Map's label size and color. -->
                         <div class="info-row checkbox-row" data-tooltip="Screen Size, Show each screen's size in pixels (W x H) on the Show Look and in its export.">
                             <input type="checkbox" id="show-label-size-show-look">
                             <label for="show-label-size-show-look">Screen Size</label>
@@ -1030,7 +1030,7 @@
                                  - and it decides what the readout below
                                  describes: on, this screen is one section of
                                  the wall's single walk; off, every member
-                                 cables on its own. Hidden, not greyed, unless
+                                 cables on its own. Hidden, not grayed, unless
                                  the selected screen belongs to a group: the
                                  switch describes a group, and an ungrouped
                                  screen has none to describe. State and label
@@ -1042,7 +1042,7 @@
                                 <input type="checkbox" id="route-group-as-one" data-lrd-field="route-group-as-one" checked>
                                 <label for="route-group-as-one" id="route-group-as-one-label">Route group as one screen</label>
                             </div>
-                            <!-- Why the switch is greyed, said plainly when the
+                            <!-- Why the switch is grayed, said plainly when the
                                  group's cabinet sizes differ (filled by
                                  updateGroupRouteControl). -->
                             <p id="route-group-as-one-note" style="display: none; font-size: 11px; color: #888; margin: 0 0 8px 0;"></p>
@@ -1078,8 +1078,8 @@
                                  derate NOR the 5G narrow-port penalty; this
                                  list is what makes that figure honest. Filled
                                  in from lowLatencyProfiles[...].rules by
-                                 setLowLatencyRules. Hint grey, never a warning
-                                 colour - it is information, not a fault. -->
+                                 setLowLatencyRules. Hint gray, never a warning
+                                 color - it is information, not a fault. -->
                             <ul id="low-latency-rules" style="display: none; font-size: 11px; color: #888; margin: 6px 0 0 0; padding-left: 16px; line-height: 1.45;"></ul>
                             <!-- v0.11.0: with COEX Low Latency, Pixels/Port
                                  above is the TOTAL; a port that does not start
@@ -1536,7 +1536,7 @@
                              a screen can set its own panels apart. -->
                         <div class="lrd-side-block" style="margin-bottom: 12px;">
                             <label class="lrd-side-block-h">LED Supply Harmonics</label>
-                            <div class="info-row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px;" data-tooltip="Show, The power supplies in this show's panels. Supplies with active PFC (a power factor of 0.95 or better on the supply's sheet) draw little third-harmonic current; supplies with no PFC draw a lot. On a three-phase distro that current adds up on the neutral of the power in instead of cancelling, so the Power tab reads the neutral with it. Custom takes the third harmonic as a percent of the supply's current.">
+                            <div class="info-row" style="display: flex; flex-wrap: wrap; align-items: center; gap: 5px;" data-tooltip="Show, The power supplies in this show's panels. Supplies with active PFC (a power factor of 0.95 or better on the supply's sheet) draw little third-harmonic current; supplies with no PFC draw a lot. On a three-phase distro that current adds up on the neutral of the power in instead of canceling, so the Power tab reads the neutral with it. Custom takes the third harmonic as a percent of the supply's current.">
                                 <label style="font-weight: 400;">Show</label>
                                 <select id="power-harmonics-show" class="info-select" style="flex: 1 1 0; min-width: 0;">
                                     <option value="pfc">Active PFC (low), 33%</option>
@@ -2296,7 +2296,7 @@
                                 <input type="checkbox" id="idm-match-show-look" data-look-view="idm">
                                 <label for="idm-match-show-look">Match Show Look</label>
                             </div>
-                            <!-- (app-look-turn.js) shown while it is ticked
+                            <!-- (app-look-turn.js) shown while it is checked
                                  and an IDM output is open -->
                             <div id="idm-look-note" class="idm-note" hidden>The output to the wall always uses the Pixel Map.</div>
                         </div>
@@ -2318,8 +2318,8 @@
                         </div>
                         <button type="button" id="idm-module-ids" class="btn idm-toggle idm-module-ids" aria-pressed="false" data-tooltip="Module ID, Label every module inside its cabinet in the Cabinet ID tab's style (A1, B1 ... starting again in each cabinet), in the app and on the wall. The labels sit where the Cabinet ID tab's Label Position puts the cabinet IDs.">Module ID</button>
                         <button type="button" id="idm-pointer" class="btn idm-toggle idm-pointer active" aria-pressed="true" data-tooltip="Show mouse on wall, Your mouse shows as an arrow on the wall output while it is over that canvas. Turn it off to keep the wall clean.">Show mouse on wall</button>
-                        <!-- The Colours: one set for the show (project.idmField),
-                             one tight line each: the swatch (the app's colour
+                        <!-- The Colors: one set for the show (project.idmField),
+                             one tight line each: the swatch (the app's color
                              picker opens on it), the name, Default (lit while
                              the default is in use). A row shows only while
                              what it colors is on the wall (app-idm-locator.js
@@ -2400,7 +2400,7 @@
                         <!-- The phone page (app-idm-phone.js): a QR code of its
                              address on this computer's network. -->
                         <div class="idm-sub">Phone</div>
-                        <div class="idm-note">Walk the wall with a phone on the same network: it moves the highlight, marks modules and ticks off the swap list.</div>
+                        <div class="idm-note">Walk the wall with a phone on the same network: it moves the highlight, marks modules and checks off the swap list.</div>
                         <button type="button" id="idm-phone-open" class="btn idm-phone-open" data-tooltip="Use a phone, Show a QR code of the phone page and its address. Scan it with a phone on the same network as this computer.">Use a phone</button>
                         <div class="idm-sub">Modules</div>
                         <div id="idm-none" class="idm-note">Select a screen to set its modules: click it in the view or in the Screens list.</div>
@@ -2425,7 +2425,7 @@
                              it instead, with Swap mode on or off (owner,
                              2026-12-02). The phone has the same switches. -->
                         <div class="idm-swapmode-bar">
-                            <button type="button" id="idm-swap-mode" class="btn idm-toggle idm-swap-mode" aria-pressed="false" data-tooltip="Swap mode, Turn the wall black and light only the modules still to swap, in one color. Tick a row Swapped and that module goes dark. It stays on until you turn it off.">Swap mode</button>
+                            <button type="button" id="idm-swap-mode" class="btn idm-toggle idm-swap-mode" aria-pressed="false" data-tooltip="Swap mode, Turn the wall black and light only the modules still to swap, in one color. Check a row Swapped and that module goes dark. It stays on until you turn it off.">Swap mode</button>
                             <button type="button" id="idm-swap-whole" class="btn idm-toggle idm-swap-whole" aria-pressed="false" data-tooltip="Whole wall, Light every module of every screen in the color below, with nothing else on the wall, to check a new module against the ones around it. Works with Swap mode on or off. Moving and marking wait until you click it again to turn it off.">Whole wall</button>
                         </div>
                         <div class="idm-swatches idm-swap-swatches" role="group" aria-label="Swap mode and Whole wall color">
@@ -2455,8 +2455,8 @@
                             <span id="idm-all-swapped" class="idm-all-swapped" hidden>All swapped</span>
                             <button type="button" id="idm-clear-list" class="btn idm-clear-list" data-tooltip="Clear list, Empty the swap list when the job is done: every swapped module and every mark still to swap, on every screen that is not locked. It asks first, and Undo brings it all back.">Clear list</button>
                         </div>
-                        <!-- The Swapped list (owner, 2026-11-24): the rows ticked
-                             Swapped, newest first; an untick puts one back. -->
+                        <!-- The Swapped list (owner, 2026-11-24): the rows checked
+                             Swapped, newest first; an uncheck puts one back. -->
                         <div id="idm-swapped" class="idm-swapped" hidden>
                             <div class="idm-swapped-head">Swapped <span id="idm-swapped-count" class="idm-count"></span></div>
                             <div id="idm-swapped-list" class="idm-list idm-swapped-list"></div>
@@ -2843,14 +2843,14 @@
                         <button type="button" id="s3d-bars" class="s3d-toggle" data-tooltip="Header and footer bars, Show or hide the bars the Header/Footer tab builds above and below each screen.">Bars</button>
                     </span>
                     <!-- The IDM Locator's marking tools: shown while that tab
-                         is open (app-idm-locator.js). The style and colour
+                         is open (app-idm-locator.js). The style and color
                          are the next mark's; each mark keeps its own. -->
                     <span id="idm-toolbar" hidden>
                         <span class="toolbar-label">Mark:</span>
                         <button type="button" id="idm-style-color" class="idm-toggle" data-idm-style="color" data-tooltip="Color, The next mark fills the module with the color.">Color</button>
                         <button type="button" id="idm-style-x" class="idm-toggle" data-idm-style="x" data-tooltip="X, The next mark draws an X corner to corner across the module, in the color.">X</button>
                         <input type="color" id="idm-color" value="#ff1a1a" data-tooltip="Mark color, The color of the next mark.">
-                        <!-- The show's saved mark colours (project.idmField.markPresets),
+                        <!-- The show's saved mark colors (project.idmField.markPresets),
                              built by app-idm-locator.js _idmRenderPresets. -->
                         <span id="idm-mark-presets" class="idm-presets" role="group" aria-label="Mark color presets"></span>
                         <button type="button" id="idm-preset-add" class="idm-preset-add" aria-label="Add the mark color as a preset" data-tooltip="Add preset, Save the mark color as a preset for this show. Right-click a preset, or press its x, to remove it.">+</button>
@@ -3210,7 +3210,7 @@
                  and a title block down its right edge (app-binder.js). Scope
                  (the whole show, or one screen - the canvas's right-click
                  presets it), the sheet size (a preference; Tabloid 17 x 11 by
-                 default, any size), the palette (Color, or Printer: greys and
+                 default, any size), the palette (Color, or Printer: grays and
                  black runs told apart by dash), which maps, which extra
                  sheets (the show's last whole-show export, else the
                  preferences), and the title block's fields (project.binder). Shown/
@@ -3266,7 +3266,7 @@
                     <!-- Full or Simple (owner, 2026-11-18): Simple swaps each
                          screen's sheets for one Power Wiring and one Data Wiring
                          sheet a stagehand can carry, the drawing with its rulers
-                         over its tables. Saved with the show, like the ticks
+                         over its tables. Saved with the show, like the checkboxes
                          (project.binder.sheets.mode). -->
                     <div style="display: flex; gap: 14px; align-items: center; font-size: 12px; color: #aaa;">
                         <span style="flex: none; width: 92px;" data-tooltip="Full prints every sheet. Simple gives each screen one Power Wiring and one Data Wiring sheet, and its Header/Footer sheet, each the drawing with its rulers and its tables under it. Saved with the show.">Mode</span>
@@ -3299,10 +3299,10 @@
                         <span style="flex: none; width: 92px; line-height: 20px;" data-tooltip="Saved with the project when you export the whole show, with the palette and the maps, so the next export opens the same way. A new show starts from Preferences.">Sheets</span>
                         <div style="flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px;">
                         <label id="export-binder-cover-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="Sheet 1.1: the show map with the positions and the show totals, and the CONTENTS of every sheet (on 1.2 of its own when it is too long to stand beside the map)."><input type="checkbox" id="export-binder-cover" checked> Overview</label>
-                        <label id="export-binder-facts-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="The FACTS sheet, right after the overview, for the whole show or one screen: a row per screen with its size, panels, resolution, watts, amps, circuits, the distro and legs it is powered from, and ports, and their totals, with notes on each service's load and any wall load. Untick it to leave the sheet out; the contents and the sheet numbers close up without it. Full only: Simple never prints it, so the tick is hidden there. A new show starts from Preferences."><input type="checkbox" id="export-binder-facts" checked> Facts</label>
-                        <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="A pull sheet per position with tick boxes (3.x, or 4.x after a Fiber sheet), and the show-wide pull list at the back."><input type="checkbox" id="export-binder-pull" checked> Pull sheets</label>
+                        <label id="export-binder-facts-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="The FACTS sheet, right after the overview, for the whole show or one screen: a row per screen with its size, panels, resolution, watts, amps, circuits, the distro and legs it is powered from, and ports, and their totals, with notes on each service's load and any wall load. Uncheck it to leave the sheet out; the contents and the sheet numbers close up without it. Full only: Simple never prints it, so the checkbox is hidden there. A new show starts from Preferences."><input type="checkbox" id="export-binder-facts" checked> Facts</label>
+                        <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="A pull sheet per position with checkboxes (3.x, or 4.x after a Fiber sheet), and the show-wide pull list at the back."><input type="checkbox" id="export-binder-pull" checked> Pull sheets</label>
                         <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="One sheet per distro and per processor at the back (4.x, or 5.x after a Fiber sheet)."><input type="checkbox" id="export-binder-hardware" checked> Hardware</label>
-                        <label id="export-binder-wiring-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="A wiring sheet behind each map (2.x): Power Wiring right after a screen's Power sheet, every circuit wired to its breakout; Data Wiring right after its Data sheet, every port wired to its socket. Each follows its own map: Maps on Power gives no Data Wiring sheet, and the other way round. In Simple, ticked, each screen's Power and Data sheets show the wiring drawing; unticked, they show the map, with the same tables under it."><input type="checkbox" id="export-binder-wiring" checked> Wiring</label>
+                        <label id="export-binder-wiring-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="A wiring sheet behind each map (2.x): Power Wiring right after a screen's Power sheet, every circuit wired to its breakout; Data Wiring right after its Data sheet, every port wired to its socket. Each follows its own map: Maps on Power gives no Data Wiring sheet, and the other way round. In Simple, checked, each screen's Power and Data sheets show the wiring drawing; unchecked, they show the map, with the same tables under it."><input type="checkbox" id="export-binder-wiring" checked> Wiring</label>
                         <label id="export-binder-fiber-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="One Fiber sheet right after the screens, before the pull sheets (3.x), where the show uses fiber: every processor to its breakout boxes, a row per link, with the strand maps and the fiber cables to pull. XD links on a Cat snake get a Cat snake sheet of their own after it, a channel per row, with or without fiber."><input type="checkbox" id="export-binder-fiber" checked> Fiber</label>
                         <label style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="A Header/Footer sheet for each screen or group that has header or footer bars (2.x): the wall with its bars drawn above and below it, and a table of the bars it needs. A group follows the Header/Footer tab's Names switch. Screens with none print no Header/Footer sheet."><input type="checkbox" id="export-binder-rigging" checked> Header/Footer</label>
                         <label id="export-binder-network-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="Network page, one table of every processor and backup unit with its IP, subnet, gateway and note, after the processor sheets. Offered once a processor has an IP."><input type="checkbox" id="export-binder-network" checked> Network</label>
@@ -4602,7 +4602,7 @@
             height: 100%;
             /* v0.11.0: was rgba(0, 0, 0, 0.7.1) - an invalid alpha introduced by
                a find-replace during the v0.7 -> v0.7.1 version bump (commit
-               fbefaa1), which caught this colour in the crossfire. NOT a live
+               fbefaa1), which caught this color in the crossfire. NOT a live
                bug: theme.css:237 sets .modal's background with !important, so
                the backdrop has always rendered. This declaration only matters
                if theme.css is removed, which the codebase documents as the way

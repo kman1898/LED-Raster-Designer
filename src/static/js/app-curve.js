@@ -106,7 +106,7 @@
 // the lock positions, the 20 degree cap and Build from as ever
 // (curve-math.js screenCurve `hand`). Each gesture is one undo step. The
 // strip draws hand laid bars and hand set angles in blue. Auto, or Curve
-// ticked on, hands the row back to the Curve: its own bars and angles, the
+// checked on, hands the row back to the Curve: its own bars and angles, the
 // hand choices cleared. A joint set to bend under a bar is refused in
 // plain words, the bar gesture or the pick left undone; a saved one the
 // lock positions no longer have says so in the tab until it is set again.
@@ -1605,7 +1605,7 @@ class _Curve {
     }
 
     // Curve off: every column joint goes flat. An
-    // old centre block is moved to the bottom middle first (s3dResolve), so
+    // old center block is moved to the bottom middle first (s3dResolve), so
     // the block written back stands where it stood.
     // The stored angles are read off the block as saved: a screen whose
     // Curve is already off reads none (s3dResolve), but they are still
@@ -1843,7 +1843,7 @@ class _Curve {
     // side's (`side`, its index left to right).
     setRiggingCurveField(key, raw, side = null) {
         // Every selected screen: a curve that is off keeps its settings for
-        // when it is ticked, one that is on is laid again.
+        // when it is checked, one that is on is laid again.
         const rows = this._curveTargetRows();
         if (!rows.length) { this.refreshRiggingPanel(); return; }
         const primary = this._riggingPrimary(this._riggingScreens()) || rows[0].layers[0];

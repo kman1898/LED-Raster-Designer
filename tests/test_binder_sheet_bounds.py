@@ -11,7 +11,7 @@ on into the title block (or off the sheet's other edges).
 
 Measured on the display list itself (app-binder.js _bRecCtx): every op the
 sheet's BODY records - texts measured in their own font, lines and rects
-at their centre lines, images - once the frame (border, title block, rev) is
+at their center lines, images - once the frame (border, title block, rev) is
 down, against the drawing area as the app has it (_bGeo). Every sheet of
 every show below, at letter and A4, the title block on and off.
 
@@ -111,7 +111,7 @@ BOUNDS_JS = """([opts, tol]) => {
                 y0 = Math.min(...pts.map(p => p[1])); y1 = Math.max(...pts.map(p => p[1]));
                 what = 'text ' + t;
             } else if (o.op === 'line') {
-                // (a rule is where its centre runs: one drawn ON the
+                // (a rule is where its center runs: one drawn ON the
                 // drawing area's edge - a processor's block, a lane at the
                 // room's edge - is on it, half its pen either side)
                 const xs = o.points.map(p => p[0]), ys = o.points.map(p => p[1]);
@@ -803,7 +803,7 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
 
 
 def test_a_one_screen_export_prints_its_facts_without_the_overview(page):
-    """A one-screen export starts with the Overview unticked: its FACTS
+    """A one-screen export starts with the Overview unchecked: its FACTS
     sheet prints all the same, 1.1, the screen's own row and the Total,
     ahead of the screen's sheets; with neither map side, no FACTS sheet."""
     pg, errors = page

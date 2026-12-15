@@ -84,7 +84,7 @@ class _Power {
     }
 
     // The circuit drawn run `num` is a leg of: its share's first run (the
-    // number the circuit is labelled by), or the run itself.
+    // number the circuit is labeled by), or the run itself.
     _customCircuitHead(owner, num) {
         const n = parseInt(num, 10);
         if (!owner || !Number.isFinite(n) || !this.isCustomPower(owner)) return num;
@@ -251,7 +251,7 @@ class _Power {
     
     // v0.11.0: Enable + highlight the Organized / Max Capacity buttons from the
     // current layer's portMappingMode. Both modes are valid on every processor
-    // now; NovaStar Armor honours its reserved-rectangle rule in BOTH of them,
+    // now; NovaStar Armor honors its reserved-rectangle rule in BOTH of them,
     // which is why its usable capacity is lower than a plain pixel sum.
     updatePortMappingButtons() {
         const mappingOrgBtn = document.getElementById('mapping-organized');
@@ -334,9 +334,9 @@ class _Power {
         // Update capacity display
         const capacityEl = document.getElementById('port-capacity');
         if (capacityEl) {
-            // v0.11.0: a healthy figure renders in the ordinary text colour on
+            // v0.11.0: a healthy figure renders in the ordinary text color on
             // .value-normal, so it cannot be mistaken for a fault; the warning
-            // colour is the only inline override and the only colour here.
+            // color is the only inline override and the only color here.
             if (portCapacity > 0) {
                 capacityEl.textContent = portCapacity.toLocaleString('en-US');
                 capacityEl.classList.add('value-normal');
@@ -1075,7 +1075,7 @@ class _Power {
         layer._powerCircuits = powerAssignments.circuits;
         // The engine's own numbers ride with the rows (per-run overrides gap
         // the sequence); a stale keys array against fresh rows would label a
-        // circuit with its neighbour's number.
+        // circuit with its neighbor's number.
         layer._powerCircuitNumKeys = powerAssignments.nums || null;
 
         layer._powerCircuitsRequired = circuitsRequired;
@@ -1282,7 +1282,7 @@ class _Power {
     }
 
     // Manual splitter merges over DRAWN custom circuits: each merge group
-    // collapses into ONE circuit numbered and labelled by its first member
+    // collapses into ONE circuit numbered and labeled by its first member
     // (traversal order = ascending drawn number), with the member paths kept
     // as `branches`. Custom paths are NEVER auto-packed - the numbering is
     // user intent - so manual merge is the only lever here. No merges = the
@@ -1634,7 +1634,7 @@ class _Power {
     // the hovered circuit FORWARD to the grid line - hover 6 of a six and
     // one circuit lit, hover 1 and all six did - which read backwards on
     // the wall. User (2026-09-05): "data and power when dragged onto a
-    // screen in bulk starts say s1-6 and then as you drag towards 1-1 it
+    // screen in bulk starts say s1-6 and then as you drag toward 1-1 it
     // fills all 6 circuits. i need it to start at 1-1 instead and increase
     // to 1-6 instead. it is backwards for how it should work." Asked what
     // to anchor to: "So typically you would start with multi 1 so start
@@ -2623,7 +2623,7 @@ class _Power {
         return true;
     }
 
-    // Why the select greys a breakout at this voltage - the option title.
+    // Why the select grays a breakout at this voltage - the option title.
     _breakoutIneligibleTitle(type, voltage) {
         const v = this.voltageNumber(voltage);
         const at = v > 0 ? `at ${v}V` : 'until a voltage is set';
@@ -2775,7 +2775,7 @@ class _Power {
     // one included, is somebody's paperwork and stands as written.
     distroOutputs(d) {
         const types = this.getDistroOutputTypes();
-        // the L21-30 Edison box (`optIn`) is offered once it is ticked, so
+        // the L21-30 Edison box (`optIn`) is offered once it is checked, so
         // an older distro's face reads as it always did
         if (!d || !Array.isArray(d.outputs)) return types.filter(t => !t.optIn);
         return types.filter(t => d.outputs.includes(t.id));
@@ -2805,7 +2805,7 @@ class _Power {
     //                   the smallest-fan member deciding
     //                   when they disagree (_resolveSharedSocas' rule), so
     //                   every file from before boxTypes existed reads right
-    //   3. neighbour  - a box with nothing on it follows the distro's
+    //   3. neighbor  - a box with nothing on it follows the distro's
     //                   other boxes: the nearest lower-numbered box that
     //                   resolves by rung 1 or 2 (else the nearest higher),
     //                   so a spare on an Edison distro is Edison and never
@@ -3022,7 +3022,7 @@ class _Power {
     }
 
     // The connector a box's tails break out to: the box's resolved type
-    // (distroBoxType - stored, members, neighbour, offered) names the
+    // (distroBoxType - stored, members, neighbor, offered) names the
     // breakouts it feeds, and the holder screen's own breakout picks among
     // them (a Soca 208 feeds True1 OR powerCON; the screen says which);
     // a box nobody holds, or a screen whose breakout the box does not
@@ -3460,7 +3460,7 @@ class _Power {
                 // Accepted reads amber, never hides: `over` stays true and
                 // the figures stay what they are. Kept on the record while
                 // the distro carries it, over or not (it clears only when
-                // somebody unticks it).
+                // somebody unchecks it).
                 overloadAccepted: !!(d && d.overloadAccepted),
                 legs, imbalancePct, neutral,
                 // the raw per-leg phasors, for the thru totals below
@@ -3599,7 +3599,7 @@ class _Power {
         if (!layer) return false;
         const v = String(length == null ? '' : length).trim();
         // A length typed in the show's unit keeps its number ("100ft" is
-        // 100, relabelled by number on a unit change); one in the other
+        // 100, relabeled by number on a unit change); one in the other
         // unit is converted and said ("30m" in a feet show is 98.4 ft);
         // text that is no length is refused, said, and the length that
         // was there stays (2026-10-22, the feeder field's rule).
@@ -3649,7 +3649,7 @@ class _Power {
     // The phasing entries one distro's gear select offers: only the
     // orderings of the coupling the voltage derivation picked - read off
     // distroPhasingState's own comparison (powerPhasingFor), never a second
-    // one that could disagree with the leg maths. An explicit scheme whose
+    // one that could disagree with the leg math. An explicit scheme whose
     // coupling the voltage no longer permits (picked first, voltage changed
     // after) is somebody's paperwork: it stays offered with the mismatch
     // said out loud, never silently dropped or swapped.
@@ -3803,7 +3803,7 @@ class _Power {
         wrap.appendChild(row3);
 
         // OUTPUTS (2026-08-31): the connector types this distro can hand a
-        // screen - types only, no counts. One tick row per type: face,
+        // screen - types only, no counts. One checkbox row per type: face,
         // plain name, what it breaks out to. Every row is sized to stay
         // inside the popover's own box (the resize suite pins it): names
         // never wrap, the breakout text ellipsizes before it can push
@@ -3829,9 +3829,9 @@ class _Power {
             const row = document.createElement('label');
             row.className = 'hw-pop-out'
                 + (offered.has(t.id) ? '' : ' hw-pop-out-off');
-            row.title = `${t.name} → ${t.sub}. Ticked, the tray shows a `
+            row.title = `${t.name} → ${t.sub}. Checked, the tray shows a `
                 + `${t.name} chip under this distro's LEGS line to drag `
-                + 'onto a screen; unticked, it never does.';
+                + 'onto a screen; unchecked, it never does.';
             const cb = document.createElement('input');
             cb.type = 'checkbox';
             cb.checked = offered.has(t.id);
@@ -3857,8 +3857,8 @@ class _Power {
         });
         const hint = document.createElement('div');
         hint.className = 'hw-pop-outs-hint';
-        hint.textContent = 'Unticked types never show as chips. A distro '
-            + 'with nothing ticked still drags whole onto a screen, as it '
+        hint.textContent = 'Unchecked types never show as chips. A distro '
+            + 'with nothing checked still drags whole onto a screen, as it '
             + 'always has.';
         outs.appendChild(hint);
         wrap.appendChild(outs);
@@ -4018,7 +4018,7 @@ class _Power {
             if (screen) inp.value = this.panelInput(layer).id;
         }
         if (brk) {
-            // OFF unless explicitly ticked (=== true, matching the canvas
+            // OFF unless explicitly checked (=== true, matching the canvas
             // gate): brackets started life on by default and the user asked
             // for them unselected. A field never touched now means off, on
             // old projects too.
@@ -4040,7 +4040,7 @@ class _Power {
             if (!layer) return;
             const type = this.getPowerBreakoutTypes().find(t => t.id === sel.value);
             if (!type) return;
-            // The select greys what the CURRENT screen's voltage cannot
+            // The select grays what the CURRENT screen's voltage cannot
             // run; the other selected screens have voltages of their own,
             // so each is gated on its own (a 120V peer beside a 208V
             // current screen is not written L21-30). The ineligible ones
@@ -4211,7 +4211,7 @@ class _Power {
             : { enabled: false, maxWays: 3 };
         // A checkbox has no half-typed state to protect, so it always
         // shows the wall's value - focus left on it by the last click must
-        // not keep the previous screen's tick when another one is selected.
+        // not keep the previous screen's checkbox when another one is selected.
         en.checked = !!(screen && sp.enabled);
         const row = document.getElementById('power-splitters-maxways-row');
         if (row) row.style.display = (screen && sp.enabled) ? 'flex' : 'none';
@@ -4347,7 +4347,7 @@ class _Power {
 
     // Custom mode follows the leg model (the owner's ruling 12, 2026-10-19:
     // "the batch button and the share verbs must split a wide custom
-    // circuit into its own legs, never join it with neighbours. Joining
+    // circuit into its own legs, never join it with neighbors. Joining
     // applies only to single-column circuits"). So Share with next joins
     // two circuits only while each is one run on one column (or row): a
     // circuit already shared - its runs are its legs - or one drawn across
@@ -4472,7 +4472,7 @@ class _Power {
     // figure (shareLoad against the screen's Amperage, the limit the OVER
     // flag reads) - and closes at n runs, so the deal is the automatic
     // packer's walk (_packPowerRuns) at maxWays n. Whatever is left over,
-    // and a run too big to share with its neighbour, stays on a circuit of
+    // and a run too big to share with its neighbor, stays on a circuit of
     // its own with no tag. Before this the deal cut by COUNT alone: on a
     // custom wall whose circuits were already three columns each, "3fer
     // Screen" joined them in threes into 45-cabinet circuits that all read
@@ -4522,7 +4522,7 @@ class _Power {
     }
 
     // Does a group of runs fit one circuit? The amps rule's figure, in
-    // either mode - the batch verb never leans on custom mode's licence.
+    // either mode - the batch verb never leans on custom mode's license.
     _shareFits(layer, runIds, runAmps) {
         const load = this.shareLoad(layer, runIds, runAmps);
         return !(load.cap > 0 && load.amps > load.cap + 1e-9);
@@ -4537,7 +4537,7 @@ class _Power {
     }
 
     // The runs of `circuitNums` a share may deal, in wall order, as
-    // SEGMENTS of neighbours. A taken-over circuit is a drawing, not a
+    // SEGMENTS of neighbors. A taken-over circuit is a drawing, not a
     // packed run: its runs are its own (a 3fer taken over stays a 3fer -
     // _mergeOverrideCircuits) and its number is a CIRCUIT number, not a run
     // ordinal. Dealing that number as a run - which every share verb did
@@ -4545,7 +4545,7 @@ class _Power {
     // carry the same ordinal: on a wall with circuit 2 taken over, "2fer
     // them" over circuits 1-3 wrote run 2 into two groups and left the
     // runs after it plain. So it is left out, and it breaks the line: the
-    // runs either side of it are not neighbours.
+    // runs either side of it are not neighbors.
     _shareRunSegments(layer, circuitNums) {
         const chosen = new Set(circuitNums || []);
         const segs = [[]];
@@ -4563,7 +4563,7 @@ class _Power {
     // The deal itself, pure: the run ids of `circuitNums` in wall order cut
     // into groups that fit (see the ruling above). `over` names the first
     // group refused for its load - for a deal that shares nothing at all,
-    // the first pair of neighbours - so a menu entry can say why. Read by
+    // the first pair of neighbors - so a menu entry can say why. Read by
     // the menu (to label the deal before it is taken) and by
     // batchShareCircuits (to make it).
     // `refs` (optional, wall circuits {layerId, num} in wall order) deal a
@@ -4588,7 +4588,7 @@ class _Power {
         // drawn across several columns is split into a run per column on
         // its own circuit when its columns fit the size dealt and its load
         // fits the amps, else left a circuit of its own - and it is never
-        // joined with a neighbour, so it breaks the line the single-column
+        // joined with a neighbor, so it breaks the line the single-column
         // runs deal along. Automatic runs are always one column (the
         // packer's), so an automatic deal is the walk it always was.
         const custom = this.isCustomPower(layer);
@@ -4655,7 +4655,7 @@ class _Power {
     // another member are adopted first (_adoptWallCircuits), in the same
     // history entry.
     // `opts.tickSharing` ("2fer / 3fer this screen", the owner's ruling,
-    // 2026-10-21): the wall's "Share circuits via splitters" is ticked too,
+    // 2026-10-21): the wall's "Share circuits via splitters" is checked too,
     // in the same history entry - every member of the wall at once, as the
     // box writes it (_wireScreenPowerKnobs), and refused whole, the locked
     // screens named, when a locked member would change.
@@ -5068,7 +5068,7 @@ class _Power {
     }
 
     // The run ids of `refs` (wall circuits, in wall order) as segments of
-    // neighbours, the _shareRunSegments of a wall: the owner's runs by their
+    // neighbors, the _shareRunSegments of a wall: the owner's runs by their
     // own ids, another member's by a `${layerId}:${run}` token until
     // adoption numbers them.
     _wallRunSegments(owner, refs) {
@@ -5797,7 +5797,7 @@ class _Power {
     // multi onto it - 1, 3, 4 on tails 1, 3, 4 read 1, 3, 4, 5 on tails
     // 1-4 (QA 1.6.0-beta.4, round 3). `before` is _customSeatSnapshot,
     // taken before the first cabinet went on. The newcomer joins the multi
-    // of a neighbour it can sit beside: the lowest free tail of that box
+    // of a neighbor it can sit beside: the lowest free tail of that box
     // between the tails of the circuits either side of it, the stores
     // written again around it (_rebuildSocaStores). Past the last circuit,
     // beside a full box, it opens a multi of its own. When the write would
@@ -6266,7 +6266,7 @@ class _Power {
     // other cut stays.
     //
     // So the cuts between the cleared multis themselves go, and so do the
-    // cuts to an unassigned neighbour, welding the freed circuits back
+    // cuts to an unassigned neighbor, welding the freed circuits back
     // onto the natural box grid (_socaSegments cuts at every multiple of
     // socaBoxSize whatever is stored). That is the leftover rule (user,
     // 2026-09-04): a run of circuit-pip drops had left twelve one-circuit
@@ -6279,11 +6279,11 @@ class _Power {
     // A cut with a FED multi on either side always stays, the cleared
     // multi's own edge included. Owner (2026-11-02): "when i clear a
     // breakout on the power it jumps them to another breakout. it should
-    // just clear the ports." The cut to a fed neighbour used to go when
-    // the cleared run had a neighbour on one side only, so the neighbour
+    // just clear the ports." The cut to a fed neighbor used to go when
+    // the cleared run had a neighbor on one side only, so the neighbor
     // grew over the freed circuits and dealt them fresh tails on its own
     // box: unplugging one multi moved another, and could double-book its
-    // box against a screen already on those tails. Now the neighbour
+    // box against a screen already on those tails. Now the neighbor
     // keeps its circuits, tails and identity exactly as they were, and
     // the freed circuits just sit unplugged.
     //
@@ -6719,7 +6719,7 @@ class _Power {
     // Real rigs gang multiple SHORT adjacent power runs onto ONE circuit
     // through a splitter: a wall cabled top-down in 5-tall columns with a
     // 15-tile circuit capacity feeds three adjacent columns from one feed
-    // labelled S1-1, through a 3fer. The model rides on the layer:
+    // labeled S1-1, through a 3fer. The model rides on the layer:
     //   layer.powerSplitters = {
     //     enabled: false,          // AUTO packing (organized modes only)
     //     maxWays: 3,              // 2fer/3fer out of the box; any int >= 2
@@ -7053,7 +7053,7 @@ class _Power {
     // Then every run from the first such leg on that the user's shares
     // held (in a group or a pin) is dealt again in walk order, at that
     // share's size, a group closing where the next run would take it past
-    // `watts`, where the next run is not its neighbour, or across a
+    // `watts`, where the next run is not its neighbor, or across a
     // redrawn circuit (`apart`). A group of one is pinned plain.
     _reflowBrokenShares(layer, manual, runKeys, runs, watts, apart) {
         const a = this.getPowerSplitters(layer).manual.anchors;
@@ -7118,7 +7118,7 @@ class _Power {
     }
 
     // Pack runs into circuits. Greedy over CONSECUTIVE runs only - never
-    // skip a run to gang two non-neighbours: a circuit keeps taking the next
+    // skip a run to gang two non-neighbors: a circuit keeps taking the next
     // run while the summed load fits wattsPerCircuit and the branch count
     // stays within maxWays (the packer thereby uses the smallest splitter
     // that fits: none, then 2fer, then 3fer). A run that does not fit closes
@@ -7675,7 +7675,7 @@ class _Power {
             const anyCut = units.some(u => u.pieces);
             // SIDE BY SIDE ONLY (the owner's ruling, 2026-11-03). Once a
             // circuit is redrawn, the cabinets it took are out of the walk,
-            // and two runs either side of it read as neighbours: a column
+            // and two runs either side of it read as neighbors: a column
             // left over before a redrawn 2fer was ganged with the column
             // after it, a 2fer whose cable jumped the other circuit and
             // whose disc landed on that circuit's. "All circuits cabling
@@ -7743,7 +7743,7 @@ class _Power {
             // ruling, 2026-11-01: the short leftover is a circuit like any
             // other and shares). The runs of a cut stretch are read by
             // stacks (stackOrder), so the leftovers at the far end sit next
-            // to each other and share the way neighbouring runs always
+            // to each other and share the way neighboring runs always
             // have. That reading is the packing's own and never moves with
             // the Circuit numbers switch: renumbering never changes which
             // cabinets share a circuit. It reads every piece by its place

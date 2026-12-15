@@ -357,7 +357,7 @@ class _PullSheetEditor {
             const idx = parseInt(tr.dataset.addedIndex, 10);
             const patch = {}; patch[field] = input.value;
             this.updatePullSheetAddedRow(positionKey, idx, patch);
-            // The store may have normalised the value (a blank qty is 1).
+            // The store may have normalized the value (a blank qty is 1).
             const pe = this.getPullSheetEdits().positions[positionKey];
             const a = pe && pe.added[idx];
             if (a) {

@@ -7,7 +7,7 @@ rulings, 2026-11-09).
   about that point, so a screen on the floor stays on it.
 * stage3d stores that point, the panels' bottom middle, with `pivot:
   'bottom'`. A block without the marker (the first 1.7.0 betas stored the
-  centre) is read as the centre and moved to the bottom middle by the
+  center) is read as the center and moved to the bottom middle by the
   screen's own shape and turn: every cabinet stands where it stood. The
   proof is tests/data/stage3d_centre_blocks.json, every cabinet corner as
   those betas stood it, computed with app-stage3d.js at ff788956. Since
@@ -272,7 +272,7 @@ def _expected_corners(page, case):
     }""", case)
 
 
-def test_old_centre_blocks_resolve_to_the_same_corners(page):
+def test_old_center_blocks_resolve_to_the_same_corners(page):
     """Every old block, and the same block once a commit has rounded its
     bottom middle to the stored thousandth of a mm, stands every cabinet
     corner within 0.01 mm of where the first betas stood it. A block that
@@ -344,7 +344,7 @@ def test_the_bottom_middle_and_the_footer_datum(page):
                        m.s3dFooterMm({riggingFooterBars: [2]}, [])],
         };
     }""")
-    # flat: half the height straight down from the centre
+    # flat: half the height straight down from the center
     assert out['base'] == pytest.approx([0, -500, 0])
     # a column curve leaves the bottom middle under the middle column
     assert out['curvedAcrossBase'] == pytest.approx([0, -500, 0])
@@ -352,7 +352,7 @@ def test_the_bottom_middle_and_the_footer_datum(page):
     # beta's row figures are dropped and the bottom middle is the flat one
     assert out['rowFigureBase'] == pytest.approx([0, -500, 0])
     assert 'curveRow' not in out['rowRead'] and 'jointsRow' not in out['rowRead']
-    # an old centre 500 mm up on a 1000 mm wall stands its bottom edge on 0
+    # an old center 500 mm up on a 1000 mm wall stands its bottom edge on 0
     assert (out['oldCentre']['y'], out['oldCentre']['pivot']) == (pytest.approx(0), 'bottom')
     assert out['footerFlat'] == pytest.approx([0, -152.4, 0])
     assert out['noFooter'] == [0, 0, 0]
@@ -714,7 +714,7 @@ def test_an_old_block_with_a_footer_opens_exactly_as_saved(page):
     under it (Y reads -0.50 ft), opens exactly as saved: no lift, no
     warning, nothing written. The lift is only for a footer that is added
     or appears later."""
-    flat = {'x': 0, 'y': 500, 'z': 0}                          # centre of 2000 x 1000
+    flat = {'x': 0, 'y': 500, 'z': 0}                          # center of 2000 x 1000
     leaning = {'x': 3000, 'y': 500, 'z': 0, 'pitch': 10}
     ids = reset(page, [{'name': 'Old foot', 'columns': 4, 'rows': 2, 'footer': [2, 2], 'stage3d': flat},
                        {'name': 'Old lean', 'columns': 4, 'rows': 2, 'offset_x': 700, 'footer': [2, 2],
@@ -792,7 +792,7 @@ def assert_obj_matches_stage(page, layer_id, label):
 
 
 def test_the_obj_stands_every_screen_where_the_stage_does(page):
-    """Old centre blocks, a turned screen and a footed one: every OBJ corner
+    """Old center blocks, a turned screen and a footed one: every OBJ corner
     is the stage's own, so the OBJ's floor is the stage's floor (Y 0) and
     its turning point the bottom middle."""
     cases = _centre_cases()

@@ -4,8 +4,8 @@ qr-code.js, app-idm-phone.js, app-idm-locator.js, app-idm-gamepad.js).
 
 What this file pins:
 
-* The server: a mark is its style and colour alone, through the layer
-  route and both project funnels; a module ticked Swapped is kept apart
+* The server: a mark is its style and color alone, through the layer
+  route and both project funnels; a module checked Swapped is kept apart
   (idm.swapped: the mark as it was and its order number), only on a module
   that is there and never on a marked one, and a show from before it loads
   and saves unchanged; the phone page is served with the
@@ -18,7 +18,7 @@ What this file pins:
   that say why, and nothing of it is written.
 * The QR code: what qr-code.js draws reads back (an independent reader,
   tests/qr_reader.py) as the address, at every length an address takes,
-  and the tab's Use a phone dialog, centred in the app's dialog style,
+  and the tab's Use a phone dialog, centered in the app's dialog style,
   shows the code of the address it prints, with a note when the computer
   can't be reached. qr-code.js keeps its MIT credit, and
   THIRD-PARTY-NOTICES lists it.
@@ -35,7 +35,7 @@ What this file pins:
   field and the swap list reach the tab, the wall output and a second
   phone, through the same routes and rules (a locked screen refuses, each
   change is one undo step on the computer, its own Undo takes back its
-  own change and its Redo puts it back, greyed while the screen holds
+  own change and its Redo puts it back, grayed while the screen holds
   anything else, live); it follows the show live and says so plainly when
   there is no show or no screen. Fast taps keep their order: a screen's
   saves go one after another, the phone's screen following each tap at
@@ -45,11 +45,11 @@ What this file pins:
   refuses says why on the phone, and the screen (and its Undo step) goes
   back as the show holds it.
 * The swap list (owner, 2026-11-24, after 2026-11-17's "count down as
-  they are checked off"): a Swapped tick, on the tab or on a phone, takes
+  they are checked off"): a Swapped checkbox, on the tab or on a phone, takes
   that module's mark off the wall live everywhere (the server, the tab, a
   second device, the wall output) and moves its row to the Swapped list
   under the open one, newest first, on every device; the count counts only
-  what is left. Unticking a row there, on either device, puts the row back
+  what is left. Unchecking a row there, on either device, puts the row back
   on the open list and the mark back on the wall. Each is one undo step on
   the computer, and Undo (or the phone's own Undo) takes it back; a reload
   keeps both lists; a new mark on a swapped module takes it off the
@@ -78,7 +78,7 @@ What this file pins:
   never an undo step; the phone's readout and its counting line follow.
 * Holding an arrow on the phone (owner, 2026-11-24) repeats the step,
   faster the longer it is held, and stops the moment the finger lifts, the
-  touch is cancelled or the page loses focus; a tap is one step; the
+  touch is canceled or the page loses focus; a tap is one step; the
   highlight goes to the computer at most every 40 ms however fast it
   moves.
 * The canvas: a game controller (on the computer and on the phone) and
@@ -113,8 +113,8 @@ def _layer(client, **extra):
     return client.post('/api/layer/add', json=body).get_json()
 
 
-def test_a_mark_is_its_style_and_colour_alone(client):
-    """No mark carries anything but its style and colour; a key left by an
+def test_a_mark_is_its_style_and_color_alone(client):
+    """No mark carries anything but its style and color; a key left by an
     earlier build is dropped."""
     layer = {'type': 'screen', 'columns': 2, 'rows': 1, 'cabinet_width': 128, 'cabinet_height': 128,
              'panels': [{'id': 1, 'row': 0, 'col': 0, 'x': 0, 'y': 0, 'width': 128, 'height': 128},
@@ -140,9 +140,9 @@ def test_a_mark_is_its_style_and_colour_alone(client):
 
 
 def test_the_swapped_list_is_kept_apart_and_old_shows_are_unchanged(client):
-    """Owner, 2026-11-24: a module ticked Swapped is kept under idm.swapped
-    with its mark's style and colour and its order number, so the Swapped
-    list runs newest first and an untick puts the mark back. Only modules
+    """Owner, 2026-11-24: a module checked Swapped is kept under idm.swapped
+    with its mark's style and color and its order number, so the Swapped
+    list runs newest first and an uncheck puts the mark back. Only modules
     that are there, never one that is marked (the mark wins), the order a
     whole number from 1; no key when nothing is swapped, so a show from
     before it is the same after a load and a save."""
@@ -384,11 +384,11 @@ def test_a_phone_save_on_a_locked_screen_is_refused_with_why(client):
 
 
 def test_nothing_of_the_swap_list_prints_or_exports():
-    """The binder and the exports never read the marks or their ticks."""
+    """The binder and the exports never read the marks or their checkboxes."""
     js = os.path.join(ROOT, 'src', 'static', 'js')
     names = [n for n in os.listdir(js) if n.startswith(('app-binder', 'app-export', 'app-pull', 'app-obj'))]
     assert names
-    # a layer's idm block, a mark's tick, the list's rows
+    # a layer's idm block, a mark's checkbox, the list's rows
     reads = re.compile(r"\.idm\b|\bidm\.|\.swapped\b|'swapped'|idmMarkGroups|idm-core")
     for n in names:
         with open(os.path.join(js, n), encoding='utf-8') as fh:
@@ -720,7 +720,7 @@ def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_bro
         open_menu(ph)
         assert ph.get_attribute('#ph-app', 'aria-hidden') == 'true'
         assert ph.inner_text('#ph-menu-where') == 'No module highlighted'
-        # nothing highlighted: Clear highlight is grey
+        # nothing highlighted: Clear highlight is gray
         assert ph.is_disabled('#ph-clear')
         # each control in the menu is finger sized and works from there
         sizes = ph.evaluate("""() => Array.from(document.querySelectorAll('#ph-menu-sheet button'))
@@ -730,7 +730,7 @@ def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_bro
         assert settled(page, lambda: hl(page), lambda v: v and v[0] == 'IdmA')[0] == 'IdmA'
         assert settled(ph, lambda: ph.inner_text('#ph-menu-where'), lambda v: 'IdmA' in v)\
             == 'Highlight on IdmA · Col 1, Row 1 · Whole cabinet'
-        # Clear highlight takes it off the wall, then is grey again
+        # Clear highlight takes it off the wall, then is gray again
         assert ph.is_enabled('#ph-clear')
         ph.tap('#ph-clear')
         assert settled(page, lambda: hl(page), lambda v: v is None) is None
@@ -889,7 +889,7 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         assert not page.is_visible('#idm-swapped') and swapped_tab(page) == []
         # module (1,0,1,1) is x 192..256, y 64..128 on the wall: red, marked
         settled(out, lambda: pixel(out, 224, 96), red)
-        # tick on the tab: the mark leaves the server's marks, the tab, both
+        # check on the tab: the mark leaves the server's marks, the tab, both
         # phones and the wall; the row moves to Swapped; one undo step
         h0 = history_index(page)
         page.click('#idm-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
@@ -915,7 +915,7 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         settled(out, lambda: pixel(out, 224, 96), red)
         page.evaluate("() => window.app.redo()")
         settled(page, lambda: served_idm(page, 'IdmA'), lambda v: v and '1,0,1,1' not in v['marks'])
-        # tick on the phone: gone from the server's marks, the tab and the
+        # check on the phone: gone from the server's marks, the tab and the
         # other phone, onto Swapped on top (the newest), the counts go down
         assert settled(ph, lambda: ph.inner_text('#ph-swap-open'), lambda v: v == 'Swap list (2)') == 'Swap list (2)'
         open_swap(ph)
@@ -932,7 +932,7 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         assert settled(page, lambda: keys(swapped_tab(page)), lambda v: len(v) == 2) == ['2,1,0,0', '1,0,1,1']
         assert keys(tab_rows(page)) == ['0,0,0,0'] and page.inner_text('#idm-count') == '(1)'
         assert settled(page, lambda: history_index(page), lambda v: v == h1 + 1) == h1 + 1
-        # untick on the computer: the row and the mark come back, on the
+        # uncheck on the computer: the row and the mark come back, on the
         # phones and on the wall; one undo step
         h2 = history_index(page)
         page.click('#idm-swapped-list .idm-row[data-idm-key="1,0,1,1"] input[data-idm-swap]')
@@ -945,14 +945,14 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         assert settled(ph, lambda: keys(phone_rows(ph)), lambda v: len(v) == 2) == ['0,0,0,0', '1,0,1,1']
         assert keys(swapped_phone(ph)) == ['2,1,0,0']
         assert settled(ph2, lambda: ph2.inner_text('#ph-swap-open'), lambda v: v == 'Swap list (2)') == 'Swap list (2)'
-        # untick on the phone: the X mark is back as it was, on the tab too
+        # uncheck on the phone: the X mark is back as it was, on the tab too
         ph.tap('#ph-swapped-list .ph-row[data-ph-key="2,1,0,0"] input')
         got = settled(page, lambda: served_idm(page, 'IdmA'), lambda v: v and '2,1,0,0' in v['marks'])
         assert got['marks']['2,1,0,0'] == {'style': 'x', 'color': '#00ff00'} and 'swapped' not in got, got
         assert settled(page, lambda: keys(tab_rows(page)), lambda v: len(v) == 3) == ['0,0,0,0', '1,0,1,1', '2,1,0,0']
         assert settled(page, lambda: page.is_visible('#idm-swapped'), lambda v: not v) is False
         assert settled(ph, lambda: ph.is_visible('#ph-swapped'), lambda v: not v) is False
-        # the phone's own Undo takes the untick back
+        # the phone's own Undo takes the uncheck back
         close_swap(ph)
         ph.tap('#ph-undo')
         assert 'Undone: Module Not Swapped' in toast_text(ph)
@@ -970,12 +970,12 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         assert 'swapped' not in got, got
         assert settled(page, lambda: page.is_visible('#idm-swapped'), lambda v: not v) is False
         assert settled(ph2, lambda: len(phone_rows(ph2)), lambda v: v == 3) == 3
-        # the last ticks empty the open list; Clear all marks clears both
+        # the last checks empty the open list; Clear all marks clears both
         open_swap(ph)
         for k in ('0,0,0,0', '1,0,1,1', '2,1,0,0'):
             ph.tap(f'#ph-list .ph-row[data-ph-key="{k}"] input')
             settled(page, lambda: served_idm(page, 'IdmA'), lambda v, k=k: v and k not in v['marks'])
-        # every row ticked: "All swapped" with Clear list beside it (owner, 2026-11-30)
+        # every row checked: "All swapped" with Clear list beside it (owner, 2026-11-30)
         assert settled(ph, lambda: ph.is_visible('#ph-all-swapped'), lambda v: v) is True, \
             'with nothing left to swap the list says All swapped beside Clear list'
         assert ph.is_visible('#ph-clear-list') and ph.inner_text('#ph-all-swapped') == 'All swapped'
@@ -1061,7 +1061,7 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
     assert back == {'0,0,0,0': ['Col 1, Row 1 · Module row 1, col 4', 'Cabinet A1 · Module A1'],
                     '0,0,2,1': ['Col 1, Row 1 · Module row 2, col 2', 'Cabinet A1 · Module C2'],
                     '1,1,3,3': ['Col 2, Row 2 · Module row 4, col 1', 'Cabinet B2 · Module D4']}, back
-    # the switch and the ticks sit inside the panel, the tick's word as written
+    # the switch and the checkboxes sit inside the panel, the checkbox's word as written
     fit = page.evaluate("""() => {
         const panel = document.getElementById('idm-list').parentElement.getBoundingClientRect();
         const bar = document.querySelector('.idm-side-bar');
@@ -1640,12 +1640,12 @@ PRESS_JS = """([dir, type]) => {
 
 def test_redo_puts_back_what_the_phones_undo_took_back(page, e2e_server, pw_browser):
     """Owner, 2026-11-24: Undo and Redo share the main screen's bottom row.
-    Redo puts back what this phone's Undo took back (a mark, an untick),
+    Redo puts back what this phone's Undo took back (a mark, an uncheck),
     the way Undo goes, and the computer's history follows it (the phone's
     changes are one step of their own there, 2026-11-18: an Undo here that
     takes the screen back takes that step away, a Redo here brings it
-    back); grey when there is nothing to redo, and live: when the computer
-    undoes the phone's changes it greys, when the computer redoes them it
+    back); gray when there is nothing to redo, and live: when the computer
+    undoes the phone's changes it grays, when the computer redoes them it
     comes back. A new change here ends the redo steps."""
     reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
@@ -1682,7 +1682,7 @@ def test_redo_puts_back_what_the_phones_undo_took_back(page, e2e_server, pw_brow
         # and comes back with the Redo
         assert settled(page, lambda: history_index(page), lambda v: v == h0) == h0
         settled(page, lambda: marks_of(page, 'IdmA'), lambda v: '1,0,1,1' in v)
-        # an untick on the Swapped list, undone, redone
+        # an uncheck on the Swapped list, undone, redone
         open_swap(ph)
         ph.tap('#ph-swapped-list .ph-row[data-ph-key="0,0,0,0"] input')
         settled(page, lambda: served_idm(page, 'IdmA'), marked('0,0,0,0'))
@@ -1695,10 +1695,10 @@ def test_redo_puts_back_what_the_phones_undo_took_back(page, e2e_server, pw_brow
         got = settled(page, lambda: served_idm(page, 'IdmA'), marked('0,0,0,0'))
         assert 'swapped' not in got, got
         assert 'Redone: Module Not Swapped' in toast_text(ph)
-        # the end of the redo steps: grey
+        # the end of the redo steps: gray
         assert settled(ph, lambda: ph.is_disabled('#ph-redo'), lambda v: v) is True
         # live: the phone undoes; the computer undoes the phone's changes
-        # (the mark goes too), so Redo greys; the computer redoes them, so
+        # (the mark goes too), so Redo grays; the computer redoes them, so
         # Redo is back
         ph.tap('#ph-undo')
         settled(page, lambda: served_idm(page, 'IdmA'), swapped('0,0,0,0'))
@@ -1759,7 +1759,7 @@ def test_a_late_answer_to_the_phone_never_puts_an_older_screen_back(page, e2e_se
     the screen from before the computer's undo (a mark the show no longer
     had) and offered a Redo of it. Here the answer is held until the
     computer's undo is in, the order that failed, every time. The phone keeps
-    what the show holds, and Redo stays grey."""
+    what the show holds, and Redo stays gray."""
     reset_project(page)
     set_layout(page, 'IdmA', 2, 2)
     put_marks(page, 'IdmA', 2, 2, ['0,0,0,0'])
@@ -2103,7 +2103,7 @@ def test_holding_a_phone_arrow_speeds_up_and_stops_on_release(page, e2e_server, 
         assert [t for t in moves if t > released + 5] == [], (moves, released)
         gaps = [round(b - a) for a, b in zip(moves, moves[1:])]
         assert len(moves) >= 12 and gaps[0] >= 300 and max(gaps[-3:]) <= 70 and gaps[1] > gaps[-1], gaps
-        # the highlight travelled: right along IdmA's top row of modules
+        # the highlight traveled: right along IdmA's top row of modules
         assert settled(page, lambda: hl(page), lambda v: v and v[1] != '0,0,0,0' and v[1].endswith(',0'))
         # never more than one send each 40 ms (a timer's slack aside)
         send_gaps = [b - a for a, b in zip(sends, sends[1:])]
@@ -2113,7 +2113,7 @@ def test_holding_a_phone_arrow_speeds_up_and_stops_on_release(page, e2e_server, 
         ph.tap('[data-ph-move="left"]')
         ph.wait_for_timeout(500)
         assert len(ph.evaluate("() => window.__moves")) == 1
-        # the touch cancelled (a scroll, a call), or the page losing focus:
+        # the touch canceled (a scroll, a call), or the page losing focus:
         # it stops
         for end in ('pointercancel', 'blur'):
             ph.evaluate("() => { window.__moves = []; }")
@@ -2545,7 +2545,7 @@ def test_screenshots(page, e2e_server, pw_browser):
     # IdmB stands on the ground (a footer): its rows count from the bottom
     page.evaluate("""() => { const app = window.app, b = app.project.layers.find(x => x.name === 'IdmB');
         b.riggingFooterBars = [2]; b.riggingSide = 'footer'; app.updateLayers([b], true, 'Footer'); }""")
-    # two ticked Swapped, so the Swapped list shows under the open one
+    # two checked Swapped, so the Swapped list shows under the open one
     for name, key in (('IdmA', '0,0,0,0'), ('IdmB', '1,1,0,0')):
         page.click(f'#idm-list .idm-row[data-idm-key="{key}"] input[data-idm-swap]')
         settled(page, lambda name=name, key=key: served_idm(page, name), lambda v, key=key: v and key in v.get('swapped', {}))
