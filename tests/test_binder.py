@@ -1864,11 +1864,9 @@ def test_the_overview_maps_the_show_and_lists_the_contents(page):
 # 1600 W at either, so a show on two voltages prints a Load line PER
 # VOLTAGE, each naming its voltage, and no line adds the two together;
 # the kW total still prints either way.
-# Each amps figure only over the screens it fits (owner, 2026-12-03, "Match
-# the distro"): the 1φ over the screens on single-phase distros or none,
-# the 3φ over those on three-phase distros or none; a figure none of the
-# line's screens has is left out (_bPhaseAdd).
-LOAD_LINE = re.compile(r'^(?:(\d+\.\d) A 1φ · )?(?:(\d+\.\d) A 3φ · )?(\d+\.\d) kW$')
+# Both amps figures over every screen, whatever distro it is on (owner,
+# 2026-12-15, "Show both everywhere").
+LOAD_LINE = re.compile(r'^(?:(\d+\.\d) A 1φ · (\d+\.\d) A 3φ · )?(\d+\.\d) kW$')
 LOAD_AT = re.compile(r'^Load @ (\d+) V$')
 
 
@@ -1886,22 +1884,16 @@ def _screen_amps(pg, ids):
     return pg.evaluate("""() => window.app.project.layers
         .filter(l => (l.type || 'screen') === 'screen')
         .map(l => { const f = window.app._bScreenFacts(l);
-                    return { name: l.name, voltage: f.voltage, watts: f.watts, amps1: f.amps1, amps3: f.amps3,
-                             phase: window.app.screenSupplyPhase(l) }; })""")
+                    return { name: l.name, voltage: f.voltage, watts: f.watts, amps1: f.amps1, amps3: f.amps3 }; })""")
 
 
 def _phase_sums(facts):
-    """The 1φ and 3φ figures a set of screens prints (LOAD_LINE): each
-    over the screens it fits, None where none does."""
-    one = [f for f in facts if f['phase'] != 'three']
-    three = [f for f in facts if f['phase'] != 'one']
-    return (sum(f['amps1'] for f in one) if one else None,
-            sum(f['amps3'] for f in three) if three else None)
+    """The 1φ and 3φ figures a set of screens prints (LOAD_LINE)."""
+    return sum(f['amps1'] for f in facts), sum(f['amps3'] for f in facts)
 
 
 def _figure_is(got, want):
-    return (got is None and want is None) or (got is not None and want is not None
-                                              and abs(float(got) - want) <= 0.1)
+    return got is not None and abs(float(got) - want) <= 0.1
 
 
 def _kw_today(facts):
@@ -1935,7 +1927,7 @@ def test_the_overview_load_line_carries_the_shows_amps_on_one_voltage(page):
     assert _figure_is(m.group(1), amps1), (m.group(1), amps1, facts)
     assert _figure_is(m.group(2), amps3), (m.group(2), amps3, facts)
     assert loads[0][1].endswith(' ' + _kw_today(facts)), (loads[0][1], _kw_today(facts))
-    assert amps1 or amps3
+    assert amps1 and amps3
     # the other totals stand where they were, the Load in their midst
     assert keys[:4] == ['Screens', 'Panels', 'Circuits', 'Ports'] and keys[-2:] == ['Distros', 'Processors'], keys
     assert not [k for k in keys if LOAD_AT.match(k)], keys

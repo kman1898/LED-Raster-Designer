@@ -28,6 +28,10 @@ FIXES
   how much room is left, and is only marked OVER when it is past its
   limit at average. BYPASS is gone: a circuit planned by max that is
   over at max is OVER. The max figure is in the hover.
+- FIX: Every screen now shows both its 1φ and its 3φ amps, whatever
+  distro it is on: in the Power settings, the Totals, the label on the
+  map and the binder. Before, a screen on a 3-phase distro showed 3φ
+  only, and one on a single-phase distro 1φ only.
 - FIX: The app now uses American spelling throughout (color, center,
   gray), and says check, checked and uncheck for checkboxes.
 

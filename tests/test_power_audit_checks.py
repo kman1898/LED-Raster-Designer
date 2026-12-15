@@ -15,7 +15,8 @@
   * Bugs: a US 240 V or 277 V screen on no distro packed to 100% of its
     breaker (now 80%, NEC 210.20(A)); an auto-packed L21-30 came out OVER
     (the packer now holds a circuit to the feed limit over the square root
-    of 3); "Total Amps (1φ)" is hidden on a 3-phase distro.
+    of 3); a screen shows its 1φ and its 3φ amps on every distro
+    (owner, 2026-12-15, in place of "Match the distro").
 
 Every expected figure is worked by hand beside its assert.
 
@@ -532,34 +533,154 @@ def test_l2130_with_a_100_percent_main_holds_30a(page):
     assert errors == []
 
 
-# ── 6. the 1φ figure on 3-phase ──────────────────────────────────────────
+# ── 6. both amps figures, on every supply (owner, 2026-12-15) ────────────
+#
+# "Show both everywhere", in place of "Match the distro" (2026-12-03): a
+# screen shows its 1φ amps (W / V) and its 3φ amps (what each leg of a
+# balanced three-phase supply carries) whatever distro it is on, or none -
+# in the Power settings box, the Totals, the canvas label and the binder,
+# 1φ first.
 
-ONE_PH_JS = """() => {
-    const app = window.app, l = app.project.layers[0];
-    app.updatePowerCapacityDisplay();
-    const row = document.getElementById('power-total-amps-1ph-row');
-    return { hidden: row.style.display === 'none', three: app.screenOnThreePhase(l) };
+BOTH_JS = """() => {
+    const app = window.app;
+    app._circuitTailCache = null;
+    app.project.layers.forEach(l => { l.showPowerCircuitInfo = true; });
+    const box = app.project.layers.map(l => {
+        app.currentLayer = l;
+        app.selectedLayerIds = new Set([l.id]);
+        app.updatePowerCapacityDisplay();
+        return ['1ph', '3ph'].map(k => {
+            const row = document.getElementById(`power-total-amps-${k}-row`);
+            return getComputedStyle(row).display === 'none' ? null : row.textContent.trim();
+        });
+    });
+    // a block per canvas stands only beside a second canvas: an empty one
+    const canvases = app.project.canvases;
+    app.project.canvases = [...canvases, { id: 'spare', name: 'SPARE', visible: true }];
+    try { app.refreshTotalsSidebar(); } finally { app.project.canvases = canvases; }
+    const rows = (grid) => {
+        const cells = [...grid.querySelectorAll('span')].map(s => s.textContent);
+        const out = [];
+        for (let i = 0; i < cells.length; i += 3) out.push(cells.slice(i, i + 2));
+        return out.filter(r => r[0].startsWith('Amps'));
+    };
+    const texts = [];
+    const proto = CanvasRenderingContext2D.prototype, real = proto.fillText;
+    proto.fillText = function (t) { texts.push(String(t)); return real.apply(this, arguments); };
+    try { window.canvasRenderer.render(); } finally { proto.fillText = real; }
+    const opts = Object.assign(app.readBinderOptions(),
+        { scope: { kind: 'show' }, hardware: true, pull: false, cover: true });
+    const overview = app.renderBinderPage(opts, app.planBinder(opts).findIndex(p => p.kind === 'overview'));
+    const t = overview.texts;
+    return { box, project: rows(document.getElementById('power-totals-project-grid')),
+             canvas: rows(document.querySelector('#power-totals-per-canvas .power-totals-grid')),
+             label: [...new Set(texts.filter(s => /φ/.test(s)))],
+             load: t.map((x, i) => (/^Load/.test(x) ? [x, t[i + 1]] : null)).filter(Boolean) };
 }"""
 
+THREE = dict(distros=[distro('d1', 'D1', 400, input='cam400')], assign=[{'distro': 'd1'}])
+ONE = dict(distros=[distro('s1', 'SP', 200, system='120')], assign=[{'distro': 's1'}])
+SPLIT = dict(distros=[distro('s2', 'SPLIT', 200, system='120/240')], assign=[{'distro': 's2'}])
 
-def test_one_phase_figure_hidden_on_3_phase(page):
-    """On a 120/208 distro the 1φ line is hidden in the sidebar and the
-    binder's FACTS sheet prints 3φ only - no AMPS 1φ column at all:
-    18,000 / (208 x 1.73) = 50.0 A 3φ."""
+
+@pytest.mark.parametrize('volts,on,one,three', [
+    # 18,000 / 208 = 86.54 A; 18,000 / (208 x 1.73) = 50.02 A
+    (208, {}, '86.54', '50.02'),
+    (208, THREE, '86.54', '50.02'),
+    # 18,000 / 120 = 150.00 A; line to neutral, 18,000 / (3 x 120) = 50.00 A
+    (120, {}, '150.00', '50.00'),
+    (120, THREE, '150.00', '50.00'),
+    (120, ONE, '150.00', '50.00'),
+    (120, SPLIT, '150.00', '50.00'),
+], ids=['208-none', '208-three', '120-none', '120-three', '120-one', '120-split'])
+def test_both_amps_show_on_every_supply(page, volts, on, one, three):
+    """WALL A, 10 x 12 panels at 150 W = 18,000 W, on no distro, a 3-phase
+    one and a single-phase one: both figures, the same ones, everywhere."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
-    setup(pg, distros=[distro('d1', 'D1', 400, input='cam400')], assign=[{'distro': 'd1'}])
-    assert pg.evaluate(ONE_PH_JS) == {'hidden': True, 'three': True}
+    setup(pg, walls=[{'powerVoltage': volts}], **on)
+    out = pg.evaluate(BOTH_JS)
+    assert out['box'] == [[f'Total Amps (1φ): {one} A', f'Total Amps (3φ): {three} A']], out
+    want = [['Amps (1φ)', f'{one} A'], ['Amps (3φ)', f'{three} A']]
+    assert out['project'] == want and out['canvas'] == want, out
+    assert any(f'{one}A 1φ / {three}A 3φ' in t for t in out['label']), out
+    a1, a3 = f'{float(one):.1f}', f'{float(three):.1f}'
+    assert out['load'] == [['Load', f'{a1} A 1φ · {a3} A 3φ · 18.0 kW']], out
     rows, _notes = binder_facts(pg)
-    wall = next(r for r in rows if r['screen'] == 'WALL A')
-    assert 'amps 1φ' not in wall and wall['amps 3φ'] == '50.0', rows   # 18000/(208*1.73) = 50.02
-    # on no distro the line is there, and the sheet prints both
-    setup(pg)
-    assert pg.evaluate(ONE_PH_JS) == {'hidden': False, 'three': False}
+    for name in ('WALL A', 'Total'):
+        row = next(r for r in rows if r['screen'] == name)
+        assert (row['amps 1φ'], row['amps 3φ']) == (a1, a3), rows
+    assert errors == []
+
+
+def test_both_amps_show_where_the_show_mixes_supplies(page):
+    """WALL A, 18,000 W at 208 V on a 3-phase distro, beside WALL B, 4 x 4
+    panels at 150 W = 2,400 W at 120 V on a single-phase one: 2,400 / 120 =
+    20.00 A 1φ, 2,400 / (3 x 120) = 6.67 A 3φ. Amps never blend across
+    voltages: a pair per voltage."""
+    pg, errors = page
+    seed(pg, [['WALL A', 10, 12], ['WALL B', 4, 4]])
+    setup(pg, walls=[{}, {'powerVoltage': 120}],
+          distros=[distro('d1', 'D1', 400, input='cam400'), distro('s1', 'SP', 200, system='120')],
+          assign=[{'distro': 'd1'}, {'distro': 's1'}])
+    out = pg.evaluate(BOTH_JS)
+    assert out['box'] == [['Total Amps (1φ): 86.54 A', 'Total Amps (3φ): 50.02 A'],
+                          ['Total Amps (1φ): 20.00 A', 'Total Amps (3φ): 6.67 A']], out
+    assert out['canvas'] == [['Amps (1φ) @ 208V', '86.54 A'], ['Amps (3φ) @ 208V', '50.02 A'],
+                             ['Amps (1φ) @ 120V', '20.00 A'], ['Amps (3φ) @ 120V', '6.67 A']], out
+    assert [r[0] for r in out['project']] == ['Amps (1φ)', 'Amps (3φ)'], out
+    assert all(r[1].startswith('mixed: ') for r in out['project']), out
+    assert out['load'] == [['Load @ 208 V', '86.5 A 1φ · 50.0 A 3φ · 18.0 kW'],
+                           ['Load @ 120 V', '20.0 A 1φ · 6.7 A 3φ · 2.4 kW'], ['Load', '20.4 kW']], out
     rows, _notes = binder_facts(pg)
-    wall = next(r for r in rows if r['screen'] == 'WALL A')
-    # 18,000 / 208 = 86.5 A 1φ
-    assert wall['amps 1φ'] == '86.5' and wall['amps 3φ'] == '50.0', rows
+    amps = {r['screen']: (r['amps 1φ'], r['amps 3φ']) for r in rows}
+    assert amps == {'WALL A': ('86.5', '50.0'), 'WALL B': ('20.0', '6.7'), 'Total @ 208 V': ('86.5', '50.0'),
+                    'Total @ 120 V': ('20.0', '6.7'), 'Total': ('', '')}, rows
+    assert errors == []
+
+
+def test_a_grouped_wall_shows_both_amps_whichever_screen_is_picked(page):
+    """WALL L and WALL R, 5 x 12 panels at 150 W each, grouped and routed as
+    one on a 3-phase distro: WALL L carries every circuit and WALL R is on
+    no distro of its own. Either one picked reads the wall: 18,000 W, 86.54
+    A 1φ and 50.02 A 3φ. (WALL R alone used to show the 1φ line.)"""
+    pg, errors = page
+    seed(pg, [['WALL L', 5, 12], ['WALL R', 5, 12]])
+    pg.evaluate("""async () => {
+        const p = window.app.project, [l, r] = p.layers;
+        const put = (id, body) => fetch(`/api/layer/${id}`, { method: 'PUT',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body) });
+        await put(r.id, { offset_x: 1000, offset_y: 0, showOffsetX: 1000, showOffsetY: 0 });
+        await put(l.id, { offset_x: 0, offset_y: 0, showOffsetX: 0, showOffsetY: 0 });
+        const q = await (await fetch('/api/project')).json();
+        q.layers.forEach(x => { x.group_id = 'g1'; });
+        q.groups = [{ id: 'g1', name: 'WALL', layer_ids: q.layers.map(x => x.id) }];
+        await fetch('/api/project', { method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(q) });
+        window.app.project = await (await fetch('/api/project')).json();
+        window.app.renderLayers();
+    }""")
+    pg.wait_for_timeout(400)
+    setup(pg, **THREE)
+    carried = pg.evaluate("""() => window.app.project.layers.map(l => [window.app.screenCircuits(l).length > 0,
+        Object.values(l.powerSocaDistro || {}).filter(Boolean).length > 0])""")
+    assert carried == [[True, True], [False, False]], carried
+    out = pg.evaluate(BOTH_JS)
+    assert out['box'] == [['Total Amps (1φ): 86.54 A', 'Total Amps (3φ): 50.02 A']] * 2, out
+    assert out['project'] == [['Amps (1φ)', '86.54 A'], ['Amps (3φ)', '50.02 A']], out
+    assert any('86.54A 1φ / 50.02A 3φ' in t for t in out['label']), out
+    _rows, notes = binder_facts(pg)
+    walls = [n[1] for n in notes if n[1].startswith('Wall load')]
+    assert walls == ['Wall load: 86.5 A 1φ · 50.0 A 3φ · 18.0 kW · WALL L + WALL R'], notes
+    assert errors == []
+
+
+def test_the_amps_hovers_say_what_each_figure_is(page):
+    pg, errors = page
+    one, three = pg.evaluate("""() => ['1ph', '3ph'].map(k =>
+        document.getElementById(`power-total-amps-${k}-row`).getAttribute('data-tooltip'))""")
+    assert 'one single-phase supply' in one and 'on each leg' in three, (one, three)
+    assert 'hidden' not in one + three, (one, three)
     assert errors == []
 
 
@@ -571,79 +692,8 @@ def test_voltage_tooltip_says_208_saves_circuits_not_amps(page):
     assert errors == []
 
 
-# ── 7. the amps figure the supply carries (owner, 2026-12-03) ────────────
+# ── 7. the 3φ figure on line-to-neutral circuits ─────────────────────────
 #
-# "Match the distro": a screen on a single-phase distro (120V 1φ, 120/240)
-# shows its 1φ figure only, one on a 3-phase distro its 3φ figure only, and
-# a screen on no distro both, as every screen did before. The Totals show
-# the 1φ row where a screen is on a single-phase supply, the 3φ row where
-# one is on a 3-phase supply, both when the show has both.
-
-PHASE_JS = """() => {
-    const app = window.app;
-    app._circuitTailCache = null;
-    app.updatePowerCapacityDisplay();
-    app.refreshTotalsSidebar();
-    const shown = (id) => document.getElementById(id).style.display !== 'none';
-    const grid = [...document.querySelectorAll('#power-totals-project-grid span')].map(s => s.textContent);
-    return { phase: app.project.layers.map(l => app.screenSupplyPhase(l)),
-             side1: shown('power-total-amps-1ph-row'), side3: shown('power-total-amps-3ph-row'),
-             totals: grid.filter((t, i) => i % 3 === 0 && t).filter(t => t.startsWith('Amps')),
-             cell3: !!document.getElementById('power-totals-project-3ph'),
-             counts: app.getPowerCounts().phases };
-}"""
-
-
-def test_a_single_phase_screen_shows_its_1_phase_amps_only(page):
-    """WALL A, 10 x 12 panels at 150 W = 18,000 W at 120 V, on a 120V 1φ
-    distro: 18,000 / 120 = 150.0 A 1φ, and no 3φ figure anywhere - the
-    sidebar, the Totals and the FACTS sheet."""
-    pg, errors = page
-    seed(pg, [['WALL A', 10, 12]])
-    setup(pg, walls=[{'powerVoltage': 120}], distros=[distro('s1', 'SP', 200, system='120')],
-          assign=[{'distro': 's1'}])
-    out = pg.evaluate(PHASE_JS)
-    assert out['phase'] == ['one'], out
-    assert out['side1'] and not out['side3'], out
-    assert out['totals'] == ['Amps (1φ)'] and not out['cell3'], out
-    assert out['counts'] == {'one': True, 'three': False}, out
-    rows, _notes = binder_facts(pg)
-    wall = next(r for r in rows if r['screen'] == 'WALL A')
-    assert 'amps 3φ' not in wall and wall['amps 1φ'] == '150.0', rows   # 18000 / 120
-    # on a 120/240 split-phase distro the same
-    setup(pg, walls=[{'powerVoltage': 120}], distros=[distro('s2', 'SPLIT', 200, system='120/240')],
-          assign=[{'distro': 's2'}])
-    out = pg.evaluate(PHASE_JS)
-    assert out['phase'] == ['one'] and out['side1'] and not out['side3'], out
-    assert errors == []
-
-
-def test_the_totals_show_each_supply_and_both_on_no_distro(page):
-    """WALL A on a 120/208 distro (3φ only), WALL B on a 120V 1φ distro (1φ
-    only): the Totals show both rows. Neither on a distro: both, as every
-    screen did before the distro said which."""
-    pg, errors = page
-    seed(pg, [['WALL A', 10, 12], ['WALL B', 4, 4]])
-    setup(pg, walls=[{}, {'powerVoltage': 120}],
-          distros=[distro('d1', 'D1', 400, input='cam400'), distro('s1', 'SP', 200, system='120')],
-          assign=[{'distro': 'd1'}, {'distro': 's1'}])
-    out = pg.evaluate(PHASE_JS)
-    assert out['phase'] == ['three', 'one'], out
-    assert not out['side1'] and out['side3'], out        # WALL A is current
-    assert out['counts'] == {'one': True, 'three': True}, out
-    assert out['totals'] == ['Amps (1φ)', 'Amps (3φ)'], out   # both kinds: both rows
-    setup(pg, walls=[{}, {}])
-    out = pg.evaluate(PHASE_JS)
-    assert out['phase'] == [None, None] and out['side1'] and out['side3'], out
-    assert out['totals'] == ['Amps (1φ)', 'Amps (3φ)'] and out['cell3'], out
-    # all on 3-phase: the 3φ row only
-    setup(pg, walls=[{}, {}], distros=[distro('d1', 'D1', 400, input='cam400')],
-          assign=[{'distro': 'd1'}, {'distro': 'd1'}])
-    out = pg.evaluate(PHASE_JS)
-    assert out['totals'] == ['Amps (3φ)'], out
-    assert errors == []
-
-
 # "Match the legs" (owner, 2026-12-03, QA round 2): a screen on
 # line-to-neutral circuits on a 3-phase distro (120 V on 120/208,
 # 220/230/240 V on 230/400, "Yes, match the legs" on EU too) reads its 3φ

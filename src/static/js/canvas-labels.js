@@ -682,19 +682,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
             const amps1 = groupTotals.amps1ph || 0;
             const amps3 = groupTotals.amps3ph || 0;
-            // every member with circuits on 3-phase distros: the 3φ figure
-            // only (owner, 2026-11-11), as a screen's own label reads
-            const members = window.app && typeof window.app.getGroupMembers === 'function'
-                ? (window.app.getGroupMembers(gplan.group) || []) : [];
-            const placed = members.filter(m => Object.values(m.powerSocaDistro || {}).some(Boolean));
-            const threeOnly = placed.length > 0 && typeof window.app.screenOnThreePhase === 'function'
-                && placed.every(m => window.app.screenOnThreePhase(m));
-            if (threeOnly) return `${multis} Multi, ${circuits} Circuits | ${amps3.toFixed(2)}A 3φ${tail}`;
-            // and on single-phase distros the 1φ figure only (owner,
-            // 2026-12-03, "Match the distro")
-            const oneOnly = placed.length > 0 && typeof window.app.screenOnSinglePhase === 'function'
-                && placed.every(m => window.app.screenOnSinglePhase(m));
-            if (oneOnly) return `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ${tail}`;
+            // both figures, as a screen's own label reads (owner, 2026-12-15)
             return `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ${tail}`;
         }
         return null;
@@ -1076,17 +1064,9 @@ Object.assign(CanvasRenderer.prototype, {
                     // until watts are typed.
                     centerLines.push('No power figure');
                 } else if (!peerServed) {
-                    // On a 3-phase distro the 1φ figure describes no wire
-                    // (owner, 2026-11-11): the label reads the 3φ one only.
-                    // On a single-phase distro the 3φ one describes no
-                    // supply (owner, 2026-12-03): the 1φ one only.
-                    const phase = typeof window.app.screenSupplyPhase === 'function'
-                        ? window.app.screenSupplyPhase(layer) : null;
-                    centerLines.push(phase === 'three'
-                        ? `${multis} Multi, ${circuits} Circuits | ${amps3.toFixed(2)}A 3φ`
-                        : phase === 'one'
-                        ? `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ`
-                        : `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ`);
+                    // Both figures, whatever distro the screen is on (owner,
+                    // 2026-12-15: "Show both everywhere").
+                    centerLines.push(`${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ`);
                 }
             } else {
                 // With the circuit figures switched off, a screen with no

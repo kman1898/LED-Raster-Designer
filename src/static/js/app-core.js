@@ -3364,37 +3364,24 @@ export class LEDRasterApp {
         // With no average figure at all the cell stays blank, never a dash
         // (owner, 2026-11-03: empty cells are blank).
         const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '');
-        // Only the amps the supplies carry (owner, 2026-12-03, "Match the
-        // distro"): the 1φ row where a screen is on a single-phase distro,
-        // the 3φ row where one is on a three-phase distro, both where the
-        // show mixes them or a screen is on no distro (getPowerCounts
-        // phases). `keys` names each row for the ids below.
+        // The 1φ and the 3φ amps both, whatever distros the screens are on
+        // (owner, 2026-12-15: "Show both everywhere"). `keys` names each row
+        // for the ids below.
         const powerGrid = (p) => {
-            const show = p.phases || { one: true, three: true };
             const cells = [['', 'Max', 'Average']];
             const keys = [null];
             cells.push(['Watts', fmtWatts(p.totalWatts), avgOf(p, fmtWatts, p.totalWattsAvg)]);
             keys.push('watts');
             if (p.voltageMismatch && Array.isArray(p.byVoltage) && p.byVoltage.length) {
                 p.byVoltage.forEach(b => {
-                    if (show.one) {
-                        cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
-                        keys.push(null);
-                    }
-                    if (show.three) {
-                        cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
-                        keys.push(null);
-                    }
+                    cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
+                    cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
+                    keys.push(null, null);
                 });
             } else {
-                if (show.one) {
-                    cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
-                    keys.push('1ph');
-                }
-                if (show.three) {
-                    cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
-                    keys.push('3ph');
-                }
+                cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
+                cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
+                keys.push('1ph', '3ph');
             }
             cells.keys = keys;
             return cells;

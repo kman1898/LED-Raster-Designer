@@ -927,10 +927,6 @@ class _Power {
             if (overEl) { overEl.textContent = ''; overEl.style.display = 'none'; }
             const sourceEl = document.getElementById('power-amperage-source');
             if (sourceEl) { sourceEl.textContent = ''; sourceEl.style.display = 'none'; }
-            const row1 = document.getElementById('power-total-amps-1ph-row');
-            if (row1) row1.style.display = '';
-            const row3 = document.getElementById('power-total-amps-3ph-row');
-            if (row3) row3.style.display = '';
             const noteEl = document.getElementById('power-panel-watts-note');
             if (noteEl) { noteEl.textContent = ''; noteEl.style.display = 'none'; }
             return;
@@ -1013,20 +1009,9 @@ class _Power {
             sourceEl.style.display = said ? '' : 'none';
         }
         this.syncAmperageOptions(layer);
-        // "Total Amps (1φ)" is the current of one single-phase supply at the
-        // screen's voltage: on a 3-phase distro no wire carries it, and
-        // beside the 3φ figure it made 208 V read as half the current
-        // (owner, 2026-11-11). Hidden there; the 3φ line and the distro's
-        // legs say it.
-        // And "Total Amps (3φ)" is a balanced three-phase figure: on a
-        // single-phase distro (120V 1φ, 120/240) no supply carries it, so
-        // only the 1φ line shows there (owner, 2026-12-03, "Match the
-        // distro"). On no distro, or on both kinds, both lines show.
-        const phase = typeof this.screenSupplyPhase === 'function' ? this.screenSupplyPhase(layer) : null;
-        const row1 = document.getElementById('power-total-amps-1ph-row');
-        if (row1) row1.style.display = phase === 'three' ? 'none' : '';
-        const row3 = document.getElementById('power-total-amps-3ph-row');
-        if (row3) row3.style.display = phase === 'one' ? 'none' : '';
+        // Both amps lines always show, whatever distro the screen is on
+        // (owner, 2026-12-15: "Show both everywhere"): the 1φ is W / V, the
+        // 3φ what each leg of a balanced three-phase supply carries.
         // Whole watts on the readout: a usable figure like 13.86 A x 208 V
         // is 2,882.13 W, and a fraction of a watt says nothing to a crew.
         // The packing below keeps the exact figure.

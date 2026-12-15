@@ -4,12 +4,10 @@ a footer and a corner piece, THREE PHASE 10 x 5 on a 120/208V 3φ distro S1
 with a header of doubles, NO DISTRO 6 x 4 on no distro, TALL NARROW 3 x 11
 on S1 with a footer; an H9 at 10.0.0.20.
 
-  * MATCH THE DISTRO, PER VOLTAGE. The overview's SHOW TOTALS read "48.0 A
-    1φ · 16.0 A 3φ" at 120 V for a screen on a single-phase distro, and the
-    FACTS sheet blanked a 208 V total's 1φ figure though NO DISTRO, on no
-    distro, has one. Each voltage's figure is summed over the loads it fits
-    - the 1φ over single-phase and no-distro screens, the 3φ over
-    three-phase and no-distro ones - the same on both sheets.
+  * BOTH AMPS, PER VOLTAGE (owner, 2026-12-15, "Show both everywhere", in
+    place of "Match the distro"). Each voltage's 1φ and 3φ amps are summed
+    over all its screens, whatever distro each is on, the same on the
+    overview's SHOW TOTALS and the FACTS sheet.
   * POWER IN on a single hot names its amps, "P1 · 48.0".
   * SIMPLE SHEETS BESIDE. The map a Simple set prints with the Wiring checkbox
     off, and the Simple Header/Footer sheet, put a tall narrow wall's
@@ -200,7 +198,9 @@ SEED_JS = replaces_show("""async () => {
     app.renderLayers(); window.canvasRenderer.render();
     await app._layerSavesSettled();
     return app.project.layers.map(l => ({name: l.name, circuits: app.screenCircuits(l).length,
-        phase: app.screenSupplyPhase(l), corners: app.riggingCornerPiecesOf(l).length}));
+        legs: [...new Set(Object.values(l.powerSocaDistro || {}).filter(Boolean))]
+            .map(id => app.distroLegNames(app.getDistros().find(d => d.id === id)).length),
+        corners: app.riggingCornerPiecesOf(l).length}));
 }""")
 
 
@@ -216,9 +216,9 @@ def show(e2e_server, pw_browser, _guard):
     pg.route('**/api/native-dialog**', lambda route: route.fulfill(
         status=200, content_type='application/json', body='{"cancelled": true}'))
     out = {w['name']: w for w in pg.evaluate(SEED_JS)}
-    assert out['ONE PHASE']['phase'] == 'one' and out['ONE PHASE']['corners'] == 1, out
-    assert out['THREE PHASE']['phase'] == 'three' and out['TALL NARROW']['phase'] == 'three', out
-    assert out['NO DISTRO']['phase'] is None, out
+    assert out['ONE PHASE']['legs'] == [0] and out['ONE PHASE']['corners'] == 1, out
+    assert out['THREE PHASE']['legs'] == [3] and out['TALL NARROW']['legs'] == [3], out
+    assert out['NO DISTRO']['legs'] == [], out
     pg.wait_for_timeout(500)
     yield pg, errors
     context.close()
@@ -268,27 +268,28 @@ def _after(texts, key):
     return texts[texts.index(key) + 1]
 
 
-def test_show_totals_and_facts_match_the_distro_per_voltage(show):
+def test_show_totals_and_facts_give_both_amps_per_voltage(show):
     pg, errors = show
     ov = pg.evaluate(TABLES_JS, [_opts(), 'OVERVIEW'])
     assert ov['found'], ov
     texts = ov['texts']
-    # all four 120 V circuits are on the single-phase P1: no 3φ figure
-    assert _after(texts, 'Load @ 120 V') == '48.0 A 1φ · 5.8 kW', texts
-    # 208 V: NO DISTRO's 1φ (on no distro) and every screen's 3φ
-    assert _after(texts, 'Load @ 208 V') == '20.8 A 1φ · 53.5 A 3φ · 19.3 kW', texts
+    # ONE PHASE, 32 x 180 W = 5,760 W: / 120 = 48.0, / (3 x 120) = 16.0
+    assert _after(texts, 'Load @ 120 V') == '48.0 A 1φ · 16.0 A 3φ · 5.8 kW', texts
+    # the other three, (24 + 50 + 33) x 180 W = 19,260 W: / 208 = 92.6,
+    # / (208 x 1.73) = 53.5
+    assert _after(texts, 'Load @ 208 V') == '92.6 A 1φ · 53.5 A 3φ · 19.3 kW', texts
     facts = _table(pg.evaluate(TABLES_JS, [_opts(), 'FACTS']), r'^\d+ screens?$')
     col = {c: i for i, c in enumerate(facts['cols'])}
     row = {r[0]: r for r in facts['rows']}
     a1, a3 = col['amps 1φ'], col['amps 3φ']
-    assert (row['Total @ 208 V'][a1], row['Total @ 208 V'][a3]) == ('20.8', '53.5'), row
-    assert (row['Total @ 120 V'][a1], row['Total @ 120 V'][a3]) == ('48.0', ''), row
+    assert (row['Total @ 208 V'][a1], row['Total @ 208 V'][a3]) == ('92.6', '53.5'), row
+    assert (row['Total @ 120 V'][a1], row['Total @ 120 V'][a3]) == ('48.0', '16.0'), row
     # and each TOTAL is its column's sum
     for v, names in (('208', ['NO DISTRO', 'THREE PHASE', 'TALL NARROW']), ('120', ['ONE PHASE'])):
         for i in (a1, a3):
             s = sum(float(row[n][i]) for n in names if row[n][i])
             got = row[f'Total @ {v} V'][i]
-            assert (got == '' and s == 0) or abs(float(got) - s) < 0.15, (v, i, got, s)
+            assert abs(float(got) - s) < 0.15, (v, i, got, s)
     # POWER IN on the single hot carries the screen's amps
     pin = col['power in']
     assert row['ONE PHASE'][pin] == 'P1 · 48.0', row['ONE PHASE']

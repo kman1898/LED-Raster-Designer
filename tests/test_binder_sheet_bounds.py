@@ -669,10 +669,10 @@ FACTS_JS = r"""(opts) => {
             cols: spied.cols || [], sheets, screens, legs, powerInLines};
 }"""
 
-# (no AMPS 1φ column on a show on 3-phase distros only, as these shows are;
+# (AMPS 1φ and 3φ on every show, whatever its distros - owner, 2026-12-15;
 # PROCESSOR, the units the screen's ports land on with their IPs - owner,
 # 2026-12-03)
-FACTS_COLS = ['screen', 'size', 'panels', 'resolution', 'watts', 'amps 3φ', 'circuits', 'power in', 'ports',
+FACTS_COLS = ['screen', 'size', 'panels', 'resolution', 'watts', 'amps 1φ', 'amps 3φ', 'circuits', 'power in', 'ports',
               'processor']
 # A POWER IN cell (owner, 2026-12-03): the distro, then the screen's own
 # amps on each leg it draws on, one decimal, a leg's letter held to its
@@ -717,11 +717,12 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
     tall = next(r for r in body if r[0] == 'STAGE LEFT VERTICAL IMAG TOWER')
     assert tall[1] == '6 × 24' and tall[2] == '144' and tall[3] == '768 × 3072', tall
     assert _num(tall[4]) == 144 * 180, tall
-    # (on 3-phase distros: no 1φ figure anywhere, so no AMPS 1φ column)
-    assert abs(_num(tall[5]) - 144 * 180 / (208 * 1.73)) < 0.06, tall
-    for col in (2, 4, 6, 8):
+    # both amps: 25,920 W / 208 = 124.6 1φ, / (208 x 1.73) = 72.0 3φ
+    assert abs(_num(tall[5]) - 144 * 180 / 208) < 0.06, tall
+    assert abs(_num(tall[6]) - 144 * 180 / (208 * 1.73)) < 0.06, tall
+    for col in (2, 4, 5, 6, 7, 9):
         assert abs(sum(_num(r[col]) for r in body) - _num(total[col])) < 1, (col, body, total)
-    assert all(int(r[6]) > 0 and int(r[8]) > 0 for r in body), body
+    assert all(int(r[7]) > 0 and int(r[9]) > 0 for r in body), body
     # POWER IN: the distro the screen's multis run from, a dot, and the
     # screen's own amps on each leg it draws on (owner, 2026-12-03, in place
     # of 2026-11-19's bare "· X Y Z"): the figures the screen's own leg
@@ -729,22 +730,22 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
     for r in body:
         distro = 'UPSTAGE CENTER POWER DISTRO RACK B' if r[0].startswith('UPSTAGE') \
             else 'STAGE LEFT POWER DISTRO RACK A'
-        m = POWER_IN.fullmatch(r[7])
+        m = POWER_IN.fullmatch(r[8])
         assert m and m.group('distro') == distro, r
         legs = dict(leg.split(NBSP) for leg in m.group('legs').split(' · '))
         want = out['legs'][r[0]]
         assert legs == {k: '%.1f' % v for k, v in want.items() if v > 0.05}, (r, want)
-    assert total[7] == '', total
+    assert total[8] == '', total
     # PROCESSOR: the H9 the ports land on, by its name, and its IP
-    assert all(r[9] == 'VIDEO WORLD MAIN H9 RACK A · 10.20.30.40' for r in body), body
-    assert total[9] == '', total
+    assert all(r[10] == 'VIDEO WORLD MAIN H9 RACK A · 10.20.30.40' for r in body), body
+    assert total[10] == '', total
     # the headings: AMPS 3φ with the lowercase φ every other figure prints
     # (QA 1.7.0: "AMPS 3Φ" beside the overview's "3φ")
     facts = next(s for s in out['sheets'].values() if s['kind'] == 'facts')
     assert 'AMPS 3φ' in facts['texts'] and 'AMPS 3Φ' not in facts['texts'], facts['texts']
     # POWER IN on one line where the sheet has the room (QA 1.7.0: "S1 · X
     # Y" / "Z" beside room to spare): on tabloid, these long names and all;
-    # on letter, where ten columns of them cannot stand whole, it wraps
+    # on letter, where eleven columns of them cannot stand whole, it wraps
     wide = pg.evaluate(FACTS_JS, _opts(sheet='tabloid'))
     assert wide['powerInLines'] and set(wide['powerInLines']) == {1}, wide['powerInLines']
     notes = [r['cells'] for r in out['notes']]
@@ -757,7 +758,7 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
     finally:
         pg.evaluate("() => { const a = window.app; a._bScreenLegsOn = a.__legs; delete a.__legs; }")
     tall = next(r['cells'] for r in one['rows'] if r['cells'][0] == 'STAGE LEFT VERTICAL IMAG TOWER')
-    assert tall[7] == 'STAGE LEFT POWER DISTRO RACK A', tall
+    assert tall[8] == 'STAGE LEFT POWER DISTRO RACK A', tall
     # a screen with no port placed has no PROCESSOR; none placed, no column
     pg.evaluate("() => { const a = window.app; a.__asg = a._assignment; a._assignment = {screens: []}; }")
     try:
@@ -794,7 +795,7 @@ def test_the_facts_sheet_lists_every_screen_with_its_totals(page):
     names = [r[0] for r in rows[:-1]]
     assert 'DOWNSTAGE RIGHT SIDE FILL' not in names and len(names) == 3, names
     wide = next(r for r in rows if r[0] == 'UPSTAGE CENTER WIDE BACKDROP WALL')
-    assert wide[4] == '' and wide[5] == '', wide
+    assert wide[4:7] == ['', '', ''], wide
     assert abs(sum(_num(r[4]) for r in rows[:-1]) - _num(rows[-1][4])) < 1, rows
     notes = [r['cells'] for r in out['notes']]
     assert ['UPSTAGE CENTER WIDE BACKDROP WALL',
