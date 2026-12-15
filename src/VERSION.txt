@@ -1,7 +1,7 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
-v1.7.3 - December 14, 2026
+v1.7.3 - December 15, 2026
 ----------------------------
 
 Curves lay their bars the same way every time, circuits planned by
