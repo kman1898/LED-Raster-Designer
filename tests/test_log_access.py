@@ -51,7 +51,14 @@ def _post(client, body, environ=None, headers=None, raw=None):
 
 
 def _client_lines(written):
-    return [w for w in written if w[2] == 'client']
+    """The client lines this test's own posts wrote. A line the app's page
+    sends by itself (sendClientLog stamps it with the page's id) is left
+    out: test_a_real_page_still_logs opens the app page, and its startup
+    line (controls_in_use, sent after the preferences load) can land on
+    the shared server after that test closed it, in the next test's spy
+    (CI run 49452401039: 551 == 550)."""
+    return [w for w in written if w[2] == 'client'
+            and not (isinstance(w[1], dict) and w[1].get('page'))]
 
 
 # ── reading ─────────────────────────────────────────────────────────
