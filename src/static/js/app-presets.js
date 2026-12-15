@@ -2537,7 +2537,7 @@ class _Presets {
             circuits: 0, totalWatts: 0, singlePhaseAmps: 0, threePhaseAmps: 0,
             voltage: 0, voltages: [], voltageMismatch: false, byVoltage: [],
             wattsUnset: [], totalWattsAvg: 0, singlePhaseAmpsAvg: 0, threePhaseAmpsAvg: 0,
-            avgUnset: [],
+            avgUnset: [], avgScreens: 0,
         };
         if (!this.project || !this.project.layers) return empty;
         let totalCircuits = 0;
@@ -2546,6 +2546,9 @@ class _Presets {
         // panel's average figure. A screen whose panel has none is left
         // out of these and named (avgUnset), never counted at max.
         let totalWattsAvg = 0;
+        // how many screens have an average figure: the breakout boxes alone
+        // are no average of a show
+        let avgScreens = 0;
         const avgUnset = [];
         const voltages = [];
         const byVoltage = new Map();
@@ -2576,6 +2579,7 @@ class _Presets {
             const avgWatts = typeof this.panelWattsAvgOf === 'function' ? this.panelWattsAvgOf(layer) : 0;
             const hasAvg = panelWatts > 0 && avgWatts > 0;
             if (panelWatts > 0 && !hasAvg) avgUnset.push(layer.id);
+            if (hasAvg) avgScreens += 1;
             const layerWattsAvg = hasAvg ? avgWatts * equivalentPanels + boxWatts : 0;
             totalWattsAvg += layerWattsAvg;
             // The circuits the app DRAWS, not a bulk division. Worked example:
@@ -2597,20 +2601,25 @@ class _Presets {
         });
         // The breakout boxes fed straight off a distro (app-box-power.js)
         // are on no screen and no canvas: in the show's totals only, at
-        // their circuits' voltage.
+        // their circuits' voltage. Each feed is one circuit pulled, however
+        // many boxes are chained on it (owner, 2026-12-15).
         if (!onlyCanvasId && typeof this.boxPowerDistroFedLoads === 'function') {
             for (const b of this.boxPowerDistroFedLoads()) {
-                if (!(b.watts > 0)) continue;
+                totalCircuits += 1;
                 const v = b.volts > 0 ? b.volts : 120;
+                // (a box with no figure: its circuit, and no watts)
+                if (!(b.watts > 0)) {
+                    if (byVoltage.has(v)) byVoltage.get(v).circuits += 1;
+                    continue;
+                }
                 totalWattsAll += b.watts;
                 totalWattsAvg += b.watts;
                 if (!voltages.includes(v)) voltages.push(v);
                 const bucket = byVoltage.get(v) || { voltage: v, watts: 0, circuits: 0, amps1ph: 0, amps3ph: 0, wattsAvg: 0 };
                 bucket.watts += b.watts;
                 bucket.wattsAvg = (bucket.wattsAvg || 0) + b.watts;
-
+                bucket.circuits += 1;
                 byVoltage.set(v, bucket);
-
             }
         }
         // I = P / V single phase, I = P / (V_LL x 1.73) three phase - the
@@ -2659,6 +2668,7 @@ class _Presets {
             // At average power (owner, 2026-12-01): the screens with an
             // average figure only, and those left out for want of one.
             totalWattsAvg,
+            avgScreens,
             singlePhaseAmpsAvg,
             threePhaseAmpsAvg,
             avgUnset,

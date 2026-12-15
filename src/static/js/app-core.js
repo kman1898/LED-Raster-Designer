@@ -3363,7 +3363,9 @@ export class LEDRasterApp {
         // average and named under it.
         // With no average figure at all the cell stays blank, never a dash
         // (owner, 2026-11-03: empty cells are blank).
-        const avgOf = (p, fmt, v) => (p.totalWattsAvg > 0 || !p.avgUnset.length ? fmt(v) : '');
+        // (the breakout boxes' own watts are no average of the screens:
+        // owner, 2026-12-15, four walls with none read 613 W)
+        const avgOf = (p, fmt, v) => (p.avgScreens > 0 || !p.avgUnset.length ? fmt(v) : '');
         // The 1φ and the 3φ amps both, whatever distros the screens are on
         // (owner, 2026-12-15: "Show both everywhere"). `keys` names each row
         // for the ids below.

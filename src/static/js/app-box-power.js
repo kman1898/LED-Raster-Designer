@@ -52,6 +52,9 @@
 //     circuit that panel now starts (or ends) a run of; a panel that no
 //     longer does leaves the box with no power, named in gold until it is
 //     powered again. In the change's own undo step (_boxPowerFollowPanels).
+//   * A shared circuit has a run per 2fer leg, and each run's last panel has
+//     a free power out: a box goes at the END of the run clicked, one box a
+//     run (owner, 2026-12-15). Its record's `panel` says which.
 //   * A box's own 2fer counts wherever 2fers do: the pull sheet, the
 //     binder's Shared circuits table and the screens' 2fer totals
 //     (boxPowerExtraTwofers).
@@ -431,6 +434,50 @@ class _BoxPower {
             && Number(p.at.number) === Number(number) && Number(p.at.tail) === Number(tail)) || null;
     }
 
+    // The boxes fed straight off circuits of output `number` of `d`, by
+    // circuit: [{ tail, p, watts, amps }]. Each is ONE circuit of that
+    // multi in use, however many boxes are chained on it (owner,
+    // 2026-12-15: they count in the load of the multi).
+    boxPowerOnOutput(d, number) {
+        if (!d) return [];
+        return this.boxPowerOnDistros()
+            .filter(p => String(p.d.id) === String(d.id) && Number(p.at.number) === Number(number))
+            .map(p => {
+                const watts = this._boxPowerChainWatts(p.chain, p.volts);
+                return { tail: Number(p.at.tail), p, watts, amps: p.volts > 0 ? watts / p.volts : 0 };
+            })
+            .sort((a, b) => a.tail - b.tail);
+    }
+
+    // What those boxes add to the amps multi `s` of `layer` prints on the
+    // power map. A multi several screens share prints a band on each with
+    // its own share, so the boxes go on the first one showing, once.
+    boxPowerBandAmps(layer, s) {
+        if (!s || !s.distroId || !this.project || !this.project.boxPower) return 0;
+        const d = this.getDistros().find(x => String(x.id) === String(s.distroId));
+        const fed = this.boxPowerOnOutput(d, s.number);
+        if (!fed.length) return 0;
+        const share = typeof this.getSocaShare === 'function' ? this.getSocaShare(layer, s.soca) : null;
+        if (share) {
+            const layers = (this.project && this.project.layers) || [];
+            const first = share.members.find(m => {
+                const l = layers.find(x => x.id === m.layerId);
+                return l && l.visible !== false;
+            });
+            if (first && (first.layerId !== layer.id || Number(first.soca) !== Number(s.soca))) return 0;
+        }
+        return fed.reduce((t, f) => t + f.amps, 0);
+    }
+
+    // A chain in a few words, for a chip or a band: one or two boxes by
+    // name, a longer chain by its first and how many follow ("XD SR A + 15
+    // more"). The hover and the paper's own tables list every box.
+    boxPowerChainShort(chain) {
+        const list = chain || [];
+        if (list.length <= 2) return list.map(e => this.boxPowerTitle(e.box)).join(' + ');
+        return `${this.boxPowerTitle(list[0].box)} + ${list.length - 1} more`;
+    }
+
     // Book the distro-fed boxes onto getDistroLoads' buckets: watts, the
     // single-hot amps, and their circuit's legs and neutral at the show's
     // LED supply harmonics (no screen to read one from).
@@ -445,13 +492,38 @@ class _BoxPower {
                                                watts, chain: p.chain.length });
             const own = this._singleHotAmps(p.d, watts, p.volts);
             if (own != null) b.ownAmps = (b.ownAmps || 0) + own;
-            if (!this.distroLegNames(p.d).length) continue;
-            const info = this.distroCircuitLegs(p.d, null,
-                { number: p.at.number, spec: { volts: p.volts, boxSize: 6, breakout: null } },
-                Math.max(0, (Number(p.at.tail) || 1) - 1), null);
-            const triplen = typeof this.supplyTriplenFraction === 'function' ? this.supplyTriplenFraction(null) : 0;
-            this._bookCircuitOnLegs(b, p.d, info, watts, p.volts, triplen);
+            if (this.distroLegNames(p.d).length) this._boxPowerBookLegs(b, p);
         }
+    }
+
+    // Book one distro-fed placement, its whole chain, on its circuit's legs
+    // in `store`. getDistroLoads and Balance (app-phase-balance.js) both
+    // book through it, so Balance scores what the LEGS line reads.
+    _boxPowerBookLegs(store, p) {
+        const info = this.distroCircuitLegs(p.d, null,
+            { number: p.at.number, spec: { volts: p.volts, boxSize: 6, breakout: null } },
+            Math.max(0, (Number(p.at.tail) || 1) - 1), null);
+        const triplen = typeof this.supplyTriplenFraction === 'function' ? this.supplyTriplenFraction(null) : 0;
+        this._bookCircuitOnLegs(store, p.d, info, this._boxPowerChainWatts(p.chain, p.volts), p.volts, triplen);
+    }
+
+    // The boxes fed straight off a circuit of one of `d`'s Soca two-fers:
+    // [{ output, leg, tail, amps, label }]. They share breaker N with both
+    // legs' circuit N like a screen's circuit does (twoferPairs, Balance).
+    boxPowerTwoferLoads(d) {
+        if (!d || typeof this.twoferOf !== 'function') return [];
+        const out = [];
+        for (const p of this.boxPowerOnDistros()) {
+            if (String(p.d.id) !== String(d.id)) continue;
+            const tw = this.twoferOf(d, Number(p.at.number));
+            if (!tw) continue;
+            const watts = this._boxPowerChainWatts(p.chain, p.volts);
+            out.push({ output: tw.output, leg: tw.leg, tail: Number(p.at.tail),
+                       amps: p.volts > 0 ? watts / p.volts : 0,
+                       label: `breakout box ${this.boxPowerTitle(p.head.box)}`
+                           + (p.chain.length > 1 ? ' and its chain' : '') });
+        }
+        return out;
     }
 
     // ---- words ----------------------------------------------------------------
@@ -476,7 +548,27 @@ class _BoxPower {
         const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === String(at.layerId));
         const label = layer ? this.getPowerCircuitLabel(layer, at.circuit) : `circuit ${at.circuit}`;
         const scr = layer ? ` (${layer.name})` : '';
-        return `the ${at.kind === 'fanout' ? 'start' : at.kind} of ${label}${scr}`;
+        const run = this.boxPowerEndRun(entry);
+        return `the ${at.kind === 'fanout' ? 'start' : at.kind} of ${run ? `run ${run} of ` : ''}${label}${scr}`;
+    }
+
+    // Which run of its circuit a box at the end stands on, counted from 1,
+    // on a circuit a 2fer (or wider) splits into several; null on a circuit
+    // of one run, and for a box anywhere else.
+    boxPowerEndRun(entry) {
+        if (!entry || !entry.at || entry.at.kind !== 'end') return null;
+        const layer = ((this.project && this.project.layers) || [])
+            .find(l => String(l.id) === String(entry.at.layerId));
+        const runs = layer ? this._boxPowerCircuitRuns(layer, entry.at.circuit) : [];
+        if (runs.length < 2) return null;
+        const i = runs.findIndex(r => r.tail === this._boxPowerEndKey(entry));
+        return i >= 0 ? i + 1 : null;
+    }
+
+    // "the start", "the end", or "the end of run 2" for the binder.
+    boxPowerSpotWords(entry) {
+        const run = this.boxPowerEndRun(entry);
+        return `the ${entry.at.kind === 'fanout' ? 'start' : entry.at.kind}${run ? ` of run ${run}` : ''}`;
     }
 
     // How a box (or a daisy chain) at the START of a circuit is wired in,
@@ -539,10 +631,9 @@ class _BoxPower {
     // start · 15' TRUE1 · on a TRUE1 2fer, other leg to the panels"; at the
     // end "XD A · breakout box at the end · 10' TRUE1".
     boxPowerWiringCaption(p) {
-        const kind = p.at.kind === 'fanout' ? 'start' : p.at.kind;
         const wiring = this.boxPowerStartWiring(p);
         return [p.chain.map(e => this.boxPowerTitle(e.box)).join(' + '),
-                `${p.chain.length > 1 ? 'breakout boxes, daisy chain' : 'breakout box'} at the ${kind}`,
+                `${p.chain.length > 1 ? 'breakout boxes, daisy chain' : 'breakout box'} at ${this.boxPowerSpotWords(p.head)}`,
                 this.boxPowerCableText(this.boxPowerCable(p.head.box.id)),
                 wiring ? wiring.words : ''].filter(Boolean).join(' · ');
     }
@@ -659,9 +750,11 @@ class _BoxPower {
     }
 
     // The boxes fed straight off a distro, for the show's totals:
-    // [{ volts, watts }].
+    // [{ volts, watts, boxes }], one entry a circuit, `boxes` how many are
+    // chained on it.
     boxPowerDistroFedLoads() {
-        return this.boxPowerOnDistros().map(p => ({ volts: p.volts, watts: this._boxPowerChainWatts(p.chain, p.volts) }));
+        return this.boxPowerOnDistros().map(p => ({ volts: p.volts, watts: this._boxPowerChainWatts(p.chain, p.volts),
+                                                    boxes: p.chain.length }));
     }
 
     // The outputs of `d` a box is fed straight off: their numbers, held so
@@ -672,6 +765,112 @@ class _BoxPower {
         for (const p of this.boxPowerOnDistros()) {
             if (String(p.d.id) === String(d.id)) out.add(Number(p.at.number));
         }
+        return out;
+    }
+
+    // The circuits of output `number` of distro `distroId` that power a
+    // breakout box by themselves, through it or its paired connector: a Set
+    // of circuit numbers. No screen's circuit is dealt, dropped or moved
+    // onto one (owner, 2026-12-15). Read off the records alone, so the
+    // naming index can ask while it is being built.
+    boxPowerTailsOn(distroId, number) {
+        const out = new Set();
+        if (!distroId || !this.project || !this.project.boxPower) return out;
+        const fed = [...this._boxPowerLive().values()]
+            .filter(e => e.at.kind === 'distro' && String(e.at.distroId) === String(distroId));
+        if (!fed.length) return out;
+        const d = this.getDistros().find(x => String(x.id) === String(distroId));
+        const keyOf = this._balanceCircuitKeyFn(d);
+        const held = new Set(fed.map(e => keyOf(Number(e.at.number), Number(e.at.tail))));
+        const box = this.faceBox(d, Number(number));
+        const size = box ? Number(box.size) || 6 : 6;
+        for (let t = 1; t <= size; t++) if (held.has(keyOf(Number(number), t))) out.add(t);
+        return out;
+    }
+
+    // Those circuits in a sentence: "Circuit 2 powers breakout box XD SR A"
+    // / "Circuits 2 and 4 power breakout boxes XD SR A + 3 more and XD SL A".
+    // '' where there are none. `only`: just these circuits of it.
+    boxPowerTailsText(distroId, number, only = null) {
+        const tails = [...this.boxPowerTailsOn(distroId, number)].filter(t => !only || only.includes(t));
+        if (!tails.length) return '';
+        const d = this.getDistros().find(x => String(x.id) === String(distroId));
+        const keyOf = this._balanceCircuitKeyFn(d);
+        const on = tails.map(t => this.boxPowerOnDistros().find(p => String(p.d.id) === String(d.id)
+            && keyOf(Number(p.at.number), Number(p.at.tail)) === keyOf(Number(number), t))).filter(Boolean);
+        const join = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+        const names = join(on.map(p => this.boxPowerChainShort(p.chain)));
+        const many = on.length > 1 || on.some(p => p.chain.length > 1);
+        return `${tails.length > 1 ? `Circuits ${join(tails.map(String))} power` : `Circuit ${tails[0]} powers`} `
+            + `breakout box${many ? 'es' : ''} ${names}`;
+    }
+
+    // `L` sockets of a fan of `size` for circuits nobody has placed: the
+    // ones given (`want`) unless a breakout box is on one of them, then the
+    // first that are free of `taken` and of boxes. Where the circuits do
+    // not all fit beside the boxes they stay as given, and the distro's
+    // checks name the clash.
+    _socketsBesideBoxes(distroId, number, want, size, taken = null) {
+        const boxes = this.boxPowerTailsOn(distroId, number);
+        if (!boxes.size || !want.some(t => boxes.has(t))) return want;
+        const free = [];
+        for (let t = 1; t <= size; t++) if (!boxes.has(t) && !(taken && taken.has(t))) free.push(t);
+        return free.length >= want.length ? free.slice(0, want.length) : want;
+    }
+
+    // Why multi `socaIndex` of `layer` cannot be pinned to output `number`
+    // of distro `distroId`: it and the multis on it fit the fan, but not
+    // beside the breakout boxes. null where it can.
+    _boxPowerPinRefusal(layer, socaIndex, distroId, number) {
+        const boxes = this.boxPowerTailsOn(distroId, number);
+        if (!boxes.size) return null;
+        const d = this.getDistros().find(x => String(x.id) === String(distroId));
+        const rec = this._powerNaming(layer).socas.get(Number(socaIndex));
+        if (!rec) return null;
+        const box = this.faceBox(d, Number(number));
+        const size = Math.min(this.socaBoxSize(layer, Number(socaIndex)), box ? box.size : Infinity);
+        const others = (this._distroMultiNumbers(distroId).get(Number(number)) || [])
+            .filter(m => m.pinned && !(m.layerId === layer.id && Number(m.soca) === Number(socaIndex)))
+            .reduce((t, m) => t + (m.legs || 0), 0);
+        const L = rec.circuits.length;
+        if (others + L > size || others + L + boxes.size <= size) return null;
+        const left = Math.max(0, size - others - boxes.size);
+        return `${this.distroBoxName(d, Number(number))} has ${left === 0 ? 'no' : left} free circuit${left === 1 ? '' : 's'} `
+            + `for ${layer.name}'s ${L}. ${this.boxPowerTailsText(distroId, number)}.`;
+    }
+
+    // Run `change` (a box taking or leaving a circuit of a distro) with the
+    // multis beside it held where they are: one dealt round the box has
+    // nothing stored, and would close up over the gap as the box went. Its
+    // sockets are stored first. A locked screen is not written: where the
+    // change would move its circuits it is refused, the screen named, and
+    // nothing is changed. Returns what `change` returned, or false.
+    _boxPowerKeepSockets(spots, change) {
+        const on = spots.filter(at => at && at.kind === 'distro');
+        if (!on.length) return change();
+        const store = this.project.boxPower;
+        const was = JSON.stringify(store || {});
+        const refused = this._lockedPowerTrial();
+        const touched = new Set();
+        for (const at of on) {
+            const tails = this.boxPowerTailsOn(at.distroId, at.number);
+            const dealt = ((this.project && this.project.layers) || []).some(l => (l.type || 'screen') === 'screen'
+                && [...this._powerNaming(l).socas.values()].some(r => r.distroId === at.distroId
+                    && Number(r.number) === Number(at.number) && r.moved && !((l.powerSocaPhasePos || {})[r.index])));
+            if (tails.size && dealt) {
+                this._materializeSocaBox(at.distroId, at.number).forEach(l => touched.add(l));
+            }
+        }
+        const out = change();
+        if (refused()) {
+            this.project.boxPower = JSON.parse(was);
+            this._boxPowerMemo = null;
+            this._boxPowerStandMemo = null;
+            this._boxPowerCircuitIdx = null;
+            this._circuitTailCache = null;
+            return false;
+        }
+        if (touched.size) this.updateLayers([...touched], false);
         return out;
     }
 
@@ -715,12 +914,16 @@ class _BoxPower {
         return l ? [l] : [];
     }
 
-    // The box already at a spot (another one), or null.
+    // The box already at a spot (another one), or null. The ends of a
+    // shared circuit's runs are spots of their own: `at.panel` names the
+    // run's last panel, the circuit's own last where it is left out.
     _boxPowerAtSpot(at, except = null) {
+        const end = at.kind === 'end' ? this._boxPowerEndKey({ at, rec: at }) : null;
         for (const e of this._boxPowerStanding().values()) {
             if (e.box.id === except || e.at.kind !== at.kind) continue;
             if (CIRCUIT_KINDS.includes(at.kind) && String(e.at.layerId) === String(at.layerId)
-                    && Number(e.at.circuit) === Number(at.circuit)) return e;
+                    && Number(e.at.circuit) === Number(at.circuit)
+                    && (at.kind !== 'end' || this._boxPowerEndKey(e) === end)) return e;
             if (at.kind === 'distro' && String(e.at.distroId) === String(at.distroId)
                     && Number(e.at.number) === Number(at.number) && Number(e.at.tail) === Number(at.tail)) return e;
         }
@@ -731,7 +934,9 @@ class _BoxPower {
     // feed so far goes, and its cable and length with it (a new feed starts
     // with none); the boxes chained after it come along. False, nothing
     // written, when the box takes no power, the spot is taken or a screen
-    // it would change is locked (named in the dialog).
+    // it would change is locked (named in the dialog). `at.panel`, at an
+    // end: the last panel of the run it goes on (kept as the record's
+    // `panel`, never in its `at`).
     setBoxPower(boxId, at) {
         // a box on a shared circuit is a box at its start (2026-11-19)
         if (at && at.kind === 'fanout') at = { ...at, kind: 'start' };
@@ -753,17 +958,33 @@ class _BoxPower {
         }
         const store = this.project.boxPower && typeof this.project.boxPower === 'object'
             ? this.project.boxPower : (this.project.boxPower = {});
+        // a circuit a screen's is on already is no spare one
+        if (at.kind === 'distro') {
+            const d = this.getDistros().find(x => String(x.id) === String(at.distroId));
+            const on = d && this._dockTailHolder(d.id, Number(at.number), Number(at.tail));
+            if (on) {
+                this._toast(`${this.distroBoxName(d, at.number)} circuit ${at.tail} feeds `
+                    + `${on.layer.name}'s ${this.getPowerCircuitLabel(on.layer, on.circuit)}. Pick a free circuit.`, true, 6000);
+                return false;
+            }
+        }
         const rec = { cardId: hit.card.id, at: { ...at } };
+        delete rec.at.panel;
         // the panel it follows (_boxPowerFollowPanels)
         if (CIRCUIT_KINDS.includes(at.kind)) {
             const l = ((this.project && this.project.layers) || []).find(x => String(x.id) === String(at.layerId));
-            const key = this._boxPowerPanelKey(l, at.circuit, at.kind === 'end' ? 'end' : 'start');
+            const key = at.kind === 'end' ? this._boxPowerEndKey({ at, rec: at })
+                : this._boxPowerPanelKey(l, at.circuit, 'start');
             if (key) rec.panel = key;
         }
         const opts = this.boxPowerCableOptions(hit.box, at.kind === 'chain');
         if (opts.length) rec.cable = opts[0].id;
-        store[boxId] = rec;
-        this._boxPowerPrune();
+        const left = this._boxPowerStore()[boxId];
+        if (this._boxPowerKeepSockets([left && left.at], () => {
+            this.project.boxPower[boxId] = rec;
+            this._boxPowerPrune();
+            return true;
+        }) === false) return false;
         sendClientLog('box_power_set', { boxId, at: rec.at });
         this._boxPowerCommit(at.kind === 'chain' ? 'Daisy Chain Breakout Box' : 'Power Breakout Box');
         return true;
@@ -799,8 +1020,11 @@ class _BoxPower {
             next = this.boxPowerChild(next.box.id, live);
         }
         const wasChain = store[boxId].at && store[boxId].at.kind === 'chain';
-        gone.forEach(id => { delete store[id]; });
-        this._boxPowerPrune();
+        if (this._boxPowerKeepSockets([store[boxId].at], () => {
+            gone.forEach(id => { delete store[id]; });
+            this._boxPowerPrune();
+            return true;
+        }) === false) return false;
         sendClientLog('box_power_removed', { boxIds: gone });
         this._boxPowerCommit(wasChain ? 'Remove Daisy Chain' : 'Remove Breakout Box Power');
         return true;
@@ -853,6 +1077,7 @@ class _BoxPower {
         this._boxPowerStandMemo = null;
         this._boxPowerCircuitIdx = null;
         sendClientLog('box_power_dropped', { why, boxIds: [...gone] });
+        this.boxPowerRefreshTotals();
         return [...gone];
     }
 
@@ -877,8 +1102,8 @@ class _BoxPower {
     // renumbers a circuit or takes it away (a repack, a resize, a redraw,
     // Organized or Max Capacity, 2fer packing, the Circuit numbers switch,
     // merged circuits, ...). A box at the start notes the circuit's first
-    // panel, a box at the end its last (the record's `panel`, a scoped
-    // cabinet key). After the change the box rides whatever circuit that
+    // panel, a box at the end the last of its run (the record's `panel`, a
+    // scoped cabinet key). After the change the box rides whatever circuit that
     // panel lands on, as long as the panel still STARTS one of its runs (a
     // box at the start) or ENDS one (a box at the end). Otherwise it loses
     // its power (`lost`): it draws nothing, a toast says so at once and the
@@ -891,12 +1116,48 @@ class _BoxPower {
     // The scoped key of the panel a box at the start (or end) of circuit
     // `num` of `layer` is on now: the circuit's first (or last) panel.
     _boxPowerPanelKey(layer, num, kind) {
-        if (!layer || typeof this.getScopedPanelKey !== 'function') return null;
+        const runs = this._boxPowerCircuitRuns(layer, num);
+        if (!runs.length) return null;
+        return kind === 'end' ? runs[runs.length - 1].tail : runs[0].head;
+    }
+
+    // The runs of circuit `c` of `layer` (one, or one per leg of its 2fer),
+    // each by its first and last panels' scoped keys: [{ head, tail }].
+    _boxPowerRunsOf(layer, c) {
+        const out = [];
+        const panels = c.panels || [];
+        const runs = Array.isArray(c.branches) && c.branches.length ? c.branches : [panels];
+        const key = (i) => this.getScopedPanelKey(((c.layers && c.layers[i]) || layer).id, panels[i]);
+        let off = 0;
+        for (const run of runs) {
+            const n = (run || []).length;
+            // (a blank cabinet is a hole in the wall: nothing plugs in there)
+            let a = off, z = off + n - 1;
+            while (a <= z && (!panels[a] || panels[a].blank)) a++;
+            while (z >= a && (!panels[z] || panels[z].blank)) z--;
+            if (a <= z) out.push({ head: key(a), tail: key(z) });
+            off += n;
+        }
+        return out;
+    }
+
+    // The same for circuit `num` of `layer`; [] where there is none.
+    _boxPowerCircuitRuns(layer, num) {
+        if (!layer || typeof this.getScopedPanelKey !== 'function') return [];
         const c = this.screenCircuits(layer).find(x => Number(x.num) === Number(num));
-        if (!c || !(c.panels || []).length) return null;
-        const i = kind === 'end' ? c.panels.length - 1 : 0;
-        const on = (c.layers && c.layers[i]) || layer;
-        return this.getScopedPanelKey(on.id, c.panels[i]);
+        return c ? this._boxPowerRunsOf(layer, c) : [];
+    }
+
+    // The panel a box at the end of a circuit is on: its record's own where
+    // that panel ends a run of the circuit, else (an older file, a spot
+    // that names none) the circuit's last.
+    _boxPowerEndKey(entry) {
+        const { at, rec } = entry;
+        const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === String(at.layerId));
+        const runs = this._boxPowerCircuitRuns(layer, at.circuit);
+        const own = rec && rec.panel;
+        if (own && runs.some(r => r.tail === own)) return own;
+        return runs.length ? runs[runs.length - 1].tail : null;
     }
 
     // `layer`'s circuits by the panels that start and end their runs:
@@ -904,17 +1165,9 @@ class _BoxPower {
     _boxPowerRunEnds(layer) {
         const heads = new Map(), tails = new Map();
         for (const c of this.screenCircuits(layer)) {
-            const panels = c.panels || [];
-            const runs = Array.isArray(c.branches) && c.branches.length ? c.branches : [panels];
-            const key = (i) => this.getScopedPanelKey(((c.layers && c.layers[i]) || layer).id, panels[i]);
-            let off = 0;
-            for (const run of runs) {
-                const n = (run || []).length;
-                if (n && panels[off] && panels[off + n - 1]) {
-                    if (!heads.has(key(off))) heads.set(key(off), c.num);
-                    if (!tails.has(key(off + n - 1))) tails.set(key(off + n - 1), c.num);
-                }
-                off += n;
+            for (const { head, tail } of this._boxPowerRunsOf(layer, c)) {
+                if (!heads.has(head)) heads.set(head, c.num);
+                if (!tails.has(tail)) tails.set(tail, c.num);
             }
         }
         return { heads, tails };
@@ -981,6 +1234,7 @@ class _BoxPower {
         this._boxPowerCircuitIdx = null;
         if (out.moved.length || out.lost.length) sendClientLog('box_power_followed', out);
         this._persistBoxPower();
+        if (out.lost.length) this.boxPowerRefreshTotals();
         if (say && out.lost.length && typeof this._toast === 'function') {
             this._toast(this.boxPowerLost().filter(x => out.lost.includes(x.boxId)).map(x => x.text).join(' '),
                         true, 9000);
@@ -1095,6 +1349,7 @@ class _BoxPower {
     _boxPowerAfterTreeEdit() {
         if (!this.project || !this.project.boxPower || !this._processorCatalog) return;
         if (this._boxPowerPrune()) this._persistBoxPower();
+        this.boxPowerRefreshTotals();
     }
 
     _persistBoxPower() {
@@ -1129,7 +1384,15 @@ class _BoxPower {
         if (typeof this.refreshDistroPanel === 'function') this.refreshDistroPanel();
         if (typeof this.renderHardwareDock === 'function') this.renderHardwareDock();
         if (typeof this.renderProcessorPanel === 'function') this.renderProcessorPanel();
+        this.boxPowerRefreshTotals();
         if (window.canvasRenderer) window.canvasRenderer.render();
+    }
+
+    // The Totals panel takes the boxes' watts and circuits, so every change
+    // to a feed redraws it (owner, 2026-12-15: it kept the old figure until
+    // a tab change).
+    boxPowerRefreshTotals() {
+        if (typeof this.refreshTotalsSidebar === 'function') this.refreshTotalsSidebar();
     }
 
     // ---- the right-click --------------------------------------------------------
@@ -1216,26 +1479,31 @@ class _BoxPower {
             run: () => this.removeBoxPower(boxId),
         }];
         const slots = [];
-        if (this.boxPowerHasThru(e.box) && !this.boxPowerChild(boxId)) {
-            const up = new Set(this._boxPowerUpstream(boxId).map(x => x.box.id));
+        // The next box goes on the END of the chain, whichever box of it was
+        // clicked (owner, 2026-12-15): four are chained from one spot.
+        const last = after.length ? after[after.length - 1] : e;
+        if (this.boxPowerHasThru(last.box)) {
+            const lastTitle = this.boxPowerTitle(last.box);
+            const inChain = new Set([boxId, ...after.map(x => x.box.id)]);
             const entries = this.boxPowerOffered()
-                .filter(b => b.box.id !== boxId && !up.has(b.box.id) && this.boxPowerHasThru(b.box))
+                .filter(b => !inChain.has(b.box.id) && this.boxPowerHasThru(b.box))
                 .map(({ box }) => {
                     const name = this.boxPowerTitle(box);
                     const now = this.boxPowerOf(box.id);
                     return {
                         label: now ? `${name} (now on ${this.boxPowerWhereText(now)})` : name,
-                        title: `A TRUE1 jumper from ${title}'s thru to ${name}.`
+                        title: `A TRUE1 jumper from ${lastTitle}'s thru to ${name}.`
                             + (now ? ` It comes off ${this.boxPowerWhereText(now)}.` : '')
                             + ' One undoable step.',
-                        run: () => this.chainBoxPower(boxId, box.id),
+                        run: () => this.chainBoxPower(last.box.id, box.id),
                     };
                 });
             if (!entries.length) {
                 entries.push({ label: 'No other XD or XD-T', disabled: true,
                                title: 'Only an XD or an XD-T has the TRUE1 thru a daisy chain needs.' });
             }
-            slots.push({ label: 'Daisy chain to', entries });
+            slots.push({ label: last.box.id === boxId ? 'Daisy chain to' : `Daisy chain after ${lastTitle}`,
+                         entries });
         }
         return { slots, items };
     }
@@ -1259,8 +1527,8 @@ class _BoxPower {
     // The right-click's box-power items at client point (x, y):
     //   { slots: [{ label, entries }], items: [{ label, title, run }] }
     // or null where none apply. On the Power tab canvas: a box symbol, or a
-    // circuit's first cabinet (its tag sits there: start and end), its last
-    // (end), a shared circuit (its fan-out). In the tray: a free circuit
+    // circuit's first cabinet (its tag sits there: start and end) or its
+    // last (end), and on a shared circuit those of every run. In the tray: a free circuit
     // or output chip, or a box.
     _prepareBoxPowerMenu(x, y) {
         if (!this.project) return null;
@@ -1318,25 +1586,16 @@ class _BoxPower {
         const owner = circuit.owner;
         const c = this.screenCircuits(owner).find(z => Number(z.num) === Number(circuit.circuitNum));
         if (!c || !(c.panels || []).length) return null;
-        const same = (i) => {
-            const p = c.panels[i];
-            const on = (c.layers && c.layers[i]) || owner;
-            return !!p && (p === hit.panel || (String(on.id) === String(hit.layerId)
-                && p.row === hit.panel.row && p.col === hit.panel.col));
-        };
         // A circuit shared by a 2fer (or wider) starts at the first panel of
         // each of its runs: a box there is at the circuit's start, ahead of
-        // its splitter (owner, 2026-11-19).
-        const heads = [0];
-        if (Array.isArray(c.branches) && c.branches.length > 1) {
-            let off = 0;
-            for (const run of c.branches) {
-                if (off > 0 && off < c.panels.length) heads.push(off);
-                off += (run || []).length;
-            }
-        }
-        const first = heads.some(i => same(i));
-        const last = same(c.panels.length - 1);
+        // its splitter (owner, 2026-11-19). And each run ends at a last
+        // panel of its own, a box there on that run (owner, 2026-12-15).
+        const key = this.getScopedPanelKey(hit.layerId, hit.panel);
+        const runs = this._boxPowerRunsOf(owner, c);
+        const at = runs.findIndex(r => r.head === key || r.tail === key);
+        if (at < 0) return null;
+        const run = runs[at];
+        const first = run.head === key;
         const label = this.getPowerCircuitLabel(owner, c.num);
         const spot = (kind) => ({ kind, layerId: owner.id, circuit: c.num });
         const ways = Array.isArray(c.runIds) && c.runIds.length > 1 ? c.runIds.length : 1;
@@ -1347,13 +1606,13 @@ class _BoxPower {
                 (box) => `A ${plug} 2fer at the head of ${label}: one leg to ${this.boxPowerTitle(box)}, `
                     + `the other to ${to}. The 2fer goes on the pull sheet.`));
         }
-        if (first || last) {
-            out.slots.push(this._boxPowerSlot(`Power a breakout box at the end of ${label}`, spot('end'),
-                `The power out of ${label}'s last panel jumps to`));
-        }
+        out.slots.push(this._boxPowerSlot(`Power a breakout box at the end of ${label}`,
+            { ...spot('end'), panel: run.tail },
+            runs.length > 1 ? `The power out of the last panel of run ${at + 1} of ${label} jumps to`
+                : `The power out of ${label}'s last panel jumps to`));
         // the boxes already on this circuit's ends, to take off
         for (const p of this.boxPowerOnCircuit(owner, c.num)) {
-            if ((p.at.kind === 'start' && !first) || (p.at.kind === 'end' && !first && !last)) continue;
+            if (p.at.kind === 'end' ? this._boxPowerEndKey(p.head) !== run.tail : !first) continue;
             add(this._boxPowerBoxItems(p.head.box.id));
         }
         return out.slots.length || out.items.length ? out : null;

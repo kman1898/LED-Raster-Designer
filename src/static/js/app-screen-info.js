@@ -615,7 +615,10 @@ class _ScreenInfo {
             // wattage entered" instead of printing a confident 0 A.
             const panelWatts = parseFloat(layer.panelWatts) || 0;
             if (!(panelWatts > 0)) totals.wattsUnset.push(layer.id);
-            const watts = panelWatts * equivalentPanels;
+            // and the breakout boxes its circuits power (app-box-power.js), as
+            // the settings box and the Totals count them
+            const watts = panelWatts * equivalentPanels
+                + (typeof this.boxPowerScreenWatts === 'function' ? this.boxPowerScreenWatts(layer) : 0);
             // each cabinet its own weight - a half tile the library's half
             // where it has one (getPanelWeightKg)
             const weightKg = this.getLayerWeightKg(layer, activePanels);

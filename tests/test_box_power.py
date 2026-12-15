@@ -1298,7 +1298,9 @@ def test_totals_agree(page):
 
 def test_dealing_skips_a_box_output_and_a_clash_is_warned(page):
     """With a CVT10 straight off output 2, WALL B's multi is dealt past it;
-    pinned onto output 2 by hand, the distro's checks name the clash."""
+    pinned onto output 2 by hand, its one circuit goes beside the box, on
+    circuit 2 (owner, 2026-12-15). A show saved with the circuit ON the box's
+    says so: the distro's checks name the clash."""
     pg, errors = page
     _setup(pg)
     cvt = _boxes(pg)['novastar-cvt10'][0]['id']
@@ -1312,11 +1314,15 @@ def test_dealing_skips_a_box_output_and_a_clash_is_warned(page):
         const free = app.faceRowFreeBoxes(d, app.distroFace(d).rowInfo.get('r1')).map(x => x.number);
         app.setSocaNumber(b, 1, 2, false);
         app._circuitTailCache = null;
+        const tail = app.getSocaPlan(b)[0].legs[0].leg, clean = app.boxPowerDistroClashes(d).length;
+        b.powerSocaPhasePos = { 1: [1] };
+        app._circuitTailCache = null;
         const checks = app.distroChecks(d).map(w => w.text);
-        return { dealt, free, checks };
+        return { dealt, free, tail, clean, checks };
     }""", cvt)
     assert out['dealt'] != 2, out
     assert 2 not in out['free'], out
+    assert out['tail'] == 2 and out['clean'] == 0, out
     assert any('Breakout box' in t and 'is on that circuit too' in t for t in out['checks']), out['checks']
     assert not errors
 

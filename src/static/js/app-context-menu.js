@@ -21,6 +21,8 @@ class _ContextMenu {
     showContextMenu(x, y) {
         const menu = document.getElementById('context-menu');
         if (!menu) return;
+        this._bindContextSubmenus(menu);
+        this._closePinnedSubmenus();
         // The SURFACE under the cursor is decided before any item is: the
         // hardware dock is hardware, not layers, so a chip right-clicked
         // there gets that chip's own action and nothing else - "Delete
@@ -464,26 +466,6 @@ class _ContextMenu {
                 sub.appendChild(item);
             });
             el.appendChild(sub);
-            // A show's every box is a long list: opened low on the window it
-            // ran off the bottom, its last boxes out of reach. Held inside
-            // the window as it opens (scrolling where it is taller).
-            el.addEventListener('mouseenter', () => {
-                sub.style.top = '';
-                sub.style.maxHeight = '';
-                sub.style.overflowY = '';
-                const margin = 8;
-                const r = sub.getBoundingClientRect();
-                if (!r.height) return;
-                const room = window.innerHeight - 2 * margin;
-                if (r.height > room) {
-                    sub.style.maxHeight = `${room}px`;
-                    sub.style.overflowY = 'auto';
-                }
-                const h = Math.min(r.height, room);
-                const over = r.top + h - (window.innerHeight - margin);
-                const lift = Math.max(0, Math.min(over, r.top - margin));
-                if (lift > 0) sub.style.top = `${-6 - lift}px`;
-            });
             put(el);
         });
         (bp.items || []).forEach((en, i) => {
@@ -499,6 +481,84 @@ class _ContextMenu {
     hideContextMenu() {
         const menu = document.getElementById('context-menu');
         if (menu) menu.style.display = 'none';
+        this._closePinnedSubmenus();
+    }
+
+    // ---- the rows that open a list (Put on beach, Add <type> from..., the
+    // box-power rows) -----------------------------------------------------
+    //
+    // A row's list opens on hover (style.css), and on a click, which holds
+    // it open until a choice, a click on another such row, a click
+    // elsewhere or Esc (owner, 2026-12-15: the click did nothing, and
+    // closed the menu). A click never closes a list hover had opened.
+    openContextSubmenu(row) {
+        if (!row || row.classList.contains('menu-disabled')) return;
+        this._closePinnedSubmenus(row);
+        row.classList.add('menu-submenu-pinned');
+        this._placeSubmenu(row);
+    }
+
+    _closePinnedSubmenus(except = null) {
+        document.querySelectorAll('#context-menu .menu-submenu-pinned').forEach(el => {
+            if (el !== except) el.classList.remove('menu-submenu-pinned');
+        });
+    }
+
+    // Every list is placed as it opens, whichever row it belongs to.
+    _bindContextSubmenus(menu) {
+        if (menu._lrdSubmenusBound) return;
+        menu._lrdSubmenusBound = true;
+        menu.addEventListener('mouseover', (e) => {
+            const row = e.target.closest('.menu-has-submenu');
+            if (row && !(e.relatedTarget && row.contains(e.relatedTarget))) this._placeSubmenu(row);
+        });
+    }
+
+    // Hold a row's open list inside the window: right of the menu, or left
+    // of it where the right has no room (the Hardware tray docked on the
+    // right, owner 2026-12-15), lifted off the bottom, scrolling where it is
+    // taller than the window. It touches its row, so the pointer never
+    // crosses a gap that would close it. In a window too narrow for either
+    // side it opens under the row (or over it), never on top of it: there
+    // the click that opens it would land on its first entry.
+    _placeSubmenu(row) {
+        const sub = row.querySelector(':scope > .menu-submenu');
+        if (!sub) return;
+        const st = sub.style;
+        for (const k of ['left', 'top', 'minWidth', 'maxWidth', 'maxHeight', 'overflowX', 'overflowY']) st[k] = '';
+        const margin = 8;
+        const W = window.innerWidth, H = window.innerHeight;
+        let r = sub.getBoundingClientRect();
+        if (!r.height) return;
+        const at = row.getBoundingClientRect();
+        const fitHeight = (room) => {
+            if (r.height <= room) return;
+            st.maxHeight = `${Math.max(0, room)}px`;
+            st.overflowY = 'auto';
+            st.boxSizing = 'border-box';
+            r = sub.getBoundingClientRect();
+        };
+        if (r.width > W - 2 * margin) {
+            st.minWidth = '0';
+            st.maxWidth = `${W - 2 * margin}px`;
+            st.overflowX = 'auto';
+            st.boxSizing = 'border-box';
+            r = sub.getBoundingClientRect();
+        }
+        const fitsRight = at.right + r.width <= W - margin;
+        if (!fitsRight && at.left - r.width < margin) {
+            const below = H - margin - at.bottom, above = at.top - margin;
+            const under = r.height <= below || below >= above;
+            fitHeight(under ? below : above);
+            const x = Math.max(margin, Math.min(at.left, W - margin - r.width));
+            st.left = `${x - at.left}px`;
+            st.top = `${under ? at.height : -r.height}px`;
+            return;
+        }
+        fitHeight(H - 2 * margin);
+        st.left = `${fitsRight ? at.width : -r.width}px`;
+        const top = Math.max(margin, Math.min(at.top - 6, H - margin - r.height));
+        st.top = `${top - at.top}px`;
     }
 
     // "Reset position" (owner, 2026-11-27): armed when the right-click

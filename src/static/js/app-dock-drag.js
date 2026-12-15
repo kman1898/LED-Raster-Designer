@@ -1110,8 +1110,10 @@ class _DockDrag {
         // The place-overflow refusal, in circuits: a box with no free
         // circuit takes nothing, and no cut happens for nothing.
         const len = r.tailLen != null ? r.tailLen : r.remaining;
+        const fed = typeof this.boxPowerTailsText === 'function' && payload.number != null
+            ? this.boxPowerTailsText(payload.distroId, payload.number) : '';
         return `${payload.title} has no free circuits: the ${len} circuit`
-            + `${len === 1 ? '' : 's'} up to ${label} stay where they are.`;
+            + `${len === 1 ? '' : 's'} up to ${label} stay where they are.${fed ? ` ${fed}.` : ''}`;
     }
 
     // The box plan per (screen, circuit), once per drag - the hit test
@@ -1674,6 +1676,12 @@ class _DockDrag {
             if (payload.tail > tailBox.size) {
                 this._dockSay(`${payload.title} has ${tailBox.size} circuit`
                     + `${tailBox.size === 1 ? '' : 's'}.`);
+                return;
+            }
+            const tails = [Number(payload.tail)];
+            if (this.boxPowerTailsOn(payload.distroId, n).has(tails[0])) {
+                this._dockSay(`${this.boxPowerTailsText(payload.distroId, n, tails)}. `
+                    + 'Remove its power first, or drop on a free circuit.');
                 return;
             }
             const busy = this._facePairedHolders(tailD, n, payload.tail);

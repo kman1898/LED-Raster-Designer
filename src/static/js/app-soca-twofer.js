@@ -290,6 +290,7 @@ class _SocaTwofer {
     // Every breaker of every two-fer on `d` with a circuit on it: [{
     // distro, output, tail, breakerA, pct, limitA, amps, over, holders:
     // [{ layer, leg, circuit, label, amps }], keys ("layerId:circuit") }],
+    // a breakout box fed off a leg's circuit a holder with no layer,
     // by output then breaker. A hidden screen is left out, as from every
     // distro check. The limit is the breaker the output row carries times
     // the packing % of the distro (80% US unless its breakers are 100%
@@ -330,6 +331,18 @@ class _SocaTwofer {
         const limitOf = this._twoferLimitFn(d);
         const pct = limitOf.pct;
         const by = new Map();
+        const recOf = (output, tail) => {
+            const key = `${output}:${tail}`;
+            let rec = by.get(key);
+            if (!rec) {
+                const box = face ? face.byNumber.get(output) : null;
+                const breakerA = box ? Number(box.breakerA) || 0 : 0;
+                rec = { distro: d, output, tail, breakerA, pct,
+                        limitA: Infinity, amps: 0, over: false, holders: [], keys: [] };
+                by.set(key, rec);
+            }
+            return rec;
+        };
         for (const layer of (this.project && this.project.layers) || []) {
             if ((layer.type || 'screen') !== 'screen') continue;
             // hidden as the user left it (the binder hides screens for a
@@ -343,15 +356,7 @@ class _SocaTwofer {
                 if (!tw) continue;
                 const limA = limitOf(layer, s, tw.output);
                 for (const leg of s.legs) {
-                    const key = `${tw.output}:${leg.leg}`;
-                    let rec = by.get(key);
-                    if (!rec) {
-                        const box = face ? face.byNumber.get(tw.output) : null;
-                        const breakerA = box ? Number(box.breakerA) || 0 : 0;
-                        rec = { distro: d, output: tw.output, tail: leg.leg, breakerA, pct,
-                                limitA: Infinity, amps: 0, over: false, holders: [], keys: [] };
-                        by.set(key, rec);
-                    }
+                    const rec = recOf(tw.output, leg.leg);
                     rec.limitA = Math.min(rec.limitA, limA);
                     rec.amps += Number(leg.amps) || 0;
                     rec.holders.push({ layer, leg: tw.leg, circuit: leg.circuit,
@@ -359,6 +364,14 @@ class _SocaTwofer {
                     rec.keys.push(`${layer.id}:${leg.circuit}`);
                 }
             }
+        }
+        // A breakout box fed straight off a leg's circuit draws on the same
+        // breaker (app-box-power.js): a holder with no screen.
+        for (const b of typeof this.boxPowerTwoferLoads === 'function' ? this.boxPowerTwoferLoads(d) : []) {
+            const rec = recOf(b.output, b.tail);
+            if (rec.breakerA > 0) rec.limitA = Math.min(rec.limitA, rec.breakerA * pct);
+            rec.amps += b.amps;
+            rec.holders.push({ layer: null, leg: b.leg, circuit: null, label: b.label, amps: b.amps });
         }
         const out = [...by.values()].filter(r => Number.isFinite(r.limitA));
         out.forEach(r => {
@@ -451,7 +464,9 @@ class _SocaTwofer {
         const name = this.twoferName(d, output);
         const a = inUse.get(tw.a) || [];
         const b = inUse.get(tw.b) || [];
-        const used = [...a, ...b].reduce((t, m) => t + (m.legs || 0), 0);
+        // (a breakout box fed straight off a leg's circuit has it in use)
+        const used = [...a, ...b].reduce((t, m) => t + (m.legs || 0), 0)
+            + this.boxPowerTwoferLoads(d).filter(x => x.output === output).length;
         const pairs = this.twoferPairs(d).filter(r => r.output === output);
         const over = pairs.filter(r => r.over);
         const head = document.createElement('div');

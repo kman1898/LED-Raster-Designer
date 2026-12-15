@@ -154,6 +154,11 @@ class _Processors {
             }
         }
         this.renderProcessorPanel();
+        // The breakout boxes' watts and circuits come off this tree: a show
+        // just opened draws its Totals before the tree is in.
+        if (this.project && this.project.boxPower && typeof this.boxPowerRefreshTotals === 'function') {
+            this.boxPowerRefreshTotals();
+        }
         // A box's beach pick changes what the BEACHES line counts.
         if (typeof this.renderBeaches === 'function') this.renderBeaches();
         // A PROCESSOR EDIT IS A LABEL EDIT. The drawing's port labels come out

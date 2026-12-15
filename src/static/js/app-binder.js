@@ -3658,7 +3658,7 @@ class _Binder {
     }
 
     _bPlural(n, word) {
-        return `${n} ${word}${n === 1 ? '' : 's'}`;
+        return `${n} ${word}${n === 1 ? '' : (/x$/.test(word) ? 'es' : 's')}`;
     }
 
     // ---- tables: lines, the packer, the layout ------------------------------
@@ -6357,6 +6357,14 @@ class _Binder {
             // (the wiring sheet), whose bitmap is the wall alone.
             const bandLift = !gutter && view === 'power' ? this._bBandRowsOver(subject.layers) : 0;
             if (bandLift > 0) over = { ...over, top: over.top + bandLift };
+            // The powered breakout boxes' tags stand outside the wall, in
+            // rows: framed with it. A wiring sheet draws each box as a block
+            // of its own instead, and a member's sheet its own boxes only.
+            r.boxPowerOff = !!gutter;
+            r.boxPowerOnly = subject.kind === 'member' ? new Set([layer.id]) : null;
+            const tagReach = gutter ? NO_OVERHANG : this._bBoxPowerReach(book, subject, view, ws, wall);
+            over = { left: Math.max(over.left, tagReach.left), right: Math.max(over.right, tagReach.right),
+                     top: Math.max(over.top, tagReach.top), bottom: Math.max(over.bottom, tagReach.bottom) };
             const fw = ww + over.left + over.right, fh = wh + over.top + over.bottom;
             // A power map's brackets (_bBoxBrackets) get the room they
             // need: where a deep stack or a crowded side will not fit the
@@ -6427,8 +6435,12 @@ class _Binder {
                 const pad = 8;
                 // (and the multi bands stacked over the gutter's one row)
                 const lift = bandLift * zoom;
-                const keep = { x: ox - G.left - pad, y: oy - G.top - lift - pad,
-                               w: drawW + G.left + G.right + pad * 2, h: drawH + G.top + lift + G.bottom + pad * 2 };
+                // (and its breakout boxes' tags)
+                const side = { left: Math.max(G.left, tagReach.left * zoom), right: Math.max(G.right, tagReach.right * zoom),
+                               top: Math.max(G.top + lift, tagReach.top * zoom),
+                               bottom: Math.max(G.bottom, tagReach.bottom * zoom) };
+                const keep = { x: ox - side.left - pad, y: oy - side.top - pad,
+                               w: drawW + side.left + side.right + pad * 2, h: drawH + side.top + side.bottom + pad * 2 };
                 const peers = subject.members.filter(l => l !== layer).map(l => {
                     const b = r.getLayerBounds(l);
                     return geo.rect(b.x, b.y, b.width, b.height, l);
@@ -6610,6 +6622,8 @@ class _Binder {
             r.hideScreenNames = saved.hideNames;
             r.ignoreRasterBounds = saved.ignoreRaster;
             r.binderNoBadge = saved.noBadge;
+            r.boxPowerOff = false;
+            r.boxPowerOnly = null;
             r.renderStages = saved.stages;
             r.printerMode = saved.printer;
             r.riggingTopRoom = saved.rigRoom;
@@ -6667,6 +6681,51 @@ class _Binder {
         const key = `${subject.member && subject.member.id}|${view}`;
         if (memo.has(key)) return memo.get(key);
         if (typeof r.startLabelProbe !== 'function') return NO_OVERHANG;
+        const { boxes, z } = this._bProbeMap(book, view, ws, wall);
+        const over = { ...NO_OVERHANG };
+        const W = wall.w * z, H = wall.h * z;
+        for (const b of this._bAstride(boxes, [0, 0, W, H])) {
+            over.left = Math.max(over.left, -b.x / z);
+            over.top = Math.max(over.top, -b.y / z);
+            over.right = Math.max(over.right, (b.x + b.w - W) / z);
+            over.bottom = Math.max(over.bottom, (b.y + b.h - H) / z);
+        }
+        memo.set(key, over);
+        return over;
+    }
+
+    // How far the tags of the powered breakout boxes reach past the wall on
+    // each side, in the wall's own units (canvas-power.js _planBoxPower):
+    // the wall is framed with them, so every row of them is on the sheet
+    // (owner, 2026-12-15: the rows over a wall were cut by the map's edge).
+    // Read off the same quiet render, kept on the book per subject.
+    _bBoxPowerReach(book, subject, view, ws, wall) {
+        const r = window.canvasRenderer;
+        if (view !== 'power' || !this.project || !this.project.boxPower || typeof r._planBoxPower !== 'function'
+                || !this.boxPowerPlacements().length) return NO_OVERHANG;
+        const memo = book.boxPowerReach || (book.boxPowerReach = new Map());
+        const key = `${subject.kind}|${subject.member ? subject.member.id : subject.layers.map(l => l.id).join(',')}`;
+        if (memo.has(key)) return memo.get(key);
+        const { tags } = this._bProbeMap(book, view, ws, wall);
+        const over = { ...NO_OVERHANG };
+        if (tags) {
+            const pad = 6;
+            const x = tags.x - ws.wx - wall.x, y = tags.y - ws.wy - wall.y;
+            over.left = Math.max(0, pad - x);
+            over.top = Math.max(0, pad - y);
+            over.right = Math.max(0, x + tags.w + pad - wall.w);
+            over.bottom = Math.max(0, y + tags.h + pad - wall.h);
+        }
+        memo.set(key, over);
+        return over;
+    }
+
+    // One quiet render of the map the sheet is about to paint, at a size of
+    // its own: { boxes (its label registry, in pixels), z (pixels to one of
+    // the wall's units), tags (the breakout boxes' tags in all, on the
+    // page, or null) }.
+    _bProbeMap(book, view, ws, wall) {
+        const r = window.canvasRenderer;
         const z = Math.min(1, OVERHANG_PROBE_PX / Math.max(1, wall.w, wall.h));
         const c = document.createElement('canvas');
         c.width = Math.max(1, Math.ceil(wall.w * z));
@@ -6674,7 +6733,7 @@ class _Binder {
         const saved = { canvas: r.canvas, ctx: r.ctx, exportMode: r.exportMode, transparent: r.exportTransparentBg,
                         hideNames: r.hideScreenNames, ignoreRaster: r.ignoreRasterBounds, printer: r.printerMode,
                         zoom: r.zoom, panX: r.panX, panY: r.panY, probe: r.labelProbe, radii: r._labelProbeRadii };
-        let boxes = [];
+        let boxes = [], tags = null;
         this._binderQuietPass = true;
         try {
             r.canvas = c;
@@ -6690,6 +6749,7 @@ class _Binder {
             r.startLabelProbe();
             r.render();
             boxes = r.endLabelProbe();
+            tags = r._boxPowerPlan ? r._boxPowerPlan.bounds : null;
         } finally {
             r.canvas = saved.canvas;
             r.ctx = saved.ctx;
@@ -6705,16 +6765,7 @@ class _Binder {
             r._labelProbeRadii = saved.radii;
             this._binderQuietPass = false;
         }
-        const over = { ...NO_OVERHANG };
-        const W = wall.w * z, H = wall.h * z;
-        for (const b of this._bAstride(boxes, [0, 0, W, H])) {
-            over.left = Math.max(over.left, -b.x / z);
-            over.top = Math.max(over.top, -b.y / z);
-            over.right = Math.max(over.right, (b.x + b.w - W) / z);
-            over.bottom = Math.max(over.bottom, (b.y + b.h - H) / z);
-        }
-        memo.set(key, over);
-        return over;
+        return { boxes, z, tags };
     }
 
     // Puts the labels `astride` back on a member's bitmap `off` whole,
@@ -8140,6 +8191,13 @@ class _Binder {
                 parts.push(`circuits ${this._fmtTails(legs)} · ${other.name}`);
             }
         }
+        // ...and the breakout boxes on its open circuits (app-box-power.js)
+        if (box.distroId && typeof this.boxPowerOnOutput === 'function') {
+            const d = this.getDistros().find(x => String(x.id) === String(box.distroId));
+            for (const { tail: no, p } of this.boxPowerOnOutput(d, box.number)) {
+                parts.push(`circuit ${no} · breakout box ${this.boxPowerChainShort(p.chain)}`);
+            }
+        }
         return parts.join(' · ');
     }
 
@@ -8359,7 +8417,7 @@ class _Binder {
         const words = list.map(p => {
             const names = p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
             const wiring = this.boxPowerStartWiring(p);
-            return `${names} at the ${p.at.kind === 'fanout' ? 'start' : p.at.kind}`
+            return `${names} at ${this.boxPowerSpotWords(p.head)}`
                 + (wiring ? `, ${wiring.words}` : '');
         });
         const n = list.reduce((t, p) => t + p.chain.length, 0);
@@ -9092,6 +9150,7 @@ class _Binder {
             for (const b of this.boxPowerDistroFedLoads()) {
                 if (!(b.watts > 0) || !(b.volts > 0)) continue;
                 watts += b.watts;
+                circuits += 1;
                 const bucket = byVoltage.get(b.volts) || this._bPhaseBucket(b.volts);
                 bucket.watts += b.watts;
                 this._bPhaseAdd(bucket, b.watts / b.volts, this.threePhaseAmpsFor(b.watts, b.volts));
@@ -9363,6 +9422,8 @@ class _Binder {
         // The breakout boxes fed straight off a distro (app-box-power.js):
         // on no screen, so a row of their own, in the totals at their
         // circuits' voltage; a powered box with no figure is a note.
+        // Its circuits are pulled like a screen's, one a feed however many
+        // boxes are chained on it (owner, 2026-12-15).
         const fed = typeof this.boxPowerDistroFedLoads === 'function'
             ? this.boxPowerDistroFedLoads().filter(b => b.watts > 0 && b.volts > 0) : [];
         if (fed.length) {
@@ -9371,10 +9432,11 @@ class _Binder {
             const a3Of = (b) => this.threePhaseAmpsFor(b.watts, b.volts);
             for (const b of fed) this._bPhaseAdd(row, b.watts / b.volts, a3Of(b));
             const vs = [...new Set(fed.map(b => b.volts))];
-            rows.push({ cells: [`${this._bPlural(fed.length, 'breakout box')} on distros`, '', '', '',
+            rows.push({ cells: [`${this._bPlural(fed.reduce((t, b) => t + b.boxes, 0), 'breakout box')} on distros`, '', '', '',
                                 this._bNum(w, 0), vs.length === 1 ? this._bNum(row.amps1, 1) : '',
-                                vs.length === 1 ? this._bNum(row.amps3, 1) : '', '', '', '', ''] });
+                                vs.length === 1 ? this._bNum(row.amps3, 1) : '', String(fed.length), '', '', ''] });
             total.watts += w;
+            total.circuits += fed.length;
             for (const b of fed) {
                 const v = total.volts.get(b.volts) || this._bPhaseBucket(b.volts);
                 v.watts += b.watts;
@@ -9613,7 +9675,7 @@ class _Binder {
             .filter(g => sheetLayers.has(String(g.layer.id)))
             .map(g => ['Breaker over', g.text]));
         out.push(...(typeof this.twoferOverChecks === 'function' ? this.twoferOverChecks() : [])
-            .filter(r => r.holders.some(h => sheetLayers.has(String(h.layer.id))))
+            .filter(r => r.holders.some(h => h.layer && sheetLayers.has(String(h.layer.id))))
             .map(r => ['Two-fer over', r.text]));
         // daisy chains past their TRUE1 thru's rating, and boxes that lost
         // their power when their panel stopped starting or ending a run
@@ -11272,6 +11334,7 @@ class _Binder {
         const twOf = (n) => (typeof this.twoferOf === 'function' ? this.twoferOf(d, n) : null);
         const place = (n) => { const tw = twOf(n); return tw ? tw.output + (tw.leg === 'B' ? 0.5 : 0) : n; };
         const twSaid = new Set();
+        const onMulti = new Set();      // the multis with a box on an open circuit
         for (const number of [...numbers.keys()].sort((a, b) => place(a) - place(b))) {
             // A hidden screen is off the binder everywhere (owner,
             // 2026-10-23): its multis are not this distro's boxes, and a
@@ -11314,6 +11377,13 @@ class _Binder {
                 homeRun = one ? one.ft : null;
                 typeText = one ? one.name : this.directCableType(fbox.conn.cable, lone.layer);
             }
+            // the breakout boxes on its open circuits, a circuit each, in
+            // the multi's own figures (owner, 2026-12-15); their rows below
+            // say which
+            const fed = typeof this.boxPowerOnOutput === 'function' ? this.boxPowerOnOutput(d, number) : [];
+            circuits += fed.length;
+            amps += fed.reduce((t, f) => t + f.amps, 0);
+            if (fed.length) onMulti.add(Number(number));
             allCircuits += circuits;
             const tw = twOf(number);
             if (tw && !twSaid.has(tw.output)) {
@@ -11328,26 +11398,34 @@ class _Binder {
                                  names.join(' + '), String(circuits), this._bNum(amps, 1)] });
         }
         // A breakout box fed straight off an output (app-box-power.js): its
-        // own row, the box named in full where a screen would be.
+        // own row, the box named in full where a screen would be. On a multi
+        // listed above, whose row counts it already, its amps stand with its
+        // name and the two figure columns stay blank.
+        let fedBoxes = 0;
         if (typeof this.boxPowerOnDistros === 'function') {
-            for (const p of this.boxPowerOnDistros().filter(x => String(x.d.id) === String(d.id))) {
+            for (const p of this.boxPowerOnDistros().filter(x => String(x.d.id) === String(d.id))
+                .sort((a, b) => Number(a.at.number) - Number(b.at.number) || Number(a.at.tail) - Number(b.at.tail))) {
                 // its output (and circuit), as the box's own words say it
                 const name = this.boxPowerWhereText(p.head);
                 const cable = this.boxPowerCable(p.head.box.id);
                 const watts = this._boxPowerChainWatts(p.chain, p.volts);
+                const counted = onMulti.has(Number(p.at.number));
+                const a = this._bNum(p.volts > 0 ? watts / p.volts : 0, 1);
                 boxes.push({ cells: [name, cable ? cable.name : '',
                                      cable && cable.ft != null ? this.pullLengthText(cable.ft, 'circuit')
                                          : (cable && cable.bad ? 'length unreadable' : 'no length'),
-                                     `breakout box ${p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}`, '1',
-                                     this._bNum(p.volts > 0 ? watts / p.volts : 0, 1)] });
-                allCircuits += 1;
-                byType.set('breakout box', (byType.get('breakout box') || 0) + 1);
+                                     `breakout box ${p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}`
+                                         + (counted ? ` · ${a} A` : ''),
+                                     counted ? '' : '1', counted ? '' : a] });
+                if (!counted) allCircuits += 1;
+                fedBoxes += p.chain.length;
             }
         }
         // The table is named by what it lists - "4 Multi 208 · 1 L21-30" -
         // the units by their types, no generic noun (2026-09-07, "no need
         // to call it a breakout").
-        const counts = [...byType.entries()].map(([name, n]) => `${n} ${name}`).join(' · ')
+        const counts = [...[...byType.entries()].map(([name, n]) => `${n} ${name}`),
+                        ...(fedBoxes ? [this._bPlural(fedBoxes, 'breakout box')] : [])].join(' · ')
             || 'nothing on this distro';
         // A distro with nothing at all is off the binder, the way it is off
         // the pull sheet (owner, 2026-10-22): nothing plugged into it, no

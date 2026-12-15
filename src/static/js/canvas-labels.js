@@ -1017,7 +1017,10 @@ Object.assign(CanvasRenderer.prototype, {
                             return sum + 1;
                         }, 0)
                     : 0;
-                const totalWatts = panelWatts * equivalentPanels;
+                // (with the breakout boxes its circuits power, as every other
+                // figure of the screen has them, app-box-power.js)
+                const totalWatts = panelWatts * equivalentPanels
+                    + (typeof window.app.boxPowerScreenWatts === 'function' ? window.app.boxPowerScreenWatts(layer) : 0);
                 let amps1 = voltage > 0 ? (totalWatts / voltage) : 0;
                 // the service's line-to-line voltage (1.5, bug fix 3), each
                 // leg's on line-to-neutral circuits (threePhaseAmpsFor)

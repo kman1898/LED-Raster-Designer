@@ -667,12 +667,43 @@ class _ExportIo {
 
                     if (svgRecorder) svgRecorder.begin();
                     window.canvasRenderer.render();
+                    // A power map's breakout box tags stand outside the
+                    // walls, in rows: where they reach past the raster the
+                    // picture grows by that much, so none is cut off (owner,
+                    // 2026-12-15). Every other picture is the raster.
+                    let pageWidth = rasterWidth, pageHeight = rasterHeight;
+                    const tags = window.canvasRenderer._boxPowerPlan && window.canvasRenderer._boxPowerPlan.bounds;
+                    if (tags) {
+                        const pad = 10;
+                        const past = (n) => Math.ceil(Math.max(0, n > 0 ? n + pad : 0));
+                        const left = past(wsx - tags.x), top = past(wsy - tags.y);
+                        const right = past(tags.x + tags.w - wsx - rasterWidth);
+                        const bottom = past(tags.y + tags.h - wsy - rasterHeight);
+                        if (left || top || right || bottom) {
+                            pageWidth += left + right;
+                            pageHeight += top + bottom;
+                            if (format === 'psd') {
+                                const fits = Math.floor(PSD_MAX_DIM / Math.max(pageWidth, pageHeight));
+                                if (exportScale > Math.max(1, fits)) {
+                                    exportScale = Math.max(1, fits);
+                                    scaleClampedAnywhere = true;
+                                }
+                            }
+                            window.canvasRenderer.zoom = exportScale;
+                            exportCanvas.width = pageWidth * exportScale;
+                            exportCanvas.height = pageHeight * exportScale;
+                            window.canvasRenderer.panX = (left - wsx) * exportScale;
+                            window.canvasRenderer.panY = (top - wsy) * exportScale;
+                            if (svgRecorder) svgRecorder.begin();
+                            window.canvasRenderer.render();
+                        }
+                    }
                     // the log's read of what this file drew: nine pixels
                     const grid = window.RenderLog ? window.RenderLog.grid(exportCanvas, exportCtx) : null;
 
                     const dataUrl = exportCanvas.toDataURL('image/png');
                     const svg = svgRecorder
-                        ? this.buildSvgFromRecording(svgRecorder, rasterWidth, rasterHeight,
+                        ? this.buildSvgFromRecording(svgRecorder, pageWidth, pageHeight,
                             { title: `${projectName} · ${viewNames[view] || view}` })
                         : null;
                     let stages = null;
@@ -725,8 +756,8 @@ class _ExportIo {
                         pdfLabel,
                         dataUrl,
                         svg,
-                        width: rasterWidth * exportScale,
-                        height: rasterHeight * exportScale,
+                        width: pageWidth * exportScale,
+                        height: pageHeight * exportScale,
                         scale: exportScale,
                         grid,
                         // PSD Elements only: [{name, image_data}] per stage.

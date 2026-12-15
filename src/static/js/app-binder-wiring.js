@@ -454,14 +454,17 @@ class _BinderWiring {
                 // the box's own panel (boxPowerAnchor), else the circuit's end
                 const own0 = typeof this.boxPowerAnchor === 'function' ? this.boxPowerAnchor(p) : null;
                 const anchor = (own0 && own0.panel) || circuit.panels[i];
-                const end = p.at.kind === 'end' && anchor !== circuit.panels[0];
+                const shared = Array.isArray(circuit.branches) && circuit.branches.length > 1;
+                const end = p.at.kind === 'end' && (shared || anchor !== circuit.panels[0]);
                 const pick = own(circuit, p.layer).find(x => x.p === anchor);
                 if (!pick) continue;
                 // A box at the END is fed from the run's last panel, not the
                 // circuit's label (owner, 2026-11-19): its stub is that
                 // panel (`end`), never seated on the label's disc
                 // (_bwSeat), and drawn as a dot there. (A box whose
-                // panel is the circuit's first leaves the label's disc.)
+                // panel is the circuit's first leaves the label's disc,
+                // but on a shared circuit: its label stands between the
+                // runs, on no panel of theirs.)
                 const stub = { kind: 'power', text: this.getPowerCircuitLabel(p.layer, p.at.circuit),
                                panel: pick.p, layer: pick.on, circuit: Number(p.at.circuit),
                                ...(end ? { end: true } : {}) };

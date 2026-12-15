@@ -1737,7 +1737,10 @@ class _Power {
                 ? Math.max(0, start - ms.start) + Math.max(0, ms.end - o)
                 : m.legs;
         }
-        const free = Math.max(0, cap - held);
+        // (a circuit that powers a breakout box by itself is held too)
+        const fed = typeof this.boxPowerTailsOn === 'function'
+            ? [...this.boxPowerTailsOn(distroId, n)].filter(t => t <= cap).length : 0;
+        const free = Math.max(0, cap - held - fed);
         // A paired connector (1.5): the same circuits on another connector.
         // A circuit can be patched to either, never both - so a box whose
         // circuits are in use through its pair takes nothing (a direct
@@ -3549,7 +3552,10 @@ class _Power {
     // This is what the L21-30's 30 A/leg feed check reads: the box's three
     // 208V circuits sit +-30 deg off their legs, so a full box at circuit
     // current I loads each feed leg at I x sqrt(3), never 2 x I.
-    boxFeedLegAmps(distro, members) {
+    // `number`: the output the box is on, so the breakout boxes fed straight
+    // off its circuits count too (app-box-power.js); left out, the
+    // members' circuits only (one screen's share of the box).
+    boxFeedLegAmps(distro, members, number = null) {
         const store = {
             legWatts: { X: 0, Y: 0, Z: 0 },
             legPhasor: { X: { re: 0, im: 0 }, Y: { re: 0, im: 0 }, Z: { re: 0, im: 0 } },
@@ -3558,7 +3564,9 @@ class _Power {
         if (!distro) return { X: 0, Y: 0, Z: 0 };
         // a hidden screen loads nothing (getDistroLoads)
         members = (members || []).filter(m => !(m && m.layer && m.layer.visible === false));
-        const legacy = this._legacyBoxFeedLegAmps(distro, members);
+        const fed = number != null && typeof this.boxPowerOnOutput === 'function'
+            ? this.boxPowerOnOutput(distro, number) : [];
+        const legacy = this._legacyBoxFeedLegAmps(distro, members, fed);
         if (legacy) return legacy;
         for (const m of (members || [])) {
             if (!m || !m.layer || !m.s) continue;
@@ -3571,6 +3579,7 @@ class _Power {
                     m.s.spec ? m.s.spec.volts : circuitV);
             }
         }
+        for (const f of fed) this._boxPowerBookLegs(store, f.p);
         const mag = (p) => Math.sqrt(p.re * p.re + p.im * p.im);
         const ph = store.legPhasor;
         return { X: mag(ph.X), Y: mag(ph.Y), Z: mag(ph.Z) };

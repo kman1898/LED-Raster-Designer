@@ -3496,8 +3496,10 @@ class _HardwareDock {
                     ...(leg.readsAvg ? { readsAvg: true, breakerA: leg.breakerA } : {}),
                 }));
             }
-            if (holders.length) used += 1;
-            amps += holders.reduce((t, h) => t + (h.amps || 0), 0);
+            // (a breakout box fed straight off it is on it too)
+            const fed = typeof this.boxPowerOnOutput === 'function' ? this.boxPowerOnOutput(d, box.number) : [];
+            if (holders.length || fed.length) used += 1;
+            amps += holders.reduce((t, h) => t + (h.amps || 0), 0) + fed.reduce((t, f) => t + f.amps, 0);
             return { box, holders };
         });
         if (this._dockDistroListParts && perBox.some(x => x.holders.length)) {
@@ -3894,9 +3896,21 @@ class _HardwareDock {
             }
             legs += m.legs || 0;
         });
+        // The breakout boxes fed straight off its circuits (app-box-power.js):
+        // a circuit each, in use, its amps on the multi like any other's.
+        const fed = typeof this.boxPowerOnOutput === 'function' ? this.boxPowerOnOutput(d, n) : [];
+        const fedTails = new Set(fed.map(f => f.tail));
+        boxAmps += fed.reduce((t, f) => t + f.amps, 0);
+        const used = legs + fed.length;
+        if (!(capA > 0) && fed.length) {
+            const fbox = typeof this.faceBox === 'function' ? this.faceBox(d, n) : null;
+            const pct = typeof this._distroPackPct === 'function' ? this._distroPackPct(d) : null;
+            if (fbox && Number(fbox.breakerA) > 0) capA = Number(fbox.breakerA) * (pct == null ? 1 : pct);
+        }
         const free = Array.from({ length: boxSize }, (_, i) => i + 1)
-            .filter(t => !byTail.has(t));
-        const tailClash = [...byTail.values()].some(h => h.length > 1);
+            .filter(t => !byTail.has(t) && !fedTails.has(t));
+        const tailClash = [...byTail.values()].some(h => h.length > 1)
+            || fed.some(f => byTail.has(f.tail));
         const overflow = legs > boxSize;
         if (overflow || tailClash) sec.classList.add('hw-dock-multi-clash');
         // The box's problems are strip questions too - the same states the
@@ -3952,9 +3966,9 @@ class _HardwareDock {
         const feedNote = typeof this.distroMainLimitNote === 'function' ? this.distroMainLimitNote(feedRule) : '';
         const feedLimitText = `${+feedRule.limitA.toFixed(2)} A`
             + (feedNote ? ` (${feedNote})` : (feedRule.main100 ? ' (100% rated main)' : ''));
-        if (feedLegA > 0 && memberRecs.length
+        if (feedLegA > 0 && (memberRecs.length || fed.length)
                 && typeof this.boxFeedLegAmps === 'function') {
-            const fl = this.boxFeedLegAmps(d, memberRecs.filter(r => r.s));
+            const fl = this.boxFeedLegAmps(d, memberRecs.filter(r => r.s), n);
             const worst = Math.max(fl.X, fl.Y, fl.Z);
             if (worst > feedRule.limitA + 1e-9) {
                 feedOver = true;
@@ -3987,7 +4001,9 @@ class _HardwareDock {
                     + (free.length
                         ? `circuits ${this._fmtTails(free)} free`
                         : 'no circuits free')
-                : 'free')
+                : (fed.length ? `circuits ${this._fmtTails(free)} free` : 'free'))
+            + fed.map(f => `. Circuit ${f.tail} powers breakout box `
+                + `${f.p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}, ${f.amps.toFixed(1)} A`).join('')
             + (feedLegA > 0
                 ? `. L21-30 feed, ${feedLimitText} per leg` : '')
             + (overflow ? `. OVERFLOW: more circuits than the `
@@ -4016,8 +4032,8 @@ class _HardwareDock {
             payload,
             `slot-${d.id}-${n}`,
             memberRecs.length ? '' : this.distroBoxName(d, n),
-            memberRecs.length
-                ? `${legs} circuit${legs === 1 ? '' : 's'} · `
+            memberRecs.length || fed.length
+                ? `${used} circuit${used === 1 ? '' : 's'} · `
                     + `${boxAmps.toFixed(1)} A`
                 : 'free',
             tip,
@@ -4392,13 +4408,14 @@ class _HardwareDock {
         if (!p) return;
         const face = tile.querySelector('.lrd-tile-face');
         const lines = face ? face.querySelectorAll('.lrd-tile-line') : [];
+        // a long chain is said short on the chip, every box in its hover
         const names = p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
         tile.dataset.lrdBoxPower = p.head.box.id;
         tile.classList.remove('lrd-tile-occupied');
         tile.classList.add(holders.length ? 'lrd-tile-clash' : 'lrd-tile-occupied');
         if (lines[1]) {
             lines[1].style.color = holders.length ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
-            lines[1].textContent = holders.length ? 'clash' : names;
+            lines[1].textContent = holders.length ? 'clash' : this.boxPowerChainShort(p.chain);
         }
         const cable = this.boxPowerCable(p.head.box.id);
         if (cable && cable.ft != null && lines[0] && !lines[0].querySelector('.hw-dock-chip-cable')) {
@@ -4411,8 +4428,19 @@ class _HardwareDock {
         const watts = this._boxPowerChainWatts(p.chain, p.volts);
         const amps = p.volts > 0 ? watts / p.volts : 0;
         if (face) {
-            face.title = `${names}: a breakout box powered from this circuit by itself, `
-                + `${Math.round(watts)} W, ${amps.toFixed(2)} A. Right-click to remove it.`
+            // its amps on the bar, against the output's breaker
+            const fbox = typeof this.faceBox === 'function' ? this.faceBox(d, n) : null;
+            const pct = typeof this._distroPackPct === 'function' ? this._distroPackPct(d) : null;
+            const cap = fbox && Number(fbox.breakerA) > 0 ? Number(fbox.breakerA) * (pct == null ? 1 : pct) : 0;
+            if (!holders.length && cap > 0) {
+                face.querySelectorAll('.hw-dock-bar, .hw-dock-fill').forEach(el => el.remove());
+                this._dockChipFill(face, { frac: amps / cap, over: amps > cap + 1e-9 });
+            }
+            face.title = `${names}: ${p.chain.length > 1 ? `${p.chain.length} breakout boxes` : 'a breakout box'} `
+                + `powered from this circuit by ${p.chain.length > 1 ? 'themselves' : 'itself'}, `
+                + `${Math.round(watts)} W, ${amps.toFixed(2)} A`
+                + `${cap > 0 ? ` of ${+cap.toFixed(1)} A` : ''}. Right-click to add to ${p.chain.length > 1
+                    ? 'the' : 'a'} daisy chain or remove it.`
                 + (holders.length ? " A screen's circuit is on it too." : '');
         }
     }

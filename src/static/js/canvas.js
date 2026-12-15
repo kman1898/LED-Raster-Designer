@@ -931,10 +931,6 @@ class CanvasRenderer {
         }
         if (this.viewMode === 'power' && this._stageOn('Power')) {
             this._svgGroup('Power', layer);
-            // A powered breakout box's feed line, under the circuits and
-            // their discs, so it never crosses a disc's label
-            // (canvas-power.js renderBoxPower)
-            this.renderBoxPower(layer, 'feeds');
             this.renderPowerArrows(layer);
             // No line under a ganged circuit's feet: the gray Nfer
             // bracket (2026-08-30) lost its "2fer" pill to the label
@@ -942,10 +938,6 @@ class CanvasRenderer {
             // ("i have no idea what this is", 2026-11-20). The pill
             // by the label and the binder's Shared circuits table say
             // which runs share.
-            // A breakout box powered from a circuit (or off a distro
-            // beside the screen it feeds), and its daisy chain
-            // (app-box-power.js) - in exports too.
-            this.renderBoxPower(layer, 'boxes');
             // Brackets draw only when explicitly checked (=== true,
             // matching the soca panel's checkbox): the user asked
             // for them off by default.
@@ -3456,6 +3448,22 @@ class CanvasRenderer {
             // pixel grid below (_layersDrawnAfter) and emptied after them.
             const _labelLayers = this._labelPassLayers || [];
             this._labelPassLayers = [];
+            // The powered breakout boxes (app-box-power.js), in exports too:
+            // every tag of the frame laid out together first, then drawn on
+            // the page, outside any screen's own frame - the feed lines
+            // under every screen's writing, so none crosses a disc's label,
+            // the tags after it (canvas-power.js _planBoxPower).
+            this._boxPowerPlan = null;
+            const _boxPower = this.viewMode === 'power' && this._stageOn('Power');
+            const _boxPowerPass = (pass) => _labelLayers.forEach(layer => {
+                if (!layer || !layer.visible) return;
+                this._svgGroup('Power', layer);
+                this.renderBoxPower(layer, pass);
+            });
+            if (_boxPower) {
+                this._planBoxPower(_labelLayers, _inLayerFrame);
+                _boxPowerPass('feeds');
+            }
             _labelLayers.forEach(layer => {
                 if (!layer || !layer.visible) return;
                 _inLayerFrame(layer, this._layersDrawnAfter(layer),
@@ -3468,6 +3476,7 @@ class CanvasRenderer {
                         if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
                     });
             });
+            if (_boxPower) _boxPowerPass('boxes');
 
             // v0.11.0 screen groups: the manual paths that cross from one member
             // to the next, drawn now that every member's cabinets are down.

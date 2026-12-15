@@ -791,6 +791,11 @@ class _Distros {
             ? this._crowdRefusal(layer, socaIndex, (layer.powerSocaDistro || {})[socaIndex], number)
             : null;
         if (crowd) { this._sayCrowdRefusal(crowd); return []; }
+        // Nor one whose circuits do not fit beside the breakout boxes that
+        // output powers (owner, 2026-12-15).
+        const besideBoxes = typeof this._boxPowerPinRefusal === 'function'
+            ? this._boxPowerPinRefusal(layer, socaIndex, (layer.powerSocaDistro || {})[socaIndex], number) : null;
+        if (besideBoxes) { this._sayCrowdRefusal(besideBoxes); return []; }
         // A locked screen on the box this joins or leaves keeps its
         // circuits where they are (_lockedPowerTrial): a pin that would
         // deal them again is put back whole, the screen named.

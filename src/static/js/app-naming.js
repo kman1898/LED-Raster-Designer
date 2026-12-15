@@ -357,6 +357,7 @@ class _Naming {
         // one (distro, number) are ONE physical box, and a box's tails can
         // only be dealt with every member on the table.
         this._resolveSharedSocas(screens);
+        this._dealAutosBesideBoxes(screens);
         entry = this._circuitTailCache.get(layer);
         if (!entry) {
             // A screen no project holds - a preset preview, a paste in
@@ -710,6 +711,30 @@ class _Naming {
         return tpl.ok ? this._deriveMultiName(tpl.prefix, number, tpl) : '';
     }
 
+    // A multi nobody pinned whose output also powers a breakout box off one
+    // of its circuits: its own circuits go beside the box, as a pinned
+    // one's do (_resolveSharedSocas). One with its sockets stored stays.
+    _dealAutosBesideBoxes(screens) {
+        if (!this.project || !this.project.boxPower || typeof this._socketsBesideBoxes !== 'function') return;
+        for (const l of screens) {
+            const entry = this._circuitTailCache.get(l);
+            if (!entry) continue;
+            for (const rec of entry.socas.values()) {
+                if (rec.pinned || !rec.distroId || !Array.isArray(rec.positions)) continue;
+                if (Array.isArray((l.powerSocaPhasePos || {})[rec.index])) continue;
+                const pos = this._socketsBesideBoxes(rec.distroId, rec.number, rec.positions, this.socaBoxSize(l, rec.index));
+                if (pos === rec.positions) continue;
+                rec.positions = pos.slice();
+                rec.moved = !rec.positions.every((p, i) => p === i + 1);
+                rec.besideBox = true;
+                rec.circuits.forEach((num, i) => entry.slots.set(num, {
+                    multi: rec.index, number: rec.number, name: rec.name,
+                    tail: rec.positions[i], moved: rec.moved,
+                }));
+            }
+        }
+    }
+
     // Deal each shared box's six tails across its members, and say out loud
     // when they do not fit.
     //
@@ -780,6 +805,14 @@ class _Naming {
             // Pass 2: the unstored members take the box's free tails in
             // member (layer) order - the initial construction of a box in
             // one gesture, and the only place layer order breaks a tie.
+            // A tail that powers a breakout box is not free (app-box-
+            // power.js, owner 2026-12-15) - unless the circuits cannot all
+            // fit beside the boxes, which the distro's checks then say.
+            const fed = typeof this.boxPowerTailsOn === 'function' ? this.boxPowerTailsOn(boxDistro, boxNumber) : new Set();
+            const asked = dealt.reduce((t, m) => t + m.rec.circuits.length, 0);
+            const open = Array.from({ length: Number.isFinite(cap) ? cap : 6 }, (_, i) => i + 1)
+                .filter(t => !taken.has(t) && !fed.has(t)).length;
+            if (fed.size && asked <= open) fed.forEach(t => taken.add(t));
             for (const m of dealt) {
                 const L = m.rec.circuits.length;
                 const pos = [];

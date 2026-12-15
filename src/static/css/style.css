@@ -885,8 +885,14 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     min-width: 280px;
     z-index: 2001;
 }
-.menu-has-submenu:hover > .menu-submenu {
+.menu-has-submenu:hover > .menu-submenu,
+.menu-submenu-pinned > .menu-submenu {
     display: block;
+}
+/* The right-click menu: a list a click holds open gives way while another
+   row's is open under the pointer, so two never lie on each other. */
+.context-menu:has(> .menu-has-submenu:hover) > .menu-submenu-pinned:not(:hover) > .menu-submenu {
+    display: none;
 }
 /* A checked submenu row (the beach the whole selection stands on). Every
    row in a submenu that can be checked keeps the check mark's column, so the names

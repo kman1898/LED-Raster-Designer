@@ -1220,30 +1220,32 @@ class _DistroSystems {
     // system (a 208V 1φ distro from an older show): the 1.4.1 walk, which
     // read every box as three legs whatever the distro's phase, so the
     // 30 A/leg check keeps the figure it had. Null for any other distro.
-    _legacyBoxFeedLegAmps(distro, members) {
+    // `fed`: the breakout boxes fed straight off it (boxPowerOnOutput).
+    _legacyBoxFeedLegAmps(distro, members, fed = []) {
         if (!distro || this.distroSystem(distro) || this.distroLegNames(distro).length) return null;
         const phasor = { X: { re: 0, im: 0 }, Y: { re: 0, im: 0 }, Z: { re: 0, im: 0 } };
         const vln = (Number(distro.voltage) || 0) / Math.sqrt(3);
+        const book = (watts, circuitV, tail, boxSize) => {
+            const legs = this._circuitLegs(tail, this._circuitSchemeFor(distro, circuitV).id, 0, boxSize);
+            if (legs.length === 1) {
+                this._addLegPhasor(phasor, legs[0], watts / (circuitV > 0 ? circuitV : vln), 0);
+            } else {
+                const [first, second] = this._cyclicPair(legs[0], legs[1]);
+                const amps = watts / (Number(distro.voltage) || 1);
+                this._addLegPhasor(phasor, first, amps, 30);
+                this._addLegPhasor(phasor, second, amps, -30);
+            }
+        };
+        let fan = 3;
         for (const m of (members || [])) {
             if (!m || !m.layer || !m.s) continue;
             const circuitV = m.s.spec ? m.s.spec.volts : (parseFloat(m.layer.powerVoltage) || 0);
-            const scheme = this._circuitSchemeFor(distro, circuitV);
             const boxSize = m.s.spec ? m.s.spec.boxSize : this.socaBoxSize(m.layer);
+            fan = boxSize;
             const pos = this.socaCircuitPositions(m.layer, m.s.soca, m.s.legs.length);
-            for (let li = 0; li < m.s.legs.length; li++) {
-                const leg = m.s.legs[li];
-                const legs = this._circuitLegs(pos[li], scheme.id, 0, boxSize);
-                if (legs.length === 1) {
-                    this._addLegPhasor(phasor, legs[0],
-                        leg.watts / (circuitV > 0 ? circuitV : vln), 0);
-                } else {
-                    const [first, second] = this._cyclicPair(legs[0], legs[1]);
-                    const amps = leg.watts / (Number(distro.voltage) || 1);
-                    this._addLegPhasor(phasor, first, amps, 30);
-                    this._addLegPhasor(phasor, second, amps, -30);
-                }
-            }
+            m.s.legs.forEach((leg, li) => book(leg.watts, circuitV, pos[li], boxSize));
         }
+        for (const f of fed) book(f.watts, f.p.volts, f.tail, fan);
         const mag = (p) => Math.sqrt(p.re * p.re + p.im * p.im);
         return { X: mag(phasor.X), Y: mag(phasor.Y), Z: mag(phasor.Z) };
     }

@@ -70,8 +70,16 @@ class _MenuBar {
         const handleMenuClick = (e) => {
             const target = e.target.closest('.menu-option');
             if (!target) return;
-            // Don't close menu when hovering over submenu parent
-            if (target.classList.contains('menu-has-submenu')) return;
+            // A row with a list of its own: in the right-click menu the
+            // click opens the list and holds it (openContextSubmenu), and
+            // goes no further, or the page's own click would close the menu
+            if (target.classList.contains('menu-has-submenu')) {
+                if (target.closest('#context-menu')) {
+                    e.stopPropagation();
+                    this.openContextSubmenu(target);
+                }
+                return;
+            }
             // A disabled item is a sentence, not a control: it stays put so
             // its title (the reason) can be read, and clicking it neither
             // acts nor closes the menu - native menu behavior.

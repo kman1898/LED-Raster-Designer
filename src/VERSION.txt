@@ -34,6 +34,29 @@ FIXES
   only, and one on a single-phase distro 1φ only.
 - FIX: The app now uses American spelling throughout (color, center,
   gray), and says check, checked and uncheck for checkboxes.
+- FIX: A breakout box can be powered from the last panel of every run of
+  a circuit on a 2fer, 3fer or wider, one box on each run. Only the last
+  run offered it before. The binder says which run each box is on.
+- FIX: Power a breakout box, Put on beach and the other right-click rows
+  that open a list now open it inside the window, wherever the Hardware
+  tray is docked, and a click on the row opens it too. With the tray on
+  the right the list opened off the edge and a click did nothing, so a
+  box could not be powered from a free circuit.
+- FIX: Right-click the same panel or free circuit again to add the next
+  box to the end of its daisy chain, as many as you need. After the
+  second box it offered only to remove them.
+- FIX: Breakout boxes on free circuits now count on their multi, its
+  circuits and amps, and in the circuit totals, and the Totals panel
+  updates as soon as a box is powered, chained or removed. The amps
+  under a screen's name on the map include the boxes on its circuits.
+- FIX: Balance now counts the breakout boxes and never moves a circuit
+  onto one that powers them. It used to leave them out and could put a
+  screen's circuit on the same breaker as a box. Dropping, pinning or
+  growing a multi goes around them too, or says why it cannot.
+- FIX: Breakout box tags on the power map no longer cover each other or
+  a neighboring screen. A full row goes to another row above it, a long
+  chain folds over its own screen, and the binder and image exports make
+  room for every tag instead of cutting them off.
 
 v1.7.2 - December 11, 2026
 ----------------------------

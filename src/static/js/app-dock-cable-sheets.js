@@ -433,7 +433,11 @@ class _DockCableSheets {
                 td0.textContent = String(t);
                 tr.appendChild(td0);
                 const td1 = document.createElement('td');
-                td1.textContent = 'free';
+                // (a breakout box fed straight off it: its own cable is
+                // behind the box's gear, app-box-power.js)
+                const bp = typeof this.boxPowerAtTail === 'function' ? this.boxPowerAtTail(d, n, t) : null;
+                td1.textContent = bp ? this.boxPowerChainShort(bp.chain) : 'free';
+                if (bp) td1.title = bp.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
                 td1.colSpan = 4;
                 tr.appendChild(td1);
                 table.appendChild(tr);

@@ -250,6 +250,30 @@ class _PhaseBalance {
         return out;
     }
 
+    // The physical circuit of `d` that circuit `tail` of output `number`
+    // is, as a function (number, tail) -> key. Paired connectors' twins are
+    // one circuit. A Soca two-fer's leg B (app-soca-twofer.js) is its
+    // output's box under its own number, so its circuits key to leg A's:
+    // circuit N of each leg on breaker N is the two-fer working as built,
+    // never one circuit patched twice, so leg B keys apart.
+    _balanceCircuitKeyFn(d) {
+        const face = this.distroFace(d);
+        return (number, tail) => {
+            const box = face ? this.faceBox(d, number) : null;
+            if (!box) return `${number}:${tail}`;
+            const key = this._facePhysical(face, box, tail).key;
+            return box.twoferLeg === 'B' ? `${key}:B` : key;
+        };
+    }
+
+    // The breakout boxes fed straight off a circuit of `d` by itself
+    // (app-box-power.js placements). Nobody moves them but the user, and
+    // no screen's circuit is ever dealt onto theirs.
+    _balanceBoxes(d) {
+        return typeof this.boxPowerOnDistros === 'function'
+            ? this.boxPowerOnDistros().filter(p => String(p.d.id) === String(d.id)) : [];
+    }
+
     // The leg phasor ONE circuit adds when it sits on `tail`, as
     // [Xre, Xim, Yre, Yim, Zre, Zim] - booked through the same authority
     // getDistroLoads books with (distroCircuitLegs, _bookCircuitOnLegs), so
@@ -258,17 +282,24 @@ class _PhaseBalance {
         // A hidden screen loads no leg (getDistroLoads leaves it out), so
         // the balancer weighs it as the LEGS line reads it: nothing.
         if (c && c.layer && c.layer.visible === false) return [0, 0, 0, 0, 0, 0];
+        return this._balanceBooked((store) => {
+            const info = this.distroCircuitLegs(d, c.layer, c.s, 0, [tail]);
+            // a multi on its own source (a screen fed from several kinds)
+            // draws at that source's voltage
+            this._bookCircuitOnLegs(store, d, info, Number(c.leg.watts) || 0,
+                                    c.s && c.s.spec ? c.s.spec.volts
+                                        : (parseFloat(c.layer.powerVoltage) || 0));
+        });
+    }
+
+    // The leg phasor `book` puts on an empty store, as the six above.
+    _balanceBooked(book) {
         const store = {
             legWatts: { X: 0, Y: 0, Z: 0 },
             legPhasor: { X: { re: 0, im: 0 }, Y: { re: 0, im: 0 }, Z: { re: 0, im: 0 } },
             pairWatts: {},
         };
-        const info = this.distroCircuitLegs(d, c.layer, c.s, 0, [tail]);
-        // a multi on its own source (a screen fed from several kinds)
-        // draws at that source's voltage
-        this._bookCircuitOnLegs(store, d, info, Number(c.leg.watts) || 0,
-                                c.s && c.s.spec ? c.s.spec.volts
-                                    : (parseFloat(c.layer.powerVoltage) || 0));
+        book(store);
         const p = store.legPhasor;
         return [p.X.re, p.X.im, p.Y.re, p.Y.im, p.Z.re, p.Z.im];
     }
@@ -349,11 +380,13 @@ class _PhaseBalance {
     //
     // Held fixed, booked where they sit: every circuit that is not a
     // searched target - full multis, locked screens' multis (a shared box
-    // with a locked member whole), clashed boxes.
+    // with a locked member whole), clashed boxes - and every breakout box
+    // fed straight off a circuit of the distro (owner, 2026-12-15).
     // Never offered: a tail whose circuit something else on the distro
     // already holds - a paired connector's twin is one circuit, and two
     // loads on it is a double patch. Two searched multis on paired
-    // connectors are kept apart the same way.
+    // connectors are kept apart the same way. And no circuit is moved onto
+    // a breakout box's, not even where one shares it now.
     // Never accepted: a result whose busiest leg is heavier than now.
     //
     // Nothing is written; the score is the summed phasors.
@@ -374,18 +407,9 @@ class _PhaseBalance {
         };
         if (!d || names.length < 2 || !res.before || !free.length) return res;
 
-        const face = this.distroFace(d);
-        // A Soca two-fer's leg B (app-soca-twofer.js) is its output's box
-        // under its own number, so its circuits key to leg A's. Circuit N of
-        // each leg on breaker N is the two-fer working as built, never one
-        // circuit patched twice: leg B keys apart here, and the pair is held
-        // to its breaker by the amps below.
-        const keyOf = (s, tail) => {
-            const box = face ? this.faceBox(d, s.number) : null;
-            if (!box) return `${s.number}:${tail}`;
-            const key = this._facePhysical(face, box, tail).key;
-            return box.twoferLeg === 'B' ? `${key}:B` : key;
-        };
+        // (a two-fer's pair is held to its breaker by the amps below)
+        const circuitKey = this._balanceCircuitKeyFn(d);
+        const keyOf = (s, tail) => circuitKey(s.number, tail);
         // THE TWO-FER'S SHARED BREAKERS (owner ruling, 2026-11-14). Every
         // circuit on a two-fer leg books its amps on breaker `${output}:N`,
         // and the circuits on one breaker stay within its limit together
@@ -449,6 +473,28 @@ class _PhaseBalance {
                 });
             }
         }
+        // The breakout boxes fed straight off the distro: their legs, their
+        // circuits and their amps on a two-fer's breakers, where they sit.
+        const boxKeys = new Set();
+        for (const p of this._balanceBoxes(d)) {
+            const key = circuitKey(Number(p.at.number), Number(p.at.tail));
+            boxKeys.add(key);
+            bump(now, key);
+            bump(fixed, key);
+            const v = this._balanceBooked((store) => this._boxPowerBookLegs(store, p));
+            for (let i = 0; i < 6; i++) base[i] += v[i];
+        }
+        if (twofers && typeof this.boxPowerTwoferLoads === 'function') {
+            const face = this.distroFace(d);
+            for (const b of this.boxPowerTwoferLoads(d)) {
+                const out = face ? face.byNumber.get(b.output) : null;
+                const breakerA = out ? Number(out.breakerA) || 0 : 0;
+                const e = { key: `${b.output}:${b.tail}`, amps: b.amps,
+                            cap: breakerA > 0 ? breakerA * twLimit.pct : Infinity };
+                twAdd(twNow, e, 1);
+                twFixed.push(e);
+            }
+        }
         // A physical circuit may carry what it carries now (a double patch
         // already on the drawing is the distro check's to say), never more.
         const limit = (k) => Math.max(1, now.get(k) || 0);
@@ -488,7 +534,7 @@ class _PhaseBalance {
                 });
             }
             return opts.filter(o => o.keep
-                || (o.keys.every(k => (fixed.get(k) || 0) + 1 <= limit(k))
+                || (o.keys.every(k => !boxKeys.has(k) && (fixed.get(k) || 0) + 1 <= limit(k))
                     && twFits(o, twState)));
         });
         res.options = options;
@@ -760,6 +806,15 @@ class _PhaseBalance {
             total: solved.reduce((t, r) => t + r.total, 0),
             exhaustive: solved.every(r => r.exhaustive),
             blockedByBusiest: solved.some(r => r.blockedByBusiest && !kept.has(r.distroId)),
+            // The circuits that power breakout boxes by themselves on the
+            // distros solved: held, never offered. [{ name, tail }]
+            boxes: solved.flatMap(r => {
+                const d = this.getDistros().find(x => x.id === r.distroId);
+                return this._balanceBoxes(d || { id: null }).map(p => ({
+                    name: this.distroBoxName(d, Number(p.at.number)), tail: Number(p.at.tail) }));
+            }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.tail - b.tail),
+            // no partly-filled multi has another arrangement open to it
+            stuck: solved.length > 0 && solved.every(r => r.total <= 1),
             targets: targets.map(t => `${t.name} (${t.layerName || t.layer.name}, ${t.legs} circuits)`),
             // Partly-filled multis held where they are because a screen
             // they sit on is locked - the dialog names them. `layers` are
@@ -898,6 +953,9 @@ class _PhaseBalance {
             if ((r.locked || []).length) held.push(`${r.locked.length} held by locked screens`);
             if ((r.hidden || []).length) held.push(`${r.hidden.length} on hidden screens`);
             if (r.blockedByBusiest) held.push('a better spread would load the busiest leg more');
+            if ((r.boxes || []).length) {
+                held.push(`${r.boxes.map(b => `${b.name} circuit ${b.tail}`).join(', ')} held by breakout boxes`);
+            }
             if (!r.exhaustive) held.push(`best found in ${r.searched} of ${r.total} arrangements`);
             const pct = (x) => `${Math.round((x || 0) * 10) / 10}%`;
             const amps = (x) => `${Math.round((x || 0) * 10) / 10} A`;
@@ -959,14 +1017,24 @@ class _PhaseBalance {
             ? `Checked all ${r.searched} arrangement${plural(r.searched, '', 's')} of ${multis}`
             : `Checked ${r.searched} of ${r.total} arrangements of ${multis}. That is too many to try them all, so this is the best found, not necessarily the best there is`;
         const amps = (a) => `${a.toFixed(1)} A`;
+        // The spare circuits that power breakout boxes are no place for a
+        // screen's circuit (owner, 2026-12-15): said, with the circuits.
+        const boxes = r.boxes || [];
+        const boxAt = boxes.length ? listOf(boxes.map(b => `${esc(b.name)} circuit ${b.tail}`)) : '';
+        const boxNote = boxes.length ? `<div class="balance-boxes" style="color:#a6b0bb; margin:8px 0 0;">`
+            + `${boxAt} ${plural(boxes.length, 'powers a breakout box and stays as it is', 'power breakout boxes and stay as they are')}.</div>` : '';
         const body = !r.targets.length
-            ? noTargets
+            ? `${noTargets}${boxNote}`
+            : !r.moves.length && r.stuck && boxes.length
+            ? `<p class="balance-boxes" style="margin:0; color:#a6b0bb;">Nothing can move: the spare circuits power breakout
+               boxes (${boxAt}). The imbalance stays at ${r.before.toFixed(1)}%.
+               Put the boxes on other circuits to free some up.</p>${lockedHtml}`
             : !r.moves.length
             ? `<p style="margin:0; color:#a6b0bb;">${checked}. ${r.exhaustive ? 'None beats' : 'None found beats'} the current
                ${r.before.toFixed(1)}% imbalance${r.blockedByBusiest
                    ? ' without loading the busiest leg harder than its ' + amps(r.beforeBusiest) + ' today'
                    : ''}. Landing them elsewhere will not help;
-               filling the short multis or moving circuits between them would.</p>${lockedHtml}`
+               filling the short multis or moving circuits between them would.</p>${boxNote}${lockedHtml}`
             : `<div style="display:flex; align-items:baseline; gap:10px; margin-bottom:4px;">
                  <span style="font-size:22px; color:#e05050;">${r.before.toFixed(1)}%</span>
                  <span style="color:#7d8894;">→</span>
@@ -989,6 +1057,7 @@ class _PhaseBalance {
                      </tr>`).join('')}
                    </table>
                  </div>`).join('')}
+               ${boxNote}
                ${lockedHtml}
                <div style="margin-top:12px; font-size:11px; color:#7d8894;">Balancing picks WHICH sockets of the fan a partly-filled
                multi uses. Skipping one lands the remainder on different
@@ -1426,6 +1495,14 @@ class _PhaseBalance {
                         && rec.positions.length === (Number(legsUsed) || 0)) {
                     return rec.positions.slice();
                 }
+            } else if (this.project && this.project.boxPower) {
+                // an auto multi dealt beside a breakout box's circuit
+                // (_dealAutosBesideBoxes); while the index is being built
+                // its natural sockets stand
+                if (!this._circuitTailCache) this._powerNaming(layer);
+                const entry = this._circuitTailCache && this._circuitTailCache.get(layer);
+                const rec = entry ? entry.socas.get(Number(socaNum)) : null;
+                if (rec && rec.besideBox && rec.positions.length === (Number(legsUsed) || 0)) return rec.positions.slice();
             }
         }
         const off = this.socaPhaseOffset(layer, socaNum, L);
@@ -1477,6 +1554,16 @@ class _PhaseBalance {
             && positions.every(p => Number.isInteger(p) && p >= 1 && p <= size)
             && new Set(positions).size === L;
         if (!ok) return false;
+        // never onto a circuit that powers a breakout box
+        const rec = this._powerNaming(layer).socas.get(Number(socaNum));
+        const onBox = rec && rec.distroId && typeof this.boxPowerTailsOn === 'function'
+            ? [...this.boxPowerTailsOn(rec.distroId, rec.number)]
+                .filter(t => positions.includes(t) && !(rec.positions || []).includes(t)) : [];
+        if (onBox.length) {
+            this._toast(`${this.boxPowerTailsText(rec.distroId, rec.number, onBox)}. Pick another circuit, `
+                + 'or remove its power first.', true, 6000);
+            return false;
+        }
         const shared = this._lockedPowerTrial();
         const store = layer.powerSocaPhasePos || (layer.powerSocaPhasePos = {});
         const sorted = positions.slice().sort((a, b) => a - b);
@@ -1605,16 +1692,20 @@ class _PhaseBalance {
     // the lowest tails of its connector whose circuits are free (a shared
     // box as one unit, its members in member order). One that cannot fit
     // is left where it was before the reset and returned, to be named.
+    // The circuit of a breakout box fed straight off the distro is held the
+    // same way, on any distro (owner, 2026-12-15).
+    // Returns [{ layer, why: 'paired' | 'box' }].
     _resetAroundPairedRows(screens, distroId, preReset) {
         const named = [];
         for (const d of this.getDistros()) {
             if (distroId && d.id !== distroId) continue;
             const face = typeof this.distroFace === 'function' ? this.distroFace(d) : null;
-            if (!face || !face.boxes.some(b => b.paired)) continue;
-            const keyOf = (s, tail) => {
-                const box = this.faceBox(d, s.number);
-                return box ? this._facePhysical(face, box, tail).key : `${s.number}:${tail}`;
-            };
+            const boxes = this._balanceBoxes(d);
+            const paired = !!face && face.boxes.some(b => b.paired);
+            if (!paired && !boxes.length) continue;
+            const circuitKey = this._balanceCircuitKeyFn(d);
+            const keyOf = (s, tail) => circuitKey(s.number, tail);
+            const boxKeys = new Set(boxes.map(p => circuitKey(Number(p.at.number), Number(p.at.tail))));
             // the units on this distro, screen order: a lone multi, or a
             // shared box once at its first member
             const units = [];
@@ -1644,7 +1735,7 @@ class _PhaseBalance {
                 this._circuitTailCache = null;
                 return u.members.flatMap(m => this.socaCircuitPositions(m.layer, m.soca, m.legs));
             };
-            const used = new Set();
+            const used = new Set(boxKeys);
             const take = (u, tails) => tails.forEach(t => used.add(keyOf(u.s, t)));
             units.filter(u => u.locked).forEach(u => take(u, tailsOf(u)));
             for (const u of units) {
@@ -1670,6 +1761,7 @@ class _PhaseBalance {
                     continue;
                 }
                 // No room: back where it was before the reset.
+                const why = now.some(t => boxKeys.has(keyOf(u.s, t))) ? 'box' : 'paired';
                 for (const m of u.members) {
                     const was = preReset.get(m.layer.id);
                     if (!was) continue;
@@ -1679,7 +1771,7 @@ class _PhaseBalance {
                         if (Object.prototype.hasOwnProperty.call(old, m.soca)) store[m.soca] = old[m.soca];
                         else delete store[m.soca];
                     }
-                    named.push(m.layer);
+                    named.push({ layer: m.layer, why });
                 }
                 take(u, tailsOf(u));
             }
@@ -1689,16 +1781,19 @@ class _PhaseBalance {
     }
 
     // Name the screens a reset left where they were because their natural
-    // tails would have patched a circuit through two paired connectors.
-    _showPairedResetError(layers) {
-        const names = [...new Set((layers || []).filter(Boolean)
-            .map(l => l.name || `Screen ${l.id}`))];
+    // tails would have patched a circuit through two paired connectors, or
+    // put one on a breakout box's circuit.
+    _showPairedResetError(held) {
+        const list0 = (held || []).filter(h => h && h.layer);
+        const names = [...new Set(list0.map(h => h.layer.name || `Screen ${h.layer.id}`))];
         if (!names.length || typeof this._toast !== 'function') return;
+        const what = [list0.some(h => h.why === 'paired') ? 'patched a circuit through two paired connectors' : '',
+                      list0.some(h => h.why === 'box') ? 'put a circuit on one that powers a breakout box' : '']
+            .filter(Boolean).join(' or ');
         const list = names.length === 1 ? names[0]
             : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
         this._toast(`${list} ${names.length === 1 ? 'stays' : 'stay'} where `
-            + `${names.length === 1 ? 'it was' : 'they were'}: the reset would have patched a circuit `
-            + 'through two paired connectors.', true, 5000);
+            + `${names.length === 1 ? 'it was' : 'they were'}: the reset would have ${what}.`, true, 5000);
     }
 
     // The shared boxes (on `distroId`, or any distro) with a locked member,
