@@ -21,13 +21,20 @@ POWER
 - CHANGE: A breakout box plugged in at the end of a run has its tag on that
   panel. Boxes on a circuit of their own stand in a row just above the
   wall, with a line to the columns they send data to, and a box daisy
-  chained from another says which one.
+  chained from another says which one. A box that feeds several screens
+  side by side stands over all of them.
 - CHANGE: A breakout box on a circuit of its own reads like the circuits
   beside it in the Hardware tray: the circuit's name, its amps, and the box.
+- CHANGE: Balance can move a breakout box on a circuit of its own to
+  another socket of the same multi, its daisy chain with it. Before, the
+  box stayed put and often left nothing to balance.
+- CHANGE: Where layouts balance about the same, Balance picks the one with
+  the fewest plugs to move.
 - CHANGE: Power cable tags are on two lines, the length over the connector,
   so they take less room across the wall.
 - FIX: Cable, 2fer and breakout box tags on the power map no longer cover
-  each other.
+  each other, and a breakout box's tag no longer hangs over the screen of
+  another canvas.
 - FIX: A breakout box's load bar in the Hardware tray was empty in a new
   show until you saved it and opened it again. Totals always counted it.
 
