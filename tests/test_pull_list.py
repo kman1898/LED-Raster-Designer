@@ -959,9 +959,9 @@ def test_a_boxs_fiber_is_one_row_and_the_workbook_writes_it(page):
     # its name, at the position of the first screen it delivers (no
     # location typed).
     # CENTER's socket rides the box now, and the box has no home run typed
-    # for it: one row with "no length" (2026-10-21), never nothing - in
-    # etherCON, the CVT4K-S's own output, as its snake now reads.
-    no_len = ['CENTER', [['etherCON', '', 1, ids['centerPortLabel'], 'no length']]]
+    # for it: no row (owner, 2026-12-15, replacing the 2026-10-21 "no
+    # length" row).
+    no_len = ['CENTER', []]
     assert out['typed'] == [['SR Beach', [['12 Tac Fiber', "250'", 1, 'CVT4K-S SR', ''],
                                           ['CVT4K-S', 'EA', 1, 'SR', ''],
                                           ['etherCON Snake', "100'", 1, 'SR-1, SR-2', 'SNAKE A · 2 channel'],
@@ -971,7 +971,6 @@ def test_a_boxs_fiber_is_one_row_and_the_workbook_writes_it(page):
     assert out['boxes'] == [['CVT4K-S SR'], ['CVT4K-S SR'], ['CVT4K-S SR']]
     assert out['hardware'] == [[['12 Tac Fiber', "250'", 1, 'CVT4K-S SR'],
                                 ['CVT4K-S', 'EA', 1, 'SR'],
-                                ['etherCON', '', 1, ids['centerPortLabel']],
                                 ['etherCON Snake', "100'", 1, 'SR-1, SR-2'],
                                 ['H9', 'EA', 1, '']]]
     assert out['status'] == 200
@@ -991,9 +990,9 @@ def test_a_boxs_fiber_is_one_row_and_the_workbook_writes_it(page):
                                no_len]
     # the box gone, CENTER's own cable reads again - and the snake that
     # followed the sockets onto the box went with the box, so the walls'
-    # sockets read as home runs nobody typed
+    # sockets have no home run typed and no row
     assert out['after'] == [
-        ['SR Beach', [['Cat6', '', 2, 'SR-1, SR-2', 'no length'], ['H9', 'EA', 1, '', '']]],
+        ['SR Beach', [['H9', 'EA', 1, '', '']]],
         ['CENTER', [['Cat6', "50'", 1, ids['centerPortLabel'], '']]],
     ], out['after']
 
@@ -1153,15 +1152,14 @@ def test_export_saves_the_workbook_through_the_picker_path(page):
     # of WALL-A and WALL-B)
     assert [ws.cell(5, c).value for c in pull_sheet.BLOCK_COLS[:3]] == ['CENTER', 'SR Beach', 'POSITION 3']
     # SR Beach's block: the renamed jumper heads it - one row per length -
-    # then the walls' home runs nobody typed (Cat6, "no length"), and the
-    # distro's own row, named by its Type ("Distro" with none), sorts after
+    # then the distro's own row, named by its Type ("Distro" with none); the
+    # walls' home runs nobody typed have no row (owner, 2026-12-15)
     sr = pull_sheet.BLOCK_COLS[1] - 1
     assert [[ws.cell(r, sr + c).value for c in range(1, 6)] for r in (7, 8, 9)] == [
         ['Absen Long Data Jump', "1'", 9, 'WALL-A', None],
         ['Absen Long Data Jump', "2'", 2, 'WALL-A', None],
         ['Absen Long Data Jump', "6'", 11, 'WALL-B', None]]
-    assert [ws.cell(10, sr + c).value for c in (1, 2, 5)] == ['Cat6', None, 'no length']
-    assert [ws.cell(11, sr + c).value for c in range(1, 6)] == ['Distro', 'EA', 1, 'SR', None]
+    assert [ws.cell(10, sr + c).value for c in range(1, 6)] == ['Distro', 'EA', 1, 'SR', None]
     assert ws['E2'].value is not None and ws['E3'].value == '1.0'
     gear_types = [wb['GEAR LIST'].cell(r, 1).value for r in range(4, 100) if wb['GEAR LIST'].cell(r, 1).value]
     assert 'TRUE1 2fer' in gear_types and 'TRUE1 Jumper' in gear_types

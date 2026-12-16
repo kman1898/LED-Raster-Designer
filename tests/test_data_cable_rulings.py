@@ -6,9 +6,10 @@
      extension "<word> Extension", a coupler "<word> Barrel".
   2. A box never borrows its card's (or processor's) connector: it answers
      for itself, else Cat6. The card's own front ports keep the card's.
-  3. A data home run with no length prints a row: the word, an empty
-     length and "no length" in Notes - the pull sheet and the binder's
-     CABLES alike.
+  3. A data home run with no length typed adds nothing to the paper - no
+     pull row, no CABLES row, an empty HOME RUN cell (owner, 2026-12-15:
+     "Blank always means nothing gets added", replacing the 2026-10-21
+     "no length" row).
   4. The SQ200 -> QD-S input fiber goes where the QD-S is (its boxes'
      location), and on the screen's CABLES table.
   5. Every cable-stock join adds a barrel (per channel on a snake); a power
@@ -247,11 +248,11 @@ def test_one_word_for_a_data_home_run_on_every_surface(page):
     assert ids['errors'] == []
 
 
-def test_a_home_run_with_no_length_prints_a_row(page):
-    """CENTER's socket with no cable typed: one Cat6 row with an empty
-    length and "no length" in Notes - in its position, on the processor's
-    rows and on the screen's own reading, so the binder's CABLES THIS
-    SCREEN lists it ("no length" in LENGTH) rather than dropping it."""
+def test_a_home_run_with_no_length_prints_no_row(page):
+    """CENTER's socket with no cable typed: no data cable row in its
+    position, on the processor's rows, on the screen's own reading or in
+    the binder's CABLES THIS SCREEN (owner, 2026-12-15, replacing the
+    2026-10-21 "no length" row)."""
     pg, ids = page
     out = pg.evaluate("""async (ids) => {""" + HELPERS_JS + """
         await j('PUT', cardUrl, {portCables: {}});
@@ -266,11 +267,10 @@ def test_a_home_run_with_no_length_prints_a_row(page):
         await rebuild();
         return res;
     }""", ids)
-    want = ('Cat6', '', 1, ids['centerPortLabel'], 'no length')
-    assert _rows(out['center']) == [want], out['center']
-    assert want in _rows(out['hw']), out['hw']
-    assert _rows(out['screen']) == [want], out['screen']
-    assert ['Cat6', 'no length', '1'] in out['cables'], out['cables']
+    assert _rows(out['center']) == [], out['center']
+    assert _rows(out['hw']) and not [r for r in _rows(out['hw']) if r[0] == 'Cat6'], out['hw']
+    assert _rows(out['screen']) == [], out['screen']
+    assert not [c for c in out['cables'] if c[0] == 'Cat6' or c[1] == 'no length'], out['cables']
 
 
 def test_an_extension_keeps_its_note_off_the_home_runs(page):
@@ -525,11 +525,10 @@ def test_the_qd_s_input_fiber_goes_where_the_qd_s_is(page):
     assert out['onScreen'] == [["300'", 1]], out
 
 
-def test_a_placed_port_with_no_length_says_so_on_the_binder(page):
-    """CENTER's socket with no cable typed (owner, 2026-10-22): the data
-    sheet's Ports HOME RUN says "Cat6 no length" as CABLES THIS SCREEN
-    does, never a blank; the processor sheet's Snakes & home runs lists it,
-    marked no length, as its Pull list does."""
+def test_a_placed_port_with_no_length_is_a_blank_cell_on_the_binder(page):
+    """CENTER's socket with no cable typed: the data sheet's Ports HOME RUN
+    is an empty cell and the processor sheet's Snakes & home runs leaves it
+    off (owner, 2026-12-15, replacing the 2026-10-22 "Cat6 no length")."""
     pg, ids = page
     out = pg.evaluate("""async (ids) => {""" + HELPERS_JS + """
         await j('PUT', cardUrl, {portCables: {}});
@@ -544,18 +543,15 @@ def test_a_placed_port_with_no_length_says_so_on_the_binder(page):
             { scope: { kind: 'show' }, hardware: true, pull: false, cover: false, wiring: false,
               sides: { power: false, data: true } });
         try { app.planBinder(opts); } finally { app._bTableLines = orig; }
-        // a placed port's own socket, read off the assignment
-        const pin = ((app._assignment && app._assignment.screens) || []).flatMap(s => s.ports || [])
-            .find(p => p.cardId && p.port != null && !app.dataPortCable(p.cardId, p.port));
-        const res = { tables, run: pin ? app.runText(null, { cardId: pin.cardId, port: pin.port }) : null,
-                      none: app.runText(null), cards: (app._processorsResolved || []).length };
+        const res = { tables, none: app.runText(null) };
         await j('PUT', cardUrl, {portCables: {[cSock]: {ft: 50}}});
         await rebuild();
         return res;
     }""", ids)
-    assert out['run'] in ('Cat6 no length', 'etherCON no length') and out['none'] == '', out
+    assert out['none'] == '', out
     ports = [r for t in out['tables'] if t['title'] == 'Ports' for r in t['rows']]
-    assert [r for r in ports if 'Cat6 no length' in r], ports
+    assert [r for r in ports if r[2] == ''], ports
+    assert not [c for r in ports for c in r if 'no length' in c], ports
     runs = [r for t in out['tables'] if t['title'] == 'Snakes & home runs' for r in t['rows']]
-    assert [r for r in runs if r[1:] == ['cable', 'no length', 'Cat6']], runs
+    assert runs and not [r for r in runs if r[1] == 'cable'], runs
     assert ids['errors'] == []

@@ -22,8 +22,8 @@
 //     one cable is the panel input, or both ends where the outlet is
 //     another plug ("CEE 16A → TRUE1"); its length is its own column.
 //   * data: `Cat6` (or `etherCON`, where the box's output is etherCON -
-//     dataCableWord) + length for a loose port cable, `Cat6` with an empty
-//     length and "no length" in Notes for a port with none typed, one
+//     dataCableWord) + length for a loose port cable, no row for a port with
+//     none typed (owner, 2026-12-15), one
 //     `Cat6 Snake` row per snake (qty 1, labeled by the port labels of
 //     its sockets folded - "VX A-1 … A-4" - with "SNAKE A · 6 channel" in
 //     Notes, 2026-10-21 - the type already says Snake, so snakeSizeText
@@ -1160,7 +1160,9 @@ class _PullList {
     }
 
     // The pull rows of the powered breakout boxes (app-box-power.js): one
-    // per box's cable, chain links included - the cable as its type ("TRUE1
+    // per box's cable, chain links included, less a box plugged straight in
+    // (no length typed, the same connector both ends: boxPowerCable's
+    // `direct`; owner, 2026-12-15) - the cable as its type ("TRUE1
     // Power Jump", "powerCON Power Jump", "TRUE1 → IEC cable"), its length
     // from the show's cable stock, the box's label, and what it is. Each
     // carries `_box` ({ box, proc, card }) for the caller to place.
@@ -1173,7 +1175,7 @@ class _PullList {
             for (const e of p.chain) {
                 if (this._pullHiddenOnlyBox(e.box, e.card) || this._pullProcOffPaper(e.proc)) continue;
                 const cable = this.boxPowerCable(e.box.id);
-                if (!cable || !cable.id) continue;
+                if (!cable || !cable.id || cable.direct) continue;
                 const type = cable.id === 'true1' || cable.id === 'powercon'
                     ? this.pullPowerJumpName(s, cable.id) : `${cable.name} cable`;
                 const len = cable.ft != null ? this.pullCableLength(cable.ft, 'circuit') : null;
@@ -2197,8 +2199,8 @@ class _PullList {
         // type or "Fiber", its length, the box's title) said once however
         // many ports ride it, and a box without a length has no row (the
         // binder's band says so); then the socket's run - a snake said
-        // once, a loose cable as one `Cat6 50'` row under `label` (a
-        // `Cat6` row with "no length" where none is typed); then, on a
+        // once, a loose cable as one `Cat6 50'` row under `label` (no row
+        // where none is typed); then, on a
         // snaked socket, its EXTENSION as one `Cat6 Extension 25'` row
         // under the same label with "ext · <snake>" in Notes and the
         // `Cat6 Barrel` EA that joins it to the fan-out. Every
@@ -2295,16 +2297,10 @@ class _PullList {
                 return r;
             };
             const cable = this._dataPortCableOn(owner, socket, key);
-            if (!cable) {
-                // A socket with a screen on it and no home run typed still
-                // takes a cable: one row in the cable's word, an empty
-                // length and "no length" in Notes, as a multi, a snake or a
-                // TAC with no length reads (owner, 2026-10-21).
-                const rec = (owner.rec.portCables || {})[key || String(socket)];
-                push(row(this.pullDataConnectorWord(this.dataPortConnectorId(owner, rec && rec.connector)),
-                         '', 1, label, 'no length', at));
-                return;
-            }
+            // A socket with a screen on it and no home run typed adds no
+            // row (owner, 2026-12-15: "Blank always means nothing gets
+            // added", replacing the 2026-10-21 "no length" row).
+            if (!cable) return;
             if (cable.kind === 'snake') {
                 const s = cable.snake;
                 const connId = this.dataPortConnectorId(owner, s.connector);

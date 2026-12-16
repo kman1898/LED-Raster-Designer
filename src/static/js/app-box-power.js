@@ -607,11 +607,43 @@ class _BoxPower {
             .map(id => ({ id, name: BOX_POWER_CABLES[id] }));
     }
 
+    // The connector a box's cable leaves from, by id (cableConnectorName):
+    // the TRUE1 thru of the box before it in a chain; the 2fer at a
+    // circuit's start, of its first panel's connector; the power out of the
+    // last panel of a run; a distro output's breakout or outlet. Null where
+    // the screens on one multi break out to more than one.
+    _boxPowerSourcePlug(e) {
+        const at = e && e.at;
+        if (!at) return null;
+        if (at.kind === 'chain') return 'true1';
+        if (at.kind === 'distro') {
+            const d = this.getDistros().find(x => String(x.id) === String(at.distroId));
+            if (!d) return null;
+            const n = Number(at.number);
+            const layers = (this.project && this.project.layers) || [];
+            const plugs = new Set((this._distroMultiNumbers(d.id).get(n) || []).map(m =>
+                this.boxTailConnector(d, n, layers.find(l => String(l.id) === String(m.layerId)) || null, m.soca)));
+            return plugs.size > 1 ? null : ([...plugs][0] || this.boxTailConnector(d, n, null));
+        }
+        const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === String(at.layerId));
+        const c = layer && this.screenCircuits(layer).find(x => Number(x.num) === Number(at.circuit));
+        if (!c) return null;
+        if (at.kind !== 'end') return this.panelInput((c.layers && c.layers[0]) || layer).id;
+        const spot = this.boxPowerAnchor({ at, layer, head: { rec: { panel: this._boxPowerEndKey(e) } } });
+        const on = spot && this.project.layers.find(l => String(l.id) === String(spot.layerId));
+        return this.panelInput(on || layer).id;
+    }
+
     // A powered box's cable: { id, name, ft (or null), bad, text } - text
     // as the chips, the canvas and the paper print it ("10' TRUE1"), the
     // length written from the show's cable stock like a circuit cable.
     // `bad`: a length is stored that is no length (a hand-edited file), and
     // every surface says so rather than reading it as none.
+    // `plugs`: the cable has the same connector on both ends, TRUE1 or
+    // powerCON. Left blank there it is no cable at all (`direct`): the box
+    // plugs straight in, and nothing is listed anywhere (owner, 2026-12-15:
+    // "Blank always means nothing gets added"). A cable from one connector
+    // to another is needed whatever its length, so blank reads "no length".
     boxPowerCable(boxId) {
         const e = this.boxPowerOf(boxId);
         if (!e) return null;
@@ -620,7 +652,9 @@ class _BoxPower {
         const raw = e.rec.ft;
         const ft = this.parseCableLength(raw);
         const bad = ft === null && raw != null && String(raw).trim() !== '';
+        const plugs = (pick.id === 'true1' || pick.id === 'powercon') && this._boxPowerSourcePlug(e) === pick.id;
         return { id: pick.id, name: pick.name, ft, bad, raw: bad ? String(raw) : null,
+                 plugs, direct: plugs && ft === null && !bad,
                  text: bad ? `${pick.name}, length unreadable`
                      : (ft === null ? pick.name : this.cableText(ft, pick.name, 'circuit')) };
     }
@@ -638,10 +672,11 @@ class _BoxPower {
                 wiring ? wiring.words : ''].filter(Boolean).join(' · ');
     }
 
-    // The words a surface prints for a box's cable: "10' TRUE1", "TRUE1, no
-    // length", "TRUE1, length unreadable".
+    // The words a surface prints for a box's cable: "10' TRUE1", "TRUE1 →
+    // IEC, no length", "TRUE1, length unreadable"; '' for a box plugged
+    // straight in.
     boxPowerCableText(cable) {
-        if (!cable) return '';
+        if (!cable || cable.direct) return '';
         if (cable.bad || cable.ft != null) return cable.text;
         return `${cable.name}, no length`;
     }
@@ -687,7 +722,8 @@ class _BoxPower {
 
     boxPowerLengthTitle(cable) {
         return (cable && cable.bad ? `"${cable.raw}" is not a length: type the cable's length again. ` : '')
-            + `The cable's length, in ${this.cableUnitWord()}. It goes on the pull sheet.`
+            + `The cable's length, in ${this.cableUnitWord()}. It goes on the pull sheet. `
+            + (cable && cable.plugs ? 'Blank = plugs straight in, no cable.' : 'Blank = no length.')
             + (cable && cable.ft != null ? this.cableStockHint(cable.ft, 'circuit') : '');
     }
 

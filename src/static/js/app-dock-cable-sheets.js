@@ -661,7 +661,7 @@ class _DockCableSheets {
             const c = this.directCircuitCable(layer, circuit) || own;
             counts.set(c.text, (counts.get(c.text) || 0) + 1);
         });
-        // a box's cable is on the pull sheet with no length too, and says so
+        // (a box plugged straight in, its length blank, has no cable)
         boxes.forEach(id => {
             const text = this.boxPowerCableText(this.boxPowerCable(id));
             if (text) counts.set(text, (counts.get(text) || 0) + 1);

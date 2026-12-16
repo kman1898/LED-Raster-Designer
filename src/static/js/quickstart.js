@@ -281,6 +281,14 @@
     var MOD_INIT = IS_MAC ? { metaKey: true } : { ctrlKey: true };
     // The first breakout box on the card (the resolved tree's `cvts`).
     function box() { var c = card(); return ((c && c.cvts) || [])[0] || null; }
+
+    // What the pull sheet calls the home run on one card socket, typed or
+    // not: "Cat6" or "etherCON", by the connector it plugs into.
+    function runWord(cardId, socket) {
+        var a = A(), own = a._dataPortOwner(cardId, socket);
+        var rec = own && own.rec && (own.rec.portCables || {})[String(socket)];
+        return own ? a.pullDataConnectorWord(a.dataPortConnectorId(own, rec && rec.connector)) : '';
+    }
     // The MTP polarity step's box: a CVT10 with nothing on its OPT 1 yet,
     // one of the four the mirror step put in on the H9, never the demo
     // wall's own box, whose TAC stays as the Data guide laid it.
@@ -9425,7 +9433,7 @@
         // plugs in at the unit's own RJ45 or at the box, never both. The
         // CVT10 on OPT 1 is plain RJ45 and the MX40 Pro's own outputs are
         // etherCON, so a port's run is named by where it plugs in: Cat6 at
-        // the box, etherCON at the unit (runText, as the pull sheet lists it).
+        // the box, etherCON at the unit (the pull sheet's word for it).
         portPlug: {
             since: '1.6.0',
             target: function () { var c = card(); return c ? '[data-hwpop="card-' + c.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
@@ -9439,8 +9447,8 @@
                 var seg = '[data-lrd-field="processor-card-plug-' + c.id + '-' + b.id + '"] [data-level="card"]';
                 // The first of the box's ports with no length typed and no
                 // snake, at the box or on the unit's own record (the loose
-                // port's 50 ft run sits there), read as the pull sheet
-                // lists it before the move ("Cat6 no length").
+                // port's 50 ft run sits there), its cable's word read
+                // before the move ("Cat6").
                 var own = owner();
                 var kept = (own && own.rec && own.rec.portCables) || {};
                 var socket = null;
@@ -9452,7 +9460,7 @@
                 if (!socket) throw new Error('every port on ' + (b.displayTitle || 'the box') + ' has a cable');
                 t.mem.socket = socket;
                 t.mem.box = b.displayTitle || 'the box';
-                t.mem.before = a.runText(null, { cardId: c.id, port: socket });
+                t.mem.before = runWord(c.id, socket);
                 return t.click('[data-hwpop="card-' + c.id + '"]').then(function () {
                     return t.wait(function () { return popover() && $(seg); });
                 }).then(function (el) {
@@ -9469,10 +9477,9 @@
             check: function (mem) {
                 var c = card();
                 var port = c && (c.ports || []).find(function (p) { return p.number === mem.socket; });
-                var now = c ? A().runText(A().dataPortCable(c.id, mem.socket), { cardId: c.id, port: mem.socket }) : '';
+                var now = c ? runWord(c.id, mem.socket) : '';
                 if (!port || port.plug !== 'card' || !/etherCON/.test(now) || !/Cat6/.test(mem.before || '')) return null;
-                return 'Port ' + mem.socket + ' plugs in at the MX40 Pro now, so the pull sheet lists an etherCON run for it'
-                    + ' instead of Cat6.';
+                return 'Port ' + mem.socket + ' plugs in at the MX40 Pro now, so its cable is etherCON instead of Cat6.';
             },
             after: function () { closePopover(); }
         },

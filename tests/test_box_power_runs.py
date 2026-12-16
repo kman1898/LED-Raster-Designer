@@ -275,7 +275,8 @@ def test_a_box_at_each_runs_end_stays_on_that_run(page, case):
         assert got['feed'][:2] == pytest.approx(pg.evaluate(POINT_JS, list(run[-1]))['page'], abs=70), (k, got)
         assert 'panel' not in got['at'] and got['store']['panel'], got
         assert got['where'].startswith(f'the end of run {k + 1} of '), got
-        assert f'breakout box at the end of run {k + 1} ' in got['caption'], got
+        # (its cable blank, the box plugs straight in: nothing after the run)
+        assert got['caption'].endswith(f' · breakout box at the end of run {k + 1}'), got
     # the panel clicked is the box it names: its own box, off again
     last = pg.evaluate(POINT_JS, list(runs[-1][-1]))
     rows = [r['label'] for r in right_click(pg, last)]
@@ -568,7 +569,9 @@ def test_the_binder_and_the_pull_sheet_count_a_chain(page):
     sheet's multi row reads 4 circuits and 46.1538 + 1.4743 = 47.6 A, the
     chain's own row stands under it with its amps and blank figures, the
     output's row counts itself, and the boxes are eight. The overview and
-    the FACTS sheet count five circuits, 10,009 W."""
+    the FACTS sheet count five circuits, 10,009 W. The pull sheet lists a
+    TRUE1 per box once each has a length; blank, every one of them plugs
+    straight in and none is listed (owner, 2026-12-15)."""
     pg, errors = page
     ids = show(pg, **LOAD)
     out = pg.evaluate("""(ids) => {
@@ -591,10 +594,13 @@ def test_the_binder_and_the_pull_sheet_count_a_chain(page):
         app._bDistroBlocks = real;
         const off = app._pullProcOffPaper, hid = app._pullHiddenOnlyBox;
         app._pullProcOffPaper = () => false; app._pullHiddenOnlyBox = () => false;
-        const pull = app.buildPullList().totals.filter(r => /breakout box power|daisy chain/.test(r.notes || ''))
+        const count = () => app.buildPullList().totals.filter(r => /breakout box power|daisy chain/.test(r.notes || ''))
             .reduce((t, r) => t + r.qty, 0);
+        const blank = count();
+        ids.slice(0, 8).forEach(b => app.setBoxPowerCable(b, { ft: 17 }));
+        const pull = count();
         app._pullProcOffPaper = off; app._pullHiddenOnlyBox = hid;
-        return { seen, facts, power, overview, pull };
+        return { seen, facts, power, overview, pull, blank };
     }""", ids)
     rows = {r[0]: r for r in out['seen']['boxes']}
     assert rows['D1'][4:] == ['4', f'{3 * C_A + 6 * XD_A:.1f}'], out['seen']
@@ -604,7 +610,7 @@ def test_the_binder_and_the_pull_sheet_count_a_chain(page):
     assert direct[4:] == ['1', '0.5'], direct
     assert out['seen']['counts'].endswith('8 breakout boxes') and out['seen']['all'] == 5, out['seen']
     assert '8 breakout boxes on distros' in out['facts'] and f'{9600 + 8 * XD_W:,.0f}' in out['facts'], out['facts']
-    assert out['pull'] == 8
+    assert out['pull'] == 8 and out['blank'] == 0, out
     assert not errors
 
 

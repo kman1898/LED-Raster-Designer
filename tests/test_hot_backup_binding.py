@@ -647,10 +647,9 @@ def test_the_paper_lists_the_loop_box_and_its_backup_runs(e2e_server,
     assert all(a == 'CVT10-S A' and b == 'CVT10-S C' for a, b in out['ports']), out
     # both boxes the screen reaches are pulled: the primary and its loop
     assert out['boxes'] == [2], out
-    # primary runs and backup runs, the backup socket's typed 75'
-    n = len(out['ports'])
-    assert sum(q for _l, q in out['runs']) == 2 * n, out
-    assert ["75'", 1] in out['runs'], out
+    # the backup socket's typed 75' alone: the primary's home run is blank, so
+    # it has no row (owner, 2026-12-15, replacing the "no length" row)
+    assert out['runs'] == [["75'", 1]], out
     assert out['redundancy'] == 'Backup boxes', out
     assert any('CVT10-S C backs up CVT10-S A' in c for c in out['unitBackup']), out
     # the processor sheet: the backup box's own sockets by its own numbers,

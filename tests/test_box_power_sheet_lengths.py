@@ -123,16 +123,18 @@ TAIL5 = {'kind': 'distro', 'number': 1, 'tail': 5}
 
 def test_a_lone_box_on_a_circuit_of_its_own(page):
     """Circuit 5 powers one box: its row has the number, the box, a length
-    and TRUE1. Typed and Entered it is stored as one undo step, and the
-    chip, the total and the box's gear read it; the gear's edit shows in the
-    sheet."""
+    and TRUE1. Blank, the box plugs straight into its circuit and the total
+    lists no cable (owner, 2026-12-15). Typed and Entered it is stored as one
+    undo step, and the chip, the total and the box's gear read it; the
+    gear's edit shows in the sheet."""
     pg, errors = page
     ids = start(pg, [[TAIL5, 1]])
     rows = pg.evaluate(TABLE_JS, None)
     assert rows[0] == ['no.', 'circuit', 'screen', 'cable', 'connector']
     assert rows[5] == ['5', 'XD P1 A', 'breakout box', '[]', 'TRUE1'], rows
     assert rows[6][:2] == ['6', 'free'], rows
-    assert rows[7][1] == '1 × TRUE1, no length', rows
+    assert rows[7][1] == 'no cables', rows
+    assert 'Blank = plugs straight in, no cable.' in ft(pg, ids[0]).get_attribute('title')
     at = steps(pg)
     retype(pg, ft(pg, ids[0]), '25')
     assert stored(pg, ids[0]) == 25 and steps(pg) == at + 1

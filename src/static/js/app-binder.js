@@ -8849,11 +8849,9 @@ class _Binder {
         // an end on it carries only what is the PORT'S OWN, its extension
         // from the fan-out to the panel (blank with none); an end that is not
         // on a snake reads its whole run, because no heading said it.
-        // A placed end with nothing typed says "etherCON no length"
-        // (`at`, its socket - runText), the way CABLES THIS SCREEN does.
-        const runOf = (c, headed, at) => (headed
-            ? (snakeId(c) ? (c.ext != null ? `+${this.cableText(c.ext, '', 'data')}` : '') : this.runText(c, at))
-            : this.runText(c, at));
+        // An end with no home run typed is an empty cell.
+        const runOf = (c, headed) => (headed && snakeId(c)
+            ? (c.ext != null ? `+${this.cableText(c.ext, '', 'data')}` : '') : this.runText(c));
         const partnered = new Set();
         let split = false;
         for (const { carrier, run, also } of runs) {
@@ -8906,8 +8904,7 @@ class _Binder {
             }
             group(b, `${snakeId(cable)}|${snakeId(backupCable)}`, cable, backupCable).ports.push({
                 label: run.label, also, out, cable, panels: panelsText,
-                at: { cardId: placed.cardId, port: placed.port },
-                back: end ? { label: end.label || '', out: end.shortSocket, cable: backupCable, at: bb } : null,
+                back: end ? { label: end.label || '', out: end.shortSocket, cable: backupCable } : null,
             });
         }
         const said = new Set();
@@ -8936,9 +8933,9 @@ class _Binder {
                 }
                 const headed = !!(snakeId(g.primary) || snakeId(g.backup));
                 for (const p of g.ports) {
-                    const left = [p.also ? `${p.label} · ${p.also}` : p.label, p.out, runOf(p.cable, headed, p.at)];
+                    const left = [p.also ? `${p.label} · ${p.also}` : p.label, p.out, runOf(p.cable, headed)];
                     if (!split) { rows.push({ cells: [...left, p.panels] }); continue; }
-                    const right = p.back ? [p.back.label, p.back.out, runOf(p.back.cable, headed, p.back.at)] : ['', '', ''];
+                    const right = p.back ? [p.back.label, p.back.out, runOf(p.back.cable, headed)] : ['', '', ''];
                     rows.push({ cells: [...left, ...right, p.panels] });
                 }
             }
@@ -11403,8 +11400,10 @@ class _Binder {
         // name and the two figure columns stay blank. Each box chained after
         // it is a row under that one with its own link's cable.
         let fedBoxes = 0;
+        // A box plugged straight in has no cable, so neither cell.
+        const nameOf = (cable) => (cable && !cable.direct ? cable.name : '');
         const lengthOf = (cable) => (cable && cable.ft != null ? this.pullLengthText(cable.ft, 'circuit')
-            : (cable && cable.bad ? 'length unreadable' : 'no length'));
+            : (cable && cable.bad ? 'length unreadable' : (cable && cable.direct ? '' : 'no length')));
         if (typeof this.boxPowerOnDistros === 'function') {
             for (const p of this.boxPowerOnDistros().filter(x => String(x.d.id) === String(d.id))
                 .sort((a, b) => Number(a.at.number) - Number(b.at.number) || Number(a.at.tail) - Number(b.at.tail))) {
@@ -11414,13 +11413,13 @@ class _Binder {
                 const watts = this._boxPowerChainWatts(p.chain, p.volts);
                 const counted = onMulti.has(Number(p.at.number));
                 const a = this._bNum(p.volts > 0 ? watts / p.volts : 0, 1);
-                boxes.push({ cells: [name, cable ? cable.name : '', lengthOf(cable),
+                boxes.push({ cells: [name, nameOf(cable), lengthOf(cable),
                                      `breakout box ${p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}`
                                          + (counted ? ` · ${a} A` : ''),
                                      counted ? '' : '1', counted ? '' : a] });
                 for (const row of this._boxPowerRowsOf(p, '').slice(1)) {
                     const link = this.boxPowerCable(row.entry.box.id);
-                    boxes.push({ cells: [this.boxPowerTitle(row.entry.box), link ? link.name : '', lengthOf(link),
+                    boxes.push({ cells: [this.boxPowerTitle(row.entry.box), nameOf(link), lengthOf(link),
                                          row.where, '', ''] });
                 }
                 if (!counted) allCircuits += 1;
@@ -12095,34 +12094,18 @@ class _Binder {
                 // socket nothing is on - a primary pin or the return it
                 // carries - belongs to no feed and prints nowhere (owner,
                 // 2026-10-17); an older file may still hold one.
-                // A socket with a screen on it and no home run typed is
-                // listed too, "no length", as its Pull list lists it
-                // (owner, 2026-10-22) - it was left out here.
+                // One with no home run typed has no row, as on the pull
+                // sheet (owner, 2026-12-15: "Blank always means nothing
+                // gets added").
                 const occ = this._assignment && this._assignment.occupancy;
-                const typed = Object.entries(o.rec.portCables || {}).filter(([socket]) => mine(socket));
-                const loose = occ ? Object.keys(occ[card.id] || {})
-                    .filter(socket => !(o.rec.portCables || {})[socket]
-                        && this._bShownOccupants(card.id, socket).length)
-                    .filter(mine)
-                    .sort((a, b) => (parseInt(a, 10) || 0) - (parseInt(b, 10) || 0))
-                    .map(socket => [socket, null]) : [];
-                for (const [socket, c] of [...typed, ...loose]) {
+                for (const [socket, c] of Object.entries(o.rec.portCables || {}).filter(([k]) => mine(k))) {
                     const ft = this.parseCableLength(c && c.ft);
-                    const has = Number.isFinite(ft) && ft > 0;
+                    if (!(Number.isFinite(ft) && ft > 0)) continue;
                     // (a socket only hidden screens are on prints nothing:
                     // its length stays in the app, owner 2026-11-17)
                     if (occ && !this._bShownOccupants(card.id, socket).length) continue;
                     const connId = this.dataPortConnectorId({ rec: o.rec }, c && c.connector);
                     const snake = this.dataPortSnake(o, socket);
-                    if (!has) {
-                        // a snaked socket's run is the snake's row; with
-                        // no assignment read, nothing says it is placed
-                        if (!snake && occ) {
-                            runs.push({ cells: [`${o.title} ${local(socket)}`, 'cable', 'no length',
-                                                this.dataCableWord(connId)] });
-                        }
-                        continue;
-                    }
                     if (snake) {
                         runs.push({ cells: [`${o.title} ${local(socket)}`, 'ext', this.pullLengthText(ft, 'data'),
                                             snake.name || 'snake'] });
@@ -12140,10 +12123,9 @@ class _Binder {
                         if (!occ || !this._bShownOccupants(card.id, m.number).length) continue;
                         const c = (o.rec.portCables || {})[`r${m.number}`] || null;
                         const ft = this.parseCableLength(c && c.ft);
-                        const has = Number.isFinite(ft) && ft > 0;
+                        if (!(Number.isFinite(ft) && ft > 0)) continue;
                         const connId = this.dataPortConnectorId({ rec: o.rec }, c && c.connector);
-                        runs.push({ cells: [`${o.title} ${m.socket}`, 'cable',
-                                            has ? this.pullLengthText(ft, 'data') : 'no length',
+                        runs.push({ cells: [`${o.title} ${m.socket}`, 'cable', this.pullLengthText(ft, 'data'),
                                             this.dataCableWord(connId)] });
                     }
                 }

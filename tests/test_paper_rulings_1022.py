@@ -15,8 +15,8 @@
     covers both, a count goes stale.
   * Old free rows read in today's spelling: TRUE1, etherCON, "... cable",
     on the pull pages, the xlsx and its GEAR LIST.
-  * A placed data port with no length says "etherCON no length"; the
-    processor sheet's Snakes & home runs lists it.
+  * A placed data port with no length is a blank cell and no row since
+    2026-12-15 (tests/test_data_cable_rulings.py).
   * A distro fed thru another: its screens' FACTS read the service it
     counts on, the Distro row saying "thru" that distro.
   * "Feed: 50'" (said once); no dash on Data Wiring's note; a KV row
