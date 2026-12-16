@@ -98,7 +98,7 @@ SHOW_JS = replaces_show("""async (o) => {
     p.processors = [];
     delete p.port_assignments; delete p.boxPower; delete p.cableStock;
     p.distros = [{ id: 'd1', name: 'D', ratingA: 400, system: '120/208', voltage: 208, phase: 3,
-        outputRows: o.outputs || [{ id: 'r1', connector: 'soca', count: 4, coupling: 'll', breakerA: 20 },
+        outputRows: o.outputs === null ? undefined : o.outputs || [{ id: 'r1', connector: 'soca', count: 4, coupling: 'll', breakerA: 20 },
                                   { id: 'r2', connector: 'true1', count: 2, coupling: 'll', breakerA: 20 }] }];
     if (o.twofer) p.distros[0].twofers = { 1: { homeRun: '' } };
     await send('/api/project', 'PUT', p);
@@ -938,3 +938,45 @@ def test_a_show_saved_with_a_clash_says_so(page):
     # and a box is never put on a circuit a screen's is on
     assert pg.evaluate("(id) => window.app.setBoxPower(id, { kind: 'distro', distroId: 'd1', number: 1, tail: 4 })", ids[1]) is False
     assert not errors
+
+
+# A circuit's chip in the tray: its two lines, its bar and its hover.
+BOX_CHIP_JS = """([n, t]) => {
+    const tile = [...document.querySelectorAll('#hardware-dock .hw-dock-tile')]
+        .find(x => x.dataset.lrdBoxPower && x.querySelector('.lrd-tile-line').textContent.trim().startsWith(`${t} `));
+    if (!tile) return null;
+    const bar = tile.querySelector('.hw-dock-bar');
+    return { lines: [...tile.querySelectorAll('.lrd-tile-line')].map(x => x.textContent.trim()),
+             bar: parseFloat(bar.firstElementChild.style.width), px: bar.firstElementChild.getBoundingClientRect().width,
+             fill: !!tile.querySelector('.hw-dock-fill'), hover: tile.querySelector('.lrd-tile-face').title };
+}"""
+
+
+@pytest.mark.parametrize('outputs', [None, 'built'])
+@pytest.mark.parametrize('alone', [False, True])
+def test_a_box_on_its_own_circuit_shows_its_load_on_every_distro(page, outputs, alone):
+    """The chip of a circuit that feeds a box by itself is named like the
+    ones beside it and shows the box's amps, in figures and on the bar,
+    against a 20 A breaker at 80% (16 A) - on a distro with the standard
+    outputs too, where the bar was empty, and on a multi no screen is on
+    (owner, 2026-12-16)."""
+    pg, errors = page
+    o = {'screens': [{'name': 'WALL', 'cols': 4, 'rows': 4, 'number': 1}]}
+    if outputs is None:
+        o['outputs'] = None
+    ids = pg.evaluate(SHOW_JS, o)
+    n, t = (2, 3) if alone else (1, 6)
+    pg.evaluate("""([id, at, next]) => {
+        const app = window.app;
+        app.setBoxPower(id, at);
+        app.chainBoxPower(id, next);
+        app.renderHardwareDock();
+    }""", [ids[0], {'kind': 'distro', 'distroId': 'd1', 'number': n, 'tail': t}, ids[1]])
+    assert pg.evaluate("() => !!window.app.distroFace(window.app.getDistros()[0])") == (outputs is not None)
+    chip = pg.evaluate(BOX_CHIP_JS, [n, t])
+    assert chip, pg.evaluate("() => document.querySelector('#hardware-dock').innerText")
+    amps = 2 * XD_A
+    assert chip['lines'][0] == f'{t} D{n}-{t} {amps:.1f} A', chip
+    assert chip['bar'] == pytest.approx(amps / 16 * 100, abs=0.01) and chip['fill'] and chip['px'] >= 3, chip
+    assert f'{amps:.2f} A of 16 A' in chip['hover'], chip
+    assert errors == []

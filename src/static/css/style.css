@@ -2054,6 +2054,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     display: block; height: 100%;
     background: linear-gradient(90deg, #2e7d4f, #37c15f);
 }
+/* a breakout box's few tenths of an amp still show */
+.hw-dock-tile[data-lrd-box-power] .hw-dock-bar > i { min-width: 4px; }
 .hw-dock-bar > i.hw-dock-bar-over {
     background: linear-gradient(90deg, #a03030, #e05050);
 }

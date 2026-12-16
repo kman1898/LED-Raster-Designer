@@ -65,6 +65,7 @@
 // pattern this follows. mouseup is bound on the document for the same reason
 // canvas.js binds its own on window: a drag routinely ends over a sidebar.
 import { LEDRasterApp } from './app-core.js';
+import { DEFAULT_BREAKER } from './app-distro-systems.js';
 import { sendClientLog, isTypingTarget, escapeCovered } from './helpers.js';
 
 class _HardwareDock {
@@ -3902,11 +3903,7 @@ class _HardwareDock {
         const fedTails = new Set(fed.map(f => f.tail));
         boxAmps += fed.reduce((t, f) => t + f.amps, 0);
         const used = legs + fed.length;
-        if (!(capA > 0) && fed.length) {
-            const fbox = typeof this.faceBox === 'function' ? this.faceBox(d, n) : null;
-            const pct = typeof this._distroPackPct === 'function' ? this._distroPackPct(d) : null;
-            if (fbox && Number(fbox.breakerA) > 0) capA = Number(fbox.breakerA) * (pct == null ? 1 : pct);
-        }
+        if (!(capA > 0) && fed.length) capA = this._dockBoxCircuitCapA(d, n);
         const free = Array.from({ length: boxSize }, (_, i) => i + 1)
             .filter(t => !byTail.has(t) && !fedTails.has(t));
         const tailClash = [...byTail.values()].some(h => h.length > 1)
@@ -4400,6 +4397,27 @@ class _HardwareDock {
         return tile;
     }
 
+    // The amps a circuit of output `n` carries for a breakout box on it by
+    // itself: the output's own breaker where the distro's face is built
+    // (the custom outputs), else the figure of the screens on the same
+    // multi, else the region's standard breaker. A standard distro has no
+    // face, so a box's bar there was empty (owner's picture, 2026-12-16).
+    _dockBoxCircuitCapA(d, n) {
+        const pct = typeof this._distroPackPct === 'function' ? this._distroPackPct(d) : null;
+        const fbox = typeof this.faceBox === 'function' ? this.faceBox(d, n) : null;
+        if (fbox && Number(fbox.breakerA) > 0) return Number(fbox.breakerA) * (pct == null ? 1 : pct);
+        const on = (this._distroMultiNumbers(d.id).get(Number(n)) || []).map(m => {
+            const l = (this.project.layers || []).find(x => x.id === m.layerId);
+            const s = l && this.getSocaPlan(l).find(x => x.soca === m.soca);
+            if (!s) return 0;
+            const lim = this.circuitCapacity(l);
+            return s.spec ? this.specUsableA(s.spec, lim.pct) : lim.amps;
+        }).filter(a => a > 0);
+        if (on.length) return Math.min(...on);
+        const region = typeof this.distroRegion === 'function' ? this.distroRegion(d) : null;
+        return (DEFAULT_BREAKER[region] || DEFAULT_BREAKER.us) * (pct == null ? 1 : pct);
+    }
+
     // A circuit or output feeding a breakout box by itself
     // (app-box-power.js): the chip says the box where a screen's name
     // would be, its cable in the corner and its amps on the bar; a screen
@@ -4418,6 +4436,24 @@ class _HardwareDock {
             lines[1].style.color = holders.length ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
             lines[1].textContent = holders.length ? 'clash' : this.boxPowerChainShort(p.chain);
         }
+        const watts = this._boxPowerChainWatts(p.chain, p.volts);
+        const amps = p.volts > 0 ? watts / p.volts : 0;
+        if (!holders.length && lines[0]) {
+            // named like the circuits beside it, its amps in figures: a
+            // box's draw is a sliver of the bar
+            const label = document.createElement('span');
+            label.className = 'hw-dock-chip-box-name';
+            label.style.color = 'var(--ps-text, #f0f0f0)';
+            label.textContent = this.boxPowerCircuitName(d, { number: n, tail: t });
+            lines[0].append(' ', label);
+            if (amps > 0) {
+                const load = document.createElement('span');
+                load.className = 'hw-dock-chip-box-amps';
+                load.style.color = 'var(--ps-dim, #c0c0c0)';
+                load.textContent = `${amps.toFixed(1)} A`;
+                lines[0].append(' ', load);
+            }
+        }
         const cable = this.boxPowerCable(p.head.box.id);
         if (cable && cable.ft != null && lines[0] && !lines[0].querySelector('.hw-dock-chip-cable')) {
             lines[0].classList.add('lrd-tile-line-cable');
@@ -4426,13 +4462,9 @@ class _HardwareDock {
             corner.textContent = cable.text;
             lines[0].appendChild(corner);
         }
-        const watts = this._boxPowerChainWatts(p.chain, p.volts);
-        const amps = p.volts > 0 ? watts / p.volts : 0;
         if (face) {
             // its amps on the bar, against the output's breaker
-            const fbox = typeof this.faceBox === 'function' ? this.faceBox(d, n) : null;
-            const pct = typeof this._distroPackPct === 'function' ? this._distroPackPct(d) : null;
-            const cap = fbox && Number(fbox.breakerA) > 0 ? Number(fbox.breakerA) * (pct == null ? 1 : pct) : 0;
+            const cap = this._dockBoxCircuitCapA(d, n);
             if (!holders.length && cap > 0) {
                 face.querySelectorAll('.hw-dock-bar, .hw-dock-fill').forEach(el => el.remove());
                 this._dockChipFill(face, { frac: amps / cap, over: amps > cap + 1e-9 });

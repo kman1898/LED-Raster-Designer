@@ -174,7 +174,7 @@ export const DISTRO_INPUTS = [
 ];
 
 // The breaker a new row starts with, by region.
-const DEFAULT_BREAKER = { us: 20, eu: 16 };
+export const DEFAULT_BREAKER = { us: 20, eu: 16 };
 
 // The eleven presets (owner, 2026-10-16). Named plainly - what the face
 // is, never who builds it. Rows reference each other by id for pairing.
