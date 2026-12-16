@@ -1502,8 +1502,9 @@ def test_binder_power_and_wiring_sheets_show_the_box(page):
 
 
 def test_simple_power_page_and_facts_totals_show_the_box(page):
-    """The Simple binder's WALL A power sheet (its one POWER WIRING sheet)
-    names the box in its circuit list and lists it under Breakout box power; the FACTS sheet's WALL A
+    """The Simple binder's WALL A power sheet (its POWER WIRING drawing, no
+    tables since 2026-12-16) names the box, where it is fed and its cable on
+    the drawing; the FACTS sheet's WALL A
     row and its Total take the box on its circuit, and a row of its own
     takes the box straight off a distro."""
     pg, errors = page
@@ -1519,12 +1520,10 @@ def test_simple_power_page_and_facts_totals_show_the_box(page):
         const page = (opts, pick) => {
             const plan = app.planBinder(opts);
             const i = plan.findIndex(pick);
-            // (the sheet of its tables after it too, where they stand there)
-            const cont = plan[i + 1] && plan[i + 1].title === `${plan[i].title} (cont.)` ? join(app.renderBinderPage(opts, i + 1)) : '';
-            return i < 0 ? null : { title: plan[i].title, text: `${join(app.renderBinderPage(opts, i))} | ${cont}` };
+            return i < 0 ? null : { title: plan[i].title, text: join(app.renderBinderPage(opts, i)) };
         };
         const base = { ...app.readBinderOptions(), sides: { power: true, data: false } };
-        // in Simple, a screen's power is its POWER WIRING drawing and its tables
+        // in Simple, a screen's power is its POWER WIRING drawing
         const simple = page({ ...base, mode: 'simple' }, p => p.sheetTitle === 'WALL A · POWER WIRING · FRONT VIEW');
         const facts = page({ ...base, mode: 'full' }, p => p.kind === 'facts');
         const wallW = app._bScreenFacts(a).watts;
@@ -1534,8 +1533,8 @@ def test_simple_power_page_and_facts_totals_show_the_box(page):
     }""", [xdt['id'], cvt['id']])
     assert out['simple'], out
     st = out['simple']['text']
-    assert f"breakout box {xdt['title']} at the start" in st, st
-    assert 'BREAKOUT BOX POWER' in st.upper() and "10' TRUE1" in st, st
+    assert f"{xdt['title']} · breakout box at the start · 10' TRUE1" in st, st
+    assert 'BREAKOUT BOX POWER' not in st.upper() and 'CIRCUITS' not in st, st
     assert out['facts'], out
     ft = out['facts']['text']
     assert out['wallW'] in ft and '1 breakout box on distros' in ft and out['total'] in ft, (out, ft)

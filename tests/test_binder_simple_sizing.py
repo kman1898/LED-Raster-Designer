@@ -5,17 +5,23 @@ squeezed under it and still ran on ("this is all screwed up sizing wise"); a
 25 x 14 one printed 7.7 in wide on a 17 in sheet though its tables all fit
 ("the grouped screen is still too small"). What holds now:
 
-  * A DRAWING HAS THE SHEET TO ITSELF where that makes its wall 15 percent
-    wider than with its tables on it; all its tables then follow on the next
-    sheet. Only tables that cost the wall less than that stand with it.
+  * A DRAWING HAS THE SHEET TO ITSELF. No tables on it, beside it or after
+    it (owner, 2026-12-16: a simple set "should only show power and data
+    maps as well as relevant fiber for it if need be"): what went before -
+    tables on the sheet where they cost the wall under 15 percent, else on a
+    "(CONT.)" sheet - is retired.
   * THE LARGEST WALL. The boxes over and under the wall, or down its sides
     with the wall the whole height; the page turned to portrait where a
-    tall wall comes out 15 percent wider again for it.
-  * THE TABLES. Each whole (a multi's circuits, a breakout box's ports, the
-    cables), no heading parted from its rows, across the whole width, one
-    type size for all the table sheets of a kind.
-  * MAPS AND WIRING are two checkboxes, either or both, the tables printed
-    once ("having it be two options as opposed to just one is better").
+    tall wall comes out 15 percent wider for it.
+  * THE FIBER. A data map lists the fiber that feeds its screen, a line a
+    breakout box with its backup beside it, under the wall or beside it,
+    whichever draws the wall larger. Nothing on copper, or straight off the
+    processor.
+  * THE NOTES that warn - circuits over their limit, a wall that cannot fit
+    a circuit - print on the power drawings, since nothing else there says
+    them.
+  * MAPS AND WIRING are two checkboxes, either or both ("having it be two
+    options as opposed to just one is better").
   * A group's name plate on the Overview stands over the seam of its
     screens, and the Fiber sheet's drawing reaches across the sheet.
   * The numbers in a wiring drawing's boxes read on their discs ("we need
@@ -27,6 +33,7 @@ Run locally:
 
 import io
 import os
+import re
 import sys
 
 import pytest
@@ -40,8 +47,10 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 from conftest import open_app, replaces_show  # noqa: E402
 from test_binder_split_and_fiber import SEED_JS as SEAM_JS  # noqa: E402
 from test_wiring_stacked_boxes import SEED_JS as EIGHT_BOXES_JS  # noqa: E402
+from test_binder_simple import HEADS  # noqa: E402
+from test_shared_opticalcon import SEED_JS as OPTICALCON_JS  # noqa: E402
 
-OWN = 1.15          # app-binder.js SIMPLE_OWN
+TURN = 1.15         # app-binder.js SIMPLE_TURN
 PPI = 200
 
 
@@ -145,60 +154,20 @@ def _opts(**kw):
 
 
 # Every sheet of the set: its plan entry, its page, its drawing's wall (the
-# one painted), and its tables as laid - per column, for each table in it
-# how many of its lines stand there and how many it has (its PRIMARY |
-# BACKUP heading aside), and whether the column ends on a heading.
+# one painted), the lines that go with it, and its words.
 SHEETS_JS = r"""(opts) => {
     const app = window.app;
-    const plan = app.planBinder(opts);
-    const keep = {};
-    let laid = null, no = 0;
-    const wrap = (name, fn) => {
-        keep[name] = Object.getOwnPropertyDescriptor(app, name) || null;
-        const orig = app[name];
-        app[name] = function (...a) { return fn.call(this, orig, a); };
-    };
-    wrap('_bTableAt', function (orig, a) {
-        const lines = orig.apply(this, a);
-        const f = a[1];
-        if (!f.__no) f.__no = ++no;
-        for (const l of lines) l.__of = { no: f.__no, n: lines.filter(q => !q.groupRow).length };
-        return lines;
+    return app.planBinder(opts).map((p, i) => {
+        const r = app.renderBinderPage(opts, i);
+        const s = r.simple || {};
+        return { number: p.number, kind: p.kind, title: p.sheetTitle, layout: p.layout, scale: p.scale, tried: p.tried || null,
+                 w: p.w, h: p.h, page: [r.record.width, r.record.height], pt: r.record.page_size,
+                 canvas: [r.canvas.width / r.canvas.height],
+                 wall: s.wall || null, drew: s.drew || null, beside: !!s.beside, turned: !!s.turned, drawing: s.drawing || null,
+                 strips: s.strips || [], da: app._bGeo({ w: p.w, h: p.h }, opts.titleBlock !== false).da,
+                 texts: r.record.ops.filter(o => o.op === 'text')
+                     .map(o => ({ t: o.text, x: o.x, y: o.y, size: o.size, turn: o.rotate || 0, w: o.weight, color: o.color })) };
     });
-    wrap('_bSimpleTables', function (orig, a) {
-        if (a[0].page && a[0].page.painting && a[1].cols.length) {
-            laid = a[1].cols.map(c => {
-                const of = {};
-                for (const it of c.items) {
-                    if (it.line.groupRow || !it.line.__of) continue;
-                    const t = of[it.line.__of.no] || (of[it.line.__of.no] = { have: 0, n: it.line.__of.n });
-                    t.have++;
-                }
-                const last = c.items[c.items.length - 1].line;
-                return { x: c.x, w: c.w, h: c.h, tables: of, endsOnHead: !!(last.head || last.band) };
-            });
-        }
-        return orig.apply(this, a);
-    });
-    const out = [];
-    try {
-        plan.forEach((p, i) => {
-            laid = null;
-            const r = app.renderBinderPage(opts, i);
-            const s = r.simple || {};
-            const g = app._bGeo({ w: p.w, h: p.h }, opts.titleBlock !== false);
-            out.push({ number: p.number, kind: p.kind, title: p.sheetTitle, layout: p.layout, scale: p.scale, tried: p.tried || null,
-                       w: p.w, h: p.h, page: [r.record.width, r.record.height], pt: r.record.page_size,
-                       canvas: [r.canvas.width / r.canvas.height],
-                       wall: s.wall || null, drew: s.drew || null, beside: !!s.beside, turned: !!s.turned, drawing: s.drawing || null,
-                       tables: laid, da: g.da,
-                       texts: r.record.ops.filter(o => o.op === 'text')
-                           .map(o => ({ t: o.text, x: o.x, y: o.y, size: o.size, turn: o.rotate || 0, w: o.weight, color: o.color })) });
-        });
-    } finally {
-        for (const [k, d] of Object.entries(keep)) { if (d) Object.defineProperty(app, k, d); else delete app[k]; }
-    }
-    return out;
 }"""
 
 
@@ -216,39 +185,26 @@ def _inches(wall):
 
 @pytest.mark.parametrize('show', ['square', 'long', 'tall', 'plain', 'boxes'])
 def test_every_drawing_takes_the_sheet_the_rule_gives_it(page, show):
-    """Maps and wiring drawings, letter and tabloid: the drawing has the
-    sheet to itself wherever that makes its wall 15 percent wider than with
-    its tables on the sheet, and only then; the page turns only where that
-    makes it 15 percent wider than any landscape layout; and the wall is
-    painted the size it was weighed at."""
+    """Maps and wiring drawings, letter and tabloid: the largest wall of the
+    ways weighed, the page turned only where that makes it 15 percent wider
+    than any landscape one; the wall painted the size it was weighed at; no
+    table's heading on it, and no "(CONT.)" sheet in the set."""
     pg, errors = page
     _seed(pg, show)
     for sheet in ('letter', 'tabloid'):
-        for maps in (False, True):
-            sheets = _sheets(pg, sheet=sheet, wiring=not maps, simpleMaps=maps)
-            mine = _drawings(sheets)
-            assert len(mine) == 2, [s['title'] for s in sheets]
-            for s in mine:
-                w = {t['how']: t['w'] for t in s['tried']}
-                say = (show, sheet, s['title'], w, s['wall'])
-                flat = max(v for k, v in w.items() if not k.startswith('portrait'))
-                up = w['portrait, alone'] >= flat * OWN
-                assert s['turned'] == up or abs(w['portrait, alone'] - flat * OWN) < 1, say
-                page_ = 'portrait, ' if s['turned'] else ''
-                withs = [w[page_ + k] for k in ('tables under', 'tables beside') if page_ + k in w]
-                if s['tables']:
-                    assert w[page_ + 'alone'] < max(withs) * OWN + 1, say
-                    want = max(withs)
-                else:
-                    assert not withs or w[page_ + 'alone'] >= max(withs) * OWN - 1, say
-                    want = w[page_ + 'alone']
-                assert abs(s['wall']['w'] - want) < 3, say
-                # its tables with it, else all of them on the sheet after it
-                after = sheets[sheets.index(s) + 1] if s is not sheets[-1] else None
-                if not s['tables']:
-                    assert after and after['title'] == s['title'] + ' (CONT.)', say
-                else:
-                    assert not after or after['title'] != s['title'] + ' (CONT.)', say
+        sheets = _sheets(pg, sheet=sheet, simpleMaps=True)
+        mine = _drawings(sheets)
+        assert len(mine) == 4 and len(sheets) == 4 + sum(s['kind'] in ('overview', 'contents') for s in sheets), \
+            [s['title'] for s in sheets]
+        for s in mine:
+            w = {t['how']: t['w'] for t in s['tried']}
+            say = (show, sheet, s['title'], w, s['wall'])
+            flat = max(v for k, v in w.items() if not k.startswith('portrait'))
+            up = max(v for k, v in w.items() if k.startswith('portrait'))
+            assert s['turned'] == (up >= flat * TURN) or abs(up - flat * TURN) < 1, say
+            # (a hair wider is no reason to break its lines up)
+            assert s['wall']['w'] >= (up if s['turned'] else flat) / 1.01 - 3, say
+            assert not HEADS & {x['t'] for x in s['texts']} and 'CONT.' not in s['title'], say
     assert errors == []
 
 
@@ -272,81 +228,10 @@ def test_the_walls_print_large(page):
     assert errors == []
 
 
-@pytest.mark.parametrize('show', ['square', 'long', 'boxes'])
-def test_tables_stand_whole_across_the_sheet_at_one_size(page, show):
-    """Every table of every sheet stands whole in one column, no column ends
-    on a heading, nothing is printed twice; the table sheets' columns reach
-    from the drawing area's left edge to its right; and every table sheet of
-    a kind prints at one type size."""
-    pg, errors = page
-    _seed(pg, show)
-    for sheet in ('letter', 'tabloid'):
-        sheets = _sheets(pg, sheet=sheet)
-        scales = {}
-        for s in sheets:
-            if not s['tables']:
-                continue
-            say = (show, sheet, s['title'])
-            for c in s['tables']:
-                assert not c['endsOnHead'], say
-                assert c['tables'] and all(t['have'] == t['n'] for t in c['tables'].values()), (say, c)
-            nos = [no for c in s['tables'] for no in c['tables']]
-            assert len(nos) == len(set(nos)), say
-            if s['title'].endswith('(CONT.)'):
-                first, last = s['tables'][0], s['tables'][-1]
-                da = s['da']
-                right = da['x'] + (last['x'] - da['x'] + last['w']) * s['scale']
-                assert abs(first['x'] - da['x']) < 1 and da['x'] + da['w'] - right < 8 * s['scale'], (say, right, da)
-                scales.setdefault('POWER' if ' POWER' in s['title'] else 'DATA', set()).add(s['scale'])
-                assert s['scale'] >= 1, say
-        assert all(len(v) == 1 for v in scales.values()), (show, sheet, scales)
-        # (a letter sheet's tables never all stand with these drawings; a
-        # tabloid one's may)
-        assert scales or sheet == 'tabloid', (show, sheet)
-    assert errors == []
-
-
-def test_a_long_cell_breaks_at_its_joints(page):
-    """A cell too long for a simple sheet's column wraps at its " · "
-    joints: a name after one is never broken while it fits a line."""
-    pg, errors = page
-    got = pg.evaluate("""() => {
-        const app = window.app;
-        const ctx = document.createElement('canvas').getContext('2d');
-        const book = { measureCtx: ctx, meta: {}, ctx };
-        const drawn = [];
-        const orig = app._bText;
-        const lines = app._bTableLines(book, { title: 'Cables', cols: [{ title: 'cable', w: 1.7 }, { title: 'qty', w: 0.6 }],
-            rows: [{ cells: ['Fan-out · LC duplex to LC duplex', '2'] }], width: 420, fixed: true });
-        app._bText = (b, t) => { drawn.push(t); return t; };
-        try { for (const l of lines) l.draw(ctx, 0, 0, 420); } finally { delete app._bText; if (app._bText !== orig) app._bText = orig; }
-        return drawn;
-    }""")
-    assert 'Fan-out ·' in got and 'LC duplex to LC duplex' in got, got
-    assert errors == []
-
-
-def test_two_screens_table_sheets_print_at_one_size(page):
-    """A screen of six multis and one of a single multi: their power table
-    sheets print their cells at the same size, the small one's no larger (it
-    used to be blown up to fill its own sheet)."""
-    pg, errors = page
-    pg.evaluate(SEED_JS, [[{'name': 'BIG', 'columns': 30, 'rows': 12},
-                           {'name': 'SMALL', 'columns': 8, 'rows': 10, 'offset_x': 4200}], False])
-    sheets = [s for s in _sheets(pg) if s['title'].endswith('POWER WIRING · FRONT VIEW (CONT.)')]
-    assert len(sheets) >= 2 and {s['title'].split(' · ')[0] for s in sheets} == {'BIG', 'SMALL'}, [s['title'] for s in sheets]
-    sizes = {round(t['size'], 1) for s in sheets for t in s['texts'] if t['t'] == 'CIRCUITS'}
-    assert len(sizes) == 1 and len({s['scale'] for s in sheets}) == 1, (sizes, [s['scale'] for s in sheets])
-    # two subjects never share a table sheet
-    for s in sheets:
-        assert len({t['t'] for t in s['texts'] if t['t'] in ('BIG · POWER (CONT.)', 'SMALL · POWER (CONT.)')}) == 1, s['title']
-    assert errors == []
-
-
 def test_a_tall_wall_turns_its_page_and_only_its_page(page):
     """A 4 x 20 tower: its drawings' pages are portrait, whole on the canvas,
-    every word upright; its table sheets, the Overview and a wide wall's
-    sheets stay landscape; the sheet numbers run on and CONTENTS lists them
+    every word upright; the Overview and a wide wall's sheets stay
+    landscape; the sheet numbers run on and CONTENTS lists them
     all; and the exported PDF's pages have the same shapes. With the title
     block on, it stands whole on the turned page."""
     pg, errors = page
@@ -397,27 +282,21 @@ def test_a_tall_wall_turns_its_page_and_only_its_page(page):
     assert errors == []
 
 
-def test_a_data_drawing_names_its_processor_wherever_its_ports_are(page):
-    """The PORTS heading names the processor the ports land on; a drawing
-    whose PORTS are on the next sheet says the same words at its own foot,
-    map and wiring, landscape and portrait, the title block on and off, and
-    one whose PORTS stand on it says them once."""
+def test_every_data_drawing_names_its_processor(page):
+    """The processor the ports land on, at the foot of every data drawing,
+    map and wiring, landscape and portrait, the title block on and off - the
+    PORTS heading that said it is gone - and on no power one."""
     pg, errors = page
     want = 'Processor: MAIN'
-    own = with_tables = turned = 0
+    turned = 0
     for show in ('square', 'tall', 'plain'):
         _seed(pg, show)
         for sheet, block in (('letter', False), ('letter', True), ('tabloid', False)):
             for s in _drawings(_sheets(pg, sheet=sheet, titleBlock=block, simpleMaps=True, cover=False)):
-                say = (show, sheet, block, s['title'])
                 n = sum(t['t'] == want for t in s['texts'])
-                assert n == (1 if ' DATA' in s['title'] else 0), (say, n)
-                if n and s['tables']:
-                    with_tables += 1
-                elif n:
-                    own += 1
-                    turned += s['turned']
-    assert own and with_tables and turned, (own, with_tables, turned)
+                assert n == (1 if ' DATA' in s['title'] else 0), (show, sheet, block, s['title'], n)
+                turned += bool(n and s['turned'])
+    assert turned
     assert errors == []
 
 
@@ -434,8 +313,9 @@ def test_a_near_square_wall_follows_the_margin(page):
             _seed(pg, show)
         for s in _drawings(_sheets(pg, sheet=sheet, simpleMaps=True)):
             w = {t['how']: t['w'] for t in s['tried']}
-            best = max(v for k, v in w.items() if not k.startswith('portrait'))
-            assert s['turned'] == (w['portrait, alone'] >= best * OWN), (sheet, s['title'], w)
+            assert set(w) == {'alone', 'portrait, alone'}, w
+            best = w['alone']
+            assert s['turned'] == (w['portrait, alone'] >= best * TURN), (sheet, s['title'], w)
             if s['drew'] == 'map':
                 ratio = w['portrait, alone'] / best
                 assert not 1.1 < ratio < 1.2, (show, sheet, s['title'], ratio)
@@ -444,36 +324,357 @@ def test_a_near_square_wall_follows_the_margin(page):
     assert errors == []
 
 
-def test_a_turned_walls_tables_share_its_page_where_they_fit(page):
-    """A turned wall held by the page's width leaves its foot blank (a
-    tower, its sides): its tables stand there whole, at their own size, clear
-    of the drawing and inside the page, and no sheet of tables follows."""
+# ── the fiber that feeds a screen ─────────────────────────────────────────
+
+# The breakout boxes of the (first) processor, in order, and one request (the
+# id of the fiber cable it made).
+BOXES_JS = """() => window.app._processorsResolved[0].slots.flatMap(s => (s.card && s.card.cvts) || [])
+    .map(b => ({ id: b.id, title: window.app._bBoxTitle(b), keys: b.fiberLinkKeys }))"""
+CALL_JS = """async ([method, path, body]) => {
+    const app = window.app;
+    const url = path.replace('{P}', `/api/processors/${app._processorsResolved[0].id}`);
+    const had = new Set(app.getFiberCables().map(c => c.id));
+    const r = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    if (!r.ok) throw new Error(url + ' ' + await r.text());
+    const st = await r.json();
+    await app.refreshProcessors();
+    await app.refreshPortAssignment();
+    return ((st.fiberCables || []).find(c => !had.has(c.id)) || {}).id || null;
+}"""
+
+
+def _link(pg, box, key, body):
+    return pg.evaluate(CALL_JS, ['PUT', '{P}/cvts/%s/fiber-links/%s' % (box, key), body])
+
+
+def _cable(pg, **body):
+    return pg.evaluate(CALL_JS, ['POST', '/api/fiber-cables', body])
+
+
+def _wire(pg):
+    """Every breakout box's first input on one TAC, the next free strands,
+    with a fan-out at the box."""
+    tac = _cable(pg, kind='tac', strands=24, ft=300)
+    for b in pg.evaluate(BOXES_JS):
+        _link(pg, b['id'], 'p1', {'cable': tac})
+        _link(pg, b['id'], 'p1', {'extension': {'kind': 'fanout', 'ft': 50}})
+
+
+# The strip of each map drawing: { title: [its rows' texts] } - and how many
+# swatches each prints.
+def _strips(pg, **kw):
+    out = {}
+    for s in _drawings(_sheets(pg, **{'cover': False, 'wiring': False, 'simpleMaps': True, **kw})):
+        out[s['title']] = [x for b in s['strips'] if b['kind'] == 'fiber' for x in b['texts']]
+    return out
+
+
+def test_a_data_map_lists_the_fiber_that_feeds_its_screen(page):
+    """One line a breakout box: its name, the input, the cable with its kind,
+    the strands by number and color, the extension - nothing on copper or a
+    Cat snake, nothing on power, nothing on the wiring drawing, whose boxes
+    say it themselves. A backup box stands beside the box it backs up; a
+    backup processor's input is a second line of the same box."""
     pg, errors = page
-    _seed(pg, 'tall')
-    shared = 0
-    for sheet in ('letter', 'tabloid'):
-        sheets = _sheets(pg, sheet=sheet, simpleMaps=True)
-        for i, s in enumerate(sheets):
-            if not (s['turned'] and s['tables']):
-                continue
-            shared += 1
-            wall, da = s['wall'], s['da']
-            assert i + 1 == len(sheets) or '(CONT.)' not in sheets[i + 1]['title'], s['title']
-            heads = [t for t in s['texts'] if t['t'] in ('CIRCUITS', 'PORTS', 'CABLES THIS SCREEN')]
-            assert heads and all(t['size'] == 25 for t in heads if t['w'] == 700), heads
-            top = min(t['y'] for t in heads) - 30
-            for c in s['tables']:
-                assert c['x'] >= da['x'] - 0.5 and c['x'] + c['w'] <= da['x'] + da['w'] + 0.5, (s['title'], c, da)
-                if s['beside']:
-                    assert c['x'] >= wall['x'] + wall['w'], (s['title'], c, wall)
-                else:
-                    assert top >= wall['y'] + wall['h'], (s['title'], top, wall)
-    assert shared, 'no turned sheet carries its tables'
+    # (two boxes' ports)
+    pg.evaluate(SEED_JS, [[{'name': 'SQUARE', 'columns': 30, 'rows': 16, 'flowPattern': 'tl-h'}], False])
+    boxes = pg.evaluate(BOXES_JS)
+    a, b = boxes[0], boxes[1]
+    title = 'SQUARE · DATA · FRONT VIEW'
+    # no fiber typed, then copper, then a Cat snake: no line at all
+    assert _strips(pg) == {'SQUARE · POWER · FRONT VIEW': [], title: []}
+    _link(pg, a['id'], 'p1', {'copper': 'Cat6A', 'ft': 100})
+    assert _strips(pg)[title] == []
+    _link(pg, a['id'], 'p1', {'cable': None})
+    snake = _cable(pg, kind='cat-snake', copper='Cat6A', strands=4, ft=100)
+    _link(pg, a['id'], 'p1', {'cable': snake})
+    assert _strips(pg)[title] == []
+    # a TAC, strands 9 and 10, a 50' fan-out at the box
+    tac = _cable(pg, kind='tac', strands=24, ft=300)
+    _link(pg, a['id'], 'p1', {'cable': None})
+    _link(pg, a['id'], 'p1', {'cable': tac, 'strands': [9, 10]})
+    _link(pg, a['id'], 'p1', {'extension': {'kind': 'fanout', 'ft': 50}})
+    got = _strips(pg)
+    assert got['SQUARE · POWER · FRONT VIEW'] == [], got
+    # (the pair as it plugs in at the box, flipped from the processor's end)
+    assert got[title][0] == a['title'] + " · X1 · TAC A (TAC 24) · 10 Violet · 9 Yellow · fan-out 50'", got
+    # its neighbor on the same TAC, with its cable's kind said again (a line
+    # is read alone)
+    _link(pg, b['id'], 'p1', {'cable': tac, 'strands': [11, 12]})
+    assert _strips(pg)[title][1] == b['title'] + ' · X1 · TAC A (TAC 24) · 12 Aqua · 11 Rose'
+    # a backup processor: the box's second input, on a line of its own
+    pg.evaluate(CALL_JS, ['PUT', '{P}', {'backupUnit': {'name': 'MAIN BU'}}])
+    two = _cable(pg, kind='tac', strands=12, ft=300)
+    key = next(k for k in pg.evaluate(BOXES_JS)[0]['keys'] if k.startswith('b'))
+    _link(pg, a['id'], key, {'cable': two, 'strands': [1, 2]})
+    line = _strips(pg)[title][0]
+    assert line == a['title'] + " · X1 · TAC A (TAC 24) · 10 Violet · 9 Yellow · fan-out 50' X2 · TAC B (TAC 12) · 2 Orange · 1 Blue", line
+    # on the map alone: the wiring drawing's boxes carry it
+    for s in _drawings(_sheets(pg, simpleMaps=True, cover=False)):
+        assert bool(s['strips']) == (s['title'] == title), (s['title'], s['strips'])
+    assert errors == []
+
+
+# The fiber lines of a data map, and what its wiring drawing prints inside each
+# breakout box, in the order it is painted.
+AGREE_JS = r"""(opts) => {
+    const app = window.app;
+    const out = { lines: [], boxes: [] };
+    app.planBinder(opts).forEach((p, i) => {
+        if (p.layout !== 'simple' || !p.sides || !p.sides.data) return;
+        const r = app.renderBinderPage(opts, i);
+        if (r.simple.drew === 'map') { for (const b of r.simple.strips) out.lines.push(...b.texts); return; }
+        for (const b of r.wiring.halves[0].blocks) {
+            out.boxes.push({ title: b.title, texts: r.record.ops.filter(o => o.op === 'text' && o.x >= b.x && o.x <= b.x + b.w
+                && o.y >= b.y && o.y <= b.y + b.h).map(o => o.text) });
+        }
+    });
+    return out;
+}"""
+
+
+def _agree(pg, least):
+    """Every input a fiber line names is printed word for word, in the same
+    order, in that box on the wiring drawing."""
+    out = pg.evaluate(AGREE_JS, _opts(sheet='tabloid', simpleMaps=True, cover=False))
+    assert len(out['lines']) >= least, out
+    for line in out['lines']:
+        name, *said = line.split(' · ')
+        box = next(b for b in out['boxes'] if b['title'].startswith(name))
+        # (an input starts a paragraph of the line, with no dot before it)
+        for words in re.split(r'(?:^| )(?=(?:X|OPT ?)\d)', ' · '.join(said)):
+            want = words.split(' · ') if words else []
+            got = box['texts']
+            assert not want or any(got[k:k + len(want)] == want for k in range(len(got))), (line, want, got)
+    return out['lines']
+
+
+def test_the_fiber_lines_and_the_wiring_boxes_never_disagree(page):
+    """The map and the wiring drawing of one screen name the same strands in
+    the same order, as they plug in at the breakout box: a TAC's pair
+    flipped, an MTP's real far legs by its polarity, an opticalCON's as it
+    crosses, a copper input beside a fiber one, a backup processor's input;
+    BiDi's one strand."""
+    pg, errors = page
+    pg.evaluate(SEED_JS, [[{'name': 'SQUARE', 'columns': 30, 'rows': 16, 'flowPattern': 'tl-h'}], False])
+    pg.evaluate(CALL_JS, ['PUT', '{P}', {'backupUnit': {'name': 'MAIN BU'}}])
+    a, b = pg.evaluate(BOXES_JS)[:2]
+    back = next(k for k in a['keys'] if k.startswith('b'))
+    _link(pg, a['id'], back, {'copper': 'Cat6A', 'ft': 100})
+    seen = set()
+    for body in ({'kind': 'tac', 'strands': 12}, {'kind': 'tac', 'strands': 24, 'labels': 'numbers'},
+                 {'kind': 'mtp', 'strands': 12, 'polarity': 'A'}, {'kind': 'mtp', 'strands': 12, 'polarity': 'B'},
+                 {'kind': 'mtp', 'strands': 24, 'polarity': 'A'}, {'kind': 'mtp', 'strands': 12, 'polarity': 'C'},
+                 {'kind': 'opticalcon-duo'}, {'kind': 'opticalcon-quad'}):
+        cable = _cable(pg, ft=200, **body)
+        _link(pg, a['id'], 'p1', {'cable': cable})
+        if body['kind'] != 'opticalcon-duo':
+            _link(pg, b['id'], 'p1', {'cable': cable})
+            _link(pg, b['id'], back, {'cable': None})
+        lines = _agree(pg, 1)
+        seen.add(lines[0])
+        for box in (a, b):
+            _link(pg, box['id'], 'p1', {'cable': None})
+    assert len(seen) == 8 and any('2 Orange · 1 Blue' in line for line in seen), seen
+    _bidi(pg)
+    (line,) = _agree(pg, 1)
+    assert line.count(' · ') == 5, line
+    assert errors == []
+
+
+# Each entry of a data map's fiber lines as painted: where it stands, its
+# words' sizes and its color squares.
+ENTRIES_JS = r"""(opts) => {
+    const app = window.app;
+    const out = [];
+    const orig = app._bStripLay;
+    app._bStripLay = function (...a) { return (app.__strip = orig.apply(this, a)); };
+    try {
+        app.planBinder(opts).forEach((p, i) => {
+            if (p.kind !== 'data') return;
+            app.__strip = null;
+            const r = app.renderBinderPage(opts, i);
+            const b = app.__strip && app.__strip.blocks[0];
+            const at = r.simple.strips[0];
+            const squares = r.record.ops.filter(o => o.op === 'rect' && !o.stroke && at && Math.abs(o.w - at.size) < 0.1 && Math.abs(o.h - at.size) < 0.1
+                && o.y > at.y - 20 && o.x >= at.x - 1 && o.x < at.x + at.w && o.y < at.y + at.h);
+            out.push({ title: p.sheetTitle, at, wall: r.simple.wall, beside: r.simple.beside, rules: b ? b.rules.length : 0,
+                       entries: b ? b.entries.map(e => ({ x: e.x, y: e.y, lines: e.lines.map(l => l.map(q => q.text).join(' ')) })) : [],
+                       squares: squares.length, sizes: [...new Set(r.textInfo.filter(t => at && at.texts.includes(t.text)).map(t => t.size))] });
+        });
+    } finally { delete app._bStripLay; if (app._bStripLay !== orig) app._bStripLay = orig; delete app.__strip; }
+    return out;
+}"""
+
+
+@pytest.mark.parametrize('show', ['boxes', 'tall'])
+def test_the_fiber_lines_pair_a_box_with_its_backup_and_never_shrink(page, show):
+    """Every box of the screen once, its backup on the same line beside it
+    with a rule between; a color square a strand; a line broken only at the
+    " · " between two things it says, at the size it is laid at, never
+    under a table cell's; under the wall or beside it, never on it."""
+    pg, errors = page
+    _seed(pg, show)
+    if show == 'tall':
+        # (the processor's loop: each box's ports end on the next one)
+        pg.evaluate(CALL_JS, ['PUT', '{P}', {'redundancy': True}])
+    _wire(pg)
+    pairs = pg.evaluate("""() => {
+        const app = window.app;
+        const [b] = app._bSimpleFiber(app.project.layers[0]);
+        return b.rows.map(r => r.map(e => e && e[0][0].text));
+    }""")
+    flat = [n for r in pairs for n in r if n]
+    assert len(flat) == len(set(flat)) and all(r[0] and r[1] for r in pairs), pairs
+    strands = pg.evaluate("""(names) => { const app = window.app; return app._fiberAllBoxes()
+        .filter(({ box }) => names.includes(app._bBoxTitle(box)))
+        .reduce((n, { box }) => n + app.fiberBoxLinks(box).reduce((m, l) => m + ((l.link && l.link.strands) || []).length, 0), 0); }""", flat)
+    assert strands >= len(flat), strands
+    for sheet, block in (('letter', False), ('letter', True), ('tabloid', False)):
+        (s,) = pg.evaluate(ENTRIES_JS, _opts(sheet=sheet, titleBlock=block, wiring=False, simpleMaps=True))
+        say = (show, sheet, block, s)
+        assert len(s['entries']) == len(flat) and s['rules'] == len(pairs), say
+        assert s['squares'] == strands, say
+        assert len(s['sizes']) == 1 and 24 <= s['sizes'][0] <= 33 and s['sizes'][0] == s['at']['size'], say
+        for e in s['entries']:
+            for k, line in enumerate(e['lines'][:-1]):
+                assert line.endswith(' ·'), (line, say)
+            # (a link's two strands on one line)
+            assert sum(bool(re.search(r'(^|· )\d+ [A-Z]', line)) for line in e['lines']) == 1, (e, s['at'], say)
+        # a pair stands on one line, the box on the left
+        for main, back in pairs:
+            m, k = (next(e for e in s['entries'] if e['lines'][0].startswith(n + ' ·')) for n in (main, back))
+            assert m['y'] == k['y'] and m['x'] < k['x'], say
+        at, wall = s['at'], s['wall']
+        assert (at['x'] >= wall['x'] + wall['w']) if s['beside'] else (at['y'] >= wall['y'] + wall['h']), say
+    assert errors == []
+
+
+def test_the_fiber_lines_print_large_and_at_one_size(page):
+    """Read at arm's length: every data map of a set prints its fiber at one
+    size, the largest that costs no wall more than two lines of it - a
+    tower's page, with room to spare, at the wiring boxes' own - and the
+    bars' totals the same way."""
+    pg, errors = page
+    pg.evaluate(SEED_JS, [[{'name': 'TOWER', 'columns': 4, 'rows': 20},
+                           {'name': 'SQUARE', 'columns': 12, 'rows': 14, 'offset_x': 2000}], False])
+    _wire(pg)
+    pg.evaluate("""(bars) => {
+        const l = window.app.project.layers[1];
+        Object.assign(l, bars);
+    }""", {'riggingBars': [2, 2, 2, 2, 2, 2], 'riggingBarStarts': [0, 2, 4, 6, 8, 10]})
+    for sheet, block in (('letter', False), ('letter', True), ('tabloid', False), ('tabloid', True)):
+        o = {'sheet': sheet, 'titleBlock': block, 'wiring': False, 'simpleMaps': True, 'cover': False}
+        sheets = _drawings(_sheets(pg, **o))
+        size = {kind: {b['size'] for s in sheets for b in s['strips'] if b['kind'] == kind} for kind in ('fiber', 'totals')}
+        assert len(size['fiber']) == 1 and size['totals'] == {33}, (sheet, block, size)
+        (z,) = size['fiber']
+        pg.evaluate("() => { const a = window.app; a.__s = a._bStripSizes; a._bStripSizes = () => ({ data: 1, rigging: 1 }); }")
+        try:
+            least = {s['title']: s['wall']['h'] for s in _drawings(_sheets(pg, **o))}
+        finally:
+            pg.evaluate("() => { const a = window.app; delete a._bStripSizes; if (a._bStripSizes !== a.__s) a._bStripSizes = a.__s; delete a.__s; }")
+        for s in sheets:
+            if s['strips']:
+                assert s['wall']['h'] >= least[s['title']] - 70 * z / 24 - 1, (sheet, block, s['title'], s['wall'], least)
+        if sheet == 'tabloid':
+            assert z == 33, (sheet, block, z)
+    assert errors == []
+
+
+def test_two_screens_on_one_box_each_list_it_and_a_group_lists_it_once(page):
+    """Two walls whose ports share a breakout box: each one's data map lists
+    it; printed as one group, the box is there once."""
+    pg, errors = page
+    walls = [{'name': 'WALL-L', 'columns': 4, 'rows': 6}, {'name': 'WALL-R', 'columns': 4, 'rows': 6, 'offset_x': 512}]
+    pg.evaluate(SEED_JS, [walls, True])
+    boxes = pg.evaluate(BOXES_JS)
+    tac = _cable(pg, kind='tac', strands=12, ft=300)
+    _link(pg, boxes[0]['id'], 'p1', {'cable': tac, 'strands': [1, 2]})
+    line = boxes[0]['title'] + ' · X1 · TAC A (TAC 12) · 2 Orange · 1 Blue'
+    got = {k: v for k, v in _strips(pg).items() if ' DATA ' in k}
+    assert len(got) == 2 and all(v == [line] for v in got.values()), got
+    pg.evaluate("""async () => {
+        const app = window.app, g = app.project.groups[0];
+        g.routeDataAsOne = true;
+        g.nameDisplayByView = { ...(g.nameDisplayByView || {}), 'data-flow': 'group', data: 'group' };
+    }""")
+    got = {k: v for k, v in _strips(pg).items() if ' DATA ' in k}
+    assert list(got.values()) == [[line]], got
+    assert errors == []
+
+
+def _bidi(pg):
+    """A wall on two BiDi boxes, their inputs on one opticalCON."""
+    ids = pg.evaluate(OPTICALCON_JS)
+    pg.evaluate("""async (pid) => {
+        const app = window.app;
+        const card = app._processorsResolved.find(p => p.id === pid).slots[0].card.id;
+        await app._assignmentRequest('/api/port-assignments/place-overflow', 'POST',
+                                     {layerId: String(app.project.layers[0].id), cardId: card});
+        await app.refreshProcessors();
+        await app.refreshPortAssignment();
+    }""", ids['pid'])
+    return ids
+
+
+def test_a_bidi_box_lists_its_one_strand(page):
+    """Two BiDi boxes on one opticalCON: each input takes one strand, and the
+    map lists every input of the box that feeds the screen."""
+    pg, errors = page
+    ids = _bidi(pg)
+    (line,) = _strips(pg)['W1 · DATA · FRONT VIEW']
+    said = [p.strip() for p in line.split('·')]
+    asked = pg.evaluate("(id) => window.app.fiberBoxLinks(window.app.fiberBoxById(id)).map(l => l.link ? l.link.strands.length : 0)", ids['pa'])
+    assert asked[:2] == [1, 1], asked
+    assert said[0] == pg.evaluate('(id) => window.app._bBoxTitle(window.app.fiberBoxById(id))', ids['pa']), (line, said)
+    assert line.upper().count('QUAD') >= 1 and len(said) == 6, (line, said)
+    assert errors == []
+
+
+# ── the notes that warn ───────────────────────────────────────────────────
+
+def test_the_notes_that_warn_print_on_the_power_drawings(page):
+    """Circuits over their limit, and a wall that cannot fit one circuit: the
+    sentence stands on the power drawing, map and wiring, since no table and
+    no FACTS sheet says it; the data drawings do not carry it. A wall with no
+    circuit prints its map with the note, whatever is checked."""
+    pg, errors = page
+    _seed(pg, 'plain')
+
+    def notes(**kw):
+        return {s['title']: [x for b in s['strips'] if b['kind'] == 'notes' for x in b['texts']]
+                for s in _drawings(_sheets(pg, cover=False, **kw))}
+    assert all(v == [] for v in notes(simpleMaps=True).values())
+    over = """(on) => {
+        const app = window.app, l = app.project.layers[0];
+        if (on) { app.__was = app._bCircuitOver; app._bCircuitOver = () => true; }
+        else { delete app._bCircuitOver; if (app._bCircuitOver !== app.__was) app._bCircuitOver = app.__was; delete app.__was; }
+        return app.screenCircuits(l).length;
+    }"""
+    n = pg.evaluate(over, True)
+    try:
+        got = notes(simpleMaps=True)
+    finally:
+        pg.evaluate(over, False)
+    for title, said in got.items():
+        if ' POWER ' in title or ' POWER WIRING ' in title:
+            assert len(said) == 1 and said[0].startswith('Over: %d circuit' % n) and 'over 16 A' in said[0], got
+        else:
+            assert said == [], got
+    pg.evaluate("() => { const l = window.app.project.layers[0]; window.__w = l.panelWatts; l.panelWatts = 9000; window.app._circuitTailCache = null; }")
+    try:
+        for kw in ({'wiring': True, 'simpleMaps': False}, {'wiring': False, 'simpleMaps': True}, {'wiring': True, 'simpleMaps': True}):
+            got = {k: v for k, v in notes(**kw).items() if 'POWER' in k}
+            assert list(got) == ['PLAIN · POWER · FRONT VIEW'], (kw, got)
+            assert got['PLAIN · POWER · FRONT VIEW'][0].startswith('Cannot fit a circuit: 9,000 W panels'), got
+    finally:
+        pg.evaluate("() => { window.app.project.layers[0].panelWatts = window.__w; window.app._circuitTailCache = null; }")
     assert errors == []
 
 
 # Everything a simple sheet puts down round its wall, as boxes: each ruler
-# number, each table's column, each device's box, each disc and cable tag,
+# number, the lines that go with the drawing, each device's box, each disc and cable tag,
 # the labels hanging past a map's wall, the stage line's two words, the view
 # bubble, the runs' segments and the wall - of every drawing in the set, or
 # of sheet `i` alone. (The set is planned once for all of them.)
@@ -490,9 +691,18 @@ INK_JS = r"""([opts, only]) => {
     const out = [];
     const put = (kind, what, b) => { if (b && b.w >= 0 && b.h >= 0) out.push({ kind, what, x: b.x, y: b.y, w: b.w, h: b.h }); };
     for (const k of r.rulers) put('ruler', k.text, k);
-    for (const t of s.tables || []) put('table', '', t);
+    for (const t of s.strips || []) put('lines', t.kind, t);
     if (s.wall) put('wall', '', s.wall);
-    for (const b of (half && half.blocks) || []) put('box', b.title, b);
+    for (const b of (half && half.blocks) || []) {
+        put('box', b.title, b);
+        for (const f of b.feeds || []) put('box', f.lines.join(' '), f);
+    }
+    // (a power map's breakout box tags, where the bitmap put them
+
+    // - one fed at a run's end stands on its panel, as a cable tag does)
+    const w = s.wall;
+    const inside = (t) => w && t.x >= w.x - 1 && t.y >= w.y - 1 && t.x + t.w <= w.x + w.w + 1 && t.y + t.h <= w.y + w.h + 1;
+    for (const t of (s.drew === 'map' && r.boxTags) || []) put(inside(t) ? 'tag' : 'box tag', t.text, t);
     for (const d of (half && half.discs) || []) put('disc', d.text, { x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r });
     for (const t of (half && half.tagsOnTop) || []) put('tag', t.text, t);
     for (const t of s.astride || []) put('tag', 'astride', t);
@@ -519,12 +729,13 @@ INK_JS = r"""([opts, only]) => {
 # crosses a ruler number on a white pad laid for it; tags and discs stand on
 # the wall.)
 APART = {
-    'ruler': ('table', 'wall', 'box', 'disc', 'tag', 'stage', 'bubble'),
-    'table': ('wall', 'box', 'disc', 'tag', 'stage', 'bubble', 'run'),
+    'box tag': ('ruler', 'wall', 'lines', 'stage', 'bubble', 'box tag'),
+    'ruler': ('lines', 'wall', 'box', 'disc', 'tag', 'stage', 'bubble'),
+    'lines': ('wall', 'box', 'disc', 'tag', 'stage', 'bubble', 'run'),
     'box': ('wall', 'disc', 'tag', 'stage', 'bubble'),
     'stage': ('wall', 'disc', 'tag', 'bubble', 'run'),
     'bubble': ('wall', 'disc', 'tag', 'run'),
-    'words': ('wall', 'box', 'disc', 'tag', 'run', 'stage', 'table', 'ruler', 'bubble'),
+    'words': ('wall', 'box', 'disc', 'tag', 'run', 'stage', 'lines', 'ruler', 'bubble'),
 }
 
 
@@ -540,7 +751,7 @@ def meetings(sheet, hair=0.75):
             if (min(a['x'] + a['w'], b['x'] + b['w']) - max(a['x'], b['x']) > hair
                     and min(a['y'] + a['h'], b['y'] + b['h']) - max(a['y'], b['y']) > hair):
                 bad.append('%s %s / %s %s' % (a['kind'], a['what'], b['kind'], b['what']))
-        if a['kind'] in ('box', 'table') and any(b['kind'] == a['kind'] and min(a['x'] + a['w'], b['x'] + b['w']) - max(a['x'], b['x']) > hair
+        if a['kind'] in ('box', 'lines') and any(b['kind'] == a['kind'] and min(a['x'] + a['w'], b['x'] + b['w']) - max(a['x'], b['x']) > hair
                                                  and min(a['y'] + a['h'], b['y'] + b['h']) - max(a['y'], b['y']) > hair for b in ink[i + 1:]):
             bad.append('two of %s' % a['kind'])
         da = sheet['da']
@@ -552,39 +763,141 @@ def meetings(sheet, hair=0.75):
 
 @pytest.mark.parametrize('show', ['seam', 'square', 'tall', 'boxes'])
 def test_nothing_on_a_simple_sheet_touches_anything_else(page, show):
-    """The rulers' numbers, the tables, the boxes, the discs and tags, the
-    stage line and the bubble never overlap, and none runs off the drawing
+    """The rulers' numbers, the fiber and the notes, the boxes, the discs and
+    tags, the stage line and the bubble never overlap, and none runs off the drawing
     area: the title block on and off, letter and tabloid, maps and wiring -
     with a circuit shared across a group's seam among them, whose label and
     tag hang past the wall and push the row ruler out with them (it stood on
-    the tables beside the wall)."""
+    what was beside the wall); and every breakout box on fiber."""
     pg, errors = page
     if show == 'seam':
         pg.evaluate(SEAM_JS)
         pg.wait_for_timeout(300)
     else:
         _seed(pg, show)
-    bad, seen, hung = [], 0, 0
+        _wire(pg)
+    bad, seen, hung, fed = [], 0, 0, 0
     for sheet, block in [(a, b) for a in ('letter', 'tabloid') for b in (True, False)]:
         for s in pg.evaluate(INK_JS, [_opts(sheet=sheet, titleBlock=block, simpleMaps=True, cover=False), None]):
             seen += 1
+            fed += any(b['kind'] == 'lines' for b in s['ink'])
             walls = [b for b in s['ink'] if b['kind'] == 'wall']
             assert walls and any(b['kind'] == 'ruler' for b in s['ink']), s['title']
             hung += any(b['kind'] in ('disc', 'tag') and (b['x'] < walls[0]['x'] - 3
                         or b['x'] + b['w'] > walls[0]['x'] + walls[0]['w'] + 3) for b in s['ink'])
             bad += ['%s %s %s: %s' % (sheet, 'block' if block else 'no block', s['title'], m) for m in meetings(s)]
-    assert seen and (hung or show != 'seam'), (seen, hung)
+    assert seen and (hung or show != 'seam') and (fed or show == 'seam'), (seen, hung, fed)
     assert not bad, '%d\n%s' % (len(bad), '\n'.join(bad[:40]))
+    assert errors == []
+
+
+# ── the rulers and the breakout boxes' tags ───────────────────────────────
+
+# The breakout boxes named, put on free circuits of the first distro: each
+# [box, output, circuit], or [box, the box before it] on its chain.
+FEED_JS = """(feeds) => {
+    const app = window.app, d = app.getDistros()[0];
+    const ids = app._fiberAllBoxes().map(x => x.box.id);
+    feeds.forEach(([i, a, b], k) => app.setBoxPower(ids[i], b == null ? { kind: 'chain', from: ids[a] }
+        : { kind: 'distro', distroId: d.id, number: a, tail: b }));
+    return ids.map(id => app.boxPowerTitle(app.boxPowerBoxes().find(b => b.box.id === id).box));
+}"""
+
+
+@pytest.mark.parametrize('view', ['front', 'rear'])
+@pytest.mark.parametrize('mode', ['simple', 'full'])
+def test_the_rulers_stand_by_the_wall_under_the_box_tags(page, mode, view):
+    """The owner, 2026-12-16: "the hash numbering of the panels should be
+    under the XD marking not above it at the top". The column ruler's line,
+    ticks and numbers stand directly on the wall's top edge and the row
+    ruler's by its left one, as on a data map; the breakout boxes' tags
+    stand past them, touching none, front and rear, a wall of one screen
+    and a group's numbered straight through."""
+    pg, errors = page
+    for sheet, block, pair in (('letter', False, False), ('letter', True, False), ('tabloid', False, False), ('tabloid', False, True)):
+        if pair:
+            pg.evaluate(SEED_JS, [[{'name': 'WALL-L', 'columns': 6, 'rows': 6}, {'name': 'WALL-R', 'columns': 4, 'rows': 6,
+                                                                                'offset_x': 768}], True])
+            pg.evaluate("""() => { const g = window.app.project.groups[0]; g.routePowerAsOne = g.routeDataAsOne = true;
+                g.nameDisplayByView = { ...(g.nameDisplayByView || {}), power: 'group', 'data-flow': 'group' }; }""")
+        else:
+            _seed(pg, 'plain')
+        pg.evaluate(FEED_JS, [[0, 1, 5], [1, 1, 6]])
+        for s in pg.evaluate("""([opts]) => {
+            const app = window.app;
+            return app.planBinder(opts).map((p, i) => [p, i]).filter(([p]) => ['power', 'data'].includes(p.kind)).map(([p, i]) => {
+                const r = app.renderBinderPage(opts, i);
+                return { title: p.sheetTitle, kind: p.kind, wall: r.map, rulers: r.rulers, tags: r.boxTags, lines: r.boxLines };
+            });
+        }""", [_opts(mode=mode, view=view, sheet=sheet, titleBlock=block, simpleMaps=True, cover=False)]):
+            say = (mode, view, sheet, block, s)
+            wall = s['wall']
+            over = [k for k in s['rulers'] if k['y'] + k['h'] <= wall['y'] and k['x'] > wall['x'] - 5]
+            side = [k for k in s['rulers'] if k not in over]
+            assert over and side, say
+            assert all(0 <= (wall['y'] - 30) - (k['y'] + k['h']) < 6 for k in over), say
+            assert all(0 <= (wall['x'] - 20) - (k['x'] + k['w']) < 6 for k in side), say
+            assert bool(s['tags']) == (s['kind'] == 'power'), say
+            for t in s['tags']:
+                assert t['y'] + t['h'] <= min(k['y'] for k in over), (t, say)
+            # (and no line from one down to the wall strikes a number)
+            for q in s['lines']:
+                assert not any(k['x'] - 1 < q['x'] + q['w'] and q['x'] < k['x'] + k['w'] + 1
+                               and k['y'] < q['y'] + q['h'] and q['y'] < k['y'] + k['h'] for k in over), (q, say)
+            assert bool(s['lines']) == (s['kind'] == 'power'), say
+    assert errors == []
+
+
+@pytest.mark.parametrize('mode', ['simple', 'full'])
+def test_a_circuit_that_powers_only_a_breakout_box_is_wired_to_it(page, mode):
+    """A multi's circuit with nothing on it but a breakout box printed as an
+    unused disc, and the box was not on the sheet. Its disc is filled in the
+    multi's color, a short wire runs to a small box by the multi's own with
+    the breakout box's name - a chain's in order - and its cable where one is
+    typed; no wire crosses the wall, and the wall is all but the size it was."""
+    pg, errors = page
+    _seed(pg, 'plain')
+    title = 'PLAIN · POWER WIRING · FRONT VIEW'
+    look = """([opts, title]) => {
+        const app = window.app;
+        const i = app.planBinder(opts).findIndex(p => p.sheetTitle === title);
+        const r = app.renderBinderPage(opts, i), h = r.wiring.halves[0];
+        return { blocks: h.blocks, wall: h.map, runs: h.runs.length, texts: r.texts };
+    }"""
+    for sheet in ('letter', 'tabloid'):
+        _seed(pg, 'plain')
+        before = pg.evaluate(look, [_opts(mode=mode, sheet=sheet), title])
+        names = pg.evaluate(FEED_JS, [[0, 1, 6], [1, 0, None], [2, 1, 5]])
+        pg.evaluate("() => { const a = window.app; a.setBoxPowerCable(a._fiberAllBoxes()[2].box.id, { ft: 25 }); }")
+        out = pg.evaluate(look, [_opts(mode=mode, sheet=sheet), title])
+        say = (mode, sheet, out['blocks'])
+        (multi,) = [b for b in out['blocks'] if b['feeds']]
+        assert [f['lines'] for f in sorted(multi['feeds'], key=lambda f: -f['socket'])] == [names[:2], [names[2], "25' TRUE1"]], say
+        wall = out['wall']
+        sockets = {s['n']: s for s in multi['sockets']}
+        for f in multi['feeds']:
+            s = sockets[f['socket']]
+            assert s['state'] == 'feed' and s['fill'] == multi['hue'] == s['rim'], say
+            # the wire: off its own disc, onto the small box, never on the wall
+            (x0, y0), (x1, y1) = f['points'][0], f['points'][-1]
+            assert abs(abs(y0 - s['y']) + abs(x0 - s['x']) - s['r']) < 0.5, say
+            assert f['x'] - 0.5 <= x1 <= f['x'] + f['w'] + 0.5 and f['y'] - 0.5 <= y1 <= f['y'] + f['h'] + 0.5, say
+            for x, y in f['points']:
+                assert not (wall['x'] < x < wall['x'] + wall['w'] and wall['y'] < y < wall['y'] + wall['h']), say
+            reach = abs(f['x'] + f['w'] / 2 - multi['x'] - multi['w'] / 2) - (f['w'] + multi['w']) / 2
+            assert reach < 40, say
+        assert all(s['state'] != 'free' for n, s in sockets.items() if n in (5, 6)), say
+        assert out['runs'] == before['runs'] and wall['w'] >= 0.96 * before['wall']['w'], (say, before['wall'], wall)
     assert errors == []
 
 
 # ── maps and wiring ───────────────────────────────────────────────────────
 
-def test_maps_wiring_or_both_with_one_set_of_tables(page):
+def test_maps_wiring_or_both_and_nothing_after(page):
     """Simple with Maps, with Wiring and with both: each side prints the
-    drawings asked for, the map first, and its tables once either way;
-    neither box on prints the maps. Full prints its maps whatever Maps
-    says."""
+    drawings asked for, the map first, and nothing after them; neither box
+    on prints the maps. Full prints its maps whatever Maps says, and keeps
+    its tables."""
     pg, errors = page
     _seed(pg, 'square')
     names = {'map': ['SQUARE · POWER · FRONT VIEW', 'SQUARE · DATA · FRONT VIEW'],
@@ -598,15 +911,13 @@ def test_maps_wiring_or_both_with_one_set_of_tables(page):
             if wiring:
                 want.append((names['wiring'][i], 'wiring'))
         assert [(s['title'], s['drew']) for s in _drawings(sheets)] == want, [s['title'] for s in sheets]
-        for head in ('CIRCUITS', 'PORTS'):
-            assert sum(t['t'] == head for s in sheets[1:] for t in s['texts'] if t['w'] == 700) == 1, (wiring, maps, head)
-        assert sum(t['t'] == 'CABLES THIS SCREEN' for s in sheets for t in s['texts']) == 2, (wiring, maps)
-        # the tables stand right after the side's last drawing, or on it
-        order = [s['title'].replace(' (CONT.)', '') for s in sheets if s['kind'] not in ('overview', 'contents')]
-        assert order == [t for t, _d in want for _ in range(order.count(t))], order
+        assert [s['title'] for s in sheets if s['kind'] not in ('overview', 'contents')] == [w for w, _d in want], \
+            [s['title'] for s in sheets]
     full = [pg.evaluate("(o) => window.app.planBinder(o).map(p => p.sheetTitle)", _opts(mode='full', simpleMaps=m))
             for m in (True, False)]
     assert full[0] == full[1] and names['map'][0] in full[0] and names['wiring'][0] in full[0], full
+    heads = {x['t'] for s in _sheets(pg, mode='full') for x in s['texts']}
+    assert {'CIRCUITS', 'PORTS', 'CABLES THIS SCREEN'} <= heads, heads
     assert errors == []
 
 
@@ -650,7 +961,7 @@ def test_the_dialog_keeps_one_of_maps_and_wiring_checked(page):
     tips = pg.evaluate("""() => ['export-binder-simpleMaps-label', 'export-binder-wiring-label', 'export-binder-mode-simple-label']
         .map(id => document.getElementById(id).getAttribute('data-tooltip'))""")
     assert 'unchecking the last one checks the other' in tips[0] and 'unchecking the last one checks the other' in tips[1], tips
-    assert 'Maps and Wiring under Sheets' in tips[2], tips
+    assert 'Maps and Wiring under Sheets' in tips[2] and 'No tables' in tips[2], tips
     assert not any(ch in ''.join(tips) for ch in '–—'), tips
     pg.locator('#export-cancel').click()
     assert errors == []

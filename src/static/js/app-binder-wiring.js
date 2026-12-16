@@ -190,6 +190,12 @@ const TITLE_LINE = 12;
 // other down the edge that faces the wall, SIDE_EDGE in from it, the name
 // and the inputs SIDE_GAP past them; SIDE_PAD over and under what it holds.
 const SIDE_EDGE = 8, SIDE_GAP = 9, SIDE_PAD = 9;
+// A breakout box powered from a circuit of a multi that feeds nothing else
+// (_bwFeeds): a small box of its name by the multi's own - the pitch of its
+// lines, its pad, the air between the two, and a short wire from its disc,
+// FEED_OUT past the disc's edge and FEED_STEP from the next one's, round to it;
+// and how close the sockets come to make room for them in their row.
+const FEED_LINE = 11, FEED_PAD = 4, FEED_GAP = 8, FEED_OUT = 3, FEED_STEP = 3, FEED_PITCH = 26;
 const CAPTION_SZ = 10, NUMBER_SZ = 8, NOTE_SZ = 7.5, NOTE_PAD = 8;
 // A breakout box's INPUTS on the data side (owner, 2026-10-17: "X1 and X2
 // can go under the numbers in wiring diagram"; 2026-10-18: "they dont need
@@ -448,6 +454,8 @@ class _BinderWiring {
                     }
                 }
             }
+            d.feeds = this._bwFeeds(box);
+            for (const f of d.feeds) if (!d.sockets.has(f.socket)) d.sockets.set(f.socket, 'feed');
             devices.push(d);
             byKey.set(box.key, d);
             for (const c of box.circuits || []) this._bwPowerWire(d, c, byNumOf(carrier).get(c.num), carrier, own, stubs, wires);
@@ -494,6 +502,69 @@ class _BinderWiring {
             }
         }
         return { stubs, devices, wires };
+    }
+
+    // THE BREAKOUT BOXES ON A MULTI'S OWN CIRCUITS (owner, 2026-12-16: a
+    // circuit that powers only a breakout box read as a free one, and its box
+    // was not on the sheet): by the circuit, each box - a chain's in order -
+    // and the cable it is fed on, a line each. [{ socket, names, cable }].
+    _bwFeeds(box) {
+        if (!box.distroId || typeof this.boxPowerOnOutput !== 'function') return [];
+        const d = this.getDistros().find(x => String(x.id) === String(box.distroId));
+        return this.boxPowerOnOutput(d, box.number).filter(({ p }) => this.boxPowerShown(p)).map(({ tail, p }) => {
+            const cable = this.boxPowerCable(p.head.box.id);
+            return { socket: tail, names: p.chain.map(e => this.boxPowerTitle(e.box)),
+                     cable: cable && (cable.ft != null || cable.bad) ? cable.text : '' };
+        });
+    }
+
+    // The small boxes of device `d` in the prototype's units: those off its
+    // `low` sockets, the half at its left (or at the head of a box beside the
+    // wall), and its `high` ones, each from the end inward, with the most one
+    // end holds (`most`).
+    _bwFeedSizes(d, measure) {
+        const sized = (d.feeds || []).map(f => {
+            const lines = [...f.names.map(text => ({ text, weight: 700 })), ...(f.cable ? [{ text: f.cable, weight: 400 }] : [])];
+            return { ...f, lines, w: Math.max(...lines.map(l => measure(l.text, CAPTION_SZ, l.weight))) + 2 * FEED_PAD,
+                     h: lines.length * FEED_LINE + 2 * FEED_PAD - 2 };
+        }).sort((a, b) => a.socket - b.socket);
+        const low = sized.filter(f => f.socket <= d.n / 2), high = sized.filter(f => f.socket > d.n / 2).reverse();
+        const wide = (list) => (list.length ? Math.max(...list.map(f => f.w)) + FEED_GAP : 0);
+        const tall = (list) => list.reduce((t, f) => t + f.h + 4, 0);
+        return { low, high, lowW: wide(low), highW: wide(high), tall: Math.max(tall(low), tall(high)), most: Math.max(low.length, high.length) };
+    }
+
+    // ...and where they stand by block `b`, over or under the wall, with the
+    // wire to each in page units: out of its disc on the side away from the
+    // wall, along past the other discs and round to it - beside the box, or,
+    // `outer`, past its far edge. The disc nearest the end takes the nearest
+    // place, so no two wires cross. [{ x, y, w, h, lines, socket, hue, points }]
+    _bwPlaceFeeds(b, sizes, outer, K) {
+        const out = b.side === 'top' ? -1 : 1;
+        const far = out < 0 ? b.y : b.y + b.h;
+        const put = [];
+        for (const [list, dir] of [[sizes.low, -1], [sizes.high, 1]]) {
+            const ex = dir < 0 ? b.x : b.x + b.w;
+            const total = (list.reduce((t, f) => t + f.h + 4, 0) - 4) * K;
+            const lane = (i) => b.sockets[0].y + out * (SOCK + FEED_OUT + i * FEED_STEP) * K;
+            // (beside: one box level with its wire, several about the middle
+            // of the multi's, none nearer the wall than the multi's own edge)
+            let at = outer ? far + out * 4 * K
+                : out * Math.max(out * (far - out * b.h), out * (list.length > 1 ? b.y + b.h / 2 - out * total / 2 : lane(0) - out * total / 2));
+            list.forEach((f, i) => {
+                const s = b.sockets.find(q => q.n === f.socket);
+                const w = f.w * K, h = f.h * K;
+                const y = out < 0 ? at - h : at;
+                const x = outer ? (dir < 0 ? ex + 2 * K : ex - 2 * K - w) : (dir < 0 ? ex - FEED_GAP * K - w : ex + FEED_GAP * K);
+                const jog = outer ? ex + dir * (3.5 + i * FEED_STEP) * K : ex + dir * FEED_GAP * K * (list.length - i) / (list.length + 1);
+                const mid = !outer && Math.abs(y + h / 2 - lane(i)) < 0.5 ? lane(i) : y + h / 2;
+                put.push({ x, y, w, h, lines: f.lines, socket: f.socket, hue: b.hue,
+                           points: this._bwTidy([[s.x, s.y + out * SOCK * K], [s.x, lane(i)], [jog, lane(i)], [jog, mid],
+                                                 [outer === (dir < 0) ? x : x + w, mid]]) });
+                at += out * (h + 4 * K);
+            });
+        }
+        return put;
     }
 
     // One circuit onto its breakout: its socket taken, and a stub and a
@@ -1319,7 +1390,7 @@ class _BinderWiring {
     // from the area's head, and the foot it keeps).
     _bwOver(P, A) {
         let bottom = -Infinity;
-        for (const b of P.blocks || []) bottom = Math.max(bottom, b.y + b.h);
+        for (const b of (P.blocks || []).flatMap(q => [q, ...(q.feeds || [])])) bottom = Math.max(bottom, b.y + b.h);
         for (const r of P.runs || []) for (const pt of r.points || []) bottom = Math.max(bottom, pt[1]);
         for (const d of P.discs || []) bottom = Math.max(bottom, d.y + (d.r || 0));
         if (P.mapArea) bottom = Math.max(bottom, P.mapArea.y + P.mapArea.h);
@@ -1430,11 +1501,49 @@ class _BinderWiring {
         while (fit > MIN_PITCH && rowWidthAt(fit) > availW) fit -= 1;
         const pitchOf = (d) => Math.max(fit, noteFloor(d));
         const boxW = (d) => Math.max(d.n * pitchOf(d) + PAD * 2, capW(d) + PAD * 2, inContent(d) + PAD * 2);
+        // The small boxes fed from its own circuits (_bwFeeds) stand beside
+        // a multi's where the rows hold them so - its sockets a little closer,
+        // its name wrapped - else past its far edge: they never cost the
+        // sheet a row of boxes. `slotW` is the room a box
+        // takes with them, `leadOf` what of it stands left of the box.
+        const feeds = new Map(devices.map(d => [d.key, this._bwFeedSizes(d, measure)]));
+        const rowsAt = (wOf) => devices.reduce((r, d) => (r.n && r.w + MIN_BOX_GAP + wOf(d) <= availW
+            ? { n: r.n, w: r.w + MIN_BOX_GAP + wOf(d) } : { n: r.n + 1, w: wOf(d) }), { n: 0, w: 0 }).n;
+        // (a row spread across the page keeps each multi's own box in the
+        // middle of its room, where its runs drop as they did without them)
+        let even = false;
+        const lowOf = (f) => (even ? Math.max(f.lowW, f.highW) : f.lowW), highOf = (f) => (even ? Math.max(f.lowW, f.highW) : f.highW);
+        const besideW = (d) => boxW(d) + lowOf(feeds.get(d.key)) + highOf(feeds.get(d.key));
+        const rows0 = rowsAt(boxW), fit0 = fit, names = devices.map(d => d.titleLines);
+        const room = () => {
+            for (fit = fit0; fit > FEED_PITCH && rowsAt(besideW) > rows0;) fit -= 1;
+            return rowsAt(besideW) <= rows0;
+        };
+        const wrapped = () => {
+            for (const d of devices) d.titleLines = this._bwWrapTitle(d.title, d.n * PITCH, (t) => measure(t, CAPTION_SZ, 700));
+            return room();
+        };
+        if (!tight.near) {
+            even = true;
+            if (rowsAt(besideW) > rows0) even = false;
+        }
+        const feedsOuter = !even && !room() && !wrapped();
+        if (feedsOuter) {
+            fit = fit0;
+            devices.forEach((d, i) => { d.titleLines = names[i]; });
+        }
+        const slotW = feedsOuter ? boxW : besideW;
+        const leadOf = (d) => (feedsOuter ? 0 : lowOf(feeds.get(d.key)));
+        const feedsMost = Math.max(0, ...[...feeds.values()].map(f => f.most));
+        const feedsTall = Math.max(0, ...[...feeds.values()].map(f => f.tall));
+        // (their wires run between the discs and the name)
+        const feedLanes = feedsMost ? 3 + FEED_STEP * (feedsMost - 1) : 0;
         // the lines under the caption: the most any box needs sets every
         // box's height on the sheet
-        const BOXH = BOX_H + Math.max(0,
+        const COREH = BOX_H + feedLanes + Math.max(0,
             ...devices.map(d => { const pl = inPlace(d, boxW(d));
                 return (pl ? pl.lines : 0) * IN_LINE + (d.titleLines.length - 1) * TITLE_LINE; }));
+        const BOXH = feedsOuter ? COREH + 4 + feedsTall : Math.max(COREH, feedsTall);
 
         // the block rows, greedily; the row count is what the wall's room
         // is measured against
@@ -1443,7 +1552,7 @@ class _BinderWiring {
             let row = [];
             let w = 0;
             for (const d of order) {
-                const dw = boxW(d);
+                const dw = slotW(d);
                 if (row.length && w + MIN_BOX_GAP + dw > availW) { rows.push(row); row = []; w = 0; }
                 w += (row.length ? MIN_BOX_GAP : 0) + dw;
                 row.push(d);
@@ -1668,7 +1777,7 @@ class _BinderWiring {
                 rowsIn[a.side][a.ri] = row.map((d) => {
                     const ws = wiresOf(d.key);
                     devOf.set(d.key, d);
-                    return { key: d.key, w: boxW(d), lead: PAD + pitchOf(d) / 2, pitch: pitchOf(d), count: d.n,
+                    return { key: d.key, w: slotW(d), lead: leadOf(d) + PAD + pitchOf(d) / 2, pitch: pitchOf(d), count: d.n,
                              sockets: ws.map(w => ({ id: w, n: w.socket })),
                              target: ws.length ? (meanOf(d.key) - A.x) / K : null };
                 });
@@ -1686,10 +1795,10 @@ class _BinderWiring {
                     ? ['top', 'bottom'].map(s => this._bwNear(row.filter(d => arr.at.get(d.key).side === s).map((d) => {
                         const ws = wiresOf(d.key);
                         const n = ws.length ? ws.reduce((a, w) => a + w.socket, 0) / ws.length : (d.n + 1) / 2;
-                        return { key: d.key, w: boxW(d), at: ws.length
-                            ? (meanOf(d.key) - A.x) / K - (PAD + pitchOf(d) * (n - 0.5)) : null };
+                        return { key: d.key, w: slotW(d), at: ws.length
+                            ? (meanOf(d.key) - A.x) / K - (leadOf(d) + PAD + pitchOf(d) * (n - 0.5)) : null };
                     }), availW))
-                    : [this._bwSpread(row.map(d => ({ key: d.key, w: boxW(d) })), availW)];
+                    : [this._bwSpread(row.map(d => ({ key: d.key, w: slotW(d) })), availW)];
                 for (const m of put) for (const [k, x] of m) xOf.set(k, x);
             }
         } else {
@@ -1754,22 +1863,22 @@ class _BinderWiring {
             const socketX = new Map();
             arr.xRows.forEach((row) => {
                 row.forEach((d) => {
-                    const x = xOf.get(d.key);
+                    const x = xOf.get(d.key) + leadOf(d);
                     const { side: bs, ri } = arr.at.get(d.key);
                     const over = bs === 'top';
-                    const y = rowYOf(bs, ri);
+                    const y = rowYOf(bs, ri) + (over ? BOXH - COREH : 0) * K;
                     const w = boxW(d), p = pitchOf(d);
                     const bx = A.x + x * K;
                     const used = new Map(wiresOf(d.key).map(w2 => [w2.socket, w2]));
                     const xs = new Map();
                     const sockets = [];
-                    const sy = y + (over ? BOXH - SOCKET_DY : SOCKET_DY) * K;
+                    const sy = y + (over ? COREH - SOCKET_DY : SOCKET_DY) * K;
                     for (let k = 1; k <= d.n; k++) {
                         const sx = A.x + (x + PAD + p / 2 + (k - 1) * p) * K;
                         xs.set(k, sx);
                         const on = used.get(k) || null;
                         const state = on ? (on.kind === 'power' ? 'power' : on.kind)
-                                         : (d.sockets.get(k) === 'other' ? 'other' : 'free');
+                                         : (['other', 'feed'].includes(d.sockets.get(k)) ? d.sockets.get(k) : 'free');
                         const note = on ? noteOf(on.stub.text, k) : (d.notes.get(k) || '');
                         sockets.push({ n: k, x: sx, y: sy, r: SOCK * K,
                                        state, note: note || null, on: !!on, carrier: on ? on.stub.carrier : null,
@@ -1784,17 +1893,19 @@ class _BinderWiring {
                                                       w: groupW(d, d.inputs[gi]) * K,
                                                       sub: inSub(d.inputs[gi]) * K })),
                     } : null;
-                    const titleY = y + (over ? TOP_TITLE_DY : TITLE_DY) * K;
-                    blocks.push({ key: d.key, title: d.title, x: bx, y, w: w * K, h: BOXH * K,
+                    const titleY = y + (over ? TOP_TITLE_DY : TITLE_DY + feedLanes) * K;
+                    blocks.push({ key: d.key, title: d.title, x: bx, y, w: w * K, h: COREH * K,
                                   side: bs,
                                   titleY,
                                   ...(d.titleLines.length > 1 ? {
                                       titleLines: d.titleLines.map((text, i) => ({ text, y: titleY + i * TITLE_LINE * K })),
                                       inputY: titleY + (d.titleLines.length - 1) * TITLE_LINE * K } : {}),
-                                  noteY: y + (over ? BOXH - NOTE_DY + NOTE_SZ * 0.72 : NOTE_DY) * K,
+                                  noteY: y + (over ? COREH - NOTE_DY + NOTE_SZ * 0.72 : NOTE_DY) * K,
                                   inputs, row: ri, pitch: p * K, sockets,
                                   rim: isData ? INK : hue.get(d.key),
                                   hue: hue.get(d.key), dash: dash.get(d.key) });
+                    const b = blocks[blocks.length - 1];
+                    b.feeds = this._bwPlaceFeeds(b, feeds.get(d.key), feedsOuter, K);
                 });
             });
             return { blocks, socketX, blockOf: new Map(blocks.map(b => [b.key, b])) };
@@ -1897,7 +2008,7 @@ class _BinderWiring {
                 const near = T === 'top' ? 'top' : 'bottom';
                 const sx = (socketX.get(w.device.key) || new Map()).get(w.socket);
                 const ty = !b ? bottom
-                    : T === 'top' ? b.y + (BOXH - SOCKET_DY + SOCK) * K : b.y + (SOCKET_DY - SOCK) * K;
+                    : T === 'top' ? b.y + (COREH - SOCKET_DY + SOCK) * K : b.y + (SOCKET_DY - SOCK) * K;
                 // A run to an outer row is laid as far as its channel as
                 // any run is laid to its socket, and there turns in the
                 // corridor to the socket itself: `tx` is where it travels
@@ -2188,7 +2299,7 @@ class _BinderWiring {
             // The rev 1.1 lanes stand as they were placed; only two runs
             // that print as one are nudged apart (see _bwNudge) - and never
             // onto a box they were not already going into.
-            const blockInk = blocks.map(b => ({ kind: 'block', x: b.x, y: b.y, w: b.w, h: b.h }));
+            const blockInk = blocks.flatMap(b => [b, ...b.feeds]).map(b => ({ kind: 'block', x: b.x, y: b.y, w: b.w, h: b.h }));
             // (`A.sketch`: laid out to be weighed, not drawn, _bwBest: the
             // nudges are the long part of it and move no wall)
             if (!A.sketch) this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K);
@@ -2365,12 +2476,16 @@ class _BinderWiring {
             const textW = Math.max(...title.map(t => measure(t, CAPTION_SZ, 700)), ...inW) + 1;
             const inLines = (inputs || []).map(g => g.strands.length + (g.sub ? 1 : 0));
             const textH = title.length * TITLE_LINE + inLines.reduce((a, n) => a + n * IN_LINE + 2, 0);
-            boxOf.set(d, { used, noteAt, noteW, inputs, head, inW, inLines, title, textW, textH,
+            // (a small box fed from its own circuits stands at each end)
+            const feeds = this._bwFeedSizes(d, measure);
+            if (feeds.most > 1 || (feeds.most && noteW)) return null;
+            boxOf.set(d, { used, noteAt, noteW, inputs, feeds, ends: [feeds.low[0], feeds.high[0]].map(f => (f ? f.h + 6 : 0)), head, inW, inLines, title, textW, textH,
                            w: PAD * 0.7 + textW + SIDE_GAP + noteW + 2 * SOCK + SIDE_EDGE });
         }
         // the pitch of the sockets: the ports' own on the wall where that
         // fits (their runs then go straight across), else as much as fits
         const tallOf = (d, p) => Math.max(d.n * p, boxOf.get(d).textH) + 2 * SIDE_PAD;
+        const slotOf = (d, p) => tallOf(d, p) + boxOf.get(d).ends[0] + boxOf.get(d).ends[1];
         const pageH = (A.h - foot) / K;
         const pitch = {};
         for (const s of ['left', 'right']) {
@@ -2380,7 +2495,7 @@ class _BinderWiring {
                     ? (discs0.get(w.stub).y - discs0.get(ws[i].stub).y) / K : 0));
             }).filter(v => v > 0).sort((a, b) => a - b);
             const own = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
-            const fits = (p) => on[s].reduce((a, d) => a + tallOf(d, p), 0) + MIN_BOX_GAP * Math.max(0, on[s].length - 1) <= pageH;
+            const fits = (p) => on[s].reduce((a, d) => a + slotOf(d, p), 0) + MIN_BOX_GAP * Math.max(0, on[s].length - 1) <= pageH;
             let p = own >= MIN_PITCH && own <= 2 * PITCH && fits(own) ? own : PITCH;
             while (p > MIN_PITCH && !fits(p)) p = Math.max(MIN_PITCH, p - 0.5);
             if (!fits(p)) return null;
@@ -2416,14 +2531,14 @@ class _BinderWiring {
                 const x = s === 'left' ? wall.x - band.left - out.left : wall.x + wall.w + laneW(lanes.right);
                 const at = this._bwSettle(on[s].map((d) => {
                     const ws = wiresOf(d);
-                    const extra = (tallOf(d, p) - d.n * p) / 2;
+                    const extra = (tallOf(d, p) - d.n * p) / 2 + boxOf.get(d).ends[0];
                     const n = ws.length ? ws.reduce((a, q) => a + q.socket, 0) / ws.length : 0;
-                    return { key: d, w: tallOf(d, p), at: ws.length
+                    return { key: d, w: slotOf(d, p), at: ws.length
                         ? (ws.reduce((a, q) => a + discs.get(q.stub).y, 0) / ws.length - A.y) / K - extra - p * (n - 0.5) : null };
                 }), 0, pageH, MIN_BOX_GAP);
                 for (const d of on[s]) {
                     const b = boxOf.get(d), bh = tallOf(d, p), bw = wideOf(s);
-                    const y = A.y + at.get(d) * K;
+                    const y = A.y + (at.get(d) + b.ends[0]) * K;
                     const left = s === 'left';
                     const sx = left ? x + bw - (SIDE_EDGE + SOCK) * K : x + (SIDE_EDGE + SOCK) * K;
                     const textX = left ? x + PAD * 0.7 * K : x + (SIDE_EDGE + 2 * SOCK + b.noteW + SIDE_GAP) * K;
@@ -2437,7 +2552,7 @@ class _BinderWiring {
                         ys.set(k, sy);
                         const note = b.noteAt(k);
                         sockets.push({ n: k, x: sx, y: sy, r: SOCK * K,
-                                       state: w2 ? w2.kind : (d.sockets.get(k) === 'other' ? 'other' : 'free'),
+                                       state: w2 ? w2.kind : (['other', 'feed'].includes(d.sockets.get(k)) ? d.sockets.get(k) : 'free'),
                                        note: note || null, on: !!w2, kind: w2 ? w2.kind : null,
                                        carrier: w2 ? w2.stub.carrier : null,
                                        noteAt: { x: left ? sx - (SOCK + 3) * K : sx + (SOCK + 3) * K, w: b.noteW * K,
@@ -2460,7 +2575,17 @@ class _BinderWiring {
                                           line += b.inLines[i] + 2 / IN_LINE;
                                           return a;
                                       }) } : null,
-                                  sockets, rim: isData ? INK : hue.get(d), hue: hue.get(d), dash: dash.get(d) });
+                                  sockets, rim: isData ? INK : hue.get(d), hue: hue.get(d), dash: dash.get(d),
+                                  // each straight up (or down) past the other
+                                  // discs to its small box over (or under) this one
+                                  feeds: [[b.feeds.low[0], -1], [b.feeds.high[0], 1]].filter(([f]) => f).map(([f, dir]) => {
+                                      const lane = sx + (left ? -1 : 1) * (SOCK + FEED_OUT) * K;
+                                      const w = f.w * K, h = f.h * K, sy = ys.get(f.socket);
+                                      const fy = dir < 0 ? y - 6 * K - h : y + (bh + 6) * K;
+                                      const fx = Math.max(x, Math.min(x + bw - w, lane - w / 2));
+                                      return { x: fx, y: fy, w, h, lines: f.lines, socket: f.socket, hue: hue.get(d),
+                                               points: [[sx + (left ? -1 : 1) * SOCK * K, sy], [lane, sy], [lane, dir < 0 ? fy + h : fy]] };
+                                  }) });
                 }
             }
             return { geo, wall, discs, blocks, socketAt, mapArea, out };
@@ -3034,9 +3159,19 @@ class _BinderWiring {
             const groups = b.inputs ? this._bwDrawInputs(book, ctx, b) : null;
             const entry = log ? { title, key: b.key, x: b.x, y: b.y, w: b.w, h: b.h,
                                   side: b.side || 'bottom', row: b.row, noteY: b.noteY, rim: b.rim, hue: b.hue, dash: b.dash, sockets: [],
-                                  titleY: b.titleY, inputs: groups } : null;
+                                  titleY: b.titleY, inputs: groups, feeds: [] } : null;
+            // the breakout boxes its own circuits power, each a small box in
+            // the multi's color on a short wire from its disc
+            for (const f of b.feeds || []) {
+                this._bwPath(ctx, f.points, f.hue, RUN_W * K, []);
+                this._bwRound(ctx, f.x, f.y, f.w, f.h, 4 * K, WHITE, f.hue, BOX_RIM * 0.7 * K);
+                f.lines.forEach((l, i) => this._bText(book, l.text, f.x + FEED_PAD * K, f.y + (FEED_PAD - 2 + FEED_LINE * (i + 0.86)) * K,
+                    { size: CAPTION_SZ * K, weight: l.weight, color: f.hue }));
+                if (entry) entry.feeds.push({ x: f.x, y: f.y, w: f.w, h: f.h, socket: f.socket, lines: f.lines.map(l => l.text), points: f.points });
+            }
             for (const sk of b.sockets) {
-                const fill = !sk.on ? WHITE
+                const fed = sk.state === 'feed';
+                const fill = !sk.on && !fed ? WHITE
                     : printer ? ((P.isData && sk.kind === 'return') ? WHITE : INK)
                     : (P.isData ? this._bwEndInk(sk, layer, false) : b.hue);
                 // its number in the text color its end wears on the wall, a
@@ -3044,12 +3179,12 @@ class _BinderWiring {
                 const own = sk.carrier || layer;
                 const want = fill === WHITE ? INK : printer || !P.isData ? WHITE
                     : sk.kind === 'return' ? (own.backupTextColor || '#FFFFFF') : (own.primaryTextColor || '#000000');
-                const rim = sk.on ? (fill === WHITE ? INK : fill) : GREY_RING;
+                const rim = sk.on || fed ? (fill === WHITE ? INK : fill) : GREY_RING;
                 if (fill !== WHITE) this._bwSolid(ctx, sk.x, sk.y, sk.r, fill);
                 this._bwRing(ctx, sk.x, sk.y, sk.r, rim, SOCKET_RIM * K);
                 this._bText(book, String(sk.n), sk.x, sk.y + NUMBER_SZ * K * 0.375,
                             { size: NUMBER_SZ * K, weight: 700, align: 'center',
-                              color: sk.on ? onDisc(fill, want) : GREY_INK });
+                              color: sk.on || fed ? onDisc(fill, want) : GREY_INK });
                 // A SOCKET'S NOTE NEVER UNDER A LINE. A run comes into its
                 // socket across the note's line, so the note of a socket a
                 // run comes into stands BESIDE that run, to its right and

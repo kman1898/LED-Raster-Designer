@@ -21,8 +21,8 @@ multi bands and the simple sheet's drawing size (release QA, 2026-12-03).
   * SIZE. A tall narrow wall's simple wiring sheet printed its wall a third
     of the sheet wide with its left and right thirds empty, the tables
     under it taking the height. Its wall is never smaller than the Full
-    set's wiring sheet draws it: the tables stand beside it, or on the next
-    sheet (2026-12-15, test_binder_simple_sizing.py).
+    set's wiring sheet draws it: it has no tables (2026-12-16,
+    test_binder_simple_sizing.py).
 
 Run locally:
     python -m pytest tests/test_binder_wiring_rulers_names.py --browser chromium
@@ -510,15 +510,14 @@ TALL_JS = replaces_show("""async () => {
 }""")
 
 # The wall each sheet drew for a screen: the Full set's wiring sheet and the
-# simple one, with where the simple sheet's tables stand.
+# simple one.
 SIZE_JS = """([opts, simple, title]) => {
     const app = window.app;
     const at = (o) => {
         const plan = app.planBinder(o);
         const i = plan.findIndex(p => p.title === title);
         const r = app.renderBinderPage(o, i);
-        return { wall: r.wiring.halves[0].map, half: r.wiring.halves[0], simple: r.simple,
-                 da: app._bGeo({ w: r.record.width, h: r.record.height }, o.titleBlock !== false).da };
+        return { wall: r.wiring.halves[0].map, simple: r.simple };
     };
     return { full: at(opts), simple: at(simple) };
 }"""
@@ -526,11 +525,9 @@ SIZE_JS = """([opts, simple, title]) => {
 
 def test_a_tall_walls_simple_sheet_draws_it_as_big_as_the_full_set(page):
     """The 6 x 11 return's and the wide wall's simple power wiring: the wall
-    as big as the Full set's wiring sheet's (to a twentieth; since
-    2026-12-15 its tables go to the next sheet rather than cost it 15
-    percent), and where the tables do stand with the drawing, on paper
-    clear of every box, run and disc and of the wall, inside the drawing
-    area."""
+    as big as the Full set's wiring sheet's, less the room its row ruler
+    takes of a wall as wide as the sheet (the Full one has none), with no
+    table to cost it anything (owner, 2026-12-16)."""
     pg, errors = page
     seeded = pg.evaluate(TALL_JS)
     assert [c for _n, c in seeded] and all(0 < c <= 6 for _n, c in seeded), seeded
@@ -538,15 +535,8 @@ def test_a_tall_walls_simple_sheet_draws_it_as_big_as_the_full_set(page):
     for sheet, name in [(a, b) for a in ('tabloid', 'letter') for b in ('WIDE', 'RETURN')]:
         both = pg.evaluate(SIZE_JS, [_opts(sheet=sheet), _opts(sheet=sheet, mode='simple'),
                                      name + ' - Power Wiring'])
-        s, f, da = both['simple'], both['full'], both['simple']['da']
-        least = 0.95 if s['simple']['tables'] == [] else 0.95 / 1.15
-        assert s['wall']['h'] >= least * f['wall']['h'], (sheet, name, s['wall'], f['wall'])
-        ink = ([dict(s['wall'])] + [dict(b) for b in s['half']['blocks']]
-               + [{'x': d['x'] - d['r'], 'y': d['y'] - d['r'], 'w': 2 * d['r'], 'h': 2 * d['r']}
-                  for d in s['half']['discs']]
-               + [box for r in s['half']['runs'] for _a, _b, box in _segments(r)])
-        for t in s['simple']['tables']:
-            assert not [k for k in ink if _meets(k, t)], (sheet, t, [k for k in ink if _meets(k, t)][:3])
-            assert (t['x'] >= da['x'] - 0.5 and t['x'] + t['w'] <= da['x'] + da['w'] + 0.5
-                    and t['y'] >= da['y'] - 0.5 and t['y'] + t['h'] <= da['y'] + da['h'] + 0.5), (sheet, t, da)
+        s, f = both['simple'], both['full']
+        ruler = 100 / f['wall']['w']
+        assert s['wall']['h'] >= (1 - ruler) * f['wall']['h'], (sheet, name, s['wall'], f['wall'])
+        assert s['simple']['strips'] == [], (sheet, name, s['simple'])
     assert errors == [], errors

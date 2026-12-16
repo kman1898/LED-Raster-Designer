@@ -1021,7 +1021,7 @@ class _BoxPower {
             const who = held ? `${held.layer.name}'s ${this.getPowerCircuitLabel(held.layer, held.circuit)}`
                 : paired.label;
             const names = p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
-            out.push({ key: `bpclash:${p.head.box.id}`,
+            out.push({ key: `bpclash:${p.head.box.id}`, layerId: held ? held.layer.id : paired.layerId,
                        text: `Breakout box ${names} is powered from ${this.boxPowerWhereText(p.head)}, and `
                            + `${who} is on that circuit too. Move one of them.` });
         }

@@ -8762,7 +8762,7 @@
             },
             after: closeExport
         },
-        // Full or Simple (1.7.0, app-binder.js _bSimpleJob): Simple gives
+        // Full or Simple (1.7.0, app-binder.js _bSimplePrint): Simple gives
         // each screen its maps, its wiring drawings or both (the Maps and
         // Wiring checkboxes) to hand a stagehand, and no FACTS sheet (owner, 2026-11-30: the Facts checkbox
         // hidden there). Simple is picked, the set planned until its simple
@@ -8772,7 +8772,7 @@
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-mode-simple-label', place: 'left', title: 'Full or Simple',
-            body: 'Simple prints each screen as large drawings with rulers and one set of tables, to hand a stagehand: check Maps, Wiring or both under Sheets. Full keeps every sheet.',
+            body: 'Simple prints each screen as large drawings with rulers and no tables, to hand a stagehand: check Maps, Wiring or both under Sheets. Full keeps every sheet.',
             before: openExport,
             act: function (t) {
                 return t.click('#export-binder-mode-simple').then(function () {

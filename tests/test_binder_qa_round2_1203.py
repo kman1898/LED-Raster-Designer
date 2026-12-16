@@ -11,10 +11,9 @@ on S1 with a footer; an H9 at 10.0.0.20.
   * POWER IN on a single hot names its amps, "P1 · 48.0".
   * SIMPLE SHEETS BESIDE. The map a Simple set prints with the Wiring checkbox
     off, and the Simple Header/Footer sheet, never keep a tall narrow wall
-    small over its tables: they stand beside it, or - since 2026-12-15,
-    where that makes the wall 15 percent wider again - on a page turned to
-    portrait with it, or on the next sheet.
-  * BARS. The simple BARS table lists the corner piece where it hangs.
+    small over its tables: they stood beside it, and since 2026-12-16 a
+    Simple sheet has none - the wall stands up a portrait page.
+  * BARS. The simple Header/Footer sheet's totals count the corner piece.
   * PULL ORDER. The Pull Sheet editor and the workbook run the positions in
     the Screen order, as the binder's pull sheets do.
   * PULL CELLS. A short list (8 names or fewer) prints every name.
@@ -307,12 +306,11 @@ SIMPLE_TITLES = {
 
 
 @pytest.mark.parametrize('wiring,which', [(False, 'map'), (False, 'data'), (False, 'rigging'), (True, 'rigging')])
-def test_a_tall_walls_simple_sheets_never_squeeze_it_over_its_tables(show, wiring, which):
-    """On a tall narrow wall no Simple sheet stands its tables under the
-    drawing on a landscape page: the wall stands up a portrait page, the
-    tables in the room it leaves there or on the next sheet (2026-12-15;
-    they stood beside it), and the wall is at least a quarter bigger than
-    with them under it."""
+def test_a_tall_walls_simple_sheets_stand_up_a_portrait_page(show, wiring, which):
+    """A tall narrow wall's Simple sheets stand it up a portrait page, wider
+    than any landscape layout and clear of the lines that go with it, with
+    no table on them (owner, 2026-12-16; their tables stood beside the
+    wall)."""
     pg, errors = show
     opts = _opts(mode='simple', wiring=wiring)
     out = pg.evaluate(TABLES_JS, [opts, SIMPLE_TITLES[which]])
@@ -320,14 +318,11 @@ def test_a_tall_walls_simple_sheets_never_squeeze_it_over_its_tables(show, wirin
     s = out['simple']
     assert s['turned'] is True, s
     wall = s['wall']
-    # with them under it, where they can stand there at all
     tried = {t['how']: t for t in s['tried']}
-    area = lambda w: w['w'] * w['h']  # noqa: E731
-    if 'tables under' in tried:
-        assert area(wall) >= 1.25 * area(tried['tables under']), (wall, tried)
     assert wall['w'] >= max(t['w'] for k, t in tried.items() if not k.startswith('portrait')) - 1, (wall, tried)
-    for t in s['tables']:
+    for t in s['strips']:
         assert t['x'] >= wall['x'] + wall['w'] or t['y'] >= wall['y'] + wall['h'], (t, wall)
+    assert not {'CIRCUITS', 'PORTS', 'CABLES THIS SCREEN', 'BARS', 'TOTALS'} & set(out['texts']), out['texts']
     # a wide wall's page is never turned
     wide = pg.evaluate(TABLES_JS, [opts, SIMPLE_TITLES[which].replace('TALL NARROW', 'ONE PHASE')])
     if wide['found']:
@@ -335,15 +330,11 @@ def test_a_tall_walls_simple_sheets_never_squeeze_it_over_its_tables(show, wirin
     assert errors == [], errors
 
 
-def test_the_simple_bars_table_lists_the_corner_piece(show):
+def test_the_simple_bars_totals_count_the_corner_piece(show):
     pg, errors = show
     out = pg.evaluate(TABLES_JS, [_opts(mode='simple'), 'ONE PHASE · HEADER/FOOTER · FRONT VIEW'])
-    bars = _table(out, r'^Bars$')
-    assert [r[1:3] for r in bars['rows']] == [
-        ['Footer Bar, Single', '1'], ['Footer Bar, Double', '2-3'], ['Footer Bar, Corner (1 panel)', '4'],
-        ['Footer Bar, Double', '5-6'], ['Footer Bar, Double', '7-8']], bars['rows']
-    totals = _table(out, r'^Totals$')
-    assert ['Footer total', '5'] in totals['rows'], totals['rows']
+    said = [t for b in out['simple']['strips'] if b['kind'] == 'totals' for t in b['texts']]
+    assert said == ['Footer total 5 · 1 × Footer Bar, Single · 3 × Footer Bar, Double · 1 × Footer Bar, Corner (1 panel)'], said
     assert errors == [], errors
 
 

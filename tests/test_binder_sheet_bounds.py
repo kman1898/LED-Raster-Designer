@@ -973,9 +973,9 @@ def test_a_hardware_table_is_measured_in_the_column_it_is_drawn_in(page):
 def test_each_data_sheet_names_its_processor_and_ip(page):
     """Owner, 2026-12-03 ("Both"): each screen's Data sheet prints a line
     naming the processor its ports land on and its IP, "Processor: <name> ·
-    <IP>", Full and Simple alike (until 1.7 its FACTS box said it) - a
-    Simple drawing whose PORTS stand on the sheet after it, at its own
-    foot (2026-12-15: a crew member can hold the drawing alone)."""
+    <IP>", Full and Simple alike (until 1.7 its FACTS box said it): over
+    Full's PORTS, at the foot of a Simple drawing, which has no tables
+    (2026-12-16; a crew member can hold the drawing alone)."""
     pg, errors = page
     _walls(pg)
     want = 'Processor: VIDEO WORLD MAIN H9 RACK A · 10.20.30.40'

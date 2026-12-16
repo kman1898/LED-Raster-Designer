@@ -849,7 +849,7 @@ class _DistroSystems {
                     if (!rec || !Array.isArray(rec.positions)) continue;
                     const i = rec.positions.indexOf(hit.tail);
                     if (i < 0) continue;
-                    out.push({ number: hit.number, tail: hit.tail,
+                    out.push({ number: hit.number, tail: hit.tail, layerId: ml.id,
                                label: this.getPowerCircuitLabel(ml, rec.circuits[i]) });
                 }
             }

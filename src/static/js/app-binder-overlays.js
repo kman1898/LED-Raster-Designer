@@ -116,7 +116,7 @@ const BINDER_OVERLAYS = {
     _bViewBand: { kind: 'view band', furniture: true },
     _bStageLine: { kind: 'stage line', why: 'stage sides' },
     _bDrawLayout: { kind: 'tables', furniture: true },
-    _bSimpleTables: { kind: 'tables', furniture: true },
+    _bStripDraw: { kind: 'sheet lines', furniture: true },
 };
 
 // ── geometry ─────────────────────────────────────────────────────────────
