@@ -3088,7 +3088,8 @@ def handle_connect():
     # a save lands must not walk the live project.
     emit('project_data', json.loads(json.dumps(current_project)))
     # The IDM phone names it on every save of a screen (idm-phone.js
-    # noteShow); the other pages ignore it.
+    # noteShow); the other pages keep it for the writes they hold back
+    # while the app seems gone (app-core.js SERVER_LINK).
     emit('project_show', {'show': show})
     # A guide running on another page holds the show: this page hears of
     # it at once (routes_project, one guide at a time).

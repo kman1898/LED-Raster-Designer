@@ -366,7 +366,7 @@ def test_file_quit_is_not_offered_with_no_launcher(client, monkeypatch):
 
 # ── The app's server as a process that can stop ───────────────────────────
 
-_SERVER_CODE = r'''
+SERVER_CODE = r'''
 import json, sys
 sys.path.insert(0, {src!r})
 from app import app, socketio
@@ -427,7 +427,8 @@ class AppProcess:
     """The app's server in a process of its own, on one address for its
     whole life, so a page can see it stop and start again."""
 
-    def __init__(self, log_dir):
+    def __init__(self, log_dir, code=SERVER_CODE):
+        self.code = code
         probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         probe.bind(('127.0.0.1', 0))
         self.port = probe.getsockname()[1]
@@ -443,7 +444,7 @@ class AppProcess:
         assert _port_free(self.port), f'port {self.port} is taken'
         self.runs += 1
         log = open(os.path.join(self.log_dir, f'server-{self.port}-{self.runs}.txt'), 'w')
-        code = _SERVER_CODE.format(src=SRC, port=self.port)
+        code = self.code.format(src=SRC, port=self.port)
         env = dict(os.environ, PYTHONIOENCODING='utf-8')
         self.proc = subprocess.Popen([sys.executable, '-c', code, json.dumps(list(layers))],
                                      cwd=SRC, stdout=log, stderr=subprocess.STDOUT, env=env)
@@ -464,6 +465,11 @@ class AppProcess:
         if self.proc and self.proc.poll() is None:
             self.proc.kill()
             self.proc.wait(30)
+            # The venv's python.exe on Windows is a launcher: the server is
+            # its child, gone a moment after it.
+            deadline = time.time() + 10
+            while _listening(self.port) and time.time() < deadline:
+                time.sleep(0.05)
         self.proc = None
 
     def project(self):
@@ -479,14 +485,14 @@ def app_process(tmp_path_factory):
     proc.stop()
 
 
-def _page(pw_browser, url, **context_kw):
+def _page(pw_browser, url, init='', **context_kw):
     context = pw_browser.new_context(**({'viewport': {'width': 1400, 'height': 900}} | context_kw))
     context.add_init_script(QUIET + """
         window.__overlaySeen = 0;
         new MutationObserver(() => {
             if (document.getElementById('server-gone-overlay')) window.__overlaySeen += 1;
-        }).observe(document.documentElement, { childList: true, subtree: true });
-    """)
+        }).observe(document, { childList: true, subtree: true });
+    """ + init)
     page = context.new_page()
     page.goto(url, wait_until='domcontentloaded', timeout=60000)
     page.wait_for_function("() => window.app && window.app._initialLoadComplete === true", timeout=60000)
