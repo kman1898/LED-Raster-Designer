@@ -20,9 +20,10 @@ The rule held here:
   * a map where nothing is covered is not laid out again;
   * a grouped wall's tags are laid out together, though a circuit that runs
     from one member to the next is drawn after both;
-  * a breakout box tag goes on two lines only where the cable written on it
-    pushes a tag out, folds a chain or leaves a line crossing a tag, and
-    only where the tags end up closer in;
+  * a breakout box's tag at the start of a circuit goes on two lines only
+    where the cable written on it pushes a tag out, folds a chain or leaves
+    a line crossing a tag, and only where the tags end up closer in (the
+    other box tags are test_box_power_spots);
   * the picture files and the binder's sheets draw both lines, centered, and
     a right-click on a wrapped box tag lands on the tag as drawn.
 
@@ -588,12 +589,13 @@ def reach(items):
     return sum(i['out'] for i in items)
 
 
+def start(circuit, n=1):
+    return [{'screen': 'A', 'at': 'start', 'circuit': circuit}, n]
+
+
 BOX_CASES = {
-    # two tags over a wall both fit on one line until their cables are on
-    'a row further out': ([wall('A', 6, 4, 800, 900, size=40, ways=2)],
-                          [[{'home': 'A', 'number': 1, 'tail': 5}, 1], [{'home': 'A', 'number': 1, 'tail': 6}, 1]]),
-    'a chain that folds': ([wall('A', 5, 4, 800, 900, size=40, ways=2)],
-                           [[{'home': 'A', 'number': 1, 'tail': 5}, 2]]),
+    # the chain over a wall fits it on one line until its cables are on
+    'a chain that folds': ([wall('A', 6, 4, 800, 900, size=40, paths=[column(c, 4) for c in range(6)])], [start(3, 3)]),
 }
 
 
@@ -601,8 +603,8 @@ BOX_CASES = {
 @pytest.mark.parametrize('case', list(BOX_CASES))
 def test_a_box_tag_wraps_before_it_is_pushed_out(page, case, back):
     """With no length on them the tags stand in one row. A length on each
-    would push one out; on two lines, broken at a " · " joint, they end up
-    closer in, the pills' hit areas with them."""
+    would fold it, a row further out; on two lines, broken at a " · "
+    joint, they end up closer in, the pills' hit areas with them."""
     pg, errors = page
     screens, spots = BOX_CASES[case]
     lay(pg, screens, spots, back=[1] if back else [])
@@ -629,9 +631,8 @@ def test_box_tags_with_room_stay_on_one_line(page):
     """Lengths that push nothing out change nothing; nor does a second row
     the tags take without them."""
     pg, errors = page
-    for cols, spots in ((16, [[{'home': 'A', 'number': 1, 'tail': 5}, 1], [{'home': 'A', 'number': 1, 'tail': 6}, 1]]),
-                        (5, [[{'home': 'A', 'number': 1, 'tail': 5}, 2], [{'home': 'A', 'number': 1, 'tail': 6}, 2]])):
-        lay(pg, [wall('A', cols, 4, 200, 1200, size=30, ways=2)], spots)
+    for size, spots in ((30, [start(1), start(6)]), (50, [start(2), start(3)])):
+        lay(pg, [wall('A', 8, 4, 800, 1200, size=size, paths=[column(c, 4) for c in range(8)])], spots)
         for on in (False, True):
             pg.evaluate(LENGTHS_JS, on)
             now = pg.evaluate(BOXES_JS, False)

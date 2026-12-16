@@ -427,8 +427,8 @@ def texts(got):
 
 def test_the_switch_off_draws_the_tags_as_they_were(page):
     """Lengths typed with Show Cable Tags off change no pixel of the map; on,
-    each box with a length shows it after its name, each link its own, and a
-    box with none its name alone."""
+    each box with a length shows it on its tag, each link its own, and a box
+    with none nothing more."""
     pg, errors = page
     ids = lay(pg, [wall('A', 10, 4, 800, 900, ways=2)],
               [[{'home': 'A', 'number': 1, 'tail': 1}, 3], [{'screen': 'A', 'at': 'start', 'circuit': 1}, 1]])
@@ -438,7 +438,7 @@ def test_the_switch_off_draws_the_tags_as_they_were(page):
     assert texts(check(pg)) == plain and pg.evaluate(PIXELS_JS) == was
     pg.evaluate(LENGTHS_JS, [True, [ids[2]]])
     got = sorted(texts(check(pg)))
-    assert got == sorted(["XD P1 A · 10' TRUE1 · D1 circuit 1", "XD P1 B · 35' TRUE1", 'XD P1 C',
+    assert got == sorted(["XD P1 A · D1-1 · 10' TRUE1", "XD P1 B · from A · 35' TRUE1", 'XD P1 C · from B',
                           "XD P1 D · 85' TRUE1 · on a TRUE1 2fer"]), got
     assert not errors
 

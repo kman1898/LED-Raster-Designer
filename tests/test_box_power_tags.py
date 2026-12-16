@@ -3,7 +3,8 @@ canvas-power.js _planBoxPower).
 
 A tag kept clear of its own screen's tags only, so two walls side by side
 covered each other's. Every tag of the map is laid out together now: none
-lies on another, on a cabinet of any screen, on a screen's name or a multi
+lies on another, on a cabinet of any screen (but a box's at the end of a run,
+on that run's last panel: test_box_power_spots), on a screen's name or a multi
 band, whichever screen or canvas it belongs to; a taken row sends it a row
 further out, never far along; the feed lines and the chains' links run clear
 of other tags; the right-click lands on what is drawn; the layout is the
@@ -90,7 +91,7 @@ MAP_JS = """(zoom) => {
     }
     const names = app.project.layers.map(l => l._nameLabelRect || l._labelRect || null).filter(Boolean);
     const items = r._boxPowerPlan ? r._boxPowerPlan.items : [];
-    const out = { tags: of('box'), marks: of('disc', 'tag', 'gang', 'band'), cabinets,
+    const out = { on: items.filter(i => i.on).map(i => i.pills[0].text), tags: of('box'), marks: of('disc', 'tag', 'gang', 'band'), cabinets,
                   feeds: items.filter(i => i.feed).map(i => ({ id: i.p.head.box.id, line: i.feed })),
                   links: items.flatMap(i => (i.links || []).map(line => ({ id: i.p.head.box.id, line }))),
                   chains: items.map(i => ({ id: i.p.head.box.id, texts: i.pills.map(q => q.text), edge: i.edge, layer: i.layer.name })),
@@ -113,15 +114,16 @@ def thin(line):
 
 
 def check(pg, lines=True):
-    """No tag on a tag, a cabinet, a disc, a cable tag or a band; and with
-    `lines`, no feed or link through a tag it does not join."""
+    """No tag on a tag, a cabinet (but a box's on its run's last panel), a
+    disc, a cable tag or a band; and with `lines`, no feed or link through a
+    tag it does not join."""
     got = pg.evaluate(MAP_JS, None)
     tags = got['tags']
     assert tags and len(tags) == sum(len(c['texts']) for c in got['chains']), got['chains']
     for a, b in itertools.combinations(tags, 2):
         assert not meets(a['r'], b['r']), ('a tag on a tag', a, b)
     for t in tags:
-        for c in got['cabinets']:
+        for c in got['cabinets'] if t['text'] not in got['on'] else []:
             assert not meets(t['r'], c), ('a tag on a cabinet', t, c)
         for m in got['marks']:
             assert not meets(t['r'], m['r']), ('a tag on a mark', t, m)
@@ -142,7 +144,7 @@ def check(pg, lines=True):
                         assert not meets(t['r'], seg, 0.6), (kind, ln, t)
         # a feed line through no pill of its own chain past the first either
         for f in got['feeds']:
-            mine = [t for t in tags if owner[t['text']] == f['id']]
+            mine = [t for t in tags if owner[t['text']] == f['id'] and t['text'] not in got['on']]
             assert sum(meets(t['r'], thin(f['line']), 1.2) for t in mine) == 0, (f, mine)
     # the right-click reads the pills where they are drawn
     drawn = sorted([round(v) for v in t['r']] for t in tags)
@@ -278,7 +280,8 @@ def test_a_long_chain_folds_and_stays_by_its_screen(page, n):
         rs = [t['r'] for t in got['tags']]
         x1, x2 = min(r[0] for r in rs), max(r[0] + r[2] for r in rs)
         assert x2 - x1 <= max(1200, max(r[2] for r in rs)) + 1, (spot, n, rs)
-        assert len(got['links']) == n - 1
+        # (the first link off a box on its panel is that chain's line outside)
+        assert len(got['links']) + (len(got['feeds']) if got['on'] else 0) == n - 1
         for ln in got['links']:
             x1, y1, x2, y2 = ln['line']
             assert abs(x1 - x2) + abs(y1 - y2) < 60, ('a link between neighbors', ln)
@@ -352,7 +355,7 @@ def test_an_export_grows_to_hold_the_tags(page, format):
                       [{'screen': 'A', 'at': 'end', 'circuit': 1}, 1]], canvases=2, raster=[4000, 1000])
     a, c = pg.evaluate(EXPORT_JS, [format, ['c1', 'c2']])
     assert c['size'] == [4000, 1000] == c['img'] and not c['seen'], c
-    assert a['size'] == a['img'] and a['size'][0] >= 4000 and a['size'][1] > 1000 + 2 * 48, a
+    assert a['size'] == a['img'] and a['size'][0] >= 4000 and a['size'][1] > 1000 + 48, a
     assert len(a['seen']) == 12, a['seen']
     for x, y, w, h in a['seen']:
         assert x >= 0 and y >= 0 and x + w <= a['size'][0] and y + h <= a['size'][1], (x, y, w, h, a['size'])

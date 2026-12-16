@@ -253,7 +253,8 @@ SPOT_JS = """(id) => {
     const it = r._boxPowerPlan.items.find(x => x.p.head.box.id === id);
     return { at: p.at, store: app.project.boxPower[id], where: app.boxPowerWhereText(p.head),
              caption: app.boxPowerWiringCaption(p), anchor: [on.name, a.panel.row, a.panel.col],
-             feed: it.feed, drawnOn: it.layer.name };
+             // its tag on the panel, or the line that leaves it there
+             spot: it.on ? [it.on.x + it.on.w / 2, it.on.y + it.on.h / 2] : it.feed.slice(0, 2), drawnOn: it.layer.name };
 }"""
 
 
@@ -271,8 +272,8 @@ def test_a_box_at_each_runs_end_stays_on_that_run(page, case):
         got = pg.evaluate(SPOT_JS, ids[k])
         assert got['anchor'] == list(run[-1]), (k, got)
         assert got['drawnOn'] == run[-1][0]
-        # the feed leaves the cabinet's own middle
-        assert got['feed'][:2] == pytest.approx(pg.evaluate(POINT_JS, list(run[-1]))['page'], abs=70), (k, got)
+        # its tag stands on the cabinet (or its line leaves it)
+        assert got['spot'] == pytest.approx(pg.evaluate(POINT_JS, list(run[-1]))['page'], abs=70), (k, got)
         assert 'panel' not in got['at'] and got['store']['panel'], got
         assert got['where'].startswith(f'the end of run {k + 1} of '), got
         # (its cable blank, the box plugs straight in: nothing after the run)

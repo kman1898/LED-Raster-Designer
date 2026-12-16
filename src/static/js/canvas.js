@@ -3484,8 +3484,6 @@ class CanvasRenderer {
                         if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
                     });
             });
-            if (_boxPower) _boxPowerPass('boxes');
-
             // v0.11.0 screen groups: the manual paths that cross from one member
             // to the next, drawn now that every member's cabinets are down.
             // Deliberately NOT gated on exportMode - a wall wired across two
@@ -3496,6 +3494,9 @@ class CanvasRenderer {
                     || (this.viewMode === 'power' && this._stageOn('Power'))) {
                 this._renderCrossMemberPaths(this.viewMode === 'power' ? 'power' : 'data');
             }
+            // (over the crossing runs too: a box at the end of a run has its
+            // tag on the run's last panel)
+            if (_boxPower) _boxPowerPass('boxes');
 
             // Group members' name plates, held back from the loop above so
             // they sit on top of the crossing runs the overlay just drew,

@@ -138,6 +138,56 @@ class _BoxPower {
             ? this.pullBoxTitle(box) : (box.displayTitle || box.name || box.deviceName || 'a breakout box');
     }
 
+    // A box's title in the parts a narrow tag breaks it in, its model and
+    // the name typed on it, ["XD", "SL B"]; the title alone where it is one
+    // word.
+    boxPowerTitleParts(box) {
+        const title = this.boxPowerTitle(box), name = String((box && box.name) || '').trim();
+        const cut = name && title.endsWith(` ${name}`) ? title.length - name.length - 1 : title.indexOf(' ');
+        return cut > 0 ? [title.slice(0, cut), title.slice(cut + 1)] : [title];
+    }
+
+    // What a chained box's tag says it is fed from, `prev` the box before it
+    // in the chain: "from A" where the two names differ in their last word
+    // alone ("XD USR A", "XD USR C"), else its whole name.
+    boxPowerFromText(prev, box) {
+        const a = this.boxPowerTitle(prev).split(' '), b = this.boxPowerTitle(box).split(' ');
+        const same = a.length > 1 && a.length === b.length && a.slice(0, -1).every((w, i) => w === b[i]);
+        return `from ${same ? a[a.length - 1] : a.join(' ')}`;
+    }
+
+    // A free circuit of a distro's output as its disc would read it were a
+    // screen on it: "VX3-2", the name typed on the multi included; a direct
+    // output's circuit by the output's name alone.
+    boxPowerCircuitName(d, at) {
+        if (!d) return 'a free circuit';
+        const fb = typeof this.faceBox === 'function' ? this.faceBox(d, at.number) : null;
+        const direct = !!(fb && fb.kind === 'direct');
+        for (const layer of (this.project && this.project.layers) || []) {
+            if ((layer.type || 'screen') !== 'screen' || typeof this._powerNaming !== 'function') continue;
+            const nm = this._powerNaming(layer);
+            if (!nm || !nm.slots || !nm.tpl || !nm.tpl.ok) continue;
+            for (const slot of nm.slots.values()) {
+                if (!slot || !slot.name || String(slot.number) !== String(at.number)
+                        || String((layer.powerSocaDistro || {})[slot.multi]) !== String(d.id)) continue;
+                return direct ? `${slot.name}${nm.tpl.suffix}` : `${slot.name}${nm.tpl.sep}${at.tail}${nm.tpl.suffix}`;
+            }
+        }
+        const name = this.distroBoxName(d, at.number);
+        return direct ? name : `${name}-${at.tail}`;
+    }
+
+    // The screens' ports a box feeds: [{ layerId, port (the screen's own
+    // number), back (it feeds the run's far end, a backup) }].
+    boxPowerDataPorts(box) {
+        const hit = this.boxPowerBoxes().find(b => b.box.id === (box && box.id));
+        const occ = this._assignment && this._assignment.occupancy;
+        if (!hit || !occ || !occ[hit.card.id]) return [];
+        return (hit.box.ports || []).flatMap(p => (occ[hit.card.id][String(p.number)] || [])
+            .filter(o => o && o.layerId != null && o.number != null)
+            .map(o => ({ layerId: o.layerId, port: Number(o.number), back: o.role === 'return' })));
+    }
+
     // Every real box in the tree, in tray order: [{ box, card, proc }]. A
     // card cabled on links of its own (a QD-S) is not a box here.
     boxPowerBoxes() {
