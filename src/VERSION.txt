@@ -1,6 +1,40 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.7.4 - December 15, 2026
+----------------------------
+
+Breakout box power cables get their lengths where every other power
+cable does, and the pull sheet lists what you really pull.
+
+POWER
+
+- NEW: Breakout box power cables have their own rows in the Power tray's
+  cable sheets and in the distro's cable list: one for each box, and one
+  for each link of a daisy chain. Boxes at the start or end of a screen's
+  circuit sit under that circuit. Before, the length was only behind the
+  box's gear.
+- NEW: With Show Cable Tags on, a breakout box's tag on the power map
+  shows its cable length, for example 25' TRUE1.
+
+PULL SHEET
+
+- CHANGE: A cable with no length typed is no longer listed as "no length"
+  where it is not needed: a breakout box plugged straight into its
+  breakout, and a data port with no home run. Multis, snakes, fiber and
+  the distro's own cable still say so.
+- CHANGE: Grouped screens list their data jumps and power jumps once for
+  each length, with both screens named, instead of once for each screen.
+- CHANGE: A distro with no Type typed is listed by its rating, for example
+  400 A Distro, and one with no input picked lists its cable as Feeder.
+- CHANGE: A breakout box's power cable is listed as TRUE1 or powerCON with
+  the circuits' cables, the box named in the label, instead of as a power
+  jump.
+- FIX: Text wraps in every cell of the Excel pull sheet, and the rows are
+  tall enough to show all of it. Long labels used to be cut off.
+- FIX: A show with four or more positions shows the fourth one in the
+  Excel pull sheet. It was there, in columns that were hidden.
+
 v1.7.3 - December 15, 2026
 ----------------------------
 
