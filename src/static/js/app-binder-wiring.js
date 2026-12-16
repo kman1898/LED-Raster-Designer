@@ -2745,8 +2745,8 @@ class _BinderWiring {
             // text of the sheet is set on (its capitals centered, 0.36 of the
             // size under the middle, as the fiber page's cable pill sets it)
             p.lines.forEach((line, i) => {
-                this._bText(book, line, k.x + padX, cy + (i - (n - 1) / 2) * lh + size * 0.36,
-                            { size, weight: 700, color: p.ink,
+                this._bText(book, line, p.centered ? k.x + k.w / 2 : k.x + padX, cy + (i - (n - 1) / 2) * lh + size * 0.36,
+                            { size, weight: 700, color: p.ink, align: p.centered ? 'center' : 'left',
                               maxWidth: Math.max(1, k.w - padX * 1.5), shrink: true, minSize: Math.max(1, size * 0.6) });
             });
             if (cut) ctx.restore();

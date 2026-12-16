@@ -3,6 +3,10 @@
 // and before main.js; every method here lands on CanvasRenderer.prototype by
 // name, so a name defined in two canvas-*.js files is a silent overwrite -
 // tests/test_js_modules.py fails on that.
+
+// Line to line in a breakout box tag on two lines, in text sizes.
+const BOX_TAG_LEAD = 1.2;
+
 Object.assign(CanvasRenderer.prototype, {
     getPowerCircuitPalette() {
         return ['#FF0000', '#FF8C00', '#FFE600', '#00CC00', '#1E4CFF', '#8A2BE2'];
@@ -406,8 +410,10 @@ Object.assign(CanvasRenderer.prototype, {
                 segs: this._tagRunSegs(runSegs.filter(g => g[4] === t.run), F),
                 gang: t.gang,
             })).filter(h => h.text || h.nfer);
+            const fixed = taken.slice();
             const placed = this.placeTagHeads(heads, labelSize, bounds, discsU, taken,
                                               this._tagSideKey('power', layer));
+            this._clearTags({ layer, heads, placed, labelSize, bounds, discs: discsU, fixed, badges: [] });
             heads.forEach((h, i) => {
                 const { tag, pill } = placed[i];
                 if (tag) paint(h.text, tag, undefined, undefined);
@@ -1295,8 +1301,8 @@ Object.assign(CanvasRenderer.prototype, {
     // marker's own diameter plus one: past that a pill stops reading as a
     // tag beside its label and starts covering cabinets. A tag that fits,
     // or has no space to break at, draws exactly as it always has.
-    cableTagWidth(text, labelSize) {
-        return labelSize * 0.25 + this.cableTagLayout(text, labelSize).width;   // gap + pill
+    cableTagWidth(text, labelSize, wrap) {
+        return labelSize * 0.25 + this.cableTagLayout(text, labelSize, wrap).width;   // gap + pill
     },
 
     // The words a cable tag may break between. A bare number or a single
@@ -1318,6 +1324,27 @@ Object.assign(CanvasRenderer.prototype, {
         return units;
     },
 
+    // Where a tag of the Power map may break in two, [top, bottom], or null:
+    // a cable's length over its connector ("25'" over "TRUE1", "100'+25'"
+    // over "TRUE1"), and any other tag at one of its " · " joints ("2fer"
+    // over "OVER"), the joint that leaves the narrower pill. Never inside a
+    // name or a length. `widthOf` measures a string in the tag's font.
+    _tagJoint(text, widthOf) {
+        const str = String(text);
+        const parts = str.split(' · ');
+        if (parts.length > 1) {
+            let best = null, least = Infinity;
+            for (let i = 1; i < parts.length; i++) {
+                const two = [parts.slice(0, i).join(' · '), parts.slice(i).join(' · ')];
+                const w = Math.max(...two.map(widthOf));
+                if (w < least - 1e-6) { least = w; best = two; }
+            }
+            return best;
+        }
+        const cable = /^([\d.,]+(?:'| m)(?:\+[\d.,]+(?:'| m))*) (\S.*)$/.exec(str);
+        return cable ? [cable[1], cable[2]] : null;
+    },
+
     /**
      * Lay a cable tag out: { lines, width, height } plus the register it
      * was measured in (size, padX, lineHeight). `width` and `height` are
@@ -1326,8 +1353,13 @@ Object.assign(CanvasRenderer.prototype, {
      * one line gives exactly the old size + 4 pill and a stack stays as
      * tight as one tag should. When even three lines cannot meet the cap
      * the three-line split stands - it is as narrow as the tag gets.
+     *
+     * `wrap`: the tag has no clear place on one line (owner, 2026-12-15:
+     * "remember we can wrap text"; _clearTags says which), so it goes on
+     * two at its joint (_tagJoint), same type size, each line centered
+     * (`centered`). A tag with no joint, or wrapped already, is unchanged.
      */
-    cableTagLayout(text, labelSize) {
+    cableTagLayout(text, labelSize, wrap) {
         // The tag's text is 85% of the map's label size (owner, 2026-09-26,
         // picked from rendered sizes on his show: at 70% "the cable length
         // text is a bit small").
@@ -1335,6 +1367,12 @@ Object.assign(CanvasRenderer.prototype, {
         const padX = size * 0.45;
         const lineHeight = size;
         const str = String(text);
+        // (measured once a frame: every place a tag is tried at asks again)
+        const seq = this._renderSeq || 0;
+        if (!this._tagLayouts || this._tagLayouts.seq !== seq) this._tagLayouts = { seq, done: new Map() };
+        const key = `${projectFontFamily()}|${size}|${wrap ? 1 : 0}|${str}`;
+        const had = this._tagLayouts.done.get(key);
+        if (had) return had;
         this.ctx.save();
         this.ctx.font = `bold ${size}px ${projectFontFamily()}`;
         const widthOf = (s) => this.ctx.measureText(s).width;
@@ -1351,12 +1389,20 @@ Object.assign(CanvasRenderer.prototype, {
                 if (widest <= cap) break;
             }
         }
+        const joint = (wrap || lines.length === 2) ? this._tagJoint(str, widthOf) : null;
+        if (joint && lines.length === 1) {
+            lines = joint;
+            widest = Math.max(...lines.map(widthOf));
+        }
         this.ctx.restore();
-        return {
+        const out = {
             lines, size, padX, lineHeight,
+            centered: !!joint && lines[0] === joint[0] && lines[1] === joint[1],
             width: widest + padX * 2,
             height: lines.length * lineHeight + 4,
         };
+        this._tagLayouts.done.set(key, out);
+        return out;
     },
 
     // The pill a cable tag draws, before anything is painted: its rect in
@@ -1375,8 +1421,9 @@ Object.assign(CanvasRenderer.prototype, {
     // off its edge and so has no side of its own to keep: it slides along
     // the screen's edge instead of hanging over it. A pill hung LEFT or
     // RIGHT is never slid - it would leave the label it names.
+    // `opts.wrap`: on two lines (cableTagLayout).
     cableTagRect(text, x, y, labelSize, opts) {
-        const tag = this.cableTagLayout(text, labelSize);
+        const tag = this.cableTagLayout(text, labelSize, opts && opts.wrap);
         const side = (opts && opts.side) || ((opts && opts.flip) ? 'left' : 'right');
         const stacked = side === 'below' || side === 'above';
         // A pill hung off a label's SIDE stands a quarter-label away, as
@@ -1484,6 +1531,8 @@ Object.assign(CanvasRenderer.prototype, {
     // covers nothing (the first clear candidate), false when every side
     // was blocked and the least bad one was taken. placeTagHeads counts
     // a head as fitting its screen's side by it.
+    // `place.only` names one side: the pill there, clear or not; and
+    // `place.wrap` sets it on two lines (_tagSpots).
     placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place) {
         return this._placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place);
     },
@@ -1493,7 +1542,8 @@ Object.assign(CanvasRenderer.prototype, {
     // it picked through placeCableTag: only the placements that are drawn
     // go through the public name.
     _placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place) {
-        const w = this.cableTagWidth(text, labelSize);
+        const wrap = !!(place && place.wrap);
+        const w = this.cableTagWidth(text, labelSize, wrap);
         const rightFits = cx + radius + w <= bounds.right;
         const leftFits = cx - radius - w >= bounds.left;
         const first = (!rightFits && leftFits) ? 'left' : 'right';
@@ -1507,6 +1557,7 @@ Object.assign(CanvasRenderer.prototype, {
             const head = other ? [prefer, other] : [prefer];
             order = [...head, ...order.filter(o => !head.includes(o))];
         }
+        if (place && place.only) order = [place.only];
         const stack = (place && place.stack) || null;
         const lift = stack ? stack.h + stack.gap : 0;
         // Beside the disc on the side its run leaves by, the pill sat on
@@ -1521,7 +1572,7 @@ Object.assign(CanvasRenderer.prototype, {
         const lineY = place && place.line ? place.line.y : null;
         const offLine = (side) => {
             if (run !== side || lineY == null) return cy;
-            const h = this.cableTagLayout(text, labelSize).height;
+            const h = this.cableTagLayout(text, labelSize, wrap).height;
             // clear of the arrowheads on the line too, not just the line
             const clear = Math.max(1.5, labelSize * 0.3);
             const top = cy - h / 2, bottom = cy + h / 2 + lift;
@@ -1536,6 +1587,7 @@ Object.assign(CanvasRenderer.prototype, {
             const a = anchor(side);
             const opts = { side, flip: side === 'left', top: bounds.top, bottom: bounds.bottom,
                            left: bounds.left, right: bounds.right };
+            if (wrap) opts.wrap = true;
             const rect = this.cableTagRect(text, a.x, a.y, labelSize, opts);
             // the column the cost is read over: the pill, and the one
             // stacked centered with it when there is one - over it when the
@@ -1641,7 +1693,8 @@ Object.assign(CanvasRenderer.prototype, {
     // and a pass after the first leans to the side the first one took
     // where its own heads fit there as well as anywhere else.
     // Returns [{ tag, pill }] per head - each a placement for
-    // drawCableTag, or null - and pushes every pill onto `taken`.
+    // drawCableTag, or null - and pushes every pill onto `taken`; `side` on
+    // the returned list is the plan drawn, { ruled side: side hung on }.
     placeTagHeads(heads, labelSize, bounds, discs, taken, memoKey) {
         if (!heads || !heads.length) return [];
         const other = (s) => (s === 'below' ? 'above' : 'below');
@@ -1700,7 +1753,353 @@ Object.assign(CanvasRenderer.prototype, {
         }
         const out = layOut(best, this.placeCableTag, taken).out;
         this._lonePillsBesideTheOthers(heads, out, labelSize, bounds, discs, taken);
+        out.side = best.side;
         return out;
+    },
+
+    // NO PILL OVER A PILL OR A DISC (owner, 2026-12-15: "cable tags are on
+    // top of each other ... remember we can wrap text"). placeTagHeads
+    // places the heads one after the other, each clear of the ones before
+    // it, and takes the least bad spot where none is clear: on a wall of
+    // 2fers run down column pairs, the last circuit a single column, the
+    // lone "25' TRUE1" is wider than its column and lay over the end of the
+    // "2fer" next door. So what it placed is looked over once the whole
+    // pass is down, and where a pill covers another pill, a label disc or
+    // a jump's tag, hangs past the screen, or pushed a 2fer pill off its
+    // disc to the far side of its cable tag, the heads that could get in
+    // each other's way are laid out again together. In this order of
+    // preference:
+    //   1. a pill stays exactly where it is;
+    //   2. a tag goes on two lines on its own side of its disc (_tagJoint):
+    //      the fewest tags, the later head's before its neighbor's;
+    //   3. a head hangs on the other side of its disc;
+    //   4. or beside it;
+    //   5. or its cable tag stands a row further off its disc, on its own
+    //      side (columns narrower than a tag even on two lines).
+    // A pass where nothing is covered comes back untouched.
+    //
+    // `job`: { layer, heads, placed (placeTagHeads'), labelSize, bounds,
+    // discs, fixed (pills that cannot move: the jump tags), badges (the
+    // data map's port loads, [{ badge, own, rect }]) }, all in the pass's
+    // upright frame (_tagFrame). `placed` and `badges` are updated in place.
+    _clearTags(job) {
+        if (this._tagJobs) {            // a dry pass (_planGroupTags)
+            this._tagJobs.push(job);
+            return;
+        }
+        // a group with runs across its members is laid out whole
+        const plan = this._groupTagPlan
+            && this._groupTagPlan.get(`${job.layer.id}|${this._crossMemberPass ? 1 : 0}`);
+        const old = !!(this._groupTagKept && this._groupTagKept.old);
+        const known = !!plan && (old ? plan.key === this._tagJobKey(job)
+            : plan.placed.length === job.placed.length && plan.badges.length === job.badges.length);
+        // the plan is from before an edit: planned afresh for the next frame
+        if (old && !known && (plan || this._crossMemberPass) && !this._groupTagAgain) {
+            this._groupTagAgain = requestAnimationFrame(() => {
+                this._groupTagAgain = this._groupTagKept = null;
+                if (!this.exportMode) this.render();
+            });
+        }
+        const done = known ? plan : this._solveTags([job])[0];
+        if (!done) return;
+        done.placed.forEach((p, i) => { job.placed[i] = p; });
+        done.badges.forEach((b, i) => { job.badges[i].rect = b; });
+    },
+
+    // Every place one head's pills may take: its side first, then the other
+    // side of the disc, then beside it, then its cable tag a row further
+    // out (the splitter pill never leaves the disc), each on one line and
+    // on two. `cost` orders them (_clearTags); `home` is the side its
+    // screen's heads hang on. A place that stands against its own disc or
+    // along its own run (`clear` false) comes after every clear one.
+    _tagSpots(head, home, job) {
+        const { labelSize, bounds, discs } = job;
+        const wraps = (t) => (t && this.cableTagLayout(t, labelSize).lines.length
+            < this.cableTagLayout(t, labelSize, true).lines.length ? [false, true] : [false]);
+        const other = home === 'above' ? 'below' : 'above';
+        const w = this.cableTagWidth(head.text || head.nfer, labelSize);
+        const left = head.own.x + head.own.r + w > bounds.right && head.own.x - head.own.r - w >= bounds.left;
+        const spots = [];
+        const add = (tag, pill, beside, cost) => spots.push({ tag, pill, beside,
+            rects: [tag, pill].filter(Boolean).map(p => p.rect),
+            cost: cost + ((tag || pill).clear ? 0 : 3000) + (this._pillOffDisc({ tag, pill }) ? 500 : 0) });
+        // (a pill beside its disc keeps off its own run's line where it can,
+        // and stands on it before it stands on another pill)
+        const sides = [home, other, ...(left ? ['left', 'right'] : ['right', 'left'])];
+        sides.push(sides[2], sides[3]);
+        sides.forEach((only, i) => {
+            for (const tagWrap of wraps(head.text)) {
+                for (const pillWrap of wraps(head.nfer)) {
+                    const at = { prefer: only, only, ...(i < 4 ? { run: head.run, line: head.line, segs: head.segs } : {}) };
+                    const put = (text, wrap, stack) => this._placeCableTag(text, head.own.x, head.own.y, head.own.r,
+                        labelSize, bounds, discs, head.own, [], { ...at, wrap, stack });
+                    const cost = (tagWrap ? 1 : 0) + (pillWrap ? 1.5 : 0);
+                    const under = head.nfer ? this._stackReserve(head.nfer, labelSize, pillWrap) : null;
+                    const tag = head.text ? put(head.text, tagWrap, under) : null;
+                    const pill = !head.nfer ? null : tag
+                        ? this.placeStackedTag(head.nfer, tag.rect, labelSize, bounds, discs, head.own, [tag.rect], pillWrap)
+                        : put(head.nfer, pillWrap, null);
+                    add(tag, pill, i > 1, i * 1000 + cost);
+                    if (!tag || i > 1) continue;
+                    for (const row of wraps(head.text)) {
+                        const past = this._stackReserve(head.text, labelSize, row);
+                        add(put(head.text, tagWrap, { w: 0, h: past.h + (under ? under.gap + under.h : 0), gap: past.gap }),
+                            head.nfer ? put(head.nfer, pillWrap, null) : null, false, 8000 + i * 1000 + (row ? 100 : 0) + cost);
+                    }
+                }
+            }
+        });
+        return spots;
+    },
+
+    // A head's splitter pill on the far side of its cable tag: the place
+    // next to its disc was taken (it stands there in every other head of
+    // the screen; the owner, 2026-11-03).
+    _pillOffDisc({ tag, pill }) {
+        if (!tag || !pill) return false;
+        return (tag.opts.side === 'below' && pill.rect.y > tag.rect.y)
+            || (tag.opts.side === 'above' && pill.rect.y < tag.rect.y);
+    },
+
+    // Lays the pills of `jobs` (_clearTags; more than one is a group's
+    // passes, each with its `page`: its frame carried onto the page) out
+    // together. Returns one { placed, badges } per job, or null for a job
+    // none of whose pills moved.
+    _solveTags(jobs) {
+        const HAIR = 0.5;                       // a touch is not a cover
+        const overlap = (a, b, by) => {
+            const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) + 2 * by;
+            const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) + 2 * by;
+            return w > 0 && h > 0 ? w * h : 0;
+        };
+        // what two pills cost together: the area one covers of the other
+        // and, far less, standing closer than their rims allow (`room`)
+        const covers = (a, b, room) => overlap(a, b, -HAIR / 2) * 1000 + (room ? overlap(a, b, room / 2) : 0);
+        const onDisc = (r, d, room) => {
+            const qx = Math.max(r.x, Math.min(d.x, r.x + r.w)), qy = Math.max(r.y, Math.min(d.y, r.y + r.h));
+            const meets = (k) => k > 0 && (qx - d.x) ** 2 + (qy - d.y) ** 2 < k * k;
+            const box = { x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r };
+            return (meets(d.r - HAIR) ? Math.max(1, overlap(r, box, 0)) * 1000 : 0)
+                + (room && meets(d.r + room) ? overlap(r, box, room) : 0);
+        };
+        const pages = jobs.map(job => job.page || (r => r));
+        const discs = jobs.flatMap((job, j) => job.discs.map(d => {
+            const b = pages[j]({ x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r });
+            return { x: b.x + b.w / 2, y: b.y + b.h / 2, r: d.r };
+        }));
+        const fixed = jobs.flatMap((job, j) => job.fixed.map(pages[j]));
+        const spot = (j, s, room) => {
+            const { bounds } = jobs[j];
+            const out = s.rects.some(r => r.x < bounds.left - HAIR || r.y < bounds.top - HAIR
+                || r.x + r.w > bounds.right + HAIR || r.y + r.h > bounds.bottom + HAIR);
+            const rects = s.rects.map(pages[j]);
+            let bad = rects.length > 1 ? covers(rects[0], rects[1], 0) : 0;
+            for (const r of rects) {
+                for (const d of discs) bad += onDisc(r, d, room);
+                for (const f of fixed) bad += covers(r, f, room);
+            }
+            return { ...s, rects, out, bad, cost: s.cost + (out ? 1e6 : 0) };
+        };
+        // every head's pills, and every badge, as they stand
+        const items = [];
+        jobs.forEach((job, j) => {
+            const room = Math.max(1, Math.max(8, job.labelSize * 0.85) * 0.1) + 1;
+            job.heads.forEach((head, i) => {
+                const p = job.placed[i];
+                const rects = [p.tag, p.pill].filter(Boolean).map(q => q.rect);
+                items.push({ j, i, head, room, spots: [spot(j, { ...p, rects, cost: this._pillOffDisc(p) ? 500 : 0 }, 0)] });
+            });
+            job.badges.forEach((b, i) => {
+                items.push({ j, i, badge: b, room: b.badge.gap, spots: [spot(j, { badge: b.rect, rects: [b.rect], cost: 0 }, 0)] });
+            });
+        });
+        const both = (a, b, room) => {
+            let bad = 0;
+            for (const p of a.rects) for (const q of b.rects) bad += covers(p, q, room);
+            return bad;
+        };
+        const wrong = new Set(items.filter(it => it.spots[0].bad > 0 || it.spots[0].cost > 0));
+        for (let a = 0; a < items.length; a++) {
+            for (let b = a + 1; b < items.length; b++) {
+                if (both(items[a].spots[0], items[b].spots[0], 0) > 0) { wrong.add(items[a]); wrong.add(items[b]); }
+            }
+        }
+        if (!wrong.size) return jobs.map(() => null);
+        // the same picture as a moment ago is not worked out again
+        const key = jobs.map((job, j) => this._tagJobKey(job) + JSON.stringify(pages[j]({ x: 0, y: 0, w: 1, h: 2 }))).join();
+        const memo = this._tagMemo || (this._tagMemo = new Map());
+        if (memo.has(key)) return memo.get(key);
+
+        for (const it of items) {
+            const job = jobs[it.j];
+            const spots = it.head
+                ? this._tagSpots(it.head, (job.placed.side || {})[it.head.prefer] || it.head.prefer, job)
+                : Object.values(this._portLoadSpots(it.badge.badge, it.badge.own, job.bounds))
+                    .map((at, i) => ({ badge: at(), cost: 10 + i, beside: i > 1 })).map(s => ({ ...s, rects: [s.badge] }));
+            // (of two heads the later one wraps)
+            const late = 1 + (items.length - it.i) * 1e-4;
+            it.spots.push(...spots.map(s => spot(it.j, { ...s, cost: s.cost * late + 1e-3 }, it.room))
+                .filter(s => !(s.beside && s.out)));
+            const all = it.spots.flatMap(s => s.rects);
+            const x = Math.min(...all.map(r => r.x)) - it.room, y = Math.min(...all.map(r => r.y)) - it.room;
+            it.hull = { x, y, w: Math.max(...all.map(r => r.x + r.w)) + it.room - x,
+                        h: Math.max(...all.map(r => r.y + r.h)) + it.room - y };
+        }
+        // who can get in whose way: those are laid out, the rest stay
+        const near = new Map(items.map(it => [it, items.filter(o => o !== it && overlap(it.hull, o.hull, 0) > 0)]));
+        const live = new Set(wrong);
+        for (const it of live) near.get(it).forEach(o => live.add(o));
+        // One after the other along the row, keeping the best way to reach
+        // every arrangement of the pills somebody still to come can touch:
+        // exact while those are few, the KEEP best of them where not.
+        const KEEP = 120;
+        const mid = (it, k) => it.hull[k] + it.hull[k === 'x' ? 'w' : 'h'] / 2;
+        const spread = (k) => {
+            const at = [...live].map(it => mid(it, k));
+            return Math.max(...at) - Math.min(...at);
+        };
+        const [u, v] = spread('x') >= spread('y') ? ['x', 'y'] : ['y', 'x'];
+        const row = [...live].sort((a, b) => mid(a, u) - mid(b, u) || mid(a, v) - mid(b, v));
+        const order = new Map(row.map((it, i) => [it, i]));
+        const last = row.map((it, i) => Math.max(i, ...near.get(it).map(o => order.get(o))));
+        const pairs = new Map();
+        const pair = (a, s, b, t) => {
+            const k = ((a * 4096 + b) * 64 + s) * 64 + t;
+            let bad = pairs.get(k);
+            if (bad === undefined) {
+                // (two that both stay are judged as they were drawn)
+                const room = s || t ? Math.max(row[a].room, row[b].room) : 0;
+                pairs.set(k, bad = both(row[a].spots[s], row[b].spots[t], room));
+            }
+            return bad;
+        };
+        const ahead = (a, b) => (a.bad < b.bad - 1e-6 ? -1 : a.bad > b.bad + 1e-6 ? 1 : a.cost - b.cost);
+        let states = [{ bad: 0, cost: 0, open: [], picks: null }];
+        row.forEach((it, t) => {
+            const next = new Map();
+            const mine = new Set(near.get(it).map(o => order.get(o)));
+            for (const st of states) {
+                it.spots.forEach((s, n) => {
+                    let bad = st.bad + s.bad;
+                    for (const [o, k] of st.open) if (mine.has(o)) bad += pair(o, k, t, n);
+                    const to = { bad, cost: st.cost + s.cost, open: [...st.open, [t, n]].filter(([o]) => last[o] > t),
+                                 picks: { n, prev: st.picks } };
+                    const id = to.open.join('|');
+                    const had = next.get(id);
+                    if (!had || ahead(to, had) < -1e-9) next.set(id, to);
+                });
+            }
+            states = [...next.values()];
+            if (states.length > KEEP) states = states.sort(ahead).slice(0, KEEP);
+        });
+        const best = states.reduce((a, b) => (ahead(b, a) < -1e-9 ? b : a));
+        const out = jobs.map(job => ({ placed: job.placed.slice(), badges: job.badges.map(b => b.rect), moved: false }));
+        for (let t = row.length - 1, p = best.picks; p; t--, p = p.prev) {
+            if (!p.n) continue;
+            const it = row[t], s = it.spots[p.n], to = out[it.j];
+            to.moved = true;
+            if (it.head) to.placed[it.i] = { tag: s.tag, pill: s.pill };
+            else to.badges[it.i] = s.badge;
+        }
+        const done = out.map(o => (o.moved ? o : null));
+        if (memo.size > 60) memo.clear();
+        memo.set(key, done);
+        return done;
+    },
+
+    // Everything a job's layout is worked out from, as a string.
+    _tagJobKey(job) {
+        return JSON.stringify([projectFontFamily(), job.labelSize, job.bounds, job.discs, job.fixed, job.placed.side,
+            job.heads.map((h, i) => [h.text, h.nfer, h.own, h.prefer, h.run, h.line, h.segs,
+                [job.placed[i].tag, job.placed[i].pill].map(p => p && [p.rect.x, p.rect.y])]),
+            job.badges.map(b => [b.own, b.rect])]);
+    },
+
+    // A grouped wall's circuits are drawn in more than one pass: each
+    // member's own, then the ones that run from one member to the next
+    // (_renderCrossMemberPaths). Each pass knew only its own pills, so a
+    // crossing circuit's tags could land on those of the circuit beside
+    // it. Before the frame's writing is drawn, every group with such a run
+    // is gone through once on a renderer of its own that paints nothing,
+    // its passes' pills are laid out together, on the page, and each pass
+    // then draws its share (_clearTags). The plan is kept from frame to
+    // frame while the canvas is panned and zoomed: a pass that finds its
+    // pills no longer as they were planned asks for a new one. A file, a
+    // page and anything read off the map are always planned afresh.
+    _planGroupTags(layers) {
+        const kept = this._groupTagKept;
+        this._groupTagKept = null;
+        const live = !this.exportMode && !this.labelProbe;
+        if (live && kept && kept.view === this.viewMode) {
+            this._groupTagKept = { ...kept, old: true };
+            this._groupTagPlan = kept.plan;
+            return;
+        }
+        this._groupTagPlan = null;
+        const groups = new Map();
+        for (const l of layers || []) {
+            if (!l || l.visible === false || (l.type || 'screen') !== 'screen' || !l.group_id) continue;
+            const key = `${l.group_id}|${this._effectiveLayerCanvasId(l)}`;
+            if (!groups.has(key)) groups.set(key, []);
+            groups.get(key).push(l);
+        }
+        for (const members of groups.values()) {
+            if (members.length < 2) continue;
+            const jobs = this._groupTagJobs(members);
+            if (!jobs.some(job => job.cross) || jobs.length < 2) continue;
+            this._solveTags(jobs).forEach((done, i) => {
+                const job = jobs[i];
+                if (!this._groupTagPlan) this._groupTagPlan = new Map();
+                this._groupTagPlan.set(`${job.layer.id}|${job.cross ? 1 : 0}`,
+                                       { key: this._tagJobKey(job), ...(done || { placed: job.placed, badges: job.badges.map(b => b.rect) }) });
+            });
+        }
+        if (live && groups.size) this._groupTagKept = { view: this.viewMode, plan: this._groupTagPlan };
+    },
+
+    // The tag jobs (_clearTags) of one group's passes, each with its frame
+    // carried onto the page: the passes themselves, run on a copy of this
+    // renderer with a canvas of its own, so nothing is painted, noted or
+    // remembered.
+    _groupTagJobs(members) {
+        const dry = Object.create(Object.getPrototypeOf(this));
+        Object.keys(this).forEach(k => { if (typeof this[k] !== 'function') dry[k] = this[k]; });
+        const c = document.createElement('canvas');
+        c.width = 1;
+        c.height = 1;
+        const jobs = [];
+        const canvases = (window.app && window.app.project && window.app.project.canvases) || [];
+        const cid = this._effectiveLayerCanvasId(members[0]);
+        const canvas = canvases.find(x => x && x.id === cid) || null;
+        const mirror = !!(canvas && this._isCanvasMirrored(canvas));
+        Object.assign(dry, { canvas: c, ctx: c.getContext('2d'), labelProbe: null, _labelProbeRadii: null, _rlFrame: null,
+                             _tagSideMemo: new Map(), _crossMemberOwners: [], _crossMemberPass: false, _tagJobs: jobs,
+                             _activeRenderCanvas: canvas, _mirror: mirror });
+        // `frame`: a member's own (its turn, its Show Look offset); none in
+        // the pass over the members, whose points carry both already
+        const run = (layer, frame) => {
+            const turned = !!(frame && frame.rot);
+            Object.assign(dry, { _layerRotating: turned, _keepTextUpright: turned && this._layerLabelsUpright(layer),
+                                 _activeRotationRad: turned ? frame.deg * Math.PI / 180 : 0 });
+            const from = jobs.length;
+            if (this.viewMode === 'power') dry.renderPowerArrows(layer);
+            else dry.renderDataFlowArrows(layer);
+            const F = dry._tagFrame();
+            const at = (x, y) => {
+                const p = F.fromU(x, y);
+                const q = frame ? this._drawnPoint(frame, p.x, p.y) : p;
+                return { x: (mirror ? -1 : 1) * (q.x + (frame ? frame.off.dx : 0)), y: q.y + (frame ? frame.off.dy : 0) };
+            };
+            jobs.slice(from).forEach(job => Object.assign(job, { cross: !frame, page: (r) => {
+                const a = at(r.x, r.y), b = at(r.x + r.w, r.y + r.h);
+                return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
+            } }));
+        };
+        members.forEach(layer => run(layer, this._layerDrawFrame(layer)));
+        const owners = dry._crossMemberOwners;
+        Object.assign(dry, { _crossMemberPass: true, _crossMemberOwners: [] });
+        owners.forEach(layer => { if (layer && layer.visible) run(layer, null); });
+        return jobs;
     },
 
     // A 2fer / 3fer pill with no length tag over it sits where the
@@ -1752,8 +2151,8 @@ Object.assign(CanvasRenderer.prototype, {
     // between the RIMS: each pill's rim is stroked half outside its rect,
     // and a gap of the hair alone left the two rims touching, a 2fer
     // reading as printed into its TRUE1 (QA 1.6.0).
-    _stackReserve(text, labelSize) {
-        const tag = this.cableTagLayout(text, labelSize);
+    _stackReserve(text, labelSize, wrap) {
+        const tag = this.cableTagLayout(text, labelSize, wrap);
         const rims = this._tagRim(tag);
         return { w: tag.width, h: tag.height, gap: Math.max(1, labelSize * 0.08) + rims };
     },
@@ -1833,15 +2232,15 @@ Object.assign(CanvasRenderer.prototype, {
     // A base hung UNDER its disc (base.side 'below') was pushed down by
     // placeCableTag to leave the slot between it and the disc: the pill
     // tries that slot (over the base) first, so the splitter pill sits
-    // next to the disc there too.
-    placeStackedTag(text, base, labelSize, bounds, discs, own, taken) {
-        const tag = this.cableTagLayout(text, labelSize);
-        const gap = this._stackReserve(text, labelSize).gap;
+    // next to the disc there too. `wrap`: on two lines (cableTagLayout).
+    placeStackedTag(text, base, labelSize, bounds, discs, own, taken, wrap) {
+        const tag = this.cableTagLayout(text, labelSize, wrap);
+        const gap = this._stackReserve(text, labelSize, wrap).gap;
         const left = base.x + base.w / 2 - tag.width / 2;
         const candidate = (top) => {
             const rect = { x: left, y: top, w: tag.width, h: tag.height, rim: this._tagRim(tag) / 2 };
             return { x: rect.x - labelSize * 0.25, y: rect.y + rect.h / 2,
-                     opts: { side: 'right' }, rect };
+                     opts: wrap ? { side: 'right', wrap } : { side: 'right' }, rect };
         };
         const cost = this._tagCover(bounds, discs, own, taken, true);
         const below = candidate(base.y + base.h + gap);
@@ -1979,7 +2378,8 @@ Object.assign(CanvasRenderer.prototype, {
         // _bwTagsOnTop: "all the cable tags are covered", 2026-12-02)
         this._noteLabelBox(kind || 'tag', text, left, y - pillH / 2, pillW, pillH,
                            { rim: this._tagRim(tag) / 2,
-                             pill: { h: pillH, lines: tag.lines.slice(), size, padX, lineHeight: tag.lineHeight,
+                             pill: { h: pillH, lines: tag.lines.slice(), centered: tag.centered,
+                                     size, padX, lineHeight: tag.lineHeight,
                                      corner, rimW: this._tagRim(tag), fill: c.fill, rimColor: c.rim, ink: c.ink,
                                      // the side of its label it hangs on, how far off,
                                      // and the label's edge it hangs from (x, y as
@@ -2006,17 +2406,20 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.strokeStyle = c.rim;
         this.ctx.stroke();
         this.ctx.fillStyle = c.ink;
-        this.ctx.textAlign = 'left';
+        // (two lines broken at the tag's joint are centered in the pill)
+        const textX = tag.centered ? left + pillW / 2 : left + padX;
+        this.ctx.textAlign = tag.centered ? 'center' : 'left';
         this.ctx.textBaseline = 'middle';
         if (turned) {
             const n = tag.lines.length;
             for (let i = 0; i < n; i++) {
-                this.ctx.fillText(tag.lines[i], left + padX, y + (i - (n - 1) / 2) * lineHeight);
+                this.ctx.fillText(tag.lines[i], textX, y + (i - (n - 1) / 2) * lineHeight);
             }
         } else {
-            // One line is _fillText, the same call as before the wrap; a
-            // stack is left-aligned at the pill's text edge, centered on y.
-            this._fillWrappedLabel(tag.lines, left + padX, y, size, lineHeight);
+            // One line is _fillText, the same call as before the wrap; any
+            // other stack is left-aligned at the pill's text edge, centered
+            // on y.
+            this._fillWrappedLabel(tag.lines, textX, y, size, lineHeight);
         }
         this.ctx.restore();
     },
@@ -2059,7 +2462,11 @@ Object.assign(CanvasRenderer.prototype, {
     // name where Show Cable Tags is on for the screen whose circuit it is on
     // (the screen it is drawn by, off a distro): "XD SR A · 10' TRUE1"
     // (owner, 2026-12-15). Part of the pill's text, so it is measured, laid
-    // out and clicked with it.
+    // out and clicked with it. Where those cables push a tag a row out, fold
+    // its chain or leave a line crossing a tag, the tags they are on are
+    // tried on two lines ("can wrap any of those tags if need be", same
+    // day), broken at a " · " joint, and stay so only where the layout ends
+    // up closer to the walls.
     // It depends on the show alone: not on the zoom, nor on what is
     // selected, nor on the order the boxes were powered in.
     //
@@ -2147,16 +2554,28 @@ Object.assign(CanvasRenderer.prototype, {
             it.wiring = p.layer && typeof app.boxPowerStartWiring === 'function' ? app.boxPowerStartWiring(p) : null;
             this.ctx.font = it.font;
             const cables = (p.layer || layer).showPowerCableTags === true;
-            it.pills = p.chain.map((e, i) => {
+            const widthOf = (t) => this.ctx.measureText(t).width;
+            const pillOf = (o, lines) => {
+                const long = Math.max(...lines.map(widthOf)) + size * 1.1, high = size * (2 + BOX_TAG_LEAD * (lines.length - 1));
+                return { ...o, lines, w: f.swap ? high : long, h: f.swap ? long : high };
+            };
+            const chain = p.chain.map((e, i) => {
                 const cable = cables ? app.boxPowerCable(e.box.id) : null;
                 const length = cable && (cable.ft != null || cable.bad) ? cable.text : '';
-                const text = app.boxPowerTitle(e.box)
-                    + (length ? ` · ${length}` : '')
+                const say = (cable) => app.boxPowerTitle(e.box)
+                    + (cable ? ` · ${cable}` : '')
                     + (i === 0 && p.d ? ` · ${app.boxPowerWhereText(e)}` : '')
                     + (i === 0 && it.wiring ? ` · ${it.wiring.tag}` : '');
-                const long = this.ctx.measureText(text).width + size * 1.1, high = size * 2;
-                return { boxId: e.box.id, text, length, w: f.swap ? high : long, h: f.swap ? long : high };
+                return { boxId: e.box.id, text: say(length), length, bare: say('') };
             });
+            // the pills on one line, on two (only those with a cable), and
+            // as they would be with no cable on them
+            it.forms = {
+                one: chain.map(q => pillOf(q, [q.text])),
+                two: chain.map(q => pillOf(q, (q.length && this._tagJoint(q.text, widthOf)) || [q.text])),
+                bare: chain.map(q => pillOf(q, [q.bare])),
+            };
+            it.pills = it.forms.one;
             it.anchor = it.panel ? f.at(it.panel.x + it.panel.width / 2, it.panel.y + it.panel.height / 2) : null;
             if (!it.anchor) continue;
             // The edge it leaves by: the nearest, counting the walls the
@@ -2297,8 +2716,12 @@ Object.assign(CanvasRenderer.prototype, {
             const at = isH(it.edge) ? it.anchor.x : it.anchor.y;
             return back(it.edge, it.f.wall, { a1: at - THIN, a2: at + THIN, o1: 0, o2: 1e7 });
         };
-        const put = (it, hit) => {
+        const put = (it, hit, loose) => {
             const w = it.f.wall, { edge, t, o, block } = hit;
+            // (a tag over a side edge reaches as far as it is long: only
+            // what pushed it out from there, and its folds, count)
+            const deep = Math.max(...block.rows.map(r => r.v2));
+            it.came = { edge, loose, rows: block.rows.length, off: o, out: o + deep - (isH(edge) ? 0 : block.rows[0].v2) };
             const toPage = (s) => back(edge, w, { a1: t + s.u1, a2: t + s.u2, o1: o + s.v1, o2: o + s.v2 });
             it.edge = edge;
             it.rects = block.spots.map(toPage);
@@ -2314,25 +2737,35 @@ Object.assign(CanvasRenderer.prototype, {
         };
         const fed = items.filter(it => it.anchor).sort((a, b) => EDGES.indexOf(a.edge) - EDGES.indexOf(b.edge)
             || (isH(a.edge) ? b.anchor.x - a.anchor.x : b.anchor.y - a.anchor.y) || byId(a, b));
-        fed.forEach((it, i) => {
-            const rays = fed.slice(i + 1).map(rayOf);
-            let hit = null;
-            for (const e of it.edges) {
-                hit = findOn(it, e, rays, false);
-                if (hit) break;
-            }
-            put(it, hit || findOn(it, it.edges[0], [], true));
-        });
         const order = new Map([...here.keys()].map((id, i) => [id, i]));
-        items.filter(it => !it.anchor)
+        const unfed = items.filter(it => !it.anchor)
             .sort((a, b) => order.get(String(a.layer.id)) - order.get(String(b.layer.id))
-                || Number(a.p.at.number) - Number(b.p.at.number) || Number(a.p.at.tail) - Number(b.p.at.tail) || byId(a, b))
-            .forEach(it => {
+                || Number(a.p.at.number) - Number(b.p.at.number) || Number(a.p.at.tail) - Number(b.p.at.tail) || byId(a, b));
+        // every tag laid out, each with its pills as `form` (it) says
+        const layOut = (form) => {
+            tags.length = 0;
+            lines.length = 0;
+            items.forEach(it => { it.pills = it.forms[form(it)]; });
+            fed.forEach(it => { it.edge = it.edges[0]; });
+            fed.forEach((it, i) => {
+                const rays = fed.slice(i + 1).map(rayOf);
+                let hit = null;
+                for (const e of it.edges) {
+                    hit = findOn(it, e, rays, false);
+                    if (hit) break;
+                }
+                put(it, hit || findOn(it, it.edges[0], [], true), !hit);
+            });
+            unfed.forEach(it => {
                 // the top edge unless another is a good deal closer in
                 const on = EDGES.map((e, i) => [findOn(it, e, [], false), i * it.size * 4]).filter(x => x[0]);
                 const hit = on.length ? on.reduce((a, b) => (b[0].cost + b[1] < a[0].cost + a[1] - 1e-6 ? b : a))[0] : null;
-                put(it, hit || findOn(it, 'top', [], true));
+                put(it, hit || findOn(it, 'top', [], true), !hit);
             });
+            return new Map(items.map(it => [it, it.came]));
+        };
+        const twos = this._boxPowerWraps(items, layOut);
+        layOut(it => (twos.has(it) ? 'two' : 'one'));
 
         let m = null;
         try { m = this.ctx.getTransform(); } catch (_) { m = null; }
@@ -2343,6 +2776,53 @@ Object.assign(CanvasRenderer.prototype, {
         this._boxPowerPlan = { items, base: m, bounds: {
             x: x1, y: y1, w: Math.max(...all.map(x => x.r.x + x.r.w + x.rim)) - x1,
             h: Math.max(...all.map(x => x.r.y + x.r.h + x.rim)) - y1 } };
+    },
+
+    // Which box tags go on two lines (_planBoxPower): a Set of its items.
+    // `layOut(form)` lays them all out and says how each one came out: its
+    // edge, its rows, how far off the wall it stands (`off`) and reaches
+    // (`out`), and whether a line had to cross a tag (`loose`). Only where the cables written on the tags made
+    // that worse than it is without them are tags wrapped: the ones it
+    // happened to, then the others with a cable along the same edges; and
+    // only where fewer lines cross or the tags end up closer in all told.
+    _boxPowerWraps(items, layOut) {
+        const none = new Set();
+        const can = items.filter(it => it.forms.two.some(q => q.lines.length > 1));
+        if (!can.length) return none;
+        const one = layOut(() => 'one');
+        // the same tags in the same places were looked at before
+        const round = (r) => [r.x, r.y, r.w, r.h].map(Math.round);
+        const key = JSON.stringify(items.map(it => [it.size, round(it.f.wall), it.pills.map(q => [q.text, Math.round(q.w)]),
+                                                    it.rects.map(round)]));
+        const memo = this._boxWrapMemo;
+        if (memo && memo.key === key) return new Set(memo.at.map(i => items[i]));
+        const bare = layOut(() => 'bare');
+        const pushed = items.filter(it => {
+            const a = one.get(it), b = bare.get(it);
+            return a.loose || a.rows > b.rows || a.off > b.off + it.size * 0.5 || a.edge !== b.edge;
+        });
+        const score = (came) => {
+            const all = [...came.values()];
+            return { loose: all.filter(c => c.loose).length, out: all.reduce((n, c) => n + c.out, 0) };
+        };
+        const size = Math.max(...items.map(it => it.size));
+        const closer = (a, b) => a.loose < b.loose || (a.loose === b.loose && a.out < b.out - size * 0.5);
+        const edges = new Set(pushed.map(it => one.get(it).edge));
+        let best = none, least = score(one);
+        if (pushed.length) {
+            for (const set of [can.filter(it => pushed.includes(it)), can.filter(it => edges.has(one.get(it).edge))]) {
+                const got = score(layOut(it => (set.includes(it) ? 'two' : 'one')));
+                if (closer(got, least)) { best = new Set(set); least = got; }
+            }
+            // and one line again for each that does not need two
+            for (const it of [...best]) {
+                const less = new Set([...best].filter(o => o !== it));
+                const got = score(layOut(o => (less.has(o) ? 'two' : 'one')));
+                if (!closer(least, got)) { best = less; least = got; }
+            }
+        }
+        this._boxWrapMemo = { key, at: [...best].map(it => items.indexOf(it)) };
+        return best;
     },
 
     // What the box tags keep off besides the cabinets and each other: the
@@ -2486,14 +2966,16 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.font = it.font;
                 this.ctx.textAlign = 'center';
                 this.ctx.textBaseline = 'middle';
+                const say = (cx, cy) => q.lines.forEach((line, n) =>
+                    this._fillText(line, cx, cy + (n - (q.lines.length - 1) / 2) * size * BOX_TAG_LEAD));
                 if (it.f.rot) {
                     this.ctx.save();
                     this.ctx.translate(x + w / 2, y + h / 2);
                     this.ctx.rotate(it.f.rot);
-                    this._fillText(q.text, 0, 0);
+                    say(0, 0);
                     this.ctx.restore();
-                } else this._fillText(q.text, x + w / 2, y + h / 2);
-                if (typeof this._noteLabelBox === 'function') this._noteLabelBox('box', q.text, x, y, w, h);
+                } else say(x + w / 2, y + h / 2);
+                if (typeof this._noteLabelBox === 'function') this._noteLabelBox('box', q.text, x, y, w, h, { lines: q.lines });
                 if (!this.exportMode && inv) this._boxPowerHits.push({ boxId: q.boxId, x, y, w, h, inv });
             });
             drawn.push({ boxes: p.chain.map(e => e.box.id), at: p.at.kind,

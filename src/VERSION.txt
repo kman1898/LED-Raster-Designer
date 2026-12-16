@@ -16,6 +16,9 @@ POWER
   box's gear.
 - NEW: With Show Cable Tags on, a breakout box's tag on the power map
   shows its cable length, for example 25' TRUE1.
+- FIX: Cable, 2fer and breakout box tags on the power map no longer cover
+  each other. A tag with no room on one line goes on two, the length over
+  the connector, at the same text size.
 
 PULL SHEET
 

@@ -171,6 +171,24 @@ Object.assign(CanvasRenderer.prototype, {
                  gap: Math.max(2, Math.round(fontSize * 0.25)) };
     },
 
+    // The four places a port's load badge can take round its marker `own`
+    // (placePortLoadBadge, and canvas-power.js _solveTags).
+    _portLoadSpots(badge, own, bounds) {
+        const { w, h, gap } = badge;
+        const slide = (cx) => {
+            if (cx - w / 2 < bounds.left) cx = bounds.left + w / 2;
+            if (cx + w / 2 > bounds.right) cx = bounds.right - w / 2;
+            return cx;
+        };
+        const at = (cx, cy) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
+        return {
+            under: () => at(slide(own.x), own.y + own.r + gap + h / 2),
+            over: () => at(slide(own.x), own.y - own.r - gap - h / 2),
+            right: () => at(own.x + own.r + gap + w / 2, own.y),
+            left: () => at(own.x - own.r - gap - w / 2, own.y),
+        };
+    },
+
     // Where a port's load badge goes, in the upright frame the cable tags
     // are placed in (_tagFrame): `own` is its marker ({ x, y, r }),
     // `ownTag` the rect its home run's tag took (placeCableTag's, with its
@@ -187,19 +205,8 @@ Object.assign(CanvasRenderer.prototype, {
     // slides along the screen's edge rather than hang over it, as before.
     // Returns the plate's rect.
     placePortLoadBadge(badge, own, ownTag, bounds, discs, taken) {
-        const { w, h, gap } = badge;
-        const slide = (cx) => {
-            if (cx - w / 2 < bounds.left) cx = bounds.left + w / 2;
-            if (cx + w / 2 > bounds.right) cx = bounds.right - w / 2;
-            return cx;
-        };
-        const at = (cx, cy) => ({ x: cx - w / 2, y: cy - h / 2, w, h });
-        const spots = {
-            under: () => at(slide(own.x), own.y + own.r + gap + h / 2),
-            over: () => at(slide(own.x), own.y - own.r - gap - h / 2),
-            right: () => at(own.x + own.r + gap + w / 2, own.y),
-            left: () => at(own.x - own.r - gap - w / 2, own.y),
-        };
+        const { gap } = badge;
+        const spots = this._portLoadSpots(badge, own, bounds);
         const order = (ownTag && ownTag.side === 'below')
             ? ['over', 'under', 'right', 'left']
             : ['under', 'over', 'right', 'left'];
@@ -492,28 +499,32 @@ Object.assign(CanvasRenderer.prototype, {
                 line: this._tagRunLine(t.step, F),
                 segs: this._tagRunSegs(runSegs.filter(g => g[4] === t.run), F),
             }));
+            const fixed = taken.slice();
             const placed = this.placeTagHeads(heads, labelSize, bounds, discsU, taken,
                                               this._tagSideKey('data', layer));
             this._alignDataTagRows(heads, placed, labelSize, bounds, discsU, taken);
             // the rect each disc's tag took, for the load badge beside it
             const tagOf = new Map();
-            heads.forEach((h, i) => {
-                tagOf.set(pendingTags[i].disc, placed[i].tag.rect);
-                paint(h.text, placed[i].tag, undefined);
-            });
+            heads.forEach((h, i) => tagOf.set(pendingTags[i].disc, placed[i].tag.rect));
             pendingTags.length = 0;
             // The load badges last (1.6.0): every tag keeps the side
             // placeTagHeads gave it and each badge takes a spot clear of all of them
             // (placePortLoadBadge) - the % under its marker, or over it
             // where the marker's own tag hangs under.
-            for (const b of pendingLoads) {
+            const badges = pendingLoads.map(b => {
                 const own = discsU[labelDiscs.indexOf(b.disc)];
                 const rect = this.placePortLoadBadge(b.badge, own, tagOf.get(b.disc) || null,
                                                      bounds, discsU, taken);
                 taken.push(rect);
-                this.drawPortLoadBadge(layer, b.badge, rect, F);
-            }
+                return { badge: b.badge, own, rect };
+            });
             pendingLoads.length = 0;
+            // Whatever still covers something is laid out again
+            // (canvas-power.js _clearTags); then the tags are painted, and
+            // the badges after them.
+            this._clearTags({ layer, heads, placed, labelSize, bounds, discs: discsU, fixed, badges });
+            heads.forEach((h, i) => paint(h.text, placed[i].tag, undefined));
+            badges.forEach(b => this.drawPortLoadBadge(layer, b.badge, b.rect, F));
         };
 
         // A run's step off a marker - its cabinet to the next one along,
