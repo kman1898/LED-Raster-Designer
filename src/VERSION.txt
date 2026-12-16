@@ -1,11 +1,13 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
-v1.7.4 - December 15, 2026
+v1.7.4 - December 16, 2026
 ----------------------------
 
-Breakout box power cables get their lengths where every other power
-cable does, and the pull sheet lists what you really pull.
+A Simple binder is now just the drawings, as large as the page takes.
+Breakout box power cables get their lengths where every other power cable
+does, their tags show where each box plugs in, and the pull sheet lists
+what you really pull.
 
 POWER
 
@@ -16,9 +18,30 @@ POWER
   box's gear.
 - NEW: With Show Cable Tags on, a breakout box's tag on the power map
   shows its cable length, for example 25' TRUE1.
+- CHANGE: A breakout box plugged in at the end of a run has its tag on that
+  panel. Boxes on a circuit of their own stand in a row just above the
+  wall, with a line to the columns they send data to, and a box daisy
+  chained from another says which one.
+- CHANGE: Power cable tags are on two lines, the length over the connector,
+  so they take less room across the wall.
 - FIX: Cable, 2fer and breakout box tags on the power map no longer cover
-  each other. A tag with no room on one line goes on two, the length over
-  the connector, at the same text size.
+  each other.
+
+BINDER
+
+- CHANGE: Simple has no tables on its screen sheets. Each drawing is as
+  large as the page takes, and a tall wall prints on a portrait page.
+- NEW: In Simple, Maps and Wiring are two checkboxes under Sheets. Print
+  the plain maps, the wiring drawings, or both.
+- NEW: In Simple, a data map lists the fiber that feeds each breakout box
+  on that screen: the cable, the strands in the order they land at the
+  box, and the fan-out.
+- CHANGE: Power maps print about as large as the other maps, with the
+  panel numbers right against the wall.
+- NEW: A Power Wiring sheet shows the breakout boxes plugged into a
+  multi's own circuits next to that multi.
+- FIX: Port and circuit numbers are easy to read on any color. White on
+  bright green is now black.
 
 PULL SHEET
 
@@ -40,6 +63,13 @@ PULL SHEET
   tall enough to show all of it. Long labels used to be cut off.
 - FIX: A show with four or more positions shows the fourth one in the
   Excel pull sheet. It was there, in columns that were hidden.
+
+RELIABILITY
+
+- FIX: A page busy with a big export no longer takes the app for stopped
+  and reloads itself, which lost the export and the undo history. If the
+  connection does drop while the app is still running, the page carries on
+  where it was and saves what you changed meanwhile.
 
 v1.7.3 - December 15, 2026
 ----------------------------
