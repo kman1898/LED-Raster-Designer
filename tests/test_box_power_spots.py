@@ -14,7 +14,8 @@ _boxPowerSpans).
     what its first box sends data to, with a line down to the wall's edge and
     one along the edge over those columns: all of them where the ports enter
     along the top or the bottom, the one they enter by where they come in
-    from a side.
+    from a side. A box that feeds several screens standing side by side has
+    them all for its wall (_boxPowerRuns).
   * The binder can open the gap for its column ruler (`boxTagGap`) and say
     where its numbers stand (`boxTagClear`): no line passes through one.
 
@@ -51,7 +52,7 @@ def page(e2e_server, pw_browser):
 
 
 # What each box feeds, by its place in the list of chains: [[port, back], ...]
-# on its home screen (the ports are the screen's own, as its data map runs
+# on its home screen, [port, back, screen] on another (the ports are the screen's own, as its data map runs
 # them); and the cables' lengths.
 DRESS_JS = """([spots, ids, cables]) => {
     const app = window.app;
@@ -61,7 +62,8 @@ DRESS_JS = """([spots, ids, cables]) => {
     let k = 0;
     for (const [s, n, feeds] of spots) {
         if (feeds) { const l = app.project.layers.find(x => x.name === s.home);
-            app.__feeds.set(ids[k], feeds.map(([port, back]) => ({ layerId: l.id, port, back: !!back }))); }
+            app.__feeds.set(ids[k], feeds.map(([port, back, on]) => ({ port, back: !!back,
+                layerId: on ? app.project.layers.find(x => x.name === on).id : l.id }))); }
         k += n;
     }
     // (a port a row, left to right: the ports come in at the wall's left,
@@ -81,7 +83,7 @@ PLAN_JS = """([gap, clear]) => {
     const of = (q) => [q.x, q.y, q.w, q.h];
     const out = plan.items.map(i => ({ id: i.p.head.box.id, kind: i.p.at.kind, on: !!i.on, edge: i.edge, size: i.size,
         rows: i.came.rows, off: i.came.off, pills: i.pills.map(q => q.lines), rects: i.rects.map(of), feed: i.feed || null,
-        span: i.spanLine || null, links: i.links || [], wall: of(i.f.wall),
+        span: i.spanLine || null, apart: i.spansApart || [], links: i.links || [], wall: of(i.f.wall),
         panel: i.panel ? of(i.f.rect(i.panel)) : null }));
     const b = plan.bounds;
     r.render();
@@ -378,6 +380,216 @@ def test_a_second_row_only_when_one_cannot_hold_them(page):
         check(pg)
         items = plan(pg)['items']
         assert len({round(r[1]) for i in items for r in i['rects']}) == rows, (cols, items)
+    assert not errors
+
+
+# -- a box over several screens side by side ------------------------------------
+
+@pytest.mark.parametrize('kind', ['screen', 'group'])
+def test_a_centered_chain_reads_from_the_right_behind(page, kind):
+    """A box that feeds a whole wall, two more chained to it, over its
+    middle: from the left in front, from the right behind (the rear is the
+    front seen from behind), on one screen and on a group alike."""
+    pg, errors = page
+    side = {'size': 36, 'ways': 2, **({'group': 'g'} if kind == 'group' else {})}
+    screens = [wall('A', 8, 6, 800, 800, **side), *([wall('B', 8, 6, 2400, 800, **side)] if kind == 'group' else [])]
+    way = []
+    for back in (False, True):
+        lay(pg, screens, [free('A', 1, 6, 3, (1,))], back=[1] if back else [])
+        pg.evaluate(SNAKE_JS)
+        check(pg)
+        (i,) = plan(pg)['items']
+        xs = [r[0] for r in i['rects']]
+        assert i['edge'] == 'top' and len({r[1] for r in i['rects']}) == 1, i
+        assert (min(xs) + max(r[0] + r[2] for r in i['rects'])) / 2 == pytest.approx(i['wall'][0] + 800, abs=1), i
+        way.append(xs == sorted(xs))
+    assert way == [True, False]
+    assert not errors
+
+
+# every screen's data in one port, up its first column from the foot, down the
+# next and so on, drawn again
+SNAKE_JS = """() => {
+    for (const l of window.app.project.layers) l.customPortPaths = { 1: Array.from({ length: l.columns * l.rows }, (_, i) => {
+        const col = Math.floor(i / l.rows), k = i % l.rows;
+        return { row: col % 2 ? k : l.rows - 1 - k, col }; }) };
+    window.canvasRenderer.fitToView(true);
+    window.canvasRenderer.render();
+}"""
+
+
+def four(**o):
+    """Four screens of two columns side by side, no group, as one wall."""
+    return [wall(n, 2, 6, 800 + i * 400, 800, **{'size': 60, 'ways': 2, **o}) for i, n in enumerate('ABCD')]
+
+
+def on(*names):
+    """Port 1 of each of these screens."""
+    return [(1, False, n) for n in names]
+
+
+def over(span):
+    """A line along the top as the columns it starts and ends at, in halves."""
+    return [round(span[0]), round(span[2])]
+
+
+@pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
+def test_a_box_on_four_screens_side_by_side(page, back):
+    """One box feeds all four, a second chained to it: both tags in one row
+    over the middle of the four, where they used to stack over the first,
+    and the line along the edge over all eight columns. From behind it reads
+    from the right, as the front does from the left."""
+    pg, errors = page
+    lay(pg, four(), [free('A', 1, 6, 2, *on('A', 'B', 'C', 'D'))], back=[1] if back else [])
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    (i,) = plan(pg)['items']
+    x1 = min(i['wall'][0], i['wall'][0] - (1200 if back else 0))
+    assert i['edge'] == 'top' and i['rows'] == 1 and i['off'] < i['size'], i
+    assert i['rects'][0][1] == i['rects'][1][1] and len(i['links']) == 1, 'side by side'
+    assert (i['rects'][1][0] > i['rects'][0][0]) != back
+    left = min(r[0] for r in i['rects'])
+    right = max(r[0] + r[2] for r in i['rects'])
+    assert (left + right) / 2 == pytest.approx(x1 + 800, abs=1), 'over the middle'
+    assert over(i['span']) == pytest.approx([x1, x1 + 1600], abs=20)
+    assert i['apart'] == []
+    assert not errors
+
+
+@pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
+def test_the_boxes_of_a_run_share_one_row(page, back):
+    """One box on the first two screens, another on the last two, two chained
+    on each; and one on each of the four beside one that feeds them all. No
+    tag over another, and each line over its own screens."""
+    pg, errors = page
+    side = {'back': [1] if back else []}
+    lay(pg, four(), [free('A', 1, 5, 2, *on('A', 'B')), free('C', 1, 6, 2, *on('C', 'D'))], **side)
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    a, c = plan(pg)['items']
+    assert len({round(r[1], 1) for i in (a, c) for r in i['rects']}) == 1, 'one row'
+    for i in (a, c):
+        x1 = i['wall'][0] - (400 if back else 0)
+        assert over(i['span']) == pytest.approx([x1, x1 + 800], abs=20), i
+        assert x1 < i['feed'][0] < x1 + 800
+    # a chain of three on each pair: it no longer has to stay over its own
+    lay(pg, four(), [free('A', 1, 5, 1, *on('A', 'B', 'C')), free('D', 1, 6, 3, *on('D'))], **side)
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    a, d = plan(pg)['items']
+    assert a['rows'] == d['rows'] == 1 and len({round(r[1], 1) for r in d['rects']}) == 1, d
+    assert over(a['span']) == pytest.approx([a['wall'][0] - (800 if back else 0), a['wall'][0] + (400 if back else 1200)], abs=20)
+    assert over(d['span']) == pytest.approx([d['wall'][0], d['wall'][0] + 400], abs=20)
+    assert not errors
+
+
+def test_a_screen_fed_by_another_box_is_not_under_the_line(page):
+    """One box on the first and the third screen, another on the second: the
+    first box's line is in two parts, none of it over the second screen."""
+    pg, errors = page
+    lay(pg, four(), [free('A', 1, 5, 1, *on('A', 'C')), free('B', 1, 6, 1, *on('B'))])
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    a, b = plan(pg)['items']
+    assert over(a['span']) == pytest.approx([800, 1200], abs=20) and over(b['span']) == pytest.approx([1200, 1600], abs=20)
+    assert [over(s) for s in a['apart']] == [pytest.approx([1600, 2000], abs=20)] and b['apart'] == []
+    assert not errors
+
+
+@pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
+@pytest.mark.parametrize('case', ['a gap', 'a step'])
+def test_screens_that_do_not_meet(page, case, back):
+    """Two screens of one box with a gap between them, or the second lower
+    than the first: the tags stay over the first, and the second has a line
+    of its own along its top."""
+    pg, errors = page
+    b = {'a gap': (1500, 800), 'a step': (1200, 1000)}[case]
+    lay(pg, [wall('A', 2, 6, 800, 800, size=36, ways=2), wall('B', 2, 6, *b, size=36, ways=2)],
+        [free('A', 1, 6, 2, *on('A', 'B'))], back=[1] if back else [])
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    (i,) = plan(pg)['items']
+    x, y, w, _ = i['wall']
+    assert all(r[0] >= x - 1 and r[0] + r[2] <= x + w + 1 for r in i['rects']), i
+    assert over(i['span']) == pytest.approx([x, x + w], abs=20)
+    ((x1, y1, x2, y2),) = i['apart']
+    bx = x + (b[0] - 800) * (-1 if back else 1)
+    assert [x1, x2] == pytest.approx([bx, bx + 400], abs=20), i
+    assert y1 == y2 and y1 - i['span'][1] == pytest.approx(b[1] - 800), i
+    assert not errors
+
+
+@pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
+def test_a_screen_on_the_canvas_beside_is_no_part_of_it(page, back):
+    """The second screen stands right against the first, on the next canvas:
+    the row stays over the first, and so does the line."""
+    pg, errors = page
+    lay(pg, [wall('A', 2, 6, 3600, 800, size=36, ways=2), wall('B', 2, 6, 0, 800, size=36, ways=2, canvas=2)],
+        [free('A', 1, 6, 2, *on('A', 'B'))], canvases=2, back=[1, 2] if back else [])
+    pg.evaluate(SNAKE_JS)
+    check(pg)
+    (i,) = plan(pg)['items']
+    x, _, w, _ = i['wall']
+    assert all(r[0] >= x - 1 and r[0] + r[2] <= x + w + 1 for r in i['rects']), i
+    assert over(i['span']) == pytest.approx([x, x + w], abs=20) and i['apart'] == []
+    assert not errors
+
+
+SINGLES = {
+    'one screen': ([wall('A', 8, 6, 800, 800, size=60, ways=2)], [free('A', 1, 5, 3, (1,), (2,)), free('A', 1, 6, 2, (3, True))]),
+    'two screens of a box each': ([wall('A', 2, 6, 800, 800, size=60, ways=2), wall('B', 2, 6, 1200, 800, size=60, ways=2)],
+                                  [free('A', 1, 5, 2, (1,)), free('B', 1, 6, 2, (1,))]),
+    'a group one box feeds': (usc(), [free('SR', 1, 2, 2, *on('SR', 'SL')), free('SL', 2, 4, 2, *on('SL'))]),
+    'a screen beside a group': ([*usc(), wall('C', 4, 14, 5400, 800, size=70, ways=2)], [free('SR', 1, 2, 2, *on('SR', 'C'))]),
+}
+
+
+@pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
+@pytest.mark.parametrize('case', list(SINGLES))
+def test_single_screens_and_groups_are_as_they_were(page, case, back):
+    """With the runs of screens left out of the layout: not a tag, a line or
+    a link anywhere else."""
+    pg, errors = page
+    screens, spots = SINGLES[case]
+    lay(pg, screens, spots, back=[1] if back else [], raster=[7000, 4000])
+    pg.evaluate(SNAKE_JS)
+    now = plan(pg)
+    pg.evaluate("() => { const r = window.canvasRenderer; r._boxPowerRuns = () => {}; }")
+    try:
+        was = plan(pg)
+    finally:
+        pg.evaluate("() => { delete window.canvasRenderer._boxPowerRuns; window.canvasRenderer.render(); }")
+    assert now == was and now['items'], case
+    assert not errors
+
+
+def test_a_screens_own_sheet_counts_its_columns_alone(page):
+    """The binder's sheet of the first of four screens, and the export of
+    their canvas: the sheet's line covers that screen alone, the tags and
+    the line over all four are inside the export."""
+    pg, errors = page
+    lay(pg, four(size=36), [free('A', 1, 6, 2, *on('A', 'B', 'C', 'D'))])
+    pg.evaluate(SNAKE_JS)
+    got = pg.evaluate("""() => {
+        const app = window.app, R = Object.getPrototypeOf(window.canvasRenderer), seen = [];
+        const real = R._planBoxPower;
+        R._planBoxPower = function (layers, f) { const r = real.call(this, layers, f);
+            if (this._boxPowerPlan) seen.push({ layers: layers.map(l => l.name), items: this._boxPowerPlan.items.map(i => ({
+                wall: [i.f.wall.x, i.f.wall.w], span: i.spanLine, apart: (i.spansApart || []).length,
+                rects: i.rects.map(q => [q.x, q.y, q.w, q.h]) })) });
+            return r; };
+        try {
+            const opts = { ...app.readBinderOptions(), mode: 'full', sides: { power: true, data: false } };
+            app.planBinder(opts).forEach((p, i) => { if (['screen', 'power'].includes(p.kind) || /A$|^A/.test(p.title || '')) app.renderBinderPage(opts, i); });
+        } finally { R._planBoxPower = real; }
+        return seen;
+    }""")
+    own = [s for s in got if s['layers'] == ['A']]
+    assert own, [s['layers'] for s in got]
+    for s in own:
+        (i,) = s['items']
+        x, w = i['wall']
+        assert i['apart'] == 0 and x - 1 <= i['span'][0] < i['span'][2] <= x + w + 1, i
     assert not errors
 
 
