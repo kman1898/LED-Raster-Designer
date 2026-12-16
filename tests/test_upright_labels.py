@@ -682,9 +682,15 @@ def test_a_copy_carries_the_tick(turned, how):
     assert copy and copy['rotateLabels'] is True, copy
     # and the X/Y checkbox, its own field
     assert copy['rotateXY'] is True, copy
-    pg.evaluate("""(id) => { const app = window.app; const l = app.project.layers.find(x => x.id === id);
-        if (l) app.deleteLayer(l.id); }""", copy['id'])
-    pg.wait_for_timeout(300)
+    # The server has the copy before the page does: deleted too soon there was
+    # nothing to delete, and the copy stood in every export after this
+    # (CI, 2026-12-16). So once the page has it, and until both have not.
+    has = "(id) => window.app.project.layers.some(x => x.id === id)"
+    pg.wait_for_function(has, arg=copy['id'], timeout=8000)
+    pg.evaluate("async (id) => { await window.app._layerSavesSettled(); window.app.deleteLayer(id); }", copy['id'])
+    pg.wait_for_function("(id) => !window.app.project.layers.some(x => x.id === id)", arg=copy['id'], timeout=8000)
+    left = pg.evaluate("() => fetch('/api/project').then(r => r.json()).then(p => p.layers.map(l => l.id))")
+    assert sorted(left) == sorted(before), left
     assert errors == []
 
 
