@@ -194,8 +194,9 @@ def test_old_data_edits_land_on_the_snake_cat6_and_ethercon_rows(seeded):
 
 
 def test_old_jumper_and_splitter_edits_follow_the_panel_input(seeded):
-    """WALL-B made a powerCON screen: its "Tru-1 Power Jump" edit lands on
-    its powerCON jumper row. CENTER's "Edison 2fer|EA" is its TRUE1 2fer,
+    """WALL-B made a powerCON screen: its "Tru-1 Power Jump" edit, keyed with
+    its name, lands on the group's powerCON jumper row, which covers WALL-B
+    alone (owner, 2026-12-15: a group's jumpers are one row). CENTER's "Edison 2fer|EA" is its TRUE1 2fer,
     and its powerCON 2fer once its panel input is powerCON."""
     pg, ids, errors = seeded
     g1, center = pg.evaluate(POS_JS, 'SR Beach'), pg.evaluate(POS_JS, 'CENTER')
@@ -207,7 +208,7 @@ def test_old_jumper_and_splitter_edits_follow_the_panel_input(seeded):
         B.powerBreakoutType = 'soca-powercon';
         app._circuitTailCache = null;
         const jump = app.buildPullList().positions.find(p => app.pullPositionKey(p) === g1)
-            .rows.find(r => r.type === 'powerCON Power Jump' && r.split === 'WALL-B');
+            .rows.find(r => r.type === 'powerCON Power Jump' && r.label === 'WALL-B');
         const oldJump = `Tru-1 Power Jump|${jump.length}|WALL-B`;
         app.project.pullSheetEdits = { positions: {
             [g1]: { rows: [{ key: oldJump, notes: 'old jumper' }], added: [] },
@@ -219,7 +220,7 @@ def test_old_jumper_and_splitter_edits_follow_the_panel_input(seeded):
             const pos = (k) => sheet.positions.find(p => app.pullPositionKey(p) === k).rows;
             return {
                 jump: pos(g1).filter(r => /Power Jump$/.test(r.type) && r.notes)
-                    .map(r => [r.type, r.split, r.notes]),
+                    .map(r => [r.type, r.label, r.notes]),
                 fer: pos(center).filter(r => /fer$/.test(r.type)).map(r => [r.type, r.qty]),
                 stale: app.pullSheetStaleEdits().map(s => s.key),
             };

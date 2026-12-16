@@ -594,11 +594,11 @@ def test_a_beach_picked_on_a_member_is_the_walls(page):
     assert not errors, errors
 
 
-def test_a_groups_jumpers_are_a_row_per_member_counted_once(page):
-    """In the group's section each member's jumpers are their own row,
-    labeled by the screen they sit on; a jumper joining the two walls is
-    counted once, on its first cabinet's screen; the totals still read
-    every jumper once."""
+def test_a_groups_jumpers_of_one_length_are_one_row(page):
+    """A group's jumpers of one type and length are one row labeled by every
+    member they sit on, as its panels are (owner, 2026-12-15, replacing the
+    2026-10-01 row per member); a jumper joining the two walls is counted
+    once and the totals still read every jumper once."""
     pg, ids, errors = page
     out = pg.evaluate("""(ids) => {
         const app = window.app;
@@ -614,12 +614,142 @@ def test_a_groups_jumpers_are_a_row_per_member_counted_once(page):
             keys: jumps(wall.rows).map(r => app.pullRowKey(r)),
         };
     }""", ids)
-    labels = sorted({r[2] for r in out['rows']})
-    assert labels == ['WALL-L', 'WALL-R'], out
-    assert all(r[2] == r[3] for r in out['rows']), out
+    assert 'WALL-L, WALL-R' in {r[2] for r in out['rows']}, out
+    assert {r[3] for r in out['rows']} == {'group:g1'}, out
+    assert len({r[0] for r in out['rows']}) == len(out['rows']), out
     assert sum(r[1] for r in out['rows']) == out['links'] > 0, out
     assert out['listed'] == out['total'], out
     assert len(set(out['keys'])) == len(out['keys']), out
     # the totals fold the members back into one row per length
     assert out['totalRows'] == len({r[0] for r in out['rows']}), out
     assert not errors, errors
+
+
+# The group's one Data Jump row of two members, the old per-member keys it
+# replaces, and what the sheet reads with `edits` stored on its position.
+MEMBER_EDITS_JS = """(ids) => {
+    const app = window.app;
+    const engine = () => { app._circuitTailCache = null; return app.buildPullList(); };
+    const row = engine().positions.find(p => p.key === 'g1').rows.find(r => r.label === 'WALL-L, WALL-R' && /Jump/.test(r.type));
+    const key = app.pullRowKey(row), old = (name) => `${row.type}|${row.length}|${name}`;
+    const total = (list) => list.totals.filter(r => r.type === row.type && r.length === row.length).reduce((a, r) => a + r.qty, 0);
+    const read = (rows) => {
+        app.project.pullSheetEdits = { positions: { g1: { rows, added: [] } } };
+        engine();
+        const sheet = app.buildPullSheet();
+        const hit = sheet.positions.find(p => p.key === 'g1').rows.find(r => app.pullRowKey(r) === key);
+        return { row: hit ? [hit.qty, hit.label, hit.notes] : null, total: total(sheet),
+                 stale: app.pullSheetStaleEdits().map(s => s.key) };
+    };
+    const stored = () => JSON.parse(JSON.stringify((app.project.pullSheetEdits || { positions: {} }).positions.g1 || null));
+    const L = old('WALL-L'), R = old('WALL-R');
+    const out = { engine: [row.qty, row.label, ''], total: total(engine()), key, L, R };
+    out.both = read([{ key: L, removed: true }, { key: R, removed: true }]);
+    out.restored = [app.restorePullSheetRow('g1', key), stored()];
+    out.oneHide = read([{ key: L, removed: true }]);
+    out.counts = read([{ key: L, qty: 900 }, { key: R, qty: 800 }]);
+    out.mixed = read([{ key: L, removed: true }, { key: R, notes: 'mine' }]);
+    out.unchanged = [app.setPullSheetRowEdit('g1', key, { qty: row.qty }, row), stored()];
+    read([{ key: L, removed: true }, { key: R, removed: true }]);
+    out.reset = [app.resetPullSheetRow('g1', key), stored()];
+    // a count on the row itself: the group's own figures follow it, and no
+    // member's sheet takes the difference
+    out.count = read([{ key, qty: row.qty + 50 }]);
+    const on = (list) => list.byScreen[ids.l].rowsOn.filter(r => r.type === row.type && r.length === row.length)
+        .map(r => [r.label, r.qty]);
+    out.members = [on(engine()), on(app.buildPullSheet())];
+    out.group = app.buildPullSheet().byScreen[ids.l].rows.filter(r => r.type === row.type && r.length === row.length)
+        .reduce((a, r) => a + r.qty, 0);
+    delete app.project.pullSheetEdits;
+    app._circuitTailCache = null;
+    return out;
+}"""
+
+
+def test_old_edits_on_a_members_jumper_row(page):
+    """Edits saved on the per-member rows (owner, 2026-12-15): a hide on
+    every member's row hides the group's one row, and restoring or resetting
+    it takes; a hide on one of them, a count, or notes cannot say what they
+    mean of the whole row, so they stay with the show, stale, and change no
+    count."""
+    pg, ids, errors = page
+    out = pg.evaluate(MEMBER_EDITS_JS, ids)
+    L, R, qty = out['L'], out['R'], out['engine'][0]
+    assert out['both'] == {'row': None, 'total': out['total'] - qty, 'stale': []}, out
+    assert out['restored'] == [True, None], out
+    for k, stale in (('oneHide', [L]), ('counts', [L, R]), ('mixed', [L, R])):
+        assert out[k] == {'row': out['engine'], 'total': out['total'], 'stale': stale}, (k, out)
+    assert out['unchanged'][0] is False and [e['key'] for e in out['unchanged'][1]['rows']] == [L, R], out
+    assert out['reset'] == [True, None], out
+    assert out['count'] == {'row': [qty + 50, 'WALL-L, WALL-R', ''], 'total': out['total'] + 50, 'stale': []}, out
+    assert out['members'][0] == out['members'][1] and out['group'] == qty + 50, out
+    assert errors == [], errors
+
+
+def test_a_member_that_has_a_row_to_itself_keeps_its_old_edit(page):
+    """WALL-R's data jumpers longer than WALL-L's: each length's row covers one
+    member, so a count saved on "<row>|WALL-R" is that row's count, not
+    stale."""
+    pg, ids, errors = page
+    out = pg.evaluate("""(ids) => {
+        const app = window.app;
+        const R = app.project.layers.find(l => l.id === ids.r);
+        const keep = { dataJumpV: R.dataJumpV, dataJumpH: R.dataJumpH };
+        Object.assign(R, { dataJumpV: 11, dataJumpH: 11 });
+        app._circuitTailCache = null;
+        const rows = app.buildPullList().positions.find(p => p.key === 'g1').rows.filter(r => /Jump/.test(r.type));
+        const mine = rows.find(r => r.label === 'WALL-R');
+        let read = null;
+        if (mine) {
+            app.project.pullSheetEdits = { positions: { g1: { added: [],
+                rows: [{ key: `${mine.type}|${mine.length}|WALL-R`, qty: 77, label: 'SPARES' }] } } };
+            app._circuitTailCache = null;
+            const hit = app.buildPullSheet().positions.find(p => p.key === 'g1').rows
+                .find(r => app.pullRowKey(r) === app.pullRowKey(mine));
+            read = { row: [hit.qty, hit.label], stale: app.pullSheetStaleEdits().length };
+            delete app.project.pullSheetEdits;
+        }
+        for (const [k, v] of Object.entries(keep)) if (v === undefined) delete R[k]; else R[k] = v;
+        app._circuitTailCache = null;
+        return { labels: rows.map(r => r.label), read };
+    }""", ids)
+    assert out['read'] == {'row': [77, 'SPARES'], 'stale': 0}, out
+    assert errors == [], errors
+
+
+def test_two_groups_and_a_loose_screen_on_one_beach_keep_their_own_rows(page):
+    """WALL, a second group of copies of it, and LONE all on one beach: each
+    group's jumpers are one row of its own members, LONE's its own; the
+    totals fold them all."""
+    pg, ids, errors = page
+    out = pg.evaluate("""(ids) => {
+        const app = window.app, p = app.project;
+        const keep = { layers: p.layers, groups: p.groups, beaches: p.beaches };
+        const copy = (l, id, dy) => ({ ...JSON.parse(JSON.stringify(l)), id, name: `${l.name} 2`.replace('WALL', 'BACK'),
+            group_id: 'g2', offset_y: 2000 + dy });
+        const at = (id) => p.layers.find(l => l.id === id);
+        const ls = [...p.layers, copy(at(ids.l), 901, 0), copy(at(ids.r), 902, 0)].map(l => ({ ...l, beachId: 'bx' }));
+        p.beaches = [{ id: 'bx', name: 'SR' }];
+        p.layers = ls;
+        p.groups = [...p.groups, { id: 'g2', name: 'BACK', layer_ids: [901, 902] }];
+        app._circuitTailCache = null;
+        try {
+            const list = app.buildPullList();
+            const jumps = list.positions.filter(q => q.rows.length).map(q => [q.name,
+                q.rows.filter(r => r.type === 'Data Jump').map(r => [r.length, r.label, r.split || ''])]);
+            const sum = (rows) => rows.filter(r => r.type === 'Data Jump').reduce((a, r) => a + r.qty, 0);
+            return { jumps, total: sum(list.totals), listed: list.positions.reduce((a, q) => a + sum(q.rows), 0) };
+        } finally {
+            Object.assign(p, keep);
+            if (keep.beaches === undefined) delete p.beaches;
+            app._circuitTailCache = null;
+        }
+    }""", ids)
+    assert len(out['jumps']) == 1 and out['jumps'][0][0] == 'SR', out
+    rows = out['jumps'][0][1]
+    assert {r[2] for r in rows} == {'group:g1', 'group:g2', ''}, out
+    assert {r[1] for r in rows if r[2] == 'group:g1'} == {'WALL-L, WALL-R'}, out
+    assert all('WALL' not in r[1] and 'LONE' not in r[1] for r in rows if r[2] == 'group:g2'), out
+    assert {r[1] for r in rows if r[2] == ''} == {'LONE'}, out
+    assert out['total'] == out['listed'] > 0, out
+    assert errors == [], errors

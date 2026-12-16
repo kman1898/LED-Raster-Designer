@@ -607,7 +607,7 @@ class _CableUnits {
         return printed;
     }
 
-    // Every pull-sheet edit's row key (`type|length[|split]`) and every
+    // Every pull-sheet edit's row key (`type|length[|group or snake]`) and every
     // added row's length, relabeled from one unit to the other BY NUMBER:
     // each carries its number (`lengthNum`) so a round trip (m -> ft -> m)
     // lands on the key it started from, and an engine row's key follows

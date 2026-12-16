@@ -113,8 +113,10 @@
 //     the earlier "groups are beaches" files keep working; any other group
 //     is a position of its own as before. A group is always ONE position
 //     (2026-10-01): its members all stand on the beach of its first member
-//     that is on one (screenBeachId), and its jumpers are a row per member
-//     under the screen they sit on. Position keys: `beach:<id>`,
+//     that is on one (screenBeachId), and its jumpers of one type and
+//     length are ONE row labeled by the members they sit on (owner,
+//     2026-12-15), never folded with another group's or a loose screen's
+//     on the same beach. Position keys: `beach:<id>`,
 //     the group id, `layer:<id>`. The free-text `location` the ⚙ fields
 //     used to carry is migrated on load into a beach of that name
 //     (app.py _normalize_beaches); pullLocationOf still reads a leftover
@@ -906,10 +908,10 @@ class _PullList {
 
     // Merge rows sharing (type, length): quantities add, labels and notes
     // union in first-seen order. Output is sorted. With `keepSplit` a row
-    // carrying `split` (a group member's jumpers, one row per member on the
-    // group's pull sheet) merges only with rows of the same split, and keeps
-    // it; without, every row of a type and length folds into one - the
-    // totals, and a screen's own reading. A row carrying `apart` (a snake's,
+    // carrying `split` (a group's jumpers, `group:<id>`) merges only with
+    // rows of the same split, and keeps it: two groups on one beach keep a
+    // row each. Without, every row of a type and length folds into one -
+    // the totals, and a screen's own reading. A row carrying `apart` (a snake's,
     // `snake:<id>`) merges only with its own copies everywhere, totals
     // included: two snakes are never one row, whatever their channels
     // (owner, 2026-10-21).
@@ -1803,7 +1805,10 @@ class _PullList {
                               label: r.label, notes: r.notes, side: r.side || 'power',
                               ...(r.split ? { split: r.split } : {}),
                               ...(r.apart ? { apart: r.apart } : {}) });
-        listed.forEach(p => { p.rows = p.rows.map(strip); });
+        // A group's jumper row keeps, unlisted, the members it covers
+        // (_pullTakeMemberEdits).
+        listed.forEach(p => { p.rows = p.rows.map(r => (r.split
+            ? Object.defineProperty(strip(r), '_members', { value: r._labels.slice() }) : strip(r))); });
         hardware.forEach(h => { h.rows = h.rows.map(strip); });
         // `rowsOn`: the screen's rows unmerged, each with the screens its
         // cable lands on (`on`, layer ids) - what a grouped wall's member
@@ -1887,12 +1892,14 @@ class _PullList {
             return r;
         };
         const locationOf = (d) => this.pullLocationOf(d);
-        // A grouped screen's jumpers are said per member: each row under
-        // the screen its jumpers sit on (a link joining two members' cabinets
-        // counted once, on its first cabinet's), one row each on the group's
-        // pull sheet (owner, 2026-10-01: "the jumpers should go on the beach
-        // they are on"). An ungrouped screen's are its own, as before.
-        const grouped = typeof this.groupMembersOf === 'function' && this.groupMembersOf(layer).length > 1;
+        // A grouped screen's jumpers are counted per member, each under the
+        // screen it sits on (a link joining two members' cabinets counted
+        // once, on its first cabinet's), and the group's pull sheet folds
+        // them into one row per type and length (owner, 2026-12-15:
+        // "Grouped screens ... dont need to show data jumps and power jumps
+        // multiple times"). An ungrouped screen's are its own.
+        const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(layer) : [];
+        const grouped = members.length > 1;
         const out = {
             name: layer.name || '', rows, boxes: [], gangs: { twofer: 0, threefer: 0 },
             // jumpers: how many were counted per side; jumperLengths: the
@@ -2184,9 +2191,12 @@ class _PullList {
         const jumpRow = (name, { at, ft, n, on: ends, first }) => {
             on = ends;
             const r = row(name, this.pullLengthText(ft), n, grouped ? first.name : layer.name, '', at);
-            if (grouped) r.split = first.name;
+            if (grouped) r.split = `group:${layer.group_id}`;
         };
-        for (const b of powerJumps.values()) jumpRow(this.pullPowerJumpName(settings, b.conn), b);
+        // (in the members' own order, so a row names them as the panel row does)
+        const inOrder = (buckets) => [...buckets.values()]
+            .sort((a, b) => members.indexOf(a.first) - members.indexOf(b.first));
+        for (const b of inOrder(powerJumps)) jumpRow(this.pullPowerJumpName(settings, b.conn), b);
 
         // ---- data: port cables, snakes, extensions, backups, jumpers ----
         side = 'data';
@@ -2402,7 +2412,7 @@ class _PullList {
                      typeof this.backupCableKey === 'function' ? this.backupCableKey(bb) : null);
             }
         }
-        for (const b of dataJumps.values()) jumpRow(settings.dataJumpName, b);
+        for (const b of inOrder(dataJumps)) jumpRow(settings.dataJumpName, b);
         return out;
     }
 
@@ -2429,8 +2439,8 @@ class _PullList {
         return `layer:${id}`;
     }
 
-    // A group member's jumper row (`split`) is keyed with its screen, so an
-    // edit to "Data Jump 2' WALL SL" never lands on WALL SR's; a snake's row
+    // A group's jumper row (`split`) is keyed with its group, so an edit to
+    // it never lands on another group's on the same beach; a snake's row
     // (`apart`) with its snake, so two snakes of one length keep their own.
     pullRowKey(row) {
         return `${row && row.type != null ? row.type : ''}|${row && row.length != null ? row.length : ''}`
@@ -2771,6 +2781,55 @@ class _PullList {
         return [];
     }
 
+    // ---- edits on a group member's old jumper row (owner, 2026-12-15) -------
+    //
+    // A group's jumpers were a row per member until 1.7.3, keyed with the
+    // member's name ("Data Jump|4'|WALL SL"); they are one row for the group
+    // now. `held`, one position's stored edits, with those read against the
+    // position's `rows`: an edit on the only member a row covers is that
+    // row's, and a hide on every member it covers hides it. Anything else (a
+    // count on one of two members) cannot say what it means of the whole row,
+    // so it stays as it is, stale. Returns `held` itself where none applies.
+    _pullTakeMemberEdits(held, rows) {
+        const groups = (rows || []).filter(r => r && r._members);
+        if (!groups.length) return held;
+        const old = new Map();          // edit -> { types, length, member }
+        for (const e of held) {
+            const parts = String((e && e.key) || '').split('|');
+            if (parts.length < 3 || /^(?:group|snake):/.test(parts[2])) continue;
+            const types = [this._pullEditType(e.key)];
+            if (this._pullLegacyJumpNames().includes(parts[0])) types.push(this.getPullSheetSettings().powerJumpNamePowercon);
+            old.set(e, { types, length: parts[1], member: parts.slice(2).join('|') });
+        }
+        if (!old.size) return held;
+        let out = held;
+        for (const r of groups) {
+            const key = this.pullRowKey(r);
+            if (held.some(e => e && e.key === key)) continue;
+            const mine = r._members.map(name => [...old.keys()].find(e => {
+                const o = old.get(e);
+                return o.member === name && o.length === r.length && o.types.includes(r.type);
+            }));
+            if (mine.some(e => !e) || (mine.length > 1 && !mine.every(e => e.removed))) continue;
+            const next = mine.length > 1 ? { key, removed: true } : { ...mine[0], key };
+            if (mine[0].lengthNum !== undefined) next.lengthNum = mine[0].lengthNum;
+            out = out.filter(e => !mine.includes(e)).concat(next);
+        }
+        return out;
+    }
+
+    // The same written into one position's store, before an edit of its
+    // rows: the old keys become the group row's own.
+    _pullAdoptMemberEdits(pos, positionKey) {
+        if (!pos || !pos.rows.some(e => e && String(e.key).split('|').length > 2)) return;
+        try {
+            const live = this.buildPullList().positions.find(p => this.pullPositionKey(p) === positionKey);
+            pos.rows = this._pullTakeMemberEdits(pos.rows, live && live.rows);
+        } catch (err) {
+            sendClientLog('pull_edit_rows_failed', { error: String(err) });
+        }
+    }
+
     // The pullRowKey of every row of one position of `list`.
     _pullPositionRowKeys(list, positionKey) {
         const pos = ((list && list.positions) || []).find(p => this.pullPositionKey(p) === positionKey);
@@ -2786,19 +2845,24 @@ class _PullList {
     getPullSheetEdits(list) {
         const stored = (this.project && this.project.pullSheetEdits) || {};
         let engine = list || null;
-        const liveOf = (positionKey) => {
+        const build = () => {
             if (!engine) {
                 try { engine = this.buildPullList(); } catch (err) {
                     sendClientLog('pull_edit_rows_failed', { error: String(err) });
                     engine = { positions: [] };
                 }
             }
-            return this._pullPositionRowKeys(engine, positionKey);
+            return engine;
         };
+        const liveOf = (positionKey) => this._pullPositionRowKeys(build(), positionKey);
         const positions = {};
         for (const [k, v] of Object.entries(stored.positions || {})) {
             if (!v || typeof v !== 'object') continue;
-            const held = Array.isArray(v.rows) ? v.rows : [];
+            let held = Array.isArray(v.rows) ? v.rows : [];
+            if (held.some(r => r && String(r.key).split('|').length > 2)) {
+                const pos = (build().positions || []).find(p => this.pullPositionKey(p) === k);
+                held = this._pullTakeMemberEdits(held, pos && pos.rows);
+            }
             let live = null;
             const keyOf = (raw) => (this._pullEditNeedsRows(raw)
                 ? this._pullResolveEditKey(raw, live || (live = liveOf(k)))
@@ -3065,8 +3129,9 @@ class _PullList {
     //     position, which keeps its count). A row counting several
     //     screens' cables (a beach's Multi 100' x 4 from two walls) cannot
     //     say whose cable the change is, so each screen keeps its own
-    //     count and the pull sheet's totals carry the edit. The hardware
-    //     pull lists follow the same rule, per distro or processor.
+    //     count and the pull sheet's totals carry the edit. So does each
+    //     member of a group whose one jumper row covers several of them. The
+    //     hardware pull lists follow the same rule, per distro or processor.
     // The engine's byScreen and hardware are never written: the touched
     // screens and sheets are copies.
     _pullCarryEdits(list, out, carried) {
@@ -3105,12 +3170,14 @@ class _PullList {
         };
         // The same on the unmerged rows that position pulled: taken off the
         // last first, added to the first.
-        const moveRowsOn = (rows, row, posKey, delta) => {
+        const moveRowsOn = (rows, row, posKey, delta, whole = false) => {
             const hits = [];
             rows.forEach((r, i) => {
                 if (same(r, row) && (r.split || '') === (row.split || '') && r._pos === posKey) hits.push(i);
             });
             if (!hits.length) return;
+            // (a count on a group's jumper row cannot say which member's)
+            if (!whole && row.split && new Set(hits.map(i => String((rows[i].on || [])[0]))).size > 1) return;
             if (delta > 0) { rows[hits[0]].qty += delta; return; }
             let left = -delta;
             for (let k = hits.length - 1; k >= 0 && left > 0; k--) {
@@ -3132,7 +3199,7 @@ class _PullList {
                     const s = screen(id);
                     if (!s) continue;
                     moveRows(s.rows, c.row, -q);
-                    moveRowsOn(s.rowsOn, c.row, c.posKey, -q);
+                    moveRowsOn(s.rowsOn, c.row, c.posKey, -q, true);
                 }
                 for (const [hwKey, q] of share.hw) {
                     const h = sheet(hwKey);
@@ -3208,6 +3275,9 @@ class _PullList {
             for (const pos of this.buildPullList().positions || []) {
                 const pk = this.pullPositionKey(pos);
                 for (const r of pos.rows || []) out.add(`${pk}\n${this.pullRowKey(r)}`);
+                // a member's old jumper key is the group row's from here on
+                const held = stored.positions[pk];
+                if (held && Array.isArray(held.rows)) held.rows = this._pullTakeMemberEdits(held.rows, pos.rows);
             }
             return out;
         } catch (err) {
@@ -3330,6 +3400,9 @@ class _PullList {
     setPullSheetRowEdit(positionKey, key, patch, engineRow, action = 'Edit Pull Sheet Row') {
         if (!this.project || !positionKey || !key || !patch) return false;
         const pos = this._pullPositionEdits(positionKey, true);
+        const held = pos.rows;
+        this._pullAdoptMemberEdits(pos, positionKey);
+        const adopted = pos.rows !== held;
         let e = this._pullFindRowEdit(pos, key, positionKey);
         const storedKey = e ? e.key : key;
         const before = JSON.stringify(e ? { ...e, key } : null);
@@ -3356,6 +3429,7 @@ class _PullList {
         const now = after ? this._pullFindRowEdit(after, key, positionKey) : null;
         if (JSON.stringify(now || null) === before) {
             if (now) now.key = storedKey;   // nothing changed: nor does the key
+            if (after && adopted) after.rows = held;
             return false;
         }
         this._commitPullSheetEdit(action);
@@ -3366,6 +3440,7 @@ class _PullList {
     removePullSheetRow(positionKey, key) {
         if (!this.project || !positionKey || !key) return false;
         const pos = this._pullPositionEdits(positionKey, true);
+        this._pullAdoptMemberEdits(pos, positionKey);
         let e = this._pullFindRowEdit(pos, key, positionKey);
         if (e && e.removed) return false;
         if (!e) { e = { key }; pos.rows.push(e); }
@@ -3377,6 +3452,7 @@ class _PullList {
 
     restorePullSheetRow(positionKey, key) {
         const pos = this._pullPositionEdits(positionKey, false);
+        this._pullAdoptMemberEdits(pos, positionKey);
         if (pos && this._pullUnsplitHide(pos, key, positionKey)) {
             this._commitPullSheetEdit('Restore Pull Sheet Row');
             return true;
@@ -3393,6 +3469,7 @@ class _PullList {
     resetPullSheetRow(positionKey, key) {
         const pos = this._pullPositionEdits(positionKey, false);
         if (!pos) return false;
+        this._pullAdoptMemberEdits(pos, positionKey);
         const split = this._pullUnsplitHide(pos, key, positionKey);
         const n = pos.rows.length + (split ? 1 : 0);
         const keyOf = this._pullStoredKeyReader(positionKey);

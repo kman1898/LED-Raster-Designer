@@ -272,14 +272,14 @@ def test_the_file_menu_opens_the_editor_laid_out_like_the_workbook(page):
     assert heads == ['Gear', 'Length', 'Qty', 'Label', 'Notes', '']
     engine = pg.evaluate(LIST_JS)
     keys = _pos(pg, ids['sr']).locator('tr.pull-row').evaluate_all("els => els.map(e => e.dataset.key)")
-    # a grouped wall's jumper rows are one per member (2026-10-01), keyed
-    # with the screen they sit on so an edit lands on that screen's row
+    # a grouped wall's jumpers are one row per length, keyed with the group
+    # (owner, 2026-12-15, replacing the 2026-10-01 row per member)
     assert keys == [f"{r['type']}|{r['length']}" + (f"|{r['split']}" if r.get('split') else '')
                     + (f"|{r['apart']}" if r.get('apart') else '')
                     for r in engine['positions'][0]['rows']]
     # a snake's row is keyed with its snake, so two never share an edit
     assert any(k.startswith("Cat6 Snake|100'|snake:") for k in keys), keys
-    assert "Data Jump|1'|WALL-A" in keys, keys
+    assert "Data Jump|1'|group:g1" in keys, keys
     # type and length are readouts, the three others fields
     first = _pos(pg, ids['sr']).locator('tr.pull-row').first
     assert first.locator('td.pull-ro').count() == 2 and first.locator('input').count() == 3

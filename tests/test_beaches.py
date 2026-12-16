@@ -564,9 +564,9 @@ def test_the_distro_picker_pulls_the_power_rows_to_its_beach(page):
     # the walls' power jumpers beside CENTER's and LEFT's own, at SL - one
     # row per length (2026-09-25): WALL-A's 1' / 2', CENTER's 3', LEFT's
     # three 6' (a 2 x 2 at the preferences' 6'). WALL-A and WALL-B are a
-    # GROUP, so their jumpers are said per member, each under the screen it
-    # sits on (2026-10-01: "the jumpers should go on the beach they are on")
-    # - WALL-B's ten 6' its own row, no longer folded into LEFT's
+    # GROUP, so a length they shared would be one row of both (owner,
+    # 2026-12-15, replacing the 2026-10-01 row per member) - but never
+    # folded with a loose screen's: WALL-B's ten 6' stay apart from LEFT's
     jumps = [r for r in sl_rows if r[0] == 'TRUE1 Power Jump']
     assert jumps == [('TRUE1 Power Jump', "1'", 9, 'WALL-A', ''),
                      ('TRUE1 Power Jump', "2'", 1, 'WALL-A', ''),
