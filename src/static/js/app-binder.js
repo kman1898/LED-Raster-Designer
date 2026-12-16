@@ -238,13 +238,18 @@ const SIMPLE_MAP_GUTTER = { data: { left: 64, right: 10, top: 56, bottom: 8 },
                             power: { left: 104, right: 64, top: 56, bottom: 8 }, bands: { top: 74, bottom: 16 } };
 // The lines that go with a simple drawing - a data map's fiber, the bars' totals,
 // a warning (_bStripLay): the gap over them and between their rows, between
-// columns, between a box and its backup; how far a line after an entry's
+// columns, between a box and its backup, between the fiber's cells (`cell`,
+// FIBER_COLS); how far a line after an entry's
 // first is set in; the least an entry gets before a column is given up; and,
 // beside a drawing, the widest they stand and the narrowest an entry does.
 // `sizes`: its type's, largest first - the wiring drawings' box text at its
 // largest, down to a table cell's (_bStripSizes).
 const STRIP = { sizes: [33, 31, 29, 27, 25, 24],
-                gap: 14, row: 10, col: 60, pair: 44, indent: 28, least: 260, beside: 800, narrow: 300 };
+                cell: 24, gap: 14, row: 10, col: 60, pair: 44, indent: 28, least: 260, beside: 800, narrow: 300 };
+// The columns the fiber of a data map stands in, every box's alike
+// (_bFiberLay): its name, the input, the cable, the link's two strands and the
+// extension at the box.
+const FIBER_COLS = ['name', 'input', 'cable', 'one', 'two', 'ext'];
 const BUBBLE_H = 96;
 // ...and where it carries no line under the name (a simple power or header/footer
 // sheet, _bSimpleChoose).
@@ -10129,8 +10134,9 @@ class _Binder {
     // ONE TYPE SIZE for the fiber of a set's data maps, and one for its bars'
     // totals (read at arm's length, 2026-12-16): the largest of STRIP.sizes
     // at which no wall of the kind stands more than two of its lines lower
-    // than at the smallest. { data, rigging }, as scales of the cell size; a
-    // power drawing's notes stay at it.
+    // than at the smallest, and no box's fiber breaks that is whole there.
+    // { data, rigging }, as scales of the cell size; a power drawing's notes
+    // stay at it.
     _bStripSizes(drawings) {
         const out = { data: 1, rigging: 1 };
         for (const side of Object.keys(out)) {
@@ -10140,9 +10146,12 @@ class _Binder {
                 if (d.side !== side || d.kind === 'wiring') continue;
                 const least = d.lay(1);
                 if (!least || !least.at.strip) continue;
-                const tall = (k) => { const s = d.lay(k); return s ? s.at.plan.wall.h : 0; };
-                const cost = (k) => k * (2 * LIST_H + STRIP.row);
-                while (i < STRIP.sizes.length - 1 && tall(scale(i)) < least.at.plan.wall.h - cost(scale(i))) i++;
+                const fits = (k) => {
+                    const s = d.lay(k);
+                    return !!s && s.at.plan.wall.h >= least.at.plan.wall.h - k * (2 * LIST_H + STRIP.row)
+                        && (least.at.strip.broken || !s.at.strip.broken);
+                };
+                while (i < STRIP.sizes.length - 1 && !fits(scale(i))) i++;
                 out[side] = scale(i);
             }
         }
@@ -10154,9 +10163,10 @@ class _Binder {
     // { wall, ... }, or null; `blocks` the lines that go with it
     // (_bStripLay). Weighed, on the sheet as it lies and turned to portrait
     // (_bTurnedGeo): the lines under the drawing, or beside it, whichever
-    // draws the wall wider - the whole sheet where it has none. The page
-    // turns where that draws the wall SIMPLE_TURN as wide, so an ordinary
-    // wall's sheet never does. Returns { geo (banded), plan, drawH, w (the
+    // draws the wall wider - the whole sheet where it has none - and lines
+    // broken to stand beside it only where that draws it SIMPLE_TURN as wide
+    // as whole ones would. The page turns where that draws the wall
+    // SIMPLE_TURN as wide, so an ordinary wall's sheet never does. Returns { geo (banded), plan, drawH, w (the
     // drawing's width), strip (its lines, laid out, or null), beside, turned,
     // tried (each candidate's wall) }. `k`: the lines' type scale. `name` is
     // the drawing's: what was picked for it once is laid straight in the
@@ -10199,7 +10209,8 @@ class _Binder {
                 tried.push({ how: `${at.turned ? 'portrait, ' : ''}${at.beside ? 'beside' : way}`,
                              w: wallW(at), h: at.plan.wall.h, ...(at.plan.how ? { lay: at.plan.how } : {}) });
                 // (a hair wider is no reason to break the lines up narrower)
-                if (!pick || wallW(at) > wallW(pick) * 1.01) pick = at;
+                const worth = (q) => wallW(q) / (q.strip && q.strip.broken ? SIMPLE_TURN : 1);
+                if (!pick || worth(at) > worth(pick) * 1.01) pick = at;
             }
             return pick;
         };
@@ -10423,9 +10434,9 @@ class _Binder {
 
     // A BLOCK of them is { kind, rows }: rows of entries side by side, [main]
     // or [main, backup] (either may be null). An ENTRY is a list of
-    // paragraphs, each a list of PIECES, { text, weight, swatch, keep (on one
-    // line with the next) }, printed with " · " between them. Never a table:
-    // no title, no headings.
+    // paragraphs, each a list of PIECES, { text, weight, swatch }, printed
+    // with " · " between them. (The fiber's entries are rows of cells in
+    // columns instead, _bFiberLay.) Never a table: no title, no headings.
 
     // The sentences of a power sheet that warn: why a wall has no circuit,
     // then what the Full set's FACTS sheet notes of it (_bPowerNotes), then a
@@ -10452,9 +10463,9 @@ class _Binder {
     // THE FIBER THAT FEEDS A SCREEN (owner, 2026-12-16: "relevant fiber for
     // it if need be"): a line for each breakout box its ports land on - its
     // name, then each input with its cable, its strands and their colors, and
-    // the extension at the box: "XD USL A · X1 · TAC A (TAC 24) · 10 Violet ·
-    // 9 Yellow · fan-out 50'" - and the box that backs it up beside it, as
-    // the PORTS table's halves pair them. [] where no box is on fiber: a
+    // the extension at the box: "XD USL A", "X1", "TAC A (TAC 24)", "10
+    // Violet", "9 Yellow", "fan-out 50'" - and the box that backs it up
+    // beside it or under it (_bFiberLay). [] where no box is on fiber: a
     // screen on copper, or straight off its processor.
     _bSimpleFiber(target) {
         const asgs = (this._assignment && this._assignment.screens) || [];
@@ -10486,26 +10497,144 @@ class _Binder {
         return rows.length ? [{ kind: 'fiber', rows }] : [];
     }
 
-    // A box's line of it, a paragraph an input: the very inputs the wiring
-    // drawing's box prints (app-binder-wiring.js _bwBoxInputs), so the two
-    // never disagree - each strand as it plugs in AT THE BOX, a TAC's pair
-    // flipped from the processor's end, an MTP's the legs it delivers - and
-    // the extension after them. null where no input is on fiber.
+    // A box's lines of it, each the cells of FIBER_COLS, the name on the first
+    // alone: a line an input, and one more for every two strands past its
+    // first two. They are the very inputs the wiring drawing's box prints
+    // (app-binder-wiring.js _bwBoxInputs), so the two never disagree - each
+    // strand as it plugs in AT THE BOX, a TAC's pair flipped from the
+    // processor's end, an MTP's the legs it delivers - and the extension
+    // after them. An input with no strands (copper, or none picked) has its
+    // words in the cable's column. null where no input is on fiber.
     _bFiberEntry(box) {
         const links = typeof this.fiberBoxLinks === 'function' ? this.fiberBoxLinks(box).filter(l => l.cable || l.copper) : [];
         const name = { text: this._bBoxTitle(box), weight: 700 };
         if (!links.length) {
             // (a trunk typed on the box, with no cable of the show's)
             const typed = typeof this.pullBoxFiberText === 'function' ? this.pullBoxFiberText(box) : '';
-            return typed ? [[name, { text: typed }]] : null;
+            return typed ? [{ name, cable: { text: typed } }] : null;
         }
         if (!links.some(l => l.cable && !this._bfIsSnake(l.cable))) return null;
-        return this._bwBoxInputs(box).map(({ head, sub, strands }, i) => {
-            const ext = (this._bFiberExtensionParts(links[i])[0] || {}).text || '';
-            return [...(i ? [] : [name]), ...(box.linkPortsDocumented ? [{ text: head, weight: 700 }] : []),
-                    ...(sub ? [{ text: sub }] : []), ...strands.map((p, k) => ({ ...p, keep: k < strands.length - 1 })),
-                    ...ext.replace(/^ext (.)/, (m, c) => c.toLowerCase()).split('·').filter(Boolean).map(t => ({ text: t.trim() }))];
+        return this._bwBoxInputs(box).flatMap(({ head, sub, strands }, i) => {
+            const ext = ((this._bFiberExtensionParts(links[i])[0] || {}).text || '')
+                .replace(/^ext (.)/, (m, c) => c.toLowerCase()).replace(/ · /g, ', ');
+            const lit = sub ? strands : [];
+            const first = { ...(i ? {} : { name }), ...(box.linkPortsDocumented ? { input: { text: head, weight: 700 } } : {}),
+                            cable: { text: sub || strands.map(p => p.text).join(' ') }, one: lit[0], two: lit[1],
+                            ...(ext ? { ext: { text: ext } } : {}) };
+            const more = [];
+            for (let k = 2; k < lit.length; k += 2) more.push({ one: lit[k], two: lit[k + 1] });
+            return [first, ...more];
         });
+    }
+
+    // THE FIBER'S LINES IN COLUMNS (owner, 2026-12-16, of entries each broken
+    // at a place of its own: "the fiber here is not uniform at the bottom so it
+    // is harder to read"). Every box on the sheet has the same columns
+    // (FIBER_COLS), each as wide as its widest cell there and starting at the
+    // same place, with a gap between and nothing else; a cell with nothing to
+    // say stays blank, and a column blank down the sheet is not there. `w`
+    // wide:
+    //   - a box on one line, its backup beside it, a rule between, where both
+    //     halves hold their widest line - and pairs side by side where that
+    //     takes fewer lines;
+    //   - else a box a line, its backup right under it, a hairline between one
+    //     pair and the next;
+    //   - where not even one fits (beside a drawing), every line broken at
+    //     the same columns (`broken`), set in past the first.
+    // { w, h, entries: [{ x, y, lines }], rules: [{ x, y, w, h }], broken },
+    // from 0, 0, its lines the pieces _bStripDraw draws.
+    _bFiberLay(book, b, w) {
+        const C = this._bFiberCols(book, b);
+        const tall = (e) => (e ? e.length * C.parts.length : 0);
+        const entries = [], rules = [];
+        const entry = (e, x, y) => {
+            if (!e) return;
+            entries.push({ x, y, lines: e.flatMap(line => C.parts.map((part, n) => part.map(c => ({ c, p: line[c.key] }))
+                .filter(({ p }) => p && p.text)
+                .map(({ c, p }) => ({ text: p.text, weight: p.weight || 400, swatch: p.swatch || null, col: c.key,
+                                      x: (n ? STRIP.indent : 0) + c.x - part[0].x, w: c.w })))) });
+        };
+        C.parts = [C.cols];
+        const pairW = 2 * C.one + STRIP.pair;
+        if (C.halves === 2 && pairW <= w) {
+            let k = 1, best = Infinity;
+            for (let n = 1; n <= b.rows.length && n * pairW + (n - 1) * STRIP.col <= w; n++) {
+                let h = 0;
+                for (let i = 0; i < b.rows.length; i += n) h += Math.max(...b.rows.slice(i, i + n).flat().map(tall)) * LIST_H + (i ? STRIP.row : 0);
+                if (h < best - STRIP.row) { best = h; k = n; }
+            }
+            let y = 0;
+            for (let i = 0; i < b.rows.length; i += k) {
+                const row = b.rows.slice(i, i + k), h = Math.max(...row.flat().map(tall)) * LIST_H;
+                if (i) y += STRIP.row;
+                row.forEach(([main, back], j) => {
+                    const x = j * (pairW + STRIP.col);
+                    entry(main, x, y);
+                    entry(back, x + C.one + STRIP.pair, y);
+                    if (main && back) rules.push({ x: x + C.one + STRIP.pair / 2 - 1, y, w: 2, h });
+                });
+                y += h;
+            }
+            return { w: k * pairW + (k - 1) * STRIP.col, h: y, entries, rules, broken: false };
+        }
+        if (C.one > w) C.parts = this._bFiberBreak(C, w);
+        const wide = this._bFiberPartsW(C.parts);
+        let y = 0;
+        b.rows.forEach((pair, i) => {
+            if (i) {
+                rules.push({ x: 0, y: y + STRIP.row / 2 - 0.5, w: wide, h: 1 });
+                y += STRIP.row;
+            }
+            for (const e of pair) {
+                entry(e, 0, y);
+                y += tall(e) * LIST_H;
+            }
+        });
+        return { w: wide, h: y, entries, rules, broken: C.parts.length > 1 };
+    }
+
+    // The columns of a block of fiber: { cols: [{ key, x, w }], one (how wide
+    // a box's line stands), halves (2 where a box has its backup beside it) }.
+    _bFiberCols(book, b) {
+        const lines = b.rows.flat().filter(Boolean).flat();
+        let x = 0;
+        const cols = FIBER_COLS.map(key => {
+            const cells = lines.map(l => l[key]).filter(p => p && p.text);
+            if (!cells.length) return null;
+            const w = Math.ceil(Math.max(...cells.map(p => {
+                book.measureCtx.font = this._bFont(SZ.cell, p.weight || 400);
+                return (p.swatch ? SWATCH_W : 0) + book.measureCtx.measureText(p.text).width;
+            })));
+            const c = { key, x, w };
+            x += w + STRIP.cell;
+            return c;
+        }).filter(Boolean);
+        return { cols, one: x - STRIP.cell, halves: b.rows.some(r => r[0]) && b.rows.some(r => r[1]) ? 2 : 1 };
+    }
+
+    // How wide lines broken into `parts` (runs of columns) stand.
+    _bFiberPartsW(parts) {
+        return Math.max(...parts.map((p, n) => (n ? STRIP.indent : 0) + p[p.length - 1].x + p[p.length - 1].w - p[0].x));
+    }
+
+    // The columns broken into as few lines as hold them `w` wide, the
+    // narrowest such way, a link's two strands together where any way keeps
+    // them so; `n`: into that many, whatever the width.
+    _bFiberBreak({ cols }, w, n = 0) {
+        let best = null;
+        for (let mask = 0; mask < (1 << (cols.length - 1)); mask++) {
+            const parts = [[]];
+            cols.forEach((c, i) => {
+                if (i && (mask & (1 << (i - 1)))) parts.push([]);
+                parts[parts.length - 1].push(c);
+            });
+            if (n && parts.length !== n) continue;
+            const wide = this._bFiberPartsW(parts);
+            const cost = [!n && wide > w ? 1 : 0, parts.length, parts.some(p => p[0].key === 'two') ? 1 : 0, wide];
+            const at = best ? cost.findIndex((v, i) => Math.abs(v - best.cost[i]) > 1e-6) : 0;
+            if (!best || (at >= 0 && cost[at] < best.cost[at])) best = { parts, cost };
+        }
+        return best.parts;
     }
 
     // The header and footer bars by size, in the pull sheet's words (owner,
@@ -10533,25 +10662,10 @@ class _Binder {
         return row.length ? [{ kind: 'totals', rows: [row] }] : [];
     }
 
-    // How wide piece `i` of a paragraph prints, with the dot after it and, for
-    // a piece kept with the next (a link's strands), the ones it is kept with.
-    _bStripRun(book, para, i) {
-        let w = 0;
-        for (let j = i; para[j]; j++) {
-            const p = para[j];
-            book.measureCtx.font = this._bFont(SZ.cell, p.weight || 400);
-            w += (p.swatch ? SWATCH_W : 0) + book.measureCtx.measureText(p.text + (para[j + 1] ? ' ·' : '')).width;
-            if (!p.keep || !para[j + 1]) break;
-            w += book.measureCtx.measureText(' ').width;
-        }
-        return w;
-    }
-
     // An entry's lines `w` wide: as many pieces to a line as fit, broken at
-    // the " · " between them - a link's strands together where a line holds
-    // them, inside a piece only where none holds it, at its words - every line
-    // but the first set in (STRIP.indent). A line's pieces carry their x from
-    // the entry's left.
+    // the " · " between them - inside a piece only where no line holds it, at
+    // its words - every line but the first set in (STRIP.indent). A line's
+    // pieces carry their x from the entry's left.
     _bStripLines(book, entry, w) {
         const ctxM = book.measureCtx;
         const measure = (t, weight) => { ctxM.font = this._bFont(SZ.cell, weight); return ctxM.measureText(t).width; };
@@ -10562,19 +10676,18 @@ class _Binder {
             const open = () => { x = lines.length ? STRIP.indent : 0; line = []; lines.push(line); };
             open();
             para.forEach((p, i) => {
-                const weight = p.weight || 400, lead = p.swatch ? SWATCH_W : 0;
+                const weight = p.weight || 400;
                 const text = p.text + (i < para.length - 1 ? ' ·' : '');
-                const put = (t, swatch) => {
-                    const pw = (swatch ? SWATCH_W : 0) + measure(t, weight);
-                    line.push({ text: t, weight, swatch, x, w: pw });
+                const put = (t) => {
+                    const pw = measure(t, weight);
+                    line.push({ text: t, weight, x, w: pw });
                     x += pw + gap;
                 };
-                const run = this._bStripRun(book, para, i);
-                if (line.length && x + (run <= w - STRIP.indent ? run : lead + measure(text, weight)) > w) open();
-                if (x + lead + measure(text, weight) <= w) { put(text, p.swatch || null); return; }
-                this._bCellLines(book, text, SZ.cell, weight, w - STRIP.indent - lead, Infinity, true).forEach((t, k) => {
+                if (line.length && x + measure(text, weight) > w) open();
+                if (x + measure(text, weight) <= w) { put(text); return; }
+                this._bCellLines(book, text, SZ.cell, weight, w - STRIP.indent, Infinity, true).forEach((t, k) => {
                     if (k) open();
-                    put(t, k ? null : p.swatch || null);
+                    put(t);
                 });
             });
         }
@@ -10587,27 +10700,34 @@ class _Binder {
     }
 
     // A block's rows as it prints them - two halves where it has both a main
-    // entry and a backup, else one - how wide its widest entry stands on one
-    // line, and the narrowest one may stand with a link's strands together.
+    // entry and a second, else one - and how wide its widest entry stands on
+    // one line.
     _bStripCells(book, b) {
         const halves = b.rows.some(r => r[0]) && b.rows.some(r => r[1]) ? 2 : 1;
         const cells = b.rows.map(r => (halves === 2 ? [r[0], r[1]] : [r[0] || r[1]]));
         const natural = Math.max(...cells.flat().filter(Boolean).map(e => this._bStripLinesW(this._bStripLines(book, e, Infinity))));
-        const run = Math.max(...cells.flat(2).filter(Boolean).flatMap(para => para.map((p, i) => (p.keep ? this._bStripRun(book, para, i) : 0))));
-        return { halves, cells, natural: Math.ceil(natural) + 1, least: Math.max(STRIP.narrow, Math.ceil(run) + STRIP.indent + 1) };
+        return { halves, cells, natural: Math.ceil(natural) + 1 };
     }
 
     // The blocks laid out `w` wide, one under the other: a block's rows in
     // as many columns as stand it on the fewest lines, each column as wide
-    // as its entries want and no wider, a main entry and its backup side by
-    // side in it with a rule between. `k`: the type scale it prints at. { k,
-    // w, h, blocks: [{ kind, x, y, w, h, entries: [{ x, y, lines }], rules:
-    // [{ x, y, h }] }] }, from 0, 0, the blocks before the scale.
+    // as its entries want and no wider, two entries of a row side by side in it
+    // with a rule between - the fiber in columns of its own (_bFiberLay). `k`:
+    // the type scale it prints at. { k, w, h, broken, blocks: [{ kind, x, y,
+    // w, h, entries: [{ x, y, lines }], rules: [{ x, y, w, h }] }] }, from 0,
+    // 0, the blocks before the scale.
     _bStripLay(book, blocks, width, k = 1) {
         const w = width / k;
         const out = [];
         let y = 0;
         for (const b of blocks) {
+            if (out.length) y += STRIP.row;
+            if (b.kind === 'fiber') {
+                const f = this._bFiberLay(book, b, w), down = (list) => list.map(q => ({ ...q, y: q.y + y }));
+                out.push({ kind: b.kind, x: 0, y, ...f, entries: down(f.entries), rules: down(f.rules) });
+                y += f.h;
+                continue;
+            }
             const { halves, cells, natural } = this._bStripCells(book, b);
             let best = null;
             for (let k = 1; k <= cells.length; k++) {
@@ -10627,7 +10747,6 @@ class _Binder {
                 // (an entry whole on its line over a hair of height)
                 if (!best || h < best.h - STRIP.row) best = { k, half, rows, h };
             }
-            if (out.length) y += STRIP.row;
             const pairW = best.half * halves + (halves - 1) * STRIP.pair;
             const block = { kind: b.kind, x: 0, y, w: best.k * pairW + (best.k - 1) * STRIP.col, h: best.h, entries: [], rules: [] };
             for (const r of best.rows) {
@@ -10636,21 +10755,29 @@ class _Binder {
                     pair.forEach((lines, j) => {
                         if (lines) block.entries.push({ x: x + j * (best.half + STRIP.pair), y: y + r.y, lines });
                     });
-                    if (pair[0] && pair[1]) block.rules.push({ x: x + best.half + STRIP.pair / 2, y: y + r.y, h: r.h });
+                    if (pair[0] && pair[1]) block.rules.push({ x: x + best.half + STRIP.pair / 2 - 1, y: y + r.y, w: 2, h: r.h });
                 });
             }
             out.push(block);
             y += best.h;
         }
-        return { k, w: Math.ceil(k * Math.max(...out.map(b => b.w))), h: Math.ceil(k * y), blocks: out };
+        return { k, w: Math.ceil(k * Math.max(...out.map(b => b.w))), h: Math.ceil(k * y), broken: out.some(b => b.broken), blocks: out };
     }
 
     // The widths the blocks are tried at beside a drawing, widest first: one
-    // column of them as they want to stand, and two narrower.
+    // column of them as they want to stand, and two narrower - the fiber a box
+    // and its backup side by side, a box a line, and its lines broken in two
+    // and in three.
     _bStripWidths(book, blocks) {
+        const fiber = blocks.find(b => b.kind === 'fiber');
+        if (fiber) {
+            const C = this._bFiberCols(book, fiber);
+            return [...(C.halves === 2 ? [2 * C.one + STRIP.pair] : []), C.one,
+                    ...[2, 3].filter(n => n <= C.cols.length).map(n => this._bFiberPartsW(this._bFiberBreak(C, 0, n)))].map(Math.ceil);
+        }
         const cells = blocks.map(b => this._bStripCells(book, b));
         const width = (of) => Math.min(STRIP.beside, Math.max(...cells.map(c => c.halves * of(c) + (c.halves - 1) * STRIP.pair)));
-        const one = width(c => c.natural), least = width(c => Math.min(c.natural, c.least));
+        const one = width(c => c.natural), least = width(c => Math.min(c.natural, STRIP.narrow));
         return [...new Set([one, (one + least) / 2, least].map(Math.ceil))];
     }
 
@@ -10669,7 +10796,7 @@ class _Binder {
                     if (p.swatch) this._bSwatch(ctx, p.swatch, x, y);
                     this._bText(book, p.text, x + (p.swatch ? SWATCH_W : 0), y, { size: SZ.cell, weight: p.weight, log: false });
                 }));
-                const text = e.lines.flat().map(p => p.text).join(' ');
+                const text = e.lines.flat().map(p => p.text).join(b.kind === 'fiber' ? '  ' : ' ');
                 if (book.log && book.page && book.page.painting) {
                     book.log.texts.push(text);
                     if (book.log.textInfo) book.log.textInfo.push({ text, size: SZ.cell * k, weight: 400 });
@@ -10677,8 +10804,11 @@ class _Binder {
                 return text;
             });
             ctx.fillStyle = RULE;
-            for (const r of b.rules) ctx.fillRect(r.x - 1, r.y, 2, r.h);
-            return { kind: b.kind, size: SZ.cell * k, x: x0 + k * b.x, y: y0 + k * b.y, w: k * b.w, h: k * b.h, texts };
+            for (const r of b.rules) ctx.fillRect(r.x, r.y, r.w, r.h);
+            return { kind: b.kind, size: SZ.cell * k, x: x0 + k * b.x, y: y0 + k * b.y, w: k * b.w, h: k * b.h, texts,
+                     // (the fiber's cells: their columns, where each starts)
+                     ...(b.kind === 'fiber' ? { broken: b.broken, entries: b.entries.map(e => ({ x: x0 + k * e.x, y: y0 + k * e.y,
+                         lines: e.lines.map(line => line.map(p => ({ col: p.col, text: p.text, x: x0 + k * (e.x + p.x) }))) })) } : {}) };
         });
         ctx.restore();
         return placed;

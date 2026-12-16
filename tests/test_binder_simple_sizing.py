@@ -33,7 +33,6 @@ Run locally:
 
 import io
 import os
-import re
 import sys
 
 import pytest
@@ -360,21 +359,22 @@ def _wire(pg):
         _link(pg, b['id'], 'p1', {'extension': {'kind': 'fanout', 'ft': 50}})
 
 
-# The strip of each map drawing: { title: [its rows' texts] } - and how many
-# swatches each prints.
+# The fiber of each map drawing: { title: [each box's lines, their cells with
+# " | " between] }.
 def _strips(pg, **kw):
     out = {}
     for s in _drawings(_sheets(pg, **{'cover': False, 'wiring': False, 'simpleMaps': True, **kw})):
-        out[s['title']] = [x for b in s['strips'] if b['kind'] == 'fiber' for x in b['texts']]
+        out[s['title']] = [[' | '.join(c['text'] for c in line) for line in e['lines']]
+                           for b in s['strips'] if b['kind'] == 'fiber' for e in b['entries']]
     return out
 
 
 def test_a_data_map_lists_the_fiber_that_feeds_its_screen(page):
     """One line a breakout box: its name, the input, the cable with its kind,
-    the strands by number and color, the extension - nothing on copper or a
-    Cat snake, nothing on power, nothing on the wiring drawing, whose boxes
-    say it themselves. A backup box stands beside the box it backs up; a
-    backup processor's input is a second line of the same box."""
+    the strands by number and color, the extension, in columns - nothing on
+    copper or a Cat snake, nothing on power, nothing on the wiring drawing,
+    whose boxes say it themselves. A backup processor's input is a second
+    line of the same box, without its name."""
     pg, errors = page
     # (two boxes' ports)
     pg.evaluate(SEED_JS, [[{'name': 'SQUARE', 'columns': 30, 'rows': 16, 'flowPattern': 'tl-h'}], False])
@@ -397,18 +397,23 @@ def test_a_data_map_lists_the_fiber_that_feeds_its_screen(page):
     got = _strips(pg)
     assert got['SQUARE · POWER · FRONT VIEW'] == [], got
     # (the pair as it plugs in at the box, flipped from the processor's end)
-    assert got[title][0] == a['title'] + " · X1 · TAC A (TAC 24) · 10 Violet · 9 Yellow · fan-out 50'", got
+    one = a['title'] + " | X1 | TAC A (TAC 24) | 10 Violet | 9 Yellow | fan-out 50'"
+    assert got[title][0] == [one], got
     # its neighbor on the same TAC, with its cable's kind said again (a line
     # is read alone)
     _link(pg, b['id'], 'p1', {'cable': tac, 'strands': [11, 12]})
-    assert _strips(pg)[title][1] == b['title'] + ' · X1 · TAC A (TAC 24) · 12 Aqua · 11 Rose'
+    assert _strips(pg)[title][1] == [b['title'] + ' | X1 | TAC A (TAC 24) | 12 Aqua | 11 Rose']
     # a backup processor: the box's second input, on a line of its own
     pg.evaluate(CALL_JS, ['PUT', '{P}', {'backupUnit': {'name': 'MAIN BU'}}])
     two = _cable(pg, kind='tac', strands=12, ft=300)
     key = next(k for k in pg.evaluate(BOXES_JS)[0]['keys'] if k.startswith('b'))
     _link(pg, a['id'], key, {'cable': two, 'strands': [1, 2]})
-    line = _strips(pg)[title][0]
-    assert line == a['title'] + " · X1 · TAC A (TAC 24) · 10 Violet · 9 Yellow · fan-out 50' X2 · TAC B (TAC 12) · 2 Orange · 1 Blue", line
+    lines = _strips(pg)[title][0]
+    assert lines == [one, 'X2 | TAC B (TAC 12) | 2 Orange | 1 Blue'], lines
+    # no dot between two cells: the gap parts them
+    texts = [t for s in _drawings(_sheets(pg, wiring=False, simpleMaps=True, cover=False)) if s['title'] == title
+             for e in s['strips'][0]['entries'] for line in e['lines'] for t in line]
+    assert texts and not any('·' in t['text'] for t in texts), texts
     # on the map alone: the wiring drawing's boxes carry it
     for s in _drawings(_sheets(pg, simpleMaps=True, cover=False)):
         assert bool(s['strips']) == (s['title'] == title), (s['title'], s['strips'])
@@ -423,7 +428,7 @@ AGREE_JS = r"""(opts) => {
     app.planBinder(opts).forEach((p, i) => {
         if (p.layout !== 'simple' || !p.sides || !p.sides.data) return;
         const r = app.renderBinderPage(opts, i);
-        if (r.simple.drew === 'map') { for (const b of r.simple.strips) out.lines.push(...b.texts); return; }
+        if (r.simple.drew === 'map') { for (const b of r.simple.strips) for (const e of b.entries) out.lines.push(e.lines.map(l => l.map(c => [c.col, c.text]))); return; }
         for (const b of r.wiring.halves[0].blocks) {
             out.boxes.push({ title: b.title, texts: r.record.ops.filter(o => o.op === 'text' && o.x >= b.x && o.x <= b.x + b.w
                 && o.y >= b.y && o.y <= b.y + b.h).map(o => o.text) });
@@ -438,14 +443,12 @@ def _agree(pg, least):
     order, in that box on the wiring drawing."""
     out = pg.evaluate(AGREE_JS, _opts(sheet='tabloid', simpleMaps=True, cover=False))
     assert len(out['lines']) >= least, out
-    for line in out['lines']:
-        name, *said = line.split(' · ')
-        box = next(b for b in out['boxes'] if b['title'].startswith(name))
-        # (an input starts a paragraph of the line, with no dot before it)
-        for words in re.split(r'(?:^| )(?=(?:X|OPT ?)\d)', ' · '.join(said)):
-            want = words.split(' · ') if words else []
-            got = box['texts']
-            assert not want or any(got[k:k + len(want)] == want for k in range(len(got))), (line, want, got)
+    for entry in out['lines']:
+        assert entry[0][0][0] == 'name' and all(c[0] != 'name' for line in entry[1:] for c in line), entry
+        box = next(b for b in out['boxes'] if b['title'].startswith(entry[0][0][1]))
+        for line in entry:
+            want, got = [t for col, t in line if col not in ('name', 'ext')], box['texts']
+            assert want and any(got[k:k + len(want)] == want for k in range(len(got))), (entry, want, got)
     return out['lines']
 
 
@@ -472,57 +475,84 @@ def test_the_fiber_lines_and_the_wiring_boxes_never_disagree(page):
             _link(pg, b['id'], 'p1', {'cable': cable})
             _link(pg, b['id'], back, {'cable': None})
         lines = _agree(pg, 1)
-        seen.add(lines[0])
+        seen.add(str([t for line in lines[0] for _col, t in line]))
         for box in (a, b):
             _link(pg, box['id'], 'p1', {'cable': None})
-    assert len(seen) == 8 and any('2 Orange · 1 Blue' in line for line in seen), seen
+    assert len(seen) == 8 and any("'2 Orange', '1 Blue'" in line for line in seen), seen
     _bidi(pg)
-    (line,) = _agree(pg, 1)
-    assert line.count(' · ') == 5, line
+    (entry,) = _agree(pg, 1)
+    assert [[c for c, _t in line] for line in entry] == [['name', 'input', 'cable', 'one'], ['input', 'cable', 'one']], entry
     assert errors == []
 
 
-# Each entry of a data map's fiber lines as painted: where it stands, its
-# words' sizes and its color squares.
-ENTRIES_JS = r"""(opts) => {
+# The fiber of every data map as painted: its cells, the color squares, its
+# words' sizes and the wall it goes with.
+FIBER_JS = r"""(opts) => {
     const app = window.app;
-    const out = [];
-    const orig = app._bStripLay;
-    app._bStripLay = function (...a) { return (app.__strip = orig.apply(this, a)); };
-    try {
-        app.planBinder(opts).forEach((p, i) => {
-            if (p.kind !== 'data') return;
-            app.__strip = null;
-            const r = app.renderBinderPage(opts, i);
-            const b = app.__strip && app.__strip.blocks[0];
-            const at = r.simple.strips[0];
-            const squares = r.record.ops.filter(o => o.op === 'rect' && !o.stroke && at && Math.abs(o.w - at.size) < 0.1 && Math.abs(o.h - at.size) < 0.1
-                && o.y > at.y - 20 && o.x >= at.x - 1 && o.x < at.x + at.w && o.y < at.y + at.h);
-            out.push({ title: p.sheetTitle, at, wall: r.simple.wall, beside: r.simple.beside, rules: b ? b.rules.length : 0,
-                       entries: b ? b.entries.map(e => ({ x: e.x, y: e.y, lines: e.lines.map(l => l.map(q => q.text).join(' ')) })) : [],
-                       squares: squares.length, sizes: [...new Set(r.textInfo.filter(t => at && at.texts.includes(t.text)).map(t => t.size))] });
-        });
-    } finally { delete app._bStripLay; if (app._bStripLay !== orig) app._bStripLay = orig; delete app.__strip; }
-    return out;
+    return app.planBinder(opts).map((p, i) => [p, i]).filter(([p]) => p.kind === 'data').map(([p, i]) => {
+        const r = app.renderBinderPage(opts, i);
+        const at = r.simple.strips.find(b => b.kind === 'fiber');
+        const inside = (o) => at && o.y > at.y - 20 && o.y < at.y + at.h + 2 && o.x >= at.x - 1 && o.x < at.x + at.w;
+        const ops = r.record.ops.filter(inside);
+        return { title: p.sheetTitle, at, wall: r.simple.wall, beside: r.simple.beside,
+                 da: app._bGeo({ w: r.record.width, h: r.record.height }, opts.titleBlock !== false).da,
+                 squares: ops.filter(o => o.op === 'rect' && !o.stroke && Math.abs(o.w - at.size) < 0.1 && Math.abs(o.h - at.size) < 0.1).length,
+                 texts: ops.filter(o => o.op === 'text').map(o => ({ text: o.text, x: o.x, size: o.size })) };
+    });
 }"""
 
 
-@pytest.mark.parametrize('show', ['boxes', 'tall'])
-def test_the_fiber_lines_pair_a_box_with_its_backup_and_never_shrink(page, show):
-    """Every box of the screen once, its backup on the same line beside it
-    with a rule between; a color square a strand; a line broken only at the
-    " · " between two things it says, at the size it is laid at, never
-    under a table cell's; under the wall or beside it, never on it."""
+def _columns(s, say):
+    """What holds of every page's fiber: each column starts at one place (one
+    in each half where two stand across), no cell runs into the next, every
+    line breaks at the same columns, and every cell is painted where it
+    says, at the one size."""
+    at = s['at']
+    halves = sorted({round(e['x'], 1) for e in at['entries']})
+    starts, shapes = {}, set()
+    for e in at['entries']:
+        half = halves.index(round(e['x'], 1))
+        parts = []
+        for n, line in enumerate(e['lines']):
+            cells = [c['col'] for c in line]
+            assert cells == sorted(cells, key=COLS.index) and len(cells) == len(set(cells)), (e, say)
+            for c in line:
+                starts.setdefault((half, c['col']), set()).add(round(c['x'] - e['x'], 1))
+                assert any(t['text'] == c['text'] and abs(t['x'] - c['x']) < (2 * at['size'] if c['col'] in ('one', 'two') else 1)
+                           and abs(t['size'] - at['size']) < 0.1 for t in s['texts']), (c, say)
+            parts.append(tuple(cells))
+        shapes.add(tuple(parts))
+    assert all(len(v) == 1 for v in starts.values()), (starts, say)
+    # the same columns in both halves
+    for half, col in starts:
+        assert starts[(half, col)] == starts.get((0, col), starts[(half, col)]), (starts, say)
+    wall, da = s['wall'], s['da']
+    assert (at['x'] >= wall['x'] + wall['w']) if s['beside'] else (at['y'] >= wall['y'] + wall['h']), say
+    assert at['x'] + at['w'] <= da['x'] + da['w'] + 0.5 and at['y'] + at['h'] <= da['y'] + da['h'] + 0.5, say
+    return shapes
+
+
+COLS = ['name', 'input', 'cable', 'one', 'two', 'ext']
+PAGES = (('letter', False), ('letter', True), ('tabloid', False), ('tabloid', True))
+
+
+@pytest.mark.parametrize('show', ['boxes', 'tall', 'square'])
+def test_the_fiber_stands_in_columns(page, show):
+    """The owner, 2026-12-16: "the fiber here is not uniform at the bottom so
+    it is harder to read" - each box's line broke at a place of its own. Every
+    box once, whole on one line where the sheet holds one, its backup beside
+    it or right under it; the same columns down the page; a color square a
+    strand; never under a table cell's size."""
     pg, errors = page
     _seed(pg, show)
-    if show == 'tall':
+    if show != 'boxes':
         # (the processor's loop: each box's ports end on the next one)
         pg.evaluate(CALL_JS, ['PUT', '{P}', {'redundancy': True}])
     _wire(pg)
     pairs = pg.evaluate("""() => {
         const app = window.app;
         const [b] = app._bSimpleFiber(app.project.layers[0]);
-        return b.rows.map(r => r.map(e => e && e[0][0].text));
+        return b.rows.map(r => r.map(e => e && e[0].name.text));
     }""")
     flat = [n for r in pairs for n in r if n]
     assert len(flat) == len(set(flat)) and all(r[0] and r[1] for r in pairs), pairs
@@ -530,23 +560,86 @@ def test_the_fiber_lines_pair_a_box_with_its_backup_and_never_shrink(page, show)
         .filter(({ box }) => names.includes(app._bBoxTitle(box)))
         .reduce((n, { box }) => n + app.fiberBoxLinks(box).reduce((m, l) => m + ((l.link && l.link.strands) || []).length, 0), 0); }""", flat)
     assert strands >= len(flat), strands
-    for sheet, block in (('letter', False), ('letter', True), ('tabloid', False)):
-        (s,) = pg.evaluate(ENTRIES_JS, _opts(sheet=sheet, titleBlock=block, wiring=False, simpleMaps=True))
+    for sheet, block in PAGES:
+        (s,) = pg.evaluate(FIBER_JS, _opts(sheet=sheet, titleBlock=block, wiring=False, simpleMaps=True, cover=False))
         say = (show, sheet, block, s)
-        assert len(s['entries']) == len(flat) and s['rules'] == len(pairs), say
-        assert s['squares'] == strands, say
-        assert len(s['sizes']) == 1 and 24 <= s['sizes'][0] <= 33 and s['sizes'][0] == s['at']['size'], say
-        for e in s['entries']:
-            for k, line in enumerate(e['lines'][:-1]):
-                assert line.endswith(' ·'), (line, say)
-            # (a link's two strands on one line)
-            assert sum(bool(re.search(r'(^|· )\d+ [A-Z]', line)) for line in e['lines']) == 1, (e, s['at'], say)
-        # a pair stands on one line, the box on the left
+        _columns(s, say)
+        at = s['at']
+        assert s['squares'] == strands and 24 <= at['size'] <= 33, say
+        # whole, under the wall: a line on its own always fits there
+        assert not at['broken'] or s['beside'], say
+        if not at['broken']:
+            assert all(len(e['lines']) == 1 for e in at['entries']), say
+        where = {e['lines'][0][0]['text']: (e['x'], e['y']) for e in at['entries']}
+        assert sorted(where) == sorted(flat), say
+        across = len({round(x, 1) for x, _y in where.values()}) > 1
         for main, back in pairs:
-            m, k = (next(e for e in s['entries'] if e['lines'][0].startswith(n + ' ·')) for n in (main, back))
-            assert m['y'] == k['y'] and m['x'] < k['x'], say
-        at, wall = s['at'], s['wall']
-        assert (at['x'] >= wall['x'] + wall['w']) if s['beside'] else (at['y'] >= wall['y'] + wall['h']), say
+            (mx, my), (kx, ky) = where[main], where[back]
+            if across:
+                assert my == ky and mx < kx, say
+            else:
+                # right under it, no other box between
+                assert mx == kx and not any(my < y < ky for _x, y in where.values()) and my < ky, say
+    assert errors == []
+
+
+def test_a_mixed_page_of_fiber_still_lines_up(page):
+    """One box with no extension and a second input, the other on
+    black-striped colors with a long name typed on it and a fan-out: the same
+    columns down the page, a cell with nothing to say blank and nothing moved
+    up into it, and the second input's line without the name. An extension
+    with no length says so in its own column."""
+    pg, errors = page
+    pg.evaluate(SEED_JS, [[{'name': 'SQUARE', 'columns': 30, 'rows': 16, 'flowPattern': 'tl-h'}], False])
+    pg.evaluate(CALL_JS, ['PUT', '{P}', {'backupUnit': {'name': 'MAIN BU'}}])
+    a, b = pg.evaluate(BOXES_JS)[:2]
+    back = next(k for k in a['keys'] if k.startswith('b'))
+    tac = _cable(pg, kind='tac', strands=24, ft=300)
+    two = _cable(pg, kind='tac', strands=12, ft=300)
+    _link(pg, a['id'], 'p1', {'cable': tac, 'strands': [1, 2]})
+    _link(pg, a['id'], back, {'cable': two, 'strands': [3, 4]})
+    _link(pg, b['id'], 'p1', {'cable': tac, 'strands': [13, 14]})
+    pg.evaluate(CALL_JS, ['PUT', '{P}/cvts/%s' % b['id'], {'name': 'STAGE LEFT UPSTAGE B'}])
+    for ext, said in (({'kind': 'fanout', 'ft': 100}, "fan-out 100'"), ({'kind': 'fanout', 'ft': None}, 'fan-out, no length')):
+        _link(pg, b['id'], 'p1', {'extension': ext})
+        for sheet, block in PAGES:
+            (s,) = pg.evaluate(FIBER_JS, _opts(sheet=sheet, titleBlock=block, wiring=False, simpleMaps=True, cover=False))
+            say = (sheet, block, s)
+            _columns(s, say)
+            assert not s['at']['broken'], say
+            rows = [{x['col']: x['text'] for x in line} for e in s['at']['entries'] for line in e['lines']]
+            name = rows[2].pop('name')
+            assert 'STAGE LEFT UPSTAGE B' in name, say
+            assert rows == [{'name': a['title'], 'input': 'X1', 'cable': 'TAC A (TAC 24)', 'one': '2 Orange', 'two': '1 Blue'},
+                            {'input': 'X2', 'cable': 'TAC B (TAC 12)', 'one': '4 Brown', 'two': '3 Green'},
+                            {'input': 'X1', 'cable': 'TAC A (TAC 24)', 'one': '14 Orange/Black', 'two': '13 Blue/Black', 'ext': said}], say
+    assert errors == []
+
+
+def test_fiber_too_wide_for_its_room_breaks_at_the_same_columns(page):
+    """A room no box's line fits: every line of every box breaks at the same
+    columns, the two strands kept together, what follows set in alike; in a
+    wider one nothing breaks."""
+    pg, errors = page
+    _seed(pg, 'square')
+    pg.evaluate(CALL_JS, ['PUT', '{P}', {'redundancy': True}])
+    _wire(pg)
+    out = pg.evaluate("""() => {
+        const app = window.app;
+        const book = { measureCtx: document.createElement('canvas').getContext('2d') };
+        const blocks = app._bSimpleFiber(app.project.layers[0]);
+        const C = app._bFiberCols(book, blocks[0]);
+        const lay = (w) => { const s = app._bStripLay(book, blocks, w), b = s.blocks[0];
+            return { w, wide: b.w, broken: s.broken, entries: b.entries.map(e => e.lines.map(l => l.map(p => [p.col, p.x]))) }; };
+        return { one: C.one, whole: lay(C.one), across: lay(2 * C.one + 60), tight: [0.9, 0.7, 0.5].map(k => lay(C.one * k)) };
+    }""")
+    assert not out['whole']['broken'] and all(len(e) == 1 for e in out['whole']['entries']), out['whole']
+    assert not out['across']['broken'], out['across']
+    for s in out['tight']:
+        assert s['broken'] and s['wide'] <= s['w'] + 0.5, s
+        assert len({str(e) for e in s['entries']}) == 1 and len(s['entries'][0]) > 1, s
+        assert not any([c for c, _x in line][:1] == ['two'] for line in s['entries'][0]), s
+        assert len({line[0][1] for line in s['entries'][0][1:]}) == 1 and s['entries'][0][1][0][1] > 0, s
     assert errors == []
 
 
@@ -591,7 +684,7 @@ def test_two_screens_on_one_box_each_list_it_and_a_group_lists_it_once(page):
     boxes = pg.evaluate(BOXES_JS)
     tac = _cable(pg, kind='tac', strands=12, ft=300)
     _link(pg, boxes[0]['id'], 'p1', {'cable': tac, 'strands': [1, 2]})
-    line = boxes[0]['title'] + ' · X1 · TAC A (TAC 12) · 2 Orange · 1 Blue'
+    line = [boxes[0]['title'] + ' | X1 | TAC A (TAC 12) | 2 Orange | 1 Blue']
     got = {k: v for k, v in _strips(pg).items() if ' DATA ' in k}
     assert len(got) == 2 and all(v == [line] for v in got.values()), got
     pg.evaluate("""async () => {
@@ -623,12 +716,12 @@ def test_a_bidi_box_lists_its_one_strand(page):
     map lists every input of the box that feeds the screen."""
     pg, errors = page
     ids = _bidi(pg)
-    (line,) = _strips(pg)['W1 · DATA · FRONT VIEW']
-    said = [p.strip() for p in line.split('·')]
+    (lines,) = _strips(pg)['W1 · DATA · FRONT VIEW']
+    said = [c for line in lines for c in line.split(' | ')]
     asked = pg.evaluate("(id) => window.app.fiberBoxLinks(window.app.fiberBoxById(id)).map(l => l.link ? l.link.strands.length : 0)", ids['pa'])
     assert asked[:2] == [1, 1], asked
-    assert said[0] == pg.evaluate('(id) => window.app._bBoxTitle(window.app.fiberBoxById(id))', ids['pa']), (line, said)
-    assert line.upper().count('QUAD') >= 1 and len(said) == 6, (line, said)
+    assert said[0] == pg.evaluate('(id) => window.app._bBoxTitle(window.app.fiberBoxById(id))', ids['pa']), lines
+    assert 'QUAD' in lines[0].upper() and [len(line.split(' | ')) for line in lines] == [4, 3], lines
     assert errors == []
 
 
