@@ -64,6 +64,11 @@ PULL SHEET
 - FIX: A show with four or more positions shows the fourth one in the
   Excel pull sheet. It was there, in columns that were hidden.
 
+PIXEL MAP
+
+- FIX: In Safari, the test circle of a screen hanging past the canvas edge
+  stops at the edge like the panels do.
+
 RELIABILITY
 
 - FIX: A page busy with a big export no longer takes the app for stopped

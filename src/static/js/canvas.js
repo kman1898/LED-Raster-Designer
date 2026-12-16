@@ -3608,6 +3608,45 @@ class CanvasRenderer {
         if (_rlT0) this._rlEnd(_rlT0);
     }
     
+    // The parts of a circle that stand on the active raster, as [from, to]
+    // angles of the space it is drawn in: one whole turn when all of it does,
+    // none when none does. `turn` is the rotation the layer is being drawn
+    // in (_layerRotationGeom), since the raster does not turn with it.
+    _arcsOnCanvas(cx, cy, r, turn = null) {
+        const TAU = Math.PI * 2;
+        if (this.ignoreRasterBounds) return [[0, TAU]];
+        const rad = turn ? turn.deg * Math.PI / 180 : 0;
+        const x = turn ? turn.cx + (cx - turn.cx) * Math.cos(rad) - (cy - turn.cy) * Math.sin(rad) : cx;
+        const y = turn ? turn.cy + (cx - turn.cx) * Math.sin(rad) + (cy - turn.cy) * Math.cos(rad) : cy;
+        const left = -(this._renderDx || 0);
+        const top = -(this._renderDy || 0);
+        const right = left + this.rasterWidth;
+        const bottom = top + this.rasterHeight;
+        const on = (a) => {
+            const px = x + r * Math.cos(a);
+            const py = y + r * Math.sin(a);
+            return px >= left && px <= right && py >= top && py <= bottom;
+        };
+        // where the circle crosses the line of each edge
+        const cuts = [];
+        [left, right].forEach((edge) => {
+            const c = (edge - x) / r;
+            if (Math.abs(c) < 1) cuts.push(Math.acos(c), TAU - Math.acos(c));
+        });
+        [top, bottom].forEach((edge) => {
+            const c = (edge - y) / r;
+            if (Math.abs(c) < 1) cuts.push((Math.asin(c) + TAU) % TAU, Math.PI - Math.asin(c));
+        });
+        if (!cuts.length) return on(0) ? [[0, TAU]] : [];
+        cuts.sort((a, b) => a - b);
+        const arcs = [];
+        cuts.forEach((from, i) => {
+            const to = i + 1 < cuts.length ? cuts[i + 1] : cuts[0] + TAU;
+            if (to - from > 1e-9 && on((from + to) / 2)) arcs.push([from - rad, to - rad]);
+        });
+        return arcs;
+    }
+
     // The circle-and-X is a test pattern for THE WALL - you look at it to see
     // the wall is whole and square. A group is one wall, so it gets ONE
     // pattern spanning its members, not a circle per screen: two half-meter
@@ -3657,10 +3696,16 @@ class CanvasRenderer {
         this.ctx.strokeStyle = this.getLayerBorderColor(cfg, 'pixel-map');
         this.ctx.lineWidth = 2;
         
-        // Draw perfect circle
-        this.ctx.beginPath();
-        this.ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);
-        this.ctx.stroke();
+        // Draw perfect circle, only what of it stands on the canvas: Safari
+        // drew a whole circle's stroke past the clip, so one on a screen
+        // hanging off the canvas stood below its cabinets (the owner's
+        // picture, 2026-12-16).
+        const turn = !plan && this._layerRotating ? this._layerRotationGeom(layer) : null;
+        this._arcsOnCanvas(centerX, centerY, radius, turn).forEach(([from, to]) => {
+            this.ctx.beginPath();
+            this.ctx.arc(centerX, centerY, radius, from, to);
+            this.ctx.stroke();
+        });
         
         // Draw X from corner to corner of entire layer
         this.ctx.beginPath();

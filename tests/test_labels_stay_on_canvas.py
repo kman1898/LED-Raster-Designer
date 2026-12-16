@@ -22,6 +22,7 @@ Run locally:
 """
 
 import json
+import math
 import os
 import sys
 
@@ -276,4 +277,58 @@ def test_a_screen_wholly_on_the_canvas_draws_exactly_as_before(page):
     assert [(e['t'], e['box']) for e in on['log']] == [(e['t'], e['box']) for e in off['log']]
     assert pg.evaluate("() => window.canvasRenderer._labelHangFrame("
                        "{x: 1100, y: 150, width: 512, height: 256})") is None
+    assert errors == []
+
+
+# Every arc of the test circle of one screen as the canvas is asked for it:
+# points along it, in the raster's own coordinates.
+CIRCLE_JS = """([id, deg]) => {
+    const app = window.app, r = window.canvasRenderer, P = CanvasRenderingContext2D.prototype;
+    const l = app.project.layers.find(x => x.id === id);
+    app.project.layers.forEach(x => { x.visible = x === l; });
+    l.show_circle_with_x = true;
+    l.rotation = deg;
+    const b = r.getLayerBounds(l), rad = Math.min(b.width, b.height) * 0.4;
+    const arcs = [];
+    const orig = P.arc;
+    P.arc = function (x, y, rr, a0, a1, ...rest) {
+        if (Math.abs(rr - rad) < 1e-6) {
+            const m = this.getTransform();
+            const pts = [];
+            for (let i = 0; i <= 200; i++) {
+                const a = a0 + (a1 - a0) * i / 200;
+                const p = m.transformPoint(new DOMPoint(x + rr * Math.cos(a), y + rr * Math.sin(a)));
+                pts.push([(p.x - Math.round(r.panX)) / r.zoom, (p.y - Math.round(r.panY)) / r.zoom]);
+            }
+            arcs.push({ turn: a1 - a0, pts });
+        }
+        return orig.call(this, x, y, rr, a0, a1, ...rest);
+    };
+    try { r.render(); } finally { P.arc = orig; }
+    return { arcs, rad, cx: b.x + b.width / 2, cy: b.y + b.height / 2, w: r.rasterWidth, h: r.rasterHeight };
+}"""
+
+
+@pytest.mark.parametrize('deg', [0, 90, 180, 270])
+def test_the_test_circle_is_drawn_only_on_the_canvas(page, deg):
+    """The circle of a screen hanging past the canvas is cut at its edge by
+    what is asked for, not by the clip alone: Safari draws a whole circle's
+    stroke past it (2026-12-16). All that stands on the canvas is still
+    drawn, and a screen wholly on it has its one whole circle."""
+    pg, errors = page
+    ids = pg.evaluate(SEED_JS, SCREENS)
+    cut = 0
+    for name, sid in ids.items():
+        s = pg.evaluate(CIRCLE_JS, [sid, deg])
+        turns = [k * 2 * math.pi / 3600 for k in range(3600)]
+        on = sum(0 <= s['cx'] + s['rad'] * math.cos(a) <= s['w'] and 0 <= s['cy'] + s['rad'] * math.sin(a) <= s['h']
+                 for a in turns) / 3600 * 2 * math.pi
+        assert abs(sum(a['turn'] for a in s['arcs']) - on) < 0.01, (name, deg, on, [a['turn'] for a in s['arcs']])
+        for a in s['arcs']:
+            for x, y in a['pts']:
+                assert -0.01 <= x <= s['w'] + 0.01 and -0.01 <= y <= s['h'] + 0.01, (name, deg, x, y)
+        cut += 0 < on < 6.28
+        if name == 'ON CANVAS':
+            assert len(s['arcs']) == 1, s['arcs']
+    assert cut >= 3, cut
     assert errors == []
