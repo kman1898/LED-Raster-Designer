@@ -200,9 +200,9 @@ def test_a_distro_at_its_own_beach_pulls_the_power_rows_there(page):
     assert dimmer['memberIds'] == [] and dimmer['layerIds'] == [ids['a'], ids['b']]
     assert _rows(dimmer['rows']) == [
         ('Distro', 'EA', 1, 'SR', ''),
+        ('Feeder', '', 1, 'SR', 'no length'),
         ('Multi', "100'", 1, 'SR2', ''),
         ('Multi', "125'", 1, 'SR1', ''),
-        ('Power in', '', 1, 'SR', 'no length'),
         ('TRUE1', "6'", 1, 'SR2-1', ''),
         ('TRUE1', "10'", 2, 'SR1-1, SR1-2', ''),
         ('TRUE1 Breakout', 'EA', 2, 'SR1, SR2', ''),
@@ -435,9 +435,9 @@ def test_a_box_at_its_beach_pulls_its_ports_rows_and_two_boxes_list_once(page):
     # the walls name no panel, so no panel row (owner, 2026-11-05)
     assert _rows(pos['SR Beach']['rows']) == [
         ('Distro', 'EA', 1, 'SR', ''),
+        ('Feeder', '', 1, 'SR', 'no length'),
         ('Multi', "100'", 1, 'SR2', ''),
         ('Multi', "125'", 1, 'SR1', ''),
-        ('Power in', '', 1, 'SR', 'no length'),
         ('TRUE1', "6'", 1, 'SR2-1', ''),
         ('TRUE1', "10'", 2, 'SR1-1, SR1-2', ''),
         ('TRUE1 Breakout', 'EA', 2, 'SR1, SR2', ''),

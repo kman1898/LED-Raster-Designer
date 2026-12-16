@@ -365,9 +365,9 @@ class _Services {
     //   * The row follows the distro's INPUT: a cam input is ONE row per
     //     set, "400 A cam set", its length, qty 1, "5-wire" in Notes; any
     //     other input is "<input> power in" ("L21-30 power in", "Powerlock
-    //     400 A power in"); a distro with no input picked is "Power in"
-    //     (2026-11-02: the word after "feeder" and "feed"). It is
-    //     pulled where the distro sits, under the distro's name, and is on
+    //     400 A power in"); a distro with no input picked is "Feeder" on
+    //     paper (owner, 2026-12-15) and "Power in" in the app's own words.
+    //     It is pulled where the distro sits, under the distro's name, and is on
     //     the distro's own pull list in the binder.
     //   * Its length is written from the show's cable stock ('feeder',
     //     app-cable-units.js).
@@ -396,11 +396,12 @@ class _Services {
     }
 
     // The feeder's type and the note it carries, from the distro's input.
+    // `paper`: the pull sheet's word for it, where that is another.
     feederTypeOf(d) {
         const input = this.distroFeeder(d).input;
         if (input && /^cam\d+$/.test(input.id)) return { type: `${input.name} cam set`, notes: '5-wire', cam: true };
         if (input) return { type: `${input.name} power in`, notes: '', cam: false };
-        return { type: 'Power in', notes: '', cam: false };
+        return { type: 'Power in', paper: 'Feeder', notes: '', cam: false };
     }
 
     // The feeder's pull-sheet row (buildPullList lands it where the
@@ -411,7 +412,7 @@ class _Services {
         const f = this.distroFeeder(d);
         const t = this.feederTypeOf(d);
         const cell = this.pullCableLength(f.ft, 'feeder');
-        const r = { type: t.type, length: cell.text, qty: 1, label: this.distroLabel(d),
+        const r = { type: t.paper || t.type, length: cell.text, qty: 1, label: this.distroLabel(d),
                     notes: [t.notes, f.ft ? '' : 'no length'].filter(Boolean).join(' · '),
                     side: 'power' };
         if (cell.pieces) r._pieces = cell.pieces.slice();

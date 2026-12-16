@@ -16,7 +16,7 @@ cable stock list per kind (owner rulings, 2026-10-21).
   * Each distro has a FEEDER behind its gear: a length (blank prints "no
     length") and where it is fed from - the service, or another distro
     (cam thru). The row follows the distro's input: "400 A cam set" with
-    "5-wire" in Notes, "L21-30 feed", or "Feed" with no input. It is
+    "5-wire" in Notes, "L21-30 power in", or "Feeder" with no input. It is
     saved with the show and survives the server.
   * The cable stock keeps a list for L21-30 home runs, Harting home runs,
     direct-output cables and feeders beside multis, data and power; a show
@@ -26,6 +26,7 @@ Run locally:
     ~/.venvs/led-raster-designer/bin/python -m pytest tests/test_pull_feeders_and_edits.py -v --browser chromium
 """
 
+import io
 import os
 import sys
 
@@ -312,17 +313,18 @@ def test_edits_reach_the_screens_and_the_hardware(seeded):
 
 
 def test_a_distro_s_feeder_on_the_pull_sheet(seeded):
-    """No input, no length: "Feed", "no length", under the distro where it
+    """No input, no length: "Feeder" (owner, 2026-12-15: "Power in is
+    feeder by default"), "no length", under the distro where it
     sits and on its own pull list. A 400 A cam input with 150 typed: ONE
     "400 A cam set" row, 150', "5-wire". On a feeder stock of 50 / 100 it
-    is pulled as a 100' and a 50'. An L21-30 input: "L21-30 feed"."""
+    is pulled as a 100' and a 50'. An L21-30 input: "L21-30 power in"."""
     pg, ids, errors = seeded
     did = ids['distroId']
     base = pg.evaluate(LIST_JS)
     sr = _rows(base['positions'][0]['rows'])
-    assert ('Power in', '', 1, 'SR', 'no length') in sr, sr
+    assert ('Feeder', '', 1, 'SR', 'no length') in sr, sr
     hw = _rows(next(h for h in base['hardware'] if h['kind'] == 'distro')['rows'])
-    assert ('Power in', '', 1, 'SR', 'no length') in hw, hw
+    assert ('Feeder', '', 1, 'SR', 'no length') in hw, hw
 
     out = pg.evaluate("""(id) => {
         const app = window.app;
@@ -349,7 +351,7 @@ def test_a_distro_s_feeder_on_the_pull_sheet(seeded):
     assert out['changed'] is True and out['again'] is False and out['steps'] == 1, out
     assert out['step'] == 'Set Distro Power In' and out['stored'] == {'ft': 150}, out
     assert ('400 A cam set', "150'", 1, 'SR', '5-wire') in _rows(out['one']), _rows(out['one'])
-    assert not [r for r in _rows(out['one']) if r[0] == 'Power in'], 'the old blank row stayed'
+    assert not [r for r in _rows(out['one']) if r[0] == 'Feeder'], 'the old blank row stayed'
     cams = sorted((r[1], r[2]) for r in _rows(out['pieces']) if r[0] == '400 A cam set')
     assert cams == [("100'", 1), ("50'", 1)], _rows(out['pieces'])
     assert ('L21-30 power in', "150'", 1, 'SR', '') in _rows(out['l2130']), _rows(out['l2130'])
@@ -369,11 +371,14 @@ def test_the_preferences_say_feeds_never_feeders(client):
     assert 'direct-output cables and power in cables."' in html
 
 
-def test_the_feed_row_its_gear_and_old_feeder_edits(seeded):
-    """The pull row and the distro gear say "Feed"; a pull-sheet edit kept
-    on an old "Feeder" / "L21-30 feeder" row answers to the feed row; a
-    free row's "feed" is power unless a data word says otherwise, and
-    "feedback" is not a feed."""
+def test_the_feeder_row_its_gear_and_old_edits(seeded):
+    """With no input picked the pull row says "Feeder" and the app's own
+    words "Power in" (owner, 2026-12-15): the distro gear, its tooltip mid
+    sentence, the distro's cable list, and the text the binder's Power in
+    line is made of. A pull-sheet edit kept on an old "Power in" / "Feed" /
+    "L21-30 feeder" row answers to the row it is now; a free row's "feed"
+    is power unless a data word says otherwise, and "feedback" is not a
+    feed."""
     pg, ids, errors = seeded
     out = pg.evaluate("""(id) => {
         const app = window.app;
@@ -386,15 +391,65 @@ def test_the_feed_row_its_gear_and_old_feeder_edits(seeded):
             type: row.type,
             cap: wrap.textContent,
             titles,
-            keys: ["Feeder|50'", "L21-30 feeder|EA", "Feedback|EA", "Feed|50'"].map(k => app.pullEditKey(k)),
+            keys: ["Power in|50'", 'Power in|', "Feeder|50'", "L21-30 feeder|EA", "L21-30 power in|EA",
+                   "Feedback|EA", "Feed|50'"].map(k => app.pullEditKey(k)),
+            list: app.feederTypeOf(d).type, text: app.feederText(d),
             sides: ['Power in', 'L21-30 power in', 'Feed', 'SDI feed', 'Feeder'].map(t => app.pullGuessSide(t)),
         };
     }""", ids['distroId'])
-    assert out['type'] == 'Power in', out
+    assert out['type'] == 'Feeder', out
+    assert out['list'] == 'Power in' and out['text'] == 'Power in, no length', out
+    assert "this distro's power in, in feet" in out['titles'], out
     assert 'Power in' in out['cap'] and 'Feed' not in out['cap'], out
     assert 'feed' not in out['titles'].lower() and 'Where the power in comes from' in out['titles'], out
-    assert out['keys'] == ["Power in|50'", "L21-30 power in|EA", "Feedback|EA", "Power in|50'"], out
+    assert out['keys'] == ["Feeder|50'", 'Feeder|', "Feeder|50'", "L21-30 power in|EA", "L21-30 power in|EA",
+                           "Feedback|EA", "Feeder|50'"], out
     assert out['sides'] == ['power', 'power', 'power', 'data', 'power'], out
+    assert errors == [], errors
+
+
+def test_edits_on_the_old_power_in_row_land_on_feeder_and_free_rows_stay(seeded):
+    """A count, a label and notes saved on the "Power in" row, then a hide
+    on it, are on the "Feeder" row (owner, 2026-12-15), nothing stale; an
+    edit made now takes the new key. A row somebody typed as "Feeder", or
+    as "Power in", prints as typed, the xlsx's GEAR LIST included."""
+    pg, ids, errors = seeded
+    out = pg.evaluate("""() => {
+        const app = window.app;
+        app._circuitTailCache = null;
+        const key = app.pullPositionKey(app.buildPullList().positions[0]);
+        const read = (rows, added = []) => {
+            app.project.pullSheetEdits = { positions: { [key]: { rows, added } } };
+            app._circuitTailCache = null;
+            const sheet = app.buildPullSheet();
+            return { rows: sheet.positions[0].rows.filter(r => /^(Feeder|Power in)$/.test(r.type))
+                         .map(r => [r.type, r.length, r.qty, r.label, r.notes]),
+                     stale: app.pullSheetStaleEdits().map(s => s.key) };
+        };
+        const free = (type) => ({ type, length: "20'", qty: 2, label: 'mine', notes: '' });
+        const out = {
+            edit: read([{ key: 'Power in|', qty: 3, label: 'MAINS', notes: 'spare' }]),
+            hide: read([{ key: 'Power in|', removed: true }]),
+            free: read([], [free('Feeder'), free('Power in')]),
+        };
+        read([{ key: 'Power in|', qty: 3 }]);
+        app.setPullSheetRowEdit(key, 'Feeder|', { qty: 4 });
+        out.stored = JSON.parse(JSON.stringify(app.project.pullSheetEdits.positions[key].rows));
+        delete app.project.pullSheetEdits;
+        app._circuitTailCache = null;
+        return out;
+    }""")
+    assert out['edit'] == {'rows': [['Feeder', '', 3, 'MAINS', 'spare']], 'stale': []}, out
+    assert out['hide'] == {'rows': [], 'stale': []}, out
+    assert out['stored'] == [{'key': 'Feeder|', 'qty': 4}], out
+    assert sorted(out['free']['rows']) == [['Feeder', '', 1, 'SR', 'no length'], ['Feeder', "20'", 2, 'mine', ''],
+                                           ['Power in', "20'", 2, 'mine', '']], out
+    import openpyxl
+    import pull_sheet
+    data, _ = pull_sheet.build_workbook({'positions': [{'name': 'SR', 'rows': [
+        {'type': 'Feeder', 'length': "20'", 'qty': 2, 'label': 'mine', 'notes': '', 'added': True}]}]})
+    types = [c.value for c in openpyxl.load_workbook(io.BytesIO(data))['GEAR LIST']['A']]
+    assert 'Feeder' in types and 'Power in' not in types, types
     assert errors == [], errors
 
 

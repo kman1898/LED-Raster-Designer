@@ -217,13 +217,13 @@ const PULL_LEGACY_EDISON = /^Edison(?=$| Breakout$| → )/;
 // edit keyed on the old row answers to the new one (pullEditKey).
 const PULL_LEGACY_BAR = /^(Header|Footer) Bar - (?=Single|Double|Triple|Quad|Corner|\d+-way)/;
 
-// A distro's power in printed as "Feeder" / "L21-30 feeder" in the 1.5.4
-// betas and "Feed" / "L21-30 feed" in the 1.6.0 betas; it is "Power in" /
-// "L21-30 power in" now (2026-11-02), and an edit keyed on either old row
-// answers to the new one (pullEditKey). Read against a row's TYPE; the
-// words before " feed" must be a distro input's name, so an "SDI feed"
-// stays what it is.
-const PULL_LEGACY_FEEDER = /^(?:Feed(?:er)?|(.+) feed(?:er)?)$/;
+// A distro's power in with no input picked is "Feeder" (owner, 2026-12-15);
+// it printed as "Feed" in the 1.6.0 betas and "Power in" to 1.7.3. One with
+// an input is "L21-30 power in" (2026-11-02), once "L21-30 feeder" and
+// "L21-30 feed". An edit keyed on an old row answers to the new one
+// (pullEditKey). Read against a row's TYPE; the words before " feed" must
+// be a distro input's name, so an "SDI feed" stays what it is.
+const PULL_LEGACY_FEEDER = /^(?:Feed|Power in|(.+) feed(?:er)?)$/;
 
 // A fiber extension printed by its kind and ends alone until 2026-11-05
 // ("Fan-out · ST to LC duplex"); it says its mode now, so an edit keyed on
@@ -2446,8 +2446,8 @@ class _PullList {
     // "TRUE1 Breakout|EA"; the old shipped jumper name "Tru-1 Power Jump"
     // is the TRUE1 jumper's shipped one), and the Edison adapter's old
     // "Edison → TRUE1 tail|EA" as "Edison → TRUE1 cable|EA", and a distro's
-    // old "Feeder|50'" / "Feed|50'" / "L21-30 feeder|50'" / "L21-30
-    // feed|50'" as its "Power in|50'" / "L21-30 power in|50'" (unless that
+    // old "Power in|50'" / "Feed|50'" / "L21-30 feeder|50'" / "L21-30
+    // feed|50'" as its "Feeder|50'" / "L21-30 power in|50'" (unless that
     // type is a distro Type somebody typed), and a bar's old "Header Bar -
     // Double|EA" as "Header Bar, Double|EA". Every
     // other key is itself. Nothing is rewritten on open - the stored key
@@ -2462,7 +2462,7 @@ class _PullList {
             const m = PULL_LEGACY_FEEDER.exec(type);
             if (m && (!m[1] || this._pullDistroInputNames().has(m[1]))
                     && !this._pullUserTypeNames().has(type.toLowerCase())) {
-                return (m[1] ? `${m[1]} power in` : 'Power in') + (cut < 0 ? '' : text.slice(cut));
+                return (m[1] ? `${m[1]} power in` : 'Feeder') + (cut < 0 ? '' : text.slice(cut));
             }
         }
         // A key whose type is the USER'S TEXT - a distro's Type, a jumper
