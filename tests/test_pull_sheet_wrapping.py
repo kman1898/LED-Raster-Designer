@@ -160,3 +160,17 @@ def test_the_lines_a_text_takes(text, px, lines):
     """Wrapped at its spaces, at a line break, and through a word wider than
     the column (a W is 14.7 pixels here, so six to a 100 pixel line)."""
     assert pull_sheet._wrapped_lines(text, px, 11) == lines
+
+
+@pytest.mark.parametrize('count', [1, 3, 4, 5, 6])
+def test_every_position_is_in_columns_that_show(count):
+    """The template hides the columns its fourth block stands in, so a fourth
+    position was written into the sheet and never seen."""
+    wb, _ = _build([{'name': f'POS {i}', 'rows': [_row(qty=i)]} for i in range(1, count + 1)])
+    ws = wb['Pull Sheet']
+    hidden = {c for d in ws.column_dimensions.values() if d.hidden for c in range(d.min, d.max + 1)}
+    heads = {str(c.value): c.column for c in ws[pull_sheet.TITLE_ROW] if str(c.value or '').startswith('POS ')}
+    assert sorted(heads) == [f'POS {i}' for i in range(1, count + 1)], heads
+    for name, col in heads.items():
+        seen = [c for c in range(col, col + pull_sheet.BLOCK_WIDTH) if c in hidden]
+        assert not seen, (name, seen)

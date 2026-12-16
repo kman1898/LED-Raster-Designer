@@ -956,6 +956,14 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
     first_snapshot = _snapshot_block(ws, 0, LAST_DATA_ROW)
     template_snapshot = _snapshot_block(ws, TEMPLATE_BLOCK, LAST_DATA_ROW)
 
+    # The template keeps the S block's columns, and the spacer before it,
+    # hidden: a position placed there has to be seen.
+    if TEMPLATE_BLOCK in used_blocks:
+        for c in range(BLOCK_COLS[TEMPLATE_BLOCK] - 1, BLOCK_COLS[TEMPLATE_BLOCK] + BLOCK_WIDTH):
+            dim = ws.column_dimensions.get(_col_letter(c))
+            if dim is not None:
+                dim.hidden = False
+
     # Blocks Y and AE carry no styling in the template: clone the S block's.
     for block in used_blocks:
         if block > TEMPLATE_BLOCK:
