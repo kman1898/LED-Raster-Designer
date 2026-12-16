@@ -3159,6 +3159,8 @@ export class LEDRasterApp {
         // Info's fill and the panel's own clicks redrew it, so a save that
         // came back with other colors left the old pair pressed.
         if (typeof this.renderQuickPalettes === 'function') this.renderQuickPalettes();
+        // The ports with no cable length, while a window that says so is up.
+        if (typeof this.syncPullLengthWarning === 'function') this.syncPullLengthWarning();
 
         if (window.canvasRenderer) {
             if (window.canvasRenderer.viewMode === 'data-flow' && this.currentLayer) {

@@ -543,6 +543,8 @@ class _PortAssignment {
         // Nothing else redraws the canvas on this path - the panel's own
         // render only touches the sidebar.
         if (window.canvasRenderer) window.canvasRenderer.render();
+        // The ports with no cable length, while a window that says so is up.
+        if (typeof this.syncPullLengthWarning === 'function') this.syncPullLengthWarning();
         // The dock's port tiles are a picture of the same occupancy the
         // Processors panel reads, so a new resolution redraws them too.
         if (typeof this.renderHardwareDock === 'function') {
