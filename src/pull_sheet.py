@@ -25,6 +25,9 @@ validations, the merged cells, the freeze panes and the hidden calc tab;
 what it drops is six empty drawing stubs and an empty threaded-comments
 list, neither of which carries anything.
 
+The copy's text wraps in every cell, its rows as tall as their text needs
+(_wrap_workbook).
+
 Three entry points:
   gear_list()                the GEAR LIST vocabulary (types, lengths) the
                              in-app editor's pickers draw from
@@ -41,6 +44,7 @@ import copy
 import datetime
 import decimal
 import io
+import math
 import os
 import re
 import sys
@@ -429,6 +433,7 @@ README_SCRIPT_TEXTS = {
 }
 README_SORT_LINE = 'TOTALS and Spares sort themselves:'
 README_SORT_HEAD = 'SORTING'
+README_TITLE_ROW = 2
 README_FIRST_ROW = 4        # under the title (B2) and its blank row
 README_COL = 2
 
@@ -705,6 +710,216 @@ def _style_title(ws, block, used_snapshot):
     ws.cell(TITLE_ROW, col0 + 2).value = None      # the copy-me note's cell
 
 
+# ── wrapped text and row heights ─────────────────────────────────────────
+#
+# Text wraps in every cell people read or type into, and no row cuts it off
+# (owner, 2026-12-15: "in the excel exports we need to make sure text is set
+# to wrapping"). Done on the filled copy, so any template reads the same.
+# Excel sizes a row to its wrapped text only while nobody has fixed the
+# row's height, and the template fixes all of them, so:
+#   * a row with text is given a height that holds its tallest cell,
+#     WITHOUT the mark that fixes it (_AutoHeightRow): it opens right, and
+#     Excel sizes it again the moment somebody types in it;
+#   * an empty row is given none, so it grows as it is typed into;
+#   * a title row, where cells are merged (Excel never sizes a row by a
+#     merged cell), keeps its height, fixed, taller where its text needs it;
+#   * a TOTALS or Spares row takes its name from a formula, and Excel does
+#     not size a row again when a formula's answer changes. Their Gear and
+#     Length columns are as wide as the longest entry on the GEAR LIST, so
+#     any name fits one line; past GEAR_COL_MAX every row is as tall as the
+#     longest name needs.
+LABEL_COL_MAX = 35          # a Label column grows to this and no further
+GEAR_COL_MAX = 60
+LENGTH_COL_MAX = 16
+EXCEL_MAX_ROW_HEIGHT = 409
+# Arial's character widths, in thousandths of the font's size, by width; a
+# character not here counts as a whole em. Bold runs wider.
+_ARIAL = {w: s for w, s in (
+    (191, "'"), (222, 'ijl'), (260, '|'), (278, ' !,./:;I[\\]ft'), (333, '()-`r·'), (334, '{}'),
+    (355, '"'), (389, '*'), (469, '^'), (500, 'Jckvsxyz'),
+    (556, '#$0123456789?L_abdeghnopqu–'), (584, '+<=>~'), (611, 'FTZ'), (667, '&ABEKPSVXY'),
+    (722, 'CDHNRUw'), (778, 'GOQ'), (833, 'Mm'), (889, '%'), (944, 'W'), (1015, '@'))}
+_CHAR_WIDTHS = {ch: w for w, chars in _ARIAL.items() for ch in chars}
+_WIDTH_MARGIN = 1.06        # a screen's own rounding; tall rather than cut
+_BOLD = 1.15
+
+
+def _text_px(text, size, bold=False):
+    """The width of `text` on one line, in pixels, erring wide."""
+    units = sum(_CHAR_WIDTHS.get(ch, 1000) for ch in text)
+    return units / 1000 * size * 96 / 72 * (_BOLD if bold else 1) * _WIDTH_MARGIN
+
+
+def _col_px(width):
+    """The pixels a column `width` characters wide leaves its text."""
+    return max(8, width * 7 - 5)
+
+
+def _wrapped_lines(text, px, size, bold=False):
+    """How many lines `text` takes wrapped at its spaces in `px` pixels; a
+    word wider than that is broken across lines, as Excel breaks it."""
+    space = _text_px(' ', size, bold)
+    lines = 0
+    for para in str(text).splitlines() or ['']:
+        lines += 1
+        x = 0
+        for word in para.split(' '):
+            w = _text_px(word, size, bold)
+            if x and x + space + w <= px:
+                x += space + w
+                continue
+            if x:
+                lines += 1
+            x = w
+            if w > px:
+                x = 0
+                for ch in word:
+                    cw = _text_px(ch, size, bold)
+                    if x and x + cw > px:
+                        lines += 1
+                        x = 0
+                    x += cw
+    return lines
+
+
+def _lines_height(lines, size):
+    """The points `lines` lines of a font `size` take, in Excel's steps of
+    three quarters of a point."""
+    return min(EXCEL_MAX_ROW_HEIGHT, math.ceil(lines * size * 1.36 / 0.75) * 0.75)
+
+
+def _shown_text(cell):
+    """The words a cell shows, for sizing: '' for a blank cell, a formula,
+    and a number or a date, which Excel never wraps."""
+    v = cell.value
+    return v if isinstance(v, str) and not v.startswith('=') else ''
+
+
+def _auto_height_row(ws, row, height):
+    """Give `row` a height Excel is free to change: openpyxl marks every
+    height it writes as fixed by hand."""
+    from openpyxl.worksheet.dimensions import RowDimension
+
+    class _AutoHeightRow(RowDimension):
+        customHeight = False
+
+    ws.row_dimensions[row] = _AutoHeightRow(ws, index=row, ht=height)
+
+
+def _col_width(ws, col):
+    """A column's width in characters. A run of equal columns is stored
+    once, under its first."""
+    for dim in ws.column_dimensions.values():
+        if dim.width and (dim.min or 0) <= col <= (dim.max or 0):
+            return dim.width
+    dim = ws.column_dimensions.get(_col_letter(col))
+    return dim.width if dim is not None and dim.width else (ws.sheet_format.defaultColWidth or 8.43)
+
+
+def _widen(ws, col, texts, size, limit, bold=False):
+    """Make a column wide enough for the longest of `texts` on one line, up
+    to `limit`; never narrower than it is."""
+    need = max([_text_px(t, size, bold) for t in texts] or [0])
+    width = min(limit, math.ceil((need + 5) / 7 * 4) / 4)
+    if width > _col_width(ws, col):
+        ws.column_dimensions[_col_letter(col)].width = width
+
+
+def _wrap_cells(ws, rows, cols):
+    """Wrap every cell of `rows` x `cols`, its own alignment kept."""
+    seen = {}
+    for r in rows:
+        for c in cols:
+            cell = ws.cell(r, c)
+            key = cell._style.alignmentId if cell.has_style else None
+            if key not in seen:
+                al = copy.copy(cell.alignment)
+                al.wrap_text = True
+                seen[key] = al
+            cell.alignment = seen[key]
+
+
+def _fit_rows(ws, title_rows, last_row, cols):
+    """Wrap rows 1..last_row and size them: rows 1..title_rows fixed, at
+    the template's height or taller, the rest for Excel to size."""
+    _wrap_cells(ws, range(1, last_row + 1), cols)
+    ws.sheet_format.customHeight = None
+    floors = {r: ws.row_dimensions[r].height or 15 for r in range(1, title_rows + 1)}
+    for r in [r for r, dim in ws.row_dimensions.items() if dim.height is not None]:
+        ws.row_dimensions[r].height = None
+    spans = {(m.min_row, m.min_col): m for m in ws.merged_cells.ranges}
+    for r in range(1, last_row + 1):
+        need = 0
+        for c in cols:
+            cell = ws.cell(r, c)
+            text = _shown_text(cell)
+            if not text:
+                continue
+            m = spans.get((r, c))
+            wide = range(m.min_col, m.max_col + 1) if m else [c]
+            px = _col_px(sum(_col_width(ws, k) for k in wide))
+            size, bold = cell.font.sz or 11, bool(cell.font.b)
+            need = max(need, _lines_height(_wrapped_lines(text, px, size, bold), size))
+        if r <= title_rows:
+            ws.row_dimensions[r].height = max(floors[r], need)
+        elif need:
+            _auto_height_row(ws, r, max(need, 15))
+
+
+def _merge_note(ws, row, last_col):
+    """A line of words over a table runs across its columns, as it read
+    before it wrapped."""
+    if not any(row in range(m.min_row, m.max_row + 1) for m in ws.merged_cells.ranges):
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=last_col)
+
+
+def _wrap_workbook(wb, last_row):
+    """Wrap every tab and size its rows (the notes above). `last_row` is
+    the Pull Sheet's last row in use."""
+    ws = wb[SHEET]
+    for col in BLOCK_COLS:
+        rows = range(FIRST_DATA_ROW, last_row + 1)
+        _widen(ws, col + 1, [HEADERS[1]], 11, LENGTH_COL_MAX, bold=True)
+        _widen(ws, col + 1, [_shown_text(ws.cell(r, col + 1)) for r in rows], 11, LENGTH_COL_MAX)
+        _widen(ws, col + 3, [_shown_text(ws.cell(r, col + 3)) for r in rows], 11, LABEL_COL_MAX)
+    cols = [c for col in BLOCK_COLS for c in range(col, col + BLOCK_WIDTH)]
+    _fit_rows(ws, HEADER_ROW, MAX_DATA_ROW, cols)
+
+    gear = wb[GEAR]
+    names = _gear_column(gear, GEAR_TYPE_COL, GEAR_TYPE_LAST_ROW)[0]
+    lengths = _gear_column(gear, GEAR_LENGTH_COL, GEAR_LENGTH_LAST_ROW)[0]
+    _widen(gear, GEAR_TYPE_COL, names, 11, GEAR_COL_MAX)
+    _widen(gear, GEAR_LENGTH_COL, lengths, 11, LENGTH_COL_MAX)
+    _fit_rows(gear, GEAR_HEADER_ROW, GEAR_TYPE_LAST_ROW, [GEAR_TYPE_COL, GEAR_LENGTH_COL])
+
+    for name, head, width in ((TOTALS, TOTALS_HEADER_ROW, 5), (SPARES, SPARES_HEADER_ROW, 4)):
+        if name not in wb.sheetnames:
+            continue
+        ws = wb[name]
+        _widen(ws, 1, names, 11, GEAR_COL_MAX)
+        _widen(ws, 2, lengths, 11, LENGTH_COL_MAX)
+        last = max((r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value not in (None, '')), default=head)
+        notes = [r for r in range(2, last + 1)
+                 if _text_px(_shown_text(ws.cell(r, 1)), ws.cell(r, 1).font.sz or 11) > _col_px(_col_width(ws, 1))]
+        for r in notes:
+            _merge_note(ws, r, width)
+        _fit_rows(ws, head, last, range(1, width + 1))
+        tall = max(_lines_height(_wrapped_lines(t, _col_px(_col_width(ws, c)), 11), 11)
+                   for c, texts in ((1, names), (2, lengths)) for t in [*texts, 'x'])
+        for r in range(head + 1, last + 1):
+            if tall > 15 and str(ws.cell(r, 1).value or '').startswith('='):
+                ws.row_dimensions[r].height = tall
+
+    if README in wb.sheetnames:
+        ws = wb[README]
+        last = max((r for r in range(1, ws.max_row + 1)
+                    if ws.cell(r, README_COL).value not in (None, '')), default=README_TITLE_ROW)
+        _fit_rows(ws, README_TITLE_ROW, last, [README_COL])
+    if OVERFLOW in wb.sheetnames:
+        ws = wb[OVERFLOW]
+        _fit_rows(ws, 1, ws.max_row, range(1, ws.max_column + 1))
+
+
 def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
     """Fill a copy of the template. Returns (xlsx bytes, warnings)."""
     openpyxl = _openpyxl()
@@ -830,6 +1045,8 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
         ov.freeze_panes = 'A2'
         for col, width in zip('ABCDEF', (22, 26, 8, 6, 20, 20)):
             ov.column_dimensions[col].width = width
+
+    _wrap_workbook(wb, last_row)
 
     out = io.BytesIO()
     wb.save(out)
