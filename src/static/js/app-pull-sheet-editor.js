@@ -175,6 +175,7 @@ class _PullSheetEditor {
         const engine = this.buildPullList();
         const sheet = this.applyPullSheetEdits(engine);
         this._pullSheetLastList = engine;
+        this.syncPullLengthWarning(sheet);
         const vocab = this._pullSheetFillDatalists(engine);
         const edits = this.getPullSheetEdits();
         const stale = this.pullSheetStaleEdits(engine);

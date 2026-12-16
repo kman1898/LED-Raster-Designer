@@ -988,7 +988,8 @@ class _PullList {
     // never "PD UPSTG 1-3", which is how circuit 3 of multi PD UPSTG 1 is
     // named (QA beta.5, 2026-11-03: a TRUE1 Breakout row read "PD UPSTG
     // 1-3" over TRUE1 rows where "PD UPSTG 1-3" is that circuit).
-    _pullCompressNames(names) {
+    // `all` lists every piece, however long (a hover has the room).
+    _pullCompressNames(names, all = false) {
         const list = (names || []).filter(Boolean).map(String);
         if (!list.length) return '';
         const runsOf = (nums) => {
@@ -1094,7 +1095,7 @@ class _PullList {
         // positions' boxes). Now the form a binder cell folds to, "SR1-2,
         // SR1-5, SR2-3, +6 more" - listed whole where it is short enough.
         const whole = pieces.join(', ');
-        if (pieces.length <= 8 || whole.length <= PULL_LABEL_WHOLE) return whole;
+        if (all || pieces.length <= 8 || whole.length <= PULL_LABEL_WHOLE) return whole;
         const kept = [pieces[0]];
         while (kept.length < pieces.length - 1
                && [...kept, pieces[kept.length]].join(', ').length <= PULL_LABEL_KEPT) kept.push(pieces[kept.length]);
@@ -1446,6 +1447,9 @@ class _PullList {
         // tagged with every screen those runs land on, whichever screen's
         // walk said it (_pullScreenList's `on`).
         const saidOnce = new Map();
+        // The data ports left off for want of a typed length, as the walk
+        // skips them (_pullScreenList).
+        const noLength = [];
         const fiberSeen = new Set();      // a box's fiber trunk, said once
         // Where a device's gear row falls back to when the device has no
         // location: the first screen a distro feeds, the first screen
@@ -1519,7 +1523,7 @@ class _PullList {
             for (const layer of base.layers) {
                 const scr = this._pullScreenList(layer, {
                     settings, distroById, boxesSeen, directSeen, breakoutsSeen, twofersSeen, snakesSeen, fiberSeen, hw, saidOnce,
-                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows,
+                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength,
                 });
                 byScreen[layer.id] = scr;
                 // Every row goes where the device that produced it sits;
@@ -1843,6 +1847,13 @@ class _PullList {
         };
         // Unlisted, so neither the workbook POST nor a copy carries it.
         Object.defineProperty(out, '_shares', { value: shares });
+        // ...nor the ports left off, each with the position its row would
+        // have been on (pullPortsNoLength).
+        noLength.forEach(p => {
+            const at = String(p.at || '').trim().toLowerCase();
+            p.pos = at ? byName.get(at) || `loc:${at}` : ownKey.get(p.layer.id);
+        });
+        Object.defineProperty(out, '_noLength', { value: noLength });
         return out;
     }
 
@@ -2318,8 +2329,19 @@ class _PullList {
             const cable = this._dataPortCableOn(owner, socket, key);
             // A socket with a screen on it and no home run typed adds no
             // row (owner, 2026-12-15: "Blank always means nothing gets
-            // added", replacing the 2026-10-21 "no length" row).
-            if (!cable) return;
+            // added", replacing the 2026-10-21 "no length" row). It is
+            // noted as left off, by the label and type its row would have
+            // had, for the export's warning (pullLengthWarning).
+            if (!cable) {
+                const rec = (owner.rec.portCables || {})[key || String(socket)];
+                if (ctx.noLength) {
+                    ctx.noLength.push({
+                        label, layer, at, socket: `${owner.kind}:${owner.id}:${key || socket}`,
+                        type: this.pullDataConnectorWord(this.dataPortConnectorId(owner, rec && rec.connector)),
+                    });
+                }
+                return;
+            }
             if (cable.kind === 'snake') {
                 const s = cable.snake;
                 const connId = this.dataPortConnectorId(owner, s.connector);
@@ -3056,6 +3078,9 @@ class _PullList {
     applyPullSheetEdits(list) {
         const edits = this.getPullSheetEdits(list);
         const out = { ...list, positions: [], totals: (list.totals || []).slice() };
+        // The ports this sheet leaves off, unlisted (pullPortsNoLength).
+        const missing = { value: this._pullNoLengthOf(list, edits) };
+        Object.defineProperty(out, '_noLength', missing);
         // the totals are by type and length, whatever split a row carries -
         // and by snake, as the engine's are (_pullMergeRows)
         const totalKey = (r) => `${r && r.type != null ? r.type : ''}|${r && r.length != null ? r.length : ''}`
@@ -3105,7 +3130,7 @@ class _PullList {
             }
             out.positions.push({ ...pos, rows: this._pullSortRows(rows) });
         }
-        if (!any) return { ...list, positions: out.positions };
+        if (!any) return Object.defineProperty({ ...list, positions: out.positions }, '_noLength', missing);
         const kept = out.totals.filter(t => !touched.has(totalKey(t)));
         const rebuilt = new Map();
         for (const pos of out.positions) {
@@ -3240,6 +3265,109 @@ class _PullList {
         }
         out.byScreen = byScreen;
         out.hardware = hardware;
+    }
+
+    // ---- the data ports left off for want of a length ------------------------
+    //
+    // A port with a screen on it and no home run typed adds no row (owner,
+    // 2026-12-15), so a forgotten one would go unseen. The export says which
+    // they are, off the same walk that skipped them, and prints nothing. A
+    // port on a snake is the snake's, and a hidden screen's is never walked.
+
+    // The engine's skipped ports less those whose row is hidden on the sheet
+    // (an edit kept from when it was listed: hidden, it would not print with
+    // a length either), each port once however many screens share it.
+    _pullNoLengthOf(list, edits) {
+        const seen = new Set();
+        return ((list && list._noLength) || []).filter(p => {
+            const pe = edits.positions[p.pos];
+            if (pe && pe.rows.some(r => r && r.removed && r.key === `${p.type}|`)) return false;
+            if (seen.has(p.socket)) return false;
+            seen.add(p.socket);
+            return true;
+        });
+    }
+
+    // What buildPullSheet() left off: [{ label, layer, type, ... }], in the
+    // order the sheet runs its positions.
+    pullPortsNoLength(sheet = this.buildPullSheet()) {
+        const ports = (sheet && sheet._noLength) || [];
+        if (ports.length < 2 || typeof this.pullPositionOrder !== 'function') return ports;
+        const rank = new Map(this.pullPositionOrder(sheet)
+            .map((i, n) => [this.pullPositionKey(sheet.positions[i]), n]));
+        const at = (p) => (rank.has(p.pos) ? rank.get(p.pos) : rank.size);
+        return ports.slice().sort((a, b) => at(a) - at(b));
+    }
+
+    // The warning both windows show by their Export button: { count, text,
+    // all, cut }, or null with nothing missing. The ports read as the sheet
+    // labels them, folded as its rows fold; a list too long for a row's
+    // label is cut to its first ones and how many more ports; `all` names
+    // every one, for the hover. Where two ports share a label (two unnamed cards
+    // both have a port 1) each says its screen first.
+    pullLengthWarning(sheet) {
+        const ports = this.pullPortsNoLength(sheet);
+        const count = ports.length;
+        if (!count) return null;
+        const alike = new Set(ports.map(p => p.label)).size < count;
+        const fold = (list) => {
+            if (!alike) return this._pullCompressNames(list.map(p => p.label), true);
+            const by = new Map();
+            list.forEach(p => by.set(p.layer, (by.get(p.layer) || []).concat(p.label)));
+            return [...by].map(([l, labels]) => `${l.name || ''} ${this._pullCompressNames(labels, true)}`.trim()).join(', ');
+        };
+        const all = fold(ports);
+        let names = all;
+        if (all.length > PULL_LABEL_WHOLE) {
+            let kept = 1;
+            for (let k = 1; k < count; k++) {
+                const { length } = fold(ports.slice(0, k));
+                if (length <= PULL_LABEL_KEPT) kept = k;
+                else if (length > PULL_LABEL_WHOLE) break;
+            }
+            names = `${fold(ports.slice(0, kept))}, +${count - kept} more`;
+        }
+        const text = count === 1
+            ? `1 data port has no cable length: ${names}. It is left off the pull sheet.`
+            : `${count} data ports have no cable length: ${names}. They are left off the pull sheet.`;
+        return { count, text, all, cut: names !== all };
+    }
+
+    // The line in the Export window's Pull Sheet section and the one beside
+    // the editor's Export buttons, whichever is open. Called as each opens
+    // and whenever the show changes under it; with no `sheet` in hand the
+    // list is built once at the end of the tick, however many ask.
+    syncPullLengthWarning(sheet = null) {
+        const shown = (id) => {
+            const el = document.getElementById(id);
+            return !!el && el.style.display !== 'none' && el.style.display !== '';
+        };
+        const format = document.getElementById('export-format');
+        const lines = [
+            shown('export-modal') && format && format.value === 'pull-sheet' ? 'export-pull-sheet-no-length' : '',
+            shown('pull-sheet-modal') ? 'pull-sheet-no-length' : '',
+        ].map(id => id && document.getElementById(id)).filter(Boolean);
+        if (!lines.length || !this.project) return;
+        if (!sheet) {
+            if (this._pullLengthWarningDue) return;
+            this._pullLengthWarningDue = true;
+            Promise.resolve().then(() => {
+                this._pullLengthWarningDue = false;
+                try {
+                    this._circuitTailCache = null;
+                    this.syncPullLengthWarning(this.buildPullSheet());
+                } catch (err) {
+                    sendClientLog('pull_length_warning_failed', { error: String(err) });
+                }
+            });
+            return;
+        }
+        const warn = this.pullLengthWarning(sheet);
+        for (const el of lines) {
+            el.textContent = warn ? warn.text : '';
+            el.title = warn && warn.cut ? warn.all : '';
+            el.style.display = warn ? '' : 'none';
+        }
     }
 
     // THE list both papers print: the engine's reading with the user's
@@ -3597,6 +3725,12 @@ class _PullList {
             positions: pullList.positions.length,
             rows: pullList.positions.reduce((s, p) => s + p.rows.length, 0),
         });
+        const noLength = this.pullLengthWarning(built);
+        if (noLength) {
+            sendClientLog('export_pull_sheet_no_length', {
+                ports: noLength.count, names: noLength.all,
+            }, { area: 'export', level: 'warn', msg: noLength.text });
+        }
         const response = await fetch('/api/export/pull-sheet', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -3677,6 +3811,7 @@ class _PullList {
         show('export-canvases-section', !isSheet && !isObj);
         show('export-options-section', !isSheet);
         if (isSheet) show('export-views-section', false);
+        this.syncPullLengthWarning();
     }
 }
 

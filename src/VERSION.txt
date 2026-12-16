@@ -26,6 +26,9 @@ PULL SHEET
   where it is not needed: a breakout box plugged straight into its
   breakout, and a data port with no home run. Multis, snakes, fiber and
   the distro's own cable still say so.
+- NEW: Before a pull sheet is exported, the Export window and the Pull
+  Sheet editor name the data ports that have no cable length, so one you
+  forgot does not go missing.
 - CHANGE: Grouped screens list their data jumps and power jumps once for
   each length, with both screens named, instead of once for each screen.
 - CHANGE: A distro with no Type typed is listed by its rating, for example

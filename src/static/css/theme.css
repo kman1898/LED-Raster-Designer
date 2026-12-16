@@ -1269,6 +1269,12 @@ select, .info-select {
 .pull-stale-tag { color:var(--ps-faint); border:1px solid #4a4a4a; border-radius:2px; padding:0 4px; font-size:9px;
   font-weight:700; letter-spacing:0.06em; }
 .pull-stale-text { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* The ports with no cable length, by the Export button here and in the
+   Export window: plain amber words (app-pull-list.js pullLengthWarning). */
+.pull-no-length { color:#f5a623; font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+#export-pull-sheet-no-length { margin-top:8px; }
+.pull-sheet-footer .pull-no-length { flex:0 1 auto; min-width:0; }
+.pull-sheet-footer .btn { flex:none; }
 .pull-sheet-footer { display:flex; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid var(--ps-dark);
   background:linear-gradient(#303030,#2a2a2a); border-radius:0 0 4px 4px; }
 
