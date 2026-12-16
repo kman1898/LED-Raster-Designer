@@ -804,6 +804,22 @@ FEED_JS = """(feeds) => {
 }"""
 
 
+# The second screen's ports onto the processor's second box, last first (a
+# socket one of its own holds is free by then).
+OWN_BOX_JS = """async () => {
+    const app = window.app;
+    const card = app._processorsResolved[0].slots[0].card.id;
+    const l = app.project.layers[1];
+    const ports = app._assignment.screens.find(s => String(s.layerId) === String(l.id)).ports;
+    for (const p of ports.slice().reverse()) {
+        await app._assignmentRequest('/api/port-assignments/place', 'POST',
+            { layerId: String(l.id), index: p.index, cardId: card, port: 10 + p.number });
+    }
+    await app.refreshPortAssignment();
+    await app.refreshProcessors();
+}"""
+
+
 @pytest.mark.parametrize('view', ['front', 'rear'])
 @pytest.mark.parametrize('mode', ['simple', 'full'])
 def test_the_rulers_stand_by_the_wall_under_the_box_tags(page, mode, view):
@@ -845,6 +861,80 @@ def test_the_rulers_stand_by_the_wall_under_the_box_tags(page, mode, view):
                 assert not any(k['x'] - 1 < q['x'] + q['w'] and q['x'] < k['x'] + k['w'] + 1
                                and k['y'] < q['y'] + q['h'] and q['y'] < k['y'] + k['h'] for k in over), (q, say)
             assert bool(s['lines']) == (s['kind'] == 'power'), say
+    assert errors == []
+
+
+# A member's own power sheet close up: along each line its breakout boxes run
+# by the wall's edge, how much of it is painted in their color; and what other
+# ink stands just past the wall's sides and its foot.
+MEMBER_JS = r"""([opts, name]) => {
+    const app = window.app;
+    const plan = app.planBinder(opts), i = plan.findIndex(p => p.kind === 'power' && p.subject === name);
+    if (i < 0) return { plan: plan.map(p => [p.kind, p.subject, p.sheetTitle]) };
+    const r = app.renderBinderPage(opts, i);
+    const c = r.canvas, k = c.width / r.record.width, g = c.getContext('2d');
+    const at = (x, y) => Array.from(g.getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data);
+    const teal = ([R, G, B], k = 50) => G > R + k && B > R + k * 0.8;
+    const spans = r.boxSpans.map(s => {
+        const wide = s.w >= s.h, n = 200;
+        let on = 0, bad = null;
+        for (let q = 0; q < n; q++) {
+            const t = (q + 0.5) / n, p = wide ? [s.x + t * s.w, s.y + s.h / 2] : [s.x + s.w / 2, s.y + t * s.h];
+            if (teal(at(...p))) on++; else bad = bad == null ? t : bad;
+        }
+        return { ...s, wide, painted: on / n, bad };
+    });
+    const w = r.map, rows = 6, ink = [];
+    for (const side of [-1, 1]) {
+        for (let q = 2; q < rows; q++) {
+            const x = side < 0 ? w.x - 4 : w.x + w.w + 4, y = w.y + w.h * q / rows + 7;
+            if (!teal(at(x, y), 12) && at(x, y).slice(0, 3).some(v => v < 235)) ink.push([side, q, at(x, y)]);
+        }
+    }
+    const under = at(w.x + w.w * 0.37, w.y + w.h + 4);
+    if (!teal(under, 12) && under.slice(0, 3).some(v => v < 235)) ink.push(['under', under]);
+    return { spans, ink, wall: w, tags: r.boxTags.map(t => t.text) };
+}"""
+
+
+@pytest.mark.parametrize('view', ['front', 'rear'])
+@pytest.mark.parametrize('shape', ['beside', 'stacked', 'three'])
+def test_a_members_own_sheet_keeps_its_box_lines_whole_next_to_the_other(page, shape, view):
+    """A group printed by screens: each member's sheet cuts the other one's
+    wall off its map, and cut 24 units into its own room with it, so the line
+    its breakout box runs along the wall's edge stopped short next to the
+    seam. It is painted from end to end on every member's sheet - side by
+    side, one over the other, and between two others, where the line stands
+    at the wall's side - and nothing of another member is left."""
+    pg, errors = page
+    step = {'offset_x': 8 * 256} if shape == 'beside' else {'offset_y': 6 * 256}
+    n = 3 if shape == 'three' else 2
+    wall = {'columns': 8, 'rows': 6, 'cabinet_width': 256, 'cabinet_height': 256, 'panelWatts': 80,
+            'flowPattern': 'tl-h', 'powerFlowPattern': 'tl-h'}
+    names = ['WALL-A', 'WALL-B', 'WALL-C'][:n]
+    pg.evaluate(SEED_JS, [[{'name': name, **wall, **{k: i * v for k, v in step.items()}} for i, name in enumerate(names)], True])
+    # circuits across the seams, a sheet a member; each of the first two
+    # walls' ports on a box of its own, each box on a free circuit
+    pg.evaluate("""async () => {
+        const app = window.app, g = app.project.groups[0];
+        g.layer_ids = app.project.layers.map(l => l.id);
+        app.project.layers.forEach(l => { l.group_id = g.id; });
+        g.routePowerAsOne = true;
+        g.nameDisplayByView = { ...(g.nameDisplayByView || {}), power: 'screens' };
+    }""")
+    pg.evaluate(OWN_BOX_JS)
+    pg.evaluate(FEED_JS, [[0, 1, 5], [1, 1, 6]])
+    seen = []
+    for mode, sheet in (('simple', 'letter'), ('simple', 'tabloid'), ('full', 'tabloid')):
+        for name in names[:2]:
+            out = pg.evaluate(MEMBER_JS, [_opts(mode=mode, sheet=sheet, view=view, simpleMaps=True, cover=False), name])
+            say = (shape, view, mode, sheet, name, out)
+            assert out.get('spans') and out['tags'], say
+            for s in out['spans']:
+                seen.append(s['wide'])
+                assert s['painted'] > 0.985, say
+            assert out['ink'] == [], say
+    assert len(seen) >= 6 and (False in seen) == (shape == 'three'), seen
     assert errors == []
 
 

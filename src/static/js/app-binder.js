@@ -1706,7 +1706,7 @@ class _Binder {
                  bubble: log.bubble || null, titleBlock: log.titleBlock || null,
                  logo: log.logo || null, wiring: log.wiring || null, fiber: log.fiber || null,
                  simple: log.simple || null,
-                 rulerKnockouts: log.rulerKnockouts || [], rulers: log.rulers || [], boxTags: log.boxTags || [], boxLines: log.boxLines || [],
+                 rulerKnockouts: log.rulerKnockouts || [], rulers: log.rulers || [], boxTags: log.boxTags || [], boxLines: log.boxLines || [], boxSpans: log.boxSpans || [],
                  // the screen name plates laid over a wiring sheet (_bLayPlates)
                  plates: log.plates || [],
                  viewBand: log.viewBand || null, stage: log.stage || null,
@@ -6704,18 +6704,30 @@ class _Binder {
                         cx.setTransform(1, 0, 0, 1, 0, 0);
                         cx.globalCompositeOperation = 'destination-out';
                         cx.fillStyle = '#000000';
-                        // a peer's wall a little past its edge (the outline the
-                        // renderer strokes round it), never into this member's
-                        cx.save();
-                        cx.beginPath();
-                        cx.rect(0, 0, c.width, c.height);
-                        cx.rect(...px(geo.wall));
-                        cx.clip('evenodd');
-                        const m = 24;
+                        // a peer's wall, its outline, and what hangs a little
+                        // past its edge, never into this member's. Nor into
+                        // the room straight over, under or beside this
+                        // member's own wall, where its breakout boxes' tags
+                        // and their lines stand: there the peer's wall and its
+                        // outline alone (2026-12-16: the line along the wall's
+                        // edge stopped short next to the other member).
+                        const w = geo.wall;
                         for (const pr of cut.peers) {
-                            cx.fillRect(...px({ x: pr.x - m, y: pr.y - m, w: pr.w + 2 * m, h: pr.h + 2 * m }));
+                            const aside = pr.x + pr.w <= w.x + 1 || pr.x >= w.x + w.w - 1;
+                            const above = pr.y + pr.h <= w.y + 1 || pr.y >= w.y + w.h - 1;
+                            for (const [m, own] of [[2, [w]],
+                                [24, [w, ...(aside ? [{ ...w, y: area.y, h: used.h }] : []), ...(above ? [{ ...w, x: area.x, w: used.w }] : [])]]]) {
+                                cx.save();
+                                for (const o of own) {
+                                    cx.beginPath();
+                                    cx.rect(0, 0, c.width, c.height);
+                                    cx.rect(...px(o));
+                                    cx.clip('evenodd');
+                                }
+                                cx.fillRect(...px({ x: pr.x - m, y: pr.y - m, w: pr.w + 2 * m, h: pr.h + 2 * m }));
+                                cx.restore();
+                            }
                         }
-                        cx.restore();
                         cx.globalCompositeOperation = 'destination-in';
                         cx.fillRect(...px(cut.keep));
                         cx.restore();
@@ -6729,10 +6741,14 @@ class _Binder {
                 if (book.log) {
                     // the breakout boxes' tags and their lines to the wall,
                     // where they stand on the sheet
-                    book.log.boxLines = ((r._boxPowerPlan && r._boxPowerPlan.items) || []).filter(it => it.feed).map(({ feed: f }) => {
+                    const items = (r._boxPowerPlan && r._boxPowerPlan.items) || [];
+                    const lineAt = (f) => {
                         const a = toPage(f[0] - ws.wx, f[1] - ws.wy), b = toPage(f[2] - ws.wx, f[3] - ws.wy);
                         return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(b.x - a.x), h: Math.abs(b.y - a.y) };
-                    });
+                    };
+                    book.log.boxLines = items.filter(it => it.feed).map(it => lineAt(it.feed));
+                    // ...and those along the wall's edge
+                    book.log.boxSpans = items.filter(it => it.spanLine).map(it => lineAt(it.spanLine));
                     book.log.boxTags = boxes.filter(b => b && b.kind === 'box').map(b => ({ text: b.text,
                         x: area.x + b.x / S, y: area.y + b.y / S, w: b.w / S, h: b.h / S }));
                 }
