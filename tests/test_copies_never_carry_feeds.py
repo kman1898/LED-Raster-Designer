@@ -235,9 +235,14 @@ DRESS_JS = """async ([feeds, carried, card]) => {
     const screens = app.project.layers
         .filter(x => (x.type || 'screen') === 'screen')
         .map(x => ({layerId: String(x.id), name: x.name, ports: 2}));
-    const placed = await j('POST', '/api/port-assignments/place-overflow',
-                           {layerId: String(l.id), cardId, screens});
-    app.project.port_assignments = placed.state;
+    // Through the app's own request, which numbers every reply: placed by a
+    // bare fetch, a /resolve the page had sent just before answered after
+    // it and put its empty pins back on the page (CI, 2026-12-16).
+    await app._assignmentRequest('/api/port-assignments/place-overflow', 'POST',
+                                 {layerId: String(l.id), cardId, screens}, null, 'Place Ports');
+    const on = (((app.project.port_assignments || {}).pins) || [])
+        .filter(p => String(p.layerId) === String(l.id)).length;
+    if (on !== 2) throw new Error(`the seed did not take: ${on} ports placed, ${app._assignmentError}`);
     return l.id;
 }"""
 
@@ -295,6 +300,40 @@ def source_id(page):
     sid = page.evaluate(DRESS_JS, [FEEDS, CARRIED, CARD])
     page.wait_for_timeout(800)
     return sid
+
+
+def test_a_late_port_read_never_takes_the_pins_off_the_page(page, source_id):
+    """The page's own read of the ports, answered from before they were
+    placed and handed over after: the placed ports stay. (The order that
+    failed this module's seed on CI, 2026-12-16.)"""
+    got = page.evaluate("""async (id) => {
+        const app = window.app, orig = window.fetch;
+        const card = app.project.port_assignments.pins.find(p => String(p.layerId) === String(id)).cardId;
+        const screens = app.project.layers.filter(x => (x.type || 'screen') === 'screen')
+            .map(x => ({layerId: String(x.id), name: x.name, ports: 2}));
+        const on = () => app.project.port_assignments.pins.filter(p => String(p.layerId) === String(id)).length;
+        await app._assignmentRequest('/api/port-assignments/unpin', 'POST',
+                                     {layerId: String(id), screens}, null, 'Release Ports');
+        const off = on();
+        let answered, let_go;
+        const read = new Promise(r => { answered = r; }), held = new Promise(r => { let_go = r; });
+        window.fetch = async function (u, o) {
+            const r = await orig.call(this, u, o);
+            if (String(u).endsWith('/api/port-assignments/resolve')) { answered(); await held; }
+            return r;
+        };
+        try {
+            const late = app.refreshPortAssignment();
+            await read;
+            await app._assignmentRequest('/api/port-assignments/place-overflow', 'POST',
+                                         {layerId: String(id), cardId: card, screens}, null, 'Place Ports');
+            const placed = on();
+            let_go();
+            await late;
+            return {off, placed, after: on()};
+        } finally { let_go(); window.fetch = orig; }
+    }""", source_id)
+    assert got == {'off': 0, 'placed': 2, 'after': 2}, got
 
 
 def _select(page, layer_id):
