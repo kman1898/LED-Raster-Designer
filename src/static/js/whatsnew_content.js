@@ -49,7 +49,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'Average power and mixed power',
               d: 'With Plan circuits by average power on, each circuit shows its average amps against its breaker, like 17.1 A of 20 A. One screen can also take power from different kinds of source, like a Socapex and an L21-30 Edison box.' },
             { h: 'IP addresses, and a binder for the crew',
-              d: 'Each processor takes an IP address under Network on its gear, and the binder prints them all on a Network page. The binder also has one FACTS sheet for the show, and Simple gives each screen just a Power Wiring and a Data Wiring sheet.' },
+              d: 'Each processor takes an IP address under Network on its gear, and the binder prints them all on a Network page. The binder also has one FACTS sheet for the show, and Simple gives each screen just its Power and Data drawings with one set of tables.' },
             { h: 'A guide for each part of the app',
               d: 'Help > Guides has a guide for Pixel Map, Data, Power, Header/Footer and Curves, 3D and Output, IDM, and Binder and Exports, each on a demo show of its own. Show me plays just the steps new in this version.' },
             { h: 'Check paperwork you\'ve already ordered from',

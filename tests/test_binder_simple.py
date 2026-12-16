@@ -5,12 +5,15 @@ Full | Simple choice, saved with the show like the binder's checkboxes. Simple
 keeps every sheet but the screens' own and the FACTS sheet, which it never
 has (owner, 2026-11-30; the Facts checkbox is hidden there). Each screen's (or
 group's) Power, Power Wiring, Data and Data Wiring sheets become ONE POWER
-WIRING sheet and ONE DATA WIRING sheet, and its Header/Footer sheet its
-simple one:
+WIRING sheet and ONE DATA WIRING sheet (or its maps, or both, since
+2026-12-15: the Maps checkbox), and its Header/Footer sheet its simple one:
 
   * the drawing - the wiring sheet's, the bars' map - with the row and
-    column rulers the map sheets carry, on all the room the tables leave;
-  * under it, power: CIRCUITS per multi with a ROWS column (the rows each
+    column rulers the map sheets carry. Since 2026-12-15 it has the sheet to
+    itself wherever that makes its wall 15 percent wider, its tables then on
+    the "(CONT.)" sheet right after it, so a side's tables are read here off
+    both (test_binder_simple_sizing.py holds the sizes);
+  * under it or after it, power: CIRCUITS per multi with a ROWS column (the rows each
     circuit feeds) in place of CABLE, and CABLES THIS SCREEN; data: PORTS,
     PRIMARY | BACKUP, and CABLES THIS SCREEN; header/footer: every bar where
     it hangs and the header and footer totals by size, a group's wall once;
@@ -92,6 +95,11 @@ ROWS_JS = r"""(name) => {
 }"""
 
 
+def _side(sheets, title):
+    """The texts of a side's drawing and of the sheets of its tables after it."""
+    return [t for s in sheets if s['sheetTitle'] in (title, title + ' (CONT.)') for t in s['texts']]
+
+
 def _rows_text(rows):
     out, i = [], 0
     while i < len(rows):
@@ -120,13 +128,15 @@ def test_simple_swaps_each_screens_sheets_for_a_sheet_per_job(page):
     # Full's other sheets, its FACTS sheet taken out and series 1 renumbered
     rest, n = [], 0
     for number, kind, title, _l in full:
-        if kind in screen_kinds or kind == 'facts':
+        # (a long list leaves a Simple set's Overview for a sheet of its
+        # own sooner than Full's, so the contents sheets are not compared)
+        if kind in screen_kinds or kind in ('facts', 'contents'):
             continue
         if number.startswith('1.'):
             n += 1
             number = '1.%d' % n
         rest.append([number, kind, title])
-    assert rest == [p[:3] for p in simple if p[1] not in screen_kinds], (full, simple)
+    assert rest == [p[:3] for p in simple if p[1] not in screen_kinds and p[1] != 'contents'], (full, simple)
     # the Facts checkbox named on: still none in Simple
     assert pg.evaluate(SHEETS_JS, _simple(sheet='tabloid', facts=True))['plan'] == simple
     mine = [p for p in simple if p[1] in screen_kinds]
@@ -138,7 +148,7 @@ def test_simple_swaps_each_screens_sheets_for_a_sheet_per_job(page):
         assert 'SIGNAL' not in title, title
     # a screen's sheets: power, data, then its bars where it has any
     name = 'STAGE LEFT VERTICAL IMAG TOWER'
-    assert [p[2] for p in mine if p[2].startswith(name + ' ·')] == [
+    assert [p[2] for p in mine if p[2].startswith(name + ' ·') and not p[2].endswith('(CONT.)')] == [
         name + ' · POWER WIRING · FRONT VIEW', name + ' · DATA WIRING · FRONT VIEW']
     name = 'UPSTAGE CENTER WIDE BACKDROP WALL'
     assert [p[2] for p in mine if p[2].startswith(name + ' ·') and not p[2].endswith('(CONT.)')] == [
@@ -178,12 +188,13 @@ def test_simple_sheets_carry_rulers_rows_and_no_facts(page):
     want = dict((label, _rows_text(rows)) for label, rows in pg.evaluate(ROWS_JS, name))
     got = {r[0]: r[4] for t in circuits for r in t['rows']}
     assert want and {k: got.get(k) for k in want} == want, (got, want)
-    assert all(label in power['texts'] for label in want), power['texts']
+    texts = _side(sheets, power['sheetTitle'])
+    assert all(label in texts for label in want), texts
     # (the wall runs columns of 24: a circuit feeds a run of rows)
     assert all(re.fullmatch(r'\d+(-\d+)?(, \d+(-\d+)?)*', v) for v in got.values()), got
-    assert 'CABLES THIS SCREEN' in power['texts'], power['texts']
-    data = next(s for s in sheets if s['sheetTitle'] == name + ' · DATA WIRING · FRONT VIEW')
-    assert 'PORTS' in data['texts'] and 'CABLES THIS SCREEN' in data['texts'], data['texts']
+    assert 'CABLES THIS SCREEN' in texts, texts
+    data = _side(sheets, name + ' · DATA WIRING · FRONT VIEW')
+    assert 'PORTS' in data and 'CABLES THIS SCREEN' in data, data
     assert errors == []
 
 
@@ -213,7 +224,7 @@ def test_the_simple_cables_table_says_multi_as_the_pull_sheet_does(page):
     mine = [t for t in cables if sorted({r[0] for r in t['rows']}) == sorted(set(want))]
     assert mine, (want, [t['rows'] for t in cables])
     assert [r for r in mine[0]['rows'] if r[0] == 'Multi'], mine[0]
-    assert 'Multi' in power['texts'], power['texts']
+    assert 'Multi' in _side(sheets, power['sheetTitle']), power['texts']
     assert errors == []
 
 
@@ -242,11 +253,12 @@ def test_the_simple_header_footer_sheet_lists_the_bars_and_their_totals(page):
             ['Footer Bar, Quad', '2'], ['Footer total', '2']]
     assert any(t['rows'] == pair for t in totals), totals
     for s in rig:
-        assert 'TOTALS' in s['texts'] and 'BARS' in s['texts'] and 'FACTS' not in s['texts'], s['title']
+        texts = _side(rig, s['sheetTitle'].replace(' (CONT.)', ''))
+        assert 'TOTALS' in texts and 'BARS' in texts and 'FACTS' not in texts, s['title']
     # its painted rows: the sheet's own totals, as the table says them
-    side = next(s for s in rig if s['sheetTitle'].startswith('DOWNSTAGE'))
-    i = side['texts'].index('TOTALS')
-    assert side['texts'][i + 3:i + 13] == [c for r in pair for c in r], side['texts'][i:i + 14]
+    side = _side(rig, next(s for s in rig if s['sheetTitle'].startswith('DOWNSTAGE'))['sheetTitle'])
+    i = side.index('TOTALS')
+    assert side[i + 3:i + 13] == [c for r in pair for c in r], side[i:i + 14]
     assert errors == []
 
 
@@ -259,9 +271,11 @@ DATA_JS = r"""(opts) => {
     plan.forEach((p, i) => {
         if (p.layout !== 'simple' || p.kind !== 'wiring' || !(p.sides && p.sides.data)) return;
         const r = app.renderBinderPage(opts, i);
-        const head = (t) => r.record.ops.filter(o => o.op === 'text' && o.text === t && o.weight === 700)
+        // (its tables on it, or on the sheet after it)
+        const t = r.simple.cols ? r : app.renderBinderPage(opts, i + 1);
+        const head = (x) => t.record.ops.filter(o => o.op === 'text' && o.text === x && o.weight === 700)
             .map(o => ({ x: o.x, y: o.y }));
-        res.push({ title: p.title, ports: head('PORTS'), cables: head('CABLES THIS SCREEN'),
+        res.push({ title: p.title, ports: head('PORTS'), cables: head('CABLES THIS SCREEN'), own: !r.simple.cols,
                    area: r.wiring.halves[0].area,
                    da: app._bGeo({ w: r.record.width, h: r.record.height }, opts.titleBlock !== false).da });
     });
@@ -272,10 +286,9 @@ DATA_JS = r"""(opts) => {
 def test_the_drawing_takes_the_room_its_tables_leave(page):
     """A data sheet shaped like the owner's - a fiber breakout box with its
     inputs, backups, a TAC - on letter: CABLES THIS SCREEN stood under the
-    wide PORTS table for want of ~40 px and took the drawing's height. Built
-    at the width PORTS leaves, its CABLE cells wrapping, it stands beside
-    PORTS, the two headings on one line, and the drawing keeps the room
-    (never under 45 % of the area, its rulers' head and bubble out of it)."""
+    wide PORTS table for want of ~40 px and took the drawing's height. The
+    two are printed once, PORTS first, and the drawing has the whole sheet
+    where its tables left it (2026-12-15), else never under 30 % of it."""
     pg, errors = page
     _fiber(pg)
     out = pg.evaluate(DATA_JS, _simple(sheet='letter'))
@@ -283,9 +296,10 @@ def test_the_drawing_takes_the_room_its_tables_leave(page):
     for s in out:
         assert len(s['ports']) == 1 and len(s['cables']) == 1, s
         (px, py), (cx, cy) = (s['ports'][0]['x'], s['ports'][0]['y']), (s['cables'][0]['x'], s['cables'][0]['y'])
-        assert abs(py - cy) < 0.5 and cx > px, (s['title'], s['ports'], s['cables'])
+        assert cx > px + 1 or cy > py + 1, (s['title'], s['ports'], s['cables'])
         area, da = s['area'], s['da']
-        assert area['h'] >= 0.45 * da['h'] - 96 - 52 - 1, (s['title'], area, da)
+        # (the view band, the bubble and the stage line out of it)
+        assert area['h'] >= (da['h'] if s['own'] else 0.3 * da['h']) - 120 - 96 - 40 - 1, (s['title'], area, da)
         assert area['y'] + area['h'] <= da['y'] + da['h'] - 96 + 1, (s['title'], area, da)
     assert errors == []
 
@@ -404,18 +418,19 @@ def test_a_group_sheets_rows_are_its_rulers_rows(page):
 # that is to stay whole (a multi), the columns its lines landed in.
 WHOLE_JS = r"""(opts) => {
     const app = window.app;
-    const orig = app._bSimpleBand;
+    const orig = app._bTableCols;
     const seen = [];
-    app._bSimpleBand = function (book, blocks) {
-        const band = orig.apply(this, arguments);
-        const where = (line) => band.cols.findIndex(c => c.items.some(it => it.line === line));
-        seen.push(blocks.filter(b => b.whole).map(b => [...new Set(b.lines.map(where))]));
-        return band;
+    app._bTableCols = function (book, blocks) {
+        const t = orig.apply(this, arguments);
+        if (!t) return t;
+        const heights = blocks.map(b => t.cols.map((c, i) => {
+            const own = new Set([...this._bTableFit(book, b).at.values()].flat());
+            return c.items.some(it => own.has(it.line)) ? i : -1;
+        }).filter(i => i >= 0));
+        seen.push(blocks.map((b, i) => [b, heights[i]]).filter(([b]) => b.table === 'circuits').map(([, at]) => at));
+        return t;
     };
-    try {
-        const plan = app.planBinder(opts);
-        plan.forEach((p, i) => { if (p.layout === 'simple' && p.sides && p.sides.power) app.renderBinderPage(opts, i); });
-    } finally { app._bSimpleBand = orig; }
+    try { app.planBinder(opts); } finally { delete app._bTableCols; if (app._bTableCols !== orig) app._bTableCols = orig; }
     return seen;
 }"""
 
@@ -423,9 +438,9 @@ WHOLE_JS = r"""(opts) => {
 @pytest.mark.parametrize('show', ['walls', 'nine'])
 def test_a_multi_stays_whole_in_one_column(page, show):
     """The simple CIRCUITS table is a block per multi, and a multi stays in
-    one column of the band (it was split, 2-1 in one column and 2-2, 2-3
-    under a repeated heading in the next) - unless it is taller than a
-    column, which none of these is."""
+    one column, under its drawing or on the sheet after it (it was split,
+    2-1 in one column and 2-2, 2-3 under a repeated heading in the next) -
+    unless it is taller than a column, which none of these is."""
     pg, errors = page
     if show == 'walls':
         _walls(pg)
@@ -436,10 +451,7 @@ def test_a_multi_stays_whole_in_one_column(page, show):
         assert seen and any(seen), (sheet, seen)
         for blocks in seen:
             for cols in blocks:
-                # one column - or none: the whole multi carried on to the
-                # "(cont.)" sheet the band could not spare it room on
                 assert len(cols) == 1, (sheet, seen)
-        assert any(cols == [0] or (cols and cols[0] > 0) for blocks in seen for cols in blocks), seen
     assert errors == []
 
 
@@ -519,6 +531,7 @@ def test_the_wiring_tick_works_in_simple(page):
         document.getElementById('export-binder-mode-simple').click();
         if (!box.checked) box.click();
         const simple = state();
+        // (the Maps checkbox comes on with the last of the two off)
         box.click();
         const off = { ...state(), opts: (({ mode, wiring }) => ({ mode, wiring }))(app.readBinderOptions()) };
         box.click();
@@ -532,7 +545,7 @@ def test_the_wiring_tick_works_in_simple(page):
     simple, off, on = out['simple'], out['off'], out['on']
     assert simple['disabled'] is False and simple['opacity'] == '' and simple['checked'] is True, out
     assert simple['tip'] == out['full0']['tip'], out
-    assert 'In Simple, checked' in simple['tip'] and 'unchecked, they show the map' in simple['tip'], simple['tip']
+    assert "In Simple, each screen's Power and Data wiring drawings" in simple['tip'], simple['tip']
     assert not re.search('[–—]', simple['tip']), simple['tip']
     assert off['checked'] is False and off['opts'] == {'mode': 'simple', 'wiring': False}, out
     assert on['checked'] is True and on['wiring'] is True, out
@@ -568,17 +581,16 @@ def test_a_simple_binder_without_wiring_draws_the_maps(page):
     (cabinets, circuit or port numbers, rulers; no wiring drawing), over
     the same tables, and the log says which it drew. Checked, it is the
     wiring drawing as before. The page count, the sheet numbers and every
-    other sheet are the same either way; the map sheets are named as the
-    Full ones are."""
+    other sheet are the same either way - but where a map's sheet holds its
+    tables and the wiring drawing's does not (2026-12-15); the map sheets
+    are named as the Full ones are."""
     pg, errors = page
     _walls(pg)
     on = pg.evaluate(SIMPLE_DREW_JS, _simple(sheet='tabloid', wiring=True))
     off = pg.evaluate(SIMPLE_DREW_JS, _simple(sheet='tabloid', wiring=False))
-    assert len(on['plan']) == len(off['plan']), (on['plan'], off['plan'])
-    assert [p[0] for p in on['plan']] == [p[0] for p in off['plan']], (on['plan'], off['plan'])
-    # every sheet but the screens' own is the same
-    same = [p for p in on['plan'] if p[1] not in ('power', 'data', 'wiring')]
-    assert same == [p for p in off['plan'] if p[1] not in ('power', 'data', 'wiring')], (on['plan'], off['plan'])
+    # every sheet but the screens' own is the same, its number aside
+    same = [p[1:] for p in on['plan'] if p[1] not in ('power', 'data', 'wiring')]
+    assert same == [p[1:] for p in off['plan'] if p[1] not in ('power', 'data', 'wiring')], (on['plan'], off['plan'])
     # checked: the wiring drawings
     drawn = [s for s in on['sheets'] if s['layout'] == 'simple']
     assert drawn and all(s['kind'] == 'wiring' and s['drew'] == 'wiring' and s['wiring'] for s in drawn), drawn
@@ -586,7 +598,6 @@ def test_a_simple_binder_without_wiring_draws_the_maps(page):
     maps = [s for s in off['sheets'] if s['layout'] == 'simple']
     assert len(maps) == len(drawn), (len(maps), len(drawn))
     for w, m in zip(drawn, maps):
-        assert m['number'] == w['number'], (w['title'], m['title'])
         assert m['drew'] == 'map' and m['map'] and not m['wiring'], m
         assert m['title'] == w['title'].replace(' WIRING · ', ' · '), (w['title'], m['title'])
         assert m['kind'] == ('power' if ' · POWER · ' in m['title'] else 'data'), m
@@ -595,12 +606,12 @@ def test_a_simple_binder_without_wiring_draws_the_maps(page):
     # the same tables under the map: power its CIRCUITS with ROWS and its
     # CABLES; data its PORTS and CABLES
     name = 'STAGE LEFT VERTICAL IMAG TOWER'
-    power = next(s for s in maps if s['title'] == name + ' · POWER · FRONT VIEW')
-    data = next(s for s in maps if s['title'] == name + ' · DATA · FRONT VIEW')
-    assert 'CIRCUITS' in power['texts'] and 'ROWS' in power['texts'] and 'CABLES THIS SCREEN' in power['texts'], power['texts']
-    assert 'PORTS' in data['texts'] and 'CABLES THIS SCREEN' in data['texts'], data['texts']
+    power, data = ([t for s in off['sheets'] if s['title'] in (title, title + ' (CONT.)') for t in s['texts']]
+                   for title in (name + ' · POWER · FRONT VIEW', name + ' · DATA · FRONT VIEW'))
+    assert 'CIRCUITS' in power and 'ROWS' in power and 'CABLES THIS SCREEN' in power, power
+    assert 'PORTS' in data and 'CABLES THIS SCREEN' in data, data
     want = dict((label, _rows_text(rows)) for label, rows in pg.evaluate(ROWS_JS, name))
-    assert want and all(label in power['texts'] for label in want), power['texts']
+    assert want and all(label in power for label in want), power
     # a "(cont.)" sheet of tables keeps its sheet's kind and name
     cont = [s for s in off['sheets'] if s['title'].endswith(' (CONT.)')]
     assert all(s['kind'] in ('power', 'data') and ' WIRING ' not in s['title'] for s in cont), cont
@@ -645,6 +656,8 @@ def test_the_export_logs_its_mode_and_sheets_by_kind(page):
         app.saveBlobWithPicker = async () => true;
         app.openExportModal('binder');
         document.getElementById('export-binder-mode-simple').click();
+        const maps = document.getElementById('export-binder-simpleMaps');
+        if (maps.checked) maps.click();
         try { await app.exportBinder('x'); } finally {
             navigator.sendBeacon = beacon; window.fetch = f; app.saveBlobWithPicker = save;
             document.getElementById('export-binder-mode-full').click();
@@ -655,7 +668,7 @@ def test_the_export_logs_its_mode_and_sheets_by_kind(page):
         const done = sent.find(s => s.action === 'export_binder_done');
         return start ? Object.assign({}, start.details, { done: done ? done.details : null }) : null;
     }""")
-    assert out and out['mode'] == 'simple', out
+    assert out and out['mode'] == 'simple' and out['draws'] == {'maps': False, 'wiring': True}, out
     assert out['kinds'].get('wiring', 0) >= 8 and 'power' not in out['kinds'] and 'data' not in out['kinds'], out
     assert sum(out['kinds'].values()) == out['pages'], out
     done = out['done']

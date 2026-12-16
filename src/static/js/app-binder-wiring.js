@@ -130,12 +130,18 @@
 // getDistroOutputTypes; nothing is recomputed here.
 import { LEDRasterApp } from './app-core.js';
 import { BINDER_STYLE } from './app-binder.js';
+import { contrastRatio } from './quick-palettes.js';
 
 const { INK, MUTED, BUBBLE_H } = BINDER_STYLE;
 
 // The wall takes the whole of the room it is given: this sheet draws no
 // rulers and no brackets, and the discs are the renderer's own, inside it.
 const GUT = { left: 0, right: 0, top: 0, bottom: 0 };
+
+// A simple sheet's drawing (_bwBest): the scale its boxes may come down to
+// on a sheet larger than Letter - their names then in the tables' own type,
+// 0.12 in - and the least on any, a Letter sheet's without its title block.
+const TYPE_K = 2.4, LEAST_K = 2.1;
 
 // ---- the prototype's page, in its own units (it is 1000 wide) -----------
 const PROTO_W = 1000;
@@ -177,6 +183,13 @@ const BOX_H = 60, MIN_BOX_GAP = 16, ROW_GAP = 38, BOX_R = 7;
 // over - its runs come up into it - so there the name's baseline stands
 // TOP_TITLE_DY under the box's head and the sockets SOCKET_DY over its foot.
 const TITLE_DY = 50, NOTE_DY = 13, SOCKET_DY = 26, TOP_TITLE_DY = 18;
+// A name wrapped onto a second line (simple sheets, _bwWrapTitle): the pitch
+// of its lines.
+const TITLE_LINE = 12;
+// A box standing BESIDE the wall (_bwLaySides): its sockets one over the
+// other down the edge that faces the wall, SIDE_EDGE in from it, the name
+// and the inputs SIDE_GAP past them; SIDE_PAD over and under what it holds.
+const SIDE_EDGE = 8, SIDE_GAP = 9, SIDE_PAD = 9;
 const CAPTION_SZ = 10, NUMBER_SZ = 8, NOTE_SZ = 7.5, NOTE_PAD = 8;
 // A breakout box's INPUTS on the data side (owner, 2026-10-17: "X1 and X2
 // can go under the numbers in wiring diagram"; 2026-10-18: "they dont need
@@ -210,7 +223,14 @@ const RETURN_DASH = [6, 4];              // a return in color
 const PRINTER_RETURN_DASH = [3, 4];      // a return on the press
 const GREY_RING = '#aaaaaa';
 const GREY_INK = '#999999';
-const WHITE = '#ffffff';
+const WHITE = '#ffffff', BLACK = '#000000';
+// A NUMBER READS ON ITS DISC (owner, 2026-12-15, of white numbers on bright
+// green: "we need black text something to make it more legible"): the color
+// asked for where it stands out this much from the fill, else black or
+// white, whichever reads better.
+const DISC_CONTRAST = 3;
+const onDisc = (fill, want) => (contrastRatio(want, fill) >= DISC_CONTRAST ? want
+    : contrastRatio(BLACK, fill) >= contrastRatio(WHITE, fill) ? BLACK : WHITE);
 
 class _BinderWiring {
 
@@ -325,7 +345,8 @@ class _BinderWiring {
             const asg = asgOf(carrier);
             const placed = asg && (asg.ports || []).find(p => p.number === run.num);
             const home = placed && placed.cardId ? this._bPortHome(placed.cardId, placed.port) : null;
-            const primary = { kind: 'primary', text: run.label, panel: own[0].p, layer: own[0].on, port: run.num };
+            // (`carrier`: the screen whose port it is, whose colors it wears)
+            const primary = { kind: 'primary', text: run.label, panel: own[0].p, layer: own[0].on, port: run.num, carrier };
             stubs.push(primary);
             if (!home) continue;
             const d = device(home);
@@ -337,7 +358,7 @@ class _BinderWiring {
             if (!bb) continue;
             const last = own[own.length - 1];
             const ret = { kind: 'return', text: this.getPortLabelText(carrier, run.num, 'return'),
-                          panel: last.p, layer: last.on, port: run.num };
+                          panel: last.p, layer: last.on, port: run.num, carrier };
             stubs.push(ret);
             const bh = bb.cardId ? this._bPortHome(bb.cardId, bb.port, bb.cvtId || null) : null;
             if (!bh) continue;
@@ -895,6 +916,64 @@ class _BinderWiring {
         return out;
     }
 
+    // EACH BOX AT ITS OWN POINTS (a simple sheet's drawing, owner 2026-12-15:
+    // boxes far left and right "with the wall a sliver in the middle"): a
+    // row's boxes as near the place their sockets stand over their own
+    // points (`at`, a left edge; null keeps the box by its neighbors) as
+    // standing clear of one another allows - in the order given, the boxes
+    // that push against each other moved together as little as can be.
+    // `row` is [{ key, w, at }]; each box's left edge, as _bwSpread's.
+    _bwNear(row, availW) {
+        return this._bwSettle(row, MARGIN, MARGIN + availW, MIN_BOX_GAP);
+    }
+
+    // The boxes of `row` ([{ key, w, at }]) between `lo` and `end`, `gap`
+    // apart, each as near the place it wants as that allows (_bwNear, and
+    // down a side of the wall _bwLaySides, where `w` is a box's height).
+    _bwSettle(row, lo, end, gap) {
+        const out = new Map();
+        if (!row.length) return out;
+        let off = 0, last = null;
+        const groups = [];
+        for (const b of row) {
+            const want = b.at != null ? b.at - off : last;
+            groups.push({ sum: want == null ? 0 : want, n: want == null ? 0 : 1, boxes: [{ b, off }] });
+            if (want != null) last = want;
+            off += b.w + gap;
+            // two that would overlap stand at the mean of what they want
+            for (let i = groups.length - 1; i > 0; i--) {
+                const p = groups[i - 1], q = groups[i];
+                if (p.n && q.n && p.sum / p.n <= q.sum / q.n) break;
+                groups.splice(i - 1, 2, { sum: p.sum + q.sum, n: p.n + q.n, boxes: p.boxes.concat(q.boxes) });
+            }
+        }
+        const hi = lo + Math.max(0, end - lo - (off - gap));
+        for (const g of groups) {
+            const at = Math.max(lo, Math.min(hi, g.n ? g.sum / g.n : (lo + hi) / 2));
+            for (const { b, off: o } of g.boxes) out.set(b.key, at + o);
+        }
+        return out;
+    }
+
+    // A box's name on as few lines as hold it in `room` (a simple sheet's
+    // drawing; the owner, 2026-12-15: "remember we can wrap text"): broken
+    // at its " · " joints alone, the dot staying at the end of its line,
+    // so no name, length or number is ever split. A part wider than the
+    // room stands whole and the box grows to it, the lines filled again to
+    // that width. `measure` gives a text's width in the room's units.
+    _bwWrapTitle(title, room, measure) {
+        const parts = String(title || '').split(' · ');
+        const most = Math.max(room, ...parts.map((p, i) => measure(p + (i < parts.length - 1 ? ' ·' : ''))));
+        const lines = [];
+        for (const [i, p] of parts.entries()) {
+            const end = i < parts.length - 1 ? ' ·' : '';
+            const cur = lines[lines.length - 1];
+            if (cur != null && measure(`${cur} ${p}${end}`) <= most + 0.01) lines[lines.length - 1] = `${cur} ${p}${end}`;
+            else lines.push(p + end);
+        }
+        return lines;
+    }
+
     // ACROSS THE WIDTH, for a sheet whose boxes take more than one row on
     // a side - settled once, in the prototype's units: where a box stands
     // across the sheet does not hang on the wall's height.
@@ -930,7 +1009,9 @@ class _BinderWiring {
     // side and row, rows (as they ended), moved, log }.
     _bwAcross(rows, availW) {
         const E = 0.01, CLR = LANE_STEP;
-        const ROOM_L = MARGIN / 2, ROOM_R = PROTO_W - MARGIN / 2;
+        // (the page is `availW` and its margins: PROTO_W, but on a sheet
+        // laid out at a type size of its own, _bwLayHalf's A.K)
+        const ROOM_L = MARGIN / 2, ROOM_R = availW + 2 * MARGIN - MARGIN / 2;
         const x = new Map(), via = new Map(), log = [];
         const corridor = { top: [], bottom: [] }, lanes = { top: [], bottom: [] };
         const out = { top: [], bottom: [] };
@@ -1143,6 +1224,7 @@ class _BinderWiring {
         if (!fit) return P;
         const K0 = P.K;
         const at = (k) => {
+            if (A.K) return this._bwLayHalf(book, target, scr, side, { ...A, K: k });
             const w = PROTO_W * k;
             return this._bwLayHalf(book, target, scr, side, { ...A, x: A.x + (A.w - w) / 2, w });
         };
@@ -1172,6 +1254,66 @@ class _BinderWiring {
         return Object.assign(Q, { fit: Q.K / K0, within });
     }
 
+    // THE LARGEST WALL A SIMPLE SHEET'S DRAWING CAN HAVE (owner, 2026-12-15:
+    // boxes "far left and right with the wall a sliver in the middle"). The
+    // drawing laid out every way it can be, and the largest wall taken:
+    //   - as a Full wiring sheet lays it (_bwPlanHalf), its boxes and type
+    //     as large as the sheet's width makes them;
+    //   - each box at its own points, over or under the wall, so the runs
+    //     want the fewest lanes (`near`), the wall at its largest, the
+    //     names on one line or wrapped to the boxes' sockets (`wrap`);
+    //   - the boxes down the wall's sides, the wall the whole height
+    //     (_bwLaySides);
+    // the last three at the sheet's type and - on a sheet larger than
+    // Letter - at smaller ones, down to the tables' own (TYPE_K): a bigger
+    // sheet holds more, it does not print bigger type. Never smaller than a
+    // Letter sheet prints (LEAST_K) for a bigger wall.
+    // Each crossing over the cleanest one's costs a layout half a percent of
+    // its wall (a quarter at most); within 2 percent the larger type wins.
+    // `key` names the drawing, as _bSimpleChoose's does. What comes back is
+    // a sketch, its runs not yet nudged apart (_bwNudge): `finish()` lays
+    // the same one to be drawn.
+    _bwBest(book, target, scr, side, A0, key) {
+        let A = { ...A0, sketch: true };
+        const top = A.w / PROTO_W;
+        const Ks = top > TYPE_K ? [top, Math.sqrt(top * TYPE_K), TYPE_K] : [Math.max(top, LEAST_K)];
+        const ways = { 'over and under': () => this._bwPlanHalf(book, target, scr, side, A) };
+        for (const K of Ks) {
+            for (const wrap of [false, true]) {
+                ways[`at their points${wrap ? ', wrapped' : ''}|${K}`] = () =>
+                    this._bwPlanHalf(book, target, scr, side, { ...A, K, tight: { near: true, big: true, wrap } });
+            }
+            ways[`down the sides|${K}`] = () => this._bwLaySides(book, target, scr, side, { ...A, K });
+        }
+        const finish = (way) => () => {
+            A = { ...A0, sketch: false };
+            try { return ways[way](); } finally { A = { ...A0, sketch: true }; }
+        };
+        const lay = (way) => {
+            const P = ways[way]();
+            return P && P.geo && P.geo.wall.w > 0 && !(this._bwOver(P, A).by > 0.5)
+                ? Object.assign(P, { way, how: way.split('|')[0], finish: finish(way) }) : null;
+        };
+        const memo = `${key}|${Math.round(A.w)}x${Math.round(A.h)}`;
+        const known = book.memo && book.memo.get(memo);
+        const again = known && ways[known] ? lay(known) : null;
+        if (again) return again;
+        const pick = this._bwPick(Object.keys(ways)
+            .filter(way => way !== 'over and under' || top >= LEAST_K - 0.01).map(lay).filter(Boolean));
+        if (!pick) return Object.assign(ways['over and under'](), { finish: finish('over and under') });
+        if (book.memo) book.memo.set(memo, pick.way);
+        return pick;
+    }
+
+    // Of the layouts `all`, the one _bwBest takes.
+    _bwPick(all) {
+        if (!all.length) return null;
+        const least = Math.min(...all.map(P => P.cross));
+        const worth = (P) => P.geo.wall.w * (1 - Math.min(0.25, 0.005 * (P.cross - least)));
+        const best = Math.max(...all.map(worth));
+        return all.filter(P => worth(P) >= best * 0.98).sort((a, b) => b.K - a.K || worth(b) - worth(a))[0];
+    }
+
     // How far a laid-out half runs past its area's foot (`by`, page units),
     // and the height it wants in the prototype's units (`need`: its stack
     // from the area's head, and the foot it keeps).
@@ -1197,8 +1339,14 @@ class _BinderWiring {
         const view = side === 'signal' ? 'data-flow' : 'power';
         const isData = side === 'signal';
         const printer = book.meta.palette === 'printer';
-        const K = A.w / PROTO_W;
-        const availW = PROTO_W - 2 * MARGIN;
+        // (a simple sheet's drawing may name its own K, `A.K`: the boxes and
+        // their type at that size, and as many units across the page as the
+        // area then holds, so a Tabloid sheet's boxes need be no bigger than
+        // a Letter one's and the wall takes the rest, _bwBest)
+        const K = A.K || A.w / PROTO_W;
+        const PW = A.K ? A.w / K : PROTO_W;
+        const availW = PW - 2 * MARGIN;
+        const tight = A.tight || {};
         const ctxM = book.measureCtx;
         // a width in the PROTOTYPE's units, measured in the type the page
         // will really be set in
@@ -1220,18 +1368,29 @@ class _BinderWiring {
         };
         const noteFloor = (d) => Math.ceil(Math.max(0,
             ...wiresOf(d.key).map(w => measure(noteOf(w.stub.text, w.socket), NOTE_SZ, 400))) + NOTE_PAD);
-        const capW = (d) => measure(d.title, CAPTION_SZ, 700);
+        const capW = (d) => Math.max(...d.titleLines.map(t => measure(t, CAPTION_SZ, 700)));
         // a box's inputs on the data side (_bwBoxInputs) - none where no
         // input is on a cable, so such a sheet draws as it always did - and
         // the room each group's outline takes (the head column as wide as
         // the box's widest input name, so X1's and X2's strands start alike)
-        for (const d of devices) d.inputs = isData && d.box ? this._bwBoxInputs(d.box) : null;
+        for (const d of devices) {
+            d.inputs = isData && d.box ? this._bwBoxInputs(d.box) : null;
+            // (`tight.wrap`: the name wrapped at its joints to the width of
+            // the box's sockets, so the box is no wider than they are)
+            d.titleLines = tight.wrap ? this._bwWrapTitle(d.title, d.n * PITCH, (t) => measure(t, CAPTION_SZ, 700)) : [d.title];
+        }
         const inHead = (d) => Math.max(0, ...(d.inputs || []).map(g => measure(g.head, IN_SZ, 700))) + 5;
         // and its cable after it, as wide as its own name: a second input
         // on a cable says only "TAC A", and the box is no wider for it
         const inSub = (g) => (g.sub ? measure(g.sub, IN_SZ, 400) + 6 : 0);
-        const inLineW = (d, g) => inHead(d) + inSub(g) + g.strands.reduce((s, st) =>
+        const strandsW = (g) => g.strands.reduce((s, st) =>
             s + (st.swatch ? IN_SW + 3 : 0) + measure(st.text, IN_SZ, 400) + 6, 0) - 6;
+        // (`tight.wrap`: an input wider than its box's sockets on two lines,
+        // its cable over its strands)
+        const twoLines = (d, g) => !!(tight.wrap && g.sub
+            && inHead(d) + inSub(g) + strandsW(g) + IN_PAD * 2 > d.n * PITCH);
+        const inLineW = (d, g) => (twoLines(d, g) ? inHead(d) + Math.max(inSub(g) - 6, strandsW(g))
+            : inHead(d) + inSub(g) + strandsW(g));
         const groupW = (d, g) => inLineW(d, g) + IN_PAD * 2;
         // a box is never narrower than its widest group, so a wrapped group
         // is never cut, and it holds its groups side by side on the one
@@ -1252,14 +1411,16 @@ class _BinderWiring {
             if (!d.inputs) return null;
             const ws = d.inputs.map(g => groupW(d, g));
             const right = w - PAD + 0.01;
-            let line = 1, x = PAD;
-            const at = ws.map(v => {
-                if (x > PAD && x + v > right) { line += 1; x = PAD; }
-                const a = { x, line };
+            let line = 1, x = PAD, tall = 1;
+            const at = ws.map((v, gi) => {
+                const h = twoLines(d, d.inputs[gi]) ? 2 : 1;
+                if (x > PAD && x + v > right) { line += tall; tall = 1; x = PAD; }
+                tall = Math.max(tall, h);
+                const a = { x, line, two: h === 2 };
                 x += v + IN_GAP;
                 return a;
             });
-            return { lines: line, at };
+            return { lines: line + tall - 1, at };
         };
         const rowWidthAt = (pitch) => devices.reduce((s, d) =>
             s + Math.max(d.n * Math.max(pitch, noteFloor(d)) + PAD * 2, capW(d) + PAD * 2, inContent(d) + PAD * 2), 0)
@@ -1271,8 +1432,9 @@ class _BinderWiring {
         const boxW = (d) => Math.max(d.n * pitchOf(d) + PAD * 2, capW(d) + PAD * 2, inContent(d) + PAD * 2);
         // the lines under the caption: the most any box needs sets every
         // box's height on the sheet
-        const BOXH = BOX_H + IN_LINE * Math.max(0,
-            ...devices.map(d => { const pl = inPlace(d, boxW(d)); return pl ? pl.lines : 0; }));
+        const BOXH = BOX_H + Math.max(0,
+            ...devices.map(d => { const pl = inPlace(d, boxW(d));
+                return (pl ? pl.lines : 0) * IN_LINE + (d.titleLines.length - 1) * TITLE_LINE; }));
 
         // the block rows, greedily; the row count is what the wall's room
         // is measured against
@@ -1355,13 +1517,15 @@ class _BinderWiring {
             const fullW = grow ? Math.max(wallRoomW, availW - 2 * grow.rail) : wallRoomW;
             const rw = wallRoomW + (fullW - wallRoomW) * t;
             const rh = baseH + (roomH - baseH) * t;
-            let room = { x: A.x + (PROTO_W - rw) / 2 * K, y: A.y + head * K,
+            let room = { x: A.x + (PW - rw) / 2 * K, y: A.y + head * K,
                          w: rw * K, h: rh * K };
             let probe = this._bMeasureMap(book, spec, room);
             // (the rulers' band on the wall's left: the room gives it up
             // only where the wall reaches the room's edge - a tall wall
             // stands as it would without it, in the middle of the sheet)
-            if (band.left && probe && probe.wall.x - band.left < room.x - 0.5) {
+            // (from the furthest left the wall's lettering hangs past it,
+            // geo.reach: the row ruler stands past that too)
+            if (band.left && probe && probe.wall.x - ((probe.reach && probe.reach.left) || 0) - band.left < room.x - 0.5) {
                 room = { ...room, x: room.x + band.left, w: Math.max(1, rw - BL) * K };
                 probe = this._bMeasureMap(book, spec, room);
             }
@@ -1515,8 +1679,18 @@ class _BinderWiring {
         const via = new Map();
         if (!across) {
             // one row of boxes a side: spread across the width as it always was
+            // - or, `tight.near`, each over (or under) its own points, so
+            // the runs travel least and want the fewest lanes
             for (const row of arr.xRows) {
-                for (const [k, x] of this._bwSpread(row.map(d => ({ key: d.key, w: boxW(d) })), availW)) xOf.set(k, x);
+                const put = tight.near
+                    ? ['top', 'bottom'].map(s => this._bwNear(row.filter(d => arr.at.get(d.key).side === s).map((d) => {
+                        const ws = wiresOf(d.key);
+                        const n = ws.length ? ws.reduce((a, w) => a + w.socket, 0) / ws.length : (d.n + 1) / 2;
+                        return { key: d.key, w: boxW(d), at: ws.length
+                            ? (meanOf(d.key) - A.x) / K - (PAD + pitchOf(d) * (n - 0.5)) : null };
+                    }), availW))
+                    : [this._bwSpread(row.map(d => ({ key: d.key, w: boxW(d) })), availW)];
+                for (const m of put) for (const [k, x] of m) xOf.set(k, x);
             }
         } else {
             for (const [k, x] of across.x) xOf.set(k, x);
@@ -1551,8 +1725,7 @@ class _BinderWiring {
             hue.set(d.key, printer ? INK : HUES[i % HUES.length]);
             dash.set(d.key, DASHES[i % DASHES.length]);
         });
-        const primaryInk = printer ? INK : (inks.primaryColor || '#00FF00');
-        const backupInk = printer ? INK : (inks.backupColor || '#FF0000');
+        const endInk = (st) => this._bwEndInk(st, inks, printer);
 
         // The blocks against a given wall: a row under the wall stands the
         // gap below its foot, a row over it the gap above its head, and the
@@ -1599,7 +1772,7 @@ class _BinderWiring {
                                          : (d.sockets.get(k) === 'other' ? 'other' : 'free');
                         const note = on ? noteOf(on.stub.text, k) : (d.notes.get(k) || '');
                         sockets.push({ n: k, x: sx, y: sy, r: SOCK * K,
-                                       state, note: note || null, on: !!on,
+                                       state, note: note || null, on: !!on, carrier: on ? on.stub.carrier : null,
                                        kind: on ? on.kind : null });
                     }
                     socketX.set(d.key, xs);
@@ -1607,13 +1780,17 @@ class _BinderWiring {
                     const inputs = place ? {
                         groups: d.inputs, head: inHead(d) * K, size: IN_SZ * K, line: IN_LINE * K,
                         sw: IN_SW * K, pad: IN_PAD * K, lines: place.lines,
-                        at: place.at.map((a, gi) => ({ x: bx + a.x * K, line: a.line,
+                        at: place.at.map((a, gi) => ({ x: bx + a.x * K, line: a.line, two: a.two,
                                                       w: groupW(d, d.inputs[gi]) * K,
                                                       sub: inSub(d.inputs[gi]) * K })),
                     } : null;
+                    const titleY = y + (over ? TOP_TITLE_DY : TITLE_DY) * K;
                     blocks.push({ key: d.key, title: d.title, x: bx, y, w: w * K, h: BOXH * K,
                                   side: bs,
-                                  titleY: y + (over ? TOP_TITLE_DY : TITLE_DY) * K,
+                                  titleY,
+                                  ...(d.titleLines.length > 1 ? {
+                                      titleLines: d.titleLines.map((text, i) => ({ text, y: titleY + i * TITLE_LINE * K })),
+                                      inputY: titleY + (d.titleLines.length - 1) * TITLE_LINE * K } : {}),
                                   noteY: y + (over ? BOXH - NOTE_DY + NOTE_SZ * 0.72 : NOTE_DY) * K,
                                   inputs, row: ri, pitch: p * K, sockets,
                                   rim: isData ? INK : hue.get(d.key),
@@ -1646,8 +1823,7 @@ class _BinderWiring {
                 const w = facts.wires.find(x => x.stub === st) || null;
                 return { kind: st.kind, text: st.text, x: d.x, y: d.y, r: d.r, panel: d.panel,
                          placed: !!w, ...(st.end ? { end: true } : {}),
-                         hue: isData ? (st.kind === 'return' ? backupInk : primaryInk)
-                                     : hue.get(w ? w.device.key : ''),
+                         hue: isData ? endInk(st) : hue.get(w ? w.device.key : ''),
                          src: st };
             });
             const discFor = new Map(discs.map(d => [d.src, d]));
@@ -1674,7 +1850,7 @@ class _BinderWiring {
             const overTop = outer.y - Wc.gap.top * K + 2 * K, overBot = outer.y - 2 * K;
             const underTop = wall.y + wall.h + 2 * K;
             const underBot = wall.y + wall.h + Wc.gap.bottom * K - 2 * K;
-            const room = { x0: A.x + 3 * K, x1: A.x + (PROTO_W - 3) * K,
+            const room = { x0: A.x + 3 * K, x1: A.x + (PW - 3) * K,
                            y0: Math.min(overTop, outer.y), y1: Math.max(underBot, wall.y + wall.h) };
 
             // The lines that come in to each edge's lanes from the boxes on
@@ -1965,8 +2141,7 @@ class _BinderWiring {
 
             const runs = plans.map((p) => {
                 const { w, disc, tx, ty } = p;
-                const colour = isData ? (w.kind === 'return' ? backupInk : primaryInk)
-                                      : hue.get(w.device.key);
+                const colour = isData ? endInk(w.stub) : hue.get(w.device.key);
                 const pattern = printer
                     ? (isData ? (w.kind === 'return' ? PRINTER_RETURN_DASH : []) : dash.get(w.device.key))
                     : (isData && w.kind === 'return' ? RETURN_DASH : []);
@@ -2014,7 +2189,9 @@ class _BinderWiring {
             // that print as one are nudged apart (see _bwNudge) - and never
             // onto a box they were not already going into.
             const blockInk = blocks.map(b => ({ kind: 'block', x: b.x, y: b.y, w: b.w, h: b.h }));
-            this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K);
+            // (`A.sketch`: laid out to be weighed, not drawn, _bwBest: the
+            // nudges are the long part of it and move no wall)
+            if (!A.sketch) this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K);
             return { discs, runs, blocks, over: nOver, under: nUnder, room,
                      railed: railed.left.concat(railed.right).map(p => p.w.stub.text + '>' + p.w.device.title + '#' + p.w.socket),
                      railedLeft: railed.left.length, railedRight: railed.right.length };
@@ -2067,7 +2244,9 @@ class _BinderWiring {
         };
         let best = null;
         const full = layoutAt({ t: 1, rail });
-        if (asGood(full)) best = full;
+        // (`tight.big`: the wall at its largest whatever the runs then do;
+        // the caller weighs the crossings, _bwBest)
+        if (tight.big || asGood(full)) best = full;
         else {
             let lo = 0, hi = 1;
             for (let i = 0; i < GROW_STEPS; i++) {
@@ -2089,7 +2268,7 @@ class _BinderWiring {
                  redraw: (placed, letters) => draw(placed, letters, W, true),
                  rows: nRows, rowsTop: arr.n.top, rowsBottom: arr.n.bottom,
                  gap: { top: W.gap.top * K, bottom: W.gap.bottom * K },
-                 lanes: { over: first.over, under: first.under },
+                 lanes: { over: first.over, under: first.under }, cross: this._bwCrossings(first.runs),
                  pitch: fit * K, grow: L.grow ? L.grow.t : 0, head: W.head * K,
                  spare: W.spare || 0, rail: L.grow ? L.grow.rail * K : null, availW: availW * K,
                  unplaced, total: facts.stubs.length, facts,
@@ -2099,6 +2278,285 @@ class _BinderWiring {
                      corridor: { top: corridor.top.map(h => (h == null ? null : Math.max(ROW_GAP, h) * K)),
                                  bottom: corridor.bottom.map(h => (h == null ? null : Math.max(ROW_GAP, h) * K)) },
                      log: across.log } : null };
+    }
+
+    // THE BOXES DOWN THE SIDES OF THE WALL (a simple sheet's drawing; the
+    // owner, 2026-12-15, on a 12 x 14 wall a sliver between its boxes: "we
+    // could make portrait walls be taller and have the text on the sides").
+    // Where every run leaves the wall by its side - its disc stands on the
+    // wall's own left or right column - the boxes stand beside the wall
+    // instead of over and under it, and the wall has the whole height:
+    //   - a box on the side its points are on, as near level with them as
+    //     the boxes over and under it allow (_bwSettle), its sockets one over
+    //     the other down the edge facing the wall, its name and its inputs
+    //     wrapped past them;
+    //   - a run straight across into its socket where the two are level,
+    //     else by a lane between the wall and the boxes, the lanes nested
+    //     so runs in their sockets' order never cross;
+    //   - the lot hard together and centered across the sheet, the rulers'
+    //     band kept clear beside the wall (`A.band`).
+    // The plan _bwLayHalf makes, `beside: true`. Null where a run cannot
+    // leave by a side, or the boxes do not fit down the sheet.
+    _bwLaySides(book, target, scr, side, A) {
+        const subject = this._bSubject(target);
+        const layer = subject.layers[0];
+        const inks = subject.carriers[0];
+        const isData = side === 'signal';
+        const facts = isData ? this._bwSignalFacts(book, subject) : this._bwPowerFacts(book, subject, scr);
+        if (!facts.wires.length) return null;
+        const view = isData ? 'data-flow' : 'power';
+        const printer = book.meta.palette === 'printer';
+        const K = A.K || A.w / PROTO_W;
+        const ctxM = book.measureCtx;
+        const measure = (text, size, weight) => {
+            ctxM.font = this._bFont(size * K, weight);
+            return ctxM.measureText(String(text)).width / K;
+        };
+        const band = { top: Math.max(0, (A.band && A.band.top) || 0), left: Math.max(0, (A.band && A.band.left) || 0) };
+        const foot = (FOOT_PAD + (facts.stubs.length > facts.wires.length ? FOOT_LINE : 0)) * K;
+        const spec = { measure: (area) => this._bMap(book, subject, view, area, GUT) };
+        const rule = this._bwDiscRule(layer, side);
+        const devices = facts.devices;
+        for (const d of devices) d.n = Math.max(1, Number(d.n) || 0, ...d.sockets.keys());
+        const wiresOf = (d) => facts.wires.filter(w => w.device === d);
+        const discsOn = (geo) => new Map(facts.stubs.map(st =>
+            [st, this._bwDisc(book, rule, geo, st.panel, st.text, st.layer, !!st.end)]));
+        const wallOf = (geo) => {
+            const { wall: g, reach: o } = geo;
+            return o ? { x: g.x - o.left, y: g.y - o.top, w: g.w + o.left + o.right, h: g.h + o.top + o.bottom } : g;
+        };
+        // which side each box stands on, and whether every run of it can
+        // leave straight out that way
+        const H = A.h - foot - band.top;
+        const probe = this._bMeasureMap(book, spec, { x: A.x, y: A.y + band.top, w: A.w, h: H });
+        if (!probe || !(probe.wall.w > 0)) return null;
+        const wall0 = wallOf(probe), discs0 = discsOn(probe);
+        const on = { left: [], right: [] };
+        for (const d of devices) {
+            const ds = wiresOf(d).map(w => discs0.get(w.stub));
+            if (!ds.length) continue;
+            const s = ds.reduce((a, q) => a + q.x, 0) / ds.length < wall0.x + wall0.w / 2 ? 'left' : 'right';
+            if (ds.some(q => this._bwLong(q, s, this._bwStub(q, s, wall0, 0)))) return null;
+            d.meanY = (ds.reduce((a, q) => a + q.y, 0) / ds.length - wall0.y) / wall0.h;
+            on[s].push(d);
+        }
+        for (const d of devices) {
+            if (wiresOf(d).length) continue;
+            d.meanY = 1;
+            (on.left.length <= on.right.length ? on.left : on.right).push(d);
+        }
+        for (const s of ['left', 'right']) on[s].sort((a, b) => a.meanY - b.meanY);
+        // the boxes, in the prototype's units
+        const noteOf = (text, socket) => {
+            const t = String(text == null ? '' : text);
+            return !t || t === String(socket) || t.endsWith('-' + socket) ? '' : t;
+        };
+        const boxOf = new Map();
+        for (const d of devices) {
+            const used = new Map(wiresOf(d).map(w => [w.socket, w]));
+            const noteAt = (k) => (used.has(k) ? noteOf(used.get(k).stub.text, k) : (d.notes.get(k) || ''));
+            let noteW = 0;
+            for (let k = 1; k <= d.n; k++) noteW = Math.max(noteW, noteAt(k) ? measure(noteAt(k), NOTE_SZ, 400) + 4 : 0);
+            const inputs = isData && d.box ? this._bwBoxInputs(d.box) : null;
+            const head = Math.max(0, ...(inputs || []).map(g => measure(g.head, IN_SZ, 700))) + 5;
+            const inW = (inputs || []).map(g => head + IN_PAD * 2 + Math.max(g.sub ? measure(g.sub, IN_SZ, 400) : 0,
+                ...g.strands.map(st => (st.swatch ? IN_SW + 3 : 0) + measure(st.text, IN_SZ, 400))));
+            const title = this._bwWrapTitle(d.title, Math.max(84, ...inW), (t) => measure(t, CAPTION_SZ, 700));
+            const textW = Math.max(...title.map(t => measure(t, CAPTION_SZ, 700)), ...inW) + 1;
+            const inLines = (inputs || []).map(g => g.strands.length + (g.sub ? 1 : 0));
+            const textH = title.length * TITLE_LINE + inLines.reduce((a, n) => a + n * IN_LINE + 2, 0);
+            boxOf.set(d, { used, noteAt, noteW, inputs, head, inW, inLines, title, textW, textH,
+                           w: PAD * 0.7 + textW + SIDE_GAP + noteW + 2 * SOCK + SIDE_EDGE });
+        }
+        // the pitch of the sockets: the ports' own on the wall where that
+        // fits (their runs then go straight across), else as much as fits
+        const tallOf = (d, p) => Math.max(d.n * p, boxOf.get(d).textH) + 2 * SIDE_PAD;
+        const pageH = (A.h - foot) / K;
+        const pitch = {};
+        for (const s of ['left', 'right']) {
+            const steps = on[s].flatMap((d) => {
+                const ws = wiresOf(d).slice().sort((a, b) => a.socket - b.socket);
+                return ws.slice(1).map((w, i) => (w.socket === ws[i].socket + 1
+                    ? (discs0.get(w.stub).y - discs0.get(ws[i].stub).y) / K : 0));
+            }).filter(v => v > 0).sort((a, b) => a - b);
+            const own = steps.length ? steps[Math.floor(steps.length / 2)] : 0;
+            const fits = (p) => on[s].reduce((a, d) => a + tallOf(d, p), 0) + MIN_BOX_GAP * Math.max(0, on[s].length - 1) <= pageH;
+            let p = own >= MIN_PITCH && own <= 2 * PITCH && fits(own) ? own : PITCH;
+            while (p > MIN_PITCH && !fits(p)) p = Math.max(MIN_PITCH, p - 0.5);
+            if (!fits(p)) return null;
+            pitch[s] = p;
+        }
+        const wideOf = (s) => Math.max(0, ...on[s].map(d => boxOf.get(d).w)) * K;
+        const pad = (RUN_W + CASE_EXTRA) / 2 * K;
+        const hue = new Map(), dash = new Map();
+        devices.forEach((d, i) => {
+            hue.set(d, printer ? INK : HUES[i % HUES.length]);
+            dash.set(d, DASHES[i % DASHES.length]);
+        });
+        const endInk = (st) => this._bwEndInk(st, inks, printer);
+        // one fitting: the wall in the room the boxes and `lanes` leave
+        const laneW = (n) => (n + 1) * LANE_STEP * K;
+        const fitIn = (lanes) => {
+            const out = { left: on.left.length ? wideOf('left') + laneW(lanes.left) : 0,
+                          right: on.right.length ? wideOf('right') + laneW(lanes.right) : 0 };
+            const edge = 3 * K;
+            const roomW = A.w - out.left - out.right - band.left - 2 * edge;
+            if (!(roomW > 60 * K)) return null;
+            const g = this._bMeasureMap(book, spec, { x: A.x, y: A.y + band.top, w: roomW, h: H });
+            if (!g) return null;
+            const w = wallOf(g).w, h = g.area.h;
+            const x0 = A.x + (A.w - (out.left + band.left + w + out.right)) / 2;
+            const mapArea = { x: x0 + out.left + band.left, y: A.y + band.top + Math.max(0, H - h) / 2, w: w + 0.01, h };
+            const geo = this._bMeasureMap(book, spec, mapArea);
+            const wall = wallOf(geo), discs = discsOn(geo);
+            const blocks = [];
+            const socketAt = new Map();
+            for (const s of ['left', 'right']) {
+                const p = pitch[s];
+                const x = s === 'left' ? wall.x - band.left - out.left : wall.x + wall.w + laneW(lanes.right);
+                const at = this._bwSettle(on[s].map((d) => {
+                    const ws = wiresOf(d);
+                    const extra = (tallOf(d, p) - d.n * p) / 2;
+                    const n = ws.length ? ws.reduce((a, q) => a + q.socket, 0) / ws.length : 0;
+                    return { key: d, w: tallOf(d, p), at: ws.length
+                        ? (ws.reduce((a, q) => a + discs.get(q.stub).y, 0) / ws.length - A.y) / K - extra - p * (n - 0.5) : null };
+                }), 0, pageH, MIN_BOX_GAP);
+                for (const d of on[s]) {
+                    const b = boxOf.get(d), bh = tallOf(d, p), bw = wideOf(s);
+                    const y = A.y + at.get(d) * K;
+                    const left = s === 'left';
+                    const sx = left ? x + bw - (SIDE_EDGE + SOCK) * K : x + (SIDE_EDGE + SOCK) * K;
+                    const textX = left ? x + PAD * 0.7 * K : x + (SIDE_EDGE + 2 * SOCK + b.noteW + SIDE_GAP) * K;
+                    const textW = left ? bw - (PAD * 0.7 + SIDE_GAP + b.noteW + 2 * SOCK + SIDE_EDGE) * K
+                        : bw - (SIDE_EDGE + 2 * SOCK + b.noteW + SIDE_GAP + PAD * 0.7) * K;
+                    const sockets = [];
+                    const ys = new Map();
+                    for (let k = 1; k <= d.n; k++) {
+                        const w2 = b.used.get(k) || null;
+                        const sy = y + ((bh - d.n * p) / 2 + p * (k - 0.5)) * K;
+                        ys.set(k, sy);
+                        const note = b.noteAt(k);
+                        sockets.push({ n: k, x: sx, y: sy, r: SOCK * K,
+                                       state: w2 ? w2.kind : (d.sockets.get(k) === 'other' ? 'other' : 'free'),
+                                       note: note || null, on: !!w2, kind: w2 ? w2.kind : null,
+                                       carrier: w2 ? w2.stub.carrier : null,
+                                       noteAt: { x: left ? sx - (SOCK + 3) * K : sx + (SOCK + 3) * K, w: b.noteW * K,
+                                                 align: left ? 'right' : 'left' } });
+                    }
+                    socketAt.set(d, { x: left ? sx + SOCK * K : sx - SOCK * K, ys });
+                    // the name and the inputs on the box's middle
+                    const titleY = y + ((bh - b.textH) / 2 + TITLE_LINE * 0.76) * K;
+                    const inputY = titleY + (b.title.length - 1) * TITLE_LINE * K;
+                    let line = 1;
+                    blocks.push({ key: d.key, title: d.title, x, y, w: bw, h: bh * K, side: s, row: 0, pitch: p * K,
+                                  titleY, textX, textW,
+                                  titleLines: b.title.map((text, i) => ({ text, y: titleY + i * TITLE_LINE * K })),
+                                  inputY, noteY: null,
+                                  inputs: b.inputs ? {
+                                      groups: b.inputs, head: b.head * K, size: IN_SZ * K, line: IN_LINE * K, sw: IN_SW * K,
+                                      pad: IN_PAD * K, lines: b.inLines.reduce((a, n) => a + n, 0),
+                                      at: b.inputs.map((g, i) => {
+                                          const a = { x: textX, line, w: b.inW[i] * K, sub: 0, two: !!g.sub, stack: !!g.sub };
+                                          line += b.inLines[i] + 2 / IN_LINE;
+                                          return a;
+                                      }) } : null,
+                                  sockets, rim: isData ? INK : hue.get(d), hue: hue.get(d), dash: dash.get(d) });
+                }
+            }
+            return { geo, wall, discs, blocks, socketAt, mapArea, out };
+        };
+        // the runs of a fitting, from the discs as measured or as the wall
+        // really drew them (`placed`), clear of its lettering (`letters`)
+        const draw = (F, placed, letters) => {
+            const { wall, blocks, socketAt } = F;
+            const labels = letters || [];
+            const discs = facts.stubs.map((st) => {
+                const d = placed.get(st) || F.discs.get(st);
+                const w = facts.wires.find(q => q.stub === st) || null;
+                return { kind: st.kind, text: st.text, x: d.x, y: d.y, r: d.r, panel: d.panel, placed: !!w,
+                         ...(st.end ? { end: true } : {}),
+                         hue: isData ? endInk(st) : hue.get(w ? w.device : null), src: st };
+            });
+            const ink = labels.length ? labels : discs.map(d => ({ kind: 'disc', text: d.text, x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r }));
+            const ownOf = (d) => ink.find(k => k.kind === 'disc'
+                && Math.abs(k.x + k.w / 2 - d.x) + Math.abs(k.y + k.h / 2 - d.y) <= 1.5) || null;
+            const runs = [];
+            const lanes = { left: 0, right: 0 };
+            for (const s of ['left', 'right']) {
+                const taken = [];
+                const items = on[s].flatMap(d => wiresOf(d).map((w) => {
+                    const disc = discs.find(q => q.src === w.stub);
+                    const sock = socketAt.get(d);
+                    return { w, d, disc, own: ownOf(disc), tx: sock.x, ty: sock.ys.get(w.socket) };
+                })).filter(it => Number.isFinite(it.ty)).sort((a, b) => a.disc.y - b.disc.y || a.ty - b.ty);
+                for (const it of items) {
+                    // level with its socket where its disc reaches that
+                    // far, else the clear way out nearest its middle
+                    const level = (it.ty - it.disc.y) / it.disc.r;
+                    const tries = (Math.abs(level) <= 0.45 ? [level] : []).concat(_BinderWiring.OFFSETS);
+                    let best = null;
+                    for (const off of tries) {
+                        const st = this._bwStub(it.disc, s, wall, off);
+                        const c = this._bwCost(st.head, st.out, pad, ink, it.own)
+                            + (taken.some(y => Math.abs(y - st.at) < 2 * pad) ? 500 : 0);
+                        if (!best || c < best.c) best = { c, st };
+                        if (!c) break;
+                    }
+                    it.st = best.st;
+                    taken.push(it.st.at);
+                    it.straight = Math.abs(it.st.at - it.ty) < 0.01;
+                }
+                const turn = items.filter(it => !it.straight);
+                const down = turn.filter(it => it.ty > it.st.at).sort((a, b) => b.st.at - a.st.at);
+                const up = turn.filter(it => it.ty < it.st.at).sort((a, b) => a.st.at - b.st.at);
+                // (two turns in one lane stand well apart, or they read as one)
+                const done = [], apart = 2 * LANE_STEP * K;
+                for (const it of down.concat(up)) {
+                    const lo = Math.min(it.st.at, it.ty), hi = Math.max(it.st.at, it.ty);
+                    it.lane = done.reduce((m, q) => (q.hi > lo - apart && q.lo < hi + apart ? Math.max(m, q.lane + 1) : m), 0);
+                    done.push({ lo, hi, lane: it.lane });
+                    lanes[s] = Math.max(lanes[s], it.lane + 1);
+                }
+                const edge = s === 'left' ? wall.x - band.left : wall.x + wall.w;
+                const step = (s === 'left' ? F.out.left : F.out.right) - wideOf(s);
+                const gap = step / (Math.max(lanes[s], 1) + 1);
+                for (const it of items) {
+                    const x = s === 'left' ? edge - (it.lane + 1) * gap : edge + (it.lane + 1) * gap;
+                    const pts = it.straight ? [it.st.head, [it.tx, it.ty]]
+                        : [it.st.head, [x, it.st.at], [x, it.ty], [it.tx, it.ty]];
+                    const { w } = it;
+                    const pattern = printer
+                        ? (isData ? (w.kind === 'return' ? PRINTER_RETURN_DASH : []) : dash.get(it.d))
+                        : (isData && w.kind === 'return' ? RETURN_DASH : []);
+                    runs.push({ kind: w.kind, from: w.stub.text, device: it.d.title, socket: w.socket,
+                                colour: isData ? endInk(w.stub) : hue.get(it.d),
+                                dash: pattern.map(v => v * K), width: RUN_W * K, points: this._bwTidy(pts),
+                                seam: false, through: false, gap: null });
+                }
+            }
+            return { discs, runs, blocks, over: 0, under: 0, sideLanes: lanes,
+                     room: { x0: A.x, x1: A.x + A.w, y0: A.y, y1: A.y + A.h } };
+        };
+        let lanes = { left: 1, right: 1 }, F = null, D = null;
+        for (let i = 0; i < 4; i++) {
+            F = fitIn(lanes);
+            if (!F) return null;
+            D = draw(F, new Map(), null);
+            const want = { left: Math.max(1, D.sideLanes.left), right: Math.max(1, D.sideLanes.right) };
+            if (want.left === lanes.left && want.right === lanes.right) break;
+            lanes = i ? { left: Math.max(lanes.left, want.left), right: Math.max(lanes.right, want.right) } : want;
+        }
+        F = fitIn(lanes);
+        if (!F) return null;
+        D = draw(F, new Map(), null);
+        return { side, view, K, A, mapArea: F.mapArea, wallRoom: F.mapArea, geo: F.geo, wall: F.wall, printer, isData,
+                 blocks: D.blocks, discs: D.discs, runs: D.runs, room: D.room, beside: true,
+                 redraw: (placed, letters) => draw(F, placed, letters),
+                 rows: 1, rowsTop: 0, rowsBottom: 0, gap: { top: 0, bottom: 0 }, lanes: { over: 0, under: 0 },
+                 cross: this._bwCrossings(D.runs), fit: 1, within: { x: A.x, y: A.y, w: A.w, h: A.h },
+                 pitch: Math.min(...['left', 'right'].filter(s => on[s].length).map(s => pitch[s])) * K, grow: 1, head: band.top,
+                 spare: 0, rail: null, availW: A.w, unplaced: facts.stubs.length - facts.wires.length,
+                 total: facts.stubs.length, facts, across: null };
     }
 
     // How many times a run crosses a run: a horizontal of one through a
@@ -2499,6 +2957,15 @@ class _BinderWiring {
         return placed;
     }
 
+    // The color a port's end wears on the wall, the screen's own whose port
+    // it is (`end.carrier`, else `inks`): its Primary or its Backup color,
+    // black on the printer page.
+    _bwEndInk(end, inks, printer) {
+        if (printer) return INK;
+        const l = end.carrier || inks;
+        return end.kind === 'return' ? (l.backupColor || '#FF0000') : (l.primaryColor || '#00FF00');
+    }
+
     // ---- the paint ----------------------------------------------------------
 
     _bwDrawHalf(book, target, P) {
@@ -2551,9 +3018,19 @@ class _BinderWiring {
         this._bInkCount(book, 'wiring devices', P.blocks.length);
         for (const b of P.blocks) {
             this._bwRound(ctx, b.x, b.y, b.w, b.h, BOX_R * K, WHITE, b.rim, BOX_RIM * K);
-            const title = this._bText(book, b.title, b.x + PAD * K, b.titleY || (b.y + TITLE_DY * K),
-                                      { size: CAPTION_SZ * K, weight: 700, color: b.rim,
-                                        maxWidth: b.w - 2 * PAD * K, shrink: true });
+            // (a name of more lines than one is logged whole, as one text)
+            const capStyle = { size: CAPTION_SZ * K, weight: 700, color: b.rim,
+                               maxWidth: b.textW || b.w - 2 * PAD * K, shrink: true };
+            const textX = b.textX != null ? b.textX : b.x + PAD * K;
+            const title = b.titleLines ? b.title
+                : this._bText(book, b.title, textX, b.titleY || (b.y + TITLE_DY * K), capStyle);
+            if (b.titleLines) {
+                for (const t of b.titleLines) this._bText(book, t.text, textX, t.y, { ...capStyle, log: false });
+                if (book.log && book.page && book.page.painting) {
+                    book.log.texts.push(b.title);
+                    if (book.log.textInfo) book.log.textInfo.push({ text: b.title, size: CAPTION_SZ * K, weight: 700 });
+                }
+            }
             const groups = b.inputs ? this._bwDrawInputs(book, ctx, b) : null;
             const entry = log ? { title, key: b.key, x: b.x, y: b.y, w: b.w, h: b.h,
                                   side: b.side || 'bottom', row: b.row, noteY: b.noteY, rim: b.rim, hue: b.hue, dash: b.dash, sockets: [],
@@ -2561,15 +3038,18 @@ class _BinderWiring {
             for (const sk of b.sockets) {
                 const fill = !sk.on ? WHITE
                     : printer ? ((P.isData && sk.kind === 'return') ? WHITE : INK)
-                    : (P.isData ? (sk.kind === 'return' ? (layer.backupColor || '#FF0000')
-                                                        : (layer.primaryColor || '#00FF00'))
-                                : b.hue);
+                    : (P.isData ? this._bwEndInk(sk, layer, false) : b.hue);
+                // its number in the text color its end wears on the wall, a
+                // breakout's in white - as long as that reads on the fill
+                const own = sk.carrier || layer;
+                const want = fill === WHITE ? INK : printer || !P.isData ? WHITE
+                    : sk.kind === 'return' ? (own.backupTextColor || '#FFFFFF') : (own.primaryTextColor || '#000000');
                 const rim = sk.on ? (fill === WHITE ? INK : fill) : GREY_RING;
                 if (fill !== WHITE) this._bwSolid(ctx, sk.x, sk.y, sk.r, fill);
                 this._bwRing(ctx, sk.x, sk.y, sk.r, rim, SOCKET_RIM * K);
                 this._bText(book, String(sk.n), sk.x, sk.y + NUMBER_SZ * K * 0.375,
                             { size: NUMBER_SZ * K, weight: 700, align: 'center',
-                              color: sk.on ? (fill === WHITE ? INK : WHITE) : GREY_INK });
+                              color: sk.on ? onDisc(fill, want) : GREY_INK });
                 // A SOCKET'S NOTE NEVER UNDER A LINE. A run comes into its
                 // socket across the note's line, so the note of a socket a
                 // run comes into stands BESIDE that run, to its right and
@@ -2578,7 +3058,16 @@ class _BinderWiring {
                 // keeps its note centered on it, short of the runs either
                 // side of it.
                 let noteBox = null;
-                if (sk.note && b.pitch > 0) {
+                if (sk.note && sk.noteAt) {
+                    // beside the wall no run crosses a box: the note stands
+                    // by its socket, in the room kept for it (_bwLaySides)
+                    const style = { size: NOTE_SZ * K, weight: 400, shrink: true, align: sk.noteAt.align, maxWidth: sk.noteAt.w };
+                    const nw = Math.min(sk.noteAt.w, this._bTextWidth(book, sk.note, style));
+                    const ny = sk.y + NOTE_SZ * K * 0.36;
+                    this._bText(book, sk.note, sk.noteAt.x, ny, { ...style, color: sk.on ? MUTED : GREY_INK });
+                    noteBox = { x: sk.noteAt.align === 'right' ? sk.noteAt.x - nw : sk.noteAt.x, y: ny - NOTE_SZ * K * 0.75,
+                                w: nw, h: NOTE_SZ * K };
+                } else if (sk.note && b.pitch > 0) {
                     const ny = b.noteY != null ? b.noteY : b.y + NOTE_DY * K;
                     const clear = (RUN_W + CASE_EXTRA) / 2 * K + 2 * K;
                     const i = b.sockets.indexOf(sk);
@@ -2938,10 +3427,13 @@ class _BinderWiring {
         const out = [];
         I.groups.forEach((g, gi) => {
             const at = I.at[gi];
-            const base = b.titleY + at.line * I.line;
+            const base = (b.inputY != null ? b.inputY : b.titleY) + at.line * I.line;
             const mid = base - I.size * 0.36;
-            const box = { head: g.head, x: at.x, y: mid - I.line * 0.44, w: at.w, h: I.line * 0.88,
-                          line: at.line, base };
+            // (`two`: the cable on the first line, its strands on the second,
+            // or with `stack` a line each under it)
+            let drop = at.two ? I.line : 0;
+            const box = { head: g.head, x: at.x, y: mid - I.line * 0.44, w: at.w, h: I.line * (0.88 + (at.stack ? g.strands.length : at.two ? 1 : 0)),
+                          line: at.line, base, ...(at.two ? { two: true } : {}) };
             out.push(box);
             ctx.strokeStyle = MUTED;
             ctx.lineWidth = Math.max(0.5, I.size * 0.08);
@@ -2950,10 +3442,11 @@ class _BinderWiring {
             const x0 = at.x + I.pad;
             this._bText(book, g.head, x0, base, { size: I.size, weight: 700, color: INK });
             if (g.sub) this._bText(book, g.sub, x0 + I.head, base, { size: I.size, weight: 400, color: INK });
-            let x = x0 + I.head + at.sub;
-            for (const st of g.strands) {
+            let x = x0 + I.head + (at.two ? 0 : at.sub);
+            for (const [si, st] of g.strands.entries()) {
+                if (at.stack && si) { drop += I.line; x = x0 + I.head; }
                 if (st.swatch) {
-                    const sy = mid - I.sw / 2;
+                    const sy = mid + drop - I.sw / 2;
                     ctx.fillStyle = st.swatch.base || '#777777';
                     ctx.fillRect(x, sy, I.sw, I.sw);
                     if (st.swatch.tracer) {
@@ -2965,7 +3458,7 @@ class _BinderWiring {
                     ctx.strokeRect(x, sy, I.sw, I.sw);
                     x += I.sw + 3 * (I.size / IN_SZ);
                 }
-                const t = this._bText(book, st.text, x, base, { size: I.size, weight: 400, color: INK });
+                const t = this._bText(book, st.text, x, base + drop, { size: I.size, weight: 400, color: INK });
                 ctx.font = this._bFont(I.size, 400);
                 x += ctx.measureText(String(t || st.text)).width + 6 * (I.size / IN_SZ);
             }

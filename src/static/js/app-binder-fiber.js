@@ -92,6 +92,8 @@ const PROC_W = [200, 440];
 const BOX_W = [180, 420];
 // The least two drawing columns may be scaled to, to stay on one sheet.
 const TWO_MIN = 0.8;
+// The most the drawing's columns spread to reach across their sheet (_bfPage).
+const FIBER_WIDEN = 1.6;
 // Warnings ("no length") in the color palette; ink on the press.
 const WARN = '#b00000';
 
@@ -814,6 +816,19 @@ class _BinderFiber {
     // the first, the tables to the right - all at the sheet's fill scale.
     _bfPage(book, L) {
         const da = book.geo.da;
+        // ACROSS THE SHEET (owner, 2026-12-15: a Fiber sheet whose drawing
+        // filled the height stood in two thirds of the width): what is left
+        // beside the drawing, and beside its tables where they stand there,
+        // is the drawing's, every column as much wider, up to FIBER_WIDEN.
+        if (L.cols.length) {
+            const n = L.cols.length;
+            const beside = L.tableCols && !L.under ? COL_GAP * 2 + L.tableCols * L.TW + (L.tableCols - 1) * COL_GAP : 0;
+            const f = Math.min(FIBER_WIDEN, (da.w / L.scale - beside - (n - 1) * DRAW_GAP - 0.5) / (n * L.geo.w));
+            if (f > 1.001) {
+                const x = Object.fromEntries(Object.entries(L.geo.x).map(([k, v]) => [k, v * f]));
+                L = { ...L, geo: { ...L.geo, x, w: L.geo.w * f } };
+            }
+        }
         const cont = L.cont ? ' (cont.)' : '';
         const titles = L.cols.flat().map(g => g.p.title).filter((t, i, a) => a.indexOf(t) === i);
         const view = L.cols.length && L.first ? ++book.views : null;

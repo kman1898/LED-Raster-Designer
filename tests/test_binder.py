@@ -866,7 +866,8 @@ def test_the_pdf_route_receives_one_display_list_per_sheet(page):
     PNG, JPEG = 'data:image/png;base64,', 'data:image/jpeg;base64,'
     for kind, ids_, ops_, kinds_, rects in zip(out['kindsByPage'], out['imageIds'], out['imageOps'],
                                                out['imageKinds'], out['imageRects']):
-        if kind == 'wiring' and len(rects) > 1 and kinds_[-1] == PNG:
+        # (the Overview's plates too, over its screens' outlines, 2026-12-15)
+        if kind in ('wiring', 'overview') and len(rects) > 1 and kinds_[-1] == PNG and rects[-1] != rects[0]:
             (mx, my, mw, mh), (px, py, pw, ph) = rects[-2], rects[-1]
             assert mx <= px and my <= py and px + pw <= mx + mw + 0.5 and py + ph <= my + mh + 0.5, (kind, rects)
             ids_, ops_, kinds_, rects = ids_[:-1], ops_[:-1], kinds_[:-1], rects[:-1]
@@ -1084,9 +1085,11 @@ def test_a_rear_export_names_the_side_on_every_screen_sheet_and_leaves_the_toggl
         binder = [p for p in rear['paints'] if p['export']]
         maps = [p for p in binder if p['view'] in ('power', 'data-flow')]
         show = [p for p in binder if p['view'] == 'show-look']
-        assert len(maps) >= 12 and len(show) == 1, [p['view'] for p in binder]
+        # (the overview twice: its map, then its name plates alone, laid
+        # over the screens' outlines, 2026-12-15)
+        assert len(maps) >= 12 and len(show) == 2, [p['view'] for p in binder]
         assert all(all(k == ['back', 'back'] for k in p['keys']) for p in maps), maps[0]
-        assert all(k == ['front', 'front'] for k in show[0]['keys']), show[0]
+        assert all(k == ['front', 'front'] for p in show for k in p['keys']), show
         assert {p['view'] for p in binder} == {'power', 'data-flow', 'show-look'}, binder
         live = [p for p in rear['paints'] if not p['export']]
         assert all(p['keys'] == mixed for p in live), live
@@ -1214,6 +1217,11 @@ def test_every_sheet_record_is_a_display_list_of_its_texts(page):
                 assert len(o['points']) >= 2 and o['width'] > 0 and isinstance(o['dash'], list), o
                 assert re.fullmatch(r'#[0-9a-f]{6}', o['stroke']), o
         images = [o for o in ops if o['op'] == 'image']
+        if kind == 'overview':
+            # (its screens' name plates over their outlines, _bLayPlates)
+            assert len(images) == 2 and len(out['plates']) == 1, (title, images, out['plates'])
+            assert all(abs(images[1][k] - out['plates'][0][k]) < 0.05 for k in 'xywh'), (images, out['plates'])
+            images, rec['imageIds'] = images[:1], rec['imageIds'][:1]
         if kind in ('overview', 'power', 'data'):
             assert len(images) == 1 and [o['id'] for o in images] == rec['imageIds'], (title, images, rec['imageIds'])
             im = images[0]
@@ -2522,7 +2530,8 @@ def test_a_logo_heads_the_title_block_on_every_sheet_and_reaches_the_pdf(page):
             assert im['w'] == TB_W - 36 and abs(im['w'] / im['h'] - 4) < 0.05, (title, im)     # fitted to the width, 4:1
             assert abs((im['x'] + im['w'] / 2) - (TB_X + TB_W / 2)) <= 1 and abs((im['y'] + im['h'] / 2) - (PAD + h_logo / 2)) <= 1, (title, im)
             # (a wiring sheet's name plate is one more, laid last: _bLayPlates)
-            plate = 1 if kind == 'wiring' and r['plates'] else 0
+            # (and the Overview's)
+            plate = 1 if kind in ('wiring', 'overview') and r['plates'] else 0
             assert len(r['images']) == {'overview': 2, 'power': 2, 'data': 2, 'wiring': 2}.get(kind, 1) + plate, (title, r['images'])
             assert not [t for t in r['texts'] if t in ('Notes', 'US', 'DS')], (title, r['texts'][:30])
             if r['pdf']:
@@ -2534,7 +2543,7 @@ def test_a_logo_heads_the_title_block_on_every_sheet_and_reaches_the_pdf(page):
         pdf_page = PdfReader(io.BytesIO(base64.b64decode(first_full['b64']))).pages[0]
         xobjects = pdf_page['/Resources'].get('/XObject', {})
         images = [x for x in xobjects.values() if x.get_object().get('/Subtype') == '/Image']
-        assert len(images) == 2, len(images)
+        assert len(images) == 3, len(images)
         # Remove: the show's logo cleared, no box, no image on a pull sheet
         gone = pg.evaluate("""async () => {
             const app = window.app;

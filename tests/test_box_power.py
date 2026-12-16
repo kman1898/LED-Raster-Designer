@@ -1519,10 +1519,12 @@ def test_simple_power_page_and_facts_totals_show_the_box(page):
         const page = (opts, pick) => {
             const plan = app.planBinder(opts);
             const i = plan.findIndex(pick);
-            return i < 0 ? null : { title: plan[i].title, text: join(app.renderBinderPage(opts, i)) };
+            // (the sheet of its tables after it too, where they stand there)
+            const cont = plan[i + 1] && plan[i + 1].title === `${plan[i].title} (cont.)` ? join(app.renderBinderPage(opts, i + 1)) : '';
+            return i < 0 ? null : { title: plan[i].title, text: `${join(app.renderBinderPage(opts, i))} | ${cont}` };
         };
         const base = { ...app.readBinderOptions(), sides: { power: true, data: false } };
-        // in Simple, a screen's power is one POWER WIRING sheet: drawing and tables
+        // in Simple, a screen's power is its POWER WIRING drawing and its tables
         const simple = page({ ...base, mode: 'simple' }, p => p.sheetTitle === 'WALL A · POWER WIRING · FRONT VIEW');
         const facts = page({ ...base, mode: 'full' }, p => p.kind === 'facts');
         const wallW = app._bScreenFacts(a).watts;

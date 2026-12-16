@@ -56,7 +56,7 @@ TABS = {
     'binder': ['pref-binder-sheet', 'pref-binder-screen-order', 'pref-binder-colour',
                'pref-binder-printer', 'pref-binder-side-power', 'pref-binder-side-data',
                'pref-binder-side-both', 'pref-binder-cover', 'pref-binder-facts', 'pref-binder-pull',
-               'pref-binder-hardware', 'pref-binder-wiring', 'pref-binder-fiber', 'pref-binder-rigging', 'pref-binder-network', 'pref-binder-title-block',
+               'pref-binder-hardware', 'pref-binder-simple-maps', 'pref-binder-wiring', 'pref-binder-fiber', 'pref-binder-rigging', 'pref-binder-network', 'pref-binder-title-block',
                'pref-binder-designer', 'pref-binder-pm-name', 'pref-binder-pm-phone',
                'pref-binder-pm-email', 'pref-binder-drafter'],
     'pull': ['pref-pull-engineer', 'pref-pull-rev', 'pref-pull-power-jump-name-true1',
@@ -89,8 +89,9 @@ ALL_IDS = [i for ids in TABS.values() for i in ids]
 # binder's Header/Footer default. The logo row went in 1.7.0: each show
 # keeps its own logo (test_binder_remembers.py). The binder's Network
 # default came with processor IPs (2026-11-09). Controls brought three
-# (2026-11-18). The binder's Facts default (2026-11-30).
-assert len(ALL_IDS) == 127
+# (2026-11-18). The binder's Facts default (2026-11-30), and its Maps
+# default for Simple (2026-12-15).
+assert len(ALL_IDS) == 128
 
 # Issue 28: the color defaults a NEW screen starts with, id -> (the color
 # the dialog is given, the preference key, the layer property it lands on).
@@ -247,6 +248,7 @@ NEW_FIELDS = [
     ('pref-binder-facts', False, 'binderFacts', False),
     ('pref-binder-pull', True, 'binderPull', True),
     ('pref-binder-hardware', False, 'binderHardware', False),
+    ('pref-binder-simple-maps', False, 'binderSimpleMaps', False),
     ('pref-binder-wiring', True, 'binderWiring', True),
     ('pref-binder-fiber', False, 'binderFiber', False),
     ('pref-binder-rigging', False, 'binderRigging', False),
@@ -803,7 +805,8 @@ def test_the_export_dialog_binder_block_opens_with_the_preferences(page):
         return { sheet: v('export-binder-sheet'), order: v('export-binder-screen-order'),
                  printer: on('export-binder-printer'), data: on('export-binder-side-data'),
                  cover: on('export-binder-cover'), pull: on('export-binder-pull'),
-                 hardware: on('export-binder-hardware'), wiring: on('export-binder-wiring'),
+                 hardware: on('export-binder-hardware'), simpleMaps: on('export-binder-simpleMaps'),
+                 wiring: on('export-binder-wiring'),
                  block: on('export-binder-title-block'),
                  designer: v('export-binder-designer'), pm: v('export-binder-pm-name'),
                  phone: v('export-binder-pm-phone'), email: v('export-binder-pm-email'),
@@ -811,7 +814,7 @@ def test_the_export_dialog_binder_block_opens_with_the_preferences(page):
                  rev: v('export-binder-rev') };
     }""")
     assert got == {'sheet': 'letter', 'order': 'power', 'printer': True, 'data': True,
-                   'cover': False, 'pull': True, 'hardware': False, 'wiring': True, 'block': False,
+                   'cover': False, 'pull': True, 'hardware': False, 'simpleMaps': False, 'wiring': True, 'block': False,
                    'designer': 'Dee Signer', 'pm': 'Pam Manager', 'phone': '555-0100',
                    'email': 'pm@example.com', 'drafter': 'Dan Drafter', 'engineer': 'Ed Engineer',
                    'rev': '2.0'}, got

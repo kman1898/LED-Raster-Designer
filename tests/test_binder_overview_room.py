@@ -290,6 +290,11 @@ def _check_sheet(out, da, tb_x, where):
     assert 0 <= circle['y'] - (draw['y'] + draw['h'] + STAGE_H) <= 20, (where, b, draw)
     assert circle['y'] + circle['h'] <= da['y'] + da['h'] + 1 and circle['x'] >= da['x'], (where, b, da)
     images = [o for o in out['ops'] if o['op'] == 'image']
+    # (the last of them the screens' name plates, laid over the outlines,
+    # inside the drawing: _bLayPlates, 2026-12-15)
+    plate = images.pop()
+    assert images and draw['x'] <= plate['x'] and plate['x'] + plate['w'] <= draw['x'] + draw['w'] + 1, (where, plate, draw)
+    assert draw['y'] <= plate['y'] and plate['y'] + plate['h'] <= draw['y'] + draw['h'] + 1, (where, plate, draw)
     for im in images:
         assert abs(im['x'] - draw['x']) < 1 and abs(im['y'] - draw['y']) < 1, (where, im, draw)
 

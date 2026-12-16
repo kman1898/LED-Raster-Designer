@@ -10,8 +10,10 @@ on S1 with a footer; an H9 at 10.0.0.20.
     overview's SHOW TOTALS and the FACTS sheet.
   * POWER IN on a single hot names its amps, "P1 · 48.0".
   * SIMPLE SHEETS BESIDE. The map a Simple set prints with the Wiring checkbox
-    off, and the Simple Header/Footer sheet, put a tall narrow wall's
-    tables beside it where that makes the wall a quarter bigger.
+    off, and the Simple Header/Footer sheet, never keep a tall narrow wall
+    small over its tables: they stand beside it, or - since 2026-12-15,
+    where that makes the wall 15 percent wider again - on a page turned to
+    portrait with it, or on the next sheet.
   * BARS. The simple BARS table lists the corner piece where it hangs.
   * PULL ORDER. The Pull Sheet editor and the workbook run the positions in
     the Screen order, as the binder's pull sheets do.
@@ -305,40 +307,31 @@ SIMPLE_TITLES = {
 
 
 @pytest.mark.parametrize('wiring,which', [(False, 'map'), (False, 'data'), (False, 'rigging'), (True, 'rigging')])
-def test_a_tall_walls_simple_sheets_put_their_tables_beside_it(show, wiring, which):
-    """On a tall narrow wall every Simple sheet stands its tables beside
-    the drawing - each clear of the drawing and inside the drawing area -
-    and its wall at least a quarter bigger than with them under it."""
+def test_a_tall_walls_simple_sheets_never_squeeze_it_over_its_tables(show, wiring, which):
+    """On a tall narrow wall no Simple sheet stands its tables under the
+    drawing on a landscape page: the wall stands up a portrait page, the
+    tables in the room it leaves there or on the next sheet (2026-12-15;
+    they stood beside it), and the wall is at least a quarter bigger than
+    with them under it."""
     pg, errors = show
     opts = _opts(mode='simple', wiring=wiring)
     out = pg.evaluate(TABLES_JS, [opts, SIMPLE_TITLES[which]])
     assert out['found'], which
     s = out['simple']
-    assert s['beside'] is True, s
+    assert s['turned'] is True, s
     wall = s['wall']
-    for t in s['tables']:
-        assert t['x'] >= wall['x'] + wall['w'], (t, wall)
-        if s.get('drawing'):
-            d = s['drawing']
-            assert t['x'] >= d['x'] + d['w'], (t, d)
-    # with them under it, as the sheet would have printed them
-    under = pg.evaluate("""([opts, title]) => {
-        const app = window.app;
-        const own = Object.prototype.hasOwnProperty.call(app, '_bSimpleMapBeside');
-        const orig = app._bSimpleMapBeside;
-        app._bSimpleMapBeside = () => null;
-        try {
-            const idx = app.planBinder(opts).findIndex(p => p.sheetTitle === title);
-            return app.renderBinderPage(opts, idx).simple;
-        } finally { if (own) app._bSimpleMapBeside = orig; else delete app._bSimpleMapBeside; }
-    }""", [opts, SIMPLE_TITLES[which]])
-    assert under['beside'] is False, under
+    # with them under it, where they can stand there at all
+    tried = {t['how']: t for t in s['tried']}
     area = lambda w: w['w'] * w['h']  # noqa: E731
-    assert area(wall) >= 1.25 * area(under['wall']), (wall, under['wall'])
-    # a wide wall keeps its tables under it
+    if 'tables under' in tried:
+        assert area(wall) >= 1.25 * area(tried['tables under']), (wall, tried)
+    assert wall['w'] >= max(t['w'] for k, t in tried.items() if not k.startswith('portrait')) - 1, (wall, tried)
+    for t in s['tables']:
+        assert t['x'] >= wall['x'] + wall['w'] or t['y'] >= wall['y'] + wall['h'], (t, wall)
+    # a wide wall's page is never turned
     wide = pg.evaluate(TABLES_JS, [opts, SIMPLE_TITLES[which].replace('TALL NARROW', 'ONE PHASE')])
     if wide['found']:
-        assert wide['simple']['beside'] is False, wide['simple']
+        assert wide['simple']['turned'] is False, wide['simple']
     assert errors == [], errors
 
 

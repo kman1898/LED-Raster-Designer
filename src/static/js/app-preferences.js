@@ -131,6 +131,7 @@ class _Preferences {
             binderFacts: true,
             binderPull: true,
             binderHardware: true,
+            binderSimpleMaps: true,
             binderWiring: true,
             binderFiber: true,
             binderRigging: true,
@@ -835,6 +836,7 @@ class _Preferences {
         setChecked('pref-binder-facts', prefs.binderFacts !== false);
         setChecked('pref-binder-pull', prefs.binderPull !== false);
         setChecked('pref-binder-hardware', prefs.binderHardware !== false);
+        setChecked('pref-binder-simple-maps', prefs.binderSimpleMaps !== false);
         setChecked('pref-binder-wiring', prefs.binderWiring !== false);
         setChecked('pref-binder-fiber', prefs.binderFiber !== false);
         setChecked('pref-binder-rigging', prefs.binderRigging !== false);
@@ -1015,6 +1017,7 @@ class _Preferences {
             binderFacts: readBool('pref-binder-facts', defaults.binderFacts),
             binderPull: readBool('pref-binder-pull', defaults.binderPull),
             binderHardware: readBool('pref-binder-hardware', defaults.binderHardware),
+            binderSimpleMaps: readBool('pref-binder-simple-maps', defaults.binderSimpleMaps),
             binderWiring: readBool('pref-binder-wiring', defaults.binderWiring),
             binderFiber: readBool('pref-binder-fiber', defaults.binderFiber),
             binderRigging: readBool('pref-binder-rigging', defaults.binderRigging),

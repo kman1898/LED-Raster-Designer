@@ -244,8 +244,11 @@ def _picture_side(side, deg, view):
 @pytest.mark.parametrize('view', ['front', 'rear'])
 @pytest.mark.parametrize('deg', [90, 180, 270])
 def test_a_turned_screen_prints_as_its_tab_shows_it(page, deg, view, mode):
-    flat = _sheets(page, 0, view, mode)
-    turned = _sheets(page, deg, view, mode)
+    # (the drawings: a Simple one's tables can stand on a "(cont.)" sheet of
+    # their own, and whether they do hangs on the wall's shape, 2026-12-15)
+    drawn = lambda sheets: {t: s for t, s in sheets.items() if not t.endswith('(cont.)')}  # noqa: E731
+    flat = drawn(_sheets(page, 0, view, mode))
+    turned = drawn(_sheets(page, deg, view, mode))
     assert flat, 'no map sheets for the unturned screens'
     assert set(turned) == set(flat), (sorted(turned), sorted(flat))
     # Full: each screen's Power and Data maps and their wiring sheets;

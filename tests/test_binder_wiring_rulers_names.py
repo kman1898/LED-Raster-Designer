@@ -20,9 +20,9 @@ multi bands and the simple sheet's drawing size (release QA, 2026-12-03).
     the map. The map is framed with the rows over the gutter's one.
   * SIZE. A tall narrow wall's simple wiring sheet printed its wall a third
     of the sheet wide with its left and right thirds empty, the tables
-    under it taking the height. Where the drawing on the whole height
-    leaves a strip beside it, the tables stand there and the wall is as
-    big as the Full set's wiring sheet draws it.
+    under it taking the height. Its wall is never smaller than the Full
+    set's wiring sheet draws it: the tables stand beside it, or on the next
+    sheet (2026-12-15, test_binder_simple_sizing.py).
 
 Run locally:
     python -m pytest tests/test_binder_wiring_rulers_names.py --browser chromium
@@ -525,32 +525,22 @@ SIZE_JS = """([opts, simple, title]) => {
 
 
 def test_a_tall_walls_simple_sheet_draws_it_as_big_as_the_full_set(page):
-    """The 6 x 11 return's simple power wiring on tabloid: its tables
-    beside the drawing, on paper clear of every box, run and disc and of
-    the wall, inside the drawing area; its wall as big as the Full set's
-    wiring sheet's (to a twentieth). The wide wall keeps its tables under
-    its drawing."""
+    """The 6 x 11 return's and the wide wall's simple power wiring: the wall
+    as big as the Full set's wiring sheet's (to a twentieth; since
+    2026-12-15 its tables go to the next sheet rather than cost it 15
+    percent), and where the tables do stand with the drawing, on paper
+    clear of every box, run and disc and of the wall, inside the drawing
+    area."""
     pg, errors = page
     seeded = pg.evaluate(TALL_JS)
     assert [c for _n, c in seeded] and all(0 < c <= 6 for _n, c in seeded), seeded
     pg.wait_for_timeout(300)
-    for sheet in ('tabloid', 'letter'):
-        wide = pg.evaluate(SIZE_JS, [_opts(sheet=sheet), _opts(sheet=sheet, mode='simple'),
-                                     'WIDE - Power Wiring'])
-        w = wide['simple']
-        assert w['simple']['beside'] is False, (sheet, w['simple'])
-        assert all(t['y'] >= w['wall']['y'] + w['wall']['h'] for t in w['simple']['tables']), (sheet, w['simple'])
-        tall = pg.evaluate(SIZE_JS, [_opts(sheet=sheet), _opts(sheet=sheet, mode='simple'),
-                                     'RETURN - Power Wiring'])
-        s, f, da = tall['simple'], tall['full'], tall['simple']['da']
-        # on tabloid the tables under it took a fifth of its height; on
-        # letter they leave it all but a hair of the Full set's and stay under
-        assert s['simple']['beside'] is (sheet == 'tabloid'), (sheet, s['simple'])
-        assert s['wall']['h'] >= 0.95 * f['wall']['h'], (sheet, s['wall'], f['wall'])
-        assert s['simple']['tables'], s['simple']
-        if not s['simple']['beside']:
-            assert all(t['y'] >= s['wall']['y'] + s['wall']['h'] for t in s['simple']['tables']), (sheet, s['simple'])
-            continue
+    for sheet, name in [(a, b) for a in ('tabloid', 'letter') for b in ('WIDE', 'RETURN')]:
+        both = pg.evaluate(SIZE_JS, [_opts(sheet=sheet), _opts(sheet=sheet, mode='simple'),
+                                     name + ' - Power Wiring'])
+        s, f, da = both['simple'], both['full'], both['simple']['da']
+        least = 0.95 if s['simple']['tables'] == [] else 0.95 / 1.15
+        assert s['wall']['h'] >= least * f['wall']['h'], (sheet, name, s['wall'], f['wall'])
         ink = ([dict(s['wall'])] + [dict(b) for b in s['half']['blocks']]
                + [{'x': d['x'] - d['r'], 'y': d['y'] - d['r'], 'w': 2 * d['r'], 'h': 2 * d['r']}
                   for d in s['half']['discs']]
