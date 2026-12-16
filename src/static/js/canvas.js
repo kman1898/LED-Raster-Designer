@@ -3454,6 +3454,14 @@ class CanvasRenderer {
             // under every screen's writing, so none crosses a disc's label,
             // the tags after it (canvas-power.js _planBoxPower).
             this._boxPowerPlan = null;
+            // The tags of a group whose runs cross from member to member
+            // are laid out together before any of its passes is drawn
+            // (canvas-power.js _planGroupTags).
+            this._groupTagPlan = null;
+            if ((this.viewMode === 'data-flow' && this._stageOn('Data'))
+                    || (this.viewMode === 'power' && this._stageOn('Power'))) {
+                this._planGroupTags(_labelLayers);
+            }
             const _boxPower = this.viewMode === 'power' && this._stageOn('Power');
             const _boxPowerPass = (pass) => _labelLayers.forEach(layer => {
                 if (!layer || !layer.visible) return;
