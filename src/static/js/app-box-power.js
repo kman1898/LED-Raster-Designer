@@ -902,7 +902,7 @@ class _BoxPower {
     // The circuits of output `number` of distro `distroId` that power a
     // breakout box by themselves, through it or its paired connector: a Set
     // of circuit numbers. No screen's circuit is dealt, dropped or moved
-    // onto one (owner, 2026-12-15). Read off the records alone, so the
+    // onto one (owner, 2026-12-15); only Balance moves a box off one. Read off the records alone, so the
     // naming index can ask while it is being built.
     boxPowerTailsOn(distroId, number) {
         const out = new Set();
@@ -1159,6 +1159,35 @@ class _BoxPower {
         sendClientLog('box_power_removed', { boxIds: gone });
         this._boxPowerCommit(wasChain ? 'Remove Daisy Chain' : 'Remove Breakout Box Power');
         return true;
+    }
+
+    // Put boxes fed straight off a distro on other circuits of the same
+    // output: `list` is [{ boxId, from, to }], written together, so one may
+    // take the circuit another leaves (Balance, app-phase-balance.js). Only
+    // the circuit changes: the cable, its length and the boxes chained after
+    // it stay. One no longer where `from` says is left alone. Returns how
+    // many moved; the caller's own undo step and push carry the change.
+    boxPowerMoveTails(list) {
+        const store = this.project && this.project.boxPower;
+        if (!store) return 0;
+        let n = 0;
+        for (const { boxId, from, to } of list || []) {
+            const rec = store[boxId];
+            if (!rec || !rec.at || rec.at.kind !== 'distro' || Number(rec.at.tail) !== Number(from)
+                    || Number(from) === Number(to)) continue;
+            store[boxId] = { ...rec, at: { ...rec.at, tail: Number(to) } };
+            n += 1;
+        }
+        this._boxPowerForget();
+        return n;
+    }
+
+    // Drop what is remembered of the store: it was edited in place.
+    _boxPowerForget() {
+        this._boxPowerMemo = null;
+        this._boxPowerStandMemo = null;
+        this._boxPowerCircuitIdx = null;
+        this._circuitTailCache = null;
     }
 
     // The cable of box `boxId`'s feed: `patch` { cable } or { ft } (typed

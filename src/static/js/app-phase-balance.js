@@ -13,6 +13,14 @@ import { sendClientLog } from './helpers.js';
 // search falls back to a bounded descent and the dialog says its answer
 // is the best FOUND, not the best there is.
 const BALANCE_EXHAUSTIVE_CAP = 50000;
+// What is not worth an unplug: of the arrangements no further than
+// BALANCE_GAIN_PCT and BALANCE_GAIN_A from the best, the one that moves the
+// fewest plugs is offered, then the one that moves the fewest screen
+// circuits (owner, 2026-12-16).
+// Past that ceiling, arrangements that put the same amps on every leg are
+// counted once (_balanceMergedSearch), and all of them are still covered as
+// long as no more than this many different loads are left to carry on with.
+const BALANCE_MERGED_LOADS = 12000;
 // Two scores within these are a tie: imbalance in points, busiest leg in
 // amps. Ties keep the arrangement found first, and the current one is
 // always tried first.
@@ -43,8 +51,21 @@ class _PhaseBalance {
     // in walk order - and `circuits`, the plan records the leg math books
     // them from. A target on a LOCKED screen (any member of a shared box)
     // is flagged `locked`: the search holds it exactly where it is.
+    //
+    // THE BOXES ON A MULTI'S OWN CIRCUITS MOVE WITH IT (owner, 2026-12-16:
+    // "balancing can change ports on XD's connected directly on a circuit
+    // too"). `boxes` are the breakout boxes fed straight off the output
+    // (app-box-power.js boxPowerOnDistros), [{ p, tail }], placed together
+    // with the multi's circuits: a multi of five with a box on the sixth is
+    // six arrangements, though every one of its circuits is taken. An
+    // output that carries boxes and no screen is a target of its own, with
+    // no layer. A box never leaves its output: its cable run is there. A
+    // box that cannot be placed so is left out, and is held
+    // (_balanceHeldBoxes).
     _balanceTargets(distroId) {
         const out = [];
+        // the outputs a multi lands on, whatever becomes of it here
+        const landed = new Set();
         const distros = this.getDistros();
         const seenBoxes = new Set();
         const layers = this.project.layers || [];
@@ -56,6 +77,7 @@ class _PhaseBalance {
                 const d = distros.find(x => x.id === assign[s.soca]);
                 if (!d || this.distroLegNames(d).length < 2) continue;
                 if (distroId && d.id !== distroId) continue;
+                landed.add(`${d.id}:${Number(s.number)}`);
                 // A face box (1.5) is as big as its connector: a direct
                 // output is one circuit and always full, and nothing on a
                 // box can move past its own tails.
@@ -89,7 +111,6 @@ class _PhaseBalance {
                     const boxSize = Math.min(...members
                         .map(m => this.socaBoxSize(m.layer, m.soca)),
                         faceBox ? faceBox.size : Infinity);
-                    if (total >= boxSize) continue;
                     // per circuit, member order - index k of from/to is the
                     // k-th circuit of this walk
                     const circuits = members.flatMap(m => m.s.legs
@@ -112,7 +133,6 @@ class _PhaseBalance {
                 }
                 const ownSize = Math.min(this.socaBoxSize(layer, s.soca),
                                          faceBox ? faceBox.size : Infinity);
-                if (s.legs.length >= ownSize) continue;
                 const positions = this.socaCircuitPositions(layer, s.soca, s.legs.length);
                 out.push({
                     layer, soca: s.soca, name: s.name, distroId: d.id, number: s.number,
@@ -132,7 +152,96 @@ class _PhaseBalance {
                 });
             }
         }
-        return out;
+        for (const d of distros) {
+            if (this.distroLegNames(d).length < 2 || (distroId && d.id !== distroId)) continue;
+            const byOutput = new Map();
+            for (const p of this._balanceBoxes(d)) {
+                const n = Number(p.at.number);
+                if (!byOutput.has(n)) byOutput.set(n, []);
+                byOutput.get(n).push({ p, tail: Number(p.at.tail) });
+            }
+            for (const [number, all] of byOutput) {
+                const t = out.find(x => x.distroId === d.id && Number(x.number) === number);
+                const size = t ? t.boxSize : this._balanceOutputSize(d, number);
+                // more than the output holds: nothing to place them by
+                if (all.some(b => b.tail > size) || (t ? t.legs : 0) + all.length > size) continue;
+                const boxes = all.filter(b => !this._balanceBoxLockedBy(d, b.p).length);
+                if (t) t.boxes = boxes;
+                else if (size > 1 && boxes.length && !landed.has(`${d.id}:${number}`)) {
+                    out.push({
+                        layer: null, soca: null, name: this.distroBoxName(d, number), distroId: d.id, number,
+                        legs: 0, boxSize: size, locked: false, hidden: false, layerName: '',
+                        positions: [], fromFlat: [], circuits: [], amps: [], labels: [], boxes,
+                    });
+                }
+            }
+        }
+        // a multi with every circuit taken has nothing to choose but where
+        // its boxes go
+        return out.filter(t => t.legs < t.boxSize).map(t => ({
+            ...t, boxes: t.boxes || [], layerName: this._balanceScreenNames(t.circuits) || t.layerName }));
+    }
+
+    // The screens `circuits` (a target's) feed, each named once: "WALL A",
+    // or "WALL A + WALL B" where a circuit of the one carries cabinets
+    // of the other, as on a grouped wall.
+    _balanceScreenNames(circuits) {
+        const plans = new Map();
+        const on = new Set();
+        for (const { layer, leg } of circuits) {
+            if (!plans.has(layer)) plans.set(layer, new Map(this.screenCircuits(layer).map(c => [c.num, c])));
+            const c = plans.get(layer).get(leg.circuit);
+            ((c && c.layers) || [layer]).forEach(l => on.add((l || layer).name));
+        }
+        return [...on].join(' + ');
+    }
+
+    // How many circuits output `number` of `d` carries.
+    _balanceOutputSize(d, number) {
+        const fb = this.faceBox(d, number);
+        if (fb) return Number(fb.size) || 1;
+        const type = typeof this.distroBoxType === 'function' ? this.distroBoxType(d, number) : null;
+        return Number(type && type.type && type.type.boxSize) || 6;
+    }
+
+    // The locked screens that box `p` cannot move without changing: one
+    // whose circuits were dealt beside the box and are not stored, through
+    // its output or a paired connector of it, closes up as the box goes.
+    _balanceBoxLockedBy(d, p) {
+        const keyOf = this._balanceCircuitKeyFn(d);
+        const key = keyOf(Number(p.at.number), Number(p.at.tail));
+        return (this.project.layers || []).filter(l => (l.type || 'screen') === 'screen' && this._layerLocked(l)
+            && [...this._powerNaming(l).socas.values()].some(r => r.distroId === d.id && r.moved
+                && !Array.isArray((l.powerSocaPhasePos || {})[r.index])
+                && Array.from({ length: this._balanceOutputSize(d, r.number) }, (_, i) => i + 1)
+                    .some(t => keyOf(r.number, t) === key)));
+    }
+
+    // The boxes fed straight off a circuit of `d` that Balance leaves where
+    // they are, and why: those not among `free`, the targets searched.
+    // [{ text (the chain), at ("D1 circuit 2"), why (a sentence) }]
+    _balanceHeldBoxes(d, free) {
+        if (!d) return [];
+        const placed = new Set(free.flatMap(t => t.boxes.map(b => b.p.head.box.id)));
+        const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+        const be = (xs, word) => `${list(xs)} ${xs.length === 1 ? 'is' : 'are'} ${word}.`;
+        const out = [];
+        for (const p of this._balanceBoxes(d)) {
+            if (placed.has(p.head.box.id)) continue;
+            const number = Number(p.at.number);
+            const name = this.distroBoxName(d, number);
+            const on = (this.project.layers || []).filter(l => (l.type || 'screen') === 'screen'
+                && this.getSocaPlan(l).some(s => (l.powerSocaDistro || {})[s.soca] === d.id && Number(s.number) === number));
+            const locked = [...new Set([...on.filter(l => this._layerLocked(l)), ...this._balanceBoxLockedBy(d, p)])];
+            const size = this._balanceOutputSize(d, number);
+            const why = locked.length ? be(this._lockedErrorNames(locked), 'locked')
+                : size === 1 ? `${name} has one circuit.`
+                : on.length && on.every(l => l.visible === false) ? be(on.map(l => l.name), 'hidden')
+                : `${name} has no free circuit for it.`;
+            out.push({ text: this.boxPowerChainShort(p.chain), number, tail: Number(p.at.tail),
+                       at: size === 1 ? name : `${name} circuit ${p.at.tail}`, why });
+        }
+        return out.sort((a, b) => a.number - b.number || a.tail - b.tail);
     }
 
     // Why nothing on this distro is movable, said in the balancer's own
@@ -267,8 +376,8 @@ class _PhaseBalance {
     }
 
     // The breakout boxes fed straight off a circuit of `d` by itself
-    // (app-box-power.js placements). Nobody moves them but the user, and
-    // no screen's circuit is ever dealt onto theirs.
+    // (app-box-power.js placements), each with its whole daisy chain. No
+    // screen's circuit is ever dealt onto theirs.
     _balanceBoxes(d) {
         return typeof this.boxPowerOnDistros === 'function'
             ? this.boxPowerOnDistros().filter(p => String(p.d.id) === String(d.id)) : [];
@@ -318,7 +427,8 @@ class _PhaseBalance {
 
     // The objective, lexicographic: fewer amps past a Soca two-fer's shared
     // breakers first (`over`, none on a distro without one), then lower
-    // imbalance, then the lighter busiest leg. (A result whose busiest leg
+    // imbalance, then the lighter busiest leg, then the fewer circuits and
+    // boxes to re-plug (`moved`). (A result whose busiest leg
     // is heavier than before is never a candidate at all - see
     // _balanceSolve.)
     _balanceBetter(a, b) {
@@ -327,8 +437,9 @@ class _PhaseBalance {
         if (ao < bo - BALANCE_TIE_A) return true;
         if (ao > bo + BALANCE_TIE_A) return false;
         if (a.imb < b.imb - BALANCE_TIE_PCT) return true;
-        return Math.abs(a.imb - b.imb) <= BALANCE_TIE_PCT
-            && a.busiest < b.busiest - BALANCE_TIE_A;
+        if (Math.abs(a.imb - b.imb) > BALANCE_TIE_PCT) return false;
+        if (a.busiest < b.busiest - BALANCE_TIE_A) return true;
+        return a.busiest <= b.busiest + BALANCE_TIE_A && (a.moved || 0) < (b.moved || 0);
     }
 
     // Whether a REAL result is worth offering over the REAL current
@@ -374,19 +485,25 @@ class _PhaseBalance {
     // SUBSETS (C(6,L) - at most 20) plus where it sits now; a shared box's
     // options are the subsets dealt across its members, plus where it sits
     // now (which need not be a deal - a stored member can sit below an
-    // earlier one). Every combination is scored when the product is within
-    // BALANCE_EXHAUSTIVE_CAP; past it a bounded descent (best single-multi
-    // change, repeated) runs instead and the result says so.
+    // earlier one). The breakout boxes on the multi's own circuits are
+    // placed with them (owner, 2026-12-16), on the tails each subset leaves
+    // (_balanceBoxDeals). Every combination is scored when the product is
+    // within BALANCE_EXHAUSTIVE_CAP. Past it, which boxes soon take it, the
+    // ones that load the legs alike are scored once (_balanceMergedSearch);
+    // where that cannot be done, or there are no boxes, a bounded descent
+    // (best single-multi change, repeated) runs instead and the result says
+    // so.
     //
     // Held fixed, booked where they sit: every circuit that is not a
     // searched target - full multis, locked screens' multis (a shared box
     // with a locked member whole), clashed boxes - and every breakout box
-    // fed straight off a circuit of the distro (owner, 2026-12-15).
+    // not placed with one (_balanceHeldBoxes).
     // Never offered: a tail whose circuit something else on the distro
     // already holds - a paired connector's twin is one circuit, and two
     // loads on it is a double patch. Two searched multis on paired
-    // connectors are kept apart the same way. And no circuit is moved onto
-    // a breakout box's, not even where one shares it now.
+    // connectors are kept apart the same way. And nothing is moved onto a
+    // breakout box's circuit, nor a box onto another load's, not even where
+    // two share one now.
     // Never accepted: a result whose busiest leg is heavier than now.
     //
     // Nothing is written; the score is the summed phasors.
@@ -474,26 +591,34 @@ class _PhaseBalance {
             }
         }
         // The breakout boxes fed straight off the distro: their legs, their
-        // circuits and their amps on a two-fer's breakers, where they sit.
+        // circuits and their amps on a two-fer's breakers, on any tail of
+        // their output.
+        const boxVec = (p, tail) => this._balanceBooked((store) => this._boxPowerBookLegs(store,
+            { ...p, at: { ...p.at, tail } }));
+        const boxAmps = (p) => (p.volts > 0 ? this._boxPowerChainWatts(p.chain, p.volts) / p.volts : 0);
+        const face = twofers ? this.distroFace(d) : null;
+        const twBox = (p, tail) => {
+            const tw = twofers ? this.twoferOf(d, Number(p.at.number)) : null;
+            if (!tw) return null;
+            const out = face ? face.byNumber.get(tw.output) : null;
+            const breakerA = out ? Number(out.breakerA) || 0 : 0;
+            return { key: `${tw.output}:${tail}`, amps: boxAmps(p),
+                     cap: breakerA > 0 ? breakerA * twLimit.pct : Infinity };
+        };
         const boxKeys = new Set();
+        const searchedBox = new Set(free.flatMap(t => t.boxes.map(b => b.p.head.box.id)));
         for (const p of this._balanceBoxes(d)) {
-            const key = circuitKey(Number(p.at.number), Number(p.at.tail));
-            boxKeys.add(key);
+            const tail = Number(p.at.tail);
+            const key = circuitKey(Number(p.at.number), tail);
             bump(now, key);
+            const tw = twBox(p, tail);
+            if (tw) twAdd(twNow, tw, 1);
+            if (searchedBox.has(p.head.box.id)) continue;
+            boxKeys.add(key);
+            if (tw) twFixed.push(tw);
             bump(fixed, key);
-            const v = this._balanceBooked((store) => this._boxPowerBookLegs(store, p));
+            const v = boxVec(p, tail);
             for (let i = 0; i < 6; i++) base[i] += v[i];
-        }
-        if (twofers && typeof this.boxPowerTwoferLoads === 'function') {
-            const face = this.distroFace(d);
-            for (const b of this.boxPowerTwoferLoads(d)) {
-                const out = face ? face.byNumber.get(b.output) : null;
-                const breakerA = out ? Number(out.breakerA) || 0 : 0;
-                const e = { key: `${b.output}:${b.tail}`, amps: b.amps,
-                            cap: breakerA > 0 ? breakerA * twLimit.pct : Infinity };
-                twAdd(twNow, e, 1);
-                twFixed.push(e);
-            }
         }
         // A physical circuit may carry what it carries now (a double patch
         // already on the drawing is the distro check's to say), never more.
@@ -516,70 +641,110 @@ class _PhaseBalance {
         };
 
         const options = free.map(t => {
-            const opts = [{ keep: true, tails: t.fromFlat.slice() }];
-            const seen = new Set([opts[0].tails.join(',')]);
+            const here = t.boxes.map(b => b.tail);
+            const name = (tails, at) => `${tails.join(',')}|${at.join(',')}`;
+            const opts = [{ keep: true, tails: t.fromFlat.slice(), boxTails: here.slice() }];
+            const seen = new Set([name(opts[0].tails, here)]);
+            const sigs = t.boxes.map(b => `${this._boxPowerChainWatts(b.p.chain, b.p.volts)}:${b.p.volts}`);
             for (const set of this._balanceSubsets(t.boxSize, t.legs)) {
-                if (seen.has(set.join(','))) continue;
-                seen.add(set.join(','));
-                opts.push({ keep: false, tails: set });
+                for (const at of this._balanceBoxDeals(here, sigs, set, t.boxSize)) {
+                    if (seen.has(name(set, at))) continue;
+                    seen.add(name(set, at));
+                    opts.push({ keep: false, tails: set, boxTails: at });
+                }
             }
+            // what each circuit and each box adds on each tail, once
+            const memo = new Map();
+            const on = (what, tail, make) => {
+                const k = `${what}:${tail}`;
+                if (!memo.has(k)) memo.set(k, make());
+                return memo.get(k);
+            };
             for (const o of opts) {
-                o.keys = t.circuits.map((c, k) => keyOf(c.s, o.tails[k]));
+                o.keys = t.circuits.map((c, k) => ({ k: keyOf(c.s, o.tails[k]), box: 0 }))
+                    .concat(t.boxes.map((b, k) => ({ k: circuitKey(t.number, o.boxTails[k]), box: 1 })));
                 o.tw = t.circuits.map((c, k) => twEntry(c.layer, c.s, c.leg, o.tails[k]))
-                    .filter(Boolean);
+                    .concat(t.boxes.map((b, k) => twBox(b.p, o.boxTails[k]))).filter(Boolean);
+                // (plugs first, then the screens' circuits among them)
+                o.moved = t.fromFlat.filter((x, k) => x !== o.tails[k]).length * 1001
+                    + here.filter((x, k) => x !== o.boxTails[k]).length * 1000;
                 o.vec = [0, 0, 0, 0, 0, 0];
-                t.circuits.forEach((c, k) => {
-                    const v = this._balanceCircuitPhasor(d, c, o.tails[k]);
-                    for (let i = 0; i < 6; i++) o.vec[i] += v[i];
-                });
+                const add = (v) => { for (let i = 0; i < 6; i++) o.vec[i] += v[i]; };
+                t.circuits.forEach((c, k) => add(on(`c${k}`, o.tails[k],
+                    () => this._balanceCircuitPhasor(d, c, o.tails[k]))));
+                t.boxes.forEach((b, k) => add(on(`b${k}`, o.boxTails[k], () => boxVec(b.p, o.boxTails[k]))));
             }
             return opts.filter(o => o.keep
-                || (o.keys.every(k => !boxKeys.has(k) && (fixed.get(k) || 0) + 1 <= limit(k))
+                || (o.keys.every(({ k, box }) => !boxKeys.has(k)
+                        && (fixed.get(k) || 0) + 1 <= (box ? 1 : limit(k)))
                     && twFits(o, twState)));
         });
         res.options = options;
         res.total = options.reduce((p, o) => p * o.length, 1);
 
-        const used = new Map(fixed);
-        const fits = (o) => o.keys.every(k => (used.get(k) || 0) + 1 <= limit(k))
-            && twFits(o, twState);
+        // What is on each physical circuit as an arrangement is built:
+        // { n, boxes, moved (on it by an option that is not where it sits
+        // now) }. A box shares one only where both are as they are now.
+        const used = new Map();
+        const clean = () => {
+            used.clear();
+            fixed.forEach((n, k) => used.set(k, { n, boxes: boxKeys.has(k) ? 1 : 0, moved: 0 }));
+        };
+        clean();
+        const fits = (o) => o.keys.every(({ k, box }) => {
+            const on = used.get(k);
+            if (!on || !on.n) return true;
+            if (on.n + 1 > limit(k)) return false;
+            return !(box || on.boxes) || (o.keep && !on.moved);
+        }) && twFits(o, twState);
         const take = (o, sign) => {
-            o.keys.forEach(k => used.set(k, (used.get(k) || 0) + sign));
+            o.keys.forEach(({ k, box }) => {
+                const on = used.get(k) || { n: 0, boxes: 0, moved: 0 };
+                used.set(k, { n: on.n + sign, boxes: on.boxes + sign * box, moved: on.moved + (o.keep ? 0 : sign) });
+            });
             o.tw.forEach(e => twAdd(twState, e, sign));
         };
         const plus = (a, b) => a.map((x, i) => x + b[i]);
-        const scored = (vec) => Object.assign(this._balanceFigures(vec, names),
-                                              { over: twTotal(twState) });
+        const movedBy = (choice) => choice.reduce((n, i, t) => n + options[t][i].moved, 0);
+        const scored = (vec, choice) => Object.assign(this._balanceFigures(vec, names),
+                                                      { over: twTotal(twState), moved: movedBy(choice) });
 
         // where everything sits now: every option 0, on the breakers as now
         options.forEach(o => o[0].tw.forEach(e => twAdd(twState, e, 1)));
-        const current = scored(options.reduce((v, o) => plus(v, o[0].vec), base));
+        const current = scored(options.reduce((v, o) => plus(v, o[0].vec), base), free.map(() => 0));
         options.forEach(o => o[0].tw.forEach(e => twAdd(twState, e, -1)));
         res.model = current;
         let best = current;
         let bestChoice = free.map(() => 0);
+        // every one seen close enough to the best so far to be the answer
+        const near = [];
+        const close = (f) => f.over <= best.over + BALANCE_TIE_A && f.imb <= best.imb + BALANCE_GAIN_PCT;
         const consider = (f, choice) => {
             res.searched += 1;
             if (f.busiest > current.busiest + BALANCE_TIE_A) {
                 if (f.imb < current.imb - BALANCE_GAIN_PCT) res.blockedByBusiest = true;
                 return false;
             }
-            if (!this._balanceBetter(f, best)) return false;
-            best = f;
-            bestChoice = choice.slice();
-            return true;
+            const better = this._balanceBetter(f, best);
+            if (better) {
+                best = f;
+                bestChoice = typeof choice === 'function' ? choice() : choice.slice();
+            }
+            if (close(f)) near.push({ f, choice: better ? bestChoice : typeof choice === 'function' ? choice : choice.slice() });
+            return better;
         };
 
-        if (res.total <= BALANCE_EXHAUSTIVE_CAP) {
+        // Score every arrangement of the options `may` lets through.
+        const walkAll = (may) => {
             const cur = free.map(() => 0);
             const walk = (t, vec) => {
                 if (t === options.length) {
-                    consider(scored(vec), cur);
+                    consider(scored(vec, cur), cur);
                     return;
                 }
                 for (let i = 0; i < options[t].length; i++) {
                     const o = options[t][i];
-                    if (!fits(o)) continue;
+                    if (!may(o, t) || !fits(o)) continue;
                     take(o, 1);
                     cur[t] = i;
                     walk(t + 1, plus(vec, o.vec));
@@ -588,11 +753,22 @@ class _PhaseBalance {
                 cur[t] = 0;
             };
             walk(0, base);
+        };
+        if (res.total <= BALANCE_EXHAUSTIVE_CAP) {
+            walkAll(() => true);
+        } else if (!twofers && searchedBox.size && this._balanceMergedSearch(options, fixed, base, (vec, moved, choice) =>
+            consider(Object.assign(this._balanceFigures(vec, names), { over: 0, moved }), choice))) {
+            res.searched = res.total;
         } else {
             res.exhaustive = false;
+            // The boxes make the arrangements too many. With every box held
+            // where it is they may not be: then all of those are tried
+            // first, so the answer is never worse than with the boxes held,
+            // and the descent goes on from the best of them too.
+            const asIs = (o, t) => o.boxTails.every((x, k) => x === free[t].boxes[k].tail);
+            const held = options.reduce((p, o, t) => p * o.filter(x => asIs(x, t)).length, 1);
             const valid = (choice) => {
-                used.clear();
-                fixed.forEach((n, k) => used.set(k, n));
+                clean();
                 twState.clear();
                 twFixed.forEach(e => twAdd(twState, e, 1));
                 for (let t = 0; t < options.length; t++) {
@@ -603,36 +779,143 @@ class _PhaseBalance {
                 return true;
             };
             const vecOf = (choice) => choice.reduce((v, i, t) => plus(v, options[t][i].vec), base);
-            let choice = free.map(() => 0);
-            for (let pass = 0; pass < 100; pass++) {
-                let moved = false;
-                for (let t = 0; t < options.length; t++) {
-                    for (let i = 0; i < options[t].length; i++) {
-                        if (i === choice[t]) continue;
-                        const next = choice.slice();
-                        next[t] = i;
-                        if (!valid(next)) continue;
-                        if (consider(scored(vecOf(next)), next)) {
-                            choice = next;
-                            moved = true;
+            const descend = (from) => {
+                let choice = from.slice();
+                for (let pass = 0; pass < 100; pass++) {
+                    let moved = false;
+                    for (let t = 0; t < options.length; t++) {
+                        for (let i = 0; i < options[t].length; i++) {
+                            if (i === choice[t]) continue;
+                            const next = choice.slice();
+                            next[t] = i;
+                            if (!valid(next)) continue;
+                            if (consider(scored(vecOf(next), next), next)) {
+                                choice = next;
+                                moved = true;
+                            }
                         }
                     }
+                    if (!moved) break;
                 }
-                if (!moved) break;
+            };
+            descend(free.map(() => 0));
+            if (held < res.total && held <= BALANCE_EXHAUSTIVE_CAP) {
+                clean();
+                twState.clear();
+                twFixed.forEach(e => twAdd(twState, e, 1));
+                const was = bestChoice;
+                walkAll(asIs);
+                if (bestChoice !== was) descend(bestChoice);
             }
         }
-        res.choice = bestChoice;
+        // The fewest plugs among those as good as the best, and worth it.
+        let pick = { f: best, choice: bestChoice };
+        for (const n of near) {
+            if (close(n.f) && n.f.busiest <= best.busiest + BALANCE_GAIN_A && this._balanceGains(n.f, current)
+                    && (n.f.moved < pick.f.moved || (n.f.moved === pick.f.moved && this._balanceBetter(n.f, pick.f)))) pick = n;
+        }
+        res.choice = typeof pick.choice === 'function' ? pick.choice() : pick.choice;
         return res;
     }
 
+    // Every arrangement of `options` scored without trying each: they are
+    // added up one multi at a time, and of the sums that put the same amps
+    // on every leg only the one with the fewest re-plugs is carried on, so
+    // a show of a hundred million arrangements is a few thousand loads.
+    // `score(vec, moved, choice)` is called with each load reached and what
+    // gives it. False, nothing scored, where two multis can meet on one
+    // circuit (paired connectors: then what one may take depends on
+    // another), or where more than BALANCE_MERGED_LOADS loads are left.
+    _balanceMergedSearch(options, fixed, base, score) {
+        const owner = new Map();
+        for (let t = 0; t < options.length; t++) {
+            for (const o of options[t]) {
+                for (const { k } of o.keys) {
+                    if (fixed.has(k) || (owner.has(k) && owner.get(k) !== t)) return false;
+                    owner.set(k, t);
+                }
+            }
+        }
+        const sig = (v) => v.map(x => Math.round(x * 1e4)).join(',');
+        let loads = [{ vec: base, moved: 0, i: 0, from: null }];
+        for (const opts of options) {
+            const alike = new Map();
+            opts.forEach((o, i) => {
+                const k = sig(o.vec);
+                if (!alike.has(k) || o.moved < alike.get(k).o.moved) alike.set(k, { o, i });
+            });
+            const next = new Map();
+            for (const at of loads) {
+                for (const { o, i } of alike.values()) {
+                    const vec = at.vec.map((x, n) => x + o.vec[n]);
+                    const k = sig(vec), had = next.get(k), moved = at.moved + o.moved;
+                    if (!had || moved < had.moved) next.set(k, { vec, moved, i, from: at });
+                }
+                if (next.size > BALANCE_MERGED_LOADS) return false;
+            }
+            loads = [...next.values()];
+        }
+        for (const at of loads) {
+            score(at.vec, at.moved, () => {
+                const choice = [];
+                for (let s = at; s.from; s = s.from) choice.unshift(s.i);
+                return choice;
+            });
+        }
+        return true;
+    }
+
+    // The circuits `set` leaves free of an output of `size`, dealt to its
+    // boxes every way there is: [tail per box], for boxes standing on `here`
+    // now. Boxes that draw alike (`sigs`) are interchangeable, so each set
+    // of circuits is dealt to them once, the ones already on one of them
+    // staying put.
+    _balanceBoxDeals(here, sigs, set, size) {
+        const open = [];
+        for (let t = 1; t <= size; t++) if (!set.includes(t)) open.push(t);
+        const out = [];
+        const cur = [];
+        const walk = (k) => {
+            if (k === here.length) { out.push(cur.slice()); return; }
+            // alike boxes take their circuits in ascending order
+            const alike = sigs.lastIndexOf(sigs[k], k - 1);
+            for (const t of open) {
+                if (cur.includes(t) || (k > 0 && alike >= 0 && t < cur[alike])) continue;
+                cur.push(t);
+                walk(k + 1);
+                cur.pop();
+            }
+        };
+        walk(0);
+        return out.map(at => {
+            const now = at.slice();
+            for (const sig of new Set(sigs)) {
+                const mine = sigs.map((s, k) => (s === sig ? k : -1)).filter(k => k >= 0);
+                const took = new Set(mine.map(k => at[k]));
+                const stay = mine.filter(k => took.has(here[k]));
+                stay.forEach(k => { now[k] = here[k]; took.delete(here[k]); });
+                const rest = [...took].sort((a, b) => a - b);
+                mine.filter(k => !stay.includes(k)).forEach((k, i) => { now[k] = rest[i]; });
+            }
+            return now;
+        });
+    }
+
     // The moves one solve proposes: every target whose chosen option is not
-    // where it sits now. `from`/`to` are per circuit, walk order.
+    // where it sits now. `from`/`to` are per circuit, walk order; `boxes`
+    // the breakout boxes that move with it, [{ boxId, text, from, to, amps }]
+    // (an output that carries nothing else has no layer and no circuits).
     _balanceMovesOf(res) {
         return res.targets.map((t, i) => {
             const o = res.options[i] && res.options[i][res.choice[i]];
             if (!o || o.keep) return null;
             return {
-                layerId: t.layer.id, layerName: t.layerName || t.layer.name,
+                number: t.number,
+                boxes: t.boxes.map((b, k) => ({
+                    boxId: b.p.head.box.id, text: this.boxPowerChainShort(b.p.chain), from: b.tail, to: o.boxTails[k],
+                    amps: b.p.volts > 0 ? this._boxPowerChainWatts(b.p.chain, b.p.volts) / b.p.volts : 0,
+                })).filter(b => b.from !== b.to),
+                layerId: t.layer ? t.layer.id : null, layerName: t.layerName || (t.layer ? t.layer.name : ''),
                 soca: t.soca, distroId: t.distroId,
                 name: t.name, legs: t.legs,
                 members: t.members ? t.members.map(m => ({
@@ -640,7 +923,7 @@ class _PhaseBalance {
                 from: t.fromFlat.slice(), to: o.tails.slice(),
                 amps: t.amps, labels: t.labels,
             };
-        }).filter(m => m && m.from.some((p, k) => p !== m.to[k]));
+        }).filter(m => m && (m.boxes.length || m.from.some((p, k) => p !== m.to[k])));
     }
 
     // Write one move onto the layers it names; returns the layers written.
@@ -652,6 +935,7 @@ class _PhaseBalance {
     _balanceWriteMove(m) {
         const layers = this.project.layers || [];
         const out = [];
+        if (!m.to || !m.to.length) return out;      // boxes alone
         if (m.members && m.members.length) {
             const sorted = m.to.slice().sort((a, b) => a - b);
             let off = 0;
@@ -678,17 +962,38 @@ class _PhaseBalance {
         return out;
     }
 
+    // Write `moves`, circuits and breakout boxes: { layers (a Set of the
+    // screens written), boxes (how many boxes moved) }. A multi dealt round
+    // a box through a paired connector has nothing stored and would close
+    // up as the box goes, so its sockets are stored first
+    // (app-box-power.js _boxPowerKeepSockets does the same).
+    _balanceWriteMoves(moves) {
+        const out = { layers: new Set(), boxes: 0 };
+        const withBoxes = moves.filter(m => m.boxes && m.boxes.length);
+        const ours = new Set(moves.map(m => `${m.distroId}:${m.number}`));
+        for (const id of new Set(withBoxes.map(m => m.distroId))) {
+            const dealt = new Set((this.project.layers || []).filter(l => (l.type || 'screen') === 'screen')
+                .flatMap(l => [...this._powerNaming(l).socas.values()].filter(r => r.distroId === id && r.moved
+                    && !Array.isArray((l.powerSocaPhasePos || {})[r.index])
+                    && this.boxPowerTailsOn(id, r.number).size).map(r => Number(r.number))));
+            for (const n of dealt) {
+                if (!ours.has(`${id}:${n}`)) this._materializeSocaBox(id, n).forEach(l => out.layers.add(l));
+            }
+        }
+        moves.forEach(m => this._balanceWriteMove(m).forEach(l => out.layers.add(l)));
+        out.boxes = withBoxes.length ? this.boxPowerMoveTails(withBoxes.flatMap(m => m.boxes)) : 0;
+        this._circuitTailCache = null;
+        return out;
+    }
+
     // Write `moves`, read the real loads of every distro, put every layer
-    // back exactly as it was. Returns distro id -> real figures after.
+    // and every box back exactly as it was. Returns distro id -> real
+    // figures after.
     _balanceDryRun(moves) {
         const layers = this.project.layers || [];
-        const ids = new Set();
-        for (const m of moves) {
-            if (m.members && m.members.length) m.members.forEach(x => ids.add(x.layerId));
-            else ids.add(m.layerId);
-        }
-        const fields = ['powerSocaPhasePos', 'powerSocaPhaseOffset'];
-        const saved = layers.filter(l => ids.has(l.id)).map(layer => ({
+        const fields = ['powerSocaPhasePos', 'powerSocaPhaseOffset', 'powerSocaNumber'];
+        const boxPower = this.project.boxPower;
+        const saved = layers.filter(l => (l.type || 'screen') === 'screen').map(layer => ({
             layer,
             f: fields.map(k => {
                 const had = Object.prototype.hasOwnProperty.call(layer, k);
@@ -699,8 +1004,9 @@ class _PhaseBalance {
         }));
         const out = new Map();
         try {
-            moves.forEach(m => this._balanceWriteMove(m));
-            this._circuitTailCache = null;
+            // (the boxes are moved on a copy of their store)
+            if (boxPower) this.project.boxPower = JSON.parse(JSON.stringify(boxPower));
+            this._balanceWriteMoves(moves);
             for (const L of this.getDistroLoads()) {
                 if (L.id && L.legs) {
                     out.set(L.id, Object.assign({ imb: L.imbalancePct, busiest: L.legs.worstAmps,
@@ -719,6 +1025,8 @@ class _PhaseBalance {
                     }
                 }
             }
+            if (boxPower) this.project.boxPower = boxPower;
+            this._boxPowerForget();
             this._circuitTailCache = null;
         }
         return out;
@@ -806,16 +1114,16 @@ class _PhaseBalance {
             total: solved.reduce((t, r) => t + r.total, 0),
             exhaustive: solved.every(r => r.exhaustive),
             blockedByBusiest: solved.some(r => r.blockedByBusiest && !kept.has(r.distroId)),
-            // The circuits that power breakout boxes by themselves on the
-            // distros solved: held, never offered. [{ name, tail }]
-            boxes: solved.flatMap(r => {
-                const d = this.getDistros().find(x => x.id === r.distroId);
-                return this._balanceBoxes(d || { id: null }).map(p => ({
-                    name: this.distroBoxName(d, Number(p.at.number)), tail: Number(p.at.tail) }));
-            }).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }) || a.tail - b.tail),
+            // The breakout boxes on circuits of their own that Balance may
+            // not move, with why (_balanceHeldBoxes).
+            heldBoxes: solved.flatMap(r =>
+                this._balanceHeldBoxes(this.getDistros().find(x => x.id === r.distroId) || null, r.targets)),
             // no partly-filled multi has another arrangement open to it
             stuck: solved.length > 0 && solved.every(r => r.total <= 1),
-            targets: targets.map(t => `${t.name} (${t.layerName || t.layer.name}, ${t.legs} circuits)`),
+            targets: targets.map(t => (t.layer
+                ? `${t.name} (${t.layerName || t.layer.name}, ${t.legs} circuits)` : `${t.name} (breakout boxes)`)),
+            // whether any of them has a breakout box to place
+            withBoxes: targets.some(t => t.boxes.length > 0),
             // Partly-filled multis held where they are because a screen
             // they sit on is locked - the dialog names them. `layers` are
             // the LOCKED screens (round 7): an unlocked member of a
@@ -881,7 +1189,9 @@ class _PhaseBalance {
             sendClientLog('phase_balance_applied', {
                 moves: (moves || []).length, screens: n,
                 multis: (moves || []).slice(0, 12).filter(Boolean).map(m => `${m.name || `multi ${m.soca}`} `
-                    + `(${m.layerName || `#${m.layerId}`}) breakers ${tails(m.from)} to ${tails(m.to)}`),
+                    + `(${m.layerName || (m.layerId != null ? `#${m.layerId}` : 'breakout boxes')})`
+                    + (m.to && m.to.length ? ` breakers ${tails(m.from)} to ${tails(m.to)}` : '')
+                    + (m.boxes || []).map(b => `, ${b.text} circuit ${b.from} to ${b.to}`).join('')),
                 before: legsBefore, after: legsAfter,
             }, {
                 area: 'power',
@@ -902,6 +1212,9 @@ class _PhaseBalance {
         // the rest when it would deal the locked screen's tails again
         // (_lockedPowerTrial).
         const shared = this._lockedPowerTrial();
+        const boxStore = this.project.boxPower;
+        const boxesWere = boxStore ? JSON.stringify(boxStore) : null;
+        const open = [];
         for (const m of moves || []) {
             const ids = (m.members && m.members.length)
                 ? m.members.map(mem => mem.layerId) : [m.layerId];
@@ -910,11 +1223,17 @@ class _PhaseBalance {
                 locked.forEach(l => lockedMet.set(l.id, l));
                 continue;
             }
-            this._balanceWriteMove(m).forEach(l => touched.add(l));
+            open.push(m);
         }
+        const wrote = this._balanceWriteMoves(open);
+        wrote.layers.forEach(l => touched.add(l));
         this._showLockedError([...lockedMet.values()]);
         this._circuitTailCache = null;
         if (shared()) {
+            if (wrote.boxes) {
+                this.project.boxPower = JSON.parse(boxesWere);
+                this._boxPowerForget();
+            }
             sendClientLog('phase_balance_refused', {
                 moves: (moves || []).length,
                 why: 'a locked screen shares a box the moves would deal again',
@@ -927,7 +1246,14 @@ class _PhaseBalance {
                 screens: [...lockedMet.values()].map(l => l.name),
             }, { area: 'power', level: 'warn' });
         }
+        // One undo step, the boxes with the circuits. (The boxes' store is
+        // in it before it is taken, and is saved with the distros.)
         if (touched.size) this.updateLayers([...touched], true, 'Balance Phase Legs');
+        else if (wrote.boxes) this.saveState('Balance Phase Legs');
+        if (wrote.boxes) {
+            this._persistBoxPower();
+            this.boxPowerRefreshViews();
+        }
         return done(touched.size);
     }
 
@@ -953,8 +1279,8 @@ class _PhaseBalance {
             if ((r.locked || []).length) held.push(`${r.locked.length} held by locked screens`);
             if ((r.hidden || []).length) held.push(`${r.hidden.length} on hidden screens`);
             if (r.blockedByBusiest) held.push('a better spread would load the busiest leg more');
-            if ((r.boxes || []).length) {
-                held.push(`${r.boxes.map(b => `${b.name} circuit ${b.tail}`).join(', ')} held by breakout boxes`);
+            if ((r.heldBoxes || []).length) {
+                held.push(`breakout boxes held: ${r.heldBoxes.map(b => `${b.text} (${b.at}) ${b.why}`).join(', ')}`);
             }
             if (!r.exhaustive) held.push(`best found in ${r.searched} of ${r.total} arrangements`);
             const pct = (x) => `${Math.round((x || 0) * 10) / 10}%`;
@@ -1012,23 +1338,28 @@ class _PhaseBalance {
             noTargets += lockedHtml;
         }
         const n = r.targets.length;
-        const multis = `${n} partly-filled multi${n === 1 ? '' : 's'}`;
+        // (one whose last circuits carry breakout boxes is full, and still
+        // has a choice)
+        const multis = r.withBoxes ? `${n} multi${n === 1 ? '' : 's'} and ${plural(n, 'its', 'their')} breakout boxes`
+            : `${n} partly-filled multi${n === 1 ? '' : 's'}`;
         const checked = r.exhaustive
-            ? `Checked all ${r.searched} arrangement${plural(r.searched, '', 's')} of ${multis}`
-            : `Checked ${r.searched} of ${r.total} arrangements of ${multis}. That is too many to try them all, so this is the best found, not necessarily the best there is`;
+            ? `Checked all ${r.searched.toLocaleString('en-US')} arrangement${plural(r.searched, '', 's')} of ${multis}`
+            : `Checked ${r.searched.toLocaleString('en-US')} of ${r.total.toLocaleString('en-US')} arrangements of ${multis}. That is too many to try them all, so this is the best found, not necessarily the best there is`;
         const amps = (a) => `${a.toFixed(1)} A`;
-        // The spare circuits that power breakout boxes are no place for a
-        // screen's circuit (owner, 2026-12-15): said, with the circuits.
-        const boxes = r.boxes || [];
-        const boxAt = boxes.length ? listOf(boxes.map(b => `${esc(b.name)} circuit ${b.tail}`)) : '';
-        const boxNote = boxes.length ? `<div class="balance-boxes" style="color:#a6b0bb; margin:8px 0 0;">`
-            + `${boxAt} ${plural(boxes.length, 'powers a breakout box and stays as it is', 'power breakout boxes and stay as they are')}.</div>` : '';
+        // The breakout boxes Balance had to leave, and why; nothing is said
+        // of one it could have moved (owner, 2026-12-16).
+        const boxes = r.heldBoxes || [];
+        const boxAt = boxes.length ? listOf(boxes.map(b => esc(b.at))) : '';
+        const boxNote = boxes.length ? `<div class="balance-boxes">${boxes.map(b =>
+            `<div style="color:#a6b0bb; margin:6px 0 0; padding-left:10px;">· ${esc(b.text)} (${esc(b.at)}) `
+            + `stays where it is. ${esc(b.why)}</div>`).join('')}</div>` : '';
+        const boxMoves = r.moves.some(m => (m.boxes || []).length);
         const body = !r.targets.length
             ? `${noTargets}${boxNote}`
             : !r.moves.length && r.stuck && boxes.length
             ? `<p class="balance-boxes" style="margin:0; color:#a6b0bb;">Nothing can move: the spare circuits power breakout
                boxes (${boxAt}). The imbalance stays at ${r.before.toFixed(1)}%.
-               Put the boxes on other circuits to free some up.</p>${lockedHtml}`
+               Put the boxes on other circuits to free some up.</p>${boxNote}${lockedHtml}`
             : !r.moves.length
             ? `<p style="margin:0; color:#a6b0bb;">${checked}. ${r.exhaustive ? 'None beats' : 'None found beats'} the current
                ${r.before.toFixed(1)}% imbalance${r.blockedByBusiest
@@ -1043,24 +1374,29 @@ class _PhaseBalance {
                      ? `${(-gain).toFixed(1)} points worse` : `${Math.max(0, gain).toFixed(1)} points better`}</span>
                </div>
                <div class="balance-busiest" style="color:#8fa0b2; font-size:11px; margin-bottom:14px;">Busiest leg ${amps(r.beforeBusiest)} → ${amps(r.afterBusiest)}</div>
-               <div style="font-size:11px; color:#8a949f; margin-bottom:6px;">Re-plug these circuits along the same
+               <div style="font-size:11px; color:#8a949f; margin-bottom:6px;">Re-plug these circuits${boxMoves ? ' and breakout boxes' : ''} along the same
                fan, with no rewiring and no re-patching:</div>
                ${r.moves.map(m => `
                  <div style="margin-bottom:10px;">
                    <div style="color:#e8eef5; margin-bottom:3px;">${esc(m.name)}
-                     <span style="color:#7d8894; font-weight:400;">· ${esc(m.layerName)}</span></div>
+                     ${m.layerName ? `<span style="color:#7d8894; font-weight:400;">· ${esc(m.layerName)}</span>` : ''}</div>
                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
                      ${m.to.map((p, k) => p === m.from[k] ? '' : `<tr>
                        <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc((m.labels || [])[k] || `circuit ${k + 1}`)}
                          <span style="color:#6d7681;">(${m.amps[k].toFixed(1)} A)</span></td>
                        <td style="padding:2px 8px; color:#a6b0bb;">socket ${m.from[k]} → <strong style="color:#e8eef5;">socket ${p}</strong></td>
                      </tr>`).join('')}
+                     ${(m.boxes || []).map(b => `<tr class="balance-box-move">
+                       <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc(b.text)}
+                         <span style="color:#6d7681;">(${b.amps.toFixed(1)} A)</span></td>
+                       <td style="padding:2px 8px; color:#a6b0bb;">socket ${b.from} → <strong style="color:#e8eef5;">socket ${b.to}</strong></td>
+                     </tr>`).join('')}
                    </table>
                  </div>`).join('')}
                ${boxNote}
                ${lockedHtml}
                <div style="margin-top:12px; font-size:11px; color:#7d8894;">Balancing picks WHICH sockets of the fan a partly-filled
-               multi uses. Skipping one lands the remainder on different
+               multi${r.withBoxes ? ' and its breakout boxes use' : ' uses'}. Skipping one lands the remainder on different
                legs. Circuits keep wall order across the chosen sockets,
                so the labels still read in order across the wall.
                ${checked}.</div>`;

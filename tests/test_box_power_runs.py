@@ -18,6 +18,7 @@ to 0.2 A at 240 V on a straight line: at 208 V 0.4 - 0.2 x 108 / 140 =
 0.245714 A, 51.1086 W.
 """
 
+import json
 import math
 
 import pytest
@@ -690,12 +691,12 @@ BALANCE_JS = """(apply) => {
 
 @pytest.mark.parametrize('spot', ['open circuit', 'screen circuit'])
 @pytest.mark.parametrize('n', [1, 5, 16])
-def test_balance_weighs_the_boxes_and_keeps_off_them(page, spot, n):
+def test_balance_weighs_the_boxes_and_keeps_off_their_circuit(page, spot, n):
     """WALL's three circuits stand on sockets 1, 2 and 3 of output 1, the
     boxes on socket 5 (or on a screen's circuit). What Balance weighs is
     what the LEGS line reads, boxes and all, and what it promises is what
-    Apply gives; no circuit is moved onto the boxes' socket, and the boxes
-    stay where they were put."""
+    Apply gives; no circuit lands on the boxes' socket. Socket 6 is as even
+    as theirs, so the boxes, which need not move, do not."""
     pg, errors = page
     ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}], processors=4)
     pg.evaluate("""([ids, n, open]) => {
@@ -718,22 +719,27 @@ def test_balance_weighs_the_boxes_and_keeps_off_them(page, spot, n):
     assert not errors
 
 
-def test_balance_never_uses_the_only_better_socket_when_a_box_has_it(page):
-    """Boxes on sockets 5 and 6, the only Y-Z pair: no arrangement of WALL's
-    three circuits is better without them, so nothing is offered. A circuit
-    already on a box's socket may be moved off, never onto another's."""
+def test_a_screens_circuit_takes_the_circuit_a_box_leaves(page):
+    """Boxes on sockets 5 and 6, the only Y-Z pair: one of them leaves and
+    WALL's third circuit takes its place, in the one solve (owner,
+    2026-12-16). Two loads are never on one circuit, and a screen's circuit
+    already on a box's comes off it."""
     pg, errors = page
     ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}], processors=4)
     pg.evaluate("""(ids) => { const app = window.app;
         app.setBoxPower(ids[0], { kind: 'distro', distroId: 'd1', number: 1, tail: 5 });
         app.setBoxPower(ids[1], { kind: 'distro', distroId: 'd1', number: 1, tail: 6 }); }""", ids)
-    got = pg.evaluate(BALANCE_JS, True)
-    assert got['tails'][0] and not {5, 6} & set(got['tails'][0]), got
-    # WALL dragged onto socket 6, a box on it: a clash Balance may undo
-    pg.evaluate("""() => { const app = window.app; app.project.layers[0].powerSocaPhasePos = { 1: [1, 3, 6] };
-        app._circuitTailCache = null; }""")
-    got = pg.evaluate(BALANCE_JS, True)
-    assert 5 not in got['tails'][0], got
+    for _ in range(2):
+        got = pg.evaluate(BALANCE_JS, True)
+        assert got['moves'] == 1 and got['clash'] == 0, got
+        tails, boxes = got['tails'][0], [t for _, t in got['boxes']]
+        assert len(set(tails) | set(boxes)) == 5, got
+        assert sorted((t - 1) // 2 for t in tails) == [0, 1, 2], got
+        assert got['after'] == pytest.approx(got['said']) and got['after'][0] < got['real'][0], got
+        # then WALL dragged onto a box's socket, as an older show may have it
+        pg.evaluate("""([a, b]) => { const app = window.app;
+            app.project.layers[0].powerSocaPhasePos = { 1: [...new Set([a, b, 1, 2, 3])].slice(0, 3).sort() };
+            app._circuitTailCache = null; }""", boxes)
     assert not errors
 
 
@@ -750,67 +756,320 @@ def test_reset_offsets_deals_around_a_box(page):
     assert not errors
 
 
-# The same on a show like the owner's, 2026-12-15: four multis that each
-# have spare circuits, boxes on most of them.
-def test_balance_tries_every_arrangement_the_boxes_leave(page):
-    """Four walls of five, four, five and four 1,600 W circuits on outputs 1
-    to 4, each multi with a box on one spare circuit. Without the boxes that
-    is C(6,5) x C(6,4) x C(6,5) x C(6,4) = 8,100 arrangements; a socket held
-    on each leaves C(5,5) x C(5,4) x C(5,5) x C(5,4) = 25, all tried. Nothing
-    it offers is on a box's circuit, what it promises is what Apply gives,
-    and Undo brings the circuits and the boxes back."""
+# What Balance does with the boxes on a circuit of their own (owner,
+# 2026-12-16: "balancing can change ports on XD's connected directly on a
+# circuit too"): a box moves along its own multi, placed with its circuits.
+
+SOLVE_JS = """(o) => {
+    const app = window.app;
+    const legs = () => { app._circuitTailCache = null; const L = app.getDistroLoads().find(x => x.id === 'd1');
+        return [L.imbalancePct, L.legs.worstAmps]; };
+    const tails = () => app.project.layers.map(l => app.getSocaPlan(l).flatMap(x => x.legs.map(g => g.leg)));
+    const boxes = () => Object.fromEntries(app.boxPowerOnDistros().map(p => [p.head.box.id, [Number(p.at.number), Number(p.at.tail)]]));
+    const was = { legs: legs(), tails: tails(), boxes: boxes(), store: JSON.stringify(app.project.boxPower),
+                  steps: app.history.length };
+    const r = app.suggestPhaseBalance('d1');
+    const same = JSON.stringify(app.project.boxPower) === was.store && JSON.stringify(tails()) === JSON.stringify(was.tails);
+    app.showBalanceDialog('d1');
+    const el = document.getElementById('balance-modal');
+    const said = el.innerText.replace(/\\s+/g, ' ');
+    const rows = [...el.querySelectorAll('.balance-box-move')].map(x => x.innerText.replace(/\\s+/g, ' ').trim());
+    const held = [...el.querySelectorAll('.balance-boxes > div')].map(x => x.innerText.replace(/\\s+/g, ' ').trim());
+    const btn = el.querySelector('.balance-apply');
+    if (btn && (!o || o.apply !== false)) btn.click(); else el.remove();
+    app._circuitTailCache = null;
+    return { n: [r.searched, r.total, r.exhaustive], promised: [r.after, r.afterBusiest], said, rows, held, apply: !!btn, same, was,
+             legs: legs(), tails: tails(), boxes: boxes(), store: JSON.stringify(app.project.boxPower),
+             steps: app.history.length - was.steps, clash: app.boxPowerDistroClashes(app.getDistros()[0]).length };
+}"""
+
+
+def feed(pg, ids, spots):
+    """Box i on (output, circuit) `spots[i]`; a list of boxes is a chain."""
+    pg.evaluate("""([ids, spots]) => { const app = window.app; let k = 0;
+        for (const [number, tail, n] of spots) {
+            app.setBoxPower(ids[k], { kind: 'distro', distroId: 'd1', number, tail });
+            for (let i = 1; i < (n || 1); i++) app.chainBoxPower(ids[k + i - 1], ids[k + i]);
+            k += n || 1;
+        } }""", [ids, [list(s) for s in spots]])
+
+
+def holds(got):
+    """What every answer of Balance promises."""
+    assert got['same'], 'the suggestion wrote something'
+    assert got['clash'] == 0, got
+    assert got['legs'] == pytest.approx(got['promised'], abs=1e-6), got
+    if got['apply']:
+        assert got['legs'][0] < got['was']['legs'][0] and got['legs'][1] <= got['was']['legs'][1] + 1e-6, got
+        assert got['steps'] == 1, got
+    else:
+        assert got['store'] == got['was']['store'] and got['tails'] == got['was']['tails'] and got['steps'] == 0, got
+    # a box never leaves its output
+    assert {k: v[0] for k, v in got['boxes'].items()} == {k: v[0] for k, v in got['was']['boxes'].items()}, got
+
+
+# the four walls of five, four, five and four circuits, a box on a spare one
+# of each, as on a show of the owner's
+FOUR = [{'name': f'W{i + 1}', 'cols': n, 'rows': 4, 'x': 200 + i * 1400, 'y': 800, 'watts': 800, 'number': i + 1, 'pos': pos}
+        for i, (n, pos) in enumerate([(5, [1, 3, 4, 5, 6]), (4, [1, 3, 5, 6]), (5, [1, 2, 3, 4, 5]), (4, [1, 2, 3, 4])])]
+FOUR_BOXES = [(1, 2), (2, 2), (3, 6), (4, 5)]
+
+
+def test_balance_tries_every_place_of_the_boxes_too(page):
+    """A wall of five with a box on the sixth circuit has C(6,5) = 6
+    arrangements, one of four with a box C(6,4) x 2 = 30: 6 x 30 x 6 x 30 =
+    32,400, all tried. Adding the same up by load gives the same best. Undo
+    and redo carry the circuits and the boxes as one step."""
     pg, errors = page
-    screens = [{'name': f'W{i + 1}', 'cols': n, 'rows': 4, 'x': 200 + i * 1400, 'y': 800, 'watts': 800, 'number': i + 1,
-                'pos': pos} for i, (n, pos) in enumerate([(5, [1, 3, 4, 5, 6]), (4, [1, 3, 5, 6]), (5, [1, 2, 3, 4, 5]),
-                                                          (4, [1, 2, 3, 4])])]
-    ids = show(pg, screens=screens, processors=2)
-    pg.evaluate("""(ids) => { [[1, 2], [2, 2], [3, 6], [4, 5]].forEach(([number, tail], i) =>
-        window.app.setBoxPower(ids[i], { kind: 'distro', distroId: 'd1', number, tail })); }""", ids)
-    got = pg.evaluate("""() => {
-        const app = window.app;
-        const tails = () => app.project.layers.map(l => app.getSocaPlan(l).flatMap(x => x.legs.map(g => g.leg)));
-        const r = app.suggestPhaseBalance('d1');
-        const was = [tails(), JSON.stringify(app.project.boxPower)];
-        app.showBalanceDialog('d1');
-        const el = document.getElementById('balance-modal');
-        const said = el.innerText.replace(/\\s+/g, ' ');
-        const apply = el.querySelector('.balance-apply');
-        if (apply) apply.click(); else el.remove();
-        app._circuitTailCache = null;
-        const L = app.getDistroLoads().find(x => x.id === 'd1');
-        const now = tails(), clash = app.boxPowerDistroClashes(app.getDistros()[0]).length;
-        return { n: [r.searched, r.total, r.exhaustive], to: r.moves.map(m => m.to), said, applied: !!apply,
-                 promised: r.after, real: L.imbalancePct, now, clash, was };
+    ids = show(pg, screens=FOUR, processors=2)
+    feed(pg, ids, FOUR_BOXES)
+    merged = pg.evaluate("""() => {
+        const app = window.app, d = app.getDistros()[0], s = app._balanceSolve('d1'), names = app.distroLegNames(d);
+        const at = s.options.map((o, t) => o[s.choice[t]]);
+        const zero = [0, 0, 0, 0, 0, 0], plus = (a, b) => a.map((x, i) => x + b[i]);
+        let best = null, loads = 0;
+        // (every circuit and box of this distro is in the search)
+        const ok = app._balanceMergedSearch(s.options, new Map(), zero, (vec, moved, choice) => {
+            loads += 1;
+            const f = app._balanceFigures(vec, names);
+            if (f.busiest <= s.before.busiest + 1e-6 && (!best || f.imb < best.imb - 1e-7
+                || (f.imb < best.imb + 1e-7 && f.busiest < best.busiest - 1e-6))) best = { ...f, of: choice() };
+        });
+        const one = app._balanceFigures(at.reduce((v, o) => plus(v, o.vec), zero), names);
+        const two = app._balanceFigures(best.of.reduce((v, i, t) => plus(v, s.options[t][i].vec), zero), names);
+        return { ok, loads, one: [one.imb, one.busiest], two: [two.imb, two.busiest], best: [best.imb, best.busiest] };
     }""")
-    # (and where each multi sits now, when that is not among them)
-    assert got['n'] == [25, 25, True], got['n']
-    assert got['applied'] and got['clash'] == 0, got
-    for tails, box in zip(got['now'], (2, 2, 6, 5)):
-        assert box not in tails, got['now']
-    assert got['real'] == pytest.approx(got['promised'])
-    assert 'D1 circuit 2, D2 circuit 2, D3 circuit 6 and D4 circuit 5 power breakout boxes and stay as they are.' in got['said'], got['said']
+    assert merged['ok'] and 1 < merged['loads'] < 12000, merged
+    assert merged['best'] == pytest.approx(merged['one'], abs=1e-5) and merged['two'] == pytest.approx(merged['one'], abs=1e-5), merged
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['n'] == [32400, 32400, True] and got['apply'], got['n']
+    assert 'Checked all 32,400 arrangements of 4 multis and their breakout boxes.' in got['said'], got['said']
+    assert 'stays where it is' not in got['said'] and not got['held'], got['said']
+    state = """(w) => { const app = window.app; app._circuitTailCache = null;
+        return JSON.stringify([app.project.layers.map(l => app.getSocaPlan(l).flatMap(x => x.legs.map(g => g.leg))),
+                               JSON.stringify(app.project.boxPower)]) === w; }"""
+    dump = lambda t, s: json.dumps([t, s], separators=(',', ':'))  # noqa: E731
     pg.evaluate("() => window.app.undo()")
-    pg.wait_for_function("(w) => JSON.stringify(window.app.project.layers.map(l => window.app.getSocaPlan(l)"
-                         ".flatMap(x => x.legs.map(g => g.leg)))) === w",
-                         arg=__import__('json').dumps(got['was'][0], separators=(',', ':')), timeout=5000)
-    assert pg.evaluate("() => JSON.stringify(window.app.project.boxPower)") == got['was'][1]
+    pg.wait_for_function(state, arg=dump(got['was']['tails'], got['was']['store']), timeout=5000)
+    pg.evaluate("() => window.app.redo()")
+    pg.wait_for_function(state, arg=dump(got['tails'], got['store']), timeout=5000)
     assert not errors
 
 
-def test_balance_says_why_nothing_can_move(page):
-    """Every spare circuit powers a box: one arrangement is left, the one
-    there is, and the dialog says so in plain words with the circuits."""
+def test_balance_moves_the_fewest_plugs(page):
+    """The four walls again, each of the 32,400 arrangements weighed here one
+    by one: none as good as the one offered (to a hundredth of a point and a
+    thousandth of an amp) moves fewer plugs, and none with as few plugs
+    moves fewer of the screens' circuits."""
     pg, errors = page
-    ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}])
-    got = pg.evaluate("""(ids) => { const app = window.app;
-        [4, 5, 6].forEach((tail, i) => app.setBoxPower(ids[i], { kind: 'distro', distroId: 'd1', number: 1, tail }));
-        app.showBalanceDialog('d1');
-        const el = document.getElementById('balance-modal');
-        const out = { said: el.innerText.replace(/\\s+/g, ' '), apply: !!el.querySelector('.balance-apply') };
-        el.remove(); return out; }""", ids)
-    assert not got['apply']
-    assert ('Nothing can move: the spare circuits power breakout boxes (D1 circuit 4, D1 circuit 5 and D1 circuit 6).'
-            in got['said']), got
+    ids = show(pg, screens=FOUR, processors=2)
+    feed(pg, ids, FOUR_BOXES)
+    got = pg.evaluate("""() => {
+        const app = window.app, d = app.getDistros()[0], s = app._balanceSolve('d1'), names = app.distroLegNames(d);
+        const count = (t, o) => [s.targets[t].fromFlat.filter((x, k) => x !== o.tails[k]).length,
+            s.targets[t].boxes.filter((b, k) => b.tail !== o.boxTails[k]).length];
+        const all = [];
+        const walk = (t, vec, c, b) => {
+            if (t === s.options.length) { all.push([app._balanceFigures(vec, names), c + b, c]); return; }
+            for (const o of s.options[t]) { const [x, y] = count(t, o);
+                walk(t + 1, vec.map((v, i) => v + o.vec[i]), c + x, b + y); }
+        };
+        walk(0, [0, 0, 0, 0, 0, 0], 0, 0);
+        const ok = all.filter(x => x[0].busiest <= s.before.busiest + 1e-6);
+        const least = Math.min(...ok.map(x => x[0].imb));
+        const peak = Math.min(...ok.filter(x => x[0].imb <= least + 1e-7).map(x => x[0].busiest));
+        const good = ok.filter(x => x[0].imb <= least + 0.01 && x[0].busiest <= peak + 0.001);
+        const plugs = Math.min(...good.map(x => x[1]));
+        const mine = s.options.map((o, t) => count(t, o[s.choice[t]]));
+        return { n: all.length, good: good.length, plugs, circuits: Math.min(...good.filter(x => x[1] === plugs).map(x => x[2])),
+                 mine: [mine.reduce((n, x) => n + x[0] + x[1], 0), mine.reduce((n, x) => n + x[0], 0)] };
+    }""")
+    assert got['n'] == 32400 and got['good'] > 1, got
+    assert got['mine'] == [got['plugs'], got['circuits']], got
+    assert not errors
+
+
+def test_balance_names_each_screen_once(page):
+    """Two multis of one screen on one output, and a grouped wall whose
+    circuits run onto its second member: the heading names every screen the
+    multi feeds, once."""
+    pg, errors = page
+    show(pg, screens=[{'name': 'M1', 'cols': 2, 'rows': 4, 'x': 800, 'y': 800, 'group': 'g1', 'watts': 800, 'number': 1,
+                       'pos': [1, 2, 3], 'paths': [col(0, 4), col(1, 4), col(0, 4, on=2)]},
+                      {'name': 'M2', 'cols': 2, 'rows': 4, 'x': 1200, 'y': 800, 'group': 'g1', 'watts': 800, 'paths': []},
+                      {'name': 'B', 'cols': 4, 'rows': 4, 'x': 3000, 'y': 800, 'watts': 800, 'number': 2}])
+    pg.evaluate("""() => { const app = window.app, b = app.project.layers[2];
+        b.powerSocaSplits = [1]; b.powerSocaDistro = { 1: 'd1', 2: 'd1' }; b.powerSocaNumber = { 1: 2, 2: 2 };
+        b.powerSocaPhasePos = { 1: [1], 2: [2, 3, 4] }; app._circuitTailCache = null; }""")
+    got = pg.evaluate("() => window.app._balanceTargets('d1').map(t => [t.name, t.legs, t.layerName])")
+    assert got == [['D1', 3, 'M1 + M2'], ['D2', 4, 'B']], got
+    assert not errors
+
+
+def test_balance_moves_one_box(page):
+    """WALL's five circuits with a box on the sixth: nothing could move. Now
+    the six places are tried."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'cols': 5, 'watts': 800, 'number': 1, 'pos': [1, 2, 3, 4, 5]}], processors=4)
+    feed(pg, ids, [(1, 6, 8)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['n'] == [6, 6, True], got
+
+
+def test_balance_moves_the_boxes_of_an_output_with_no_screen(page):
+    """Boxes on circuits 1 and 2 of output 2, where no screen is: both on
+    X-Y, so one moves. They are named with their circuits, in the form the
+    circuit moves have; the chain, the cable and its length go with them."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 3, 5]}], processors=4)
+    feed(pg, ids, [(2, 1, 8), (2, 2, 8)])
+    pg.evaluate("(ids) => { window.app.setBoxPowerCable(ids[0], { ft: 75 }); window.app.setBoxPowerCable(ids[8], { ft: 50 }); }", ids)
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['apply'] and len(got['rows']) == 1 and got['n'][2] is True, got
+    old, new = json.loads(got['was']['store']), json.loads(got['store'])
+    moved = [k for k in old if old[k] != new[k]]
+    assert len(moved) == 1 and moved[0] in (ids[0], ids[8]), got
+    a, b = old[moved[0]], new[moved[0]]
+    assert {**a, 'at': None} == {**b, 'at': None} and b['ft'] in (75, 50), (a, b)
+    name = 'XD P1 A' if moved[0] == ids[0] else 'XD P3 A'
+    assert got['rows'] == [f"{name} + 7 more (2.0 A) socket {a['at']['tail']} → socket {b['at']['tail']}"], got['rows']
+    assert len(new) == 16 and 'breakout boxes along the same fan' in got['said'], got['said']
+    # once balanced there is no more to gain
+    again = pg.evaluate(SOLVE_JS)
+    holds(again)
+    assert not again['apply'], again
+    assert not errors
+
+
+def test_balance_places_two_boxes_on_a_shared_multi(page):
+    """Two screens of two circuits on output 1 and two boxes beside them:
+    C(6,4) x 2 = 30 arrangements, the boxes alike so C(6,4) = 15. The
+    circuits keep wall order across the screens."""
+    pg, errors = page
+    two = [{**WALL, 'cols': 2, 'watts': 800, 'number': 1, 'pos': [1, 2]},
+           {'name': 'B', 'cols': 2, 'rows': 4, 'x': 3000, 'y': 800, 'watts': 800, 'number': 1, 'pos': [3, 4]}]
+    ids = show(pg, screens=two, processors=2)
+    feed(pg, ids, [(1, 5), (1, 6)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['n'] == [15, 15, True] and got['apply'], got
+    a, b = got['tails']
+    assert len({*a, *b, *(t for _, t in got['boxes'].values())}) == 6 and max(a) < min(b), got
+    # the same with boxes of two weights: which is where matters
+    ids = show(pg, screens=two, processors=2)
+    feed(pg, ids, [(1, 5), (1, 6, 3)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['n'] == [30, 30, True], got
+    assert not errors
+
+
+@pytest.mark.parametrize('shared', [False, True], ids=['its own multi', 'a shared multi'])
+def test_a_locked_screen_holds_the_boxes_on_its_multi(page, shared):
+    """WALL locked: its multi's boxes stay with it, and the dialog says which
+    and why. A box on an output of its own may still move."""
+    pg, errors = page
+    walls = [{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}]
+    if shared:
+        walls.append({'name': 'B', 'cols': 1, 'rows': 4, 'x': 3000, 'y': 800, 'watts': 400, 'number': 1, 'pos': [4]})
+    ids = show(pg, screens=walls, processors=4)
+    feed(pg, ids, [(1, 5, 2), (2, 1, 5), (2, 2, 5)])
+    pg.evaluate("() => { window.app.project.layers[0].locked = true; window.app._circuitTailCache = null; }")
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['tails'] == got['was']['tails'] and got['boxes'][ids[0]] == [1, 5], got
+    assert got['held'] == ['· XD P1 A + XD P1 B (D1 circuit 5) stays where it is. WALL is locked.'], got
+    # the same when nothing at all may move
+    pg.evaluate("(ids) => { window.app.removeBoxPower(ids[2]); window.app.removeBoxPower(ids[7]); }", ids)
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert not got['apply'] and got['held'] == ['· XD P1 A + XD P1 B (D1 circuit 5) stays where it is. WALL is locked.'], got
+    assert not errors
+
+
+PAIRED = [{'id': 'r1', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 20},
+          {'id': 'r2', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 20, 'pairedWith': 'r1'}]
+
+
+def test_no_box_lands_on_a_paired_connectors_circuit(page):
+    """Output 3 carries the same six circuits as output 1. WALL is on output
+    1, two boxes on output 3: whatever Balance does, no circuit is used
+    through both."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}], processors=4, outputs=PAIRED)
+    assert pg.evaluate("() => window.app.distroFace(window.app.getDistros()[0]).boxes.some(b => b.paired)")
+    feed(pg, ids, [(3, 5, 4), (3, 6)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['apply'], got
+    used = got['tails'][0] + [t for _, t in got['boxes'].values()]
+    assert len(set(used)) == 5, got
+    assert not errors
+
+
+def test_a_soca_two_fer_box_comes_off_an_over_breaker(page):
+    """Output 1 a Soca two-fer, WALL full on leg A: every breaker carries
+    15.3846 A but the last. Three XDs on leg B's circuit 1 put it over 16 A;
+    the only circuit with room is 6, and the box goes there."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'cols': 5, 'watts': 800, 'number': 1, 'pos': [1, 2, 3, 4, 5]}], twofer=True)
+    feed(pg, ids, [(1001, 1, 3)])
+    pg.evaluate("() => { window.app.project.layers[0].locked = true; window.app._circuitTailCache = null; }")
+    over = "() => window.app.twoferPairs(window.app.getDistros()[0]).filter(r => r.over).length"
+    assert pg.evaluate(over) == 1
+    got = pg.evaluate(SOLVE_JS)
+    assert got['apply'] and got['boxes'][ids[0]] == [1001, 6] and got['clash'] == 0, got
+    assert pg.evaluate(over) == 0
+    assert 'is back within its breakers.' in got['said'], got['said']
+    assert not errors
+
+
+def test_a_direct_output_keeps_its_box(page):
+    """A box on a TRUE1 output has nowhere else to go, and the dialog says
+    so; Reset offsets leaves every box where Balance put it."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 2, 3]}], processors=4)
+    feed(pg, ids, [(5, 1), (1, 5, 4), (1, 6, 4)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert got['boxes'][ids[0]] == [5, 1] and len(got['held']) == 1, got
+    assert got['held'][0].startswith('· XD P1 A (') and got['held'][0].endswith('has one circuit.'), got
+    after = pg.evaluate("""() => { const app = window.app; app.clearPhaseBalance('d1'); app._circuitTailCache = null;
+        return { store: JSON.stringify(app.project.boxPower), clash: app.boxPowerDistroClashes(app.getDistros()[0]).length }; }""")
+    assert after == {'store': got['store'], 'clash': 0}
+    assert not errors
+
+
+def test_a_balanced_show_opens_as_it_was_saved(page):
+    """Apply, save, open again: the circuits and the boxes are where Balance
+    put them, on the server too."""
+    pg, errors = page
+    ids = show(pg, screens=FOUR, processors=2)
+    feed(pg, ids, FOUR_BOXES)
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert any(got['boxes'][k] != got['was']['boxes'][k] for k in got['boxes']), got
+    back = pg.evaluate("""async () => { const app = window.app;
+        await app._distroPushQueue; await new Promise(r => setTimeout(r, 400));
+        const p = await (await fetch('/api/project')).json();
+        app.project = p; app._circuitTailCache = null; app._boxPowerForget();
+        return [JSON.stringify(p.boxPower), p.layers.map(l => app.getSocaPlan(l).flatMap(x => x.legs.map(g => g.leg)))]; }""")
+    assert json.loads(back[0]) == json.loads(got['store']) and back[1] == got['tails'], (back, got)
+    assert not errors
+
+
+def test_balance_leaves_boxes_that_are_even_where_they_are(page):
+    """A wall and three boxes, each one to a pair of legs: nothing is
+    offered, and nothing that was tried is said to be held."""
+    pg, errors = page
+    ids = show(pg, screens=[{**WALL, 'watts': 400, 'number': 1, 'pos': [1, 3, 5]}], processors=2)
+    feed(pg, ids, [(2, 1), (2, 3), (2, 5)])
+    got = pg.evaluate(SOLVE_JS)
+    holds(got)
+    assert not got['apply'] and not got['held'] and 'None beats the current' in got['said'], got
     assert not errors
 
 
