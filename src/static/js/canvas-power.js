@@ -1300,7 +1300,12 @@ Object.assign(CanvasRenderer.prototype, {
     // widest line fits that cap. 4.5 x labelSize is about the label
     // marker's own diameter plus one: past that a pill stops reading as a
     // tag beside its label and starts covering cabinets. A tag that fits,
-    // or has no space to break at, draws exactly as it always has.
+    // or has no space to break at, stays on one line.
+    //
+    // A power cable's tag, a length and a connector, is on two lines
+    // whatever its width: the length over the connector (owner, 2026-12-16:
+    // "we should probably have most, if not all, cable tag text wrap
+    // because it saves more space and kind of looks cleaner").
     cableTagWidth(text, labelSize, wrap) {
         return labelSize * 0.25 + this.cableTagLayout(text, labelSize, wrap).width;   // gap + pill
     },
@@ -1312,16 +1317,25 @@ Object.assign(CanvasRenderer.prototype, {
     // "Snake 1 SR A" is "Snake 1" / "SR A", where a purely width-balanced
     // break would have given "Snake" / "1 SR A". (The port label keeps its
     // raw tokens: its wrap is about circle size, and "SR" over "A1" is the
-    // shape it was built for.)
+    // shape it was built for.) A length in meters, one piece or a stock
+    // split ("30 m+8 m"), is one word too.
     _cableTagUnits(text) {
         const tokens = String(text).trim().split(/\s+/).filter(t => t.length > 0);
         const units = [];
         for (const t of tokens) {
-            const suffix = units.length > 0 && (t.length === 1 || /^\d+$/.test(t));
+            const suffix = units.length > 0 && (t.length === 1 || /^\d+$/.test(t)
+                || (/^m\+/.test(t) && /\d$/.test(units[units.length - 1])));
             if (suffix) units[units.length - 1] += ' ' + t;
             else units.push(t);
         }
         return units;
+    },
+
+    // A cable tag's length and its connector, [length, connector] ("25'"
+    // and "TRUE1", "30 m+8 m" and "powerCON"), or null for any other tag.
+    _cableTagParts(text) {
+        const m = /^([\d.,]+(?:'| m)(?:\+[\d.,]+(?:'| m))*) (\S.*)$/.exec(String(text));
+        return m ? [m[1], m[2]] : null;
     },
 
     // Where a tag of the Power map may break in two, [top, bottom], or null:
@@ -1341,8 +1355,7 @@ Object.assign(CanvasRenderer.prototype, {
             }
             return best;
         }
-        const cable = /^([\d.,]+(?:'| m)(?:\+[\d.,]+(?:'| m))*) (\S.*)$/.exec(str);
-        return cable ? [cable[1], cable[2]] : null;
+        return this._cableTagParts(str);
     },
 
     /**
@@ -1354,10 +1367,11 @@ Object.assign(CanvasRenderer.prototype, {
      * tight as one tag should. When even three lines cannot meet the cap
      * the three-line split stands - it is as narrow as the tag gets.
      *
-     * `wrap`: the tag has no clear place on one line (owner, 2026-12-15:
-     * "remember we can wrap text"; _clearTags says which), so it goes on
-     * two at its joint (_tagJoint), same type size, each line centered
-     * (`centered`). A tag with no joint, or wrapped already, is unchanged.
+     * A cable's length and connector are two lines (_cableTagParts), each
+     * centered in the pill (`centered`); a connector past the cap on its own
+     * takes two of the three. `wrap` says otherwise where a tag has no clear
+     * place as it is (_clearTags): false puts a cable on one line, true any
+     * other tag on two at its joint (_tagJoint; "2fer" over "OVER").
      */
     cableTagLayout(text, labelSize, wrap) {
         // The tag's text is 85% of the map's label size (owner, 2026-09-26,
@@ -1370,7 +1384,8 @@ Object.assign(CanvasRenderer.prototype, {
         // (measured once a frame: every place a tag is tried at asks again)
         const seq = this._renderSeq || 0;
         if (!this._tagLayouts || this._tagLayouts.seq !== seq) this._tagLayouts = { seq, done: new Map() };
-        const key = `${projectFontFamily()}|${size}|${wrap ? 1 : 0}|${str}`;
+        const cable = wrap === false ? null : this._cableTagParts(str);
+        const key = `${projectFontFamily()}|${size}|${cable || wrap ? 2 : 1}|${str}`;
         const had = this._tagLayouts.done.get(key);
         if (had) return had;
         this.ctx.save();
@@ -1381,7 +1396,14 @@ Object.assign(CanvasRenderer.prototype, {
         const cap = size * (4.5 / 0.7);
         let lines = [str];
         let widest = widthOf(str);
-        if (widest > cap) {
+        if (cable) {
+            lines = cable;
+            const units = this._cableTagUnits(cable[1]);
+            if (units.length > 1 && widthOf(cable[1]) > cap) {
+                lines = [cable[0], ...this._balancedSplit(units, 2, widthOf)];
+            }
+            widest = Math.max(...lines.map(widthOf));
+        } else if (widest > cap) {
             const units = this._cableTagUnits(str);
             for (let n = 2; n <= Math.min(units.length, 3); n++) {
                 lines = this._balancedSplit(units, n, widthOf);
@@ -1389,7 +1411,7 @@ Object.assign(CanvasRenderer.prototype, {
                 if (widest <= cap) break;
             }
         }
-        const joint = (wrap || lines.length === 2) ? this._tagJoint(str, widthOf) : null;
+        const joint = !cable && (wrap || lines.length === 2) ? this._tagJoint(str, widthOf) : null;
         if (joint && lines.length === 1) {
             lines = joint;
             widest = Math.max(...lines.map(widthOf));
@@ -1397,7 +1419,7 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.restore();
         const out = {
             lines, size, padX, lineHeight,
-            centered: !!joint && lines[0] === joint[0] && lines[1] === joint[1],
+            centered: !!cable || (!!joint && lines[0] === joint[0] && lines[1] === joint[1]),
             width: widest + padX * 2,
             height: lines.length * lineHeight + 4,
         };
@@ -1421,7 +1443,9 @@ Object.assign(CanvasRenderer.prototype, {
     // off its edge and so has no side of its own to keep: it slides along
     // the screen's edge instead of hanging over it. A pill hung LEFT or
     // RIGHT is never slid - it would leave the label it names.
-    // `opts.wrap`: on two lines (cableTagLayout).
+    // `opts.wrap`: its lines (cableTagLayout). `more` is the height its
+    // centered lines past the first add: a pill stands off a disc by its
+    // one-line height, however many lines it is on (_tagCover).
     cableTagRect(text, x, y, labelSize, opts) {
         const tag = this.cableTagLayout(text, labelSize, opts && opts.wrap);
         const side = (opts && opts.side) || ((opts && opts.flip) ? 'left' : 'right');
@@ -1455,7 +1479,11 @@ Object.assign(CanvasRenderer.prototype, {
             if (left + tag.width + rim > opts.right) left = opts.right - tag.width - rim;
             if (left - rim < opts.left) left = opts.left + rim;
         }
-        return { x: left, y: top, w: tag.width, h: tag.height, side, layout: tag, gap, rim };
+        return { x: left, y: top, w: tag.width, h: tag.height, side, layout: tag, gap, rim, more: this._tagMore(tag) };
+    },
+
+    _tagMore(layout) {
+        return layout.centered ? (layout.lines.length - 1) * layout.lineHeight : 0;
     },
 
     // A point of the frame drawCableTag notes its box in, carried where the
@@ -1532,7 +1560,7 @@ Object.assign(CanvasRenderer.prototype, {
     // was blocked and the least bad one was taken. placeTagHeads counts
     // a head as fitting its screen's side by it.
     // `place.only` names one side: the pill there, clear or not; and
-    // `place.wrap` sets it on two lines (_tagSpots).
+    // `place.wrap` says its lines (cableTagLayout, _tagSpots).
     placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place) {
         return this._placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place);
     },
@@ -1542,7 +1570,7 @@ Object.assign(CanvasRenderer.prototype, {
     // it picked through placeCableTag: only the placements that are drawn
     // go through the public name.
     _placeCableTag(text, cx, cy, radius, labelSize, bounds, discs, own, taken, place) {
-        const wrap = !!(place && place.wrap);
+        const wrap = place ? place.wrap : undefined;
         const w = this.cableTagWidth(text, labelSize, wrap);
         const rightFits = cx + radius + w <= bounds.right;
         const leftFits = cx - radius - w >= bounds.left;
@@ -1587,7 +1615,7 @@ Object.assign(CanvasRenderer.prototype, {
             const a = anchor(side);
             const opts = { side, flip: side === 'left', top: bounds.top, bottom: bounds.bottom,
                            left: bounds.left, right: bounds.right };
-            if (wrap) opts.wrap = true;
+            if (wrap !== undefined) opts.wrap = wrap;
             const rect = this.cableTagRect(text, a.x, a.y, labelSize, opts);
             // the column the cost is read over: the pill, and the one
             // stacked centered with it when there is one - over it when the
@@ -1598,12 +1626,14 @@ Object.assign(CanvasRenderer.prototype, {
                 const sx = rect.x + rect.w / 2 - stack.w / 2;
                 const sy = rect.y - stack.gap - stack.h;
                 const x0 = Math.min(rect.x, sx), x1 = Math.max(rect.x + rect.w, sx + stack.w);
-                cover = { x: x0, y: sy, w: x1 - x0, h: rect.y + rect.h - sy, gap: rect.gap, rim: rect.rim };
+                cover = { x: x0, y: sy, w: x1 - x0, h: rect.y + rect.h - sy, gap: rect.gap, rim: rect.rim,
+                          more: rect.more + (stack.more || 0) };
             } else if (stack) {
                 const sx = rect.x + rect.w / 2 - stack.w / 2;
                 const sy = rect.y + rect.h + stack.gap;
                 const x0 = Math.min(rect.x, sx), x1 = Math.max(rect.x + rect.w, sx + stack.w);
-                cover = { x: x0, y: rect.y, w: x1 - x0, h: sy + stack.h - rect.y, gap: rect.gap, rim: rect.rim };
+                cover = { x: x0, y: rect.y, w: x1 - x0, h: sy + stack.h - rect.y, gap: rect.gap, rim: rect.rim,
+                          more: rect.more + (stack.more || 0) };
             }
             return { x: a.x, y: a.y, opts, rect, cover };
         };
@@ -1692,10 +1722,20 @@ Object.assign(CanvasRenderer.prototype, {
     // more than one pass (each member's own, the cross-member overlay),
     // and a pass after the first leans to the side the first one took
     // where its own heads fit there as well as anywhere else.
+    //
+    // ONE LOOK PER SCREEN (owner, 2026-12-16: a cable's length over its
+    // connector, on two lines, wherever it can be). Two lines are taller:
+    // between the discs of a top row and the screen's edge they may not fit
+    // where one line does. Where that is so for half the cables or more,
+    // and on one line every head fits its ruled side, the whole screen's
+    // cables go on one line there rather than all leave that side. Where it
+    // is only a few, the two lines stay and the side is picked as above.
+    // `one` asks for one line outright (_solveTags).
     // Returns [{ tag, pill }] per head - each a placement for
     // drawCableTag, or null - and pushes every pill onto `taken`; `side` on
-    // the returned list is the plan drawn, { ruled side: side hung on }.
-    placeTagHeads(heads, labelSize, bounds, discs, taken, memoKey) {
+    // the returned list is the plan drawn, { ruled side: side hung on },
+    // and `one` says the cables are on one line.
+    placeTagHeads(heads, labelSize, bounds, discs, taken, memoKey, one = false) {
         if (!heads || !heads.length) return [];
         const other = (s) => (s === 'below' ? 'above' : 'below');
         const classes = [...new Set(heads.map(h => h.prefer))];
@@ -1724,7 +1764,8 @@ Object.assign(CanvasRenderer.prototype, {
                     // under this one is reserved with it (_stackReserve)
                     const stack = h.nfer ? this._stackReserve(h.nfer, labelSize) : null;
                     tag = place.call(this, h.text, h.own.x, h.own.y, h.own.r, labelSize,
-                                     bounds, discs, h.own, placed, { prefer: side, stack, run: h.run, line: h.line, segs: h.segs });
+                                     bounds, discs, h.own, placed, { prefer: side, stack, run: h.run, line: h.line, segs: h.segs,
+                                                                     ...(plan.one ? { wrap: false } : {}) });
                     placed.push(tag.rect);
                     clear = !!tag.clear && tag.opts.side === side;
                 }
@@ -1741,19 +1782,28 @@ Object.assign(CanvasRenderer.prototype, {
             });
             return { out, fits };
         };
-        let best = plans[0], bestFits = -1;
-        for (const plan of plans) {
-            const fits = layOut(plan, this._placeCableTag, taken.slice()).fits;
+        const fitsOn = (plan) => layOut(plan, this._placeCableTag, taken.slice()).fits;
+        const cables = heads.filter(h => this._cableTagParts(h.text || '')).length;
+        let best = null, bestFits = -1;
+        for (const plan of plans.map(p => ({ ...p, one }))) {
+            const fits = fitsOn(plan);
             if (fits > bestFits) { best = plan; bestFits = fits; }
             if (fits === heads.length) break;
+            // the ruled side first: on one line, where two are too tall
+            if (plan.flips || one || !cables) continue;
+            if ((heads.length - fits) * 2 >= cables || (memo && memo.one)) {
+                const low = { ...plan, one: true };
+                if (fitsOn(low) === heads.length) { best = low; break; }
+            }
         }
         if (memoKey && this._tagSideMemo) {
-            const kept = Object.assign({}, best.side, memo || {});
+            const kept = Object.assign({ one: best.one }, best.side, memo || {});
             this._tagSideMemo.set(memoKey, kept);
         }
         const out = layOut(best, this.placeCableTag, taken).out;
         this._lonePillsBesideTheOthers(heads, out, labelSize, bounds, discs, taken);
         out.side = best.side;
+        out.one = best.one;
         return out;
     },
 
@@ -1770,12 +1820,16 @@ Object.assign(CanvasRenderer.prototype, {
     // each other's way are laid out again together. In this order of
     // preference:
     //   1. a pill stays exactly where it is;
-    //   2. a tag goes on two lines on its own side of its disc (_tagJoint):
-    //      the fewest tags, the later head's before its neighbor's;
+    //   2. a splitter pill goes on two lines at its joint ("2fer" over
+    //      "OVER");
     //   3. a head hangs on the other side of its disc;
     //   4. or beside it;
     //   5. or its cable tag stands a row further off its disc, on its own
-    //      side (columns narrower than a tag even on two lines).
+    //      side (columns narrower than a tag);
+    //   6. or its cable tag goes on one line: a screen's tags look the same
+    //      wherever they can (owner, 2026-12-16), so this is the last thing
+    //      tried, for a place two lines are too tall for.
+    // Of two heads the later one gives way.
     // A pass where nothing is covered comes back untouched.
     //
     // `job`: { layer, heads, placed (placeTagHeads'), labelSize, bounds,
@@ -1808,32 +1862,35 @@ Object.assign(CanvasRenderer.prototype, {
 
     // Every place one head's pills may take: its side first, then the other
     // side of the disc, then beside it, then its cable tag a row further
-    // out (the splitter pill never leaves the disc), each on one line and
-    // on two. `cost` orders them (_clearTags); `home` is the side its
-    // screen's heads hang on. A place that stands against its own disc or
-    // along its own run (`clear` false) comes after every clear one.
+    // out (the splitter pill never leaves the disc), each with its tags'
+    // own lines and the other way. `cost` orders them (_clearTags); `home`
+    // is the side its screen's heads hang on. A place that stands against
+    // its own disc or along its own run (`clear` false) comes after every
+    // clear one.
     _tagSpots(head, home, job) {
         const { labelSize, bounds, discs } = job;
-        const wraps = (t) => (t && this.cableTagLayout(t, labelSize).lines.length
-            < this.cableTagLayout(t, labelSize, true).lines.length ? [false, true] : [false]);
+        const count = (t, wrap) => this.cableTagLayout(t, labelSize, wrap).lines.length;
+        const ways = (t, wrap) => (t && count(t) !== count(t, wrap) ? [undefined, wrap] : [undefined]);
+        // (the cables' other look: one line, or two on a screen of one)
+        const odd = (wrap) => (head.text && count(head.text) !== count(head.text, false) && (wrap === false) !== !!job.placed.one ? 20000 : 0);
         const other = home === 'above' ? 'below' : 'above';
         const w = this.cableTagWidth(head.text || head.nfer, labelSize);
         const left = head.own.x + head.own.r + w > bounds.right && head.own.x - head.own.r - w >= bounds.left;
         const spots = [];
         const add = (tag, pill, beside, cost) => spots.push({ tag, pill, beside,
             rects: [tag, pill].filter(Boolean).map(p => p.rect),
-            cost: cost + ((tag || pill).clear ? 0 : 3000) + (this._pillOffDisc({ tag, pill }) ? 500 : 0) });
+            cost: cost + ((tag || pill).clear ? 0 : 40000) + (this._pillOffDisc({ tag, pill }) ? 500 : 0) });
         // (a pill beside its disc keeps off its own run's line where it can,
         // and stands on it before it stands on another pill)
         const sides = [home, other, ...(left ? ['left', 'right'] : ['right', 'left'])];
         sides.push(sides[2], sides[3]);
         sides.forEach((only, i) => {
-            for (const tagWrap of wraps(head.text)) {
-                for (const pillWrap of wraps(head.nfer)) {
+            for (const tagWrap of ways(head.text, false)) {
+                for (const pillWrap of ways(head.nfer, true)) {
                     const at = { prefer: only, only, ...(i < 4 ? { run: head.run, line: head.line, segs: head.segs } : {}) };
                     const put = (text, wrap, stack) => this._placeCableTag(text, head.own.x, head.own.y, head.own.r,
                         labelSize, bounds, discs, head.own, [], { ...at, wrap, stack });
-                    const cost = (tagWrap ? 1 : 0) + (pillWrap ? 1.5 : 0);
+                    const cost = odd(tagWrap) + (pillWrap ? 1.5 : 0);
                     const under = head.nfer ? this._stackReserve(head.nfer, labelSize, pillWrap) : null;
                     const tag = head.text ? put(head.text, tagWrap, under) : null;
                     const pill = !head.nfer ? null : tag
@@ -1841,10 +1898,11 @@ Object.assign(CanvasRenderer.prototype, {
                         : put(head.nfer, pillWrap, null);
                     add(tag, pill, i > 1, i * 1000 + cost);
                     if (!tag || i > 1) continue;
-                    for (const row of wraps(head.text)) {
+                    for (const row of ways(head.text, false)) {
                         const past = this._stackReserve(head.text, labelSize, row);
-                        add(put(head.text, tagWrap, { w: 0, h: past.h + (under ? under.gap + under.h : 0), gap: past.gap }),
-                            head.nfer ? put(head.nfer, pillWrap, null) : null, false, 8000 + i * 1000 + (row ? 100 : 0) + cost);
+                        add(put(head.text, tagWrap, { w: 0, h: past.h + (under ? under.gap + under.h : 0), gap: past.gap,
+                                                      more: past.more + (under ? under.more : 0) }),
+                            head.nfer ? put(head.nfer, pillWrap, null) : null, false, 8000 + i * 1000 + (row === false ? 0 : 100) + cost);
                     }
                 }
             }
@@ -2001,7 +2059,24 @@ Object.assign(CanvasRenderer.prototype, {
             if (it.head) to.placed[it.i] = { tag: s.tag, pill: s.pill };
             else to.badges[it.i] = s.badge;
         }
-        const done = out.map(o => (o.moved ? o : null));
+        let done = out.map(o => (o.moved ? o : null));
+        done.bad = best.bad;
+        // Some cables on one line and some on two: all on one, where that
+        // covers no more.
+        const count = (job, h, wrap) => this.cableTagLayout(h.text, job.labelSize, wrap).lines.length;
+        const lines = (list) => new Set(list.flatMap((o, j) => jobs[j].heads
+            .map((h, i) => (h.text && count(jobs[j], h) !== count(jobs[j], h, false) ? o.placed[i].tag.rect.layout.lines.length : 0)))
+            .filter(Boolean));
+        if (!jobs.some(job => job.placed.one) && lines(out).has(1)) {
+            const low = jobs.map(job => ({ ...job, placed: this.placeTagHeads(job.heads, job.labelSize, job.bounds, job.discs,
+                job.fixed.slice(), null, true) }));
+            const got = this._solveTags(low);
+            const all = low.map((job, j) => got[j] || { placed: job.placed, badges: job.badges.map(b => b.rect) });
+            if (lines(all).size === 1 && (got.bad || 0) <= best.bad + 1e-6) {
+                done = all;
+                done.bad = got.bad || 0;
+            }
+        }
         if (memo.size > 60) memo.clear();
         memo.set(key, done);
         return done;
@@ -2009,7 +2084,7 @@ Object.assign(CanvasRenderer.prototype, {
 
     // Everything a job's layout is worked out from, as a string.
     _tagJobKey(job) {
-        return JSON.stringify([projectFontFamily(), job.labelSize, job.bounds, job.discs, job.fixed, job.placed.side,
+        return JSON.stringify([projectFontFamily(), job.labelSize, job.bounds, job.discs, job.fixed, job.placed.side, job.placed.one,
             job.heads.map((h, i) => [h.text, h.nfer, h.own, h.prefer, h.run, h.line, h.segs,
                 [job.placed[i].tag, job.placed[i].pill].map(p => p && [p.rect.x, p.rect.y])]),
             job.badges.map(b => [b.own, b.rect])]);
@@ -2154,7 +2229,7 @@ Object.assign(CanvasRenderer.prototype, {
     _stackReserve(text, labelSize, wrap) {
         const tag = this.cableTagLayout(text, labelSize, wrap);
         const rims = this._tagRim(tag);
-        return { w: tag.width, h: tag.height, gap: Math.max(1, labelSize * 0.08) + rims };
+        return { w: tag.width, h: tag.height, gap: Math.max(1, labelSize * 0.08) + rims, more: this._tagMore(tag) };
     },
 
     // What a pill at a candidate rect would cover, as a function of the
@@ -2165,7 +2240,8 @@ Object.assign(CanvasRenderer.prototype, {
     // are judged alike. `withOwn` (the run-side placement, both maps)
     // counts the own disc too - a pill never meets the disc it hangs off
     // unless the screen's edge slid it there - and holds the pill half its
-    // height off the other discs above and under it. Off its OWN disc it
+    // height, as on one line (`rc.more`), off the other discs above and
+    // under it. Off its OWN disc it
     // is held the lesser of that and the stand-off cableTagRect gave it
     // (`rc.gap`): a pill where cableTagRect hung it is clear, one the
     // screen's edge slid in toward its disc is not - a head on the top
@@ -2196,14 +2272,15 @@ Object.assign(CanvasRenderer.prototype, {
             // keeps from the disc it hangs off (cableTagRect), so a tag
             // hung over its disc never jams against the disc of the circuit
             // a cabinet up the column.
-            const m = withOwn ? rc.h / 2 : 0;
+            const tall = rc.h - (rc.more || 0);
+            const m = withOwn ? tall / 2 : 0;
             const probe = m ? { x: rc.x, y: rc.y - m, w: rc.w, h: rc.h + 2 * m } : rc;
             for (const d of others) {
                 if (!meets(probe, d)) continue;
                 c += overlaps(probe, { x: d.x - d.r, y: d.y - d.r, w: d.r * 2, h: d.r * 2 });
             }
             if (withOwn && own) {
-                const mo = Math.min(rc.h / 2, rc.gap || 0);
+                const mo = Math.min(tall / 2, rc.gap || 0);
                 const near = mo ? { x: rc.x, y: rc.y - mo, w: rc.w, h: rc.h + 2 * mo } : rc;
                 if (meets(near, own)) {
                     c += overlaps(near, { x: own.x - own.r, y: own.y - own.r, w: own.r * 2, h: own.r * 2 });
@@ -2232,15 +2309,16 @@ Object.assign(CanvasRenderer.prototype, {
     // A base hung UNDER its disc (base.side 'below') was pushed down by
     // placeCableTag to leave the slot between it and the disc: the pill
     // tries that slot (over the base) first, so the splitter pill sits
-    // next to the disc there too. `wrap`: on two lines (cableTagLayout).
+    // next to the disc there too. `wrap`: its lines (cableTagLayout).
     placeStackedTag(text, base, labelSize, bounds, discs, own, taken, wrap) {
         const tag = this.cableTagLayout(text, labelSize, wrap);
         const gap = this._stackReserve(text, labelSize, wrap).gap;
         const left = base.x + base.w / 2 - tag.width / 2;
         const candidate = (top) => {
-            const rect = { x: left, y: top, w: tag.width, h: tag.height, rim: this._tagRim(tag) / 2 };
+            const rect = { x: left, y: top, w: tag.width, h: tag.height, rim: this._tagRim(tag) / 2,
+                           more: this._tagMore(tag) };
             return { x: rect.x - labelSize * 0.25, y: rect.y + rect.h / 2,
-                     opts: wrap ? { side: 'right', wrap } : { side: 'right' }, rect };
+                     opts: wrap === undefined ? { side: 'right' } : { side: 'right', wrap }, rect };
         };
         const cost = this._tagCover(bounds, discs, own, taken, true);
         const below = candidate(base.y + base.h + gap);

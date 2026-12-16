@@ -14,6 +14,11 @@ out through cableTagLayout(text, labelSize) -> { lines, width, height }:
     ["Snake 1", "SR A"];
   - a tag that fits, or has nowhere to break, draws exactly as before: one
     text call, a size + 4 pill;
+  - a cable's length and its connector are two lines whatever their width,
+    the length over the connector, each centered (owner, 2026-12-16: "we
+    should probably have most, if not all, cable tag text wrap because it
+    saves more space and kind of looks cleaner"), and a length is never
+    broken, a stock split in feet or in meters included;
   - a wrapped pill is lines x lineHeight + 4 tall, the widest line plus
     padding wide, its lines left-aligned and centered on y, and it keeps
     the one-line pill's corner radius;
@@ -176,23 +181,51 @@ def _layout(page, text, label_size):
 # -- a short tag is untouched ------------------------------------------------
 
 def test_a_short_tag_draws_one_line_unchanged(page):
-    """"10' True1" at label size 30: one text call with the whole text, the
+    """"Snake 1" at label size 30: one text call with the whole text, the
     old size + 4 pill with its capsule corner, left-aligned one pad in."""
     reg = _register(page, 30)
-    out = _draw(page, "10' True1", 30)
-    assert [t['t'] for t in out['texts']] == ["10' True1"], out
+    out = _draw(page, "Snake 1", 30)
+    assert [t['t'] for t in out['texts']] == ["Snake 1"], out
     assert len(out['rects']) == 1, out
     pill = out['rects'][0]
-    (tw,) = _measure(page, ["10' True1"], 30)
+    (tw,) = _measure(page, ["Snake 1"], 30)
     assert pill['h'] == pytest.approx(reg['size'] + 4)
     assert pill['rad'] == pytest.approx((reg['size'] + 4) / 2)
     assert pill['w'] == pytest.approx(tw + reg['padX'] * 2)
     assert pill['y'] == pytest.approx(100 - pill['h'] / 2)
     assert out['texts'][0]['x'] == pytest.approx(pill['x'] + reg['padX'])
     assert out['texts'][0]['y'] == 100
-    lay = _layout(page, "10' True1", 30)
-    assert lay['lines'] == ["10' True1"]
+    lay = _layout(page, "Snake 1", 30)
+    assert lay['lines'] == ["Snake 1"]
     assert lay['height'] == pytest.approx(reg['size'] + 4)
+
+
+@pytest.mark.parametrize('text,lines', [
+    ("25' TRUE1", ["25'", 'TRUE1']),
+    ("100'+25' TRUE1", ["100'+25'", 'TRUE1']),
+    ("7.5' L6-20", ["7.5'", 'L6-20']),
+    ('3 m powerCON', ['3 m', 'powerCON']),
+    ('30 m+8 m TRUE1', ['30 m+8 m', 'TRUE1']),
+    ('30 m+30 m+8 m powerCON TRUE1', ['30 m+30 m+8 m', 'powerCON', 'TRUE1']),
+    ('100 m+100 m+30 m+30 m+8 m', ['100 m+100 m+30 m+30 m+8 m']),
+    ("25' Harting 16 to 19 pin Socapex breakout", ["25'", 'Harting 16 to 19', 'pin Socapex breakout']),
+])
+def test_a_cable_is_its_length_over_its_connector(page, text, lines):
+    """Two lines at any width (owner, 2026-12-16), the pill as wide as the
+    wider one, both centered in it; a length stays whole however long its
+    stock split is, and a connector past the cap takes the third line."""
+    reg = _register(page, 30)
+    lay = _layout(page, text, 30)
+    assert lay['lines'] == lines, lay
+    widths = _measure(page, lines, 30)
+    assert lay['width'] == pytest.approx(max(widths) + reg['padX'] * 2)
+    assert lay['height'] == pytest.approx(len(lines) * reg['size'] + 4)
+    out = _draw(page, text, 30)
+    assert [t['t'] for t in out['texts']] == lines
+    pill = out['rects'][0]
+    assert pill['rad'] == pytest.approx((reg['size'] + 4) / 2)
+    if len(lines) > 1:
+        assert all(t['x'] == pytest.approx(pill['x'] + pill['w'] / 2) for t in out['texts'])
 
 
 def test_a_tag_with_no_space_never_wraps(page):

@@ -213,14 +213,16 @@ def test_every_surface_prints_the_show_s_unit(page):
     feet = pg.evaluate(PULL_JS)
     assert ['TRUE1', "3'", 1] in feet and ['TRUE1', "7.5'", 1] in feet, feet
     assert any(r[0] == 'TRUE1 Power Jump' and r[1] == "1.5'" for r in feet), feet
-    assert "3' TRUE1" in pg.evaluate(TAG_TEXTS_JS)
+    # (a tag is its length over its connector, two texts, 2026-12-16)
+    assert "3' TRUE1" in ' '.join(pg.evaluate(TAG_TEXTS_JS))
 
     _seed(pg, 'm')
     cable = pg.evaluate("() => window.app.powerCircuitCable(window.app.project.layers[0], 1)")
     assert cable['text'] == '3 m TRUE1', cable
     tags = pg.evaluate(TAG_TEXTS_JS)
-    assert '3 m TRUE1' in tags and '7.5 m TRUE1' in tags, tags
-    assert not [t for t in tags if t.endswith("' TRUE1")], tags
+    said = ' '.join(tags)
+    assert '3 m TRUE1' in said and '7.5 m TRUE1' in said, tags
+    assert "' TRUE1" not in said, tags
     rows = pg.evaluate(PULL_JS)
     assert ['TRUE1', '3 m', 1] in rows and ['TRUE1', '7.5 m', 1] in rows, rows
     jumps = {r[1] for r in rows if r[0] == 'TRUE1 Power Jump'}

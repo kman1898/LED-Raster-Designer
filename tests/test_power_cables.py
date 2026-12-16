@@ -192,7 +192,9 @@ FRAME_TEXTS_JS = """() => {
         const texts = [];
         ctx.fillText = function (t, x, y, w) { texts.push(String(t)); return oT.call(ctx, t, x, y, w); };
         try { r.render(); } finally { ctx.fillText = oT; }
-        return texts.filter(t => /^\\d+(\\.\\d+)?' /.test(t));
+        // (a cable's length and its connector are a line each, 2026-12-16)
+        return texts.flatMap((t, i) => (/^\\d+(\\.\\d+)?'$/.test(t) ? [`${t} ${texts[i + 1]}`]
+            : /^\\d+(\\.\\d+)?' /.test(t) ? [t] : []));
     };
     const prevMode = r.viewMode, prevExport = r.exportMode;
     let interactive, exported;
@@ -624,11 +626,12 @@ TAG_SIDES_JS = """([pattern, labelSize]) => {
     ctx.fillText = function (t, x, y, w) { texts.push([String(t), x, y]); return oT.call(ctx, t, x, y, w); };
     const prev = r.viewMode;
     try { r.viewMode = 'power'; r.render(); } finally { ctx.fillText = oT; r.viewMode = prev; }
-    const tags = texts.filter(t => /^\\d+(\\.\\d+)?' /.test(t[0]));
+    // (a cable's tag by its length: its connector is the line under it)
+    const tags = texts.filter(t => /^\\d+(\\.\\d+)?'( |$)/.test(t[0]));
     // A label may stack at its seams ("S" over "1-1" at a big label size,
     // 2026-09-07): pieces drawn at one x, one under the other, are one
     // label centered between them.
-    const pieces = texts.filter(t => !/^\\d+(\\.\\d+)?' /.test(t[0]));
+    const pieces = texts.filter(t => !/^\\d+(\\.\\d+)?'( |$)/.test(t[0]));
     const labels = [];
     const used = new Set();
     pieces.forEach((p, i) => {
@@ -647,10 +650,11 @@ TAG_SIDES_JS = """([pattern, labelSize]) => {
         }
     });
     // A tag beside its label on the side its run leaves by stands just
-    // above the run's line (QA 1.6.0-beta.4), so it is matched to the
-    // nearest label within a label's height, not on the label's own y.
+    // above the run's line (QA 1.6.0-beta.4), its length on the first of
+    // two lines, so it is matched to the nearest label within two labels'
+    // height, not on the label's own y.
     return tags.map(t => {
-        const near = labels.filter(x => Math.abs(x[2] - t[2]) < labelSize)
+        const near = labels.filter(x => Math.abs(x[2] - t[2]) < labelSize * 2)
             .sort((a, b) => Math.abs(a[2] - t[2]) - Math.abs(b[2] - t[2]));
         const lab = near[0];
         return { tag: t[0], side: lab ? (t[1] > lab[1] ? 'right' : 'left') : 'none',

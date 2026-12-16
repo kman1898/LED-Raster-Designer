@@ -191,9 +191,10 @@ def _check_map(name, boxes):
                 bad.append('%s: %s overlaps %s' % (name, _name(a), _name(b)))
 
     # 5. a pill hung UNDER or OVER a disc (centered on it) stands off it by
-    #    at least half its own height - its corner radius. Any closer and
-    #    the two rounded rims read as one thing, which is what "jammed
-    #    into each other" looked like on the dense wall.
+    #    at least its corner radius - half its height on one line, and the
+    #    same on two (2026-12-16). Any closer and the two rounded rims read
+    #    as one thing, which is what "jammed into each other" looked like
+    #    on the dense wall.
     for t in tags:
         tcx = t['x'] + t['w'] / 2
         for d in discs:
@@ -203,9 +204,10 @@ def _check_map(name, boxes):
             if dx <= 0:
                 continue
             standoff = -dy                  # positive when they are apart
-            if standoff < t['h'] / 2:
+            corner = t['pill']['corner'] * t['h'] / t['pill']['h']
+            if standoff < corner:
                 bad.append('%s: %s stands only %.1f px off %s, less than its own %.1f px corner'
-                           % (name, _name(t), standoff, _name(d), t['h'] / 2))
+                           % (name, _name(t), standoff, _name(d), corner))
     return bad
 
 

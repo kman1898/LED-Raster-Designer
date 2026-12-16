@@ -344,10 +344,11 @@ def test_with_nfer_tags_off_there_is_no_pill(unrotated, cable):
     assert _kind(on['boxes'], 'gang'), 'the switch-on render drew no pill'
     assert not _kind(off['boxes'], 'gang'), [b['text'] for b in _kind(off['boxes'], 'gang')]
     # the discs are untouched by the switch, and the cable tags keep their
-    # x; a tag hung ABOVE its disc stands a pill higher with the pill on
+    # center (a cable on one line over its pill may have the room for two
+    # without it, 2026-12-16); a tag hung ABOVE its disc stands a pill higher with the pill on
     # (the pill takes the slot between it and the disc - 2026-09-25), so
     # its y is the one thing the switch may move
-    strip = lambda bs, k: [(b['kind'], b['text'], round(b['x'], 1), round(b['y'], 1))
+    strip = lambda bs, k: [(b['kind'], b['text'], round(b['x'] + b['w'] / 2), round(b['y'] + b['h'], 1))
                            for b in bs if b['kind'] == k]
     assert strip(off['boxes'], 'disc') == strip(on['boxes'], 'disc')
     assert [t[:3] for t in strip(off['boxes'], 'tag')] == [t[:3] for t in strip(on['boxes'], 'tag')]
@@ -376,11 +377,11 @@ def test_a_rotated_screen_stacks_its_pill_on_the_page(page, zoom):
 
 
 def test_the_pill_is_painted_where_the_registry_says(unrotated):
-    """Zoomed on the ROWS wall's 3fer head, the canvas holds the pill's own
+    """Zoomed in on the ROWS wall's 3fer head, the canvas holds the pill's own
     fill inside the pill's box and the cable tag's fill inside the tag's -
     the stack is ink, not just a registry entry."""
     pg = unrotated
-    view = _view(pg, True, True, 3.7, at=(150, 200))
+    view = _view(pg, True, True, 3.0, at=(150, 190))
     boxes = view['boxes']
     w, h = pg.evaluate("[document.getElementById('main-canvas').width, document.getElementById('main-canvas').height]")
     on_canvas = lambda b: 0 <= b['x'] and b['x'] + b['w'] <= w and 0 <= b['y'] and b['y'] + b['h'] <= h
@@ -389,7 +390,7 @@ def test_the_pill_is_painted_where_the_registry_says(unrotated):
     assert len(pill) == 1 and len(tag) == 1, (pill, tag)
     p, t = pill[0], tag[0]
     # inside the left cap of each pill, off the rim and short of the text
-    pts = [(b['x'] + b['h'] * 0.2, b['y'] + b['h'] * f) for b in (p, t) for f in (0.4, 0.5, 0.6)]
+    pts = [(b['x'] + p['h'] * 0.2, b['y'] + b['h'] * f) for b in (p, t) for f in (0.4, 0.5, 0.6)]
     got = pg.evaluate(PIXEL_JS, pts)
     want = [NFER_FILL] * 3 + [CABLE_FILL] * 3
     for (px, py), rgb, exp in zip(pts, got, want):

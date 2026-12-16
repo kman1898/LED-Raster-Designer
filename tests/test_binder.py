@@ -684,14 +684,15 @@ def test_the_printer_sheet_has_no_color_and_a_dash_per_circuit(page):
 def test_cable_tags_follow_the_screens_switch(page):
     pg, ids = page
     on = _render(pg, SHOW, 'WALL-A - Power - Front View')['mapTexts']
-    assert "10' TRUE1" in on and _on_map(on, 'SR1-1'), on
+    # (a tag is its length over its connector, two texts, 2026-12-16)
+    assert "10' TRUE1" in ' '.join(on) and _on_map(on, 'SR1-1'), on
     off = _render(pg, SHOW, 'WALL-B - Power - Front View')['mapTexts']
-    assert _on_map(off, 'SR2-1') and "6' TRUE1" not in off, off
+    assert _on_map(off, 'SR2-1') and "6' TRUE1" not in ' '.join(off), off
     # flip WALL-A off, and the tag leaves the map
     pg.evaluate("(id) => { window.app.project.layers.find(l => l.id === id).showPowerCableTags = false; }", ids['a'])
     try:
         flipped = _render(pg, SHOW, 'WALL-A - Power - Front View')['mapTexts']
-        assert "10' TRUE1" not in flipped and _on_map(flipped, 'SR1-1'), flipped
+        assert "10' TRUE1" not in ' '.join(flipped) and _on_map(flipped, 'SR1-1'), flipped
     finally:
         pg.evaluate("(id) => { window.app.project.layers.find(l => l.id === id).showPowerCableTags = true; }", ids['a'])
 
@@ -3306,7 +3307,7 @@ def test_smoke_live_show_b(page):
     # the map: every label, and the typed cables as tags (the screen's switch is on);
     # and the screen's name plate where the app draws it on the Power tab
     # (2026-11-21: crews asked for the name on the wall)
-    assert _on_map(main['mapTexts'], 'SR1-1') and "10' TRUE1" in main['mapTexts'], main['mapTexts'][:20]
+    assert _on_map(main['mapTexts'], 'SR1-1') and "10' TRUE1" in ' '.join(main['mapTexts']), main['mapTexts'][:20]
     assert _on_map(main['mapTexts'], 'SR - MAIN'), main['mapTexts'][:40]
     # the band rule: every band is followed straight by its headings and
     # then its first circuit (2026-09-26: the band above the headings)

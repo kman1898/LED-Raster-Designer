@@ -1,7 +1,10 @@
-"""No tag of the power map covers another one, or a label disc: where one
-line has no clear place it goes on two (owner, 2026-12-15: "cable tags are
-on top of each other", "remember we can wrap text", "can wrap any of those
-tags if need be"; canvas-power.js _clearTags, _planGroupTags, _planBoxPower).
+"""A power cable's tag is two lines, its length over its connector, and no
+tag of the power map covers another one or a label disc (owner, 2026-12-15:
+"cable tags are on top of each other", "remember we can wrap text", "can
+wrap any of those tags if need be"; 2026-12-16: "we should probably have
+most, if not all, cable tag text wrap because it saves more space and kind
+of looks cleaner"; canvas-power.js cableTagLayout, placeTagHeads,
+_clearTags, _planGroupTags, _planBoxPower).
 
 The wall it was seen on: circuits run down in column pairs, each a 2fer with
 its "2fer" pill under the disc and its cable under that, and the last
@@ -9,10 +12,12 @@ circuit one column wide with no splitter. Its "25' TRUE1" stood in the 2fer
 pills' row, wider than its column, over the end of the "2fer" next door.
 
 The rule held here:
-  * a tag that has no clear place on one line goes on two at its joint, the
-    length over the connector, same type size, centered in one pill; first
-    the tag itself, then its neighbor, and only then another side;
-  * a map where nothing was covered draws exactly as it did;
+  * every cable is its length over its connector, same type size, centered
+    in one pill; a 2fer pill is one line, next to its disc;
+  * one line is for a place two are too tall for, between a top row's discs
+    and the screen's edge, and then the whole screen's cables are on one: the
+    ruled side is kept, and a screen's tags look the same;
+  * a map where nothing is covered is not laid out again;
   * a grouped wall's tags are laid out together, though a circuit that runs
     from one member to the next is drawn after both;
   * a breakout box tag goes on two lines only where the cable written on it
@@ -189,28 +194,24 @@ def seen_wall(**o):
 
 @pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
 def test_the_wall_it_was_seen_on(page, back):
-    """The single column's tag covered the 2fer pill beside it. It goes on
-    two lines in its own place, its neighbor's does too (its one line would
-    still meet it), and the far tag and every 2fer pill stay put."""
+    """The single column's tag covered the 2fer pill beside it while its
+    cable was on one line. On two, every cable and every 2fer pill has its
+    own place."""
     pg, errors = page
     build(pg, seen_wall(), back=back)
-    was, now = drawn(pg, plain=True), drawn(pg)
-    assert faults(was) == ["2fer over 25' TRUE1"], faults(was)
+    now = drawn(pg)
     assert faults(now) == []
     order = tags(now)[::-1] if back else tags(now)
-    assert [t['lines'] for t in order] == [["25' TRUE1"], ["10'", 'TRUE1'], ["25'", 'TRUE1']]
-    still = {(b['kind'], b['text'], round(b['x']), round(b['y'])) for b in was}
-    moved = [b for b in now if (b['kind'], b['text'], round(b['x']), round(b['y'])) not in still]
-    assert all(b['kind'] == 'tag' for b in moved) and len(moved) <= 2, moved
-    assert tags(now, 'gang') == tags(was, 'gang')
+    assert [t['lines'] for t in order] == [["25'", 'TRUE1'], ["10'", 'TRUE1'], ["25'", 'TRUE1']]
+    assert all(p['lines'] == ['2fer'] for p in tags(now, 'gang'))
     # in its own row: the lone tag's top is the 2fer pills' top, and the
-    # wrapped cable hangs centered under its 2fer
+    # cable of a 2fer hangs centered under its pill
     pills = tags(now, 'gang')[::-1] if back else tags(now, 'gang')
     assert order[2]['y'] == pytest.approx(pills[0]['y'], abs=0.5)
     assert order[1]['x'] + order[1]['w'] / 2 == pytest.approx(pills[1]['x'] + pills[1]['w'] / 2, abs=0.5)
     assert order[1]['y'] > pills[1]['y'] + pills[1]['h']
-    # the type is the size it was
-    assert {t['size'] for t in tags(now)} == {t['size'] for t in tags(was)}
+    # the type is 85% of the map's label size
+    assert {t['size'] for t in tags(now)} == {70 * 0.85}
     assert not errors
 
 
@@ -260,8 +261,9 @@ CASES = {
 @pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
 @pytest.mark.parametrize('case', list(CASES))
 def test_no_tag_covers_anything(page, case, back):
-    """Nothing over anything, every tag still on the map, and no tag on two
-    lines broken anywhere but between its length and its connector."""
+    """Nothing over anything, every tag still on the map, a screen's cables
+    all on as many lines, and no tag broken anywhere but between its length
+    and its connector."""
     pg, errors = page
     build(pg, CASES[case], back=back)
     was, now = drawn(pg, plain=True), drawn(pg)
@@ -270,15 +272,37 @@ def test_no_tag_covers_anything(page, case, back):
     for t in tags(now):
         if len(t['lines']) > 1:
             assert t['lines'] == t['text'].split(' '), t
+    assert len({len(t['lines']) for t in tags(now)}) == 1, [(t['text'], t['lines']) for t in tags(now)]
     assert not off_disc(now), 'every 2fer pill next to its disc'
     if not faults(was) and not off_disc(was):
         assert rects(now) == rects(was)
     assert not errors
 
 
+@pytest.mark.parametrize('up', [False, True], ids=['down', 'up'])
+def test_one_line_where_two_are_too_tall(page, up):
+    """Small lettering on a top row (or a foot row, run up): over the discs
+    there is room for a cable on one line and not for two. The whole
+    screen's go on one, on the ruled side, rather than all leave it. A cable
+    on cabinets with the room for two is on two there."""
+    pg, errors = page
+    paths = [column(c, 6, up=up) for c in range(5)]
+    for ch, lines in ((200, 1), (260, 2)):
+        build(pg, seen_wall(size=30, ch=ch, merge=[], paths=paths, cables={n: 25 for n in range(1, 6)}))
+        now = drawn(pg)
+        discs = [b for b in now if b['kind'] == 'disc']
+        assert [len(t['lines']) for t in tags(now)] == [lines] * 5, (ch, tags(now))
+        if up:
+            assert all(t['y'] > max(d['y'] + d['h'] for d in discs) for t in tags(now))
+        else:
+            assert all(t['y'] + t['h'] < min(d['y'] for d in discs) for t in tags(now))
+        assert faults(now) == []
+    assert not errors
+
+
 def test_the_splitter_pills_keep_their_row(page):
-    """Where cables wrap, every 2fer pill still stands next to its disc, in
-    one row, and no head has left the others' side."""
+    """Every 2fer pill stands next to its disc, in one row, and no head has
+    left the others' side."""
     pg, errors = page
     build(pg, CASES['one column between two 2fers'])
     now = drawn(pg)
@@ -405,13 +429,17 @@ ROOMY = {
 @pytest.mark.parametrize('back', [False, True], ids=['front', 'back'])
 @pytest.mark.parametrize('case', list(ROOMY))
 def test_a_wall_with_room_draws_as_it_did(page, case, back):
-    """Nothing covered, nothing changed: every pill on one line at the very
-    place it had."""
+    """Nothing covered, so nothing is laid out again: every cable on its two
+    lines (one where the whole screen's are, between small discs and the
+    edge), every 2fer pill on one."""
     pg, errors = page
     build(pg, ROOMY[case], back=back)
     was, now = drawn(pg, 1, plain=True), drawn(pg, 1)
     assert faults(was) == [] and rects(now) == rects(was)
-    assert all(len(b['lines']) == 1 for b in now if b['kind'] in ('tag', 'gang'))
+    assert all(len(b['lines']) == 1 for b in tags(now, 'gang'))
+    assert len({len(b['lines']) for b in tags(now)}) <= 1
+    if 'size' not in ROOMY[case]:
+        assert all(len(b['lines']) == 2 for b in tags(now))
     assert not errors
 
 
@@ -426,8 +454,8 @@ def test_both_lines_are_centered_in_the_pill(page):
         const t = ctx.fillText, b = ctx.roundRect;
         ctx.fillText = function (s, x, y) { texts.push([s, x, y, ctx.textAlign]); return t.apply(ctx, arguments); };
         ctx.roundRect = function (x, y, w, h, c) { rects.push([x, y, w, h, c]); return b.apply(ctx, arguments); };
-        try { r.drawCableTag("25' TRUE1", 100, 100, 40, undefined, { side: 'below', wrap: true });
-              r.drawCableTag("25' TRUE1", 100, 100, 40, undefined, { side: 'below' }); }
+        try { r.drawCableTag("25' TRUE1", 100, 100, 40, undefined, { side: 'below' });
+              r.drawCableTag("25' TRUE1", 100, 100, 40, undefined, { side: 'below', wrap: false }); }
         finally { ctx.fillText = t; ctx.roundRect = b; }
         return { texts, rects };
     }""")
@@ -461,19 +489,19 @@ EXPORT_JS = """async (format) => {
 
 @pytest.mark.parametrize('format', ['png', 'svg'])
 def test_a_picture_file_draws_both_lines(page, format):
-    """An export draws the canvas's own layout: nothing covered, the two
-    wrapped tags on two lines, each a text of its own in an SVG."""
+    """An export draws the canvas's own layout: nothing covered, every cable
+    on two lines, each a text of its own in an SVG."""
     pg, errors = page
     build(pg, seen_wall())
     got = pg.evaluate(EXPORT_JS, format)
-    assert sorted(len(n['lines']) for n in got['notes'] if n['kind'] == 'tag') == [1, 2, 2], got['notes']
+    assert [len(n['lines']) for n in got['notes'] if n['kind'] == 'tag'] == [2, 2, 2], got['notes']
     assert faults(got['notes']) == []
     if format == 'svg':
         texts = re.findall(r'<text ([^>]*)>([^<]*)</text>', got['svg'])
-        for word, n in (("25'", 1), ("10'", 1), ('TRUE1', 2), ("25' TRUE1", 1)):
+        for word, n in (("25'", 2), ("10'", 1), ('TRUE1', 3), ("25' TRUE1", 0)):
             at = [a for a, t in texts if t.replace('&apos;', "'").replace('&#39;', "'") == word]
             assert len(at) == n, (word, texts)
-            assert all(('text-anchor="middle"' in a) == (word != "25' TRUE1") for a in at), (word, at)
+            assert all('text-anchor="middle"' in a for a in at), (word, at)
     assert not errors
 
 
@@ -503,16 +531,16 @@ BINDER_JS = """(mode) => {
 
 @pytest.mark.parametrize('mode', ['simple', 'full'])
 def test_the_binder_draws_both_lines(page, mode):
-    """Every power sheet of the binder carries the two wrapped tags, clear
-    of everything. A wiring sheet paints the tags itself: both lines
-    centered in the pill, a tag on one line from the pill's edge."""
+    """Every power sheet of the binder carries the cables on two lines,
+    clear of everything. A wiring sheet paints the tags itself: both lines
+    centered in the pill, a 2fer from the pill's edge."""
     pg, errors = page
     build(pg, seen_wall())
     pages = pg.evaluate(BINDER_JS, mode)
     assert pages
     wired = 0
     for p in pages:
-        assert sorted(len(n['lines']) for n in p['drawn'] if n['kind'] == 'tag') == [1, 2, 2], p['title']
+        assert [len(n['lines']) for n in p['drawn'] if n['kind'] == 'tag'] == [2, 2, 2], p['title']
         assert faults(p['drawn']) == [], p['title']
         if not p['drawn'][0]['later']:
             continue
@@ -524,13 +552,12 @@ def test_the_binder_draws_both_lines(page, mode):
             one, two = p['texts'][i + 1], p['texts'][i + 2] if i + 2 < len(p['texts']) else None
             for t in ([one, two] if one[0] in ("25'", "10'") else [one]):
                 at.setdefault(t[0], []).append((t, pill))
-        assert len(at['TRUE1']) == 2 and len(at["10'"]) == 1 and len(at["25'"]) == 1, at
+        assert len(at['TRUE1']) == 3 and len(at["10'"]) == 1 and len(at["25'"]) == 2, at
         for word in ('TRUE1', "10'", "25'"):
             for (_, x, align), (_, left, w) in at[word]:
                 assert align == 'center' and x == pytest.approx(left + w / 2), (word, x, left, w)
-        for word in ("25' TRUE1", '2fer'):
-            for (_, x, align), (_, left, w) in at[word]:
-                assert align == 'left' and left < x < left + w * 0.2, (word, x, left, w)
+        for (_, x, align), (_, left, w) in at['2fer']:
+            assert align == 'left' and left < x < left + w * 0.2, (x, left, w)
     assert wired, [p['title'] for p in pages]
     assert not errors
 

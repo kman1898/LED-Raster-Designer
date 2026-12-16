@@ -129,10 +129,10 @@ BUILD_JS = replaces_show("""async ([walls, pattern, rot]) => {
                     2: [{ row: 0, col: 1 }, { row: 1, col: 1 }, { row: 2, col: 1 }],
                     3: [{ row: 1, col: 2 }, { row: 1, col: 3 }] } },
         // PEDGE (QA 1.6.0): three hand-drawn circuits, each one row run
-        // right from column 0, on cabinets 40 wide and 80 tall, so a pill
+        // right from column 0, on cabinets 40 wide and 100 tall, so a pill
         // centered on its disc is slid against the wall's left edge.
         PEDGE: { id: 11, name: 'PEDGE', columns: 4, rows: 3, offset_x: 0, offset_y: 0,
-                 cabinet_width: 40, cabinet_height: 80, powerFlowPattern: 'custom', powerCustomIndex: 4,
+                 cabinet_width: 40, cabinet_height: 100, powerFlowPattern: 'custom', powerCustomIndex: 4,
                  powerSplitters: { enabled: false, maxWays: 3, manual: { merge: [], split: [] } },
                  powerCircuitCables: { 1: { ft: 10 }, 2: { ft: 10 }, 3: { ft: 10 } },
                  powerCustomPaths: Object.fromEntries([1, 2, 3].map(n =>
@@ -574,10 +574,11 @@ def test_every_head_of_a_screen_hangs_its_tags_on_one_side(page):
         # the fixture: the first head's stack cannot stand over its disc,
         # the other two heads' single pills could
         top = min(e['y'] for e in _kind(boxes, 'wallEdge'))
-        stand = 14 * 0.6
-        assert d1['y'] - top < stand + tag1['h'] + 1 + pill2['h'], ('no room for the stack over head 1', d1, top)
+        # (a cable on one line: its two do not fit over any of them)
+        stand, line = 14 * 0.6, 14 * 0.85 + 4
+        assert d1['y'] - top < stand + line + 1 + pill2['h'], ('no room for the stack over head 1', d1, top)
         assert d2['y'] - top >= stand + pill2['h'], ('room for one pill over head 2', d2, top)
-        assert d3['y'] - top >= stand + tag1['h'], ('room for one tag over head 3', d3, top)
+        assert d3['y'] - top >= stand + line, ('room for one tag over head 3', d3, top)
         sides = [(d['text'], sorted(set(s for _, _, s in worn))) for d, worn in stacks]
         assert all(s == ['under'] for _, s in sides), sides
         bad = _faults(_wall_boxes(boxes, _heads(boxes)), 'under') + _covers(boxes)

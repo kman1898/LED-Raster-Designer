@@ -452,8 +452,8 @@ def test_power_lengths_are_written_as_pieces_everywhere(page):
     assert sorted((r[1], r[2]) for r in pull['hardware'] if r[0] == 'Multi') == [("100'", 1), ("25'", 1)]
 
     tags = pg.evaluate(TAG_TEXTS_JS, False)
-    # a tag too wide for its disc wraps under its length (test_cable_tag_wrap)
-    assert "50'+25' TRUE1" in ' '.join(tags) and "25' TRUE1" in tags, tags
+    # a tag is its length over its connector (test_cable_tag_wrap)
+    assert "50'+25' TRUE1" in ' '.join(tags) and " 25' TRUE1" in ' '.join(tags), tags
     exported = pg.evaluate(TAG_TEXTS_JS, True)
     assert any("SR1 · 100'+25'" in t for t in exported), [t for t in exported if 'SR1' in t]
 
