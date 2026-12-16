@@ -238,7 +238,7 @@ NAMES_JS = """() => {
     const B = app.project.layers.find(l => l.name === 'WALL B');
     const list = app.buildPullList();
     const hwNames = list.hardware.filter(h => h.kind === 'distro').map(h => h.name);
-    const distroRows = list.positions.flatMap(p => p.rows).filter(r => r.type === 'Distro')
+    const distroRows = list.positions.flatMap(p => p.rows).filter(r => r.type === '400 A Distro')
         .map(r => r.label);
     const multis = list.positions.flatMap(p => p.rows).filter(r => r.type === 'Multi').map(r => r.label);
     const boxes = [...app.distroBoxLabels().entries()];

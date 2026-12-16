@@ -199,7 +199,7 @@ def test_a_distro_at_its_own_beach_pulls_the_power_rows_there(page):
     assert dimmer['location'] == 'Dimmer Beach'
     assert dimmer['memberIds'] == [] and dimmer['layerIds'] == [ids['a'], ids['b']]
     assert _rows(dimmer['rows']) == [
-        ('Distro', 'EA', 1, 'SR', ''),
+        ('400 A Distro', 'EA', 1, 'SR', ''),
         ('Feeder', '', 1, 'SR', 'no length'),
         ('Multi', "100'", 1, 'SR2', ''),
         ('Multi', "125'", 1, 'SR1', ''),
@@ -229,7 +229,7 @@ def test_a_distro_at_its_own_beach_pulls_the_power_rows_there(page):
     assert _rows(a['rows']) == _rows(before['byScreen'][str(ids['a'])]['rows'])
     # the distro's hardware list carries its gear row
     hw = {(h['kind'], h['name']): _rows(h['rows']) for h in out['hardware']}
-    assert hw[('distro', 'SR')][0] == ('Distro', 'EA', 1, 'SR', '')
+    assert hw[('distro', 'SR')][0] == ('400 A Distro', 'EA', 1, 'SR', '')
     assert ids['errors'] == []
 
 
@@ -308,7 +308,7 @@ def test_the_workbook_and_the_binder_take_a_device_location(page):
     assert titles[:3] == ['SR Beach', 'CENTER', 'Dimmer Beach'], titles
     col = pull_sheet.BLOCK_COLS[2]
     rows = [tuple(ws.cell(r, col + i).value for i in range(4)) for r in range(7, 20)]
-    assert ('Distro', 'EA', 1, 'SR') in rows, rows
+    assert ('400 A Distro', 'EA', 1, 'SR') in rows, rows
     assert ('Multi', "125'", 1, 'SR1') in rows, rows
     # the positions side by side on one pull sheet, in the order the screen
     # sheets run (owner, 2026-12-03: CENTER's first), the device location
@@ -434,7 +434,7 @@ def test_a_box_at_its_beach_pulls_its_ports_rows_and_two_boxes_list_once(page):
     assert all(r['side'] == 'data' for r in sl['rows'])
     # the walls name no panel, so no panel row (owner, 2026-11-05)
     assert _rows(pos['SR Beach']['rows']) == [
-        ('Distro', 'EA', 1, 'SR', ''),
+        ('400 A Distro', 'EA', 1, 'SR', ''),
         ('Feeder', '', 1, 'SR', 'no length'),
         ('Multi', "100'", 1, 'SR2', ''),
         ('Multi', "125'", 1, 'SR1', ''),
@@ -640,8 +640,8 @@ def _clear_boxes_and_beaches(pg, ids):
 
 
 def test_a_distro_is_named_by_its_type_never_its_holes(page):
-    """The distro's gear row is its TYPE (2026-10-18) - "Distro" while it
-    has none, whatever its holes; never "<N> way" and no multi count in
+    """The distro's gear row is its TYPE (2026-10-18) - its rating, "400 A
+    Distro", while it has none (owner, 2026-12-15), whatever its holes; never "<N> way" and no multi count in
     Notes. Typed, it prints the Type. A 54-wide single-row screen
     packed by column, one 2000 W cabinet per 10 A circuit, gives nine
     socas to put on a fresh distro (DIM - a name ending in a digit would
@@ -690,7 +690,7 @@ def test_a_distro_is_named_by_its_type_never_its_holes(page):
         return { socas, steps, gone, anyWay };
     }""")
     assert out['socas'] == 9, out
-    assert out['steps'] == [[k, 'Distro', 1, 'DIM', ''] for k in range(1, 10)] + [
+    assert out['steps'] == [[k, '400 A Distro', 1, 'DIM', ''] for k in range(1, 10)] + [
         [10, '200A 24 circuits', 1, 'DIM', '']], out['steps']
     assert out['anyWay'] is None, out['anyWay']
     assert out['gone'] == ['SR Beach', 'CENTER']

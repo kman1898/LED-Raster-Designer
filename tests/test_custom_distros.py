@@ -703,7 +703,7 @@ def test_a_direct_output_cable_is_on_the_pull_sheet_in_the_shows_unit(seeded):
         # its length its own column (2026-10-21)
         assert ['Schuko → TRUE1', want, 1, 'SL2', ''] in out['rows'], out
         assert not [r for r in out['rows'] if 'Breakout' in r[0] or r[0] == 'Multi'], out
-        assert ['Distro', 'EA', 'SL', '1 direct output'] in out['hw'], out
+        assert ['63 A Distro', 'EA', 'SL', '1 direct output'] in out['hw'], out
         assert out['tag'] == f'{want} Schuko → TRUE1', out
 
 

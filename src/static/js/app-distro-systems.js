@@ -2244,13 +2244,13 @@ class _DistroSystems {
         type.type = 'text';
         type.className = 'hw-pop-type';
         type.value = d.typeName || '';
-        type.placeholder = 'Distro';
+        type.placeholder = this.pullDistroType(d, true);
         type.maxLength = 60;
         type.style.flex = '1 1 0';
         type.style.minWidth = '0';
         type.dataset.lrdField = `distro-type-${d.id}`;
         type.title = 'What this distro is, the way the pull sheet lists it, '
-            + 'like "200A 24 circuits". Blank prints "Distro". Starting from a '
+            + `like "200A 24 circuits". Blank prints "${type.placeholder}", its rating. Starting from a `
             + 'preset fills it with the preset\'s name.';
         type.addEventListener('change', () => patch({ typeName: type.value }));
         r0.appendChild(type);

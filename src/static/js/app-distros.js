@@ -180,7 +180,7 @@ class _Distros {
         if (patch.name !== undefined) d.name = String(patch.name).trim() || d.name;
         // The distro's TYPE (2026-10-18): what the gear is, as the pull
         // sheet names it ("200A 24 circuits"). Blank forgets the key - a
-        // distro with none prints "Distro", the way an old show does.
+        // distro with none prints its rating, "400 A Distro" (pullDistroType).
         if (patch.typeName !== undefined) {
             const t = String(patch.typeName == null ? '' : patch.typeName).trim();
             if (t) d.typeName = t.slice(0, 60); else delete d.typeName;

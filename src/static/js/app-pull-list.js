@@ -135,7 +135,8 @@
 //     not listed); two boxes at one location merge to qty 2, label "A, B".
 //     One row per distro with a box in use: the type is the distro's
 //     TYPE as typed behind its gear (2026-10-18, "200A 24ch rack";
-//     a preset fills it with its name), "Distro" where it has none - the
+//     a preset fills it with its name), its rating and the word where it
+//     has none ("400 A Distro", owner, 2026-12-15) - the
 //     old "<N> way" from the boxes in use is gone. The label is the
 //     distro's name, at the distro's location, else the position of the
 //     first screen it feeds.
@@ -218,6 +219,13 @@ const PULL_LEGACY_EDISON = /^Edison(?=$| Breakout$| → )/;
 // on 2026-12-03 ("Header Bar, Double", rigging-math.js barName), and an
 // edit keyed on the old row answers to the new one (pullEditKey).
 const PULL_LEGACY_BAR = /^(Header|Footer) Bar - (?=Single|Double|Triple|Quad|Corner|\d+-way)/;
+
+// A distro with no Type typed printed as "Distro" to 1.7.3; its row says
+// its rating now, "400 A Distro" (pullDistroType), and an edit keyed on the
+// old row answers to the position's one such row - to each of several, as
+// any old row that is two rows now (_pullEditHits).
+const PULL_LEGACY_DISTRO = 'Distro|EA';
+const PULL_RATED_DISTRO = /^\d[\d.]* A Distro\|EA$/;
 
 // A distro's power in with no input picked is "Feeder" (owner, 2026-12-15);
 // it printed as "Feed" in the 1.6.0 betas and "Power in" to 1.7.3. One with
@@ -688,10 +696,15 @@ class _PullList {
     }
 
     // The distro on its own gear row, by its TYPE (2026-10-18): what the
-    // user typed behind its gear, or a preset's name, else "Distro".
-    pullDistroType(d) {
+    // user typed behind its gear, or a preset's name, else its rating,
+    // "400 A Distro" (owner, 2026-12-15: "why isnt the distro listed as 400
+    // amp?"), or "Distro" with no rating to say. `blank` reads it as if no
+    // Type were typed: the gear field's placeholder.
+    pullDistroType(d, blank = false) {
         const t = String((d && d.typeName) || '').trim();
-        return t || 'Distro';
+        if (t && !blank) return t;
+        const a = Number(d && d.ratingA);
+        return Number.isFinite(a) && a > 0 ? `${+a.toFixed(1)} A Distro` : 'Distro';
     }
 
     // ---- panels ------------------------------------------------------------
@@ -2530,6 +2543,8 @@ class _PullList {
     //   * a fiber extension with no mode in it ("Fan-out · ST to LC
     //     duplex|120'") is the position's row of that type with its mode,
     //     single mode or multimode, or both (2026-11-05).
+    //   * "Distro|EA" is the position's "400 A Distro" row, the distro with
+    //     no Type typed named by its rating (2026-12-15).
     // AN OLD ROW THAT IS TWO ROWS NOW (owner, 2026-10-22): "Ether-con|25'"
     // at a position with both a Cat6 and an etherCON 25', "Tru-1 Power
     // Jump|6'" with both a TRUE1 and a powerCON 6' jumper. A HIDE covers
@@ -2648,6 +2663,7 @@ class _PullList {
         const text = String(key == null ? '' : key);
         const cut = text.indexOf('|');
         if (cut < 0) return false;
+        if (text === PULL_LEGACY_DISTRO) return true;
         const type = text.slice(0, cut);
         const parts = text.slice(cut + 1).split('|');
         if (PULL_LEGACY_DATA_TYPES.has(type)) return true;
@@ -2720,6 +2736,10 @@ class _PullList {
         const rest = text.slice(cut);                 // "|25'" or "|6'|WALL-A"
         const length = rest.slice(1).split('|')[0];
         const all = (keys) => keys.filter(k => live.has(k));
+        // (a row that still reads "Distro", no rating or typed so, is itself)
+        if (text === PULL_LEGACY_DISTRO) {
+            return live.has(text) ? [text] : [...live].filter(k => PULL_RATED_DISTRO.test(k));
+        }
         // the data words: Cat6, else etherCON
         let types = null;
         if (PULL_LEGACY_DATA_TYPES.has(type)) {

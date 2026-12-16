@@ -295,11 +295,11 @@ def test_a_pass_through_or_fed_distro_is_listed_with_nothing_plugged_in(page):
     out = pg.evaluate(LIST_JS)
     labels = {n for r in out['rows'] for n in r[4].split(', ')}
     assert {'SL', 'FOH', 'MON'} <= labels and 'SPARE' not in labels, out['rows']
-    named = sorted(n for r in out['rows'] if r[1] == 'Distro' for n in r[4].split(', '))
+    named = sorted(n for r in out['rows'] if r[1] == '400 A Distro' for n in r[4].split(', '))
     assert named == ['FOH', 'MON', 'SL'], out['rows']
     hw = dict(out['hw'])
     assert set(hw) == {'d1', 'd2', 'd3'}, hw
-    assert ['Distro', 'EA', 'FOH', ''] in hw['d2'] and ['Feeder', '', 'FOH', 'no length'] in hw['d2'], hw['d2']
+    assert ['400 A Distro', 'EA', 'FOH', ''] in hw['d2'] and ['Feeder', '', 'FOH', 'no length'] in hw['d2'], hw['d2']
     assert ['400 A cam set', '', 'MON', '5-wire · no length'] in hw['d3'], hw['d3']
     # the pass-through's row lands where the screen it feeds thru MON is
     assert {r[0] for r in out['rows'] if r[4] in ('FOH', 'MON')} == {'WALL B'}, out['rows']

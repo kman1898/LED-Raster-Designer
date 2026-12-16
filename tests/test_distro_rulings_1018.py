@@ -9,7 +9,8 @@
    check reads it, and it is saved with the show and in presets.
 3. A distro TYPE: a text field behind the gear, filled by a preset with the
    preset's name, saved, undoable and carried in presets. The pull sheet
-   prints it - "Distro" where there is none - and never "<N> way".
+   prints it - its rating, "400 A Distro", where there is none (owner,
+   2026-12-15) - and never "<N> way".
 4. A multi never lands on a one-circuit output. A row edit, a preset, a
    row removed: a dialog names the screen and the output and offers "Take
    it off and apply" or "Cancel"; a locked screen gets Cancel only. A pin
@@ -325,7 +326,7 @@ def test_the_type_field_saves_undoes_and_names_the_pull_row(seeded):
         return { row: hw.rows.find(r => r.label === 'PD' && r.length === 'EA'),
                  way: all.match(/\\d+ way/g) };"""
     out = ev(pg, pull)
-    assert out['row']['type'] == 'Distro' and out['way'] is None, out
+    assert out['row']['type'] == '200 A Distro' and out['way'] is None, out
     pg.evaluate("() => { window.app.saveState('Setup'); }")
     out = ev(pg, """
         app.renderHardwareDock();
@@ -337,13 +338,13 @@ def test_the_type_field_saves_undoes_and_names_the_pull_row(seeded):
         r.action = app.history[app.historyIndex].action;
         app._hwPopoverClose();
         return r;""")
-    assert out == {'placeholder': 'Distro', 'value': '', 'stored': '200A 24ch rack',
+    assert out == {'placeholder': '200 A Distro', 'value': '', 'stored': '200A 24ch rack',
                    'action': 'Edit Distro'}, out
     assert ev(pg, pull)['row']['type'] == '200A 24ch rack'
     pg.evaluate("() => window.app.undo()")
     pg.wait_for_timeout(500)
     assert ev(pg, "return 'typeName' in app.getDistros()[0];") is False
-    assert ev(pg, pull)['row']['type'] == 'Distro'
+    assert ev(pg, pull)['row']['type'] == '200 A Distro'
     pg.evaluate("() => window.app.redo()")
     pg.wait_for_timeout(500)
     assert ev(pg, pull)['row']['type'] == '200A 24ch rack'
@@ -388,9 +389,45 @@ OLD_SHOW = {
 }
 
 
+def test_a_blank_type_reads_the_distros_rating(seeded):
+    """The gear's Type field shows what a blank one prints, and its tooltip
+    says it: "400 A Distro", following the rating as it is changed, a typed
+    Type or not. No usable rating is plain "Distro"; a half amp is kept. Two
+    ratings are two rows, one rating one row of both (owner, 2026-12-15)."""
+    pg, _ = seeded
+    us = lambda i, name, a: {'id': i, 'name': name, 'ratingA': a, 'system': '120/208'}  # noqa: E731
+    both = {'a': {'powerSocaDistro': {'1': 'd1'}}, 'b': {'powerSocaDistro': {'1': 'd2'}}}
+    setup(pg, distros=[us('d1', 'P', 400), us('d2', 'Q', 400)], walls=both)
+    rows = """app._circuitTailCache = null;
+        return app.buildPullList().totals.filter(r => /Distro$/.test(r.type)).map(r => [r.type, r.qty, r.label]);"""
+    assert ev(pg, rows) == [['400 A Distro', 2, 'P, Q']]
+    pg.evaluate("""() => { window.app.renderHardwareDock();
+        document.querySelector('[data-hwpop="distro-d1"]').click(); }""")
+    said = """(want) => { const f = document.querySelector('[data-lrd-field="distro-type-d1"]');
+        return !!f && f.placeholder === want && f.title.includes(`Blank prints "${want}"`); }"""
+    pg.wait_for_function(said, arg='400 A Distro')
+    rate = pg.locator('[data-lrd-field="distro-rating-d1"]')
+    rate.fill('600')
+    rate.press('Tab')
+    pg.wait_for_function(said, arg='600 A Distro')       # the gear still open
+    kind = pg.locator('[data-lrd-field="distro-type-d1"]')
+    kind.fill('Big rack')
+    kind.press('Tab')
+    pg.wait_for_function(said, arg='600 A Distro')
+    assert ev(pg, rows) == [['400 A Distro', 1, 'Q']]
+    assert ev(pg, "return app.pullDistroType(app.getDistros()[0]);") == 'Big rack'
+    kind.fill('')
+    kind.press('Tab')
+    pg.wait_for_timeout(300)
+    pg.evaluate("() => window.app._hwPopoverClose()")
+    assert ev(pg, rows) == [['400 A Distro', 1, 'Q'], ['600 A Distro', 1, 'P']]
+    assert ev(pg, "return [0, null, 'x', -5, 62.5].map(a => app.pullDistroType({ ratingA: a }));") == [
+        'Distro', 'Distro', 'Distro', 'Distro', '62.5 A Distro']
+
+
 def test_an_old_crowded_show_prints_distro_and_opens_unchanged(e2e_server, pw_browser, seeded):
     """No Type, a six-circuit multi already on a TRUE1 (output 2), no
-    connectorA on its rows: it prints "Distro", keeps its flag, says its
+    connectorA on its rows: it prints "200 A Distro", keeps its flag, says its
     over capacity, and opening it writes nothing."""
     pg, _ = seeded
     pg.evaluate(replaces_show("""async (d) => {
@@ -447,7 +484,7 @@ def test_an_old_crowded_show_prints_distro_and_opens_unchanged(e2e_server, pw_br
         assert move in out['strip'] and cap in out['strip'], out['strip']
         assert out['binder'] == [['Over capacity', cap + ' · a multi on a one-circuit output, '
                                   'move it to a multi output']], out['binder']
-        assert out['pull'] == 'Distro'
+        assert out['pull'] == '200 A Distro'
         after = pg2.evaluate("async () => (await (await fetch('/api/project')).json())")
         assert after['distros'] == [OLD_SHOW], after['distros']
         a_before = next(l for l in before['layers'] if l['name'] == 'WALL A')

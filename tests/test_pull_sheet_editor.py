@@ -290,13 +290,13 @@ def test_the_file_menu_opens_the_editor_laid_out_like_the_workbook(page):
     tot = pg.locator('#pull-sheet-totals tr').evaluate_all(
         "els => els.slice(1).map(tr => [...tr.children].map(td => td.textContent))")
     # the screens name no panel, so no panel row (owner, 2026-11-05): the
-    # Cat6 home runs head the totals, then the jumpers - one row per length
-    # (2026-09-25, test_pull_list's seed) - then the distro's own row, by
-    # its Type ("Distro" with none, 2026-10-18)
-    assert tot[0:2] == [['Cat6', "50'", '1', 'SR-3'], ['Cat6 Snake', "100'", '1', 'SR-1, SR-2']]
-    assert tot[2:6] == [['Data Jump', "1'", '9', 'WALL-A'], ['Data Jump', "1.5'", '4', 'CENTER'],
+    # distro's own row heads the totals, by its Type or with none by its
+    # rating (owner, 2026-12-15), then the Cat6 home runs, then the jumpers,
+    # one row per length (2026-09-25, test_pull_list's seed)
+    assert tot[0] == ['400 A Distro', 'EA', '1', 'SR']
+    assert tot[1:3] == [['Cat6', "50'", '1', 'SR-3'], ['Cat6 Snake', "100'", '1', 'SR-1, SR-2']]
+    assert tot[3:7] == [['Data Jump', "1'", '9', 'WALL-A'], ['Data Jump', "1.5'", '4', 'CENTER'],
                         ['Data Jump', "2'", '2', 'WALL-A'], ['Data Jump', "6'", '11', 'WALL-B']]
-    assert tot[6] == ['Distro', 'EA', '1', 'SR']
     assert pg.locator('#pull-sheet-totals input').count() == 0
     assert 'tails' not in pg.locator('#pull-sheet-modal').inner_text().lower()
     # the pickers carry the GEAR LIST plus the show's own words
