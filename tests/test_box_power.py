@@ -1255,7 +1255,7 @@ def test_a_missing_circuit_is_no_feed(page):
         app._circuitTailCache = null;
         app._boxPowerStandMemo = null;
         const circuits = app.screenCircuits(a).length;
-        const pull = app.buildPullList().totals.filter(r => /breakout box power/.test(r.notes || '')).length;
+        const pull = app.pullBoxPowerRows().length + app.buildPullList().totals.filter(r => r.type === 'TRUE1').length;
         return { before, circuits, powered: !!app.boxPowerOf(id), watts: app.boxPowerScreenWatts(a),
                  placements: app.boxPowerPlacements().length, pull,
                  rows: app._bBoxPowerRows([a]).length, stored: !!app.project.boxPower[id],
@@ -1401,7 +1401,7 @@ def test_box_cable_rounds_to_the_stock_and_powercon_takes_a_coupler(page):
     }""", cvt)
     assert '+' in out['want'], out
     assert out['cable'] == f"{out['want']} powerCON"
-    pieces = sorted(p for t, p, q in out['rows'] if t == 'powerCON Power Jump' for _ in range(q))
+    pieces = sorted(p for t, p, q in out['rows'] if t == 'powerCON' for _ in range(q))
     assert sorted(out['want'].split('+')) == pieces, out
     assert ['powerCON Coupler', 'EA', len(pieces) - 1] in out['rows'], out
     assert not errors
@@ -1416,10 +1416,11 @@ def test_unreadable_length_says_so(page):
         app.project.boxPower[id].ft = 'abc';
         app._boxPowerMemo = null; app._boxPowerStandMemo = null;
         return { text: app.boxPowerCable(id).text,
-                 notes: app.buildPullList().totals.filter(r => /breakout box power/.test(r.notes || '')).map(r => r.notes) };
+                 rows: app.buildPullList().totals.filter(r => r.type === 'TRUE1').map(r => [r.length, r.qty, r.label, r.notes]),
+                 title: app.boxPowerTitle(app.boxPowerOf(id).box) };
     }""", xd)
     assert out['text'] == 'TRUE1, length unreadable'
-    assert out['notes'] == ['breakout box power · length unreadable']
+    assert out['rows'] == [['', 1, out['title'], 'length unreadable']], out
     assert not errors
 
 
@@ -1427,7 +1428,9 @@ def test_unreadable_length_says_so(page):
 
 def test_pull_sheet_lists_box_cables_and_chain_links(page):
     """Each box's cable and each chain link, with its length, on the pull
-    sheet; a hidden screen's box is off it."""
+    sheet: a TRUE1 one by the name a circuit's cable has and labeled by the
+    box in full (owner, 2026-12-15, replacing "TRUE1 Power Jump"), an
+    adapter by its own; a hidden screen's box is off it."""
     pg, errors = page
     _setup(pg)
     b = _boxes(pg)
@@ -1440,18 +1443,18 @@ def test_pull_sheet_lists_box_cables_and_chain_links(page):
         app.setBoxPowerCable(n, { ft: 6 });
         app.setBoxPower(s, { kind: 'distro', distroId: 'd1', number: 3, tail: 1 });
         app.setBoxPowerCable(s, { cable: 'edison-iec', ft: 10 });
-        return app.buildPullList().totals.filter(r => /breakout box power|daisy chain/.test(r.notes || ''));
+        return app.buildPullList().totals.filter(r => r.type === 'TRUE1' || / IEC cable$/.test(r.type));
     }""", [head['id'], nxt['id'], xs['id']])
-    got = sorted((r['type'], r['length'], r['notes']) for r in rows)
+    got = sorted((r['type'], r['length'], r['label'], r['notes']) for r in rows)
     assert got == sorted([
-        ('TRUE1 Power Jump', "25'", 'breakout box power'),
-        ('TRUE1 Power Jump', "6'", 'daisy chain'),
-        ('Edison \u2192 IEC cable', "10'", 'breakout box power'),
+        ('TRUE1', "25'", head['title'], ''),
+        ('TRUE1', "6'", nxt['title'], ''),
+        ('Edison \u2192 IEC cable', "10'", xs['title'], 'breakout box power'),
     ]), got
     hidden = pg.evaluate("""() => {
         const app = window.app;
         app.project.layers[0].visible = false;
-        try { return app.buildPullList().totals.filter(r => /breakout box power|daisy chain/.test(r.notes || ''))
+        try { return app.buildPullList().totals.filter(r => r.type === 'TRUE1' || / IEC cable$/.test(r.type))
                   .map(r => r.type); }
         finally { app.project.layers[0].visible = true; }
     }""")

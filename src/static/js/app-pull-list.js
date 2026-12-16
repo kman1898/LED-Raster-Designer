@@ -1164,13 +1164,15 @@ class _PullList {
     // The pull rows of the powered breakout boxes (app-box-power.js): one
     // per box's cable, chain links included, less a box plugged straight in
     // (no length typed, the same connector both ends: boxPowerCable's
-    // `direct`; owner, 2026-12-15) - the cable as its type ("TRUE1
-    // Power Jump", "powerCON Power Jump", "TRUE1 → IEC cable"), its length
-    // from the show's cable stock, the box's label, and what it is. Each
-    // carries `_box` ({ box, proc, card }) for the caller to place.
-    pullBoxPowerRows(settings = null) {
+    // `direct`; owner, 2026-12-15). A TRUE1 or powerCON cable is the
+    // cable a circuit takes, so it has a circuit cable's type ("TRUE1",
+    // never a tile jumper's name) and folds into that row, the box named in
+    // full in the label: "VX1-1, VX1-6, XD SR A". An adapter keeps a type of
+    // its own ("TRUE1 → IEC cable") and says what it is for. Lengths are
+    // written from the show's cable stock. Each carries `_box`
+    // ({ box, proc, card }) for the caller to place.
+    pullBoxPowerRows() {
         if (typeof this.boxPowerPlacements !== 'function' || !this.project || !this.project.boxPower) return [];
-        const s = settings || this.getPullSheetSettings();
         const out = [];
         for (const p of this.boxPowerPlacements()) {
             if (!this.boxPowerShown(p)) continue;
@@ -1178,22 +1180,16 @@ class _PullList {
                 if (this._pullHiddenOnlyBox(e.box, e.card) || this._pullProcOffPaper(e.proc)) continue;
                 const cable = this.boxPowerCable(e.box.id);
                 if (!cable || !cable.id || cable.direct) continue;
-                const type = cable.id === 'true1' || cable.id === 'powercon'
-                    ? this.pullPowerJumpName(s, cable.id) : `${cable.name} cable`;
+                const plain = cable.id === 'true1' || cable.id === 'powercon';
+                const type = plain ? this.pullPowerConnectorName(cable.name) : `${cable.name} cable`;
                 const len = cable.ft != null ? this.pullCableLength(cable.ft, 'circuit') : null;
-                const chained = e.at.kind === 'chain';
-                const r = { type, length: len ? len.text : '', qty: 1, label: this.pullBoxLabel(e.box),
-                            notes: [chained ? 'daisy chain' : 'breakout box power',
+                const r = { type, length: len ? len.text : '', qty: 1, label: this.boxPowerTitle(e.box),
+                            notes: [plain ? '' : 'breakout box power',
                                     cable.ft != null ? '' : (cable.bad ? 'length unreadable' : 'no length')]
                                 .filter(Boolean).join(' · '),
                             side: 'power' };
                 if (len && len.pieces) r._pieces = len.pieces.slice();
-                // a powerCON cable of several stock pieces is joined by a
-                // powerCON Coupler at each join, as every powerCON cable is
-                // (_pullPowerJoin, _pullExpandPieces)
-                if (cable.id === 'powercon' && r._pieces && r._pieces.length > 1) {
-                    r._join = { type: 'powerCON Coupler', per: 1 };
-                }
+                this._pullPowerJoin(r);
                 Object.defineProperty(r, '_box', { value: e, enumerable: false, configurable: true, writable: true });
                 out.push(r);
             }
@@ -1561,7 +1557,7 @@ class _PullList {
         // powered box's cable and each daisy chain link, with its length,
         // where the box is - a box riding a hidden screen's circuit, or
         // one only hidden screens use, is off the list with them.
-        for (const r of this.pullBoxPowerRows(settings)) {
+        for (const r of this.pullBoxPowerRows()) {
             const { box, proc } = r._box;
             delete r._box;
             // where the box's own gear row goes: its location, else the

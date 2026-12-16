@@ -594,7 +594,7 @@ def test_the_binder_and_the_pull_sheet_count_a_chain(page):
         app._bDistroBlocks = real;
         const off = app._pullProcOffPaper, hid = app._pullHiddenOnlyBox;
         app._pullProcOffPaper = () => false; app._pullHiddenOnlyBox = () => false;
-        const count = () => app.buildPullList().totals.filter(r => /breakout box power|daisy chain/.test(r.notes || ''))
+        const count = () => app.buildPullList().totals.filter(r => r.type === 'TRUE1')
             .reduce((t, r) => t + r.qty, 0);
         const blank = count();
         ids.slice(0, 8).forEach(b => app.setBoxPowerCable(b, { ft: 17 }));

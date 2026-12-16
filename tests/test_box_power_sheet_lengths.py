@@ -191,10 +191,10 @@ def test_a_chain_lists_every_link_and_tab_walks_it(page):
     # (the boxes' processors feed no screen here, so they are put on paper)
     pull = pg.evaluate("""() => { const app = window.app, off = app._pullProcOffPaper, hid = app._pullHiddenOnlyBox;
         app._pullProcOffPaper = () => false; app._pullHiddenOnlyBox = () => false;
-        try { return app.pullBoxPowerRows().map(r => [r.type, r.length, r.notes]); }
+        try { return app.pullBoxPowerRows().map(r => [r.type, r.length, r.label, r.notes]); }
         finally { app._pullProcOffPaper = off; app._pullHiddenOnlyBox = hid; } }""")
-    assert pull == [['TRUE1 Power Jump', "25'", 'breakout box power'], ['TRUE1 Power Jump', "6'", 'daisy chain'],
-                    ['TRUE1 Power Jump', "10'", 'daisy chain'], ['TRUE1 Power Jump', "6'", 'daisy chain']], pull
+    assert pull == [['TRUE1', "25'", 'XD P1 A', ''], ['TRUE1', "6'", 'XD P1 B', ''],
+                    ['TRUE1', "10'", 'XD P1 C', ''], ['TRUE1', "6'", 'XD P1 D', '']], pull
     cells = pg.evaluate("""() => { const app = window.app, real = app._bDistroBlocks; let seen = null;
         app._bDistroBlocks = function (b, d, l, boxes) { seen = boxes.map(x => x.cells); return real.apply(this, arguments); };
         try { const o = { ...app.readBinderOptions(), mode: 'full', sides: { power: true, data: false } };
