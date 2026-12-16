@@ -11400,8 +11400,11 @@ class _Binder {
         // A breakout box fed straight off an output (app-box-power.js): its
         // own row, the box named in full where a screen would be. On a multi
         // listed above, whose row counts it already, its amps stand with its
-        // name and the two figure columns stay blank.
+        // name and the two figure columns stay blank. Each box chained after
+        // it is a row under that one with its own link's cable.
         let fedBoxes = 0;
+        const lengthOf = (cable) => (cable && cable.ft != null ? this.pullLengthText(cable.ft, 'circuit')
+            : (cable && cable.bad ? 'length unreadable' : 'no length'));
         if (typeof this.boxPowerOnDistros === 'function') {
             for (const p of this.boxPowerOnDistros().filter(x => String(x.d.id) === String(d.id))
                 .sort((a, b) => Number(a.at.number) - Number(b.at.number) || Number(a.at.tail) - Number(b.at.tail))) {
@@ -11411,12 +11414,15 @@ class _Binder {
                 const watts = this._boxPowerChainWatts(p.chain, p.volts);
                 const counted = onMulti.has(Number(p.at.number));
                 const a = this._bNum(p.volts > 0 ? watts / p.volts : 0, 1);
-                boxes.push({ cells: [name, cable ? cable.name : '',
-                                     cable && cable.ft != null ? this.pullLengthText(cable.ft, 'circuit')
-                                         : (cable && cable.bad ? 'length unreadable' : 'no length'),
+                boxes.push({ cells: [name, cable ? cable.name : '', lengthOf(cable),
                                      `breakout box ${p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}`
                                          + (counted ? ` · ${a} A` : ''),
                                      counted ? '' : '1', counted ? '' : a] });
+                for (const row of this._boxPowerRowsOf(p, '').slice(1)) {
+                    const link = this.boxPowerCable(row.entry.box.id);
+                    boxes.push({ cells: [this.boxPowerTitle(row.entry.box), link ? link.name : '', lengthOf(link),
+                                         row.where, '', ''] });
+                }
                 if (!counted) allCircuits += 1;
                 fedBoxes += p.chain.length;
             }

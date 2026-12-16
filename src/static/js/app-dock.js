@@ -3500,9 +3500,9 @@ class _HardwareDock {
             const fed = typeof this.boxPowerOnOutput === 'function' ? this.boxPowerOnOutput(d, box.number) : [];
             if (holders.length || fed.length) used += 1;
             amps += holders.reduce((t, h) => t + (h.amps || 0), 0) + fed.reduce((t, f) => t + f.amps, 0);
-            return { box, holders };
+            return { box, holders, fed };
         });
-        if (this._dockDistroListParts && perBox.some(x => x.holders.length)) {
+        if (this._dockDistroListParts && used) {
             this._dockDistroListParts.push({
                 kind: 'direct', rowId: info.row.id, perBox,
                 heading: `${type.name} × ${info.row.count}`,
@@ -4076,7 +4076,8 @@ class _HardwareDock {
             const label = head.querySelector('.hw-dock-unit-name');
             head.insertBefore(typeChip, label ? label.nextSibling : null);
         }
-        if (memberRecs.length && this._dockDistroListParts) {
+        // (a multi whose screens are gone still lists the boxes it powers)
+        if ((memberRecs.length || fed.length) && this._dockDistroListParts) {
             this._dockDistroListParts.push({
                 kind: 'multi', n, boxSize, byTail, memberRecs,
                 typeName: boxType.name, homeKind: this.pullHomeRunKind(boxType),

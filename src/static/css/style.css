@@ -2475,10 +2475,25 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     white-space: nowrap;
 }
 .hw-dock-cablesheet tr.hw-dock-cable-free td { color: #6a6a6a; }
+/* a powered breakout box's row: set in under the circuit it is on, a box
+   chained after it one step further. Its name and its "daisy chain from
+   ..." fold at a space, so neither widens the sheet and no name is cut
+   (the letter at its end tells the boxes apart). */
+.hw-dock-cablesheet tr.hw-dock-cable-box td { color: #99aabb; }
+.hw-dock-cablesheet tr.hw-dock-cable-box-in1 td.hw-dock-cable-box-name { padding-left: 14px; }
+.hw-dock-cablesheet tr.hw-dock-cable-box-in2 td.hw-dock-cable-box-name { padding-left: 23px; }
+.hw-dock-cablesheet .hw-dock-cable-fold { display: block; white-space: normal; overflow-wrap: break-word; }
 /* the totals row is a reading in the cable's gold, not a control */
 .hw-dock-cablesheet tr.hw-dock-cable-total td {
     color: #f0d48a; border-top: 1px solid #555; border-bottom: none;
+    vertical-align: top;
 }
+/* the counts ask for no width of their own: a long total folds in the room
+   the rows leave it, each count whole, and squeezes no column */
+.hw-dock-cablesheet .hw-dock-cable-counts {
+    display: block; width: 0; min-width: 100%; white-space: normal;
+}
+.hw-dock-cablesheet .hw-dock-cable-counts span { display: inline-block; white-space: nowrap; }
 .hw-dock-cable-ft {
     width: 44px; background: #0d0d0d; color: #eeeeee; border: 1px solid #555;
     border-radius: 3px; padding: 1px 4px;

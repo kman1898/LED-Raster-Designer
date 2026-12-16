@@ -646,6 +646,51 @@ class _BoxPower {
         return `${cable.name}, no length`;
     }
 
+    // The boxes of placement `p` as the rows a cable list has them in,
+    // the chain in its order: [{ entry, where, title, depth }]. `where` is
+    // the head's own words, a box after it "daisy chain from XD SR A";
+    // `depth` how far in it stands (0 a circuit of its own).
+    _boxPowerRowsOf(p, where) {
+        const wiring = this.boxPowerStartWiring(p);
+        return p.chain.map((entry, i) => ({
+            entry,
+            depth: (p.layer ? 1 : 0) + (i > 0 ? 1 : 0),
+            where: i > 0 ? `daisy chain from ${this.boxPowerTitle(p.chain[i - 1].box)}` : where,
+            title: `${this.boxPowerTitle(entry.box)}: powered from ${this.boxPowerWhereText(entry)}`
+                + (i === 0 && wiring ? `, ${wiring.words}` : ''),
+        }));
+    }
+
+    // The rows of the boxes on circuit `num` of `layer`: the start first,
+    // then the end of each run in the runs' order.
+    boxPowerCircuitRows(layer, num) {
+        return this.boxPowerOnCircuit(layer, num)
+            .map(p => ({ p, run: this.boxPowerEndRun(p.head) || 0 }))
+            .sort((a, b) => a.run - b.run)
+            .flatMap(({ p }) => this._boxPowerRowsOf(p, `at ${this.boxPowerSpotWords(p.head)}`));
+    }
+
+    // The rows of the boxes fed straight off circuit `tail` of output
+    // `number` of `d`.
+    boxPowerTailRows(d, number, tail) {
+        const p = this.boxPowerAtTail(d, number, tail);
+        return p ? this._boxPowerRowsOf(p, 'breakout box') : [];
+    }
+
+    // What the length field of a box's cable holds, and its tooltip: the
+    // box's gear and the Power tray's cable sheets read the same. A stored
+    // length that is none shows as it is stored, said in the tooltip.
+    boxPowerLengthValue(cable) {
+        if (!cable) return '';
+        return cable.ft != null ? String(cable.ft) : (cable.bad ? cable.raw : '');
+    }
+
+    boxPowerLengthTitle(cable) {
+        return (cable && cable.bad ? `"${cable.raw}" is not a length: type the cable's length again. ` : '')
+            + `The cable's length, in ${this.cableUnitWord()}. It goes on the pull sheet.`
+            + (cable && cable.ft != null ? this.cableStockHint(cable.ft, 'circuit') : '');
+    }
+
     // ---- warnings -------------------------------------------------------------
 
     // The daisy chains past their TRUE1 thru's rating (owner, 2026-11-20,
@@ -1032,7 +1077,9 @@ class _BoxPower {
 
     // The cable of box `boxId`'s feed: `patch` { cable } or { ft } (typed
     // text reads the way every typed length does). One undo step.
-    setBoxPowerCable(boxId, patch) {
+    // `afterGesture`: the views are redrawn a beat later, so the Tab a
+    // change rode lands on a real field (_rebuildAfterGesture).
+    setBoxPowerCable(boxId, patch, { afterGesture = false } = {}) {
         const e = this.boxPowerOf(boxId);
         if (!e || !patch) return false;
         const rec = this.project.boxPower[boxId];
@@ -1052,7 +1099,7 @@ class _BoxPower {
         if (this._lockedRefused(this._boxPowerLayersOf(boxId))) return false;
         this.project.boxPower[boxId] = next;
         sendClientLog('box_power_cable', { boxId, cable: next.cable || null, ft: next.ft == null ? null : next.ft });
-        this._boxPowerCommit('Set Breakout Box Cable');
+        this._boxPowerCommit('Set Breakout Box Cable', afterGesture);
         return true;
     }
 
@@ -1366,14 +1413,15 @@ class _BoxPower {
         return this._distroPushQueue;
     }
 
-    _boxPowerCommit(action) {
+    _boxPowerCommit(action, afterGesture = false) {
         this._boxPowerMemo = null;
         this._boxPowerStandMemo = null;
         this._boxPowerCircuitIdx = null;
         this._circuitTailCache = null;
         this.saveState(action);
         this._persistBoxPower();
-        this.boxPowerRefreshViews();
+        if (afterGesture) this._rebuildAfterGesture(() => this.boxPowerRefreshViews());
+        else this.boxPowerRefreshViews();
     }
 
     // Every surface a feed shows on.
@@ -1670,11 +1718,8 @@ class _BoxPower {
         len.type = 'text';
         len.className = 'hw-box-power-ft';
         len.placeholder = this.cableUnit() === 'm' ? '3' : '10';
-        len.value = cur && cur.ft != null ? String(cur.ft) : (cur && cur.bad ? cur.raw : '');
-        len.title = (cur && cur.bad ? `"${cur.raw}" is not a length: type the cable's length again. ` : '')
-            + `The cable's length, in ${this.cableUnitWord()}. It goes on the pull sheet.`
-            + (typeof this.cableStockHint === 'function' && cur && cur.ft != null
-                ? this.cableStockHint(cur.ft, 'circuit') : '');
+        len.value = this.boxPowerLengthValue(cur);
+        len.title = this.boxPowerLengthTitle(cur);
         const commit = () => this.setBoxPowerCable(box.id, { ft: len.value });
         len.addEventListener('change', commit);
         row.appendChild(len);

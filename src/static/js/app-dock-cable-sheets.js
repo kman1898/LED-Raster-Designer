@@ -185,9 +185,93 @@ class _DockCableSheets {
         return td;
     }
 
+    // Tab and Shift+Tab walk a sheet's length column: `ft` joins `list`,
+    // the fields in row order. Past either end Tab is the page's own.
+    _walkLengths(ft, list) {
+        ft.addEventListener('keydown', (e) => {
+            if (e.key !== 'Tab') return;
+            const i = list.indexOf(ft);
+            const next = list[e.shiftKey ? i - 1 : i + 1];
+            if (!next) return;
+            e.preventDefault();
+            next.focus();
+            if (typeof next.select === 'function') next.select();
+        });
+        list.push(ft);
+    }
+
+    // One powered breakout box as a row of a cable sheet (app-box-power.js):
+    // its name, where it is powered from, its cable's length and the cable.
+    // `row` is one of boxPowerCircuitRows / boxPowerTailRows, `no` the
+    // number in the first column ('' under a circuit's own row). It edits
+    // the record the box's own gear does (setBoxPowerCable).
+    _dockBoxCableRow(row, no, lengths) {
+        const box = row.entry.box;
+        const cable = this.boxPowerCable(box.id);
+        const commit = (patch) => {
+            if (this.setBoxPowerCable(box.id, patch, { afterGesture: true })) return;
+            // refused, no length, or the one already stored: the field goes
+            // back to the cable kept
+            this._rebuildAfterGesture(() => this.renderHardwareDock());
+        };
+        const tr = document.createElement('tr');
+        tr.className = `hw-dock-cable-box hw-dock-cable-box-in${row.depth}`;
+        tr.dataset.boxId = box.id;
+        const cell = (text, className) => {
+            const td = document.createElement('td');
+            td.className = className || '';
+            td.textContent = text;
+            tr.appendChild(td);
+            return td;
+        };
+        cell(no);
+        // text that stays on one line up to `ch` letters, and past that
+        // folds at a space where the tray is narrow
+        const fold = (text, className, ch) => {
+            const td = cell('', className);
+            const span = document.createElement('span');
+            span.className = 'hw-dock-cable-fold';
+            span.style.minWidth = `${Math.min(ch, text.length)}ch`;
+            span.textContent = text;
+            td.appendChild(span);
+            td.title = row.title;
+        };
+        fold(this.boxPowerTitle(box), 'hw-dock-cable-box-name', 11);
+        fold(row.where, 'hw-dock-cable-who', 13);
+        const len = this._distroListLength(`box-power-ft-${box.id}`, this.boxPowerLengthValue(cable),
+                                           this.boxPowerLengthTitle(cable), (val) => commit({ ft: val }));
+        this._walkLengths(len.querySelector('input'), lengths);
+        tr.appendChild(len);
+        const options = this.boxPowerCableOptions(box, row.entry.at.kind === 'chain');
+        const plug = cell('');
+        const title = 'The cable to the box\'s power inlet.';
+        if (options.length > 1) {
+            const sel = document.createElement('select');
+            sel.className = 'hw-dock-cable-connector';
+            sel.dataset.lrdField = `box-power-cable-${box.id}`;
+            options.forEach(o => {
+                const op = document.createElement('option');
+                op.value = o.id;
+                op.textContent = o.name;
+                sel.appendChild(op);
+            });
+            sel.value = cable.id;
+            sel.title = title;
+            sel.addEventListener('change', () => commit({ cable: sel.value }));
+            plug.appendChild(sel);
+        } else {
+            plug.textContent = cable.name;
+            plug.title = title;
+        }
+        return tr;
+    }
+
     // A small sheet of `cols` headings and `rows`: { cells: [text], len:
-    // { key, value, title, commit } } - the length is the last column.
+    // { key, value, title, commit }, plug } - the length follows the cells,
+    // and `plug`, the connector's text, follows it on a sheet with that column.
+    // A breakout box's row is { box, no } (_dockBoxCableRow).
     _distroListTable(cols, rows) {
+        const lengths = [];
         const sheet = document.createElement('div');
         sheet.className = 'hw-dock-cablesheet';
         const table = document.createElement('table');
@@ -199,14 +283,24 @@ class _DockCableSheets {
         });
         table.appendChild(head);
         rows.forEach(r => {
+            if (r.box) {
+                table.appendChild(this._dockBoxCableRow(r.box, r.no, lengths));
+                return;
+            }
             const tr = document.createElement('tr');
             r.cells.forEach(text => {
                 const td = document.createElement('td');
                 td.textContent = text == null ? '' : String(text);
                 tr.appendChild(td);
             });
-            tr.appendChild(this._distroListLength(r.len.key, r.len.value,
-                                                  r.len.title, r.len.commit));
+            const len = this._distroListLength(r.len.key, r.len.value, r.len.title, r.len.commit);
+            this._walkLengths(len.querySelector('input'), lengths);
+            tr.appendChild(len);
+            if (r.plug !== undefined) {
+                const td = document.createElement('td');
+                td.textContent = r.plug;
+                tr.appendChild(td);
+            }
             table.appendChild(tr);
         });
         sheet.appendChild(table);
@@ -271,6 +365,10 @@ class _DockCableSheets {
                             },
                         },
                     }])]);
+            } else if (p.kind === 'multi' && !p.memberRecs.length) {
+                // only breakout boxes are on it: no home run is stored
+                section(`${this.distroBoxName(d, p.n)} · ${p.typeName}`, `multi:${p.n}`, [
+                    this._dockBuildCableSheet(d, p.n, p.boxSize, p.byTail)]);
             } else if (p.kind === 'multi') {
                 const first = p.memberRecs[0];
                 const typed = (first.layer.powerSocaNames || {})[first.m.soca];
@@ -303,28 +401,40 @@ class _DockCableSheets {
                     home, this._dockBuildCableSheet(d, p.n, p.boxSize, p.byTail)]);
             } else if (p.kind === 'direct') {
                 const rows = [];
-                p.perBox.forEach(({ box, holders }) => holders.forEach(h => {
-                    const l = (this.project.layers || []).find(x => x.id === h.layerId);
-                    if (!l) return;
-                    const value = (l.powerSocaLengths || {})[h.soca] || '';
-                    rows.push({
-                        cells: [String(box.number), h.label, h.who],
-                        len: {
-                            key: `direct-length-${l.id}-${h.soca}`,
-                            value,
-                            title: `The cable from ${this.distroBoxName(d, box.number)} to `
-                                + `${l.name}, in ${unitWord}.`
-                                + this.cableStockHint(value, 'direct'),
-                            commit: (val) => {
-                                if (this.setSocaLength(l, h.soca, val)) this._distroListCommitted();
-                                else this._rebuildAfterGesture(() => this.renderHardwareDock());
+                p.perBox.forEach(({ box, holders, fed }) => {
+                    holders.forEach(h => {
+                        const l = (this.project.layers || []).find(x => x.id === h.layerId);
+                        if (!l) return;
+                        const value = (l.powerSocaLengths || {})[h.soca] || '';
+                        const cable = this.directCircuitCable(l, h.circuit);
+                        rows.push({
+                            cells: [String(box.number), h.label, h.who],
+                            len: {
+                                key: `direct-length-${l.id}-${h.soca}`,
+                                value,
+                                title: `The cable from ${this.distroBoxName(d, box.number)} to `
+                                    + `${l.name}, in ${unitWord}.`
+                                    + this.cableStockHint(value, 'direct'),
+                                commit: (val) => {
+                                    if (this.setSocaLength(l, h.soca, val)) this._distroListCommitted();
+                                    else this._rebuildAfterGesture(() => this.renderHardwareDock());
+                                },
                             },
-                        },
+                            plug: (cable && cable.name)
+                                || this.directCableType(this.faceBoxType(d, box).cable, l),
+                        });
+                        this.boxPowerCircuitRows(l, h.circuit).forEach(b => rows.push({ box: b, no: '' }));
                     });
-                }));
+                    (fed || []).forEach(f => this.boxPowerTailRows(d, box.number, f.tail)
+                        .forEach((b, i) => rows.push({
+                            box: b, no: i === 0 && !holders.length ? String(box.number) : '' })));
+                });
                 if (rows.length) {
+                    // the connector column is there where a box's cable is
+                    const boxes = rows.some(r => r.box);
+                    if (!boxes) rows.forEach(r => { delete r.plug; });
                     section(p.heading, `direct:${p.rowId}`, [this._distroListTable(
-                        ['no.', 'circuit', 'screen', 'cable'], rows)]);
+                        ['no.', 'circuit', 'screen', 'cable', ...(boxes ? ['connector'] : [])], rows)]);
                 }
             }
         });
@@ -384,6 +494,9 @@ class _DockCableSheets {
 
     // One box's sheet: the quick fills on top, then tail · circuit ·
     // screen · ft · connector, a free tail as a dim row with no fields,
+    // each breakout box a circuit powers as a row of its own (a circuit's
+    // start and ends right under it, a chain in its order; owner: "we need
+    // XD box extension lengths added to power area", 2026-12-15),
     // totals under the rows (this box's pull list: count by length and
     // connector). Each commit - one length, one connector, one quick fill
     // - is ONE 'Set Circuit Cable' entry; the DOM restates a macrotask
@@ -410,6 +523,11 @@ class _DockCableSheets {
         const connectors = this.getPowerCableConnectors();
         const held = [];   // {layer, circuit, tiles} - every circuit on this box
         const ftInputs = [];
+        const boxes = [];  // every powered breakout box listed, in row order
+        const listBox = (row, no) => {
+            boxes.push(row.entry.box.id);
+            table.appendChild(this._dockBoxCableRow(row, no, ftInputs));
+        };
         const commit = (layer, circuit, ft, connector) => {
             const changed = this.setCircuitCable(
                 layer, circuit, { ft, connector: connector || null });
@@ -426,6 +544,12 @@ class _DockCableSheets {
         };
         for (let t = 1; t <= boxSize; t++) {
             const holders = byTail.get(t) || [];
+            // the breakout boxes fed straight off it (app-box-power.js)
+            const fed = this.boxPowerTailRows(d, n, t);
+            if (!holders.length && fed.length) {
+                fed.forEach((row, i) => listBox(row, i === 0 ? String(t) : ''));
+                continue;
+            }
             if (!holders.length) {
                 const tr = document.createElement('tr');
                 tr.className = 'hw-dock-cable-free';
@@ -433,11 +557,7 @@ class _DockCableSheets {
                 td0.textContent = String(t);
                 tr.appendChild(td0);
                 const td1 = document.createElement('td');
-                // (a breakout box fed straight off it: its own cable is
-                // behind the box's gear, app-box-power.js)
-                const bp = typeof this.boxPowerAtTail === 'function' ? this.boxPowerAtTail(d, n, t) : null;
-                td1.textContent = bp ? this.boxPowerChainShort(bp.chain) : 'free';
-                if (bp) td1.title = bp.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
+                td1.textContent = 'free';
                 td1.colSpan = 4;
                 tr.appendChild(td1);
                 table.appendChild(tr);
@@ -523,18 +643,12 @@ class _DockCableSheets {
                 sel.addEventListener('change', () => {
                     commit(layer, h.circuit, ft.value.trim(), sel.value);
                 });
-                ft.addEventListener('keydown', (e) => {
-                    if (e.key !== 'Tab') return;
-                    const i = ftInputs.indexOf(ft);
-                    const next = ftInputs[e.shiftKey ? i - 1 : i + 1];
-                    if (!next) return;
-                    e.preventDefault();
-                    next.focus();
-                    if (typeof next.select === 'function') next.select();
-                });
-                ftInputs.push(ft);
+                this._walkLengths(ft, ftInputs);
                 table.appendChild(tr);
+                this.boxPowerCircuitRows(layer, h.circuit).forEach(row => listBox(row, ''));
             });
+            // a box and a screen on one circuit: the clash the chip shows
+            fed.forEach(row => listBox(row, ''));
         }
         // This box's pull list, the way the packet's back page counts it:
         // by length and connector. A flat readout, not a control.
@@ -547,6 +661,11 @@ class _DockCableSheets {
             const c = this.directCircuitCable(layer, circuit) || own;
             counts.set(c.text, (counts.get(c.text) || 0) + 1);
         });
+        // a box's cable is on the pull sheet with no length too, and says so
+        boxes.forEach(id => {
+            const text = this.boxPowerCableText(this.boxPowerCable(id));
+            if (text) counts.set(text, (counts.get(text) || 0) + 1);
+        });
         const tot = document.createElement('tr');
         tot.className = 'hw-dock-cable-total';
         const tl = document.createElement('td');
@@ -555,9 +674,17 @@ class _DockCableSheets {
         tot.appendChild(tl);
         const tv = document.createElement('td');
         tv.colSpan = 2;
-        tv.textContent = counts.size
-            ? [...counts.entries()].map(([k, v]) => `${v} × ${k}`).join(' · ')
-            : 'no cables';
+        // (each count whole on its line: a long total folds between them)
+        const list = document.createElement('div');
+        list.className = 'hw-dock-cable-counts';
+        [...counts.entries()].forEach(([k, v], i) => {
+            if (i) list.appendChild(document.createTextNode(' · '));
+            const count = document.createElement('span');
+            count.textContent = `${v} × ${k}`;
+            list.appendChild(count);
+        });
+        if (!counts.size) list.textContent = 'no cables';
+        tv.appendChild(list);
         tot.appendChild(tv);
         table.appendChild(tot);
         sheet.appendChild(table);
@@ -615,22 +742,23 @@ class _DockCableSheets {
         // unless the preference is 6' itself. In a meters show the same
         // two in meters: the preference (3 m as shipped) and 2 m (6' to
         // the nearest meter).
+        const boxNote = boxes.length ? ' Breakout box cables are left alone.' : '';
         const prefFt = this.defaultPowerCableFt();
         const second = this.cableUnit() === 'm' ? 2 : 6;
         quick.appendChild(fill(`all ${this.cableLengthText(prefFt)}`, prefFt,
-            `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(prefFt)} cable. Empty circuits are left alone. One undo step.`));
+            `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(prefFt)} cable. Empty circuits are left alone.${boxNote} One undo step.`));
         if (prefFt !== second) {
             quick.appendChild(fill(`all ${this.cableLengthText(second)}`, second,
-                `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(second)} cable. Empty circuits are left alone. One undo step.`));
+                `Every circuit with panels on this ${typeName} gets a ${this.cableLengthWords(second)} cable. Empty circuits are left alone.${boxNote} One undo step.`));
         }
         quick.appendChild(fill('none', null,
-            `Every circuit on this ${typeName} forgets its cable. One undo step.`));
+            `Every circuit on this ${typeName} forgets its cable.${boxNote} One undo step.`));
         // ...and a length of the user's own, after the fixed ones ("adding
         // quick fill of any length I choose would be nice for cable
         // sheets", 2026-09-24): the same write as the buttons beside it.
         this._cableQuickAny(quick, `power-cable-fill-any-${d.id}-${n}`, 'all',
-            `Every circuit with panels on this ${typeName} gets the typed length. Empty circuits are left alone. `
-            + 'One undo step.', apply);
+            `Every circuit with panels on this ${typeName} gets the typed length. Empty circuits are left alone.`
+            + `${boxNote} One undo step.`, apply);
         sheet.insertBefore(quick, table);
         return sheet;
     }

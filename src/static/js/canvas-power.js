@@ -2055,6 +2055,11 @@ Object.assign(CanvasRenderer.prototype, {
     //   * Where nothing fits that way (cabinets far smaller than the
     //     lettering), a line may cross a tag; a tag never covers another or
     //     a cabinet.
+    // The cable to each box, a chained box's own link included, follows its
+    // name where Show Cable Tags is on for the screen whose circuit it is on
+    // (the screen it is drawn by, off a distro): "XD SR A · 10' TRUE1"
+    // (owner, 2026-12-15). Part of the pill's text, so it is measured, laid
+    // out and clicked with it.
     // It depends on the show alone: not on the zoom, nor on what is
     // selected, nor on the order the boxes were powered in.
     //
@@ -2141,12 +2146,16 @@ Object.assign(CanvasRenderer.prototype, {
             // TRUE1 2fer" (2026-11-19, every box since 2026-11-20)
             it.wiring = p.layer && typeof app.boxPowerStartWiring === 'function' ? app.boxPowerStartWiring(p) : null;
             this.ctx.font = it.font;
+            const cables = (p.layer || layer).showPowerCableTags === true;
             it.pills = p.chain.map((e, i) => {
+                const cable = cables ? app.boxPowerCable(e.box.id) : null;
+                const length = cable && (cable.ft != null || cable.bad) ? cable.text : '';
                 const text = app.boxPowerTitle(e.box)
+                    + (length ? ` · ${length}` : '')
                     + (i === 0 && p.d ? ` · ${app.boxPowerWhereText(e)}` : '')
                     + (i === 0 && it.wiring ? ` · ${it.wiring.tag}` : '');
                 const long = this.ctx.measureText(text).width + size * 1.1, high = size * 2;
-                return { boxId: e.box.id, text, w: f.swap ? high : long, h: f.swap ? long : high };
+                return { boxId: e.box.id, text, length, w: f.swap ? high : long, h: f.swap ? long : high };
             });
             it.anchor = it.panel ? f.at(it.panel.x + it.panel.width / 2, it.panel.y + it.panel.height / 2) : null;
             if (!it.anchor) continue;
@@ -2490,6 +2499,7 @@ Object.assign(CanvasRenderer.prototype, {
             drawn.push({ boxes: p.chain.map(e => e.box.id), at: p.at.kind,
                          circuit: p.layer ? p.at.circuit : null, edge: it.edge,
                          wiring: it.wiring ? it.wiring.tag : null,
+                         ...(it.pills.some(q => q.length) ? { cables: it.pills.map(q => q.length) } : {}),
                          over: p.chain.filter(e => overBox.has(e.box.id)).map(e => e.box.id) });
         }
         this.ctx.restore();
