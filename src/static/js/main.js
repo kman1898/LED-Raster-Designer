@@ -67,6 +67,7 @@ import './app-project-io.js';
 import './app-screen-groups.js';
 import './app-processors.js';
 import './app-fiber.js';
+import './app-strands.js';
 import './app-port-assignment.js';
 import './app-mirror-screens.js';
 import './app-dock.js';

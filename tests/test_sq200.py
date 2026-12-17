@@ -363,8 +363,10 @@ def test_the_backup_sq200_feeds_qd_s_in_2_and_the_xds_keep_x1(client):
     _ok(client.put(f'/api/processors/{pid}/cards/{cid}/fiber-links/b1',
                    json={}))
     card = _res_card(client, pid)
-    assert card['fiberLinks'] == {'p1': {'cable': tac, 'strands': [1, 2]},
-                                  'b1': {'cable': tac, 'strands': [3, 4]}}
+    unpatched = {'processor': False, 'breakout': False}
+    assert card['fiberLinks'] == {
+        'p1': {'cable': tac, 'strands': [1, 2], 'patched': unpatched},
+        'b1': {'cable': tac, 'strands': [3, 4], 'patched': unpatched}}
     why = _refused(client.put(
         f'/api/processors/{pid}/cvts/{box}/fiber-links/b1',
         json={'cable': tac}))
@@ -372,7 +374,7 @@ def test_the_backup_sq200_feeds_qd_s_in_2_and_the_xds_keep_x1(client):
     # off: IN 2's link goes with the backup processor
     _ok(client.put(f'/api/processors/{pid}', json={'backupUnit': None}))
     assert _res_card(client, pid)['fiberLinks'] == {
-        'p1': {'cable': tac, 'strands': [1, 2]}}
+        'p1': {'cable': tac, 'strands': [1, 2], 'patched': unpatched}}
 
 
 # ── E. a file from before ────────────────────────────────────────────────

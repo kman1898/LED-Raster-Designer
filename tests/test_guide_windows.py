@@ -81,7 +81,8 @@ SPEED = 3
 GUIDE_RUNS = {
     'pixelMap': [['sameAsLast', 'avgPower'],                         # picker:add
                  ['logViewer', 'logSearch', 'logLine']],             # logs
-    'data': [['redundancy', 'backupProcessor', 'processorIp']],      # gear:proc
+    'data': [['redundancy', 'backupProcessor', 'processorIp'],       # gear:proc
+             ['strandsMove', 'strandBad']],                          # strands
     'power': [['distroPhase', 'distroRating', 'distroMain',
                'distroPreset', 'distroRows', 'edisonType'],          # gear:distro
               ['jumperNames', 'pullPanels'],                         # export:pull-sheet
@@ -106,22 +107,22 @@ QUICK_RUNS = []
 # is not new and A list for each kind of cable runs alone.
 WHATS_NEW_RUNS = {
     '1.5.0': [['sameAsLast', 'avgPower'], ['logViewer', 'logSearch', 'logLine'],
-              ['edisonType', 'distroNeutral'],
+              ['strandsMove', 'strandBad'], ['edisonType', 'distroNeutral'],
               ['jumperNames', 'pullPanels'],
               ['cableStock', 'cableStockPerKind'], ['outputOpen', 'outputChoices'],
               ['binderMode', 'binderView', 'riggingSheet', 'fiberPage']],
     '1.5.1': [['sameAsLast', 'avgPower'], ['logViewer', 'logSearch', 'logLine'],
-              ['edisonType', 'distroNeutral'],
+              ['strandsMove', 'strandBad'], ['edisonType', 'distroNeutral'],
               ['jumperNames', 'pullPanels'],
               ['cableStock', 'cableStockPerKind'], ['outputOpen', 'outputChoices'],
               ['binderMode', 'binderView', 'riggingSheet', 'fiberPage']],
     '1.5.2': [['sameAsLast', 'avgPower'], ['logViewer', 'logSearch', 'logLine'],
-              ['edisonType', 'distroNeutral'],
+              ['strandsMove', 'strandBad'], ['edisonType', 'distroNeutral'],
               ['jumperNames', 'pullPanels'],
               ['cableStock', 'cableStockPerKind'], ['outputOpen', 'outputChoices'],
               ['binderMode', 'binderView', 'riggingSheet', 'fiberPage']],
     '1.5.3': [['sameAsLast', 'avgPower'], ['logViewer', 'logSearch', 'logLine'],
-              ['edisonType', 'distroNeutral'],
+              ['strandsMove', 'strandBad'], ['edisonType', 'distroNeutral'],
               ['jumperNames', 'pullPanels'],
               ['outputOpen', 'outputChoices'], ['binderMode', 'binderView', 'riggingSheet', 'fiberPage']],
 }
@@ -210,9 +211,10 @@ WATCH_JS = """(keys) => {
         : k.startsWith('gear:') ? 'hw-gear-popover'
         : k.startsWith('picker:') ? 'preset-picker-modal'
         : k === 'output' ? 'output-display-modal'
+        : k === 'strands' ? 'strands-modal'
         : k === 'logs' ? 'logs-modal' : null;
     const isOpen = (k, el) => {
-        if (!el || !el.isConnected || el.style.display !== 'block') return false;
+        if (!el || !el.isConnected || !['block', 'flex'].includes(el.style.display)) return false;
         if (k.startsWith('gear:')) return !!(a._hwPopover && 'gear:' + a._hwPopover.id === k);
         if (k.startsWith('export:')) return document.getElementById('export-format').value === k.slice(7);
         if (k.startsWith('prefs:')) return a._prefsTab === k.slice(6);
@@ -261,7 +263,7 @@ UNWATCH_JS = """() => {
     window.__qsWatch = null;
     const ids = {'export': 'export-modal', 'prefs': 'preferences-modal', 'pull-sheet': 'pull-sheet-modal',
                  'gear': 'hw-gear-popover', 'picker': 'preset-picker-modal',
-                 'output': 'output-display-modal', 'logs': 'logs-modal'};
+                 'output': 'output-display-modal', 'logs': 'logs-modal', 'strands': 'strands-modal'};
     const same = {};
     w.keys.forEach(k => {
         const el = document.getElementById(ids[k.split(':')[0]]);

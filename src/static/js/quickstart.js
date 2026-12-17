@@ -647,6 +647,29 @@
         A()._setDataCableSheetOpen({ kind: 'proc', id: p.id }, false);
         if (mode() === 'data-flow') A().renderHardwareDock();
     }
+    // The Strands window (app-strands.js) on the box's own cable.
+    function strandsOpen() { var m = $('#strands-modal'); return !!m && m.style.display !== 'none' && !!A()._strands; }
+    function closeStrandsWindow() {
+        if (held('strands')) return;
+        var a = A();
+        if (a && typeof a.closeStrands === 'function') a.closeStrands();
+    }
+    function strandRow(n) {
+        return $$('#strands-modal .strands-row').find(function (r) { return r.dataset.strands.split(',').indexOf(String(n)) >= 0; }) || null;
+    }
+    // The window up from the link's own button: skipped where the step
+    // before left it up.
+    function openStrandsWindow(t) {
+        var b = box();
+        if (!b) return Promise.reject(new Error('no breakout box on the processor'));
+        var button = '[data-lrd-field="fiber-strands-' + b.id + '-p1"]';
+        return (strandsOpen() ? Promise.resolve() : t.wait(function () { return $(button); }).then(function () {
+            return t.click(button);
+        }).then(function () { return t.wait(strandsOpen); }).then(function (up) {
+            if (!up) throw new Error('the Strands window did not open');
+        })).then(function () { return t.spot($('#strands-modal .strands-dialog')); })
+            .then(function () { return t.pause(PACE.opened); });
+    }
     // The box's Primary 1 link and its cable, or null.
     function boxLink() {
         var b = box(), a = A();
@@ -668,7 +691,8 @@
     // 'prefs' Preferences on whatever tab the steps take it to,
     // 'pull-sheet' the pull sheet editor, 'gear:<id>' the ⚙ popover of the
     // header whose data-hwpop is <id>, 'picker:<mode>' the panel library,
-    // 'output' the Output to Display dialog.
+    // 'output' the Output to Display dialog, 'strands' a fiber cable's
+    // Strands window.
     // On Next and Back, a window both steps name stays up (S.keep, which
     // every close below reads): the step left does not close it, the step
     // entered does not open it again, and a restore between the two
@@ -3712,6 +3736,7 @@
         closeExport();
         closeOutput();
         closeLogs();
+        closeStrandsWindow();
         if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     }
 
@@ -5665,7 +5690,79 @@
                 if (!e || e.boxEnd !== 'LC duplex' || Number(e.ft) !== 10) return null;
                 return bl.title + ' on ' + (bl.cable.name || 'TAC A') + ' now has its extension: ' + a.fiberExtensionText(e, bl.cable) + '.';
             },
-            after: function () { closeBoxSheet(); }
+            after: function (next) { if (!next || !next.fiberStep) closeBoxSheet(); }
+        },
+        // The Strands window (1.8.0, app-strands.js): opened from the link's
+        // Strands button, its row dragged off 3 and 4 onto the spares 1 and
+        // 2. The next step marks one of them bad, in the same window.
+        strandsMove: {
+            fiberStep: true,
+            since: '1.8.0',
+            window: 'strands',
+            target: function () { var b = box(); return b ? '[data-lrd-field="fiber-strands-' + b.id + '-p1"]' : '#hardware-dock-body .hw-dock-cable-fiber'; },
+            place: 'bottom', title: 'Swap or move strands',
+            avoid: ['#strands-modal .strands-list'],
+            body: 'Strands lists every strand of a cable and what is on it. Drag a row onto another to swap them, or onto a spare to move it, here to 1 Blue and 2 Orange.',
+            before: function () {
+                switchView('data-flow'); closePopover(); openBoxSheet();
+                var bl = boxLink(), a = A();
+                // (the window is on this box's own cable)
+                if (strandsOpen() && bl && a._strands.cableId !== bl.cable.id) a.closeStrands();
+            },
+            act: function (t) {
+                var on = function () { var bl = boxLink(); return bl && bl.link.strands.join() === '1,2' ? bl : null; };
+                return openStrandsWindow(t).then(function () {
+                    if (on()) return null;
+                    var bl = boxLink();
+                    return t.drag(strandRow(bl.link.strands[0]), strandRow(1));
+                }).then(function () { return t.wait(on, 6000); })
+                    .then(function () { return t.pause(PACE.rest); });
+            },
+            check: function () {
+                var bl = boxLink();
+                if (!bl || !strandsOpen() || bl.link.strands.join() !== '1,2') return null;
+                return bl.title + ' rides ' + boxStrandsText(bl) + ' of ' + (bl.cable.name || 'TAC A') + ' now, and the strands it left are spares.';
+            },
+            after: function (next) {
+                closeStrandsWindow();
+                if (!next || !next.fiberStep) closeBoxSheet();
+            }
+        },
+        // A bad strand (1.8.0): the TAC's ST ends are single plugs, so only
+        // the strand marked is replaced, by the next good one.
+        strandBad: {
+            fiberStep: true,
+            since: '1.8.0',
+            window: 'strands',
+            target: '#strands-modal .strands-dialog', place: 'bottom', title: 'Mark a bad strand',
+            avoid: ['#strands-modal .strands-list', '#strands-menu'],
+            body: 'Click or right-click a strand to mark it bad, and its link moves to the next good one. An LC duplex, opticalCON or MTP plug moves the whole pair; ST and plain LC replace only the bad strand.',
+            before: function () {
+                switchView('data-flow'); closePopover(); openBoxSheet();
+                var bl = boxLink(), a = A();
+                if (bl && (!strandsOpen() || a._strands.cableId !== bl.cable.id)) a.openStrands(bl.cable.id);
+            },
+            act: function (t) {
+                var bl = boxLink();
+                if (!bl) throw new Error('no fiber on the box');
+                var bad = function () { var l = boxLink(); return l && (l.cable.badStrands || []).indexOf(1) >= 0 ? l : null; };
+                return openStrandsWindow(t).then(function () {
+                    if (bad()) return null;
+                    return t.click('#strands-modal [data-strand="1"]').then(function () {
+                        return t.wait(function () { return $('#strands-menu [data-lrd-field="strand-mark-1"]'); });
+                    }).then(function (item) {
+                        if (!item) throw new Error('the strand\'s menu did not open');
+                        return t.click('#strands-menu [data-lrd-field="strand-mark-1"]');
+                    });
+                }).then(function () { return t.wait(bad, 6000); })
+                    .then(function () { return t.pause(PACE.rest); });
+            },
+            check: function () {
+                var bl = boxLink();
+                if (!bl || !strandsOpen() || (bl.cable.badStrands || []).join() !== '1' || bl.link.strands.join() !== '3,2') return null;
+                return '1 Blue is bad, so ' + bl.title + ' rides ' + boxStrandsText(bl) + '. Nothing is offered a bad strand again.';
+            },
+            after: function () { closeStrandsWindow(); closeBoxSheet(); }
         },
         // The processor's ≡ (1.6.0, app-dock.js _dockBuildProcCableSheet):
         // one cable list of every box on the processor, and the card's own
@@ -11828,7 +11925,8 @@
                'backupProcessor', 'processorIp', 'mixedRedundancy', 'cardNames', 'dropProcessor', 'releasePort',
                'attachmentFlag', 'pinPort', 'clearPortByMenu', 'clearCard', 'dropProcessorAgain',
                'snakePorts', 'cableSheet', 'snakeHomeRun', 'loosePortLength', 'dataJumpers', 'dataCableTags',
-               'overrideRun', 'addBreakoutBox', 'fiberMode', 'fiberConverter', 'boxFiber', 'fiberStrands', 'fiberExtension', 'procCableList',
+               'overrideRun', 'addBreakoutBox', 'fiberMode', 'fiberConverter', 'boxFiber', 'fiberStrands', 'fiberExtension', 'strandsMove', 'strandBad',
+               'procCableList',
                'allProcLists'],
         // Power: the distro, its multis, jumpers, cable stock, custom
         // circuits, balance and the service

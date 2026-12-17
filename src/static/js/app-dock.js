@@ -450,6 +450,8 @@ class _HardwareDock {
     // ── drawing ───────────────────────────────────────────────────────────
 
     renderHardwareDock() {
+        // the Strands window reads the same show (app-strands.js)
+        if (typeof this.strandsRefresh === 'function') this.strandsRefresh();
         const dock = document.getElementById('hardware-dock');
         const body = document.getElementById('hardware-dock-body');
         if (!dock || !body) return;

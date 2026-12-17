@@ -1583,6 +1583,10 @@ class _DockCableSheets {
                             this._fiberEdit = open ? null : { boxId: m.id, key: l.key };
                             this.renderHardwareDock();
                         }, row);
+                    // every strand of the cable, to swap links or mark one bad
+                    button('Strands', `fiber-strands-${m.id}-${l.key}`,
+                        `See every strand of ${l.cable.name}: swap them, or mark one bad.`,
+                        () => this.openStrands(l.cable.id), row);
                     // A TAC or an MTP may need an extension to reach the
                     // box's port (owner, 2026-11-02): "+ Extension" adds
                     // one to THIS link; its line follows the row.
@@ -2091,7 +2095,9 @@ class _DockCableSheets {
         const cable = l.cable;
         const chip = document.createElement('button');
         chip.type = 'button';
-        chip.className = 'hw-dock-fiber-strand';
+        // a link still on a bad strand (no good one was free) says so
+        const isBad = this.fiberBadStrands(l.cable).includes(Number(strand));
+        chip.className = 'hw-dock-fiber-strand' + (isBad ? ' hw-dock-fiber-strand-bad' : '');
         chip.dataset.lrdField = `fiber-strand-${box.id}-${l.key}-${i}`;
         const shown = leg != null ? leg : strand;
         const snake = this.fiberCableIsSnake(cable);
@@ -2101,7 +2107,13 @@ class _DockCableSheets {
             : `${snake ? 'Channel' : 'Strand'} ${strand} of ${cable.name}. Click to change it.`;
         // a Cat snake's channel has no color
         if (!snake) chip.appendChild(this._fiberSwatch(shown, cable));
-        chip.appendChild(document.createTextNode(this.fiberStrandName(shown, cable)));
+        const chipName = document.createElement('span');
+        chipName.textContent = this.fiberStrandName(shown, cable);
+        chip.appendChild(chipName);
+        if (isBad) {
+            chip.appendChild(document.createTextNode('bad'));
+            chip.title = `Strand ${strand} of ${cable.name} is bad. Click to pick another.`;
+        }
         const pickKey = `fiber-strand-pick-${box.id}-${l.key}-${i}`;
         const buildPick = () => {
             const users = this.fiberStrandUsers(cable.id);

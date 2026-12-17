@@ -237,7 +237,10 @@ class _Processors {
                 // ports of LEFT are unplaced again" - read where a refusal
                 // would read, but not in a refusal's color: the edit did
                 // exactly what it was told.
-                if (applied && data.note && typeof this._toast === 'function') {
+                // (the Strands window says its own: app-strands.js)
+                const said = applied && data.note
+                    && typeof this.strandsSay === 'function' && this.strandsSay(data.note);
+                if (applied && data.note && !said && typeof this._toast === 'function') {
                     // A long note (a model swap listing what it
                     // unplugged) stays up long enough to read.
                     this._toast(data.note, false,

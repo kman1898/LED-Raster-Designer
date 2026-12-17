@@ -1212,6 +1212,10 @@ NEW_IN_1_7 = [
     # Binder and Exports
     'binderMode', 'binderView', 'riggingSheet', 'factsSheet', 'factsTick', 'objExport', 'controls', 'fileQuit',
     'catSnakePage']
+# And 1.8.0's.
+NEW_IN_1_8 = [
+    # Data
+    'strandsMove', 'strandBad']
 
 
 def test_the_guide_step_shows_the_palettes(page):
@@ -1256,4 +1260,10 @@ def test_whats_new_offers_the_step_for_1_7(page):
     got = pg.evaluate("() => window.WhatsNew.decide('1.7.0', '1.6.0')")
     assert got['show'] and got['window']['key'] == '1.7', got
     assert got['window']['steps'] == NEW_IN_1_7, got
+    assert errors == []
+
+
+def test_every_step_1_8_brings_is_listed(page):
+    pg, errors = page
+    assert pg.evaluate("() => window.QuickStart.newSteps('1.7.4', '1.8.0')") == NEW_IN_1_8
     assert errors == []

@@ -2568,6 +2568,8 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     font: 10.5px ui-monospace, Menlo, monospace;
 }
 .hw-dock-fiber-strand:hover { border-color: #777; }
+.hw-dock-fiber-strand-bad { border-color: #c0392b; color: #ff7b84; }
+.hw-dock-fiber-strand-bad > span:last-of-type { text-decoration: line-through; }
 .hw-dock-fiber-swatch {
     display: inline-block; width: 10px; height: 10px; flex: 0 0 auto;
     border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.35);
@@ -3534,3 +3536,81 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     font-size: 11px;
 }
 #logs-readable .logs-empty { color: #888; padding: 8px 0; }
+
+/* ── the Strands window (app-strands.js) ─────────────────────────────────
+   One fiber cable, a row per link or pair of spares, in the app's window.
+   A row's columns line up with the headings over the list. */
+#strands-modal { align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+.strands-dialog {
+    --strands-cols: 22px minmax(318px, 1.6fr) minmax(100px, 0.9fr) minmax(150px, 1.4fr) 44px minmax(90px, 1fr);
+    display: flex; flex-direction: column; width: min(1080px, 100%); max-height: calc(100vh - 32px);
+    margin: auto; padding: 0 0 10px; box-sizing: border-box; outline: none; font-size: 13px;
+}
+.strands-dialog > .strands-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 9px 12px 9px 14px; }
+#strands-title { font-size: 15px; white-space: nowrap; }
+#strands-facts { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 400; color: var(--ps-dim, #c0c0c0); }
+.strands-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+.strands-hint { margin: 10px 14px 8px; }
+.strands-cols, .strands-row { display: grid; grid-template-columns: var(--strands-cols); column-gap: 10px; align-items: center; }
+/* (the heading row keeps the list's scroll bar gutter) */
+.strands-cols { margin: 0 4px 0 14px; padding: 0 8px 4px 9px; overflow-y: hidden; scrollbar-gutter: stable; color: var(--ps-faint, #969696); font-size: 12px; }
+.strands-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; margin: 0 4px 0 14px; padding: 1px 0; }
+.strands-row {
+    min-height: 34px; box-sizing: border-box; margin: 0 0 4px; padding: 2px 8px;
+    border: 1px solid var(--ps-dark, #131313); border-radius: 4px; background: var(--ps-tile, #3c3c3c); color: var(--ps-text, #f0f0f0);
+}
+.strands-row.strands-link { cursor: grab; user-select: none; }
+.strands-row.strands-link:hover { background: var(--ps-tile-hi, #454545); }
+.strands-row.strands-free { background: var(--ps-panel-2, #262626); color: var(--ps-faint, #969696); }
+.strands-row.strands-bad { background: #3d2024; }
+.strands-row.strands-bad b, .strands-bad .strands-tag { color: #ff7b84; }
+.strands-row.strands-moved { box-shadow: inset 3px 0 0 var(--ps-accent, #e22330); }
+.strands-row > span { min-width: 0; }
+.strands-cell, .strands-tag { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strands-cell b { font-weight: 700; color: #fff; }
+.strands-link .strands-cell { color: var(--ps-dim, #c0c0c0); }
+.strands-legs { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--ps-text, #f0f0f0); font-size: 12px; }
+.strands-tag { font-size: 12px; color: var(--ps-dim, #c0c0c0); }
+.strands-grip {
+    justify-self: stretch; padding: 2px 0; border: none; border-radius: 3px; background: none; color: var(--ps-faint, #969696);
+    font-size: 15px; line-height: 1; cursor: inherit;
+}
+.strands-names { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.strands-strand {
+    display: flex; align-items: center; justify-self: start; gap: 6px; min-width: 0; max-width: 100%; padding: 3px 4px; border: 1px solid transparent; border-radius: 3px;
+    background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.strands-strand::after { content: '\25BE'; flex: 0 0 auto; margin-left: -2px; color: var(--ps-dim, #c0c0c0); font-size: 14px; line-height: 1; }
+.strands-strand:hover { border-color: #777; background: rgba(0, 0, 0, 0.2); }
+.strands-strand > i { flex: 0 0 auto; width: 16px; height: 16px; box-sizing: border-box; border: 1px solid #ddd; border-radius: 3px; }
+.strands-free .strands-strand:not(.bad) > i { opacity: 0.75; }
+.strands-strand > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.strands-strand.bad > span { color: #ff7b84; text-decoration: line-through; }
+.strands-grip:focus-visible, .strands-strand:focus-visible { outline: 2px solid var(--ps-accent-hi, #ef3340); outline-offset: 0; }
+/* a drag: the row's place dims, its copy rides the pointer, the row under it lights */
+body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
+.strands-row.strands-lifted { opacity: 0.4; border-style: dashed; border-color: var(--ps-faint, #969696); }
+.strands-row.strands-target { outline: 2px solid var(--ps-accent, #e22330); outline-offset: -1px; }
+.strands-row.strands-no { outline: 2px dashed var(--ps-faint, #969696); outline-offset: -1px; }
+#strands-ghost {
+    --strands-cols: 22px minmax(318px, 1.6fr) minmax(100px, 0.9fr) minmax(150px, 1.4fr) 44px minmax(90px, 1fr);
+    position: fixed; left: 0; top: 0; z-index: 10600; margin: 0; pointer-events: none; font: 13px var(--font-ps, system-ui, sans-serif);
+    background: var(--ps-control-hi, #545454); border-color: var(--ps-accent, #e22330); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.55);
+}
+#strands-pill {
+    position: fixed; left: 0; top: 0; z-index: 10610; padding: 5px 10px; border-radius: 4px; pointer-events: none; white-space: nowrap;
+    font: 600 13px var(--font-ps, system-ui, sans-serif); background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+#strands-pill.no { background: #4a4a4a; color: var(--ps-text, #f0f0f0); }
+#strands-menu {
+    position: fixed; z-index: 10620; display: flex; flex-direction: column; min-width: 190px; max-width: 320px; padding: 4px;
+    background: var(--ps-titlebar, #3d3d3d); border: 1px solid var(--ps-dark, #131313); border-radius: 4px; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+}
+#strands-menu button {
+    padding: 7px 10px; border: none; border-radius: 3px; background: none; color: var(--ps-text, #f0f0f0);
+    font: 13px var(--font-ps, system-ui, sans-serif); text-align: left; cursor: pointer;
+}
+#strands-menu button small { display: block; margin-top: 2px; font-size: 12px; opacity: 0.8; }
+#strands-menu button:hover, #strands-menu button:focus { background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff); outline: none; }
+.strands-said { flex: 0 0 auto; min-height: 18px; margin: 6px 14px 0; line-height: 18px; }
