@@ -599,6 +599,26 @@ def test_the_window_shuts_with_its_cable(show):
     assert not pg.locator('#strands-modal').is_visible()
 
 
+def test_patch_on_a_phone_opens_over_the_window_and_esc_goes_back(show):
+    """The window's Patch on a phone shows this cable's code in front of it;
+    Esc shuts the code and leaves the window, and the next Esc shuts that."""
+    pg, ids = show
+    _open(pg, ids['tac'])
+    pg.locator('#strands-phone').click()
+    pg.wait_for_function("() => !document.querySelector('#idm-phone-modal .idm-phone-body').hasAttribute('aria-busy')")
+    got = pg.evaluate("""() => {
+        const close = document.getElementById('idm-phone-close'), r = close.getBoundingClientRect();
+        return { front: document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === close,
+                 to: document.getElementById('idm-phone-target').value };
+    }""")
+    assert got == {'front': True, 'to': f"cable={ids['tac']}"}, got
+    shown = "(id) => document.getElementById(id).style.display"
+    pg.keyboard.press('Escape')
+    assert (pg.evaluate(shown, 'idm-phone-modal'), pg.evaluate(shown, 'strands-modal')) == ('none', 'flex')
+    pg.keyboard.press('Escape')
+    assert pg.evaluate(shown, 'strands-modal') == 'none'
+
+
 def test_a_cat_snake_has_no_strands_window(show):
     pg, _ids = show
     pg.evaluate("() => window.app.closeStrands()")

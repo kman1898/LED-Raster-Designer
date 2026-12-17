@@ -18,6 +18,23 @@
  *   h: short heading, d: one or two plain sentences. No markup, no emoji.
  */
 window.WHATS_NEW_CONTENT = {
+    '1.8': {
+        title: 'New fiber pages in the binder, patching fiber from a phone, bad strands, and dragging strands to swap them',
+        items: [
+            { h: 'A drawing for every fiber cable',
+              d: 'The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths.' },
+            { h: 'A map of every strand',
+              d: 'Each cable also gets a strand map: a row per strand with both ends, which end sends and which receives, the spares, and any bad strand in red.' },
+            { h: 'Patch from a phone',
+              d: 'On a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
+            { h: 'Mark a strand bad',
+              d: 'Mark it on the phone or the computer and the link moves to the next good strands. It is never picked again until you mark it good.' },
+            { h: 'Drag to swap strands',
+              d: 'Strands, on a breakout box\'s cable sheet, opens every strand of a cable. Drag a row onto another to swap them, or onto a spare to move it.' },
+            { h: 'Backup, not loop',
+              d: 'A breakout box that backs up another now reads backup everywhere in the app and the binder.' },
+        ]
+    },
     '1.7.1': {
         title: 'Turn a screen on the Show Look tab, turn a logo or a label, X and Y on a turned screen, and a corner between two screens',
         items: [

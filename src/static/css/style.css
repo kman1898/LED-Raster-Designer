@@ -3276,7 +3276,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 /* The phone dialog (app-idm-phone.js): centered in the window in the app's
    dialog style (the title bar from theme.css), the QR code on white, so any
    phone reads it in either theme. */
-#idm-phone-modal { align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
+/* (over the Strands window, whose Patch on a phone opens it) */
+#idm-phone-modal { z-index: 10400; align-items: center; justify-content: center; padding: 16px; box-sizing: border-box; }
 .idm-phone-dialog { width: min(480px, calc(100vw - 32px)); margin: auto; padding: 0 0 16px; border-radius: 4px; box-sizing: border-box; }
 .idm-phone-dialog > h2 { margin: 0 0 14px; padding: 10px 16px; font-size: 15px; }
 .idm-phone-body { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin: 0 16px; }

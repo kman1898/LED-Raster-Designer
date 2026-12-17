@@ -9165,7 +9165,7 @@
         // it, then a strand map per cable. The checkbox shows only on a show with fiber; it goes off
         // and on, and the set is planned until the page is in it.
         fiberPage: {
-            since: '1.6.0',
+            since: '1.8.0',
             window: 'export:binder',
             target: '#export-binder-fiber-label', place: 'left', title: 'The Fiber pages',
             body: 'A show with fiber gets Fiber pages right after the screens: a drawing of each cable, with every strand pair from processor to breakout box. A strand map per cable follows, a row per strand with TX and RX at both ends.',

@@ -74,7 +74,10 @@ class _Strands {
                 <h2 class="strands-head">
                     <span id="strands-title"></span>
                     <span id="strands-facts"></span>
-                    <span class="strands-actions"><button type="button" class="btn" id="strands-close">Close</button></span>
+                    <span class="strands-actions">
+                        <button type="button" class="btn" id="strands-phone" title="Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.">Patch on a phone</button>
+                        <button type="button" class="btn" id="strands-close">Close</button>
+                    </span>
                 </h2>
                 <p class="strands-hint">Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad.</p>
                 <div class="strands-cols" aria-hidden="true">
@@ -86,6 +89,10 @@ class _Strands {
         document.body.appendChild(modal);
         modal.addEventListener('mousedown', (e) => { if (e.target === modal) this.closeStrands(); });
         modal.querySelector('#strands-close').addEventListener('click', () => this.closeStrands());
+        // the code for this cable, over the window
+        modal.querySelector('#strands-phone').addEventListener('click', () => {
+            if (this._strands) this.openFiberPhoneDialog(this._strands.cableId);
+        });
         // The window's keys stay in it: an arrow here never moves a screen.
         // Undo, redo and the other Ctrl / Cmd keys still reach the app.
         modal.addEventListener('keydown', (e) => {

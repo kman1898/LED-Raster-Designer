@@ -1215,7 +1215,9 @@ NEW_IN_1_7 = [
 # And 1.8.0's.
 NEW_IN_1_8 = [
     # Data
-    'strandsMove', 'strandBad']
+    'strandsMove', 'strandBad', 'fiberPhone',
+    # Binder and Exports
+    'fiberPage']
 
 
 def test_the_guide_step_shows_the_palettes(page):

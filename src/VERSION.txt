@@ -1,6 +1,46 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.8.0 - December 16, 2026
+----------------------------
+
+Fiber, from the binder to the stage. Every fiber cable gets a clear
+drawing and a map of every strand in the binder, and a phone at
+each end checks off the patch as it goes in.
+
+FIBER IN THE BINDER
+
+- NEW: A drawing for each fiber cable. The cable is one bubble in the
+  middle, with every link fanning into it: the processor and its output on
+  the left, the breakout box and its input on the right, the strand colors
+  at both ends, and the fan-out lengths. A TAC 24 fills a page, and two
+  TAC 12s share one. These pages take the place of the old Fiber page.
+- NEW: A strand map for each fiber cable, a row for every strand: the
+  processor and output, the breakout box and input, the screen it feeds,
+  and which end sends (TX) and which receives (RX). Spare strands say so,
+  and a bad strand prints BAD in red.
+
+PATCHING
+
+- NEW: Patch fiber from a phone. Patch on a phone, on a breakout box's
+  cable sheet, shows a QR code. Pick the fiber and the end you are at,
+  then check off each plug. A phone at each end and the computer all stay
+  up to date, so you can see when the other end is in.
+- NEW: Mark a strand bad, on the phone or the computer. With duplex plugs,
+  like LC duplex, opticalCON or MTP, the pair moves to the next good pair.
+  With single plugs, like ST or LC, only the bad strand moves. A bad
+  strand is never picked again until you mark it good.
+- NEW: Strands, on a breakout box's cable sheet, opens every strand of a
+  fiber cable. Drag a row onto another to swap them, or onto a spare to
+  move it.
+- NEW: LC is in the list of TAC ends, next to ST and LC duplex.
+
+WORDING
+
+- CHANGE: A breakout box that backs up another reads "backup" everywhere:
+  in the Hardware tray, on the cable sheets and in the binder. It used to
+  say "loop".
+
 v1.7.4 - December 16, 2026
 ----------------------------
 
