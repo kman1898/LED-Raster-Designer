@@ -26,9 +26,10 @@ PATCHING
   cable sheet, shows a QR code. Pick the fiber and the end you are at,
   then check off each plug. A phone at each end and the computer all stay
   up to date, so you can see when the other end is in.
-- NEW: Mark a strand bad, on the phone or the computer. With duplex plugs,
-  like LC duplex, opticalCON or MTP, the pair moves to the next good pair.
-  With single plugs, like ST or LC, only the bad strand moves. A bad
+- NEW: Mark a strand bad, on the phone or the computer, and the link moves
+  to the next good strand by itself. Where a TAC has duplex plugs, set
+  Plugs to Duplex in its Edit fields or the Strands window, and the whole
+  pair moves to the next good pair, as it does on opticalCON and MTP. A bad
   strand is never picked again until you mark it good.
 - NEW: Strands, on a breakout box's cable sheet, opens every strand of a
   fiber cable. Drag a row onto another to swap them, or onto a spare to

@@ -54,7 +54,7 @@ SEED_JS = replaces_show("""async (ends) => {
             await j('PUT', `/api/processors/${pid}/cvts/${boxes[i]}`, {name: `XD ${name} ${'ABCD'[i]}`});
             if (!tac) {
                 const made = await j('POST', '/api/fiber-cables', {kind: 'tac', strands: 24, ft: 1000,
-                    connector: ends, link: {boxId: boxes[i], key: 'p1'}});
+                    connector: ends, duplex: ends === 'LC duplex', link: {boxId: boxes[i], key: 'p1'}});
                 tac = made.fiberCables[0].id;
             } else await j('PUT', `/api/processors/${pid}/cvts/${boxes[i]}/fiber-links/p1`, {cable: tac});
         }
@@ -69,7 +69,7 @@ SEED_JS = replaces_show("""async (ends) => {
     const pid = last(st).id;
     st = await j('PUT', `/api/processors/${pid}/slots/0`, {deviceId: 'novastar-card-h-4xfiber'});
     const cid = last(st).slots[0].card.id;
-    st = await j('POST', '/api/fiber-cables', {kind: 'tac', strands: 12, connector: ends});
+    st = await j('POST', '/api/fiber-cables', {kind: 'tac', strands: 12, connector: ends, duplex: ends === 'LC duplex'});
     out.mixed = st.fiberCables[1].id;
     out.cvts = [];
     for (const bidi of [true, true, false]) {
@@ -378,6 +378,36 @@ def test_single_plugs_move_only_the_bad_strand(show):
     # the bad strand stands alone, nothing on it
     bad = next(r for r in _rows(pg) if r['strands'] == [3])
     assert bad['cells'][0] == '3 Green is bad' and bad['cells'][1] == ''
+
+
+def test_plugs_set_what_moves_with_a_bad_strand(show, request):
+    """Single or Duplex in the window's head, and on the TAC's Edit fields,
+    are one setting: what the menu says it will move follows, and the words
+    over the list."""
+    pg, ids = show
+    plugs = pg.locator('[data-lrd-field="strands-plugs"]')
+    hint = pg.locator('#strands-modal .strands-hint')
+    assert plugs.input_value() == 'duplex' and 'its pair moves to the next good pair' in hint.inner_text()
+    steps = _steps(pg)
+    plugs.select_option('single')
+    pg.wait_for_function("() => document.getElementById('strands-rule').textContent.includes('only that strand')")
+    assert plugs.input_value() == 'single' and _steps(pg)[0] == steps[0] + 1
+    _strand(pg, 3).click()
+    assert 'XD USR B X1 moves to 17 Slate/Black.' in pg.locator('#strands-menu').inner_text()
+    pg.keyboard.press('Escape')
+    # the same setting on the TAC's Edit fields
+    pg.keyboard.press('Escape')
+    box = ids['xds']['USR'][0]
+    if not pg.locator(f'[data-lrd-field="fiber-strands-{box}-p1"]').count():
+        pg.locator(f'[data-lrd-field="data-cable-sheet-{box}"]').first.click()
+    field = pg.locator(f'[data-lrd-field="fiber-cable-plugs-{ids["tac"]}"]')
+    if not field.count():
+        pg.locator(f'[data-lrd-field="fiber-strands-{box}-p1"]').locator('xpath=..').get_by_text('Edit', exact=True).click()
+    assert field.input_value() == 'single'
+    field.select_option('duplex')
+    settled(pg, lambda: pg.evaluate("(c) => !!window.app.getFiberCable(c).duplex", ids['tac']), bool)
+    _undo(pg)
+    settled(pg, lambda: pg.evaluate("(c) => !window.app.getFiberCable(c).duplex", ids['tac']), bool)
 
 
 def test_the_strands_own_button_and_the_keyboard_open_the_same_menu(show):

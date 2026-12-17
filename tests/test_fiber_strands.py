@@ -122,7 +122,7 @@ def _tree(client):
 
 def test_a_duplex_plug_moves_the_whole_pair_and_leaves_the_partner_a_spare(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     for xd in xds[:3]:
         _ok(_link(client, pid, xd, 'p1', tac))
     st = _ok(_mark(client, tac, 3))
@@ -140,7 +140,7 @@ def test_a_duplex_plug_moves_the_whole_pair_and_leaves_the_partner_a_spare(clien
     assert _strands(client, xds[3]) == [9, 10]
 
 
-@pytest.mark.parametrize('ends', ['ST', 'LC', '', 'SC'])
+@pytest.mark.parametrize('ends', ['ST', 'LC', '', 'LC duplex'])
 def test_single_plugs_replace_only_the_bad_strand(client, ends):
     pid, xds = _sx40(client)
     tac = _cable(client, connector=ends)
@@ -155,19 +155,44 @@ def test_single_plugs_replace_only_the_bad_strand(client, ends):
     assert _bad(client, tac) == [1, 2]
 
 
-def test_what_counts_as_a_duplex_plug():
-    def duplex(kind, conn=None):
-        return catalog.fiber_plug_is_duplex({'kind': kind, 'connector': conn, 'strands': 12})
-    assert all(duplex('tac', c) for c in ('LC duplex', 'SC Duplex', 'lc duplex', 'opticalCON QUAD',
-                                          'MTP / MPO'))
-    assert not any(duplex('tac', c) for c in ('LC', 'ST', 'SC', 'simplex', '', None))
+def test_a_tac_is_single_until_it_is_set_to_duplex():
+    """Whatever its ends say; an opticalCON and an MTP are always duplex."""
+    def duplex(kind, conn=None, **kw):
+        return catalog.fiber_plug_is_duplex({'kind': kind, 'connector': conn, 'strands': 12, **kw})
+    for ends in ('LC duplex', 'LC', 'ST', '', None):
+        assert not duplex('tac', ends) and duplex('tac', ends, duplex=True), ends
     assert all(duplex(k) for k in ('mtp', 'opticalcon-duo', 'opticalcon-quad'))
     assert not duplex('cat-snake')
 
 
+def test_duplex_is_set_on_the_tac_saved_and_undone(client):
+    """Set on a TAC and the next bad strand takes its pair; back to single
+    and no key is left. A show from before opens single. Only a TAC takes it."""
+    pid, xds = _sx40(client)
+    tac = _cable(client, connector='LC duplex')
+    _ok(_link(client, pid, xds[0], 'p1', tac))
+
+    def stored():
+        return next(c for c in _project(client)['fiberCables'] if c['id'] == tac)
+    assert 'duplex' not in stored()
+    st = _ok(client.put(f'/api/fiber-cables/{tac}', json={'duplex': True}))
+    assert next(c for c in st['fiberCables'] if c['id'] == tac)['duplex'] is True
+    _ok(client.put('/api/project', json=_project(client)))
+    assert stored()['duplex'] is True
+    _ok(_mark(client, tac, 1))
+    assert _strands(client, xds[0]) == [3, 4]
+    _ok(client.put(f'/api/fiber-cables/{tac}', json={'duplex': False}))
+    assert 'duplex' not in stored()
+    _ok(_mark(client, tac, 3))
+    assert _strands(client, xds[0]) == [2, 4]
+    assert 'true or false' in _refused(client.put(f'/api/fiber-cables/{tac}', json={'duplex': 'yes'}))
+    mtp = _cable(client, kind='mtp')
+    assert _refused(client.put(f'/api/fiber-cables/{mtp}', json={'duplex': True})) == 'Only a TAC is set to single or duplex.'
+
+
 def test_with_nothing_good_left_the_link_stays_and_the_reply_says_so(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, strands=5, connector='LC duplex', name='TAC Z')
+    tac = _cable(client, strands=5, connector='LC duplex', duplex=True, name='TAC Z')
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_link(client, pid, xds[1], 'p1', tac))
     st = _ok(_mark(client, tac, 1))
@@ -195,7 +220,7 @@ def test_single_plugs_with_no_spare_say_strand(client):
 
 def test_marking_good_moves_nothing_back(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_mark(client, tac, 2))
     assert _strands(client, xds[0]) == [3, 4]
@@ -257,7 +282,7 @@ def test_an_8_fiber_mtp_pairs_by_its_own_positions(client):
 
 def test_a_backup_processors_link_moves_like_its_mains(client):
     pid, xds = _sx40(client, backup='S1 BU')
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_link(client, pid, xds[0], 'b1', tac))
     st = _ok(_mark(client, tac, 4))
@@ -268,7 +293,7 @@ def test_a_backup_processors_link_moves_like_its_mains(client):
 
 def test_a_links_extension_rides_the_move(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}/fiber-links/p1',
                    json={'extension': {'ft': 10}}))
@@ -293,7 +318,7 @@ def test_switching_bidi_never_lands_on_a_bad_strand(client):
     def bidi(box, on):
         _ok(client.put(f'/api/processors/{pid}/cvts/{box}/fiber', json={'bidi': on}))
     # duplex plugs: off takes a whole good pair
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     bidi(boxes[0], True)
     _ok(_link(client, pid, boxes[0], 'p1', tac))
     _ok(_mark(client, tac, 2))
@@ -334,7 +359,7 @@ def test_the_strand_refusals_store_nothing(client):
 
 def test_a_swap_trades_two_links_and_a_spare_takes_one(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_link(client, pid, xds[1], 'p1', tac, [4, 3]))
     st = _ok(_swap(client, tac, [1, 2], [3, 4]))
@@ -350,7 +375,7 @@ def test_a_swap_trades_two_links_and_a_spare_takes_one(client):
 
 def test_a_swap_never_lands_on_a_bad_strand_and_can_leave_one(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, strands=6, connector='LC duplex')
+    tac = _cable(client, strands=6, connector='LC duplex', duplex=True)
     for xd in xds[:2]:
         _ok(_link(client, pid, xd, 'p1', tac))
     _ok(_mark(client, tac, 5))
@@ -365,7 +390,7 @@ def test_a_swap_never_lands_on_a_bad_strand_and_can_leave_one(client):
 
 def test_the_swap_refusals_say_why(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex', name='TAC Q', strands=8)
+    tac = _cable(client, connector='LC duplex', duplex=True, name='TAC Q', strands=8)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_mark(client, tac, 7))
     before = _tree(client)
@@ -398,7 +423,7 @@ NONE = {'processor': False, 'breakout': False}
 
 def test_each_end_is_checked_off_and_clears_when_the_strands_change(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_link(client, pid, xds[1], 'p1', tac))
 
@@ -484,7 +509,7 @@ def test_save_reopen_undo_and_redo_keep_all_of_it(client):
     """Undo and redo put a whole show back, the page's copy of it: its
     cables as they resolve, with an empty list where none is bad."""
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_patch(client, pid, xds[0], 'p1', 'processor'))
     before = copy.deepcopy(_project(client))
@@ -503,7 +528,7 @@ def test_save_reopen_undo_and_redo_keep_all_of_it(client):
 def test_deleting_a_box_or_processor_keeps_the_bad_strands_of_a_shared_cable(client):
     pid, xds = _sx40(client)
     other, theirs = _sx40(client, name='S2')
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     for p, b in ((pid, xds[0]), (other, theirs[0]), (pid, xds[1])):
         _ok(_link(client, p, b, 'p1', tac))
     _ok(_mark(client, tac, 8))
@@ -516,7 +541,7 @@ def test_deleting_a_box_or_processor_keeps_the_bad_strands_of_a_shared_cable(cli
 
 def test_a_model_swap_keeps_the_links_strands_and_checks(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_mark(client, tac, 1))
     _ok(_patch(client, pid, xds[0], 'p1', 'breakout'))
@@ -571,7 +596,9 @@ def test_the_js_and_python_rules_agree(e2e_server, pw_browser):
         if kind.startswith('opticalcon'):
             cable['strands'] = catalog.FIBER_KIND_FIBERS[kind]
         if kind == 'tac':
-            cable['connector'] = rng.choice(['ST', 'LC', 'LC duplex', 'SC', 'E2000 Duplex', ''])
+            cable['connector'] = rng.choice(['ST', 'LC', 'LC duplex', ''])
+            if rng.random() < 0.5:
+                cable['duplex'] = rng.random() < 0.8
         have = catalog.fiber_cable_positions(cable)
         cable['badStrands'] = sorted(rng.sample(have, rng.randint(0, len(have) // 2)))
         mine = rng.sample(have, rng.choice([1, 2]))

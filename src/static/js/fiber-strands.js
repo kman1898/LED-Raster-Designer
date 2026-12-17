@@ -8,10 +8,11 @@
 //
 //   * a cable's bad strands are cable.badStrands, sorted;
 //   * a bad strand is never offered, picked or counted as a spare;
-//   * a duplex plug (LC duplex, opticalCON, MTP / MPO) moves a link's whole
-//     pair to the next good pair, and the partner is left a spare;
-//   * single plugs (ST, plain LC, any end nobody says is duplex) replace
-//     only the bad strand, and its partner stays.
+//   * a duplex plug moves a link's whole pair to the next good pair, and the
+//     partner is left a spare;
+//   * single plugs replace only the bad strand, and its partner stays;
+//   * an opticalCON and an MTP are duplex; a TAC is single, and can be set
+//     to duplex (cable.duplex), whatever its ends say (owner, 2026-12-17).
 //
 // `taken` below is the strands of THIS cable links hold: a Set or a Map keyed
 // by strand.
@@ -23,12 +24,11 @@ export function fiberBadStrands(cable) {
     return [...new Set(raw.filter(s => have.has(s)))].sort((a, b) => a - b);
 }
 
-// Whether one plug of this cable carries a pair.
+// Whether a link's pair moves together on this cable.
 export function fiberPlugIsDuplex(cable) {
     const kind = cable && cable.kind;
-    if (['mtp', 'opticalcon-duo', 'opticalcon-quad'].includes(kind)) return true;
-    if (kind !== 'tac') return false;
-    return /duplex|opticalcon|\b(mtp|mpo)\b/i.test(String(cable.connector || ''));
+    if (kind === 'tac') return cable.duplex === true;
+    return ['mtp', 'opticalcon-duo', 'opticalcon-quad'].includes(kind);
 }
 
 // The strands two by two, as they sit in a duplex plug. An odd last strand

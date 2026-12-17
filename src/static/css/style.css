@@ -3551,6 +3551,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 #strands-title { font-size: 15px; white-space: nowrap; }
 #strands-facts { flex: 1 1 auto; min-width: 0; font-size: 13px; font-weight: 400; color: var(--ps-dim, #c0c0c0); }
 .strands-actions { display: flex; gap: 8px; flex: 0 0 auto; }
+#strands-plugs { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; font-size: 13px; font-weight: 400; }
+#strands-plugs[hidden] { display: none; }
 .strands-hint { margin: 10px 14px 8px; }
 .strands-cols, .strands-row { display: grid; grid-template-columns: var(--strands-cols); column-gap: 10px; align-items: center; }
 /* (the heading row keeps the list's scroll bar gutter) */

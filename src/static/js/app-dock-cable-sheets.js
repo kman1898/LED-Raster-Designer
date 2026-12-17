@@ -2423,6 +2423,7 @@ class _DockCableSheets {
             conn.placeholder = 'ST, LC, LC duplex …';
             conn.setAttribute('list', `hw-fiber-connectors-${box.id}`);
             conn.addEventListener('change', () => put({ connector: conn.value.trim() }, 'Set Fiber Ends'));
+            field('plugs', this.fiberPlugsSelect(cable, `fiber-cable-plugs-${cable.id}`));
         }
         const labels = document.createElement('select');
         labels.className = 'hw-dock-cable-connector hw-dock-fiber-select';

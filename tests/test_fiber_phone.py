@@ -94,7 +94,7 @@ def test_the_address_is_the_pages_own(client, monkeypatch):
 
 def test_a_card_per_fiber_with_a_row_per_plug(client):
     pid, xds = _sx40(client, backup='S1 BU')
-    tac = _cable(client, strands=24, connector='LC duplex', ft=1000)
+    tac = _cable(client, strands=24, connector='LC duplex', duplex=True, ft=1000)
     spare = _cable(client, strands=12)
     snake = _cable(client, 'cat-snake', 4, copper='Cat6A')
     _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}', json={'name': 'USR A'}))
@@ -147,7 +147,7 @@ def test_a_check_made_for_strands_the_link_has_left_is_refused(client):
     """The other phone marked a strand bad while this one's finger was on
     the row: the link is on other strands now and nobody has patched those."""
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     url = _card(client, tac)['rows'][0]['url']
     body = {'end': 'breakout', 'patched': True, 'cable': tac, 'strands': [1, 2]}
@@ -161,7 +161,7 @@ def test_a_check_made_for_strands_the_link_has_left_is_refused(client):
 
 def test_a_phones_change_for_another_show_is_refused(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     seen = _ok(client.get('/api/fiber-phone/cables'))
     url = seen['cables'][0]['rows'][0]['url']
@@ -183,7 +183,7 @@ def test_two_phones_at_once_never_land_on_each_other(client):
     moment, and the two ends of one link checked at the same moment: each is
     finished before the next starts."""
     pid, xds = _sx40(client)
-    tac = _cable(client, strands=24, connector='LC duplex')
+    tac = _cable(client, strands=24, connector='LC duplex', duplex=True)
     for xd in xds:
         _ok(_link(client, pid, xd, 'p1', tac))
 
@@ -212,7 +212,7 @@ def test_two_phones_at_once_never_land_on_each_other(client):
 
 def test_put_back_restores_the_link_its_checks_and_the_mark(client):
     pid, xds = _sx40(client)
-    tac = _cable(client, connector='LC duplex')
+    tac = _cable(client, connector='LC duplex', duplex=True)
     _ok(_link(client, pid, xds[0], 'p1', tac))
     _ok(_patch(client, pid, xds[0], 'p1', 'processor'))
     st = _ok(_mark(client, tac, 2))
@@ -339,7 +339,7 @@ def show(e2e_server):
     s = Show(e2e_server)
     s.usr, s.right = s.sx40('USR', boxes=('USR A', 'USR B', 'USR C', 'USR D'))
     s.usl, s.left = s.sx40('USL', boxes=('USL A', 'USL B', 'USL C', 'USL D'))
-    s.tac = s.cable(strands=24, connector='LC duplex', ft=1000)
+    s.tac = s.cable(strands=24, connector='LC duplex', duplex=True, ft=1000)
     for pid, boxes in ((s.usr, s.right), (s.usl, s.left)):
         for box in boxes:
             s.link(pid, box, cable=s.tac)
@@ -549,7 +549,7 @@ def test_two_phones_and_the_computer_see_every_check(show, phones, computer):
 def test_a_backup_processor_is_named_as_itself_and_walked_after_its_main(e2e_server, phones):
     s = Show(e2e_server)
     pid, xds = s.sx40('S1', backup='S1 BU')
-    tac = s.cable(strands=12, connector='LC duplex')
+    tac = s.cable(strands=12, connector='LC duplex', duplex=True)
     for xd in xds[:2]:
         for key in ('p1', 'b1'):
             s.link(pid, xd, key, cable=tac)
@@ -763,7 +763,7 @@ def test_one_strand_links_and_opticalcon_at_the_breakout(e2e_server, phones):
     card = st['processors'][-1]['slots'][0]['card']['id']
     st = s.send('POST', f'/api/processors/{h9}/cards/{card}/cvts', {'deviceId': 'novastar-cvt10', 'pair': False})
     cvt = st['processors'][-1]['slots'][0]['card']['cvts'][0]['id']
-    tac = s.cable(strands=12, connector='LC duplex')
+    tac = s.cable(strands=12, connector='LC duplex', duplex=True)
     s.send('PUT', f'/api/processors/{h9}/cvts/{cvt}/fiber', {'bidi': True})
     s.link(h9, cvt, cable=tac)
     # an opticalCON reads the same at both ends and crosses inside
@@ -1094,7 +1094,7 @@ def test_the_names_and_swatches_are_the_papers(e2e_server, pw_browser):
     connections table and the app's own swatches are what it is held to."""
     s = Show(e2e_server)
     pid, xds = s.sx40('S1', backup='Spare', boxes=('USR A',))
-    tac = s.cable(strands=48, connector='LC duplex')
+    tac = s.cable(strands=48, connector='LC duplex', duplex=True)
     for key in ('p1', 'b1'):
         s.link(pid, xds[0], key, cable=tac)
     s.link(pid, xds[1], cable=tac)
@@ -1166,7 +1166,7 @@ def test_screenshots(show, phones, computer, monkeypatch):
             show.patch(pid, box, 'processor')
     for name, strands in (('S2', 12), ('S3', 12)):
         pid, xds = show.sx40(name, boxes=('CTR A', 'CTR B', 'CTR C', 'CTR D'))
-        cable = show.cable(strands=strands, connector='LC duplex', ft=1000)
+        cable = show.cable(strands=strands, connector='LC duplex', duplex=True, ft=1000)
         for xd in xds:
             show.link(pid, xd, cable=cable)
             if name == 'S2':

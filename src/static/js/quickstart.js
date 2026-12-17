@@ -5728,15 +5728,15 @@
                 if (!next || !next.fiberStep) closeBoxSheet();
             }
         },
-        // A bad strand (1.8.0): the TAC's ST ends are single plugs, so only
-        // the strand marked is replaced, by the next good one.
+        // A bad strand (1.8.0): a TAC is single strands until it is set to
+        // duplex, so only the strand marked is replaced, by the next good one.
         strandBad: {
             fiberStep: true,
             since: '1.8.0',
             window: 'strands',
             target: '#strands-modal .strands-dialog', place: 'bottom', title: 'Mark a bad strand',
             avoid: ['#strands-modal .strands-list', '#strands-menu'],
-            body: 'Click or right-click a strand to mark it bad, and its link moves to the next good one. An LC duplex, opticalCON or MTP plug moves the whole pair; ST and plain LC replace only the bad strand.',
+            body: 'Click or right-click a strand to mark it bad, and its link moves to the next good one. Set Plugs to Duplex and the whole pair moves, as it does on opticalCON and MTP.',
             before: function () {
                 switchView('data-flow'); closePopover(); openBoxSheet();
                 var bl = boxLink(), a = A();

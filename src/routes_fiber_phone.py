@@ -168,7 +168,7 @@ def fiber_cards(project):
             'about': ' · '.join(t for t in (catalog.fiber_cable_type_text(cable, mode), length) if t),
             # what the page's plug rules read (fiber-strands.js)
             'kind': cable['kind'], 'strands': cable['strands'],
-            'connector': cable.get('connector') or '',
+            'connector': cable.get('connector') or '', 'duplex': cable.get('duplex') is True,
             'polarity': cable.get('polarity') or '',
             'badStrands': cable['badStrands'],
             'names': [strand_parts(n, cable) for n in catalog.fiber_cable_positions(cable)],

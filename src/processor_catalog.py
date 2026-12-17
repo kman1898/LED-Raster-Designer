@@ -3175,10 +3175,12 @@ def fiber_strands_taken(boxes, skip=None):
 
 
 # BAD STRANDS (owner, 2026-12-16). What moves off one is ruled by the plug:
-# where the cable ends in a duplex plug (LC duplex, opticalCON, MTP / MPO)
-# the link's whole pair moves to the next good pair and the partner is a
-# spare; where the ends are single plugs (ST, plain LC) only the bad strand
-# is replaced and its partner stays. The page's twin of these rules is
+# a duplex one moves the link's whole pair to the next good pair and the
+# partner is a spare; single plugs replace only the bad strand and its
+# partner stays. An opticalCON and an MTP are duplex. A TAC is single, and
+# can be set to duplex (its `duplex`), whatever its ends say (owner,
+# 2026-12-17: "start them as non duplex ... just single strands"). The
+# page's twin of these rules is
 # static/js/fiber-strands.js; a test pins that the two agree.
 
 def fiber_bad_strands(cable):
@@ -3200,16 +3202,13 @@ def _set_bad_strands(cable, bad):
 
 
 def fiber_plug_is_duplex(cable):
-    """Whether one plug of this cable carries a pair. A TAC's ends are typed:
-    LC duplex, an opticalCON or an MTP / MPO is, ST and LC are not, and
-    anything else is single unless its text says duplex."""
+    """Whether a link's pair moves together on this cable: on an
+    opticalCON and an MTP, and on a TAC set to duplex. A TAC's ends decide
+    nothing."""
     kind = (cable or {}).get('kind')
-    if kind == 'mtp' or kind in FIBER_KIND_FIBERS:
-        return True
-    if kind != 'tac':
-        return False
-    text = str((cable or {}).get('connector') or '').lower()
-    return bool(re.search(r'duplex|opticalcon|\b(mtp|mpo)\b', text))
+    if kind == 'tac':
+        return (cable or {}).get('duplex') is True
+    return kind == 'mtp' or kind in FIBER_KIND_FIBERS
 
 
 def fiber_strand_pairs(cable):
@@ -3723,6 +3722,11 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
             return 'Only a TAC names a connector.'
         if not isinstance(rec['connector'], str):
             return 'connector must be text.'
+    if 'duplex' in rec:
+        if kind != 'tac':
+            return 'Only a TAC is set to single or duplex.'
+        if not isinstance(rec['duplex'], bool):
+            return 'duplex must be true or false.'
     if 'polarity' in rec:
         if kind != 'mtp':
             return 'Only an MTP has a polarity.'
@@ -3794,6 +3798,12 @@ def store_fiber_cable(project, rec, next_seq, cable=None):
             cable['connector'] = conn
         else:
             cable.pop('connector', None)
+    if kind == 'tac' and 'duplex' in rec:
+        # single, the default, is no key at all
+        if rec['duplex']:
+            cable['duplex'] = True
+        else:
+            cable.pop('duplex', None)
     if kind == 'mtp' and 'polarity' in rec:
         cable['polarity'] = rec['polarity']
     if 'labels' in rec:
@@ -3935,6 +3945,8 @@ def resolved_fiber_cables(project):
         }
         if cable.get('kind') == 'tac' and cable.get('connector'):
             rec['connector'] = cable['connector']
+        if cable.get('kind') == 'tac' and cable.get('duplex') is True:
+            rec['duplex'] = True
         if cable.get('kind') == CAT_SNAKE:
             rec['copper'] = cable.get('copper')
         if cable.get('kind') == 'mtp':

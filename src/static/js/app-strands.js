@@ -30,7 +30,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 import { MTP_SEE_MAP } from './mtp-polarity.js';
-import { fiberBadStrands, fiberGoodFree, fiberStrandPairs, badStrandMove } from './fiber-strands.js';
+import { fiberPlugIsDuplex, fiberBadStrands, fiberGoodFree, fiberStrandPairs, badStrandMove } from './fiber-strands.js';
 
 const DRAG_START = 4;       // px a press moves before it is a drag (the tray's)
 const EDGE = 36;            // px from the list's edge where a drag scrolls it
@@ -74,12 +74,13 @@ class _Strands {
                 <h2 class="strands-head">
                     <span id="strands-title"></span>
                     <span id="strands-facts"></span>
+                    <label id="strands-plugs">Plugs </label>
                     <span class="strands-actions">
                         <button type="button" class="btn" id="strands-phone" title="Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.">Patch on a phone</button>
                         <button type="button" class="btn" id="strands-close">Close</button>
                     </span>
                 </h2>
-                <p class="strands-hint">Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad.</p>
+                <p class="strands-hint">Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad<span id="strands-rule"></span>.</p>
                 <div class="strands-cols" aria-hidden="true">
                     <span></span><span id="strands-col">Strands</span><span>At the processor</span><span>At the breakout</span><span>Input</span><span></span>
                 </div>
@@ -141,6 +142,19 @@ class _Strands {
         if (!said) return false;
         said.textContent = text;
         return true;
+    }
+
+    // Single or Duplex, the TAC's own setting, here and on its Edit fields:
+    // what moves when one of its strands is marked bad.
+    fiberPlugsSelect(cable, field) {
+        const sel = document.createElement('select');
+        sel.className = 'hw-dock-cable-connector hw-dock-fiber-select';
+        sel.dataset.lrdField = field;
+        sel.title = 'Single: when a strand goes bad, only that strand moves to a good one. Duplex: its pair moves to the next good pair.';
+        [['single', 'Single'], ['duplex', 'Duplex']].forEach(([v, t]) => sel.appendChild(new Option(t, v)));
+        sel.value = fiberPlugIsDuplex(cable) ? 'duplex' : 'single';
+        sel.addEventListener('change', () => this.setFiberCable(cable.id, { duplex: sel.value === 'duplex' }, 'Set Fiber Plugs'));
+        return sel;
     }
 
     // ── what it shows ────────────────────────────────────────────────────
@@ -258,6 +272,13 @@ class _Strands {
             Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft, this.fiberStockKind(cable)) : 'no length',
             `${used} used, ${spare} spare${bad.size ? `, ${bad.size} bad` : ''}`,
         ].join(' · ');
+        const plugs = modal.querySelector('#strands-plugs');
+        const had = plugs.contains(document.activeElement);
+        plugs.hidden = cable.kind !== 'tac';
+        plugs.replaceChildren('Plugs ', ...(plugs.hidden ? [] : [this.fiberPlugsSelect(cable, 'strands-plugs')]));
+        if (had && !plugs.hidden) plugs.querySelector('select').focus({ preventScroll: true });
+        modal.querySelector('#strands-rule').textContent = fiberPlugIsDuplex(cable)
+            ? ', and its pair moves to the next good pair' : ', and only that strand moves to a good one';
         modal.querySelector('#strands-col').textContent = rows.some(r => r.link && r.link.legs)
             ? 'Strands, at the processor' : 'Strands';
         const list = modal.querySelector('.strands-list');

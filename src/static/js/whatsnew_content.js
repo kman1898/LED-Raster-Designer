@@ -28,7 +28,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'Patch from a phone',
               d: 'On a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
             { h: 'Mark a strand bad',
-              d: 'Mark it on the phone or the computer and the link moves to the next good strands. It is never picked again until you mark it good.' },
+              d: 'Mark it on the phone or the computer and the link moves to the next good strand by itself, or the whole pair does on a TAC set to Duplex. A bad strand is never picked again until you mark it good.' },
             { h: 'Drag to swap strands',
               d: 'Strands, on a breakout box\'s cable sheet, opens every strand of a cable. Drag a row onto another to swap them, or onto a spare to move it.' },
             { h: 'Backup, not loop',
