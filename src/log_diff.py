@@ -309,7 +309,8 @@ AREAS = ('pixelmap', 'cabinet', 'data', 'power', 'rigging', '3d', 'idm', 'phone'
 LEVELS = ('debug', 'info', 'warn', 'error')
 
 _AREA_PREFIXES = sorted([
-    ('stage3d', '3d'), ('s3d', '3d'), ('idm_phone', 'phone'), ('phone_', 'phone'),
+    ('stage3d', '3d'), ('s3d', '3d'), ('idm_phone', 'phone'), ('fiber_phone', 'phone'),
+    ('phone_', 'phone'),
     ('idm_pad', 'pad'), ('native_pad', 'pad'), ('pad_', 'pad'), ('idm', 'idm'),
     ('output', 'output'), ('native_output', 'output'), ('native_dialog', 'file'),
     ('render', 'render'),

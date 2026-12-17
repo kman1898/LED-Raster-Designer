@@ -23,75 +23,9 @@
          picked light (owner, 2026-11-17), whatever the phone's own setting. -->
     <title>IDM Locator</title>
     <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
-    <script>
-        // The theme before the first paint: dark unless this phone picked
-        // light (idm-phone.js THEME_KEY).
-        (function () {
-            var light = false;
-            try { light = localStorage.getItem('lrdIdmPhoneTheme') === 'light'; } catch (e) { light = false; }
-            document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
-        })();
-        // The page's own line in the app log, the way the designer's pages
-        // send it (helpers.js sendClientLog): the page id (the same one the
-        // page's saves name, idm-phone.js ORIGIN) and its path, a level, an
-        // area and a plain message. Set up before anything else runs, so an
-        // error while the page's modules load is in the log too
-        // (2026-11-19 logging audit: the phone page had no log at all).
-        (function () {
-            var page = 'phone' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
-            window.lrdPhonePage = page;
-            function log(action, details, opts) {
-                try {
-                    var d = { page: page, path: window.location.pathname };
-                    for (var k in (details || {})) d[k] = details[k];
-                    if (opts && opts.level) d._lvl = opts.level;
-                    d._area = (opts && opts.area) || 'phone';
-                    if (opts && opts.msg) d._msg = String(opts.msg);
-                    var body = JSON.stringify({ action: action, details: d });
-                    if (navigator.sendBeacon) {
-                        navigator.sendBeacon('/api/log', new Blob([body], { type: 'application/json' }));
-                    } else {
-                        fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: body, keepalive: true }).catch(function () {});
-                    }
-                } catch (e) { /* the log never stops the page */ }
-            }
-            window.lrdPhoneLog = log;
-            window.addEventListener('error', function (e) {
-                log('client_error', {
-                    message: String(e.message || ''), filename: e.filename || '', lineno: e.lineno || 0,
-                    colno: e.colno || 0, stack: e.error ? String(e.error.stack || e.error).slice(0, 2000) : ''
-                }, { level: 'error', msg: 'Phone page error: ' + String(e.message || 'unknown') });
-            });
-            window.addEventListener('unhandledrejection', function (e) {
-                var why = e.reason ? String(e.reason.stack || e.reason).slice(0, 2000) : '';
-                log('client_unhandled_rejection', { reason: why },
-                    { level: 'error', msg: 'Phone page rejection: ' + why.split('\n')[0] });
-            });
-        })();
-    </script>
+    {% include 'phone_boot.html' %}
+    {% include 'phone_style.html' %}
     <style>
-        :root, :root[data-theme="dark"] {
-            color-scheme: dark;
-            --bg: #151618; --card: #222327; --text: #f2f2f3; --dim: #c3c5ca; --faint: #9a9ea6;
-            --line: #3a3c42; --btn: #34363c; --btn-text: #f2f2f3; --accent: #ef3340; --on-accent: #ffffff;
-            --ok: #5fd27a; --warn-bg: #3b3218; --warn-text: #ffe39a; --sheet: #1c1d20;
-        }
-        :root[data-theme="light"] {
-            color-scheme: light;
-            --bg: #f4f4f5; --card: #ffffff; --text: #111214; --dim: #4b4f57; --faint: #6b7079;
-            --line: #d4d6db; --btn: #e8e9ec; --btn-text: #111214; --accent: #e22330; --on-accent: #ffffff;
-            --ok: #1e7b34; --warn-bg: #fff4d6; --warn-text: #5a4300; --sheet: #f4f4f5;
-        }
-        * { box-sizing: border-box; }
-        html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
-        body {
-            font: 16px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            -webkit-text-size-adjust: 100%; overflow-x: hidden;
-        }
-        button { font: inherit; color: var(--btn-text); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-        [hidden] { display: none !important; }
-
         /* The main screen: one column the height of the phone's screen. */
         .ph-app {
             display: flex; flex-direction: column; gap: 8px;
@@ -99,20 +33,8 @@
             padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
                 max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
         }
-        .ph-top { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 48px; }
-        .ph-who { flex: 1 1 auto; min-width: 0; }
-        .ph-title { font-size: 15px; font-weight: 700; }
-        .ph-conn { display: block; font-size: 13px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .ph-conn.on { color: var(--ok); }
-        .ph-btn { min-height: 48px; padding: 6px 10px; border-radius: 12px; border: 1px solid var(--line); background: var(--btn);
-            cursor: pointer; }
-        .ph-btn:active { filter: brightness(0.85); }
-        .ph-btn:disabled { opacity: 0.45; }
         .ph-icon { flex: 0 0 48px; width: 48px; padding: 0; display: flex; align-items: center; justify-content: center; }
         .ph-icon svg { width: 22px; height: 22px; fill: currentColor; }
-        .ph-open { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
-        .ph-message { flex: 0 0 auto; background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 14px 16px;
-            font-size: 18px; overflow-wrap: anywhere; }
 
         .ph-controls { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
         .ph-readout { flex: 0 0 auto; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
@@ -161,15 +83,7 @@
         /* A held arrow repeats: no long-press menu, no text picked up, no
            scroll taking the touch from a finger resting on it. */
         .ph-pad .ph-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
-
-        /* The menu: Next screen, Change canvas and the field colors, each
-           a big button with what it does in plain words under it. */
-        .ph-menu { display: flex; flex-direction: column; gap: 10px; }
         .ph-menu-where { margin: 0; font-size: 15px; color: var(--dim); min-height: 20px; overflow-wrap: anywhere; }
-        .ph-menu-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 64px;
-            padding: 10px 14px; text-align: left; }
-        .ph-menu-main { font-size: 19px; font-weight: 700; }
-        .ph-menu-sub { font-size: 14px; color: var(--dim); }
         .ph-menu-item:disabled { opacity: 1; cursor: default; }
         .ph-menu-item:disabled .ph-menu-main { color: var(--faint); }
         .ph-canvas-name { font-weight: 700; color: var(--text); }
@@ -182,20 +96,8 @@
         .ph-sw-name { font-size: 13px; color: var(--text); }
         .ph-swatch[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
         .ph-swatch[aria-pressed="true"] .ph-sw-name { font-weight: 700; }
-
-        /* A sheet: the menu, the swap list or the controller's buttons,
-           over the whole screen, with Back to the controls. */
-        .ph-sheet { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--sheet);
-            padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
-                0 max(12px, env(safe-area-inset-left)); }
-        .ph-sheet-in { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 520px; margin: 0 auto; min-height: 0; flex: 1 1 auto; }
-        .ph-sheet-head { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 48px; }
-        .ph-back { flex: 0 0 auto; font-weight: 600; padding: 6px 14px; }
-        .ph-sheet-head h2 { flex: 1 1 auto; min-width: 0; font-size: 20px; margin: 0; }
         .ph-count { font-weight: 400; color: var(--faint); font-size: 16px; }
         .ph-side-label { flex: 0 0 auto; font-size: 14px; color: var(--faint); margin: 0; }
-        .ph-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
-            padding-bottom: max(16px, env(safe-area-inset-bottom)); }
         .ph-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; font-weight: 700;
             color: var(--dim); margin: 14px 0 6px; }
         .ph-group-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
@@ -237,11 +139,6 @@
         .ph-help dl { margin: 6px 0 0; font-size: 17px; }
         .ph-help dt { font-weight: 700; margin-top: 10px; }
         .ph-help dd { margin: 0; color: var(--dim); }
-
-        .ph-toast { position: fixed; z-index: 20; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-            max-width: calc(100vw - 32px); background: #2b2d31; color: #fff; padding: 12px 16px; border-radius: 12px;
-            font-size: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
-        .ph-toast.show { opacity: 1; }
     </style>
 </head>
 <body>

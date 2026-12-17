@@ -75,46 +75,16 @@ import {
 import {
     FIELD_CYCLE, PAD_BUTTONS, idmPadFrame, idmPadDispatch, idmPadName, idmPadFillHelp, idmHoldStart,
 } from './idm-pad.js';
+import {
+    $, ORIGIN, logTurns, phoneMessage, phoneSocket, plog, readStore, setTheme, showTheme, themeNow, toast, writeStore,
+} from './phone-page.js';
 
-// The page id: the one its log lines carry (idm_phone.html lrdPhonePage).
-const ORIGIN = window.lrdPhonePage || ('phone' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
 const SIDE_KEY = 'lrdIdmListSide';
 const STEP_KEY = 'lrdIdmPhoneStep';
-// idm_phone.html reads this before the first paint, so the page never
-// flashes the other theme.
-const THEME_KEY = 'lrdIdmPhoneTheme';
 const UNDO_MAX = 50;
-const TOAST_MS = 3200;
 // The live highlight: the least time between two sends to the computer
 // (25 a second, the tab's own rate), so a held arrow never floods it.
 const SEND_MS = 40;
-
-const $ = (id) => document.getElementById(id);
-
-// A line of the app log (idm_phone.html window.lrdPhoneLog): what the
-// tech did here and what the page could not do, area 'phone'.
-function plog(action, details, opts) {
-    try {
-        if (typeof window.lrdPhoneLog === 'function') window.lrdPhoneLog(action, details || {}, opts || null);
-    } catch (_) { /* the log never stops the page */ }
-}
-
-// The phone's screen as the page sees it: its size, the window's, the
-// pixel ratio and which way it is held.
-function screenNow() {
-    const w = window.innerWidth || 0, h = window.innerHeight || 0;
-    let orientation = w > h ? 'landscape' : 'portrait';
-    try { if (screen.orientation && screen.orientation.type) orientation = screen.orientation.type; } catch (_) { /* older phone */ }
-    return { screen: [screen.width || 0, screen.height || 0], window: [w, h],
-        dpr: window.devicePixelRatio || 1, orientation };
-}
-
-function readStore(key) {
-    try { return localStorage.getItem(key); } catch (_) { return null; }
-}
-function writeStore(key, value) {
-    try { localStorage.setItem(key, value); } catch (_) { /* per device only */ }
-}
 
 // The renderer the geometry runs on: never drawn, in the IDM Locator's view.
 const r = Object.create(window.CanvasRenderer ? window.CanvasRenderer.prototype : Object.prototype);
@@ -148,7 +118,6 @@ const S = {
     canvas: null,                 // the canvas last used here
     cabinet: readStore(STEP_KEY) === 'cabinet',
     side: readStore(SIDE_KEY) === 'back' ? 'back' : 'front',
-    theme: readStore(THEME_KEY) === 'light' ? 'light' : 'dark',
     sheet: null,                  // 'menu' | 'swap' | 'pad' while one is open
     stroke: null,                 // a paint under way (A held)
     undo: [],                     // this phone's own changes: {layerId, before, after, action}, or
@@ -164,7 +133,6 @@ const S = {
     showFloor: 0,                 // this phone's saves up to this number were made for an
                                   // older show: their answers and echoes are let go (noteShow)
     pads: new Map(), padNames: new Map(), frame: 0,
-    toastTimer: null,
     hold: null,                   // a held arrow: {stop, live}
     confirm: null,                // the open confirm's answer: (yes) => {}
     sendTimer: null, lastSend: 0,
@@ -920,39 +888,10 @@ function setRowsFrom(layerId, value) {
 
 // ── the page ──────────────────────────────────────────────────────────────
 
-function toast(text) {
-    const el = $('ph-toast');
-    if (!el) return;
-    el.textContent = text;
-    placeToast(el);
-    el.classList.add('show');
-    clearTimeout(S.toastTimer);
-    S.toastTimer = setTimeout(() => el.classList.remove('show'), TOAST_MS);
-}
-
-// The note stands just above the Undo and Redo pair on show (the main
-// screen's or the swap list's), so it never hides their words (1.7.0 QA);
-// with neither on show, at the foot of the page.
-function placeToast(el) {
-    let top = null;
-    document.querySelectorAll('.ph-actions').forEach(bar => {
-        const b = bar.getBoundingClientRect();
-        if (!b.height || !b.width) return;
-        // the pair on top here, not one under an open sheet
-        const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        if (at && bar.contains(at)) top = top === null ? b.top : Math.min(top, b.top);
-    });
-    el.style.bottom = top === null ? '' : `${Math.max(16, Math.round(window.innerHeight - top + 8))}px`;
-}
-
 // What stands in the way of the controls, in plain words, or ''.
 function messageNow() {
-    if (!S.connected) {
-        return 'Not connected to the computer. Keep this phone on the same network as the computer; it connects again by itself.';
-    }
-    if (S.guide) return 'A guide is running on the computer. This page waits until it ends.';
-    if (!app.project) return 'Waiting for the show from the computer.';
-    if (!S.showOpen) return 'No show is open on the computer yet. Open or start one there.';
+    const wait = phoneMessage({ connected: S.connected, guide: S.guide, loaded: !!app.project, showOpen: S.showOpen });
+    if (wait) return wait;
     if (!idmCanvasList(r, app.project).length) {
         return layers().some(l => l && (l.type || 'screen') === 'screen')
             ? 'No screen is shown on the wall to step through. Show a screen on the computer.'
@@ -1023,20 +962,14 @@ function renderSwap() {
 // ── the theme and the sheets ──────────────────────────────────────────────
 
 function renderTheme() {
-    const light = S.theme === 'light';
-    document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark');
+    const light = themeNow() === 'light';
+    showTheme();
     const btn = $('ph-theme');
     if (btn) {
         const label = light ? 'Dark mode' : 'Light mode';
         btn.setAttribute('aria-label', label);
         btn.title = label;
     }
-}
-
-function setTheme(theme) {
-    S.theme = theme === 'light' ? 'light' : 'dark';
-    writeStore(THEME_KEY, S.theme);
-    renderTheme();
 }
 
 const SHEETS = { menu: 'ph-menu-sheet', swap: 'ph-swap-sheet', pad: 'ph-pad-sheet' };
@@ -1090,21 +1023,6 @@ function fitPlace() {
     }
 }
 window.addEventListener('resize', fitPlace);
-
-// The phone turned: its new screen, once it settles.
-let turnTimer = null;
-window.addEventListener('resize', () => {
-    clearTimeout(turnTimer);
-    turnTimer = setTimeout(() => {
-        const sn = screenNow();
-        const way = sn.window[0] > sn.window[1] ? 'landscape' : 'portrait';
-        if (way === S.held) return;
-        const first = !S.held;
-        S.held = way;
-        if (first) return;
-        plog('idm_phone_screen', sn, { msg: `Phone turned to ${way}, ${sn.window[0]}x${sn.window[1]}` });
-    }, 600);
-});
 
 function renderReadout() {
     const t = target();
@@ -1399,7 +1317,10 @@ function wire() {
     document.querySelectorAll('[data-ph-field]').forEach(b => {
         b.addEventListener('click', () => setField(b.dataset.phField));
     });
-    $('ph-theme').addEventListener('click', () => setTheme(S.theme === 'light' ? 'dark' : 'light'));
+    $('ph-theme').addEventListener('click', () => {
+        setTheme(themeNow() === 'light' ? 'dark' : 'light');
+        renderTheme();
+    });
     $('ph-swap-open').addEventListener('click', () => openSheet('swap'));
     $('ph-menu-open').addEventListener('click', () => openSheet('menu'));
     $('ph-menu-close').addEventListener('click', () => closeSheet());
@@ -1458,41 +1379,39 @@ function wire() {
     });
     idmPadFillHelp($('ph-pad-map'));
 
-    socket = window.io ? window.io() : null;
+    socket = phoneSocket('idm_phone', {
+        connect() {
+            S.everConnected = true;
+            S.connected = true;
+            render();
+            checkShow();
+        },
+        disconnect() {
+            S.connected = false;
+            // a server started again numbers its messages from the start
+            S.rev = 0;
+            if (S.stroke) S.stroke = null;
+            render();
+        },
+        guide(running) {
+            S.guide = running;
+            render();
+        },
+        // A connect's copy of the show, then which show it is (noteShow).
+        project(p) { adopt(p); checkShow(); },
+        show: noteShow,
+        replaced(p) {
+            if (typeof p._rev === 'number') S.rev = Math.max(S.rev, p._rev);
+            noteShow(p._replace.show);
+            adopt(p);
+            checkShow();
+        },
+        cleared() { refetch(); },
+    });
     if (!socket) {
         render();
         return;
     }
-    socket.on('connect', () => {
-        const again = !!S.everConnected;
-        S.everConnected = true;
-        S.connected = true;
-        const sn = screenNow();
-        plog('idm_phone_connect', { reconnect: again, ...sn },
-            { msg: `Phone page ${again ? 'connected again' : 'connected'}, ${sn.window[0]}x${sn.window[1]} ${sn.orientation}` });
-        render();
-        checkShow();
-    });
-    socket.on('disconnect', (why) => {
-        S.connected = false;
-        // a server started again numbers its messages from the start
-        S.rev = 0;
-        if (S.stroke) S.stroke = null;
-        plog('idm_phone_disconnect', { why: String(why || '') },
-            { level: 'warn', msg: `Phone page lost the computer (${String(why || 'no reason given')})` });
-        render();
-    });
-    // A connect's copy of the show, then which show it is (noteShow).
-    socket.on('project_data', (p) => { adopt(p); checkShow(); });
-    socket.on('project_show', (data) => noteShow(data && data.show));
-    socket.on('project_updated', (p) => {
-        if (!p || !p._replace) return;
-        if (typeof p._rev === 'number') S.rev = Math.max(S.rev, p._rev);
-        noteShow(p._replace.show);
-        adopt(p);
-        checkShow();
-    });
-    socket.on('project_cleared', () => refetch());
     socket.on('layer_updated', (layer) => {
         if (!layer) return;
         // the echo of this phone's own save: its answer, if still on the
@@ -1561,10 +1480,6 @@ function wire() {
         app.project.idmField = idmFieldSanitize(data.field);
         render();
     });
-    socket.on('guide_state', (data) => {
-        S.guide = !!(data && typeof data.page === 'string' && data.page);
-        render();
-    });
     render();
 }
 
@@ -1578,10 +1493,7 @@ window.idmPhone = {
 try {
     if (history.state && history.state.phSheet) history.replaceState(null, '');
 } catch (_) { /* nothing to tidy */ }
-{
-    const sn = screenNow();
-    S.held = sn.window[0] > sn.window[1] ? 'landscape' : 'portrait';
-}
+logTurns('idm_phone');
 wire();
 // A pad paired before the page loaded shows once a button is pressed.
 for (const pad of padList()) S.padNames.set(pad.index, idmPadName(pad.id));

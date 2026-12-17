@@ -425,6 +425,18 @@ def show_token():
     return f"{app.SERVER_SESSION_ID}.{_show['n']}"
 
 
+def other_show_refusal(event, details):
+    """The refusal of a phone's save made for a show that is no longer open
+    (?show=, show_token), logged as `event`, or None. One sent without a
+    show is not asked."""
+    show = request.args.get('show')
+    if show is None or show == show_token():
+        return None
+    log_event(event, details)
+    return jsonify({'error': 'The computer opened another show, so this change was not saved.',
+                    'showChanged': True}), 409
+
+
 def _note_show_replaced(reason):
     if reason in SHOW_CHANGE_REASONS:
         with _rev_lock:

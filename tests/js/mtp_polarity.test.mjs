@@ -2,6 +2,7 @@
 // 2026-11-18); run by tests/test_curve_math.py with every *.test.mjs here.
 import { describe, it, expect, report } from './harness.mjs';
 import {
+  fiberFarStrand, fiberStrandsAtBox,
   MTP_POLARITIES,
   MTP_SEE_MAP,
   mtpPolarity,
@@ -192,6 +193,24 @@ describe('the legs as they plug in at the breakout', () => {
   it('no strands, no legs; an undocumented count, no numbers at all', () => {
     expect(mtpLegsAtBreakout([], 48, 'A')).toEqual([]);
     expect(mtpLegsAtBreakout([1, 2], 48, 'A')).toBe(null);
+  });
+});
+
+describe('any cable at the breakout box, the one reading every page takes', () => {
+  it('a TAC flips, an MTP reads its legs, an opticalCON reads as stored', () => {
+    expect(fiberStrandsAtBox([1, 2], { kind: 'tac', strands: 24 })).toEqual([2, 1]);
+    expect(fiberStrandsAtBox([1, 2], { kind: 'mtp', strands: 12 })).toEqual([2, 1]);
+    expect(fiberStrandsAtBox([1, 2], { kind: 'mtp', strands: 24, polarity: 'A' })).toEqual([14, 13]);
+    expect(fiberStrandsAtBox([1, 2], { kind: 'mtp', strands: 24, polarity: 'B' })).toEqual([23, 24]);
+    expect(fiberStrandsAtBox([1, 2], { kind: 'mtp', strands: 48, polarity: 'A' })).toBe(null);
+    expect(fiberStrandsAtBox([1, 2], { kind: 'opticalcon-quad', strands: 4 })).toEqual([1, 2]);
+    expect(fiberStrandsAtBox(['1', '2'], null)).toEqual([1, 2]);
+  });
+
+  it('one strand: straight through, or the leg an MTP brings it out on', () => {
+    expect(fiberFarStrand('3', { kind: 'tac', strands: 24 })).toBe(3);
+    expect(fiberFarStrand(1, { kind: 'mtp', strands: 24 })).toBe(13);
+    expect(fiberFarStrand(1, { kind: 'mtp', strands: 48 })).toBe(null);
   });
 });
 

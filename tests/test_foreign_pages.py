@@ -86,7 +86,8 @@ def test_every_api_route_refuses_a_page_from_another_site(client, refusals, head
     assert {d['reason'] for d in logged} <= {'host', 'origin', 'cross-site', 'referer'}
 
 
-OWN_READS = ['/api/project', '/api/server-session', '/api/preferences', '/api/idm-phone/show']
+OWN_READS = ['/api/project', '/api/server-session', '/api/preferences', '/api/idm-phone/show',
+             '/api/fiber-phone/cables']
 
 
 @pytest.mark.parametrize('base', [
@@ -116,7 +117,7 @@ def test_a_script_on_this_computer_still_reads_the_show(client, refusals):
     assert client.get('/api/project', base_url='http://evil.example').status_code == 403
 
 
-@pytest.mark.parametrize('path', ['/', '/idm-phone', '/output', '/static/js/socket.io.min.js'])
+@pytest.mark.parametrize('path', ['/', '/idm-phone', '/fiber-phone', '/output', '/static/js/socket.io.min.js'])
 def test_the_pages_and_their_files_open_from_a_link_anywhere(client, refusals, path):
     res = client.get(path, headers={'Sec-Fetch-Site': 'cross-site',
                                     'Referer': FOREIGN_ORIGIN + '/chat'})

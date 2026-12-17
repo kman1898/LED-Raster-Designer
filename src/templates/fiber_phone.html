@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="dark">
+    <!-- The fiber patch page on a phone (routes_fiber_phone.py,
+         fiber-phone.js): a tech at either end of a fiber cable checks off
+         each plug as it goes in, and marks a strand bad. Two screens: pick
+         the fiber and the end you are at, then that end's plugs. The menu
+         and the bad strand sheet open over them. Dark unless this phone
+         picked light. -->
+    <title>Fiber patch</title>
+    <link rel="icon" type="image/svg+xml" href="/static/img/logo.svg">
+    {% include 'phone_boot.html' %}
+    {% include 'phone_style.html' %}
+    <style>
+        :root, :root[data-theme="dark"] {
+            --chip-line: #e6e7ea; --row-done: #1b1c1f; --check-line: #a0a3ab; --check-on: #1f6b32; --check-on-line: #4fae66;
+            --bar: #131416; --bad: #ff6b74;
+        }
+        :root[data-theme="light"] {
+            --chip-line: #6b7079; --row-done: #ececef; --check-line: #6b7079; --check-on: #1e7b34; --check-on-line: #1e7b34;
+            --bar: #cfd1d6; --bad: #b3131f;
+        }
+        .fp-app { max-width: 1100px; margin: 0 auto;
+            padding: 0 max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+        /* The top bar stays up while the plugs scroll under it. */
+        .fp-top { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 -12px;
+            padding: max(8px, env(safe-area-inset-top)) 12px 8px; }
+        .fp-top .ph-title { font-size: 18px; line-height: 1.2; overflow-wrap: anywhere; display: -webkit-box;
+            -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .fp-top .ph-conn { font-size: 15px; }
+        .fp-back { flex: 0 0 48px; padding: 0; font-size: 28px; line-height: 1; }
+        .fp-top .ph-open { min-width: 72px; font-size: 17px; }
+        .fp-banner { margin-top: 8px; font-size: 16px; padding: 10px 14px; }
+        .fp-lead { margin: 6px 2px 8px; font-size: 17px; font-weight: 600; color: var(--dim); }
+        .fp-lead + .fp-cards { margin-bottom: 18px; }
+
+        /* 1. A card per fiber, with its two ends. */
+        .fp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 12px; align-items: start; }
+        .fp-card { min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+        .fp-card h2 { margin: 0; font-size: 21px; line-height: 1.2; overflow-wrap: anywhere; }
+        .fp-about { margin: 3px 0 10px; font-size: 15px; color: var(--dim); overflow-wrap: anywhere; }
+        .fp-ends { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .fp-end { min-width: 0; min-height: 76px; padding: 10px; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+        .fp-end-name { font-size: 17px; font-weight: 700; }
+        .fp-end-count { font-size: 15px; color: var(--dim); }
+        .fp-bar { height: 6px; margin-top: auto; border-radius: 3px; background: var(--bar); overflow: hidden; }
+        .fp-bar i { display: block; height: 100%; border-radius: 3px; background: var(--ok); transition: width 0.2s; }
+
+        /* 2. A row per plug. A thumb anywhere on it checks it; a held row
+           opens the bad strand sheet, so no text is picked up and the
+           phone's own long-press menu stays away. */
+        .fp-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+        .fp-row { min-width: 0; display: flex; align-items: stretch; gap: 10px; padding: 10px 12px; background: var(--card);
+            border: 1px solid var(--line); border-radius: 14px; cursor: pointer; touch-action: manipulation;
+            -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+        .fp-row:active { border-color: var(--check-line); }
+        .fp-info { flex: 1 1 auto; min-width: 0; }
+        .fp-name { font-size: 19px; line-height: 1.25; font-weight: 700; margin-bottom: 4px; overflow-wrap: anywhere; }
+        .fp-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 8px; font-size: 14px; font-weight: 700;
+            vertical-align: 2px; background: var(--warn-bg); color: var(--warn-text); }
+        .fp-strand { display: flex; align-items: center; gap: 8px; min-height: 31px; font-size: 19px; }
+        .fp-chip { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 5px; border: 1.5px solid var(--chip-line);
+            background: linear-gradient(var(--c), var(--c) 33%, var(--t) 33%, var(--t) 67%, var(--c) 67%); }
+        .fp-num { flex: 0 0 auto; min-width: 1.35em; font-weight: 700; }
+        .fp-word { min-width: 0; overflow-wrap: anywhere; }
+        .fp-aside { font-size: 15px; color: var(--dim); }
+        .fp-strand.bad .fp-num, .fp-strand.bad .fp-word { color: var(--bad); text-decoration: line-through; }
+        .fp-strand.bad .fp-aside { color: var(--bad); font-weight: 700; }
+        .fp-to, .fp-note { margin-top: 3px; font-size: 15px; color: var(--dim); overflow-wrap: anywhere; }
+        .fp-note.on { color: var(--ok); }
+        .fp-side { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; gap: 6px; }
+        .fp-more { width: 60px; min-height: 40px; margin: -4px 0 0; padding: 0; border: 0; background: transparent; color: var(--dim);
+            font-size: 24px; line-height: 1; font-weight: 700; cursor: pointer; border-radius: 10px; }
+        .fp-more:active { background: var(--btn); }
+        .fp-check { width: 60px; height: 60px; padding: 0; border-radius: 14px; border: 2px solid var(--check-line); background: transparent;
+            display: flex; align-items: center; justify-content: center; cursor: pointer; }
+        .fp-check svg { width: 36px; height: 36px; fill: none; stroke: #ffffff; stroke-width: 3.2; stroke-linecap: round;
+            stroke-linejoin: round; visibility: hidden; }
+        .fp-row.done { background: var(--row-done); }
+        .fp-row.done .fp-info { opacity: 0.62; }
+        .fp-row.done .fp-check { background: var(--check-on); border-color: var(--check-on-line); }
+        .fp-row.done .fp-check svg { visibility: visible; }
+        .fp-app.lost .fp-rows, .fp-app.lost .fp-bad-list { opacity: 0.6; }
+        .fp-bad-head { margin: 24px 2px 8px; font-size: 18px; }
+        .fp-bad-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--line); }
+        .fp-bad-what { flex: 1 1 auto; min-width: 0; }
+        .fp-bad-row .ph-btn { flex: 0 0 auto; padding: 6px 14px; font-weight: 600; }
+
+        /* 3. The bad strand sheet, up from the foot of the screen. */
+        .fp-shade { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: flex-end;
+            background: rgba(0, 0, 0, 0.6); }
+        .fp-sheet { width: 100%; max-width: 620px; max-height: 94vh; max-height: 94dvh; margin: 0 auto; display: flex; flex-direction: column;
+            background: var(--sheet); border: 1px solid var(--line); border-bottom: 0; border-radius: 20px 20px 0 0; }
+        .fp-sheet-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 14px 4px; }
+        .fp-sheet h2:focus { outline: none; }
+        .fp-sheet h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.2; overflow-wrap: anywhere; }
+        .fp-ask { margin: 0 0 10px; font-size: 17px; color: var(--dim); }
+        .fp-picks { display: grid; gap: 8px; }
+        .fp-pick { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 8px 14px; text-align: left; font-size: 19px;
+            font-weight: 700; border-width: 2px; }
+        .fp-pick[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        .fp-plan { margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; display: grid;
+            grid-template-columns: auto 1fr; gap: 6px 12px; align-items: start; }
+        .fp-plan dt { font-size: 16px; line-height: 31px; color: var(--faint); }
+        .fp-plan dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: 4px 14px; }
+        .fp-plan .fp-strand { font-size: 17px; gap: 6px; }
+        .fp-plan .fp-num { min-width: 0; }
+        .fp-why { margin: 10px 0 0; font-size: 17px; color: var(--dim); overflow-wrap: anywhere; }
+        .fp-sheet-foot { flex: 0 0 auto; display: grid; gap: 8px; padding: 12px 14px max(14px, env(safe-area-inset-bottom)); }
+        .fp-sheet-foot .ph-btn { min-height: 56px; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+        .fp-go { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+        .fp-help { margin: 6px 2px 0; font-size: 17px; }
+        .fp-help dt { font-weight: 700; margin-top: 12px; }
+        .fp-help dd { margin: 0; color: var(--dim); }
+        /* A phone on its side: the sheet's two strands and its two buttons
+           stand side by side, so the choice and the button fit together. */
+        @media (max-height: 480px) and (min-width: 520px) {
+            .fp-picks, .fp-sheet-foot { grid-template-columns: 1fr 1fr; }
+            .fp-sheet-foot .fp-go { order: 2; }
+            .fp-sheet-scroll { padding-top: 10px; }
+        }
+        @media (prefers-reduced-motion: reduce) { .fp-bar i, .ph-toast { transition: none; } }
+    </style>
+</head>
+<body>
+    <div class="fp-app" id="fp-app">
+        <header class="fp-top">
+            <div class="ph-top">
+                <button type="button" id="fp-back" class="ph-btn fp-back" aria-label="Back to the fibers" hidden>&#8249;</button>
+                <div class="ph-who">
+                    <div id="fp-title" class="ph-title">Fiber patch</div>
+                    <span id="fp-sub" class="ph-conn">Connecting</span>
+                </div>
+                <button type="button" id="fp-undo" class="ph-btn ph-open" hidden disabled>Undo</button>
+                <button type="button" id="fp-menu-open" class="ph-btn ph-open">Menu</button>
+            </div>
+            <div id="fp-message" class="ph-message fp-banner" role="status" hidden></div>
+        </header>
+        <main>
+            <section id="fp-pick" hidden></section>
+            <section id="fp-list" hidden>
+                <div id="fp-rows" class="fp-rows"></div>
+                <div id="fp-bad" hidden>
+                    <h2 class="fp-bad-head">Bad strands</h2>
+                    <div id="fp-bad-list" class="fp-bad-list"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+    <section id="fp-menu" class="ph-sheet" role="dialog" aria-labelledby="fp-menu-title" hidden>
+        <div class="ph-sheet-in">
+            <div class="ph-sheet-head">
+                <button type="button" id="fp-menu-close" class="ph-btn ph-back">&#8249; Back</button>
+                <h2 id="fp-menu-title">Menu</h2>
+            </div>
+            <div class="ph-scroll ph-menu">
+                <button type="button" id="fp-theme" class="ph-btn ph-menu-item">
+                    <span id="fp-theme-name" class="ph-menu-main">Light mode</span>
+                    <span id="fp-theme-why" class="ph-menu-sub"></span>
+                </button>
+                <dl class="fp-help">
+                    <dt>Check off a plug</dt>
+                    <dd>Tap its row once it is in. Tap it again to clear it.</dd>
+                    <dt>A bad strand</dt>
+                    <dd>Hold the row, or tap its three dots, and pick the strand. The plug moves to good ones.</dd>
+                    <dt>Someone at the other end</dt>
+                    <dd>Both ends and the computer see every check right away.</dd>
+                    <dt>Undo</dt>
+                    <dd>Takes back the last thing this phone did.</dd>
+                </dl>
+            </div>
+        </div>
+    </section>
+    <div id="fp-shade" class="fp-shade" hidden>
+        <section class="fp-sheet" role="dialog" aria-modal="true" aria-labelledby="fp-sheet-title">
+            <div class="fp-sheet-scroll">
+                <h2 id="fp-sheet-title" tabindex="-1"></h2>
+                <p class="fp-ask" id="fp-ask"></p>
+                <div id="fp-picks" class="fp-picks" role="radiogroup" aria-labelledby="fp-ask"></div>
+                <dl id="fp-plan" class="fp-plan" hidden><dt>Now</dt><dd id="fp-now"></dd><dt id="fp-new-label">New</dt><dd id="fp-new"></dd></dl>
+                <p id="fp-why" class="fp-why" aria-live="polite"></p>
+            </div>
+            <div class="fp-sheet-foot">
+                <button type="button" id="fp-go" class="ph-btn fp-go" disabled></button>
+                <button type="button" id="fp-cancel" class="ph-btn">Cancel</button>
+            </div>
+        </section>
+    </div>
+    <div id="ph-toast" class="ph-toast" role="status" aria-live="polite"></div>
+    <script src="/static/js/socket.io.min.js"></script>
+    <script type="module" src="/static/js/fiber-phone.js"></script>
+</body>
+</html>

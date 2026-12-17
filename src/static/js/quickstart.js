@@ -11521,6 +11521,41 @@
                 if (a && typeof a._idmPadPreviewHelp === 'function') a._idmPadPreviewHelp(false);
             }
         },
+        // The fiber patch page's QR code (1.8.0, app-fiber-phone.js): from
+        // the box's Fiber section, the code goes to the fiber its link is on.
+        fiberPhone: {
+            since: '1.8.0',
+            target: function () { var b = box(); return b ? '[data-lrd-field="fiber-phone-' + b.id + '"]' : '#hardware-dock-body .hw-dock-fiber-phone'; },
+            place: 'top', title: 'Patch fiber with a phone',
+            avoid: ['#hardware-dock-body .hw-dock-fiber-phone', '#idm-phone-modal .modal-content'],
+            body: 'Patch on a phone shows a QR code to scan on the same network. A phone at each end checks off every plug, live on both phones and here, and holding a row marks a strand bad and moves its plug to good ones.',
+            before: function () { switchView('data-flow'); closePopover(); closeIdmPhone(); openBoxSheet(); },
+            act: function (t) {
+                var b = box();
+                if (!b) throw new Error('no breakout box on the processor');
+                var open = '[data-lrd-field="fiber-phone-' + b.id + '"]';
+                return t.wait(function () { return $(open); }).then(function (el) {
+                    if (!el) throw new Error('the box is on no fiber');
+                    return t.click(open);
+                }).then(function () {
+                    // the address comes from the server: the code shows once it is in
+                    return t.wait(function () {
+                        var body = $('#idm-phone-modal .idm-phone-body');
+                        return idmPhoneOpen() && body && !body.hasAttribute('aria-busy') ? body : null;
+                    });
+                }).then(function () {
+                    return t.spot($('#idm-phone-modal .modal-content')).then(function () { return t.pause(PACE.opened); });
+                });
+            },
+            check: function () {
+                var bl = boxLink();
+                if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== 'Patch on a phone') return null;
+                var url = $('#idm-phone-url'), note = $('#idm-phone-note');
+                if (url && url.textContent) return 'The code opens ' + (bl.cable.name || 'TAC A') + ' on a phone, at ' + url.textContent + '.';
+                return note && !note.hidden && note.textContent ? note.textContent : null;
+            },
+            after: function () { closeIdmPhone(); closeBoxSheet(); }
+        },
         idmPhone: {
             since: '1.7.0',
             target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
@@ -11861,7 +11896,7 @@
     // Steps that put in practice hardware or screens of their own: they
     // close their guide, after its runs, so nothing they add reaches a
     // later run or another guide's demo show.
-    var DATA_PRACTICE = ['mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
+    var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
                          'mtpPolarity', 'catSnake', 'boxModel'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom', 'groupSeamCorner'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',

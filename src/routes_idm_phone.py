@@ -18,6 +18,11 @@ the tab uses (PUT /api/layer/<id>, PUT /api/project/idm-field, PUT
 /api/project/idm-swap for Swap mode, the `idm_highlight` event), so it is
 saved with the show and reaches every
 device and the wall output the same way.
+
+What any phone page needs is here too, taking its own path: serving it
+(serve_phone_page), the addresses it opens at (phone_page_address) and
+whether a show is open (show_is_open). The fiber patch page
+(routes_fiber_phone.py) uses the same three.
 """
 import ipaddress
 import socket
@@ -91,29 +96,42 @@ def phone_addresses():
     return {'addresses': found, 'reachable': bool(found), 'why': '' if found else 'no-network'}
 
 
-@idm_phone_bp.route(PHONE_PATH)
-def idm_phone_page():
-    log_event('idm_phone_page', {'remote': request.remote_addr or ''})
-    response = make_response(render_template('idm_phone.html'))
+def serve_phone_page(template, action):
+    """A phone page, never kept by the phone's browser, with its log line."""
+    log_event(action, {'remote': request.remote_addr or ''})
+    response = make_response(render_template(template))
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
 
 
-@idm_phone_bp.route('/api/idm-phone/show')
-def idm_phone_show():
+def show_is_open():
     """Is a show open on the computer: the launch's question answered (a
     show opened, a new one started, the startup one kept), or the show past
-    its untouched startup state. The phone page says so plainly while it
+    its untouched startup state. A phone page says so plainly while it
     is not."""
     import routes_project
     project = _app.current_project if isinstance(_app.current_project, dict) else {}
-    is_open = routes_project.launch_settled() or project.get('is_pristine') is not True
-    return jsonify({'open': bool(is_open), 'name': project.get('name') or ''})
+    return bool(routes_project.launch_settled() or project.get('is_pristine') is not True)
+
+
+@idm_phone_bp.route(PHONE_PATH)
+def idm_phone_page():
+    return serve_phone_page('idm_phone.html', 'idm_phone_page')
+
+
+@idm_phone_bp.route('/api/idm-phone/show')
+def idm_phone_show():
+    project = _app.current_project if isinstance(_app.current_project, dict) else {}
+    return jsonify({'open': show_is_open(), 'name': project.get('name') or ''})
 
 
 @idm_phone_bp.route('/api/idm-phone/address')
 def idm_phone_address():
-    """The phone page's address on this computer's network, for the QR
+    return phone_page_address(PHONE_PATH)
+
+
+def phone_page_address(path):
+    """A phone page's address on this computer's network, for the QR
     code: the scheme and port this request came in on, every LAN address a
     phone can use (the likeliest first), and why there is none."""
     info = phone_addresses()
@@ -124,9 +142,9 @@ def idm_phone_address():
     scheme = 'https' if request.scheme == 'https' else 'http'
     default_port = 443 if scheme == 'https' else 80
     tail = '' if port in (0, default_port) else f':{port}'
-    urls = [f'{scheme}://{ip}{tail}{PHONE_PATH}' for ip in info['addresses']]
+    urls = [f'{scheme}://{ip}{tail}{path}' for ip in info['addresses']]
     return jsonify({
-        'path': PHONE_PATH, 'scheme': scheme, 'port': port,
+        'path': path, 'scheme': scheme, 'port': port,
         'addresses': info['addresses'], 'urls': urls,
         'reachable': info['reachable'], 'why': info['why'],
     })

@@ -217,10 +217,11 @@ def test_the_phone_page_is_served_without_the_designer(client):
     # dark unless this phone picked light, whatever the phone's own setting
     assert 'prefers-color-scheme' not in html
     assert ":root, :root[data-theme=\"dark\"]" in html and "localStorage.getItem('lrdIdmPhoneTheme') === 'light'" in html
-    # the page's own script loads only the shared rules, never the designer
+    # the page's own script loads only the shared rules and what every phone
+    # page shares, never the designer
     with open(os.path.join(ROOT, 'src', 'static', 'js', 'idm-phone.js'), encoding='utf-8') as fh:
         imports = re.findall(r"from '\./([\w.-]+)'", fh.read())
-    assert sorted(set(imports)) == ['idm-core.js', 'idm-pad.js'], imports
+    assert sorted(set(imports)) == ['idm-core.js', 'idm-pad.js', 'phone-page.js'], imports
 
 
 def test_the_address_route_names_the_lan_addresses_and_why_none(client, monkeypatch):
