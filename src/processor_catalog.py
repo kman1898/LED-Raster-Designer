@@ -2986,6 +2986,16 @@ def fiber_box_title(entry):
         or res.get('deviceName') or res.get('id') or 'a box'
 
 
+def box_model_title(res):
+    """A breakout box as the paper names it, its model before the name typed
+    on it: "XD USR A" (app-pull-list.js pullBoxTitle)."""
+    name = str(res.get('name') or '').strip()
+    device = str(res.get('deviceName') or '').strip()
+    if name and device and not name.lower().startswith(device.lower()):
+        return f'{device} {name}'
+    return res.get('displayTitle') or name or device or 'Breakout box'
+
+
 def box_backup_ports(cvt_device):
     """The backup inputs a box's catalog entry documents - ['X2'] on a
     XD, ['OPT 2'] on a CVT10, ['OPT3', 'OPT4'] on a CVT4K-S - or
@@ -3254,7 +3264,7 @@ def fiber_link_words(boxes, box_id, key):
     """"XD A X1": a link by its box and the box's own port."""
     entry = boxes.get(box_id)
     device = get_device(((entry or {}).get('res') or {}).get('deviceId'))
-    return f'{fiber_box_title(entry)} {fiber_link_title(key, device)}'
+    return f"{box_model_title((entry or {}).get('res') or {})} {fiber_link_title(key, device)}"
 
 
 def restrand_fiber_link(raw, key, strands):

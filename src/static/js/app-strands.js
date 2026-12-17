@@ -126,6 +126,10 @@ class _Strands {
         if (!st) return;
         if (!this.getFiberCable(st.cableId)) { this.closeStrands(); return; }
         if (st.drag) { st.drag.stale = true; return; }
+        // Another page's change brings the cables at once and the links with
+        // the tree it fetches, which draws again: until then the two disagree
+        // (a strand just marked bad with its link still on it).
+        if (this.project && JSON.stringify(this.project.processors || []) !== this._processorsRaw) return;
         this._strandsRender();
     }
 
@@ -173,7 +177,7 @@ class _Strands {
         return {
             processor: backup ? backup.name : (proc ? this._bProcessorTitle(proc) : ''),
             output: cap(output),
-            box: box.displayTitle || box.name || box.deviceName || '',
+            box: this._bBoxTitle(box),
             note: typeof this._bfBoxNote === 'function' ? this._bfBoxNote(box) : '',
             input: this.fiberLinkTitle(key, box),
         };

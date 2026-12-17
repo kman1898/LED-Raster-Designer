@@ -591,6 +591,50 @@ def test_another_pages_change_shows_at_once(show, e2e_server, pw_browser):
         context.close()
 
 
+def test_another_pages_bad_strand_never_shows_half_done(show, e2e_server, pw_browser):
+    """The cable's bad strand reaches this page before the link it moved
+    does (project_updated, then the tree it fetches). The window waits for
+    both: it never draws the link still on the strand just marked bad."""
+    pg, ids = show
+    box = ids['xds']['USR'][1]
+    pg.evaluate("""() => {
+        const facts = document.getElementById('strands-facts'), list = document.querySelector('.strands-list');
+        window.drawn = [];
+        window.drawnBy = new MutationObserver(() => window.drawn.push([facts.textContent.split(' · ').pop(),
+            !!list.querySelector('.strands-link.strands-bad')]));
+        window.drawnBy.observe(list, { childList: true });
+    }""")
+    late = []
+    pg.route('**/api/processors', lambda r: (late.append(1), pg.wait_for_timeout(400), r.continue_())
+             if r.request.method == 'GET' else r.continue_())
+    context = _context(pw_browser)
+    try:
+        other = context.new_page()
+        open_app(other, e2e_server)
+        other.evaluate("(c) => window.app.markStrand(c, 3, true)", ids['tac'])
+        _at(pg, box, [17, 18])
+        pg.wait_for_function("() => /1 bad/.test(document.getElementById('strands-facts').textContent)")
+        drawn = pg.evaluate("() => { window.drawnBy.disconnect(); return window.drawn; }")
+        assert late and drawn and all(d == ['16 used, 7 spare, 1 bad', False] for d in drawn), (late, drawn)
+    finally:
+        pg.unroute('**/api/processors')
+        context.close()
+
+
+def test_a_box_is_named_as_the_binder_names_it(show):
+    """A name typed without the model still leads with it, on the row and
+    in what the window says it did."""
+    pg, ids = show
+    box = ids['xds']['USR'][1]
+    pg.evaluate("""async (id) => { const a = window.app, hit = a._fiberAllBoxes().find(b => b.box.id === id);
+        await a._processorRequest(`/api/processors/${hit.proc.id}/cvts/${id}`, 'PUT', { name: 'RACK 7' }, 'Rename Breakout Box'); }""", box)
+    pg.wait_for_function("(id) => document.querySelector(`[data-strands-row=\"${id}:p1\"]`).textContent.includes('XD RACK 7')", arg=box)
+    assert _row(pg, box)['cells'][1].startswith('XD RACK 7 ')
+    pg.evaluate("(c) => window.app.markStrand(c, 3, true)", ids['tac'])
+    _at(pg, box, [17, 18])
+    assert 'XD RACK 7 X1 moved to 17 Slate/Black' in pg.locator('#strands-modal .strands-said').inner_text()
+
+
 def test_the_window_shuts_with_its_cable(show):
     pg, ids = show
     _open(pg, ids['mixed'])

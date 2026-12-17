@@ -84,16 +84,6 @@ def strand_parts(n, cable):
     return out
 
 
-def box_title(box):
-    """A breakout box as the paper names it, its model before the name typed
-    on it: "XD USR A" (app-pull-list.js pullBoxTitle)."""
-    name = str(box.get('name') or '').strip()
-    device = str(box.get('deviceName') or '').strip()
-    if name and device and not name.lower().startswith(device.lower()):
-        return f'{device} {name}'
-    return box.get('displayTitle') or name or device or 'Breakout box'
-
-
 def extension_text(link, cable, unit):
     """What sits between the trunk's end and the box: "50' fan-out",
     "Duplex patch" with no length; '' for nothing."""
@@ -154,7 +144,7 @@ def _plugs(resolved):
                         # the processor end is walked one unit at a time:
                         # a processor's own outputs, then its backup's
                         'order': [at, 1 if b else 0],
-                        'title': box_title(box),
+                        'title': catalog.box_model_title(box),
                         'input': (box.get('linkTitles') or {}).get(key)
                         or f'{"Backup" if b else "Link"} {key[1:]}',
                     }
