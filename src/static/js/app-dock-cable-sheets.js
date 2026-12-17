@@ -1486,6 +1486,7 @@ class _DockCableSheets {
             lab.appendChild(document.createTextNode(pair ? ` BiDi ${titleOf(m)}` : ' BiDi'));
             head.appendChild(lab);
         });
+        this.fiberPhoneButton(head, members);
 
         // The ends a TAC is offered (typing any other is fine), for the
         // New TAC step and the cable editor below.

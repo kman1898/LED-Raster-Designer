@@ -138,3 +138,25 @@ export function mtpLegsAtBreakout(strands, count, polarity) {
     if (far.some(f => f === null)) return null;
     return far.reverse();
 }
+
+// Where strand `n` of any cable arrives at the breakout box's end: an MTP's
+// far-end leg by its polarity, or null where its count and polarity have no
+// documented map (never a guess); any other cable carries it straight.
+export function fiberFarStrand(n, cable) {
+    if (cable && cable.kind === 'mtp') return mtpFarPosition(n, cable.strands, mtpPolarity(cable));
+    return Number(n);
+}
+
+// A link's strands (stored in the processor order) in the order they plug in
+// AT THE BREAKOUT BOX: a TAC's pair flipped (the send/receive swap); an MTP's
+// far-end legs with that swap on top, never twice (mtpLegsAtBreakout says
+// why), or null where its map is not documented; an opticalCON as stored,
+// crossing inside its plug. The box's cable sheet, the binder and the fiber
+// patch page on a phone all read it here.
+export function fiberStrandsAtBox(strands, cable) {
+    const list = (strands || []).map(Number);
+    if (!cable) return list;
+    if (cable.kind === 'tac') return list.reverse();
+    if (cable.kind === 'mtp') return mtpLegsAtBreakout(list, cable.strands, mtpPolarity(cable));
+    return list;
+}

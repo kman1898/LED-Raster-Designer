@@ -3180,6 +3180,7 @@ from routes_processors import processors_bp  # noqa: E402
 from routes_port_assignment import port_assignment_bp  # noqa: E402
 from routes_pull_sheet import pull_sheet_bp  # noqa: E402
 from routes_idm_phone import idm_phone_bp  # noqa: E402
+from routes_fiber_phone import fiber_phone_bp  # noqa: E402
 app.register_blueprint(system_bp)
 app.register_blueprint(dialog_bp)
 app.register_blueprint(presets_bp)
@@ -3198,6 +3199,7 @@ app.register_blueprint(processors_bp)
 app.register_blueprint(port_assignment_bp)
 app.register_blueprint(pull_sheet_bp)
 app.register_blueprint(idm_phone_bp)
+app.register_blueprint(fiber_phone_bp)
 app.register_blueprint(export_bp)
 
 

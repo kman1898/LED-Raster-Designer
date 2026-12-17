@@ -14,7 +14,9 @@ so the port counts and labels a user reads are the ones the server derived, not
 a second implementation in the browser that agrees today.
 """
 import copy
+import functools
 import math
+import threading
 
 from flask import Blueprint, g, request, jsonify
 
@@ -36,6 +38,30 @@ def _note_fiber_in_use():
     # a box deleted with its links - and leave a cable made a moment ago
     # with no link yet alone (settle_fiber).
     g.fiber_used_before = catalog.fiber_cables_in_use(app.current_project)
+
+
+@processors_bp.before_request
+def _refuse_another_show():
+    # A phone names the show its change was made for (fiber-phone.js); one
+    # still on its way when the computer opened another is refused.
+    import routes_project
+    return routes_project.other_show_refusal('fiber_phone_other_show_refused',
+                                             {'path': request.path})
+
+
+# Two phones press at once, and the server answers requests on threads: a
+# strand marked, a swap and a check each read the links and write them back,
+# so one is finished before the next starts. Otherwise two links could move
+# to the same spare pair, or one end's check could wipe the other's.
+_fiber_turn = threading.RLock()
+
+
+def fiber_one_at_a_time(route):
+    @functools.wraps(route)
+    def run(*args, **kwargs):
+        with _fiber_turn:
+            return route(*args, **kwargs)
+    return run
 
 
 def _processors():
@@ -1830,6 +1856,7 @@ def _strand_cable(cable_id):
 
 @processors_bp.route('/api/fiber-cables/<cable_id>/strands/<int:strand>',
                      methods=['PUT'])
+@fiber_one_at_a_time
 def mark_fiber_strand(cable_id, strand):
     """Mark one strand {bad: true} or {bad: false}. The link on a strand
     marked bad moves to good ones by the cable's plug
@@ -1847,14 +1874,18 @@ def mark_fiber_strand(cable_id, strand):
             f'{cable.get("name")} has strands '
             f'{catalog.fiber_positions_text(positions)}, so there is no '
             f'strand {strand}.')}), 400
-    done = catalog.mark_fiber_strand(_fiber_boxes(), cable, strand,
-                                     data['bad'])
+    boxes = _fiber_boxes()
+    # what the link was checked off as before it moved, for a phone's Undo
+    on, key = catalog.fiber_strands_taken(boxes).get((cable_id, strand)) or (None, None)
+    patched = catalog.fiber_link_patched(boxes[on]['raw']['fiberLinks'][key]) if on else None
+    done = catalog.mark_fiber_strand(boxes, cable, strand, data['bad'])
     note = done.pop('note')
     log_event('fiber_strand_mark', dict(done, cable=cable_id))
-    return _state(extra={'note': note, 'strand': done})
+    return _state(extra={'note': note, 'strand': done, 'wasPatched': patched})
 
 
 @processors_bp.route('/api/fiber-cables/<cable_id>/swap', methods=['POST'])
+@fiber_one_at_a_time
 def swap_fiber_strands(cable_id):
     """Trade the links on strands {from: [7, 8], to: [11, 12]}, or move the
     one there is where the others are spares."""
@@ -1950,9 +1981,12 @@ def set_fiber_link(processor_id, cvt_id, key):
                      methods=['PUT'])
 @processors_bp.route('/api/processors/<processor_id>/cards/<cvt_id>/fiber-links/<key>/patched',
                      methods=['PUT'])
+@fiber_one_at_a_time
 def set_fiber_link_patched(processor_id, cvt_id, key):
     """Check one end of a link off as patched, or clear it: {end:
-    'processor' | 'breakout', patched: bool}."""
+    'processor' | 'breakout', patched: bool}. `cable` and `strands`, where
+    given, are what was on the page that was pressed: a link that has moved
+    since is not checked off, because nobody has patched it there."""
     proc = _find_processor(processor_id)
     if not proc:
         return jsonify({'error': 'Processor not found'}), 404
@@ -1970,6 +2004,12 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
         return jsonify({'error': f'{words} has no fiber to patch. Pick its '
                                  f'cable first.'}), 400
+    if ('cable' in data and data['cable'] != link['cable']) \
+            or ('strands' in data and data['strands'] != link['strands']):
+        words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
+        return jsonify({'error': f'{words} just moved to other strands. Look '
+                                 f'again before you check it off.',
+                        'moved': True}), 409
     patched = dict(catalog.fiber_link_patched(link),
                    **{data['end']: data['patched']})
     stored = record['fiberLinks'][key]

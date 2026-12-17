@@ -6,11 +6,21 @@
 // lists each address, the likeliest first, and remembers the one picked
 // (per viewer). A server the launcher set to this computer alone, or a
 // computer on no network, gets a plain note saying what to change.
+//
+// The dialog serves every phone page: the fiber patch page opens it with
+// its own address and title, and the fiber cable the code goes to
+// (app-fiber-phone.js).
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 import { qrSvg } from './qr-code.js';
 
 const ADDRESS_KEY = 'lrdIdmPhoneAddress';
+
+// What the dialog opens for: the route that knows the page's address, the
+// dialog's title, its line in the log and, where the code goes to one thing
+// of several, `pick` - { label, tooltip, options: [{ query, text }] }, each
+// option's query on the end of the address.
+const IDM_PAGE = { address: '/api/idm-phone/address', title: 'Use a phone', log: 'idm_phone_dialog', pick: null };
 
 class _IdmPhone {
     // Once, from _idmWire.
@@ -24,21 +34,26 @@ class _IdmPhone {
         });
     }
 
-    async openIdmPhoneDialog() {
+    async openIdmPhoneDialog(page = IDM_PAGE) {
         const modal = this._idmPhoneDialog();
+        this._idmPhonePage = page;
+        modal.querySelector('#idm-phone-title').textContent = page.title;
+        this._idmPhoneFillTarget(modal, page.pick);
         // flex: the dialog sits in the middle of the window (style.css)
         modal.style.display = 'flex';
         const body = modal.querySelector('.idm-phone-body');
         body.setAttribute('aria-busy', 'true');
         let info = null;
         try {
-            const res = await fetch('/api/idm-phone/address', { cache: 'no-store' });
+            const res = await fetch(page.address, { cache: 'no-store' });
             if (res.ok) info = await res.json();
         } catch (_) { info = null; }
+        // opened for another page while the address was on its way
+        if (this._idmPhonePage !== page) return info;
         this._idmPhoneInfo = info;
         this._idmPhoneRender();
         body.removeAttribute('aria-busy');
-        sendClientLog('idm_phone_dialog', {
+        sendClientLog(page.log, {
             addresses: info ? info.addresses.length : 0, reachable: !!(info && info.reachable),
         });
         return info;
@@ -64,6 +79,10 @@ class _IdmPhone {
                     <div class="idm-phone-text">
                         <div id="idm-phone-lead">Scan the code with the phone's camera, or type the address into its browser:</div>
                         <span id="idm-phone-url" class="idm-phone-url"></span>
+                        <div id="idm-phone-target-row" class="idm-phone-pick" hidden>
+                            <label for="idm-phone-target"></label>
+                            <select id="idm-phone-target"></select>
+                        </div>
                         <div id="idm-phone-pick" class="idm-phone-pick" hidden>
                             <label for="idm-phone-address">Network</label>
                             <select id="idm-phone-address" data-tooltip="Network, This computer is on more than one network. Pick the one the phones are on."></select>
@@ -87,12 +106,30 @@ class _IdmPhone {
             sendClientLog('idm_phone_address', { address: e.target.value });
             this._idmPhoneRender();
         });
+        modal.querySelector('#idm-phone-target').addEventListener('change', () => this._idmPhoneRender());
         modal.querySelector('#idm-phone-copy').addEventListener('click', () => this._idmPhoneCopy());
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && modal.style.display !== 'none'
                     && !escapeCovered(modal, e)) this.closeIdmPhoneDialog();
         });
         return modal;
+    }
+
+    // What on the page the code goes to: a picker where there is more than
+    // one, no row where there is one or none.
+    _idmPhoneFillTarget(modal, pick) {
+        const options = (pick && pick.options) || [];
+        const sel = modal.querySelector('#idm-phone-target');
+        sel.innerHTML = '';
+        options.forEach(({ query, text }) => {
+            const o = document.createElement('option');
+            o.value = query;
+            o.textContent = text;
+            sel.appendChild(o);
+        });
+        sel.dataset.tooltip = pick ? pick.tooltip : '';
+        modal.querySelector('label[for="idm-phone-target"]').textContent = pick ? pick.label : '';
+        modal.querySelector('#idm-phone-target-row').hidden = options.length < 2;
     }
 
     // The address picked: the one this viewer picked before while it is
@@ -107,7 +144,10 @@ class _IdmPhone {
     // The phone page's address on `ip`.
     _idmPhoneUrl(info, ip) {
         const i = info && info.addresses ? info.addresses.indexOf(ip) : -1;
-        return i >= 0 && info.urls ? info.urls[i] : '';
+        if (i < 0 || !info.urls) return '';
+        const target = document.getElementById('idm-phone-target');
+        const query = target ? target.value : '';
+        return info.urls[i] + (query ? `?${query}` : '');
     }
 
     _idmPhoneRender() {

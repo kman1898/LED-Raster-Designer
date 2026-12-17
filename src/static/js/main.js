@@ -86,6 +86,7 @@ import './app-stage3d-png.js';
 import './app-idm-locator.js';
 import './app-idm-gamepad.js';
 import './app-idm-phone.js';
+import './app-fiber-phone.js';
 import './app-idm-native-pad.js';
 import './app-output-display.js';
 import './app-notes-checklist.js';

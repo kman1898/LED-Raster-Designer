@@ -41,7 +41,7 @@
 // show's list, names the strands, and writes one request per gesture.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
-import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, mtpFarPosition, mtpLegsAtBreakout,
+import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, fiberFarStrand, fiberStrandsAtBox,
          fiberStrandPositions } from './mtp-polarity.js';
 import { fiberBadStrands, fiberGoodFree } from './fiber-strands.js';
 
@@ -192,8 +192,7 @@ class _Fiber {
     // leg by its polarity, or null where its count and polarity have no
     // documented map (never a guess); any other cable carries it straight.
     fiberFarStrand(n, cable) {
-        if (cable && cable.kind === 'mtp') return mtpFarPosition(n, cable.strands, mtpPolarity(cable));
-        return Number(n);
+        return fiberFarStrand(n, cable);
     }
 
     // A link's strands (stored in the processor order) in the order they
@@ -203,11 +202,7 @@ class _Fiber {
     // says why), or null where its map is not documented; an opticalCON as
     // stored, crossing inside its plug.
     fiberStrandsAtBox(strands, cable) {
-        const list = (strands || []).map(Number);
-        if (!cable) return list;
-        if (cable.kind === 'tac') return list.reverse();
-        if (cable.kind === 'mtp') return mtpLegsAtBreakout(list, cable.strands, mtpPolarity(cable));
-        return list;
+        return fiberStrandsAtBox(strands, cable);
     }
 
     // Whether a cable takes a strand count of the user's (TAC, MTP) or has

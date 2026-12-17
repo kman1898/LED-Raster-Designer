@@ -511,14 +511,10 @@ def _locked_message(layers):
 # show holds it. The computer's own saves carry the whole screen and no
 # show, and are unchanged.
 def _phone_save_refusal(layer_id, data, project, layer):
-    show = request.args.get('show')
-    if show is not None:
-        import routes_project
-        now = routes_project.show_token()
-        if show != now:
-            log_event('update_layer_other_show_refused', {'id': layer_id})
-            return jsonify({'error': 'The computer opened another show, so this change was not saved.',
-                            'showChanged': True}), 409
+    import routes_project
+    refused = routes_project.other_show_refusal('update_layer_other_show_refused', {'id': layer_id})
+    if refused:
+        return refused
     if layer is not None and set(data) == {'idm'}:
         by = _locked_by(project, layer)
         if by:
