@@ -361,7 +361,8 @@ def test_no_sheet_prints_a_hidden_screen(binders):
     assert _page_hits(hidden) == [], _page_hits(hidden)
     assert [p['title'] for p in hidden['pages']] == [
         'Overview', 'Facts', 'SHOWN - Power - Front View', 'SHOWN - Power Wiring',
-        'SHOWN - Data - Front View', 'SHOWN - Data Wiring', 'Fiber', 'Pull - SHOWN',
+        'SHOWN - Data - Front View', 'SHOWN - Data Wiring', 'Fiber · TAC SHARED',
+        'Fiber strands · TAC SHARED', 'Pull - SHOWN',
         'Service - HOUSE', 'Distro - SHARED', 'Processor - RACK SHARED · Pull list',
         'Network'], [p['title'] for p in hidden['pages']]
 
@@ -541,7 +542,7 @@ def test_quick_fill_fills_a_hidden_screen_and_its_binder_stays_clean(page):
 # print and same with a distro".
 
 FIBER_FACTS_JS = """() => window.app.binderFiberPage(null).cables
-    .map(c => ({ id: c.id, title: c.title, spare: c.spare }))"""
+    .map(c => ({ name: c.name, spare: c.spare, links: c.strands.filter(s => s.box).map(s => s.n) }))"""
 
 
 def _strand_rows(out, cable_name):
@@ -553,7 +554,7 @@ def _strand_rows(out, cable_name):
 def test_a_shared_trunk_reads_a_hidden_only_boxs_strands_as_spare(page):
     """TAC SHARED also feeds RACK LONE's XD A, which only hidden HID B uses:
     on the binder its strands there read spare, on the processor page's
-    strand map and in the Fiber page's spare count alike, and RACK LONE is
+    strand map and on the Fiber pages' alike, and RACK LONE is
     named nowhere. Shown again, the strands are that box's."""
     pg, seed, errors = page
     seed = pg.evaluate(SEED_JS)
@@ -573,20 +574,19 @@ def test_a_shared_trunk_reads_a_hidden_only_boxs_strands_as_spare(page):
     landed(pg)
     pg.evaluate(HIDE_JS, [])
     shown = pg.evaluate(BINDER_JS)
-    facts = {c['title']: c['spare'] for c in pg.evaluate(FIBER_FACTS_JS)}
+    facts = {c['name']: c for c in pg.evaluate(FIBER_FACTS_JS)}
     strands = _strand_rows(shown, 'TAC SHARED')
     assert [strands[str(n)] for n in (1, 2, 3, 4, 5)] == [
         'XD A · X1', 'XD A · X1', 'XD A · X1', 'XD A · X1', 'spare'], strands
-    shared = next(k for k in facts if 'TAC SHARED' in k)
-    assert facts[shared].endswith('spare (8)'), facts
+    assert (facts['TAC SHARED']['spare'], facts['TAC SHARED']['links']) == (8, [1, 2, 3, 4]), facts
     pg.evaluate(HIDE_JS, ['HID A', 'HID B'])
     hidden = pg.evaluate(BINDER_JS)
-    hidden_facts = {c['title']: c['spare'] for c in pg.evaluate(FIBER_FACTS_JS)}
+    hidden_facts = {c['name']: c for c in pg.evaluate(FIBER_FACTS_JS)}
     assert _page_hits(hidden) == [], _page_hits(hidden)
     strands = _strand_rows(hidden, 'TAC SHARED')
     assert [strands[str(n)] for n in (1, 2, 3, 4, 5)] == [
         'XD A · X1', 'XD A · X1', 'spare', 'spare', 'spare'], strands
-    assert hidden_facts[shared].endswith('spare (10)'), hidden_facts
+    assert (hidden_facts['TAC SHARED']['spare'], hidden_facts['TAC SHARED']['links']) == (10, [1, 2]), hidden_facts
     pg.evaluate(HIDE_JS, [])
     again = pg.evaluate(BINDER_JS)
     assert _strand_rows(again, 'TAC SHARED') == _strand_rows(shown, 'TAC SHARED')

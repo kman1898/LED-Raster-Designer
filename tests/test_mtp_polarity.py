@@ -307,7 +307,8 @@ READ_JS = """([sx, xdA, xdB, id]) => {
         map: {title: map.title, note: map.note, cols: map.cols.map(c => c.title),
               rows: map.rows.slice(0, 4).map(r => r.cells)},
         page: links.map(x => ({box: x.box, p: x.atProcessor, b: x.atBreakout})),
-        pageMap: {title: pageMap.title, rows: pageMap.rows.filter(r => r.cells).map(r => r.cells)},
+        pageMap: {name: pageMap.name, kind: pageMap.kind, length: pageMap.length,
+                  rows: pageMap.strands.slice(0, 4).map(s => [s.n, s.at, s.signal, s.box])},
     };
 }"""
 
@@ -388,8 +389,8 @@ DOCUMENTED = [
 @pytest.mark.parametrize('count,polarity,leg_a,leg_b,legs', DOCUMENTED,
                          ids=[f'{c}{p}' for c, p, *_ in DOCUMENTED])
 def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_a, leg_b, legs):
-    """Fiber connections, the processor's strand map, the Fiber page's
-    drawing and its strand map all read the same legs at the breakout: the
+    """Fiber connections, the processor's strand map, the Fiber pages'
+    drawing and their strand map all read the same legs at the breakout: the
     far end's by the count and polarity, the pair flipped there unless the
     trunk crossed it already. The processor end is the stored order, and
     an MTP never says "crosses inside"."""
@@ -409,9 +410,12 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     assert m['note'] == '', m
     assert out['page'] == [{'box': 'XD A', 'p': ['1', '2'], 'b': leg_a},
                            {'box': 'XD B', 'p': ['3', '4'], 'b': leg_b}], out['page']
-    assert out['pageMap']['title'] == m['title'], out['pageMap']
-    assert [r[0] for r in out['pageMap']['rows']] == ['1 · 2', '3 · 4'], out['pageMap']
-    assert [r[3] for r in out['pageMap']['rows']] == [' · '.join(leg_a), ' · '.join(leg_b)], out['pageMap']
+    pm = out['pageMap']
+    assert f"Strand map · {pm['name']} · {pm['kind']} · {pm['length']}" == m['title'], pm
+    # a row per strand: the leg it lands on, as the processor's map has it,
+    # the first of a link's pair sending from the processor
+    assert pm['rows'] == [[1, legs[0], 'TX', 'XD A'], [2, legs[1], 'RX', 'XD A'],
+                          [3, legs[2], 'TX', 'XD B'], [4, legs[3], 'RX', 'XD B']], pm
     assert 'crosses inside' not in repr(out), out
     assert ids['errors'] == []
 
@@ -437,7 +441,7 @@ def test_an_undocumented_mtp_says_see_cable_map(page, count, polarity):
     assert [r[0] for r in m['rows']] == ['1', '2', '3', '4'], m
     assert out['page'] == [{'box': 'XD A', 'p': ['1', '2'], 'b': ['see cable map']},
                            {'box': 'XD B', 'p': ['3', '4'], 'b': ['see cable map']}], out['page']
-    assert [r[3] for r in out['pageMap']['rows']] == ['see cable map'] * 2, out['pageMap']
+    assert [r[1] for r in out['pageMap']['rows']] == ['see cable map'] * 4, out['pageMap']
     assert ids['errors'] == []
 
 
@@ -560,16 +564,17 @@ PAINT_JS = """(opts) => {
     const out = [];
     plan.forEach((p, i) => {
         if (p.kind !== 'fiber' && p.kind !== 'processor') return;
-        out.push({kind: p.kind, title: p.title, texts: app.renderBinderPage(opts, i).texts});
+        const r = app.renderBinderPage(opts, i);
+        out.push({kind: p.kind, title: p.title, texts: r.texts, bubble: r.bubble});
     });
     return out;
 }"""
 
 
 def test_the_painted_sheets_carry_the_legs(page):
-    """On paper: the Fiber page and the processor's page print MTP-24
-    Type A's strand map under its polarity, its AT THE BREAKOUT column,
-    and nothing says "crosses inside"."""
+    """On paper: the Fiber pages and the processor's page print MTP-24
+    Type A's strand map under its polarity, with where each strand comes
+    out at the breakout, and nothing says "crosses inside"."""
     pg, ids = page
     _set(pg, ids, strands=24, polarity='A')
     opts = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': False, 'data': True},
@@ -583,8 +588,11 @@ def test_the_painted_sheets_carry_the_legs(page):
         texts = p['texts']
         assert not [t for t in texts if 'crosses inside' in t.lower()], p['title']
         assert not [t for t in texts if t.endswith(chr(0x2026))], p['title']
-    fiber = next(p for p in pages if p['kind'] == 'fiber')
-    assert title in fiber['texts'], fiber['texts'][:80]
+    fiber = next(p for p in pages if p['title'] == 'Fiber strands · MTP A')
+    assert "MTP 24 Type A · 300'" in fiber['texts'], fiber['texts'][:80]
+    assert fiber['texts'].count('STRAND') == 2, fiber['texts'][:20]
+    assert fiber['bubble']['note'].endswith(
+        'An MTP strand comes out at the breakout on the one shown there.'), fiber['bubble']
     proc = next((p for p in pages if p['kind'] == 'processor' and title in p['texts']), None)
     assert proc, [p['texts'][:40] for p in pages]
     assert 'AT THE BREAKOUT' in proc['texts'], proc['texts']
@@ -595,7 +603,7 @@ def test_the_painted_sheets_carry_the_legs(page):
 
 def test_an_8_fiber_mtp_shows_its_strands_by_position(page):
     """Owner, 2026-11-18: an 8 fiber MTP is Base-8 everywhere it is shown.
-    Its strand map and the Fiber page's spares walk 1-4 and 9-12, named
+    Its strand map and the Fiber pages' walk 1-4 and 9-12, named
     and colored by position (9 Yellow to 12 Aqua); a strand chip's pick
     offers those eight; the cable's editor names those eight."""
     pg, ids = page
@@ -608,6 +616,7 @@ def test_an_8_fiber_mtp_shows_its_strands_by_position(page):
             const map = app._bStrandMaps(proc).find(m => m.title.startsWith('Strand map · MTP A'));
             const page = app.binderFiberPage();
             return {rows: map.rows.map(r => r.cells.slice(0, 2)), title: map.title,
+                    page: page.cables.find(c => c.id === id).strands.map(s => [s.n, s.name, !!s.box]),
                     spare: page.cables.find(c => c.id === id).spare,
                     positions: app.fiberStrandPositions(app.getFiberCable(id))};
         }""", [ids['sx'], mtp])
@@ -615,7 +624,9 @@ def test_an_8_fiber_mtp_shows_its_strands_by_position(page):
         names = ['1 Blue', '2 Orange', '3 Green', '4 Brown', '9 Yellow', '10 Violet', '11 Rose', '12 Aqua']
         assert [r[0] for r in out['rows']] == names, out
         assert [r[1] for r in out['rows']] == names, out
-        assert out['spare'] == '9 Yellow to 12 Aqua · spare (4)', out
+        assert [f'{n} {name}' for n, name, _on in out['page']] == names, out
+        assert [on for _n, _name, on in out['page']] == [True] * 4 + [False] * 4, out
+        assert out['spare'] == 4, out
         assert out['positions'] == [1, 2, 3, 4, 9, 10, 11, 12], out
         _section(pg, a)
         pg.locator(f'[data-lrd-field="fiber-strand-{a}-p1-0"]').click()

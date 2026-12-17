@@ -34,8 +34,9 @@
 //        its ports land on, circuit to breakout, port to socket, one side
 //        on a whole page) - a screen with only one side has only that
 //        side's two sheets
-//   3.n  the FIBER page (app-binder-fiber.js) - every processor to its
-//        breakout boxes, only where the show uses fiber and the Fiber
+//   3.n  the FIBER pages (app-binder-fiber.js) - each fiber cable with
+//        its links from the processor to the breakout box, then a strand
+//        map per cable - only where the show uses fiber and the Fiber
 //        checkbox is on, never for one screen (owner, 2026-11-04: "the fiber
 //        patch sheet also needs to come before the pull sheets"); then
 //        the CAT SNAKE page, the same for the XD links on a Cat snake, a
@@ -923,7 +924,7 @@ class _Binder {
             facts: on('export-binder-facts', true),
             pull: on('export-binder-pull', scope.kind === 'show'),
             hardware: on('export-binder-hardware', scope.kind === 'show'),
-            // the Fiber page (app-binder-fiber.js): a show's, printed only
+            // the Fiber pages (app-binder-fiber.js): a show's, printed only
             // where the show uses fiber
             fiber: on('export-binder-fiber', scope.kind === 'show'),
             // the Network page (app-network.js): a show's, printed only
@@ -1667,8 +1668,8 @@ class _Binder {
                  w: p.w, h: p.h, sheet: book.sheet.key,
                  // a simple drawing's candidates, each with its wall
                  ...(p.tried ? { tried: p.tried } : {}),
-                 // the Fiber page's layout: its drawing's columns, the
-                 // processors each draws, its tables' columns
+                 // a Fiber page's cables and links, or the Cat snake
+                 // page's columns (app-binder-fiber.js)
                  ...(p.fiber ? { fiber: p.fiber } : {}),
                  // a grouped wall's sheet: its group and the screens it draws
                  ...(p.groupId != null ? { groupId: p.groupId, layerIds: p.layerIds || null } : {}) };
@@ -1783,7 +1784,7 @@ class _Binder {
         // the pull list's position order, a position's own screens in the
         // project's screen order (_bOrderScreens) - each screen's POWER
         // sheet and its POWER WIRING sheet, its DATA sheet and its DATA
-        // WIRING sheet; 3 the Fiber page where it prints; then the pull
+        // WIRING sheet; 3 the Fiber pages where they print; then the pull
         // sheets, positions side by side; then the hardware - the
         // services, the distros, the processors, the show's pull list
         // (3 and 4 without the Fiber page: _bPage numbers them in order).
@@ -1889,9 +1890,9 @@ class _Binder {
             rig(layer, pos);
         }
         if (drawings.length) this._bSimplePrint(book, drawings);
-        // THE FIBER PAGE (owner, 2026-11-03: "just a fiber page if fiber
-        // is used. So it can all be shown together processor to
-        // breakout"): the show's, right after the screens and before the
+        // THE FIBER PAGES (owner, 2026-11-03, and 2026-12-16: a bubble per
+        // cable with its links fanning into it, then a strand map per
+        // cable): the show's, right after the screens and before the
         // pull sheets (owner, 2026-11-04: "the fiber patch sheet also
         // needs to come before the pull sheets"), only where fiber is
         // used and only when asked (opts.fiber - the dialog's Fiber checkbox).
@@ -1899,7 +1900,7 @@ class _Binder {
         // rides a Cat snake (owner, 2026-11-18: with fiber or without).
         if (opts.fiber === true && !scopeLayer) {
             this._bFiberSheets(book);
-            this._bFiberSheets(book, true);
+            this._bCatSnakeSheets(book);
         }
         if (opts.pull) this._bPullSheets(book, positions);
         const hardware = [];
@@ -2888,8 +2889,8 @@ class _Binder {
             this._bPageFrame(book, page);
             const s = page.scale || 1;
             const scaled = (fn) => {
-                // (under 1 only on the Fiber page's two drawing columns,
-                // app-binder-fiber.js TWO_MIN; every other sheet is 1 or more)
+                // (under 1 only on a sheet too narrow for a Fiber page or the
+                // Cat snake page, app-binder-fiber.js; every other is 1 or more)
                 if (!(s > 0) || s === 1) { fn(); return; }
                 const da = book.geo.da;
                 book.fill = { s, x: da.x, y: da.y, e: da.x - s * da.x, f: da.y - s * da.y };
@@ -12443,8 +12444,10 @@ class _Binder {
             for (const n of this.fiberStrandPositions(cable)) {
                 const who = m.get(n);
                 const piece = snake ? { text: String(n), swatch: null } : this._bStrandPiece(n, cable);
+                // (a strand marked bad is never a spare one)
+                const bad = !snake && (cable.badStrands || []).includes(n);
                 const cells = [piece.text,
-                               who ? linkText(who) : 'spare',
+                               who ? linkText(who) + (bad ? ' · bad strand' : '') : bad ? 'bad, do not use' : 'spare',
                                who ? this._bLinkPortsText(who.box, who.card, who.key) : ''];
                 if (!mapped) {
                     rows.push({ swatch: piece.swatch, cells });
@@ -12469,7 +12472,7 @@ class _Binder {
         return out;
     }
 
-    // A strand map's title, on a processor's page and on the Fiber page
+    // A strand map's title, on a processor's page and on the Cat snake page
     // alike: "Strand map · TAC A · TAC 24 · LC duplex · 500'", "no length"
     // where the cable has none; an MTP's polarity with its kind, since its
     // far-end legs follow it: "Strand map · MTP A · MTP 24 Type A · 300'".
@@ -12635,8 +12638,8 @@ class _Binder {
         // _bStrandPiece has it
         const swatched = (list, cable) => list.map((n, j) => ({ ...this._bStrandPiece(n, cable), brk: j > 0 }));
         const joined = (parts) => parts.map(p => p.text).join(' · ');
-        // Each linked row also carries what the Fiber page draws from it
-        // (app-binder-fiber.js), so the page can never read a link another
+        // Each linked row also carries what the Fiber pages draw from it
+        // (app-binder-fiber.js), so a page can never read a link another
         // way: `link` (fiberBoxLinks' entry) and, on a fiber cable, `fiber`
         // - the strands at either end as the cells have them, whether the
         // cable crosses inside, and the extension's parts.
@@ -12699,8 +12702,12 @@ class _Binder {
             const nth = (l) => Number(l.key.slice(1)) || 0;
             const ks = [...new Set(links.map(nth))].sort((x, y) => x - y);
             for (const k of ks) {
-                links.filter(l => l.key === `p${k}`).forEach(l => rows.push(linkRow(named(main, outputOf(l)), l)));
-                if (bu) links.filter(l => l.key === `b${k}`).forEach(l => rows.push(linkRow(named(bu, outputOf(l)), l)));
+                // (`unit`, `output`, `backup`: the processor, its output
+                // and whether it is the backup one, apart, for the Fiber pages)
+                const push = (l, unit, backup) => rows.push({ ...linkRow(named(unit, outputOf(l)), l),
+                                                              unit, output: outputOf(l), backup });
+                links.filter(l => l.key === `p${k}`).forEach(l => push(l, main, false));
+                if (bu) links.filter(l => l.key === `b${k}`).forEach(l => push(l, bu, true));
             }
         };
         const slots = (proc.slots || []).filter(Boolean);

@@ -502,8 +502,8 @@ def test_the_wiring_sheet_says_the_same_as_the_data_sheets_band(page):
 
 
 def test_every_other_strand_list_names_its_cable(page):
-    """The strand maps of the Fiber page and the processor page carry the
-    cable in their titles, and the Fiber connections table in its column:
+    """The strand maps of the Fiber pages and the processor page carry the
+    cable over their strands, and the Fiber connections table in its column:
     no list of strands in the binder goes without its cable."""
     pg, _ids, _errors = page
     texts = pg.evaluate("""(opts) => {
@@ -514,8 +514,12 @@ def test_every_other_strand_list_names_its_cable(page):
         return {fiber: read('fiber'), processor: read('processor')};
     }""", OPTS)
     up = [t.upper() for t in texts['fiber']]
-    assert [t for t in up if t.startswith('STRAND MAP · TAC A · TAC 12')], up
-    assert [t for t in up if t.startswith('STRAND MAP · TAC B · TAC 24')], up
+    # (a drawing's bubble and a strand map's line name the cable, then what
+    # it is; one that shares its page has that line over its own strands)
+    for name, kind in (('TAC A', 'TAC 12'), ('TAC B', 'TAC 24')):
+        assert name in up, up
+        assert [t for t in up if t.startswith(kind + ' ·') and ' USED, ' in t] \
+            or 'FIBER STRANDS · ' + name in up, (name, up)
     up = [t.upper() for t in texts['processor']]
     assert [t for t in up if t.startswith('STRAND MAP · TAC A · TAC 12')], up
     assert [t for t in up if t.startswith('STRAND MAP · TAC B · TAC 24')], up
