@@ -502,8 +502,10 @@ def test_the_pull_list_and_the_binder_name_the_mode(page):
         const app = window.app;
         const s = app.getFiberCable(ids.tacS), m = app.getFiberCable(ids.tacM);
         const proc = app._processorsResolved.find(p => p.id === ids.pid);
-        const rows = app._bfPullRows(app.buildPullList()).map(r => r.type);
-        return { mapS: app._bStrandMapTitle(s), mapM: app._bStrandMapTitle(m),
+        const types = app.buildPullList().totals.map(r => r.type);
+        const rows = [...new Set(types.filter(t => /^TAC/.test(t)))];
+        const kinds = app.binderFiberPage().cables.map(c => c.kind).sort();
+        return { kinds, mapS: app._bStrandMapTitle(s), mapM: app._bStrandMapTitle(m),
                  pullRows: rows.sort(),
                  maps: app._bStrandMaps(proc).map(x => x.title) };
     }""", ids)
@@ -511,6 +513,7 @@ def test_the_pull_list_and_the_binder_name_the_mode(page):
     assert out['mapM'] == "Strand map · TAC B · TAC 12 · ST · Multimode · 600'", out
     assert out['pullRows'] == ['TAC 12 · ST · Multimode', 'TAC 12 · ST · Single mode'], out
     assert sorted(out['maps']) == sorted([out['mapS'], out['mapM']]), out
+    assert out['kinds'] == ['TAC 12 · ST · Multimode', 'TAC 12 · ST · Single mode'], out
     assert ids['errors'] == []
 
 

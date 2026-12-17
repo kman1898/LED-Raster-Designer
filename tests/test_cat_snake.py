@@ -578,7 +578,7 @@ BINDER_JS = """(ids) => {
     return {
         maps, conn,
         fiberSnakes: fiber.procs.flatMap(p => p.links).filter(l => /snake/.test(l.cable)).length
-            + fiber.cables.filter(c => /snake/.test(c.title)).length,
+            + fiber.cables.filter(c => /snake/.test(`${c.name} ${c.kind}`)).length,
         pageMaps: page.cables.map(c => c.title),
         pageLinks: page.procs.flatMap(p => p.links).filter(l => /snake/.test(l.cable))
             .map(l => [l.cable, l.atProcessor, l.atBreakout]),

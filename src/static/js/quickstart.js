@@ -8966,7 +8966,7 @@
         },
         // The Cat snake page (1.7.0, app-binder-fiber.js binderCatSnakePage;
         // owner, 2026-11-18): XD links on a Cat snake print a page of their
-        // own, after the Fiber page, and the export dialog's checkbox names it.
+        // own, after the Fiber pages, and the export dialog's checkbox names it.
         // The guide's show has no XD, so an SX40 of its own feeding a small
         // screen of its own, XD WALL, goes in, and XD A's X1 rides a 4
         // channel Cat6A snake, 150 ft (the guide's picks, as in A Cat snake
@@ -8977,7 +8977,7 @@
             since: '1.7.0',
             window: 'export:binder',
             target: '#export-binder-fiber-label', place: 'left', title: 'The Cat snake page',
-            body: 'An XD on a Cat snake, put in here with a screen of its own, gets a Cat snake page after the Fiber page: a row per channel with its output and breakout box input. The checkbox now reads Fiber, Cat snake.',
+            body: 'An XD on a Cat snake, put in here with a screen of its own, gets a Cat snake page after the Fiber pages: a row per channel with its output and breakout box input. The checkbox now reads Fiber, Cat snake.',
             before: function () { closePrefs(); hideMenus(); closePopover(); closeExport(); },
             act: function (t) {
                 var a = A(), w = wall(), cardId = null, xd = null, layer = null;
@@ -9057,22 +9057,21 @@
                 if (!exportOpen() || !box || !box.checked || mem.mid || !mem.pages) return null;
                 if (!l || !/Cat snake/.test(l.textContent)) return null;
                 return 'The checkbox reads ' + l.textContent.trim() + ', and the Cat snake page prints as sheet ' + mem.pages.snake
-                    + (mem.pages.fiber ? ', right after the Fiber page, ' + mem.pages.fiber + '.' : '.');
+                    + (mem.pages.fiber ? ', right after the Fiber pages, ' + mem.pages.fiber + ' on.' : '.');
             },
             after: closeExport
         },
-        // The Fiber page (1.6.0, app-binder-fiber.js): one sheet right after
-        // the screens, before the pull sheets, for a show that uses fiber -
-        // the guide's breakout box took a TAC in Fiber to the box - every
-        // processor to its breakout
-        // boxes, a row per link, with the strand maps and the fiber cables
-        // to pull. The checkbox shows only on a show with fiber; it goes off
+        // The Fiber pages (1.6.0, as they are since 1.8, app-binder-fiber.js):
+        // right after the screens, before the pull sheets, for a show that
+        // uses fiber - the guide's breakout box took a TAC in Fiber to the
+        // box - a drawing with a bubble per cable, every link fanning into
+        // it, then a strand map per cable. The checkbox shows only on a show with fiber; it goes off
         // and on, and the set is planned until the page is in it.
         fiberPage: {
             since: '1.6.0',
             window: 'export:binder',
-            target: '#export-binder-fiber-label', place: 'left', title: 'The Fiber page',
-            body: 'A show with fiber gets a Fiber page right after the screens, before the pull sheets: each processor to its breakout boxes, a row per link with its strands at both ends, then the strand maps and the fiber cables to pull.',
+            target: '#export-binder-fiber-label', place: 'left', title: 'The Fiber pages',
+            body: 'A show with fiber gets Fiber pages right after the screens: a drawing of each cable, with every strand pair from processor to breakout box. A strand map per cable follows, a row per strand with TX and RX at both ends.',
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-fiber');
@@ -9084,19 +9083,19 @@
                     return t.wait(function () {
                         var a = A();
                         if (!$('#export-binder-fiber').checked) return null;
-                        var hit = a.planBinder(a.readBinderOptions()).find(function (p) { return p.kind === 'fiber'; });
-                        if (hit) t.mem.number = hit.number;
-                        return hit || null;
+                        var hits = a.planBinder(a.readBinderOptions()).filter(function (p) { return p.kind === 'fiber'; });
+                        if (hits.length) { t.mem.number = hits[0].number; t.mem.last = hits[hits.length - 1].number; }
+                        return hits[0] || null;
                     }, 4000);
                 }).then(function (hit) {
-                    if (!hit) throw new Error('the binder planned no Fiber page');
+                    if (!hit) throw new Error('the binder planned no Fiber pages');
                     return t.pause(PACE.acted);
                 });
             },
             check: function (mem) {
                 var box = $('#export-binder-fiber');
                 return box && box.checked && !mem.mid && mem.number
-                    ? 'Fiber is on: the Fiber page prints as sheet ' + mem.number + ', right after the screens.' : null;
+                    ? 'Fiber is on: the Fiber pages print as sheets ' + mem.number + ' to ' + mem.last + ', right after the screens.' : null;
             },
             after: closeExport
         },

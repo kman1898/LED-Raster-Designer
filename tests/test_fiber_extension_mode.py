@@ -219,13 +219,13 @@ def test_a_single_mode_and_a_multimode_extension_never_merge(page, tmp_path):
         c for c in cells if 'Fan-out' in c)
     assert 'Fan-out · ST to LC duplex' not in cells
 
-    # the binder: the pull rows of the Fiber page, its extension labels, and
+    # the binder: the show's pull rows, the Fiber pages' extensions, and
     # the processor page's Fiber connections
     binder = pg.evaluate("""(pid) => {
         const app = window.app;
         const page = app.binderFiberPage();
         const proc = app._processorsResolved.find(p => p.id === pid);
-        return { pull: page.pull,
+        return { pull: app.buildPullList().totals,
                  labels: page.procs[0].links.map(l => [l.box, l.extension]),
                  rows: app._bFiberConnectionRows(proc).map(r => r.cells[4]) };
     }""", ids['pid'])

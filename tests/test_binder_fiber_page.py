@@ -1,33 +1,30 @@
-"""The binder's FIBER page (app-binder-fiber.js): every fiber link of the
-show on one sheet, processor to breakout box (owner, 2026-11-03: "just a
-fiber page if fiber is used. So it can all be shown together processor to
-breakout").
+"""The binder's FIBER pages (app-binder-fiber.js): every fiber link of the
+show, processor to breakout box, a bubble per cable, then a strand map per
+cable (owner, 2026-12-16; one compact sheet before, 2026-11-03).
 
-Pinned here, on synthetic shows only:
+Pinned here, on synthetic shows only - where the pages stand in the set and
+what they read; what they draw is test_binder_fiber_drawings.py:
 
-  - the page prints only where a link of the show is on a fiber cable, once,
-    right after the screens and before the pull sheets (owner, 2026-11-04:
+  - they print only where a link of the show is on a fiber cable, right
+    after the screens and before the pull sheets (owner, 2026-11-04:
     "the fiber patch sheet also needs to come before the pull sheets"), and
-    only when the dialog's Fiber checkbox asks for it - never in a single
+    only when the dialog's Fiber checkbox asks for them - never in a single
     screen's set;
-  - the sheets number in the order they print: with the page, 1.1, 2.n
-    screens, 3.n Fiber, 4.n pull, 5.n hardware; without it, pull 3.n and
+  - the sheets number in the order they print: with the pages, 1.1, 2.n
+    screens, 3.n Fiber, 4.n pull, 5.n hardware; without them, pull 3.n and
     hardware 4.n - never a hole - and the Overview's CONTENTS lists the same;
-  - it can never disagree with the rest of the binder: every link it draws
+  - they can never disagree with the rest of the binder: every link drawn
     is a row of the processor page's Fiber connections table (the output,
-    the breakout, the strands at either end), its strand maps put each
-    strand on the link the processor pages' strand maps do and count the
-    same spares, and its pull list is the show pull list's fiber rows;
-  - a show with that much fiber draws TWO columns of processors side by
-    side, on one sheet where they fit ("two drawings of columns if have
-    that much fiber"), and continues only past that;
-  - the Border and title block switch, on or off: off, the drawing takes
-    the column's room and the bubble names the sheet;
-  - nothing it strokes is drawn through anything it writes, and nothing it
-    writes is cut.
+    the breakout, the strands at either end), and every strand is on the
+    link the processor pages' strand maps put it on;
+  - the fiber cables to pull, which the compact sheet listed, are the show
+    pull list's rows and print there;
+  - the Border and title block switch, on or off: off, the pages take the
+    column's room and the bubble names the sheet;
+  - that much fiber - sixteen processors - takes the pages it needs, and
+    nothing drawn leaves the drawing area on any sheet.
 
-Run locally (each session takes its own free port):
-    python3 -m pytest tests/test_binder_fiber_page.py -v --browser chromium
+Run: python scripts/run_tests.py --files tests/test_binder_fiber_page.py
 """
 
 import os
@@ -42,6 +39,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_fiber_connections import SEED_JS  # noqa: E402
 from test_binder_ink import RULE_JS, _struck  # noqa: E402
+from test_binder_sheet_bounds import BOUNDS_JS, TOL, _offenders  # noqa: E402
 from test_hidden_screen_binder import FEED_JS  # noqa: E402
 from conftest import open_app, replaces_show  # noqa: E402
 
@@ -75,8 +73,8 @@ PAINT_JS = """(opts) => {
         if (p.kind !== 'fiber') return;
         const r = app.renderBinderPage(opts, i);
         out.push({number: p.number, title: p.title, texts: r.texts, textInfo: r.textInfo,
-                  fiber: r.fiber, titleBlock: r.titleBlock, bubble: r.bubble,
-                  da: r.sheet ? null : null});
+                  scale: p.scale, fiber: p.fiber, titleBlock: r.titleBlock, bubble: r.bubble,
+                  ops: r.record.ops});
     });
     return out;
 }"""
@@ -154,21 +152,27 @@ def page(e2e_server, pw_browser):
 
 # ── the page is there only with fiber ────────────────────────────────────
 
-def test_the_page_prints_only_with_fiber_once_after_the_screens(page):
+def test_the_pages_print_only_with_fiber_right_after_the_screens(page):
     pg, ids = page
     plan = pg.evaluate(PLAN_JS, _opts())
     kinds = [p['kind'] for p in plan]
-    assert kinds.count('fiber') == 1, kinds
     at = kinds.index('fiber')
-    # right behind the last screen sheet, ahead of every pull and hardware one
+    fiber = [p for p in plan if p['kind'] == 'fiber']
+    # right behind the last screen sheet, in one run, ahead of every pull
+    # and hardware one
     assert at == 1 + max(i for i, k in enumerate(kinds) if k in SCREEN_KINDS), kinds
-    assert at < kinds.index('pull') < kinds.index('processor'), kinds
-    fiber = plan[at]
-    assert fiber['number'] == '3.1' and fiber['title'] == 'Fiber', fiber
-    # every processor that feeds a breakout box is drawn, in tray order;
-    # the DUAL H9 has boxes but nothing picked, so no link to draw
-    drawn = [t for col in fiber['fiber']['procs'] for t in col]
-    assert drawn == ['WALL SR', 'NOVA', 'SQ A'], drawn
+    assert at + len(fiber) == kinds.index('pull') < kinds.index('processor'), kinds
+    # the drawings, then the strand maps: a Cat cable is drawn last and has
+    # no strands to map
+    assert [(p['number'], p['title']) for p in fiber] == [
+        ('3.1', 'Fiber · TAC A, TAC B, DUO 1, TAC C, MTP A'), ('3.2', 'Fiber · TAC D, Cat6 1'),
+        ('3.3', 'Fiber strands · TAC A, TAC B'), ('3.4', 'Fiber strands · DUO 1, TAC C'),
+        ('3.5', 'Fiber strands · MTP A, TAC D')], fiber
+    # every processor that feeds a breakout box is drawn, its backup one in
+    # a block of its own; the DUAL H9 has boxes but nothing picked, so no
+    # link to draw
+    drawn = {u for p in fiber if p['fiber']['page'] == 'drawing' for u in p['fiber']['units']}
+    assert drawn == {'WALL SR', 'WALL SR BU', 'NOVA', 'SQ A'}, drawn
     # the Fiber checkbox off, a single screen's set: no page
     assert 'fiber' not in [p['kind'] for p in pg.evaluate(PLAN_JS, _opts(fiber=False))]
     layer = pg.evaluate("window.app.project.layers[0].id")
@@ -257,8 +261,8 @@ def test_the_sheets_number_in_print_order_fiber_3_pull_4_hardware_5_and_no_gap_w
         assert out['listed'] == out['plan'], out
         assert [n for n, _t in out['listed']] == [p['number'] for p in plan], out
     listed = pg.evaluate(CONTENTS_JS, _opts())['listed']
-    assert [row for row in listed if row[1] == 'FIBER'] == [['3.1', 'FIBER']], listed
-    assert listed.index(['3.1', 'FIBER']) == [p['kind'] for p in with_fiber].index('fiber'), listed
+    assert [row[0] for row in listed if row[1].startswith('FIBER')] == ['3.1', '3.2', '3.3', '3.4', '3.5'], listed
+    assert listed.index(['3.2', 'FIBER · TAC D, CAT6 1']) == [p['kind'] for p in with_fiber].index('fiber') + 1, listed
     assert ids['errors'] == []
 
 
@@ -364,269 +368,126 @@ def test_the_strand_maps_match_the_processor_pages(page):
     assert got['page']['cables'], 'no strand map'
     for spec in got['page']['cables']:
         cable = by_id[spec['id']]
-        assert spec['title'] == cable['title'], spec
+        assert cable['title'] == f"Strand map · {spec['name']} · {spec['kind']} · {spec['length']}", spec
         theirs = got['maps'][cable['title']]
-        assert len(theirs) == cable['strands'], (cable, theirs)
+        assert len(theirs) == len(spec['strands']), (cable, theirs)
         # strand -> "box · link" on the processor pages ("XD A · X1", with
         # an extension's note after it)
-        want = {n + 1: t.split(' · ext ')[0] for n, t in enumerate(theirs) if t != 'spare'}
-        mine = {}
-        for x in links:
-            if x['cableId'] != spec['id']:
-                continue
-            for n in x['strands']:
-                mine[n] = f"{x['box']} · {x['input']}"
-        assert mine == want, (spec['title'], mine, want)
-        spares = sum(1 for t in theirs if t == 'spare')
-        if spares:
-            assert spec['spare'].endswith(f'· spare ({spares})'), spec
-        else:
-            assert spec['spare'] == '', spec
-        # every link on the cable is a row of its map, under its processor
-        rows = [r['cells'] for r in spec['rows'] if 'cells' in r]
-        assert len(rows) == len([x for x in links if x['cableId'] == spec['id']]), (spec, links)
+        want = [t.split(' · ext ')[0] for t in theirs]
+        mine = [f"{x['box']} · {x['input']}" if x.get('box') else 'spare' for x in spec['strands']]
+        assert mine == want, (spec['name'], mine, want)
+        assert spec['spare'] == want.count('spare') and spec['used'] == len(want) - spec['spare'], spec
+        # and on the link the drawing has it on
+        drawn = {n: (x['box'], x['input']) for x in links if x['cableId'] == spec['id'] for n in x['strands']}
+        assert drawn == {x['n']: (x['box'], x['input']) for x in spec['strands'] if x.get('box')}, (spec, drawn)
 
 
-def test_the_pull_list_is_the_pull_sheets_fiber_rows(page):
+def test_the_fiber_cables_to_pull_print_on_the_show_pull_list(page):
+    """The compact sheet had them in a table of its own: each was a row of
+    the show's pull list, and is there still - every fiber cable a link
+    takes, and the extension."""
     pg, _ids = page
     got = pg.evaluate(COMPARE_JS)
-    pull = got['page']['pull']
-    assert pull, 'no fiber rows'
-    # each row is a row of the show pull list, as it stands
-    for r in pull:
-        assert r in got['totals'], (r, got['totals'])
-    # every fiber cable a link takes is pulled, the extension too
-    types = {r['type'] for r in pull}
-    for c in got['cables']:
-        if any(x['cableId'] == c['id'] for p in got['page']['procs'] for x in p['links']):
-            assert c['type'] in types, (c, types)
-    assert any(t.startswith('Fan-out') for t in types), types
-    # and nothing that is not fiber
-    assert not [r for r in pull if r['type'].startswith('Cat')], pull
+    types = {c['type'] for c in got['cables'] if any(
+        x['cableId'] == c['id'] for p in got['page']['procs'] for x in p['links'])}
+    assert len(types) >= 4, types
+    totals = {r['type'] for r in got['totals']}
+    assert types <= totals and any(t.startswith('Fan-out') for t in totals), (types, totals)
+    texts = pg.evaluate("""(opts) => {
+        const app = window.app;
+        return app.planBinder(opts).flatMap((p, i) => (['pull', 'processor', 'totals'].includes(p.kind)
+            ? app.renderBinderPage(opts, i).texts : []));
+    }""", _opts())
+    said = ' '.join(texts)
+    for t in types:
+        assert t in said, (t, texts)
+    assert not [t for p in pg.evaluate(PAINT_JS, _opts()) for t in p['texts'] if 'PULL LIST' in t.upper()]
 
 
 # ── on the sheet ─────────────────────────────────────────────────────────
 
-def test_the_sheet_draws_every_link_whole_and_strikes_nothing(page):
+def test_the_sheets_draw_every_link_whole_and_strike_nothing(page):
     pg, _ids = page
     for palette in ('colour', 'printer'):
         pages = pg.evaluate(PAINT_JS, _opts(palette=palette))
-        assert len(pages) == 1, [p['title'] for p in pages]
-        sheet = pages[0]
-        texts = sheet['texts']
-        for head in ('PROCESSOR', 'OUTPUT', 'AT THE PROCESSOR', 'CABLE', 'EXTENSION',
-                     'AT THE BREAKOUT', 'BREAKOUT BOX', 'FIBER CABLES · PULL LIST'):
-            assert head in texts, (head, texts[:40])
-        assert 'FIBER · PROCESSOR TO BREAKOUT BOX' in texts, texts
-        assert "TAC A · TAC 12 · 500'" in texts and "Fan-out 10'" in texts, texts
-        assert any(t.startswith('STRAND MAP · TAC A') for t in texts), texts
+        drawings = [p for p in pages if p['fiber']['page'] == 'drawing']
+        for sheet in drawings:
+            for head in ('PROCESSOR', 'OUTPUT', 'AT THE PROCESSOR', 'CABLE', 'AT THE BREAKOUT', 'BREAKOUT BOX'):
+                assert head in sheet['texts'], (head, sheet['texts'][:40])
+        texts = [t for p in pages for t in p['texts']]
+        # XD A's fan-out, its length over the dashed line
+        assert 'FAN-OUT' in drawings[0]['texts'] and "10'" in drawings[0]['texts'], drawings[0]['texts']
+        assert 'TAC 12 · ST' in texts and "500'" in texts, texts
+        # one strand on its own carries both ways
+        assert texts.count('TX/RX') == 2, texts
         # nothing cut, no em dash
-        assert not [t for t in texts if t.endswith(chr(0x2026))], [t for t in texts if t.endswith(chr(0x2026))]
-        assert not [t for t in texts if chr(0x2014) in t], texts
+        assert not [t for t in texts if t.endswith(chr(0x2026)) or chr(0x2014) in t], texts
         report = pg.evaluate(RULE_JS, [_opts(palette=palette, cover=False)])
         bad = _struck([p for p in report if p['kind'] == 'fiber'])
         assert not bad, '\n' + '\n'.join(bad)
 
 
-def test_the_strands_stand_centered_in_their_plugs(page):
-    # Matt 2026-11-03: "the colors arent center justified in the fiber
-    # drawing". Each plug's strand block (swatch and name) sits on the plug's
-    # middle, not against its left edge.
+def test_the_strands_line_up_in_their_plugs(page):
+    """Every swatch at one end of a drawing is in one column, its strand's
+    name beside it (the approved drawing, 2026-12-16)."""
     pg, _ids = page
-    sheet = pg.evaluate(PAINT_JS, _opts())[0]
-    plugs = sheet['fiber']['plugs']
-    assert plugs, sheet['fiber']
-    for p in plugs:
-        mid, block = (p['a'] + p['b']) / 2, (p['left'] + p['right']) / 2
-        assert abs(mid - block) < 0.5, p
-        assert p['left'] >= p['a'] and p['right'] <= p['b'], p
+    ops = pg.evaluate(PAINT_JS, _opts())[0]['ops']
+    names = [o for o in ops if o['op'] == 'text' and o['text'] in ('1 Blue', '2 Orange', '3 Green', '4 Brown', 'Rack A')]
+    assert len(names) >= 16, names
+    columns = sorted({round(o['x']) for o in names})
+    assert len(columns) == 2, columns
+    for o in names:
+        beside = [q for q in ops if q['op'] == 'rect' and q.get('stroke') and abs(q['w'] - q['h']) < 1
+                  and q['y'] < o['y'] < q['y'] + q['h'] + 4 and 0 < o['x'] - (q['x'] + q['w']) < o['size']]
+        assert len(beside) == 1, (o, beside)
 
 
 def test_the_title_block_on_or_off(page):
-    """On, the sheet wears the title block and names itself FIBER in it;
-    off, there is no block, the drawing gets the whole width and is drawn
-    at least as large, and the view bubble names the sheet."""
+    """On, each sheet wears the title block and names itself in it; off,
+    there is no block, the drawing gets the whole width and is drawn larger
+    on a letter sheet, and the view bubble names the sheet."""
     pg, _ids = page
-    on = pg.evaluate(PAINT_JS, _opts(titleBlock=True))[0]
-    off = pg.evaluate(PAINT_JS, _opts(titleBlock=False))[0]
-    assert on['titleBlock'] and 'FIBER' in on['texts'] and 'Sheet Number' in on['texts'], on['texts'][-30:]
-    assert not off['titleBlock'] and 'Sheet Number' not in off['texts'], off['texts'][-30:]
-    assert off['bubble'] and off['bubble']['name'] == 'FIBER · PROCESSOR TO BREAKOUT BOX', off['bubble']
-    assert off['fiber']['scale'] >= on['fiber']['scale'], (on['fiber'], off['fiber'])
+    on = pg.evaluate(PAINT_JS, _opts(titleBlock=True, sheet='letter'))
+    off = pg.evaluate(PAINT_JS, _opts(titleBlock=False, sheet='letter'))
+    last = on[-1]
+    assert last['titleBlock'] and 'Sheet Number' in last['texts'], last['texts'][-30:]
+    assert last['title'].upper() in ' '.join(last['texts'][-30:]), last['texts'][-30:]
+    assert not off[0]['titleBlock'] and 'Sheet Number' not in off[0]['texts'], off[0]['texts'][-30:]
+    for p in off:
+        assert p['bubble'] and p['bubble']['name'] == p['title'].upper(), p['bubble']
+    assert off[0]['scale'] > on[0]['scale'], (on[0]['scale'], off[0]['scale'])
 
 
-# ── never wider than the sheet ──────────────────────────────────────────
+# ── never past the sheet ────────────────────────────────────────────────
 
 SHEETS = ('letter', 'a4', 'tabloid', 'a3', 'archc', 'archd')
-# app-binder.js: the table gap; app-binder-fiber.js: the drawing columns' gap
-COL_GAP, DRAW_GAP = 30, 70
-
-# The drawing area the binder lays the sheet out in, as the app has it
-# (_bGeo) - never a copy of its constants, which move (the inset beside the
-# border went from 30 to 10, and to none with the title block off).
-DA_JS = """(opts) => {
-    const app = window.app;
-    const p = app.planBinder(opts)[0];
-    const da = app._bGeo({w: p.w, h: p.h}, opts.titleBlock !== false).da;
-    return [da.w, da.h];
-}"""
 
 
-def _da(pg, sheet, tb):
-    return pg.evaluate(DA_JS, _opts(sheet=sheet, titleBlock=tb))
-
-
-def _overflow(plan, da):
-    """Every Fiber sheet's drawing and tables, at its scale, against the
-    drawing area: what runs past its right or its foot."""
-    da_w, da_h = da
-    bad = []
-    for p in plan:
-        f, s = p['fiber'], p['scale']
-        draw = f['drawCols'] * f['drawW'] + max(0, f['drawCols'] - 1) * DRAW_GAP if f['drawCols'] else 0
-        tables = f['tableCols'] * f['tableW'] + max(0, f['tableCols'] - 1) * COL_GAP if f['tableCols'] else 0
-        across = max(draw, tables) if f['under'] or not draw else draw + (COL_GAP * 2 + tables if tables else 0)
-        if across * s > da_w + 1:
-            bad.append((p['title'], 'wide', round(across * s), round(da_w)))
-        ext = p.get('extent')
-        if ext and (ext['w'] * s > da_w + 1 or ext['h'] * s > da_h + 1):
-            bad.append((p['title'], 'extent', ext, s))
-    return bad
+def _past_the_sheet(pg, **kw):
+    """Every mark a Fiber page draws outside its drawing area."""
+    return _offenders([p for p in pg.evaluate(BOUNDS_JS, [_opts(pull=False, hardware=False, cover=False, **kw), TOL])
+                       if p['kind'] == 'fiber'])
 
 
 @pytest.mark.parametrize('sheet', SHEETS)
-def test_the_page_never_runs_past_the_drawing_area(page, sheet):
-    """Owner, 2026-11-13: at letter the Fiber drawing was laid out at the
-    base size, wider than the room beside the title block, and its
-    breakout boxes ran under the logo and the revisions. On every sheet,
-    with the block on or off, the drawing and its tables stand inside the
-    drawing area - scaled down to its width where it is wider."""
+def test_the_pages_never_run_past_the_drawing_area(page, sheet):
+    """Owner, 2026-11-13: at letter the Fiber drawing ran under the title
+    block. On every sheet, with the block on or off, not one mark of it
+    stands outside the drawing area."""
     pg, _ids = page
     for tb in (True, False):
-        plan = [p for p in pg.evaluate(PLAN_JS, _opts(sheet=sheet, titleBlock=tb)) if p['kind'] == 'fiber']
-        assert plan, (sheet, tb)
-        da = _da(pg, sheet, tb)
-        assert not _overflow(plan, da), (sheet, tb, _overflow(plan, da), plan)
+        bad = _past_the_sheet(pg, sheet=sheet, titleBlock=tb)
+        assert not bad, (sheet, tb, bad)
 
 
-def test_at_letter_the_drawing_fills_the_width_and_the_tables_start_under_it(page):
-    """The seeded show at letter: the drawing as wide as the drawing area
-    lets it (not left at the base size and cut by the block), and the
-    tables start in the room under it on the same sheet rather than
-    leaving that blank."""
-    pg, _ids = page
-    plan = [p for p in pg.evaluate(PLAN_JS, _opts(sheet='letter')) if p['kind'] == 'fiber']
-    f, s = plan[0]['fiber'], plan[0]['scale']
-    da_w, _ = _da(pg, 'letter', True)
-    assert f['drawW'] > da_w, f  # wider than the sheet at the base size
-    assert s < 1 and f['drawW'] * s <= da_w + 1, (s, f)
-    assert f['tableCols'] >= 1 and f['under'], f
-    sheets = pg.evaluate(PAINT_JS, _opts(sheet='letter'))
-    texts = [t for sh in sheets for t in sh['texts']]
-    assert 'BREAKOUT BOX' in sheets[0]['texts'], sheets[0]['texts'][:40]
-    assert any(t.startswith('STRAND MAP') for t in sheets[0]['texts']), sheets[0]['texts']
-    assert 'FIBER CABLES · PULL LIST' in texts
-    assert not [t for t in texts if t.endswith(chr(0x2026))]
-    report = pg.evaluate(RULE_JS, [_opts(sheet='letter', cover=False)])
-    bad = _struck([p for p in report if p['kind'] == 'fiber'])
-    assert not bad, '\n' + '\n'.join(bad)
-
-
-# ── that much fiber: two columns ─────────────────────────────────────────
+# ── that much fiber ──────────────────────────────────────────────────────
 
 @pytest.fixture(scope="module")
 def many(page):
-    """Eight SX40s, four XDs each, every XD on its processor's TAC (the
-    seeded show is replaced; the module's guard puts the project back)."""
+    """Sixteen SX40s with long names, four XDs each, every XD on its
+    processor's TAC 12 (the seeded show is replaced; the module's guard puts
+    the project back)."""
     pg, ids = page
-    assert pg.evaluate(MANY_JS, 8) == 8
-    assert pg.evaluate(FEED_JS) == 8
-    return pg
-
-
-def test_that_much_fiber_draws_two_columns_on_one_sheet(many):
-    pg = many
-    for tb in (True, False):
-        plan = [p for p in pg.evaluate(PLAN_JS, _opts(titleBlock=tb)) if p['kind'] == 'fiber']
-        assert len(plan) == 1, (tb, plan)
-        f = plan[0]['fiber']
-        assert f['drawCols'] == 2, (tb, f)
-        left, right = f['procs']
-        assert left and right and left + right == [f'RACK {i}' for i in range(1, 9)], f
-        # a little under the base size at most, to stay on one sheet
-        assert plan[0]['scale'] >= 0.8, plan[0]
-    painted = pg.evaluate(PAINT_JS, _opts(titleBlock=False))[0]
-    xs = painted['fiber']['drawX']
-    assert len(xs) == 2 and xs[1] > xs[0], painted['fiber']
-    assert painted['texts'].count('PROCESSOR') == 2, painted['texts'][:30]
-    assert not [t for t in painted['texts'] if t.endswith('…')]
-
-
-def test_past_two_columns_it_continues_onto_the_next_sheet(many):
-    pg = many
-    assert pg.evaluate(MANY_JS, 16) == 16
-    assert pg.evaluate(FEED_JS) == 16
-    plan = [p for p in pg.evaluate(PLAN_JS, _opts()) if p['kind'] == 'fiber']
-    assert len(plan) >= 2, plan
-    assert plan[0]['title'] == 'Fiber' and all(p['title'] == 'Fiber (cont.)' for p in plan[1:]), plan
-    drawn = [t for p in plan for col in p['fiber']['procs'] for t in col]
-    assert drawn == [f'RACK {i}' for i in range(1, 17)], drawn
-    assert plan[0]['fiber']['drawCols'] == 2, plan[0]
-    assert all(p['scale'] >= 0.8 for p in plan), plan
-
-
-# Every Fiber sheet painted: how far past the drawing area's right edge
-# anything its body drew stands (the frame - border, title block, rev -
-# drawn first, counted off) - texts measured in their font, rules and
-# rects at their own extent. The plan's numbers (_overflow) say where the
-# drawing and the tables stand; this is the ink.
-INK_RIGHT_JS = """(opts) => {
-    const app = window.app;
-    const own = Object.prototype.hasOwnProperty.call(app, '_bPageFrame');
-    const frame = app._bPageFrame;
-    let mark = 0;
-    app._bPageFrame = function (book, page) {
-        const r = frame.call(this, book, page);
-        mark = page.ops.length;
-        return r;
-    };
-    const mc = document.createElement('canvas').getContext('2d');
-    const out = [];
-    try {
-        app.planBinder(opts).forEach((p, i) => {
-            if (p.kind !== 'fiber') return;
-            const r = app.renderBinderPage(opts, i);
-            const da = app._bGeo(r.sheet, opts.titleBlock !== false).da;
-            let right = -Infinity, what = null;
-            for (const o of r.record.ops.slice(mark)) {
-                let x = -Infinity;
-                if (o.op === 'text' && String(o.text).trim()) {
-                    mc.font = app._bFont(o.size, o.weight);
-                    const w = mc.measureText(String(o.text)).width;
-                    x = o.align === 'center' ? o.x + w / 2 : o.align === 'right' ? o.x : o.x + w;
-                } else if (o.op === 'rect') {
-                    x = o.x + o.w;
-                } else if (o.op === 'line') {
-                    x = Math.max(...o.points.map(q => q[0]));
-                }
-                if (x > right) { right = x; what = o.op === 'text' ? o.text : o.op; }
-            }
-            out.push({title: p.title, over: Math.round(right - (da.x + da.w)), what});
-        });
-    } finally {
-        if (own) app._bPageFrame = frame; else delete app._bPageFrame;
-    }
-    return out;
-}"""
-
-
-@pytest.mark.parametrize('sheet', ['letter', 'a4', 'tabloid'])
-def test_nothing_drawn_runs_past_the_right_edge(many, sheet):
-    """Sixteen processors with long names, the drawing wider than the
-    letter and A4 drawing areas: as drawn, not one mark - the drawing, the
-    tables, the head's rule over them - stands past the drawing area's
-    right edge, into the title block."""
-    pg = many
     assert pg.evaluate(MANY_JS, 16) == 16
     pg.evaluate("""async () => {
         for (const p of window.app.project.processors || []) {
@@ -635,24 +496,32 @@ def test_nothing_drawn_runs_past_the_right_edge(many, sheet):
         }
         await window.app.refreshProcessors();
     }""")
+    # every processor carries a screen, or the binder leaves it off
     assert pg.evaluate(FEED_JS) == 16
-    for tb in (True, False):
-        out = pg.evaluate(INK_RIGHT_JS, _opts(sheet=sheet, titleBlock=tb))
-        assert out, (sheet, tb)
-        assert not [o for o in out if o['over'] > 1], (sheet, tb, out)
+    return pg
+
+
+def test_that_much_fiber_takes_the_pages_it_needs(many):
+    """Every processor drawn once, in tray order, and every cable's strands
+    mapped once, at one size of type throughout."""
+    pg = many
+    for sheet, tb in (('tabloid', True), ('tabloid', False), ('letter', False)):
+        plan = [p for p in pg.evaluate(PLAN_JS, _opts(sheet=sheet, titleBlock=tb)) if p['kind'] == 'fiber']
+        for kind in ('drawing', 'strands'):
+            pages = [p for p in plan if p['fiber']['page'] == kind]
+            assert len({p['scale'] for p in pages}) == 1, (sheet, tb, kind, [p['scale'] for p in pages])
+            cables = [c['name'] for p in pages for c in p['fiber']['cables']]
+            assert len(cables) == 16 and len(set(cables)) == 16, (sheet, tb, kind, cables)
+        units = [u for p in plan if p['fiber']['page'] == 'drawing' for u in p['fiber']['units']]
+        assert units == [f'VIDEO WORLD RACK {i} FRONT OF HOUSE' for i in range(1, 17)], (sheet, tb, units)
+        # two TAC 12s to a drawing; the maps' rows are taller for the long
+        # names, so one map may take a page
+        assert all(len(p['fiber']['cables']) == 2 for p in plan if p['fiber']['page'] == 'drawing'), (sheet, tb, plan)
 
 
 @pytest.mark.parametrize('sheet', SHEETS)
 def test_that_much_fiber_never_runs_past_the_drawing_area(many, sheet):
     pg = many
-    for n in (8, 16):
-        assert pg.evaluate(MANY_JS, n) == n
-        # every processor carries a screen, or the binder leaves it off
-        assert pg.evaluate(FEED_JS) == n
-        for tb in (True, False):
-            plan = [p for p in pg.evaluate(PLAN_JS, _opts(sheet=sheet, titleBlock=tb)) if p['kind'] == 'fiber']
-            drawn = [t for p in plan for col in p['fiber']['procs'] for t in col]
-            assert [t.replace(' (cont.)', '') for t in drawn if not t.endswith('(cont.)')] == \
-                [f'RACK {i}' for i in range(1, n + 1)], (sheet, tb, drawn)
-            da = _da(pg, sheet, tb)
-            assert not _overflow(plan, da), (sheet, tb, _overflow(plan, da))
+    for tb in (True, False):
+        bad = _past_the_sheet(pg, sheet=sheet, titleBlock=tb)
+        assert not bad, (sheet, tb, bad)

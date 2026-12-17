@@ -8,7 +8,7 @@ Fiber page. A show with no fiber at all still gets it; a show with fiber
 and Cat snakes gets both, each its own page, in the same place (right
 after the screens, before the pull sheets, the Fiber page first).
 
-  * The Fiber page draws the fiber links (and single Cat cables) only; the
+  * The Fiber pages draw the fiber links (and single Cat cables) only; the
     Cat snake page draws the snake links only, with each snake's CHANNEL
     map (channel | output | breakout box) and the snakes to pull.
   * Where no Fiber page prints, the Cat snake page also lists the links on
@@ -215,8 +215,9 @@ def test_the_sheet_paints_the_cat_snake_and_never_the_word_fiber(page):
 
 
 def test_fiber_and_a_cat_snake_each_get_their_own_page(page):
-    """With a TAC on the H9's CVT10 too: the Fiber page (3.1) draws the TAC
-    only and the Cat snake page (3.2) the snake only, both before the pull
+    """With a TAC on the H9's CVT10 too: the Fiber pages (3.1 its drawing,
+    3.2 its strand map) are the TAC's only and the Cat snake page (3.3) the
+    snake's only, all before the pull
     sheets; the checkbox reads "Fiber, Cat snake"."""
     pg, ids = page
     tac = pg.evaluate(TAC_JS, ids)
@@ -224,10 +225,11 @@ def test_fiber_and_a_cat_snake_each_get_their_own_page(page):
         settled(pg, lambda: pg.evaluate("() => window.app.binderUsesFiber()"), lambda v: v is True, 5000)
         plan = pg.evaluate(PLAN_JS, _opts())
         kinds = [p['kind'] for p in plan]
-        assert kinds.count('fiber') == 1 and kinds.count('catsnake') == 1, kinds
+        assert kinds.count('fiber') == 2 and kinds.count('catsnake') == 1, kinds
         f, c = kinds.index('fiber'), kinds.index('catsnake')
-        assert f + 1 == c and c < kinds.index('pull'), kinds
-        assert [(plan[i]['number'], plan[i]['sheetTitle']) for i in (f, c)] == [('3.1', 'FIBER'), ('3.2', 'CAT SNAKE')]
+        assert f + 2 == c and c < kinds.index('pull'), kinds
+        assert [(plan[i]['number'], plan[i]['sheetTitle']) for i in (f, f + 1, c)] == [
+            ('3.1', 'FIBER · TAC A'), ('3.2', 'FIBER STRANDS · TAC A'), ('3.3', 'CAT SNAKE')]
         facts = pg.evaluate(FACTS_JS)
         fl = [l for p in facts['fiberPage']['procs'] for l in p['links']]
         sl = [l for p in facts['snakePage']['procs'] for l in p['links']]
@@ -235,7 +237,6 @@ def test_fiber_and_a_cat_snake_each_get_their_own_page(page):
         assert sl and all(l['cableId'] == ids['snake'] for l in sl), sl
         assert [m['id'] for m in facts['fiberPage']['cables']] == [tac], facts['fiberPage']['cables']
         assert [m['id'] for m in facts['snakePage']['cables']] == [ids['snake']], facts['snakePage']['cables']
-        assert not [r for r in facts['fiberPage']['pull'] if 'snake' in r['type']], facts['fiberPage']['pull']
         assert _tick(pg) == {'shown': True, 'text': 'Fiber, Cat snake', 'opts': True}
         ftext = pg.evaluate(TEXTS_JS, [_opts(), 'fiber'])
         assert ftext and not [x for s in ftext for x in s if 'snake' in x.lower()], ftext
