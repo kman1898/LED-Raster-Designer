@@ -2,9 +2,10 @@
 //
 // "tac is just for stranded fiber" (owner, 2026-09-25). The fiber that
 // feeds a box is a CABLE the show owns - project.fiberCables = [{ id, name,
-// kind, strands, ft, connector, polarity, labels, subunits, strandNames }] - and
+// kind, strands, ft, connector, polarity, labels, subunits, strandNames,
+// badStrands }] - and
 // each of the box's trunk links takes strands of one:
-// box.fiberLinks = { p1: { cable, strands: [1, 2] }, b1: {…} }.
+// box.fiberLinks = { p1: { cable, strands: [1, 2], patched }, b1: {…} }.
 //   * a TAC or an MTP (its own kind: "if i choose mtp 12 choose that") has
 //     any number of strands and is SHARED - several boxes take different
 //     strands of one cable;
@@ -15,6 +16,8 @@
 //     cable.polarity, none read as Type A): mtp-polarity.js maps where
 //     each strand lands at the breakout box's end;
 //   * a link takes 2 strands, 1 on a box switched to BiDi;
+//   * a strand can be marked BAD (cable.badStrands): never offered, never
+//     counted as a spare, and the link on it moves (fiber-strands.js);
 //   * a link on an XD may be COPPER instead - { copper: 'Cat6A',
 //     ft, name } - with no cable and no strands (owner: "anything that
 //     does 10Gbps max length is allowed. Cat 6A and under"), named like
@@ -40,6 +43,7 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, mtpFarPosition, mtpLegsAtBreakout,
          fiberStrandPositions } from './mtp-polarity.js';
+import { fiberBadStrands, fiberGoodFree } from './fiber-strands.js';
 
 // TIA-598-D, in order, with the swatch the app paints for each. The
 // server's twin is processor_catalog.FIBER_COLORS.
@@ -66,7 +70,7 @@ export const FIBER_STRAND_SUGGESTIONS = [4, 6, 8, 12, 24, 48];
 // count typed).
 export const CAT_SNAKE_CHANNELS = [2, 4, 6];
 // A TAC's ends, offered; free text is taken too. An MTP names none.
-export const TAC_CONNECTORS = ['ST', 'LC duplex'];
+export const TAC_CONNECTORS = ['ST', 'LC', 'LC duplex'];
 
 // A FIBER EXTENSION (owner, 2026-11-02: "MTP cant run direct to X1 for
 // example it would need an extension beyond that"): the cable between a
@@ -76,7 +80,7 @@ export const TAC_CONNECTORS = ['ST', 'LC duplex'];
 // offered from the fiber connector list of the 2026-09-25 ruling, and any
 // other may be typed; a trunk end left blank reads the trunk's own.
 export const FIBER_EXTENSION_KINDS = [['fanout', 'Fan-out'], ['patch', 'Duplex patch']];
-export const FIBER_EXTENSION_CONNECTORS = ['ST', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO'];
+export const FIBER_EXTENSION_CONNECTORS = ['ST', 'LC', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO'];
 
 // Copper on an XD link, each kind with its 10G maximum in feet: Cat6A 60 m
 // and Cat5e 30 m are Brompton's, Cat6 100 ft the owner's. The meter
@@ -150,6 +154,19 @@ class _Fiber {
     // Every picker, strand map and spare list walks these.
     fiberStrandPositions(cable) {
         return fiberStrandPositions(cable);
+    }
+
+    // The strands marked bad, sorted, [] for none.
+    fiberBadStrands(cable) {
+        return fiberBadStrands(cable);
+    }
+
+    // The cable's spares: good strands no link holds. `box` and `key` leave
+    // one link's own strands in.
+    fiberSpareStrands(cable, box, key) {
+        const taken = new Map([...this.fiberStrandUsers(cable.id)]
+            .filter(([, who]) => !(box && who.box.id === box.id && who.key === key)));
+        return fiberGoodFree(cable, taken);
     }
 
     // ---- an MTP's polarity (owner, 2026-11-18; mtp-polarity.js) ----------

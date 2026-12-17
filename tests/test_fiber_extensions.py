@@ -673,7 +673,7 @@ def test_the_text_helpers(page):
 # still works; Esc closes the list and nothing else. These run last: they
 # rewrite XD A's extension, which the tests above read.
 
-CONNECTORS = ['ST', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO']
+CONNECTORS = ['ST', 'LC', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO']
 
 # Counts the page's writes to the boxes' fiber links.
 COUNT_PUTS_JS = """() => {

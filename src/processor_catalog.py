@@ -2280,8 +2280,8 @@ def resolved_show_snakes(project):
 #
 #   project['fiberCables'] = [{id: 'fib<N>', name, kind, strands, ft?,
 #                              connector?, polarity?, labels, subunits,
-#                              strandNames}]
-#   cvt['fiberLinks'] = {'p1': {cable, strands: [1, 2]}, 'b1': {...}}
+#                              strandNames, badStrands?}]
+#   cvt['fiberLinks'] = {'p1': {cable, strands: [1, 2], patched?}, 'b1': {...}}
 #
 # - A TAC or an MTP ("mtp is basically a packaged tac"; its OWN kind by
 #   the 2026-09-25 ruling "If i choose tac 12 call it that if i choose mtp
@@ -2306,6 +2306,11 @@ def resolved_show_snakes(project):
 #   ({copper, ft, name} - COPPER_LINK_KINDS), with no cable and no
 #   strands, named like a cable ("Cat6A 1" - copper_default_name).
 # - A strand is used by one link show-wide.
+# - A strand can be marked BAD (badStrands, sorted; absent = none): it is
+#   never offered, picked or counted as a spare, and the link on it moves
+#   (mark_fiber_strand). A link's two ends are checked off as they are
+#   patched (`patched`), and both checks clear when the link's strands or
+#   cable change.
 # - The list is absent when empty, and a read never creates it. A cable
 #   no link uses any more goes, the way an emptied snake goes: when the
 #   last link lets go of it (settle_fiber, with the cables in use before
@@ -2333,7 +2338,7 @@ CAT_SNAKE = 'cat-snake'
 FIBER_COUNTED_KINDS = FIBER_STRANDED_KINDS + (CAT_SNAKE,)
 # The kinds whose fiber count is the connector's.
 FIBER_KIND_FIBERS = {'opticalcon-duo': 2, 'opticalcon-quad': 4}
-# (A TAC's ends are free text - app-fiber.js offers ST and LC duplex - and
+# (A TAC's ends are free text - app-fiber.js offers ST, LC and LC duplex - and
 # an MTP names none. The New TAC step's suggested counts live there too.)
 FIBER_LABELS = ('colors', 'numbers')
 # An MTP's polarity (owner, 2026-11-18): Type A, B or C. Type A is what
@@ -2753,7 +2758,7 @@ def cat_snake_default_name(project, kind, skip=None):
 #   link['extension'] = {kind: 'fanout' | 'patch', trunkEnd?, boxEnd?, ft?}
 #
 # `kind` is a fan-out (breakout harness) or a plain duplex patch; the two
-# ends are free text (app-fiber.js offers ST, LC duplex, opticalCON DUO,
+# ends are free text (app-fiber.js offers ST, LC, LC duplex, opticalCON DUO,
 # opticalCON QUAD, MTP / MPO); a trunkEnd left out reads the trunk's own
 # connector; `ft` is in the show's unit, absent when none. Nothing here
 # says which connector a box's port takes - the app records what the user
@@ -2838,8 +2843,9 @@ def merge_fiber_extension(old, body, cable):
 
 
 def _fiber_link(raw):
-    """One stored link, shaped: {cable, strands: [int, ...], extension?} -
-    or a copper link, {copper: 'Cat6A', ft?, name?} - else None."""
+    """One stored link, shaped: {cable, strands: [int, ...], extension?,
+    patched?} - or a copper link, {copper: 'Cat6A', ft?, name?} - else
+    None."""
     if not isinstance(raw, dict):
         return None
     if 'copper' in raw:
@@ -2867,7 +2873,34 @@ def _fiber_link(raw):
     ext = _fiber_extension(raw.get('extension'))
     if ext:
         link['extension'] = ext
+    patched = fiber_link_patched(raw)
+    if any(patched.values()):
+        link['patched'] = patched
     return link
+
+
+# A link's two ends, checked off as they are patched: the processor's and
+# the breakout box's. Stored only while one is checked.
+FIBER_LINK_ENDS = ('processor', 'breakout')
+
+
+def fiber_link_patched(link):
+    """Which ends of a link are patched: {'processor': bool, 'breakout':
+    bool}."""
+    raw = (link or {}).get('patched')
+    if not isinstance(raw, dict):
+        raw = {}
+    return {end: raw.get(end) is True for end in FIBER_LINK_ENDS}
+
+
+def shown_fiber_links(cvt):
+    """A box's links as the resolved tree carries them: each link on a
+    cable always says which of its ends are patched."""
+    out = resolved_fiber_links(cvt)
+    for link in out.values():
+        if 'cable' in link:
+            link['patched'] = fiber_link_patched(link)
+    return out
 
 
 def resolved_fiber_links(cvt):
@@ -3131,11 +3164,223 @@ def fiber_strands_taken(boxes, skip=None):
     return taken
 
 
+# BAD STRANDS (owner, 2026-12-16). What moves off one is ruled by the plug:
+# where the cable ends in a duplex plug (LC duplex, opticalCON, MTP / MPO)
+# the link's whole pair moves to the next good pair and the partner is a
+# spare; where the ends are single plugs (ST, plain LC) only the bad strand
+# is replaced and its partner stays. The page's twin of these rules is
+# static/js/fiber-strands.js; a test pins that the two agree.
+
+def fiber_bad_strands(cable):
+    """The cable's bad strands, sorted, each one it has - [] for none."""
+    raw = (cable or {}).get('badStrands')
+    if not isinstance(raw, list):
+        return []
+    have = fiber_cable_positions(cable)
+    return sorted({s for s in raw if isinstance(s, int)
+                   and not isinstance(s, bool) and s in have})
+
+
+def _set_bad_strands(cable, bad):
+    """Store the bad strands, no key with none."""
+    if bad:
+        cable['badStrands'] = sorted(bad)
+    else:
+        cable.pop('badStrands', None)
+
+
+def fiber_plug_is_duplex(cable):
+    """Whether one plug of this cable carries a pair. A TAC's ends are typed:
+    LC duplex, an opticalCON or an MTP / MPO is, ST and LC are not, and
+    anything else is single unless its text says duplex."""
+    kind = (cable or {}).get('kind')
+    if kind == 'mtp' or kind in FIBER_KIND_FIBERS:
+        return True
+    if kind != 'tac':
+        return False
+    text = str((cable or {}).get('connector') or '').lower()
+    return bool(re.search(r'duplex|opticalcon|\b(mtp|mpo)\b', text))
+
+
+def fiber_strand_pairs(cable):
+    """The cable's strands two by two, as they sit in a duplex plug: 1 and
+    2, 3 and 4 ... by position, so an 8 fiber MTP's third pair is 9 and 10.
+    An odd last strand is in none."""
+    have = fiber_cable_positions(cable)
+    return [have[i:i + 2] for i in range(0, len(have) - 1, 2)]
+
+
+def fiber_good_free(cable, taken):
+    """Every strand no link holds and nobody marked bad - the spares."""
+    bad = set(fiber_bad_strands(cable))
+    return [s for s in fiber_cable_positions(cable)
+            if s not in bad and (cable.get('id'), s) not in taken]
+
+
+def fiber_next_good_pair(cable, taken):
+    """The lowest whole pair with both strands good and free, else None."""
+    free = set(fiber_good_free(cable, taken))
+    return next((list(p) for p in fiber_strand_pairs(cable)
+                 if free.issuperset(p)), None)
+
+
 def fiber_next_free(cable, taken, need):
-    """The lowest `need` strands of `cable` no link holds, else None."""
-    out = [s for s in fiber_cable_positions(cable)
-           if (cable.get('id'), s) not in taken][:need]
+    """The lowest `need` good strands of `cable` no link holds, else None -
+    a whole pair first where the cable's plugs are duplex."""
+    if need == 2 and fiber_plug_is_duplex(cable):
+        pair = fiber_next_good_pair(cable, taken)
+        if pair:
+            return pair
+    out = fiber_good_free(cable, taken)[:need]
     return out if len(out) == need else None
+
+
+def _strand_words(n, cable):
+    """A strand mid sentence: "3 Green", or "strand 3" where the cable
+    reads in numbers."""
+    name = fiber_strand_name(n, cable)
+    return f'strand {name}' if name.isdigit() else name
+
+
+def _strands_words(strands, cable):
+    return ' and '.join(_strand_words(s, cable) for s in strands)
+
+
+def _cap(text):
+    return text[:1].upper() + text[1:]
+
+
+def fiber_link_words(boxes, box_id, key):
+    """"XD A X1": a link by its box and the box's own port."""
+    entry = boxes.get(box_id)
+    device = get_device(((entry or {}).get('res') or {}).get('deviceId'))
+    return f'{fiber_box_title(entry)} {fiber_link_title(key, device)}'
+
+
+def restrand_fiber_link(raw, key, strands):
+    """Put a link on other strands of its cable. Its extension stays; both
+    ends need patching again. Returns whether an end had been patched."""
+    link = raw['fiberLinks'][key]
+    was = any(fiber_link_patched(link).values())
+    link['strands'] = list(strands)
+    link.pop('patched', None)
+    return was
+
+
+def bad_strand_move(cable, link, n, taken):
+    """The strands a link moves to when its strand `n` is bad, else None
+    where no good ones are left. `taken` leaves the link itself out."""
+    strands = link['strands']
+    probe = dict(cable, badStrands=fiber_bad_strands(cable) + [n])
+    if len(strands) == 2 and fiber_plug_is_duplex(cable):
+        # the link's own partner is no way out: a duplex plug moves whole
+        mine = {(cable.get('id'), s): True for s in strands}
+        return fiber_next_good_pair(probe, {**taken, **mine})
+    free = [s for s in fiber_good_free(probe, taken) if s not in strands]
+    return [free[0] if s == n else s for s in strands] if free else None
+
+
+def mark_fiber_strand(boxes, cable, n, bad):
+    """Mark one strand bad or good, and move the link off a bad one.
+    Returns what happened: {strand, bad, moved, boxId?, key?, from?, to?,
+    note}. Marking good again moves nothing back."""
+    name = _cap(_strand_words(n, cable))
+    out = {'strand': n, 'bad': bad, 'moved': False}
+    marked = set(fiber_bad_strands(cable))
+    if not bad:
+        _set_bad_strands(cable, marked - {n})
+        out['note'] = f'{name} is marked good.'
+        return out
+    _set_bad_strands(cable, marked | {n})
+    holder = fiber_strands_taken(boxes).get((cable['id'], n))
+    if not holder:
+        out['note'] = f'{name} is marked bad.'
+        return out
+    bid, key = holder
+    raw = boxes[bid]['raw']
+    link = resolved_fiber_links(raw)[key]
+    where = fiber_link_words(boxes, bid, key)
+    out.update({'boxId': bid, 'key': key, 'from': list(link['strands'])})
+    to = bad_strand_move(cable, link, n, fiber_strands_taken(boxes, holder))
+    if to is None:
+        pair = len(link['strands']) == 2 and fiber_plug_is_duplex(cable)
+        what = 'pair' if pair else 'strand'
+        out['to'] = list(link['strands'])
+        out['note'] = (f'{name} is marked bad, but {cable.get("name")} has no '
+                       f'good free {what} left, so {where} is still on it.')
+        return out
+    again = restrand_fiber_link(raw, key, to)
+    fresh = [s for s in to if s not in link['strands']]
+    spare = [s for s in link['strands']
+             if s != n and s not in to and s not in marked]
+    out.update({'moved': True, 'to': to})
+    out['note'] = (f'{name} is marked bad. {where} moved to '
+                   f'{_strands_words(fresh, cable)}'
+                   + (f', and {_strands_words(spare, cable)} is a spare.'
+                      if spare else '.')
+                   + (' Patch both ends again.' if again else ''))
+    return out
+
+
+def check_fiber_swap(boxes, cable, frm, to):
+    """The links a swap of strands `frm` and `to` moves, and to where:
+    ([{boxId, key, from, to}], None), or (None, why). Each strand of `frm`
+    trades places with the one at the same place in `to`, so each link keeps
+    its order and one onto a spare simply moves."""
+    for strands in (frm, to):
+        if not isinstance(strands, list) or not strands or any(
+                isinstance(s, bool) or not isinstance(s, int) for s in strands):
+            return None, 'from and to must be lists of strand numbers.'
+    name = cable.get('name') or 'That cable'
+    if len(frm) != len(to):
+        return None, ('That needs as many strands to move to as there are '
+                      'to move.')
+    if len(set(frm + to)) != len(frm) + len(to):
+        return None, 'A strand is named twice.'
+    positions = fiber_cable_positions(cable)
+    for s in frm + to:
+        if s not in positions:
+            return None, (f'{name} has strands '
+                          f'{fiber_positions_text(positions)}, so there is '
+                          f'no strand {s}.')
+    trade = {**dict(zip(frm, to)), **dict(zip(to, frm))}
+    bad = set(fiber_bad_strands(cable))
+    taken = fiber_strands_taken(boxes)
+    holders = []
+    for s in frm + to:
+        held = taken.get((cable['id'], s))
+        if held and held not in holders:
+            holders.append(held)
+    if not holders:
+        stuck = [s for s in frm + to if s in bad]
+        if stuck:
+            return None, f'{_cap(_strand_words(stuck[0], cable))} is bad.'
+        return None, 'Those strands are spares. There is no link to move.'
+    moves = []
+    for bid, key in holders:
+        strands = resolved_fiber_links(boxes[bid]['raw'])[key]['strands']
+        if fiber_plug_is_duplex(cable) and any(s not in trade for s in strands):
+            return None, (f'{fiber_link_words(boxes, bid, key)} is on '
+                          f'{_strands_words(strands, cable)}, and a duplex '
+                          f'plug moves as a pair.')
+        new = [trade.get(s, s) for s in strands]
+        stuck = [s for s in new if s in bad and s not in strands]
+        if stuck:
+            return None, (f'{_cap(_strand_words(stuck[0], cable))} is bad. '
+                          f'Pick another strand.')
+        moves.append({'boxId': bid, 'key': key, 'from': strands, 'to': new})
+    return moves, None
+
+
+def fiber_swap_note(boxes, cable, moves, again):
+    """What a swap did, in words."""
+    words = [fiber_link_words(boxes, m['boxId'], m['key']) for m in moves]
+    if len(moves) == 2:
+        text = f'{words[0]} and {words[1]} swapped strands.'
+    else:
+        text = ' '.join(f'{w} moved to {_strands_words(m["to"], cable)}.'
+                        for w, m in zip(words, moves))
+    return text + (' Patch both ends again.' if again else '')
 
 
 def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
@@ -3145,8 +3390,8 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
     The rules, each refused with its reason: the key must be one of the
     box's links; the cable must exist (any kind, on any box - an opticalCON
     is shared like a TAC); the strands must be as many as the link needs
-    (2, 1 with BiDi), each within the cable, none twice, none held by
-    another link.
+    (2, 1 with BiDi), each within the cable, none twice, none marked bad,
+    none held by another link.
     `strands` None checks everything but the strands (the route then picks
     the next free ones).
     """
@@ -3202,6 +3447,14 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
         if s not in positions:
             return (f'{name} has strands {fiber_positions_text(positions)}, so '
                     f'there is no strand {s}.')
+    # A bad strand is never taken. A link still on one (nothing good was
+    # free when it was marked) can keep it while its other strand moves.
+    own = resolved_fiber_links(raw).get(key) or {}
+    kept = own.get('strands') or [] if own.get('cable') == cable_id else []
+    for s in strands:
+        if s in fiber_bad_strands(cable) and s not in kept:
+            return (f'{name} strand {fiber_strand_name(s, cable)} is bad. '
+                    f'Pick another strand.')
     if taken is None:
         taken = fiber_strands_taken(boxes, (box_id, key))
     for s in strands:
@@ -3364,6 +3617,14 @@ def settle_fiber(project, used_before=None):
         if 'ownerBoxId' in cable:
             cable.pop('ownerBoxId', None)
             changed = True
+        # the bad strands it has, sorted, and no key with none (a page's
+        # copy, put back by an undo, says [])
+        if 'badStrands' in cable:
+            bad = fiber_bad_strands(cable) \
+                if cable.get('kind') != CAT_SNAKE else []
+            if bad != cable['badStrands']:
+                changed = True
+            _set_bad_strands(cable, bad)
         if used_before is not None and cable.get('id') in used_before \
                 and cable.get('id') not in used:
             changed = True
@@ -3509,6 +3770,8 @@ def store_fiber_cable(project, rec, next_seq, cable=None):
         keep = fiber_positions_for(kind, rec['strands'])
         cable['strandNames'] = {k: v for k, v in names.items()
                                 if k.isdigit() and int(k) in keep}
+        # a bad strand the cable has no more goes with the count
+        _set_bad_strands(cable, fiber_bad_strands(cable))
     if 'ft' in rec or fresh:
         ft = _cable_ft(rec.get('ft'))
         if ft is None:
@@ -3566,13 +3829,30 @@ def _store_snake_kind(project, rec, cable):
         else cat_snake_default_name(project, kind, skip=cable)
 
 
+def _refit_past_bad(cable, first, taken):
+    """The pair a one-strand link on `first` grows to where `first` or the
+    strand after it is bad: a whole good pair on a duplex plug, else its
+    own strand and the next good one. None where there is none."""
+    mine = {k: v for k, v in taken.items() if k != (cable.get('id'), first)}
+    if fiber_plug_is_duplex(cable):
+        return fiber_next_good_pair(cable, mine)
+    free = fiber_good_free(cable, mine)
+    if first in free:
+        free.remove(first)
+        return [first, free[0]] if free else None
+    return free[:2] if len(free) > 1 else None
+
+
 def refit_fiber_bidi(boxes, cables, box_id, on):
     """Re-fit one box's links to its BiDi switch, in place.
 
-    Switched ON, each link keeps its first strand. Switched OFF, each tries
-    the strand after its own; a link that cannot have it (past the cable's
-    count, or held by any link - this box's own included) is cleared.
-    Returns the keys cleared.
+    Switched ON, each link keeps its first strand, or its second where the
+    first is bad. Switched OFF, each tries the strand after its own; a link
+    that cannot have it (past the cable's count, or held by any link - this
+    box's own included) is cleared. Where that strand or its own is bad the
+    link takes the next good ones instead, by the cable's plug
+    (bad_strand_move). Either way a link whose strands changed needs
+    patching again. Returns the keys cleared.
     """
     raw = boxes[box_id]['raw']
     links = resolved_fiber_links(raw)
@@ -3580,7 +3860,12 @@ def refit_fiber_bidi(boxes, cables, box_id, on):
     if on:
         for link in links.values():
             if 'strands' in link:
-                link['strands'] = link['strands'][:1]
+                bad = fiber_bad_strands(cables.get(link['cable']))
+                good = [s for s in link['strands'] if s not in bad]
+                one = (good or link['strands'])[:1]
+                if one != link['strands']:
+                    link['strands'] = one
+                    link.pop('patched', None)
     else:
         taken = fiber_strands_taken(boxes)
         for key in list(links):
@@ -3597,12 +3882,22 @@ def refit_fiber_bidi(boxes, cables, box_id, on):
             later = [s for s in fiber_cable_positions(cable)
                      if first and s > first] if cable else []
             nxt = later[0] if later else None
-            if cable is None or nxt is None \
+            bad = fiber_bad_strands(cable)
+            if cable is not None and first and (nxt in bad or first in bad):
+                pair = _refit_past_bad(cable, first, taken)
+            elif cable is None or nxt is None \
                     or (link['cable'], nxt) in taken:
+                pair = None
+            else:
+                pair = [first, nxt]
+            if pair is None:
                 links.pop(key)
                 cleared.append(key)
             else:
-                link['strands'] = [first, nxt]
+                link['strands'] = pair
+                link.pop('patched', None)
+                taken.update({(link['cable'], s): (box_id, key)
+                              for s in pair})
     if links:
         raw['fiberLinks'] = links
     else:
@@ -3626,6 +3921,7 @@ def resolved_fiber_cables(project):
             in FIBER_LABELS else 'colors',
             'subunits': bool(cable.get('subunits')),
             'strandNames': dict(cable.get('strandNames') or {}),
+            'badStrands': fiber_bad_strands(cable),
         }
         if cable.get('kind') == 'tac' and cable.get('connector'):
             rec['connector'] = cable['connector']
@@ -4646,7 +4942,7 @@ def resolve_card(card, proc):
             # the catalog's vendor makes BiDi optics (bidiAllowed). The
             # backup link keys a backup unit adds are filled in by
             # resolve_all (_apply_backup_unit).
-            'fiberLinks': resolved_fiber_links(cvt),
+            'fiberLinks': shown_fiber_links(cvt),
             'fiberLinkKeys': fiber_link_keys(takes, False),
             # Each link by the box's own port name (X1 / X2, OPT 1-4, else
             # Link 1..) - every key the box could carry, backups included.
@@ -5320,7 +5616,7 @@ def resolve_card(card, proc):
             'displayTitle': (card.get('name') or '').strip() or unit
             or out['deviceName'],
             'trunksIn': 1,
-            'fiberLinks': resolved_fiber_links(card),
+            'fiberLinks': shown_fiber_links(card),
             'fiberLinkKeys': fiber_link_keys(1, False),
             'linkTitles': {k: fiber_link_title(k, device)
                            for k in fiber_link_keys(1, True)},

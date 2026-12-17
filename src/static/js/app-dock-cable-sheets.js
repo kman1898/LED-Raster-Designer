@@ -1988,13 +1988,7 @@ class _DockCableSheets {
             // a Cat snake's link takes one channel
             const need = this.fiberCableIsSnake(c) ? 1 : (box.bidi ? 1 : 2);
             if (l.link && l.link.cable === c.id) return true;
-            const users = this.fiberStrandUsers(c.id);
-            let free = 0;
-            for (const n of this.fiberStrandPositions(c)) {
-                const who = users.get(n);
-                if (!who || (who.box.id === box.id && who.key === l.key)) free++;
-            }
-            return free >= need;
+            return this.fiberSpareStrands(c, box, l.key).length >= need;
         };
         const connectors = this.getFiberCables().filter(c => !this.fiberCableIsStranded(c)
             && !this.fiberCableIsSnake(c) && fits(c));
@@ -2111,6 +2105,7 @@ class _DockCableSheets {
         const pickKey = `fiber-strand-pick-${box.id}-${l.key}-${i}`;
         const buildPick = () => {
             const users = this.fiberStrandUsers(cable.id);
+            const bad = new Set(this.fiberBadStrands(cable));
             const sel = document.createElement('select');
             sel.className = 'hw-dock-cable-connector hw-dock-fiber-select';
             sel.dataset.lrdField = pickKey;
@@ -2121,8 +2116,9 @@ class _DockCableSheets {
                 const mine = who && who.box.id === box.id && who.key === l.key;
                 const here = leg != null ? this.fiberFarStrand(n, cable) : null;
                 o.textContent = this.fiberStrandName(n, cable) + (here != null ? `, leg ${here} here` : '') + (who && !mine
-                    ? ` · ${who.box.displayTitle || who.box.deviceName} · ${this.fiberLinkTitle(who.key, who.box)}` : '');
-                o.disabled = !!who && !mine;
+                    ? ` · ${who.box.displayTitle || who.box.deviceName} · ${this.fiberLinkTitle(who.key, who.box)}` : '')
+                    + (bad.has(n) ? ' · bad' : '');
+                o.disabled = (!!who && !mine) || (bad.has(n) && !mine);
                 sel.appendChild(o);
             }
             sel.value = String(strand);
@@ -2411,7 +2407,7 @@ class _DockCableSheets {
         }
         if (cable.kind === 'tac') {
             const conn = field('ends', input('text', `fiber-cable-connector-${cable.id}`, cable.connector));
-            conn.placeholder = 'ST, LC duplex …';
+            conn.placeholder = 'ST, LC, LC duplex …';
             conn.setAttribute('list', `hw-fiber-connectors-${box.id}`);
             conn.addEventListener('change', () => put({ connector: conn.value.trim() }, 'Set Fiber Ends'));
         }
