@@ -1968,7 +1968,7 @@ def update_box_fiber(processor_id, cvt_id):
     title = catalog.fiber_box_title(entry)
     if 'boundTo' in data or 'unbound' in data:
         return jsonify({'error': (
-            'Boxes are not bound any more: a loop’s far box is a box of its '
+            'Boxes are not bound any more: a backup box is a box of its '
             'own, and a backup processor (an option behind the main’s ⚙) '
             'feeds each box on its backup input.')}), 400
     if 'bidi' in data and not isinstance(data['bidi'], bool):

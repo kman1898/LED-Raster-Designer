@@ -2426,7 +2426,7 @@ def test_brompton_adds_one_box_per_add(client):
 def test_the_sq200_states_its_loops_off_its_qd_s_count(client):
     """The SQ200's loops are its QD-S outputs' (owner, 2026-09-28,
     provisional "at least until we can verify with a manual"): with none
-    fitted the statement says nothing loops yet and letters nothing - a
+    fitted the statement says nothing is backed up yet and letters nothing - a
     pairing never invents an output - and with one it is A to B inside it,
     the SX40's way. tests/test_sq200.py has the two-QD-S form."""
     state = add_processor(client, 'brompton-sq200')
@@ -4177,7 +4177,7 @@ def test_the_gear_wires_the_modes_the_house_way():
                    "`Set Redundancy Per ${this.unitWordTitle(this.unitWordFor(proc))}`",
                    "'Set Redundancy Backed Up'", "'Toggle Redundancy'",
                    "'Set Redundancy Mixed'",
-                   "'Set Redundancy Loops'", "'Add Backup Processor'",
+                   "'Set Redundancy Backups'", "'Add Backup Processor'",
                    "'Remove Backup Processor'", "'Rename Backup Processor'"):
         assert action in source, f'{action} takes no history snapshot'
     # The old surface is gone: no checkbox switch, no level select, no
@@ -5032,7 +5032,7 @@ def test_a_redundant_pair_presents_as_one_group_on_the_dock(panel_page):
     """A redundant pair is ONE loom and draws as ONE group, at both levels
     that state a backup: the redundant SX40's boxes draw as an A-and-B
     and a C-and-D loop strip inside the card - two strips, not four
-    sibling boxes, the far box each strip's "loop end" row (option 2,
+    sibling boxes, the far box each strip's "backup" row (option 2,
     2026-09-25) - and a designated 1:1 backup unit nests whole (proc strip
     and all) under its main's block in the tray. Layout only: the fold
     machinery keeps working on the nested unit's card."""

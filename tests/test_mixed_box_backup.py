@@ -872,7 +872,7 @@ def _spans(rows):
         primary = 'own ports' if primary == 'own' else primary
         parts.append(f'{primary} {mine}'
                      + (f' on sockets {shown}' if shown != mine else ''))
-    return 'loop of ' + ', '.join(parts)
+    return 'backup of ' + ', '.join(parts)
 
 
 @pytest.mark.parametrize(PARAMS, SHAPES, ids=IDS)
@@ -1087,7 +1087,7 @@ def test_the_tray_draws_the_own_ports_backup_as_loop_rows(e2e_server,
     assert tray['rows'] == [list(range(1, 17))], tray['rows']
     assert tray['loose'] == 16
     assert not tray['alone'] and not tray['copyTag']
-    assert tray['words'] == 'loop of own ports 1-16'
+    assert tray['words'] == 'backup of own ports 1-16'
     assert (tray['pulled'], tray['ceiling']) == (1, 16)
 
 

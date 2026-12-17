@@ -840,7 +840,7 @@ class _Processors {
             : { redundancy: true,
                 redundancyPairs: pairs.length === marks.length ? null : pairs };
         this._processorRequest(`/api/processors/${proc.id}`, 'PUT', body,
-                               'Set Redundancy Loops');
+                               'Set Redundancy Backups');
     }
 
     // Everything redundancy offers, behind the processor's gear. The
@@ -877,7 +877,7 @@ class _Processors {
                 fact.style.lineHeight = '1.4';
                 fact.style.margin = '6px 0 0';
                 fact.textContent = proc.redundancyPairing.statement;
-                fact.title = 'The loops this unit runs now: each is its '
+                fact.title = 'The backups this unit runs now: each is its '
                     + 'own switch above.';
                 block.appendChild(fact);
             }
@@ -1329,12 +1329,12 @@ class _Processors {
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
         cap.textContent = 'REDUNDANCY';
-        cap.title = 'Redundancy for this processor: which trunk loops run.';
+        cap.title = 'Redundancy for this processor: which outputs are backed up.';
         strip.appendChild(cap);
         const group = document.createElement('div');
         group.className = 'hw-pop-chips hw-pop-loops';
         group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', 'Redundancy loops');
+        group.setAttribute('aria-label', 'Redundancy backups');
         group.dataset.lrdField = `processor-redundancy-${proc.id}`;
         const marks = proc.redundancyPairMarks || [];
         const on = proc.redundancy ? (proc.redundancyPairs || marks) : [];
@@ -1349,7 +1349,7 @@ class _Processors {
             chip.textContent = `${m} to ${next}`;
             chip.title = `${m} to ${next}: the strings run out of ${m}'s box and `
                 + `back into ${next}'s, and ${next} carries ${m}'s returns. `
-                + (lit ? 'Click to run them as primaries.' : 'Click to loop them.');
+                + (lit ? 'Click to run them as primaries.' : 'Click to back them up.');
             chip.addEventListener('click', () => this._toggleRedundancyLoop(proc, m));
             group.appendChild(chip);
         });

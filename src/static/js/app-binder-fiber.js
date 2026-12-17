@@ -166,7 +166,7 @@ class _BinderFiber {
     }
 
     // The processor's redundancy in the tray's words: a fixed pairing as
-    // its row reads it ("Loops A to B, C to D"), else the processor page's
+    // its row reads it ("Backup: A to B, C to D"), else the processor page's
     // line, without the backup unit it already names; nothing when off.
     _bfRedundancy(proc, backup) {
         const level = typeof this._procRedundancyLevel === 'function' ? this._procRedundancyLevel(proc) : 'off';
@@ -177,7 +177,7 @@ class _BinderFiber {
     }
 
     // The breakout box's second line: the box a loop's far box loops from
-    // ("loop of XD A"), a port-by-port backup's mains, else the screens its
+    // ("backup of XD A"), a port-by-port backup's mains, else the screens its
     // ports feed. '' for a card cabled on links of its own (a QD-S).
     // THE SCREENS WHOSE CABINETS ITS PORTS RUN TO (QA beta.5, 2026-11-03:
     // on a grouped wall routed as one, every port is the group's, so the
@@ -188,7 +188,7 @@ class _BinderFiber {
     _bfBoxNote(box) {
         if (!box || box.linkHost) return '';
         const pair = typeof this.fiberLoopPair === 'function' ? this.fiberLoopPair(box) : null;
-        if (pair && pair.far === box) return `loop of ${this._bBoxTitle(pair.near)}`;
+        if (pair && pair.far === box) return `backup of ${this._bBoxTitle(pair.near)}`;
         const hit = this._fiberAllBoxes().find(b => b.box.id === box.id);
         const card = hit && hit.card;
         if (card && this.boxLoopMixed(box)) return this.boxLoopText(box, card.cvts || [], b => this._bBoxTitle(b));

@@ -844,7 +844,7 @@ def note(report, project, extra_pins=(), mirrors=()):
         parts.append(f'Redundancy was switched off: the {report["new"]} '
                      f'has none.')
     if report['loops']:
-        parts.append('Its redundancy loop picks were cleared.')
+        parts.append('Its redundancy backup picks were cleared.')
     if report['mixed']:
         parts.append('Mixed redundancy was cleared.')
     for mirror, source in mirrors:

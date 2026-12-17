@@ -1441,7 +1441,7 @@ class _DockCableSheets {
             const lead = pair.nears[0];
             head.appendChild(text('hw-dock-cable-fiber-cap',
                 `Fiber · ${pair.nears.map(titleOf).join(', ')} ↔ `
-                + `${pair.fars.map(titleOf).join(', ')} (loop)`));
+                + `${pair.fars.map(titleOf).join(', ')} (backup)`));
             sec.dataset.lrdFiberLoop = [...pair.nears, ...pair.fars].map(b => b.id).join(':');
             if (lead && box.id !== lead.id
                     && this._dataCableSheetOpen({ kind: 'cvt', id: lead.id })) {

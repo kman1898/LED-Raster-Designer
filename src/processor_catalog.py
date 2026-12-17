@@ -789,7 +789,7 @@ def across_pairing(proc, device, cards):
     """The SQ200's loop statement, from how many QD-S are fitted (`cards`,
     resolved, in slot order), or None with redundancy off or on a device
     that does not loop across. Provisional, and says so. `short` is the
-    card row's pill ("Loops QD 1 to QD 2")."""
+    card row's pill ("Backup: QD 1 to QD 2")."""
     red = (device or {}).get('redundancy') or {}
     if not red.get('acrossCards') or not (proc or {}).get('redundancy'):
         return None
@@ -804,10 +804,10 @@ def across_pairing(proc, device, cards):
             'scheme': 'across', 'fixed': True, 'provisional': True,
             'pairs': [{'primary': f'{near} {m}', 'backup': f'{far} {m}'}
                       for m in letters],
-            'statement': (f'Each output of {near} loops to the same output '
-                          f'of {far}: {near} A to {far} A, through {near} '
+            'statement': (f'Each output of {near} is backed up by the '
+                          f'same output of {far}: {near} A to {far} A, through {near} '
                           f'{last} to {far} {last}. {note}'),
-            'short': f'Loops {near} to {far}',
+            'short': f'Backup: {near} to {far}',
         }
     if fitted:
         unit = fitted[0]['unitTitle']
@@ -815,18 +815,18 @@ def across_pairing(proc, device, cards):
                  for i in range(fitted[0].get('trunks') or 0)]
         duos = [(marks[i], marks[i + 1]) for i in range(0, len(marks) - 1, 2)]
         said = ', '.join(f'{a} to {b}' for a, b in duos)
-        short = (f'Loops {duos[0][0]} to {duos[0][1]} … {duos[-1][0]} to '
-                 f'{duos[-1][1]}' if len(duos) > 2 else f'Loops {said}')
+        short = (f'Backup: {duos[0][0]} to {duos[0][1]} … {duos[-1][0]} to '
+                 f'{duos[-1][1]}' if len(duos) > 2 else f'Backup: {said}')
         return {
             'scheme': 'adjacent', 'fixed': True, 'provisional': True,
             'pairs': [{'primary': f'{unit} {a}', 'backup': f'{unit} {b}'}
                       for a, b in duos],
-            'statement': f'{unit} loops in pairs: {said}. {note}',
+            'statement': f'{unit} backs up in pairs: {said}. {note}',
             'short': short,
         }
     return {'scheme': 'adjacent', 'fixed': True, 'provisional': True,
             'pairs': [],
-            'statement': f'Nothing loops until a QD-S is fitted. {note}',
+            'statement': f'Nothing is backed up until a QD-S is fitted. {note}',
             'short': 'Redundancy on'}
 
 

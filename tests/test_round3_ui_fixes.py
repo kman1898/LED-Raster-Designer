@@ -506,7 +506,7 @@ def test_binder_cells_keep_one_type_size_and_box_names_never_fold(e2e_server, pw
             const backup = app._bCellLines(book, first + ', CVT10 B; CVT4K-S G-H backs up CVT4K-S C-D',
                                            24, 400, w, 4, false);
             // a loop box's name in its column (words, never folded)
-            const box = app._bCellLines(book, 'CVT4K-S E-F · loop of CVT10 A 1-8, CVT10 B 1-8 on sockets 9-16',
+            const box = app._bCellLines(book, 'CVT4K-S E-F · backup of CVT10 A 1-8, CVT10 B 1-8 on sockets 9-16',
                                         24, 400, 180, 2, true);
             return { backup, backupFits: backup.every(t => fits(t, w)), box,
                      boxFits: box.every(t => fits(t, 180)) };

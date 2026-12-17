@@ -2160,7 +2160,7 @@ class _HardwareDock {
         if (row && row.far) {
             const end = document.createElement('span');
             end.className = 'hw-dock-loop-end';
-            end.textContent = '· loop end';
+            end.textContent = '· backup';
             const field = boxHead.querySelector('.hw-dock-name, .hw-dock-unit-name');
             if (field) field.after(end);
         }
@@ -2213,7 +2213,7 @@ class _HardwareDock {
                 + 'never share a fiber cable.';
         } else {
             tag.dataset.fiberMode = 'mixed';
-            tag.title = 'Each box of this loop takes its own fiber. Single mode and multimode '
+            tag.title = 'Each box of this pair takes its own fiber. Single mode and multimode '
                 + 'never share a fiber cable.';
         }
         const after = head.querySelector('.hw-dock-unit-name, .hw-dock-name');
@@ -2286,8 +2286,9 @@ class _HardwareDock {
             `loop-${near.id}`,
             model,
             '',
-            `${this._dockBoxLabel(near)} and ${farNames} `
-            + 'are one loop. Drag this header onto a screen to fill '
+            `${farNames} ${slices.length > 1 ? 'back' : 'backs'} up `
+            + `${this._dockBoxLabel(near)}. `
+            + 'Drag this header onto a screen to fill '
             + `${this._dockBoxLabel(near)}; its returns come home on `
             + `${farNames}.`,
             of ? { frac: taken / of, over: false, text: `${taken}/${of}`,
@@ -2298,14 +2299,14 @@ class _HardwareDock {
         names.textContent = this._dockLoopNames(near, slices);
         const tag = document.createElement('span');
         tag.className = 'hw-dock-redpill hw-dock-looptag';
-        tag.textContent = 'loop';
+        tag.textContent = 'backup';
         tag.title = slices.some(s => s.mixed)
-            ? `${farNames} ${slices.length > 1 ? 'are' : 'is'} the far end of `
-                + `${this._dockBoxLabel(near)}'s loop: each socket in `
+            ? `${farNames} ${slices.length > 1 ? 'back' : 'backs'} up `
+                + `${this._dockBoxLabel(near)}: each socket in `
                 + 'its row carries the return of the port it is numbered '
                 + `with on ${this._dockBoxLabel(near)}.`
-            : `${farNames} is the far end of `
-                + `${this._dockBoxLabel(near)}'s loop: each of its sockets `
+            : `${farNames} backs up `
+                + `${this._dockBoxLabel(near)}: each of its sockets `
                 + 'carries the return of the same socket on '
                 + `${this._dockBoxLabel(near)}.`;
         const before = head.querySelector(
@@ -2390,7 +2391,7 @@ class _HardwareDock {
             seen.add(s.box.id);
             const owner = { kind: 'cvt', id: s.box.id, procId: proc.id,
                             cardId: card.id, rec: s.box };
-            const caption = `${this._dockBoxLabel(s.box)} · loop end`;
+            const caption = `${this._dockBoxLabel(s.box)} · backup`;
             this.boxSheetPorts(s.box).forEach((p, i) => out.push({
                 ...p, sheetOwner: owner, sheetCaption: i ? null : caption }));
         });
@@ -2781,7 +2782,7 @@ class _HardwareDock {
                 ? `: ${occupants.map(o => `${o.name} P${o.number}`
                     + (o.role === 'return' || loopEnd ? ' return' : '')).join(', ')}`
                 : (idleLoopEnd
-                    ? `: free, the loop end of ${bu.label
+                    ? `: free, the backup of ${bu.label
                         || `port ${bu.localPort || bu.port} on `
                             + `${bu.boxTitle || bu.cardTitle}`}, which `
                         + 'carries nothing yet'
@@ -4840,7 +4841,7 @@ class _HardwareDock {
         pill.type = 'button';
         pill.className = 'hw-dock-redpill';
         pill.textContent = text;
-        pill.title = `Redundancy: ${text}. Click to open the processor’s `
+        pill.title = `${/^Backup: /.test(text) ? '' : 'Redundancy: '}${text}. Click to open the processor’s `
             + '⚙, where it is set.';
         pill.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -4849,12 +4850,13 @@ class _HardwareDock {
         return pill;
     }
 
-    // A vendor-fixed pairing in words: "Loop A to B", "Loops A to B, C to
-    // D" - every pair the SX40 runs, by its trunk letters - and plain
+    // A vendor-fixed pairing in words: "Backup: A to B", "Backup: A to B,
+    // C to D" - every pair the SX40 runs, by its trunk letters - and plain
     // "Redundancy on" for a fixed unit whose pairs carry no letters.
     _dockLoopText(proc) {
         // An SQ200's loops follow its QD-S count, and the server words
-        // them: "Loops A to B … K to L" on one, "Loops QD 1 to QD 2" on two.
+        // them: "Backup: A to B … K to L" on one, "Backup: QD 1 to QD 2" on
+        // two.
         const pairing = proc.redundancyPairing;
         if (pairing && pairing.short) return pairing.short;
         const marks = proc.redundancyPairMarks || [];
@@ -4862,7 +4864,7 @@ class _HardwareDock {
         if (!marks.length || !on.length) return 'Redundancy on';
         const pairs = on.map(m =>
             `${m} to ${String.fromCharCode(m.charCodeAt(0) + 1)}`);
-        return `${pairs.length > 1 ? 'Loops' : 'Loop'} ${pairs.join(', ')}`;
+        return `Backup: ${pairs.join(', ')}`;
     }
 
     // The backup processor's pill (2026-09-25), beside the redundancy one:

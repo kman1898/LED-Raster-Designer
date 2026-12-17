@@ -1845,7 +1845,7 @@ def test_a_redundant_pair_reads_as_one_group_in_the_dock(dock_page):
     """A redundant pair is ONE loom and reads as ONE group: on a redundant
     SX40 box B is a row of A's loop strip and D a row of C's - two strips,
     not four sibling ones (option 2, 2026-09-25: the loop's far box is the
-    strip's "loop end" row, not a nested "(backup)" box) - and a
+    strip's "backup" row, not a nested "(backup)" box) - and a
     designated 1:1 backup machine nests whole, name strip and all, under
     its main. The chips inside keep their keys either way."""
     page, ids = dock_page
@@ -3281,7 +3281,7 @@ def test_the_dock_sections_ports_by_box_with_lettered_headers(dock_page):
     boxes apart - and its port span. A loop's two boxes share ONE strip
     (option 2, 2026-09-25): its header names both - "XD  A ↔ B",
     the trunk letters while nobody has named them - and each box is a row
-    of it, the far one marked "· loop end"; "(backup)" is the backup
+    of it, the far one marked "· backup"; "(backup)" is the backup
     processor's word now and no box wears it. A boxless card keeps its
     single flat grid.
 
@@ -3356,14 +3356,14 @@ def test_the_dock_sections_ports_by_box_with_lettered_headers(dock_page):
         names = [(b['name'], b['pair'], b['tag'], b['inline'], b['detail'],
                   b['far'], b['end']) for b in out['boxes']]
         assert names == [
-            ('XD', 'A ↔ B', 'loop', 'XD A', 'ports 1-10',
+            ('XD', 'A ↔ B', 'backup', 'XD A', 'ports 1-10',
              False, None),
-            ('XD', 'A ↔ B', 'loop', 'XD B', 'ports 1-10',
-             True, '· loop end'),
-            ('XD', 'C ↔ D', 'loop', 'XD C', 'ports 1-10',
+            ('XD', 'A ↔ B', 'backup', 'XD B', 'ports 1-10',
+             True, '· backup'),
+            ('XD', 'C ↔ D', 'backup', 'XD C', 'ports 1-10',
              False, None),
-            ('XD', 'C ↔ D', 'loop', 'XD D', 'ports 1-10',
-             True, '· loop end'),
+            ('XD', 'C ↔ D', 'backup', 'XD D', 'ports 1-10',
+             True, '· backup'),
         ], f'the sections must be lettered, paired and locally numbered: ' \
            f'{names}'
         assert '(backup)' not in out['sxText'], (
@@ -3833,7 +3833,7 @@ def test_a_loop_pair_folds_as_one_strip_that_names_both_boxes(dock_page):
         assert not st['aShown'] and not st['bShown'], (
             f'folding the strip must fold both boxes: {st}')
         assert st['headText'] == 'XD  ISR A ↔ ISR B', st
-        assert st['tag'] == 'loop', st
+        assert st['tag'] == 'backup', st
         assert st['use'] and '/' in st['use'], st
         assert '(backup)' not in st['headText'], st
 
@@ -3915,7 +3915,7 @@ def test_an_idle_loop_end_socket_reads_free(dock_page):
         assert a9 and a9['who'].startswith('free'), a9
         assert b9 and b9['who'].startswith('free') and not b9['gold'], (
             f'an idle loop end must read free: {b9}')
-        assert 'loop end' in b9['title'], b9
+        assert 'the backup of' in b9['title'], b9
         # the busy socket beside it still says whose return it carries
         assert b1 and 'return' in b1['who'] and b1['gold'], b1
     finally:

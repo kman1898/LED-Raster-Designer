@@ -12146,7 +12146,10 @@ class _Binder {
                 return `backs up ${nameOf(card.backupFor.cardId)}`;
             }
             if (!shape || shape === 'off') return '';
-            if (rshape.forced && typeof this._dockLoopText === 'function') return this._dockLoopText(proc);
+            // (the column says "backup" already)
+            if (rshape.forced && typeof this._dockLoopText === 'function') {
+                return this._dockLoopText(proc).replace(/^Backup: /, '');
+            }
             if (shape === '1to1') {
                 return card.backupCardId ? `1:1, backed up by ${nameOf(card.backupCardId)}` : '1:1, no partner';
             }
@@ -12174,7 +12177,7 @@ class _Binder {
         // The breakout boxes hanging off the cards, each with the trunk it
         // takes, the sockets it delivers and its fiber trunk (2026-09-07).
         // A LOOP's two boxes (an SX40's XD A and B) sit together, the far
-        // one marked "loop of" the near one (owner, 2026-09-25: "loops are
+        // one marked "backup of" the near one (owner, 2026-09-25: "loops are
         // seperate boxes yes but really they are paired"); each keeps its
         // own fiber.
         const boxRows = [];
@@ -12184,7 +12187,7 @@ class _Binder {
                 .map(b => b.id));
             // A backup bound port by port (a CVT4K-S on OPT 5-6 behind two
             // CVT10s) sits after the last primary it backs up, and says
-            // which ports of each it carries: "loop of CVT10 A 1-10,
+            // which ports of each it carries: "backup of CVT10 A 1-10,
             // CVT10 B 1-6 as 11-16" (boxLoopText).
             const mixed = list.filter(b => !fars.has(b.id) && b.copyRole === 'backup'
                 && this.boxLoopMixed(b));
@@ -12207,7 +12210,7 @@ class _Binder {
                 // ...and a box straddling a main OPT and its copy says its own
                 const loop = !fars.has(box.id) && this.boxLoopMixed(box)
                     ? this.boxLoopText(box, list, b => this._bBoxTitle(b)) : '';
-                const title = this._bBoxTitle(box) + (near ? ` · loop of ${this._bBoxTitle(near)}` : '')
+                const title = this._bBoxTitle(box) + (near ? ` · backup of ${this._bBoxTitle(near)}` : '')
                     + (loop ? ` · ${loop}` : '');
                 const fiber = this._bBoxFiberParts(box);
                 const groups = this._bBoxFiberGroups(box);

@@ -683,7 +683,7 @@ class _Fiber {
             p.loopOf && p.loopOf.boxId === box.id ? { ...p, cableKey: `r${p.number}` } : p)));
     }
 
-    // What a port-by-port backup backs up, per primary box: "loop of CVT10
+    // What a port-by-port backup backs up, per primary box: "backup of CVT10
     // A 1-10, CVT10 B 1-6 on sockets 11-16" - the primary's own numbers,
     // and this box's own sockets for them where they differ. A box backing
     // up its OWN outputs says so in those words (boxSelfBackupText), never
@@ -708,7 +708,7 @@ class _Fiber {
             return `${id ? (main ? titleOf(main) : 'its primary') : 'own ports'} ${mine}`
                 + (shown !== mine ? ` on sockets ${shown}` : '');
         });
-        return [parts.length ? `loop of ${parts.join(', ')}` : '', self ? `backs up ${self}` : '']
+        return [parts.length ? `backup of ${parts.join(', ')}` : '', self ? `backs up ${self}` : '']
             .filter(Boolean).join('; ');
     }
 

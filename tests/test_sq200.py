@@ -298,7 +298,7 @@ def test_one_qd_s_loops_a_to_b_on_the_same_unit(client):
     assert ports[13]['backsUp']['boxTitle'] == 'QD 1 A'
     assert ports[1]['backedBy']['boxTitle'] == 'QD 1 B'
     proc = _res_proc(client, pid)
-    assert proc['redundancyPairing']['short'] == 'Loops A to B … K to L'
+    assert proc['redundancyPairing']['short'] == 'Backup: A to B … K to L'
     assert proc['redundancyPairing']['provisional'] is True
     why = _refused(client.put(f'/api/processors/{pid}',
                               json={'redundancyPairs': ['A']}))
@@ -325,7 +325,7 @@ def test_two_qd_s_loop_qd_1_to_qd_2_letter_for_letter(client):
     assert c1['redundancyShape']['usable'] == 24
     assert c2['redundancyShape']['usable'] == 0
     proc = _res_proc(client, pid)
-    assert proc['redundancyPairing']['short'] == 'Loops QD 1 to QD 2'
+    assert proc['redundancyPairing']['short'] == 'Backup: QD 1 to QD 2'
     assert proc['redundancyPairing']['pairs'][0] == {
         'primary': 'QD 1 A', 'backup': 'QD 2 A'}
     # a fill on QD 2 has nowhere to land - every socket is a return
@@ -627,7 +627,7 @@ def test_the_gear_names_the_outputs_and_the_qd_s_sheet_lists_in_1_and_in_2(
     assert pg.evaluate(OPEN_GEAR_JS, f'proc-{sq}')
     pg.wait_for_timeout(300)
     fact = pg.locator('#hw-gear-popover .hw-pop-red-fact').text_content()
-    assert fact.startswith('QD 1 loops in pairs: A to B') \
+    assert fact.startswith('QD 1 backs up in pairs: A to B') \
         and 'Provisional' in fact, fact
     pg.locator(f'#hw-gear-popover [data-lrd-field="processor-backup-{sq}"] '
                '[data-level="on"]').click()
@@ -645,7 +645,7 @@ def test_the_gear_names_the_outputs_and_the_qd_s_sheet_lists_in_1_and_in_2(
         const own = row && row.querySelector(':scope > .hw-dock-redpill');
         return own ? own.textContent : null;
     }""", card)
-    assert pill == 'Loops A to B … K to L', pill
+    assert pill == 'Backup: A to B … K to L', pill
     if SHOTS:
         pg.locator(f'[data-lrd-cable-sheet="card:{card}"]').screenshot(
             path=os.path.join(SHOTS, 'sq200-qd-s-fiber.png'))

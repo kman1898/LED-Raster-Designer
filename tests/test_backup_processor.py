@@ -734,18 +734,18 @@ def test_the_sx40_gear_has_the_two_loops_and_the_backup_processor_switch(page):
         };
     }"""
     assert pg.evaluate(pills, sx) == {'header': ['Backup: WALL SR BU'],
-                                      'card': 'Loops A to B, C to D'}
+                                      'card': 'Backup: A to B, C to D'}
     # A to B off: C to D alone
     index = pg.evaluate('() => window.app.historyIndex')
     pg.locator(loops + ' [data-pair="A"]').click()
     pg.wait_for_timeout(900)
-    assert pg.evaluate('() => window.app.history[window.app.historyIndex].action') == 'Set Redundancy Loops'
+    assert pg.evaluate('() => window.app.history[window.app.historyIndex].action') == 'Set Redundancy Backups'
     assert pg.evaluate('() => window.app.historyIndex') == index + 1
     stored = pg.evaluate("(sx) => window.app.project.processors.find(p => p.id === sx)", sx)
     assert stored['redundancy'] is True and stored['redundancyPairs'] == ['C'], stored
     assert pg.evaluate(OPEN_GEAR_JS, f'proc-{sx}')
     assert pg.evaluate(read, loops) == [['A to B', 'false'], ['C to D', 'true']]
-    assert pg.evaluate(pills, sx)['card'] == 'Loop C to D'
+    assert pg.evaluate(pills, sx)['card'] == 'Backup: C to D'
     # C to D off too: redundancy off; A to B back on alone
     pg.locator(loops + ' [data-pair="C"]').click()
     pg.wait_for_timeout(900)
@@ -768,13 +768,13 @@ def test_the_sx40_gear_has_the_two_loops_and_the_backup_processor_switch(page):
 
 def test_a_loops_sheet_shows_the_pair_near_box_first_with_x1_and_x2(page):
     """XD B's ≡ sheet, opened alone, shows the loop as ONE section - "Fiber
-    · XD A ↔ XD B (loop)" - XD A's rows first, each named by
+    · XD A ↔ XD B (backup)" - XD A's rows first, each named by
     its box and port, the backup unit's X2 rows tinted; XD C's X1 runs on
     Cat6 at 150 ft with the plain warning."""
     pg, ids = page
     a, b, c, d = ids['xds']
     sec = pg.evaluate(SHEET_JS, [b, ids['xds']])
-    assert sec['caption'] == 'Fiber · XD A ↔ XD B (loop)', sec
+    assert sec['caption'] == 'Fiber · XD A ↔ XD B (backup)', sec
     assert [(r['role'], r['backup']) for r in sec['rows']] == [
         ('XD A · X1', False), ('XD A · X2', True),
         ('XD B · X1', False), ('XD B · X2', True)], sec
@@ -797,7 +797,7 @@ def test_a_loops_sheet_shows_the_pair_near_box_first_with_x1_and_x2(page):
     pg.wait_for_timeout(300)
     _shot(pg, pg.locator(f'[data-lrd-fiber-row="{b}"]'), 'xd-loop-fiber-section.png')
     sec = pg.evaluate(SHEET_JS, [c, ids['xds']])
-    assert sec['caption'] == 'Fiber · XD C ↔ XD D (loop)', sec
+    assert sec['caption'] == 'Fiber · XD C ↔ XD D (backup)', sec
     row = sec['rows'][0]
     assert (row['role'], row['value'], row['ft'], row['warn']) == \
         ('XD C · X1', 'cu:Cat6', '150', 'Cat6 runs 100 ft max at 10G'), row
@@ -818,7 +818,7 @@ def test_the_binder_and_the_pull_sheet_name_the_ports_and_count_the_backup(page)
     """The box summary reads "X1 TAC A (TAC 12) 1-2 · X2 TAC B (TAC 12) 1-2"
     - every input by its port, a cable's kind the first time - and "X1 Cat6 1 150'
     (…)"; a strand map names the box and its port; the loop's far box is
-    marked "loop of"; the backup unit is its own column, "WALL SR BU · backup
+    marked "backup of"; the backup unit is its own column, "WALL SR BU · backup
     of WALL SR Main"; and the pull sheet lists every processor by model -
     the main and, marked, its backup ("List mains and backups") - the
     HELIOS's backup its own RS12, and no second XD."""
@@ -853,8 +853,8 @@ def test_the_binder_and_the_pull_sheet_name_the_ports_and_count_the_backup(page)
     }""", ids)
     assert out['a'] == 'X1 TAC A (TAC 12) 1-2 · X2 TAC B (TAC 12) 1-2', out
     assert out['c'] == "X1 Cat6 1 150' (Cat6 runs 100 ft max at 10G)", out
-    assert out['boxes'] == ['XD A', 'XD B · loop of XD A',
-                            'XD C', 'XD D · loop of XD C'], out
+    assert out['boxes'] == ['XD A', 'XD B · backup of XD A',
+                            'XD C', 'XD D · backup of XD C'], out
     assert out['red'] == 'On · backed up by WALL SR BU', out
     assert out['bu'] == 'WALL SR BU · backup of WALL SR Main', out
     # the box ports each link carries (2026-10-17): an XD's ten

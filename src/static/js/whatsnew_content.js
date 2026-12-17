@@ -129,7 +129,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'Strands named the standard way',
               d: 'Strands read by the TIA-598 colors, with a tracer past 12, by number, or by subunit of 12, and any strand can be renamed. The binder prints each processor\'s fiber connections, a TAC pair flipped between its ends, and a strand map for every cable; the pull sheet counts each cable once.' },
             { h: 'A backup processor is one switch',
-              d: 'Turn on Backup processor in the main\'s gear and name it. It mirrors the main output for output, lands on the same boxes\' X2 or OPT 2 inputs, and an SX40 sets its loops as A to B and C to D.' },
+              d: 'Turn on Backup processor in the main\'s gear and name it. It mirrors the main output for output, lands on the same boxes\' X2 or OPT 2 inputs, and an SX40 sets its backups as A to B and C to D.' },
             { h: 'Panels go where you want them',
               d: 'Drag Settings, Screens or the hardware tray by its title bar to any edge of the window, or two to one edge side by side. View > Layouts saves the arrangement by name for every window connected to the app.' },
             { h: 'More in the Advanced Guide',

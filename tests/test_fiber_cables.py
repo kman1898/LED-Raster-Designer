@@ -602,7 +602,7 @@ def test_the_fiber_section_builds_a_tac_through_new_tac(page):
 def test_picking_the_tac_on_other_boxes_fills_the_next_free_strands(page):
     """B, C and D pick TAC A and take 3-4, 5-6, 7-8. BK1 on the other
     processor takes 9-10; the far box of its loop is its own box, shown with
-    BK1 as ONE section on either sheet - "Fiber · BK1 ↔ CVT10 C (loop)",
+    BK1 as ONE section on either sheet - "Fiber · BK1 ↔ CVT10 C (backup)",
     BK1's row first - and takes 11-12 on its own OPT 1. With both sheets
     open the pair is drawn once, on BK1's. A strand chip changes through a
     pick where the strands other links hold are disabled."""
@@ -616,7 +616,7 @@ def test_picking_the_tac_on_other_boxes_fills_the_next_free_strands(page):
         assert _box_links(st, box) == {'p1': {'cable': tac['id'], 'strands': want}}, box
     e, f = ids['e'], ids['f']
     sec = _section(pg, e)
-    assert sec['caption'] == 'Fiber · BK1 ↔ CVT10-S C (loop)', sec
+    assert sec['caption'] == 'Fiber · BK1 ↔ CVT10-S C (backup)', sec
     assert [(r['role'], r['backup']) for r in sec['rows']] == \
         [('BK1 · OPT 1', False), ('CVT10-S C · OPT 1', False)], sec
     assert sec['rows'][1]['value'] == '' and sec['rows'][1]['options'][0].startswith('TAC A'), sec
@@ -625,7 +625,7 @@ def test_picking_the_tac_on_other_boxes_fills_the_next_free_strands(page):
     assert _box_links(st, f) == {'p1': {'cable': tac['id'], 'strands': [11, 12]}}
     # the far box's own sheet, with BK1's open too: the pair is drawn once
     sec = _section(pg, f)
-    assert sec['caption'] == 'Fiber · BK1 ↔ CVT10-S C (loop)', sec
+    assert sec['caption'] == 'Fiber · BK1 ↔ CVT10-S C (backup)', sec
     assert sec['bound'] == 'Set with BK1 on its sheet.', sec
     assert sec['rows'] == [], sec
     sec = _section(pg, b)
@@ -749,7 +749,7 @@ def test_the_binder_maps_every_strand_and_summarizes_each_box(page):
     reads by its port with the cable's kind once - "OPT 1 TAC A (TAC 24) 9-10";
     in its band and in the Breakout boxes table the strands are a line each,
     named and swatched as the strand map has them, the loop's far box marked
-    "loop of" BK1, and on a tabloid sheet nothing of it is shrunk or cut."""
+    "backup of" BK1, and on a tabloid sheet nothing of it is shrunk or cut."""
     pg, ids = page
     made = pg.evaluate(PUT_JS, ['/api/fiber-cables', {
         'kind': 'tac', 'strands': 6, 'ft': 1000, 'connector': 'LC duplex',
@@ -812,7 +812,7 @@ def test_the_binder_maps_every_strand_and_summarizes_each_box(page):
         assert size.get(text) == 24, (text, sorted((k, size[k]) for k in size if 'TAC' in k or 'Blue' in k or 'OPT' in k))
     # the loop's far box wraps at its " · ", each line whole at the cell's
     # size (a list cell is logged as the one text it drew)
-    assert size.get('CVT10-S C · loop of CVT10-S BK1') == 24, sorted(k for k in size if 'CVT10-S' in k)
+    assert size.get('CVT10-S C · backup of CVT10-S BK1') == 24, sorted(k for k in size if 'CVT10-S' in k)
     lines = pg.evaluate("""() => {
         const app = window.app;
         const book = { measureCtx: document.createElement('canvas').getContext('2d') };
