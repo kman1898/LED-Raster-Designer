@@ -2182,6 +2182,15 @@ class _Power {
         return readsAvg && ampsAvg != null ? Number(ampsAvg) || 0 : Number(amps) || 0;
     }
 
+    // The watts one circuit (a getSocaPlan leg) counts at in a distro's
+    // and a service's load (owner, 2026-12-17): its average where the
+    // circuit reads at average (`readsAvg`, circuitReadsAverage), else its
+    // max. The circuit's own decision, never a second rule.
+    circuitLoadWatts(leg) {
+        if (!leg) return 0;
+        return leg.readsAvg && leg.wattsAvg != null ? Number(leg.wattsAvg) || 0 : Number(leg.watts) || 0;
+    }
+
     // One circuit against `limitA`, the amps a circuit carries
     // (circuitCapacity: 80% of the breaker, the whole breaker on a distro
     // with 100% rated breakers), on the figure it reads (circuitReadAmps):
@@ -3321,6 +3330,19 @@ class _Power {
     // `neutral` (2026-11-11, app-neutral.js): the power in's neutral, its
     // line-to-neutral circuits' phasor sum with the LED supplies' triplen
     // harmonics added in, or null where it carries none.
+    //
+    // AT AVERAGE (owner, 2026-12-17): a circuit that reads at average
+    // (circuitLoadWatts: a screen planned by average power) counts at its
+    // AVERAGE watts here, so every figure above - the legs, the busiest
+    // leg, the imbalance, the limit and OVER, the neutral, the thru totals
+    // and every service summed off them - reads the load the show really
+    // draws. Any other circuit counts at its max, as always. Where any
+    // circuit in the show reads at average, each record also carries the
+    // same figures with every circuit at max, `max` ({ watts, amps,
+    // balancedAmps, amps3, worstLeg, pct, over, legs, imbalancePct,
+    // neutral, thru }), with `wattsMax` and `ampsMax`, for the hover's
+    // "At max" text and the log. A show with no circuit at average reads
+    // exactly as before, with no `max` at all.
     getDistroLoads() {
         const distros = this.getDistros();
         const mk = (d) => ({
@@ -3332,6 +3354,10 @@ class _Power {
         });
         const buckets = new Map(distros.map(d => [d.id, mk(d)]));
         const unassigned = mk(null);
+        // the same loads with every circuit at max (`max` on each record)
+        const maxBuckets = new Map(distros.map(d => [d.id, mk(d)]));
+        const maxUnassigned = mk(null);
+        let anyAvg = false;
         // One feeds entry per PHYSICAL box: two multis pinned to the same
         // (distro, number) are one soca serving two screens, so the second
         // member folds into the first's row - watts summed, legs combined,
@@ -3353,23 +3379,37 @@ class _Power {
             const circuitV = parseFloat(layer.powerVoltage) || 0;
             for (const s of plan) {
                 const b = buckets.get(assign[s.soca]) || unassigned;
+                const bm = maxBuckets.get(assign[s.soca]) || maxUnassigned;
+                // the multi's watts as its circuits count (circuitLoadWatts):
+                // its own figure untouched where none reads at average
+                const avg = s.legs.some(l => l.readsAvg);
+                const legW = avg ? s.legs.map(l => this.circuitLoadWatts(l)) : null;
+                const sW = avg ? legW.reduce((t, w) => t + w, 0) : s.watts;
+                if (avg) anyAvg = true;
                 const share = this.getSocaShare(layer, s.soca);
                 const row = share && boxRows.get(share.key);
                 if (row) {
                     row.layer += ' + ' + layer.name;
-                    row.watts += s.watts;
+                    if (avg || row.wattsMax != null) {
+                        row.wattsMax = (row.wattsMax != null ? row.wattsMax : row.watts) + s.watts;
+                    }
+                    row.watts += sW;
                     row.legs += s.legs.length;
                 } else {
-                    const fresh = { layer: layer.name, layerId: layer.id, soca: s.soca, name: s.name, watts: s.watts, legs: s.legs.length };
+                    const fresh = { layer: layer.name, layerId: layer.id, soca: s.soca, name: s.name, watts: sW, legs: s.legs.length };
+                    if (avg) fresh.wattsMax = s.watts;
                     if (share) { fresh.shared = true; boxRows.set(share.key, fresh); }
                     b.socas.push(fresh);
+                    bm.socas.push(fresh);
                 }
-                b.watts += s.watts;
-                this._bookLineToNeutral3(b, s.watts, s.spec ? s.spec.volts : circuitV);
-                // A single-hot distro reads its circuits' own amps (audit).
-                const own = b.distro ? this._singleHotAmps(b.distro, s.watts,
-                    s.spec ? s.spec.volts : circuitV) : null;
-                if (own != null) b.ownAmps = (b.ownAmps || 0) + own;
+                const volts = s.spec ? s.spec.volts : circuitV;
+                for (const [bk, w] of [[b, sW], [bm, s.watts]]) {
+                    bk.watts += w;
+                    this._bookLineToNeutral3(bk, w, volts);
+                    // A single-hot distro reads its circuits' own amps (audit).
+                    const own = bk.distro ? this._singleHotAmps(bk.distro, w, volts) : null;
+                    if (own != null) bk.ownAmps = (bk.ownAmps || 0) + own;
+                }
                 // spread this multi's circuits across the legs - per
                 // CIRCUIT, through the one authority (distroCircuitLegs): a
                 // face box answers from its row and the distro, anything
@@ -3384,19 +3424,23 @@ class _Power {
                     for (let li = 0; li < s.legs.length; li++) {
                         const info = this.distroCircuitLegs(d, layer, s, li, pos);
                         if (info.scheme) {
-                            if (b.scheme && b.scheme.lineToLine !== info.scheme.lineToLine) {
-                                b.schemeMixed = true;
+                            for (const bk of [b, bm]) {
+                                if (bk.scheme && bk.scheme.lineToLine !== info.scheme.lineToLine) {
+                                    bk.schemeMixed = true;
+                                }
+                                bk.scheme = info.scheme;
                             }
-                            b.scheme = info.scheme;
                         }
-                        this._bookCircuitOnLegs(b, d, info, s.legs[li].watts,
-                            s.spec ? s.spec.volts : circuitV, triplen);
+                        this._bookCircuitOnLegs(b, d, info, avg ? legW[li] : s.legs[li].watts,
+                            volts, triplen);
+                        this._bookCircuitOnLegs(bm, d, info, s.legs[li].watts, volts, triplen);
                     }
                 }
             }
         }
         // Breakout boxes fed straight off a distro output (app-box-power.js).
         this._boxPowerBookDistros(buckets);
+        if (anyAvg) this._boxPowerBookDistros(maxBuckets);
         const shape = (b) => {
             const d = b.distro;
             const v = d ? d.voltage : 0;
@@ -3487,7 +3531,63 @@ class _Power {
         const out = distros.map(d => shape(buckets.get(d.id)));
         this._distroThruLoads(out, distros);
         if (unassigned.socas.length) out.push(shape(unassigned));
+        if (anyAvg) {
+            const atMax = distros.map(d => shape(maxBuckets.get(d.id)));
+            this._distroThruLoads(atMax, distros);
+            if (maxUnassigned.socas.length) atMax.push(shape(maxUnassigned));
+            out.forEach((L, i) => this._attachLoadMax(L, atMax[i]));
+        }
         return out;
+    }
+
+    // Put the at-max figures `m` (a record of the same shape) on load
+    // record `L` (getDistroLoads, getServiceLoads): `max`, `wattsMax`,
+    // `ampsMax`.
+    _attachLoadMax(L, m) {
+        if (!L || !m) return L;
+        L.max = {
+            watts: m.watts, amps: m.amps, balancedAmps: m.balancedAmps, amps3: m.amps3,
+            worstLeg: m.worstLeg, pct: m.pct, over: m.over, legs: m.legs,
+            imbalancePct: m.imbalancePct, neutral: m.neutral || null, thru: m.thru || null,
+        };
+        L.wattsMax = m.watts;
+        L.ampsMax = m.amps;
+        return L;
+    }
+
+    // A load's figure at max in plain words, for a card's hover (owner,
+    // 2026-12-17: no mark on the card, the max in the hover): "At max:
+    // 450.0 A worst leg X, over its 320 A limit. Screens planned by
+    // average power count at their average." `at` is the distro or the
+    // service, for its legs' names; '' where the load reads the same at
+    // max (nothing on it planned by average). The busiest leg's figure,
+    // or with distros powered thru it, what its power in carries.
+    loadAtMaxText(load, at) {
+        const m = load && load.max;
+        if (!m) return '';
+        const thru = load.thru && m.thru ? m.thru : null;
+        const amps = thru ? thru.amps : m.amps;
+        const now = thru ? load.thru.amps : load.amps;
+        if (!(Math.abs(amps - now) >= 0.05)) return '';
+        const worst = thru ? thru.worstLeg : m.worstLeg;
+        const leg = worst && (thru ? thru.legs : m.legs) && at
+            ? ` worst leg ${this.distroLegLabel(at, worst)}` : '';
+        const limit = Number(load.limitA) || 0;
+        const past = limit > 0 && amps > limit + 1e-9;
+        return `At max: ${amps.toFixed(1)} A${leg}`
+            + (limit > 0 ? `, ${past ? 'over' : 'within'} its ${+limit.toFixed(1)} A limit` : '')
+            + '. Screens planned by average power count at their average.';
+    }
+
+    // The LEGS line's figures at max, for its hover: "At max: X 450 A ·
+    // Y 430 A · Z 440 A." '' where the legs read the same at max.
+    loadLegsAtMaxText(load, at) {
+        const m = load && load.max;
+        if (!m || !m.legs || !load.legs) return '';
+        const names = load.legs.names || ['X', 'Y', 'Z'];
+        if (!names.some(k => Math.abs((m.legs[k] ? m.legs[k].amps : 0) - load.legs[k].amps) >= 0.5)) return '';
+        return `At max: ${names.map(k => `${at ? this.distroLegLabel(at, k) : k} `
+            + `${(m.legs[k] ? m.legs[k].amps : 0).toFixed(0)} A`).join(' · ')}.`;
     }
 
     // A distro bucket's line-to-neutral share of `watts` at circuit volts
@@ -3582,7 +3682,12 @@ class _Power {
     // `number`: the output the box is on, so the breakout boxes fed straight
     // off its circuits count too (app-box-power.js); left out, the
     // members' circuits only (one screen's share of the box).
-    boxFeedLegAmps(distro, members, number = null) {
+    // `atRead`: each circuit at the figure it counts at in the distro's
+    // load (circuitLoadWatts: its average where it reads at average), so
+    // a screen's share of the LEGS line matches the line (the binder's
+    // FACTS). Left out, every circuit at max: the L21-30 feed check, a
+    // cable and its breaker, reads the safe figure.
+    boxFeedLegAmps(distro, members, number = null, atRead = false) {
         const store = {
             legWatts: { X: 0, Y: 0, Z: 0 },
             legPhasor: { X: { re: 0, im: 0 }, Y: { re: 0, im: 0 }, Z: { re: 0, im: 0 } },
@@ -3602,7 +3707,8 @@ class _Power {
                 m.layer, m.s.soca, m.s.legs.length);
             for (let li = 0; li < m.s.legs.length; li++) {
                 const info = this.distroCircuitLegs(distro, m.layer, m.s, li, pos);
-                this._bookCircuitOnLegs(store, distro, info, m.s.legs[li].watts,
+                this._bookCircuitOnLegs(store, distro, info,
+                    atRead ? this.circuitLoadWatts(m.s.legs[li]) : m.s.legs[li].watts,
                     m.s.spec ? m.s.spec.volts : circuitV);
             }
         }

@@ -125,7 +125,10 @@ class _PhaseBalance {
                             .sort((a, b) => a - b),
                         fromFlat: members.flatMap(m => m.tails),
                         circuits,
-                        amps: circuits.map(c => c.leg.amps),
+                        // each circuit at the figure it counts at (its
+                        // average where it reads at average), its max beside
+                        amps: circuits.map(c => this.circuitReadAmps(c.leg.amps, c.leg.ampsAvg, c.leg.readsAvg)),
+                        ampsMax: circuits.map(c => c.leg.amps),
                         labels: circuits.map(c => c.leg.label),
                         scheme: this._circuitSchemeFor(d, s.spec ? s.spec.volts : circuitV).id
                     });
@@ -143,7 +146,11 @@ class _PhaseBalance {
                     positions,
                     fromFlat: positions.slice(),
                     circuits: s.legs.map((leg, li) => ({ layer, s, li, leg })),
-                    amps: s.legs.map(l => l.amps),
+                    // each circuit at the figure it counts at (its average
+                    // where it reads at average, owner 2026-12-14), its max
+                    // beside it for the dialog's hover
+                    amps: s.legs.map(l => this.circuitReadAmps(l.amps, l.ampsAvg, l.readsAvg)),
+                    ampsMax: s.legs.map(l => l.amps),
                     // The circuits' CURRENT labels through the one authority -
                     // the balance dialog names each moved circuit by the
                     // bubble on the canvas, never by a re-derived ordinal.
@@ -394,8 +401,10 @@ class _PhaseBalance {
         return this._balanceBooked((store) => {
             const info = this.distroCircuitLegs(d, c.layer, c.s, 0, [tail]);
             // a multi on its own source (a screen fed from several kinds)
-            // draws at that source's voltage
-            this._bookCircuitOnLegs(store, d, info, Number(c.leg.watts) || 0,
+            // draws at that source's voltage; a circuit at the figure it
+            // counts at on the LEGS line (circuitLoadWatts: its average
+            // where it reads at average)
+            this._bookCircuitOnLegs(store, d, info, this.circuitLoadWatts(c.leg),
                                     c.s && c.s.spec ? c.s.spec.volts
                                         : (parseFloat(c.layer.powerVoltage) || 0));
         });
@@ -921,7 +930,7 @@ class _PhaseBalance {
                 members: t.members ? t.members.map(m => ({
                     layerId: m.layer.id, soca: m.soca, legs: m.legs })) : null,
                 from: t.fromFlat.slice(), to: o.tails.slice(),
-                amps: t.amps, labels: t.labels,
+                amps: t.amps, ampsMax: t.ampsMax, labels: t.labels,
             };
         }).filter(m => m && (m.boxes.length || m.from.some((p, k) => p !== m.to[k])));
     }
@@ -1166,6 +1175,16 @@ class _PhaseBalance {
                 legs[label] = Math.round(((b.legs[k] && b.legs[k].amps) || 0) * 10) / 10;
             });
             legs.imb = Math.round((b.imbalancePct || 0) * 10) / 10;
+            // a distro carrying screens planned by average reads at
+            // average (owner, 2026-12-17): the legs at max beside them
+            if (b.max && b.max.legs) {
+                const atMax = {};
+                (b.legs.names || []).forEach((k, i) => {
+                    const label = (b.legs.labels && b.legs.labels[i]) || k;
+                    atMax[label] = Math.round(((b.max.legs[k] && b.max.legs[k].amps) || 0) * 10) / 10;
+                });
+                legs.atMax = atMax;
+            }
             out[b.name] = legs;
         }
         return out;
@@ -1173,8 +1192,10 @@ class _PhaseBalance {
 
     _balanceLegsText(legs) {
         return Object.entries(legs || {}).map(([name, l]) => {
-            const parts = Object.entries(l).filter(([k]) => k !== 'imb').map(([k, a]) => `${k} ${a} A`);
-            return `${name} ${parts.join(', ')} (${l.imb}% off even)`;
+            const parts = Object.entries(l).filter(([k]) => k !== 'imb' && k !== 'atMax').map(([k, a]) => `${k} ${a} A`);
+            const atMax = l.atMax
+                ? ` (at max ${Object.entries(l.atMax).map(([k, a]) => `${k} ${a} A`).join(', ')})` : '';
+            return `${name} ${parts.join(', ')} (${l.imb}% off even)${atMax}`;
         }).join('; ');
     }
 
@@ -1346,6 +1367,14 @@ class _PhaseBalance {
             ? `Checked all ${r.searched.toLocaleString('en-US')} arrangement${plural(r.searched, '', 's')} of ${multis}`
             : `Checked ${r.searched.toLocaleString('en-US')} of ${r.total.toLocaleString('en-US')} arrangements of ${multis}. That is too many to try them all, so this is the best found, not necessarily the best there is`;
         const amps = (a) => `${a.toFixed(1)} A`;
+        // A circuit's row reads the figure it counts at; where that is its
+        // average (planned by average, owner 2026-12-14), the max is in the
+        // row's hover. No mark.
+        const atMaxTitle = (m, k) => {
+            const mx = m.ampsMax && m.ampsMax[k];
+            return mx != null && Math.abs(mx - m.amps[k]) >= 0.05
+                ? ` title="At max: ${amps(mx)}. Planned by average power, it counts at its average."` : '';
+        };
         // The breakout boxes Balance had to leave, and why; nothing is said
         // of one it could have moved (owner, 2026-12-16).
         const boxes = r.heldBoxes || [];
@@ -1381,7 +1410,7 @@ class _PhaseBalance {
                    <div style="color:#e8eef5; margin-bottom:3px;">${esc(m.name)}
                      ${m.layerName ? `<span style="color:#7d8894; font-weight:400;">· ${esc(m.layerName)}</span>` : ''}</div>
                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
-                     ${m.to.map((p, k) => p === m.from[k] ? '' : `<tr>
+                     ${m.to.map((p, k) => p === m.from[k] ? '' : `<tr class="balance-circuit-move"${atMaxTitle(m, k)}>
                        <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc((m.labels || [])[k] || `circuit ${k + 1}`)}
                          <span style="color:#6d7681;">(${m.amps[k].toFixed(1)} A)</span></td>
                        <td style="padding:2px 8px; color:#a6b0bb;">socket ${m.from[k]} → <strong style="color:#e8eef5;">socket ${p}</strong></td>

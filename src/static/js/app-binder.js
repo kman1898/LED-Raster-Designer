@@ -8478,10 +8478,12 @@ class _Binder {
             for (const s of this.getSocaPlan(layer)) {
                 if (assign[s.soca] !== distroId) continue;
                 members.push({ layer, s: listed ? { ...s, legs: s.legs.map(l => (listed.has(`${layer.id}:${l.circuit}`)
-                    ? l : { ...l, watts: 0 })) } : s });
+                    ? l : { ...l, watts: 0, ...(l.wattsAvg != null ? { wattsAvg: 0 } : {}) })) } : s });
             }
         }
-        return this.boxFeedLegAmps(distro, members);
+        // each circuit at the figure it counts at in the distro's LEGS
+        // line: its average where it reads at average (owner, 2026-12-17)
+        return this.boxFeedLegAmps(distro, members, null, true);
     }
 
     // `target` is a screen or a sheet subject (_bSubject): a group's sheet
@@ -9737,7 +9739,8 @@ class _Binder {
             // beside "S1 · X 25.2 · ..."). "P1 · 48.0".
             if (!this.distroLegNames(d).length) {
                 const amps = units.filter(u => String(u.box.distroId) === String(d.id))
-                    .reduce((t, u) => t + (u.box.circuits || []).reduce((a, c) => a + (Number(c.amps) || 0), 0), 0);
+                    .reduce((t, u) => t + (u.box.circuits || []).reduce((a, c) => a + (typeof this.circuitReadAmps === 'function'
+                        ? this.circuitReadAmps(c.amps, c.ampsAvg, c.readsAvg) : (Number(c.amps) || 0)), 0), 0);
                 return amps > 0.05 ? `${this.distroLabel(d)} · ${this._bNum(amps, 1)}` : this.distroLabel(d);
             }
             const legs = s.kind === 'layer' ? this._bScreenLegsOn(s.layers[0], d.id)
@@ -11595,7 +11598,12 @@ class _Binder {
                 if (!s) continue;
                 if (!homeRun) homeRun = this.parseCableLength(s.length);
                 circuits += (s.legs || []).length;
-                amps += (s.legs || []).reduce((a, l) => a + (Number(l.amps) || 0), 0);
+                // each circuit at the figure it counts at in the distro's
+                // Load line beside it: its average where it reads at
+                // average (owner, 2026-12-14 and 2026-12-17; paper has no
+                // hover, so no max here)
+                amps += (s.legs || []).reduce((a, l) => a + (typeof this.circuitReadAmps === 'function'
+                    ? this.circuitReadAmps(l.amps, l.ampsAvg, l.readsAvg) : (Number(l.amps) || 0)), 0);
                 if ((s.legs || []).length) lone = { layer, circuit: s.legs[0].circuit };
             }
             // A DIRECT output with one circuit on it has ONE cable, distro

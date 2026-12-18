@@ -344,6 +344,10 @@ class _Neutral {
                     distro: this.distroLabel(d), state,
                     amps: N ? Math.round(N.amps * 10) / 10 : null,
                     ratingA: N ? N.ratingA : null, size: N ? N.size : null,
+                    // at max beside it, where screens planned by average
+                    // count at their average (owner, 2026-12-17)
+                    ...(N && load.max && load.max.neutral
+                        ? { ampsMax: Math.round(load.max.neutral.amps * 10) / 10 } : {}),
                 }), {
                 area: 'power', level: state === 'over' ? 'warn' : 'info',
                 msg: state === 'ok' ? `${this.distroLabel(d)}: power in neutral back within its rating`
@@ -393,6 +397,10 @@ class _Neutral {
         if (N.over) el.classList.add('hw-dock-legs-n-over');
         else if (N.pastLimit) el.classList.add('hw-dock-legs-n-warn');
         el.title = this.distroNeutralTitle(d, N);
+        // at max beside it, where screens planned by average count at
+        // their average (owner, 2026-12-17)
+        const M = load.max && load.max.neutral;
+        if (M && Math.abs(M.amps - N.amps) >= 0.05) el.title += ` At max: about ${M.amps.toFixed(1)} A.`;
         return el;
     }
 
