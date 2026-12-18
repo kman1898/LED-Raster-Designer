@@ -596,7 +596,19 @@ class _Services {
         const services = this.getServices();
         if (!services.length) return [];
         const loads = typeof this.getDistroLoads === 'function' ? this.getDistroLoads() : [];
-        return services.map(s => this._serviceLoad(s, loads));
+        // Screens planned by average count at their average in the
+        // distros' loads (owner, 2026-12-17), so a service sums the same;
+        // the service at max, off its distros' own at-max figures, rides
+        // along as `max` for the hover and the log (_attachLoadMax).
+        const maxLoads = loads.some(L => L && L.max)
+            ? loads.map(L => (L && L.max ? { ...L, ...L.max, max: null } : L)) : null;
+        return services.map(s => {
+            const rec = this._serviceLoad(s, loads);
+            if (maxLoads && typeof this._attachLoadMax === 'function') {
+                this._attachLoadMax(rec, this._serviceLoad(s, maxLoads));
+            }
+            return rec;
+        });
     }
 
     _serviceLoad(s, loads) {
@@ -695,22 +707,30 @@ class _Services {
         const name = /\bservice\b/i.test(String(raw)) ? raw : `${raw} service`;
         // The log's line when the service goes over its limit or comes
         // back under it (2026-11-19): once a change, never per render.
+        // Screens planned by average count at their average (owner,
+        // 2026-12-17): the line gives the figure at max beside it.
+        const atMax = load.max && Math.abs(load.max.amps - load.amps) >= 0.05 ? load.max : null;
         sendClientLogOnChange(`service-load:${s.id}`, !!load.over, 'service_load_warning', (first) => (
             first && !load.over ? null : {
                 service: String(raw), over: !!load.over, amps: Math.round(load.amps * 10) / 10,
                 limitA: load.limitA, worstLeg: load.worstLeg || null,
+                ...(atMax ? { ampsMax: Math.round(atMax.amps * 10) / 10, worstLegMax: atMax.worstLeg || null,
+                              overMax: !!atMax.over } : {}),
             }), {
             area: 'distro', level: load.over ? 'warn' : 'info',
             msg: `${name}: ${load.amps.toFixed(1)} A of ${+Number(load.limitA).toFixed(1)} A`
+                + (atMax ? ` (${atMax.amps.toFixed(1)} A at max)` : '')
                 + (load.over ? ', OVER' : ', back within its limit'),
         });
         if (load.over) {
             const leg = load.legs && load.worstLeg
                 ? ` worst leg ${this.distroLegLabel(s, load.worstLeg)}` : '';
             const note = this.distroMainLimitNote(this.distroMainLimit(s));
+            const maxText = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, s) : '';
             this._dockPowerWarnings.push({
                 text: `${name}:${leg} ${load.amps.toFixed(1)} A / ${+load.limitA.toFixed(1)} A`
                     + (note ? ` (${note}, continuous)` : ` (${Math.round(load.pct)}%)`) + ', OVER',
+                ...(maxText ? { title: maxText } : {}),
             });
         }
         // The distros' ratings added up past the service are no warning
@@ -783,9 +803,10 @@ class _Services {
         card.appendChild(head);
         const legs = load && load.distros.length ? this._dockDistroLegsLine(load) : null;
         if (legs) {
+            const atMax = typeof this.loadLegsAtMaxText === 'function' ? this.loadLegsAtMaxText(load, s) : '';
             legs.title = 'Each leg is its distros\' loads on that leg added together, read against '
                 + 'the service. Imbalance is NEMA-style: max deviation from the average, across '
-                + 'every distro on the service.';
+                + 'every distro on the service.' + (atMax ? ` ${atMax}` : '');
             card.appendChild(legs);
         }
         card.appendChild(this._dockServiceFeeds(s, load));
@@ -801,7 +822,11 @@ class _Services {
         const note = this.distroMainLimitNote(rule);
         const title = `Busiest leg ${load.amps.toFixed(1)} A of a ${+limit.toFixed(1)} A limit`
             + (note ? `, ${note}: a show load is continuous. Check 100% rated behind the ⚙ if `
-                + 'the service is.' : (rule.main100 ? '. The service is 100% rated.' : ', the rating.'));
+                + 'the service is.' : (rule.main100 ? '. The service is 100% rated.' : ', the rating.'))
+            // the figure at max where screens planned by average count at
+            // their average (owner, 2026-12-17): no mark, the max here
+            + (typeof this.loadAtMaxText === 'function' && this.loadAtMaxText(load, s)
+                ? ` ${this.loadAtMaxText(load, s)}` : '');
         const use = document.createElement('span');
         use.className = 'hw-dock-unit-use' + (load.over ? ' hw-dock-unit-use-over' : '');
         use.textContent = `${load.amps.toFixed(1)}/${+limit.toFixed(1)} A`;

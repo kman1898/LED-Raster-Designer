@@ -653,6 +653,7 @@ class _HardwareDock {
             const msg = document.createElement('span');
             msg.className = 'hw-dock-issue-msg';
             msg.textContent = w.text;
+            if (w.title) row.title = w.title;
             row.appendChild(msg);
             if (w.offer) {
                 const btn = document.createElement('button');
@@ -3271,13 +3272,18 @@ class _HardwareDock {
                 + `${leg ? `,${leg}` : ''} ${amps.toFixed(1)} A / `
                 + `${+load.limitA.toFixed(1)} A`
                 + (note ? ` (${note}, continuous)` : ` (${Math.round(pct)}%)`);
+            // screens planned by average count at their average (owner,
+            // 2026-12-17): the figure at max in the row's hover
+            const maxText = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, d) : '';
             if (load.overloadAccepted) {
                 this._dockPowerWarnings.push({
                     mild: true, text: `${fig}: over, accepted`,
+                    ...(maxText ? { title: maxText } : {}),
                 });
             } else {
                 this._dockPowerWarnings.push({
                     text: `${fig}: OVER`,
+                    ...(maxText ? { title: maxText } : {}),
                     offer: {
                         label: 'Accept overload',
                         title: `Accept ${this.distroLabel(d)}'s overload: the error turns `
@@ -3393,6 +3399,10 @@ class _HardwareDock {
         // sidebar's folded-glance bars generalized to an always-on line.
         const legs = this._dockDistroLegsLine(load);
         if (legs) {
+            // the legs at max, where screens planned by average count at
+            // their average (owner, 2026-12-17)
+            const atMax = typeof this.loadLegsAtMaxText === 'function' ? this.loadLegsAtMaxText(load, d) : '';
+            if (atMax) legs.title += ` ${atMax}`;
             // the power in's neutral rides at the end of the line
             const n = this._dockNeutralChip(d, load);
             if (n) legs.appendChild(n);
@@ -3661,7 +3671,11 @@ class _HardwareDock {
                 + (note ? `, ${note}: a show load is continuous, and a standard main `
                     + 'carries 80% of its rating continuously. Check Main 100% rated '
                     + 'behind the ⚙ if it is.'
-                    : (rule.main100 ? ', the main is 100% rated.' : ', the rating.')),
+                    : (rule.main100 ? ', the main is 100% rated.' : ', the rating.'))
+                // the figure at max where screens planned by average count
+                // at their average (owner, 2026-12-17): no mark, the max here
+                + (typeof this.loadAtMaxText === 'function' && this.loadAtMaxText(load, d)
+                    ? ` ${this.loadAtMaxText(load, d)}` : ''),
             extra,
         };
     }
@@ -3721,8 +3735,9 @@ class _HardwareDock {
         row.className = 'hw-dock-thru';
         row.dataset.lrdThru = d.id;
         row.textContent = this.distroThruText(load);
+        const atMax = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, d) : '';
         row.title = `${this.distroLabel(d)}'s own load plus every distro powered thru it, leg by leg: `
-            + 'its power in and its input carry all of it.';
+            + 'its power in and its input carry all of it.' + (atMax ? ` ${atMax}` : '');
         if (load.thru.over) {
             row.classList.add(load.overloadAccepted ? 'hw-dock-thru-accepted' : 'hw-dock-thru-over');
             row.dataset.lrdThruOver = '1';
