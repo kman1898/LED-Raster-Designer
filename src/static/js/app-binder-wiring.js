@@ -131,6 +131,7 @@
 import { LEDRasterApp } from './app-core.js';
 import { BINDER_STYLE } from './app-binder.js';
 import { contrastRatio } from './quick-palettes.js';
+import { sendClientLog } from './helpers.js';
 
 const { INK, MUTED, BUBBLE_H } = BINDER_STYLE;
 
@@ -142,6 +143,10 @@ const GUT = { left: 0, right: 0, top: 0, bottom: 0 };
 // on a sheet larger than Letter - their names then in the tables' own type,
 // 0.12 in - and the least on any, a Letter sheet's without its title block.
 const TYPE_K = 2.4, LEAST_K = 2.1;
+// A sheet with a run through a box is laid out again this many times as
+// many units across the page, the fewest that clear every box
+// (_bwPlanHalf): its boxes and type that much smaller.
+const WIDER = [1.25, 1.5, 1.8, 2.2, 2.7, 3.3, 4, 5];
 
 // ---- the prototype's page, in its own units (it is 1000 wide) -----------
 const PROTO_W = 1000;
@@ -1223,10 +1228,14 @@ class _BinderWiring {
             const R = (rows[s] || []).filter(r => r && r.length).map(r => r.slice());
             const tries = 4 * (R.reduce((a, r) => a + r.length, 0) + 2);
             let res = null;
+            // the first row the latest try did not place (null once a try
+            // places and routes every row)
+            let from = null;
             for (let attempt = 0; attempt < tries; attempt++) {
                 for (const [k, v] of [...via]) if (v.s === s) via.delete(k);
                 corridor[s] = [];
                 lanes[s] = [];
+                from = null;
                 let fail = null, full = -1;
                 for (let ri = 0; ri < R.length; ri++) {
                     if (res && ri < res.upto) {
@@ -1257,16 +1266,37 @@ class _BinderWiring {
                     for (let j = R.length - 1; j >= 0; j--) if (!R[j].length) R.splice(j, 1);
                     moved = true;
                     res = null;
+                    from = full;
                     log.push({ side: s, step: 'moved out a row', key: b.key, row: full + 1 });
                     continue;
                 }
                 if (!fail) break;
+                from = fail.ri + 1;
                 // a gap kept open for the row's runs - wider each time the
                 // one kept was not enough
                 const G = res && res.upto === fail.ri ? res.G + 2 * LANE_STEP : fail.need;
                 res = { G, T: fail.T, upto: fail.ri };
                 log.push({ side: s, step: 'gap kept', row: fail.ri, runs: fail.runs, width: G });
                 if (attempt === tries - 1) log.push({ side: s, step: 'no gap', row: fail.ri });
+            }
+            // EVERY BOX STANDS SOMEWHERE (2026-12-18). Where the tries ran
+            // out, the last one stopped at a row it could not route and the
+            // rows past it were never placed in that try: a box moved out
+            // to a new row there had no place at all, and it, its runs and
+            // its name went missing from the sheet (a 64 x 28 wall at seven
+            // cabinets a circuit, its 47th breakout). The rows past the stop
+            // stand as any outer row does, their runs given a channel where
+            // one holds them.
+            if (from != null) {
+                for (let ri = from; ri < R.length; ri++) {
+                    if (!ri) {
+                        for (const [k, v] of this._bwSpread(R[ri], availW)) x.set(k, v);
+                        continue;
+                    }
+                    placeOuter(R, s, ri);
+                    route(R, s, ri);
+                }
+                if (from < R.length) log.push({ side: s, step: 'rows placed past the stop', row: from });
             }
             out[s] = R;
         }
@@ -1290,7 +1320,133 @@ class _BinderWiring {
     // must be: a sheet that fits is laid out exactly as it always was.
     // `fit` false lays it out at K whatever it takes (the simple sheet asks
     // so first, and gives the drawing room from its tables before this).
-    _bwPlanHalf(book, target, scr, side, A, fit = true) {
+    //
+    // NO RUN THROUGH A BOX (2026-12-18). A run that passes through a box it
+    // does not go to - across its sockets, across its name - leaves that
+    // box unreadable, and a box nobody can read is a drawing error. They
+    // came where the runs to the rows of boxes further out outnumber the
+    // gaps the rows inside leave them (a 64 x 28 wall of 47 breakouts: some
+    // 140 runs a side through a page 1000 units wide, boxes and all), and
+    // the rows the gaps could not hold were laid with their runs straight
+    // through the boxes inside. Such a sheet is laid out again with its
+    // boxes and type smaller and more units across the page (A.K, as a
+    // simple sheet sets its own), the fewest more that leave every run
+    // clear of every box: the boxes then stand further apart, and the
+    // gaps hold the runs. A sheet clear of every box as it was laid out
+    // is laid out exactly as it was. Where no width clears them (WIDER),
+    // the sheet as it was, and the drawing says so in the log
+    // (_bwDrawHalf). `A.clear` false lays it out as it was, whatever runs
+    // through a box (_bwBest's first look).
+    _bwPlanHalf(book, target, scr, side, A, fit = true, prior = null) {
+        if (!fit || A.clear === false) return this._bwPlanFit(book, target, scr, side, A, fit);
+        const K0 = A.K || A.w / PROTO_W;
+        const subject = this._bSubject(target);
+        // (what was found for this drawing in this room is kept for the set,
+        // book.memo: a set lays each sheet out dry and again to paint it)
+        const memo = book.memo ? `wider|${subject.kind}|${subject.id}|${side}|`
+            + JSON.stringify([A.x, A.y, A.w, A.h, A.K || 0, A.band || null, A.tight || null].map(v =>
+                (typeof v === 'number' ? Math.round(v * 100) / 100 : v))) : null;
+        const known = memo ? book.memo.get(memo) : null;
+        const within = { x: A.x, y: A.y, w: A.w, h: A.h };
+        if (known && known.g) {
+            const Q = this._bwLayHalf(book, target, scr, side, { ...A, K: known.K });
+            return Object.assign(Q, { fit: known.fit, within, wider: known.g, throughBefore: known.through });
+        }
+        const P = prior || this._bwPlanFit(book, target, scr, side, A, fit);
+        if (known) return Object.assign(P, { throughLeft: known.through });
+        const through = this._bwThrough(this._bwAsDrawn(P)).length;
+        if (!through) return P;
+        // (weighed as sketches - the runs not nudged, the long part of a
+        // layout - and the one taken laid out in full and weighed again)
+        const lay = (f) => this._bwLayHalf(book, target, scr, side, { ...A, K: K0 / f, sketch: true });
+        // (and, laid out wider, inside the area's sides: the rails beside a
+        // wall grown to the margins ran on past them)
+        const clear = (Q) => {
+            const D = this._bwAsDrawn(Q);
+            return !this._bwThrough(D).length && !this._bwPast(D, A);
+        };
+        // the first width that clears them, then the least between it and
+        // the last that did not
+        let f = 0, lo = 1;
+        for (const g of WIDER) {
+            if (clear(lay(g))) { f = g; break; }
+            lo = g;
+        }
+        if (f) {
+            let hi = f;
+            for (let i = 0; i < 2; i++) {
+                const m = (lo + hi) / 2;
+                if (clear(lay(m))) hi = m; else lo = m;
+            }
+            f = hi;
+        }
+        // (fitted to the area's height, as any sheet is; a wider page that
+        // still lets a run through a box is tried a step wider)
+        for (const g of f ? [f, ...WIDER.filter(w => w > f)] : []) {
+            const Q = this._bwPlanFit(book, target, scr, side, { ...A, K: K0 / g }, true);
+            if (clear(Q)) {
+                if (memo) book.memo.set(memo, { g, K: Q.K, fit: Q.fit, through });
+                return Object.assign(Q, { within, wider: g, throughBefore: through });
+            }
+        }
+        if (memo) book.memo.set(memo, { g: 0, through });
+        return Object.assign(P, { throughLeft: through });
+    }
+
+    // Every run that passes through a box: a box it does not go to, at any
+    // segment, or its own before the last segment, the one into its socket
+    // (the small boxes a multi feeds stand beside it, on their own wires).
+    // A run's drawn width - its pen and casing - counts, as it prints.
+    // [{ run, box }] by the run's `from` and the box's title.
+    _bwThrough(P) {
+        const out = [];
+        const K = P.K || 1;
+        const pad = (RUN_W + CASE_EXTRA) / 2 * K;
+        const boxes = [];
+        for (const b of P.blocks || []) {
+            boxes.push({ title: b.title, x: b.x, y: b.y, w: b.w, h: b.h, feed: false });
+            for (const f of b.feeds || []) boxes.push({ title: b.title, x: f.x, y: f.y, w: f.w, h: f.h, feed: true });
+        }
+        for (const r of P.runs || []) {
+            const p = r.points || [];
+            for (let i = 0; i + 1 < p.length; i++) {
+                const x0 = Math.min(p[i][0], p[i + 1][0]), x1 = Math.max(p[i][0], p[i + 1][0]);
+                const y0 = Math.min(p[i][1], p[i + 1][1]), y1 = Math.max(p[i][1], p[i + 1][1]);
+                for (const b of boxes) {
+                    const own = b.title === r.device;
+                    if (own && (b.feed || i === p.length - 2)) continue;
+                    if (x1 + pad > b.x + 0.01 && x0 - pad < b.x + b.w - 0.01
+                        && y1 + pad > b.y + 0.01 && y0 - pad < b.y + b.h - 0.01) {
+                        out.push({ run: r.from, device: r.device, box: b.title, own });
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    // Whether a laid-out half reaches past its area's sides: a box, or a
+    // run with its pen and casing.
+    _bwPast(P, A) {
+        const pad = (RUN_W + CASE_EXTRA) / 2 * (P.K || 1);
+        const x0 = A.x - 0.5, x1 = A.x + A.w + 0.5;
+        for (const b of P.blocks || []) if (b.x < x0 || b.x + b.w > x1) return true;
+        for (const r of P.runs || []) for (const q of r.points || []) if (q[0] - pad < x0 || q[0] + pad > x1) return true;
+        return false;
+    }
+
+    // A laid-out half as it will be painted: its runs laid again as they
+    // are to be drawn (`redraw`, its nudges kept off the boxes by a hair and
+    // a narrow channel's runs kept in it), the discs where the layout has
+    // them - what _bwThrough and _bwPast weigh.
+    _bwAsDrawn(P) {
+        if (!P || !P.redraw) return P;
+        const D = P.redraw(new Map(), null);
+        return { ...P, runs: D.runs, discs: D.discs };
+    }
+
+    // One half laid out and fitted to its area's height (_bwPlanHalf).
+    _bwPlanFit(book, target, scr, side, A, fit = true) {
         const P = this._bwLayHalf(book, target, scr, side, A);
         if (!fit) return P;
         const K0 = P.K;
@@ -1344,34 +1500,87 @@ class _BinderWiring {
     // `key` names the drawing, as _bSimpleChoose's does. What comes back is
     // a sketch, its runs not yet nudged apart (_bwNudge): `finish()` lays
     // the same one to be drawn.
-    _bwBest(book, target, scr, side, A0, key) {
+    //
+    // NO RUN THROUGH A BOX (2026-12-18, _bwPlanHalf). The layouts are weighed
+    // first as they always were; where the one taken has a run through a
+    // box and `clearing` is on, they are laid out again each clear of every
+    // box it can be (its page wider, its boxes smaller) and the one taken is
+    // of those clear of every box - a run through a box loses to any layout
+    // without one. Only where none is clear does the one first taken stand,
+    // and the drawing says so in the log (_bwDrawHalf). (The simple sheet
+    // weighs its page's ways with `clearing` off first, so a drawing that
+    // was clear of every box is chosen as it always was: _bSimpleWiring.)
+    _bwBest(book, target, scr, side, A0, key, clearing = true) {
         let A = { ...A0, sketch: true };
+        // (the first look lays each out as it always was, `clear` false)
+        let clear = false;
         const top = A.w / PROTO_W;
         const Ks = top > TYPE_K ? [top, Math.sqrt(top * TYPE_K), TYPE_K] : [Math.max(top, LEAST_K)];
-        const ways = { 'over and under': () => this._bwPlanHalf(book, target, scr, side, A) };
+        // (`prior`: the way as the first look laid it, where it is laid again
+        // clear of every box - _bwPlanHalf starts from it)
+        const ways = { 'over and under': (prior) => this._bwPlanHalf(book, target, scr, side, { ...A, clear }, true, prior) };
         for (const K of Ks) {
             for (const wrap of [false, true]) {
-                ways[`at their points${wrap ? ', wrapped' : ''}|${K}`] = () =>
-                    this._bwPlanHalf(book, target, scr, side, { ...A, K, tight: { near: true, big: true, wrap } });
+                ways[`at their points${wrap ? ', wrapped' : ''}|${K}`] = (prior) =>
+                    this._bwPlanHalf(book, target, scr, side, { ...A, clear, K, tight: { near: true, big: true, wrap } }, true, prior);
             }
             ways[`down the sides|${K}`] = () => this._bwLaySides(book, target, scr, side, { ...A, K });
         }
-        const finish = (way) => () => {
+        const finish = (way, c) => () => {
+            const was = clear;
             A = { ...A0, sketch: false };
-            try { return ways[way](); } finally { A = { ...A0, sketch: true }; }
+            clear = c;
+            try { return ways[way](); } finally { A = { ...A0, sketch: true }; clear = was; }
         };
-        const lay = (way) => {
-            const P = ways[way]();
+        const lay = (way, prior = null) => {
+            const P = ways[way](prior);
             return P && P.geo && P.geo.wall.w > 0 && !(this._bwOver(P, A).by > 0.5)
-                ? Object.assign(P, { way, how: way.split('|')[0], finish: finish(way) }) : null;
+                ? Object.assign(P, { way, how: way.split('|')[0], finish: finish(way, clear) }) : null;
         };
         const memo = `${key}|${Math.round(A.w)}x${Math.round(A.h)}`;
         const known = book.memo && book.memo.get(memo);
-        const again = known && ways[known] ? lay(known) : null;
-        if (again) return again;
-        const pick = this._bwPick(Object.keys(ways)
-            .filter(way => way !== 'over and under' || top >= LEAST_K - 0.01).map(lay).filter(Boolean));
-        if (!pick) return Object.assign(ways['over and under'](), { finish: finish('over and under') });
+        const CLEAR = '#clear';
+        if (known) {
+            const c = known.endsWith(CLEAR);
+            const way = c ? known.slice(0, -CLEAR.length) : known;
+            if (ways[way]) {
+                clear = c;
+                const again = lay(way);
+                clear = false;
+                if (again) return again;
+            }
+        }
+        const named = Object.keys(ways).filter(way => way !== 'over and under' || top >= LEAST_K - 0.01);
+        // (the first look, kept for the set: the simple sheet weighs its
+        // page's ways again, clearing, in the very rooms it weighed them in)
+        const looked = `ways|${key.replace(/\|clear$/, '')}|${Math.round(A.w)}x${Math.round(A.h)}`;
+        let first = book.memo && book.memo.get(looked);
+        if (!first) {
+            first = new Map(named.map(way => [way, lay(way)]));
+            if (book.memo) book.memo.set(looked, first);
+        }
+        const pick = this._bwPick([...first.values()].filter(Boolean));
+        if (!pick) return Object.assign(ways['over and under'](), { finish: finish('over and under', false) });
+        // (weighed as it will be drawn, its runs nudged apart: a sketch can
+        // touch a box the drawing then keeps clear of)
+        const through = clearing && this._bwThrough(this._bwAsDrawn(pick)).length
+            && this._bwThrough(this._bwAsDrawn(pick.finish())).length;
+        if (through) {
+            // (a way already clear of every box stands as it was laid)
+            const fine = (P) => {
+                const D = P && this._bwAsDrawn(P);
+                return !!D && !this._bwThrough(D).length && !this._bwPast(D, A);
+            };
+            clear = true;
+            const clean = this._bwPick(named.map(way => (fine(first.get(way)) ? first.get(way)
+                : lay(way, first.get(way)))).filter(fine));
+            clear = false;
+            if (clean) {
+                if (book.memo) book.memo.set(memo, clean.way + CLEAR);
+                return Object.assign(clean, { throughBefore: through });
+            }
+            pick.throughLeft = through;
+        }
         if (book.memo) book.memo.set(memo, pick.way);
         return pick;
     }
@@ -1919,8 +2128,10 @@ class _BinderWiring {
         // `strict`: the runs laid for the sheet, a socket inside the rulers'
         // band beside the wall reached by a rail past it, not dropped down
         // the band (the wall's growth is weighed without it, as it always
-        // was: _bwPlanHalf's `grown`)
-        const draw = (placed, letters, W2, strict = false) => {
+        // was: _bwPlanHalf's `grown`). `drawn`: laid again on what the wall
+        // really drew, to be painted (`redraw`) - its runs nudged clear of
+        // every box by a hair, not half a unit (_bwNudge's `tight`).
+        const draw = (placed, letters, W2, strict = false, drawn = false) => {
             const Wc = W2 || W;
             const wall = wallOf(Wc);
             // (the wall with the rulers' band: what the lanes, the rails
@@ -2084,9 +2295,23 @@ class _BinderWiring {
                 // the places across the channel, chosen together: in their
                 // sockets' order and a lane apart, as few as can be beside
                 // a stub, and of those as near their sockets as they go
+                // (a lane apart, as always - but where _bwAcross filled a
+                // narrow channel closer than a lane, runs a lane apart stood
+                // past its edge, and where that put one on a box of a row
+                // inside, 2026-12-18, they stand as far apart as the channel
+                // holds them)
+                const spIn = new Map();
                 for (const B of inChannel.values()) {
                     B.sort((p, q) => p.sx - q.sx);
                     const a = A.x + B[0].v.c0 * K, z = A.x + B[0].v.c1 * K, n = B.length;
+                    const x0 = z - (n - 1) * LANE_STEP * K;
+                    const onBox = x0 < a && blocks.some(b => b.side === s && b.row < ri
+                        && b.x + b.w + pad > x0 + 0.01 && b.x - pad < a);
+                    // (only as the runs are laid to be painted, `drawn`: the
+                    // layouts weighed before keep their places, so a sheet
+                    // chosen as it always was is chosen the same)
+                    const sp = n > 1 && onBox && drawn ? (z - a) / (n - 1) : LANE_STEP * K;
+                    spIn.set(B, sp);
                     const cand = B.map((p, q) => {
                         const lo = a + q * sp, hi = z - (n - 1 - q) * sp;
                         const xs = [p.sx, p.tx, lo, hi, ...stubs.flatMap(o => [o.x - pen2 - 0.01, o.x + pen2 + 0.01])];
@@ -2138,6 +2363,7 @@ class _BinderWiring {
                 const ring = (p, x) => p.edge === s && ups.some(q => q !== p
                     && Math.abs(x - q.stub.at) < pen2 && Math.abs(onOf(q) - p.stub.at) < pen2);
                 for (const B of inChannel.values()) {
+                    const sp = spIn.get(B) || LANE_STEP * K;
                     B.forEach((p, i) => {
                         if (!ring(p, p.tx)) return;
                         const a = Math.max(A.x + p.v.c0 * K, i ? B[i - 1].tx + sp : -Infinity);
@@ -2323,7 +2549,7 @@ class _BinderWiring {
             const blockInk = blocks.flatMap(b => [b, ...b.feeds]).map(b => ({ kind: 'block', x: b.x, y: b.y, w: b.w, h: b.h }));
             // (`A.sketch`: laid out to be weighed, not drawn, _bwBest: the
             // nudges are the long part of it and move no wall)
-            if (!A.sketch) this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K, book.memo);
+            if (!A.sketch) this._bwNudge(runs, outer, room, ink.concat(blockInk), (RUN_W + CASE_EXTRA) * K, book.memo, drawn);
             return { discs, runs, blocks, over: nOver, under: nUnder, room,
                      railed: railed.left.concat(railed.right).map(p => p.w.stub.text + '>' + p.w.device.title + '#' + p.w.socket),
                      railedLeft: railed.left.length, railedRight: railed.right.length };
@@ -2397,7 +2623,7 @@ class _BinderWiring {
         const unplaced = facts.stubs.length - facts.wires.length;
         return { side, view, K, A, mapArea: W.mapArea, wallRoom: W.room, geo, wall, printer, isData,
                  blocks: first.blocks, discs: first.discs, runs: first.runs, room: first.room,
-                 redraw: (placed, letters) => draw(placed, letters, W, true),
+                 redraw: (placed, letters) => draw(placed, letters, W, true, true),
                  rows: nRows, rowsTop: arr.n.top, rowsBottom: arr.n.bottom,
                  gap: { top: W.gap.top * K, bottom: W.gap.bottom * K },
                  lanes: { over: first.over, under: first.under }, cross: this._bwCrossings(first.runs),
@@ -2773,7 +2999,13 @@ class _BinderWiring {
     // is looked at again, so a nudge that brings a run against a third one
     // moves that one on too. A run that touches nothing does not move by a
     // hair: where there was no clash the drawing is rev 1.1's exactly.
-    _bwNudge(runs, wall, room, ink, pen, memo = null) {
+    //
+    // `tight` (the runs being laid to be painted): no move onto a box by
+    // even a fraction of a unit - a run nudged so its casing lay over a
+    // box's rim read as a run through it (2026-12-18, _bwThrough). The
+    // layouts weighed before it keep the half-unit rule, so a sheet chosen
+    // as it always was is chosen the same.
+    _bwNudge(runs, wall, room, ink, pen, memo = null, tight = false) {
         const E = 0.01;
         // THE SAME RUNS NUDGED ONCE. Laying a sheet out tries its wall at
         // more than one size and lays some of them more than once, and a
@@ -2786,7 +3018,7 @@ class _BinderWiring {
         // the same, the runs it moved moved as they were.
         const kept = memo instanceof Map ? (memo.get('nudges') || memo.set('nudges', new Map()).get('nudges')) : null;
         const key = kept ? JSON.stringify([pen, [wall.x, wall.y, wall.w, wall.h], [room.x0, room.x1, room.y0, room.y1],
-            ink.map(k => [k.x, k.y, k.w, k.h]), runs.map(r => [r.through ? 1 : 0, r.points])],
+            ink.map(k => [k.x, k.y, k.w, k.h]), runs.map(r => [r.through ? 1 : 0, r.points]), tight ? 1 : 0],
             // (every value as itself: JSON writes -0 as 0, and NaN, the
             // infinities and a missing value all as null)
             (_k, v) => (typeof v === 'string' ? 's' + v : v === undefined ? 'u'
@@ -2965,11 +3197,16 @@ class _BinderWiring {
         const fine = (k) => Number.isFinite(k.x) && Number.isFinite(k.w);
         const marks = ink.filter(fine).sort((a, b) => a.x - b.x), odd = ink.filter(k => !fine(k));
         const wide = marks.reduce((w, k) => Math.max(w, k.w), 0);
+        // (`tight`: and a box is kept clear by a hair)
+        const touch = (a, k) => Math.min(a.x + a.w, k.x + k.w) - Math.max(a.x, k.x) > E
+            && Math.min(a.y + a.h, k.y + k.h) - Math.max(a.y, k.y) > E;
+        const onto = (now, was, k) => (over(now, k) && !over(was, k))
+            || (tight && k.kind === 'block' && touch(now, k) && !touch(was, k));
         const inkOn = (now, was) => {
             for (let i = byAt(marks, now.x - wide - 1, 'x'); i < marks.length && marks[i].x < now.x + now.w; i++) {
-                if (over(now, marks[i]) && !over(was, marks[i])) return true;
+                if (onto(now, was, marks[i])) return true;
             }
-            return odd.some(k => over(now, k) && !over(was, k));
+            return odd.some(k => onto(now, was, k));
         };
         const tryMove = (s, to, inward = false, crossing = false) => {
             // a stretch inside the wall stays on its seam: moved, it would
@@ -3278,10 +3515,31 @@ class _BinderWiring {
                 const again = P.redraw(seated, letters);
                 P = { ...P, discs: again.discs, runs: again.runs, room: again.room,
                       lanes: { over: again.over, under: again.under } };
+            } else {
+                // (and with none seated, laid again as they are to be
+                // painted all the same: _bwAsDrawn)
+                const again = P.redraw(new Map(), null);
+                P = { ...P, discs: again.discs, runs: again.runs, room: again.room,
+                      lanes: { over: again.over, under: again.under } };
             }
+        }
+        // A RUN THROUGH A BOX THAT COULD NOT BE HELPED (_bwPlanHalf: no page
+        // width cleared them all) is a warning in the log, never silent:
+        // how many, which runs and which boxes.
+        const through = book.page && book.page.painting ? this._bwThrough({ K, blocks: P.blocks, runs: P.runs }) : [];
+        if (through.length) {
+            const sheet = book.page.sheetTitle || book.page.title || '';
+            sendClientLog('binder_wiring_runs_through_boxes', {
+                page: book.page.number, sheet, runs: new Set(through.map(t => t.run + '>' + t.device)).size,
+                boxes: new Set(through.map(t => t.box)).size, crossings: through.length,
+                first: through.slice(0, 5).map(t => ({ run: t.run, to: t.device, through: t.box })) },
+            { level: 'warn', area: 'binder',
+              // (no sheet word in the code's text: test_binder.py)
+              msg: `Binder ${sheet}: ${through.length} run crossing${through.length === 1 ? '' : 's'} no page width could clear` });
         }
         const log = book.log && book.page && book.page.painting ? {
             side: P.side, scale: K, fit: P.fit || 1, rows: P.rows, pitch: P.pitch, grow: P.grow || 0, head: P.head || 0,
+            wider: P.wider || 1, through: through.length,
             rowsTop: P.rowsTop || 0, rowsBottom: P.rowsBottom || 0,
             spare: P.spare || 0, rail: P.rail, availW: P.availW,
             gap: P.gap || null, lanes: P.lanes || null,

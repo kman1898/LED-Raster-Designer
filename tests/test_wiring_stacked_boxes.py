@@ -25,11 +25,13 @@ any other):
 
 import io
 import json
+import math
 import os
 import re
 
 import pytest
 from conftest import open_app, replaces_show
+from test_card_names import SEED_JS as BIG_WALL_JS
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -502,6 +504,247 @@ def test_a_side_of_three_rows_gives_every_run_its_own_place(page):
     close = [(a, b) for a in third for b in second if abs(a - b) < LANE_STEP - 0.02]
     assert close == [], close[:4]
     assert _inside_inner(out, out['rows'], 'top') == []
+
+
+def test_a_stack_whose_tries_run_out_still_places_every_box(page):
+    """Five rows under the wall whose fourth row's runs no gap the rows
+    inside it keep can hold: the tries run out at that row. The row past it
+    was never placed in any try, so its two boxes had no place at all, and
+    on a sheet a box with no place is drawn nowhere, its runs and its name
+    with it. Every row past the stop now stands as any outer row does."""
+    pg, _ = page
+    rows = {'top': [], 'bottom': [
+        [_box(240, 3, 364), _box(360, 6, 893)],
+        [_box(360, 5, 359), _box(240, 3, 184)],
+        [_box(360, 10, 587), _box(300, 5, 728)],
+        [_box(240, 8, 139), _box(360, 3, 768)],
+        [_box(360, 6, 243), _box(360, 1, 383)]]}
+    out = pg.evaluate(ACROSS_JS, [rows, AVAIL_W])
+    steps = [(e['step'], e.get('row')) for e in out['log']]
+    assert ('no gap', 3) in steps, out['log']
+    keys = [b['key'] for row in out['rows']['bottom'] for b in row]
+    assert len(keys) == 10, out['rows']
+    for k in keys:
+        assert isinstance(out['x'].get(k), (int, float)) and math.isfinite(out['x'][k]), (k, out['x'].get(k))
+    assert ('rows placed past the stop', 4) in steps, out['log']
+    for row in out['rows']['bottom']:
+        xs = sorted((out['x'][b['key']], b['w']) for b in row)
+        assert MARGIN - 0.01 <= xs[0][0] and xs[-1][0] + xs[-1][1] <= MARGIN + AVAIL_W + 0.01, xs
+        for (x0, w0), (x1, _w1) in zip(xs, xs[1:]):
+            assert x0 + w0 + MIN_BOX_GAP - 0.01 <= x1, xs
+
+
+# Every sheet of the set: how many of its drawing commands hold a value that
+# is no number (drawn nowhere), what the binder logged of them, and the
+# Power Wiring sheet's boxes and runs as its log has them.
+ASTRAY_JS = """(opts) => {
+    const app = window.app;
+    const bad = (v, d = 0) => typeof v === 'number' ? !Number.isFinite(v)
+        : (v && typeof v === 'object' && d < 4 ? Object.values(v).some(x => bad(x, d + 1)) : false);
+    const recs = app.renderBinderPages(opts, { bitmaps: false });
+    const sheets = recs.map((r, i) => ({ name: r.name, kind: recs.kinds[i], ops: r.ops.length,
+                                         astray: r.ops.filter(o => bad(o)).length }));
+    const plan = app.planBinder(opts);
+    const idx = plan.findIndex(p => /Power Wiring/.test(p.title || ''));
+    const power = idx < 0 ? null : ((app.renderBinderPage(opts, idx).wiring || {}).halves || [])[0] || null;
+    return { sheets, logged: recs.astray || null, power };
+}"""
+
+WIRING_ONLY = {'sheet': 'tabloid', 'palette': 'colour', 'sides': {'power': True, 'data': True},
+               'scope': {'kind': 'show'}, 'cover': False, 'pull': False, 'hardware': False,
+               'wiring': True}
+
+
+def _every_place_a_number(out):
+    assert [s for s in out['sheets'] if s['astray']] == [], out['sheets']
+    assert out['logged'] is None, out['logged']
+    h = out['power']
+    if h is None:
+        return
+    for b in h['blocks']:
+        assert all(math.isfinite(b[k]) for k in ('x', 'y', 'w', 'h')), b
+    for r in h['runs']:
+        assert all(math.isfinite(v) for p in r['points'] for v in p), (r['from'], r['device'])
+    # (a box with no place once let the whole drawing pass for one that
+    # fits its sheet, and it ran on past the sheet's foot)
+    assert _outside_the_drawing(h) == [], _outside_the_drawing(h)[:4]
+    # and no run passes through a box it does not go to, its sockets or
+    # its name (2026-12-18), nor through its own before it reaches it
+    assert _crossings_through_boxes(h) == [], _crossings_through_boxes(h)[:6]
+    assert h.get('through') == 0, h.get('through')
+    # and no two boxes of one row stand on each other
+    rows = {}
+    for b in h['blocks']:
+        rows.setdefault(round(b['y'], 2), []).append(b)
+    for row in rows.values():
+        xs = sorted((b['x'], b['w'], b['title']) for b in row)
+        for (x0, w0, t0), (x1, _w1, t1) in zip(xs, xs[1:]):
+            assert x0 + w0 <= x1 + 0.01, (t0, t1)
+
+
+# THE 64 x 28 WALL OF ITS 47 BREAKOUTS (2026-12-18): at seven cabinets a
+# circuit (12 A, how 1.7.4 laid this wall out) the Power Wiring sheet's
+# boxes take seven rows a side, the tries ran out at the sixth, and the
+# 47th breakout, moved out to the seventh, had no place: its box, its four
+# runs and its name were missing from the sheet. At 15 A (nine a circuit)
+# the tries run out at the last row and every box had its place - but at
+# both, the runs to the rows the gaps could not hold went straight through
+# the boxes inside them, their sockets and their names. The sheet is now
+# laid out with more units across the page, its boxes smaller, until the
+# gaps hold every run (_bwPlanHalf), on a Full sheet and a Simple one.
+@pytest.mark.parametrize('mode', ['full', 'simple'])
+@pytest.mark.parametrize('amps', [12, 15])
+def test_every_box_of_a_big_wall_has_its_place(page, amps, mode):
+    pg, errors = page
+    pg.evaluate(BIG_WALL_JS.replace("processorType: 'novastar-armor'})",
+                                    "processorType: 'novastar-armor', powerAmperage: %d})" % amps))
+    pg.wait_for_timeout(500)
+    try:
+        out = pg.evaluate(ASTRAY_JS, {**WIRING_ONLY, **({'mode': 'simple'} if mode == 'simple' else {})})
+        _every_place_a_number(out)
+        titles = [b['title'] for b in out['power']['blocks']]
+        assert len(titles) == (47 if amps == 12 else 38), titles
+        if amps == 12:
+            assert 'S47 · no distro · no length' in titles, titles
+        # (a Full sheet laid out wider than the page's own 1000 units)
+        if mode == 'full':
+            assert out['power']['wider'] > 1, out['power']['wider']
+        assert errors == []
+    finally:
+        pg.evaluate(SEED_JS, [30, 2])
+        pg.wait_for_timeout(500)
+
+
+# Other walls whose Power Wiring sheet lost boxes the same way, or ran runs
+# through boxes, at both sorts of sheet: more breakouts (8 A, 10 A), a wall
+# chained down its columns, a wall twice as wide and half as tall - and one
+# whose gaps held every run but laid a lane apart a channel's runs that
+# _bwAcross had fitted closer, so the first stood on the box beside it
+# (48 x 28 at 20 A).
+SHAPE_JS = replaces_show("""async ([cols, rows, amps, flow]) => {
+    const app = window.app;
+    const j = (method, url, body) => fetch(url, {method,
+        headers: {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
+    const proj = await j('GET', '/api/project');
+    proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
+    delete proj.port_assignments; delete proj.pullSheet; delete proj.binder; delete proj.snakes;
+    delete proj.fiberCables;
+    await j('PUT', '/api/project', proj);
+    await j('POST', '/api/layer/add', {name: 'WALL', columns: cols, rows: rows,
+        cabinet_width: 60, cabinet_height: 120, flowPattern: 'tl-h', powerFlowPattern: flow,
+        processorType: 'novastar-armor', powerAmperage: amps});
+    app.project = await j('GET', '/api/project');
+    app.dedupeProjectLayers('wiring_stack_shapes');
+    app.selectLayer(app.project.layers[0]);
+    await app.refreshProcessors();
+    await app.refreshPortAssignment();
+    app.renderLayers();
+}""")
+
+
+@pytest.mark.parametrize('shape', [(48, 28, 8, 'tl-h', 'full'), (64, 28, 10, 'tl-v', 'simple'),
+                                   (96, 14, 8, 'tl-h', 'full'), (48, 28, 20, 'tl-h', 'full')],
+                         ids=['48x28 at 8 A', '64x28 down the columns at 10 A, simple', '96x14 at 8 A',
+                              '48x28 at 20 A'])
+def test_every_box_of_other_big_walls_has_its_place(page, shape):
+    pg, errors = page
+    cols, rows, amps, flow, mode = shape
+    pg.evaluate(SHAPE_JS, [cols, rows, amps, flow])
+    pg.wait_for_timeout(500)
+    try:
+        out = pg.evaluate(ASTRAY_JS, {**WIRING_ONLY, **({'mode': 'simple'} if mode == 'simple' else {})})
+        _every_place_a_number(out)
+        assert errors == []
+    finally:
+        pg.evaluate(SEED_JS, [30, 2])
+        pg.wait_for_timeout(500)
+
+
+# THE WATCH ON EVERY SHEET: a drawing command with a place or a size that is
+# no number is a warning in the log, naming the sheet and how many, and the
+# sheet is noted for whoever asked for the sheets. A sheet with none says
+# nothing.
+ASTRAY_LOG_JS = """async () => {
+    const app = window.app;
+    const sent = [];
+    navigator.sendBeacon = (url, body) => { sent.push(body); return true; };
+    try {
+        const book = { records: [] };
+        app._bAstray(book, { number: '2.4', title: 'WALL - Power Wiring', kind: 'wiring',
+                             sheetTitle: 'WALL · POWER WIRING · FRONT VIEW' },
+                     [{ op: 'rect', x: 1, y: 2, w: 3, h: 4, fill: '#ffffff' },
+                      { op: 'rect', x: NaN, y: NaN, w: 3, h: 4, fill: '#ffffff' },
+                      { op: 'line', points: [[1, 2], [NaN, 4]], width: 2, dash: [] },
+                      { op: 'text', text: 'S47', x: 5, y: Infinity, size: 28 },
+                      { op: 'rect', x: 1, y: 2, w: 3, h: 4, clip: { x: 0, y: 0, w: NaN, h: 9 } }]);
+        app._bAstray(book, { number: '2.5', title: 'Clean' }, [{ op: 'rect', x: 1, y: 2, w: 3, h: 4 }]);
+        const lines = [];
+        for (const b of sent) {
+            try { lines.push(JSON.parse(await b.text())); } catch (e) { /* not a log line */ }
+        }
+        return { astray: book.records.astray, lines: lines.filter(l => l.action === 'binder_sheet_astray') };
+    } finally {
+        delete navigator.sendBeacon;
+    }
+}"""
+
+
+def test_a_drawing_command_with_no_place_is_a_warning_in_the_log(page):
+    pg, errors = page
+    out = pg.evaluate(ASTRAY_LOG_JS)
+    assert out['astray'] == [{'page': '2.4', 'sheet': 'WALL · POWER WIRING · FRONT VIEW', 'ops': 4}], out
+    assert len(out['lines']) == 1, out['lines']
+    d = out['lines'][0]['details']
+    assert d['_lvl'] == 'warn' and d['_area'] == 'binder', d
+    assert d['page'] == '2.4' and d['ops'] == 4 and d['kind'] == 'wiring', d
+    assert [f['op'] for f in d['first']] == ['rect', 'line', 'text', 'rect'], d['first']
+    assert d['first'][2]['text'] == 'S47', d['first']
+    assert 'WALL · POWER WIRING · FRONT VIEW: 4 drawing commands with no place' in d['_msg'], d['_msg']
+    assert errors == []
+
+
+# A SHEET NO WIDTH CLEARS says so in the log, never silently: every layout
+# here made to count a run through a box (so no page width clears it),
+# the sheet is drawn as it was laid out and a warning names it.
+THROUGH_LOG_JS = """async (opts) => {
+    const app = window.app;
+    const sent = [];
+    const own = app._bwThrough;
+    app._bwThrough = function (P) {
+        const out = own.call(this, P);
+        const r = (P.runs || [])[0];
+        return r ? out.concat([{ run: r.from, device: r.device, box: 'a box', own: false }]) : out;
+    };
+    navigator.sendBeacon = (url, body) => { sent.push(body); return true; };
+    try {
+        const plan = app.planBinder(opts);
+        const idx = plan.findIndex(p => /data wiring/i.test(p.title || ''));
+        const r = app.renderBinderPage(opts, idx);
+        const lines = [];
+        for (const b of sent) {
+            try { lines.push(JSON.parse(await b.text())); } catch (e) { /* not a log line */ }
+        }
+        return { half: ((r.wiring || {}).halves || [])[0] || null,
+                 lines: lines.filter(l => l.action === 'binder_wiring_runs_through_boxes') };
+    } finally {
+        delete app._bwThrough;
+        delete navigator.sendBeacon;
+    }
+}"""
+
+
+def test_a_run_through_a_box_no_width_clears_is_a_warning_in_the_log(page):
+    pg, errors = page
+    out = pg.evaluate(THROUGH_LOG_JS, OPTS)
+    h = out['half']
+    assert h and h['wider'] == 1 and h['through'] >= 1, h and (h['wider'], h['through'])
+    assert len(out['lines']) == 1, out['lines']
+    d = out['lines'][0]['details']
+    assert d['_lvl'] == 'warn' and d['_area'] == 'binder', d
+    assert d['crossings'] >= 1 and d['first'][0]['through'] == 'a box', d
+    assert 'DATA WIRING' in d['sheet'] and 'run crossing' in d['_msg'] and 'no page width could clear' in d['_msg'], d
+    assert errors == []
 
 
 def test_a_one_row_data_sheet_is_laid_out_as_before(page):

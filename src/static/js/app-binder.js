@@ -3029,9 +3029,39 @@ class _Binder {
             };
             if (book.bitmaps) rec.dataUrl = book.canvas.toDataURL('image/png');
             book.records.push(rec);
+            this._bAstray(book, page, rec.ops);
         }
         book.page = null;
         book.ctx = null;
+    }
+
+    // NOTHING DRAWN WITHOUT A PLACE (2026-12-18). A drawing command whose
+    // place or size is no number draws nothing, and a breakout box, its
+    // runs and its name went missing from a Power Wiring sheet with no
+    // word anywhere. Every sheet's display list is read as it closes: any
+    // command with a value that is not a number is a warning in the log,
+    // with the first few, and the sheet is noted in book.records.astray
+    // ({ page, sheet, ops }) for whoever asked for the sheets.
+    _bAstray(book, page, ops) {
+        const bad = (v, depth) => {
+            if (typeof v === 'number') return !Number.isFinite(v);
+            if (!v || typeof v !== 'object' || depth > 2) return false;
+            for (const k in v) if (bad(v[k], depth + 1)) return true;
+            return false;
+        };
+        let n = 0;
+        const first = [];
+        for (const o of ops || []) {
+            if (!bad(o, 0)) continue;
+            n++;
+            if (first.length < 5) first.push({ op: o.op, ...(o.text != null ? { text: String(o.text).slice(0, 60) } : {}) });
+        }
+        if (!n) return;
+        const sheet = page.sheetTitle || page.title || '';
+        (book.records.astray || (book.records.astray = [])).push({ page: page.number, sheet, ops: n });
+        sendClientLog('binder_sheet_astray', { page: page.number, sheet, kind: page.kind || null, ops: n, first },
+                      { level: 'warn', area: 'binder',
+                        msg: `Binder ${sheet}: ${n} drawing command${n === 1 ? '' : 's'} with no place, missing from the sheet` });
     }
 
     // ---- the title block ----------------------------------------------------
@@ -10283,12 +10313,26 @@ class _Binder {
         // boxes past the band, so no run travels along a ruler
         // (_bRulerBand, app-binder-wiring.js _bwLayHalf).
         const rulers = this._bRulerBand(book, s);
-        const at = this._bSimpleChoose(book, key, power ? this._bSimpleNotes(book, s) : [], (w, h) => {
-            const { x, y } = book.geo.da;
-            const A = { ...this._bLessStageLine({ x, y, w, h }), band: rulers };
-            const P = this._bwBest(book, s, scr, power ? 'power' : 'signal', A, key);
-            return P && P.geo ? { P, wall: P.geo.wall, how: P.how } : null;
-        });
+        const notes = power ? this._bSimpleNotes(book, s) : [];
+        const choose = (clearing) => {
+            const name = clearing ? `${key}|clear` : key;
+            return this._bSimpleChoose(book, name, notes, (w, h) => {
+                const { x, y } = book.geo.da;
+                const A = { ...this._bLessStageLine({ x, y, w, h }), band: rulers };
+                const P = this._bwBest(book, s, scr, power ? 'power' : 'signal', A, name, clearing);
+                return P && P.geo ? { P, wall: P.geo.wall, how: P.how } : null;
+            });
+        };
+        // NO RUN THROUGH A BOX (2026-12-18, app-binder-wiring.js
+        // _bwPlanHalf): the page and the way chosen as they always were, and
+        // only where that drawing - as it will be drawn - has a run through
+        // a box, chosen again from the ways laid out clear of every box.
+        let at = choose(false);
+        if (at && this._bwThrough(this._bwAsDrawn(at.plan.P)).length
+            && this._bwThrough(this._bwAsDrawn(at.plan.P.finish())).length) {
+            const clear = choose(true);
+            if (clear) at = clear;
+        }
         if (!at) return null;
         const print = () => {
             const { da } = book.geo;
