@@ -127,14 +127,16 @@ def ev(pg, body, arg=None):
 
 
 # A typed spare box dropped on one circuit, as the tray's drag releases it
-# (_dockDropSlot, target kind 'run').
+# (_dockDropSlot, target kind 'run'). A plug that lays the circuits out
+# again on a standard US distro is answered Allow (_plug80Again; the
+# question itself is tests/test_plug_80_dialog.py's).
 BOX_DROP = """
     const num = arg.num;
     const rec = [...app._powerNaming(A).socas.values()].find(r => r.circuits.includes(num));
     const before = app.history.length;
-    app._dockDropSlot({ type: 'slot', distroId: arg.distro, number: arg.number,
+    app._plug80Again(() => app._dockDropSlot({ type: 'slot', distroId: arg.distro, number: arg.number,
                         output: arg.output, title: arg.title || 'BOX' },
-                      { kind: 'run', layerId: A.id, socaIndex: rec.index, num });
+                      { kind: 'run', layerId: A.id, socaIndex: rec.index, num }));
     app._circuitTailCache = null;
     return { steps: app.history.length - before,
              said: (document.getElementById('hw-dock-say') || {}).textContent || '' };
@@ -143,8 +145,8 @@ BOX_DROP = """
 # An OUTPUTS chip dropped on the screen (_dockDropPlug).
 PLUG_DROP = """
     const before = app.history.length;
-    app._dockDropPlug({ type: 'plug', distroId: arg.distro, output: arg.output,
-                        title: arg.title || 'OUT' }, { kind: 'screen', layerId: A.id });
+    app._plug80Again(() => app._dockDropPlug({ type: 'plug', distroId: arg.distro, output: arg.output,
+                        title: arg.title || 'OUT' }, { kind: 'screen', layerId: A.id }));
     app._circuitTailCache = null;
     return { steps: app.history.length - before };
 """
@@ -660,9 +662,9 @@ RELOADED_JS = """() => { const app = window.app; app._circuitTailCache = null;
 def test_unplugging_or_removing_the_distro_forgets_the_source_through_a_reload(e2e_server, pw_browser):
     """The gestures that take a source's box away write the cleared source
     to the server in their own save (an empty list, never a dropped key),
-    so a reload brings back the screen's own circuits, 8 a circuit:
-    Unplug Multi on the Edison box, then (the box dropped again) Remove
-    Distro."""
+    so a reload brings back the screen's own circuits: Unplug Multi on the
+    Edison box (8 a circuit, its first multi still on SL), then (the box
+    dropped again) Remove Distro (10 a circuit, on no distro)."""
     _seed_server(e2e_server)
     c = _ctx(pw_browser)
     try:
@@ -688,7 +690,8 @@ def test_unplugging_or_removing_the_distro_forgets_the_source_through_a_reload(e
         pg.evaluate("() => window.app.removeDistro('d1')")
         _wait_server(e2e_server, lambda p: p['layers'][0].get('powerSources') == [] and not p['distros'])
         open_app(pg)
-        assert pg.evaluate(RELOADED_JS) == {'src': None, 'n': [8] * 7 + [4]}
+        # on no distro now: the whole 20 A, 4,160 / 400 = 10 a circuit
+        assert pg.evaluate(RELOADED_JS) == {'src': None, 'n': [10] * 6}
         # and an undone drop: the show seeded again, the box dropped, Ctrl+Z
         _seed_server(e2e_server)
         open_app(pg)

@@ -102,7 +102,8 @@ def test_a_plan_is_logged_once_per_change_and_never_on_a_redraw(page):
     assert first['name'] == 'PLAN' and first['circuits'] > 0
     assert len(first['perCircuit']) == first['circuits']
     assert sum(c[1] for c in first['perCircuit']) == 24, first
-    assert all(c[2] is not None and c[2] <= 16 for c in first['perCircuit']), first
+    # (on no distro a circuit carries its whole 20 A, 2026-12-17)
+    assert all(c[2] is not None and c[2] <= 20 for c in first['perCircuit']), first
     assert first['limit'].startswith('a 20 A circuit')
     assert set(first['splits']) == {'full', 'lineEnd'}
     # the line's plain message (it rides to the server as _msg)

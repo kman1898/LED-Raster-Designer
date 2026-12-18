@@ -122,11 +122,12 @@ def test_a_circuit_over_its_limit_prints_over_and_the_export_warns(page):
 
 def test_an_amps_cell_reads_over_by_the_screens_own_limit(page):
     """The SHARED CIRCUITS table's amps go through the same cell: past the
-    carrier's usable amps it says OVER; at it, not."""
+    carrier's usable amps it says OVER; at it, not. WALL A is on no
+    distro: its whole 20 A (2026-12-17)."""
     pg, errors = page
     setup(pg, distros=[DIST], walls={'a': {'powerAmperage': 20}})
-    out = ev(pg, "return [app._bAmpsCell(A, 16), app._bAmpsCell(A, 16.04), app._bAmpsCell(A, 17.6)];")
-    assert out == ['16.0', '16.0 · OVER', '17.6 · OVER'], out
+    out = ev(pg, "return [app._bAmpsCell(A, 20), app._bAmpsCell(A, 20.04), app._bAmpsCell(A, 21.6)];")
+    assert out == ['20.0', '20.0 · OVER', '21.6 · OVER'], out
     assert errors == [], errors
 
 

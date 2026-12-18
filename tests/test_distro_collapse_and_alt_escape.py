@@ -31,7 +31,8 @@ def _guard(server_project_guard):
     """Leave the shared server project the way this module found it."""
 
 
-# WALL A: 8 wide x 18 rows of 200 W cabinets at 208 V / 10 A - one row per
+# WALL A: 8 wide x 18 rows of 200 W cabinets at 208 V / 8 A on no distro
+# (the whole 8 A, 1,664 W, 2026-12-17) - one row per
 # circuit, 18 circuits, three multis of six.
 SEED_JS = replaces_show("""async () => {
     const proj = await (await fetch('/api/project')).json();
@@ -45,7 +46,7 @@ SEED_JS = replaces_show("""async () => {
     const p1 = await (await fetch('/api/project')).json();
     for (const l of p1.layers) {
         await fetch(`/api/layer/${l.id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({powerVoltage: 208, powerAmperage: 10, panelWatts: 200})});
+            body: JSON.stringify({powerVoltage: 208, powerAmperage: 8, panelWatts: 200})});
     }
     const p = await (await fetch('/api/project')).json();
     const app = window.app;
@@ -63,7 +64,7 @@ SEED_JS = replaces_show("""async () => {
 SETUP_JS = """(distros) => {
     const app = window.app;
     const L = app.project.layers.find(l => l.name === 'WALL A');
-    Object.assign(L, { powerVoltage: 208, powerAmperage: 10, panelWatts: 200,
+    Object.assign(L, { powerVoltage: 208, powerAmperage: 8, panelWatts: 200,
                        powerSocaDistro: {}, powerSocaNumber: {}, powerSocaPhasePos: {},
                        powerSocaLengths: {}, powerSocaSplits: [], powerSocaNames: {},
                        powerBreakoutType: null, locked: false,

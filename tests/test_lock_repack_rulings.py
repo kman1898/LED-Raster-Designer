@@ -16,10 +16,10 @@ screen it feeds, and grouping.
 
 The walls are the nfer module's (208 V x 20 A). A is unlocked, B is
 locked and fed by nothing, and the two are one group: B packs at the % of
-the distros A's multis are on. SL is a US distro with 100% rated breakers
-(packs at the breaker), SR a plain US distro (80%), and a screen on no
-distro at 208 V packs at 80% - so A on SL puts B at 100%, and taking A
-off SL, or onto SR alongside it, moves B to 80%.
+the distros A's multis are on. SL is a plain US distro (80%), SR a US
+distro with 100% rated breakers (packs at the breaker), and a screen on
+no distro packs to its full Amperage (2026-12-17) - so A on SL puts B at
+80%, and taking A off SL, or onto SR in its place, moves B to 100%.
 
 Run locally:
     ~/.venvs/led-raster-designer/bin/python -m pytest tests/test_lock_repack_rulings.py -v --browser chromium
@@ -58,12 +58,12 @@ STATE_JS = """(ids) => {
 
 
 def walls(page, feeds=None, b_locked=True, columns=4):
-    """A (unlocked) and B (locked unless told) grouped, SL (100% rated)
-    and SR (80%) on the show, A's multis fed by `feeds`."""
+    """A (unlocked) and B (locked unless told) grouped, SL (80%) and SR
+    (100% rated) on the show, A's multis fed by `feeds`."""
     a, b = make(page, [{'name': 'A', 'columns': columns, 'props': SHARING_OFF},
                        {'name': 'B', 'columns': 4, 'x': 800,
                         'props': dict(SHARING_OFF, locked=b_locked)}], group=True)
-    set_distros(page, [_distro('sl', 'SL', breakers100=True), _distro('sr', 'SR')],
+    set_distros(page, [_distro('sl', 'SL'), _distro('sr', 'SR', breakers100=True)],
                 {a: feeds} if feeds else None)
     errors_on(page)
     return a, b
@@ -90,12 +90,12 @@ def run(page, js, ids):
 
 def test_removing_the_distro_refuses_a_locked_group_member_it_repacks(page):
     a, b = walls(page, {1: 'sl'})
-    assert capacity(page, b)['pct'] == 1
+    assert capacity(page, b)['pct'] == 0.8
     before, h0 = state(page, [a, b]), len(history(page))
     out = run(page, "([a]) => window.app.removeDistro('sl')", [a])
     assert out is False
     assert_refused(page, [a, b], before, h0)
-    assert capacity(page, b)['pct'] == 1
+    assert capacity(page, b)['pct'] == 0.8
 
 
 def test_the_gear_remove_button_keeps_the_distro_when_refused(page):
@@ -134,13 +134,13 @@ def test_moving_a_multi_to_another_distro_refuses_a_locked_group_member(page):
 
 def test_assigning_a_multi_refuses_a_locked_group_member_it_repacks(page):
     a, b = walls(page)
-    assert capacity(page, b)['pct'] == 0.8
+    assert capacity(page, b)['pct'] == 1
     before, h0 = state(page, [a, b]), len(history(page))
     out = run(page, """([a]) => window.app.setSocaDistro(window.__nf.layer(a), 1, 'sl')
         .map(l => l.name)""", [a])
     assert out == []
     assert_refused(page, [a, b], before, h0)
-    assert capacity(page, b)['pct'] == 0.8
+    assert capacity(page, b)['pct'] == 1
 
 
 def test_a_take_onto_a_box_refuses_a_locked_group_member_it_repacks(page):
@@ -196,8 +196,10 @@ def test_the_circuit_pip_drop_refuses_a_locked_group_member(page):
 def test_the_tray_unplug_and_clear_refuse_a_locked_group_member(page):
     """The tray's Unplug multi / Clear distro (_clearMultis), the slot
     dragged back onto the tray, and the circuit chip's clear. A is one
-    column, so its one multi is one circuit and each clear takes it off SL."""
-    a, b = walls(page, {1: 'sl'}, columns=1)
+    column on SR (at the breaker, so its one multi is one circuit), and
+    each clear takes it off SR; A is held by the half-locked group (round
+    6), so each is refused, B named."""
+    a, b = walls(page, {1: 'sr'}, columns=1)
     assert page.evaluate("""([a]) => { const app = window.app; app._circuitTailCache = null;
         return app._powerNaming(window.__nf.layer(a)).socas.get(1).circuits.length; }""", [a]) == 1
     before, h0 = state(page, [a, b]), len(history(page))
@@ -205,7 +207,7 @@ def test_the_tray_unplug_and_clear_refuse_a_locked_group_member(page):
     assert_refused(page, [a, b], before, h0)
     errors_on(page)
     run(page, """() => window.app._dockDropSlot(
-        { type: 'slot', distroId: 'sl', number: 1, title: 'SL 1' }, { kind: 'dock' })""", [a])
+        { type: 'slot', distroId: 'sr', number: 1, title: 'SR 1' }, { kind: 'dock' })""", [a])
     assert_refused(page, [a, b], before, h0)
     errors_on(page)
     run(page, """([a]) => {
@@ -231,12 +233,12 @@ def test_a_circuit_off_a_multi_that_stays_on_the_distro_is_refused_too(page):
     }""", [a])
     assert out >= 2, out
     assert_refused(page, [a, b], before, h0)
-    assert capacity(page, b)['pct'] == 1
+    assert capacity(page, b)['pct'] == 0.8
 
 
 def test_merging_a_split_back_refuses_a_locked_group_member(page):
-    """A's multi split in two: the head on SL, the split-off part on SR, so
-    B packs at 80%. Merging back keeps the head's identity and drops SR,
+    """A's multi split in two: the head on SR, the split-off part on SL, so
+    B packs at 80%. Merging back keeps the head's identity and drops SL,
     which would put B at 100%: refused."""
     a, b = walls(page, columns=8)
     # A is held by the half-locked group, so Split Multi itself refuses it:
@@ -251,7 +253,7 @@ def test_merging_a_split_back_refuses_a_locked_group_member(page):
     assert out, 'the split under test did not happen'
     page.evaluate("""([a]) => {
         const app = window.app;
-        window.__nf.layer(a).powerSocaDistro = { 1: 'sl', 2: 'sr' };
+        window.__nf.layer(a).powerSocaDistro = { 1: 'sr', 2: 'sl' };
         app._circuitTailCache = null;
     }""", [a])
     assert capacity(page, b)['pct'] == 0.8
@@ -265,10 +267,10 @@ def test_merging_a_split_back_refuses_a_locked_group_member(page):
 def test_a_distro_system_change_by_voltage_refuses_a_locked_group_member(page):
     """An old caller's voltage / phase patch moving the distro to a UK/EU
     system is checked as the system patch is."""
-    a, b = walls(page, {1: 'sr'})
+    a, b = walls(page, {1: 'sl'})
     assert capacity(page, b)['pct'] == 0.8
     before, h0 = state(page, [a, b]), len(history(page))
-    out = run(page, "() => window.app.updateDistro('sr', { voltage: 230, phase: 3 })", [a])
+    out = run(page, "() => window.app.updateDistro('sl', { voltage: 230, phase: 3 })", [a])
     assert out is None
     assert_refused(page, [a, b], before, h0)
 
@@ -278,7 +280,7 @@ def test_a_distro_system_change_by_voltage_refuses_a_locked_group_member(page):
 def test_actions_on_a_locked_screen_itself_are_refused(page):
     (lk,) = make(page, [{'name': 'LK', 'columns': 4,
                          'props': dict(SHARING_OFF, locked=True)}])
-    set_distros(page, [_distro('sl', 'SL', breakers100=True), _distro('sr', 'SR')],
+    set_distros(page, [_distro('sl', 'SL'), _distro('sr', 'SR', breakers100=True)],
                 {lk: {1: 'sl'}})
     errors_on(page)
     before, h0 = state(page, [lk]), len(history(page))
@@ -298,7 +300,7 @@ def test_the_same_actions_take_when_the_group_member_is_unlocked(page):
     out = run(page, """([a]) => window.app.setSocaDistro(window.__nf.layer(a), 1, 'sr')
         .map(l => l.name)""", [a])
     assert out == ['A'], out
-    assert capacity(page, b)['pct'] == 0.8
+    assert capacity(page, b)['pct'] == 1
     assert run(page, "() => window.app.removeDistro('sr')", [a]) is True
     assert page.evaluate("([a]) => window.__nf.layer(a).powerSocaDistro", [a]) == {}
     assert len(history(page)) == h0 + 2, history(page)
@@ -311,7 +313,7 @@ def test_a_locked_screen_the_action_does_not_repack_does_not_block_it(page):
     a, c = make(page, [{'name': 'A', 'columns': 4, 'props': SHARING_OFF},
                        {'name': 'C', 'columns': 4, 'x': 1000,
                         'props': dict(SHARING_OFF, locked=True)}])
-    set_distros(page, [_distro('sl', 'SL', breakers100=True), _distro('sr', 'SR')],
+    set_distros(page, [_distro('sl', 'SL'), _distro('sr', 'SR', breakers100=True)],
                 {a: {1: 'sl'}, c: {1: 'sr'}})
     errors_on(page)
     h0 = len(history(page))
@@ -324,14 +326,14 @@ def test_a_locked_screen_the_action_does_not_repack_does_not_block_it(page):
 
 
 def test_a_move_that_keeps_the_locked_members_packing_is_refused_too(page):
-    """A from SL onto another 100% rated distro would leave B at 100%.
+    """A from SR onto another 100% rated distro would leave B at 100%.
     Round 6: A is a member of a half-locked group, so it is locked as
     well, and the move is refused, B named."""
     a, b = make(page, [{'name': 'A', 'columns': 4, 'props': SHARING_OFF},
                        {'name': 'B', 'columns': 4, 'x': 800,
                         'props': dict(SHARING_OFF, locked=True)}], group=True)
-    set_distros(page, [_distro('sl', 'SL', breakers100=True),
-                       _distro('eu', 'EU', '230/400')], {a: {1: 'sl'}})
+    set_distros(page, [_distro('sr', 'SR', breakers100=True),
+                       _distro('eu', 'EU', '230/400')], {a: {1: 'sr'}})
     errors_on(page)
     before, h0 = state(page, [a, b]), len(history(page))
     out = run(page, """([a]) => window.app.setSocaDistro(window.__nf.layer(a), 1, 'eu')

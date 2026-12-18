@@ -269,7 +269,7 @@ def test_organized_to_max_carries_each_cable_to_its_first_cabinet(page):
     re-plans its circuits unplugs its multis and wipes the cables (owner,
     2026-12-01, test_replan_clears_multis.py)."""
     pg = page
-    _open(pg, {'powerAmperage': 6.25, **UNPLUGGED}, {1: 10, 2: 15, 4: 25, 5: 30, 6: 50})
+    _open(pg, {'powerAmperage': 5, **UNPLUGGED}, {1: 10, 2: 15, 4: 25, 5: 30, 6: 50})
     before_plan, before = _plan(pg), _cables(pg)
     assert list(before_plan) == ['1', '2', '3', '4', '5', '6']
     pg.evaluate("() => window.__cf.change('power-maximize', true)")
@@ -294,7 +294,7 @@ def test_max_back_to_organized_follows_the_cabinets_not_the_old_numbers(page):
     ruling accepts that); undo takes one step back at a time. On no
     distro, as above."""
     pg = page
-    _open(pg, {'powerAmperage': 6.25, **UNPLUGGED}, {3: 12, 6: 50})
+    _open(pg, {'powerAmperage': 5, **UNPLUGGED}, {3: 12, 6: 50})
     p0, c0 = _plan(pg), _cables(pg)
     pg.evaluate("() => window.__cf.change('power-maximize', true)")
     _settle(pg)
@@ -319,7 +319,7 @@ def test_2fer_packing_on_and_off_carries_the_cables(page):
     land inside circuits 1 and 2, where 1's own cable stays (toast). On
     no distro, as above."""
     pg = page
-    _open(pg, {'rows': 3, 'powerAmperage': 12.5, **UNPLUGGED,
+    _open(pg, {'rows': 3, 'powerAmperage': 10, **UNPLUGGED,
                 'powerSplitters': {'enabled': False, 'maxWays': 2,
                                    'manual': {'merge': [], 'split': [], 'space': None}}},
           {1: 10, 2: 20})

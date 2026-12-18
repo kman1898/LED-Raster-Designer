@@ -36,9 +36,12 @@ import { isZFlowPattern, isVerticalFlowPattern, sendClientLog } from './helpers.
 
 // The power rules a show this build writes is laid out by (keepOldPowerRules):
 // 2, the owner's rulings of 2026-11-12; 3, the owner's ruling of 2026-12-04
-// that the 110V screen voltage is 120V ("120v on all. Set 110 to 120v"). A
-// show without it is older than both, a show at 2 older than the second.
-const POWER_RULES = 3;
+// that the 110V screen voltage is 120V ("120v on all. Set 110 to 120v"); 4,
+// the owner's ruling of 2026-12-17 that a screen on no distro packs to its
+// full Amperage ("if I choose 20 amp, it should be drawn as 20 amp"). A
+// show without it is older than all three, a show at 2 older than the
+// last two, a show at 3 older than the last.
+const POWER_RULES = 4;
 // The screen voltage the Voltage list offered until 2026-12-04, and the
 // figure it reads as since: every line-to-neutral circuit of a 120/208,
 // 120/240 or 120V service is 120V.
@@ -154,6 +157,19 @@ class _PowerSources {
     // to. A copy never carries one (the layer POST and strip_copied_feeds
     // leave it behind).
     //
+    // NO DISTRO IS THE FULL AMPERAGE (owner, 2026-12-17: "if I choose 20
+    // amp, it should be drawn as 20 amp"). A show saved before it (powerRules
+    // 1 to 3) packed a US screen on no distro to 80% of its breaker. Its
+    // circuits are kept as they were packed, the same way: the screen (and
+    // its wall) whose circuits the full Amperage would pack differently
+    // (how many circuits, how many cabinets each) gets a mark with
+    // `newRules: true, at80: true`, and while it holds the
+    // screen packs to 80% on no distro (keptNoDistroAt80, _noDistroPct). The
+    // next edit of the screen's power lets it go like any other mark, and it
+    // packs to its full Amperage. A show saved before 2026-11-12 (no
+    // powerRules) needs no `at80`: its marks hold those rules whole, 80% at
+    // 208 V and under included.
+    //
     // 110V IS 120V (owner, 2026-12-04: "They will all use 120v then" /
     // "120v on all. Set 110 to 120v"). A show saved before it (powerRules
     // under 3) opens with every screen at 110V on 120V, and every source
@@ -198,6 +214,12 @@ class _PowerSources {
     // held, an L21-30 to its breaker, no distro above 208 V to its breaker.
     oldPowerRulesHold(layer) {
         return this._oldMarkHolds(layer) && !layer.powerOldRules.newRules;
+    }
+
+    // Whether `layer` packs on no distro to 80% of its breaker, as a show
+    // saved before 2026-12-17 did (its mark's `at80`, see above).
+    keptNoDistroAt80(layer) {
+        return !!(layer && layer.powerOldRules && layer.powerOldRules.at80) && this._oldMarkHolds(layer);
     }
 
     // The volts a circuit of `volts` on `layer` packs its watts at: 110
@@ -393,21 +415,53 @@ class _PowerSources {
                 if (to120.has(l) || (before && before.at110)) mark.at110 = true;
                 l.powerOldRules = mark;
             });
-            const moves = new Set(decide.filter(l => {
+            // A show from before 2026-12-17 (but after 2026-11-12) packed
+            // a screen on no distro to 80%: every screen is asked, with
+            // `at80` laid on the mark it now has, or on a new one. `prior`
+            // is what a screen held before it was asked, put back when the
+            // full Amperage moves nothing.
+            const was80 = rules && rules < 4 ? screens : [];
+            const prior = new Map();
+            const decided = new Set(decide);
+            was80.forEach(l => {
+                if (decided.has(l) || held.has(l)) {
+                    prior.set(l, 'flag');
+                    l.powerOldRules = Object.assign({}, l.powerOldRules, { at80: true });
+                } else {
+                    prior.set(l, { had: Object.prototype.hasOwnProperty.call(l, 'powerOldRules'),
+                                   mark: l.powerOldRules });
+                    l.powerOldRules = { sig: this._oldRulesSig(l), newRules: true, at80: true };
+                }
+            });
+            this._circuitTailCache = null;
+            const asked = [...new Set([...decide, ...was80])];
+            // (`at80` keeps a screen whose circuits the full Amperage would
+            // lay out again; one whose cabinets stay where they are takes
+            // the new amps)
+            const moves = new Set(asked.filter(l => {
                 const mark = l.powerOldRules;
                 if (!mark.newRules) {
                     const d = this._oldRulesDiffer(l);
                     if (d && d.amps) return true;
                 }
-                return !!mark.at110 && this._keptCircuitsDiffer(l);
+                return !!(mark.at110 || mark.at80) && this._keptCircuitsDiffer(l);
             }));
-            decide.forEach(l => {
+            asked.forEach(l => {
                 const wall = l.group_id && typeof this.groupMembersOf === 'function'
                     ? this.groupMembersOf(l) : [];
                 if (moves.has(l) || wall.some(m => moves.has(m))) marked.push(l);
             });
-            decide.forEach(l => {
+            asked.forEach(l => {
                 if (marked.includes(l)) return;
+                const was = prior.get(l);
+                if (was && was !== 'flag') {
+                    // nothing it held is lost: a screen that was not
+                    // decided keeps what it had
+                    if (was.had) l.powerOldRules = was.mark; else delete l.powerOldRules;
+                    return;
+                }
+                if (was === 'flag') delete l.powerOldRules.at80;
+                if (!decided.has(l)) return;
                 // a mark an older open left keeps holding the old rules,
                 // on the screen's voltage now
                 if (held.has(l) && !l.powerOldRules.newRules) delete l.powerOldRules.at110;
@@ -1573,8 +1627,11 @@ class _PowerSources {
     // At a save: a source whose circuits nobody feeds any more goes, from
     // the last one back, and those circuits fall back to the source before
     // it ("Circuits follow their own source": no source, the screen's
-    // own). Returns the layers it changed.
-    pruneDormantPowerSources(layers) {
+    // own). Returns the layers it changed. `goneIds` (a Set) names
+    // distros just removed (removeDistro): a source on one of them feeds
+    // nothing, wherever its first circuit lies, since the screen, off
+    // every distro, can pack to fewer circuits than the source starts at.
+    pruneDormantPowerSources(layers, goneIds = null) {
         const changed = [];
         for (const layer of layers || []) {
             if (!layer || !Array.isArray(layer.powerSources) || !layer.powerSources.length) continue;
@@ -1582,8 +1639,16 @@ class _PowerSources {
             let dropped = false;
             while (recs.length) {
                 const last = recs[recs.length - 1];
+                const gone = !!(goneIds && last.distroId && goneIds.has(last.distroId));
                 const count = this.screenCircuits(layer).length;
                 const assign = layer.powerSocaDistro || {};
+                if (gone) {
+                    recs = recs.slice(0, -1);
+                    dropped = true;
+                    layer.powerSources = recs;
+                    this._circuitTailCache = null;
+                    continue;
+                }
                 // A source whose first circuit lies past the screen's
                 // circuits (no watts or voltage typed yet, or a wall that
                 // shrank) is kept as it is, the way a split past the end is:

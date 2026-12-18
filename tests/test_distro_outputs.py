@@ -114,8 +114,10 @@ SEED_JS = replaces_show("""async () => {
     for (const l of p1.layers) {
         await fetch(`/api/layer/${l.id}`, {method: 'PUT',
             headers: {'Content-Type': 'application/json'},
-            // A US circuit packs to 80 percent of its breaker (2026-10-22): the amps here are x 1.25, so a circuit carries what this wall was laid out for.
-            body: JSON.stringify({powerVoltage: 208, powerAmperage: 12.5,
+            // 10 A, 2,080 W a circuit: on no distro the whole breaker, and
+            // on PD, whose breakers are 100% rated, the same, so a plug
+            // here never lays the walls out again (2026-12-17).
+            body: JSON.stringify({powerVoltage: 208, powerAmperage: 10,
                                   panelWatts: 200,
                                   processorType: 'novastar-coex-1g'})});
     }
@@ -124,6 +126,8 @@ SEED_JS = replaces_show("""async () => {
     app.currentLayer = p.layers[0];
     app.selectedLayerIds = new Set([p.layers[0].id]);
     app.addDistro({name: 'PD'});
+    app.getDistros()[0].breakers100 = true;
+    app._persistDistros();
     await app.refreshProcessors();
     app.renderLayers();
     const r = window.canvasRenderer;

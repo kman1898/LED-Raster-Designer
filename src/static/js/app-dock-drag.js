@@ -1193,6 +1193,11 @@ class _DockDrag {
             this._dockSay(plan.message);
             return;
         }
+        // Onto a standard US distro that lays the circuits out again: asked
+        // first, once for the gesture (_plug80Gate).
+        if (!this._plug80Gate(layer, [[this._plugTrialIndex(layer, plan), payload.distroId,
+                                       plan.face ? plan.number : null]],
+                () => this._dockDropPlug(payload, target))) return;
         if (plan.mixed) {
             this.applySourceDrop(payload, layer, plan);
             return;
@@ -1552,12 +1557,17 @@ class _DockDrag {
                 .findIndex(c => c.num === target.num) + 1;
             if (!rec || at < 0 || ordinal < 1) return;
             const label = this.getPowerCircuitLabel(layer, target.num);
+            // Onto a standard US distro that lays the circuits out again:
+            // asked first, once for the drop (_plug80Gate).
+            const ask80 = () => this._plug80Gate(layer, [[rec.index, payload.distroId, payload.number]],
+                () => this._dockDropSlot(payload, target));
             // A typed spare box of another kind than the circuit's source:
             // it feeds them as another source (owner, 2026-11-11), laying
             // the circuits from there again. One undo step.
             if (payload.output && typeof this.applySourceDrop === 'function') {
                 const mixed = this._boxDropPlan(payload, layer, ordinal);
                 if (mixed.ok && mixed.mixed) {
+                    if (!ask80()) return;
                     this.applySourceDrop(payload, layer, mixed);
                     return;
                 }
@@ -1586,6 +1596,7 @@ class _DockDrag {
                 if (this._takeRepacksLocked(layer, this._socaTakePlan(layer, ordinal,
                         payload.distroId, payload.number), payload.distroId)) return;
             }
+            if (!ask80()) return;
             // A take refused for a locked screen sharing the box takes the
             // box type back with it (_lockedPowerTrial).
             const shared = this._lockedPowerTrial();
@@ -1720,6 +1731,10 @@ class _DockDrag {
         }
         const at = rec.circuits.indexOf(target.num);
         if (at < 0) return;
+        // Onto a standard US distro that lays the circuits out again:
+        // asked first, once for the drop (_plug80Gate).
+        if (!this._plug80Gate(layer, [[rec.index, payload.distroId, n]],
+                () => this._dockDropTail(payload, target))) return;
         // A locked screen the move would repack - one grouped with this
         // screen, whose packing % the group shares - stays unchanged
         // (owner, 2026-10-22): the cuts and the assignment are tried and
@@ -1821,6 +1836,10 @@ class _DockDrag {
                 return;
             }
         }
+        // Onto a standard US distro that lays the circuits out again:
+        // asked first, once for the drop (_plug80Gate).
+        if (!this._plug80Gate(layer, unassigned.map(s => [s.soca, payload.distroId]),
+                () => this._dockDropDistro(payload, target))) return;
         // All or nothing for the lock too: a locked screen the drop would
         // repack (one grouped with this screen) refuses it whole (owner,
         // 2026-10-22).

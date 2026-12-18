@@ -2386,6 +2386,15 @@
                     press(false);
                     ripple(dest.x, dest.y);
                     return T.pause(PACE.dragRest);
+                }).then(function () {
+                    // A plug onto a standard US distro that lays the
+                    // circuits out again asks first (app-distros.js
+                    // _plug80Gate): the guide answers Allow, the plug the
+                    // step set out to make.
+                    if (!document.getElementById('plug80-modal')) return;
+                    return T.click('#plug80-modal .app-ask-buttons .btn-primary').then(function () {
+                        return T.pause(PACE.dragRest);
+                    });
                 });
             });
         },
@@ -5992,7 +6001,7 @@
         panelWatts: {
             target: '#power-panel-watts', place: 'right', title: 'Power view and the math',
             avoid: ['[data-mode="power"]', '#power-panel-watts', '#power-amperage-usable'],
-            body: 'Voltage, amperage and watts per cabinet set the cabinets a circuit carries and the circuits required. Beside Amperage you see the amps you can use, 16 A of a 20 A breaker on US power.',
+            body: 'Voltage, amperage and watts per cabinet set the cabinets a circuit carries and the circuits required. Beside Amperage you see the amps you can use: the whole breaker on no distro, 80% on a standard US distro.',
             act: function (t) {
                 return t.click('[data-mode="power"]').then(function () {
                     return t.type('#power-panel-watts', '150', { enter: true });
@@ -9584,8 +9593,8 @@
         // Z flow patterns for power (the owner's ruling, 2026-11-01): the
         // picker's bottom row, where every row starts again from the same
         // side. The step adds WIDE WALL under the other screens, 24 x 4 of
-        // the wall's cabinets at 60 W on 208V / 20A: a circuit carries
-        // 3,328 W, so two rows (2,880 W) share one, and with Top-left Z the
+        // the wall's cabinets at 60 W on 208V / 20A, on no distro: a circuit
+        // carries 4,160 W, so two rows (2,880 W) share one, and with Top-left Z the
         // second row starts at the left again instead of running back.
         powerZPattern: {
             since: '1.6.0',
@@ -9636,9 +9645,10 @@
             }
         },
         // Circuit numbers (powerNumberOrder): shown only where Organized
-        // cuts a row too long for one circuit. WIDE WALL goes to 150 W a
-        // cabinet, so a row (3,600 W) is over a circuit (3,328 W) and is cut
-        // into circuits of 22 and 2; Down numbers them down the stacks.
+        // cuts a row too long for one circuit. WIDE WALL goes to 200 W a
+        // cabinet, so a row (4,800 W) is over a circuit (4,160 W, the full
+        // 20 A on no distro) and is cut into circuits of 20 and 4; Down
+        // numbers them down the stacks.
         circuitNumbers: {
             since: '1.6.0',
             target: '#power-number-order-row', place: 'right', title: 'Circuit numbers',
@@ -9651,7 +9661,7 @@
                 if (!l) throw new Error('WIDE WALL is missing');
                 t.mem.layer = l.id;
                 a.selectLayer(l);
-                l.panelWatts = 150;
+                l.panelWatts = 200;
                 a.updateLayers([l]);
                 a.saveState('Change Panel Watts');
                 a.loadLayerToInputs();
@@ -9679,8 +9689,9 @@
         },
         // One screen fed from two kinds of power source (1.7.0,
         // app-power-sources.js; the owner, 2026-11-11). TWO SOURCES is a
-        // 208V TRUE1 wall of 12 x 6 cabinets at 400 W: its own circuit is
-        // 208 V x 20 A x 80% = 3,328 W, 8 cabinets, so 9 circuits. VX's
+        // 208V TRUE1 wall of 12 x 6 cabinets at 400 W: on VX's standard
+        // breakers its circuit is 208 V x 20 A x 80% = 3,328 W, 8
+        // cabinets, so 9 circuits. VX's
         // Socapex 208 takes circuits 1-6; the L21-30 Edison output dragged
         // on takes over at circuit 7, and circuits 7 on are laid again at
         // the Edison box's circuit, 120 V x 15 A x 80% = 1,440 W, 3
@@ -9728,8 +9739,12 @@
                     a._persistDistros();
                     a.renderHardwareDock();
                     // its Socapex 208 on circuits 1-6, as the earlier steps drag one
-                    a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
-                                    { kind: 'screen', layerId: l.id });
+                    // (VX's standard breakers lay the wall out again at
+                    // 80%, the plug this step makes: no question asked)
+                    a._plug80Again(function () {
+                        a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
+                                        { kind: 'screen', layerId: l.id });
+                    });
                     return t.wait(function () { return $('[data-hwdock="plug-' + d.id + '-l2130e"]'); });
                 }).then(function () {
                     var chip = '[data-hwdock="plug-' + t.mem.distro + '-l2130e"]';
@@ -9773,8 +9788,10 @@
                 var l = find();
                 if (!l || !d) throw new Error('TWO SOURCES and VX are missing');
                 t.mem.layer = l.id;
-                a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
-                                { kind: 'screen', layerId: l.id });
+                a._plug80Again(function () {
+                    a._dockDropPlug({ type: 'plug', distroId: d.id, output: 'soca208', title: 'VX · Multi 208' },
+                                    { kind: 'screen', layerId: l.id });
+                });
                 return t.wait(function () {
                     var q = find();
                     return q && (q.powerSources || []).length >= 2;
@@ -10097,9 +10114,10 @@
         },
         // Redraw several circuits as one (1.7.0, app-merge-circuits.js; the
         // owner, 2026-11-12: "Redraw should work just like data"). CUT
-        // COLUMNS is 4 x 5 of the wall's cabinets at 800 W on 208V / 20A,
+        // COLUMNS is 4 x 5 of the wall's cabinets at 900 W on 208V / 20A,
         // cabled down the columns, Organized, numbered Across: a column
-        // (4,000 W) is past one circuit (3,328 W), so each is cut into its
+        // (4,500 W) is past one circuit (4,160 W, the full 20 A on no
+        // distro), so each is cut into its
         // top four cabinets and a one-cabinet leftover, circuits 1-4 the
         // tops and 5-8 the leftovers. An Alt+drag along the bottom row
         // picks 5-7, the menu redraws them as one, and three clicks draw
@@ -10131,7 +10149,7 @@
                     a.setScreenVoltage(layer, 208);
                     layer.powerAmperage = 20;
                     layer.powerAmperageCustom = 20;
-                    layer.panelWatts = 800;
+                    layer.panelWatts = 900;
                     layer.powerMaximize = false;
                     layer.powerOrganized = true;
                     layer.powerFlowPattern = 'tl-v';

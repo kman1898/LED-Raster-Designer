@@ -99,8 +99,7 @@ window.__sp = {
             cabinet_width: 128, cabinet_height: 128,
             offset_x: 0, offset_y: 0,
             panel_weight: 20, weight_unit: 'kg',
-            // A US circuit packs to 80 percent of its breaker (2026-10-22): the amps here are x 1.25, so a circuit carries what this wall was laid out for.
-            panelWatts: 200, powerVoltage: 208, powerAmperage: 25,
+            panelWatts: 200, powerVoltage: 208, powerAmperage: 20,
             processorType: 'brompton', bitDepth: 8, frameRate: 60,
             lowLatency: false,
             flowPattern: 'tl-h', portMappingMode: 'organized',
@@ -128,7 +127,7 @@ window.__sp = {
     column_wall(cols, extra) {
         return this.screen(Object.assign({
             id: 1, name: 'Wall', columns: cols, rows: 5,
-            panelWatts: 100, powerVoltage: 100, powerAmperage: 18.75,
+            panelWatts: 100, powerVoltage: 100, powerAmperage: 15,
             powerFlowPattern: 'tl-v', powerOrganized: true,
         }, extra || {}));
     },
@@ -146,7 +145,7 @@ window.__sp = {
         const s = this.screen(Object.assign({
             id: 1, name: 'Tower', columns: 6, rows: 11,
             cabinet_width: 104, cabinet_height: 208,
-            panelWatts: 344, powerVoltage: 208, powerAmperage: 25,
+            panelWatts: 344, powerVoltage: 208, powerAmperage: 20,
             powerFlowPattern: 'tr-h', powerOrganized: true,
         }, extra || {}));
         s.panels.forEach(p => {
@@ -217,7 +216,7 @@ def test_max_ways_caps_the_gang_even_when_watts_would_fit(page):
     out = page.evaluate("""() => {
         const sp = window.__sp;
         const S = sp.column_wall(4, {
-            powerAmperage: 25,  // 100V x 25A at 80% / 100W = 20-tile capacity
+            powerAmperage: 20,  // 100V x 20A / 100W = 20-tile capacity
             powerSplitters: sp.splitters(3),
         });
         return sp.withProject({ layers: [S] }, () =>
@@ -231,7 +230,7 @@ def test_raising_max_ways_lets_the_fourth_run_join(page):
     out = page.evaluate("""() => {
         const sp = window.__sp;
         const S = sp.column_wall(4, {
-            powerAmperage: 25,
+            powerAmperage: 20,
             powerSplitters: sp.splitters(4),
         });
         return sp.withProject({ layers: [S] }, () =>
@@ -248,7 +247,7 @@ def test_capacity_allows_only_2fers_when_three_runs_exceed_the_circuit(page):
     out = page.evaluate("""() => {
         const sp = window.__sp;
         const S = sp.column_wall(4, {
-            powerAmperage: 12.5,  // 100V x 12.5A at 80% / 100W = 10-tile capacity
+            powerAmperage: 10,  // 100V x 10A / 100W = 10-tile capacity
             powerSplitters: sp.splitters(3),
         });
         return sp.withProject({ layers: [S] }, () =>
@@ -266,7 +265,7 @@ def test_non_adjacent_runs_never_gang_across_a_big_middle_run(page):
     out = page.evaluate("""() => {
         const sp = window.__sp;
         const S = sp.screen({ id: 1, name: 'Adj', columns: 3, rows: 12,
-            panelWatts: 100, powerVoltage: 100, powerAmperage: 18.75,
+            panelWatts: 100, powerVoltage: 100, powerAmperage: 15,
             powerFlowPattern: 'tl-v', powerOrganized: true,
             powerSplitters: sp.splitters(3) });
         // shape the wall: columns 1 and 3 keep 5 tiles, column 2 keeps 12
@@ -392,8 +391,8 @@ TOWER_JS = """() => {
     const shape = (S) => sp.withProject({ layers: [S] }, () => {
         const app = window.app;
         const res = app.calculatePowerAssignments(S);
-        // 80% of the breaker on a US screen (circuitCapacity)
-        const cap = app.circuitCapacityWatts(S);
+        const cap = (parseFloat(S.powerVoltage) || 0)
+            * (parseFloat(S.powerAmperage) || 0);
         return {
             panels: (res.circuits || []).map(c => c.length),
             rows: (res.circuits || []).map(c =>
@@ -546,7 +545,7 @@ def test_a_manual_edit_writes_its_own_space_and_clears_the_foreign_one(page):
             paths[r + 1] = [0, 1, 2, 3, 4, 5].map(c => ({ row: r, col: c }));
         }
         const S = sp.srrr_tower({
-            powerAmperage: 50,
+            powerAmperage: 40,
             powerCustomPaths: paths,
             powerSplitters: sp.splitters(3, {
                 merge: [[7, 8, 9], [10, 11, 12]], split: [] }),
@@ -623,7 +622,7 @@ def test_engine_output_with_field_absent_equals_pre_change_capture(page):
         const sp = window.__sp;
         const battery = {
             org_v: sp.screen({ id: 1, name: 'OrgV', columns: 6, rows: 5,
-                panelWatts: 100, powerVoltage: 100, powerAmperage: 18.75,
+                panelWatts: 100, powerVoltage: 100, powerAmperage: 15,
                 powerFlowPattern: 'tl-v', powerOrganized: true }),
             org_h: sp.screen({ id: 2, name: 'OrgH', columns: 4, rows: 3,
                 panelWatts: 500, powerFlowPattern: 'tl-h', powerOrganized: true }),
@@ -632,7 +631,7 @@ def test_engine_output_with_field_absent_equals_pre_change_capture(page):
             greedy: sp.screen({ id: 4, name: 'Greedy', columns: 4, rows: 3,
                 panelWatts: 500 }),
             org_br: sp.screen({ id: 5, name: 'OrgBR', columns: 6, rows: 5,
-                panelWatts: 100, powerVoltage: 100, powerAmperage: 18.75,
+                panelWatts: 100, powerVoltage: 100, powerAmperage: 15,
                 powerFlowPattern: 'br-v', powerOrganized: true }),
         };
         const out = {};
@@ -1284,7 +1283,7 @@ def test_leaving_custom_mode_unshares_a_share_past_the_amps(page, panel):
                       'powerSplitters': {'enabled': True, 'maxWays': 3,
                                          'manual': {'merge': [[1, 2]], 'split': [],
                                                     'space': 'auto'}}})
-    install(10)
+    install(8)
     before = page.evaluate(SPLIT_STATE_JS)
     assert before['custom'] and before['merge'] == [[1, 2]], before
     assert before['runIds'][0] == [1, 2] and before['over'] == [True], (
@@ -1309,11 +1308,11 @@ def test_leaving_custom_mode_unshares_a_share_past_the_amps(page, panel):
     assert out['added'] == 1 and out['action'] == 'Power Custom Mode Toggle', (
         f"the un-share rides in the toggle's one history entry: {out}")
     names = page.evaluate(NAMES_JS, [1, 2])
-    assert out['toast'] and f'{names} drew 10.0 A on a 10 A circuit held to 8 A (80%)' in out['toast'], out
+    assert out['toast'] and f'{names} drew 10.0 A on a 8 A circuit' in out['toast'], out
     assert 'holds only in custom mode' in out['toast'], out
 
     # a share within the amps survives the switch untouched, no toast
-    install(15)
+    install(12)
     kept = page.evaluate("""() => {
         const app = window.app;
         const host = document.getElementById('app-toast-host');

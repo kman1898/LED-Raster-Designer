@@ -5025,6 +5025,9 @@ class _HardwareDock {
         });
         this._showLockedError(lockedMet);
         if (!jobs.length) return false;
+        // a screen taken off a standard US distro packs to its full
+        // Amperage again: the log says so (_watchRepack)
+        this._watchRepack(jobs.map(j => j.layer), action || 'Unplug');
         const strip = () => {
             jobs.forEach(j =>
                 this._wipeSocaProgramming(j.layer, j.soca, j.targets));
@@ -5104,6 +5107,7 @@ class _HardwareDock {
         sendClientLog('dock_clear', { kind: 'circuit', layerId: layer.id,
                                       soca: socaIndex, circuit: circuitNum });
         const idx = Number(socaIndex);
+        this._watchRepack([layer], 'Unplug Circuit');
         // Never a taken-over circuit's number read as a run ordinal
         // (_shareRunSegments, as _socaClearTargets).
         const runIds = this._shareRunSegments(layer, [circuitNum]).flat();

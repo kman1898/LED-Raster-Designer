@@ -27,8 +27,10 @@ The owner's rulings, 2026-11-01:
   eight Z twins under them, each row TL, TR, BL, BR horizontal first, then
   TL, TR, BL, BR vertical first.
 
-The repro: 90 x 5 cabinets of 192 x 384 at 150 W on 208V / 20A. A US
-circuit packs to 80% (3,328 W), so a circuit carries 22 cabinets and a
+The repro: 90 x 5 cabinets of 192 x 384 at 150 W on 208V, the owner's
+20 A typed here as 16 A: a screen on no distro packs to its full Amperage
+(2026-12-17), so a circuit carries 3,328 W, the 80% of 20 A the repro was
+taken at, 22 cabinets, and a
 row (13,500 W) is 22 + 22 + 22 + 22 + 2. Before this change Organized
 tl-h returned CANNOT FIT COMPLETE ROW with no circuits.
 
@@ -76,7 +78,7 @@ window.__pn = {
             cabinet_width: 128, cabinet_height: 128,
             offset_x: 0, offset_y: 0,
             panel_weight: 20, weight_unit: 'kg',
-            panelWatts: 150, powerVoltage: 208, powerAmperage: 20,
+            panelWatts: 150, powerVoltage: 208, powerAmperage: 16,
             processorType: 'brompton', bitDepth: 8, frameRate: 60,
             lowLatency: false,
             flowPattern: 'tl-h', portMappingMode: 'organized',
@@ -109,7 +111,7 @@ window.__pn = {
         o.panels = panels;
         return o;
     },
-    // the owner's repro: 90 x 5 of 192 x 384, 150 W, 208V / 20A
+    // the owner's repro: 90 x 5 of 192 x 384, 150 W, 208V / 16 A on no distro
     repro(extra) {
         return this.screen(Object.assign({
             name: 'Repro', columns: 90, rows: 5,
@@ -423,7 +425,7 @@ def test_switch_shows_only_where_a_row_is_cut_and_saves_down(page, e2e_server):
                                        offset_x: 0, offset_y: 4000 + cols * 10 + rows * 1000 });
             a.initializeLayerDefaults(layer);
             a.setScreenVoltage(layer, 208);
-            layer.powerAmperage = 20; layer.powerAmperageCustom = 20;
+            layer.powerAmperage = 16; layer.powerAmperageCustom = 16;
             layer.panelWatts = 150; layer.powerOrganized = true; layer.powerMaximize = false;
             layer.powerFlowPattern = pattern;
             a.upsertProjectLayer(layer);

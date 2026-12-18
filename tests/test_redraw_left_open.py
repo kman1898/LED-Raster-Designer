@@ -88,8 +88,8 @@ def _ready(pg):
     _tab(pg, 'power')
 
 
-# 208 W cabinets on 208 V x 5 A carry four to a circuit, cabled top-down, so
-# an 8 x 4 wall is one column a circuit.
+# 208 W cabinets on 208 V x 4 A (on no distro, its whole 4 A) carry four to
+# a circuit, cabled top-down, so an 8 x 4 wall is one column a circuit.
 HELPERS_JS = r"""
 window.__ro = {
     screen(o) {
@@ -97,7 +97,7 @@ window.__ro = {
             type: 'screen', visible: true, locked: false, id: 1, name: 'A',
             columns: 8, rows: 4, cabinet_width: 128, cabinet_height: 128,
             offset_x: 0, offset_y: 0, panel_weight: 20, weight_unit: 'kg',
-            panelWatts: 208, powerVoltage: 208, powerAmperage: 5,
+            panelWatts: 208, powerVoltage: 208, powerAmperage: 4,
             processorType: 'novastar-armor', bitDepth: 8, frameRate: 60, lowLatency: false,
             flowPattern: 'tl-h', portMappingMode: 'organized',
             powerFlowPattern: 'tl-v', powerOrganized: true, powerMaximize: false,

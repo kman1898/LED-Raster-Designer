@@ -1,10 +1,12 @@
 """Power after the re-audit (the owner's rulings, 2026-10-22).
 
-1. PACK TO 80% ON US SYSTEMS. A US screen (208 V or under: 110, 120,
-   208) packs its circuits to 80% of the breaker: the automatic packer,
+1. PACK TO 80% ON US SYSTEMS. A US screen plugged into a US distro
+   packs its circuits to 80% of the breaker: the automatic packer,
    Watts/Circuit and Panels/Circuit, the custom caps and the share rule.
-   A 220/230/240V screen stays at the breaker, and so does a US screen
-   whose circuits are all on distros marked "100% rated breakers".
+   A screen whose circuits are all on distros marked "100% rated
+   breakers" stays at the breaker, and so does a screen on no distro at
+   every voltage (owner, 2026-12-17: "if I choose 20 amp, it should be
+   drawn as 20 amp").
 2. "Share circuits via splitters" is a group setting: grouping stores the
    winning setting on every member (the locked screen's under "Lock the
    whole group", else the group's first member's), and ungrouping keeps it.
@@ -71,10 +73,11 @@ def splitters(page, layer_id):
 # ── 1. 80% on US screens ──────────────────────────────────────────────────
 
 def test_a_us_screen_packs_to_80_percent_of_the_breaker(page):
-    """208 V x 20 A, sharing off: four 750 W columns to a circuit (3,000 of
-    3,328 W), not five (3,750 of 4,160 W). The sidebar and the custom cap
-    read the same 3,328 W."""
+    """208 V x 20 A on a US distro, sharing off: four 750 W columns to a
+    circuit (3,000 of 3,328 W), not five (3,750 of 4,160 W). The sidebar
+    and the custom cap read the same 3,328 W."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': SHARING_OFF}])
+    _on_distro(page, wall, US_DISTRO)
     assert runs(page, wall) == [[20], [20], [10]], runs(page, wall)
     out = readout(page, wall)
     assert out == {'watts': '3,328', 'panels': '22', 'pct': 0.8, 'amps': 16,
@@ -82,25 +85,26 @@ def test_a_us_screen_packs_to_80_percent_of_the_breaker(page):
 
 
 @pytest.mark.parametrize('volts, amps, watts, panels', [
-    (110, 15, '1,320', '8'),
-    (120, 20, '1,920', '12'),
+    (110, 15, '1,650', '11'),
+    (120, 20, '2,400', '16'),
 ])
-def test_every_us_voltage_is_held_to_80_percent(page, volts, amps, watts, panels):
+def test_every_us_voltage_on_no_distro_packs_to_the_full_amperage(page, volts, amps, watts, panels):
+    """On no distro the circuit carries the whole Amperage at every US
+    voltage (owner, 2026-12-17)."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 4, 'props': dict(
         SHARING_OFF, powerVoltage=volts, powerAmperage=amps)}])
     out = readout(page, wall)
-    assert (out['watts'], out['panels'], out['pct']) == (watts, panels, 0.8), out
+    assert (out['watts'], out['panels'], out['pct']) == (watts, panels, 1), out
 
 
-def test_a_240v_screen_on_no_distro_packs_at_80_percent(page):
-    """A 240 V screen on no distro, in a show with no UK/EU distro, is a US
-    circuit (owner, 2026-11-11, NEC 210.20(A)): 240 V x 16 A = 3,840 W, five
-    750 W columns, not six (it packed to the whole breaker before)."""
+def test_a_240v_screen_on_no_distro_packs_to_the_breaker(page):
+    """A 240 V screen on no distro packs to its full Amperage (owner,
+    2026-12-17): 240 V x 20 A = 4,800 W, six 750 W columns."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': dict(
         SHARING_OFF, powerVoltage=240)}])
-    assert runs(page, wall) == [[25], [25]], runs(page, wall)
+    assert runs(page, wall) == [[30], [20]], runs(page, wall)
     out = readout(page, wall)
-    assert (out['watts'], out['pct']) == ('3,840', 0.8), out
+    assert (out['watts'], out['pct']) == ('4,800', 1), out
 
 
 def test_a_230v_screen_stays_at_the_breaker(page):
@@ -141,9 +145,11 @@ def test_a_distro_with_100_percent_rated_breakers_packs_at_the_breaker(page):
 
 def test_the_share_rule_reads_80_percent(page):
     """Auto at 3fer: three columns (2,250 W, 10.8 A) share one 16 A
-    circuit; at 12 A (held to 9.6 A) they cannot, and the refusal names
-    the breaker and the limit."""
+    circuit; at 12 A (held to 9.6 A on a US distro) they cannot, and the
+    refusal names the breaker and the limit."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 6, 'props': {'powerAmperage': 12}}])
+    _on_distro(page, wall, dict(US_DISTRO, outputRows=[
+        {'connector': 'soca', 'count': 4, 'coupling': 'll', 'breakerA': 12}]))
     assert runs(page, wall) == [[5, 5], [5, 5], [5, 5]], runs(page, wall)
     text = page.evaluate("""(id) => {
         const app = window.app, l = window.__nf.layer(id);
@@ -267,14 +273,15 @@ FILL_JS = """([id, num]) => {
 
 def test_a_3fer_fills_as_one_circuit(page):
     """Each 3fer of the ten-column fill is 15 cabinets on one circuit: the
-    readout counts 15 on any of its legs, and at 13.6 A (15 cabinets'
-    worth at 80%) a click past it is refused on the middle leg too."""
+    readout counts 15 on any of its legs (of 27 on the whole 20 A, the
+    screen on no distro), and at 10.9 A (15 cabinets' worth) a click past
+    it is refused on the middle leg too."""
     wall = ten_column_3fers(page, columns=12)
     for leg in (4, 5, 6):
         assert page.evaluate(FILL_JS, [wall, leg]) == {
-            'text': '15/22', 'full': False, 'known': True}, leg
+            'text': '15/27', 'full': False, 'known': True}, leg
     page.evaluate("""(id) => { const l = window.__nf.layer(id);
-        l.powerAmperage = 13.6; l.powerCustomIndex = 5; }""", wall)
+        l.powerAmperage = 10.9; l.powerCustomIndex = 5; }""", wall)
     page.evaluate("() => window.app.updateCustomPowerUI()")
     assert page.evaluate(FILL_JS, [wall, 5])['full'] is True
     text = page.evaluate("() => document.getElementById('power-custom-fill-readout').textContent")
@@ -284,7 +291,7 @@ def test_a_3fer_fills_as_one_circuit(page):
     page.mouse.click(q['x'], q['y'])
     landed(page)
     toasts = errors(page)['toasts']
-    assert toasts and 'is full, 15 panels at 208V/13.6A at 80%' in toasts[0], toasts
+    assert toasts and 'is full, 15 panels at 208V/10.9A' in toasts[0], toasts
     assert page.evaluate("(id) => (window.__nf.layer(id).powerCustomPaths[5] || []).length",
                          wall) == 5
 
@@ -326,7 +333,7 @@ def test_2fer_this_screen_in_auto_ticks_sharing_and_packs(page):
     page.evaluate("() => window.app.undo()")
     landed(page)
     assert splitters(page, wall) == [False, 3]
-    assert runs(page, wall) == [[20], [20], [10]]
+    assert runs(page, wall) == [[25], [25]]
 
 
 def test_2fer_this_screen_names_a_locked_member_and_changes_nothing(page):

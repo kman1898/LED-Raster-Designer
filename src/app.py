@@ -835,14 +835,15 @@ def _build_initial_project():
         # what keeps an undo snapshot of a fresh project from being mistaken
         # for a legacy file and "migrated" onto pins nobody placed.
         port_assignment.STATE_KEY: port_assignment.new_state(),
-        # The power rules this project's screens are laid out by (3: the
-        # rulings of 2026-11-12, and 110V screens read as 120V, 2026-12-04;
+        # The power rules this project's screens are laid out by (4: the
+        # rulings of 2026-11-12, 110V screens read as 120V, 2026-12-04, and a
+        # screen on no distro packs to its full Amperage, 2026-12-17;
         # app-power-sources.js POWER_RULES). A show file with a lower figure,
         # or none, was saved before them, and opening it keeps each screen's
         # circuits as they were laid out until that screen's power is
         # edited (keepOldPowerRules). Born here, so a new project never
         # reads as an older show.
-        'powerRules': 3,
+        'powerRules': 4,
         'is_pristine': True,
     }
     # Pre-populate v0.8 fields so a fresh project already passes the

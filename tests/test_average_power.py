@@ -220,14 +220,15 @@ def test_planned_by_max_the_circuit_is_over_on_a_100_percent_distro(page):
 
 
 def test_planned_by_max_the_circuit_is_over_on_an_ordinary_distro(page):
-    """The same circuit on an ordinary US distro, or on none, is held to
-    80% of its 20 A breaker, 16 A: OVER, red."""
+    """The same circuit on no distro carries its whole 20 A (2026-12-17),
+    and on an ordinary US distro is held to 80% of it, 16 A: OVER, red,
+    either way."""
     pg, errors, _ = page
     pg.evaluate(SEED_JS)
-    for where in (False, None):          # an 80% distro, and no distro at all
+    for where in (None, False):          # no distro at all, and an 80% distro
         setup(pg, hand=True, breakers100=where)
         out = ev(pg, CIRCUIT_JS)
-        assert out['limit'] == 16, (where, out)
+        assert out['limit'] == (20 if where is None else 16), (where, out)
         assert out['state'] == 'over', (where, out)
         assert out['cell'] == '34.3 · OVER', (where, out)
         assert out['tag'] == 'OVER' and out['tagFill'] == '#d05a52', (where, out)
