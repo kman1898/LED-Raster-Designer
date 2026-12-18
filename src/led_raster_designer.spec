@@ -207,8 +207,8 @@ if IS_MAC:
         info_plist={
             'CFBundleName': 'LED Raster Designer',
             'CFBundleDisplayName': 'LED Raster Designer',
-            'CFBundleShortVersionString': '1.7.4',
-            'CFBundleVersion': '1.7.4',
+            'CFBundleShortVersionString': '1.7.5',
+            'CFBundleVersion': '1.7.5',
             'NSHighResolutionCapable': True,
             # Menu-bar app, no Dock icon (same as the pre-window launcher):
             # the launcher window hides to the menu-bar status item, which is
