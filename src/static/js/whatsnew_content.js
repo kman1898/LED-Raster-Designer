@@ -29,6 +29,8 @@ window.WHATS_NEW_CONTENT = {
               d: 'Screens planned by average power count at their average in distro and service loads, the main breaker check, phase balance and the binder. Hover a load to see it at max.' },
             { h: 'Your saved shows stay as they were',
               d: 'A show saved before keeps its circuits until you edit a screen\'s power, and the screen\'s power section says so. Then it packs to the whole breaker.' },
+            { h: 'Big walls in the binder',
+              d: 'The Power Wiring sheet of a big wall shows every breakout box, and no cable runs through a box it doesn\'t plug into or over a box\'s name. A crowded sheet is laid out wider instead, and a big wall\'s binder builds in seconds.' },
         ]
     },
     '1.7.1': {

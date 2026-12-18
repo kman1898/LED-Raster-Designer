@@ -6,7 +6,8 @@ v1.7.5 - December 18, 2026
 
 A screen on no distro now uses the whole breaker in its Amperage box,
 and screens planned by average power count at their average at the
-distro and the service.
+distro and the service. The Power Wiring sheets of big walls show every
+breakout box, keep cables out of the boxes, and build much faster.
 
 POWER
 
@@ -25,6 +26,16 @@ POWER
   and Facts sheets. Hover a load to see it at max.
 - CHANGE: Shows saved before keep their circuits as they were until you
   edit a screen's power. The screen's power section says so.
+
+BINDER
+
+- FIX: A big wall at low amps no longer loses breakout boxes from its
+  Power Wiring sheet. Every box, its cables and its name are drawn.
+- FIX: On a Power Wiring sheet, no cable runs through a breakout box it
+  doesn't plug into or over a box's name. A sheet too crowded for that is
+  laid out wider, with the boxes smaller and further apart.
+- FIX: A big wall with long circuits builds its binder in seconds instead
+  of minutes.
 
 v1.7.4 - December 16, 2026
 ----------------------------
