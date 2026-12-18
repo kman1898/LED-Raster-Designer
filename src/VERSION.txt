@@ -6,8 +6,7 @@ v1.8.0 - December 16, 2026
 
 Fiber, from the binder to the stage. Every fiber cable gets a clear
 drawing and a map of every strand in the binder, and a phone at
-each end checks off the patch as it goes in. A screen on no distro
-now uses its whole breaker, and average power counts at the distro.
+each end checks off the patch as it goes in.
 
 FIBER IN THE BINDER
 
@@ -43,6 +42,14 @@ WORDING
   in the Hardware tray, on the cable sheets and in the binder. It used to
   say "loop".
 
+v1.7.5 - December 18, 2026
+----------------------------
+
+A screen on no distro now uses the whole breaker in its Amperage box,
+and screens planned by average power count at their average at the
+distro and the service. The Power Wiring sheets of big walls show every
+breakout box, keep cables out of the boxes, and build much faster.
+
 POWER
 
 - CHANGE: A screen on no distro fills each circuit to the whole breaker
@@ -60,6 +67,16 @@ POWER
   and Facts sheets. Hover a load to see it at max.
 - CHANGE: Shows saved before keep their circuits as they were until you
   edit a screen's power. The screen's power section says so.
+
+BINDER
+
+- FIX: A big wall at low amps no longer loses breakout boxes from its
+  Power Wiring sheet. Every box, its cables and its name are drawn.
+- FIX: On a Power Wiring sheet, no cable runs through a breakout box it
+  doesn't plug into or over a box's name. A sheet too crowded for that is
+  laid out wider, with the boxes smaller and further apart.
+- FIX: A big wall with long circuits builds its binder in seconds instead
+  of minutes.
 
 v1.7.4 - December 16, 2026
 ----------------------------

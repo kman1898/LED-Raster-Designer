@@ -2113,3 +2113,88 @@ def test_a_seam_is_never_drawn_through_a_disc_the_straight_way_misses(page):
     boxed = pg.evaluate(EXIT_JS, [walls_in, 'bottom'])
     assert not boxed['seam'] and boxed['cost'] == 0 and boxed['taken'] == 0, boxed
     assert boxed['edge'] == 'bottom' and boxed['at'] == 550, boxed
+
+
+# N runs off the foot of a wall, each down its own column to one lane, along
+# it and down to its socket: every lane on the one line, so the runs that
+# share a stretch of it are nudged apart one after another. Each run's
+# points are counted as they are read. UNPLACED puts first a run whose
+# socket found no place across the sheet (its last points no number), as a
+# breakout with no room on its row has.
+NUDGE_JS = """([n, kept, unplaced]) => {
+    const app = window.app;
+    let reads = 0;
+    const lay = () => [
+        ...(unplaced ? [{ points: [[300, 400], [300, 450], [NaN, 450], [NaN, 1900]], through: false }] : []),
+        ...Array.from({length: n}, (_, i) => {
+            let pts = [[10 + i * 15, 400], [10 + i * 15, 450], [300 + i * 10, 450], [300 + i * 10, 1900]];
+            return { get points() { reads++; return pts; }, set points(v) { pts = v; }, through: false };
+        })];
+    const memo = kept ? new Map() : null;
+    const nudge = (runs) => app._bwNudge(runs, {x: 0, y: 0, w: 1000, h: 400},
+                                         {x0: -200, x1: 1200, y0: -200, y1: 2000}, [], 5, memo);
+    const out = [];
+    for (let round = 0; round < (kept ? 2 : 1); round++) {
+        const runs = lay();
+        reads = 0;
+        nudge(runs);
+        const looked = reads;
+        out.push({ reads: looked, runs: runs.slice(unplaced ? 1 : 0).map(r => r.points),
+                   unplaced: unplaced ? String(runs[0].points) : null });
+    }
+    return out;
+}"""
+
+# Where the lanes of those 80 runs stand once nudged, as 1.7.4 nudged them:
+# on their own, and with the unplaced run first (whose lane, with no end
+# that is a number, meets every lane it shares a line with).
+NUDGED_LANES = [
+    450, 455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 485.07, 490.08, 495.09,
+    500.1, 505.11, 510.12, 515.13, 520.14, 525.15, 530.16, 535.17, 540.18, 545.19,
+    450, 455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 485.07, 490.08, 495.09,
+    500.1, 505.11, 510.12, 450, 455.01, 460.02, 465.03, 470.04, 475.05, 480.06,
+    485.07, 490.08, 450, 455.01, 460.02, 465.03, 470.04, 475.05, 450, 455.01,
+    460.02, 465.03, 450, 455.01, 450, 455.01, 450, 450, 450, 450,
+    450, 450, 455.01, 450, 455.01, 460.02, 450, 455.01, 465.03, 460.02,
+    450, 470.04, 455.01, 465.03, 475.05, 460.02, 450, 480.06, 470.04, 455.01]
+NUDGED_LANES_BESIDE_UNPLACED = [
+    455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 485.07, 490.08, 495.09, 500.1,
+    505.11, 510.12, 515.13, 520.14, 525.15, 530.16, 535.17, 540.18, 545.19, 550.2,
+    455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 485.07, 490.08, 495.09, 500.1,
+    505.11, 510.12, 515.13, 455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 485.07,
+    490.08, 495.09, 455.01, 460.02, 465.03, 470.04, 475.05, 480.06, 455.01, 460.02,
+    465.03, 470.04, 455.01, 460.02, 455.01, 460.02, 455.01, 455.01, 450, 455.01,
+    455.01, 455.01, 460.02, 455.01, 460.02, 465.03, 455.01, 460.02, 470.04, 465.03,
+    455.01, 475.05, 460.02, 470.04, 480.06, 465.03, 455.01, 485.07, 475.05, 460.02]
+
+
+def _nudged(runs, lanes):
+    assert [round(r[1][1], 2) for r in runs] == lanes, [round(r[1][1], 2) for r in runs]
+    for i, r in enumerate(runs):
+        # only the lane moved: the drops stand where they were
+        assert r[0] == [10 + i * 15, 400] and r[1][0] == 10 + i * 15, r
+        assert r[2] == [300 + i * 10, r[1][1]] and r[3] == [300 + i * 10, 1900], r
+
+
+def test_runs_are_nudged_apart_without_looking_at_every_run_every_pass(page):
+    """A big wall's Power Wiring sheet (64 x 28 cabinets, 9 to a circuit)
+    took about 105 seconds a page against 10 at 7 to a circuit: its runs
+    are nudged apart for every pass they are allowed, and every pass worked
+    out every run's segments afresh, went through every pair of runs, and
+    counted each move's crossings against every run. Now what is known of a
+    run is worked out again only when it moves, and the same nudge in one
+    set is made once. The runs land exactly where they did, a run with no
+    place among them included."""
+    pg, _ids = page
+    first, = pg.evaluate(NUDGE_JS, [80, False, False])
+    _nudged(first['runs'], NUDGED_LANES)
+    # 1.7.4 read the 80 runs' points 30,529 times for this; now about 2,000
+    assert first['reads'] <= 40 * 80, first['reads']
+    # the same runs again in the same set: given back as they were nudged,
+    # each run read once to know it is the same
+    again = pg.evaluate(NUDGE_JS, [80, True, False])
+    assert [a['runs'] for a in again] == [first['runs'], first['runs']]
+    assert again[1]['reads'] <= 2 * 80, again[1]['reads']
+    beside, = pg.evaluate(NUDGE_JS, [80, False, True])
+    _nudged(beside['runs'], NUDGED_LANES_BESIDE_UNPLACED)
+    assert beside['unplaced'] == '300,400,300,450,NaN,450,NaN,1900', beside['unplaced']
