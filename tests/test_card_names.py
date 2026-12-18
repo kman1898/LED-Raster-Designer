@@ -122,11 +122,9 @@ SEED_JS = replaces_show("""async () => {
     delete proj.port_assignments; delete proj.pullSheet; delete proj.binder; delete proj.snakes;
     delete proj.fiberCables;
     await j('PUT', '/api/project', proj);
-    // 12 A on no distro: its whole 12 A (2026-12-17), the 1,440 W a
-    // circuit this wall's binder was timed at (four fifths of the 15 A default)
     const wall = await j('POST', '/api/layer/add', {name: 'WALL', columns: 64, rows: 28,
         cabinet_width: 60, cabinet_height: 120, flowPattern: 'tl-h',
-        processorType: 'novastar-armor', powerAmperage: 12});
+        processorType: 'novastar-armor'});
     let st = await j('POST', '/api/processors', {deviceId: 'novastar-h9'});
     const pid = st.processors[0].id;
     for (const i of [0, 1, 3]) {
