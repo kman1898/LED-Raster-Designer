@@ -25,13 +25,14 @@ tl-h, not Organized:
   EDISON30 110 V Edison breakout typed 30 A, 300 W, no distro.
              kept: 80% of 30 A = 24 A, 2,640 W, 8 cabinets: 7 of 8 + 4.
              new:  held to the 5-20's 16 A at 120 V: 10 circuits of 6.
-  V240     240 V, 20 A, 400 W, no distro.
-             kept: the breaker (above 208 V on no distro), 4,800 W, 12
-                   cabinets: 5 circuits of 12.
-             new:  80%, 3,840 W, 9 cabinets: 6 of 9 + 6.
+  V240     240 V, 20 A, 400 W, no distro: the breaker either way (above
+           208 V on no distro then, the full Amperage on no distro since
+           2026-12-17), 4,800 W, 12 cabinets: 5 circuits of 12. Nothing to
+           keep, so no mark.
   LOCKED   PLUGGED's twin on output 2, locked.
-  SAME     208 V TRUE1, 20 A, 400 W, no distro: 80% either way, 3,328 W,
-           8 cabinets: 7 of 8 + 4. Nothing to keep, so no mark.
+  SAME     208 V TRUE1, 20 A, 400 W, no distro.
+             kept: 80%, 3,328 W, 8 cabinets: 7 of 8 + 4.
+             new:  the full Amperage, 4,160 W, 10 cabinets: 6 of 10.
 
 Run locally:
     "C:/Users/Blue Iris/.venvs/led-raster/Scripts/python.exe" -m pytest tests/test_power_old_shows_keep.py -n 4 --dist loadfile
@@ -245,19 +246,19 @@ def test_an_older_show_opens_with_every_circuit_as_saved(page):
         assert got[name]['n'] == n, (name, got[name]['n'])
     # the screens the rulings would move carry the mark, the server's copy
     # too; the one they would not, none
-    for name in ('PLUGGED', 'EDISON30', 'V240', 'LOCKED'):
+    for name in ('PLUGGED', 'EDISON30', 'SAME', 'LOCKED'):
         assert got[name]['mark'] and got[name]['serverMark'], name
-    assert not got['SAME']['mark'] and not got['SAME']['serverMark']
+    assert not got['V240']['mark'] and not got['V240']['serverMark']
     # the project is this build's from here
-    assert got['_rules'] == 3 and got['_serverRules'] == 3, got
+    assert got['_rules'] == 4 and got['_serverRules'] == 4, got
     # the sidebar says the circuits are kept, and what an edit does
     assert got['PLUGGED']['line'] == ('Kept as the show was saved: 12 A a circuit. '
                                       "Any change to this screen's power packs them to 16 A.")
     assert got['EDISON30']['line'] == ('Kept as the show was saved: 24 A a circuit. '
                                        "Any change to this screen's power packs them to 16 A.")
-    assert got['V240']['line'] == ('Kept as the show was saved: 20 A a circuit. '
-                                   "Any change to this screen's power packs them to 16 A.")
-    assert got['SAME']['line'] == ''
+    assert got['SAME']['line'] == ('Kept as the show was saved: 16 A a circuit. '
+                                   "Any change to this screen's power packs them to 20 A.")
+    assert got['V240']['line'] == ''
     select(pg, 'PLUGGED')
     shown = pg.evaluate("() => document.getElementById('power-amperage-source').textContent")
     assert shown == got['PLUGGED']['line']
@@ -269,19 +270,19 @@ def test_save_reopen_and_reload_still_move_nothing(page):
     open_file(pg, show(pg))
     first = read(pg)
     saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 3
+    assert saved['powerRules'] == 4
     by = {l['name']: l for l in saved['layers']}
     assert by['PLUGGED']['powerOldRules']['sig'], by['PLUGGED'].get('powerOldRules')
     # reopened from the file this build saved
     open_file(pg, saved, 'saved-again.json')
     again = read(pg)
     assert layout(again) == layout(first)
-    assert all(again[n]['mark'] for n in ('PLUGGED', 'EDISON30', 'V240', 'LOCKED'))
+    assert all(again[n]['mark'] for n in ('PLUGGED', 'EDISON30', 'SAME', 'LOCKED'))
     # and the page reloaded on the server's copy
     _ready(pg, url)
     reloaded = read(pg)
     assert layout(reloaded) == layout(first)
-    assert all(reloaded[n]['mark'] for n in ('PLUGGED', 'EDISON30', 'V240', 'LOCKED'))
+    assert all(reloaded[n]['mark'] for n in ('PLUGGED', 'EDISON30', 'SAME', 'LOCKED'))
     assert errors == [], errors
 
 
@@ -291,13 +292,13 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     # a move is no power edit: nothing changes
     pg.evaluate("""() => {
         const app = window.app;
-        const l = app.project.layers.find(x => x.name === 'V240');
+        const l = app.project.layers.find(x => x.name === 'SAME');
         l.offset_y = 40;
         app.updateLayers([l], true, 'Move');
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['V240']['n'] == KEPT['V240'] and got['V240']['mark']
+    assert got['SAME']['n'] == KEPT['SAME'] and got['SAME']['mark']
     # plugging PLUGGED's second multi: its circuits go on the output's
     # 20 A breaker, 16 A at 120 V, 10 circuits of 6
     pg.evaluate("""() => {
@@ -310,20 +311,20 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     assert got['PLUGGED']['n'] == [6] * 10, got['PLUGGED']
     assert not got['PLUGGED']['mark'] and not got['PLUGGED']['serverMark']
     assert got['PLUGGED']['line'].startswith('Circuits 1 to 6 use VX output 1 (Socapex, 20 A).')
-    # V240's Amperage picked 15 A on the sidebar: 80% of 15 A = 12 A,
-    # 240 x 12 = 2,880 W, 7 cabinets, 8 of 7 + 4 (kept, it would be 15 A,
-    # 3,600 W, 9 cabinets)
-    select(pg, 'V240')
+    # SAME's Amperage picked 15 A on the sidebar: the full 15 A on no
+    # distro, 208 x 15 = 3,120 W, 7 cabinets, 8 of 7 + 4 (kept, it would
+    # be 80%, 12 A, 2,496 W, 6 cabinets)
+    select(pg, 'SAME')
     pg.select_option('#power-amperage-select', '15')
     _settle(pg)
     got = read(pg)
-    assert got['V240']['n'] == [7] * 8 + [4], got['V240']
-    assert not got['V240']['mark'] and not got['V240']['serverMark']
+    assert got['SAME']['n'] == [7] * 8 + [4], got['SAME']
+    assert not got['SAME']['mark'] and not got['SAME']['serverMark']
     # undo puts the screen back as kept, mark and all
     pg.evaluate("() => window.app.undo()")
     _settle(pg)
     got = read(pg)
-    assert got['V240']['n'] == KEPT['V240'] and got['V240']['mark'], got['V240']
+    assert got['SAME']['n'] == KEPT['SAME'] and got['SAME']['mark'], got['SAME']
     # EDISON30's panel input (a connector) picked: held to the 5-20's 16 A,
     # 1,920 W at 120 V
     select(pg, 'EDISON30')
@@ -383,24 +384,29 @@ def test_a_show_this_build_saved_is_never_kept(page):
     a Custom figure typed in this build, read as typed)."""
     pg, errors, _ = page
     project = show(pg)
-    project['powerRules'] = 3
+    project['powerRules'] = 4
     open_file(pg, project, 'new-show.json')
     got = read(pg)
     assert got['PLUGGED']['n'] == [5] * 12
-    assert got['V240']['n'] == [9] * 6 + [6]
+    assert got['V240']['n'] == [12] * 5
+    assert got['SAME']['n'] == [10] * 6
     assert got['EDISON30']['n'] == [5] * 12
     assert not any(got[n]['mark'] for n in KEPT)
     fresh = pg.evaluate(replaces_show("async () => (await (await fetch('/api/project/new', {method: 'POST'})).json()).powerRules"))
-    assert fresh == 3
+    assert fresh == 4
     assert errors == [], errors
 
 
 def test_a_wall_takes_the_new_rules_as_one(page):
-    """G1 and G2 are one wall: both are kept, the wall stays as saved
-    through a reload, and an Amperage change written on G1 alone takes the
-    marks off both, so the wall packs as one by the new rules."""
+    """G1 and G2 are one wall, 240 V on no distro, in a show saved before
+    2026-12-17 (powerRules 3: 80% on no distro, 3,840 W, 9 cabinets):
+    both are kept, the wall stays as saved through a reload, and an
+    Amperage change written on G1 alone takes the marks off both, so the
+    wall packs as one by the new rules."""
     pg, errors, url = page
-    open_file(pg, show(pg))
+    project = show(pg)
+    project['powerRules'] = 3
+    open_file(pg, project, 'rules-3-show.json')
     got = read(pg)
     assert got['G1']['mark'] and got['G2']['mark'], (got['G1'], got['G2'])
     kept = {n: got[n]['n'] for n in ('G1', 'G2')}
@@ -493,27 +499,28 @@ OVER_JS = """() => {
 
 def test_a_kept_240v_screen_reads_us_connector_ratings(page):
     """V240 and the G1/G2 wall are 240 V on no distro at 20 A, in a show
-    whose only distro is a US 120/208. Kept, they pack to the breaker as
-    the build that saved them did, but where they are is the US either
+    whose only distro is a US 120/208. They pack to the breaker, as the
+    build that saved them did and as this one does, and where they are is the US either
     way: their TRUE1 panel input is rated 20 A, and a 20 A breaker on it
     is no OVER, the same as the show saved by this build reads. Only
     EDISON30's 30 A breaker on its 5-20 is past a rating."""
     pg, errors, _ = page
-    for rules in (None, 3):
+    for rules in (None, 4):
         project = show(pg)
         if rules:
             project['powerRules'] = rules
         open_file(pg, project, 'older-power-show.json' if rules is None else 'new-show.json')
         got = read(pg)
         if rules is None:
-            assert got['V240']['n'] == KEPT['V240'] and got['V240']['mark'], got['V240']
-            assert got['G1']['mark'] and got['G2']['mark']
+            # the breaker then and now: nothing to keep
+            assert got['V240']['n'] == KEPT['V240'] and not got['V240']['mark'], got['V240']
         out = pg.evaluate(OVER_JS)
         for name in ('V240', 'G1', 'G2'):
             assert out['shown'][name]['over'] == '', (rules, name, out['shown'][name])
             assert out['shown'][name]['us'] is True, (rules, name, out['shown'][name])
-        # kept: the breaker; this build's: 80%
-        assert out['shown']['V240']['pct'] == (1 if rules is None else 0.8), out['shown']
+        # the breaker, kept or by this build's rule (the full Amperage on
+        # no distro)
+        assert out['shown']['V240']['pct'] == 1, out['shown']
         edison = ('EDISON30 circuits 1-8: 30 A breaker on Edison 5-20 (20 A). '
                   'Use a 20 A breaker or a connector rated for 30 A.')
         if rules is not None:

@@ -610,6 +610,215 @@ class _Distros {
         }, [layer]);
     }
 
+    // ---- plugging into a standard US distro (owner, 2026-12-17) ----------
+    //
+    // "When connecting to a distro set to 80%, if the cabling has to
+    // change, we need to throw up something that says this, and then you
+    // click allow or change to 100%." A screen on no distro packs to its
+    // full Amperage (_noDistroPct); plugged into a US distro without 100%
+    // rated breakers it packs to 80% of the breaker. A plug gesture that
+    // would lay the screen's (or its wall's) circuits out again that way
+    // stops before it writes anything and asks, once for the gesture:
+    //   Allow: plug in, and the circuits are laid out again;
+    //   Set <distro> to 100% rated: the distro's own breakers100 edit (its
+    //     locked screen refusal included), then the plug, laid out as
+    //     before;
+    //   Cancel (Esc and the backdrop too): nothing changes.
+    // Allow and Set to 100% rated are each one undo step with the plug.
+    //
+    // `layer` and `pairs` ([socaIndex, distroId, number]) are what the
+    // gesture plugs, the output number where it pins one (the output's own
+    // breaker then counts, ownPowerSpec), tried on the live records and
+    // put back (_holdPowerRecords);
+    // `again` runs the whole gesture once more after the answer, the
+    // question then passed. True: go on now (nothing to ask; a locked
+    // screen is the caller's own refusal). False: the question is up and
+    // the caller returns.
+    _plug80Gate(layer, pairs, again) {
+        if (!layer || !Array.isArray(pairs) || !pairs.length || typeof again !== 'function') return true;
+        if (this._plug80Passed) {
+            this._watchRepack([layer], 'Plug in');
+            return true;
+        }
+        if (typeof this.circuitCapacity !== 'function' || typeof this.screenCircuits !== 'function') return true;
+        const distros = this.getDistros();
+        const std = [...new Set(pairs.map(p => p && p[1]).filter(Boolean))]
+            .map(id => distros.find(d => d && d.id === id))
+            .filter(d => d && this.distroRegion(d) === 'us' && !d.breakers100);
+        const wall = this._plugWall([layer]);
+        if (!std.length || !wall.length || wall.some(l => this._layerLocked(l))) {
+            this._watchRepack(wall, 'Plug in');
+            return true;
+        }
+        const read = () => {
+            this._circuitTailCache = null;
+            return wall.map(l => ({ sig: this._plugCircuitSig(l), n: (this.screenCircuits(l) || []).length }));
+        };
+        const before = read();
+        const release = this._holdPowerRecords();
+        let after;
+        let cap;
+        try {
+            const map = layer.powerSocaDistro || (layer.powerSocaDistro = {});
+            pairs.forEach(([idx, id, number]) => {
+                if (id) map[idx] = id; else delete map[idx];
+                const n = parseInt(number, 10);
+                if (id && Number.isFinite(n) && n >= 1) {
+                    (layer.powerSocaNumber || (layer.powerSocaNumber = {}))[idx] = n;
+                }
+            });
+            after = read();
+            cap = this.circuitCapacity(layer);
+        } finally {
+            release();
+        }
+        if (before.every((b, i) => b.sig === after[i].sig)) {
+            this._watchRepack(wall, 'Plug in');
+            return true;
+        }
+        const sum = (xs) => xs.reduce((a, x) => a + x.n, 0);
+        this._askPlug80({ d: std[0], layer, wall, from: sum(before), to: sum(after), cap }, again);
+        return false;
+    }
+
+    // The multi a drop plan plugs, for the gate's trial: the plan's own
+    // multi, else the one holding its first circuit, else the first one
+    // on no distro.
+    _plugTrialIndex(layer, plan) {
+        if (plan && plan.socaIndex != null && Number.isFinite(Number(plan.socaIndex))) return Number(plan.socaIndex);
+        const socas = (typeof this.getSocaPlan === 'function' ? this.getSocaPlan(layer) : null) || [];
+        const num = plan && Array.isArray(plan.nums) ? plan.nums[0] : null;
+        const hit = num != null ? socas.find(s => (s.legs || []).some(g => g.circuit === num)) : null;
+        return (hit || socas.find(s => !s.distroId) || socas[0] || { soca: 1 }).soca;
+    }
+
+    // The screens a plug of `layers` packs: themselves and their walls.
+    _plugWall(layers) {
+        const out = [];
+        (layers || []).filter(Boolean).forEach(l => {
+            const group = l.group_id && typeof this.groupMembersOf === 'function' ? this.groupMembersOf(l) : [];
+            (group.length ? group : [l]).forEach(m => {
+                if (m && (m.type || 'screen') === 'screen' && !out.includes(m)) out.push(m);
+            });
+        });
+        return out;
+    }
+
+    // One screen's circuits as the cabinets each carries, in order.
+    _plugCircuitSig(layer) {
+        if (typeof this._replanCircuits === 'function') return this._replanCircuits(layer).sig;
+        return JSON.stringify((this.screenCircuits(layer) || [])
+            .map(c => (c && Array.isArray(c.panels) ? c.panels.length : 0)));
+    }
+
+    // The question (_plug80Gate). `info`: { d, layer, wall, from, to, cap }.
+    _askPlug80(info, again) {
+        const { d, layer, wall, from, to, cap } = info;
+        const dn = this.distroLabel(d);
+        const group = wall.length > 1 && typeof this.getGroupOfLayer === 'function'
+            ? this.getGroupOfLayer(layer) : null;
+        const who = (group && group.name) || layer.name;
+        const breaker = +Number(cap.breakerA || 0).toFixed(2);
+        const usable = +(breaker * 0.8).toFixed(2);
+        const change = from === to
+            ? `its ${from} circuit${from === 1 ? '' : 's'} carry other cabinets`
+            : `${from} circuit${from === 1 ? '' : 's'} become ${to}`;
+        const title = `${dn} has standard breakers`;
+        const message = `${dn} fills each ${breaker} A circuit to ${usable} A (80%). `
+            + `${who}'s circuits have to be laid out again: ${change}, and the cabling changes.`;
+        const said = { distroId: d.id, distro: dn, screens: wall.map(l => l.id), who, from, to, breakerA: breaker };
+        sendClientLog('plug_80_asked', said, { area: 'power', msg: `${title}: ${message}` });
+        return this.appAsk({
+            id: 'plug80-modal', title, message,
+            buttons: [
+                { label: 'Cancel', value: 'cancel' },
+                { label: `Set ${dn} to 100% rated`, value: 'rated' },
+                { label: 'Allow', value: 'allow', primary: true },
+            ],
+            cancel: 'cancel',
+        }).then(answer => {
+            const msg = `${dn}, ${who}, ${from} to ${to} circuits`;
+            if (answer === 'allow') {
+                sendClientLog('plug_80_allowed', said, { area: 'power', msg: `Plug in allowed: ${msg}` });
+                this._plug80Again(again);
+                return answer;
+            }
+            if (answer === 'rated') {
+                const mid = this.history ? this.history[this.historyIndex] : null;
+                const res = this.updateDistro(d.id, { breakers100: true }, 'Set 100% Rated Breakers');
+                if (!res) {
+                    sendClientLog('plug_80_rated_refused', said, {
+                        area: 'power', level: 'warn',
+                        msg: `${dn} could not be set to 100% rated, so nothing was plugged in: ${msg}`,
+                    });
+                    return 'refused';
+                }
+                sendClientLog('plug_80_rated', said, {
+                    area: 'power', msg: `${dn} set to 100% rated breakers, then plugged in: ${msg}`,
+                });
+                const edit = this.history ? this.history[this.historyIndex] : null;
+                this._plug80Again(again);
+                // the breakers and the plug are one step
+                const tip = this.history ? this.history[this.historyIndex] : null;
+                if (edit && edit !== mid && tip && tip !== edit) {
+                    const i = this.history.indexOf(edit);
+                    if (i >= 0 && i === this.historyIndex - 1) {
+                        this.history.splice(i, 1);
+                        this.historyIndex -= 1;
+                    }
+                }
+                if (typeof this._restateNaming === 'function') this._restateNaming();
+                return answer;
+            }
+            sendClientLog('plug_80_cancelled', said, { area: 'power', msg: `Plug in canceled: ${msg}` });
+            return 'cancel';
+        });
+    }
+
+    _plug80Again(again) {
+        const outer = this._plug80Passed;
+        this._plug80Passed = true;
+        try {
+            again();
+        } finally {
+            this._plug80Passed = outer;
+        }
+    }
+
+    // What a plug or unplug did to the packing of `layers` (and their
+    // walls), said in the log once the gesture has run: a screen whose
+    // circuits were laid out again, or packed to other amps, is named with
+    // its circuits and amps before and after.
+    _watchRepack(layers, why) {
+        if (typeof this.circuitCapacity !== 'function' || typeof this.screenCircuits !== 'function') return;
+        const wall = this._plugWall(layers);
+        if (!wall.length) return;
+        const read = () => {
+            this._circuitTailCache = null;
+            return wall.map(l => {
+                const c = this.circuitCapacity(l);
+                return { sig: this._plugCircuitSig(l), n: (this.screenCircuits(l) || []).length,
+                         amps: +Number(c.amps || 0).toFixed(2) };
+            });
+        };
+        const before = read();
+        Promise.resolve().then(() => {
+            if (!this.project || !wall.every(l => (this.project.layers || []).includes(l))) return;
+            const after = read();
+            const moved = wall.map((l, i) => ({ l, b: before[i], a: after[i] }))
+                .filter(x => x.b.sig !== x.a.sig || x.b.amps !== x.a.amps);
+            if (!moved.length) return;
+            sendClientLog('circuits_repacked', {
+                why, screens: moved.map(x => ({ id: x.l.id, name: x.l.name, from: x.b.n, to: x.a.n,
+                                                ampsFrom: x.b.amps, ampsTo: x.a.amps })),
+            }, {
+                area: 'power',
+                msg: `${why}: ` + moved.map(x => `${x.l.name} repacked from ${x.b.n} circuits at `
+                    + `${x.b.amps} A to ${x.a.n} circuits at ${x.a.amps} A`).join('; '),
+            });
+        });
+    }
+
     removeDistro(id) {
         const list = this.getDistros();
         const i = list.findIndex(x => x.id === id);
@@ -682,6 +891,11 @@ class _Distros {
             this._logDistroRefused(gone, 'remove', "a locked screen's multis would move");
             return false;
         }
+        // A source on the distro goes with it (pruneDormantPowerSources):
+        // its circuits fall back to the screen's own.
+        if (touched.length && typeof this.pruneDormantPowerSources === 'function') {
+            this.pruneDormantPowerSources(touched, new Set([id]));
+        }
         if (touched.length) this.updateLayers(touched);
         // The orphaned multis fall back into the unassigned bucket, which
         // renumbers it and everything after it.
@@ -726,6 +940,9 @@ class _Distros {
         // with this screen, whose packing % the group shares (owner,
         // 2026-10-22): refused whole, nothing written.
         if (this._assignRepacksLocked(layer, [[socaIndex, distroId || null]])) return [];
+        // Off its distro, a screen can pack to its full Amperage again: the
+        // log says so (_watchRepack).
+        if (!distroId) this._watchRepack([layer], 'Unplug');
         // A multi carrying its pin onto another distro never lands on a
         // one-circuit output with more than it carries (2026-10-18).
         const carried = (layer.powerSocaNumber || {})[socaIndex];

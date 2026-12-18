@@ -61,8 +61,9 @@ class _CustomRuns {
         const none = { known: false, limit: 0, unit: 0, count: 0, at: '', describe: '' };
         if (!layer) return none;
         if (kind === 'power') {
-            // 80% of the breaker on a US screen (circuitCapacity), the
-            // figure the automatic packer and the distro's check use.
+            // What one circuit carries (circuitCapacity: the full Amperage
+            // on no distro, 80% on a standard US distro), the figure the
+            // automatic packer and the distro's check use.
             const c = this.circuitCapacity(layer);
             const unit = parseFloat(layer.panelWatts) || 0;
             const limit = c.watts;

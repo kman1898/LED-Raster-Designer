@@ -278,16 +278,17 @@ def test_fed_thru_reads_on_the_service_card(page):
 
 def test_30a_breaker_on_true1_is_over(page):
     """A 208 V screen on no distro, Amperage typed 30, Multi to TRUE1: a
-    circuit holds 30 x 0.8 = 24 A, 24 x 208 = 4,992 W, 33 panels - three
-    rows of ten, 4,500 W - so 120 panels make four circuits. TRUE1 is
-    rated 20 A (UL), so all four are on a breaker past their connector."""
+    circuit holds the whole 30 A (owner, 2026-12-17), 30 x 208 = 6,240 W,
+    41 panels - four rows of ten, 6,000 W - so 120 panels make three
+    circuits. TRUE1 is rated 20 A (UL), so all three are on a breaker past
+    their connector."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
     assert setup(pg, walls=[{'powerAmperage': 30, 'powerBreakoutType': 'soca-true1'}]) == [1]
     checks = pg.evaluate("() => window.app.breakerOverChecks().map(g => ({ item: g.item, "
                          "rating: g.ratingA, breaker: g.breakerA, circuits: g.circuits, text: g.text }))")
-    assert checks == [{'item': 'TRUE1', 'rating': 20, 'breaker': 30, 'circuits': [1, 2, 3, 4],
-                       'text': 'WALL A circuits 1-4: 30 A breaker on TRUE1 (20 A). '
+    assert checks == [{'item': 'TRUE1', 'rating': 20, 'breaker': 30, 'circuits': [1, 2, 3],
+                       'text': 'WALL A circuits 1-3: 30 A breaker on TRUE1 (20 A). '
                                'Use a 20 A breaker or a connector rated for 30 A.'}]
     lines = [w for w in strip(pg) if 'breaker on TRUE1' in w['text']]
     assert len(lines) == 1 and not lines[0]['mild'] and lines[0]['offer'] is None
@@ -462,27 +463,27 @@ def test_old_show_edison_reads_5_15_and_flags_over_12a(page):
     assert errors == []
 
 
-# ── 4. a US 240 V screen on no distro packs to 80% ───────────────────────
+# ── 4. a US 240 V screen on no distro packs to its full Amperage ─────────
 
-def test_us_240v_on_no_distro_packs_to_80(page):
-    """240 V, 20 A, no distro: 80% is 16 A, 16 x 240 = 3,840 W (100% was
-    4,800 W). 277 V: 16 x 277 = 4,432 W. A show whose distros are all EU
-    reads 240 V the same since the owner's ruling of 2026-11-12 (one rule
-    at every voltage, as 208 V and 110 V): 3,840 W, where it was 20 x 240
-    = 4,800 W. 230 V on no distro stays at its breaker: 20 x 230 = 4,600 W."""
+def test_us_240v_on_no_distro_packs_to_the_full_amperage(page):
+    """240 V, 20 A, no distro: the whole breaker (owner, 2026-12-17: "if I
+    choose 20 amp, it should be drawn as 20 amp"), 20 x 240 = 4,800 W.
+    277 V: 20 x 277 = 5,540 W. A US distro elsewhere in the show, or every
+    distro EU, reads it the same; it stays a US circuit (its connectors
+    are rated as US ones). 230 V: 20 x 230 = 4,600 W."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
     cap = "() => { const c = window.app.circuitCapacity(window.app.project.layers[0]); return [c.pct, c.watts, c.us]; }"
     setup(pg, walls=[{'powerVoltage': 240}])
-    assert pg.evaluate(cap) == [0.8, pytest.approx(3840), True]
+    assert pg.evaluate(cap) == [1, pytest.approx(4800), True]
     setup(pg, walls=[{'powerVoltage': 277}])
-    assert pg.evaluate(cap) == [0.8, pytest.approx(4432), True]
+    assert pg.evaluate(cap) == [1, pytest.approx(5540), True]
     # a US distro elsewhere in the show, the screen on none
     setup(pg, walls=[{'powerVoltage': 240}], distros=[distro('d9', 'US', 200, system='120/240')])
-    assert pg.evaluate(cap) == [0.8, pytest.approx(3840), True]
+    assert pg.evaluate(cap) == [1, pytest.approx(4800), True]
     # every distro in the show EU: 240 V packs as 208 V and 110 V do
     setup(pg, walls=[{'powerVoltage': 240}], distros=[distro('d9', 'EU', 63, system='230/400')])
-    assert pg.evaluate(cap) == [0.8, pytest.approx(3840), True]
+    assert pg.evaluate(cap) == [1, pytest.approx(4800), True]
     setup(pg, walls=[{'powerVoltage': 230}])
     assert pg.evaluate(cap) == [1, pytest.approx(4600), False]
     assert errors == []

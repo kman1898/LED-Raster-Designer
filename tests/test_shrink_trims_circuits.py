@@ -681,30 +681,30 @@ def test_a_group_owner_held_by_a_locked_member_keeps_its_circuits_and_says_so(pa
 def test_a_removal_that_would_repack_a_locked_group_member_waits(page):
     """The repack lock every unplug runs: a removal that moves a locked
     group member's packing % is put back and said. Circuit 2, alone on a
-    multi of a distro with 100% rated breakers, is the wall's only feed
-    there, so taking it off would drop the locked member from 100% to 80%.
+    multi of a standard US distro, is the wall's only feed there, so taking
+    it off would lift the locked member from 80% to its full Amperage (a
+    screen on no distro, 2026-12-17).
     (A half-locked group reads its unlocked members as locked too, which
     the trim refuses before this; the read is switched off here so the
     owner can reach the repack lock behind it.)"""
     lid, peer = reset(page, columns=3,
-                      distros=[{'id': 'd100', 'name': 'S', 'system': '120/208',
-                                'breakers100': True}],
+                      distros=[{'id': 'd80', 'name': 'S', 'system': '120/208'}],
                       fields={
                           'powerFlowPattern': 'custom', 'powerCustomPaths': {
                               '1': cells(range(5), [0]), '2': cells(range(5), [2])},
                           'powerSocaSplits': [1],
-                          'powerSocaDistro': {'2': 'd100'},
+                          'powerSocaDistro': {'2': 'd80'},
                       }, peer={'fields': {'locked': True}})
     page.evaluate("() => { window.app._halfLockHolders = () => []; }")
     pct = "(id) => { window.app._circuitTailCache = null; " \
           "return window.app.circuitCapacity(window.__ct.layer(id)).pct; }"
-    assert page.evaluate(pct, peer) == 1
+    assert page.evaluate(pct, peer) == 0.8
     before = power_fields(page, peer)
     shrink(page, lid, 2)
     s = st(page, lid)
     assert s['keys'] == [1, 2]
-    assert s['feeds']['2'][2] == 'd100'
-    assert page.evaluate(pct, peer) == 1
+    assert s['feeds']['2'][2] == 'd80'
+    assert page.evaluate(pct, peer) == 0.8
     assert power_fields(page, peer) == before
     e = errs(page)
     assert any('stays for now' in m and 'TrimPeer is locked, and this would repack its circuits' in m

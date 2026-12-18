@@ -173,8 +173,9 @@ def test_an_old_show_maps_from_its_saved_amperage(seeded):
 
 def test_the_l2130_edison_box_reads_its_15a_on_the_amperage(seeded):
     """The L21-30 Edison box plans every circuit at 15 A, whatever the
-    Amperage box holds: 80% of 15 A = 12 A, 110 x 12 = 1,320 W, 4 cabinets
-    of 300 W a circuit, 60 cabinets make 15 circuits. A screen typed 20 A
+    Amperage box holds: on no distro the whole 15 A (owner, 2026-12-17),
+    110 x 15 = 1,650 W, 5 cabinets of 300 W a circuit, 60 cabinets make 12
+    circuits. A screen typed 20 A
     (or an old 30 A) reads 15A on the select, and 15A is all it offers;
     nothing is written. Back on Multi -> TRUE1 its own 20 A reads again."""
     pg, errors = seeded
@@ -182,9 +183,9 @@ def test_the_l2130_edison_box_reads_its_15a_on_the_amperage(seeded):
            'powerBreakoutType': 'l2130-edison'}
     setup(pg, wall=dict(box, powerAmperage=20))
     out = ev(pg, CAP)
-    assert out['breakerA'] == 15 and out['amps'] == pytest.approx(12), out
-    assert out['n'] == [4] * 15, out['n']
-    assert out['usable'] == '15 A breaker · 12 A usable', out
+    assert out['breakerA'] == 15 and out['amps'] == pytest.approx(15), out
+    assert out['n'] == [5] * 12, out['n']
+    assert out['usable'] == '15 A breaker · 15 A usable', out
     assert out['offered'] == ['15'] and out['value'] == '15', out
     assert ev(pg, "return A.powerAmperage;") == 20, 'nothing written'
     custom = ev(pg, "return document.getElementById('power-amperage-custom').style.display;")
@@ -209,7 +210,7 @@ def test_the_l2130_edison_box_reads_its_15a_on_the_amperage(seeded):
                  offered: [...amp.options].filter(o => !o.hidden && !o.dataset.mixed).map(o => o.value),
                  usable: document.getElementById('power-amperage-usable').textContent };""")
     assert back == {'bt': 'soca-true1', 'value': '20', 'offered': ['15', '16', '20', 'custom'],
-                    'usable': '20 A breaker · 16 A usable'}, back
+                    'usable': '20 A breaker · 20 A usable'}, back
     assert not errors, errors
 
 
@@ -302,13 +303,14 @@ def test_a_15a_screen_on_a_5_20_output_packs_to_16a_and_says_so(seeded):
 
 
 def test_a_15a_screen_on_20a_socapex_packs_to_16a(seeded):
-    """A 110 V TRUE1 wall typed 15 A (12 A, 1,320 W, 4 cabinets of 300 W)
-    plugged into VX's 20 A Socapex: the circuits are on 20 A breakers, 80%
-    = 16 A, 1,760 W, 5 cabinets a circuit, 12 circuits. Unplugged, back
-    to the Amperage: 15 circuits of 4."""
+    """A 110 V TRUE1 wall typed 15 A (on no distro the whole 15 A,
+    1,650 W, 5 cabinets of 300 W) plugged into VX's 20 A Socapex: the
+    circuits are on 20 A breakers, 80% = 16 A, 1,760 W, 5 cabinets a
+    circuit, 12 circuits. Unplugged, back to the Amperage: 15 A, 12
+    circuits of 5."""
     pg, errors = seeded
     setup(pg, distros=[soca120()], wall=dict(EDISON, powerAmperage=15, powerBreakoutType='soca-true1'))
-    assert ev(pg, CAP)['n'] == [4] * 15
+    assert ev(pg, CAP)['n'] == [5] * 12
     ev(pg, PLUG_DROP, {'distro': 'g1', 'output': 'face:r1'})
     out = ev(pg, CAP)
     assert out['breakerA'] == 20 and out['amps'] == pytest.approx(16), out
@@ -320,7 +322,7 @@ def test_a_15a_screen_on_20a_socapex_packs_to_16a(seeded):
     checks = ev(pg, "return app.distroChecks(app.getDistros()[0]).map(c => c.text);")
     assert not [t for t in checks if 'breaker' in t], checks
     out = ev(pg, "app.setSocaDistro(A, 1, null); app._circuitTailCache = null;" + CAP)
-    assert out['breakerA'] == 15 and out['n'] == [4] * 15, out
+    assert out['breakerA'] == 15 and out['n'] == [5] * 12, out
     assert out['source'] == ''
     assert not errors, errors
 
@@ -394,24 +396,24 @@ def test_a_mixed_source_on_the_l2130_edison_box_packs_to_12a(seeded):
 # ── 3. one rule on no distro ─────────────────────────────────────────────
 
 def test_240_208_and_110_on_no_distro_pack_the_same(seeded):
-    """No distro, 20 A, in a show whose only distro is UK/EU (the case
-    that differed: 240 V packed to 100% there, 20 x 240 = 4,800 W):
-      110 V: 80% of 20 = 16 A, 110 x 16 = 1,760 W
-      208 V: 16 A, 208 x 16 = 3,328 W
-      240 V: 16 A, 240 x 16 = 3,840 W
+    """No distro, 20 A, in a show whose only distro is UK/EU: every
+    voltage packs to the full Amperage (owner, 2026-12-17: "if I choose 20
+    amp, it should be drawn as 20 amp"):
+      110 V: 20 A, 110 x 20 = 2,200 W
+      208 V: 20 A, 208 x 20 = 4,160 W
+      240 V: 20 A, 240 x 20 = 4,800 W
     One sentence says the rule at every voltage."""
     pg, errors = seeded
     eu = {'id': 'e1', 'name': 'EU', 'system': '230/400', 'ratingA': 63}
     got = {}
-    for volts, watts in ((110, 1760), (208, 3328), (240, 3840)):
+    for volts, watts in ((110, 2200), (208, 4160), (240, 4800)):
         setup(pg, distros=[eu], wall={'powerVoltage': volts, 'powerAmperage': 20,
                                       'powerBreakoutType': 'soca-true1'})
         out = ev(pg, CAP)
-        assert out['pct'] == 0.8 and out['watts'] == pytest.approx(watts), (volts, out)
+        assert out['pct'] == 1 and out['watts'] == pytest.approx(watts), (volts, out)
         got[volts] = out['why']
-    rule = ('A screen on no distro packs to 80% of its breaker, whatever its voltage, as a US '
-            'circuit carries a continuous load. Only 220 and 230 V, the UK/EU figures, pack to the '
-            "breaker, unless the show's distros are US.")
+    rule = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows that '
+            'distro: 80% of the breaker unless the distro has 100% rated breakers.')
     assert got == {110: rule, 208: rule, 240: rule}, got
     tip = ev(pg, "return document.getElementById('power-amperage-usable').title;")
     assert tip == rule

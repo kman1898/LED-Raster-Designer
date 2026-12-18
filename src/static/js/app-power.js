@@ -461,8 +461,10 @@ class _Power {
     //     240 V screen on a US 120/240 distro is 80% too;
     //   - a US distro marked "100% rated breakers" packs at the breaker;
     //   - a circuit on a UK/EU distro packs at the breaker;
-    //   - a screen on no distro packs at 80% whatever its voltage (owner,
-    //     2026-11-12), but for the UK/EU-only 220 and 230 V (_usByVoltage).
+    //   - a screen on no distro packs to its full Amperage at every voltage
+    //     (owner, 2026-12-17: "if I choose 20 amp, it should be drawn as
+    //     20 amp"); plugged into a distro it follows that distro
+    //     (_noDistroPct).
     // The breaker is the one the circuits are plugged into (owner,
     // 2026-11-12): the distro outputs the screen's own multis are on, the
     // strictest where they differ, else the Amperage box (ownPowerSpec).
@@ -548,7 +550,11 @@ class _Power {
         return { voltage, breakerA, pct, amps, watts: packV(voltage) * amps,
                  us: rule.us, rated100: rule.us && pct >= 1 && !!rule.byDistro, byDistro: !!rule.byDistro,
                  onDistro: !!rule.onDistro, cap: capped ? cap : null,
-                 oldRules: typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer) };
+                 oldRules: typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer),
+                 // kept at 80% on no distro as a show saved before
+                 // 2026-12-17 packed it (keepOldPowerRules)
+                 keptAt80: !rule.byDistro && typeof this.keptNoDistroAt80 === 'function'
+                     && this.keptNoDistroAt80(layer) };
     }
 
     // The connector limit on one screen's circuits below its breaker
@@ -743,9 +749,9 @@ class _Power {
         // 110"), said in one sentence at every voltage. An old distro
         // record with no system picked has no say (round 6: it says so),
         // so its screen packs by the same rule.
-        if (!cap.onDistro) return this.noDistroPackText();
+        if (!cap.onDistro) return this.noDistroPackText(cap);
         if (!cap.byDistro) {
-            return `Its distro has no system picked, so the screen packs as on no distro. ${this.noDistroPackText()}`;
+            return `Its distro has no system picked, so the screen packs as on no distro. ${this.noDistroPackText(cap)}`;
         }
         if (cap.pct < 1) {
             return 'A US circuit carries a continuous load to 80% of its breaker. '
@@ -755,11 +761,16 @@ class _Power {
         return 'A UK/EU circuit packs to its breaker.';
     }
 
-    // The no-distro rule in words (_usByVoltage).
-    noDistroPackText() {
-        return 'A screen on no distro packs to 80% of its breaker, whatever its voltage, as a US circuit '
-            + 'carries a continuous load. Only 220 and 230 V, the UK/EU figures, pack to the breaker, '
-            + 'unless the show\'s distros are US.';
+    // The no-distro rule in words (_noDistroPct). A screen a show saved
+    // before the rule keeps (keepOldPowerRules' `at80`) says what it
+    // packs to while it is kept.
+    noDistroPackText(cap = null) {
+        if (cap && (cap.keptAt80 || cap.oldRules) && !cap.byDistro && cap.pct < 1) {
+            return 'This screen keeps the circuits the show was saved with: a screen on no distro '
+                + 'packed to 80% of its breaker then. Any change to its power packs it to its full Amperage.';
+        }
+        return 'A screen on no distro packs to its full Amperage. Plugged into a distro it follows that '
+            + 'distro: 80% of the breaker unless the distro has 100% rated breakers.';
     }
 
     // The packing % one distro holds its circuits to: 80% on a US system,
@@ -798,8 +809,8 @@ class _Power {
         // and with it every connector rating its circuits are checked at
         // (breakerOverChecks), is the one a show this build saved reads.
         const byVoltage = this._usByVoltage(voltage);
-        const fallback = { pct: this._noDistroPct(voltage, layer, byVoltage), us: byVoltage };
         if (this._capacityProbe) return { pct: this._capacityProbe.pct, us: byVoltage };
+        const fallback = { pct: this._noDistroPct(voltage, layer, byVoltage), us: byVoltage };
         if (!layer) return fallback;
         if (typeof this.getDistros !== 'function') return fallback;
         const group = (layer.group_id && typeof this.groupMembersOf === 'function')
@@ -840,6 +851,13 @@ class _Power {
             const d = decide(entries);
             return { pct: fallback.pct, us: d.us, byDistro: d.byDistro, onDistro: true };
         }
+        // Every entry agreeing with each other, multi 1 among them: multi 1
+        // exists at any % on a screen with circuits, so the distros decide
+        // whatever a stale entry says (the common case of a screen on a
+        // standard US distro, since no distro packs to the breaker).
+        if (entries.every(e => e.pct === entries[0].pct) && entries.some(e => e.index === 1)) {
+            return decide(entries);
+        }
         const counts = new Map();
         const live = entries.filter(e => {
             if (!counts.has(e.screen)) counts.set(e.screen, this._multiCountAt(e.screen, 0.8));
@@ -849,16 +867,14 @@ class _Power {
         return decide(live);
     }
 
-    // A screen on no distro (or on an old record with no system): ONE rule
-    // at every voltage (owner, 2026-11-12: "we should do it how other
-    // screens do it at 208 and 110"). It packs to 80% of its breaker, the
-    // US continuous rule 110 V and 208 V have always read, at 240, 277 or
-    // 480 V as well, whatever the show's distros are (until now a 240 V
-    // screen in a show of UK/EU distros packed to its breaker). Only the
-    // figures no US system has, 220 and 230 V (380, 400 and 415 V), are
-    // UK/EU and pack to the breaker, unless the show's distros and
+    // The REGION of a screen on no distro (or on an old record with no
+    // system), at every voltage (owner, 2026-11-12: "we should do it how
+    // other screens do it at 208 and 110"): US, whatever the show's
+    // distros are, but for the figures no US system has, 220 and 230 V
+    // (380, 400 and 415 V), which are UK/EU unless the show's distros and
     // services are US (showPowerRegion): then they are typed US figures.
-    // It says the region only; the % a screen packs to is _noDistroPct's.
+    // It says the region only (the connector ratings its circuits are
+    // checked at); the % a screen packs to is _noDistroPct's.
     _usByVoltage(voltage) {
         const v = Number(voltage) || 0;
         if (!(v > 0)) return false;
@@ -867,18 +883,25 @@ class _Power {
         return region === 'us';
     }
 
-    // The % a screen on no distro packs to: 80% where the region is US
-    // (_usByVoltage), else its breaker. A screen an older show keeps
-    // (oldPowerRulesHold) packs as the build that saved it did: 208 V and
-    // under to 80%, above it to the breaker. Its region stays the US one
-    // (_circuitPackRule), so a kept 240 V screen's TRUE1 is still rated
-    // 20 A.
+    // The % a screen on no distro packs to: its full Amperage, at every
+    // voltage and in every region (owner, 2026-12-17: "if I choose 20 amp,
+    // it should be drawn as 20 amp"). Plugged into a distro, the distro
+    // decides (_circuitPackRule): 80% on a standard US distro.
+    // A screen an older show keeps packs as the build that saved it did:
+    // one from before 2026-11-12 (oldPowerRulesHold) 208 V and under to
+    // 80%, above it to the breaker; one from before this rule (its mark's
+    // `at80`, keptNoDistroAt80) to 80% where its region is US (_usByVoltage),
+    // else its breaker. Its region stays the US one (_circuitPackRule), so
+    // a kept 240 V screen's TRUE1 is still rated 20 A.
     _noDistroPct(voltage, layer, us) {
         const v = Number(voltage) || 0;
         if (v > 0 && layer && typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer)) {
             return v < 208.5 ? 0.8 : 1;
         }
-        return us ? 0.8 : 1;
+        if (layer && typeof this.keptNoDistroAt80 === 'function' && this.keptNoDistroAt80(layer)) {
+            return us ? 0.8 : 1;
+        }
+        return 1;
     }
 
     // How many multis `layer` has when its circuits are packed at `pct` of
@@ -1501,9 +1524,13 @@ class _Power {
     // are identity and carry. Writes `layer.powerSocaSplits` (normalized)
     // and drops the naming cache. Returns Map(oldIndex -> { index:
     // newIndex, same: span unchanged }).
-    _resegmentSocaStores(layer, newSplitPoints) {
+    // `count`, when given, is the screen's circuit count as the caller read
+    // it before taking any store apart: a multi lifted off its distro for a
+    // moment (_socaReleaseCircuit puts it back) must not have the screen
+    // read as on no distro, which packs to another count.
+    _resegmentSocaStores(layer, newSplitPoints, count = null) {
         if (!layer) return new Map();
-        const count = this.screenCircuits(layer).length;
+        if (!(Number.isInteger(count) && count >= 0)) count = this.screenCircuits(layer).length;
         const oldSegs = this._socaSegments(layer, count);
         layer.powerSocaSplits = this._socaSplitPoints(
             { powerSocaSplits: newSplitPoints }, count);
@@ -2044,7 +2071,7 @@ class _Power {
             carried[field] = store[idx];
             delete store[idx];
         }
-        this._resegmentSocaStores(layer, points);
+        this._resegmentSocaStores(layer, points, count);
         const idxOf = this._socaIndexByOrdinal(
             this._socaSegments(layer, count));
         const headIdx = o > seg.start ? idxOf[seg.start] : null;

@@ -23,9 +23,10 @@ keyboard events:
   anything is freed, Esc puts everything back, one undo takes the whole
   thing back, and a locked screen gets the locked error.
 
-The wall is synthetic: 4 x 5 cabinets of 800 W on 208 V x 20 A, cabled
-top-down (tl-v), Organized, no splitters, Circuit numbers Across. A column
-is 4,000 W, past one circuit's 3,328 W, so each column cuts into its top
+The wall is synthetic: 4 x 5 cabinets of 900 W on 208 V x 20 A, on no
+distro, cabled top-down (tl-v), Organized, no splitters, Circuit numbers
+Across. A column is 4,500 W, past one circuit's 4,160 W (the full 20 A on
+no distro), so each column cuts into its top
 four cabinets and a one-cabinet leftover; numbered across, the tops are
 circuits 1-4 and the leftovers 5-8 (S1-1 to S1-6, then S2-1 and S2-2).
 
@@ -61,7 +62,8 @@ def page(e2e_server, pw_browser):
 
 
 # `o`: { custom, group, locked, distro, labels: {num: text}, cables: {num: ft} }.
-# `distro`: both multis of the wall on one distro, SL.
+# `distro`: both multis of the wall on one distro, SL, its breakers 100%
+# rated, so the wall packs as it does on no distro.
 # A group is two 2 x 5 screens side by side (the same wall, cut in two).
 SETUP_JS = replaces_show("""async (o) => {
     const app = window.app, r = window.canvasRenderer;
@@ -82,7 +84,7 @@ SETUP_JS = replaces_show("""async (o) => {
         powerFlowPattern: o.custom ? 'custom' : 'tl-v', lastPowerFlowPattern: 'tl-v',
         powerCustomPath: false, powerOrganized: true, powerMaximize: false,
         powerNumberOrder: 'across',
-        powerVoltage: 208, powerAmperage: 20, panelWatts: 800,
+        powerVoltage: 208, powerAmperage: 20, panelWatts: 900,
         powerCustomPaths: {}, powerCustomIndex: 1, powerCustomOverrides: [],
         powerSplitters: { enabled: false, maxWays: 3, manual: { merge: [], split: [] } },
         powerLabelOverrides: {}, powerCircuitCables: {},
@@ -99,7 +101,7 @@ SETUP_JS = replaces_show("""async (o) => {
     p.groups = o.group ? [{ id: 'gW', name: 'WALL', layer_ids: ids }] : [];
     if (o.distro) {
         p.distros = [{ id: 'd1', name: 'SL', ratingA: 400, system: '120/208',
-                       voltage: 208, phase: 3 }];
+                       voltage: 208, phase: 3, breakers100: true }];
     }
     await j('PUT', '/api/project', p);
     app.project = await j('GET', '/api/project');
@@ -367,7 +369,7 @@ def test_picks_one_circuit_cannot_carry_are_refused_before_anything_is_freed(pag
     pick_menu(page, 'Redraw circuits')
     assert errors(page) == [
         'Circuits S1-1 to S1-3 hold 12 panels together, and one circuit takes '
-        '4 panels at 208V/20A at 80%. Pick fewer circuits to redraw as one.']
+        '4 panels at 208V/20A. Pick fewer circuits to redraw as one.']
     after = read(page, wall)
     assert not after['merging']
     assert after['circuits'] == before['circuits']

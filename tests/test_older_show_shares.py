@@ -12,8 +12,9 @@ unchanged as well. The next change that repacks the screen is a normal
 repack at 80%.
 
 The walls are synthetic: 6 x 4 cabinets of 305 W on 208 V x 20 A, cabled
-by row (tr-h), Organized, sharing through splitters (maxWays 3), on no
-distro (208 V packs at 80%). A row draws 1,830 W: two rows (3,660 W,
+by row (tr-h), Organized, sharing through splitters (maxWays 3), their
+multi on SL, a standard US distro (80%; a screen on no distro packs to
+its full Amperage since 2026-12-17). A row draws 1,830 W: two rows (3,660 W,
 17.6 A) fit one circuit at 100% (4,160 W) and not at 80% (3,328 W), so the
 old build made two 2fers and this one makes four single-row circuits.
 
@@ -95,9 +96,11 @@ SHOW_JS = replaces_show("""async ({ specs, version }) => {
             powerVoltage: 208, powerAmperage: 20, panelWatts: s.watts || 305,
             powerCustomPaths: {}, powerCustomIndex: 1, powerCustomOverrides: [],
             powerSplitters: { enabled: true, maxWays: 3, manual: { merge: [], split: [] } },
+            powerSocaDistro: { 1: 'd1' },
             locked: !!s.locked,
         });
     });
+    p.distros = [{ id: 'd1', name: 'SL', ratingA: 400, system: '120/208', voltage: 208, phase: 3 }];
     p.name = 'Older Show';
     if (version === null) delete p.app_version; else p.app_version = version;
     return p;
@@ -162,6 +165,8 @@ def read(pg):
 KEPT = [[1, 2], [3, 4]]
 REPACKED = [[1], [2], [3], [4]]
 OVER = [[2, True, '2fer · OVER'], [2, True, '2fer · OVER']]
+# the same 2fers on no distro, at the full 20 A: none OVER
+AT_20 = [[2, False, '2fer'], [2, False, '2fer']]
 
 
 def edit(pg, name, patch, action='Edit Power'):
@@ -253,17 +258,20 @@ def test_the_next_change_that_repacks_the_screen_is_a_normal_repack(page):
     # moving the screen repacks nothing: the 2fers stay
     edit(pg, 'WALL A', {'offset_x': 40}, 'Move')
     assert read(pg)['WALL A']['runIds'] == KEPT
-    # a new Watts per Panel repacks it at 80%, and the keep goes, on the
-    # server's copy too
+    # a new Watts per Panel repacks it, and the keep goes, on the server's
+    # copy too. The circuits it moved come off SL (the replan ruling of
+    # 2026-12-01), and a screen on no distro packs to its full Amperage
+    # (2026-12-17): two rows share each 20 A circuit, no longer OVER
     edit(pg, 'WALL A', {'panelWatts': 300})
     got = read(pg)
     a = got['WALL A']
-    assert a['runIds'] == REPACKED and a['gangs'] == [], a
+    assert a['runIds'] == KEPT and a['gangs'] == AT_20, a
     assert a['kept'] is None and a['serverKept'] is None, a
-    # typing the old figure back is one more normal repack, never the old 2fers
+    # typing the old figure back is one more normal repack, never the kept
+    # (OVER) 2fers
     edit(pg, 'WALL A', {'panelWatts': 305})
     a = read(pg)['WALL A']
-    assert a['runIds'] == REPACKED and a['kept'] is None, a
+    assert a['runIds'] == KEPT and a['gangs'] == AT_20 and a['kept'] is None, a
     # the locked screen was never touched
     b = read(pg)['WALL B']
     assert b['runIds'] == KEPT and b['gangs'] == OVER and b['kept']['groups'] == KEPT, b
@@ -278,8 +286,10 @@ def test_the_next_change_that_repacks_the_screen_is_a_normal_repack(page):
 
 
 def test_removing_one_kept_2fer_is_a_normal_repack(page):
-    """Remove 2fer on a kept circuit is the user sharing again: the screen
-    packs at 80% with that circuit's runs pinned apart."""
+    """Remove 2fer on a kept circuit is the user sharing again: that
+    circuit's runs are pinned apart, and the circuits it moved come off SL,
+    so the screen packs to its full Amperage and the other two rows share
+    a 2fer that fits."""
     pg, errors = page
     open_file(pg, show(pg, [{'name': 'WALL A'}]))
     pg.evaluate("""() => {
@@ -288,7 +298,8 @@ def test_removing_one_kept_2fer_is_a_normal_repack(page):
     }""")
     _settle(pg)
     a = read(pg)['WALL A']
-    assert a['runIds'] == REPACKED and a['kept'] is None and a['gangs'] == [], a
+    assert a['runIds'] == [[1], [2], [3, 4]] and a['kept'] is None, a
+    assert a['gangs'] == [[2, False, '2fer']], a
     assert errors == [], errors
 
 
@@ -305,7 +316,7 @@ def test_turning_the_splitters_off_and_on_shares_them_again(page):
         }""", on)
         _settle(pg)
     a = read(pg)['WALL A']
-    assert a['runIds'] == REPACKED and a['kept'] is None and a['gangs'] == [], a
+    assert a['runIds'] == KEPT and a['kept'] is None and a['gangs'] == AT_20, a
     assert errors == [], errors
 
 

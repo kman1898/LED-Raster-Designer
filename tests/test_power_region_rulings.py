@@ -3,7 +3,8 @@
 1. The packing % is valid for the REGION: a circuit on a US distro packs at
    80% of its breaker whatever its voltage (240 V on a US 120/240 distro
    is 80%), a UK/EU distro packs at 100%, a US distro with "100% rated
-   breakers" at 100%, and a screen on no distro decides by voltage. The
+   breakers" at 100%, and a screen on no distro at its full Amperage
+   (owner, 2026-12-17). The
    distro's own breaker check always agrees with the packing. A multi
    assignment past the screen's multis is stale and left out.
 2. The screen's amperage box is the BREAKER SIZE, and the usable amps show
@@ -104,8 +105,8 @@ def test_a_240v_screen_on_a_us_distro_packs_at_80_percent(page):
     its 20 A breakers, finds nothing over: the two always agree."""
     (wall,) = make(page, [{'name': 'Wall', 'columns': 10, 'props': dict(
         SHARING_OFF, powerVoltage=240)}])
-    # off a distro too (owner, 2026-11-11): no UK/EU distro says otherwise
-    assert runs(page, wall) == [[25], [25]], 'off a distro 240 V packs at 80%'
+    # off a distro it packs to the full Amperage (owner, 2026-12-17)
+    assert runs(page, wall) == [[30], [20]], 'off a distro 240 V packs to the breaker'
     set_distros(page, [_distro('us', 'SL', '120/240')], {wall: {1: 'us'}})
     assert runs(page, wall) == [[25], [25]], runs(page, wall)
     cap = capacity(page, wall)
@@ -132,15 +133,15 @@ def test_a_uk_eu_distro_packs_at_the_breaker(page):
     assert runs(page, wall) == [[30], [20]], runs(page, wall)
 
 
-def test_a_screen_on_no_distro_decides_by_voltage(page):
-    """208 V and under is US; 230 V is a UK/EU figure; 240 V is both, so
-    with no distro to say it takes the US 80% (owner, 2026-11-11)."""
+def test_a_screen_on_no_distro_packs_to_the_breaker_at_every_voltage(page):
+    """208 V, 240 V and 230 V on no distro: the full Amperage (owner,
+    2026-12-17: "if I choose 20 amp, it should be drawn as 20 amp")."""
     a, b, c = make(page, [
         {'name': 'A', 'columns': 4, 'props': SHARING_OFF},
         {'name': 'B', 'columns': 4, 'x': 1000, 'props': dict(SHARING_OFF, powerVoltage=240)},
         {'name': 'C', 'columns': 4, 'x': 2000, 'props': dict(SHARING_OFF, powerVoltage=230)}])
-    assert capacity(page, a)['pct'] == 0.8
-    assert capacity(page, b)['pct'] == 0.8
+    assert capacity(page, a)['pct'] == 1
+    assert capacity(page, b)['pct'] == 1
     assert capacity(page, c)['pct'] == 1
 
 
@@ -187,6 +188,9 @@ def test_the_amperage_box_shows_the_usable_amps(page):
     assert label['tip'].startswith('Amperage, the size of the breaker'), label
     assert 'Breaker (A)' not in page.content()
     assert 'breaker' in label['tip'] and '16 A usable' in label['tip'], label
+    # on no distro the whole breaker; on a standard US distro 80% of it
+    assert capacity(page, wall)['usable'] == '20 A breaker · 20 A usable'
+    set_distros(page, [_distro('d80', 'SL')], {wall: {1: 'd80'}})
     cap = capacity(page, wall)
     assert cap['usable'] == '20 A breaker · 16 A usable', cap
     assert '16 A usable' in cap['wattsTip'] and '80%' in cap['wattsTip'], cap

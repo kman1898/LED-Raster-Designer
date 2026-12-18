@@ -126,8 +126,15 @@ SETUP_JS = """(o) => {
     const plans = {};
     app.project.layers.forEach(l => {
         if (!(o.walls || {})[l.name]) return;
-        const plan = app.getSocaPlan(l);
-        plan.forEach(s => { l.powerSocaDistro[s.soca] = 'd1'; });
+        // plugged in, the wall packs to d1's own figure (on no distro it
+        // packs to its full Amperage, 2026-12-17), which can make more
+        // multis: every one goes on d1, read again until none is left
+        let plan = app.getSocaPlan(l);
+        for (let i = 0; i < 4 && plan.some(s => !l.powerSocaDistro[s.soca]); i++) {
+            plan.forEach(s => { l.powerSocaDistro[s.soca] = 'd1'; });
+            app._circuitTailCache = null;
+            plan = app.getSocaPlan(l);
+        }
         plans[l.name] = plan.map(s => s.legs.map(c => c.watts));
     });
     app._circuitTailCache = null;

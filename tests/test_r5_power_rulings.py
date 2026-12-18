@@ -511,19 +511,18 @@ def test_two_used_duplicates_still_take_the_suffix(page):
 
 # ── 6. wording ───────────────────────────────────────────────────────────
 
-NO_DISTRO_RULE = ('A screen on no distro packs to 80% of its breaker, whatever its voltage, as a US '
-                  'circuit carries a continuous load. Only 220 and 230 V, the UK/EU figures, pack to '
-                  "the breaker, unless the show's distros are US.")
+NO_DISTRO_RULE = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows '
+                  'that distro: 80% of the breaker unless the distro has 100% rated breakers.')
 
 
 def test_a_screen_on_no_distro_says_the_one_rule(page):
-    """A 240 V screen on no distro in a show of UK/EU distros: 80% of its
-    breaker, as 208 V and 110 V (owner, 2026-11-12), and the one rule's
-    sentence."""
+    """A 240 V screen on no distro in a show of UK/EU distros: its full
+    Amperage, as 208 V and 110 V (owner, 2026-12-17: "if I choose 20 amp,
+    it should be drawn as 20 amp"), and the one rule's sentence."""
     (s,) = make(page, [{'name': 'S', 'columns': 2, 'props': {'powerVoltage': 240}}])
     set_distros(page, [_distro('eu', 'EU', '230/400')])
     cap = capacity(page, s)
-    assert cap['pct'] == 0.8
+    assert cap['pct'] == 1
     assert NO_DISTRO_RULE in cap['wattsTip'], cap
     tip = page.evaluate("() => document.getElementById('power-amperage-usable').title")
     assert tip == NO_DISTRO_RULE, tip

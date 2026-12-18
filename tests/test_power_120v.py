@@ -220,19 +220,19 @@ def test_the_voltage_lists_offer_120_and_never_110(page):
 # ── the figures at 120V ─────────────────────────────────────────────────
 #
 # SHOW120 is a show this build saved: A120 is 10 x 6 cabinets at 300 W on
-# 120V, 20 A, no distro. A circuit holds 80% of 20 A = 16 A, 16 x 120 =
-# 1,920 W, 6 cabinets (1,800 W): 10 circuits of 6, each 1,800 / 120 =
-# 15.0 A. B120 is 3 x 4 cabinets at 500 W, Organized off: 1,920 / 500 = 3
-# cabinets, 4 circuits of 1,500 W, each 1,500 / 120 = 12.5 A (13.64 A at
-# 110V).
+# 120V, 16 A, no distro. A circuit holds the whole 16 A (owner,
+# 2026-12-17), 16 x 120 = 1,920 W, 6 cabinets (1,800 W): 10 circuits of 6,
+# each 1,800 / 120 = 15.0 A. B120 is 3 x 4 cabinets at 500 W, Organized
+# off: 1,920 / 500 = 3 cabinets, 4 circuits of 1,500 W, each 1,500 / 120 =
+# 12.5 A (13.64 A at 110V).
 
 def test_a_1500_w_circuit_reads_12_5_a(page):
     pg, errors, _ = page
     open_file(pg, show(pg, [
-        {'name': 'A120', 'powerVoltage': 120, 'powerAmperage': 20, 'panelWatts': 300},
-        {'name': 'B120', 'columns': 3, 'rows': 4, 'powerVoltage': 120, 'powerAmperage': 20,
+        {'name': 'A120', 'powerVoltage': 120, 'powerAmperage': 16, 'panelWatts': 300},
+        {'name': 'B120', 'columns': 3, 'rows': 4, 'powerVoltage': 120, 'powerAmperage': 16,
          'panelWatts': 500},
-    ], rules=3, version='1.7.0'), 'show-120.json')
+    ], rules=4, version='1.8.0'), 'show-120.json')
     got = read(pg)
     assert got['A120']['n'] == [6] * 10, got['A120']
     assert got['A120']['amps'] == [15.0] * 10, got['A120']
@@ -290,27 +290,30 @@ def test_18000_w_at_120v_is_50_a_a_leg_and_50_a_3_phase(page):
 #
 # Saved by 1.7.0 beta 12 (powerRules 2, the 2026-11-12 rules already in):
 #   W110   110V TRUE1, 20 A, 300 W, no distro. At 110V a circuit held
-#          16 x 110 = 1,760 W, 5 cabinets: 12 circuits of 5 (1,500 W). At
-#          120V it holds 1,920 W, 6 cabinets: 10 of 6.
-#   SAME   110V, 15 A, 400 W: 12 x 110 = 1,320 W and 12 x 120 = 1,440 W
-#          both hold 3 cabinets, 20 circuits of 3. Nothing to keep.
-#   W208   208V, 20 A, 400 W: 3,328 W, 8 cabinets, 7 of 8 + 4. Untouched.
+#          80%, 16 x 110 = 1,760 W, 5 cabinets: 12 circuits of 5 (1,500 W).
+#          Today it holds the whole 20 A at 120V (owner, 2026-12-17),
+#          2,400 W, 8 cabinets: 7 of 8 + 4.
+#   SAME   110V, 15 A, 1,000 W: 12 x 110 = 1,320 W then and 15 x 120 =
+#          1,800 W now both hold one cabinet, 60 circuits of 1. Nothing to
+#          keep.
+#   W208   208V, 20 A, 400 W: 80% then, 3,328 W, 8 cabinets, 7 of 8 + 4;
+#          the whole 20 A now, 4,160 W, 10 cabinets: kept.
 OLD = [
     {'name': 'W110', 'powerVoltage': 110, 'powerVoltageCustom': 110, 'powerAmperage': 20,
      'panelWatts': 300},
     {'name': 'SAME', 'powerVoltage': 110, 'powerVoltageCustom': 110, 'powerAmperage': 15,
-     'panelWatts': 400},
+     'panelWatts': 1000},
     {'name': 'W208', 'powerVoltage': 208, 'powerAmperage': 20, 'panelWatts': 400},
 ]
-KEPT_LINE = ('Kept as the show was saved at 110V: 1,760 W a circuit. '
-             "Any change to this screen's power packs them at 120V, 1,920 W.")
+KEPT_LINE = ('Kept as the show was saved: 16 A a circuit. '
+             "Any change to this screen's power packs them to 20 A.")
 
 
 def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
     pg, errors, url = page
     open_file(pg, show(pg, OLD))
     got = read(pg)
-    assert got['_rules'] == 3 and got['_serverRules'] == 3, got
+    assert got['_rules'] == 4 and got['_serverRules'] == 4, got
     for name in ('W110', 'SAME'):
         assert got[name]['volts'] == 120 and got[name]['serverVolts'] == 120, (name, got[name])
     assert got['W208']['volts'] == 208
@@ -323,9 +326,11 @@ def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
     assert got['W110']['cap'] == pytest.approx(1760), got['W110']
     assert got['W110']['line'] == KEPT_LINE, got['W110']
     # SAME packs the same either way: no mark, at 120V all the same
-    assert got['SAME']['n'] == [3] * 20 and got['SAME']['mark'] is None, got['SAME']
-    assert got['SAME']['amps'][0] == pytest.approx(1200 / 120, abs=1e-4), got['SAME']
-    assert got['W208']['n'] == [8] * 7 + [4] and got['W208']['mark'] is None, got['W208']
+    assert got['SAME']['n'] == [1] * 60 and got['SAME']['mark'] is None, got['SAME']
+    assert got['SAME']['amps'][0] == pytest.approx(1000 / 120, abs=1e-4), got['SAME']
+    # W208 kept at 80% on no distro, as the show was saved
+    assert got['W208']['n'] == [8] * 7 + [4], got['W208']
+    assert got['W208']['mark'] == {'at110': False, 'newRules': True}, got['W208']
     select(pg, 'W110')
     s = sidebar(pg)
     assert s['select'] == '120' and not s['customShown'], s
@@ -334,7 +339,7 @@ def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
     assert shown == KEPT_LINE
     # saved and opened again, and the page reloaded: still as saved
     saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 3
+    assert saved['powerRules'] == 4
     by = {l['name']: l for l in saved['layers']}
     assert by['W110']['powerVoltage'] == 120 and by['W110']['powerOldRules']['at110'] is True
     open_file(pg, saved, 'saved-again.json')
@@ -347,10 +352,10 @@ def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
 
 
 def test_the_next_power_edit_packs_at_120v(page):
-    """W110's watts taken to 240 W: at 120V a circuit holds 1,920 / 240 =
-    8 cabinets, 7 of 8 + 4 (kept at 110V it would be 1,760 / 240 = 7, 8
-    of 7 + 4). Undo puts the kept circuits back, mark and all. A voltage
-    picked on the sidebar is an edit too."""
+    """W110's watts taken to 240 W: at 120V a circuit holds the whole
+    20 A, 2,400 / 240 = 10 cabinets, 6 of 10 (kept at 110V and 80% it
+    would be 1,760 / 240 = 7, 8 of 7 + 4). Undo puts the kept circuits
+    back, mark and all. A voltage picked on the sidebar is an edit too."""
     pg, errors, _ = page
     open_file(pg, show(pg, OLD))
     pg.evaluate("""() => {
@@ -362,22 +367,23 @@ def test_the_next_power_edit_packs_at_120v(page):
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['W110']['n'] == [8] * 7 + [4], got['W110']
+    assert got['W110']['n'] == [10] * 6, got['W110']
     assert got['W110']['mark'] is None and not got['W110']['serverMark'], got['W110']
-    assert got['W110']['cap'] == pytest.approx(1920)
+    assert got['W110']['cap'] == pytest.approx(2400)
     assert got['W110']['line'] == ''
     pg.evaluate("() => window.app.undo()")
     _settle(pg)
     got = read(pg)
     assert got['W110']['n'] == [5] * 12 and got['W110']['mark'], got['W110']
-    # 208V on the sidebar and back to 120V: packed at 120V, 10 of 6
+    # 208V on the sidebar and back to 120V: packed at 120V and 20 A,
+    # 2,400 / 300 = 8, 7 of 8 + 4
     select(pg, 'W110')
     pg.select_option('#power-voltage-select', '208')
     _settle(pg)
     pg.select_option('#power-voltage-select', '120')
     _settle(pg)
     got = read(pg)
-    assert got['W110']['volts'] == 120 and got['W110']['n'] == [6] * 10, got['W110']
+    assert got['W110']['volts'] == 120 and got['W110']['n'] == [8] * 7 + [4], got['W110']
     assert got['W110']['mark'] is None, got['W110']
     assert errors == [], errors
 
@@ -417,16 +423,17 @@ def test_a_show_from_before_the_1112_rules_keeps_both(page):
 
 
 def test_a_custom_110_typed_in_this_build_stays_110(page):
-    """A show this build saved (powerRules 3) with a screen at 110V: the
+    """A show this build saved (powerRules 4) with a screen at 110V: the
     110 was typed in the Custom box, so it opens at 110V, Custom, and
-    packs at 110V (12 of 5, 1,500 / 110 = 13.64 A). Typing 110 in the
-    Custom box on a 120V screen commits 110."""
+    packs at 110V (the whole 20 A, 2,200 W, 7 cabinets: 8 of 7 + 4,
+    2,100 / 110 = 19.09 A). Typing 110 in the Custom box on a 120V screen
+    commits 110."""
     pg, errors, _ = page
-    open_file(pg, show(pg, OLD[:1], rules=3, version='1.7.0'), 'typed-110.json')
+    open_file(pg, show(pg, OLD[:1], rules=4, version='1.8.0'), 'typed-110.json')
     got = read(pg)
     assert got['W110']['volts'] == 110 and got['W110']['mark'] is None, got['W110']
-    assert got['W110']['n'] == [5] * 12, got['W110']
-    assert got['W110']['amps'][0] == pytest.approx(1500 / 110, abs=1e-4), got['W110']
+    assert got['W110']['n'] == [7] * 8 + [4], got['W110']
+    assert got['W110']['amps'][0] == pytest.approx(2100 / 110, abs=1e-4), got['W110']
     select(pg, 'W110')
     s = sidebar(pg)
     assert s['select'] == 'custom' and s['customShown'] and s['custom'] == '110', s

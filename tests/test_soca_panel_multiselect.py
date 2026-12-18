@@ -361,7 +361,7 @@ def test_stored_true_survives_a_reload_and_default_stays_off(page):
 # old panel rendered NOTHING, and the user read the soca feature as broken.
 # Since 2026-11-01 Organized cuts a row (or column) too big for one circuit,
 # so the one power error left is a single panel over a circuit; the screen
-# below is that one (1,500W panels on the same circuit).
+# below is that one (1,700W panels on the same circuit).
 # The panel is gone; the story now rides the hardware dock's issue strip
 # (#hw-dock-issues) as a "No circuits on SCREEN — <reason>" row, pushed by
 # _dockRenderPower from _socaPlanEmptyReason. Only the ERROR empty state
@@ -370,13 +370,13 @@ def test_stored_true_survives_a_reload_and_default_stays_off(page):
 
 ERROR_SCREEN_JS = """() => {
     // The user's shape, in memory only: 13 columns of cabinets on a
-    // 110V/15A circuit, organized rows, at 1,500W a cabinet: one panel is
-    // over a 1,320W circuit (80% of the breaker on a US screen, 2026-10-22).
+    // 110V/15A circuit, organized rows, at 1,700W a cabinet: one panel is
+    // over a 1,650W circuit (its whole 15 A on no distro, 2026-12-17).
     const layer = {
         id: 99901, name: 'WideErr', type: 'screen', visible: true,
         columns: 13, rows: 2, group_id: null,
         cabinet_width: 128, cabinet_height: 128,
-        panelWatts: 1500, powerVoltage: 110, powerAmperage: 15,
+        panelWatts: 1700, powerVoltage: 110, powerAmperage: 15,
         powerFlowPattern: 'tl-h', powerOrganized: true, powerMaximize: false,
         panels: [],
     };
@@ -422,8 +422,8 @@ def test_dock_strip_states_the_power_error_with_the_layers_figures(page):
     assert not out['empty'], (
         "an error-emptied plan raised no strip row - the exact silence the "
         "user read as the feature being broken")
-    for figure in ('No circuits on WideErr', 'one panel is 1,500 W',
-                   '110 V / 15 A', 'carries 1,320 W (80% of the breaker)',
+    for figure in ('No circuits on WideErr', 'one panel is 1,700 W',
+                   '110 V / 15 A', 'carries 1,650 W',
                    'higher voltage or amperage'):
         assert figure in out['text'], (
             f"{figure!r} missing - the row must carry the layer's own "

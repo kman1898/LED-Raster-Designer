@@ -253,11 +253,11 @@ def test_an_edison_screen_picks_its_panel_input(page):
     the adapter cables, the jumpers and the splitters are powerCON. A TRUE1 wall
     has no Panel input row - its breakout is its input."""
     pg, errors = page
-    nums = setup(pg, walls={'b': {'powerVoltage': 120, 'powerAmperage': 12.5,
+    nums = setup(pg, walls={'b': {'powerVoltage': 120, 'powerAmperage': 10,
                                   'powerBreakoutType': 'soca-edison'}})['WALL B']
     assert len(nums) == 3, nums
     rows = pg.evaluate(ROWS_JS)
-    # the outlet its 12.5 A Amperage picks, a 5-15 (owner, 2026-11-12)
+    # the outlet its 10 A Amperage picks, a 5-15 (owner, 2026-11-12); on no distro the whole 10 A
     assert _qty(rows, 'Edison 5-15 → TRUE1 cable') == {'EA': 3}, rows
     # never "tail" (the owner, 2026-10-21)
     assert not [r for r in rows if re.search(r'\btails?\b', str(r[0]).lower())], rows
