@@ -6,7 +6,8 @@ v1.8.0 - December 16, 2026
 
 Fiber, from the binder to the stage. Every fiber cable gets a clear
 drawing and a map of every strand in the binder, and a phone at
-each end checks off the patch as it goes in.
+each end checks off the patch as it goes in. A screen on no distro
+now uses its whole breaker, and average power counts at the distro.
 
 FIBER IN THE BINDER
 
@@ -41,6 +42,24 @@ WORDING
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:
   in the Hardware tray, on the cable sheets and in the binder. It used to
   say "loop".
+
+POWER
+
+- CHANGE: A screen on no distro fills each circuit to the whole breaker
+  in its Amperage box: set 20 A and it packs 20 A a circuit. Plugged into
+  a US distro with standard breakers it fills them to 80%, and with 100%
+  rated breakers, or on a UK/EU distro, to the whole breaker, as before.
+- NEW: Plugging a screen into a US distro with standard breakers asks
+  first when its circuits would have to be laid out again, with how many
+  circuits it has now and how many it would have. Allow plugs it in, Set
+  to 100% rated changes the distro's breakers and plugs it in as it is,
+  and Cancel leaves it alone. Undo takes back either in one step.
+- CHANGE: Screens planned by average power count at their average in the
+  distro and service loads too: the legs, the main breaker check, OVER,
+  the Power tray cards, phase balance and the binder's Service, Distro
+  and Facts sheets. Hover a load to see it at max.
+- CHANGE: Shows saved before keep their circuits as they were until you
+  edit a screen's power. The screen's power section says so.
 
 v1.7.4 - December 16, 2026
 ----------------------------

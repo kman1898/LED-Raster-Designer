@@ -19,7 +19,7 @@
  */
 window.WHATS_NEW_CONTENT = {
     '1.8': {
-        title: 'New fiber pages in the binder, patching fiber from a phone, bad strands, and dragging strands to swap them',
+        title: 'New fiber pages in the binder, patching fiber from a phone, bad strands, and a screen\'s whole breaker on no distro',
         items: [
             { h: 'A drawing for every fiber cable',
               d: 'The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths.' },
@@ -33,6 +33,10 @@ window.WHATS_NEW_CONTENT = {
               d: 'Strands, on a breakout box\'s cable sheet, opens every strand of a cable. Drag a row onto another to swap them, or onto a spare to move it.' },
             { h: 'Backup, not loop',
               d: 'A breakout box that backs up another now reads backup everywhere in the app and the binder.' },
+            { h: 'A screen on no distro gets its whole breaker',
+              d: 'Set the Amperage to 20 A and a screen on no distro packs 20 A a circuit. Plug it into a US distro with standard breakers and it packs to 80%. When that would lay its circuits out again, the app asks first: Allow, Set to 100% rated, or Cancel.' },
+            { h: 'Average power counts at the distro',
+              d: 'Screens planned by average power now count at their average in distro and service loads, phase balance and the binder. Hover a load to see it at max. Shows saved before keep their circuits until you edit a screen\'s power.' },
         ]
     },
     '1.7.1': {
