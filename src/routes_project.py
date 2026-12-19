@@ -494,7 +494,7 @@ def put_rigging_tool():
 
 @project_bp.route('/api/project/fiber-plan', methods=['PUT'])
 def put_fiber_plan():
-    """The Fiber Plan tab's settings, one for the show (app-fiber-plan.js):
+    """The Fiber Plan tab's own data, one for the show (app-fiber-plan.js):
     Auto patch on or off and the signal it patches with - 'auto' (each box
     as it is set), 'duplex' (a pair of strands) or 'bidi' (one strand, the
     box set to BiDi where it can run it). A setting, not an edit, like the
@@ -517,6 +517,35 @@ def put_fiber_plan():
         if mode not in ('auto', 'duplex', 'bidi'):
             return jsonify({'error': 'autoPatch.mode must be auto, duplex or bidi'}), 400
         plan['autoPatch'] = {'on': on, 'mode': mode}
+    # Barrels: where a fiber run breaks at a location and goes on on another
+    # fiber - {id, beachId, from: the cable from the processor side, to: the
+    # cable on to the box (the one the box's link names), name}. Strand n of
+    # `from` meets strand n of `to`. A barrel is data, so the client takes
+    # its undo step with it.
+    if 'barrels' in data:
+        raw = data.get('barrels')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'barrels must be a list'}), 400
+        cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, seen = [], set()
+        for b in raw:
+            if not isinstance(b, dict):
+                continue
+            bid, src, dst = b.get('id'), b.get('from'), b.get('to')
+            if not isinstance(bid, str) or not bid or bid in seen:
+                return jsonify({'error': 'Every barrel needs its own id'}), 400
+            if src not in cables or dst not in cables or src == dst:
+                return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
+            beach = b.get('beachId')
+            if beach is not None and (not isinstance(beach, str) or not app._find_beach(app.current_project, beach)):
+                return jsonify({'error': 'Unknown location'}), 400
+            name = b.get('name')
+            item = {'id': bid, 'from': src, 'to': dst, 'beachId': beach or None}
+            if isinstance(name, str) and name.strip():
+                item['name'] = name.strip()[:80]
+            seen.add(bid)
+            kept.append(item)
+        plan['barrels'] = kept
     app.current_project['fiberPlan'] = plan
     log_event('fiber_plan_settings', {'fiberPlan': plan})
     return jsonify({'fiberPlan': plan})

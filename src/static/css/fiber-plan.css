@@ -54,6 +54,10 @@
 .fp-bubble.fp-sel { border: 3px solid var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
 .fp-bubble.fp-warn .fp-len { color: #c0392b; }
 .fp-bubble span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.fp-barrel { position: absolute; box-sizing: border-box; border-radius: 13px; border: 2px solid #f0f0f0; background: #3a3a3a; color: #f0f0f0; font: inherit; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; }
+.fp-barrel.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
+.fp-barrel-where { position: absolute; text-align: center; font-size: 9.5px; font-weight: 800; color: #c0c0c0; text-transform: uppercase; letter-spacing: .05em; pointer-events: none; white-space: nowrap; }
+.fp-up-new[hidden] { display: none; }
 .fp-screen { position: absolute; box-sizing: border-box; border: 1.5px solid #9a9a9a; border-radius: 3px; display: flex; cursor: pointer;
     background-color: #101418; background-image: radial-gradient(rgba(120,170,255,0.22) 1px, transparent 1.2px); background-size: 5px 5px; }
 .fp-screen.fp-sel { border-color: #fff; }
