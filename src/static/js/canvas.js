@@ -2762,7 +2762,75 @@ class CanvasRenderer {
         return true;
     }
 
+    // ── One plan a frame (the Power view's speed, 2026-12-19) ───────────
+    //
+    // Every pass opens the app's plan memo (app-power.js _planMemoCall): a
+    // screen's circuits, multi plan, circuit names and long jumpers are
+    // worked out once a pass however many times the drawing asks, and only
+    // while it draws.
+    // A pass that only moves the view (renderView: a pan, a wheel zoom, the
+    // zoom buttons) keeps the memo of the pass before it, so the plan, the
+    // circuit maps, the cable tags' measures and places are not worked out
+    // again for a picture that only moved - unless the project, its screen
+    // list, its undo history or the tab changed since (_planStamp), when it
+    // starts afresh like any other pass. An export or offscreen pass reads
+    // the plan as it stands.
     render() {
+        if (this._planPassDepth) return this._renderFrame();
+        const viewOnly = this._viewOnlyNext === true;
+        this._viewOnlyNext = false;
+        const app = window.app;
+        if (!app || this.exportMode || typeof app._planMemoCall !== 'function') {
+            // no memo: an export, or a pass before the app is built
+            this._planEpoch = (this._planEpoch || 0) + 1;
+            this._planReuse = false;
+            return this._renderFrame();
+        }
+        const stamp = this._planStamp(app);
+        const kept = this._planMemoKept;
+        const reuse = !!(viewOnly && kept && kept.stamp.length === stamp.length
+            && kept.stamp.every((v, i) => v === stamp[i]));
+        if (!reuse) {
+            this._planEpoch = (this._planEpoch || 0) + 1;
+            this._planMemoKept = { memo: new Map(), stamp, epoch: this._planEpoch };
+        }
+        const memo = this._planMemoKept.memo;
+        const was = app._planMemo;
+        this._planReuse = reuse;
+        this._planPassDepth = 1;
+        app._planMemo = memo;
+        try {
+            return this._renderFrame();
+        } finally {
+            app._planMemo = was || null;
+            this._planPassDepth = 0;
+            this._planReuse = false;
+        }
+    }
+
+    // A pass that only moves the view: the plan memo of the pass before
+    // carries over (see render).
+    renderView() {
+        this._viewOnlyNext = true;
+        try {
+            return this.render();
+        } finally {
+            this._viewOnlyNext = false;
+        }
+    }
+
+    // What a carried-over memo must still match: the project, its screen
+    // list, distros and groups, the undo history's place and the tab.
+    _planStamp(app) {
+        const p = app.project || null;
+        const h = Array.isArray(app.history) ? app.history : null;
+        return [p, p && p.layers, p && p.layers ? p.layers.length : -1,
+            p && p.distros, p && p.groups, h, h ? h.length : -1, app.historyIndex,
+            h ? h[app.historyIndex] : null, this.viewMode, app.currentLayer || null,
+            app._serverPreferences || null];
+    }
+
+    _renderFrame() {
         // The stand-in screen under a launch's start page or the startup
         // picker is never drawn (owner, 2026-12-01): the pass reads the
         // project as empty while it stands (app-start-page.js
@@ -3735,13 +3803,13 @@ class CanvasRenderer {
     zoomIn() {
         this.zoom = Math.min(500.0, this.zoom * 1.2);  // Max 50000% for pixel-level zoom
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
 
     zoomOut() {
         this.zoom = Math.max(0.01, this.zoom / 1.2);
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
 
     setZoom(zoomLevel) {

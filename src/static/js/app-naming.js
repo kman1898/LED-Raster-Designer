@@ -299,11 +299,17 @@ class _Naming {
     // Cached by layer object for the current render burst and dropped on the
     // next microtask: getPowerCircuitLabel runs for every circuit of every
     // screen on every frame, so it must never walk the show itself.
+    // A canvas pass keeps the naming it drew with in its plan memo (canvas.js
+    // render), so a pass that only moves the view names every circuit from
+    // it again instead of walking the show once more.
     _powerNaming(layer) {
+        const memo = this._planMemo;
         if (!this._circuitTailCache) {
-            this._circuitTailCache = new Map();
+            const kept = memo ? memo.get('powerNaming') : null;
+            this._circuitTailCache = kept || new Map();
             Promise.resolve().then(() => { this._circuitTailCache = null; });
         }
+        if (memo && !memo.has('powerNaming')) memo.set('powerNaming', this._circuitTailCache);
         let entry = this._circuitTailCache.get(layer);
         if (entry) return entry;
         this._noteNamingRebuilt();

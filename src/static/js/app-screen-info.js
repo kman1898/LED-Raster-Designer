@@ -936,20 +936,17 @@ class _ScreenInfo {
     // A Z pattern (tl-h-z ...) never turns back: every row (or column) of the
     // port runs from the pattern's start side, so `bounce` is 0 for it and
     // the parity tests below read the first line's direction every time.
-    getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, orderedUnitIndices, includeHidden = false, plan = null) {
+    // `lookup`: the cabinets by "row,col" (_organizedPanelLookup), built
+    // once by a caller that walks the screen a unit at a time - built here
+    // on every call, a wall walked line by line built it once a line.
+    getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, orderedUnitIndices, includeHidden = false, plan = null, lookup = null) {
         if (!layer || !Array.isArray(layer.panels) || !Array.isArray(orderedUnitIndices)) return [];
         const startsTop = pattern.startsWith('t');
         const startsLeft = pattern.includes('l-');
         const bounce = isZFlowPattern(pattern) ? 0 : 1;
-        const source = plan ? plan.ordered.map(c => c.panel) : layer.panels;
-        const rowOfPanel = plan ? (p => plan.rowOf.get(p)) : (p => p.row);
-        const colOfPanel = plan ? (p => plan.colOf.get(p)) : (p => p.col);
         const gridRows = plan ? plan.rows : layer.rows;
         const gridCols = plan ? plan.columns : layer.columns;
-        const panelMap = new Map();
-        source.forEach(panel => {
-            panelMap.set(`${rowOfPanel(panel)},${colOfPanel(panel)}`, panel);
-        });
+        const panelMap = lookup || this._organizedPanelLookup(layer, plan);
 
         const ordered = [];
         orderedUnitIndices.forEach((unitIdx, at) => {
@@ -987,6 +984,19 @@ class _ScreenInfo {
             }
         });
         return ordered;
+    }
+
+    // A screen's (or a wall plan's) cabinets by "row,col", for
+    // getOrganizedPanelsForUnits.
+    _organizedPanelLookup(layer, plan = null) {
+        const source = plan ? plan.ordered.map(c => c.panel) : layer.panels;
+        const rowOfPanel = plan ? (p => plan.rowOf.get(p)) : (p => p.row);
+        const colOfPanel = plan ? (p => plan.colOf.get(p)) : (p => p.col);
+        const panelMap = new Map();
+        source.forEach(panel => {
+            panelMap.set(`${rowOfPanel(panel)},${colOfPanel(panel)}`, panel);
+        });
+        return panelMap;
     }
 
     // v0.11.0: the sub-grid `bounds` argument added for the retired 512 px

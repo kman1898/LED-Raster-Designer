@@ -74,6 +74,15 @@ Object.assign(CanvasRenderer.prototype, {
 
     preparePowerLayerRenderData(layer) {
         if (!window.app) return;
+        // A pass that only moves the view (canvas.js renderView) keeps the
+        // maps this screen was given since the plan last changed: they are
+        // stamped as this frame's and nothing is worked out again.
+        if (!this._powerPrepFrame) this._powerPrepFrame = new WeakMap();
+        if (!this._powerPrepEpoch) this._powerPrepEpoch = new WeakMap();
+        if (this._planReuse && this._powerPrepEpoch.get(layer) === this._planEpoch) {
+            this._powerPrepFrame.set(layer, this._renderSeq || 0);
+            return;
+        }
         const isCustom = (layer.powerFlowPattern || 'tl-h') === 'custom';
         let error = null;
         let circuits = [];
@@ -204,8 +213,8 @@ Object.assign(CanvasRenderer.prototype, {
         // Which frame these maps belong to. Kept off the layer object (a
         // WeakMap on the renderer) so it is not one more transient key the
         // preset, file-load and history code has to remember to strip.
-        if (!this._powerPrepFrame) this._powerPrepFrame = new WeakMap();
         this._powerPrepFrame.set(layer, this._renderSeq || 0);
+        this._powerPrepEpoch.set(layer, this._planEpoch || 0);
     },
 
     renderPowerArrows(layer) {
@@ -322,9 +331,12 @@ Object.assign(CanvasRenderer.prototype, {
         // touch wears its jumper's length at the middle of its segment; a
         // short link wears nothing (app-jumpers jumperLongLinkMap, keyed by
         // the real cabinets, a cross-member shim through its srcPanel).
+        // (worked out once a pass, app-power.js _planMemoCall: the map is
+        // only read here)
         const jumpMap = (layer.showPowerCableTags === true && window.app
                 && typeof window.app.jumperLongLinkMap === 'function')
-            ? window.app.jumperLongLinkMap(layer, 'power') : null;
+            ? window.app._planMemoCall('jumperLongLinkMap', layer, 'power',
+                () => window.app.jumperLongLinkMap(layer, 'power')) : null;
         const pendingJumps = [];
         const collectJumps = (panels) => {
             if (!jumpMap || !jumpMap.size) return;
@@ -417,9 +429,23 @@ Object.assign(CanvasRenderer.prototype, {
                 gang: t.gang,
             })).filter(h => h.text || h.nfer);
             const fixed = taken.slice();
-            const placed = this.placeTagHeads(heads, labelSize, bounds, discsU, taken,
-                                              this._tagSideKey('power', layer));
-            this._clearTags({ layer, heads, placed, labelSize, bounds, discs: discsU, fixed, badges: [], runs: runSegs, lineW: lineWidth, F });
+            const sideKey = this._tagSideKey('power', layer);
+            // Placed once a plan (canvas.js render's plan memo): a pass that
+            // only moves the view finds the same heads, discs, runs and frame
+            // and takes the places the pass before worked out.
+            const memo = !this._tagJobs && !this.exportMode && window.app ? window.app._planMemo : null;
+            const places = memo ? (memo.get('tagPlaces') || memo.set('tagPlaces', new Map()).get('tagPlaces')) : null;
+            const sig = places ? this._tagPlaceKey(layer, heads, labelSize, bounds, discsU, taken, runSegs, lineWidth, sideKey) : null;
+            const had = places ? places.get(sig) : null;
+            let placed;
+            if (had) {
+                placed = had.placed;
+                if (sideKey && this._tagSideMemo && had.side) this._tagSideMemo.set(sideKey, had.side);
+            } else {
+                placed = this.placeTagHeads(heads, labelSize, bounds, discsU, taken, sideKey);
+                this._clearTags({ layer, heads, placed, labelSize, bounds, discs: discsU, fixed, badges: [], runs: runSegs, lineW: lineWidth, F });
+                if (places) places.set(sig, { placed, side: sideKey && this._tagSideMemo ? this._tagSideMemo.get(sideKey) : null });
+            }
             heads.forEach((h, i) => {
                 const { tag, pill } = placed[i];
                 if (tag) paint(h.text, tag, undefined, undefined);
@@ -1413,8 +1439,10 @@ Object.assign(CanvasRenderer.prototype, {
         const padX = size * 0.45;
         const lineHeight = size;
         const str = String(text);
-        // (measured once a frame: every place a tag is tried at asks again)
-        const seq = this._renderSeq || 0;
+        // (measured once a frame: every place a tag is tried at asks again;
+        // a frame that only moves the view keeps the measures of the frame
+        // before, canvas.js render's _planEpoch)
+        const seq = this._planEpoch || 0;
         if (!this._tagLayouts || this._tagLayouts.seq !== seq) this._tagLayouts = { seq, done: new Map() };
         const cable = wrap === false ? null : this._cableTagParts(str);
         const key = `${projectFontFamily()}|${size}|${cable || wrap ? 2 : 1}|${str}`;
@@ -2125,6 +2153,20 @@ Object.assign(CanvasRenderer.prototype, {
         if (memo.size > 60) memo.clear();
         memo.set(key, done);
         return done;
+    },
+
+    // Everything a power pass's tag places are worked out from (its heads,
+    // discs, the jump tags already down, its runs, the frame it draws in,
+    // the side its group's earlier passes took and the group's own plan),
+    // as a string: the key the plan memo keeps them under.
+    _tagPlaceKey(layer, heads, labelSize, bounds, discs, taken, runs, lineW, sideKey) {
+        const group = this._groupTagPlan
+            && this._groupTagPlan.get(`${layer.id}|${this._crossMemberPass ? 1 : 0}`);
+        return JSON.stringify([layer.id, this._crossMemberPass ? 1 : 0, labelSize, bounds, discs, taken,
+            runs, lineW, this._mirror ? 1 : 0, this._layerRotating ? this._activeRotationRad || 0 : 0,
+            this._keepTextUpright ? 1 : 0, sideKey, sideKey && this._tagSideMemo ? this._tagSideMemo.get(sideKey) || null : null,
+            group ? group.key : null,
+            heads.map(h => [h.text, h.nfer, h.own, h.prefer, h.run, h.line, h.segs])]);
     },
 
     // Everything a job's layout is worked out from, as a string.

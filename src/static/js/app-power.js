@@ -7768,8 +7768,11 @@ class _Power {
             // of every cut row line up in stacks. Rows that fit are the
             // walk they always were. One cabinet over a circuit is the
             // PANEL WATTS error above.
+            // (the cabinets' lookup built once for the walk, not once a line)
+            let lookup = null;
             const walkOf = (indices) => unclaimed(this._livePanels(this.getOrganizedPanelsForUnits(
-                layer, pattern, isHorizontalFirst, indices, false, plan)));
+                layer, pattern, isHorizontalFirst, indices, false, plan,
+                lookup || (lookup = this._organizedPanelLookup(layer, plan)))));
             // Where a piece's first cabinet sits along its line, counted
             // from the pattern's start side (a right start counts from the
             // right edge, a bottom start from the bottom), so Down can put
@@ -7781,8 +7784,15 @@ class _Power {
                 return (isHorizontalFirst ? startsLeft : startsTop) ? at : -at;
             };
             const units = [];
+            // each line's cabinets in walk order, gathered in one pass
+            const byUnit = new Map();
+            for (const p of visibleOrdered) {
+                const at = isHorizontalFirst ? rowOfPanel(p) : colOfPanel(p);
+                if (!byUnit.has(at)) byUnit.set(at, []);
+                byUnit.get(at).push(p);
+            }
             for (const idx of unitIndices) {
-                const unitPanels = visibleOrdered.filter(p => (isHorizontalFirst ? rowOfPanel(p) === idx : colOfPanel(p) === idx));
+                const unitPanels = byUnit.get(idx) || [];
                 if (unitPanels.length === 0) continue;
                 const unitLoad = unitPanels.reduce((sum, p) => sum + loadOf(p), 0);
                 const unit = { idx, load: unitLoad, pieces: null };
@@ -8097,6 +8107,61 @@ _Power.prototype.calculatePowerAssignments = function (layer) {
         try { this._notePowerPlan(layer.id); } catch (e) { /* the log never breaks a plan */ }
     }
     return result;
+};
+
+// ── one plan a frame (the Power view's speed, 2026-12-19) ─────────────
+//
+// One draw of the Power view asked for the same screen's circuits two
+// dozen times (the multi plan, the jumpers, the 2fer / 3fer pills, the
+// over flags and the circuit names each asked again, and the names ask for
+// every screen on the distro), and every ask walked the whole screen again:
+// on a show of four screens a frame cost more than ten times a Pixel Map
+// frame, and a pan or a wheel zoom, a frame per mouse move, lagged.
+//
+// The renderer opens a plan memo for each pass (canvas.js render,
+// _planMemo): inside it each screen's circuits, multi plan and long
+// jumpers are worked out once and handed back as copies (a caller that
+// sorts or trims its copy changes nobody else's). A pan or a zoom changes
+// no plan, so its passes keep the memo of the last full pass; every other
+// pass starts a new one, and outside a pass there is no memo at all, so
+// an edit, a check or an export always reads the plan as it stands. A pass
+// of the planner itself (_packOverride, the log's _powerPlanLogging) is
+// never answered from the memo.
+_Power.prototype._planMemoCall = function (name, layer, key, compute, copy) {
+    const memo = this._planMemo;
+    if (!memo || !layer || typeof layer !== 'object' || this._packOverride || this._powerPlanLogging) {
+        return compute();
+    }
+    let byLayer = memo.get(name);
+    if (!byLayer) { byLayer = new WeakMap(); memo.set(name, byLayer); }
+    let byKey = byLayer.get(layer);
+    if (!byKey) { byKey = new Map(); byLayer.set(layer, byKey); }
+    if (!byKey.has(key)) byKey.set(key, compute());
+    const value = byKey.get(key);
+    return copy ? copy(value) : value;
+};
+
+const _copyCircuits = (list) => list.map(c => {
+    const out = Object.assign({}, c);
+    if (Array.isArray(c.panels)) out.panels = c.panels.slice();
+    if (Array.isArray(c.layers)) out.layers = c.layers.slice();
+    if (Array.isArray(c.runIds)) out.runIds = c.runIds.slice();
+    if (Array.isArray(c.branches)) out.branches = c.branches.map(b => (Array.isArray(b) ? b.slice() : b));
+    return out;
+});
+const _copySocaPlan = (plans) => plans.map(s => Object.assign({}, s, {
+    legs: Array.isArray(s.legs) ? s.legs.map(l => Object.assign({}, l)) : s.legs,
+}));
+
+const _screenCircuits = _Power.prototype.screenCircuits;
+_Power.prototype.screenCircuits = function (layer) {
+    return this._planMemoCall('screenCircuits', layer, '',
+        () => _screenCircuits.call(this, layer), _copyCircuits);
+};
+const _getSocaPlan = _Power.prototype.getSocaPlan;
+_Power.prototype.getSocaPlan = function (layer) {
+    return this._planMemoCall('getSocaPlan', layer, '',
+        () => _getSocaPlan.call(this, layer), _copySocaPlan);
 };
 
 _Power.prototype._notePowerPlan = function (id) {
