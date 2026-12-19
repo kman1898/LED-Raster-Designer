@@ -1221,12 +1221,44 @@ class _ScreenInfo {
         // we just built. Without this, the first drag-select on Data /
         // Power / Cabinet ID would silently drop everything from the
         // non-active canvas.
-        this._activateCanvasForLayer(this.currentLayer, { preserveSelection: true });
+        // Silent: the list and the canvas are drawn once, below.
+        this._activateCanvasForLayer(this.currentLayer, { preserveSelection: true, silent: true });
         if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
         this.renderLayers();
-        this.loadLayerToInputs();
+        this._loadPickToInputs();
         this.loadTextLayerToInputs();
         window.canvasRenderer.render();
+    }
+
+    // A pick of screens (selectLayer, a marquee) fills the inputs the way
+    // every refresh does, less one thing: while the Power panel is not on
+    // screen, the Power figures in it are left until it shows. They are a
+    // whole power plan (updatePowerCapacityDisplay: the circuits, the
+    // breaker checks, the tray rebuilt behind them), up to 70 ms a pick on
+    // a big wall, for a panel nobody can see. Nothing else waits on them:
+    // the tray and the binder take their own breaker checks when they
+    // draw, the canvas plans each screen's circuits as it draws it, and the
+    // switch to the Power tab fills the panel again before it shows
+    // (app-wiring.js). Every other caller of loadLayerToInputs (an edit,
+    // undo or redo, a layer update) still runs them at once.
+    // `full` runs them anyway: a pick that just gave the screen defaults
+    // its ports are walked by.
+    _loadPickToInputs(full = false) {
+        this._pickLoading = !full;
+        try {
+            this.loadLayerToInputs();
+        } finally {
+            this._pickLoading = false;
+        }
+    }
+
+    // Is the Power settings panel on screen? It shows with the Power tab
+    // only (app-wiring.js shows each tab's panels).
+    _powerPanelShown() {
+        if (window.canvasRenderer && window.canvasRenderer.viewMode === 'power') return true;
+        const el = document.getElementById('power-watts-per-circuit');
+        const panel = el && el.closest('.tab-panel');
+        return !!(el && (!panel || panel.style.display !== 'none'));
     }
 
     selectLayer(layer) {
@@ -1286,10 +1318,16 @@ class _ScreenInfo {
         // Slice 4: auto-activate this layer's canvas. Idempotent, short-
         // circuits when already active so programmatic selectLayer calls
         // (post-load, post-create, post-delete) don't fire spurious PUTs.
-        this._activateCanvasForLayer(layer);
+        // Silent: the list and the canvas are drawn once, at the end - a
+        // pick on another canvas drew the whole show twice.
+        this._activateCanvasForLayer(layer, { silent: true });
         // The fields the defaults below fill in, for the one select line.
         const defaultsFilled = ['arrowLineWidth', 'arrowColor', 'dataFlowColor', 'dataFlowLabelSize',
             'processorType', 'lowLatency'].filter(k => layer[k] === undefined);
+        // A default the port walk reads changes the plan: that pick
+        // refreshes everything (_loadPickToInputs).
+        const planDefaulted = ['bitDepth', 'frameRate', 'processorType', 'lowLatency', 'flowPattern']
+            .some(k => layer[k] === undefined);
         
         console.log('SELECT LAYER - selected id:', this.currentLayer.id);
         
@@ -1416,7 +1454,7 @@ class _ScreenInfo {
         });
 
         this.renderLayers();
-        this.loadLayerToInputs();
+        this._loadPickToInputs(planDefaulted);
         this.loadTextLayerToInputs();
         // Repopulate the active view's per-layer label editor so the port-rename
         // (data-flow view) or circuit-rename (power view) sidebar reflects the
@@ -3403,7 +3441,14 @@ class _ScreenInfo {
                 btn.classList.add('active');
             }
         });
-        this.updatePowerCapacityDisplay();
+        // A pick off the Power tab leaves the Power figures for when the
+        // panel shows (_loadPickToInputs).
+        if (this._pickLoading && !this._powerPanelShown()) {
+            this._powerFiguresWaiting = true;
+        } else {
+            this._powerFiguresWaiting = false;
+            this.updatePowerCapacityDisplay();
+        }
         this.updateCustomPowerUI();
         
         // Load tab-specific screen name sizes

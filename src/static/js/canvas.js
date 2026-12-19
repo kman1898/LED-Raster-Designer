@@ -3820,7 +3820,7 @@ class CanvasRenderer {
     setZoom(zoomLevel) {
         this.zoom = Math.max(0.01, Math.min(500.0, zoomLevel));
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
     
     /**
