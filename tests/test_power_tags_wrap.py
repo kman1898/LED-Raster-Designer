@@ -534,7 +534,8 @@ BINDER_JS = """(mode) => {
 def test_the_binder_draws_both_lines(page, mode):
     """Every power sheet of the binder carries the cables on two lines,
     clear of everything. A wiring sheet paints the tags itself: both lines
-    centered in the pill, a 2fer from the pill's edge."""
+    centered in the pill, and a 2fer too (owner, 2026-12-18: "it should be
+    centered not left adjusted")."""
     pg, errors = page
     build(pg, seen_wall())
     pages = pg.evaluate(BINDER_JS, mode)
@@ -558,7 +559,7 @@ def test_the_binder_draws_both_lines(page, mode):
             for (_, x, align), (_, left, w) in at[word]:
                 assert align == 'center' and x == pytest.approx(left + w / 2), (word, x, left, w)
         for (_, x, align), (_, left, w) in at['2fer']:
-            assert align == 'left' and left < x < left + w * 0.2, (x, left, w)
+            assert align == 'center' and x == pytest.approx(left + w / 2), (x, left, w)
     assert wired, [p['title'] for p in pages]
     assert not errors
 

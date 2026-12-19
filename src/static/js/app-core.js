@@ -1826,6 +1826,7 @@ export class LEDRasterApp {
             showDataFlowPortLoad: layer.showDataFlowPortLoad,
             showPowerCircuitInfo: layer.showPowerCircuitInfo,
             showPowerNferTags: layer.showPowerNferTags,
+            showPowerCircuitAmps: layer.showPowerCircuitAmps,
             showPowerCableTags: layer.showPowerCableTags,
             showDataCableTags: layer.showDataCableTags,
             powerVoltage: layer.powerVoltage,

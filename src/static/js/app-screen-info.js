@@ -1356,6 +1356,9 @@ class _ScreenInfo {
         if (this.currentLayer.showPowerNferTags === undefined) {
             this.currentLayer.showPowerNferTags = true;
         }
+        if (this.currentLayer.showPowerCircuitAmps === undefined) {
+            this.currentLayer.showPowerCircuitAmps = false;
+        }
         if (this.currentLayer.showPowerCableTags === undefined) {
             this.currentLayer.showPowerCableTags = false;
         }
@@ -1871,6 +1874,7 @@ class _ScreenInfo {
                     showDataFlowPortInfo: this.currentLayer.showDataFlowPortInfo,
                     showPowerCircuitInfo: this.currentLayer.showPowerCircuitInfo,
                     showPowerNferTags: this.currentLayer.showPowerNferTags,
+                    showPowerCircuitAmps: this.currentLayer.showPowerCircuitAmps,
                     showPowerCableTags: this.currentLayer.showPowerCableTags,
                     showDataCableTags: this.currentLayer.showDataCableTags,
                     _powerTotalAmps1: this.currentLayer._powerTotalAmps1,
@@ -2112,7 +2116,8 @@ class _ScreenInfo {
                 'lastFlowPattern',
                 'sizeByDimensions', 'targetWidth', 'targetHeight',
                 'targetUnit',
-                'showPowerCircuitInfo', 'showPowerNferTags', 'showPowerCableTags',
+                'showPowerCircuitInfo', 'showPowerNferTags', 'showPowerCircuitAmps',
+                'showPowerCableTags',
                 'showDataCableTags',
                 '_powerTotalAmps1',
                 '_powerTotalAmps3', '_powerCircuitsRequired',
@@ -3340,6 +3345,11 @@ class _ScreenInfo {
         if (showPowerNferTagsEl) {
             // Default ON: only an explicit false unchecks it.
             showPowerNferTagsEl.checked = primary.showPowerNferTags !== false;
+        }
+        const showPowerCircuitAmpsEl = document.getElementById('show-power-circuit-amps');
+        if (showPowerCircuitAmpsEl) {
+            // Default OFF: only an explicit true checks it (owner, 2026-12-18).
+            showPowerCircuitAmpsEl.checked = primary.showPowerCircuitAmps === true;
         }
         const showPowerCableTagsEl = document.getElementById('show-power-cable-tags');
         if (showPowerCableTagsEl) {

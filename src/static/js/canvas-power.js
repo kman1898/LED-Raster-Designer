@@ -308,7 +308,8 @@ Object.assign(CanvasRenderer.prototype, {
         // example. just put it right above that or under it" - so a head
         // reads "S1-1 · 10' True1 · 2fer". With the cable tags off the pill
         // takes the tag's place beside the disc; with the Nfer tags off
-        // there is no pill (OVER alone excepted, _nferTagText). Every disc
+        // there is no pill (OVER alone excepted, and the circuit's amps
+        // with Show Circuit Amps on, _nferTagText). Every disc
         // a shared circuit gets carries it - the one label at the fan-out,
         // or a disc per member where a member run draws its own.
         const labelDiscs = [];
@@ -356,7 +357,8 @@ Object.assign(CanvasRenderer.prototype, {
             if (customIds) g.runIds.forEach(id => gangByRun.set(id, g));
         }
         // A circuit of one run past its limit carries the same pill, OVER
-        // alone, and one read at average its figure (_circuitFlags).
+        // alone, and with Show Circuit Amps on every circuit its amps
+        // (_circuitFlags).
         for (const g of this._circuitFlags(layer)) {
             if (!gangByRun.has(g.num)) gangByRun.set(g.num, g);
         }
@@ -1147,7 +1149,8 @@ Object.assign(CanvasRenderer.prototype, {
         // 80% of the breaker on a US screen (app circuitCapacity).
         const cap = typeof window.app.circuitCapacity === 'function'
             ? window.app.circuitCapacity(layer).amps : (parseFloat(layer.powerAmperage) || 0);
-        const byNum = this._circuitLegs(layer);
+        const specs = new Map();
+        const byNum = this._circuitLegs(layer, specs);
         return shared.map(c => {
             const leg = byNum.get(c.num);
             const amps = leg ? leg.amps || 0 : 0;
@@ -1157,27 +1160,47 @@ Object.assign(CanvasRenderer.prototype, {
             const state = this._circuitStateAt(cap, amps, ampsAvg, !!(leg && leg.readsAvg));
             return { num: c.num, runIds: c.runIds.slice(), ways: c.runIds.length,
                      over: state === 'over', amps, ampsAvg,
-                     ...this._circuitAvgReading(leg),
+                     ...this._circuitAmpsReading(layer, leg, specs.get(c.num)),
                      panels: c.panels, layers: c.layers };
         });
     },
 
     // circuit number -> its soca plan leg ({ amps, ampsAvg, ... }).
-    _circuitLegs(layer) {
+    // `specs`, when given, is filled with circuit number -> the source
+    // spec of its multi (a screen fed from several kinds of source).
+    _circuitLegs(layer, specs) {
         const byNum = new Map();
         if (window.app && typeof window.app.getSocaPlan === 'function') {
             (window.app.getSocaPlan(layer) || []).forEach(s =>
-                (s.legs || []).forEach(l => byNum.set(l.circuit, l)));
+                (s.legs || []).forEach(l => {
+                    byNum.set(l.circuit, l);
+                    if (specs && s.spec) specs.set(l.circuit, s.spec);
+                }));
         }
         return byNum;
     },
 
-    // A circuit planned by average power (app circuitReadsAverage, owner
-    // 2026-12-14) wears its average amps against its breaker on its tag,
-    // `avgText` "17.1 A of 20 A"; nothing on every other circuit.
-    _circuitAvgReading(leg) {
-        if (!leg || !leg.readsAvg || !window.app || typeof window.app.circuitAvgText !== 'function') return {};
-        return { avgText: window.app.circuitAvgText(leg.ampsAvg, leg.breakerA) };
+    // SHOW CIRCUIT AMPS (owner, 2026-12-18). "the tags don't need to show
+    // how much amps per two fer or three fer. maybe we add a check box for
+    // that?", then "the show amps should be just for any power circuit",
+    // "but again only when checked". Per screen (showPowerCircuitAmps),
+    // default OFF, saved shows included, and the same test in exportMode
+    // so the PDF matches the screen. Off, no tag wears amps. On, EVERY
+    // circuit's tag reads its amps against its breaker, `ampsText`
+    // "16.2 A of 20 A" (app circuitAvgText): at average on a circuit that
+    // reads at average (app circuitReadsAverage, owner 2026-12-14), at max
+    // on every other one. The breaker is the one the plan reads it against:
+    // its own multi's source on a screen fed from several, else the
+    // screen's (app getSocaPlan).
+    _circuitAmpsReading(layer, leg, spec) {
+        if (!layer || layer.showPowerCircuitAmps !== true) return {};
+        const app = window.app;
+        if (!leg || !app || typeof app.circuitAvgText !== 'function') return {};
+        if (leg.readsAvg) return { ampsText: app.circuitAvgText(leg.ampsAvg, leg.breakerA) };
+        const breakerA = spec && Number(spec.breakerA) > 0 ? Number(spec.breakerA)
+            : (typeof app.circuitCapacity === 'function' ? Number(app.circuitCapacity(layer).breakerA) || 0 : 0);
+        if (!(breakerA > 0)) return {};
+        return { ampsText: app.circuitAvgText(leg.amps || 0, breakerA) };
     },
 
     // 'over' or null for a circuit against `cap`, on the figure it reads.
@@ -1192,8 +1215,9 @@ Object.assign(CanvasRenderer.prototype, {
     // own ({ num, ways: 1, over }): a hand-drawn or redrawn circuit can
     // carry more than an automatic one ever packs, and the wall says OVER.
     // A circuit read at average (owner, 2026-12-14) is OVER only past its
-    // limit at average, and every one of them wears its figure (avgText).
-    // Shared circuits are _nferGangs'.
+    // limit at average. With Show Circuit Amps on (owner, 2026-12-18)
+    // every circuit wears its figure (ampsText, _circuitAmpsReading); off,
+    // only an OVER one has a pill. Shared circuits are _nferGangs'.
     _circuitFlags(layer) {
         if (!window.app || typeof window.app.screenCircuits !== 'function') return [];
         if ((layer.type || 'screen') !== 'screen') return [];
@@ -1209,26 +1233,29 @@ Object.assign(CanvasRenderer.prototype, {
         // it, at the screen's voltage): every frame of every other screen
         // stays as cheap as it was. A screen fed from several kinds of
         // source draws at each source's voltage, so it always reads it.
-        // A screen planned by average reads it too: every one of its
-        // circuits wears its average figure (_circuitAvgReading).
+        // A screen planned by average reads it too (it is judged at
+        // average), and so does one with Show Circuit Amps on: every one
+        // of its circuits wears its figure (_circuitAmpsReading).
         const volts = parseFloat(layer.powerVoltage) || 0;
         const mixed = Array.isArray(layer.powerSources) && layer.powerSources.length > 0;
         const byAverage = typeof app.plansByAverage === 'function' && app.plansByAverage(layer);
-        if (!mixed && !byAverage && typeof app._circuitWatts === 'function' && volts > 0) {
+        const amps = layer.showPowerCircuitAmps === true;
+        if (!mixed && !byAverage && !amps && typeof app._circuitWatts === 'function' && volts > 0) {
             const boxW = (c) => (typeof app.boxPowerCircuitWatts === 'function'
                 ? app.boxPowerCircuitWatts(layer, c.num, volts) : 0);
             const past = single.some(c => (app._circuitWatts(layer, c.panels, c.layers) + boxW(c)) / volts
                 > cap + 1e-9);
             if (!past) return [];
         }
-        const legs = this._circuitLegs(layer);
+        const specs = new Map();
+        const legs = this._circuitLegs(layer, specs);
         const out = [];
         for (const c of single) {
             const leg = legs.get(c.num);
             if (!leg) continue;
             const state = this._circuitStateAt(cap, leg.amps || 0, leg.ampsAvg, !!leg.readsAvg);
-            const reading = this._circuitAvgReading(leg);
-            if (!state && !reading.avgText) continue;
+            const reading = this._circuitAmpsReading(layer, leg, specs.get(c.num));
+            if (!state && !reading.ampsText) continue;
             out.push({ num: c.num, runIds: [c.num], ways: 1, over: state === 'over',
                        amps: leg.amps || 0, ampsAvg: leg.ampsAvg,
                        ...reading, panels: c.panels, layers: c.layers });
@@ -1236,7 +1263,7 @@ Object.assign(CanvasRenderer.prototype, {
         return out;
     },
 
-    // The Nfer pill's text for one shared circuit, or null for no pill.
+    // The Nfer pill's text for one circuit's pill, or null for no pill.
     // "2fer" / "3fer", "· OVER" appended when the shared load is past the
     // circuit's amps. The tag is text the user may not want on the wall -
     // "i need a way to disable the twofer/3fer text on the screen if i
@@ -1245,6 +1272,11 @@ Object.assign(CanvasRenderer.prototype, {
     // screen. An OVER gang is a warning, not decoration: with the tags off
     // it still prints OVER alone, because a red stroke by itself is easy
     // to miss on a busy wall.
+    // With Show Circuit Amps on (owner, 2026-12-18) the circuit's amps
+    // against its breaker follow the 2fer / 3fer, "3fer · 16.2 A of 20 A",
+    // and stand alone on a circuit of one run or with the 2fer / 3fer tags
+    // off; OVER after them past the limit. Off, no amps: a shared circuit
+    // reads "3fer", a circuit of one run has no pill unless it is OVER.
     _nferTagText(layer, gang) {
         const tagsOff = layer.showPowerNferTags === false;
         if (gang.over && this._rlFrame) {
@@ -1253,19 +1285,12 @@ Object.assign(CanvasRenderer.prototype, {
                 + (gang.ways > 1 ? ` (${gang.ways}fer)` : ''));
         }
         const flag = gang.over ? 'OVER' : '';
-        // Planned by average power (owner, 2026-12-14): the circuit's
-        // average against its breaker leads, "17.1 A of 20 A", "· OVER"
-        // after it past its limit at average, on every circuit of the
-        // screen and with the tags off too - it is the circuit's reading,
-        // as OVER is its warning.
-        if (gang.avgText) {
-            const said = [gang.avgText, flag].filter(Boolean).join(' · ');
-            return gang.ways < 2 || tagsOff ? said : `${gang.ways}fer · ${said}`;
-        }
-        // a circuit of one run wears the flag alone (_circuitFlags)
-        if (gang.ways < 2) return flag || null;
-        if (tagsOff && !flag) return null;
-        return tagsOff ? flag : `${gang.ways}fer${flag ? ` · ${flag}` : ''}`;
+        // the 2fer / 3fer (a shared circuit, the tags on), its amps (Show
+        // Circuit Amps on, _circuitAmpsReading: at average where it reads
+        // at average, else at max), its OVER - whichever it has
+        const fer = gang.ways >= 2 && !tagsOff ? `${gang.ways}fer` : '';
+        const said = [fer, gang.ampsText || '', flag].filter(Boolean).join(' · ');
+        return said || null;
     },
 
     // The Nfer pill's colors: the tray's gang tag is the model - a dark
@@ -1376,6 +1401,9 @@ Object.assign(CanvasRenderer.prototype, {
      * takes two of the three. `wrap` says otherwise where a tag has no clear
      * place as it is (_clearTags): false puts a cable on one line, true any
      * other tag on two at its joint (_tagJoint; "2fer" over "OVER").
+     * A circuit's own pill (_nferTagText: "3fer", "16.2 A of 20 A",
+     * "OVER" and their joins) is centered on every line too (owner,
+     * 2026-12-18: "it should be centered not left adjusted").
      */
     cableTagLayout(text, labelSize, wrap) {
         // The tag's text is 85% of the map's label size (owner, 2026-09-26,
@@ -1423,12 +1451,23 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.restore();
         const out = {
             lines, size, padX, lineHeight,
-            centered: !!cable || (!!joint && lines[0] === joint[0] && lines[1] === joint[1]),
+            centered: !!cable || this._isCircuitTagText(str)
+                || (!!joint && lines[0] === joint[0] && lines[1] === joint[1]),
             width: widest + padX * 2,
             height: lines.length * lineHeight + 4,
         };
         this._tagLayouts.done.set(key, out);
         return out;
+    },
+
+    // Whether `text` is a circuit's own pill (_nferTagText): its parts,
+    // joined by " · ", each a "2fer" / "3fer", an "OVER" or an amps
+    // reading "16.2 A of 20 A". No cable tag reads that way - a cable is a
+    // length and a connector, a data tag a name.
+    _isCircuitTagText(text) {
+        const parts = String(text).split(' · ');
+        return parts.every(p => /^\d+fer$/.test(p) || p === 'OVER'
+            || /^\d+(?:\.\d+)? A of \d+(?:\.\d+)? A$/.test(p));
     },
 
     // The pill a cable tag draws, before anything is painted: its rect in
@@ -2495,7 +2534,8 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.strokeStyle = c.rim;
         this.ctx.stroke();
         this.ctx.fillStyle = c.ink;
-        // (two lines broken at the tag's joint are centered in the pill)
+        // (a cable's two lines, two lines broken at the tag's joint and
+        // every line of a circuit's own pill are centered in the pill)
         const textX = tag.centered ? left + pillW / 2 : left + padX;
         this.ctx.textAlign = tag.centered ? 'center' : 'left';
         this.ctx.textBaseline = 'middle';
