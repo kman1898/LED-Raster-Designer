@@ -105,6 +105,7 @@ class _ClientProps {
                         if (layerProps.showDataFlowPortLoad !== undefined) layer.showDataFlowPortLoad = layerProps.showDataFlowPortLoad;
                         if (layerProps.showPowerCircuitInfo !== undefined) layer.showPowerCircuitInfo = layerProps.showPowerCircuitInfo;
                         if (layerProps.showPowerNferTags !== undefined) layer.showPowerNferTags = layerProps.showPowerNferTags;
+                        if (layerProps.showPowerCircuitAmps !== undefined) layer.showPowerCircuitAmps = layerProps.showPowerCircuitAmps;
                         if (layerProps.showPowerCableTags !== undefined) layer.showPowerCableTags = layerProps.showPowerCableTags;
                         if (layerProps.showDataCableTags !== undefined) layer.showDataCableTags = layerProps.showDataCableTags;
                         if (layerProps.screenNameOffsetXPixelMap !== undefined) layer.screenNameOffsetXPixelMap = layerProps.screenNameOffsetXPixelMap;
@@ -262,6 +263,10 @@ class _ClientProps {
             // twofer/3fer text on the screen if i dont want it there"
             // (2026-09-06). A project saved before the switch keeps its tags.
             if (layer.showPowerNferTags === undefined) layer.showPowerNferTags = true;
+            // The circuit's amps on its tag default OFF, saved shows
+            // included (owner, 2026-12-18): "the tags don't need to show
+            // how much amps ... maybe we add a check box for that".
+            if (layer.showPowerCircuitAmps === undefined) layer.showPowerCircuitAmps = false;
             // The cable tag beside a circuit's label defaults OFF: it is
             // ink for the docs - "i like having D as an option when doing
             // the docs per screen" (2026-09-06) - not for the wall.
@@ -630,6 +635,7 @@ class _ClientProps {
                 showDataFlowPortLoad: layer.showDataFlowPortLoad,
                 showPowerCircuitInfo: layer.showPowerCircuitInfo,
                 showPowerNferTags: layer.showPowerNferTags,
+                showPowerCircuitAmps: layer.showPowerCircuitAmps,
                 showPowerCableTags: layer.showPowerCableTags,
                 showDataCableTags: layer.showDataCableTags,
                 // Text layer properties

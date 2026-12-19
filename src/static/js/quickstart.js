@@ -6017,7 +6017,8 @@
         // Average power (owner, 2026-12-01; 2026-12-14). The demo panel
         // gets an average of half its watts; Plan circuits by average power
         // packs the wall at that, and each circuit then reads its average
-        // amps against its breaker, OVER only past its limit at average.
+        // amps against its breaker, OVER only past its limit at average
+        // (on its map tag with Show Circuit Amps checked, 2026-12-18).
         // Both go back as they were. The two controls sit far apart in the
         // sidebar (Watts per Panel near the top, the checkbox under Circuits),
         // too far for one ring at 1280 x 800, so the ring is on Average
@@ -6028,7 +6029,7 @@
             target: '#power-panel-watts-avg',
             place: 'right', title: 'Average power',
             avoid: ['#power-panel-watts-avg', '#power-plan-average-row'],
-            body: 'Average Watts is the panel&rsquo;s average draw. With Plan circuits by average power on, each circuit shows its average amps against its breaker, like 17.1 A of 20 A, and reads OVER only past its limit at average.',
+            body: 'Average Watts is the panel&rsquo;s average draw. Plan circuits by average power reads each circuit at its average, like 17.1 A of 20 A with Show Circuit Amps checked, and OVER only past its limit at average.',
             before: function () { switchView('power'); },
             act: function (t) {
                 var w = wall();

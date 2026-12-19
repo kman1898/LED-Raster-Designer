@@ -134,7 +134,7 @@ class _ScreenGroups {
             'powerArrowColor', 'powerRandomColors', 'powerColorCodedView',
             'powerCircuitColors', 'powerLabelBgColor', 'powerLabelTextColor',
             'powerLabelSize', 'powerLabelTemplate', 'showPowerCircuitInfo',
-            'showPowerNferTags', 'showPowerCableTags',
+            'showPowerNferTags', 'showPowerCircuitAmps', 'showPowerCableTags',
             // Cabinet fill / borders
             'color1', 'color2', 'transparentFill',
             'gradientEnabled', 'gradientType', 'gradientScope',

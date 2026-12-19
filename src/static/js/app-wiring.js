@@ -1548,6 +1548,7 @@ class _Wiring {
         const showDataFlowPortLoadEl = document.getElementById('show-data-flow-port-load');
         const showPowerCircuitInfoEl = document.getElementById('show-power-circuit-info');
         const showPowerNferTagsEl = document.getElementById('show-power-nfer-tags');
+        const showPowerCircuitAmpsEl = document.getElementById('show-power-circuit-amps');
         const showPowerCableTagsEl = document.getElementById('show-power-cable-tags');
         const showDataCableTagsEl = document.getElementById('show-data-cable-tags');
 
@@ -1959,6 +1960,21 @@ class _Wiring {
                 });
                 this.saveClientSideProperties();
                 this.updateLayers(this.getSelectedLayers(), true, 'Toggle 2fer / 3fer Tags');
+                window.canvasRenderer.render();
+            });
+        }
+        // The circuit amps switch, same shape: every selected screen, one
+        // history step. Default off (owner, 2026-12-18): "the show amps
+        // should be just for any power circuit ... but again only when
+        // checked". Checked, every circuit's tag reads its amps against
+        // its breaker (canvas-power _circuitAmpsReading).
+        if (showPowerCircuitAmpsEl) {
+            showPowerCircuitAmpsEl.addEventListener('change', () => {
+                this.applyToSelectedLayers(layer => {
+                    layer.showPowerCircuitAmps = showPowerCircuitAmpsEl.checked;
+                });
+                this.saveClientSideProperties();
+                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Circuit Amps');
                 window.canvasRenderer.render();
             });
         }

@@ -1,6 +1,24 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.7.6 - December 18, 2026
+----------------------------
+
+The Power map's circuit tags are quieter: a 2fer or 3fer tag reads just
+2fer or 3fer, and a new checkbox puts every circuit's amps on its tag.
+
+POWER
+
+- NEW: Show Circuit Amps in Power settings, per screen and off by
+  default, shows every circuit's amps against its breaker on its tag, for
+  example 16.2 A of 20 A: at average on a screen planned by average
+  power, else at max. The binder's power maps follow it.
+- CHANGE: With it off, the Power map's tags show no amps. A 2fer or 3fer
+  tag reads just 2fer or 3fer, and a circuit of one run has no tag. OVER
+  still always shows.
+- FIX: The text in a 2fer or 3fer tag is centered on every line, on the
+  map and in the binder.
+
 v1.7.5 - December 18, 2026
 ----------------------------
 

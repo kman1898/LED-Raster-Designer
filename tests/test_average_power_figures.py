@@ -8,7 +8,8 @@ how far over or under each circuit is.
 
   - A circuit whose every screen plans by average (powerPlanAverage on, with
     an average figure) reads its average amps against its breaker: the
-    map's tag ("17.1 A of 20 A"), the tray's chip (a line over its bar, the
+    map's tag ("17.1 A of 20 A", with Show Circuit Amps checked since
+    2026-12-18, tests/test_show_circuit_amps.py), the tray's chip (a line over its bar, the
     bar filled to the average), the binder's AMPS cell, the distro card's
     line when it is over, and the app log's line.
   - It is judged on that figure (owner, 2026-12-14): within its limit it is
@@ -114,6 +115,11 @@ def test_planned_by_average_the_circuit_reads_its_average_against_the_breaker(pa
     pg, errors = page
     pg.evaluate(SEED_JS)
     setup(pg, hand=True, breakers100=True, wall={'powerPlanAverage': True})
+    # Show Circuit Amps off (the default, owner 2026-12-18): no tag at all
+    # on a circuit of one run within its limit
+    out = ev(pg, READ_JS)
+    assert out['tag'] is None and out['drawn'] == [], out
+    setup(pg, hand=True, breakers100=True, wall={'powerPlanAverage': True, 'showPowerCircuitAmps': True})
     out = ev(pg, READ_JS)
     assert out['readsAvg'] and out['breakerA'] == 20, out
     assert out['amps'] == 34.3 and out['ampsAvg'] == 17.1, out
@@ -145,6 +151,10 @@ def test_planned_by_average_on_an_ordinary_distro_it_stays_over(page):
     pg, errors = page
     pg.evaluate(SEED_JS)
     setup(pg, hand=True, breakers100=False, wall={'powerPlanAverage': True})
+    # Show Circuit Amps off: OVER alone, still red
+    out = ev(pg, READ_JS)
+    assert out['tag'] == 'OVER' and out['tagFill'] == '#d05a52' and out['drawn'] == ['OVER'], out
+    setup(pg, hand=True, breakers100=False, wall={'powerPlanAverage': True, 'showPowerCircuitAmps': True})
     out = ev(pg, READ_JS)
     assert out['readsAvg'] and out['state'] == 'over', out
     assert out['tag'] == '17.1 A of 20 A · OVER' and out['tagFill'] == '#d05a52', out
@@ -205,15 +215,24 @@ def test_planned_by_max_over_at_max_is_over(page):
     setup(pg, hand=False, breakers100=True)
     auto = ev(pg, "app._circuitTailCache = null; return window.canvasRenderer._circuitFlags(GP).length;")
     assert auto == 0, auto
+    # with Show Circuit Amps checked (owner, 2026-12-18) the circuit planned
+    # by max reads its max against its breaker, OVER after it
+    setup(pg, hand=True, breakers100=True, wall={'showPowerCircuitAmps': True})
+    out = ev(pg, READ_JS)
+    assert out['tag'] == '34.3 A of 20 A · OVER' and out['drawn'] == ['34.3 A of 20 A · OVER'], out
+    assert 'readsAvg' not in out['keys'] and 'breakerA' not in out['keys'], out
     assert errors == [], errors
 
 
 def test_every_automatic_circuit_planned_by_average_wears_its_figure(page):
-    """An automatic plan by average: each circuit's tag reads its average
-    against the breaker, and the log's plan line reads the same amps."""
+    """An automatic plan by average with Show Circuit Amps checked (owner,
+    2026-12-18): each circuit's tag reads its average against the breaker,
+    and the log's plan line reads the same amps."""
     pg, errors = page
     pg.evaluate(SEED_JS)
     setup(pg, hand=False, breakers100=True, wall={'powerPlanAverage': True})
+    assert ev(pg, "app._circuitTailCache = null; return window.canvasRenderer._circuitFlags(GP).length;") == 0
+    setup(pg, hand=False, breakers100=True, wall={'powerPlanAverage': True, 'showPowerCircuitAmps': True})
     out = ev(pg, """
         app._circuitTailCache = null;
         const legs = app.getSocaPlan(GP).flatMap(s => s.legs);

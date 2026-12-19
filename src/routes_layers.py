@@ -110,7 +110,7 @@ def add_layer():
         # link to the cabinet above / below and beside (2026-09-25).
         'dataJumpV', 'dataJumpH', 'powerJumpV', 'powerJumpH',
         'powerCustomPaths', 'powerCustomIndex', 'showPowerCircuitInfo',
-        'showPowerNferTags', 'showPowerCableTags', 'showDataCableTags',
+        'showPowerNferTags', 'showPowerCircuitAmps', 'showPowerCableTags', 'showDataCableTags',
         'powerColorCodedView',
         'powerCircuitColors',
         # Header/Footer tab: the bar sizes highlighted for the screen, and the
@@ -723,6 +723,9 @@ def update_layer(layer_id):
                 # The 2fer / 3fer tag switch (default
                 # on; only an explicit false hides the text).
                 'showPowerNferTags',
+                # Every circuit's amps against its breaker on its tag
+                # (default off; only an explicit true shows them, 2026-12-18).
+                'showPowerCircuitAmps',
                 # The cable tag beside a circuit's label (default off;
                 # only an explicit true draws it).
                 'showPowerCableTags',

@@ -462,6 +462,7 @@ class _Clipboard {
             powerCustomOverrides: (layer.powerCustomOverrides || []).slice(),
             showPowerCircuitInfo: !!layer.showPowerCircuitInfo,
             showPowerNferTags: layer.showPowerNferTags !== false,
+            showPowerCircuitAmps: layer.showPowerCircuitAmps === true,
             showPowerCableTags: layer.showPowerCableTags === true,
             // The screen's own multi plan (2026-09-23): where its multis
             // split, how its circuits share splitters, the keying stamp

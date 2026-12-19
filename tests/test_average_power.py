@@ -16,7 +16,9 @@ reads, and there is nothing between fitting and OVER.
     either kind of distro.
   - Plan circuits by average power (per screen, off by default) packs the
     automatic circuits at the average, and they read and are judged at it
-    (tests/test_average_power_figures.py has the readings).
+    (tests/test_average_power_figures.py has the readings). The map's tag
+    wears the figure only with Show Circuit Amps checked (owner,
+    2026-12-18; tests/test_show_circuit_amps.py); OVER always shows.
   - The Power tab's Totals show watts and amps at max and at average, and
     name a screen left out of the average.
 
@@ -103,6 +105,7 @@ SETUP_JS = """(o) => {
     Object.assign(gp, {
         powerVoltage: 208, powerAmperage: 20, panelWatts: 250, panelWattsAvg: 125,
         powerPlanAverage: false, powerOrganized: true, powerMaximize: false,
+        showPowerCircuitAmps: false,
         powerFlowPattern: o.hand ? 'custom' : 'tl-h',
         powerCustomPaths: o.hand ? { '1': path } : {}, powerCustomIndex: o.hand ? 2 : 1,
         powerSocaDistro: {}, powerSocaNumber: {}, powerSocaPhasePos: {}, powerSocaSplits: [],
@@ -244,6 +247,12 @@ def test_planned_by_average_a_circuit_over_even_at_average_is_over(page):
     setup(pg, hand=True, breakers100=True, wall={'panelWattsAvg': 200, 'powerPlanAverage': True})
     out = ev(pg, CIRCUIT_JS)
     assert out['readsAvg'] and out['ampsAvg'] == 27.4 and out['state'] == 'over', out
+    # the map's tag wears no amps until Show Circuit Amps is checked
+    # (owner, 2026-12-18); OVER always shows
+    assert out['cell'] == '27.4 A of 20 A · OVER' and out['tag'] == 'OVER', out
+    setup(pg, hand=True, breakers100=True, wall={'panelWattsAvg': 200, 'powerPlanAverage': True,
+                                                 'showPowerCircuitAmps': True})
+    out = ev(pg, CIRCUIT_JS)
     assert out['cell'] == '27.4 A of 20 A · OVER' and out['tag'] == '27.4 A of 20 A · OVER', out
     # and with no average figure there is nothing to read at average: OVER
     setup(pg, hand=True, breakers100=True, wall={'panelWattsAvg': None, 'powerPlanAverage': True})
