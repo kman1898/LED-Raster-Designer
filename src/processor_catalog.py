@@ -4843,6 +4843,9 @@ def resolve_processor(proc):
         # the MX2000 and the MX6000 only.
         'cardBased': is_card_based(device),
         'name': proc.get('name', ''),
+        # The location the rack stands at (the Fiber Plan tab): one of the
+        # show's beaches, None when unplaced.
+        'beachId': proc.get('beachId') or None,
         'mode': proc.get('mode'),
         'redundancy': bool(proc.get('redundancy')),
         # Whether the panel offers the redundancy toggle at all. Everything

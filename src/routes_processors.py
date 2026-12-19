@@ -637,12 +637,24 @@ def update_processor(processor_id):
             return jsonify({'error': why}), 400
     if 'redundancyMixed' in data:
         _set_redundancy_mixed(proc, data.get('redundancyMixed'))
+    # Where the processor stands (the Fiber Plan tab's locations,
+    # 2026-12-19): one of the show's beaches, picked as a box's is; null or
+    # blank clears it, an id that names no beach is refused.
+    if 'beachId' in data:
+        value = data.get('beachId')
+        if value is None or value == '':
+            proc.pop('beachId', None)
+        elif not isinstance(value, str) or not app._find_beach(app.current_project, value):
+            return jsonify({'error': 'Unknown beach'}), 400
+        else:
+            proc['beachId'] = value
     changed = _apply(proc, data, ('name', 'mode', 'redundancy'))
     if not proc.get('redundancy'):
         # Off is another segment: the Mixed pick goes with it.
         proc.pop('redundancyMixed', None)
     for key in ('backupUnit', 'redundancyPairs', 'cardsRedundancyMode',
                 'redundancyMixed'):
+                'redundancyMixed', 'network', 'backupNetwork', 'beachId'):
         if key in data:
             changed[key] = data.get(key)
     log_event('processor_update', {'id': processor_id, 'changed': list(changed)})

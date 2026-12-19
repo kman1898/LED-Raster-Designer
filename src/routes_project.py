@@ -475,6 +475,70 @@ def save_stage3d_view():
     })
 
 
+@project_bp.route('/api/project/rigging-tool', methods=['PUT'])
+def put_rigging_tool():
+    """The Header/Footer tab's Auto | Custom choice, one for the show
+    (app-rigging.js _riggingToolNow). View state, not an edit: no undo
+    entry on the client and a pristine project stays pristine, but it is
+    saved with the show so reopening it or reloading the page comes back
+    on the same choice. Anything but 'custom' is Auto, which is also what a
+    show without it opens on."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    tool = 'custom' if data.get('tool') == 'custom' else 'auto'
+    app.current_project['riggingTool'] = tool
+    log_event('rigging_tool', {'tool': tool})
+    return jsonify({'riggingTool': tool})
+
+
+@project_bp.route('/api/project/fiber-plan', methods=['PUT'])
+def put_fiber_plan():
+    """The Fiber Plan tab's settings, one for the show (app-fiber-plan.js):
+    Auto patch on or off and the signal it patches with - 'auto' (each box
+    as it is set), 'duplex' (a pair of strands) or 'bidi' (one strand, the
+    box set to BiDi where it can run it). A setting, not an edit, like the
+    Header/Footer tab's Auto | Custom: no undo entry on the client, saved
+    with the show. Anything else in the body is ignored."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    plan = app.current_project.get('fiberPlan')
+    plan = dict(plan) if isinstance(plan, dict) else {}
+    old = plan.get('autoPatch') if isinstance(plan.get('autoPatch'), dict) else {}
+    ap = data.get('autoPatch')
+    if ap is not None:
+        if not isinstance(ap, dict):
+            return jsonify({'error': 'autoPatch must be an object'}), 400
+        on = ap.get('on', old.get('on', False))
+        mode = ap.get('mode', old.get('mode', 'auto'))
+        if not isinstance(on, bool):
+            return jsonify({'error': 'autoPatch.on must be true or false'}), 400
+        if mode not in ('auto', 'duplex', 'bidi'):
+            return jsonify({'error': 'autoPatch.mode must be auto, duplex or bidi'}), 400
+        plan['autoPatch'] = {'on': on, 'mode': mode}
+    app.current_project['fiberPlan'] = plan
+    log_event('fiber_plan_settings', {'fiberPlan': plan})
+    return jsonify({'fiberPlan': plan})
+
+
+@project_bp.route('/api/project/cabinet-id-look', methods=['PUT'])
+def put_cabinet_id_look():
+    """The Cabinet ID tab's Match Show Look checkbox, one for the show
+    (app-look-turn.js): 'hung' (checked) draws every screen as Show Look does (its Show
+    Look rotation), anything else the Pixel Map look, which is also what a
+    show without it opens on. View state, not an edit, like the
+    Header/Footer tab's Auto | Custom: no undo entry on the client, saved
+    with the show."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    look = 'hung' if data.get('look') == 'hung' else 'pixel'
+    app.current_project['cabinetIdLook'] = look
+    log_event('cabinet_id_look', {'look': look})
+    return jsonify({'cabinetIdLook': look})
+
+
 @project_bp.route('/api/project/idm-field', methods=['PUT'])
 def put_idm_field():
     """The IDM Locator's field: one solid colour for every screen and the
