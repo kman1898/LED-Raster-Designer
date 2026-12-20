@@ -182,6 +182,38 @@ def test_the_rack_heights_follow_the_makers_sheets(gear):
     assert {k: tuple(v) for k, v in got.items()} == SHEET_SIZES
 
 
+# The nine models drawn one by one take their height from RACK_UNITS like
+# every other rack unit: the S8 (sheet Mar 2025 p.4, 88.9 mm), the XD (sheet
+# Mar 2026 p.2, "a 2U"), the MCTRL4K (spec V1.2.1 p.6, front 88.1 mm) and the
+# CVT4K-S (spec V1.0.6 p.5, front 89.0 mm, a 19 inch rack) are 2U with the
+# SX40 and MX40 Pro; the HELIOS 4K is 1U; the CVT10-S (half a rack wide) and
+# the RS12 (1.5U, which whole-U art cannot draw) are small boxes.
+DRAWN_SIZES = {
+    'brompton-sx40': (72, 16),
+    'brompton-s8': (72, 16),
+    'novastar-mx40-pro': (72, 16),
+    'novastar-mctrl4k': (72, 16),
+    'megapixel-helios-4k': (72, 8),
+    'brompton-xd': (72, 16),
+    'novastar-cvt4k-s': (72, 16),
+    'novastar-cvt10': (36, 8),
+    'megapixel-rs12': (36, 8),
+}
+
+
+def test_the_drawn_models_are_their_sheets_height(gear):
+    assert set(DRAWN_SIZES) == set(DRAWN)
+    got = gear.evaluate("""(devices) => Object.fromEntries(devices.map(d => {
+        const G = window.G;
+        const a = G.artSize(d);
+        return [d.id, [a.w, a.h, G.isDrawnModel(d), G.fiberPorts(d).length]];
+    }))""", [catalog.get_device(i) for i in DRAWN_SIZES])
+    assert {k: tuple(v[:2]) for k, v in got.items()} == DRAWN_SIZES
+    assert all(v[2] for v in got.values())
+    # the S8's outputs are eight 1G Ethernet: no fiber, so no dots
+    assert got['brompton-s8'][3] == 0
+
+
 def test_each_models_art_is_painted_once_per_scale(gear):
     devices = _fiber_devices()
     got = gear.evaluate("""(devices) => {

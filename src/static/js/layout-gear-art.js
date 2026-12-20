@@ -40,18 +40,17 @@ export const U_H = 8;
 // listed is 1U. A box listed here is a rack unit, not a small box. A fiber
 // converter mode draws at its processor's height (rackUnitsOf).
 //
-// The models drawn one by one (MODEL_ART) keep their own size; their entries
-// record the sheet. Three are drawn 1U where the sheet says 2U (S8, XD,
-// MCTRL4K) and the CVT4K-S is drawn as a small box: those drawings are the
-// owner's to redraw. The Megapixel RS12 is 1.5U (RS12 brochure 2025 p.2:
+// The models drawn one by one (MODEL_ART) as rack units take their height
+// from here too, the S8, XD, MCTRL4K and CVT4K-S at 2U like the SX40 and
+// MX40 Pro. The Megapixel RS12 is 1.5U (RS12 brochure 2025 p.2:
 // "1.5RU", 482.5 x 65.6 mm), which whole-U art cannot draw, so it stays a
 // small box. Not found on a maker's sheet, so drawn by the default: the
 // NovaStar 4K-Prime and CVT8-5G, and the Megapixel GSM4210P.
 const RACK_UNITS = {
     // Brompton
     'brompton-sx40': 2, // SX40 data sheet Feb 2025 p.2: "standard 2U rack form"
-    'brompton-s8': 2, // S8 data sheet Mar 2025 p.4: 482.6 x 88.9 mm (drawn 1U)
-    'brompton-xd': 2, // XD data sheet Mar 2026 p.2: "rack ears for mounting in a 2U" (drawn 1U)
+    'brompton-s8': 2, // S8 data sheet Mar 2025 p.4: 482.6 x 88.9 mm
+    'brompton-xd': 2, // XD data sheet Mar 2026 p.2: "rack ears for mounting in a 2U"
     'brompton-xd-t': 2, // XD-T data sheet Mar 2026 (preliminary) p.2: "2U high 19" rack unit"
     // Megapixel
     'megapixel-helios-4k': 1, // HELIOS spec sheet 2023 p.2: "1RU | 481.5 x 44.2"
@@ -68,12 +67,12 @@ const RACK_UNITS = {
     'novastar-vx1000': 1, // VX1000 spec V1.6.0 p.12: 483.6 x 351.2 x 50.1 mm
     'novastar-vx1000-pro': 1, // VX1000 Pro spec V1.0.1 p.14: 482.6 x 302.2 x 50.1 mm
     'novastar-vx2000-pro': 2, // VX2000 Pro spec V1.0.1 p.14: 482.6 x 409.0 x 94.6 mm
-    'novastar-mctrl4k': 2, // MCTRL4K spec V1.2.1 p.6: front 88.1 mm (drawn 1U)
+    'novastar-mctrl4k': 2, // MCTRL4K spec V1.2.1 p.6: front 88.1 mm
     'novastar-mctrl660-pro': 1, // MCTRL660 Pro spec V1.4.1 p.6: 482.6 x 356.0 x 50.1 mm
     'novastar-mctrl-r5': 1, // MCTRL R5 spec V1.0.5 p.6: 482.6 x 334.6 x 52.0 mm
     'novastar-novapro-uhd': 4, // NovaPro UHD spec V1.2.0 p.7: front 177.0 mm
     'novastar-novapro-uhd-jr': 3, // NovaPro UHD Jr spec V1.5.1 p.8: front 132.5 mm
-    'novastar-cvt4k-s': 2, // CVT4K-S spec V1.0.6 p.5: front 89.0 mm, 19-inch rack (drawn small)
+    'novastar-cvt4k-s': 2, // CVT4K-S spec V1.0.6 p.5: front 89.0 mm, 19-inch rack
     'novastar-cvt4k-m': 2, // CVT4K-M spec V1.0.5 p.5: 482.6 x 377.0 x 96.0 mm, 19-inch rack
     'novastar-cvt10-pro': 2, // CVT10 Pro spec V1.1.1 p.5: front 88.1 mm
     'novastar-cvt10-pro-m': 2, // CVT10 Pro spec V1.1.1 p.5: front 88.1 mm
@@ -387,98 +386,96 @@ const LOOK_BLACK = { body: C.black, top: C.blackTop, bottom: C.blackBottom };
 const LOOK_NOVA = { body: C.nova, top: C.novaTop, bottom: C.novaBottom };
 const LOOK_SILVER = { body: C.silver, top: C.silverTop, bottom: C.silverBottom, ear: C.earSilver };
 
-// The nine models drawn one by one, after the owner's mockup.
+// The nine models drawn one by one, after the owner's mockup. A rack model
+// ({rack: look}) is as tall as RACK_UNITS says: its shell is drawn here and
+// paint(p, h) adds its front, laid out against the height h. A small box
+// keeps its own w and h.
 const MODEL_ART = {
     // Brompton SX40: 2U black, status LEDs, freeze and blackout buttons,
     // two USB.
     'brompton-sx40': {
-        w: RACK_W, h: 2 * U_H,
-        paint(p) {
-            rackShell(p, 2, LOOK_BLACK);
+        rack: LOOK_BLACK,
+        paint(p, h) {
             p.rect(6, 3, 10, 1, C.white).rect(6, 5, 6, 1, C.gray);
-            [C.green, C.green, C.green, C.blue, C.blue, C.blue].forEach((c, i) => p.px(6 + i * 2, 10, c));
-            p.rect(20, 9, 3, 3, C.blue).rect(24, 9, 3, 3, C.red);
-            p.rect(29, 9, 3, 1, C.gray).rect(29, 11, 3, 1, C.gray);
-            vents(p, 36, 3, 27, 6, 2, C.vent);
+            [C.green, C.green, C.green, C.blue, C.blue, C.blue].forEach((c, i) => p.px(6 + i * 2, h - 6, c));
+            p.rect(20, h - 7, 3, 3, C.blue).rect(24, h - 7, 3, 3, C.red);
+            p.rect(29, h - 7, 3, 1, C.gray).rect(29, h - 5, 3, 1, C.gray);
+            vents(p, 36, 3, 27, (h - 4) / 2, 2, C.vent);
             p.px(65, 3, C.green);
         },
     },
-    // Brompton S8: 1U, the same family look.
+    // Brompton S8: 2U, the same family look (status LEDs, freeze and
+    // blackout buttons). Eight 1G Ethernet outputs and no fiber, so no dots.
     'brompton-s8': {
-        w: RACK_W, h: U_H,
-        paint(p) {
-            rackShell(p, 1, LOOK_BLACK);
-            p.rect(6, 2, 9, 1, C.white).rect(6, 4, 6, 1, C.gray);
-            [C.green, C.green, C.blue, C.blue].forEach((c, i) => p.px(18 + i * 2, 4, c));
-            p.rect(27, 3, 2, 2, C.blue).rect(30, 3, 2, 2, C.red);
-            vents(p, 36, 2, 27, 3, 2, C.vent);
-            p.px(65, 2, C.green);
+        rack: LOOK_BLACK,
+        paint(p, h) {
+            p.rect(6, 3, 9, 1, C.white).rect(6, 5, 6, 1, C.gray);
+            [C.green, C.green, C.blue, C.blue].forEach((c, i) => p.px(6 + i * 2, h - 6, c));
+            p.rect(16, h - 7, 3, 3, C.blue).rect(20, h - 7, 3, 3, C.red);
+            vents(p, 36, 3, 27, (h - 4) / 2, 2, C.vent);
+            p.px(65, 3, C.green);
         },
     },
     // NovaStar MX40 Pro: 2U, front TFT screen, knob, BACK, run LED.
     'novastar-mx40-pro': {
-        w: RACK_W, h: 2 * U_H,
-        paint(p) {
-            rackShell(p, 2, LOOK_NOVA);
-            p.rect(4, 1, 1, 14, C.novaEdge).rect(67, 1, 1, 14, C.novaEdge);
-            p.rect(6, 3, 15, 10, C.screenDark).rect(7, 4, 13, 8, C.screen);
+        rack: LOOK_NOVA,
+        paint(p, h) {
+            p.rect(4, 1, 1, h - 2, C.novaEdge).rect(67, 1, 1, h - 2, C.novaEdge);
+            p.rect(6, 3, 15, h - 6, C.screenDark).rect(7, 4, 13, h - 8, C.screen);
             p.rect(8, 5, 5, 1, C.white).rect(8, 7, 9, 1, C.screenLine).rect(8, 9, 4, 1, C.screenLine);
-            knob(p, 24, 6);
-            p.px(32, 5, C.green);
-            p.rect(31, 9, 3, 2, C.gray);
-            p.rect(37, 6, 2, 2, C.orange).rect(39, 6, 10, 2, C.white);
-            vents(p, 37, 11, 27, 2, 2, C.ventNova);
+            knob(p, 24, h / 2 - 2);
+            p.px(32, h / 2 - 3, C.green);
+            p.rect(31, h / 2 + 1, 3, 2, C.gray);
+            p.rect(37, h / 2 - 2, 2, 2, C.orange).rect(39, h / 2 - 2, 10, 2, C.white);
+            vents(p, 37, h - 5, 27, 2, 2, C.ventNova);
         },
     },
-    // NovaStar MCTRL4K: 1U, small screen, knob, ESC, power rocker.
+    // NovaStar MCTRL4K: 2U, small screen, knob, ESC, power rocker.
     'novastar-mctrl4k': {
-        w: RACK_W, h: U_H,
-        paint(p) {
-            rackShell(p, 1, LOOK_NOVA);
-            p.rect(6, 2, 11, 4, C.screen).rect(7, 3, 5, 1, C.white);
-            knob(p, 20, 1);
-            p.rect(27, 3, 2, 2, C.gray);
-            p.rect(31, 4, 3, 1, C.gray);
-            p.rect(37, 4, 2, 1, C.orange).rect(39, 4, 8, 1, C.white);
-            vents(p, 49, 2, 13, 3, 2, C.ventNova);
-            p.rect(64, 2, 3, 4, C.red);
+        rack: LOOK_NOVA,
+        paint(p, h) {
+            p.rect(6, 3, 14, h - 6, C.screenDark).rect(7, 4, 12, h - 8, C.screen);
+            p.rect(8, 5, 6, 1, C.white).rect(8, 7, 8, 1, C.screenLine);
+            knob(p, 23, h / 2 - 2);
+            p.rect(30, h / 2 - 1, 2, 2, C.gray);
+            p.rect(34, h / 2, 3, 1, C.gray);
+            p.rect(39, h / 2, 2, 1, C.orange).rect(41, h / 2, 8, 1, C.white);
+            vents(p, 51, 3, 11, (h - 4) / 2, 2, C.ventNova);
+            p.rect(64, 4, 3, h - 8, C.red);
         },
     },
-    // Megapixel HELIOS 4K: silver body, black glass front.
+    // Megapixel HELIOS 4K: 1U, silver body, black glass front.
     'megapixel-helios-4k': {
-        w: RACK_W, h: U_H,
-        paint(p) {
-            rackShell(p, 1, LOOK_SILVER);
-            p.rect(7, 1, 33, 6, C.glass);
+        rack: LOOK_SILVER,
+        paint(p, h) {
+            p.rect(7, 1, 33, h - 2, C.glass);
             p.rect(9, 2, 12, 1, C.white).rect(9, 4, 7, 1, C.gray);
-            p.rect(25, 2, 9, 4, C.blue);
+            p.rect(25, 2, 9, h - 4, C.blue);
             p.px(37, 3, C.green);
-            vents(p, 44, 2, 21, 3, 2, C.silverVent);
+            vents(p, 44, 2, 21, (h - 2) / 2, 2, C.silverVent);
         },
     },
-    // Brompton XD: 1U, touch screen on the front, per-port LEDs.
+    // Brompton XD: 2U, touch screen on the front, per-port LEDs.
     'brompton-xd': {
-        w: RACK_W, h: U_H,
-        paint(p) {
-            rackShell(p, 1, LOOK_BLACK);
-            p.rect(6, 1, 10, 6, C.screenDark).rect(7, 2, 8, 4, C.screen);
-            p.rect(8, 3, 5, 1, C.screenLine);
-            p.rect(19, 2, 9, 1, C.gray);
-            for (let i = 0; i < 10; i++) p.px(19 + i * 2, 5, i < 8 ? C.green : C.dim);
-            p.px(65, 2, C.green);
+        rack: LOOK_BLACK,
+        paint(p, h) {
+            p.rect(6, 3, 13, h - 6, C.screenDark).rect(7, 4, 11, h - 8, C.screen);
+            p.rect(8, 6, 6, 1, C.screenLine).rect(8, 8, 4, 1, C.screenLine);
+            p.rect(22, 4, 9, 1, C.gray);
+            for (let i = 0; i < 10; i++) p.px(22 + i * 2, h - 6, i < 8 ? C.green : C.dim);
+            p.px(65, 3, C.green);
         },
     },
-    // NovaStar CVT4K-S: a small box, its optical ports on the back.
+    // NovaStar CVT4K-S: 2U in a 19 inch rack, its optical ports on the back.
     'novastar-cvt4k-s': {
-        w: SMALL_W, h: U_H,
-        paint(p) {
-            smallShell(p, SMALL_W, LOOK_NOVA);
-            p.rect(4, 2, 2, 1, C.orange).rect(6, 2, 7, 1, C.white);
-            p.px(4, 5, C.red).px(6, 5, C.green).px(9, 5, C.green).px(11, 5, C.green);
-            vents(p, 17, 2, 15, 3, 2, C.ventNova);
+        rack: LOOK_NOVA,
+        paint(p, h) {
+            p.rect(6, 3, 2, 1, C.orange).rect(8, 3, 8, 1, C.white);
+            p.px(6, h - 6, C.red).px(8, h - 6, C.green).px(11, h - 6, C.green).px(13, h - 6, C.green);
+            vents(p, 36, 3, 27, (h - 4) / 2, 2, C.ventNova);
         },
     },
-    // NovaStar CVT10-S: PWR and STAT LEDs, MODE button.
+    // NovaStar CVT10-S: half a rack wide, PWR and STAT LEDs, MODE button.
     'novastar-cvt10': {
         w: SMALL_W, h: U_H,
         paint(p) {
@@ -489,7 +486,8 @@ const MODEL_ART = {
             vents(p, 19, 2, 13, 3, 2, C.ventNova);
         },
     },
-    // Megapixel RS12: a small silver box with its port LEDs.
+    // Megapixel RS12: a small silver box with its port LEDs (1.5U on its
+    // sheet, which whole-U art cannot draw).
     'megapixel-rs12': {
         w: SMALL_W, h: U_H,
         paint(p) {
@@ -598,9 +596,23 @@ function genericArt(device) {
 // The art for a device: its own drawing, else the maker's look.
 const specs = new Map();
 function artSpec(device) {
-    const own = MODEL_ART[device && device.id];
-    if (own) return own;
     const key = (device && device.id) || '';
+    const own = MODEL_ART[key];
+    if (own && !own.rack) return own;
+    if (key && specs.has(key)) return specs.get(key);
+    if (own) {
+        // a drawn rack model, as tall as its RACK_UNITS entry
+        const u = rackUnitsOf(device);
+        const spec = {
+            w: RACK_W, h: u * U_H,
+            paint(p) {
+                rackShell(p, u, own.rack);
+                own.paint(p, u * U_H);
+            },
+        };
+        specs.set(key, spec);
+        return spec;
+    }
     if (key && specs.has(key)) return specs.get(key);
     const spec = genericArt(device || {});
     if (key) specs.set(key, spec);
