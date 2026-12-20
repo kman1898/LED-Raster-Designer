@@ -4,6 +4,107 @@
 // name, so a name defined in two canvas-*.js files is a silent overwrite -
 // tests/test_js_modules.py fails on that.
 Object.assign(CanvasRenderer.prototype, {
+    // ---- the Data map's plan, kept while only the view moves -------------
+    //
+    // Every Data redraw walked each screen's ports (calculatePortAssignments)
+    // and measured its long jumpers (jumperLongLinkMap), on every frame of a
+    // pan, a zoom or a hover: 7 to 20 ms a frame on a big show, where the
+    // Pixel Map draws in 1. A pan moves nothing either of them reads, so a
+    // pass that only moves the view and keeps the plan memo of the pass
+    // before (canvas.js renderView, _planReuse) draws from the plan the
+    // last full render made. Every other render (an edit, undo or redo, a
+    // selection, a tab switch, anything that calls render()) plans afresh,
+    // and so does a view render whose world has changed since: the show's
+    // history moved (an edit, undo or redo), it is another project (open),
+    // a screen's own fields, cabinets or lock changed, the processors,
+    // cards or port assignments changed, or the jumper settings did.
+
+    // What a screen's plan is read from, in one string a render: every
+    // screen's own fields (the walk of a group crosses its members; the
+    // computed `_` stamps left out) and its cabinets' places, sizes and
+    // hidden or blank flags, the groups, the processors with their cards
+    // and the ports assigned on them, the show's unit and the jumper
+    // preferences. Built once a render, shared by every screen in it.
+    _dataPlanWorld() {
+        const seq = this._renderSeq || 0;
+        if (this._dataPlanWorldMemo && this._dataPlanWorldMemo.seq === seq) {
+            return this._dataPlanWorldMemo.key;
+        }
+        const app = window.app;
+        const project = (app && app.project) || {};
+        const skip = (k, v) => ((k === 'panels' || (typeof k === 'string' && k.length > 1 && k.charAt(0) === '_'))
+            ? undefined : v);
+        const parts = [];
+        for (const layer of (project.layers || [])) {
+            parts.push(JSON.stringify(layer, skip));
+            let digest = 0;
+            const panels = Array.isArray(layer.panels) ? layer.panels : [];
+            for (let i = 0; i < panels.length; i++) {
+                const p = panels[i];
+                if (!p) continue;
+                digest = (digest * 31 + (p.row | 0) * 7 + (p.col | 0) * 13
+                    + (Number(p.x) || 0) * 3 + (Number(p.y) || 0) * 5
+                    + (Number(p.width) || 0) * 11 + (Number(p.height) || 0) * 17
+                    + (p.hidden ? 1 : 0) + (p.blank ? 2 : 0) + (p.halfTile ? 4 : 0)) % 2147483647;
+            }
+            parts.push(`${panels.length}:${digest}`);
+        }
+        let prefs = '';
+        try {
+            prefs = JSON.stringify(app && app._serverPreferences || null)
+                + (window.localStorage ? window.localStorage.getItem('appPreferences') || '' : '');
+        } catch (e) { /* no storage: the server's preferences alone */ }
+        parts.push(JSON.stringify([project.groups || null, project.processors || null,
+            project.port_assignments || null, project.cableUnit || null]), prefs);
+        const key = parts.join('\u0001');
+        this._dataPlanWorldMemo = { seq, key };
+        return key;
+    },
+
+    // One of a screen's two Data plans ('ports' or 'jumpers'), from the
+    // render that last made it when that is still good, else `compute()`.
+    // Good means: made earlier in this same render (a group's crossing
+    // runs draw the owner twice), or this is a view render and nothing it
+    // is read from has changed. The port walk also leaves its capacity
+    // readings on the screen; a kept walk puts back the ones it left.
+    _dataPlan(layer, kind, compute) {
+        if (!layer) return compute();
+        if (!this._dataPlans) this._dataPlans = new WeakMap();
+        let entry = this._dataPlans.get(layer);
+        if (!entry) {
+            entry = {};
+            this._dataPlans.set(layer, entry);
+        }
+        const app = window.app;
+        const seq = this._renderSeq || 0;
+        const hist = app && Array.isArray(app.history) ? app.history : null;
+        const stamp = [app && app.project, hist ? hist[app.historyIndex] : null,
+            hist ? app.historyIndex : null, layer.panels, !!layer.locked];
+        const kept = entry[kind];
+        const sameStamp = () => kept.stamp.length === stamp.length
+            && kept.stamp.every((v, i) => v === stamp[i]);
+        if (kept && (kept.seq === seq
+                || (this._planReuse === true && kept.world && sameStamp()
+                    && kept.world === this._dataPlanWorld()))) {
+            if (kept.readings) Object.assign(layer, kept.readings);
+            return kept.value;
+        }
+        const value = compute();
+        entry[kind] = {
+            seq, stamp, value,
+            // The world this plan was made in, so the next view render can
+            // tell whether it still holds. An export pass keeps none: its
+            // plans are good for its own render only.
+            world: this.exportMode ? null : this._dataPlanWorld(),
+            readings: kind === 'ports' ? {
+                _capacityError: layer._capacityError,
+                _lowLatencyDerate: layer._lowLatencyDerate,
+                _autoPortsRequired: layer._autoPortsRequired,
+            } : null,
+        };
+        return value;
+    },
+
     renderDataFlow(panel, layer) {
         // If panel is hidden, render as ghost outline only - scales with zoom
         if (panel.hidden) {
@@ -437,7 +538,7 @@ Object.assign(CanvasRenderer.prototype, {
         // cross-member shim through its srcPanel.
         const jumpMap = (layer.showDataCableTags === true && window.app
                 && typeof window.app.jumperLongLinkMap === 'function')
-            ? window.app.jumperLongLinkMap(layer, 'data') : null;
+            ? this._dataPlan(layer, 'jumpers', () => window.app.jumperLongLinkMap(layer, 'data')) : null;
         const pendingJumps = [];
         const collectJumps = (panels) => {
             if (!jumpMap || !jumpMap.size) return;
@@ -790,7 +891,9 @@ Object.assign(CanvasRenderer.prototype, {
         // different rotation or Show Look offset, and a member drawn later would
         // paint over it. A layer the plan makes a PEER gets an empty assignment
         // list back and draws nothing at all.
-        const assignments = window.app ? window.app.calculatePortAssignments(layer) : [];
+        // (kept through a pan or a zoom: _dataPlan)
+        const assignments = window.app
+            ? this._dataPlan(layer, 'ports', () => window.app.calculatePortAssignments(layer)) : [];
         if (layer._capacityError) {
             this.ctx.restore();
             return;

@@ -52,6 +52,10 @@ class CanvasRenderer {
     constructor(canvasId) {
         this.canvas = document.getElementById(canvasId);
         this.ctx = this.canvas.getContext('2d');
+        // The page's own canvas. An offscreen pass (a 3D texture, an export,
+        // a binder sheet) swaps another in for its render and always draws;
+        // only a redraw of this one is ever gathered (batchRender).
+        this._mainCanvas = this.canvas;
         this.zoom = 1.0;
         this.panX = 100;
         this.panY = 100;
@@ -193,11 +197,69 @@ class CanvasRenderer {
             (v) => { if (isShow()) self.showRasterHeight = v; else self.pixelRasterHeight = v; });
     }
     
-    setupCanvas() {
+    // Sizes the backing store to the wrapper and redraws. With
+    // { ifResized: true } it does nothing when the size is already right:
+    // the picture on the canvas is current (every change redraws), and only
+    // a new size clears it. Returns whether it resized.
+    setupCanvas(opts) {
         const wrapper = this.canvas.parentElement;
-        this.canvas.width = wrapper.clientWidth;
-        this.canvas.height = wrapper.clientHeight;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
+        if (opts && opts.ifResized === true
+                && this.canvas.width === w && this.canvas.height === h) {
+            return false;
+        }
+        this.canvas.width = w;
+        this.canvas.height = h;
         this.render();
+        return true;
+    }
+
+    // ---- several redraws in a row are one (render coalescing) ----------
+    //
+    // A gesture used to draw the wall several times over: a tab switch
+    // four times (the switch, then three re-measures), a checkbox up to
+    // four. Two ways to ask for one redraw instead:
+    //
+    // batchRender(fn): inside fn, render() of the page's canvas only notes
+    // that a redraw is wanted; ONE redraw is drawn, synchronously, as the
+    // outermost batch ends. The picture is never a frame late, and code
+    // after the batch reads the canvas as drawn.
+    //
+    // requestRender(): a redraw before this task's script is done - drawn
+    // by the next render() call if one comes (it draws everything up to
+    // then), else on a microtask, still before the frame is painted.
+    batchRender(fn) {
+        this._renderBatchDepth = (this._renderBatchDepth || 0) + 1;
+        try {
+            return fn();
+        } finally {
+            this._renderBatchDepth -= 1;
+            if (this._renderBatchDepth === 0 && this._renderBatchWanted) {
+                this._renderBatchWanted = false;
+                this.render();
+            }
+        }
+    }
+
+    requestRender() {
+        if (this._renderSoon) return;
+        this._renderSoon = true;
+        queueMicrotask(() => {
+            if (!this._renderSoon) return;
+            this._renderSoon = false;
+            this.render();
+        });
+    }
+
+    // True when this render() is a redraw of the page's canvas that a batch
+    // gathers (see batchRender); it is noted, and drawn as the batch ends.
+    _renderGathered() {
+        if (this.exportMode || this._idmPass || this.canvas !== this._mainCanvas) return false;
+        // whatever draws now draws everything a requestRender wanted
+        this._renderSoon = false;
+        if (!(this._renderBatchDepth > 0)) return false;
+        this._renderBatchWanted = true;
+        return true;
     }
     
     setupEventListeners() {
@@ -2762,7 +2824,83 @@ class CanvasRenderer {
         return true;
     }
 
+    // ── One plan a frame (the Power view's speed, 2026-12-19) ───────────
+    //
+    // Every pass opens the app's plan memo (app-power.js _planMemoCall): a
+    // screen's circuits, multi plan, circuit names and long jumpers are
+    // worked out once a pass however many times the drawing asks, and only
+    // while it draws.
+    // A pass that only moves the view (renderView: a pan, a wheel zoom, the
+    // zoom buttons) keeps the memo of the pass before it, so the plan, the
+    // circuit maps, the cable tags' measures and places are not worked out
+    // again for a picture that only moved - unless the project, its screen
+    // list, its undo history or the tab changed since (_planStamp), when it
+    // starts afresh like any other pass. An export or offscreen pass reads
+    // the plan as it stands.
     render() {
+        // a redraw a batch gathers is drawn once as the batch ends
+        // (batchRender); a pass under way draws on
+        if (!this._planPassDepth && this._renderGathered()) return;
+        if (this._planPassDepth) return this._renderFrame();
+        const viewOnly = this._viewOnlyNext === true;
+        this._viewOnlyNext = false;
+        const app = window.app;
+        // Each pass reads the preferences fresh once, then from the cache
+        // (app-preferences.js _cachedPreferences); a pass that only moves
+        // the view keeps the last pass's, as it keeps its plan. A write
+        // between bumps _preferencesVersion, which _planStamp holds.
+        if (!viewOnly && app && typeof app._preferencesChanged === 'function') app._preferencesChanged();
+        if (!app || this.exportMode || typeof app._planMemoCall !== 'function') {
+            // no memo: an export, or a pass before the app is built
+            this._planEpoch = (this._planEpoch || 0) + 1;
+            this._planReuse = false;
+            return this._renderFrame();
+        }
+        const stamp = this._planStamp(app);
+        const kept = this._planMemoKept;
+        const reuse = !!(viewOnly && kept && kept.stamp.length === stamp.length
+            && kept.stamp.every((v, i) => v === stamp[i]));
+        if (!reuse) {
+            this._planEpoch = (this._planEpoch || 0) + 1;
+            this._planMemoKept = { memo: new Map(), stamp, epoch: this._planEpoch };
+        }
+        const memo = this._planMemoKept.memo;
+        const was = app._planMemo;
+        this._planReuse = reuse;
+        this._planPassDepth = 1;
+        app._planMemo = memo;
+        try {
+            return this._renderFrame();
+        } finally {
+            app._planMemo = was || null;
+            this._planPassDepth = 0;
+            this._planReuse = false;
+        }
+    }
+
+    // A pass that only moves the view: the plan memo of the pass before
+    // carries over (see render).
+    renderView() {
+        this._viewOnlyNext = true;
+        try {
+            return this.render();
+        } finally {
+            this._viewOnlyNext = false;
+        }
+    }
+
+    // What a carried-over memo must still match: the project, its screen
+    // list, distros and groups, the undo history's place and the tab.
+    _planStamp(app) {
+        const p = app.project || null;
+        const h = Array.isArray(app.history) ? app.history : null;
+        return [p, p && p.layers, p && p.layers ? p.layers.length : -1,
+            p && p.distros, p && p.groups, h, h ? h.length : -1, app.historyIndex,
+            h ? h[app.historyIndex] : null, this.viewMode, app.currentLayer || null,
+            app._serverPreferences || null, app._preferencesVersion || 0];
+    }
+
+    _renderFrame() {
         // The stand-in screen under a launch's start page or the startup
         // picker is never drawn (owner, 2026-12-01): the pass reads the
         // project as empty while it stands (app-start-page.js
@@ -3735,19 +3873,19 @@ class CanvasRenderer {
     zoomIn() {
         this.zoom = Math.min(500.0, this.zoom * 1.2);  // Max 50000% for pixel-level zoom
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
 
     zoomOut() {
         this.zoom = Math.max(0.01, this.zoom / 1.2);
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
 
     setZoom(zoomLevel) {
         this.zoom = Math.max(0.01, Math.min(500.0, zoomLevel));
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     }
     
     /**

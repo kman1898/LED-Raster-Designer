@@ -587,8 +587,8 @@ def over_limits(project, proc, cvt_id, device, screens):
 # ── The swap itself ─────────────────────────────────────────────────────
 
 def _card_count(card):
-    return catalog.port_capacity(card.get('deviceId'),
-                                 card.get('mode'))['count']
+    return catalog.port_limit(card.get('deviceId'),
+                              card.get('mode'))['count']
 
 
 def _settle_pairings(processors, swapped):

@@ -1085,7 +1085,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.panY += dy;
             this.dragStartX = mouseX;
             this.dragStartY = mouseY;
-            this.render();
+            this.renderView();
         } else if (this.isDraggingLayer) {
             const dx = Math.round(worldX - this.dragLayerStartX);
             const dy = Math.round(worldY - this.dragLayerStartY);
@@ -2095,7 +2095,7 @@ Object.assign(CanvasRenderer.prototype, {
         if (Math.abs(e.deltaX) > Math.abs(e.deltaY) && Math.abs(e.deltaX) > 1) {
             this.panX -= e.deltaX;
             this.panY -= e.deltaY;
-            this.render();
+            this.renderView();
             return;
         }
 
@@ -2111,7 +2111,7 @@ Object.assign(CanvasRenderer.prototype, {
         this.panX = mouseX - worldX * this.zoom;
         this.panY = mouseY - worldY * this.zoom;
         document.getElementById('zoom-level').value = `${this._zoomToPercent(this.zoom)}%`;
-        this.render();
+        this.renderView();
     },
 
     // Custom on the Header/Footer tab: the see-through bar a click would

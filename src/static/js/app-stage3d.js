@@ -1918,6 +1918,13 @@ class _Stage3D {
 
     _s3dSync() {
         const st = this._s3dState();
+        // This sync is the one a scheduled one would make: a tab switch
+        // asked for both (the library's load and the debounce) and built
+        // the stage three times over.
+        if (st.timer) {
+            clearTimeout(st.timer);
+            st.timer = null;
+        }
         if (!st.active) return;
         if (!st.T) {
             this._s3dRefreshPanel();

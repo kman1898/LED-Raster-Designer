@@ -42,6 +42,40 @@ WORDING
   in the Hardware tray, on the cable sheets and in the binder. It used to
   say "loop".
 
+v1.7.7 - December 20, 2026
+----------------------------
+
+The app is faster to work in, the Power map most of all: panning and
+zooming a show's power wiring is about five times quicker, and the Data
+map, tab switches and picking a screen are quicker too. The maps look
+exactly as they did. A HELIOS 8K now drives every port on its RS12s.
+
+SPEED
+
+- FIX: Panning and zooming the Power map no longer works every circuit
+  out again for each frame. It reads as smoothly as the Pixel Map.
+- FIX: The app's preferences are read once per redraw instead of
+  thousands of times, so every map draws faster, the Power and Data maps
+  most.
+- FIX: Panning and zooming the Data map keeps its port plan instead of
+  working it out again for each frame.
+- FIX: Picking a screen on a tab other than Power no longer works out its
+  power figures until the Power tab is opened, and draws the map once.
+- FIX: Switching tabs, opening or closing the Hardware tray and undo or
+  redo draw the map once instead of up to four times, and a checkbox that
+  only changes how the map looks no longer rebuilds the Hardware tray.
+
+HARDWARE
+
+- FIX: A Megapixel HELIOS 8K now drives 12 ports on every RS12 it feeds,
+  up to 96, instead of stopping at 8.
+
+TEXT
+
+- FIX: A text layer with its background turned off no longer draws an
+  empty frame around its text, even with Show Border checked. Turn the
+  background back up and the frame returns.
+
 v1.7.6 - December 18, 2026
 ----------------------------
 

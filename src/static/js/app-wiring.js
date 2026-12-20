@@ -187,82 +187,97 @@ class _Wiring {
         viewTabs().forEach(tab => {
             tab.addEventListener('click', () => {
                 const mode = tab.getAttribute('data-mode');
-                // A bar picked on the Header/Footer tab, and Custom's
-                // see-through bar, stay on that tab.
-                this._riggingPicked = null;
-                this._riggingGhost = null;
-                // The patch bay opens over the workspace from Data Settings;
-                // switching to any view closes it and shows that view.
-                if (this.closePatchBay) this.closePatchBay();
-                viewTabs().forEach(t => t.classList.remove('active'));
-                tab.classList.add('active');
+                // One redraw for the whole switch (render coalescing, 2026-12-19):
+                // the switch drew the wall four times - itself, then three
+                // re-measures - and the tray up to four. The canvas is drawn
+                // once as the handler ends, at the size the new view's panels
+                // leave it, and every tray rebuild the switch asks for is
+                // counted from before its own tray draw (updateViewSidebars),
+                // so none of them draws it again (app-naming
+                // _rebuildAfterGesture).
+                const renderer = window.canvasRenderer;
+                const dockAt = this._dockDraws || 0;
+                renderer.batchRender(() => this._askRebuildsFrom(dockAt, () => {
+                    // A bar picked on the Header/Footer tab, and Custom's
+                    // see-through bar, stay on that tab.
+                    this._riggingPicked = null;
+                    this._riggingGhost = null;
+                    // The patch bay opens over the workspace from Data Settings;
+                    // switching to any view closes it and shows that view.
+                    if (this.closePatchBay) this.closePatchBay();
+                    viewTabs().forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
 
-                // Show/hide appropriate sidebar panels
-                document.querySelectorAll('.tab-panel').forEach(panel => {
-                    if (panel.getAttribute('data-tab') === mode) {
-                        panel.style.display = 'block';
-                    } else {
-                        panel.style.display = 'none';
-                    }
-                });
+                    // Show/hide appropriate sidebar panels
+                    document.querySelectorAll('.tab-panel').forEach(panel => {
+                        if (panel.getAttribute('data-tab') === mode) {
+                            panel.style.display = 'block';
+                        } else {
+                            panel.style.display = 'none';
+                        }
+                    });
                 
-                // The 3D tab draws in its own viewport over the canvas
-                // (app-stage3d.js); every other tab puts the canvas back.
-                if (typeof this._s3dSetActive === 'function') this._s3dSetActive(mode === '3d');
-                // The IDM Locator's marking tools join the canvas strip
-                // while its tab is open (app-idm-locator.js).
-                if (typeof this._idmSetActive === 'function') this._idmSetActive(mode === 'idm');
-                window.canvasRenderer.setViewMode(mode);
-                // The Signal and Power panels each belong to one view, so they
-                // join or leave layout with the tab, not with the selection.
-                this.updateViewSidebars(mode);
-                // v0.8.6.1: re-render the Screens sidebar so groups reflect
-                // the view-effective canvas (Show Look groups by
-                // show_canvas_id; Pixel Map groups by canvas_id).
-                if (typeof this.renderLayers === 'function') {
-                    try { this.renderLayers(); } catch (_) {}
-                }
-                // Recompute the Data/Power Totals now that the view (and thus
-                // the show-canvas grouping) has changed. Without this the
-                // per-canvas totals keep the previous tab's grouping and
-                // collapse every screen onto its processor canvas (canvas_id),
-                // so canvases that only host screens via show_canvas_id read 0.
-                if (typeof this.refreshTotalsSidebar === 'function') {
-                    try { this.refreshTotalsSidebar(); } catch (_) {}
-                }
-                sendClientLog('tab_switch', {
-                    tab: mode,
-                    currentLayer: this.currentLayer ? { id: this.currentLayer.id, name: this.currentLayer.name } : null,
-                    selectedLayers: this.selectedLayerIds ? [...this.selectedLayerIds] : []
-                });
-                this.updateLayerPanelVisibility(
-                    !!this.currentLayer && (this.currentLayer.type || 'screen') === 'image',
-                    !!this.currentLayer && (this.currentLayer.type || 'screen') === 'text'
-                );
-                this.loadLayerToInputs();
-                this.loadTextLayerToInputs();
-                if (mode === 'data-flow' && this.currentLayer) {
-                    this.updatePortCapacityDisplay();
-                    this.updatePortLabelEditor();
-                    this.updateCustomFlowUI();
-                    // Defer a second refresh to ensure DOM is fully painted
-                    setTimeout(() => {
-                        if (this.currentLayer) {
-                            this.updatePortCapacityDisplay();
-                            this.updatePortLabelEditor();
-                        }
-                    }, 50);
-                } else if (mode === 'power' && this.currentLayer) {
-                    this.updatePowerCapacityDisplay();
-                    this.updateCustomPowerUI();
-                    this.updatePowerLabelEditor();
-                    setTimeout(() => {
-                        if (this.currentLayer) {
-                            this.updatePowerCapacityDisplay();
-                            this.updatePowerLabelEditor();
-                        }
-                    }, 50);
-                }
+                    // The 3D tab draws in its own viewport over the canvas
+                    // (app-stage3d.js); every other tab puts the canvas back.
+                    if (typeof this._s3dSetActive === 'function') this._s3dSetActive(mode === '3d');
+                    // The IDM Locator's marking tools join the canvas strip
+                    // while its tab is open (app-idm-locator.js).
+                    if (typeof this._idmSetActive === 'function') this._idmSetActive(mode === 'idm');
+                    window.canvasRenderer.setViewMode(mode);
+                    // The Signal and Power panels each belong to one view, so they
+                    // join or leave layout with the tab, not with the selection.
+                    this.updateViewSidebars(mode);
+                    // v0.8.6.1: re-render the Screens sidebar so groups reflect
+                    // the view-effective canvas (Show Look groups by
+                    // show_canvas_id; Pixel Map groups by canvas_id).
+                    if (typeof this.renderLayers === 'function') {
+                        try { this.renderLayers(); } catch (_) {}
+                    }
+                    // Recompute the Data/Power Totals now that the view (and thus
+                    // the show-canvas grouping) has changed. Without this the
+                    // per-canvas totals keep the previous tab's grouping and
+                    // collapse every screen onto its processor canvas (canvas_id),
+                    // so canvases that only host screens via show_canvas_id read 0.
+                    if (typeof this.refreshTotalsSidebar === 'function') {
+                        try { this.refreshTotalsSidebar(); } catch (_) {}
+                    }
+                    sendClientLog('tab_switch', {
+                        tab: mode,
+                        currentLayer: this.currentLayer ? { id: this.currentLayer.id, name: this.currentLayer.name } : null,
+                        selectedLayers: this.selectedLayerIds ? [...this.selectedLayerIds] : []
+                    });
+                    this.updateLayerPanelVisibility(
+                        !!this.currentLayer && (this.currentLayer.type || 'screen') === 'image',
+                        !!this.currentLayer && (this.currentLayer.type || 'screen') === 'text'
+                    );
+                    this.loadLayerToInputs();
+                    this.loadTextLayerToInputs();
+                    if (mode === 'data-flow' && this.currentLayer) {
+                        this.updatePortCapacityDisplay();
+                        this.updatePortLabelEditor();
+                        this.updateCustomFlowUI();
+                        // Defer a second refresh to ensure DOM is fully painted
+                        setTimeout(() => this._askRebuildsFrom(dockAt, () => {
+                            if (this.currentLayer) {
+                                this.updatePortCapacityDisplay();
+                                this.updatePortLabelEditor();
+                            }
+                        }), 50);
+                    } else if (mode === 'power' && this.currentLayer) {
+                        this.updatePowerCapacityDisplay();
+                        this.updateCustomPowerUI();
+                        this.updatePowerLabelEditor();
+                        setTimeout(() => this._askRebuildsFrom(dockAt, () => {
+                            if (this.currentLayer) {
+                                this.updatePowerCapacityDisplay();
+                                this.updatePowerLabelEditor();
+                            }
+                        }), 50);
+                    }
+                    // the size the switch left the canvas: the redraw above is
+                    // at it, and the settles after find nothing to change
+                    renderer.setupCanvas({ ifResized: true });
+                }));
             });
         });
 
@@ -870,8 +885,11 @@ class _Wiring {
                             const other = document.getElementById(otherId);
                             if (other) other.checked = checked;
                         });
-                        this.updateLayerFromInputs();
-                        window.canvasRenderer.render();
+                        // its own redraw and the edit's are one (canvas.js batchRender)
+                        window.canvasRenderer.batchRender(() => {
+                            this.updateLayerFromInputs();
+                            window.canvasRenderer.render();
+                        });
                     }
                 });
             }
@@ -884,8 +902,11 @@ class _Wiring {
             if (checkbox) {
                 checkbox.addEventListener('change', () => {
                     if (this.currentLayer) {
-                        this.updateLayerFromInputs();
-                        window.canvasRenderer.render();
+                        // one redraw for the edit and this (canvas.js batchRender)
+                        window.canvasRenderer.batchRender(() => {
+                            this.updateLayerFromInputs();
+                            window.canvasRenderer.render();
+                        });
                     }
                 });
             }
@@ -923,8 +944,11 @@ class _Wiring {
             if (checkbox) {
                 checkbox.addEventListener('change', () => {
                     if (this.currentLayer) {
-                        this.updateLayerFromInputs();
-                        window.canvasRenderer.render();
+                        // one redraw for the edit and this (canvas.js batchRender)
+                        window.canvasRenderer.batchRender(() => {
+                            this.updateLayerFromInputs();
+                            window.canvasRenderer.render();
+                        });
                     }
                 });
             }

@@ -936,20 +936,17 @@ class _ScreenInfo {
     // A Z pattern (tl-h-z ...) never turns back: every row (or column) of the
     // port runs from the pattern's start side, so `bounce` is 0 for it and
     // the parity tests below read the first line's direction every time.
-    getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, orderedUnitIndices, includeHidden = false, plan = null) {
+    // `lookup`: the cabinets by "row,col" (_organizedPanelLookup), built
+    // once by a caller that walks the screen a unit at a time - built here
+    // on every call, a wall walked line by line built it once a line.
+    getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, orderedUnitIndices, includeHidden = false, plan = null, lookup = null) {
         if (!layer || !Array.isArray(layer.panels) || !Array.isArray(orderedUnitIndices)) return [];
         const startsTop = pattern.startsWith('t');
         const startsLeft = pattern.includes('l-');
         const bounce = isZFlowPattern(pattern) ? 0 : 1;
-        const source = plan ? plan.ordered.map(c => c.panel) : layer.panels;
-        const rowOfPanel = plan ? (p => plan.rowOf.get(p)) : (p => p.row);
-        const colOfPanel = plan ? (p => plan.colOf.get(p)) : (p => p.col);
         const gridRows = plan ? plan.rows : layer.rows;
         const gridCols = plan ? plan.columns : layer.columns;
-        const panelMap = new Map();
-        source.forEach(panel => {
-            panelMap.set(`${rowOfPanel(panel)},${colOfPanel(panel)}`, panel);
-        });
+        const panelMap = lookup || this._organizedPanelLookup(layer, plan);
 
         const ordered = [];
         orderedUnitIndices.forEach((unitIdx, at) => {
@@ -987,6 +984,19 @@ class _ScreenInfo {
             }
         });
         return ordered;
+    }
+
+    // A screen's (or a wall plan's) cabinets by "row,col", for
+    // getOrganizedPanelsForUnits.
+    _organizedPanelLookup(layer, plan = null) {
+        const source = plan ? plan.ordered.map(c => c.panel) : layer.panels;
+        const rowOfPanel = plan ? (p => plan.rowOf.get(p)) : (p => p.row);
+        const colOfPanel = plan ? (p => plan.colOf.get(p)) : (p => p.col);
+        const panelMap = new Map();
+        source.forEach(panel => {
+            panelMap.set(`${rowOfPanel(panel)},${colOfPanel(panel)}`, panel);
+        });
+        return panelMap;
     }
 
     // v0.11.0: the sub-grid `bounds` argument added for the retired 512 px
@@ -1211,12 +1221,44 @@ class _ScreenInfo {
         // we just built. Without this, the first drag-select on Data /
         // Power / Cabinet ID would silently drop everything from the
         // non-active canvas.
-        this._activateCanvasForLayer(this.currentLayer, { preserveSelection: true });
+        // Silent: the list and the canvas are drawn once, below.
+        this._activateCanvasForLayer(this.currentLayer, { preserveSelection: true, silent: true });
         if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
         this.renderLayers();
-        this.loadLayerToInputs();
+        this._loadPickToInputs();
         this.loadTextLayerToInputs();
         window.canvasRenderer.render();
+    }
+
+    // A pick of screens (selectLayer, a marquee) fills the inputs the way
+    // every refresh does, less one thing: while the Power panel is not on
+    // screen, the Power figures in it are left until it shows. They are a
+    // whole power plan (updatePowerCapacityDisplay: the circuits, the
+    // breaker checks, the tray rebuilt behind them), up to 70 ms a pick on
+    // a big wall, for a panel nobody can see. Nothing else waits on them:
+    // the tray and the binder take their own breaker checks when they
+    // draw, the canvas plans each screen's circuits as it draws it, and the
+    // switch to the Power tab fills the panel again before it shows
+    // (app-wiring.js). Every other caller of loadLayerToInputs (an edit,
+    // undo or redo, a layer update) still runs them at once.
+    // `full` runs them anyway: a pick that just gave the screen defaults
+    // its ports are walked by.
+    _loadPickToInputs(full = false) {
+        this._pickLoading = !full;
+        try {
+            this.loadLayerToInputs();
+        } finally {
+            this._pickLoading = false;
+        }
+    }
+
+    // Is the Power settings panel on screen? It shows with the Power tab
+    // only (app-wiring.js shows each tab's panels).
+    _powerPanelShown() {
+        if (window.canvasRenderer && window.canvasRenderer.viewMode === 'power') return true;
+        const el = document.getElementById('power-watts-per-circuit');
+        const panel = el && el.closest('.tab-panel');
+        return !!(el && (!panel || panel.style.display !== 'none'));
     }
 
     selectLayer(layer) {
@@ -1276,10 +1318,16 @@ class _ScreenInfo {
         // Slice 4: auto-activate this layer's canvas. Idempotent, short-
         // circuits when already active so programmatic selectLayer calls
         // (post-load, post-create, post-delete) don't fire spurious PUTs.
-        this._activateCanvasForLayer(layer);
+        // Silent: the list and the canvas are drawn once, at the end - a
+        // pick on another canvas drew the whole show twice.
+        this._activateCanvasForLayer(layer, { silent: true });
         // The fields the defaults below fill in, for the one select line.
         const defaultsFilled = ['arrowLineWidth', 'arrowColor', 'dataFlowColor', 'dataFlowLabelSize',
             'processorType', 'lowLatency'].filter(k => layer[k] === undefined);
+        // A default the port walk reads changes the plan: that pick
+        // refreshes everything (_loadPickToInputs).
+        const planDefaulted = ['bitDepth', 'frameRate', 'processorType', 'lowLatency', 'flowPattern']
+            .some(k => layer[k] === undefined);
         
         console.log('SELECT LAYER - selected id:', this.currentLayer.id);
         
@@ -1406,7 +1454,7 @@ class _ScreenInfo {
         });
 
         this.renderLayers();
-        this.loadLayerToInputs();
+        this._loadPickToInputs(planDefaulted);
         this.loadTextLayerToInputs();
         // Repopulate the active view's per-layer label editor so the port-rename
         // (data-flow view) or circuit-rename (power view) sidebar reflects the
@@ -3393,7 +3441,14 @@ class _ScreenInfo {
                 btn.classList.add('active');
             }
         });
-        this.updatePowerCapacityDisplay();
+        // A pick off the Power tab leaves the Power figures for when the
+        // panel shows (_loadPickToInputs).
+        if (this._pickLoading && !this._powerPanelShown()) {
+            this._powerFiguresWaiting = true;
+        } else {
+            this._powerFiguresWaiting = false;
+            this.updatePowerCapacityDisplay();
+        }
         this.updateCustomPowerUI();
         
         // Load tab-specific screen name sizes

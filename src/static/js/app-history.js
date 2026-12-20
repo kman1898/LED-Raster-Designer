@@ -22,6 +22,46 @@ function sameJsonValue(a, b) {
     return true;
 }
 
+// Per-screen settings that change only what the canvas draws - labels,
+// tags, borders - and nothing the tray, the Power and Data figures or the
+// naming read (each one searched for, 2026-12-19). An undo step that
+// changed nothing else leaves the tray as it was drawn
+// (_stepOnlyChangedDisplay, app-naming _rebuildAfterGesture).
+const DISPLAY_ONLY_LAYER_KEYS = new Set([
+    'show_panel_borders', 'showLabelName', 'showLabelSizePx', 'showLabelSizeM',
+    'showLabelSizeFt', 'showLabelInfo', 'showLabelWeight', 'useFractionalInches',
+    'showDataFlowPortInfo', 'showDataFlowPortLoad', 'showDataCableTags',
+    'showPowerCircuitInfo', 'showPowerNferTags', 'showPowerCircuitAmps', 'showPowerCableTags',
+]);
+
+// Two snapshots of the show hold the same figures apart from the display
+// settings above.
+function sameApartFromDisplay(a, b) {
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+    const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+    for (const k of keys) {
+        if (k === 'layers') continue;
+        if (!sameJsonValue(a[k], b[k])) return false;
+    }
+    const la = Array.isArray(a.layers) ? a.layers : null;
+    const lb = Array.isArray(b.layers) ? b.layers : null;
+    if (!la || !lb) return sameJsonValue(a.layers, b.layers);
+    if (la.length !== lb.length) return false;
+    for (let i = 0; i < la.length; i++) {
+        const x = la[i], y = lb[i];
+        if (!x || !y || typeof x !== 'object' || typeof y !== 'object') {
+            if (!sameJsonValue(x, y)) return false;
+            continue;
+        }
+        const lk = new Set([...Object.keys(x), ...Object.keys(y)]);
+        for (const k of lk) {
+            if (DISPLAY_ONLY_LAYER_KEYS.has(k)) continue;
+            if (!sameJsonValue(x[k], y[k])) return false;
+        }
+    }
+    return true;
+}
+
 class _History {
     // ===== HISTORY SYSTEM =====
     // An 'Initial State' history is the project as it was loaded, opened
@@ -66,6 +106,15 @@ class _History {
     _snapshotReplacer(key, value) {
         return (typeof key === 'string' && key.length > 1 && key.charAt(0) === '_')
             ? undefined : value;
+    }
+
+    // True when undo step i changed only display settings since step i - 1
+    // (DISPLAY_ONLY_LAYER_KEYS), the open circuit redraw it holds included.
+    _stepOnlyChangedDisplay(i) {
+        const step = this.history[i], prev = this.history[i - 1];
+        if (!step || !prev) return false;
+        return sameJsonValue(step.redo || null, prev.redo || null)
+            && sameApartFromDisplay(prev.project, step.project);
     }
 
     // The show's binder logo (project.binder.logo, app-binder.js) rides
@@ -532,33 +581,39 @@ class _History {
                 const undoneQp = undoneStep ? undoneStep.quickPalette : null;
                 this._qpRestoreHistory(state.quickPalette, undoneQp ? undoneQp.before : null);
             }
-            // Both, not just the data side. loadLayerToInputs() below happens
-            // to refresh the power one too, so this was only exposed on its
-            // early-return paths - but an undo in Power view has no business
-            // depending on that.
-            this.updateCustomFlowUI();
-            this.updateCustomPowerUI();
-            // The restored project can name different distros, multis and
-            // splitter groups entirely, so the label ladder's tail cache and
-            // the three power hosts all restate from the restored state -
-            // the same set every distro/soca edit refreshes on its way in.
-            this._refreshPowerPanelsAfterRestore();
-            // v0.10.7.2: updateUI() re-renders the canvas but does NOT reload the
-            // Screen Info fields or the toolbar Raster inputs, so without this an
-            // undo/redo reverts the geometry while the sidebar keeps showing the
-            // pre-undo numbers (panel size / columns / rows / raster) - the value
-            // and the actual size disagree. Refresh them from the restored state,
-            // exactly as deleteCurrentLayer already does for the same reason.
-            if (typeof this.loadLayerToInputs === 'function') {
-                try { this.loadLayerToInputs(); } catch (_) {}
-            }
-            if (typeof this.syncRasterFromProject === 'function') {
-                try { this.syncRasterFromProject(); } catch (_) {}
-            }
+            // The tray is drawn once, below (_refreshPowerPanelsAfterRestore):
+            // every rebuild the restore asks for, its PUT's answer's too, is
+            // counted from before that draw (app-naming _rebuildAfterGesture).
+            const dockAt = this._dockDraws || 0;
+            this._askRebuildsFrom(dockAt, () => {
+                // Both, not just the data side. loadLayerToInputs() below happens
+                // to refresh the power one too, so this was only exposed on its
+                // early-return paths - but an undo in Power view has no business
+                // depending on that.
+                this.updateCustomFlowUI();
+                this.updateCustomPowerUI();
+                // The restored project can name different distros, multis and
+                // splitter groups entirely, so the label ladder's tail cache and
+                // the three power hosts all restate from the restored state -
+                // the same set every distro/soca edit refreshes on its way in.
+                this._refreshPowerPanelsAfterRestore();
+                // v0.10.7.2: updateUI() re-renders the canvas but does NOT reload the
+                // Screen Info fields or the toolbar Raster inputs, so without this an
+                // undo/redo reverts the geometry while the sidebar keeps showing the
+                // pre-undo numbers (panel size / columns / rows / raster) - the value
+                // and the actual size disagree. Refresh them from the restored state,
+                // exactly as deleteCurrentLayer already does for the same reason.
+                if (typeof this.loadLayerToInputs === 'function') {
+                    try { this.loadLayerToInputs(); } catch (_) {}
+                }
+                if (typeof this.syncRasterFromProject === 'function') {
+                    try { this.syncRasterFromProject(); } catch (_) {}
+                }
 
-            // The IDM Locator's panel says what the restored project holds
-            // now: a highlighted module the undo took away is not named.
-            if (typeof this._idmFollowProject === 'function') this._idmFollowProject();
+                // The IDM Locator's panel says what the restored project holds
+                // now: a highlighted module the undo took away is not named.
+                if (typeof this._idmFollowProject === 'function') this._idmFollowProject();
+            });
 
             // Sync the restored state to the backend - AFTER any layer PUT
             // still in flight has settled. The server is threaded, so a
@@ -566,7 +621,7 @@ class _History {
             // dragged offsets over the restored project server-side, and the
             // funnel's response would faithfully hand the un-undone drag
             // back for adoption. See _syncRestoredProject.
-            this._syncRestoredProject(state, 'Undo');
+            this._syncRestoredProject(state, 'Undo', { dockAt });
             if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState();
         } else {
         }
@@ -580,7 +635,7 @@ class _History {
     // pristine the PUT says `keep_pristine` and the server keeps the flag
     // the snapshot carries instead of ending it (restore_project). Undo
     // and redo never pass it: an undone edit is still an edit.
-    _syncRestoredProject(entry, label, { keepPristine = false } = {}) {
+    _syncRestoredProject(entry, label, { keepPristine = false, dockAt = null } = {}) {
         // And behind every write of a screen still on its way, not only the
         // tracked batches: a rename, the eye or the lock (a bare _putLayer)
         // landing after this PUT put its screen back as it was before.
@@ -640,8 +695,15 @@ class _History {
                     sendClientLog('restore_answer_after_other_page', { label });
                     return;
                 }
-                this._adoptRestoredProjectRepair(entry, repaired);
-                this.updateUI();
+                // An undo's or redo's tray was drawn when it was made, and a
+                // repair taken in here draws it again: the refresh below asks
+                // for nothing new (app-naming _rebuildAfterGesture).
+                const refresh = () => {
+                    this._adoptRestoredProjectRepair(entry, repaired);
+                    this.updateUI();
+                };
+                if (dockAt != null && typeof this._askRebuildsFrom === 'function') this._askRebuildsFrom(dockAt, refresh);
+                else refresh();
             })
             .catch(error => {
                 done();
@@ -786,9 +848,12 @@ class _History {
     // to the distro list or a soca field drops _circuitTailCache and restates
     // the three hosts; a restore that swaps the whole project out from under
     // them has to do the same or the panels keep narrating the pre-undo state.
+    //
+    // refreshDistroPanel IS the tray render (app-power), so it is not run
+    // here as well as renderHardwareDock: the tray was drawn twice in a row.
     _refreshPowerPanelsAfterRestore() {
         this._circuitTailCache = null;
-        ['refreshDistroPanel', 'refreshSocaRuns', 'refreshSplitterPanel',
+        ['refreshSocaRuns', 'refreshSplitterPanel',
             'updatePowerLabelEditor', 'renderHardwareDock'].forEach(fn => {
             if (typeof this[fn] === 'function') {
                 try { this[fn](); } catch (_) { /* host absent outside Power */ }
@@ -840,32 +905,36 @@ class _History {
             if (typeof this._qpRestoreHistory === 'function') {
                 this._qpRestoreHistory(state.quickPalette, state.quickPalette ? state.quickPalette.build : null);
             }
-            // Both, not just the data side. loadLayerToInputs() below happens
-            // to refresh the power one too, so this was only exposed on its
-            // early-return paths - but an undo in Power view has no business
-            // depending on that.
-            this.updateCustomFlowUI();
-            this.updateCustomPowerUI();
-            // Same restatement undo does - see _refreshPowerPanelsAfterRestore.
-            this._refreshPowerPanelsAfterRestore();
-            // v0.10.7.2: updateUI() re-renders the canvas but does NOT reload the
-            // Screen Info fields or the toolbar Raster inputs, so without this an
-            // undo/redo reverts the geometry while the sidebar keeps showing the
-            // pre-undo numbers (panel size / columns / rows / raster) - the value
-            // and the actual size disagree. Refresh them from the restored state,
-            // exactly as deleteCurrentLayer already does for the same reason.
-            if (typeof this.loadLayerToInputs === 'function') {
-                try { this.loadLayerToInputs(); } catch (_) {}
-            }
-            if (typeof this.syncRasterFromProject === 'function') {
-                try { this.syncRasterFromProject(); } catch (_) {}
-            }
+            // Counted from before the restore's one tray draw, as on undo.
+            const dockAt = this._dockDraws || 0;
+            this._askRebuildsFrom(dockAt, () => {
+                // Both, not just the data side. loadLayerToInputs() below happens
+                // to refresh the power one too, so this was only exposed on its
+                // early-return paths - but an undo in Power view has no business
+                // depending on that.
+                this.updateCustomFlowUI();
+                this.updateCustomPowerUI();
+                // Same restatement undo does - see _refreshPowerPanelsAfterRestore.
+                this._refreshPowerPanelsAfterRestore();
+                // v0.10.7.2: updateUI() re-renders the canvas but does NOT reload the
+                // Screen Info fields or the toolbar Raster inputs, so without this an
+                // undo/redo reverts the geometry while the sidebar keeps showing the
+                // pre-undo numbers (panel size / columns / rows / raster) - the value
+                // and the actual size disagree. Refresh them from the restored state,
+                // exactly as deleteCurrentLayer already does for the same reason.
+                if (typeof this.loadLayerToInputs === 'function') {
+                    try { this.loadLayerToInputs(); } catch (_) {}
+                }
+                if (typeof this.syncRasterFromProject === 'function') {
+                    try { this.syncRasterFromProject(); } catch (_) {}
+                }
             
-            // The IDM Locator's panel follows the restored project, as on undo.
-            if (typeof this._idmFollowProject === 'function') this._idmFollowProject();
+                // The IDM Locator's panel follows the restored project, as on undo.
+                if (typeof this._idmFollowProject === 'function') this._idmFollowProject();
+            });
 
             // Same sequenced sync-and-adopt as undo - see _syncRestoredProject.
-            this._syncRestoredProject(state, 'Redo');
+            this._syncRestoredProject(state, 'Redo', { dockAt });
             if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState();
         } else {
         }

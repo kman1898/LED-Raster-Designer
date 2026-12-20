@@ -605,7 +605,9 @@ class _RunOverrides {
             && prev.kind === next.kind);
         if (same) return;
         this._overrideHover = next;
-        if (window.canvasRenderer) window.canvasRenderer.render();
+        // a highlight only: the runs themselves are the same (renderView)
+        const r = window.canvasRenderer;
+        if (r) (typeof r.renderView === 'function' ? r.renderView() : r.render());
     }
 
     // Alt+click on a run. Three cases, none of them a mode the user has to

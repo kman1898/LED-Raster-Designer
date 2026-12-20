@@ -449,13 +449,41 @@ class _HardwareDock {
 
     // ── drawing ───────────────────────────────────────────────────────────
 
+    // True when the tray as last drawn is what it would draw now: the same
+    // view, no change waiting for its undo step, and every step taken since
+    // the draw changed only canvas display settings - a label, a tag, a
+    // border (app-history _stepOnlyChangedDisplay). The rebuilds updateUI
+    // asks for are let go on it (app-naming _rebuildAfterGesture).
+    _dockShowsCurrentSteps() {
+        const at = this._dockDrawnAt;
+        const mode = window.canvasRenderer ? window.canvasRenderer.viewMode : '';
+        if (!at || !at.step || at.mode !== mode || !Array.isArray(this.history)) return false;
+        if (this._saveStateTimer || (this._numberHold && this._numberHold.action)) return false;
+        const from = this.history.indexOf(at.step);
+        if (from < 0 || from >= this.historyIndex) return false;
+        for (let i = from + 1; i <= this.historyIndex; i++) {
+            if (!this._stepOnlyChangedDisplay(i)) return false;
+        }
+        return true;
+    }
+
     renderHardwareDock() {
         // the Strands window reads the same show (app-strands.js)
         if (typeof this.strandsRefresh === 'function') this.strandsRefresh();
+        // A rebuild asked for after a gesture whose tray has been drawn since
+        // (app-naming _rebuildAfterGesture): what it would draw is on screen.
+        if (this._dockRenderCurrent) return;
         const dock = document.getElementById('hardware-dock');
         const body = document.getElementById('hardware-dock-body');
         if (!dock || !body) return;
         const mode = window.canvasRenderer ? window.canvasRenderer.viewMode : '';
+        // What this draw shows: the view and the undo step in force
+        // (_dockShowsCurrentSteps).
+        this._dockDraws = (this._dockDraws || 0) + 1;
+        this._dockDrawnAt = {
+            mode,
+            step: Array.isArray(this.history) ? (this.history[this.historyIndex] || null) : null,
+        };
         // The port chips carry per-port editors now, so a field mid-edit
         // rides the wipe by its data-lrd-field key - the same guard every
         // panel rebuild takes before its own innerHTML wipe.

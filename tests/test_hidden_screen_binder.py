@@ -317,6 +317,14 @@ def binders(page):
     """The binder and pull sheet three times: every screen shown, HID A and
     HID B hidden, and both shown again."""
     pg, seed, errors = page
+    # The three builds print one drawing date: today as the first build
+    # reads it. A run that crosses midnight otherwise prints two dates and
+    # the unhide test reads that as a changed sheet.
+    pg.evaluate("""() => {
+        const a = window.app, pull = a._pullSheetDate(), today = a._binderToday();
+        a._pullSheetDate = () => Object.assign({}, pull);
+        a._binderToday = () => today;
+    }""")
     pg.evaluate(HIDE_JS, [])
     before = pg.evaluate(BINDER_JS)
     pg.evaluate(HIDE_JS, ['HID A', 'HID B'])
