@@ -410,7 +410,7 @@ HELPERS = {
     # 110V read as 120V (owner, 2026-12-04): the figure of a preference
     # record or a panel preset, never a screen - the screen made from
     # either lands through the writers above
-    ('app-preferences.js', 'getPreferences'): 'record',
+    ('app-preferences.js', '_buildPreferences'): 'record',
     ('app-power-sources.js', 'presetAt120'): 'record',
 }
 # app-preferences.js holds the preference record (prefs.powerVoltage), not
@@ -492,7 +492,7 @@ def test_set_screen_voltage_is_the_one_voltage_writer():
         ('app-core.js', 'applyPreferencesToCurrentLayer'),
         ('app-power-sources.js', 'presetAt120'),      # a preset record
         ('app-power.js', 'setScreenVoltage'),
-        ('app-preferences.js', 'getPreferences'),     # a preference record
+        ('app-preferences.js', '_buildPreferences'),  # a preference record
     ], bare
 
 

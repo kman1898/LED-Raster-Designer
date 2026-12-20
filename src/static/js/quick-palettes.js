@@ -133,9 +133,15 @@ export function generateQuickPalettes(baseHue, style, current) {
 }
 
 // The eight pairs the Preferences dialog ships with: the Tonal set around
-// the shipped pair, slot 1 the shipped pair itself.
+// the shipped pair, slot 1 the shipped pair itself. The set never changes,
+// so the color math runs once; each call hands back its own copy (fresh
+// pairs), so a caller that changes one never changes the next caller's.
+let _shippedQuickPalettes = null;
 export function shippedQuickPalettes() {
-    return generateQuickPalettes(hueOf(SHIPPED_PAIR[0]), 'tonal', SHIPPED_PAIR);
+    if (!_shippedQuickPalettes) {
+        _shippedQuickPalettes = generateQuickPalettes(hueOf(SHIPPED_PAIR[0]), 'tonal', SHIPPED_PAIR);
+    }
+    return _shippedQuickPalettes.map(pair => pair.slice());
 }
 
 // A stored list of pairs as eight checked [c1, c2] pairs: an entry that

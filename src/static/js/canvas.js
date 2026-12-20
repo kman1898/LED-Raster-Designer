@@ -2780,6 +2780,11 @@ class CanvasRenderer {
         const viewOnly = this._viewOnlyNext === true;
         this._viewOnlyNext = false;
         const app = window.app;
+        // Each pass reads the preferences fresh once, then from the cache
+        // (app-preferences.js _cachedPreferences); a pass that only moves
+        // the view keeps the last pass's, as it keeps its plan. A write
+        // between bumps _preferencesVersion, which _planStamp holds.
+        if (!viewOnly && app && typeof app._preferencesChanged === 'function') app._preferencesChanged();
         if (!app || this.exportMode || typeof app._planMemoCall !== 'function') {
             // no memo: an export, or a pass before the app is built
             this._planEpoch = (this._planEpoch || 0) + 1;
@@ -2827,7 +2832,7 @@ class CanvasRenderer {
         return [p, p && p.layers, p && p.layers ? p.layers.length : -1,
             p && p.distros, p && p.groups, h, h ? h.length : -1, app.historyIndex,
             h ? h[app.historyIndex] : null, this.viewMode, app.currentLayer || null,
-            app._serverPreferences || null];
+            app._serverPreferences || null, app._preferencesVersion || 0];
     }
 
     _renderFrame() {
