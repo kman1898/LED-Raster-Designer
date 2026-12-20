@@ -1526,8 +1526,9 @@ class _PullList {
                     if (!gearAt(r, this.pullLocationOf(bar), null) && bases.length) land(bases[0].key, r, null);
                     if (host) hw('processor', host.proc.id, host.proc.name || host.proc.deviceName || host.proc.id).rows.push({ ...r });
                 };
-                const what = this.fiberBarrelPullText(bar).replace(/^1 × /, '');
-                place({ type: what, length: 'EA', qty: 1, label: bar.name || '',
+                // one barrel per channel the join carries (owner, 2026-12-20)
+                const bp = this.fiberBarrelPull(bar) || { qty: 1, type: 'barrel' };
+                place({ type: bp.type, length: 'EA', qty: bp.qty, label: bar.name || '',
                         notes: `${up.name || ''} to ${down.name || ''}`, side: 'data' });
                 const key = `fib:${up.id}`;
                 if (fiberSeen.has(key)) continue;
