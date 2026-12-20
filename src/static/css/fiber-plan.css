@@ -174,3 +174,8 @@
 .fp-loc-del:hover { background: #e22330; border-color: #e22330; color: #fff; }
 .fp-del { background: #5a2226; border-color: #7a2a30; }
 .fp-mid .fp-zone-name { right: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fp-bidi { font-style: normal; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: #1f6e3a; color: #fff; font-size: 11px; font-weight: 800; vertical-align: 1px; }
+.fp-seg-sm { display: inline-flex; min-width: 130px; }
+.fp-seg-sm button { font-size: 11.5px; padding: 4px 8px; }
+.fp-mode-tag { position: absolute; text-align: right; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8a8a8a; pointer-events: none; white-space: nowrap; }
+.fp-mode-tag.fp-mode-bidi { color: #3fdc5a; }
