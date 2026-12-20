@@ -29,6 +29,12 @@ HARDWARE
 - FIX: A Megapixel HELIOS 8K now drives 12 ports on every RS12 it feeds,
   up to 96, instead of stopping at 8.
 
+TEXT
+
+- FIX: A text layer with its background turned off no longer draws an
+  empty frame around its text, even with Show Border checked. Turn the
+  background back up and the frame returns.
+
 v1.7.6 - December 18, 2026
 ----------------------------
 
