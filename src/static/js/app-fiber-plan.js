@@ -131,15 +131,17 @@ class _FiberPlan {
         if (!cable) return;
         const taken = new Set();
         for (const b of this._fpAllBarrels().filter(x => x.from === cable.id)) this._fpBarrelMap(b).forEach(s => taken.add(Number(s)));
+        // only the strand dragged - with the other strand of the pair an
+        // output is on, if it is on one (owner, 2026-12-20: one barrel per
+        // strand patched, never the whole fiber)
         let strands = [];
-        for (const e of this.fiberPlanEnds()) if (e.cable === cable.id) e.strands.forEach(s => strands.push(Number(s)));
-        if (!strands.length && slot != null) {
-            const n = slot + 1, last = this._fpSlots(cable);
-            strands = n < last ? [n, n + 1] : [n - 1, n].filter(s => s >= 1);
+        if (slot != null) {
+            const n = slot + 1;
+            const end = this.fiberPlanEnds().find(e => e.cable === cable.id && e.strands.map(Number).includes(n));
+            strands = end ? end.strands.map(Number) : [n];
+        } else {
+            for (const e of this.fiberPlanEnds()) if (e.cable === cable.id) e.strands.forEach(s => strands.push(Number(s)));
         }
-        // nothing in use and no strand dragged (the fiber's box moved
-        // there): no barrels - the location stays blank until a strand is
-        // dragged onto it (owner, 2026-12-20: "it barreled everything")
         if (!strands.length) return;
         strands = [...new Set(strands)].filter(s => !taken.has(s)).sort((a, b) => a - b);
         if (!strands.length) { this._toast(`Those strands of ${cable.name || 'that fiber'} are at a barrel already.`, true, 4500); return; }
