@@ -2729,8 +2729,21 @@ def _apply_backup_unit(processors, resolved):
 
 
 def fiber_cables_in_use(project):
-    """The ids of every cable some box's link names right now."""
+    """The ids of every cable some box's link names right now, and every
+    cable the Fiber Plan holds a barrel or an output on (owner,
+    2026-12-20: unpatching the box must not delete a fiber the plan still
+    runs through - the leftover barrels then read as open)."""
     used = set()
+    plan = (project or {}).get('fiberPlan')
+    if isinstance(plan, dict):
+        for b in plan.get('barrels') or []:
+            if isinstance(b, dict):
+                for k in ('from', 'to'):
+                    if isinstance(b.get(k), str):
+                        used.add(b[k])
+        for e in plan.get('ends') or []:
+            if isinstance(e, dict) and isinstance(e.get('cable'), str):
+                used.add(e['cable'])
     for rec in _link_records((project or {}).get('processors') or []):
         for link in resolved_fiber_links(rec).values():
             if link.get('cable'):

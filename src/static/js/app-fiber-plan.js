@@ -1228,12 +1228,19 @@ class _FiberPlan {
             }
         }, { passive: false });
         host.addEventListener('pointerdown', (e) => {
+            this._fpCloseUnpatchMenu();
+            if (e.button === 2) st.rcDown = { x: e.clientX, y: e.clientY };
             this._fpPointerDown(e);
             const k = st.drag && st.drag.kind;
             if (k === 'pan' || k === 'zone' || k === 'move') host.classList.add('fp-grabbing');
         });
         window.addEventListener('pointerup', () => host.classList.remove('fp-grabbing'), true);
-        host.addEventListener('contextmenu', (e) => e.preventDefault());
+        host.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+            const rc = st.rcDown;
+            // a right-button drag pans; only a plain click opens the menu
+            if (rc && Math.abs(e.clientX - rc.x) + Math.abs(e.clientY - rc.y) <= 4) this._fpOpenUnpatchMenu(e);
+        });
         document.addEventListener('keyup', (e) => { if (e.key === ' ') { st.space = false; const cv = document.getElementById('fp-canvas'); if (cv) cv.classList.remove('fp-space'); } });
         window.addEventListener('pointermove', (e) => this._fpPointerMove(e));
         window.addEventListener('pointerup', (e) => this._fpPointerUp(e));
@@ -1382,6 +1389,151 @@ class _FiberPlan {
         if (st.multi.has(key)) st.multi.delete(key); else st.multi.add(key);
         this._fpRender();
     }
+
+    // Right-click on a patched thing: Unpatch, the entire run or just this
+    // jump (owner, 2026-12-20). The target is a box's fiber link (its wire
+    // or input dot), an output patched to a fiber, or a barrel.
+    _fpUnpatchTarget(el) {
+        const st = this._fpState();
+        const m = st.model;
+        const linkEl = el.closest('[data-fp-link]');
+        const dotEl = el.closest('[data-fp-dot]');
+        const barEl = el.closest('[data-fp-kind="barrel"]');
+        let linkId = linkEl ? linkEl.getAttribute('data-fp-link') : null;
+        if (!linkId && dotEl) {
+            const d = st.layout.dots.get(dotEl.getAttribute('data-fp-dot'));
+            if (d && d.input && !dotEl.getAttribute('data-fp-dot').startsWith('barr:')) linkId = dotEl.getAttribute('data-fp-dot');
+            else if (d && d.out) {
+                const e = this.fiberPlanEnds().find(x => x.out === dotEl.getAttribute('data-fp-dot'));
+                if (e) return { kind: 'end', out: e.out, cable: e.cable, strands: e.strands.map(Number), label: 'Output on a fiber' };
+            }
+        }
+        if (linkId) {
+            const [boxId, key] = linkId.split(':');
+            const b = m.byBox.get(boxId);
+            const inp = b && b.inputs.find(i => i.key === key);
+            if (inp && inp.cable && inp.link && Array.isArray(inp.link.strands) && inp.link.strands.length) {
+                return { kind: 'link', boxId, key, cable: inp.cable.id, strands: inp.link.strands.map(Number), label: `${b.title} · ${key}` };
+            }
+            return null;
+        }
+        if (barEl) {
+            const bar = this._fpAllBarrels().find(x => x.id === barEl.getAttribute('data-fp-id'));
+            if (bar) return { kind: 'barrel', bar: bar.id, cable: bar.from, strands: this._fpBarrelMap(bar), label: bar.name || 'Barrel' };
+        }
+        return null;
+    }
+
+    // Everything the strands run through, both ways: box links, outputs
+    // patched on, and each barrel's strands.
+    _fpTraceRun(cableId, strands) {
+        const m = this._fpState().model;
+        const bars = this._fpAllBarrels(), ends = this.fiberPlanEnds();
+        const seen = new Set(), q = [];
+        const out = { links: new Map(), ends: new Set(), bars: new Map() };
+        const push = (c, s) => { const k = `${c}#${s}`; if (!seen.has(k)) { seen.add(k); q.push([c, s]); } };
+        strands.forEach(s => push(cableId, Number(s)));
+        const note = (bar, home) => { if (!out.bars.has(bar.id)) out.bars.set(bar.id, new Set()); out.bars.get(bar.id).add(Number(home)); };
+        while (q.length) {
+            const [c, s] = q.shift();
+            for (const e of ends) if (e.cable === c && e.strands.map(Number).includes(s)) { out.ends.add(e.out); e.strands.forEach(x => push(c, Number(x))); }
+            for (const b of m.boxes) for (const i of b.inputs) {
+                const st = ((i.link && i.link.strands) || []).map(Number);
+                if (i.cable && i.cable.id === c && st.includes(s)) { out.links.set(`${b.id}:${i.key}`, { boxId: b.id, key: i.key }); st.forEach(x => push(c, x)); }
+            }
+            for (const bar of bars) {
+                const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
+                if (bar.from === c && map.includes(s)) { note(bar, s); if (bar.to) push(bar.to, s0 + map.indexOf(s)); }
+                if (bar.to === c && map[s - s0] != null && s >= s0) { note(bar, map[s - s0]); push(bar.from, map[s - s0]); }
+            }
+        }
+        return out;
+    }
+
+    // Take pieces off in ONE undo step: the box links first (no step of
+    // their own), then the outputs and barrels in one save.
+    async _fpUnpatch(target, mode) {
+        const st = this._fpState();
+        const act = mode === 'run' ? 'Unpatch Run' : 'Unpatch Jump';
+        let links = [], dropEnds = new Set();
+        const dropStrands = new Map();       // barrel id -> home strands taken off
+        const reopen = new Set();            // barrel ids that stay, open
+        if (mode === 'run') {
+            const r = this._fpTraceRun(target.cable, target.strands);
+            links = [...r.links.values()]; dropEnds = r.ends;
+            for (const [id, set] of r.bars) dropStrands.set(id, set);
+        } else if (target.kind === 'link') links = [{ boxId: target.boxId, key: target.key }];
+        else if (target.kind === 'end') dropEnds.add(target.out);
+        else if (target.kind === 'barrel') {
+            const bar = this._fpAllBarrels().find(x => x.id === target.bar);
+            if (bar && bar.to) reopen.add(bar.id); else if (bar) dropStrands.set(bar.id, new Set(this._fpBarrelMap(bar)));
+        }
+        sendClientLog('fiber_plan_unpatch', { mode, kind: target.kind, links: links.length, ends: dropEnds.size, barrels: dropStrands.size + reopen.size }, { area: 'fiber' });
+        for (const l of links) {
+            const b = st.model.byBox.get(l.boxId);
+            const inp = b && b.inputs.find(i => i.key === l.key);
+            if (!b) continue;
+            await this._processorRequest(`${this._fiberBoxUrl(b.box)}/fiber-links/${l.key}`, 'PUT', inp && inp.copper ? { copper: null } : { cable: null });
+        }
+        const bars = [];
+        const raw = (this.project && this.project.fiberPlan && this.project.fiberPlan.barrels) || [];
+        const ids = new Set(raw.map(b => b && b.id));
+        let nid = raw.length + 1;
+        const freshId = () => { while (ids.has(`bar${nid}`)) nid++; ids.add(`bar${nid}`); return `bar${nid}`; };
+        for (const bar of this._fpAllBarrels()) {
+            if (reopen.has(bar.id)) { const o = { ...bar, to: null, fromStrands: this._fpBarrelMap(bar) }; delete o.toStart; bars.push(o); continue; }
+            const gone = dropStrands.get(bar.id);
+            if (!gone) { bars.push({ ...bar }); continue; }
+            const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
+            if (!bar.to) { const keep = map.filter(s => !gone.has(s)); if (keep.length) bars.push({ ...bar, fromStrands: keep }); continue; }
+            // a closed barrel keeps the rows left, in runs that stay together
+            let run = null;
+            const flush = () => { if (run) { const o = { ...bar, id: bars.some(x => x.id === bar.id) ? freshId() : bar.id, fromStrands: run.fs }; if (run.start > 1) o.toStart = run.start; else delete o.toStart; bars.push(o); run = null; } };
+            map.forEach((s, i) => {
+                if (gone.has(s)) { flush(); return; }
+                if (run) run.fs.push(s); else run = { start: s0 + i, fs: [s] };
+            });
+            flush();
+        }
+        const ends = this.fiberPlanEnds().filter(e => !dropEnds.has(e.out)).map(e => ({ out: e.out, cable: e.cable, strands: e.strands.map(Number) }));
+        const was = this.project && this.project.fiberPlan;
+        if (this.project) this.project.fiberPlan = { ...(this.project.fiberPlan || {}), barrels: bars, ends };
+        try {
+            const d = await fetch('/api/project/fiber-plan', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ barrels: bars, ends }) }).then(r => r.json());
+            if (d && d.error) { if (this.project) this.project.fiberPlan = was; this._toast(d.error, true, 6000); this._fpRender(); return; }
+            if (d && d.fiberPlan && this.project) this.project.fiberPlan = d.fiberPlan;
+        } catch (err) { sendClientLog('fiber_plan_unpatch_failed', { error: String(err) }); }
+        this.saveState(act);
+        st.selected = null; st.multi.clear();
+        this._fpRender();
+        this._toast(mode === 'run' ? 'Unpatched the entire run. Undo brings it back.' : 'Unpatched that jump. Undo brings it back.', false, 3500);
+    }
+
+    _fpOpenUnpatchMenu(e) {
+        this._fpCloseUnpatchMenu();
+        const target = this._fpUnpatchTarget(e.target);
+        if (!target) return;
+        const view = document.getElementById('fp-view');
+        const r = view.getBoundingClientRect();
+        const m = document.createElement('div');
+        m.id = 'fp-ctx';
+        m.style.left = `${e.clientX - r.left}px`; m.style.top = `${e.clientY - r.top}px`;
+        m.innerHTML = `<div class="fp-ctx-h">Unpatch · ${esc(target.label)}</div><button type="button" data-m="run">Unpatch entire run</button><button type="button" data-m="jump">Just this jump</button>`;
+        m.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        m.addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-m]');
+            if (!b) return;
+            this._fpCloseUnpatchMenu();
+            this._fpUnpatch(target, b.getAttribute('data-m'));
+        });
+        view.appendChild(m);
+        if (!this._fpCtxEsc) {
+            this._fpCtxEsc = (ev) => { if (ev.key === 'Escape') this._fpCloseUnpatchMenu(); };
+            document.addEventListener('keydown', this._fpCtxEsc);
+        }
+    }
+
+    _fpCloseUnpatchMenu() { const m = document.getElementById('fp-ctx'); if (m) m.remove(); }
 
     // The location a unit is at now (null: none).
     _fpUnitBeach(kind, id) {
@@ -2041,7 +2193,8 @@ class _FiberPlan {
         const go = () => {
             sendClientLog('fiber_plan_delete_cables', { cables: cables.map(c => c.name || c.id) }, { area: 'fiber' });
             let chain = Promise.resolve();
-            for (const c of cables) chain = chain.then(() => this._processorRequest(`/api/fiber-cables/${encodeURIComponent(c.id)}`, 'DELETE', undefined, cables.length > 1 ? 'Delete Fibers' : 'Delete Fiber'));
+            // one undo step however many: only the last request takes it
+            cables.forEach((c, i) => { chain = chain.then(() => this._processorRequest(`/api/fiber-cables/${encodeURIComponent(c.id)}`, 'DELETE', undefined, i === cables.length - 1 ? (cables.length > 1 ? 'Delete Fibers' : 'Delete Fiber') : undefined)); });
             return chain.then(() => {
                 for (const c of cables) st.multi.delete(`cab:${c.id}`);
                 if (st.selected && st.selected.kind === 'cable' && ids.includes(st.selected.id)) st.selected = null;
