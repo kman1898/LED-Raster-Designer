@@ -532,8 +532,12 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.fillRect(x, y, w, h);
         this.ctx.globalAlpha = 1.0;
 
-        // Border
-        if (layer.showBorder) {
+        // Border. A text layer with its background off draws no frame
+        // either (owner, 2026-12-20: "I do not like the white box that is
+        // around the text when the BG is removed"): with Background
+        // Opacity at 0 the frame is an empty box around nothing. Turn the
+        // background back up and the frame returns.
+        if (layer.showBorder && bgOpacity > 0) {
             this.ctx.strokeStyle = layer.borderColor || '#555555';
             this.ctx.lineWidth = 1;
             this.ctx.strokeRect(x, y, w, h);
