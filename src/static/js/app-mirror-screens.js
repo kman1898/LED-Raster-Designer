@@ -1168,7 +1168,7 @@ class _MirrorScreens {
         }
         const device = typeof this._processorDevice === 'function'
             ? this._processorDevice(body.deviceId) : null;
-        const takes = body.inputs || (device && device.trunksIn) || 1;
+        const takes = body.inputs || (device && (device.defaultInputs || device.trunksIn)) || 1;
         const landing = this.boxCopyLanding(card, takes,
             body.trunk != null ? body.trunk : null);
         if (landing) landing.model = (device && device.name) || '';

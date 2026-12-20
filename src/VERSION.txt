@@ -1,6 +1,32 @@
 LED RASTER DESIGNER - VERSION HISTORY
 =====================================
 
+v1.7.8 - December 20, 2026
+----------------------------
+
+Megapixel HELIOS gear is drawn the way Megapixel publishes it: the HELIOS
+4K has its two fiber outputs, each RS12 can run on one fiber or two (20G),
+and a placement past a switch's link or the HELIOS 8K's 35 million pixels
+is refused with the screens named.
+
+HARDWARE
+
+- NEW: An RS12 behind a HELIOS can run on 20G (two fibers): it takes two
+  of the HELIOS outputs, ports 1 to 6 on the first fiber and 7 to 12 on
+  the second, and the fiber sheets, the binder and the pull list show
+  both fibers. Each switch is set on its own, and a show saved before
+  reads 10G.
+- NEW: Each fiber from a HELIOS carries at most 10 times the HELIOS 1G
+  port figure at the screen's bit depth and frame rate, and never more
+  than 8.5 million pixels. A placement or a setting that goes past it is
+  refused with the screens named.
+- NEW: A HELIOS 8K processes at most 35 million pixels. A placement past
+  it is refused with the screens named. Megapixel publishes no total for
+  the HELIOS 4K, so it has none.
+- FIX: The HELIOS 4K has its two fiber outputs, 12 ports on each RS12, up
+  to 24, so a switch can go on it at last. A show that picked the older
+  sheet's three outputs reads two.
+
 v1.7.7 - December 20, 2026
 ----------------------------
 

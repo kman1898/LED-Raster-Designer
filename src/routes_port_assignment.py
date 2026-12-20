@@ -319,10 +319,13 @@ def _link_refused(state):
     its canvas (port_assignment.canvas_refusal), else None. Checked
     on the working copy BEFORE it is stored, so a refused edit leaves the
     project exactly as it found it."""
-    why = assignment.link_cap_refusal(_processors(), _screens(), _state(),
+    found = assignment.link_cap_check(_processors(), _screens(), _state(),
                                       _screens(), state)
-    if why:
-        return _refused(why, linkCap=True)
+    if found:
+        # A published processor limit (a HELIOS link or its 35M total)
+        # also gets the red toast (`toast`), the way the canvas does.
+        return _refused(found['error'], linkCap=True,
+                        toast=found['toast'])
     # THE CANVAS (owner, 2026-10-07): a mapping that would take a Brompton
     # processor's screens past the canvas it publishes is refused the same
     # way, on the same working copy - port_assignment.canvas_refusal.
@@ -408,10 +411,11 @@ def link_check():
     nothing is stored, and the legacy freeze is not run on counts that are
     only a proposal."""
     data = request.json or {}
-    why = assignment.link_cap_refusal(_processors(), data.get('before') or [],
+    found = assignment.link_cap_check(_processors(), data.get('before') or [],
                                       _state(), _screens(), _state())
-    if why:
-        return jsonify({'error': why, 'linkCap': True}), 409
+    if found:
+        return jsonify({'error': found['error'], 'linkCap': True,
+                        'toast': found['toast']}), 409
     # Low latency lowers an SX40's canvas height and the port math moves
     # with the bit depth, so a Processing change is held to the canvas too.
     why = assignment.canvas_refusal(_processors(), data.get('before') or [],

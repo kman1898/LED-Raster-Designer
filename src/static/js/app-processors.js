@@ -1452,7 +1452,9 @@ class _Processors {
             .filter(d => !d.converterPorts
                          || !!(d.converterPorts[card.deviceId] || []).length)
             .map(d => {
-                if ((d.trunksIn || 1) <= card.trunksFree) return d;
+                // What the box takes as it goes on: its catalog default
+                // (an RS12's one fiber, defaultInputs), else its nameplate.
+                if ((d.defaultInputs || d.trunksIn || 1) <= card.trunksFree) return d;
                 if (d.singleInput && card.trunksFree >= 1) {
                     return Object.assign({}, d, {
                         name: `${d.name} (1 ${this._boxInputWord(d)})`,
@@ -1543,8 +1545,8 @@ class _Processors {
 
         // Only offered where the device actually has one. A mode here is a
         // documented output mode - independent vs copy/backup, 20-port vs
-        // 40-port - or, on the HELIOS Standard 4K, which document the count
-        // came from, because the sources disagree and were not adjudicated.
+        // 40-port - or, on a device whose sources disagree (ports.conflict),
+        // which document the count came from, because it was not adjudicated.
         if ((card.modes || []).length > 1) {
             const select = document.createElement('select');
             select.style.marginTop = '6px';
@@ -1774,9 +1776,26 @@ class _Processors {
         const word = cvt.inputWord || 'input';
         const full = cvt.inputsFull || 2;
         const now = cvt.trunksIn || full;
-        [[1, `One ${word}: this box delivers only that ${word}'s ports.`],
-         [full, `${full} ${word}: this box delivers all its ports.`]]
-            .forEach(([n, tip]) => {
+        // A switch whose settings have names (an RS12: "10G (one fiber)",
+        // "20G (two fibers)" - the catalog's inputLabels) says them; its
+        // links, not its count of inputs, are what is being set.
+        const labels = cvt.inputLabels || null;
+        if (labels) {
+            cap.textContent = 'UPLINK';
+            cap.title = 'How many fibers from the processor this switch runs on.';
+            bar.setAttribute('aria-label', 'Uplink');
+        }
+        const half = cvt.portsPerInput || 6;
+        const choices = labels
+            ? [[1, labels[1] || '10G (one fiber)',
+                'One fiber from the processor carries all its ports.'],
+               [full, labels[full] || '20G (two fibers)',
+                `Two fibers, two outputs on the processor: ports 1-${half} on the first, `
+                + `${half + 1}-${half * 2} on the second.`]]
+            : [[1, `1 ${word}`, `One ${word}: this box delivers only that ${word}'s ports.`],
+               [full, `${full} ${word}`, `${full} ${word}: this box delivers all its ports.`]];
+        choices
+            .forEach(([n, text, tip]) => {
                 const lit = n === now;
                 const seg = document.createElement('button');
                 seg.type = 'button';
@@ -1784,13 +1803,21 @@ class _Processors {
                 seg.setAttribute('role', 'radio');
                 seg.setAttribute('aria-checked', lit ? 'true' : 'false');
                 seg.dataset.level = String(n);
-                seg.textContent = `${n} ${word}`;
+                seg.textContent = text;
                 seg.title = tip;
                 seg.addEventListener('click', () => {
                     if (lit) return;
+                    // Fewer links can overload the one left (an RS12 from
+                    // 20G to 10G), so where a link is capped the screens
+                    // ride along and the server holds it the way it holds
+                    // a placement.
+                    const body = { inputs: n };
+                    if (cvt.linkCapPorts && typeof this._assignmentScreens === 'function') {
+                        body.screens = this._assignmentScreens({ limits: true });
+                    }
                     this._processorRequest(
                         `/api/processors/${proc.id}/cvts/${cvt.id}`, 'PUT',
-                        { inputs: n }, 'Set Box Inputs');
+                        body, labels ? 'Set Switch Uplink' : 'Set Box Inputs');
                 });
                 bar.appendChild(seg);
             });

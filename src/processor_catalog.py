@@ -404,8 +404,9 @@ def port_capacity(device_id, mode=None, redundancy=False):
 
     Returns {'count', 'known', 'mode', 'reason'}. `count` is None whenever the
     number is not knowable from the source table - either the table never found
-    one or its sources disagree and it declined to adjudicate (HELIOS
-    Standard 4K, 2 or 3). Callers must carry the None through rather than
+    one or its sources disagree and it declined to adjudicate (the HELIOS
+    Standard 4K was 2 or 3 until the owner settled it on the 2025 brochure's
+    2 on 2026-12-19). Callers must carry the None through rather than
     substituting a zero or a sibling's number.
     """
     device = get_device(device_id)
@@ -457,6 +458,16 @@ def drive_count(device, count):
     if count is None or not counts_outputs(device):
         return count
     return device['trunks'] * device['portsPerTrunk']
+
+
+def pixel_limit(device):
+    """The most pixels a unit processes, where its maker publishes it
+    (`pixelLimit` - a HELIOS 8K's 35M, HELIOS Quickstart Guide 2024-10-18
+    p.15), else None. port_assignment refuses a placement past it."""
+    n = (device or {}).get('pixelLimit')
+    if isinstance(n, bool) or not isinstance(n, int) or n <= 0:
+        return None
+    return n
 
 
 def port_limit(device_id, mode=None, redundancy=False):
@@ -991,6 +1002,45 @@ def box_inputs_allowed(cvt_device):
     return (1, full) if single_input(cvt_device) else (full,)
 
 
+def default_inputs(cvt_device):
+    """How many inputs a box runs on when its record says nothing: the
+    catalog's `defaultInputs` where it documents one of the counts the box
+    may store, else the nameplate (trunks_in). An RS12 runs on one fiber
+    (10G) unless set to two (20G, HELIOS Release Notes v24.03.0 p.13), so
+    a box saved before the setting reads 10G; a CVT4K-S on both OPTs."""
+    n = (cvt_device or {}).get('defaultInputs')
+    if isinstance(n, int) and not isinstance(n, bool) \
+            and n in box_inputs_allowed(cvt_device):
+        return n
+    return trunks_in(cvt_device)
+
+
+def store_box_inputs(cvt, cvt_device, inputs):
+    """Write a box record's `inputs` switch: kept only where it differs
+    from what the record reads with no switch (default_inputs), so a box
+    set back to its default carries no key."""
+    if inputs is None or inputs == default_inputs(cvt_device):
+        cvt.pop('inputs', None)
+    else:
+        cvt['inputs'] = inputs
+
+
+def box_input_labels(cvt_device):
+    """{count: label} for a box whose catalog names its input settings
+    (`inputLabels` - the RS12's "10G (one fiber)" / "20G (two fibers)"),
+    else None."""
+    labels = (cvt_device or {}).get('inputLabels')
+    if not isinstance(labels, dict):
+        return None
+    out = {}
+    for key, text in labels.items():
+        try:
+            out[int(key)] = str(text)
+        except (TypeError, ValueError):
+            continue
+    return out or None
+
+
 def box_input_word(cvt_device):
     """What a box's own face calls one input - 'OPT' off a CVT4K-S's
     'OPT1' or a CVT10's 'OPT 1' (its linkPorts, spaced as each maker's
@@ -1026,9 +1076,13 @@ def box_trunks_in(cvt, cvt_device=None):
     if cvt_device is None:
         cvt_device = get_device((cvt or {}).get('deviceId')) or {}
     n = (cvt or {}).get('inputs')
-    if n == 1 and not isinstance(n, bool) and single_input(cvt_device):
-        return 1
-    return trunks_in(cvt_device)
+    if isinstance(n, bool) or not isinstance(n, int) \
+            or n not in box_inputs_allowed(cvt_device):
+        # Absent (or nothing the box may store): what the box runs on by
+        # default - the nameplate, or the catalog's defaultInputs (an
+        # RS12's one fiber).
+        return default_inputs(cvt_device)
+    return n
 
 
 def held_trunk(cvt):
@@ -1226,8 +1280,8 @@ def _fills_the_card(card_device, ceiling):
         rate, box_rate = card_device.get('trunkRate'), box.get('trunkRate')
         if rate and box_rate and rate != box_rate:
             continue
-        takes = trunks_in(box)
-        each = _cvt_port_count(box, card_device)
+        takes = default_inputs(box)
+        each = _cvt_port_count(box, card_device, takes)
         if not each or takes > trunks:
             continue
         if (trunks // takes) * each >= ceiling:
@@ -4628,7 +4682,18 @@ def resolve_card(card, proc):
             # the nameplate count beside it for the gear's other segment.
             'singleInput': bool(single_input(cvt_device)),
             'inputsFull': trunks_in(cvt_device),
+            'inputsDefault': default_inputs(cvt_device),
             'inputWord': box_input_word(cvt_device),
+            # What the gear's segments say where the catalog names each
+            # setting (the RS12: "10G (one fiber)", "20G (two fibers)"),
+            # else None and the segments count inputs.
+            'inputLabels': box_input_labels(cvt_device),
+            # How many of the box's outputs each input link carries where
+            # the catalog says (the RS12 on two fibers: ports 1-6 on the
+            # first link, 7-12 on the second), else None.
+            'portsPerInput': (cvt_device.get('portsPerInput')
+                              if isinstance(cvt_device.get('portsPerInput'), int)
+                              else None),
             'trunkBlock': block,
             # A second delivery of ports an earlier box already carries: OPT 3
             # backing up OPT 1, or a copy OPT mirroring the card's own copper.
@@ -4715,6 +4780,11 @@ def resolve_card(card, proc):
             # ...and which per-port capacity table it multiplies (the
             # vendor's own - scr_project.PORT_CAPACITY_TABLES' key).
             'linkCapTable': (device.get('linkCap') or {}).get('table'),
+            # ...the most one link ever carries, whatever the table says
+            # (a HELIOS output: 8.5M px, Release Notes v22.11.1), and the
+            # link's rate where the cap names one.
+            'linkCapMax': (device.get('linkCap') or {}).get('maxPixels'),
+            'linkCapRate': (device.get('linkCap') or {}).get('rate'),
             'ports': [],
         }
         # The box's port cables ride the resolved box, with the connector
@@ -5098,9 +5168,9 @@ def resolve_card(card, proc):
     # leaves a hole (1-10 and 21-40 is 30). The mode count stays the block
     # model above, and rides out as modeCeiling. A stocked SX40 - four XDs
     # on four trunks - is 40 either way. Only where a box can go on at all:
-    # a box-fed device with no trunk documented (the HELIOS Standard 4K,
-    # whose outputs are still being confirmed on a real unit) is left
-    # reading exactly as it did.
+    # a box-fed device with no trunk documented is left reading exactly as
+    # it did. (The HELIOS Standard 4K was one until 2026-12-19, when its two
+    # fiber outputs went in.)
     if box_fed and ceiling is not None and trunks:
         reach = sum(1 for p in primaries if not p['beyondCeiling'])
 
