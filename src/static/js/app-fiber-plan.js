@@ -723,6 +723,11 @@ class _FiberPlan {
             L.screens.push({ s, x: screenX, y: top, w: sz.w, h: sz.h });
             sy = top + sz.h + 14;
         }
+        // each screen where it was dragged to
+        {
+            const spos = this._fpPositions();
+            for (const k of L.screens) { const o = spos[`scr:${k.s.layer.id}`]; if (o) { k.x += o.dx || 0; k.y += o.dy || 0; } }
+        }
 
         // the cable bubbles: a barrel's home run, and a fiber whose boxes
         // sit at a middle location, before the locations; the rest after
@@ -1151,7 +1156,7 @@ class _FiberPlan {
         const st = this._fpState();
         const s = st.selected;
         if (st.multi && (kind === 'proc' || kind === 'box' || kind === 'barrel') && st.multi.has(this._fpUnitKey(kind, id))) return true;
-        if (st.multi && kind === 'cable' && st.multi.has(`cab:${id}`)) return true;
+        if (st.multi && (kind === 'cable' || kind === 'screen') && st.multi.has(this._fpUnitKey(kind, id))) return true;
         return !!s && s.kind === kind && String(s.id) === String(id);
     }
 
@@ -1355,7 +1360,7 @@ class _FiberPlan {
             const id = hit.getAttribute('data-fp-id') || hit.getAttribute('data-fp-link');
             // a processor, a box or a barrel can be carried to a location;
             // let go where it was and it is a click
-            if (kind === 'proc' || kind === 'box' || kind === 'barrel' || kind === 'cable') {
+            if (kind === 'proc' || kind === 'box' || kind === 'barrel' || kind === 'cable' || kind === 'screen') {
                 e.preventDefault();
                 const key = this._fpUnitKey(kind, id);
                 if (e.shiftKey) { this._fpTogglePick(key); return; }
@@ -1699,7 +1704,7 @@ class _FiberPlan {
                 }
                 // nothing on it yet: only a move
             }
-            const relocate = drop && drag.what !== 'cable' && (drop.kind === 'add' || ((drop.kind === 'zone' || drop.kind === 'mid' || (drop.kind === 'column' && drag.what === 'box'))
+            const relocate = drop && drag.what !== 'cable' && drag.what !== 'screen' && (drop.kind === 'add' || ((drop.kind === 'zone' || drop.kind === 'mid' || (drop.kind === 'column' && drag.what === 'box'))
                 && (drop.beachId || null) !== here));
             if (relocate) {
                 const pos = this._fpPositions();
@@ -2252,6 +2257,7 @@ class _FiberPlan {
         if (kind === 'proc') return { x: blk.x, y: blk.y - 22, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + 22 };
         if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - (blk.hdr ? 44 : 20), w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + (blk.hdr ? 44 : 20) };
         if (kind === 'barrel') return { x: blk.node.x, y: blk.node.y - blk.node.h / 2, w: blk.node.w, h: blk.node.h };
+        if (kind === 'screen') return { x: blk.x, y: blk.y - 20, w: blk.w, h: blk.h + 20 };
         if (kind === 'cable') return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
         return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
     }
@@ -2264,13 +2270,14 @@ class _FiberPlan {
         for (const k of L.procs) out.push({ key: `proc:${k.p.key}`, kind: 'proc', id: k.p.key, rect: this._fpUnitRect('proc', k) });
         for (const k of L.boxes) if (k.b) out.push({ key: `box:${k.b.id}`, kind: 'box', id: k.b.id, rect: this._fpUnitRect('box', k) });
         for (const k of L.barrels) out.push({ key: `bar:${k.bar.id}`, kind: 'barrel', id: k.bar.id, rect: this._fpUnitRect('barrel', k) });
+        for (const k of (L.screens || [])) out.push({ key: `scr:${k.s.layer.id}`, kind: 'screen', id: String(k.s.layer.id), rect: this._fpUnitRect('screen', k) });
         for (const c of (L.cables || [])) out.push({ key: `cab:${c.cable.id}`, kind: 'cable', id: c.cable.id, rect: this._fpUnitRect('cable', c) });
         for (const z of [...L.zones, ...L.mids]) if (z.beachId) out.push({ key: `zone:${z.beachId}`, kind: 'zone', id: z.beachId, rect: { x: z.x, y: z.y, w: z.w, h: z.h } });
         return out;
     }
 
     _fpUnitKey(kind, id) {
-        return kind === 'proc' ? `proc:${id}` : kind === 'box' ? `box:${id}` : kind === 'barrel' ? `bar:${id}` : kind === 'cable' ? `cab:${id}` : `zone:${id}`;
+        return kind === 'proc' ? `proc:${id}` : kind === 'box' ? `box:${id}` : kind === 'barrel' ? `bar:${id}` : kind === 'cable' ? `cab:${id}` : kind === 'screen' ? `scr:${id}` : `zone:${id}`;
     }
 
     // Move units by (dx, dy) stage px and keep it.

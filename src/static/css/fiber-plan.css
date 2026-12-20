@@ -242,3 +242,5 @@
 #fp-view.fp-insp-folded #fp-inspector { width: 0; border-left: 0; overflow: hidden; }
 #fp-insp-toggle { position: absolute; z-index: 50; top: 50%; right: 260px; transform: translateY(-50%); border-right: none; border-radius: 4px 0 0 4px; transition: right .18s ease, background .15s, color .15s; }
 #fp-view.fp-insp-folded #fp-insp-toggle { right: 0; }
+
+.fp-screen { cursor: grab; }
