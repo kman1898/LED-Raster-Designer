@@ -132,3 +132,34 @@ export function fiberBarrelJoin(nearCable, farCable) {
     const type = hybrid ? `${a.name} / ${b.name} hybrid` : (a.name || b.name);
     return { type, hybrid, per, ends: [a.name, b.name] };
 }
+
+// What a signal can be (processor_catalog FIBER_SIGNAL_TYPES): its name,
+// the strands it takes and how they run. The page's twin; a test pins that
+// the two lists agree.
+export const FIBER_SIGNAL_TYPES = [
+    { id: 'sdi', name: 'SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-12g', name: '12G-SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-3g', name: '3G-SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-trx', name: 'SDI transceiver', strands: 2, flow: 'duplex' },
+    { id: 'sfp', name: 'SFP', strands: 2, flow: 'duplex' },
+    { id: 'sfp-bidi', name: 'BiDi SFP', strands: 1, flow: 'bidi' },
+    { id: 'qsfp', name: 'QSFP', strands: 8, flow: 'duplex' },
+    { id: 'network', name: 'Network', strands: 2, flow: 'duplex' },
+    { id: 'dante', name: 'Dante', strands: 2, flow: 'duplex' },
+    { id: 'madi', name: 'MADI', strands: 2, flow: 'duplex' },
+    { id: 'audio', name: 'Analog audio', strands: 1, flow: 'bidi' },
+    { id: 'intercom', name: 'Intercom', strands: 2, flow: 'duplex' },
+    { id: 'camera', name: 'Camera / CCU', strands: 2, flow: 'straight' },
+    { id: 'led', name: 'LED Duplex', strands: 2, flow: 'duplex' },
+    { id: 'led-bidi', name: 'LED BiDi', strands: 1, flow: 'bidi' },
+    { id: 'opticalcon-duo', name: 'opticalCON DUO', strands: 2, flow: 'duplex' },
+    { id: 'opticalcon-quad', name: 'opticalCON QUAD', strands: 4, flow: 'duplex' },
+    { id: 'kvm', name: 'KVM', strands: 2, flow: 'duplex' },
+    { id: 'tally', name: 'Tally / GPIO', strands: 2, flow: 'duplex' },
+    { id: 'other', name: 'Other', strands: 2, flow: 'duplex' },
+];
+
+// A signal type by id; Other for one the list does not have.
+export function fiberSignalType(id) {
+    return FIBER_SIGNAL_TYPES.find(t => t.id === id) || FIBER_SIGNAL_TYPES[FIBER_SIGNAL_TYPES.length - 1];
+}

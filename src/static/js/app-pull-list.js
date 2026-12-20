@@ -1711,6 +1711,30 @@ class _PullList {
                 }
             }
         }
+        // RUNS OVER BARRELS AND SIGNALS (Layout View): the cables of a run's
+        // earlier legs and those only signals ride, each once like any
+        // fiber cable, where its far end is (the location of the barrel
+        // after it, a signal's to place); and the BARRELS, EA, at the
+        // location each sits at - the binder's PULL LIST · FIBER rows
+        // (fiberPickRows). A row whose place is no position goes to the
+        // first.
+        if (typeof this.fiberPickRows === 'function') {
+            const pick = this.fiberPickRows(null, { pull: true });
+            const at = (r, where) => {
+                if (!gearAt(r, where, null) && bases.length) land(bases[0].key, r, null);
+            };
+            for (const c of pick.cables) {
+                const key = `fib:${c.cableId}`;
+                if (fiberSeen.has(key)) continue;
+                fiberSeen.add(key);
+                const r = { type: c.type, length: c.pull.length, qty: 1, label: c.label, notes: c.pull.notes, side: 'data' };
+                if (c.pull.pieces) r._pieces = c.pull.pieces.slice();
+                at(r, c.pull.at);
+            }
+            for (const b of pick.barrels) {
+                at({ type: b.type, length: 'EA', qty: b.qty, label: b.label, notes: '', side: 'data' }, b.where);
+            }
+        }
         const boxesOn = new Map();            // String(distroId) -> boxes in use
         const directOn = new Map();           // String(distroId) -> direct outputs in use
         for (const key of boxesSeen) {

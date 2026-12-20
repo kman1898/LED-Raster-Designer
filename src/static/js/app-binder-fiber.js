@@ -26,6 +26,15 @@
 // A cable that does not fit one page runs onto the next in whole links (or
 // 24 strands), each page saying which part it is.
 //
+// RUNS OVER BARRELS (Layout View, 2026-12-19): every cable a barrel joins
+// to another prints on a BARREL SHEET instead, with every run on any of
+// them - the drawing with a CABLE column per leg and an AT <LOCATION>
+// column between, each barrel a yellow box on its run's row - and on a
+// strand map each, after the rest. Signals print on the cables they ride.
+// Where the show has a barrel, the PULL LIST · FIBER sheet closes the
+// pages: its fiber cables, barrels and fan-outs (fiberPickRows, whose rows
+// the show pull sheet takes too).
+//
 // WHAT IT NO LONGER PRINTS: the fiber cables to pull. Those rows were the
 // show pull list's own, which prints them still.
 //
@@ -44,9 +53,10 @@
 // sheet, the drawing first.
 import { LEDRasterApp } from './app-core.js';
 import { BINDER_STYLE } from './app-binder.js';
+import { fiberLinkLegs, fiberStrandRoles, fiberBarrelJoin, fiberSignalType } from './fiber-strands.js';
 
 const { INK, RULE, FAINT, MUTED, SZ, FILL_CAP, BUBBLE_H, BAND_BG,
-        COL_W, COL_GAP, DATA_COL_W, GROUP_H, TH_H, ROW_H } = BINDER_STYLE;
+        COL_W, COL_GAP, DATA_COL_W, GROUP_H, TH_H, ROW_H, BLOCK_GAP } = BINDER_STYLE;
 
 // ---- the Fiber pages (page px at 200 px/in) ---------------------------------
 
@@ -100,6 +110,15 @@ const S_SECTION_GAP = 26;
 const S_HEADS = 84;
 const S_CHIP = { w: 72, both: 98, h: 37 };
 const S_ARROW = 72;
+// A barrel sheet's barrel: yellow, its outline dashed (gray on the press),
+// and a cable's spare strands in a dashed box under the rows, its height
+// and the gap under it.
+const BARREL = { fill: '#fbefc4', ink: '#b08a12', text: '#6b4f00' };
+const SPARE_H = 62;
+const SPARE_GAP = 16;
+const SPARE_INK = '#8a8a8a';
+// The fiber pull list's tables: the most its type grows to on a large sheet.
+const PULL_CAP = 1.6;
 // A bad strand: red on a color set, ink on a black and white one.
 const BAD_INK = '#b8202f';
 const BAD_ROW = '#f3d6d6';
@@ -352,19 +371,25 @@ class _BinderFiber {
     //     cables: [{ id, name, kind, length, used, spare, bad,
     //                strands: [{ n, name, bad, processor, output, signal,
     //                            at, box, input, feeds }] }] }
-    // a spare strand's row without its link's words.
+    // a spare strand's row without its link's words. Every cable a run
+    // over a barrel takes is there too, after the rest (its strands' ends
+    // as _bfsEnds says them), and `barrels` lists each barrel sheet's
+    // groups: [{ cables: [names], stages, runs }].
     binderFiberPage() {
         const procs = this._bfProcessors(false);
+        const { cables, groups } = this._bfdRuns(procs);
         return {
             procs: this._bfLinkFacts(procs),
-            cables: this._bfsSpecs(this._bfdCables(procs)).map(s => ({
+            cables: this._bfsSpecs([...cables, ...groups.flatMap(g => this._bfbCableItems(g))]).map(s => ({
                 id: s.cable.id, ...s.words, used: s.used, spare: s.spare, bad: s.bad,
-                strands: s.rows.map(({ n, name, bad, link, sends, far }) => ({
+                strands: s.rows.map(({ n, name, bad, link, sends, far, ends }) => ({
                     n, name, bad, ...(far ? { at: far.text } : {}),
-                    ...(link ? { processor: link.unit.name, output: link.output, box: link.boxName, input: link.input,
-                                 feeds: link.boxNote, signal: sends === 'both' ? 'TX/RX' : sends ? 'TX' : 'RX' } : {}),
+                    ...(link ? { processor: ends.unit, output: ends.output, box: ends.boxName, input: ends.input,
+                                 feeds: ends.boxNote, signal: this._bfsSendsText(sends) } : {}),
                 })),
             })),
+            barrels: groups.map(g => ({ cables: g.cables.map(list => list.map(c => this._bfbWords(g, c).name)),
+                                        stages: g.n, runs: g.rows.length })),
         };
     }
 
@@ -469,9 +494,12 @@ class _BinderFiber {
     _bfdPlug(r, end) {
         const list = this._bfPlug(r, end);
         if (r.link.copper) return [{ text: r.link.copper.copper, swatch: null }];
-        const bad = new Set((r.link.cable && r.link.cable.badStrands) || []);
+        // (a run over a barrel plugs in at the processor on its first leg)
+        const legs = end === 'p' && r.link.link && Array.isArray(r.link.link.via) && r.link.link.via.length
+            ? this._bfLinkLegs(r.link) : null;
+        const bad = new Set(((legs ? legs[0].cable : r.link.cable) || {}).badStrands || []);
         if (!bad.size || !r.fiber) return list;
-        const mine = [...new Set(((r.link.link && r.link.link.strands) || []).map(Number))];
+        const mine = legs ? legs[0].strands : [...new Set(((r.link.link && r.link.link.strands) || []).map(Number))];
         const straight = end === 'p' || r.fiber.crosses;
         const at = straight ? mine : this._bStrandsAtBox(r.link.link, r.link.cable);
         if (!at) return list;
@@ -493,6 +521,7 @@ class _BinderFiber {
             ext: ext ? { text: has ? this.pullLengthText(ft) : 'no length', warn: !has,
                          kind: ext.kind === 'fanout' ? '' : this.fiberExtensionKindWord(ext.kind) } : null,
             input: r.link.title, boxName: this._bBoxTitle(r.link.box), boxNote: this._bfBoxNote(r.link.box),
+            legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc,
         };
     }
 
@@ -501,21 +530,37 @@ class _BinderFiber {
     // processor's, so each stands in one block. The links on a Cat cable of
     // their own come after every fiber, each its own bubble:
     //   [{ cable, words, strands, rows }]
+    // The signals that ride one cable alone are drawn on it after its links.
+    // Every cable a run over a barrel takes is drawn on its barrel sheet
+    // instead (_bfdRuns), with every run on it.
     _bfdCables(procs) {
+        return this._bfdRuns(procs).cables;
+    }
+
+    // The drawings' runs, split: { cables (as _bfdCables has them), groups:
+    // [{ rows, stages, cables }] } - a group every cable joined to another
+    // by a barrel, with every run that takes any of them (_bfdGroups).
+    _bfdRuns(procs) {
+        const all = [];
+        procs.forEach((p, i) => p.rows.forEach(r => {
+            all.push({ ...this._bfdRow(p, r), at: i * 2 + (r.backup ? 1 : 0) });
+        }));
+        this._bfSignals().forEach(({ signal, legs }, k) => all.push(this._bfdSignalRow(signal, legs, k)));
+        const { plain, groups } = this._bfdGroups(all);
         const fiber = new Map();
         const copper = [];
-        procs.forEach((p, i) => p.rows.forEach(r => {
-            const row = { ...this._bfdRow(p, r), at: i * 2 + (r.backup ? 1 : 0) };
+        for (const row of plain) {
+            const r = row.r;
             const words = this._bfdCableWords(r.link);
-            if (r.link.copper) { copper.push({ cable: null, words, strands: 2, rows: [row] }); return; }
+            if (r.link.copper) { copper.push({ cable: null, words, strands: 2, rows: [row] }); continue; }
             const cable = r.link.cable;
             if (!fiber.has(cable.id)) {
                 fiber.set(cable.id, { cable, words, strands: this.fiberStrandPositions(cable).length, rows: [] });
             }
             fiber.get(cable.id).rows.push(row);
-        }));
+        }
         for (const g of fiber.values()) g.rows.sort((a, b) => a.at - b.at);
-        return [...fiber.values(), ...copper.sort((a, b) => a.rows[0].at - b.rows[0].at)];
+        return { cables: [...fiber.values(), ...copper.sort((a, b) => a.rows[0].at - b.rows[0].at)], groups };
     }
 
     // ---- the drawings' geometry ---------------------------------------------
@@ -526,7 +571,10 @@ class _BinderFiber {
     // that where the sheet has the room, `total` all of them at their least
     // with the wires at their shortest. `k`: what its names may hold a
     // column open to, of the most (F_SQUEEZE).
-    _bfdColumns(book, cables, k = 1) {
+    // `stages` (a barrel sheet, _bfbColumns): { n, heads, barrels } - n
+    // cables in a row, with an AT column between each two for the
+    // barrels, as wide as its heading and its widest barrel.
+    _bfdColumns(book, cables, k = 1, stages = null) {
         const rows = cables.flatMap(c => c.rows);
         const W = (t, size, weight = 700) => this._bfW(book, t, size, weight);
         const head = (t) => W(this._bCaps(t), FZ.head) + 18;
@@ -556,7 +604,9 @@ class _BinderFiber {
         const more = Object.fromEntries(Object.entries({ unit: 254, cable: 306, ext: 136, box: 310 })
             .map(([k, v]) => [k, exts.length || k !== 'ext' ? Math.max(0, v - w[k]) : 0]));
         const fixed = w.unit + w.out + w.plug * 2 + w.cable + w.ext + w.input + w.box + F_LEAD * 3;
-        return { w, more, total: fixed + F_WIRE[0] * 2 };
+        if (!stages) return { w, more, total: fixed + F_WIRE[0] * 2 };
+        w.at = Math.max(...stages.heads.map(head), most(stages.barrels, b => this._bfbBarrelW(book, b)));
+        return { w, more, n: stages.n, total: fixed + (w.cable + w.at) * (stages.n - 1) + F_WIRE[0] * 2 * stages.n };
     }
 
     // What the column between a plug and its breakout box is headed: the
@@ -572,13 +622,17 @@ class _BinderFiber {
     // their places (`X`).
     _bfdPlaces(cols, width) {
         const add = (o) => Object.values(o).reduce((a, b) => a + b, 0);
+        // (a barrel sheet: its n cables and the AT columns between them,
+        // each wire's gap twice over per cable)
+        const n = cols.n || 1;
         const spare = Math.max(0, width - cols.total);
         const grow = Math.min(1, spare / Math.max(1, add(cols.more)));
         const past = Math.max(0, spare - add(cols.more));
-        const wire = Math.min(F_WIRE[1], F_WIRE[0] + past / 2);
-        const left = Math.max(0, past - (wire - F_WIRE[0]) * 2);
+        const wire = n > 1 ? Math.min(F_WIRE[1], F_WIRE[0] + past / (2 * n)) : Math.min(F_WIRE[1], F_WIRE[0] + past / 2);
+        const left = n > 1 ? Math.max(0, past - (wire - F_WIRE[0]) * 2 * n) : Math.max(0, past - (wire - F_WIRE[0]) * 2);
         const own = Object.fromEntries(Object.entries(cols.w).map(([k, v]) => [k, v + (cols.more[k] || 0) * grow]));
-        const sum = add(own) + own.plug;
+        let sum = add(own) + own.plug;
+        if (n > 1) sum += (own.cable + own.at) * (n - 1) - own.at;
         const w = Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v * (1 + left / sum)]));
         const X = {};
         let x = 0;
@@ -587,6 +641,10 @@ class _BinderFiber {
         put('out', w.out, F_LEAD);
         put('near', w.plug, wire);
         put('cable', w.cable, wire);
+        for (let s = 1; s < n; s++) {
+            put(`at${s - 1}`, w.at, wire);
+            put(`cable${s}`, w.cable, wire);
+        }
         put('far', w.plug, 0);
         put('ext', w.ext, 0);
         put('input', w.input, F_LEAD);
@@ -670,10 +728,15 @@ class _BinderFiber {
     // a gap where the next cable is the same processor's or lands on the
     // same box - and the heights those need. { rows, units, boxes, bubbles,
     // min, full }: the least the page can be drawn in, and its full height.
-    _bfdLay(book, cols, items) {
+    // A barrel sheet's (`group`, its rows the page's part): a bubble per
+    // cable in its own column, its `list` the rows it carries, a barrel
+    // box on a row wherever one of its legs meets the next, and its
+    // cables' spare strands in a band under the rows (_bfbSpares).
+    _bfdLay(book, cols, items, group = null) {
         const rows = [];
         const bubbles = [];
-        items.forEach((item, g) => {
+        if (group) this._bfbRows(book, cols, group, rows, bubbles);
+        else items.forEach((item, g) => {
             const from = rows.length;
             item.rows.forEach((row, i) => rows.push({ row, gap: g && !i ? 1 : 0, need: this._bfdRowNeed(book, cols, row) }));
             bubbles.push({ item, from, to: rows.length - 1, ...this._bfdBubble(book, cols, item, item.rows.length === 1) });
@@ -724,11 +787,17 @@ class _BinderFiber {
             else boxes.push([seg]);
         }
         bubbles.forEach(b => raise(b.from, b.to, b.h + 18));
+        if (group) rows.forEach((r, i) => { if (r.barrels.length) raise(i, i, Math.max(...r.barrels.map(b => b.h)) + 24); });
         const gaps = rows.filter(r => r.gap).length;
         rows.forEach(r => { r.full = Math.max(F_ROW, r.need); });
-        return { rows, units, boxes, bubbles,
-                 min: rows.reduce((s, r) => s + r.need, 0) + gaps * F_GAP[0],
-                 full: rows.reduce((s, r) => s + r.full, 0) + gaps * F_GAP[1] };
+        const out = { rows, units, boxes, bubbles,
+                      min: rows.reduce((s, r) => s + r.need, 0) + gaps * F_GAP[0],
+                      full: rows.reduce((s, r) => s + r.full, 0) + gaps * F_GAP[1] };
+        if (!group) return out;
+        out.spares = this._bfbSpares(book, cols, group, bubbles);
+        out.min += out.spares.h;
+        out.full += out.spares.h;
+        return out;
     }
 
     // THE PAGES: the cables in order, as many to a page as its height holds
@@ -794,18 +863,24 @@ class _BinderFiber {
 
     // ---- the Fiber pages' sheets --------------------------------------------
 
-    // Every Fiber page, the drawings then the strand maps; nothing where
-    // the show uses no fiber.
+    // Every Fiber page: the drawings, a barrel sheet per run over barrels,
+    // the strand maps (a cable a barrel joins after the rest), then where
+    // the show has a barrel, its PULL LIST of fiber, barrels and breakouts;
+    // nothing where the show uses no fiber.
     _bFiberSheets(book) {
         if (!this.binderUsesFiber()) return;
         const procs = this._bfProcessors(false);
         if (!procs.length) return;
-        const cables = this._bfdCables(procs);
-        const { cols: least, F } = this._bfdFrames(book, k => this._bfdColumns(book, cables, k),
-                                                   F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP);
-        const cols = this._bfdPlaces(least, F.w);
-        for (const items of this._bfdPages(book, cols, cables, F.h)) this._bfdSheet(book, cols, F, items);
-        this._bfsSheets(book, this._bfsSpecs(cables));
+        const { cables, groups } = this._bfdRuns(procs);
+        if (cables.length) {
+            const { cols: least, F } = this._bfdFrames(book, k => this._bfdColumns(book, cables, k),
+                                                       F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP);
+            const cols = this._bfdPlaces(least, F.w);
+            for (const items of this._bfdPages(book, cols, cables, F.h)) this._bfdSheet(book, cols, F, items);
+        }
+        for (const group of groups) this._bfbSheets(book, group);
+        this._bfsSheets(book, this._bfsSpecs([...cables, ...groups.flatMap(g => this._bfbCableItems(g))]));
+        this._bfPullSheet(book);
     }
 
     // One Fiber page: its title over the sheet's width, `right` at the end
@@ -813,13 +888,13 @@ class _BinderFiber {
     // bubble with its note. `height` is what the body takes: one link whose
     // words alone are more than a page (a box feeding fifty screens) is
     // drawn smaller, never off the foot of the sheet.
-    _bfdPage(book, frame, { title, right = '', note, names, info, height }, body) {
+    _bfdPage(book, frame, { title, sheetTitle = title, right = '', note, names, info, height }, body) {
         const da = book.geo.da;
         const view = ++book.views;
         const tall = GROUP_H + height + 16 + BUBBLE_H;
         const F = { ...frame, scale: Math.min(frame.scale, Math.floor(da.h / tall * 1000) / 1000) };
         this._bPage(book, {
-            kind: 'fiber', title, sheetTitle: title, subject: 'Fiber', layout: 'fiber', cols: 1,
+            kind: 'fiber', title, sheetTitle, subject: 'Fiber', layout: 'fiber', cols: 1,
             scale: F.scale, extent: { w: F.w, h: tall }, names, view, fiber: info,
         }, (page, scaled) => scaled(() => {
             const rightW = right ? this._bfW(book, right, FZ.name, 700) + 40 : 0;
@@ -847,11 +922,7 @@ class _BinderFiber {
         }
         const rows = lay.rows.map(r => r.row);
         const extHead = this._bfdExtHead(rows);
-        const strands = (r) => ((r.r.link.cable && (r.r.link.link || {}).strands) || []).length;
-        const note = [extHead ? `Dashed: the ${extHead} at the breakout box.` : '',
-                      rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? 'A TAC pair flips between its ends.' : '',
-                      rows.some(r => strands(r) === 1) ? 'A link on one strand is BiDi: it sends and receives on it.' : '']
-            .filter(Boolean).join(' ');
+        const note = this._bfdNote(rows, extHead);
         const units = lay.units.map(u => rows[u.from].unit.name);
         const info = { page: 'drawing', w: F.w, rowH: Math.round(Math.min(...lay.rows.map(r => r.h))), units,
                        cables: items.map(i => ({ id: i.cable ? i.cable.id : null, name: i.words.name, part: i.part, parts: i.parts,
@@ -867,9 +938,22 @@ class _BinderFiber {
         });
     }
 
-    // The columns' headings, and the rule under them.
-    _bfdHeads(book, X, extHead, x0, top, width) {
+    // A drawing's caption: the dashed extension, the TAC's flip, a BiDi
+    // link (a signal on one strand says its own way on its strand map).
+    _bfdNote(rows, extHead) {
+        const strands = (r) => ((r.r.link.cable && (r.r.link.link || {}).strands) || []).length;
+        return [extHead ? `Dashed: the ${extHead} at the breakout box.` : '',
+                rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? 'A TAC pair flips between its ends.' : '',
+                rows.some(r => strands(r) === 1 && !r.signal) ? 'A link on one strand is BiDi: it sends and receives on it.' : '']
+            .filter(Boolean).join(' ');
+    }
+
+    // The columns' headings, and the rule under them: on a barrel sheet
+    // (`stages`, the AT columns' headings) a CABLE and an AT column for
+    // each leg before the last.
+    _bfdHeads(book, X, extHead, x0, top, width, stages = null) {
         const heads = [['processor', X.unit], ['output', X.out], ['at the processor', X.near], ['cable', X.cable],
+                       ...(stages || []).flatMap((t, s) => [[t, X[`at${s}`]], ['cable', X[`cable${s + 1}`]]]),
                        ['at the breakout', X.far], [extHead, X.ext], ['breakout box', X.box]];
         for (const [t, [a, b]] of heads) {
             if (t) this._bText(book, t, x0 + (a + b) / 2, top + 32, { size: FZ.head, weight: 700, upper: true, align: 'center' });
@@ -925,12 +1009,18 @@ class _BinderFiber {
         };
         for (const b of lay.bubbles) {
             const yc = y0 + (lay.rows[b.from].y + lay.rows[b.to].y + lay.rows[b.to].h) / 2;
+            // (a barrel sheet's bubble stands in its own column, its wires
+            // from the barrel before it and to the barrel after it)
+            const [ba_, bb_] = b.col ? at(b.col) : [ca, cb];
             for (let i = b.from; i <= b.to; i++) {
-                wire(nb, mid(lay.rows[i]), ca, yc);
-                wire(fa, mid(lay.rows[i]), cb, yc);
+                if (b.list && !b.list.includes(i)) continue;
+                const ends = b.col ? this._bfbWireEnds(lay.rows[i].row, b.stage, X, x0, nb, fa) : null;
+                wire(ends ? ends[0] : nb, mid(lay.rows[i]), ba_, yc);
+                wire(ends ? ends[1] : fa, mid(lay.rows[i]), bb_, yc);
             }
-            this._bwRound(ctx, ca, yc - b.h / 2, cb - ca, b.h, 34, '#ffffff', INK, F_PEN.block);
-            this._bfdStack(book, b.lines, (ca + cb) / 2, yc, 'center');
+            b.yc = yc;
+            this._bwRound(ctx, ba_, yc - b.h / 2, bb_ - ba_, b.h, 34, '#ffffff', INK, F_PEN.block);
+            this._bfdStack(book, b.lines, (ba_ + bb_) / 2, yc, 'center');
         }
         for (const r of lay.rows) {
             const { row } = r;
@@ -938,8 +1028,19 @@ class _BinderFiber {
             line([[ub, yc], [oa, yc]], F_PEN.tab);
             line([[ob, yc], [na, yc]], F_PEN.tab);
             line([[ib, yc], [ba, yc]], F_PEN.tab);
-            this._bfdTab(book, oa, ob, yc, row.output);
-            this._bfdTab(book, ia, ib, yc, row.input);
+            // (a signal's end with no port named is a plain line)
+            if (row.signal && !row.output) line([[oa, yc], [ob, yc]], F_PEN.tab);
+            else this._bfdTab(book, oa, ob, yc, row.output);
+            if (row.signal && !row.input) line([[ia, yc], [ib, yc]], F_PEN.tab);
+            else this._bfdTab(book, ia, ib, yc, row.input);
+            // a run that ends before the sheet's last cable runs on level
+            // to its plug, under the barrels and bubbles of the others
+            const end = row.legs && X[`at${row.legs.length - 1}`];
+            if (end) line([[x0 + end[0], yc], [fa, yc]], F_PEN.wire);
+            for (const b of r.barrels || []) {
+                const [xa, xb] = at(`at${b.stage}`);
+                this._bfbBarrelDraw(book, xa, xb, yc, b);
+            }
             this._bfdPlugDraw(book, na, nb, yc, r.h, row.near);
             this._bfdPlugDraw(book, fa, fb, yc, r.h, row.far);
             line([[fb, yc], [ia, yc]], F_PEN.ext, row.ext ? F_DASH : []);
@@ -963,6 +1064,10 @@ class _BinderFiber {
                 if (k) { ctx.fillStyle = '#b5b5b5'; ctx.fillRect(ba + 16, (span(segs[k - 1])[1] + a) / 2 - 1, bb - ba - 32, 2); }
                 this._bfdStack(book, s.lines, ba + F_PAD + 2, (a + b) / 2, 'left');
             });
+        }
+        if (lay.spares) {
+            const last = lay.rows[lay.rows.length - 1];
+            this._bfbSparesDraw(book, lay, X, x0, y0 + last.y + last.h);
         }
     }
 
@@ -1028,13 +1133,23 @@ class _BinderFiber {
     // the processor and RX at the breakout, its second the way back - or
     // 'both' on a BiDi link's one strand; `far` where an MTP lands it, by its
     // polarity. The strands of a box off paper read spare.
+    // A RUN OVER BARRELS (Layout View) is on the map of each cable it takes,
+    // by its leg on it, and `ends` say what each end of the strand meets
+    // (_bfsEnds): a leg's end at a barrel names the barrel's location and
+    // the strand it joins on the other cable. A SIGNAL's strands read as its
+    // type runs them (fiberStrandRoles): TX and RX, TX/RX, or A and B.
     _bfsSpecs(cables) {
         return cables.filter(c => c.cable).map(({ cable, words, rows: links }) => {
             const on = new Map();
             links.forEach(link => {
-                const mine = [...new Set(((link.r.link.link || {}).strands || []).map(Number))];
+                const k = (link.legs || []).findIndex(l => l.cable.id === cable.id);
+                const mine = k >= 0 ? link.legs[k].strands : [...new Set(((link.r.link.link || {}).strands || []).map(Number))];
+                const roles = link.signal ? fiberStrandRoles(fiberSignalType(link.signal.type).flow, mine.length) : null;
                 mine.forEach((n, i) => {
-                    if (!on.has(n)) on.set(n, { link, sends: mine.length === 1 ? 'both' : i % 2 === 0 });
+                    if (!on.has(n)) {
+                        on.set(n, { link, sends: roles ? this._bfsSends(roles[i]) : mine.length === 1 ? 'both' : i % 2 === 0,
+                                    ends: this._bfsEnds(link, Math.max(0, k), i) });
+                    }
                 });
             });
             const bad = new Set(cable.badStrands || []);
@@ -1066,7 +1181,7 @@ class _BinderFiber {
     // (`k` of the most, F_SQUEEZE), where its words wrap.
     _bfsColumns(book, specs, k = 1) {
         const rows = specs.flatMap(s => s.rows);
-        const links = rows.map(r => r.link).filter(Boolean);
+        const links = rows.filter(r => r.link).map(r => r.ends);
         const most = (list, f) => list.reduce((m, x) => Math.max(m, f(x)), 0);
         const W = (t, size, weight = 700) => this._bfW(book, t, size, weight) + 1;
         const head = (t) => W(this._bCaps(t), FZ.small - 2);
@@ -1082,7 +1197,7 @@ class _BinderFiber {
             no: Math.max(44, most(rows, r => W(String(r.n), FZ.name))),
             name: Math.max(70, hold(rows.map(r => r.name), FZ.strand, 420)),
             unit: Math.max(head('processor'), rows.some(r => r.bad) ? badW + W('do not use', FZ.note, 400) : 0,
-                           hold(links.map(l => l.unit.name), FZ.name, 430) + (rows.some(r => r.bad && r.link) ? badW : 0)),
+                           hold(links.map(l => l.unit), FZ.name, 430) + (rows.some(r => r.bad && r.link) ? badW : 0)),
             out: Math.max(head('output'), hold(links.map(l => l.output), FZ.strand, 300)),
             box: Math.max(head('breakout box'), hold(links.map(l => l.boxName), FZ.name, 430)),
             input: Math.max(head('input'), hold(links.map(l => l.input), FZ.strand, 180)),
@@ -1122,12 +1237,12 @@ class _BinderFiber {
     _bfsWords(book, cols, rows) {
         const L = (t, size, weight, w) => (t ? this._bfdLines(book, t, size, weight, w) : []);
         const out = rows.map(r => {
-            const l = r.link;
+            const l = r.link ? r.ends : null;
             const cells = {
                 name: L(r.name, FZ.strand, 700, cols.w.name),
                 far: r.far ? L(r.far.text, r.far.muted ? FZ.note : FZ.strand, r.far.muted ? 400 : 700,
                                cols.farW - (r.far.swatch ? F_SW + F_SW_GAP : 0)) : [],
-                unit: l ? L(l.unit.name, FZ.name, 700, cols.w.unit - (r.bad ? cols.badW : 0)) : [],
+                unit: l ? L(l.unit, FZ.name, 700, cols.w.unit - (r.bad ? cols.badW : 0)) : [],
                 out: l ? L(l.output, FZ.strand, 700, cols.w.out) : [],
                 box: l ? L(l.boxName, FZ.name, 700, cols.w.box) : [],
                 input: l ? L(l.input, FZ.strand, 700, cols.w.input) : [],
@@ -1327,6 +1442,14 @@ class _BinderFiber {
             this._bText(book, text, x0 + x + cols.chip / 2, yc + FZ.chip * 0.36,
                         { size: FZ.chip, weight: 700, align: 'center', color: dark ? '#ffffff' : INK });
         };
+        if (sends === 'A' || sends === 'B') {
+            // straight through (a camera's): the same at both ends, no way
+            // the light runs
+            chip(X.tx, sends, false);
+            chip(X.rx, sends, false);
+            this._bfdStroke(book, [[x0 + X.tx + cols.chip + 8, yc], [x0 + X.rx - 8, yc]], F_PEN.wire);
+            return;
+        }
         const both = sends === 'both';
         chip(X.tx, both ? 'TX/RX' : sends ? 'TX' : 'RX', sends === true);
         chip(X.rx, both ? 'TX/RX' : sends ? 'RX' : 'TX', sends === false);
@@ -1339,6 +1462,696 @@ class _BinderFiber {
         };
         if (sends !== false) head(b, 1);
         if (sends !== true) head(a, -1);
+    }
+
+    // ---- runs over barrels and signals (Layout View) ------------------------
+    //
+    // A box's link may reach it over several cables joined by barrels
+    // (link.via, processor_catalog's Layout View section), and signals ride
+    // the same cables (project.fiberSignals). Every cable a barrel joins to
+    // another is drawn on a BARREL SHEET with every run on any of them: the
+    // cable drawing with a CABLE column per leg and an AT <LOCATION> column
+    // between each two, where a yellow box on the run's row says what the
+    // barrel joins, strand to strand ("1 Blue -> 1 Blue": a barrel joins
+    // strand k of one leg to strand k of the next, in the link's order). A
+    // cable's spare strands are a dashed box under the rows. Runs on a
+    // cable no barrel joins keep the drawing as it was; a signal on one
+    // such cable is drawn on it, after its links. A signal reads
+    // "<name> · <type>" at its own ends: the place, device and port it
+    // starts and ends at.
+
+    // A link's legs from the processor, each its cable record, its strands
+    // (as the link stores them, once each) and the location of the barrel
+    // after it: the via legs, then the box leg. Its box leg alone where it
+    // has no via, or where a via leg's cable is not the show's.
+    _bfLinkLegs(l) {
+        const own = { cable: l.cable, strands: [...new Set(((l.link && l.link.strands) || []).map(Number))], at: null };
+        const via = l.link && Array.isArray(l.link.via) ? l.link.via : [];
+        if (!l.cable) return [];
+        if (!via.length) return [own];
+        const legs = via.map(v => ({ cable: this.getFiberCable(v && v.cable),
+                                     strands: [...new Set(((v && v.strands) || []).map(Number))], at: (v && v.at) || null }));
+        return legs.every(x => x.cable) ? [...legs, own] : [own];
+    }
+
+    // The name a place reads by: a location's (a beach), or a screen's
+    // (`screen:<layerId>`); '' for none.
+    _bfPlaceName(place) {
+        if (!place) return '';
+        const text = String(place);
+        if (text.startsWith('screen:')) {
+            const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === text.slice(7));
+            return layer ? String(layer.name || '').trim() : '';
+        }
+        const beach = typeof this.beachById === 'function' ? this.beachById(text) : null;
+        return beach ? String(beach.name || '').trim() : '';
+    }
+
+    // The show's signals on fiber, with their legs' cables: [{ signal,
+    // legs }]. One with no legs yet, or on a Cat snake, is not drawn.
+    _bfSignals() {
+        const out = [];
+        for (const signal of (this.project && this.project.fiberSignals) || []) {
+            if (!signal || typeof signal !== 'object' || !signal.id) continue;
+            const legs = fiberLinkLegs(signal).map(l => ({ cable: this.getFiberCable(l.cable),
+                                                           strands: [...new Set((l.strands || []).map(Number))], at: l.at || null }));
+            if (!legs.length || legs.some(l => !l.cable || this._bfIsSnake(l.cable))) continue;
+            out.push({ signal, legs });
+        }
+        return out;
+    }
+
+    // A signal as a drawn row (_bfdRow's shape): "<name> · <type>" where
+    // the processor stands, its from device and place under it, its from
+    // port as the output; its to device (else place) where the breakout box
+    // stands, its to port as the input. Its strands at the far end turn as
+    // a link's do (_bStrandPiecesAtBox).
+    _bfdSignalRow(signal, legs, k) {
+        const type = fiberSignalType(signal.type);
+        const name = String(signal.name || '').trim();
+        const from = signal.from || {}, to = signal.to || {};
+        const fromPlace = this._bfPlaceName(from.place), toPlace = this._bfPlaceName(to.place);
+        const device = String(to.device || '').trim();
+        const first = legs[0], last = legs[legs.length - 1];
+        const box = { id: `sig:${signal.id}` };
+        const crosses = last.cable.kind === 'opticalcon-duo' || last.cable.kind === 'opticalcon-quad';
+        return {
+            r: { link: { cable: last.cable, link: { strands: last.strands }, box, title: String(to.port || '') } },
+            signal, box, legs, proc: null,
+            unit: { key: `sig:${signal.id}`, name: name ? `${name} · ${type.name}` : type.name,
+                    model: [String(from.device || '').trim(), fromPlace].filter(Boolean).join(' · '), notes: [] },
+            output: String(from.port || '').trim(),
+            near: first.strands.map(n => this._bStrandPiece(n, first.cable)),
+            far: crosses ? last.strands.map(n => this._bStrandPiece(n, last.cable))
+                : this._bStrandPiecesAtBox({ strands: last.strands }, last.cable),
+            ext: null, input: String(to.port || '').trim(),
+            boxName: device || toPlace || 'Not placed', boxNote: device ? toPlace : '',
+            at: 1e6 + k,
+        };
+    }
+
+    // The runs split (_bfdRuns): the cables joined by barrels, and every
+    // cable joined to those, are one group each with every run on any of
+    // them; the rest are plain.
+    _bfdGroups(all) {
+        const parent = new Map();
+        const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
+        const legsOf = (r) => r.legs || [];
+        for (const r of all) for (const l of legsOf(r)) if (!parent.has(l.cable.id)) parent.set(l.cable.id, l.cable.id);
+        for (const r of all) {
+            for (let i = 1; i < legsOf(r).length; i++) {
+                const a = find(r.legs[0].cable.id), b = find(r.legs[i].cable.id);
+                if (a !== b) parent.set(b, a);
+            }
+        }
+        const joined = new Set(all.filter(r => legsOf(r).length > 1).map(r => find(r.legs[0].cable.id)));
+        const plain = [];
+        const byRoot = new Map();
+        for (const r of all) {
+            const root = legsOf(r).length ? find(r.legs[0].cable.id) : null;
+            if (root === null || !joined.has(root)) { plain.push(r); continue; }
+            if (!byRoot.has(root)) byRoot.set(root, []);
+            byRoot.get(root).push(r);
+        }
+        return { plain, groups: [...byRoot.values()].map(rows => this._bfbGroup(rows)) };
+    }
+
+    // One barrel sheet's runs: { rows, n, cables: [[cable] per leg],
+    // heads: ['at hl truss' per barrel column], words: Map(cable id ->
+    // _bfdCableWords) }. The rows in the order of their first cable, then
+    // the next..., then the tray's, so each cable's runs stand together
+    // and its bubble's wires never cross another's.
+    _bfbGroup(list) {
+        const order = list.slice().sort((a, b) => a.at - b.at);
+        const rank = new Map();
+        order.forEach(r => r.legs.forEach((l, s) => { const key = `${s}:${l.cable.id}`; if (!rank.has(key)) rank.set(key, rank.size); }));
+        const n = Math.max(...list.map(r => r.legs.length));
+        const of = (r, s) => (r.legs[s] ? rank.get(`${s}:${r.legs[s].cable.id}`) : -1);
+        const rows = order.slice().sort((a, b) => {
+            for (let s = 0; s < n; s++) if (of(a, s) !== of(b, s)) return of(a, s) - of(b, s);
+            return a.at - b.at;
+        });
+        const cables = [];
+        const words = new Map();
+        for (let s = 0; s < n; s++) {
+            const at = [];
+            for (const r of rows) {
+                const leg = r.legs[s];
+                if (leg && !at.some(c => c.id === leg.cable.id)) at.push(leg.cable);
+                if (leg && !words.has(leg.cable.id)) words.set(leg.cable.id, this._bfdCableWords({ cable: leg.cable }));
+            }
+            cables.push(at);
+        }
+        const heads = [];
+        for (let s = 0; s < n - 1; s++) {
+            const places = [...new Set(rows.filter(r => r.legs.length > s + 1).map(r => r.legs[s].at))];
+            const name = places.length === 1 ? this._bfPlaceName(places[0]) : '';
+            heads.push(name ? `at ${name}` : 'at the barrel');
+        }
+        return { rows, n, cables, heads, words };
+    }
+
+    _bfbWords(group, cable) {
+        return group.words.get(cable.id) || this._bfdCableWords({ cable });
+    }
+
+    // A group's cables as the strand maps take them: each once, in the
+    // order of its legs, with every run on it.
+    _bfbCableItems(group) {
+        const seen = new Set();
+        const out = [];
+        for (const list of group.cables) {
+            for (const cable of list) {
+                if (seen.has(cable.id)) continue;
+                seen.add(cable.id);
+                out.push({ cable, words: this._bfbWords(group, cable),
+                           rows: group.rows.filter(r => r.legs.some(l => l.cable.id === cable.id)) });
+            }
+        }
+        return out;
+    }
+
+    // A row's barrels, one per join of two of its legs: { stage, at, head,
+    // per, pairs: [{ a, b }] } - "Barrel to XD A" (a coupler joins two MTP
+    // or opticalCON ends; a hybrid two different ones), each strand of the
+    // leg before it and the strand it joins on the next.
+    _bfbBarrels(row) {
+        const out = [];
+        for (let s = 0; s < row.legs.length - 1; s++) {
+            const a = row.legs[s], b = row.legs[s + 1];
+            const join = fiberBarrelJoin(a.cable, b.cable);
+            const word = join.per === 'cable' ? 'coupler' : join.hybrid ? 'hybrid barrel' : 'barrel';
+            out.push({ stage: s, at: a.at, per: join.per, head: `${word} to ${row.boxName}`,
+                       pairs: a.strands.map((n, i) => (b.strands[i] === undefined ? null
+                           : { a: this._bStrandPiece(n, a.cable), b: this._bStrandPiece(b.strands[i], b.cable) })).filter(Boolean) });
+        }
+        return out;
+    }
+
+    // A barrel's line: "<swatch> 1 Blue -> <swatch> 1 Blue".
+    _bfbPairW(book, p) {
+        return F_SW * 2 + F_SW_GAP * 2 + this._bfW(book, `${p.a.text} → `, FZ.note, 700) + this._bfW(book, p.b.text, FZ.note, 700);
+    }
+
+    _bfbBarrelW(book, b) {
+        return Math.max(this._bfW(book, this._bCaps(b.head), FZ.small, 700),
+                        ...b.pairs.map(p => this._bfbPairW(book, p))) + F_PAD * 2 + 4;
+    }
+
+    _bfbBarrelH(b) {
+        return 16 + FL(FZ.small) + 8 + b.pairs.length * (F_SW + 11) + 8;
+    }
+
+    // A barrel sheet's columns: the cable drawing's, with an AT column for
+    // each barrel between two legs.
+    _bfbColumns(book, group, k) {
+        const items = group.cables.flat().map((cable, i) => ({ words: this._bfbWords(group, cable), rows: i ? [] : group.rows }));
+        return this._bfdColumns(book, items, k, { n: group.n, heads: group.heads,
+                                                  barrels: group.rows.flatMap(r => this._bfbBarrels(r)) });
+    }
+
+    // The rows of one part of a barrel sheet (_bfdLay), a gap where its
+    // first cable changes, each with its barrels; a bubble per cable in
+    // its leg's column, over the rows it carries.
+    _bfbRows(book, cols, group, rows, bubbles) {
+        group.rows.forEach((row, i) => {
+            const gap = i && row.legs[0].cable.id !== group.rows[i - 1].legs[0].cable.id ? 1 : 0;
+            const barrels = this._bfbBarrels(row).map(b => ({ ...b, h: this._bfbBarrelH(b) }));
+            rows.push({ row, gap, need: this._bfdRowNeed(book, cols, row), barrels });
+        });
+        for (let s = 0; s < group.n; s++) {
+            for (const cable of group.cables[s]) {
+                const list = [];
+                rows.forEach((r, i) => { const leg = r.row.legs[s]; if (leg && leg.cable.id === cable.id) list.push(i); });
+                if (!list.length) continue;
+                const item = { cable, words: this._bfbWords(group, cable), rows: list.map(i => rows[i].row), part: 1, parts: 1 };
+                bubbles.push({ item, from: list[0], to: list[list.length - 1], list, stage: s, col: s ? `cable${s}` : 'cable',
+                               ...this._bfdBubble(book, cols, item, list.length === 1) });
+            }
+        }
+    }
+
+    // Each cable's spare strands, a dashed box under the rows: a first
+    // leg's beside the processor's plugs, a last leg's beside the
+    // breakout's (a middle leg's has its strand map). { near, far, h }.
+    _bfbSpares(book, cols, group, bubbles) {
+        const near = [], far = [];
+        const seen = new Set();
+        for (const b of bubbles) {
+            const cable = b.item.cable;
+            if (seen.has(cable.id)) continue;
+            seen.add(cable.id);
+            const used = new Set();
+            for (const row of group.all || group.rows) {
+                for (const leg of row.legs) if (leg.cable.id === cable.id) leg.strands.forEach(n => used.add(n));
+            }
+            const bad = new Set(cable.badStrands || []);
+            const spare = this.fiberStrandPositions(cable).filter(n => !used.has(n) && !bad.has(n));
+            if (!spare.length) continue;
+            const sp = { bubble: b, cable, text: `${this._bfRanges(spare)} spare` };
+            if (b.stage === 0) near.push(sp);
+            else if (b.item.rows.every(row => row.legs.length - 1 === b.stage)) far.push(sp);
+        }
+        const k = Math.max(near.length, far.length);
+        return { near, far, h: k ? SPARE_GAP + k * (SPARE_H + SPARE_GAP) : 0 };
+    }
+
+    // Numbers as runs: "1-2, 5, 7-12".
+    _bfRanges(list) {
+        const runs = [];
+        for (const n of [...new Set(list)].sort((a, b) => a - b)) {
+            const last = runs[runs.length - 1];
+            if (last && last[1] === n - 1) last[1] = n; else runs.push([n, n]);
+        }
+        return runs.map(([a, b]) => (a === b ? String(a) : `${a}-${b}`)).join(', ');
+    }
+
+    // Where a row's wires meet a bubble in leg column `s`: from its plug at
+    // the processor or the barrel before, to the barrel after or its plug
+    // at the breakout (a run with fewer legs than the sheet's to where its
+    // barrel would be, then level on to its plug, _bfdDraw).
+    _bfbWireEnds(row, s, X, x0, nb, fa) {
+        const right = s < row.legs.length - 1 || X[`at${s}`] ? x0 + X[`at${s}`][0] : fa;
+        return [s === 0 ? nb : x0 + X[`at${s - 1}`][1], right];
+    }
+
+    // A barrel: a yellow box (shaded on the press), its outline dashed, on
+    // the row's middle - what it is and where the run goes, then each
+    // strand and the strand it joins, swatched.
+    _bfbBarrelDraw(book, a, b, yc, bar) {
+        const ctx = book.ctx;
+        const press = book.meta.palette === 'printer';
+        const top = yc - bar.h / 2;
+        ctx.fillStyle = press ? BAND_BG : BARREL.fill;
+        ctx.fillRect(a, top, b - a, bar.h);
+        ctx.strokeStyle = press ? INK : BARREL.ink;
+        ctx.lineWidth = F_PEN.tab;
+        ctx.setLineDash(F_DASH);
+        ctx.strokeRect(a, top, b - a, bar.h);
+        ctx.setLineDash([]);
+        const color = press ? INK : BARREL.text;
+        this._bText(book, bar.head, (a + b) / 2, top + 16 + FZ.small * 0.8,
+                    { size: FZ.small, weight: 700, upper: true, align: 'center', color, maxWidth: b - a - F_PAD * 2, shrink: true });
+        let y = top + 16 + FL(FZ.small) + 8;
+        for (const p of bar.pairs) {
+            const ym = y + F_SW / 2;
+            const first = `${p.a.text} → `;
+            let x = (a + b) / 2 - this._bfbPairW(book, p) / 2;
+            if (p.a.swatch) this._bfdSwatch(book, p.a.swatch, x, ym - F_SW / 2, F_SW);
+            x += F_SW + F_SW_GAP;
+            this._bText(book, first, x, ym + FZ.note * 0.36, { size: FZ.note, weight: 700, color });
+            x += this._bfW(book, first, FZ.note, 700);
+            if (p.b.swatch) this._bfdSwatch(book, p.b.swatch, x, ym - F_SW / 2, F_SW);
+            x += F_SW + F_SW_GAP;
+            this._bText(book, p.b.text, x, ym + FZ.note * 0.36, { size: FZ.note, weight: 700, color });
+            y += F_SW + 11;
+        }
+    }
+
+    // The spare strands' boxes under the rows, from `top`: each dashed and
+    // gray, its dashed wire to its cable's bubble.
+    _bfbSparesDraw(book, lay, X, x0, top) {
+        const ctx = book.ctx;
+        const stroke = (points) => {
+            ctx.strokeStyle = SPARE_INK;
+            ctx.lineWidth = 2.4;
+            ctx.setLineDash([10, 7]);
+            ctx.beginPath();
+            points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+            ctx.stroke();
+            ctx.setLineDash([]);
+        };
+        const curve = (x1, y1, x2, y2) => {
+            const m = (x1 + x2) / 2;
+            return Array.from({ length: 29 }, (_, i) => {
+                const t = i / 28, u = 1 - t;
+                return [u * u * u * x1 + 3 * u * t * m + t * t * t * x2,
+                        (u * u * u + 3 * u * u * t) * y1 + (3 * u * t * t + t * t * t) * y2];
+            });
+        };
+        const put = (list, col) => list.forEach((sp, k) => {
+            const a = x0 + X[col][0], b = x0 + X[col][1];
+            const y = top + SPARE_GAP + k * (SPARE_H + SPARE_GAP);
+            const yc = y + SPARE_H / 2;
+            const [ca, cb] = [x0 + X[sp.bubble.col][0], x0 + X[sp.bubble.col][1]];
+            stroke(col === 'near' ? curve(b, yc, ca, sp.bubble.yc) : curve(a, yc, cb, sp.bubble.yc));
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(a, y, b - a, SPARE_H);
+            stroke([[a, y], [b, y], [b, y + SPARE_H], [a, y + SPARE_H], [a, y]]);
+            this._bText(book, sp.text, (a + b) / 2, yc + FZ.note * 0.36,
+                        { size: FZ.note, align: 'center', color: MUTED, maxWidth: b - a - F_PAD * 2, shrink: true });
+        });
+        put(lay.spares.near, 'near');
+        put(lay.spares.far, 'far');
+    }
+
+    // A group's barrel sheets: its columns and frame as the drawings', the
+    // rows in as many parts as the sheet's height takes.
+    _bfbSheets(book, group) {
+        const { cols: least, F } = this._bfdFrames(book, k => this._bfbColumns(book, group, k),
+                                                   F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP);
+        const cols = this._bfdPlaces(least, F.w);
+        const part = (rows, i = 1, n = 1) => ({ ...group, rows, all: group.rows, part: i, parts: n });
+        const parts = [];
+        for (let at = 0; at < group.rows.length;) {
+            let to = at + 1;
+            while (to < group.rows.length && this._bfdLay(book, cols, null, part(group.rows.slice(at, to + 1))).min <= F.h) to++;
+            parts.push(group.rows.slice(at, to));
+            at = to;
+        }
+        parts.forEach((rows, i) => this._bfbSheet(book, cols, F, part(rows, i + 1, parts.length)));
+    }
+
+    // Where a group's runs start and end, for its title: "Video World to
+    // Screen C, Screen H" - each processor's location (else its name) or a
+    // signal's from place, and each box's location (else the screens it
+    // feeds, else the box) or a signal's to place.
+    _bfbTitle(group) {
+        const from = [], to = [];
+        const add = (list, t) => { const s = String(t || '').trim(); if (s && !list.includes(s)) list.push(s); };
+        for (const r of group.rows) {
+            if (r.signal) {
+                add(from, this._bfPlaceName((r.signal.from || {}).place) || r.unit.name);
+                add(to, this._bfPlaceName((r.signal.to || {}).place) || r.boxName);
+                continue;
+            }
+            add(from, this._bfPlaceName(r.proc && r.proc.beachId) || r.unit.name);
+            const place = this.pullLocationOf(r.box);
+            const screens = place ? [place]
+                : r.boxNote && !r.boxNote.startsWith('backup of ') ? r.boxNote.split(', ') : [r.boxName];
+            screens.forEach(s => add(to, s));
+        }
+        return `${this._bfdTitle(from)} to ${this._bfdTitle(to)}`;
+    }
+
+    // "Yellow: the barrels at HL Truss join VW-HL TRUSS to HL TRUSS-C and
+    // HL TRUSS-H." - each location's on the page.
+    _bfbJoinsNote(lay, group, tint) {
+        const at = new Map();
+        lay.rows.forEach(r => r.barrels.forEach(b => {
+            if (!at.has(b.at)) at.set(b.at, { near: [], far: [] });
+            const e = at.get(b.at);
+            const a = this._bfbWords(group, r.row.legs[b.stage].cable).name;
+            const c = this._bfbWords(group, r.row.legs[b.stage + 1].cable).name;
+            if (!e.near.includes(a)) e.near.push(a);
+            if (!e.far.includes(c)) e.far.push(c);
+        }));
+        const list = (names) => (names.length < 2 ? names.join('')
+            : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
+        const parts = [...at].map(([place, e]) => `the barrels at ${this._bfPlaceName(place) || 'their location'} join ${list(e.near)} to ${list(e.far)}`);
+        return parts.length ? `${tint}: ${parts.join('; ')}.` : '';
+    }
+
+    // One barrel sheet: the cable drawing with its barrels and spares.
+    _bfbSheet(book, cols, F, group) {
+        const lay = this._bfdLay(book, cols, null, group);
+        const t = lay.full > lay.min ? Math.max(0, Math.min(1, (F.h - lay.min) / (lay.full - lay.min))) : 1;
+        let y = 0;
+        for (const r of lay.rows) {
+            y += r.gap * (F_GAP[0] + (F_GAP[1] - F_GAP[0]) * t);
+            r.y = y;
+            r.h = r.need + (r.full - r.need) * t;
+            y += r.h;
+        }
+        y += lay.spares.h;
+        const rows = lay.rows.map(r => r.row);
+        const extHead = this._bfdExtHead(rows);
+        const tint = book.meta.palette === 'printer' ? 'Shaded' : 'Yellow';
+        const note = [this._bfbJoinsNote(lay, group, tint), this._bfdNote(rows, extHead)].filter(Boolean).join(' ');
+        const units = lay.units.map(u => rows[u.from].unit.name);
+        const name = (cable) => this._bfbWords(group, cable).name;
+        const info = {
+            page: 'barrels', w: F.w, rowH: Math.round(Math.min(...lay.rows.map(r => r.h))), units,
+            stages: group.n, heads: group.heads, part: group.part, parts: group.parts,
+            cables: lay.bubbles.map(b => ({ id: b.item.cable.id, name: b.item.words.name, stage: b.stage, runs: b.list.length })),
+            barrels: lay.rows.flatMap((r, i) => r.barrels.map(b => ({
+                row: i, stage: b.stage, at: this._bfPlaceName(b.at), head: b.head, per: b.per,
+                pairs: b.pairs.map(p => [p.a.text, p.b.text]) }))),
+            spares: [...lay.spares.near.map(s => ({ cable: name(s.cable), text: s.text, side: 'processor' })),
+                     ...lay.spares.far.map(s => ({ cable: name(s.cable), text: s.text, side: 'breakout' }))],
+            links: rows.map(r => ({ unit: r.unit.name, output: r.output, box: r.boxName, input: r.input,
+                                    signal: !!r.signal, cables: r.legs.map(l => name(l.cable)) })),
+        };
+        const title = this._bfbTitle(group) + (group.parts > 1 ? ` (${group.part} of ${group.parts})` : '');
+        this._bfdPage(book, F, {
+            title: `Fiber · ${title}`, note: note || null, height: F_HEADS + F_HEAD_GAP + y, info,
+            names: units.filter((n, i, a) => a.indexOf(n) === i),
+        }, (x0, top) => {
+            this._bfdHeads(book, cols.X, extHead, x0, top, F.w, group.heads);
+            this._bfdDraw(book, lay, cols.X, x0, top + F_HEADS + F_HEAD_GAP);
+            return top + F_HEADS + F_HEAD_GAP + y;
+        });
+    }
+
+    // What each end of a run's strand on leg `k` meets, as its strand map
+    // prints it: { unit, output, boxName, input, boxNote }. The processor
+    // and output at the first leg's processor end, the breakout box, its
+    // input and what it feeds at the last leg's breakout end; an end at a
+    // barrel names its location and the strand it joins on the other
+    // cable, and what the run goes on to.
+    _bfsEnds(link, k, i) {
+        const ends = { unit: link.unit.name, output: link.output, boxName: link.boxName, input: link.input, boxNote: link.boxNote };
+        const legs = link.legs || [];
+        const strand = (leg) => [leg.cable.name || this.fiberKindWord(leg.cable.kind),
+                                 leg.strands[i] === undefined ? '' : this._bStrandPiece(leg.strands[i], leg.cable).text]
+            .filter(Boolean).join(' ');
+        if (k > 0 && legs[k - 1]) {
+            ends.unit = `Barrel at ${this._bfPlaceName(legs[k - 1].at) || 'its location'}`;
+            ends.output = strand(legs[k - 1]);
+        }
+        if (k < legs.length - 1) {
+            ends.boxName = `Barrel at ${this._bfPlaceName(legs[k].at) || 'its location'}`;
+            ends.input = strand(legs[k + 1]);
+            ends.boxNote = [`to ${link.boxName}`, link.boxNote].filter(Boolean).join(' · ');
+        }
+        return ends;
+    }
+
+    // A signal's strand at its near end as the map draws it: true it
+    // sends (TX), false it receives (RX), 'both' (TX/RX), or 'A' / 'B'
+    // straight through.
+    _bfsSends(role) {
+        const near = role && role.near;
+        return near === 'TX' ? true : near === 'RX' ? false : near === 'TX/RX' ? 'both' : near || null;
+    }
+
+    _bfsSendsText(sends) {
+        return sends === 'both' ? 'TX/RX' : sends === true ? 'TX' : sends === false ? 'RX' : sends;
+    }
+
+    // ---- the pick list: fiber, barrels, breakouts ---------------------------
+
+    // Every run of the show on fiber, as the pick list reads it: each link
+    // of a box that prints (its legs from its processor) and each signal:
+    // [{ legs, start, end, l?, box?, signal? }] - `start` where its first
+    // leg starts (the processor's location, else its name; a signal's from
+    // place), `end` where its last ends (the box's location, else the
+    // screens it feeds, else the box; a signal's to place).
+    _bfShowRuns() {
+        const out = [];
+        if (typeof this._fiberAllBoxes !== 'function' || typeof this.fiberBoxLinks !== 'function') return out;
+        for (const { box, card, proc } of this._fiberAllBoxes()) {
+            if (!this._bBoxPrints(box, card, proc)) continue;
+            for (const l of this.fiberBoxLinks(box)) {
+                if (!l.cable || this._bfIsSnake(l.cable)) continue;
+                // (`end` read only where it is printed: a box's screens are
+                // its ports' runs, read cabinet by cabinet)
+                const end = () => {
+                    const note = box.linkHost ? '' : this._bfBoxNote(box);
+                    return this.pullLocationOf(box) || (note.startsWith('backup of ') ? '' : note) || this._bBoxTitle(box);
+                };
+                out.push({ legs: this._bfLinkLegs(l), l, box, end,
+                           start: this._bfPlaceName(proc && proc.beachId) || (proc && (proc.name || proc.deviceName)) || '' });
+            }
+        }
+        for (const { signal, legs } of this._bfSignals()) {
+            const from = signal.from || {}, to = signal.to || {};
+            out.push({ legs, signal, start: this._bfPlaceName(from.place) || String(from.device || ''),
+                       end: () => this._bfPlaceName(to.place) || String(to.device || '') });
+        }
+        return out;
+    }
+
+    // THE PICK LIST'S ROWS (Layout View's "Goes on the pick list", the
+    // binder's PULL LIST · FIBER sheet and the show pull sheet's barrels
+    // and earlier legs all read these): every row of the show, or those of
+    // one cable (`cableId`: that cable, the barrels joining it, the
+    // fan-outs at its end).
+    //   { cables: [{ cableId, qty, type, label, from, to, length,
+    //                pull: { length, pieces, notes, at } }],
+    //     barrels: [{ qty, type, at, where, joins, label }],
+    //     breakouts: [{ qty, type, where, for }],
+    //     counts: { cables, barrels, breakouts } }
+    // A cable's type is its kind, its ends and its mode ("TAC 24 · LC
+    // duplex · Single mode"); a barrel's its ends' and its mode ("LC duplex
+    // barrel · Single mode"), counted as fiber_barrels counts them - one a
+    // duplex pair, one a strand on single plugs, one MTP or opticalCON
+    // coupler for every run between the same two cables.
+    // `pull` (the show pull sheet's read): the cables' and barrels' rows
+    // only, without the words it does not print (FROM, TO, the fan-outs).
+    fiberPickRows(cableId = null, { pull = false } = {}) {
+        const runs = this._bfShowRuns();
+        const name = (cable) => cable.name || this.fiberKindWord(cable.kind);
+        const startOf = (run, i) => (i ? this._bfPlaceName(run.legs[i - 1].at) : run.start);
+        const endOf = (run, i) => (i < run.legs.length - 1 ? this._bfPlaceName(run.legs[i].at) : pull ? '' : run.end());
+        const byCable = new Map();
+        for (const run of runs) {
+            run.legs.forEach((leg, i) => {
+                if (cableId && leg.cable.id !== cableId) return;
+                if (!byCable.has(leg.cable.id)) byCable.set(leg.cable.id, { cable: leg.cable, from: [], to: [], at: null });
+                const c = byCable.get(leg.cable.id);
+                const a = startOf(run, i), b = endOf(run, i);
+                if (a && !c.from.includes(a)) c.from.push(a);
+                if (b && !c.to.includes(b)) c.to.push(b);
+                // (pulled where its far end is: a barrel's location, a box's)
+                if (c.at === null) {
+                    c.at = i < run.legs.length - 1 ? b : run.box ? this.pullLocationOf(run.box) : run.end();
+                }
+            });
+        }
+        const order = this.getFiberCables().map(c => c.id);
+        const cables = [...byCable.values()].sort((a, b) => order.indexOf(a.cable.id) - order.indexOf(b.cable.id)).map(c => {
+            const ft = this.parseCableLength(c.cable.ft);
+            const has = Number.isFinite(ft) && ft > 0;
+            const len = typeof this._pullFiberCableLength === 'function' ? this._pullFiberCableLength(c.cable, ft) : { text: '' };
+            return { cableId: c.cable.id, qty: 1, type: this.fiberCableTypeText(c.cable), label: c.cable.name || '',
+                     from: c.from.join(', '), to: c.to.join(', '),
+                     length: has ? this.pullLengthText(ft, this.fiberStockKind(c.cable)) : 'no length',
+                     pull: { length: len.text, pieces: len.pieces || null,
+                             notes: has ? this.fiberCableOverText(c.cable) : 'no length', at: c.at || null } };
+        });
+        const groups = new Map();
+        const whole = new Set();
+        for (const run of runs) {
+            for (let i = 0; i < run.legs.length - 1; i++) {
+                const a = run.legs[i], b = run.legs[i + 1];
+                if (cableId && a.cable.id !== cableId && b.cable.id !== cableId) continue;
+                const join = fiberBarrelJoin(a.cable, b.cable);
+                let qty = join.per === 'pair' ? Math.ceil(a.strands.length / 2) : a.strands.length;
+                if (join.per === 'cable') {
+                    const key = `${a.at}|${a.cable.id}|${b.cable.id}`;
+                    qty = whole.has(key) ? 0 : 1;
+                    whole.add(key);
+                }
+                const type = [`${join.type || 'Fiber'} ${join.per === 'cable' ? 'coupler' : 'barrel'}`,
+                              this.fiberModeWord(this.fiberCableMode(a.cable))].filter(Boolean).join(' · ');
+                const key = `${a.at}|${type}`;
+                if (!groups.has(key)) groups.set(key, { at: a.at, where: this._bfPlaceName(a.at), type, qty: 0, near: new Map() });
+                const g = groups.get(key);
+                g.qty += qty;
+                if (!g.near.has(a.cable.id)) g.near.set(a.cable.id, { cable: a.cable, strands: [], far: new Map() });
+                const n = g.near.get(a.cable.id);
+                n.strands.push(...a.strands);
+                if (!n.far.has(b.cable.id)) n.far.set(b.cable.id, { cable: b.cable, strands: [] });
+                n.far.get(b.cable.id).strands.push(...b.strands);
+            }
+        }
+        const beachOrder = (typeof this.getBeaches === 'function' ? this.getBeaches() : []).map(b => b.id);
+        const barrels = [...groups.values()].sort((a, b) => beachOrder.indexOf(a.at) - beachOrder.indexOf(b.at)).map(g => {
+            const near = [...g.near.values()];
+            return { qty: g.qty, type: g.type, at: g.at, where: g.where,
+                     joins: near.map(n => `${name(n.cable)} #${this._bfRanges(n.strands)} to `
+                         + [...n.far.values()].map(f => `${name(f.cable)} #${this._bfRanges(f.strands)}`).join(', ')).join('; '),
+                     label: near.map(n => `${name(n.cable)} to ${[...n.far.values()].map(f => name(f.cable)).join(', ')}`).join('; ') };
+        });
+        const exts = new Map();
+        for (const run of pull ? [] : runs) {
+            if (!run.l || !this.fiberLinkExtension(run.l) || (cableId && run.l.cable.id !== cableId)) continue;
+            const [type, length] = this._pullFiberExtensionCells(run.l);
+            const text = [type, length].filter(Boolean).join(' · ');
+            if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });
+            const e = exts.get(text);
+            e.qty++;
+            const note = this._bfBoxNote(run.box);
+            const where = this.pullLocationOf(run.box) || (note.startsWith('backup of ') ? '' : note);
+            if (!e.by.has(where)) e.by.set(where, []);
+            const box = this._bBoxTitle(run.box);
+            if (!e.by.get(where).includes(box)) e.by.get(where).push(box);
+        }
+        const breakouts = [...exts.values()].map(e => ({
+            qty: e.qty, type: e.type, where: [...e.by.keys()].filter(Boolean).join(', '),
+            for: e.by.size > 1 ? [...e.by].map(([w, boxes]) => `${boxes.join(', ')}${w ? ` (${w})` : ''}`).join(' · ')
+                : [...e.by.values()][0].join(', '),
+        }));
+        const sum = (list) => list.reduce((s, r) => s + r.qty, 0);
+        return { cables, barrels, breakouts, counts: { cables: sum(cables), barrels: sum(barrels), breakouts: sum(breakouts) } };
+    }
+
+    // THE PULL LIST · FIBER SHEET (Layout View, after the strand maps): the
+    // pick list's three tables - FIBER CABLES, BARRELS, BREAKOUTS AND
+    // FAN-OUTS - where the show has a barrel; the type as large as the
+    // sheet holds it (up to PULL_CAP), running on to "(cont.)" sheets, each
+    // table's heading again, where it does not fit at 1.
+    _bfPullSheet(book) {
+        const pick = this.fiberPickRows();
+        if (!pick.barrels.length) return;
+        const c = pick.counts;
+        const col = (title, w) => ({ title, w });
+        const specs = [
+            { title: `Fiber cables · ${c.cables}`,
+              cols: [col('qty', 0.3), col('type', 1.5), col('label', 0.9), col('from', 0.9), col('to', 1.2), col('length', 0.5)],
+              rows: pick.cables.map(r => ({ cells: [String(r.qty), r.type, r.label, r.from, r.to, r.length] })) },
+            { title: `Barrels · ${c.barrels}`,
+              cols: [col('qty', 0.3), col('type', 1.3), col('where', 0.8), col('joins', 2.2)],
+              rows: pick.barrels.map(r => ({ cells: [String(r.qty), r.type, r.where, r.joins] })) },
+            { title: `Breakouts and fan-outs · ${c.breakouts}`,
+              cols: [col('qty', 0.3), col('type', 1.3), col('where', 1.2), col('for', 1.8)],
+              rows: pick.breakouts.length ? pick.breakouts.map(r => ({ cells: [String(r.qty), r.type, r.where, r.for] }))
+                  : [{ cells: ['', 'none', '', ''] }] },
+        ];
+        const da = book.geo.da;
+        const under = 16 + BUBBLE_H;
+        const blocksAt = (w) => specs.map(s => this._bTableLines(book, { ...s, width: w }));
+        const tall = (blocks) => blocks.reduce((h, L, i) => h + (i ? BLOCK_GAP * 2 : 0) + L.reduce((a, l) => a + l.h, 0), 0);
+        let pages = null, scale = 1;
+        for (let s = Math.min(FILL_CAP, PULL_CAP); s >= 1; s = Math.round((s - 0.05) * 100) / 100) {
+            const blocks = blocksAt(da.w / s);
+            if ((GROUP_H + 10 + tall(blocks) + under) * s <= da.h) { pages = [blocks]; scale = s; break; }
+        }
+        if (!pages) {
+            // a line at a time, each table's heading again on the next sheet
+            const room = da.h - GROUP_H - 10 - under;
+            pages = [[]];
+            let h = 0;
+            for (const L of blocksAt(da.w)) {
+                const heads = L.filter(l => l.head);
+                let cur = [];
+                pages[pages.length - 1].push(cur);
+                h += pages[pages.length - 1].length > 1 ? BLOCK_GAP * 2 : 0;
+                for (const line of L) {
+                    const page = pages[pages.length - 1];
+                    if (h + line.h > room && (cur.some(l => !l.head) || page.length > 1)) {
+                        // (a table whose heading alone would stand at the
+                        // foot moves on whole)
+                        if (!cur.some(l => !l.head)) page.pop();
+                        else cur = heads.slice();
+                        pages.push([cur]);
+                        h = cur.reduce((a, l) => a + l.h, 0);
+                    }
+                    cur.push(line);
+                    h += line.h;
+                }
+            }
+        }
+        pages.forEach((blocks, i) => {
+            const cont = i ? ' (cont.)' : '';
+            this._bfdPage(book, { scale, w: da.w / scale - 0.5 }, {
+                title: `Pull list · Fiber, barrels, breakouts${cont}`, sheetTitle: `Pull list · Fiber${cont}`,
+                note: 'The same lines are on the show pull sheet, each where it is pulled.',
+                height: 10 + tall(blocks), names: [],
+                info: { page: 'pull', part: i + 1, parts: pages.length, counts: c,
+                        cables: pick.cables.map(r => ({ qty: r.qty, type: r.type, label: r.label, from: r.from, to: r.to, length: r.length })),
+                        barrels: pick.barrels.map(r => ({ qty: r.qty, type: r.type, where: r.where, joins: r.joins })),
+                        breakouts: pick.breakouts },
+            }, (x0, top, w) => {
+                let y = top + 10;
+                blocks.forEach((L, k) => {
+                    if (k) y += BLOCK_GAP * 2;
+                    for (const line of L) { line.draw(book.ctx, x0, y, w); y += line.h; }
+                });
+                return y;
+            });
+        });
     }
 
     // ---- the Cat snake page's tables ----------------------------------------

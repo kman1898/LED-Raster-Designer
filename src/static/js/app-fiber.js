@@ -294,7 +294,9 @@ class _Fiber {
         if (!id) return null;
         for (const { box } of this._fiberAllBoxes()) {
             const mode = this.boxFiberMode(box);
-            if (mode && Object.values(box.fiberLinks || {}).some(l => l && l.cable === id)) return mode;
+            // (a run over barrels takes the cables of its earlier legs too)
+            if (mode && Object.values(box.fiberLinks || {}).some(l => l && (l.cable === id
+                    || (Array.isArray(l.via) && l.via.some(v => v && v.cable === id))))) return mode;
         }
         return null;
     }

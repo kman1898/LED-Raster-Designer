@@ -36,7 +36,8 @@
 //        side's two sheets
 //   3.n  the FIBER pages (app-binder-fiber.js) - each fiber cable with
 //        its links from the processor to the breakout box, then a strand
-//        map per cable - only where the show uses fiber and the Fiber
+//        map per cable (a sheet per run over barrels, and the fiber pull
+//        list where the show has a barrel) - only where the show uses fiber and the Fiber
 //        checkbox is on, never for one screen (owner, 2026-11-04: "the fiber
 //        patch sheet also needs to come before the pull sheets"); then
 //        the CAT SNAKE page, the same for the XD links on a Cat snake, a
@@ -12709,26 +12710,38 @@ class _Binder {
             }
             const cable = l.cable;
             if (!cable) return { cells: [output, 'no fiber picked', '', input, ''], link: l, fiber: null };
-            let name = cable.name || this.fiberCableTypeText(cable);
-            // a Cat snake's kind and size after its name, never snake
-            // twice: "Cat6A snake A (4 channel)"
-            if (cable.name && !typed.has(cable.id)) {
-                name += ` (${this.fiberCableIsSnake(cable) ? this.catSnakeKindText(cable, cable.name)
-                    : this.fiberCableTypeText(cable)})`;
-            }
-            // a cable nobody gave a length is flagged here as everywhere
-            const cableFt = this.parseCableLength(cable.ft);
-            if (!(Number.isFinite(cableFt) && cableFt > 0)) name += ' · no length';
-            // a Cat snake past its 10G length says so, as a Cat link does
-            const over = this.fiberCableOverText(cable);
-            if (over) name += ` (${over})`;
-            typed.add(cable.id);
-            const set = strands(l.link);
-            const atProcessor = swatched(set, cable);
+            const nameOf = (c) => {
+                let name = c.name || this.fiberCableTypeText(c);
+                // a Cat snake's kind and size after its name, never snake
+                // twice: "Cat6A snake A (4 channel)"
+                if (c.name && !typed.has(c.id)) {
+                    name += ` (${this.fiberCableIsSnake(c) ? this.catSnakeKindText(c, c.name)
+                        : this.fiberCableTypeText(c)})`;
+                }
+                // a cable nobody gave a length is flagged here as everywhere
+                const cableFt = this.parseCableLength(c.ft);
+                if (!(Number.isFinite(cableFt) && cableFt > 0)) name += ' · no length';
+                // a Cat snake past its 10G length says so, as a Cat link does
+                const over = this.fiberCableOverText(c);
+                if (over) name += ` (${over})`;
+                typed.add(c.id);
+                return name;
+            };
+            // A RUN OVER BARRELS (Layout View, link.via): its cables in
+            // order, "VW TRUSS (TAC 12 · LC duplex) via barrel at HL Truss
+            // to TRUSS C (TAC 4 · LC duplex)", its strands at the processor
+            // on its first leg; at the breakout its box leg's, as ever.
+            const legs = typeof this._bfLinkLegs === 'function' ? this._bfLinkLegs(l) : [];
+            const name = legs.length > 1
+                ? legs.map((leg, i) => nameOf(leg.cable) + (i < legs.length - 1
+                    ? ` via barrel at ${this._bfPlaceName(leg.at) || 'its location'}` : '')).join(' to ')
+                : nameOf(cable);
+            const set = legs.length > 1 ? legs[0].strands : strands(l.link);
+            const atProcessor = swatched(set, legs.length > 1 ? legs[0].cable : cable);
             // only an opticalCON still says it crosses inside: an MTP
             // prints the legs it delivers (_bStrandPiecesAtBox)
             const crosses = cable.kind === 'opticalcon-duo' || cable.kind === 'opticalcon-quad';
-            const atBox = crosses ? swatched(set, cable)
+            const atBox = crosses ? swatched(strands(l.link), cable)
                 : this._bStrandPiecesAtBox(l.link, cable).map((p, j) => ({ ...p, brk: j > 0 }));
             const atInput = crosses ? atBox.concat([{ text: 'crosses inside', brk: true }]) : atBox.slice();
             // the link's extension sits between the trunk's end and the
