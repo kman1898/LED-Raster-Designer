@@ -527,7 +527,9 @@ def put_fiber_plan():
         if not isinstance(raw, list):
             return jsonify({'error': 'barrels must be a list'}), 400
         cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
         kept, seen = [], set()
+        taken = {}                       # from cable -> its strands a barrel already uses
         for b in raw:
             if not isinstance(b, dict):
                 continue
@@ -541,6 +543,23 @@ def put_fiber_plan():
                 return jsonify({'error': 'Unknown location'}), 400
             name = b.get('name')
             item = {'id': bid, 'from': src, 'to': dst, 'beachId': beach or None}
+            # A cross-point barrel (owner, 2026-12-20): one home run feeds
+            # several barrels, each run taking its own strands of it -
+            # fromStrands[i] of `from` meets strand i+1 of `to`. Without
+            # it strand n meets strand n.
+            fs = b.get('fromStrands')
+            up_n = counts.get(src) if isinstance(counts.get(src), int) else 0
+            down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
+            if fs is not None:
+                if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
+                        or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
+                        or len(set(fs)) != len(fs)):
+                    return jsonify({'error': 'A barrel\'s strands must be strands of its home run, each once, no more than its run has'}), 400
+                item['fromStrands'] = list(fs)
+            used = set(fs) if fs is not None else set(range(1, min(down_n, up_n or down_n) + 1))
+            if used & taken.get(src, set()):
+                return jsonify({'error': 'Two barrels on one home run cannot share a strand'}), 400
+            taken.setdefault(src, set()).update(used)
             if isinstance(name, str) and name.strip():
                 item['name'] = name.strip()[:80]
             seen.add(bid)
