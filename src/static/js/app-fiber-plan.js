@@ -159,8 +159,8 @@ class _FiberPlan {
     // location (or the processor), or the location of the barrel it runs
     // on from; the right end is the location of a barrel it runs into, or
     // the screen its box feeds. Null until both ends are known.
-    _fpRouteName(cableId) {
-        const m = this._fpModel();
+    _fpRouteName(cableId, model) {
+        const m = model || this._fpModel();
         const screenOf = (b) => {
             const l = b && b.layers && b.layers[0];
             return l ? String(l.name || '').trim() : (b ? b.title : '');   // the screen's own name in full
@@ -189,6 +189,10 @@ class _FiberPlan {
     // Name a fiber by its route while its name is still one the app gave
     // it: a "TAC A" default, or an earlier route name.
     _fpAutoName(cableId) {
+        // The name stays what the app first gave it (TAC A) and is edited
+        // in the selected-fiber panel; the route is drawn under it, never
+        // stored as the name (owner, 2026-12-20).
+        return Promise.resolve();
         const c = this.getFiberCable(cableId);
         if (!c) return Promise.resolve();
         const name = String(c.name || '').trim();
@@ -724,7 +728,7 @@ class _FiberPlan {
                 const big = (cable.strands || 2) >= 24;
                 const w = big ? 158 : 138;
                 const shown = this._fpShownStrands(model, cable);
-                const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w);
+                const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w, model);
                 if (!L.loose.length) ly += 36;
                 const bub = { cable, shown, x: lx, y: ly, w, h, loose: true };
                 L.cables.push(bub);
@@ -782,7 +786,7 @@ class _FiberPlan {
             const big = (cable.strands || 2) >= 24;
             const w = big ? 158 : 138;
             const shown = this._fpShownStrands(model, cable);
-            const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w);
+            const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w, model);
             list.push({ cable, shown, x, y: ends.reduce((a, c) => a + c, 0) / ends.length - h / 2, w, h });
         }
         list.sort((a, b) => a.y - b.y);
@@ -979,7 +983,7 @@ class _FiberPlan {
             const len = Number.isFinite(ft) && ft > 0 ? (this.pullLengthText ? this.pullLengthText(ft) : `${ft}'`) : 'no length';
             H.push(`<button type="button" class="fp-bubble${sel}${len === 'no length' ? ' fp-warn' : ''}" data-fp-kind="cable" data-fp-id="${esc(cable.id)}" `
                 + `style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px">`
-                + `<b>${this._fpNameHtml(cable.name || kind)}</b>${cable.name ? `<span>${esc(kind)}</span>` : ''}<span class="fp-len">${esc(len)}</span></button>`);
+                + `<b>${esc(cable.name || kind)}</b>${this._fpRouteHtml(cable, st.model)}${cable.name ? `<span>${esc(kind)}</span>` : ''}<span class="fp-len">${esc(len)}</span></button>`);
         }
         // barrels, in their locations
         // each with its strands named on both sides (owner, 2026-12-20:
@@ -1195,9 +1199,14 @@ class _FiberPlan {
                 this._fpApplyView();
             }
         }, { passive: false });
-        host.addEventListener('pointerdown', (e) => this._fpPointerDown(e));
+        host.addEventListener('pointerdown', (e) => {
+            this._fpPointerDown(e);
+            const k = st.drag && st.drag.kind;
+            if (k === 'pan' || k === 'zone' || k === 'move') host.classList.add('fp-grabbing');
+        });
+        window.addEventListener('pointerup', () => host.classList.remove('fp-grabbing'), true);
         host.addEventListener('contextmenu', (e) => e.preventDefault());
-        document.addEventListener('keyup', (e) => { if (e.key === ' ') st.space = false; });
+        document.addEventListener('keyup', (e) => { if (e.key === ' ') { st.space = false; const cv = document.getElementById('fp-canvas'); if (cv) cv.classList.remove('fp-space'); } });
         window.addEventListener('pointermove', (e) => this._fpPointerMove(e));
         window.addEventListener('pointerup', (e) => this._fpPointerUp(e));
         host.addEventListener('dblclick', (e) => {
@@ -1238,7 +1247,7 @@ class _FiberPlan {
             const t = e.target;
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
             if (e.key === 'Escape') { st.selected = null; st.multi.clear(); st.picks.clear(); this._fpRender(); }
-            if (e.key === ' ') { st.space = true; e.preventDefault(); }
+            if (e.key === ' ') { st.space = true; e.preventDefault(); const cv = document.getElementById('fp-canvas'); if (cv) cv.classList.add('fp-space'); }
             if (e.key === 'f' || e.key === 'F') this._fpFit();
             if (e.key === 'Delete' || e.key === 'Backspace') {
                 const ids = [...st.multi].filter(k => k.startsWith('cab:')).map(k => k.slice(4));
@@ -2383,25 +2392,32 @@ class _FiberPlan {
     // shows them all.
     // A long name (a route) wraps in the fiber's box: the extra height its
     // added lines take (owner, 2026-12-20: "Backstage ↔ ..." was cut off).
-    _fpNameExtra(cable, w) {
-        const name = String(cable.name || '');
-        const per = Math.max(8, Math.floor((w - 18) / 8.4));
-        const wrap = (s) => {
+    _fpNameExtra(cable, w, model) {
+        const wrapLines = (s, per) => {
             let lines = 1, cur = 0;
-            for (const word of s.split(/\s+/).filter(Boolean)) {
+            for (const word of String(s).split(/\s+/).filter(Boolean)) {
                 if (cur && cur + 1 + word.length > per) { lines++; cur = word.length; } else cur += (cur ? 1 : 0) + word.length;
             }
             return lines;
         };
-        const parts = name.split(' ↔ ');
-        const lines = parts.length === 2 ? wrap(parts[0]) + 1 + wrap(parts[1]) : wrap(name);
-        return Math.min(lines, 7) > 1 ? (Math.min(lines, 7) - 1) * 17 : 0;
+        const nameLines = Math.min(4, wrapLines(cable.name || '', Math.max(8, Math.floor((w - 18) / 8.4))));
+        let extra = (nameLines - 1) * 17;
+        const route = this._fpRouteName(cable.id, model);
+        if (route && route !== cable.name) {
+            const [a, b] = route.split(' ↔ ');
+            const per = Math.max(8, Math.floor((w - 18) / 6.6));
+            extra += (wrapLines(a, per) + 1 + wrapLines(b, per)) * 13 + 6;
+        }
+        return extra;
     }
 
-    // A route name stacked: one end, a ↕ on its own line, the other end.
-    _fpNameHtml(name) {
-        const parts = String(name).split(' ↔ ');
-        return parts.length === 2 ? `${esc(parts[0])}<br>↕<br>${esc(parts[1])}` : esc(name);
+    // The route under the fiber's name: one end, a short blocky up/down
+    // arrow on its own line, the other end (owner, 2026-12-20).
+    _fpRouteHtml(cable, model) {
+        const route = this._fpRouteName(cable.id, model);
+        if (!route || route === cable.name) return '';
+        const [a, b] = route.split(' ↔ ');
+        return `<em class="fp-rline">${esc(a)}<i class="fp-ud" role="img" aria-label="to"></i>${esc(b)}</em>`;
     }
 
     _fpShownStrands(model, cable) {
@@ -2620,7 +2636,33 @@ class _FiberPlan {
 
     // ---- inspector ---------------------------------------------------------
 
+    // The side panel folds like the Screens panel: a tab on its left edge
+    // slides it away and back (owner, 2026-12-20); the choice is kept.
+    _fpInitInspectorToggle() {
+        const view = document.getElementById('fp-view');
+        const insp = document.getElementById('fp-inspector');
+        if (!view || !insp || document.getElementById('fp-insp-toggle')) return;
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.id = 'fp-insp-toggle'; btn.className = 'sidebar-toggle';
+        view.appendChild(btn);
+        const KEY = 'lrd.fiberPlan.inspectorFolded';
+        const paint = () => {
+            const folded = view.classList.contains('fp-insp-folded');
+            btn.textContent = folded ? '‹' : '›';
+            btn.title = folded ? 'Show the fiber panel' : 'Hide the fiber panel';
+            btn.setAttribute('aria-label', btn.title);
+        };
+        try { if (localStorage.getItem(KEY) === '1') view.classList.add('fp-insp-folded'); } catch (_) { /* private mode */ }
+        btn.addEventListener('click', () => {
+            const f = view.classList.toggle('fp-insp-folded');
+            try { localStorage.setItem(KEY, f ? '1' : '0'); } catch (_) { /* private mode */ }
+            paint();
+        });
+        paint();
+    }
+
     _fpRenderInspector() {
+        this._fpInitInspectorToggle();
         const host = document.getElementById('fp-inspector');
         if (!host) return;
         const st = this._fpState();

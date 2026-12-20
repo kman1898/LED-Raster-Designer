@@ -53,7 +53,7 @@
 .fp-bubble span { font-size: 12px; font-weight: 700; }
 .fp-bubble.fp-sel { border: 3px solid var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
 .fp-bubble.fp-warn .fp-len { color: #c0392b; }
-.fp-bubble b { white-space: normal; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.15; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
+.fp-bubble b { white-space: normal; text-wrap: balance; overflow-wrap: anywhere; line-height: 1.15; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .fp-bubble span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .fp-barrel { position: absolute; box-sizing: border-box; border-radius: 13px; border: 2px solid #f0f0f0; background: #3a3a3a; color: #f0f0f0; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; }
 .fp-barrel.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
@@ -179,12 +179,12 @@
 .fp-seg-sm button { font-size: 11.5px; padding: 4px 8px; }
 .fp-mode-tag { position: absolute; text-align: right; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8a8a8a; pointer-events: none; white-space: nowrap; }
 .fp-mode-tag.fp-mode-bidi { color: #3fdc5a; }
-.fp-mid .fp-zone-grab { pointer-events: auto; cursor: move; }
+.fp-mid .fp-zone-grab { pointer-events: auto; cursor: grab; }
 .fp-cdot { position: absolute; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #9a9a9a; background: #1b1b1b; cursor: crosshair; z-index: 2; }
 .fp-cdot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 .fp-cdot-on { border-color: #f0f0f0; }
 .fp-cdot:hover { transform: scale(1.5); }
-.fp-zone .fp-zone-grab { pointer-events: auto; cursor: move; }
+.fp-zone .fp-zone-grab { pointer-events: auto; cursor: grab; }
 .fp-zone.fp-zone-sel { border: 2px solid #4aa3ff; }
 #fp-marquee { position: absolute; z-index: 30; border: 1px solid #4aa3ff; background: rgba(74,163,255,0.12); pointer-events: none; }
 #fp-align { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 8px; background: #2b2b2b; border: 1px solid #131313; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
@@ -216,7 +216,7 @@
 .fp-opt-mode { display: flex; justify-content: flex-end; }
 .fp-barrel-set { background: rgba(58,58,58,.35); border-style: dashed; border-width: 1.5px; border-radius: 8px; }
 .fp-barrel-ch { position: absolute; height: 12px; box-sizing: border-box; border: 1.5px solid #f0f0f0; background: #3a3a3a; border-radius: 6px; color: #f0f0f0; font-size: 7.5px; font-weight: 800; letter-spacing: .06em; line-height: 9px; text-align: center; pointer-events: none; }
-.fp-bubble, .fp-barrel, .fp-barrel-set { cursor: move; }
+.fp-bubble, .fp-barrel, .fp-barrel-set { cursor: grab; }
 /* the side panel's fiber fields fit its width: a typed length never
    scrolls the panel or the plan sideways (owner, 2026-12-20) */
 #fp-view { overflow: hidden; }
@@ -228,3 +228,17 @@
 .fp-cdot.fp-barrel-out { border-color: #f5c84c; background: #1b1b1b; cursor: crosshair; }
 /* a fiber or location the held drag has passed over (drag-through) */
 .fp-via { outline: 2px solid #3fdc5a; outline-offset: 2px; box-shadow: 0 0 10px rgba(63,220,90,.55); }
+
+/* the grab hand, like the Pixel Map: a hand over what moves, a closed hand
+   while it is held; Space shows the hand over the canvas too */
+#fp-canvas.fp-grabbing, #fp-canvas.fp-grabbing * { cursor: grabbing !important; }
+#fp-canvas.fp-space, #fp-canvas.fp-space * { cursor: grab; }
+/* a fiber box: its name, then its route small and stacked beneath */
+.fp-bubble b { margin-bottom: 3px; }
+.fp-bubble .fp-rline { display: block; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1.2; color: #333; text-align: center; margin: 3px 0 4px; overflow-wrap: anywhere; }
+.fp-bubble .fp-rline .fp-ud { display: block; width: 9px; height: 11px; margin: 2px auto; background: #111; clip-path: polygon(50% 0, 100% 40%, 66% 40%, 66% 60%, 100% 60%, 50% 100%, 0 60%, 34% 60%, 34% 40%, 0 40%); }
+/* the side panel folds away; its tab hugs the panel's left edge */
+#fp-inspector { transition: width .18s ease; }
+#fp-view.fp-insp-folded #fp-inspector { width: 0; border-left: 0; overflow: hidden; }
+#fp-insp-toggle { position: absolute; z-index: 50; top: 50%; right: 260px; transform: translateY(-50%); border-right: none; border-radius: 4px 0 0 4px; transition: right .18s ease, background .15s, color .15s; }
+#fp-view.fp-insp-folded #fp-insp-toggle { right: 0; }
