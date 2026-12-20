@@ -52,6 +52,10 @@ class CanvasRenderer {
     constructor(canvasId) {
         this.canvas = document.getElementById(canvasId);
         this.ctx = this.canvas.getContext('2d');
+        // The page's own canvas. An offscreen pass (a 3D texture, an export,
+        // a binder sheet) swaps another in for its render and always draws;
+        // only a redraw of this one is ever gathered (batchRender).
+        this._mainCanvas = this.canvas;
         this.zoom = 1.0;
         this.panX = 100;
         this.panY = 100;
@@ -193,11 +197,69 @@ class CanvasRenderer {
             (v) => { if (isShow()) self.showRasterHeight = v; else self.pixelRasterHeight = v; });
     }
     
-    setupCanvas() {
+    // Sizes the backing store to the wrapper and redraws. With
+    // { ifResized: true } it does nothing when the size is already right:
+    // the picture on the canvas is current (every change redraws), and only
+    // a new size clears it. Returns whether it resized.
+    setupCanvas(opts) {
         const wrapper = this.canvas.parentElement;
-        this.canvas.width = wrapper.clientWidth;
-        this.canvas.height = wrapper.clientHeight;
+        const w = wrapper.clientWidth, h = wrapper.clientHeight;
+        if (opts && opts.ifResized === true
+                && this.canvas.width === w && this.canvas.height === h) {
+            return false;
+        }
+        this.canvas.width = w;
+        this.canvas.height = h;
         this.render();
+        return true;
+    }
+
+    // ---- several redraws in a row are one (render coalescing) ----------
+    //
+    // A gesture used to draw the wall several times over: a tab switch
+    // four times (the switch, then three re-measures), a checkbox up to
+    // four. Two ways to ask for one redraw instead:
+    //
+    // batchRender(fn): inside fn, render() of the page's canvas only notes
+    // that a redraw is wanted; ONE redraw is drawn, synchronously, as the
+    // outermost batch ends. The picture is never a frame late, and code
+    // after the batch reads the canvas as drawn.
+    //
+    // requestRender(): a redraw before this task's script is done - drawn
+    // by the next render() call if one comes (it draws everything up to
+    // then), else on a microtask, still before the frame is painted.
+    batchRender(fn) {
+        this._renderBatchDepth = (this._renderBatchDepth || 0) + 1;
+        try {
+            return fn();
+        } finally {
+            this._renderBatchDepth -= 1;
+            if (this._renderBatchDepth === 0 && this._renderBatchWanted) {
+                this._renderBatchWanted = false;
+                this.render();
+            }
+        }
+    }
+
+    requestRender() {
+        if (this._renderSoon) return;
+        this._renderSoon = true;
+        queueMicrotask(() => {
+            if (!this._renderSoon) return;
+            this._renderSoon = false;
+            this.render();
+        });
+    }
+
+    // True when this render() is a redraw of the page's canvas that a batch
+    // gathers (see batchRender); it is noted, and drawn as the batch ends.
+    _renderGathered() {
+        if (this.exportMode || this._idmPass || this.canvas !== this._mainCanvas) return false;
+        // whatever draws now draws everything a requestRender wanted
+        this._renderSoon = false;
+        if (!(this._renderBatchDepth > 0)) return false;
+        this._renderBatchWanted = true;
+        return true;
     }
     
     setupEventListeners() {
@@ -2776,6 +2838,9 @@ class CanvasRenderer {
     // starts afresh like any other pass. An export or offscreen pass reads
     // the plan as it stands.
     render() {
+        // a redraw a batch gathers is drawn once as the batch ends
+        // (batchRender); a pass under way draws on
+        if (!this._planPassDepth && this._renderGathered()) return;
         if (this._planPassDepth) return this._renderFrame();
         const viewOnly = this._viewOnlyNext === true;
         this._viewOnlyNext = false;
