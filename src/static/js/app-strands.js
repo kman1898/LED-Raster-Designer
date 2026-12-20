@@ -10,7 +10,12 @@
 //   * A ROW IS A LINK, its strands in their stored order (the first is TX at
 //     the processor), or the spares between them: two by two, as they sit in
 //     a duplex plug, one by one on a cable that carries a one-strand (BiDi)
-//     link.
+//     link. A link that crosses a barrel is a row on each of its cables, the
+//     leg on this one, and reads "To barrel at HL Truss" or "From barrel at
+//     HL Truss" at the end that plugs into the barrel; a signal (Layout View)
+//     is a row the same way, its places at its ends and "Cam 1 · SDI" for
+//     what it is. The columns then read From and To: each row runs its own
+//     way, from the processor or the signal's start.
 //   * DRAG a link's row onto another to trade strands, or onto a spare to
 //     move it. The row under the pointer lights and a label says what the
 //     drop will do, or why it cannot. Esc puts it down. By keyboard the row's
@@ -30,7 +35,8 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 import { MTP_SEE_MAP } from './mtp-polarity.js';
-import { fiberPlugIsDuplex, fiberBadStrands, fiberGoodFree, fiberStrandPairs, badStrandMove } from './fiber-strands.js';
+import { fiberPlugIsDuplex, fiberBadStrands, fiberGoodFree, fiberStrandPairs, badStrandMove,
+    fiberLinkLegs, fiberSignalTypeName } from './fiber-strands.js';
 
 const DRAG_START = 4;       // px a press moves before it is a drag (the tray's)
 const EDGE = 36;            // px from the list's edge where a drag scrolls it
@@ -82,7 +88,7 @@ class _Strands {
                 </h2>
                 <p class="strands-hint">Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad<span id="strands-rule"></span>.</p>
                 <div class="strands-cols" aria-hidden="true">
-                    <span></span><span id="strands-col">Strands</span><span>At the processor</span><span>At the breakout</span><span>Input</span><span></span>
+                    <span></span><span id="strands-col">Strands</span><span id="strands-col-near">At the processor</span><span id="strands-col-far">At the breakout</span><span id="strands-col-input">Input</span><span></span>
                 </div>
                 <div class="strands-list" role="list"></div>
                 <div class="strands-said" role="status" aria-live="polite"></div>
@@ -209,33 +215,89 @@ class _Strands {
         return `on leg${legs.length > 1 ? 's' : ''} ${this._strandsWords(legs, cable)}`;
     }
 
+    // A place a run starts, ends or crosses a barrel at, by its name: a
+    // location, or a screen (screen:<layerId>). '' for none.
+    _strandsPlace(place) {
+        if (!place) return '';
+        if (String(place).startsWith('screen:')) {
+            const id = String(place).slice('screen:'.length);
+            const layer = ((this.project && this.project.layers) || []).find(l => l && String(l.id) === id);
+            return (layer && layer.name) || '';
+        }
+        const beach = typeof this.getBeaches === 'function' ? this.getBeaches().find(b => b.id === place) : null;
+        return (beach && beach.name) || '';
+    }
+
+    _strandsBarrel(word, at) {
+        const name = this._strandsPlace(at);
+        return name ? `${word} barrel at ${name}` : `${word} barrel`;
+    }
+
+    // What a run's leg on this cable reads (`who`, a fiberStrandHolders
+    // entry): { near, far, input, who, swap, plain } - `near` and `far` the
+    // [bold, plain] words at the leg's two ends, `who` the run mid sentence,
+    // `swap` the run a drop onto it swaps with, `plain` true for a box's
+    // link on this cable alone (the window's columns as they always were).
+    _strandsRunWords(who) {
+        const { leg, legs } = who;
+        const first = leg === 0, last = leg === legs - 1;
+        if (who.signal) {
+            const sig = who.signal;
+            const kind = fiberSignalTypeName(sig.type);
+            const name = String(sig.name || '').trim();
+            const runLegs = fiberLinkLegs({ legs: sig.legs });
+            const gear = (spot) => [spot && spot.device, spot && spot.port].filter(Boolean).join(' · ');
+            const from = sig.from || {}, to = sig.to || {};
+            return {
+                near: first ? [this._strandsPlace(from.place), gear(from)]
+                    : [this._strandsBarrel('From', runLegs[leg - 1] && runLegs[leg - 1].at), ''],
+                far: last ? [this._strandsPlace(to.place), gear(to)]
+                    : [this._strandsBarrel('To', runLegs[leg] && runLegs[leg].at), ''],
+                input: name ? `${name} · ${kind}` : kind,
+                who: name || `the ${kind} signal`,
+                swap: name || kind,
+                plain: false,
+            };
+        }
+        const ends = this._strandsEnds(who.box, who.key);
+        const runLegs = fiberLinkLegs(who.box.fiberLinks[who.key]);
+        const source = [ends.processor, ends.output].filter(Boolean).join(' ');
+        return {
+            near: first ? [ends.processor, ends.output]
+                : [this._strandsBarrel('From', runLegs[leg - 1] && runLegs[leg - 1].at), source],
+            far: last ? [ends.box, ends.note]
+                : [this._strandsBarrel('To', runLegs[leg] && runLegs[leg].at), `then ${ends.box}`],
+            input: ends.input,
+            who: `${ends.box} ${ends.input}`,
+            swap: source,
+            plain: legs === 1,
+        };
+    }
+
     // The window's rows, top to bottom: { id, strands, link, bad } - `link`
-    // the link's two ends (_strandsEnds), null for spares and bad strands
-    // nothing is on.
+    // the words for the run on them (_strandsRunWords), null for spares and
+    // bad strands nothing is on. Every run on the cable is one: a box's
+    // link, the leg of one that crosses a barrel, a signal.
     _strandsRows(cable) {
-        const users = this.fiberStrandUsers(cable.id);
+        const users = this.fiberStrandHolders(cable.id);
         const bad = new Set(fiberBadStrands(cable));
         const partner = new Map();
         fiberStrandPairs(cable).forEach(([a, b]) => { partner.set(a, b); partner.set(b, a); });
-        const linkOf = (n) => {
-            const who = users.get(n);
-            return who ? { ...who, strands: (who.box.fiberLinks[who.key].strands || []).map(Number) } : null;
-        };
         // a one-strand link anywhere: every spare is a place of its own
-        const single = [...users.keys()].some(n => linkOf(n).strands.length === 1);
+        const single = [...users.values()].some(who => who.strands.length === 1);
         const seen = new Set();
         const rows = [];
         for (const n of this.fiberStrandPositions(cable)) {
             if (seen.has(n)) continue;
-            const link = linkOf(n);
+            const who = users.get(n);
             const mate = partner.get(n);
-            const strands = link ? link.strands
+            const strands = who ? who.strands
                 : !single && mate && !seen.has(mate) && !users.has(mate) ? [n, mate] : [n];
             strands.forEach(s => seen.add(s));
             rows.push({
-                id: link ? `${link.box.id}:${link.key}` : `free:${n}`,
+                id: !who ? `free:${n}` : who.signal ? who.signal.id : `${who.box.id}:${who.key}`,
                 strands, bad: strands.filter(s => bad.has(s)),
-                link: link ? { ...this._strandsEnds(link.box, link.key), legs: this._strandsLegs(strands, cable) } : null,
+                link: who ? { ...this._strandsRunWords(who), legs: this._strandsLegs(strands, cable) } : null,
             });
         }
         return rows;
@@ -281,6 +343,12 @@ class _Strands {
             ? ', and its pair moves to the next good pair' : ', and only that strand moves to a good one';
         modal.querySelector('#strands-col').textContent = rows.some(r => r.link && r.link.legs)
             ? 'Strands, at the processor' : 'Strands';
+        // a leg across a barrel or a signal: each row runs its own way
+        const plain = rows.every(r => !r.link || r.link.plain);
+        modal.querySelector('#strands-col-near').textContent = plain ? 'At the processor' : 'From';
+        modal.querySelector('#strands-col-far').textContent = plain ? 'At the breakout' : 'To';
+        modal.querySelector('#strands-col-input').textContent = plain ? 'Input' : 'Input or signal';
+        modal.querySelector('.strands-dialog').classList.toggle('strands-wide', !plain);
         const list = modal.querySelector('.strands-list');
         const top = list.scrollTop;
         const focus = list.contains(document.activeElement) && document.activeElement.dataset.lrdField;
@@ -330,16 +398,17 @@ class _Strands {
             ? `${cap(this._strandsWords(row.bad, cable))} ${row.bad.length > 1 ? 'are' : 'is'} bad` : '';
         if (row.link) {
             const l = row.link;
-            cell('strands-cell', l.processor, l.output);
-            const at = cell('strands-cell', l.box, l.note);
-            at.title = [l.box, l.note, l.legs].filter(Boolean).join(' ');
+            const near = cell('strands-cell', l.near[0], l.near[1]);
+            near.title = l.near.filter(Boolean).join(' ');
+            const at = cell('strands-cell', l.far[0], l.far[1]);
+            at.title = [...l.far, l.legs].filter(Boolean).join(' ');
             if (l.legs) {
                 const legs = document.createElement('span');
                 legs.className = 'strands-legs';
                 legs.textContent = l.legs;
                 at.appendChild(legs);
             }
-            cell('strands-input', '', l.input);
+            cell('strands-input', '', l.input).title = l.input;
             const was = this._strands.was.get(row.id);
             const tag = cell('strands-tag', '', badText || (was ? `was ${this._strandsWords(was, cable)}` : ''));
             if (!badText && was) el.classList.add('strands-moved');
@@ -387,7 +456,7 @@ class _Strands {
     }
 
     _strandsLinkWords(row) {
-        return [row.link.processor, row.link.output].filter(Boolean).join(' ');
+        return row.link.swap;
     }
 
     // ── a strand's menu ──────────────────────────────────────────────────
@@ -397,9 +466,9 @@ class _Strands {
     _strandsBadWords(n, cable) {
         const row = this._strands.rows.find(r => r.link && r.strands.includes(n));
         if (!row) return '';
-        const others = new Set([...this.fiberStrandUsers(cable.id).keys()].filter(s => !row.strands.includes(s)));
+        const others = new Set([...this.fiberStrandHolders(cable.id).keys()].filter(s => !row.strands.includes(s)));
         const to = badStrandMove(cable, row.strands, n, others);
-        const who = `${row.link.box} ${row.link.input}`;
+        const who = cap(row.link.who);
         if (!to) return `There is no good spare, so ${who} stays on it.`;
         return `${who} moves to ${this._strandsWords(to.filter(s => !row.strands.includes(s)), cable)}.`;
     }
@@ -488,7 +557,7 @@ class _Strands {
         if (!b.link && a.strands.length > to.length) {
             // a pair onto one spare: the pair that spare is in
             const pair = fiberStrandPairs(cable).find(p => p.includes(to[0]));
-            const free = new Set(fiberGoodFree(cable, this.fiberStrandUsers(cable.id)));
+            const free = new Set(fiberGoodFree(cable, this.fiberStrandHolders(cable.id)));
             if (bad.has(to[0])) return { why: `${cap(this._strandWords(to[0], cable))} is bad` };
             if (!pair || !pair.every(s => free.has(s))) return { why: 'This link needs two spares side by side' };
             to = pair;
@@ -562,6 +631,9 @@ class _Strands {
         ghost.id = 'strands-ghost';
         ghost.setAttribute('aria-hidden', 'true');
         ghost.style.width = `${el.offsetWidth}px`;
+        // the columns the window has now (wider for a cable with a signal)
+        ghost.style.setProperty('--strands-cols',
+            getComputedStyle(el).getPropertyValue('--strands-cols'));
         ghost.querySelectorAll('[data-lrd-field]').forEach(x => delete x.dataset.lrdField);
         drag.ghost = ghost;
         drag.pill = document.createElement('div');

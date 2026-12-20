@@ -43,7 +43,7 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, fiberFarStrand, fiberStrandsAtBox,
          fiberStrandPositions } from './mtp-polarity.js';
-import { fiberBadStrands, fiberGoodFree } from './fiber-strands.js';
+import { fiberBadStrands, fiberGoodFree, fiberLinkLegs } from './fiber-strands.js';
 
 // TIA-598-D, in order, with the swatch the app paints for each. The
 // server's twin is processor_catalog.FIBER_COLORS.
@@ -161,11 +161,12 @@ class _Fiber {
         return fiberBadStrands(cable);
     }
 
-    // The cable's spares: good strands no link holds. `box` and `key` leave
-    // one link's own strands in.
+    // The cable's spares: good strands no run holds (a box's link, a leg of
+    // one across a barrel, a signal). `box` and `key` leave one link's own
+    // strands in.
     fiberSpareStrands(cable, box, key) {
-        const taken = new Map([...this.fiberStrandUsers(cable.id)]
-            .filter(([, who]) => !(box && who.box.id === box.id && who.key === key)));
+        const taken = new Map([...this.fiberStrandHolders(cable.id)]
+            .filter(([, who]) => !(box && who.box && who.box.id === box.id && who.key === key)));
         return fiberGoodFree(cable, taken);
     }
 
@@ -772,6 +773,30 @@ class _Fiber {
                 if (!link || link.cable !== cableId) continue;
                 (link.strands || []).forEach(s => { if (!used.has(s)) used.set(s, { box, key }); });
             }
+        }
+        return used;
+    }
+
+    // Every strand of one cable any run holds, whatever leg of it is on the
+    // cable: Map strand -> { box, key, leg, legs, strands } for a box's link
+    // (its box leg, or a leg before a barrel), { signal, leg, legs, strands }
+    // for a signal. `leg` is the leg's index from the processor (a signal's
+    // start), `strands` the leg's own. Box links first in tray order, then
+    // the signals, as the server's strand-taken map reads them
+    // (processor_catalog fiber_strands_taken).
+    fiberStrandHolders(cableId) {
+        const used = new Map();
+        const hold = (legs, who) => legs.forEach((leg, i) => {
+            if (leg.cable !== cableId) return;
+            const strands = (leg.strands || []).map(Number);
+            strands.forEach(s => { if (!used.has(s)) used.set(s, { ...who, leg: i, legs: legs.length, strands }); });
+        });
+        for (const { box } of this._fiberAllBoxes()) {
+            for (const [key, link] of Object.entries(box.fiberLinks || {})) hold(fiberLinkLegs(link), { box, key });
+        }
+        const signals = (this.project && Array.isArray(this.project.fiberSignals)) ? this.project.fiberSignals : [];
+        for (const signal of signals) {
+            if (signal && signal.id) hold(fiberLinkLegs({ legs: signal.legs }), { signal });
         }
         return used;
     }

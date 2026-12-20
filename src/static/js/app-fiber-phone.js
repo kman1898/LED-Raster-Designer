@@ -23,13 +23,20 @@ class _FiberPhone {
         });
     }
 
-    // The button, on the end of `head`, for the fiber cables `boxes` are on.
-    // None where no link is on one: copper and a Cat snake have no strands
-    // to patch.
+    // The button, on the end of `head`, for the fiber cables `boxes` are on:
+    // each link's own cable, then the ones before its barrels, from the
+    // processor. None where no link is on one: copper and a Cat snake have
+    // no strands to patch.
     fiberPhoneButton(head, boxes) {
         const ids = [];
+        const add = (cable) => {
+            if (cable && !this.fiberCableIsSnake(cable) && !ids.includes(cable.id)) ids.push(cable.id);
+        };
         boxes.forEach(box => this.fiberBoxLinks(box).forEach(l => {
-            if (l.cable && !this.fiberCableIsSnake(l.cable) && !ids.includes(l.cable.id)) ids.push(l.cable.id);
+            add(l.cable);
+            if (l.cable && l.link && Array.isArray(l.link.via)) {
+                l.link.via.forEach(leg => add(leg && this.getFiberCable(leg.cable)));
+            }
         }));
         if (!ids.length) return null;
         const b = document.createElement('button');

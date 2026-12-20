@@ -132,3 +132,19 @@ export function fiberBarrelJoin(nearCable, farCable) {
     const type = hybrid ? `${a.name} / ${b.name} hybrid` : (a.name || b.name);
     return { type, hybrid, per, ends: [a.name, b.name] };
 }
+
+// A signal's type by name: "SDI", "Network", Other for one this list does
+// not have (processor_catalog FIBER_SIGNAL_TYPES and fiber_signal_type; a
+// test pins that the two agree).
+export const FIBER_SIGNAL_TYPE_NAMES = {
+    'sdi': 'SDI', 'sdi-12g': '12G-SDI', 'sdi-3g': '3G-SDI', 'sdi-trx': 'SDI transceiver',
+    'sfp': 'SFP', 'sfp-bidi': 'BiDi SFP', 'qsfp': 'QSFP', 'network': 'Network',
+    'dante': 'Dante', 'madi': 'MADI', 'audio': 'Analog audio', 'intercom': 'Intercom',
+    'camera': 'Camera / CCU', 'led': 'LED Duplex', 'led-bidi': 'LED BiDi',
+    'opticalcon-duo': 'opticalCON DUO', 'opticalcon-quad': 'opticalCON QUAD', 'kvm': 'KVM',
+    'tally': 'Tally / GPIO', 'other': 'Other',
+};
+
+export function fiberSignalTypeName(id) {
+    return Object.prototype.hasOwnProperty.call(FIBER_SIGNAL_TYPE_NAMES, id) ? FIBER_SIGNAL_TYPE_NAMES[id] : 'Other';
+}

@@ -534,11 +534,24 @@ def test_two_phones_and_the_computer_see_every_check(show, phones, computer):
     for ph in (wall, third):
         wait_checked(ph, a)
         wait_checked(ph, b)
+    # Both on one row. A tap sets what that phone showed the row change to,
+    # never a flip of what the computer holds: once the second phone shows
+    # the first one's check, its tap clears it, and its next checks it again.
+    # (Each tap waits for the other phone to show the last one, so what each
+    # phone saw is known: test_fiber_phone_barrels pins a tap from a phone
+    # that had not heard yet.)
+    c = show.left[2]
+    tap = "(sel) => document.querySelector(sel).click()"
+    wall.evaluate(tap, f'{row(c)} .fp-check')
+    wait_checked(third, c)
+    third.evaluate(tap, f'{row(c)} .fp-check')
     for ph in (wall, third):
-        ph.evaluate("(sel) => document.querySelector(sel).click()", f'{row(show.left[2])} .fp-check')
-    settled(wall, lambda: show.links()[(show.left[2], 'p1')]['patched']['breakout'], bool)
-    wait_checked(wall, show.left[2])
-    wait_checked(third, show.left[2])
+        wait_checked(ph, c, want=False)
+    assert settled(wall, lambda: show.links()[(c, 'p1')]['patched']['breakout'], lambda v: v is False) is False
+    third.evaluate(tap, f'{row(c)} .fp-check')
+    for ph in (wall, third):
+        wait_checked(ph, c)
+    settled(wall, lambda: show.links()[(c, 'p1')]['patched']['breakout'], bool)
     # the computer's undo reaches the phones: the last check comes off
     settled(computer, lambda: on_computer(computer, show.left[2])['patched']['breakout'], bool)
     computer.evaluate("() => window.app.undo()")
