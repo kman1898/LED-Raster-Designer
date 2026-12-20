@@ -260,6 +260,10 @@ class _FiberPlan {
     // stay open where they are.
     _fpSplitBarrel(bar, row, cableId) {
         const down = this.getFiberCable(cableId);
+        if (this._fpAllBarrels().some(b => b.to === cableId && b.id !== bar.id)) {
+            this._toast(`${down && down.name || 'That fiber'} runs from a barrel already; pick an open fiber.`, true, 4500);
+            return Promise.resolve();
+        }
         const map = this._fpBarrelMap(bar);
         const n = Math.max(1, Math.min(Number(down && down.strands) || 1, map.length - row));
         const takes = map.slice(row, row + n);
@@ -1551,6 +1555,20 @@ class _FiberPlan {
             fiber = await this._fpMakeFiber(n);
         }
         if (!fiber) return;
+        // Ask for every new fiber the chain needs before anything is
+        // patched, so cancelling leaves the show as it was.
+        const asked = new Map();
+        for (let k = i; k < via.length; k++) {
+            if (via[k].kind !== 'loc') continue;
+            const nx = via[k + 1];
+            const used = nx && nx.kind === 'cable' && (this._fpAllBarrels().some(b => b.to === nx.id) || nx.id === fiber.id
+                || (this.getFiberCable(nx.id) && this._fpUsedStrands(st.model, this.getFiberCable(nx.id)).size > 0));
+            if (nx && nx.kind === 'cable' && !used) continue;
+            const sizes = [1, 2, 4, 8, 12, 24].filter(x => x >= width);
+            const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc(this._fpBeachName(via[k].id) || 'the barrel')} to ${esc(bx.title)}.`, sizes, sizes[0]);
+            if (!n) return;
+            asked.set(k, n);
+        }
         // the output on the fiber's first free strands
         const busy = this._fpUsedStrands(st.model, fiber);
         for (const e of this.fiberPlanEnds()) if (e.cable === fiber.id) e.strands.forEach(s => busy.add(Number(s)));
@@ -1568,12 +1586,14 @@ class _FiberPlan {
             if (!bar) return;
             const nxt = via[i + 1];
             let down = null;
-            if (nxt && nxt.kind === 'cable') { down = this.getFiberCable(nxt.id); i++; }
-            else {
-                const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc(this._fpBeachName(v.id) || 'the barrel')} to ${esc(bx.title)}.`, [1, 2, 4, 8, 12, 24].filter(x => x >= width), [1, 2, 4, 8, 12, 24].find(x => x >= width));
-                if (!n) return;
-                down = await this._fpMakeFiber(n);
-            }
+            // a fiber that already runs from a barrel is not shared: it is
+            // skipped, and the next open fiber is asked for (owner,
+            // 2026-12-20: "it should only add the next open fiber")
+            const taken = nxt && nxt.kind === 'cable' && (this._fpAllBarrels().some(b => b.to === nxt.id)
+                || nxt.id === fiber.id || this._fpUsedStrands(st.model, this.getFiberCable(nxt.id)).size > 0);
+            if (nxt && nxt.kind === 'cable') i++;
+            if (nxt && nxt.kind === 'cable' && !taken) { down = this.getFiberCable(nxt.id); }
+            else down = await this._fpMakeFiber(asked.get(i - (nxt && nxt.kind === 'cable' ? 1 : 0)) || width);
             if (!down) return;
             await this._fpSplitBarrel(bar, 0, down.id);
             const map = this._fpBarrelMap(this._fpAllBarrels().find(b => b.to === down.id && b.from === fiber.id) || bar);
