@@ -6,8 +6,8 @@ v1.7.7 - December 20, 2026
 
 The app is faster to work in, the Power map most of all: panning and
 zooming a show's power wiring is about five times quicker, and the Data
-map, tab switches and picking a screen are quicker too. Nothing you see
-changes.
+map, tab switches and picking a screen are quicker too. The maps look
+exactly as they did. A HELIOS 8K now drives every port on its RS12s.
 
 SPEED
 
