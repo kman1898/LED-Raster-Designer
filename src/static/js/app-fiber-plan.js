@@ -54,7 +54,7 @@ class _FiberPlan {
         if (!this._fp) {
             this._fp = { active: false, wired: false, sig: '', model: null, selected: null, drag: null,
                          zoom: 1, panX: 0, panY: 0, live: true, show: { strands: true, screens: true },
-                         manifest: null, timer: null, seenBoxes: null, expanded: new Set() };
+                         manifest: null, timer: null, seenBoxes: null, expanded: new Set(), multi: new Set(), space: false };
         }
         return this._fp;
     }
@@ -429,28 +429,7 @@ class _FiberPlan {
             L.drops.push({ ...zone, kind: 'mid' });
             my = top + h + 18;
         }
-        // a location dragged by its name sits where it was put (owner,
-        // 2026-12-20), with its barrels and boxes
-        const pos = this._fpPositions();
         let farY = my;
-        for (const z of L.mids) {
-            const o = pos[z.beachId || '-'];
-            if (!o) continue;
-            const dx = o.dx || 0, dy = o.dy || 0;
-            z.x += dx; z.y += dy;
-            const dr = L.drops.find(r => r.kind === 'mid' && r.beachId === z.beachId);
-            if (dr) { dr.x += dx; dr.y += dy; }
-            for (const k of L.barrels) if ((k.bar.beachId || '') === z.beachId) { k.node.x += dx; k.node.y += dy; }
-            for (const blk of L.boxes) {
-                if (blk.inZone !== z.beachId) continue;
-                blk.x += dx; blk.y += dy; blk.mid.x += dx; blk.mid.y += dy;
-                for (const inp of blk.b.inputs) {
-                    const d = L.dots.get(`${blk.b.id}:${inp.key}`);
-                    if (d) { d.x += dx; d.y += dy; }
-                }
-            }
-            farY = Math.max(farY, z.y + z.h + 18);
-        }
         {
             const tile = { x: hasMid ? zoneX : COL.pdot + 100, y: hasMid ? my : Math.max(procBottom, PAD), w: hasMid ? zoneW : 170, h: 52 };
             if (!hasMid) { tile.x = COL.pdot + 150; tile.y = PAD; }
@@ -484,6 +463,10 @@ class _FiberPlan {
         }
         // dropping a box back in this column takes it off its location
         L.drops.push({ kind: 'column', beachId: null, x: bdot - 20, y: 0, w: RACK_W + 90, h: Math.max(by, 400) });
+        for (const blk of L.boxes) if (blk.b) { const d = L.dots.get(`${blk.b.id}:${blk.b.inputs[0] && blk.b.inputs[0].key}`); blk.dotX = d ? d.x : blk.x - 40; }
+        // every unit where it was dragged to (owner, 2026-12-20: "every
+        // unit should be able to be moved freely. And aligned")
+        farY = Math.max(farY, this._fpApplyPositions(L));
 
         // the screens at the far right, each at its own shape, beside the
         // boxes that feed it
@@ -579,12 +562,12 @@ class _FiberPlan {
         const delBtn = (z) => `<button type="button" class="fp-loc-del" data-fp-del-loc="${esc(z.beachId)}" title="Delete the location ${esc(z.name)}">×</button>`;
         // zones
         for (const z of L.zones) {
-            H.push(`<div class="fp-zone" data-fp-zone="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
-                + `<span class="fp-zone-name">${esc(z.name)}</span>${z.beachId ? delBtn(z) : ''}</div>`);
+            H.push(`<div class="fp-zone${st.multi.has(`zone:${z.beachId}`) ? ' fp-zone-sel' : ''}" data-fp-zone="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
+                + `<span class="fp-zone-name${z.beachId ? ' fp-zone-grab' : ''}"${z.beachId ? ` data-fp-zone-move="${esc(z.beachId)}" title="Drag to move this location"` : ''}>${esc(z.name)}</span>${z.beachId ? delBtn(z) : ''}</div>`);
         }
         // the locations between the two sides, and the tile to add one
         for (const z of L.mids) {
-            H.push(`<div class="fp-zone fp-mid${z.empty ? ' fp-mid-empty' : ''}" data-fp-mid="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
+            H.push(`<div class="fp-zone fp-mid${z.empty ? ' fp-mid-empty' : ''}${st.multi.has(`zone:${z.beachId}`) ? ' fp-zone-sel' : ''}" data-fp-mid="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
                 + `<span class="fp-zone-name fp-zone-grab" data-fp-zone-move="${esc(z.beachId)}" title="Drag to move this location">${esc(z.name)}</span>${z.beachId ? delBtn(z) : ''}${z.empty ? '<span class="fp-mid-hint">Drag a barrel or a box here</span>' : ''}</div>`);
         }
         if (L.addTile) {
@@ -781,6 +764,7 @@ class _FiberPlan {
         else this._fpApplyView();
         this._fpRenderInspector();
         this._fpSyncToolbar();
+        this._fpRenderAlignBar();
     }
 
     _fpSpriteHtml(spr, alt) {
@@ -800,7 +784,9 @@ class _FiberPlan {
     }
 
     _fpIsSelected(kind, id) {
-        const s = this._fpState().selected;
+        const st = this._fpState();
+        const s = st.selected;
+        if (st.multi && (kind === 'proc' || kind === 'box' || kind === 'barrel') && st.multi.has(this._fpUnitKey(kind, id))) return true;
         return !!s && s.kind === kind && String(s.id) === String(id);
     }
 
@@ -864,6 +850,8 @@ class _FiberPlan {
             }
         }, { passive: false });
         host.addEventListener('pointerdown', (e) => this._fpPointerDown(e));
+        host.addEventListener('contextmenu', (e) => e.preventDefault());
+        document.addEventListener('keyup', (e) => { if (e.key === ' ') st.space = false; });
         window.addEventListener('pointermove', (e) => this._fpPointerMove(e));
         window.addEventListener('pointerup', (e) => this._fpPointerUp(e));
         host.addEventListener('dblclick', (e) => {
@@ -897,14 +885,23 @@ class _FiberPlan {
             }
             const t = e.target;
             if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
-            if (e.key === 'Escape') { st.selected = null; this._fpRender(); }
+            if (e.key === 'Escape') { st.selected = null; st.multi.clear(); this._fpRender(); }
+            if (e.key === ' ') { st.space = true; e.preventDefault(); }
             if (e.key === 'f' || e.key === 'F') this._fpFit();
         });
     }
 
     _fpPointerDown(e) {
-        if (e.button !== 0) return;
         const st = this._fpState();
+        if (e.target.closest('#fp-align')) return;
+        // pan: the middle or right button, or Space held (a plain drag on
+        // the canvas draws a box to pick units)
+        if (e.button === 1 || e.button === 2 || (e.button === 0 && st.space)) {
+            e.preventDefault();
+            st.drag = { kind: 'pan', x: e.clientX, y: e.clientY, panX: st.panX, panY: st.panY, moved: true };
+            return;
+        }
+        if (e.button !== 0) return;
         // a device's arrow: show or hide the ports nothing is on
         const more = e.target.closest('[data-fp-more]');
         if (more) {
@@ -918,7 +915,10 @@ class _FiberPlan {
         if (grab) {
             e.preventDefault();
             const id = grab.getAttribute('data-fp-zone-move');
-            st.drag = { kind: 'zone', id, x: e.clientX, y: e.clientY, el: grab.parentElement };
+            const key = `zone:${id}`;
+            if (e.shiftKey) { this._fpTogglePick(key); return; }
+            const keys = st.multi.has(key) ? [...st.multi] : [key];
+            st.drag = { kind: 'zone', id, keys, x: e.clientX, y: e.clientY, el: grab.parentElement };
             return;
         }
         const del = e.target.closest('[data-fp-del-loc]');
@@ -950,14 +950,34 @@ class _FiberPlan {
             // let go where it was and it is a click
             if (kind === 'proc' || kind === 'box' || kind === 'barrel') {
                 e.preventDefault();
-                st.drag = { kind: 'move', what: kind, id, x: e.clientX, y: e.clientY, moved: false, label: hit.textContent.trim().slice(0, 40) };
+                const key = this._fpUnitKey(kind, id);
+                if (e.shiftKey) { this._fpTogglePick(key); return; }
+                const keys = st.multi.has(key) ? [...st.multi] : [key];
+                st.drag = { kind: 'move', what: kind, id, key, keys, x: e.clientX, y: e.clientY, moved: false,
+                    label: keys.length > 1 ? `${keys.length} units` : hit.textContent.trim().slice(0, 40) };
                 return;
             }
             this._fpSelect(kind, id);
             return;
         }
-        // empty canvas: pan
-        st.drag = { kind: 'pan', x: e.clientX, y: e.clientY, panX: st.panX, panY: st.panY, moved: false };
+        // empty canvas: a box to pick units with
+        const p = this._fpStagePoint(e);
+        st.drag = { kind: 'marquee', x: e.clientX, y: e.clientY, sx: p.x, sy: p.y, add: e.shiftKey, moved: false };
+    }
+
+    _fpTogglePick(key) {
+        const st = this._fpState();
+        if (st.multi.has(key)) st.multi.delete(key); else st.multi.add(key);
+        this._fpRender();
+    }
+
+    // The location a unit is at now (null: none).
+    _fpUnitBeach(kind, id) {
+        const m = this._fpState().model;
+        if (kind === 'proc') { const p = m.procs.find(q => q.key === id); return p ? p.beachId || null : null; }
+        if (kind === 'box') { const b = m.byBox.get(id); return b ? b.beachId || null : null; }
+        if (kind === 'barrel') { const b = this.fiberPlanBarrels().find(x => x.id === id); return b ? b.beachId || null : null; }
+        return null;
     }
 
     _fpSelect(kind, id) {
@@ -999,6 +1019,17 @@ class _FiberPlan {
             const dx = (e.clientX - drag.x) / st.zoom, dy = (e.clientY - drag.y) / st.zoom;
             drag.dx = dx; drag.dy = dy;
             if (drag.el) drag.el.style.transform = `translate(${dx}px, ${dy}px)`;
+            return;
+        }
+        if (drag.kind === 'marquee') {
+            const p = this._fpStagePoint(e);
+            drag.moved = drag.moved || Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4;
+            if (!drag.moved) return;
+            let box = document.getElementById('fp-marquee');
+            if (!box) { box = document.createElement('div'); box.id = 'fp-marquee'; document.getElementById('fp-stage').appendChild(box); }
+            const x = Math.min(drag.sx, p.x), y = Math.min(drag.sy, p.y);
+            Object.assign(box.style, { left: `${x}px`, top: `${y}px`, width: `${Math.abs(p.x - drag.sx)}px`, height: `${Math.abs(p.y - drag.sy)}px` });
+            drag.rect = { x, y, w: Math.abs(p.x - drag.sx), h: Math.abs(p.y - drag.sy) };
             return;
         }
         const p = this._fpStagePoint(e);
@@ -1086,32 +1117,55 @@ class _FiberPlan {
         const drag = st.drag;
         if (!drag) return;
         st.drag = null;
-        if (drag.kind === 'pan') {
-            if (!drag.moved && st.selected) { st.selected = null; this._fpRender(); }
+        if (drag.kind === 'pan') return;
+        if (drag.kind === 'marquee') {
+            const box = document.getElementById('fp-marquee');
+            if (box) box.remove();
+            if (!drag.moved) {
+                if (st.selected || st.multi.size) { st.selected = null; st.multi.clear(); this._fpRender(); }
+                return;
+            }
+            const r = drag.rect;
+            const hit = this._fpUnits().filter(u => u.rect.x < r.x + r.w && u.rect.x + u.rect.w > r.x && u.rect.y < r.y + r.h && u.rect.y + u.rect.h > r.y
+                // a location is picked only when the box takes it whole
+                && (u.kind !== 'zone' || (u.rect.x >= r.x && u.rect.y >= r.y && u.rect.x + u.rect.w <= r.x + r.w && u.rect.y + u.rect.h <= r.y + r.h)));
+            if (!drag.add) st.multi.clear();
+            hit.forEach(u => st.multi.add(u.key));
+            st.selected = null;
+            this._fpRender();
             return;
         }
         if (drag.kind === 'zone') {
-            if (!drag.dx && !drag.dy) return;
+            if (!drag.dx && !drag.dy) { st.multi = new Set([`zone:${drag.id}`]); this._fpRender(); return; }
+            // an old position kept under the bare id moves to zone:<id>
             const pos = this._fpPositions();
-            const key = drag.id || '-';
-            const o = pos[key] || { dx: 0, dy: 0 };
-            pos[key] = { dx: Math.round(o.dx + drag.dx), dy: Math.round(o.dy + drag.dy) };
-            this._fpSavePositions(pos);
-            this._fpRender();
+            if (pos[drag.id]) { pos[`zone:${drag.id}`] = pos[drag.id]; delete pos[drag.id]; this._fpSavePositions(pos); }
+            this._fpMoveUnits(drag.keys, drag.dx, drag.dy);
             return;
         }
         if (drag.kind === 'move') {
             const ghost = document.getElementById('fp-ghost');
             if (ghost) ghost.remove();
             document.querySelectorAll('.fp-drop-on').forEach(n => n.classList.remove('fp-drop-on'));
-            if (!drag.moved) { this._fpSelect(drag.what, drag.id); return; }
-            const drop = this._fpDropAt(this._fpStagePoint(e));
-            if (!drop || (drop.kind === 'column' && drag.what !== 'box')) return;
-            if (drop.kind === 'add') {
-                this._fpAddLocation((beach) => beach && this._fpPlace(drag.what, drag.id, beach.id));
+            if (!drag.moved) { st.multi = new Set([drag.key]); this._fpSelect(drag.what, drag.id); return; }
+            const dx = (e.clientX - drag.x) / st.zoom, dy = (e.clientY - drag.y) / st.zoom;
+            const drop = drag.keys.length === 1 ? this._fpDropAt(this._fpStagePoint(e)) : null;
+            // let go on another location: the unit goes to that location
+            // (and loses its own placing); anywhere else it moves there
+            const here = this._fpUnitBeach(drag.what, drag.id);
+            const relocate = drop && (drop.kind === 'add' || ((drop.kind === 'zone' || drop.kind === 'mid' || (drop.kind === 'column' && drag.what === 'box'))
+                && (drop.beachId || null) !== here));
+            if (relocate) {
+                const pos = this._fpPositions();
+                if (pos[drag.key]) { delete pos[drag.key]; this._fpSavePositions(pos); }
+                if (drop.kind === 'add') {
+                    this._fpAddLocation((beach) => beach && this._fpPlace(drag.what, drag.id, beach.id));
+                    return;
+                }
+                this._fpPlace(drag.what, drag.id, drop.beachId || null);
                 return;
             }
-            this._fpPlace(drag.what, drag.id, drop.beachId || null);
+            this._fpMoveUnits(drag.keys, dx, dy);
             return;
         }
         const svg = document.querySelector('.fp-svg-drag');
@@ -1310,6 +1364,170 @@ class _FiberPlan {
             if (typeof this.openExportModal === 'function') this.openExportModal('binder');
             else this._toast('Print the fiber pages from File > Binder.', false, 4000);
         }
+    }
+
+    // ---- free placement ---------------------------------------------------
+
+    // Move every unit by the offset it was dragged to: a location carries
+    // the units in it, then each unit its own; a location then grows to
+    // hold its units wherever they went.
+    _fpApplyPositions(L) {
+        const pos = this._fpPositions();
+        const off = (k) => pos[k] || null;
+        const shiftProc = (blk, dx, dy) => {
+            blk.x += dx; blk.y += dy;
+            for (const o of blk.p.outputs) { const d = L.dots.get(o.id); if (d) { d.x += dx; d.y += dy; } }
+        };
+        const shiftBox = (blk, dx, dy) => {
+            blk.x += dx; blk.y += dy; blk.mid.x += dx; blk.mid.y += dy; blk.dotX += dx;
+            for (const inp of blk.b.inputs) { const d = L.dots.get(`${blk.b.id}:${inp.key}`); if (d) { d.x += dx; d.y += dy; } }
+        };
+        const shiftBar = (k, dx, dy) => { k.node.x += dx; k.node.y += dy; };
+        const members = (z) => ({
+            procs: L.procs.filter(k => (k.p.beachId || '') === z.beachId && z.kind === 'zone'),
+            boxes: L.boxes.filter(k => k.b && k.inZone === z.beachId && z.kind === 'mid'),
+            bars: L.barrels.filter(k => (k.bar.beachId || '') === z.beachId && z.kind === 'mid'),
+        });
+        const zones = [...L.zones.map(z => Object.assign(z, { kind: 'zone' })), ...L.mids.map(z => Object.assign(z, { kind: 'mid' }))];
+        for (const z of zones) {
+            const o = off(`zone:${z.beachId || '-'}`) || (z.kind === 'mid' ? off(z.beachId || '-') : null);
+            if (!o) continue;
+            const dx = o.dx || 0, dy = o.dy || 0;
+            z.x += dx; z.y += dy;
+            const m = members(z);
+            m.procs.forEach(k => shiftProc(k, dx, dy));
+            m.boxes.forEach(k => shiftBox(k, dx, dy));
+            m.bars.forEach(k => shiftBar(k, dx, dy));
+        }
+        for (const k of L.procs) { const o = off(`proc:${k.p.key}`); if (o) shiftProc(k, o.dx || 0, o.dy || 0); }
+        for (const k of L.boxes) { if (!k.b) continue; const o = off(`box:${k.b.id}`); if (o) shiftBox(k, o.dx || 0, o.dy || 0); }
+        for (const k of L.barrels) { const o = off(`bar:${k.bar.id}`); if (o) shiftBar(k, o.dx || 0, o.dy || 0); }
+        // each location holds its units
+        let bottom = 0;
+        for (const z of zones) {
+            const m = members(z);
+            const rects = [
+                ...m.procs.map(k => this._fpUnitRect('proc', k)),
+                ...m.boxes.map(k => this._fpUnitRect('box', k)),
+                ...m.bars.map(k => this._fpUnitRect('barrel', k)),
+            ];
+            if (rects.length) {
+                const x0 = Math.min(z.x, ...rects.map(r => r.x - 14));
+                const y0 = Math.min(z.y, ...rects.map(r => r.y - 32));
+                const x1 = Math.max(z.x + z.w, ...rects.map(r => r.x + r.w + 14));
+                const y1 = Math.max(z.y + z.h, ...rects.map(r => r.y + r.h + 12));
+                Object.assign(z, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+            }
+            bottom = Math.max(bottom, z.y + z.h + 18);
+        }
+        L.drops = L.drops.filter(r => r.kind !== 'zone' && r.kind !== 'mid').concat(zones.map(z => ({ ...z })));
+        return bottom;
+    }
+
+    // A unit's box on the stage (stage px): its picture and name, a
+    // processor out to its ports.
+    _fpUnitRect(kind, blk) {
+        if (kind === 'proc') return { x: blk.x, y: blk.y - 22, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + 22 };
+        if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - 20, w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + 20 };
+        if (kind === 'barrel') return { x: blk.node.x, y: blk.node.y - blk.node.h / 2, w: blk.node.w, h: blk.node.h };
+        return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
+    }
+
+    // Every unit drawn now: [{key, kind, id, rect}].
+    _fpUnits() {
+        const L = this._fpState().layout;
+        if (!L) return [];
+        const out = [];
+        for (const k of L.procs) out.push({ key: `proc:${k.p.key}`, kind: 'proc', id: k.p.key, rect: this._fpUnitRect('proc', k) });
+        for (const k of L.boxes) if (k.b) out.push({ key: `box:${k.b.id}`, kind: 'box', id: k.b.id, rect: this._fpUnitRect('box', k) });
+        for (const k of L.barrels) out.push({ key: `bar:${k.bar.id}`, kind: 'barrel', id: k.bar.id, rect: this._fpUnitRect('barrel', k) });
+        for (const z of [...L.zones, ...L.mids]) if (z.beachId) out.push({ key: `zone:${z.beachId}`, kind: 'zone', id: z.beachId, rect: { x: z.x, y: z.y, w: z.w, h: z.h } });
+        return out;
+    }
+
+    _fpUnitKey(kind, id) {
+        return kind === 'proc' ? `proc:${id}` : kind === 'box' ? `box:${id}` : kind === 'barrel' ? `bar:${id}` : `zone:${id}`;
+    }
+
+    // Move units by (dx, dy) stage px and keep it.
+    _fpMoveUnits(keys, dx, dy) {
+        if (!keys.length || (!dx && !dy)) return;
+        const pos = this._fpPositions();
+        for (const k of keys) {
+            const o = pos[k] || { dx: 0, dy: 0 };
+            pos[k] = { dx: Math.round(o.dx + dx), dy: Math.round(o.dy + dy) };
+        }
+        this._fpSavePositions(pos);
+        sendClientLog('fiber_plan_move_units', { count: keys.length }, { area: 'fiber' });
+        this._fpRender();
+    }
+
+    // Line the selected units up on one edge or center, or space them evenly.
+    _fpAlign(how) {
+        const st = this._fpState();
+        const units = this._fpUnits().filter(u => st.multi.has(u.key));
+        if (units.length < 2) return;
+        const pos = this._fpPositions();
+        const r = units.map(u => u.rect);
+        const L0 = Math.min(...r.map(q => q.x)), R0 = Math.max(...r.map(q => q.x + q.w));
+        const T0 = Math.min(...r.map(q => q.y)), B0 = Math.max(...r.map(q => q.y + q.h));
+        const CX = units.reduce((a, u) => a + u.rect.x + u.rect.w / 2, 0) / units.length;
+        const CY = units.reduce((a, u) => a + u.rect.y + u.rect.h / 2, 0) / units.length;
+        const move = (u, dx, dy) => {
+            const o = pos[u.key] || (u.kind === 'zone' ? pos[u.id] : null) || { dx: 0, dy: 0 };
+            pos[u.key] = { dx: Math.round((o.dx || 0) + dx), dy: Math.round((o.dy || 0) + dy) };
+        };
+        if (how === 'space-v' || how === 'space-h') {
+            const v = how === 'space-v';
+            const list = [...units].sort((a, b) => (v ? a.rect.y - b.rect.y : a.rect.x - b.rect.x));
+            const total = list.reduce((a, u) => a + (v ? u.rect.h : u.rect.w), 0);
+            const gap = ((v ? B0 - T0 : R0 - L0) - total) / (list.length - 1);
+            let at = v ? T0 : L0;
+            for (const u of list) {
+                move(u, v ? 0 : at - u.rect.x, v ? at - u.rect.y : 0);
+                at += (v ? u.rect.h : u.rect.w) + Math.max(gap, 12);
+            }
+        } else {
+            for (const u of units) {
+                const q = u.rect;
+                if (how === 'left') move(u, L0 - q.x, 0);
+                if (how === 'right') move(u, R0 - (q.x + q.w), 0);
+                if (how === 'center') move(u, CX - (q.x + q.w / 2), 0);
+                if (how === 'top') move(u, 0, T0 - q.y);
+                if (how === 'bottom') move(u, 0, B0 - (q.y + q.h));
+                if (how === 'middle') move(u, 0, CY - (q.y + q.h / 2));
+            }
+        }
+        if (how === 'reset') for (const u of units) { delete pos[u.key]; if (u.kind === 'zone') delete pos[u.id]; }
+        this._fpSavePositions(pos);
+        sendClientLog('fiber_plan_align', { how, count: units.length }, { area: 'fiber' });
+        this._fpRender();
+    }
+
+    // The bar over the canvas while two or more units are picked.
+    _fpRenderAlignBar() {
+        const st = this._fpState();
+        const host = document.getElementById('fp-canvas');
+        if (!host) return;
+        let bar = document.getElementById('fp-align');
+        const n = st.multi ? st.multi.size : 0;
+        if (n < 2) { if (bar) bar.remove(); return; }
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'fp-align';
+            host.appendChild(bar);
+            bar.addEventListener('click', (e) => {
+                const b = e.target.closest('[data-fp-align]');
+                if (b) this._fpAlign(b.getAttribute('data-fp-align'));
+            });
+        }
+        const b = (how, label, tip) => `<button type="button" data-fp-align="${how}" title="${tip}">${label}</button>`;
+        bar.innerHTML = `<span>${n} picked</span>`
+            + b('left', '⇤ Left', 'Line up their left edges') + b('center', '↔ Center', 'Line up their centers, side to side')
+            + b('right', 'Right ⇥', 'Line up their right edges') + b('top', '⤒ Top', 'Line up their tops')
+            + b('middle', '↕ Middle', 'Line up their middles, top to bottom') + b('bottom', '⤓ Bottom', 'Line up their bottoms')
+            + b('space-v', '☰ Space', 'Space them evenly, top to bottom') + b('space-h', '⫼ Space', 'Space them evenly, side to side')
+            + b('reset', 'Reset', 'Put them back where the plan puts them');
     }
 
     // A fiber's link places: one per pair of strands.

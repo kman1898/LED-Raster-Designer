@@ -184,3 +184,10 @@
 .fp-cdot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 .fp-cdot-on { border-color: #f0f0f0; }
 .fp-cdot:hover { transform: scale(1.5); }
+.fp-zone .fp-zone-grab { pointer-events: auto; cursor: move; }
+.fp-zone.fp-zone-sel { border: 2px solid #4aa3ff; }
+#fp-marquee { position: absolute; z-index: 30; border: 1px solid #4aa3ff; background: rgba(74,163,255,0.12); pointer-events: none; }
+#fp-align { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 40; display: flex; align-items: center; gap: 4px; padding: 5px 8px; border-radius: 8px; background: #2b2b2b; border: 1px solid #131313; box-shadow: 0 8px 24px rgba(0,0,0,.5); }
+#fp-align span { white-space: nowrap; font-size: 12px; font-weight: 800; color: #c0c0c0; margin-right: 6px; }
+#fp-align button { font: inherit; font-size: 12px; font-weight: 700; color: #f0f0f0; background: #3a3a3a; border: 1px solid #131313; border-radius: 5px; padding: 5px 8px; cursor: pointer; white-space: nowrap; }
+#fp-align button:hover { background: #4aa3ff; color: #111; }
