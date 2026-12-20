@@ -1796,7 +1796,10 @@ class _FiberPlan {
         const bx = st.model.byBox.get(boxId);
         const od = st.layout.dots.get(outId);
         if (!bx || !od) return;
-        const width = this._fpLinkBidi(bx.box, key) ? 1 : 2;
+        const boxWidth = this._fpLinkBidi(bx.box, key) ? 1 : 2;
+        // a duplex port always puts TX and RX on two strands of their own,
+        // whatever the box it ends on takes (owner, 2026-12-20)
+        const width = Math.max(boxWidth, this._fpOutDuplex(od.out) ? 2 : 1);
         sendClientLog('fiber_plan_drag_through', { out: outId, via: via.map(v => `${v.kind}:${v.id}`), box: bx.title, key }, { area: 'fiber' });
         let i = 0, fiber = null;
         const madeIds = [];
@@ -1865,7 +1868,7 @@ class _FiberPlan {
             if (!strands.length) strands = Array.from({ length: width }, (_, k) => 1 + k);
             fiber = down;
         }
-        await this.setFiberLink(bx.box, key, { cable: fiber.id, strands: strands.slice(0, width) }, 'Set Fiber Link');
+        await this.setFiberLink(bx.box, key, { cable: fiber.id, strands: strands.slice(0, boxWidth) }, 'Set Fiber Link');
         this._fpRender();
         if (madeIds.length) this._fpCenterFibers(madeIds);
         await this._fpAutoName(fiber.id);
