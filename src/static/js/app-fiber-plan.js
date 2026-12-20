@@ -179,11 +179,17 @@ class _FiberPlan {
         for (const proc of resolved) {
             if (!proc) continue;
             const slots = (proc.slots || []).filter(s => s && s.card);
-            const several = slots.length > 1;
+            // A processor that takes cards (an H series, an MX6000 Pro)
+            // names each port by its card: "Card 1 · OPT 1", "Card 2 · OPT 1"
+            // - a quad fiber card is OPT 1-4 on one card (owner,
+            // 2026-12-20). A one-box processor (MX40 Pro) keeps OPT 1-4.
+            const modular = (proc.slots || []).length > 1;
             const outs = { p: [], b: [] };
+            let cardNo = 0;
             for (const slot of slots) {
                 const card = slot.card;
-                const prefix = several ? `${this._fpCardName(proc, slot)} · ` : '';
+                cardNo += 1;
+                const prefix = modular ? `Card ${cardNo} · ` : '';
                 if (card.linkHost) {
                     // an SQ200's OUT onto a QD-S's IN 1 (and the backup's onto IN 2)
                     const name = slot.name || `Slot ${(slot.index || 0) + 1}`;
@@ -200,6 +206,7 @@ class _FiberPlan {
                     const k = box ? t - box.trunkIndex + 1 : 0;
                     if (box) addBox(box, proc);
                     outs.p.push({ id: `${proc.id}:${card.id}:${t}`, title: prefix + titles[t],
+                                  short: modular ? `C${cardNo} ${titles[t]}` : titles[t],
                                   boxId: box ? box.id : null, linkKey: box ? `p${k}` : null });
                     outs.b.push({ id: `${proc.id}:${card.id}:${t}:b`, title: prefix + titles[t],
                                   boxId: box ? box.id : null, linkKey: box ? `b${k}` : null });
@@ -625,7 +632,7 @@ class _FiberPlan {
                     const bidi = !!(box && this._fpLinkBidi(box.box, o.linkKey));
                     H.push(`<span class="fp-mode-tag${bidi ? ' fp-mode-bidi' : ''}" style="left:${d.x - 72}px;width:62px;top:${d.y - 21}px">${bidi ? 'BiDi' : 'Duplex'}</span>`);
                 }
-                H.push(`<span class="fp-port-label fp-out-label" style="left:${d.x - 72}px;width:62px;text-align:right;top:${d.y - 8}px">${esc(o.title)}</span>`);
+                H.push(`<span class="fp-port-label fp-out-label" title="${esc(o.title)}" style="left:${d.x - 72}px;width:62px;text-align:right;top:${d.y - 8}px">${esc(o.short || o.title)}</span>`);
             }
         }
         // boxes and their group headers
@@ -2672,20 +2679,75 @@ class _FiberPlan {
             return `<div class="fp-h">Screen</div><div class="fp-qks">${m.screens.map(s => this._fpQk('screen', s.layer.id, s.layer.name, s === screen)).join('')}</div>`
                 + `<div class="fp-h">Signal</div><div class="fp-qks">${this._fpQk('signal', 'auto', 'Auto', mode === 'auto', 'what each box is set to')}${this._fpQk('signal', 'duplex', 'LED Duplex', mode === 'duplex', 'a pair of strands')}${this._fpQk('signal', 'bidi', 'LED BiDi', mode === 'bidi', 'one strand, sets the box to BiDi')}</div>`
                 + `<div class="fp-h">Box inputs for this screen</div><div class="fp-prows">${rows.join('') || '<p class="fp-muted">No box input on this screen is fed yet.</p>'}</div>`
-                + `<div class="fp-h">Fiber</div><div class="fp-qks">${cables.map((c, i) => this._fpQk('pcable', c.id, c.name || c.id, i === 0, this.fiberCableShortKind ? this.fiberCableShortKind(c) : c.kind)).join('')}${this._fpQk('pcable', 'new', '+ New TAC', !cables.length, 'sized to fit')}</div>`;
+                + `<div class="fp-h">Fiber</div><div class="fp-qks">${cables.map((c, i) => this._fpQk('pcable', c.id, c.name || c.id, i === 0, this.fiberCableShortKind ? this.fiberCableShortKind(c) : c.kind)).join('')}${this._fpQk('pcable', 'new', '+ New TAC', !cables.length, 'sized to fit')}</div>`
+                // via a location (owner, 2026-12-20): the fiber runs from a
+                // home run through barrels there
+                + `<div class="fp-h">Via a location</div><div class="fp-qks">${this._fpQk('via', '', 'Direct', !via, 'no barrel')}`
+                + `${(this.getBeaches ? this.getBeaches() : []).map(b => this._fpQk('via', b.id, b.name, via === b.id, 'home run + barrels')).join('')}`
+                + `${this._fpQk('via', 'new', '+ New location', via === 'new', 'name it next')}</div>`;
         };
+        let via = '';
         const modal = this._fpModal('Patch LED screen', build(), 'Patch', (mm) => {
             const links = [...mm.querySelectorAll('input[data-fp-link]:checked:not(:disabled)')].map(n => n.getAttribute('data-fp-link'));
             if (!links.length) return false;
             const signal = this._fpPick(mm, 'signal') || 'auto';
             const cable = this._fpPick(mm, 'pcable') || 'new';
-            this._fpPatchLinks(links, cable, signal);
+            const where = this._fpPick(mm, 'via') || '';
+            const before = new Set(this.getFiberCables().map(c => c.id));
+            const done = this._fpPatchLinks(links, cable, signal);
+            if (!where) return false;
+            const viaBeach = where === 'new'
+                ? new Promise(res => setTimeout(() => this._fpAddLocation(b => res(b && b.id ? b.id : null)), 0))
+                : Promise.resolve(where);
+            Promise.all([done, viaBeach]).then(([, beachId]) => {
+                if (!beachId) return;
+                const made = cable === 'new' ? this.getFiberCables().find(c => !before.has(c.id)) : this.getFiberCable(cable);
+                if (made) return this._fpRunViaLocation(made, beachId);
+            });
             return false;
         }, true);
         modal.addEventListener('fp-pick', (e) => {
+            if (e.detail.group === 'via') { via = e.detail.value; return; }
             if (e.detail.group !== 'screen') return;
             screen = m.screens.find(s => String(s.layer.id) === e.detail.value) || screen;
             modal.querySelector('.fp-modal-body').innerHTML = build();
+        });
+    }
+
+    // A fiber that reaches boxes runs back to the processor through
+    // barrels at a location: onto a home run already there with strands
+    // to spare, else a new TAC home run (24, or the next size that holds
+    // it), named for the fiber ("TAC A home run").
+    _fpRunViaLocation(down, beachId) {
+        const bars = this.fiberPlanBarrels();
+        if (bars.some(b => b.to === down.id)) { this._toast(`${down.name || 'That fiber'} already runs through barrels.`, true, 4500); return Promise.resolve(); }
+        const n = Number(down.strands) || 1;
+        const takenOf = (id) => { const s = new Set(); for (const x of bars.filter(y => y.from === id)) this._fpBarrelMap(x).forEach(k => s.add(k)); return s; };
+        const homes = this.getFiberCables().filter(c => c.kind === 'tac' && bars.some(x => x.from === c.id && (x.beachId || null) === beachId)
+            && (Number(c.strands) || 0) - takenOf(c.id).size >= n);
+        const mk = homes.length ? Promise.resolve(homes[0]) : (() => {
+            const before = new Set(this.getFiberCables().map(c => c.id));
+            const size = [24, 48, 72, 96, 144].find(s => s >= n) || n;
+            const name = `${down.name || 'TAC'} home run`;
+            const body = { kind: 'tac', strands: size, connector: down.connector || 'LC duplex' };
+            if (!this.getFiberCables().some(c => c.name === name)) body.name = name;
+            return this.createFiberCable(body, 'New Fiber Cable').then(() => this.getFiberCables().find(c => !before.has(c.id)));
+        })();
+        return mk.then((hc) => {
+            if (!hc) return;
+            const taken = takenOf(hc.id), fs = [];
+            for (let s = 1; fs.length < n && s <= (Number(hc.strands) || 0); s++) if (!taken.has(s)) fs.push(s);
+            const list = [...this.fiberPlanBarrels()];
+            const ids = new Set(list.map(x => x.id));
+            let i = ids.size + 1;
+            while (ids.has(`bar${i}`)) i++;
+            const bar = { id: `bar${i}`, from: hc.id, to: down.id, beachId };
+            if (fs.some((s, k) => s !== k + 1)) bar.fromStrands = fs;
+            sendClientLog('fiber_plan_patch_via', { fiber: down.id, home: hc.id, beachId }, { area: 'fiber' });
+            return this._fpSaveBarrels([...list, bar], 'Add Barrel').then(() => {
+                this._toast(`${down.name || 'The fiber'} runs from ${hc.name || 'its home run'} through ${n} barrel${n === 1 ? '' : 's'} at ${this._fpBeachName(beachId) || 'the location'}.`, false, 4500);
+                this._fpRender();
+            });
         });
     }
 
@@ -2967,7 +3029,7 @@ class _FiberPlan {
             for (const o of blk.p.outputs) {
                 const d = L.dots.get(o.id);
                 if (!d) continue;
-                text(o.title, d.x - 10, d.y + 3.5, 9, 700, DIM, 'right');
+                text(o.short || o.title, d.x - 10, d.y + 3.5, 9, 700, DIM, 'right');
             }
         }
         // boxes and their group headings
