@@ -1919,7 +1919,10 @@
                         <h2>Fiber Plan</h2>
                     </div>
                     <div class="panel-content" id="fp-toolbar">
-                        <button type="button" class="fp-tool add" data-fp-tool="add-fiber" data-tooltip="Add fiber, Give a box input a fiber. Or drag from a processor output to the box it feeds."><b>+</b>Add fiber</button>
+                        <div class="fp-tac-row" data-tooltip="Add a fiber, A TAC on its own, on nothing yet: drag from its dots to the ports it runs between. Its ends (LC, ST, MTP...) are set when it is selected.">
+                            <div class="fp-tac-head">+ Add fiber</div>
+                            <button type="button" class="fp-tool add" data-fp-tool="tac-4">TAC 4</button><button type="button" class="fp-tool add" data-fp-tool="tac-8">TAC 8</button><button type="button" class="fp-tool add" data-fp-tool="tac-12">TAC 12</button><button type="button" class="fp-tool add" data-fp-tool="tac-24">TAC 24</button>
+                        </div>
                         <button type="button" class="fp-tool add" data-fp-tool="patch-screen" data-tooltip="Patch LED screen, Pick a screen and put its box inputs on a fiber in one go."><b>+</b>Patch LED screen</button>
                         <button type="button" class="fp-tool add" data-fp-tool="add-location" data-tooltip="Add location, A place gear stands or is pulled to: Video World, a truss, a beach. The pull list is sorted by them."><b>+</b>Add location</button>
                         <button type="button" class="fp-tool add" data-fp-tool="add-barrel" data-tooltip="Add barrel, Break a fiber run at a location and join it to another fiber."><b>+</b>Add barrel</button>
