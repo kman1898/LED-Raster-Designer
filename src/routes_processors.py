@@ -1759,10 +1759,22 @@ def delete_fiber_cable(cable_id):
     plan = app.current_project.get('fiberPlan')
     barrels = []
     if isinstance(plan, dict) and isinstance(plan.get('barrels'), list):
-        keep = [b for b in plan['barrels'] if not (isinstance(b, dict) and (
-            b.get('from') == cable_id or b.get('to') == cable_id))]
-        barrels = [b.get('id') for b in plan['barrels'] if b not in keep]
+        keep = []
+        for b in plan['barrels']:
+            if not isinstance(b, dict) or b.get('from') == cable_id:
+                barrels.append(b.get('id') if isinstance(b, dict) else None)
+                continue
+            if b.get('to') == cable_id:
+                # the fiber on from it goes: the barrel stays, open
+                down = cable.get('strands') if isinstance(cable.get('strands'), int) else 0
+                b = dict(b, to=None)
+                if not b.get('fromStrands'):
+                    b['fromStrands'] = list(range(1, (down or 1) + 1))
+            keep.append(b)
         plan['barrels'] = keep
+    if isinstance(plan, dict) and isinstance(plan.get('ends'), list):
+        plan['ends'] = [e for e in plan['ends']
+                        if not (isinstance(e, dict) and e.get('cable') == cable_id)]
     log_event('fiber_cable_delete', {'id': cable_id, 'name': cable.get('name'),
                                      'links': cleared, 'barrels': barrels})
     return _state()

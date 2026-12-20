@@ -224,3 +224,5 @@
 .fp-ced { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fp-ced label { min-width: 0; }
 .fp-ced input, .fp-ced select { width: 100%; min-width: 0; box-sizing: border-box; }
+/* an open barrel's far side: drag on to the next fiber */
+.fp-cdot.fp-barrel-out { border-color: #f5c84c; background: #1b1b1b; cursor: crosshair; }

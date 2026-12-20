@@ -536,8 +536,13 @@ def put_fiber_plan():
             bid, src, dst = b.get('id'), b.get('from'), b.get('to')
             if not isinstance(bid, str) or not bid or bid in seen:
                 return jsonify({'error': 'Every barrel needs its own id'}), 400
-            if src not in cables or dst not in cables or src == dst:
+            # an open barrel (owner, 2026-12-20: every hop its own patch):
+            # a fiber's far end patched to a location, nothing on from it
+            # yet - its strands (fromStrands) are the ones that end there
+            if src not in cables or (dst is not None and (dst not in cables or src == dst)):
                 return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
+            if dst is None and not isinstance(b.get('fromStrands'), list):
+                return jsonify({'error': 'An open barrel names the strands that end at it'}), 400
             beach = b.get('beachId')
             if beach is not None and (not isinstance(beach, str) or not app._find_beach(app.current_project, beach)):
                 return jsonify({'error': 'Unknown location'}), 400
@@ -550,6 +555,8 @@ def put_fiber_plan():
             fs = b.get('fromStrands')
             up_n = counts.get(src) if isinstance(counts.get(src), int) else 0
             down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
+            if dst is None and isinstance(fs, list):
+                down_n = len(fs)
             if fs is not None:
                 if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
                         or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
@@ -565,6 +572,33 @@ def put_fiber_plan():
             seen.add(bid)
             kept.append(item)
         plan['barrels'] = kept
+    # A processor output patched to one end of a fiber, nothing past it
+    # yet (owner, 2026-12-20: "OPT to one end of fiber"): {out, cable,
+    # strands}. The run on from there is patched hop by hop.
+    if 'ends' in data:
+        raw = data.get('ends')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'ends must be a list'}), 400
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, outs, held = [], set(), set()
+        for e in raw:
+            if not isinstance(e, dict):
+                continue
+            out, cab, st = e.get('out'), e.get('cable'), e.get('strands')
+            if not isinstance(out, str) or not out or out in outs:
+                return jsonify({'error': 'Each output is patched to one fiber end'}), 400
+            if cab not in counts:
+                return jsonify({'error': 'That fiber is not in the show'}), 400
+            n = counts.get(cab) if isinstance(counts.get(cab), int) else 0
+            if (not isinstance(st, list) or not st or len(st) > 2 or len(set(st)) != len(st)
+                    or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (n and s > n) for s in st)):
+                return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
+            if any((cab, s) in held for s in st):
+                return jsonify({'error': 'Two outputs cannot share a strand'}), 400
+            held.update((cab, s) for s in st)
+            outs.add(out)
+            kept.append({'out': out, 'cable': cab, 'strands': list(st)})
+        plan['ends'] = kept
     app.current_project['fiberPlan'] = plan
     log_event('fiber_plan_settings', {'fiberPlan': plan})
     return jsonify({'fiberPlan': plan})
