@@ -693,6 +693,17 @@ class _FiberPlan {
         // every unit where it was dragged to (owner, 2026-12-20: "every
         // unit should be able to be moved freely. And aligned")
         farY = Math.max(farY, this._fpApplyPositions(L));
+        // a screen's name rides above its boxes: wherever they were
+        // dragged to, the header sits over the group's highest box
+        {
+            let hdr = null, ys = [], xs = [];
+            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 26; hdr.x = Math.min(...xs) - 8; } };
+            for (const blk of L.boxes) {
+                if (blk.header) { settle(); hdr = blk; ys = []; xs = []; }
+                else if (blk.b && hdr && !blk.inZone) { ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
+            }
+            settle();
+        }
 
         // the screens at the far right, each at its own shape, beside the
         // boxes that feed it
