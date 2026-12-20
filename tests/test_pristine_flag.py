@@ -450,9 +450,9 @@ def test_only_the_guide_s_exit_asks_the_restore_put_to_keep_pristine():
     passes keepPristine to _syncRestoredProject; undo and redo never do,
     so an undone edit stays an edit on the server."""
     history = _js('app-history.js')
-    assert "_syncRestoredProject(entry, label, { keepPristine = false } = {})" in history
-    assert "this._syncRestoredProject(state, 'Undo');" in history
-    assert "this._syncRestoredProject(state, 'Redo');" in history
+    assert "_syncRestoredProject(entry, label, { keepPristine = false, dockAt = null } = {})" in history
+    assert "this._syncRestoredProject(state, 'Undo', { dockAt });" in history
+    assert "this._syncRestoredProject(state, 'Redo', { dockAt });" in history
     assert "{ ...this.project, keep_pristine: true }" in history
     quick = _js('quickstart.js')
     assert "a._syncRestoredProject(entry, label, { keepPristine: true })" in quick

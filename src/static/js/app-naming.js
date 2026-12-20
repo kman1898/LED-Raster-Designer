@@ -1579,8 +1579,57 @@ class _Naming {
     // through _preserveEditorFocus() exactly like every round-trip rebuild
     // does. Model writes and undo snapshots stay in the handler - only the
     // DOM restatement moves.
+    //
+    // A tray drawn again after a rebuild was asked for already shows it,
+    // so the rebuild lets the tray's render go (the rest of fn still runs):
+    // the tray is up to 70 ms on a big wall, and a Power tab switch asked
+    // for it four times, an undo four, a checkbox two (render coalescing,
+    // 2026-12-19). `_rebuildAskedAt`, while set (_askRebuildsFrom), is the
+    // tray draw the asks are counted from instead of now: a tab switch or
+    // an undo draws the tray itself, after everything it asks for. An ask
+    // made while updateUI is gating (_gateRebuildsThisTask) also lets the
+    // render go when every step taken since the tray was drawn only
+    // changed what the canvas shows (_dockShowsCurrentSteps).
     _rebuildAfterGesture(fn) {
-        setTimeout(fn, 0);
+        const asked = this._rebuildAskedAt != null ? this._rebuildAskedAt : (this._dockDraws || 0);
+        const gated = !!this._rebuildGated;
+        setTimeout(() => {
+            const current = (this._dockDraws || 0) > asked
+                || (gated && typeof this._dockShowsCurrentSteps === 'function' && this._dockShowsCurrentSteps());
+            if (!current) {
+                fn();
+                return;
+            }
+            const was = this._dockRenderCurrent;
+            this._dockRenderCurrent = true;
+            try {
+                fn();
+            } finally {
+                this._dockRenderCurrent = was;
+            }
+        }, 0);
+    }
+
+    // Runs fn with every rebuild it asks for counted from tray draw `at`
+    // (see _rebuildAfterGesture): the caller draws the tray itself after
+    // `at`, and changes nothing after that draw.
+    _askRebuildsFrom(at, fn) {
+        const was = this._rebuildAskedAt;
+        this._rebuildAskedAt = was != null ? Math.min(was, at) : at;
+        try {
+            return fn();
+        } finally {
+            this._rebuildAskedAt = was;
+        }
+    }
+
+    // updateUI's refresh, and whatever its caller does next in the same
+    // breath, ask for rebuilds that are let go when only display settings
+    // changed since the tray was drawn (_rebuildAfterGesture).
+    _gateRebuildsThisTask() {
+        if (this._rebuildGated) return;
+        this._rebuildGated = true;
+        queueMicrotask(() => { this._rebuildGated = false; });
     }
 
     // The per-port override editor died with the Signal sidebar. The

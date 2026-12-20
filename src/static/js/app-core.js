@@ -467,7 +467,7 @@ export class LEDRasterApp {
             // canvas kept a mid-fold size. The fold's own end measures again.
             sidebar.addEventListener('transitionend', (e) => {
                 if (e.target === sidebar && (e.propertyName === 'width' || e.propertyName === 'height')) {
-                    this.remeasureCanvas();
+                    this.remeasureCanvas({ ifResized: true });
                 }
             });
             window.addEventListener('resize', positionToggle);
@@ -777,16 +777,45 @@ export class LEDRasterApp {
      * panel that changed width without the window changing leaves the canvas
      * painting at its old pixel size, with a black strip where the panel used
      * to be. Cheap enough to call on every frame of a drag.
+     *
+     * With { ifResized: true } (the settles after a layout change) the wall
+     * is redrawn only when the size really changed, and not while a panel's
+     * fold is still running: a fold is about 180 ms, a redraw of a big wall
+     * up to 70, so a redraw per frame of the fold dropped its frames and
+     * drew sizes that were gone a moment later. The canvas is measured once
+     * the fold has ended instead (one redraw, where there were four).
      */
-    remeasureCanvas() {
+    remeasureCanvas(opts) {
         (this._sidebarPositioners || []).forEach(fn => {
             try { fn(); } catch (_) { /* a panel may not be in the DOM */ }
         });
         const renderer = window.canvasRenderer;
         if (!renderer) return;
+        const onlyIfResized = !!(opts && opts.ifResized === true);
+        if (onlyIfResized && this._waitForPanelFolds()) return;
         // setupCanvas() renders as its last step, so this is one paint.
-        if (renderer.setupCanvas) renderer.setupCanvas();
+        if (renderer.setupCanvas) renderer.setupCanvas(onlyIfResized ? { ifResized: true } : undefined);
         else if (renderer.render) renderer.render();
+    }
+
+    // True when a panel's width or height is still moving (a fold under
+    // way): the canvas is measured again once every such move has ended,
+    // canceled or finished (one wait, however many settles ask).
+    _waitForPanelFolds() {
+        if (typeof document.getAnimations !== 'function' || typeof CSSTransition !== 'function') return false;
+        const moving = document.getAnimations().filter(a => a instanceof CSSTransition
+            && (a.transitionProperty === 'width' || a.transitionProperty === 'height')
+            && a.playState === 'running'
+            && a.effect && a.effect.target && a.effect.target.matches
+            && a.effect.target.matches('.lrd-panel, #left-sidebar, #right-sidebar'));
+        if (!moving.length) return false;
+        if (!this._panelFoldWait) {
+            this._panelFoldWait = Promise.allSettled(moving.map(a => a.finished)).then(() => {
+                this._panelFoldWait = null;
+                this.remeasureCanvas({ ifResized: true });
+            });
+        }
+        return true;
     }
 
     /**
@@ -800,7 +829,7 @@ export class LEDRasterApp {
      * the transition and calls remeasureCanvas() directly instead.
      */
     settleLayout() {
-        const settle = () => this.remeasureCanvas();
+        const settle = () => this.remeasureCanvas({ ifResized: true });
         requestAnimationFrame(settle);
         setTimeout(settle, 60);
         setTimeout(settle, 220);
@@ -3174,6 +3203,11 @@ export class LEDRasterApp {
     }
     
     updateUI() {
+        // The tray rebuilds this refresh asks for, and those of whatever its
+        // caller does next in the same breath (a save's answer refreshes the
+        // Power figures again), are let go when only display settings
+        // changed since the tray was drawn (app-naming _rebuildAfterGesture).
+        if (typeof this._gateRebuildsThisTask === 'function') this._gateRebuildsThisTask();
 
         const projectNameEl = document.getElementById('project-name');
         projectNameEl.value = this.project.name;
@@ -3257,7 +3291,10 @@ export class LEDRasterApp {
                 this.updatePowerLabelEditor();
                 this.updateCustomPowerUI();
             }
-            window.canvasRenderer.render();
+            // Drawn by the caller's own render() if one follows in the same
+            // breath (a save's answer redraws right after), else before this
+            // task ends: one redraw, never a frame late (canvas.js).
+            window.canvasRenderer.requestRender();
         }
     }
     
