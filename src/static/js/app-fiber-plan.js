@@ -38,6 +38,7 @@ const SPRITE_DIR = '/static/img/fiber-plan/';
 const SCALE = 3;                 // sprite pixels on screen
 const RACK_W = 72 * SCALE;       // a full rack width, 216 px
 const TALL_MAX = 216;            // the tallest a processor is drawn (an H15 shrinks to fit)
+const OPT_SPLIT = 7;            // a duplex port's TX and RX dots sit this far above and below its centre
 const DOT_GAP = 16;              // between two dots on one device
 const PAD = 24;
 const COL = { zone: 16, proc: 36, pdot: 336, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
@@ -570,7 +571,7 @@ class _FiberPlan {
                 // a Brompton, Megapixel or NovaStar port carries its
                 // BiDi / Duplex label above it (owner, 2026-12-20)
                 const tagged = this._fpModeTagged(p);
-                const gap = tagged ? 36 : DOT_GAP;   // room for the tag over each port (owner, 2026-12-20: no crowding)
+                const gap = tagged ? 36 : (outs.some(o => this._fpOutDuplex(o, model)) ? 32 : DOT_GAP);   // room for the tag over each port (owner, 2026-12-20: no crowding)
                 const dotsH = Math.max(1, outs.length) * gap;
                 const h = Math.max(spr.h, dotsH);
                 const block = { p, x: COL.proc, y: y + 22, spr, h, hidden: p.outputs.length - outs.length };
@@ -937,6 +938,7 @@ class _FiberPlan {
                 const flipX = endX - 28;
                 pair.forEach((s, j) => {
                     const o = pair.length > 1 ? (j === 0 ? -3 : 3) : 0;
+                    const oo = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;   // the port's own TX / RX dot
                     const c = this._fpStrandColor(s, inp.cable);
                     const segs = [];
                     if (thru) {
@@ -946,11 +948,11 @@ class _FiberPlan {
                         const up = map[s - tst] || s;
                         const my = this._fpSlotY(thru.up, up);
                         const ry = this._fpBarrelRowY(thru, s - tst + 1);
-                        segs.push(bez(a.x, a.y + o, thru.up.x, my));
+                        segs.push(bez(a.x, a.y + oo, thru.up.x, my));
                         segs.push(bez(thru.up.x + thru.up.w, my, thru.node.x, ry));
                         segs.push(bez(thru.node.x + thru.node.w, ry, bub.x, this._fpSlotY(bub, s)));
                     } else {
-                        segs.push(bez(a.x, a.y + o, bub.x, this._fpSlotY(bub, s)));
+                        segs.push(bez(a.x, a.y + oo, bub.x, this._fpSlotY(bub, s)));
                     }
                     if (pair.length > 1) {
                         segs.push(bez(bub.x + bub.w, this._fpSlotY(bub, s), flipX, z.y + o));
@@ -990,7 +992,7 @@ class _FiberPlan {
             const sel = this._fpIsSelected('end', e.out) || this._fpIsSelected('cable', e.cable);
             const pair = e.strands.slice(0, 2).map(Number);
             pair.forEach((s, j) => {
-                const o = pair.length > 1 ? (j === 0 ? -3 : 3) : 0;
+                const o = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;
                 const c = this._fpStrandColor(s, bub.cable);
                 const d = bez(a.x, a.y + o, bub.x, this._fpSlotY(bub, s));
                 const tip = `<title>${pair.length > 1 ? (j === 0 ? 'TX' : 'RX') + ' · ' : ''}strand ${esc(this._fpStrandShort(s, bub.cable))}</title>`;
@@ -1119,8 +1121,19 @@ class _FiberPlan {
             const isOut = !!d.out;
             const linked = used.has(id);
             const cls = `fp-dot${linked ? ' fp-dot-on' : ''}${isOut ? ' fp-dot-out' : ' fp-dot-in'}${(isOut ? d.out.boxId : true) ? '' : ' fp-dot-idle'}${st.picks.has(id) ? ' fp-port-pick' : ''}`;
-            const style = `left:${d.x - 6}px;top:${d.y - 6}px${linked && d.color ? `;background:${d.color}` : ''}`;
-            H.push(`<span class="${cls}" data-fp-dot="${esc(id)}" style="${style}"></span>`);
+            const bg = linked && d.color ? `;background:${d.color}` : '';
+            if (isOut && this._fpOutDuplex(d.out, model)) {
+                // TX over RX: two dots, one port - pull either to patch both
+                const e = this.fiberPlanEnds().find(x => x.out === id);
+                const cb = e && this.getFiberCable(e.cable);
+                [-OPT_SPLIT, OPT_SPLIT].forEach((o, j) => {
+                    const sc = linked && e && cb && e.strands[j] ? `;background:${this._fpStrandColor(Number(e.strands[j]), cb)}` : bg;
+                    H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${sc}"></span>`);
+                });
+            } else {
+                const style = `left:${d.x - 6}px;top:${d.y - 6}px${bg}`;
+                H.push(`<span class="${cls}" data-fp-dot="${esc(id)}" style="${style}"></span>`);
+            }
         }
         const svg = (cls, inner) => `<svg class="${cls}" width="${L.width}" height="${L.height}" aria-hidden="true">${inner}</svg>`;
         stage.style.width = `${L.width}px`;
@@ -1799,8 +1812,14 @@ class _FiberPlan {
         // the fiber passed over if it is open, else the next open fiber
         // that is already in the show; only if there is none, ask for a
         // new one (so cancelling leaves the show as it was).
+        // A fiber is reused only when it goes where this drag goes (the same
+        // box) or goes nowhere yet; one running to another box is not
+        // borrowed (owner, 2026-12-20: it went through TAC A to Screen A
+        // when he wanted a new fiber for Screen B).
+        const boxesOf = (c) => new Set(st.model.boxes.filter(b => b.inputs.some(i => i.cable && i.cable.id === c.id)).map(b => b.id));
         const open = (c, skip) => c && !skip.has(c.id) && !this.fiberPlanEnds().some(e => e.cable === c.id)
-            && !this._fpAllBarrels().some(b => b.from === c.id) && this._fpFreeRun(c.id, width) > 0;
+            && !this._fpAllBarrels().some(b => b.from === c.id) && this._fpFreeRun(c.id, width) > 0
+            && (() => { const bs = boxesOf(c); return !bs.size || (bs.size === 1 && bs.has(boxId)); })();
         const skip = new Set([fiber.id]);
         const plan = new Map();
         for (let k = i; k < via.length; k++) {
@@ -2839,6 +2858,14 @@ class _FiberPlan {
         try {
             localStorage.setItem(`lrd.fiberPlan.pos:${(this.project && this.project.name) || ''}`, JSON.stringify(pos));
         } catch (_) { /* private mode: the move lasts until the next redraw */ }
+    }
+
+    // A duplex port is two dots, TX over RX, each on a strand of its own
+    // (owner, 2026-12-20); a BiDi port is one dot.
+    _fpOutDuplex(o, model) {
+        const m = model || this._fpState().model;
+        const bx = o && o.boxId && m && m.byBox.get(o.boxId);
+        return !!(bx && !this._fpLinkBidi(bx.box, o.linkKey));
     }
 
     _fpModeTagged(p) {
