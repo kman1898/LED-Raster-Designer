@@ -1761,15 +1761,12 @@ def delete_fiber_cable(cable_id):
     if isinstance(plan, dict) and isinstance(plan.get('barrels'), list):
         keep = []
         for b in plan['barrels']:
-            if not isinstance(b, dict) or b.get('from') == cable_id:
+            # every barrel that joins the fiber goes with it, both ways
+            # (owner, 2026-12-20: "the middle patch remains. i need to
+            # delete that")
+            if not isinstance(b, dict) or b.get('from') == cable_id or b.get('to') == cable_id:
                 barrels.append(b.get('id') if isinstance(b, dict) else None)
                 continue
-            if b.get('to') == cable_id:
-                # the fiber on from it goes: the barrel stays, open
-                down = cable.get('strands') if isinstance(cable.get('strands'), int) else 0
-                b = dict(b, to=None)
-                if not b.get('fromStrands'):
-                    b['fromStrands'] = list(range(1, (down or 1) + 1))
             keep.append(b)
         plan['barrels'] = keep
     if isinstance(plan, dict) and isinstance(plan.get('ends'), list):
