@@ -12,6 +12,7 @@ What this pins:
   * its dots are the app's own fiber ports, by count and by name: a
     processor or card's trunks as _trunk_title names them, a box's links
     as fiber_link_keys and fiber_link_title name them;
+  * the plain fronts are as tall, and as small, as the makers' sheets say;
   * each model's art is painted once per scale and kept;
   * the art is crisp: at 3x every pixel of the drawing is a whole 3 by 3
     square of one of the drawing's own colors, never a blend, even drawn
@@ -148,6 +149,37 @@ def test_the_named_labels_read_as_the_mockup(gear):
     assert got['novastar-cvt10'] == ['OPT 1', 'OPT 2']
     assert got['novastar-cvt4k-s'] == ['OPT1', 'OPT2', 'OPT3', 'OPT4']
     assert got['megapixel-rs12'] == ['1']
+
+
+# Art sizes (width, height in art pixels: 8 per U, 36 wide for a small box)
+# that follow the makers' sheets; RACK_UNITS and SMALL_BOXES in
+# layout-gear-art.js carry the sheet and page for each.
+SHEET_SIZES = {
+    'novastar-mx30': (72, 16),
+    'novastar-cx80-pro': (72, 16),
+    'novastar-vx2000-pro': (72, 16),
+    'novastar-vx2000-pro-converter': (72, 16),
+    'novastar-novapro-uhd': (72, 32),
+    'novastar-novapro-uhd-jr': (72, 24),
+    'novastar-novapro-uhd-jr-converter': (72, 24),
+    'novastar-vx600': (72, 8),
+    'novastar-cvt4k-m': (72, 16),
+    'novastar-cvt10-pro': (72, 16),
+    'novastar-cvt10-pro-m': (72, 16),
+    'novastar-cvt10-m': (36, 8),
+    'brompton-xd-t': (72, 16),
+    'brompton-xd-s': (36, 8),
+    'brompton-card-qd-s': (36, 8),
+    'megapixel-helios-8k': (72, 8),
+}
+
+
+def test_the_rack_heights_follow_the_makers_sheets(gear):
+    got = gear.evaluate("""(devices) => Object.fromEntries(devices.map(d => {
+        const a = window.G.artSize(d);
+        return [d.id, [a.w, a.h]];
+    }))""", [catalog.get_device(i) for i in SHEET_SIZES])
+    assert {k: tuple(v) for k, v in got.items()} == SHEET_SIZES
 
 
 def test_each_models_art_is_painted_once_per_scale(gear):

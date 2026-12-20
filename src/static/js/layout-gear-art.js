@@ -33,13 +33,61 @@ export const RACK_W = 72;
 export const SMALL_W = 36;
 export const U_H = 8;
 
-// The rack height in U of a processor or box drawn as a rack unit. A model
-// that is not listed is 1U. The listed ones are the drawings the owner's
-// mockup set (SX40 and MX40 Pro at 2U).
+// The rack height in U of a processor or box drawn as a rack unit, each read
+// off the maker's own sheet (page numbers are the PDF's). Where a sheet gives
+// only millimeters, the height is of a 482.6 mm (19 inch) front, feet
+// included: about 44 to 52 mm is 1U, 88 to 96 mm 2U. A model that is not
+// listed is 1U. A box listed here is a rack unit, not a small box. A fiber
+// converter mode draws at its processor's height (rackUnitsOf).
+//
+// The models drawn one by one (MODEL_ART) keep their own size; their entries
+// record the sheet. Three are drawn 1U where the sheet says 2U (S8, XD,
+// MCTRL4K) and the CVT4K-S is drawn as a small box: those drawings are the
+// owner's to redraw. The Megapixel RS12 is 1.5U (RS12 brochure 2025 p.2:
+// "1.5RU", 482.5 x 65.6 mm), which whole-U art cannot draw, so it stays a
+// small box. Not found on a maker's sheet, so drawn by the default: the
+// NovaStar 4K-Prime and CVT8-5G, and the Megapixel GSM4210P.
 const RACK_UNITS = {
-    'brompton-sx40': 2,
-    'novastar-mx40-pro': 2,
+    // Brompton
+    'brompton-sx40': 2, // SX40 data sheet Feb 2025 p.2: "standard 2U rack form"
+    'brompton-s8': 2, // S8 data sheet Mar 2025 p.4: 482.6 x 88.9 mm (drawn 1U)
+    'brompton-xd': 2, // XD data sheet Mar 2026 p.2: "rack ears for mounting in a 2U" (drawn 1U)
+    'brompton-xd-t': 2, // XD-T data sheet Mar 2026 (preliminary) p.2: "2U high 19" rack unit"
+    // Megapixel
+    'megapixel-helios-4k': 1, // HELIOS spec sheet 2023 p.2: "1RU | 481.5 x 44.2"
+    'megapixel-helios-8k': 1, // HELIOS spec sheet 2023 p.2: "1RU | 481.5 x 44.2"
+    // NovaStar
+    'novastar-mx40-pro': 2, // MX40 Pro spec V1.5.0 p.14: 482.6 x 94.2 mm
+    'novastar-mx30': 2, // MX30 spec V1.5.0 p.12: 482.6 x 94.2 mm
+    'novastar-mx20': 1, // MX20 spec V1.4.1 p.7: 482.6 x 49.9 mm
+    'novastar-cx80-pro': 2, // CX80 Pro spec V1.1.2 p.8: 482.6 x 95.1 mm
+    'novastar-vx400': 1, // VX400 spec V1.0.0 p.8: 483.6 x 301.2 x 50.1 mm
+    'novastar-vx400-pro': 1, // VX400 Pro spec V1.0.1 p.13: 482.6 x 302.2 x 50.1 mm
+    'novastar-vx600': 1, // VX600 spec V1.7.0 p.12: 483.6 x 351.2 x 50.1 mm
+    'novastar-vx600-pro': 1, // VX600 Pro spec V1.0.1 p.14: 482.6 x 302.2 x 50.1 mm
+    'novastar-vx1000': 1, // VX1000 spec V1.6.0 p.12: 483.6 x 351.2 x 50.1 mm
+    'novastar-vx1000-pro': 1, // VX1000 Pro spec V1.0.1 p.14: 482.6 x 302.2 x 50.1 mm
+    'novastar-vx2000-pro': 2, // VX2000 Pro spec V1.0.1 p.14: 482.6 x 409.0 x 94.6 mm
+    'novastar-mctrl4k': 2, // MCTRL4K spec V1.2.1 p.6: front 88.1 mm (drawn 1U)
+    'novastar-mctrl660-pro': 1, // MCTRL660 Pro spec V1.4.1 p.6: 482.6 x 356.0 x 50.1 mm
+    'novastar-mctrl-r5': 1, // MCTRL R5 spec V1.0.5 p.6: 482.6 x 334.6 x 52.0 mm
+    'novastar-novapro-uhd': 4, // NovaPro UHD spec V1.2.0 p.7: front 177.0 mm
+    'novastar-novapro-uhd-jr': 3, // NovaPro UHD Jr spec V1.5.1 p.8: front 132.5 mm
+    'novastar-cvt4k-s': 2, // CVT4K-S spec V1.0.6 p.5: front 89.0 mm, 19-inch rack (drawn small)
+    'novastar-cvt4k-m': 2, // CVT4K-M spec V1.0.5 p.5: 482.6 x 377.0 x 96.0 mm, 19-inch rack
+    'novastar-cvt10-pro': 2, // CVT10 Pro spec V1.1.1 p.5: front 88.1 mm
+    'novastar-cvt10-pro-m': 2, // CVT10 Pro spec V1.1.1 p.5: front 88.1 mm
 };
+
+// Boxes the maker's sheet calls half a rack wide, drawn as a small box
+// whatever their maker's usual frame.
+const SMALL_BOXES = new Set([
+    'brompton-xd-s', // XD-S data sheet July 2025 p.2: "1U high, half rack width"
+    'brompton-qd-s', // QD-S data sheet July 2025 p.2: "1U high, half rack wide"
+    'brompton-card-qd-s', // the same QD-S unit, as the SQ200's card
+    'novastar-cvt10', // CVT10 spec V1.3.5 p.7: "half-1U in width"
+    'novastar-cvt10-m', // CVT10 spec V1.3.5 p.7: "half-1U in width"
+]);
 
 const FONT_FAMILY = '"Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif';
 
@@ -475,10 +523,13 @@ function makerMark(p, look, x, y) {
 }
 
 // How a device not drawn one by one is built: a rack unit, a small box or
-// a card plate.
+// a card plate. A box is small unless it is Brompton's, a processor in
+// fiber converter mode or listed in RACK_UNITS; SMALL_BOXES are always small.
 function frameOf(device) {
+    if (SMALL_BOXES.has(device.id)) return 'small';
     if (device.kind === 'card' && !device.separateUnit) return 'card';
-    if (device.kind === 'cvt' && !device.converterOf && device.vendor !== 'Brompton') return 'small';
+    if (device.kind === 'cvt' && !device.converterOf && device.vendor !== 'Brompton'
+        && !RACK_UNITS[device.id]) return 'small';
     return 'rack';
 }
 
