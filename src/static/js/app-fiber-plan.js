@@ -223,7 +223,7 @@ class _FiberPlan {
             + `<div class="fp-h">Strands</div><div class="fp-qks">` + sizes.filter(n => n >= need).map(n => this._fpQk('n', String(n), `TAC ${n}`, n === pick)).join('') + `</div>`
             + `<p class="fp-muted">It takes that many barrels, from the one you dragged; the rest of the ${rows} stay open.</p>`;
         let n = pick;
-        this._fpModal('New fiber', body, 'Make fiber', () => {
+        this._fpModal('Add a new fiber?', body, 'Make fiber', () => {
             const before = new Set(this.getFiberCables().map(c => c.id));
             sendClientLog('fiber_plan_barrel_to_box', { bar: bar.id, box: b.title, key, strands: n }, { area: 'fiber' });
             this.createFiberCable({ kind: 'tac', strands: n, connector: 'LC duplex' }, `Add TAC ${n}`).then(() => {
@@ -1537,7 +1537,7 @@ class _FiberPlan {
         let i = 0, fiber = null;
         if (via[0].kind === 'cable') { fiber = this.getFiberCable(via[0].id); i = 1; }
         else {
-            const n = await this._fpAskStrands('New home run', `A fiber from ${esc(od.proc ? od.proc.name : 'the processor')} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
+            const n = await this._fpAskStrands('Add a new fiber?', `A fiber from ${esc(od.proc ? od.proc.name : 'the processor')} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
             if (!n) return;
             fiber = await this._fpMakeFiber(n);
         }
@@ -1561,7 +1561,7 @@ class _FiberPlan {
             let down = null;
             if (nxt && nxt.kind === 'cable') { down = this.getFiberCable(nxt.id); i++; }
             else {
-                const n = await this._fpAskStrands('New fiber', `A new fiber from the ${esc(this._fpBeachName(v.id) || 'barrel')} to ${esc(bx.title)} ${esc(key.toUpperCase())}.`, [1, 2, 4, 8, 12, 24].filter(x => x >= width), [1, 2, 4, 8, 12, 24].find(x => x >= width));
+                const n = await this._fpAskStrands('Add a new fiber?', `A new fiber from the ${esc(this._fpBeachName(v.id) || 'barrel')} to ${esc(bx.title)} ${esc(key.toUpperCase())}.`, [1, 2, 4, 8, 12, 24].filter(x => x >= width), [1, 2, 4, 8, 12, 24].find(x => x >= width));
                 if (!n) return;
                 down = await this._fpMakeFiber(n);
             }
