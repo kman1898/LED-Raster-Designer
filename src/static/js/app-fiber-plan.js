@@ -219,7 +219,7 @@ class _FiberPlan {
         const sizes = [1, 2, 4, 8, 12, 24];
         const pick = sizes.find(n => n >= need) || 24;
         const up = this.getFiberCable(bar.from);
-        const body = `<p>A new fiber from the ${esc(this._fpBeachName(bar.beachId) || 'barrel')} barrel${rows === 1 ? '' : 's'} to ${esc(b.title)} ${esc(key.toUpperCase())}.</p>`
+        const body = `<p>A new fiber is needed from ${esc(this._fpBeachName(bar.beachId) || 'the barrel')} to ${esc(b.title)}.</p>`
             + `<div class="fp-h">Strands</div><div class="fp-qks">` + sizes.filter(n => n >= need).map(n => this._fpQk('n', String(n), `TAC ${n}`, n === pick)).join('') + `</div>`
             + `<p class="fp-muted">It takes that many barrels, from the one you dragged; the rest of the ${rows} stay open.</p>`;
         let n = pick;
@@ -724,7 +724,7 @@ class _FiberPlan {
                 const big = (cable.strands || 2) >= 24;
                 const w = big ? 158 : 138;
                 const shown = this._fpShownStrands(model, cable);
-                const h = Math.max(big ? 64 : 58, shown.length * 10 + 14);
+                const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w);
                 if (!L.loose.length) ly += 36;
                 const bub = { cable, shown, x: lx, y: ly, w, h, loose: true };
                 L.cables.push(bub);
@@ -782,7 +782,7 @@ class _FiberPlan {
             const big = (cable.strands || 2) >= 24;
             const w = big ? 158 : 138;
             const shown = this._fpShownStrands(model, cable);
-            const h = Math.max(big ? 64 : 58, shown.length * 10 + 14);
+            const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w);
             list.push({ cable, shown, x, y: ends.reduce((a, c) => a + c, 0) / ends.length - h / 2, w, h });
         }
         list.sort((a, b) => a.y - b.y);
@@ -979,7 +979,7 @@ class _FiberPlan {
             const len = Number.isFinite(ft) && ft > 0 ? (this.pullLengthText ? this.pullLengthText(ft) : `${ft}'`) : 'no length';
             H.push(`<button type="button" class="fp-bubble${sel}${len === 'no length' ? ' fp-warn' : ''}" data-fp-kind="cable" data-fp-id="${esc(cable.id)}" `
                 + `style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px">`
-                + `<b>${esc(cable.name || kind)}</b>${cable.name ? `<span>${esc(kind)}</span>` : ''}<span class="fp-len">${esc(len)}</span></button>`);
+                + `<b>${this._fpNameHtml(cable.name || kind)}</b>${cable.name ? `<span>${esc(kind)}</span>` : ''}<span class="fp-len">${esc(len)}</span></button>`);
         }
         // barrels, in their locations
         // each with its strands named on both sides (owner, 2026-12-20:
@@ -1537,7 +1537,7 @@ class _FiberPlan {
         let i = 0, fiber = null;
         if (via[0].kind === 'cable') { fiber = this.getFiberCable(via[0].id); i = 1; }
         else {
-            const n = await this._fpAskStrands('Add a new fiber?', `A fiber from ${esc(od.proc ? od.proc.name : 'the processor')} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
+            const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc((od.proc && od.proc.beachId ? this._fpBeachName(od.proc.beachId) : '') || (od.proc ? od.proc.name : 'the processor'))} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
             if (!n) return;
             fiber = await this._fpMakeFiber(n);
         }
@@ -1561,7 +1561,7 @@ class _FiberPlan {
             let down = null;
             if (nxt && nxt.kind === 'cable') { down = this.getFiberCable(nxt.id); i++; }
             else {
-                const n = await this._fpAskStrands('Add a new fiber?', `A new fiber from the ${esc(this._fpBeachName(v.id) || 'barrel')} to ${esc(bx.title)} ${esc(key.toUpperCase())}.`, [1, 2, 4, 8, 12, 24].filter(x => x >= width), [1, 2, 4, 8, 12, 24].find(x => x >= width));
+                const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc(this._fpBeachName(v.id) || 'the barrel')} to ${esc(bx.title)}.`, [1, 2, 4, 8, 12, 24].filter(x => x >= width), [1, 2, 4, 8, 12, 24].find(x => x >= width));
                 if (!n) return;
                 down = await this._fpMakeFiber(n);
             }
@@ -2381,6 +2381,29 @@ class _FiberPlan {
     // The strands a bubble shows: all, or only those in use while its ▸
     // is shut (owner, 2026-12-20, to save room). A fiber nothing is on
     // shows them all.
+    // A long name (a route) wraps in the fiber's box: the extra height its
+    // added lines take (owner, 2026-12-20: "Backstage ↔ ..." was cut off).
+    _fpNameExtra(cable, w) {
+        const name = String(cable.name || '');
+        const per = Math.max(8, Math.floor((w - 18) / 8.4));
+        const wrap = (s) => {
+            let lines = 1, cur = 0;
+            for (const word of s.split(/\s+/).filter(Boolean)) {
+                if (cur && cur + 1 + word.length > per) { lines++; cur = word.length; } else cur += (cur ? 1 : 0) + word.length;
+            }
+            return lines;
+        };
+        const parts = name.split(' ↔ ');
+        const lines = parts.length === 2 ? wrap(parts[0]) + 1 + wrap(parts[1]) : wrap(name);
+        return Math.min(lines, 7) > 1 ? (Math.min(lines, 7) - 1) * 17 : 0;
+    }
+
+    // A route name stacked: one end, a ↕ on its own line, the other end.
+    _fpNameHtml(name) {
+        const parts = String(name).split(' ↔ ');
+        return parts.length === 2 ? `${esc(parts[0])}<br>↕<br>${esc(parts[1])}` : esc(name);
+    }
+
     _fpShownStrands(model, cable) {
         const n = this._fpSlots(cable);
         const all = Array.from({ length: n }, (_, i) => i + 1);
