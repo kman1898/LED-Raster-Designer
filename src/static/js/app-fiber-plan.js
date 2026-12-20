@@ -1495,9 +1495,48 @@ class _FiberPlan {
             const o = pos[k] || { dx: 0, dy: 0 };
             pos[k] = { dx: Math.round(o.dx + dx), dy: Math.round(o.dy + dy) };
         }
+        // Units never sit on one another (owner, 2026-12-20: a HELIOS
+        // dropped on an SX40 hid behind it): whatever a moved unit lands
+        // on is pushed down clear of it, and so on down the column.
+        const pushed = this._fpDisplace(keys, dx, dy, pos);
         this._fpSavePositions(pos);
-        sendClientLog('fiber_plan_move_units', { count: keys.length }, { area: 'fiber' });
+        sendClientLog('fiber_plan_move_units', { count: keys.length, pushed }, { area: 'fiber' });
         this._fpRender();
+    }
+
+    // Push every unit a moved one overlaps straight down until nothing
+    // overlaps; returns how many moved aside. Zones are left out: they
+    // hold units and grow around them.
+    _fpDisplace(keys, dx, dy, pos) {
+        const GAP = 10;
+        const units = this._fpUnits().filter(u => u.kind !== 'zone');
+        const moved = new Set(keys);
+        const rect = new Map(units.map(u => [u.key, moved.has(u.key)
+            ? { x: u.rect.x + dx, y: u.rect.y + dy, w: u.rect.w, h: u.rect.h } : { ...u.rect }]));
+        const hit = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        const fixed = [...moved].filter(k => rect.has(k));
+        const pushedKeys = new Set();
+        for (let pass = 0; pass < 60; pass++) {
+            let any = false;
+            const settled = [...fixed, ...pushedKeys];
+            for (const u of units) {
+                if (moved.has(u.key)) continue;
+                const r = rect.get(u.key);
+                for (const k of settled) {
+                    if (k === u.key) continue;
+                    const s = rect.get(k);
+                    if (!hit(r, s)) continue;
+                    const by = s.y + s.h + GAP - r.y;
+                    r.y += by;
+                    const o = pos[u.key] || { dx: 0, dy: 0 };
+                    pos[u.key] = { dx: o.dx || 0, dy: Math.round((o.dy || 0) + by) };
+                    pushedKeys.add(u.key);
+                    any = true;
+                }
+            }
+            if (!any) break;
+        }
+        return pushedKeys.size;
     }
 
     // Line the selected units up on one edge or center, or space them evenly.
