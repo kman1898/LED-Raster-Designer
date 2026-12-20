@@ -441,13 +441,9 @@ class _FiberPlan {
             my = top + h + 18;
         }
         let farY = my;
-        {
-            const tile = { x: hasMid ? zoneX : COL.pdot + 100, y: hasMid ? my : Math.max(procBottom, PAD), w: hasMid ? zoneW : 170, h: 52 };
-            if (!hasMid) { tile.x = COL.pdot + 150; tile.y = PAD; }
-            L.addTile = tile;
-            L.drops.push({ ...tile, kind: 'add', beachId: null });
-            my = Math.max(my, tile.y + tile.h + 18);
-        }
+        // no "+ Add location" tile on the canvas (owner, 2026-12-20): the
+        // toolbar's Add location button makes one
+        L.addTile = null;
 
         // RIGHT: the boxes not at a middle location, in the order of the
         // outputs that feed them, grouped by the screens they feed
