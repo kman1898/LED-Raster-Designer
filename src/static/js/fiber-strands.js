@@ -133,18 +133,41 @@ export function fiberBarrelJoin(nearCable, farCable) {
     return { type, hybrid, per, ends: [a.name, b.name] };
 }
 
-// A signal's type by name: "SDI", "Network", Other for one this list does
-// not have (processor_catalog FIBER_SIGNAL_TYPES and fiber_signal_type; a
-// test pins that the two agree).
-export const FIBER_SIGNAL_TYPE_NAMES = {
-    'sdi': 'SDI', 'sdi-12g': '12G-SDI', 'sdi-3g': '3G-SDI', 'sdi-trx': 'SDI transceiver',
-    'sfp': 'SFP', 'sfp-bidi': 'BiDi SFP', 'qsfp': 'QSFP', 'network': 'Network',
-    'dante': 'Dante', 'madi': 'MADI', 'audio': 'Analog audio', 'intercom': 'Intercom',
-    'camera': 'Camera / CCU', 'led': 'LED Duplex', 'led-bidi': 'LED BiDi',
-    'opticalcon-duo': 'opticalCON DUO', 'opticalcon-quad': 'opticalCON QUAD', 'kvm': 'KVM',
-    'tally': 'Tally / GPIO', 'other': 'Other',
-};
+// What a signal can be (processor_catalog FIBER_SIGNAL_TYPES): its name,
+// the strands it takes and how they run. The page's twin; a test pins that
+// the two lists agree.
+export const FIBER_SIGNAL_TYPES = [
+    { id: 'sdi', name: 'SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-12g', name: '12G-SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-3g', name: '3G-SDI', strands: 1, flow: 'one-way' },
+    { id: 'sdi-trx', name: 'SDI transceiver', strands: 2, flow: 'duplex' },
+    { id: 'sfp', name: 'SFP', strands: 2, flow: 'duplex' },
+    { id: 'sfp-bidi', name: 'BiDi SFP', strands: 1, flow: 'bidi' },
+    { id: 'qsfp', name: 'QSFP', strands: 8, flow: 'duplex' },
+    { id: 'network', name: 'Network', strands: 2, flow: 'duplex' },
+    { id: 'dante', name: 'Dante', strands: 2, flow: 'duplex' },
+    { id: 'madi', name: 'MADI', strands: 2, flow: 'duplex' },
+    { id: 'audio', name: 'Analog audio', strands: 1, flow: 'bidi' },
+    { id: 'intercom', name: 'Intercom', strands: 2, flow: 'duplex' },
+    { id: 'camera', name: 'Camera / CCU', strands: 2, flow: 'straight' },
+    { id: 'led', name: 'LED Duplex', strands: 2, flow: 'duplex' },
+    { id: 'led-bidi', name: 'LED BiDi', strands: 1, flow: 'bidi' },
+    { id: 'opticalcon-duo', name: 'opticalCON DUO', strands: 2, flow: 'duplex' },
+    { id: 'opticalcon-quad', name: 'opticalCON QUAD', strands: 4, flow: 'duplex' },
+    { id: 'kvm', name: 'KVM', strands: 2, flow: 'duplex' },
+    { id: 'tally', name: 'Tally / GPIO', strands: 2, flow: 'duplex' },
+    { id: 'other', name: 'Other', strands: 2, flow: 'duplex' },
+];
+
+// A signal type by id; Other for one the list does not have.
+export function fiberSignalType(id) {
+    return FIBER_SIGNAL_TYPES.find(t => t.id === id) || FIBER_SIGNAL_TYPES[FIBER_SIGNAL_TYPES.length - 1];
+}
+
+// A signal's type name by id: "SDI", "Network", Other for one the list does
+// not have (the same list as FIBER_SIGNAL_TYPES above).
+export const FIBER_SIGNAL_TYPE_NAMES = Object.fromEntries(FIBER_SIGNAL_TYPES.map(t => [t.id, t.name]));
 
 export function fiberSignalTypeName(id) {
-    return Object.prototype.hasOwnProperty.call(FIBER_SIGNAL_TYPE_NAMES, id) ? FIBER_SIGNAL_TYPE_NAMES[id] : 'Other';
+    return fiberSignalType(id).name;
 }
