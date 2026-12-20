@@ -532,6 +532,15 @@ class _FiberPlan {
             }
             if (L.loose.length) L.looseHead = { x: lx, y: L.loose[0].y - 20 };
         }
+        // a fiber's box where it was dragged to, like every other unit
+        // (owner, 2026-12-20: "move the fiber white box like the barrels")
+        {
+            const pos = this._fpPositions();
+            for (const c of L.cables) {
+                const o = pos[`cab:${c.cable.id}`];
+                if (o) { c.x += o.dx || 0; c.y += o.dy || 0; }
+            }
+        }
         for (const k of L.barrels) {
             k.up = L.cables.find(c => c.cable.id === k.bar.from) || null;
             k.down = L.cables.find(c => c.cable.id === k.bar.to) || null;
@@ -1062,7 +1071,7 @@ class _FiberPlan {
             const id = hit.getAttribute('data-fp-id') || hit.getAttribute('data-fp-link');
             // a processor, a box or a barrel can be carried to a location;
             // let go where it was and it is a click
-            if (kind === 'proc' || kind === 'box' || kind === 'barrel') {
+            if (kind === 'proc' || kind === 'box' || kind === 'barrel' || kind === 'cable') {
                 e.preventDefault();
                 const key = this._fpUnitKey(kind, id);
                 if (e.shiftKey) { this._fpTogglePick(key); return; }
@@ -1071,8 +1080,6 @@ class _FiberPlan {
                     label: keys.length > 1 ? `${keys.length} units` : hit.textContent.trim().slice(0, 40) };
                 return;
             }
-            // shift-click fibers to pick several (Delete takes them all)
-            if (kind === 'cable' && e.shiftKey) { this._fpTogglePick(`cab:${id}`); return; }
             this._fpSelect(kind, id);
             return;
         }
@@ -1162,7 +1169,7 @@ class _FiberPlan {
             ghost.style.left = `${p.x + 10}px`;
             ghost.style.top = `${p.y + 10}px`;
             const drop = this._fpDropAt(p);
-            const ok = drop && !(drop.kind === 'column' && drag.what !== 'box');
+            const ok = drop && drag.what !== 'cable' && !(drop.kind === 'column' && drag.what !== 'box');
             document.querySelectorAll('.fp-drop-on').forEach(n => n.classList.remove('fp-drop-on'));
             if (ok) {
                 const sel = drop.kind === 'add' ? '[data-fp-kind="add-location"]'
@@ -1247,10 +1254,6 @@ class _FiberPlan {
                 && (u.kind !== 'zone' || (u.rect.x >= r.x && u.rect.y >= r.y && u.rect.x + u.rect.w <= r.x + r.w && u.rect.y + u.rect.h <= r.y + r.h)));
             if (!drag.add) st.multi.clear();
             hit.forEach(u => st.multi.add(u.key));
-            // the fibers the box takes in are picked too
-            for (const c of (st.layout.cables || [])) {
-                if (c.x < r.x + r.w && c.x + c.w > r.x && c.y < r.y + r.h && c.y + c.h > r.y) st.multi.add(`cab:${c.cable.id}`);
-            }
             st.selected = null;
             this._fpRender();
             return;
@@ -1273,7 +1276,7 @@ class _FiberPlan {
             // let go on another location: the unit goes to that location
             // (and loses its own placing); anywhere else it moves there
             const here = this._fpUnitBeach(drag.what, drag.id);
-            const relocate = drop && (drop.kind === 'add' || ((drop.kind === 'zone' || drop.kind === 'mid' || (drop.kind === 'column' && drag.what === 'box'))
+            const relocate = drop && drag.what !== 'cable' && (drop.kind === 'add' || ((drop.kind === 'zone' || drop.kind === 'mid' || (drop.kind === 'column' && drag.what === 'box'))
                 && (drop.beachId || null) !== here));
             if (relocate) {
                 const pos = this._fpPositions();
@@ -1737,6 +1740,7 @@ class _FiberPlan {
         if (kind === 'proc') return { x: blk.x, y: blk.y - 22, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + 22 };
         if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - 20, w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + 20 };
         if (kind === 'barrel') return { x: blk.node.x, y: blk.node.y - blk.node.h / 2, w: blk.node.w, h: blk.node.h };
+        if (kind === 'cable') return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
         return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
     }
 
@@ -1748,12 +1752,13 @@ class _FiberPlan {
         for (const k of L.procs) out.push({ key: `proc:${k.p.key}`, kind: 'proc', id: k.p.key, rect: this._fpUnitRect('proc', k) });
         for (const k of L.boxes) if (k.b) out.push({ key: `box:${k.b.id}`, kind: 'box', id: k.b.id, rect: this._fpUnitRect('box', k) });
         for (const k of L.barrels) out.push({ key: `bar:${k.bar.id}`, kind: 'barrel', id: k.bar.id, rect: this._fpUnitRect('barrel', k) });
+        for (const c of (L.cables || [])) out.push({ key: `cab:${c.cable.id}`, kind: 'cable', id: c.cable.id, rect: this._fpUnitRect('cable', c) });
         for (const z of [...L.zones, ...L.mids]) if (z.beachId) out.push({ key: `zone:${z.beachId}`, kind: 'zone', id: z.beachId, rect: { x: z.x, y: z.y, w: z.w, h: z.h } });
         return out;
     }
 
     _fpUnitKey(kind, id) {
-        return kind === 'proc' ? `proc:${id}` : kind === 'box' ? `box:${id}` : kind === 'barrel' ? `bar:${id}` : `zone:${id}`;
+        return kind === 'proc' ? `proc:${id}` : kind === 'box' ? `box:${id}` : kind === 'barrel' ? `bar:${id}` : kind === 'cable' ? `cab:${id}` : `zone:${id}`;
     }
 
     // Move units by (dx, dy) stage px and keep it.

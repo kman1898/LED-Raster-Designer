@@ -216,3 +216,4 @@
 .fp-opt-mode { display: flex; justify-content: flex-end; }
 .fp-barrel-set { background: rgba(58,58,58,.35); border-style: dashed; border-width: 1.5px; border-radius: 8px; }
 .fp-barrel-ch { position: absolute; height: 12px; box-sizing: border-box; border: 1.5px solid #f0f0f0; background: #3a3a3a; border-radius: 6px; color: #f0f0f0; font-size: 7.5px; font-weight: 800; letter-spacing: .06em; line-height: 9px; text-align: center; pointer-events: none; }
+.fp-bubble { cursor: grab; }
