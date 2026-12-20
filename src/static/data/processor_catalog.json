@@ -1168,6 +1168,8 @@
       "trunks": 8,
       "portsPerTrunk": 12,
       "requiresDistribution": true,
+      "countsOutputs": true,
+      "countsOutputsNote": "The 8 below is fiber outputs, not ports. Each output feeds one RS12 of 12 ports, so the unit drives up to 8 x 12 = 96 (owner, 2026-12-19: \"Fix it\"). Read as a port ceiling, the 8 stopped an 8K at 8 ports.",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
       "note": "8x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports. The 100G QSFP is an INPUT; there is no 100G output anywhere in the line. The 8 is trunks, where the SX40's 40 is fixture ports; the source table counts the two vendors at different tiers and does not reconcile them."
     },

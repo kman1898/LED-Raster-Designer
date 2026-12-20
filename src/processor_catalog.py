@@ -438,6 +438,37 @@ def port_capacity(device_id, mode=None, redundancy=False):
     return {'count': count, 'known': True, 'mode': chosen_id, 'reason': ''}
 
 
+def counts_outputs(device):
+    """Whether the catalog's port count for this device is its fiber
+    OUTPUTS rather than ports it drives (`countsOutputs`). The HELIOS
+    Standard 8K's 8 is eight fiber outs, each feeding an RS12 of 12 ports;
+    the source table counts Megapixel at that tier and Brompton at the
+    fixture-port tier, and does not reconcile them."""
+    device = device or {}
+    return bool(device.get('countsOutputs') and device.get('trunks')
+                and device.get('portsPerTrunk'))
+
+
+def drive_count(device, count):
+    """The most ports a unit can drive, given its catalog count: the count
+    itself, except on a device whose count is its outputs (counts_outputs),
+    where it is every output times the ports each one carries - 8 x 12 = 96
+    on a HELIOS 8K (owner, 2026-12-19: "Fix it"). None stays None."""
+    if count is None or not counts_outputs(device):
+        return count
+    return device['trunks'] * device['portsPerTrunk']
+
+
+def port_limit(device_id, mode=None, redundancy=False):
+    """port_capacity with its count read as the ports the unit drives
+    (drive_count). Every check that asks "how many ports does this have"
+    reads this one; port_capacity stays the catalog's own number, the one
+    the source table and the block model are written in."""
+    cap = port_capacity(device_id, mode, redundancy)
+    cap['count'] = drive_count(get_device(device_id), cap['count'])
+    return cap
+
+
 # ── The processing canvas ─────────────────────────────────────────────────
 #
 # A Brompton processor maps its screens into ONE processing canvas, and
@@ -4360,6 +4391,13 @@ def resolve_card(card, proc):
     trunks = device.get('trunks') or 0
     block_count = (((ceiling + per_trunk - 1) // per_trunk)
                    if (ceiling and per_trunk and ceiling >= per_trunk) else 0)
+    # That HELIOS count is its OUTPUTS, though: 8 fiber outs, each an RS12 of
+    # 12 ports. Read as a port ceiling it stopped an 8K at 8 ports however
+    # many RS12s hung off it. The ceiling is what the unit drives
+    # (drive_count: 8 x 12 = 96); the block model above stays off, so the
+    # boxes keep taking consecutive ports from 1 and no saved show's ports
+    # are renumbered.
+    ceiling = drive_count(device, ceiling)
 
     # WHICH TRUNK BACKS WHICH IS THE VENDOR'S CALL, NOT A PATTERN. NovaStar
     # documents interleaved copies - OPT 3/4 back up OPT 1/2 - expressed in

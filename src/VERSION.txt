@@ -24,6 +24,11 @@ SPEED
   redo draw the map once instead of up to four times, and a checkbox that
   only changes how the map looks no longer rebuilds the Hardware tray.
 
+HARDWARE
+
+- FIX: A Megapixel HELIOS 8K now drives 12 ports on every RS12 it feeds,
+  up to 96, instead of stopping at 8.
+
 v1.7.6 - December 18, 2026
 ----------------------------
 

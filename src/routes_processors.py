@@ -267,9 +267,9 @@ def _check_backup_card(card, card_id, backup_id):
                   None)
     if target is None:
         return 'That card is not in this project.'
-    main_cap = catalog.port_capacity(card.get('deviceId'), card.get('mode'))
-    back_cap = catalog.port_capacity(target.get('deviceId'),
-                                     target.get('mode'))
+    main_cap = catalog.port_limit(card.get('deviceId'), card.get('mode'))
+    back_cap = catalog.port_limit(target.get('deviceId'),
+                                   target.get('mode'))
     title, back_title = _card_title(card), _card_title(target)
     # A 1:1 backup mirrors port for port - main port N returns on backup
     # port N - so the counts must MATCH, and both must be settled: a backup
@@ -447,7 +447,7 @@ def _set_port_backup(card, card_id, number, spec):
         return 'Port numbers start at 1.'
     if target_id == card_id and port == number:
         return 'A port cannot back itself.'
-    cap = catalog.port_capacity(target.get('deviceId'), target.get('mode'))
+    cap = catalog.port_limit(target.get('deviceId'), target.get('mode'))
     if cap['count'] is not None and port > cap['count']:
         return (f'{_card_title(target)} has {cap["count"]} ports, so there '
                 f'is no port {port} on it.')
