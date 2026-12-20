@@ -1159,15 +1159,12 @@ class _FiberPlan {
         if (drag.kind === 'move') {
             if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) < 5) return;
             drag.moved = true;
-            let ghost = document.getElementById('fp-ghost');
-            if (!ghost) {
-                ghost = document.createElement('div');
-                ghost.id = 'fp-ghost';
-                ghost.textContent = drag.label || 'Move';
-                document.getElementById('fp-stage').appendChild(ghost);
+            // the units follow the pointer live, wires and all (owner,
+            // 2026-12-20: "exactly the same as the barrel box drag")
+            st.liveMove = { keys: drag.keys, dx: (e.clientX - drag.x) / st.zoom, dy: (e.clientY - drag.y) / st.zoom };
+            if (!st.liveRaf) {
+                st.liveRaf = requestAnimationFrame(() => { st.liveRaf = null; if (st.liveMove) this._fpRender(); });
             }
-            ghost.style.left = `${p.x + 10}px`;
-            ghost.style.top = `${p.y + 10}px`;
             const drop = this._fpDropAt(p);
             const ok = drop && drag.what !== 'cable' && !(drop.kind === 'column' && drag.what !== 'box');
             document.querySelectorAll('.fp-drop-on').forEach(n => n.classList.remove('fp-drop-on'));
@@ -1267,8 +1264,10 @@ class _FiberPlan {
             return;
         }
         if (drag.kind === 'move') {
-            const ghost = document.getElementById('fp-ghost');
-            if (ghost) ghost.remove();
+            const wasLive = !!st.liveMove;
+            st.liveMove = null;
+            if (st.liveRaf) { cancelAnimationFrame(st.liveRaf); st.liveRaf = null; }
+            if (wasLive && !drag.moved) this._fpRender();
             document.querySelectorAll('.fp-drop-on').forEach(n => n.classList.remove('fp-drop-on'));
             if (!drag.moved) { st.multi = new Set([drag.key]); this._fpSelect(drag.what, drag.id); return; }
             const dx = (e.clientX - drag.x) / st.zoom, dy = (e.clientY - drag.y) / st.zoom;
@@ -1280,6 +1279,7 @@ class _FiberPlan {
                 && (drop.beachId || null) !== here));
             if (relocate) {
                 const pos = this._fpPositions();
+                this._fpRender();
                 if (pos[drag.key]) { delete pos[drag.key]; this._fpSavePositions(pos); }
                 if (drop.kind === 'add') {
                     this._fpAddLocation((beach) => beach && this._fpPlace(drag.what, drag.id, beach.id));
@@ -1991,10 +1991,21 @@ class _FiberPlan {
     // Where the locations were dragged to, kept in this browser for this
     // show (a view arrangement, not part of the show file).
     _fpPositions() {
+        let pos = {};
         try {
             const key = `lrd.fiberPlan.pos:${(this.project && this.project.name) || ''}`;
-            return JSON.parse(localStorage.getItem(key) || '{}') || {};
-        } catch (_) { return {}; }
+            pos = JSON.parse(localStorage.getItem(key) || '{}') || {};
+        } catch (_) { pos = {}; }
+        // a drag under way: the units being moved drawn where the pointer
+        // has them (never saved - pointerup clears it first)
+        const lm = this._fp && this._fp.liveMove;
+        if (lm) {
+            for (const k of lm.keys) {
+                const o = pos[k] || { dx: 0, dy: 0 };
+                pos[k] = { dx: (o.dx || 0) + lm.dx, dy: (o.dy || 0) + lm.dy };
+            }
+        }
+        return pos;
     }
 
     _fpSavePositions(pos) {
