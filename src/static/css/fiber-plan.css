@@ -179,3 +179,8 @@
 .fp-seg-sm button { font-size: 11.5px; padding: 4px 8px; }
 .fp-mode-tag { position: absolute; text-align: right; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #8a8a8a; pointer-events: none; white-space: nowrap; }
 .fp-mode-tag.fp-mode-bidi { color: #3fdc5a; }
+.fp-mid .fp-zone-grab { pointer-events: auto; cursor: move; }
+.fp-cdot { position: absolute; width: 8px; height: 8px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid #9a9a9a; background: #1b1b1b; cursor: crosshair; z-index: 2; }
+.fp-cdot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+.fp-cdot-on { border-color: #f0f0f0; }
+.fp-cdot:hover { transform: scale(1.5); }
