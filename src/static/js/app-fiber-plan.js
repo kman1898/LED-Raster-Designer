@@ -2478,7 +2478,16 @@ class _FiberPlan {
         else if (key === 'connector') { if (v && v !== cable.connector) out.connector = v; }
         if (!Object.keys(out).length) return;
         sendClientLog('fiber_plan_cable_field', { cable: cable.id, field: key }, { area: 'fiber' });
-        this.setFiberCable(cable.id, out, 'Edit Fiber Cable').then(() => this._fpRender());
+        this.setFiberCable(cable.id, out, 'Edit Fiber Cable').then(() => {
+            // the panel is drawn again: keep the field Tab moved to
+            const next = document.activeElement && document.activeElement.getAttribute
+                ? document.activeElement.getAttribute('data-fp-cfield') : null;
+            this._fpRender();
+            const ins = document.getElementById('fp-inspector');
+            if (ins) ins.scrollLeft = 0;
+            const f = next && document.querySelector(`#fp-inspector [data-fp-cfield="${next}"]`);
+            if (f) { f.focus({ preventScroll: true }); if (f.select) f.select(); }
+        });
     }
 
     _fpOpenCableWindow(id) {
