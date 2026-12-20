@@ -857,6 +857,7 @@ class _FiberPlan {
         const st = this._fpState();
         const s = st.selected;
         if (st.multi && (kind === 'proc' || kind === 'box' || kind === 'barrel') && st.multi.has(this._fpUnitKey(kind, id))) return true;
+        if (st.multi && kind === 'cable' && st.multi.has(`cab:${id}`)) return true;
         return !!s && s.kind === kind && String(s.id) === String(id);
     }
 
@@ -972,6 +973,11 @@ class _FiberPlan {
             if (e.key === 'Escape') { st.selected = null; st.multi.clear(); st.picks.clear(); this._fpRender(); }
             if (e.key === ' ') { st.space = true; e.preventDefault(); }
             if (e.key === 'f' || e.key === 'F') this._fpFit();
+            if (e.key === 'Delete' || e.key === 'Backspace') {
+                const ids = [...st.multi].filter(k => k.startsWith('cab:')).map(k => k.slice(4));
+                if (st.selected && st.selected.kind === 'cable' && !ids.includes(st.selected.id)) ids.push(st.selected.id);
+                if (ids.length) { e.preventDefault(); this._fpDeleteCables(ids); }
+            }
         });
     }
 
@@ -1054,6 +1060,8 @@ class _FiberPlan {
                     label: keys.length > 1 ? `${keys.length} units` : hit.textContent.trim().slice(0, 40) };
                 return;
             }
+            // shift-click fibers to pick several (Delete takes them all)
+            if (kind === 'cable' && e.shiftKey) { this._fpTogglePick(`cab:${id}`); return; }
             this._fpSelect(kind, id);
             return;
         }
@@ -1228,6 +1236,10 @@ class _FiberPlan {
                 && (u.kind !== 'zone' || (u.rect.x >= r.x && u.rect.y >= r.y && u.rect.x + u.rect.w <= r.x + r.w && u.rect.y + u.rect.h <= r.y + r.h)));
             if (!drag.add) st.multi.clear();
             hit.forEach(u => st.multi.add(u.key));
+            // the fibers the box takes in are picked too
+            for (const c of (st.layout.cables || [])) {
+                if (c.x < r.x + r.w && c.x + c.w > r.x && c.y < r.y + r.h && c.y + c.h > r.y) st.multi.add(`cab:${c.cable.id}`);
+            }
             st.selected = null;
             this._fpRender();
             return;
@@ -1486,6 +1498,28 @@ class _FiberPlan {
                 });
             }).then(() => this._fpRender());
         }, true);
+    }
+
+    // Delete fibers (owner, 2026-12-20): the selected one, or every one
+    // picked with the box or shift, goes at once - an undo step each, no
+    // warning. Each takes its links and its barrels with it.
+    _fpDeleteCables(ids) {
+        const st = this._fpState();
+        const cables = ids.map(id => this.getFiberCable(id)).filter(Boolean);
+        if (!cables.length) return;
+        const go = () => {
+            sendClientLog('fiber_plan_delete_cables', { cables: cables.map(c => c.name || c.id) }, { area: 'fiber' });
+            let chain = Promise.resolve();
+            for (const c of cables) chain = chain.then(() => this._processorRequest(`/api/fiber-cables/${encodeURIComponent(c.id)}`, 'DELETE', undefined, cables.length > 1 ? 'Delete Fibers' : 'Delete Fiber'));
+            return chain.then(() => {
+                for (const c of cables) st.multi.delete(`cab:${c.id}`);
+                if (st.selected && st.selected.kind === 'cable' && ids.includes(st.selected.id)) st.selected = null;
+                this._fpRender();
+                this._toast(cables.length > 1 ? `${cables.length} fibers deleted. Undo brings them back.` : `${cables[0].name || 'Fiber'} deleted. Undo brings it back.`, false, 4000);
+            });
+        };
+        // no warning, one or many: Undo brings them back (owner, 2026-12-20)
+        go();
     }
 
     // Add fiber (owner, 2026-12-20): a TAC of n strands on nothing, named
@@ -1994,17 +2028,25 @@ class _FiberPlan {
         });
     }
 
-    // Delete a location: whatever stood there goes back to no location,
-    // its barrels included; Undo puts it all back.
-    async _fpDeleteLocation(id) {
+    // Delete a location (owner, 2026-12-20): warned first, since the
+    // fibers patched through it come apart there - its barrels go - and
+    // whatever stood there goes back to no location. Undo puts it all back.
+    // Processors and boxes are never deleted here: the Signal menu makes them.
+    _fpDeleteLocation(id) {
         const beach = typeof this.beachById === 'function' ? this.beachById(id) : null;
         if (!beach) return;
+        const n = this.fiberPlanBarrels().filter(b => b.beachId === id).length;
+        const body = `<p><b>Warning:</b> this will unpatch all fibers to ${esc(beach.name)}. Do you want to continue?</p>`
+            + (n ? `<p class="fp-muted">${n} barrel${n === 1 ? '' : 's'} there will be removed.</p>` : '');
+        this._fpModal(`Delete ${beach.name}`, body, 'Delete location', () => { this._fpDeleteLocationNow(id, beach); });
+    }
+
+    async _fpDeleteLocationNow(id, beach) {
         const bars = this.fiberPlanBarrels();
-        if (bars.some(b => b.beachId === id)) {
-            await this._fpSaveBarrels(bars.map(b => (b.beachId === id ? { ...b, beachId: null } : b)), 'Delete Location');
-        }
+        const gone = bars.filter(b => b.beachId === id);
+        if (gone.length) await this._fpSaveBarrels(bars.filter(b => b.beachId !== id), 'Delete Location');
         await this.removeBeach(id, 'Delete Location');
-        sendClientLog('fiber_plan_location_delete', { id }, { area: 'fiber' });
+        sendClientLog('fiber_plan_location_delete', { id, barrels: gone.map(b => b.id) }, { area: 'fiber' });
         this._toast(`Deleted ${beach.name}. Undo brings it back.`, false, 3500);
         this._fpRender();
     }
