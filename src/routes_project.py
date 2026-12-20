@@ -530,6 +530,7 @@ def put_fiber_plan():
         counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
         kept, seen = [], set()
         taken = {}                       # from cable -> its strands a barrel already uses
+        landed = {}                      # to cable -> its strands a barrel already lands on
         for b in raw:
             if not isinstance(b, dict):
                 continue
@@ -557,6 +558,14 @@ def put_fiber_plan():
             down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
             if dst is None and isinstance(fs, list):
                 down_n = len(fs)
+            # a barrel may land further along the next fiber (toStart), when
+            # another barrel already runs onto its first strands
+            ts = b.get('toStart')
+            if ts is not None:
+                if not isinstance(ts, int) or isinstance(ts, bool) or ts < 1 or dst is None or ts > max(down_n, 1):
+                    return jsonify({'error': 'A barrel lands on a strand of the next fiber'}), 400
+                down_n = down_n - ts + 1
+                item['toStart'] = ts
             if fs is not None:
                 if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
                         or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
@@ -564,6 +573,12 @@ def put_fiber_plan():
                     return jsonify({'error': 'A barrel\'s strands must be strands of its home run, each once, no more than its run has'}), 400
                 item['fromStrands'] = list(fs)
             used = set(fs) if fs is not None else set(range(1, min(down_n, up_n or down_n) + 1))
+            if dst is not None:
+                lo = item.get('toStart', 1)
+                span = set(range(lo, lo + len(fs if fs is not None else range(1, min(down_n, up_n or down_n) + 1))))
+                if span & landed.setdefault(dst, set()):
+                    return jsonify({'error': 'Two barrels cannot land on the same strand of a fiber'}), 400
+                landed[dst].update(span)
             if used & taken.get(src, set()):
                 return jsonify({'error': 'Two barrels on one home run cannot share a strand'}), 400
             taken.setdefault(src, set()).update(used)
