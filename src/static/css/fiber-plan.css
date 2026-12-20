@@ -253,3 +253,7 @@
 
 /* a fiber box is easy to click and grab: its hit area reaches past the edge */
 .fp-bubble::after { content: ''; position: absolute; inset: -9px; }
+
+/* black fiber strands read on the dark canvas: a white glow round the wire and its dots (owner, 2026-12-20) */
+.fp-wire[stroke="#1A1A1A" i], .fp-wire[stroke="#1a1a1a" i] { filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 3px rgba(255,255,255,0.85)); }
+.fp-dot[style*="#1A1A1A" i], .fp-cdot[style*="#1A1A1A" i], .fp-dot[style*="rgb(26, 26, 26)"], .fp-cdot[style*="rgb(26, 26, 26)"] { box-shadow: 0 0 0 1.5px #fff, 0 0 5px 2px rgba(255,255,255,0.8); }
