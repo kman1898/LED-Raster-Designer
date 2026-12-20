@@ -696,11 +696,12 @@ class _FiberPlan {
         // a screen's name rides above its boxes: wherever they were
         // dragged to, the header sits over the group's highest box
         {
-            let hdr = null, ys = [], xs = [];
-            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 26; hdr.x = Math.min(...xs) - 8; } };
+            let hdr = null, ys = [], xs = [], top = null;
+            for (const blk of L.boxes) delete blk.hdr;
+            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42; hdr.x = Math.min(...xs) - 8; if (top) top.hdr = true; } };
             for (const blk of L.boxes) {
-                if (blk.header) { settle(); hdr = blk; ys = []; xs = []; }
-                else if (blk.b && hdr && !blk.inZone) { ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
+                if (blk.header) { settle(); hdr = blk; ys = []; xs = []; top = null; }
+                else if (blk.b && hdr && !blk.inZone) { if (!top || blk.y < top.y) top = blk; ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
             }
             settle();
         }
@@ -2249,7 +2250,7 @@ class _FiberPlan {
     // processor out to its ports.
     _fpUnitRect(kind, blk) {
         if (kind === 'proc') return { x: blk.x, y: blk.y - 22, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + 22 };
-        if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - 20, w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + 20 };
+        if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - (blk.hdr ? 44 : 20), w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + (blk.hdr ? 44 : 20) };
         if (kind === 'barrel') return { x: blk.node.x, y: blk.node.y - blk.node.h / 2, w: blk.node.w, h: blk.node.h };
         if (kind === 'cable') return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
         return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
