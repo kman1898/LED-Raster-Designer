@@ -40,7 +40,7 @@ const RACK_W = 72 * SCALE;       // a full rack width, 216 px
 const TALL_MAX = 216;            // the tallest a processor is drawn (an H15 shrinks to fit)
 const DOT_GAP = 16;              // between two dots on one device
 const PAD = 24;
-const COL = { zone: 16, proc: 36, pdot: 312, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
+const COL = { zone: 16, proc: 36, pdot: 336, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
 const SCREEN_W = 132;
 const POLL_MS = 600;
 
@@ -447,7 +447,7 @@ class _FiberPlan {
                 // a Brompton, Megapixel or NovaStar port carries its
                 // BiDi / Duplex label above it (owner, 2026-12-20)
                 const tagged = this._fpModeTagged(p);
-                const gap = tagged ? 30 : DOT_GAP;
+                const gap = tagged ? 36 : DOT_GAP;   // room for the tag over each port (owner, 2026-12-20: no crowding)
                 const dotsH = Math.max(1, outs.length) * gap;
                 const h = Math.max(spr.h, dotsH);
                 const block = { p, x: COL.proc, y: y + 22, spr, h, hidden: p.outputs.length - outs.length };
@@ -478,6 +478,8 @@ class _FiberPlan {
         let zoneW = 180;
         for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, this._fpSprite(b.deviceId).w + 90);
         if (barrels.length) zoneW = Math.max(zoneW, 270);       // a barrel with its strand names on both sides
+        // the name in full beside + Cross-point and the x (owner, 2026-12-20: "BACK" cut off)
+        for (const id of midIds) zoneW = Math.max(zoneW, (id ? this._fpBeachName(id) : 'No location').length * 11 + 160);
         const zoneX = colA + 150;
         const cableX = hasMid ? zoneX + zoneW + 60 : COL.pdot + 230;
         let my = PAD;
@@ -620,7 +622,10 @@ class _FiberPlan {
                 L.loose.push(bub);
                 ly += h + 14;
             }
-            if (L.loose.length) L.looseHead = { x: lx, y: L.loose[0].y - 20 };
+            if (L.loose.length) {
+                const inUse = L.loose.some(c => this.fiberPlanEnds().some(e => e.cable === c.cable.id) || this._fpOpenBarrels().some(b => b.from === c.cable.id));
+                L.looseHead = { x: lx, y: L.loose[0].y - 20, text: inUse ? 'Fibers' : 'Not on anything yet' };
+            }
         }
         // a fiber's box where it was dragged to, like every other unit
         // (owner, 2026-12-20: "move the fiber white box like the barrels")
@@ -661,13 +666,10 @@ class _FiberPlan {
                     if (z && !via) ends.push(z.y);
                 }
             }
-            for (const e of this.fiberPlanEnds()) {
-                if (e.cable !== cable.id) continue;
-                const a = L.dots.get(e.out);
-                if (a) ends.push(a.y);
-            }
-            if (extra && extra.has(cable.id)) ends.push(extra.get(cable.id), extra.get(cable.id));
+            // a fiber with only an output on it stays where it was in the
+            // stack (owner, 2026-12-20: it jumped away and read as a new one)
             if (!ends.length) continue;          // a cable nothing uses is listed in the inspector, not drawn
+            if (extra && extra.has(cable.id)) ends.push(extra.get(cable.id), extra.get(cable.id));
             const big = (cable.strands || 2) >= 24;
             const w = big ? 158 : 138;
             const shown = this._fpShownStrands(model, cable);
@@ -734,7 +736,7 @@ class _FiberPlan {
                 if (this._fpModeTagged(p)) {
                     const box = o.boxId && st.model.byBox.get(o.boxId);
                     const bidi = !!(box && this._fpLinkBidi(box.box, o.linkKey));
-                    H.push(`<span class="fp-mode-tag${bidi ? ' fp-mode-bidi' : ''}" style="left:${d.x - 72}px;width:62px;top:${d.y - 21}px">${bidi ? 'BiDi' : 'Duplex'}</span>`);
+                    H.push(`<span class="fp-mode-tag${bidi ? ' fp-mode-bidi' : ''}" style="left:${d.x - 72}px;width:62px;top:${d.y - 24}px">${bidi ? 'BiDi' : 'Duplex'}</span>`);
                 }
                 H.push(`<span class="fp-port-label fp-out-label" title="${esc(o.title)}" style="left:${d.x - 72}px;width:62px;text-align:right;top:${d.y - 8}px">${esc(o.short || o.title)}</span>`);
             }
@@ -858,7 +860,7 @@ class _FiberPlan {
             used.add(e.out);
             a.color = a.color || this._fpStrandColor(pair[0], bub.cable);
         }
-        if (L.looseHead) H.push(`<div class="fp-loose-head" style="left:${L.looseHead.x}px;top:${L.looseHead.y}px">Not on anything yet</div>`);
+        if (L.looseHead) H.push(`<div class="fp-loose-head" style="left:${L.looseHead.x}px;top:${L.looseHead.y}px">${esc(L.looseHead.text || 'Not on anything yet')}</div>`);
         // the cable bubbles
         for (const c of L.cables) {
             const cable = c.cable;
@@ -1460,6 +1462,25 @@ class _FiberPlan {
             }
         }
         const isCab = (k) => typeof k === 'string' && k.startsWith('cab:');
+        {
+            const dd = st.layout.dots.get(drag.from);
+            const bubEl = !to && dd && dd.out && under && under.closest('[data-fp-kind="cable"]');
+            if (bubEl) {
+                // an output let go on a fiber's box: that fiber, its first
+                // free strand (pair) - never a new fiber
+                const cable = this.getFiberCable(bubEl.getAttribute('data-fp-id'));
+                const busy = this._fpUsedStrands(st.model, cable);
+                for (const x of this.fiberPlanEnds()) if (x.out === drag.from && x.cable === cable.id) x.strands.forEach(s => busy.delete(Number(s)));
+                const last = this._fpSlots(cable);
+                let n = 1;
+                while (n < last && (busy.has(n) || busy.has(n + 1))) n++;
+                const cd = [...st.layout.cdots.entries()].find(([k, v]) => v.cable && v.cable.id === cable.id && v.side === 'l' && v.slot === n - 1);
+                if (cd) { this._fpCableConnect(cd[0], drag.from); return; }
+                // the strand is not drawn (spares folded): patch it directly
+                this._fpSetEnd(drag.from, cable.id, n < last ? [n, n + 1] : [n]);
+                return;
+            }
+        }
         if (typeof drag.from === 'string' && drag.from.startsWith('barr:')) {
             // an open barrel on to the next fiber: its dot or its box
             const k = st.layout.cdots.get(drag.from);
