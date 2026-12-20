@@ -1,0 +1,659 @@
+{
+ "active_canvas_id": "c1",
+ "beaches": [
+  {
+   "id": "b1",
+   "name": "Video World"
+  },
+  {
+   "id": "b2",
+   "name": "Mid Truss"
+  }
+ ],
+ "canvases": [
+  {
+   "color": "#4A90E2",
+   "data_flow_perspective": "front",
+   "id": "c1",
+   "name": "Canvas 1",
+   "power_perspective": "front",
+   "raster_height": 1080,
+   "raster_width": 1920,
+   "show_raster_height": 1080,
+   "show_raster_width": 1920,
+   "visible": true,
+   "workspace_x": 0,
+   "workspace_y": 0
+  }
+ ],
+ "data_flow_perspective": "front",
+ "fiberCables": [
+  {
+   "id": "fib3",
+   "kind": "tac",
+   "labels": "colors",
+   "name": "TAC 4 Wall",
+   "strandNames": {},
+   "strands": 4,
+   "subunits": false
+  }
+ ],
+ "fiberPlan": {
+  "cables": [
+   {
+    "bad": [
+     5
+    ],
+    "connA": "ST",
+    "connB": "",
+    "fromLoc": "loc-vw",
+    "grade": "OS2",
+    "id": "c-trunk",
+    "kind": "tac",
+    "labels": "colors",
+    "length": 300,
+    "mode": "SM",
+    "name": "Video World → Mid Truss",
+    "notes": "",
+    "strands": 24,
+    "subunits": false,
+    "toLoc": "loc-mid",
+    "unit": "ft"
+   },
+   {
+    "bad": [],
+    "connA": "LC duplex",
+    "connB": "",
+    "fromLoc": "loc-mid",
+    "grade": "OS2",
+    "id": "c-wall",
+    "kind": "tac",
+    "labels": "colors",
+    "length": "",
+    "lrdCable": "fib3",
+    "mode": "SM",
+    "name": "Mid Truss → Upstage Wall",
+    "notes": "",
+    "strands": 4,
+    "subunits": false,
+    "toLoc": "loc-wall",
+    "unit": "ft"
+   },
+   {
+    "bad": [],
+    "connA": "LC duplex",
+    "connB": "",
+    "fromLoc": "loc-side",
+    "grade": "OM4",
+    "id": "c-side",
+    "kind": "tac",
+    "labels": "colors",
+    "length": 100,
+    "mode": "MM",
+    "name": "Video World → Side Screen",
+    "notes": "",
+    "strands": 12,
+    "subunits": false,
+    "toLoc": "loc-vw",
+    "unit": "m"
+   },
+   {
+    "bad": [],
+    "connA": "ST",
+    "connB": "",
+    "fromLoc": "loc-foh",
+    "grade": "OS2",
+    "id": "c-spare",
+    "kind": "tac",
+    "labels": "colors",
+    "length": "",
+    "mode": "SM",
+    "name": "FOH Riser → Camera Shed",
+    "notes": "",
+    "strands": 12,
+    "subunits": false,
+    "toLoc": "loc-shed",
+    "unit": "ft"
+   }
+  ],
+  "channels": [
+   {
+    "aName": "Main",
+    "aPort": "OPT 1",
+    "assigned": [
+     1,
+     2
+    ],
+    "bJoin": "k2",
+    "bName": "",
+    "bPort": "",
+    "cableId": "c-trunk",
+    "flow": "duplex",
+    "id": "k1",
+    "name": "OPT 1 → CVT A",
+    "patchedA": true,
+    "strands": 2,
+    "type": "led"
+   },
+   {
+    "aJoin": "k1",
+    "aName": "",
+    "aPort": "",
+    "assigned": [
+     1,
+     2
+    ],
+    "bName": "CVT A",
+    "bPort": "OPT 1",
+    "cableId": "c-wall",
+    "flow": "duplex",
+    "id": "k2",
+    "lrd": "proc1|cvt2|p1",
+    "name": "OPT 1 → CVT A",
+    "strands": 2,
+    "type": "led"
+   },
+   {
+    "aName": "Main",
+    "aPort": "OPT 2",
+    "assigned": [
+     3,
+     4
+    ],
+    "bJoin": "k4",
+    "bName": "",
+    "bPort": "",
+    "cableId": "c-trunk",
+    "flow": "duplex",
+    "id": "k3",
+    "name": "OPT 2 → CVT A",
+    "strands": 2,
+    "type": "led"
+   },
+   {
+    "aJoin": "k3",
+    "aName": "",
+    "aPort": "",
+    "assigned": [
+     3,
+     4
+    ],
+    "bName": "CVT A",
+    "bPort": "OPT 2",
+    "cableId": "c-wall",
+    "flow": "duplex",
+    "id": "k4",
+    "lrd": "proc1|cvt2|p2",
+    "name": "OPT 2 → CVT A",
+    "patchedB": true,
+    "strands": 2,
+    "type": "led"
+   },
+   {
+    "aName": "Side Screen receiver",
+    "aPort": "",
+    "assigned": [
+     1
+    ],
+    "bName": "Switcher",
+    "bPort": "PGM 1",
+    "cableId": "c-side",
+    "flow": "b2a",
+    "id": "k5",
+    "name": "Program Feed",
+    "strands": 1,
+    "type": "sdi"
+   },
+   {
+    "aName": "Switcher",
+    "aPort": "",
+    "assigned": [
+     1
+    ],
+    "bName": "Confidence monitor",
+    "bPort": "",
+    "cableId": "c-trunk",
+    "flow": "a2b",
+    "id": "k6",
+    "name": "Confidence Return",
+    "strands": 1,
+    "type": "sdi"
+   },
+   {
+    "aName": "Main",
+    "aPort": "OPT 3",
+    "assigned": [
+     7,
+     8
+    ],
+    "bName": "CVT B",
+    "bPort": "",
+    "cableId": "c-trunk",
+    "flow": "duplex",
+    "id": "k7",
+    "lrd": "proc1|cvt99|p1",
+    "name": "OPT 3 → CVT B",
+    "strands": 2,
+    "type": "led"
+   }
+  ],
+  "date": "",
+  "id": "plan",
+  "locations": [
+   {
+    "id": "loc-vw",
+    "lrd": "beach:b1",
+    "name": "Video World",
+    "rank": 0,
+    "where": ""
+   },
+   {
+    "id": "loc-mid",
+    "lrd": "beach:b2",
+    "name": "Mid Truss",
+    "rank": 1,
+    "where": ""
+   },
+   {
+    "id": "loc-wall",
+    "lrd": "screen:1",
+    "name": "Upstage Wall",
+    "rank": 2,
+    "where": ""
+   },
+   {
+    "id": "loc-foh",
+    "name": "FOH Riser",
+    "rank": 1,
+    "where": ""
+   },
+   {
+    "id": "loc-shed",
+    "lrd": "beach:b9",
+    "name": "Camera Shed",
+    "rank": 1,
+    "where": ""
+   },
+   {
+    "id": "loc-side",
+    "lrd": "screen:2",
+    "name": "Side Screen",
+    "rank": 2,
+    "where": ""
+   }
+  ],
+  "name": "Fiber Plan Import Sample",
+  "schema": 1,
+  "venue": ""
+ },
+ "format_version": "0.8",
+ "groups": [],
+ "layers": [
+  {
+   "arrowColor": "#0042AA",
+   "arrowLineWidth": 6,
+   "arrowSize": 12,
+   "backupColor": "#FF0000",
+   "backupTextColor": "#FFFFFF",
+   "bitDepth": 8,
+   "border_color": "#ffffff",
+   "border_color_cabinet": "#ffffff",
+   "border_color_data": "#ffffff",
+   "border_color_pixel": "#ffffff",
+   "border_color_power": "#ffffff",
+   "cabinetIdColor": "#ffffff",
+   "cabinetIdPosition": "center",
+   "cabinetIdStyle": "column-row",
+   "cabinet_height": 100,
+   "cabinet_width": 100,
+   "canvas_id": "c1",
+   "color1": {
+    "b": 128,
+    "g": 70,
+    "r": 64
+   },
+   "color2": {
+    "b": 184,
+    "g": 156,
+    "r": 149
+   },
+   "columns": 2,
+   "dataFlowColor": "#FFFFFF",
+   "dataFlowLabelSize": 30,
+   "dataFlowPattern": "s-tl-rd",
+   "flowPattern": "tl-h",
+   "frameRate": 60,
+   "group_id": null,
+   "halfFirstColumn": false,
+   "halfFirstRow": false,
+   "halfLastColumn": false,
+   "halfLastRow": false,
+   "id": 1,
+   "infoLabelSize": 14,
+   "labelsColor": "#ffffff",
+   "labelsFontSize": 30,
+   "lowLatency": false,
+   "name": "Upstage Wall",
+   "number_size": 30,
+   "offset_x": 0,
+   "offset_y": 0,
+   "panelWatts": 200,
+   "panel_border_width": 2,
+   "panel_height_mm": 500.0,
+   "panel_weight": 20.0,
+   "panel_width_mm": 500.0,
+   "panels": [
+    {
+     "blank": false,
+     "col": 0,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 1,
+     "is_color1": true,
+     "number": 1,
+     "row": 0,
+     "width": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    {
+     "blank": false,
+     "col": 1,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 2,
+     "is_color1": false,
+     "number": 2,
+     "row": 0,
+     "width": 100.0,
+     "x": 100.0,
+     "y": 0.0
+    },
+    {
+     "blank": false,
+     "col": 0,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 3,
+     "is_color1": false,
+     "number": 3,
+     "row": 1,
+     "width": 100.0,
+     "x": 0.0,
+     "y": 100.0
+    },
+    {
+     "blank": false,
+     "col": 1,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 4,
+     "is_color1": true,
+     "number": 4,
+     "row": 1,
+     "width": 100.0,
+     "x": 100.0,
+     "y": 100.0
+    }
+   ],
+   "powerAmperage": 15,
+   "powerAmperageCustom": 15,
+   "powerArrowColor": "#0042AA",
+   "powerBreakoutType": "soca-true1",
+   "powerCircuitCables": {},
+   "powerCircuitColors": {
+    "A": "#BC382F",
+    "B": "#CC6B30",
+    "C": "#D2E94D",
+    "D": "#2CF82B",
+    "E": "#2145DC",
+    "F": "#7414F5"
+   },
+   "powerColorCodedView": false,
+   "powerCustomIndex": 1,
+   "powerCustomPath": false,
+   "powerCustomPaths": {},
+   "powerFlowPattern": "tl-h",
+   "powerLabelBgColor": "#D95000",
+   "powerLabelOverrides": {},
+   "powerLabelSize": 14,
+   "powerLabelTemplate": "S1-#",
+   "powerLabelTextColor": "#000000",
+   "powerLineColor": "#FF0000",
+   "powerLineWidth": 8,
+   "powerMaximize": false,
+   "powerOrganized": true,
+   "powerRandomColors": false,
+   "powerVoltage": 120,
+   "powerVoltageCustom": 120,
+   "primaryColor": "#00FF00",
+   "primaryTextColor": "#000000",
+   "rotation": 0,
+   "rows": 2,
+   "screenNameSizeCabinet": 30,
+   "screenNameSizeDataFlow": 30,
+   "screenNameSizePower": 30,
+   "showLabelInfo": false,
+   "showLabelName": true,
+   "showLabelSizeFt": false,
+   "showLabelSizeM": false,
+   "showLabelSizePx": true,
+   "showLabelSizePxShowLook": false,
+   "showLabelWeight": false,
+   "showOffsetBL": false,
+   "showOffsetBR": false,
+   "showOffsetTL": false,
+   "showOffsetTLShowLook": false,
+   "showOffsetTR": false,
+   "showOffsetX": 0,
+   "showOffsetY": 0,
+   "show_circle_with_x": true,
+   "show_numbers": true,
+   "show_panel_borders": true,
+   "type": "screen",
+   "visible": true,
+   "weight_unit": "kg"
+  },
+  {
+   "arrowColor": "#0042AA",
+   "arrowLineWidth": 6,
+   "arrowSize": 12,
+   "backupColor": "#FF0000",
+   "backupTextColor": "#FFFFFF",
+   "bitDepth": 8,
+   "border_color": "#ffffff",
+   "border_color_cabinet": "#ffffff",
+   "border_color_data": "#ffffff",
+   "border_color_pixel": "#ffffff",
+   "border_color_power": "#ffffff",
+   "cabinetIdColor": "#ffffff",
+   "cabinetIdPosition": "center",
+   "cabinetIdStyle": "column-row",
+   "cabinet_height": 100,
+   "cabinet_width": 100,
+   "canvas_id": "c1",
+   "color1": {
+    "b": 128,
+    "g": 70,
+    "r": 64
+   },
+   "color2": {
+    "b": 184,
+    "g": 156,
+    "r": 149
+   },
+   "columns": 2,
+   "dataFlowColor": "#FFFFFF",
+   "dataFlowLabelSize": 30,
+   "dataFlowPattern": "s-tl-rd",
+   "flowPattern": "tl-h",
+   "frameRate": 60,
+   "group_id": null,
+   "halfFirstColumn": false,
+   "halfFirstRow": false,
+   "halfLastColumn": false,
+   "halfLastRow": false,
+   "id": 2,
+   "infoLabelSize": 14,
+   "labelsColor": "#ffffff",
+   "labelsFontSize": 30,
+   "locked": true,
+   "lowLatency": false,
+   "name": "Side Screen",
+   "number_size": 30,
+   "offset_x": 0,
+   "offset_y": 0,
+   "panelWatts": 200,
+   "panel_border_width": 2,
+   "panel_height_mm": 500.0,
+   "panel_weight": 20.0,
+   "panel_width_mm": 500.0,
+   "panels": [
+    {
+     "blank": false,
+     "col": 0,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 1,
+     "is_color1": true,
+     "number": 1,
+     "row": 0,
+     "width": 100.0,
+     "x": 0.0,
+     "y": 0.0
+    },
+    {
+     "blank": false,
+     "col": 1,
+     "halfTile": "none",
+     "height": 100.0,
+     "hidden": false,
+     "id": 2,
+     "is_color1": false,
+     "number": 2,
+     "row": 0,
+     "width": 100.0,
+     "x": 100.0,
+     "y": 0.0
+    }
+   ],
+   "powerAmperage": 15,
+   "powerAmperageCustom": 15,
+   "powerArrowColor": "#0042AA",
+   "powerBreakoutType": "soca-true1",
+   "powerCircuitCables": {},
+   "powerCircuitColors": {
+    "A": "#BC382F",
+    "B": "#CC6B30",
+    "C": "#D2E94D",
+    "D": "#2CF82B",
+    "E": "#2145DC",
+    "F": "#7414F5"
+   },
+   "powerColorCodedView": false,
+   "powerCustomIndex": 1,
+   "powerCustomPath": false,
+   "powerCustomPaths": {},
+   "powerFlowPattern": "tl-h",
+   "powerLabelBgColor": "#D95000",
+   "powerLabelOverrides": {},
+   "powerLabelSize": 14,
+   "powerLabelTemplate": "S1-#",
+   "powerLabelTextColor": "#000000",
+   "powerLineColor": "#FF0000",
+   "powerLineWidth": 8,
+   "powerMaximize": false,
+   "powerOrganized": true,
+   "powerRandomColors": false,
+   "powerVoltage": 120,
+   "powerVoltageCustom": 120,
+   "primaryColor": "#00FF00",
+   "primaryTextColor": "#000000",
+   "rotation": 0,
+   "rows": 1,
+   "screenNameSizeCabinet": 30,
+   "screenNameSizeDataFlow": 30,
+   "screenNameSizePower": 30,
+   "showLabelInfo": false,
+   "showLabelName": true,
+   "showLabelSizeFt": false,
+   "showLabelSizeM": false,
+   "showLabelSizePx": true,
+   "showLabelSizePxShowLook": false,
+   "showLabelWeight": false,
+   "showOffsetBL": false,
+   "showOffsetBR": false,
+   "showOffsetTL": false,
+   "showOffsetTLShowLook": false,
+   "showOffsetTR": false,
+   "showOffsetX": 0,
+   "showOffsetY": 0,
+   "show_circle_with_x": true,
+   "show_numbers": true,
+   "show_panel_borders": true,
+   "type": "screen",
+   "visible": true,
+   "weight_unit": "kg"
+  }
+ ],
+ "name": "Fiber Plan Import Sample",
+ "next_beach_seq": 3,
+ "next_group_seq": 1,
+ "next_processor_seq": 4,
+ "port_assignments": {
+  "auto": false,
+  "autoRetired": true,
+  "pins": []
+ },
+ "powerRules": 4,
+ "power_perspective": "front",
+ "processors": [
+  {
+   "beachId": "b1",
+   "deviceId": "novastar-mctrl4k",
+   "id": "proc1",
+   "mode": null,
+   "name": "Main",
+   "pairingsPerCard": true,
+   "redundancy": false,
+   "slots": [
+    {
+     "card": {
+      "cvts": [
+       {
+        "deviceId": "novastar-cvt4k-s",
+        "fiberLinks": {
+         "p1": {
+          "cable": "fib3",
+          "strands": [
+           1,
+           2
+          ]
+         }
+        },
+        "id": "cvt2",
+        "mode": "default",
+        "name": ""
+       }
+      ],
+      "deviceId": "novastar-mctrl4k",
+      "fixed": true,
+      "id": "card1f",
+      "mode": "default",
+      "name": ""
+     },
+     "index": 0
+    }
+   ]
+  }
+ ],
+ "raster_height": 1080,
+ "raster_width": 1920,
+ "show_raster_height": 1080,
+ "show_raster_width": 1920
+}

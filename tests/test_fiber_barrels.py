@@ -498,9 +498,9 @@ def test_a_private_show_opens_as_it_was(client, path):
         show = json.load(fh)
     _ok(client.put('/api/project', json=show))
     again = _project(client)
-    for key in ('fiberPlan',):
-        if key in show:
-            assert again[key] == show[key], key
+    # a plan saved under fiberPlan is brought in on open and the key goes
+    # (test_fiber_plan_import.py)
+    assert 'fiberPlan' not in again
     want = [(p.get('id'), p.get('beachId')) for p in show.get('processors') or []]
     assert [(p.get('id'), p.get('beachId')) for p in again.get('processors') or []] == want
     project = copy.deepcopy(again)

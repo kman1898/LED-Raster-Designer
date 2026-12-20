@@ -26,6 +26,7 @@ Three things here are deliberately awkward, and all three are the hardware:
   vendor's own capacity tool says half, and the halving lands on roles
   (resolve_card's `usable`, the backup mapping), never on socket numbers.
 """
+import copy
 import json
 import math
 import os
@@ -4185,6 +4186,10 @@ def resolved_fiber_cables(project):
             # none stored (an older show) reads Type A
             rec['polarity'] = cable.get('polarity') \
                 if cable.get('polarity') in MTP_POLARITIES else 'A'
+        # the mode a fiber plan brought in said (migrate_fiber_plan), only
+        # where it said one
+        if cable.get('mode') in FIBER_MODES:
+            rec['mode'] = cable['mode']
         # an unused trunk's places, only while it has them (settle_fiber)
         for end in FIBER_TRUNK_ENDS:
             if isinstance(cable.get(end), str):
@@ -4758,6 +4763,674 @@ def remap_fiber_places(project, remap):
             fix(signal.get(end), 'place')
         for leg in signal.get('legs') or []:
             fix(leg, 'at')
+
+
+# ── A fiber plan brought in, once ────────────────────────────────────────
+#
+# A show saved by a fork's fiber planner carries a second copy of its fiber
+# under `fiberPlan`. The owner's ruling (2026-12-19): "bring it in once". On
+# open its trunks become the show's fiber cables, its barrels the runs' legs
+# (a box link's `via`, a signal's legs), its bad strands the cables'
+# `badStrands`, and the key goes: one copy, the show's. What it held:
+#
+#   fiberPlan = {
+#     locations: [{id, name, rank?, lrd?: 'beach:<id>' | 'screen:<layerId>'}],
+#     cables:    [{id, name, kind, strands, mode: 'SM' | 'MM', length,
+#                  unit: 'ft' | 'm', connA, connB, fromLoc, toLoc, labels,
+#                  subunits, bad: [n], notes?, lrdCable?: <the show's cable>}],
+#     channels:  [{id, name, type, strands, flow, cableId, assigned: [n],
+#                  aName, aPort, bName, bPort, aJoin?, bJoin?,
+#                  lrd?: 'procId|boxId|key', patchedA?, patchedB?,
+#                  patchIn?, patchOut?}]}
+#
+# A channel rides one cable: its end 'a' at the cable's fromLoc, 'b' at its
+# toLoc. A barrel joins two channels end to end (aJoin / bJoin name the
+# other channel), so one line through barrels is a chain of channels. A
+# chain whose box end is tagged `lrd` is one of the show's own box links,
+# and a cable tagged `lrdCable` is one of the show's own cables.
+#
+# Nothing is lost quietly: what cannot come in as planned (a strand already
+# taken, a box the show no longer has) comes in as a signal where it can,
+# and every such case is in the note the open shows and the log.
+
+FIBER_PLAN_KEY = 'fiberPlan'
+# The plan's cable kinds the show has; any other comes in as a TAC.
+_PLAN_CABLE_KINDS = {'tac': 'tac', 'mtp': 'mtp', 'opticalcon-mtp': 'mtp',
+                     'opticalcon-duo': 'opticalcon-duo',
+                     'opticalcon-quad': 'opticalcon-quad'}
+_PLAN_MODES = {'SM': 'single', 'MM': 'multi'}
+_PLAN_ENDS = ('a', 'b')
+
+
+def _plural(n, word):
+    return f'{n} {word}{"" if n == 1 else "s"}'
+
+
+def _plan_text(value):
+    return value.strip() if isinstance(value, str) else ''
+
+
+def _plan_int(value):
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, str) and value.strip().isdigit():
+        return int(value.strip())
+    return None
+
+
+def migrate_fiber_plan(project, create_beach=None):
+    """Bring a fiber plan saved under `fiberPlan` into the show's own fiber,
+    once, and take the key away.
+
+    A show without the key is never touched and None comes back. Otherwise
+    the note: {'text', 'problems': [...], 'counts': {...}}. The work is done
+    on a copy and put in place whole, so nothing that goes wrong half way
+    can leave the show half brought in: the open goes on, the plan stays
+    where it was, and the note says so. `create_beach(project, name)` gives
+    the beach called `name`, the show's own where it has one (app's
+    _create_beach, the default)."""
+    if not isinstance(project, dict) or FIBER_PLAN_KEY not in project:
+        return None
+    if create_beach is None:
+        import app as _app
+
+        def create_beach(proj, name):
+            return _app._create_beach(proj, name)[0]
+    work = copy.deepcopy(project)
+    try:
+        note = _FiberPlanImport(work, create_beach).run()
+    except Exception as exc:  # the open never fails on the plan
+        return {'text': ('The fiber plan saved with this show could not be '
+                         'brought in, so it is left as it was.'),
+                'problems': [f'{type(exc).__name__}: {exc}'],
+                'counts': {}, 'failed': True}
+    project.clear()
+    project.update(work)
+    return note
+
+
+class _FiberPlanImport:
+    """One plan brought into one show (migrate_fiber_plan)."""
+
+    def __init__(self, project, create_beach):
+        self.project = project
+        self.create_beach = create_beach
+        self.problems = []
+        self.counts = {'cablesMade': 0, 'cablesKept': 0, 'linksMade': 0,
+                       'runsWithBarrels': 0, 'signals': 0,
+                       'signalsWithoutFiber': 0, 'badStrands': 0}
+        self.beaches_made = []
+        self.written = []          # (owner, key) of every run written
+
+    # ── the whole of it ──
+    def run(self):
+        plan = self.project.pop(FIBER_PLAN_KEY)
+        if not isinstance(plan, dict):
+            self.problems.append('The fiber plan could not be read, so '
+                                 'nothing was brought in.')
+            settle_fiber(self.project)
+            return self.note()
+        sync_next_processor_seq(self.project)
+        self.locations = {l['id']: l for l in plan.get('locations') or []
+                          if isinstance(l, dict) and isinstance(l.get('id'), str)}
+        self.plan_cables = {c['id']: c for c in plan.get('cables') or []
+                            if isinstance(c, dict) and isinstance(c.get('id'), str)}
+        self.channels = [ch for ch in plan.get('channels') or []
+                         if isinstance(ch, dict) and isinstance(ch.get('id'), str)]
+        self.by_id = {ch['id']: ch for ch in self.channels}
+        self.boxes = fiber_box_index(self.project.get('processors') or [])
+        self._places()
+        chains = self._chains()
+        self._cables(chains)
+        self.cables = {c.get('id'): c for c in show_fiber_cables(self.project)
+                       if isinstance(c, dict)}
+        self.beach_set = _beach_ids(self.project)
+        self.taken = fiber_strands_taken(self.boxes,
+                                         signals=show_fiber_signals(self.project))
+        later = []
+        for chain in chains:
+            if not self._box_chain(chain):
+                later.append(chain)
+        for chain in later:
+            self._signal(chain)
+        before = self._runs_now()
+        settle_fiber(self.project)
+        after = self._runs_now()
+        for ref in self.written:
+            if before.get(ref) != after.get(ref):
+                self.problems.append(
+                    f'{self._run_words(ref)} did not hold in the show '
+                    f'and was let go.')
+        self._unused_ends()
+        return self.note()
+
+    def note(self):
+        c = self.counts
+        parts = []
+        if c['cablesMade']:
+            parts.append(_plural(c['cablesMade'], 'new cable'))
+        if c['linksMade']:
+            parts.append(_plural(c['linksMade'], 'new box link'))
+        if c['runsWithBarrels']:
+            parts.append(_plural(c['runsWithBarrels'], 'run') + ' over barrels')
+        if c['signals']:
+            parts.append(_plural(c['signals'], 'signal'))
+        if c['badStrands']:
+            parts.append(_plural(c['badStrands'], 'bad strand'))
+        if self.beaches_made:
+            n = len(self.beaches_made)
+            parts.append(f'{n} new beach{"" if n == 1 else "es"}')
+        held = ', '.join(parts) if parts else 'no fiber'
+        text = (f'The fiber plan saved with this show is now part of its '
+                f'fiber ({held}), so there is one copy. Save the show to '
+                f'keep it.')
+        counts = dict(c, beachesMade=list(self.beaches_made))
+        return {'text': text, 'problems': list(self.problems),
+                'counts': counts}
+
+    # ── places ──
+    def _places(self):
+        """Each plan location as a place of the show: its beach (made where
+        the show has none, matched by name first) or its screen."""
+        self.place = {}
+        layers = {str(l.get('id')) for l in self.project.get('layers') or []
+                  if isinstance(l, dict)
+                  and (l.get('type') or 'screen') == 'screen'}
+        beaches = _beach_ids(self.project)
+        gear = {}
+        for proc in self.project.get('processors') or []:
+            if isinstance(proc, dict):
+                gear[f"proc:{proc.get('id')}"] = proc.get('beachId')
+        for entry in self.boxes.values():
+            gear[f"box:{entry['raw'].get('id')}"] = entry['raw'].get('beachId')
+        for loc_id, loc in self.locations.items():
+            ref = _plan_text(loc.get('lrd'))
+            kind, _sep, rest = ref.partition(':')
+            if kind == 'beach' and rest in beaches:
+                self.place[loc_id] = rest
+                continue
+            if kind == 'screen' and rest in layers:
+                self.place[loc_id] = FIBER_SCREEN_PLACE + rest
+                continue
+            if kind in ('proc', 'box'):
+                # an older plan's gear as a place: where that gear sits
+                if gear.get(ref) in beaches:
+                    self.place[loc_id] = gear[ref]
+                continue
+            name = _plan_text(loc.get('name'))
+            if not name:
+                continue
+            had = _beach_ids(self.project)
+            beach = self.create_beach(self.project, name)
+            if isinstance(beach, dict) and beach.get('id'):
+                self.place[loc_id] = beach['id']
+                if beach['id'] not in had:
+                    self.beaches_made.append(beach.get('name') or name)
+                beaches = _beach_ids(self.project)
+
+    def _beach_of(self, loc_id):
+        place = self.place.get(loc_id)
+        return place if place and not place.startswith(FIBER_SCREEN_PLACE) \
+            else None
+
+    def _loc_name(self, loc_id):
+        return _plan_text((self.locations.get(loc_id) or {}).get('name')) \
+            or 'a place the plan does not name'
+
+    # ── chains of channels ──
+    def _join(self, ch, end):
+        other = self.by_id.get(ch.get(end + 'Join'))
+        return other if other is not None and other is not ch else None
+
+    def _end_loc(self, ch, end):
+        cable = self.plan_cables.get(ch.get('cableId')) or {}
+        return cable.get('fromLoc' if end == 'a' else 'toLoc')
+
+    def _walk(self, start, near):
+        """[(channel, near end)] from `start`, leaving by its other end,
+        through the barrels."""
+        seq = [(start, near)]
+        seen = {start['id']}
+        cur, leave = start, 'b' if near == 'a' else 'a'
+        while True:
+            nxt = self._join(cur, leave)
+            if nxt is None or nxt['id'] in seen:
+                return seq
+            at = self._end_loc(cur, leave)
+            ends = [e for e in _PLAN_ENDS if nxt.get(e + 'Join') == cur['id']] \
+                or [e for e in _PLAN_ENDS if self._end_loc(nxt, e) == at] \
+                or ['a']
+            seq.append((nxt, ends[0]))
+            seen.add(nxt['id'])
+            cur, leave = nxt, 'b' if ends[0] == 'a' else 'a'
+
+    def _chains(self):
+        """Every line of the plan as [(channel, near end)], each channel
+        in one, in the plan's order."""
+        out, done = [], set()
+        for ch in self.channels:
+            if ch['id'] in done:
+                continue
+            tail = self._walk(ch, 'b')[-1]
+            far = 'b' if tail[1] == 'a' else 'a'
+            chain = self._walk(tail[0], far)
+            done.update(c['id'] for c, _e in chain)
+            out.append(chain)
+        return out
+
+    @staticmethod
+    def _flip(chain):
+        return [(ch, 'b' if near == 'a' else 'a')
+                for ch, near in reversed(chain)]
+
+    def _tag(self, chain):
+        """The box link a chain is (procId, boxId, key) and the chain from
+        the processor, or (None, chain)."""
+        tagged = [i for i, (ch, _e) in enumerate(chain)
+                  if _plan_text(ch.get('lrd'))]
+        if len(tagged) != 1 or tagged[0] not in (0, len(chain) - 1):
+            return None, chain
+        if tagged[0] == 0 and len(chain) > 1:
+            chain = self._flip(chain)
+        parts = _plan_text(chain[-1][0].get('lrd')).split('|')
+        if len(parts) != 3 or not all(parts):
+            return None, chain
+        if len(chain) == 1:
+            # one leg: its processor end is where the processor sits
+            ch, near = chain[0]
+            proc = next((p for p in self.project.get('processors') or []
+                         if isinstance(p, dict) and p.get('id') == parts[0]),
+                        {})
+            far = 'b' if near == 'a' else 'a'
+            if proc.get('beachId') and self._beach_of(
+                    self._end_loc(ch, far)) == proc.get('beachId'):
+                chain = [(ch, far)]
+        return tuple(parts), chain
+
+    def _chain_name(self, chain):
+        for ch, _e in chain:
+            name = _plan_text(ch.get('name'))
+            if name:
+                return name
+        return 'A line of the fiber plan'
+
+    # ── cables ──
+    def _cables(self, chains):
+        """The plan's cables as the show's: one it mirrors (lrdCable) is
+        that cable, any other is made."""
+        ours = {c.get('id'): c for c in show_fiber_cables(self.project)
+                if isinstance(c, dict)}
+        # a cable the show's own box link rides is claimed first
+        box_legs = set()
+        for chain in chains:
+            ref, chain = self._tag(chain)
+            entry = self.boxes.get(ref[1]) if ref else None
+            if entry is None:
+                continue
+            link = resolved_fiber_links(entry['raw']).get(ref[2]) or {}
+            plan_cable = self.plan_cables.get(chain[-1][0].get('cableId'))
+            if plan_cable and link.get('cable') \
+                    and plan_cable.get('lrdCable') == link['cable']:
+                box_legs.add(plan_cable['id'])
+        order = sorted(self.plan_cables.values(),
+                       key=lambda c: 0 if c['id'] in box_legs else 1)
+        self.cable_map = {}
+        self.made = set()
+        claimed = set()
+        unit = 'm' if self.project.get('cableUnit') == 'm' else 'ft'
+        for plan_cable in order:
+            mirrored = plan_cable.get('lrdCable')
+            if isinstance(mirrored, str) and mirrored in ours \
+                    and mirrored not in claimed:
+                claimed.add(mirrored)
+                self.cable_map[plan_cable['id']] = mirrored
+                self.counts['cablesKept'] += 1
+                self._bad_strands(ours[mirrored], plan_cable)
+                continue
+            made = self._make_cable(plan_cable, unit)
+            if made is not None:
+                self.cable_map[plan_cable['id']] = made['id']
+                self.made.add(made['id'])
+                self.counts['cablesMade'] += 1
+
+    def _make_cable(self, plan_cable, unit):
+        name = _plan_text(plan_cable.get('name'))
+        title = name or 'A cable of the fiber plan'
+        plan_kind = _plan_text(plan_cable.get('kind')) or 'tac'
+        kind = _PLAN_CABLE_KINDS.get(plan_kind, 'tac')
+        if plan_kind not in _PLAN_CABLE_KINDS:
+            self.problems.append(f'{title} was a {plan_kind} cable in the '
+                                 f'plan and comes in as a TAC.')
+        strands = _plan_int(plan_cable.get('strands'))
+        rec = {'kind': kind, 'name': name}
+        if kind in FIBER_KIND_FIBERS:
+            if strands not in (None, FIBER_KIND_FIBERS[kind]):
+                self.problems.append(
+                    f'{title} had {strands} strands in the plan. An '
+                    f'{fiber_cable_type_text({"kind": kind})} has '
+                    f'{FIBER_KIND_FIBERS[kind]}.')
+        else:
+            if strands is None or strands < 1:
+                self.problems.append(f'{title} had no strand count in the '
+                                     f'plan and comes in with 12.')
+                strands = 12
+            rec['strands'] = strands
+        length = plan_cable.get('length')
+        try:
+            length = float(length) if length not in (None, '') else None
+        except (TypeError, ValueError):
+            length = None
+        if length is not None and math.isfinite(length) and length > 0:
+            given = 'm' if plan_cable.get('unit') == 'm' else 'ft'
+            if given != unit:
+                length = length * _FT_PER_M if given == 'm' else length / _FT_PER_M
+            rec['ft'] = round(length, 1)
+        conn_a = _plan_text(plan_cable.get('connA'))
+        conn_b = _plan_text(plan_cable.get('connB'))
+        if kind == 'tac' and conn_a:
+            rec['connector'] = conn_a
+        if kind == 'tac' and conn_b and conn_b != conn_a:
+            self.problems.append(f'{title} ends in {conn_b} at its other '
+                                 f'end. A TAC names one connector, '
+                                 f'{conn_a or "none"}, so {conn_b} is not '
+                                 f'kept.')
+        if plan_cable.get('labels') in FIBER_LABELS:
+            rec['labels'] = plan_cable['labels']
+        if isinstance(plan_cable.get('subunits'), bool):
+            rec['subunits'] = plan_cable['subunits']
+        why = check_fiber_cable(rec, unit=unit)
+        if why:
+            self.problems.append(f'{title} could not be made: {why}')
+            return None
+        cable = store_fiber_cable(self.project, rec, self._next_seq)
+        mode = _PLAN_MODES.get(plan_cable.get('mode'))
+        if mode:
+            cable['mode'] = mode
+        for end, loc_key in zip(FIBER_TRUNK_ENDS, ('fromLoc', 'toLoc')):
+            beach = self._beach_of(plan_cable.get(loc_key))
+            if beach:
+                cable[end] = beach
+        notes = _plan_text(plan_cable.get('notes'))
+        if notes:
+            self.problems.append(f'The notes on {cable["name"]} were not '
+                                 f'brought in: "{notes}".')
+        self._bad_strands(cable, plan_cable)
+        return cable
+
+    def _next_seq(self):
+        seq = self.project.get('next_processor_seq') or 1
+        self.project['next_processor_seq'] = seq + 1
+        return seq
+
+    def _bad_strands(self, cable, plan_cable):
+        if cable.get('kind') == CAT_SNAKE:
+            return
+        have = fiber_cable_positions(cable)
+        bad = set(fiber_bad_strands(cable))
+        add = {n for n in (_plan_int(s) for s in plan_cable.get('bad') or [])
+               if n in have} - bad
+        if add:
+            _set_bad_strands(cable, bad | add)
+            self.counts['badStrands'] += len(add)
+
+    # ── runs ──
+    def _legs(self, chain):
+        """The chain's legs on the show's cables: [{cable, strands, at?}],
+        strands None where the plan holds none, `at` None where the barrel
+        is at no beach."""
+        legs = []
+        for i, (ch, near) in enumerate(chain):
+            far = 'b' if near == 'a' else 'a'
+            assigned = ch.get('assigned')
+            strands = [_plan_int(s) for s in assigned] \
+                if isinstance(assigned, list) and assigned else None
+            if strands is not None and any(s is None for s in strands):
+                strands = None
+            leg = {'cable': self.cable_map.get(ch.get('cableId')),
+                   'strands': strands}
+            if i < len(chain) - 1:
+                leg['at'] = self._beach_of(self._end_loc(ch, far))
+            legs.append(leg)
+        return legs
+
+    def _leg_why(self, chain, legs):
+        """Why the legs cannot be read at all, as a sentence, or None."""
+        for (ch, near), leg in zip(chain, legs):
+            if not leg['cable']:
+                plan_cable = self.plan_cables.get(ch.get('cableId')) or {}
+                return (f'Its fiber, '
+                        f'{_plan_text(plan_cable.get("name")) or "a cable of the plan"},'
+                        f' did not come in.')
+            if 'at' in leg and not leg['at']:
+                far = 'b' if near == 'a' else 'a'
+                return (f'Its barrel is at '
+                        f'{self._loc_name(self._end_loc(ch, far))}, and a '
+                        f'barrel sits at a beach.')
+        return None
+
+    @staticmethod
+    def _patched(ch, end):
+        key = 'patchedA' if end == 'a' else 'patchedB'
+        return ch.get(key) is True or ch.get('patched') is True
+
+    def _words(self):
+        signals = self.project.get('fiberSignals')
+        return lambda held: fiber_holder_words(self.boxes, held, signals)
+
+    def _hold(self, owner, key, legs):
+        for i, leg in enumerate(legs):
+            for s in leg['strands']:
+                self.taken.setdefault((leg['cable'], s), (owner, key, i))
+
+    def _box_chain(self, chain):
+        """A chain tagged as one of the show's box links: its earlier legs
+        become the link's `via`, a link the box has none for is made.
+        False where it is no box link of the show (a signal then)."""
+        ref, chain = self._tag(chain)
+        if ref is None:
+            return False
+        proc_id, box_id, key = ref
+        name = self._chain_name(chain)
+        entry = self.boxes.get(box_id)
+        if entry is None or key not in (entry['res'].get('fiberLinkKeys')
+                                        or []):
+            self.problems.append(f'{name}: the plan runs it to a box link '
+                                 f'this show does not have, so it comes in '
+                                 f'as a signal.')
+            return False
+        raw = entry['raw']
+        words = fiber_link_words(self.boxes, box_id, key)
+        legs = self._legs(chain)
+        why = self._leg_why(chain[-1:], legs[-1:])
+        if why:
+            self.problems.append(f'{words}: {why} It comes in as a '
+                                 f'signal.')
+            return False
+        box_leg, via = legs[-1], legs[:-1]
+        own = resolved_fiber_links(raw).get(key)
+        if own and 'copper' in own:
+            self.problems.append(f'{words} runs on Cat cable in the show, '
+                                 f'so the plan\'s fiber for it comes in as '
+                                 f'a signal.')
+            return False
+        made = False
+        if own:
+            if own['cable'] != box_leg['cable']:
+                self.problems.append(
+                    f'{words} runs on '
+                    f'{(self.cables.get(own["cable"]) or {}).get("name") or "a cable"} in '
+                    f'the show and on '
+                    f'{self.cables[box_leg["cable"]].get("name") or "another cable"}'
+                    f' in the plan. The show\'s is kept, and the plan\'s '
+                    f'comes in as a signal.')
+                return False
+            strands = list(own['strands'])
+        else:
+            cable = self.cables[box_leg['cable']]
+            strands = box_leg['strands'] or fiber_next_free(
+                cable, self.taken, fiber_link_need(raw, cable))
+            why = check_fiber_link(self.boxes, self.cables, box_id, key,
+                                   box_leg['cable'], strands,
+                                   taken=self.taken) if strands else \
+                f'{cable.get("name") or "Its cable"} has no free strands left.'
+            if why:
+                self.problems.append(f'{words}: {why} It comes in as a '
+                                     f'signal.')
+                return False
+            link = {'cable': box_leg['cable'], 'strands': list(strands)}
+            ch, near = chain[-1]
+            far = 'b' if near == 'a' else 'a'
+            patched = {'processor': self._patched(ch, near),
+                       'breakout': self._patched(ch, far)}
+            if any(patched.values()):
+                link['patched'] = patched
+            raw.setdefault('fiberLinks', {})[key] = link
+            self._hold(box_id, key, [link])
+            self.counts['linksMade'] += 1
+            self.written.append((box_id, key))
+            made = True
+        if via:
+            why = self._leg_why(chain[:-1], via)
+            if not why:
+                fitted, why = fit_fiber_legs(
+                    self.cables, via, len(strands), self.taken,
+                    self.beach_set, exclude={box_leg['cable']},
+                    closed=False, pick=True, words=self._words())
+            if why:
+                self.problems.append(
+                    f'{words}: the legs before its barrel did not come '
+                    f'in. {why}')
+            else:
+                for leg, (ch, near) in zip(fitted, chain):
+                    far = 'b' if near == 'a' else 'a'
+                    patched = {'processor': self._patched(ch, near),
+                               'breakout': self._patched(ch, far)}
+                    if any(patched.values()):
+                        leg['patched'] = patched
+                raw['fiberLinks'][key]['via'] = fitted
+                for i, leg in enumerate(fitted):
+                    for s in leg['strands']:
+                        self.taken.setdefault((leg['cable'], s),
+                                              (box_id, key, i))
+                self.counts['runsWithBarrels'] += 1
+                if not made:
+                    self.written.append((box_id, key))
+        self._patch_notes(chain, words)
+        return True
+
+    def _signal(self, chain):
+        """A chain that is no box link of the show: a signal, with its legs
+        where they hold and with none (reported) where they do not."""
+        name = self._chain_name(chain)
+        first = chain[0][0]
+        flow = _plan_text(first.get('flow'))
+        # from the sending end of a one way line, else the left of the sheet
+        sends = {'a2b': 'a', 'b2a': 'b'}.get(flow)
+        last, last_near = chain[-1]
+        last_far = 'b' if last_near == 'a' else 'a'
+        if sends:
+            if chain[0][1] != sends:
+                chain = self._flip(chain)
+        else:
+            rank = lambda loc: (self.locations.get(loc) or {}).get('rank', 1)  # noqa: E731
+            head = rank(self._end_loc(chain[0][0], chain[0][1]))
+            tail = rank(self._end_loc(last, last_far))
+            if isinstance(head, (int, float)) and isinstance(tail, (int, float)) \
+                    and tail < head:
+                chain = self._flip(chain)
+        ch0, near0 = chain[0]
+        chn, nearn = chain[-1]
+        farn = 'b' if nearn == 'a' else 'a'
+        type_id = _plan_text(first.get('type'))
+        kind = fiber_signal_type(type_id)
+        count = _plan_int(first.get('strands'))
+        raw = {'id': f'sig{self._next_seq()}', 'name': name,
+               'type': kind['id']}
+        if count and count >= 1 and count != kind['strands']:
+            raw['count'] = count
+        for end, (ch, side) in (('from', (ch0, near0)), ('to', (chn, farn))):
+            spot = {'place': self.place.get(self._end_loc(ch, side))}
+            for key, field in (('device', 'Name'), ('port', 'Port')):
+                text = _plan_text(ch.get(side + field))
+                if text:
+                    spot[key] = text
+            raw[end] = spot
+        legs = self._legs(chain)
+        why = self._leg_why(chain, legs)
+        if not why:
+            fitted, why = fit_fiber_legs(
+                self.cables, [dict(leg) for leg in legs],
+                fiber_signal_need(raw), self.taken, self.beach_set,
+                closed=True, pick=True, words=self._words())
+        if why:
+            raw['legs'] = []
+            self.counts['signalsWithoutFiber'] += 1
+            self.problems.append(
+                f'{name} is a signal with no fiber yet: {why}')
+        else:
+            raw['legs'] = fitted
+            patched = {'from': self._patched(ch0, near0),
+                       'to': self._patched(chn, farn)}
+            if any(patched.values()):
+                raw['patched'] = patched
+        signal = _fiber_signal(raw)
+        self.project.setdefault('fiberSignals', []).append(signal)
+        self._hold(signal['id'], None, signal['legs'])
+        self.counts['signals'] += 1
+        if signal['legs']:
+            self.written.append((signal['id'], None))
+        self._patch_notes(chain, name)
+
+    def _patch_notes(self, chain, words):
+        for ch, _e in chain:
+            notes = [t for t in (_plan_text(ch.get('patchIn')),
+                                 _plan_text(ch.get('patchOut'))) if t]
+            if notes:
+                self.problems.append(
+                    f'The patch notes on {words} were not brought in: '
+                    + ', '.join(f'"{t}"' for t in notes) + '.')
+                return
+
+    # ── after ──
+    def _runs_now(self):
+        out = {}
+        for rec in _link_records(self.project.get('processors') or []):
+            for key, link in resolved_fiber_links(rec).items():
+                out[(rec['id'], key)] = [
+                    (leg['cable'], list(leg.get('strands') or []),
+                     leg.get('at')) for leg in fiber_link_legs(link)]
+        for signal in resolved_fiber_signals(self.project):
+            out[(signal['id'], None)] = [
+                (leg['cable'], list(leg['strands']), leg.get('at'))
+                for leg in signal['legs']]
+        return out
+
+    def _run_words(self, ref):
+        owner, key = ref
+        if key is None:
+            return _cap(fiber_signal_words(_signal_by_id(
+                self.project.get('fiberSignals'), owner)))
+        return fiber_link_words(self.boxes, owner, key)
+
+    def _unused_ends(self):
+        """A cable no run takes keeps only the beaches it runs between: an
+        end at a screen is said."""
+        used = fiber_cables_in_use(self.project)
+        for plan_id, cable_id in self.cable_map.items():
+            if cable_id in used or cable_id not in self.made:
+                continue
+            plan_cable = self.plan_cables[plan_id]
+            cable = self.cables.get(cable_id) or {}
+            for loc_key in ('fromLoc', 'toLoc'):
+                place = self.place.get(plan_cable.get(loc_key))
+                if place and place.startswith(FIBER_SCREEN_PLACE):
+                    self.problems.append(
+                        f'{cable.get("name") or "A cable"} is laid to the '
+                        f'screen {self._loc_name(plan_cable.get(loc_key))}. '
+                        f'A cable no run takes yet keeps only the beaches '
+                        f'at its ends.')
 
 
 # ── A barrel cut into a cable ─────────────────────────────────────────────

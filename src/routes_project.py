@@ -818,6 +818,19 @@ def restore_project():
     # The bar's remembered Mixed pick held to its one shape (True, with
     # redundancy on, on a chassis that can mix). Idempotent.
     processor_catalog.settle_redundancy_mixed(app.current_project)
+    # A fiber plan a fork's planner saved under `fiberPlan` is brought into
+    # the show's own fiber, once, and the key goes (owner, 2026-12-19:
+    # "bring it in once"). The note rides the answer, once, and the log;
+    # a show without the key is not touched. Idempotent: the key is gone.
+    fiber_plan_note = processor_catalog.migrate_fiber_plan(app.current_project)
+    if fiber_plan_note:
+        log_event('fiber_plan_imported', {
+            'counts': fiber_plan_note['counts'],
+            'problems': fiber_plan_note['problems'],
+            'failed': bool(fiber_plan_note.get('failed'))},
+            level='warn' if fiber_plan_note['problems'] else 'info',
+            area='data', msg=' '.join(
+                [fiber_plan_note['text']] + fiber_plan_note['problems']))
     # The fiber store held to its rules the same way (links that no longer
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
@@ -882,6 +895,10 @@ def restore_project():
     response = dict(app.current_project)
     if did_migrate:
         response['_migration_notice'] = True
+    # The fiber plan brought in: {text, problems, counts}, response only,
+    # the same way (app-project-io.js toasts it once).
+    if fiber_plan_note:
+        response['_fiber_plan_notice'] = fiber_plan_note
     return jsonify(response)
 
 
