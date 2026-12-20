@@ -269,7 +269,47 @@ class _Preferences {
         return saved;
     }
 
+    // ---- The preferences cache. A redraw asks for the preferences a few
+    // thousand times (every label's font, every cabinet pair's jumper
+    // lengths), and building them is the shipped defaults plus the stored
+    // record each time. So the built record is kept until something could
+    // change it: every write of _serverPreferences (the accessor below:
+    // the Preferences dialog's Save, the binder and pull sheet's
+    // remembered fields, the server's preferences_updated, the guides'
+    // save and restore), a show opening, and the start of every canvas
+    // render (canvas.js), which also covers a record changed in place. A
+    // pass that only moves the view (renderView) keeps the record, and the
+    // Power plan stamp (_planStamp) holds _preferencesVersion, so a write
+    // between still starts that pass afresh.
+    _preferencesChanged() {
+        this._preferencesVersion = (this._preferencesVersion || 0) + 1;
+    }
+
+    get _serverPreferences() {
+        return this._serverPreferencesRecord;
+    }
+
+    set _serverPreferences(prefs) {
+        this._serverPreferencesRecord = prefs;
+        this._preferencesChanged();
+    }
+
+    // The built record, shared: read it, never change it. getPreferences
+    // hands each caller its own copy of it.
+    _cachedPreferences() {
+        const version = this._preferencesVersion || 0;
+        const cache = this._preferencesCache;
+        if (cache && cache.version === version) return cache.prefs;
+        const prefs = this._buildPreferences();
+        this._preferencesCache = { version, prefs };
+        return prefs;
+    }
+
     getPreferences() {
+        return { ...this._cachedPreferences() };
+    }
+
+    _buildPreferences() {
         const defaults = this.getPreferencesDefaults();
         // Server preferences take priority (shared across all clients),
         // fall back to localStorage for backwards compatibility
@@ -1119,8 +1159,11 @@ class _Preferences {
         return this._systemFontsPromise;
     }
     // Active canvas-text font. Reads from prefs.font (one project-wide value).
+    // Every label and cable tag asks, so it reads the cached record without
+    // a copy (an app whose getPreferences was replaced still reads that).
     getProjectFont() {
-        const prefs = this.getPreferences() || {};
+        const prefs = (Object.prototype.hasOwnProperty.call(this, 'getPreferences')
+            ? this.getPreferences() : this._cachedPreferences()) || {};
         return prefs.font || 'Arial';
     }
 

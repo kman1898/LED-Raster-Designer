@@ -392,6 +392,7 @@ class _ProjectIo {
 
     // A project file's text, parsed and opened (_openProjectData).
     _openProjectText(text, opts = {}) {
+        if (typeof this._preferencesChanged === 'function') this._preferencesChanged();
         let projectData;
         try {
             projectData = JSON.parse(text);
