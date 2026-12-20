@@ -53,6 +53,7 @@
 .fp-bubble span { font-size: 10px; font-weight: 700; }
 .fp-bubble.fp-sel { border: 3px solid var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
 .fp-bubble.fp-warn .fp-len { color: #c0392b; }
+.fp-bubble b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .fp-bubble span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .fp-barrel { position: absolute; box-sizing: border-box; border-radius: 13px; border: 2px solid #f0f0f0; background: #3a3a3a; color: #f0f0f0; font: inherit; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; }
 .fp-barrel.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
@@ -154,3 +155,18 @@
 .fp-prow em { font-style: normal; font-size: 11px; color: #c0c0c0; }
 .fp-prow.done { background: #1f2a22; }
 .fp-prow.done em { color: #3fdc5a; }
+
+/* round 3 (owner, 2026-12-20): locations between the two sides, the port
+   arrow, easier connecting, moving things to a location */
+.fp-mid { border-color: #b07d00; background: rgba(242,193,78,0.05); }
+.fp-mid .fp-zone-name { color: #f2c14e; }
+.fp-mid-hint { position: absolute; left: 0; right: 0; top: 38px; text-align: center; font-size: 10px; color: #8a7a50; }
+.fp-zone.fp-drop-on, .fp-add-loc.fp-drop-on { border: 2px solid #f2c14e; background: rgba(242,193,78,0.14); }
+.fp-add-loc { position: absolute; box-sizing: border-box; border: 1px dashed #5a5a5a; border-radius: 10px; background: transparent; color: #969696; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.fp-add-loc:hover { color: #f0f0f0; border-color: #969696; }
+.fp-more { margin-left: 6px; font: inherit; font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 5px; border-radius: 7px; border: 1px solid #4a4a4a; background: #262626; color: #c0c0c0; cursor: pointer; vertical-align: 1px; }
+.fp-more:hover { color: #fff; border-color: #888; }
+.fp-dev, .fp-barrel { cursor: grab; }
+#fp-ghost { position: absolute; z-index: 20; pointer-events: none; padding: 4px 10px; border-radius: 6px; background: #f2c14e; color: #111; font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
+.fp-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
+#fp-drag-line.fp-snap { stroke: #3fdc5a; stroke-dasharray: none; }
