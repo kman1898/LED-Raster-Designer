@@ -241,6 +241,6 @@
 #fp-inspector { transition: width .18s ease; }
 #fp-view.fp-insp-folded #fp-inspector { width: 0; border-left: 0; overflow: hidden; }
 #fp-insp-toggle { position: absolute; z-index: 50; top: 50%; right: 260px; transform: translateY(-50%); border-right: none; border-radius: 4px 0 0 4px; transition: right .18s ease, background .15s, color .15s; }
-#fp-view.fp-insp-folded #fp-insp-toggle { right: 0; }
+#fp-view.fp-insp-folded #fp-insp-toggle { right: 8px; top: 10px; transform: none; width: 26px; height: 30px; border-right: 1px solid #131313; border-radius: 6px; z-index: 60; }
 
 .fp-screen { cursor: grab; }
