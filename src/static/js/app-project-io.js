@@ -577,6 +577,11 @@ class _ProjectIo {
                     }
                     this._noteShowReplaced(seqsAtSend);
                     this.project = data;
+                    // The fiber plan's note (said below) is the answer's
+                    // alone: off the show before any save or undo step
+                    // could carry it.
+                    const fiberNote = data._fiber_plan_notice;
+                    delete this.project._fiber_plan_notice;
                     this.dedupeProjectLayers(recent ? 'load_recent_file' : 'load_project_file');
                     if (this.project.layers) {
                         this.project.layers.forEach(layer => {
@@ -691,6 +696,24 @@ class _ProjectIo {
                                 false,
                                 10000
                             );
+                        }
+                    }
+                    // A fiber plan saved with the show under `fiberPlan`
+                    // was brought into its own fiber as it opened
+                    // (processor_catalog.migrate_fiber_plan): said once,
+                    // with anything that did not come in as planned, and
+                    // never kept on the show (the server logged it too).
+                    if (fiberNote && typeof fiberNote.text === 'string') {
+                        const problems = Array.isArray(fiberNote.problems) ? fiberNote.problems : [];
+                        const shown = problems.slice(0, 3);
+                        const more = problems.length - shown.length;
+                        const text = [fiberNote.text, ...shown,
+                            ...(more > 0 ? [`${more} more ${more === 1 ? 'is' : 'are'} in the log.`] : [])].join(' ');
+                        sendClientLog('fiber_plan_notice_shown', {
+                            name: this.project.name, problems: problems.length, source
+                        });
+                        if (typeof this._toast === 'function') {
+                            this._toast(text, false, problems.length ? 20000 : 10000);
                         }
                     }
                     // Recent Files last, and it never throws: the open
