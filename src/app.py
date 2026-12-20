@@ -2458,6 +2458,7 @@ def _create_group(project, layer_ids, name=None):
 #     layer['beachId']        -> 'b1' | None   (where the screen's gear is pulled)
 #     distro['beachId']       -> 'b1' | None   (where the distro sits)
 #     cvt['beachId']          -> 'b1' | None   (where the breakout box sits)
+#     processor['beachId']    -> 'b1' | None   (where the processor sits)
 #
 # Names are trimmed, non-empty and unique case-blind; ids come off a project
 # counter (next_beach_seq) that never goes backwards, for the reason
@@ -2552,7 +2553,8 @@ def _create_beach(project, name):
 
 def _beach_records(project):
     """Every record that carries a beachId: the layers, the distros, the
-    breakout boxes (processors -> slots -> card -> cvts)."""
+    processors and the breakout boxes (processors -> slots -> card ->
+    cvts)."""
     if not isinstance(project, dict):
         return []
     out = [l for l in (project.get('layers') or []) if isinstance(l, dict)]
@@ -2560,6 +2562,7 @@ def _beach_records(project):
     for proc in project.get('processors') or []:
         if not isinstance(proc, dict):
             continue
+        out.append(proc)
         for slot in proc.get('slots') or []:
             card = slot.get('card') if isinstance(slot, dict) else None
             if not isinstance(card, dict):
@@ -2619,6 +2622,10 @@ def _normalize_beaches(project):
         seen_ids.add(bid)
         by_norm[norm] = bid
     project['beaches'] = kept
+    if remap:
+        # the fiber's places, barrels and trunk ends follow a folded beach
+        import processor_catalog
+        processor_catalog.remap_fiber_places(project, remap)
 
     for rec in _beach_records(project):
         had_key = 'beachId' in rec

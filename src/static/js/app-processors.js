@@ -135,6 +135,11 @@ class _Processors {
             if (data.fiberCables.length) this.project.fiberCables = data.fiberCables;
             else delete this.project.fiberCables;
         }
+        // ...and the signals that ride them (Layout View), the same way.
+        if (Array.isArray(data.fiberSignals) && this.project) {
+            if (data.fiberSignals.length) this.project.fiberSignals = data.fiberSignals;
+            else delete this.project.fiberSignals;
+        }
         // The show's subnet and gateway, the same way (app-network.js).
         if (typeof this._adoptShowNetwork === 'function') this._adoptShowNetwork(data);
         // Only stamp the key onto the project once there is something to

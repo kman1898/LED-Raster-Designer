@@ -1448,7 +1448,7 @@ export class LEDRasterApp {
         // The processors and the port map are read through their own
         // routes (resolved counts, labels): read again when they changed.
         const hardware = (p) => JSON.stringify([p && p.processors, p && p.port_assignments,
-            p && p.snakes, p && p.fiberCables, p && p.network]);
+            p && p.snakes, p && p.fiberCables, p && p.fiberSignals, p && p.network]);
         if (hardware(before) !== hardware(this.project) && typeof this.refreshProcessors === 'function') {
             this.refreshProcessors();
         }

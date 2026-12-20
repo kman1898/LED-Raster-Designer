@@ -16,6 +16,7 @@ a second implementation in the browser that agrees today.
 import copy
 import functools
 import math
+import re
 import threading
 
 from flask import Blueprint, g, request, jsonify
@@ -532,6 +533,13 @@ def _state(status=200, extra=None):
         # The show's fiber cables ride it for the same reason: a TAC is
         # shared by several boxes, on several processors.
         'fiberCables': catalog.resolved_fiber_cables(app.current_project),
+        # ...and the signals that ride them, in the stored shape (an
+        # emptied list is []: the page then drops its key), with the
+        # barrels both make, derived per location. (A read of the tree
+        # leaves them out, its reply pinned as it was: GET
+        # /api/fiber-signals serves them.)
+        'fiberSignals': catalog.resolved_fiber_signals(app.current_project),
+        'fiberBarrels': catalog.fiber_barrels(app.current_project),
         # The show's subnet and gateway, which every unit reads where its
         # own are blank ({} with none).
         'network': catalog.network_of(app.current_project,
@@ -676,6 +684,14 @@ def update_processor(processor_id):
         return jsonify({'error': (
             'A backup processor is an option on its main now. Switch it '
             'on behind the main’s ⚙ (backupUnit).')}), 400
+    # Where the processor sits (Layout View): one of the show's beaches,
+    # picked, never typed; null or blank clears it and leaves no key. An id
+    # that names no beach is refused, the way a box's is.
+    beach = data.get('beachId')
+    if 'beachId' in data and beach not in (None, '') and (
+            not isinstance(beach, str)
+            or not app._find_beach(app.current_project, beach)):
+        return jsonify({'error': 'Unknown beach'}), 400
     if 'redundancyMixed' in data:
         why = _check_redundancy_mixed(proc, data.get('redundancyMixed'))
         if why:
@@ -712,12 +728,17 @@ def update_processor(processor_id):
         catalog.set_network(proc['backupUnit'], data.get('backupNetwork'))
     if 'redundancyMixed' in data:
         _set_redundancy_mixed(proc, data.get('redundancyMixed'))
+    if 'beachId' in data:
+        if beach in (None, ''):
+            proc.pop('beachId', None)
+        else:
+            proc['beachId'] = beach
     changed = _apply(proc, data, ('name', 'mode', 'redundancy'))
     if not proc.get('redundancy'):
         # Off is another segment: the Mixed pick goes with it.
         proc.pop('redundancyMixed', None)
     for key in ('backupUnit', 'redundancyPairs', 'cardsRedundancyMode',
-                'redundancyMixed', 'network', 'backupNetwork'):
+                'redundancyMixed', 'network', 'backupNetwork', 'beachId'):
         if key in data:
             changed[key] = data.get(key)
     log_event('processor_update', {'id': processor_id, 'name': proc.get('name'),
@@ -1679,6 +1700,22 @@ def _find_fiber_cable(cable_id):
     return _fiber_cables_by_id().get(cable_id)
 
 
+def _fiber_signals():
+    """The show's signals as stored (the records the routes change)."""
+    return catalog.show_fiber_signals(app.current_project)
+
+
+def _taken(boxes, skip=None):
+    """Every strand some run holds - box links and signals - one run
+    (`skip` = (owner, key)) left out."""
+    return catalog.fiber_strands_taken(boxes, skip, _fiber_signals())
+
+
+def _holder_words(boxes):
+    return lambda held: catalog.fiber_holder_words(boxes, held,
+                                                   _fiber_signals())
+
+
 def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
     """The strands a link will take - the ones given, else the cable's next
     free ones - or the refusal. Returns (strands, why)."""
@@ -1689,7 +1726,7 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
     if strands is None:
         cable = cables[cable_id]
         need = catalog.fiber_link_need(boxes[box_id]['raw'], cable)
-        taken = catalog.fiber_strands_taken(boxes, (box_id, key))
+        taken = _taken(boxes, (box_id, key))
         strands = catalog.fiber_next_free(cable, taken, need)
         if strands is None:
             # Said plainly (beta.4 QA: "TAC A has no 2 free strands left."
@@ -1706,7 +1743,7 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
                           f'{"" if free == 1 else "s"} and this link needs '
                           f'{need}.')
     why = catalog.check_fiber_link(boxes, cables, box_id, key, cable_id,
-                                   strands)
+                                   strands, signals=_fiber_signals())
     return (None, why) if why else (list(strands), None)
 
 
@@ -1725,6 +1762,10 @@ def _set_fiber_link(raw, key, cable_id, strands):
     if old.get('patched') and old.get('cable') == cable_id \
             and old.get('strands') == link['strands']:
         link['patched'] = old['patched']
+    # the legs before its barrels stay; settle_fiber lets them go where
+    # they no longer hold (a strand count the box leg no longer has)
+    if old.get('via'):
+        link['via'] = old['via']
     links[key] = link
 
 
@@ -1768,17 +1809,72 @@ def _set_fiber_extension(entry, key, data):
     return _state()
 
 
+# What a new cable copies from the one it is made beside (a leg before a
+# barrel made with its run's cable, the far half of a cable cut by one):
+# its kind and count, its ends and plugs, its polarity and its labels -
+# never its name, its length or its bad strands.
+_CABLE_LIKE = ('kind', 'strands', 'connector', 'duplex', 'polarity',
+               'labels', 'subunits')
+
+
+def _cable_like(source):
+    return {k: source[k] for k in _CABLE_LIKE if k in source}
+
+
+def _drop_fiber_cables(made):
+    """Take cables made a moment ago back out (a refusal stores nothing)."""
+    left = [c for c in catalog.show_fiber_cables(app.current_project)
+            if all(c is not m for m in made)]
+    if left:
+        app.current_project['fiberCables'] = left
+    else:
+        app.current_project.pop('fiberCables', None)
+
+
+def _check_trunk_places(data, cable=None):
+    """Why an unused trunk's places ({fromBeachId?, toBeachId?}) cannot be
+    stored, or None: each a beach of the show, or null to clear; a cable a
+    run takes is placed by its runs."""
+    sent = [end for end in catalog.FIBER_TRUNK_ENDS if end in data]
+    if not sent:
+        return None
+    beaches = catalog._beach_ids(app.current_project)
+    for end in sent:
+        value = data.get(end)
+        if value not in (None, '') and value not in beaches:
+            return 'Unknown beach'
+    if cable is not None and cable.get('id') in catalog.fiber_cables_in_use(
+            app.current_project):
+        return (f'{cable.get("name") or "That cable"} is in use: the runs on '
+                f'it say where it goes.')
+    return None
+
+
+def _store_trunk_places(data, cable):
+    for end in catalog.FIBER_TRUNK_ENDS:
+        if end in data:
+            if data.get(end) in (None, ''):
+                cable.pop(end, None)
+            else:
+                cable[end] = data[end]
+
+
 @processors_bp.route('/api/fiber-cables', methods=['POST'])
 def add_fiber_cable():
     """Make one cable - a TAC or an MTP of any strand count, an
     opticalCON DUO / QUAD (shared the same way), or a Cat snake of any
     channel count ({kind: 'cat-snake', copper: 'Cat6A', strands}) - and,
-    where the body
-    carries `link`
-    ({boxId, key, strands?}), put that link on it in the same request (the
-    Fiber section's "New TAC…" is one gesture, one undo step)."""
+    where the body carries `link` ({boxId, key, strands?, via?}), put that
+    link on it in the same request (the Fiber section's "New TAC…" is one
+    gesture, one undo step).
+
+    `link.via` lays the run over barrels at once ([{cable?, strands?, at}],
+    in order from the processor, the new cable the box leg): a leg with no
+    cable gets a new one made like this one. A cable with no link may say
+    where it is laid (fromBeachId, toBeachId)."""
     data = request.json or {}
-    why = catalog.check_fiber_cable(data, unit=app.cable_unit())
+    why = catalog.check_fiber_cable(data, unit=app.cable_unit()) \
+        or _check_trunk_places(data)
     if why:
         return jsonify({'error': why}), 400
     link = data.get('link')
@@ -1786,26 +1882,48 @@ def add_fiber_cable():
                              or not isinstance(link.get('boxId'), str)
                              or not isinstance(link.get('key'), str)):
         return jsonify({'error': 'link must be {boxId, key, strands?}.'}), 400
+    via = (link or {}).get('via')
+    if via is not None and (not isinstance(via, list) or any(
+            not isinstance(leg, dict) for leg in via)):
+        return jsonify({'error': 'via must be a list of {cable?, strands?, '
+                                 'at}.'}), 400
+    if via and data.get('kind') == catalog.CAT_SNAKE:
+        return jsonify({'error': 'A Cat snake runs straight to the box. A '
+                                 'barrel joins fiber.'}), 400
     boxes = _fiber_boxes()
     kind = data.get('kind')
     cable = catalog.store_fiber_cable(app.current_project, data, _next_seq)
+    made = [cable]
+    legs = None
     if link is not None:
         strands, why = _fiber_link_strands(
             boxes, _fiber_cables_by_id(), link['boxId'], link['key'],
             cable['id'], link.get('strands'))
+        if not why and via:
+            body = []
+            for leg in via:
+                if not leg.get('cable'):
+                    extra = catalog.store_fiber_cable(
+                        app.current_project, _cable_like(cable), _next_seq)
+                    made.append(extra)
+                    leg = dict(leg, cable=extra['id'])
+                body.append(leg)
+            legs, why = _fit_via(boxes, link['boxId'], link['key'], body,
+                                 cable['id'], strands)
         if why:
-            # Nothing is stored on a refusal: the cable made a moment ago
-            # goes back out.
-            left = [c for c in catalog.show_fiber_cables(app.current_project)
-                    if c is not cable]
-            if left:
-                app.current_project['fiberCables'] = left
-            else:
-                app.current_project.pop('fiberCables', None)
+            # Nothing is stored on a refusal: the cables made a moment ago
+            # go back out.
+            _drop_fiber_cables(made)
             return jsonify({'error': why}), 400
         _set_fiber_link(boxes[link['boxId']]['raw'], link['key'],
                         cable['id'], strands)
+        if legs:
+            boxes[link['boxId']]['raw']['fiberLinks'][link['key']]['via'] = legs
+    else:
+        _store_trunk_places(data, cable)
     event = {'id': cable['id'], 'kind': kind, 'link': link}
+    if len(made) > 1:
+        event['made'] = [c['id'] for c in made[1:]]
     if kind == catalog.CAT_SNAKE:
         # a Cat snake's Cat kind, channels and length, as made
         event.update({'copper': cable.get('copper'),
@@ -1825,12 +1943,15 @@ def update_fiber_cable(cable_id):
         return jsonify({'error': 'Fiber cable not found'}), 404
     data = request.json or {}
     boxes = _fiber_boxes()
-    used = {s for (cid, s) in catalog.fiber_strands_taken(boxes)
-            if cid == cable_id}
+    used = {s for (cid, s) in _taken(boxes) if cid == cable_id}
     why = catalog.check_fiber_cable(data, cable, used, unit=app.cable_unit())
     if why:
         return jsonify({'error': why}), 400
+    why = _check_trunk_places(data, cable)
+    if why:
+        return jsonify({'error': why}), 400
     catalog.store_fiber_cable(app.current_project, data, _next_seq, cable)
+    _store_trunk_places(data, cable)
     # the values now stored for each field the edit changed (a snake's
     # count logged as its channels)
     channels = cable.get('kind') == catalog.CAT_SNAKE
@@ -1875,10 +1996,16 @@ def mark_fiber_strand(cable_id, strand):
             f'{catalog.fiber_positions_text(positions)}, so there is no '
             f'strand {strand}.')}), 400
     boxes = _fiber_boxes()
-    # what the link was checked off as before it moved, for a phone's Undo
-    on, key = catalog.fiber_strands_taken(boxes).get((cable_id, strand)) or (None, None)
-    patched = catalog.fiber_link_patched(boxes[on]['raw']['fiberLinks'][key]) if on else None
-    done = catalog.mark_fiber_strand(boxes, cable, strand, data['bad'])
+    signals = _fiber_signals()
+    # what the leg was checked off as before it moved, for a phone's Undo
+    on, key, leg = _taken(boxes).get((cable_id, strand)) or (None, None, None)
+    patched = None
+    if on is not None:
+        raw = catalog.fiber_run_record(boxes, on, key, signals)
+        patched = catalog.fiber_signal_patched(raw) if key is None \
+            else catalog.fiber_link_patched(catalog._raw_run_legs(raw, key)[leg])
+    done = catalog.mark_fiber_strand(boxes, cable, strand, data['bad'],
+                                     signals)
     note = done.pop('note')
     log_event('fiber_strand_mark', dict(done, cable=cable_id))
     return _state(extra={'note': note, 'strand': done, 'wasPatched': patched})
@@ -1896,16 +2023,16 @@ def swap_fiber_strands(cable_id):
     if not isinstance(data, dict):
         data = {}
     boxes = _fiber_boxes()
+    signals = _fiber_signals()
     moves, why = catalog.check_fiber_swap(boxes, cable, data.get('from'),
-                                          data.get('to'))
+                                          data.get('to'), signals)
     if why:
         return jsonify({'error': why}), 400
-    again = [catalog.restrand_fiber_link(boxes[m['boxId']]['raw'], m['key'],
-                                         m['to']) for m in moves]
+    again = catalog.apply_fiber_moves(boxes, moves, signals)
     log_event('fiber_strand_swap', {'cable': cable_id, 'from': data['from'],
                                     'to': data['to'], 'moves': moves})
     return _state(extra={
-        'note': catalog.fiber_swap_note(boxes, cable, moves, any(again)),
+        'note': catalog.fiber_swap_note(boxes, cable, moves, again, signals),
         'moves': moves})
 
 
@@ -1946,6 +2073,8 @@ def set_fiber_link(processor_id, cvt_id, key):
         return _set_copper_link(entry, key, data)
     if 'extension' in data and 'cable' not in data:
         return _set_fiber_extension(entry, key, data)
+    if 'via' in data:
+        return _set_fiber_via(boxes, cvt_id, key, data)
     if 'cable' in data and not data.get('cable'):
         links = cvt.get('fiberLinks') or {}
         if key in links:
@@ -2004,6 +2133,16 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
         return jsonify({'error': f'{words} has no fiber to patch. Pick its '
                                  f'cable first.'}), 400
+    # `leg`, where sent, is one leg of a run over barrels (0 the first, from
+    # the processor); none is the box leg, as always
+    legs = catalog.fiber_link_legs(link)
+    leg = data.get('leg')
+    if leg is not None and (isinstance(leg, bool) or not isinstance(leg, int)
+                            or not 0 <= leg < len(legs)):
+        return jsonify({'error': 'leg must be one of the run’s legs, 0 for '
+                                 'the first.'}), 400
+    at = len(legs) - 1 if leg is None else leg
+    link = legs[at]
     if ('cable' in data and data['cable'] != link['cable']) \
             or ('strands' in data and data['strands'] != link['strands']):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
@@ -2012,12 +2151,12 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
                         'moved': True}), 409
     patched = dict(catalog.fiber_link_patched(link),
                    **{data['end']: data['patched']})
-    stored = record['fiberLinks'][key]
+    stored = catalog._raw_run_legs(record, key)[at]
     if any(patched.values()):
         stored['patched'] = patched
     else:
         stored.pop('patched', None)
-    log_event('fiber_link_patched', {'box': cvt_id, 'key': key,
+    log_event('fiber_link_patched', {'box': cvt_id, 'key': key, 'leg': at,
                                      'end': data['end'],
                                      'patched': data['patched']})
     return _state()
@@ -2133,8 +2272,371 @@ def update_box_fiber(processor_id, cvt_id):
         else:
             cvt.pop('bidi', None)
         catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
-                                 data['bidi'])
+                                 data['bidi'], _fiber_signals())
     log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data)})
+    return _state()
+
+
+# ── Layout View: runs over barrels, barrels cut in, signals ──────────────
+#
+# The model is processor_catalog's Layout View section. Each gesture is one
+# request, so it undoes in one step; a refusal names its reason and stores
+# nothing.
+
+
+def _fit_via(boxes, box_id, key, via, box_cable, box_strands):
+    """A box run's legs before its barrels, checked and given strands:
+    (legs, None) or (None, why). The run is on `box_cable` and
+    `box_strands` at the box; the legs it had keep any bad strand they are
+    still on, and their checks where they stay put."""
+    cables = _fiber_cables_by_id()
+    if (cables.get(box_cable) or {}).get('kind') == catalog.CAT_SNAKE:
+        return None, ('A Cat snake runs straight to the box. A barrel joins '
+                      'fiber.')
+    taken = _taken(boxes, (box_id, key))
+    taken.update({(box_cable, s): (box_id, key, len(via))
+                  for s in box_strands})
+    old = (catalog.resolved_fiber_links(boxes[box_id]['raw']).get(key)
+           or {}).get('via') or []
+    legs, why = catalog.fit_fiber_legs(
+        cables, via, len(box_strands), taken,
+        catalog._beach_ids(app.current_project), exclude={box_cable},
+        words=_holder_words(boxes),
+        keep={leg['cable']: leg['strands'] for leg in old})
+    if why:
+        return None, why
+    entry = boxes[box_id]
+    for leg in legs:
+        clash = catalog.fiber_cable_mode_clash(boxes, box_id, leg['cable'])
+        if clash:
+            other, other_mode = clash
+            device = catalog.get_device(entry['res'].get('deviceId'))
+            return None, catalog.fiber_mode_refusal(
+                cables[leg['cable']].get('name') or 'That cable',
+                catalog.fiber_box_title(entry), catalog.box_fiber_mode(device),
+                catalog.fiber_box_title(other), other_mode)
+        was = next((o for o in old if o['cable'] == leg['cable']
+                    and o['strands'] == leg['strands']), None)
+        if was and was.get('patched'):
+            leg['patched'] = was['patched']
+    return legs, None
+
+
+def _set_fiber_via(boxes, box_id, key, data):
+    """A run's legs before its barrels: {via: [{cable, strands?, at}]} in
+    order from the processor - with the box leg ({cable, strands?}) in the
+    same body or not - or {via: null} (or []) to take its barrels out. A
+    leg sent with no strands takes its cable's next free ones."""
+    entry = boxes.get(box_id)
+    raw = entry['raw']
+    via = data.get('via')
+    if via is not None and not isinstance(via, list):
+        return jsonify({'error': 'via must be a list of {cable, strands?, '
+                                 'at}, or null.'}), 400
+    words = catalog.fiber_link_words(boxes, box_id, key)
+    if 'cable' in data and not isinstance(data.get('cable'), str):
+        return jsonify({'error': 'cable must be a fiber cable id.'}), 400
+    old = catalog.resolved_fiber_links(raw).get(key) or {}
+    cable_id, strands = old.get('cable'), old.get('strands')
+    if 'cable' in data:
+        # the box leg is checked against the run as it will be, so its old
+        # legs before a barrel are out of it while it is
+        stored = (raw.get('fiberLinks') or {}).get(key)
+        held = stored.pop('via', None) if isinstance(stored, dict) else None
+        cable_id = data['cable']
+        strands, why = _fiber_link_strands(boxes, _fiber_cables_by_id(),
+                                           box_id, key, cable_id,
+                                           data.get('strands'))
+        if held is not None:
+            stored['via'] = held
+        if why:
+            return jsonify({'error': why}), 400
+    elif not cable_id:
+        return jsonify({'error': f'{words} has no fiber yet. Pick its cable '
+                                 f'first.'}), 400
+    legs = []
+    if via:
+        legs, why = _fit_via(boxes, box_id, key, via, cable_id, strands)
+        if why:
+            return jsonify({'error': why}), 400
+    if 'cable' in data:
+        _set_fiber_link(raw, key, cable_id, strands)
+    link = raw['fiberLinks'][key]
+    if legs:
+        link['via'] = legs
+    else:
+        link.pop('via', None)
+    log_event('fiber_via_set', {'box': box_id, 'key': key, 'cable': cable_id,
+                                'strands': strands, 'via': legs})
+    return _state()
+
+
+@processors_bp.route('/api/fiber-cables/<cable_id>/barrel', methods=['POST'])
+@fiber_one_at_a_time
+def add_fiber_barrel(cable_id):
+    """Cut a cable at a location with a barrel: {at, cable?: {kind?,
+    strands?, connector?, duplex?, polarity?, name?, ft?}}. Every run on the
+    cable becomes two legs there - this cable up to the barrel, a new one
+    past it, made like this one unless `cable` says otherwise - each on the
+    same strand numbers where the new cable has them. An unused trunk is
+    cut the same way, each half keeping its own end. The reply's `cable` is
+    the new cable's id."""
+    cable = _find_fiber_cable(cable_id)
+    if not cable:
+        return jsonify({'error': 'Fiber cable not found'}), 404
+    if cable.get('kind') == catalog.CAT_SNAKE:
+        return jsonify({'error': 'A Cat snake runs straight to the box. A '
+                                 'barrel joins fiber.'}), 400
+    data = request.json or {}
+    if not isinstance(data, dict):
+        data = {}
+    at = data.get('at')
+    if not isinstance(at, str) or not at:
+        return jsonify({'error': 'Pick the location of the barrel.'}), 400
+    if at not in catalog._beach_ids(app.current_project):
+        return jsonify({'error': 'That location is not in this show.'}), 400
+    spec = data.get('cable') or {}
+    if not isinstance(spec, dict):
+        return jsonify({'error': 'cable must be {kind?, strands?, ...}.'}), 400
+    body = dict(spec) if 'kind' in spec else dict(_cable_like(cable), **spec)
+    why = catalog.check_fiber_cable(body, unit=app.cable_unit())
+    if not why and body.get('kind') == catalog.CAT_SNAKE:
+        why = 'A Cat snake runs straight to the box. A barrel joins fiber.'
+    if why:
+        return jsonify({'error': why}), 400
+    boxes = _fiber_boxes()
+    signals = _fiber_signals()
+    plan, why = catalog.plan_fiber_barrel(app.current_project, boxes, cable,
+                                          at, signals)
+    if why:
+        return jsonify({'error': why}), 400
+    new = catalog.store_fiber_cable(app.current_project, body, _next_seq)
+    why = catalog.apply_fiber_barrel(boxes, cable, new, at, plan, signals)
+    if why:
+        _drop_fiber_cables([new])
+        return jsonify({'error': why}), 400
+    place = catalog._beach_name(app.current_project, at)
+    log_event('fiber_barrel_add', {'cable': cable_id, 'at': at,
+                                   'new': new['id'], 'runs': len(plan)})
+    return _state(201, extra={
+        'cable': new['id'],
+        'note': (f'{cable.get("name") or "The cable"} now ends at a barrel '
+                 f'at {place}, and {new.get("name")} goes on from there.')})
+
+
+# Signals: a video input, a network line, an intercom... on the show's fiber.
+
+def _signal_fields(data, old=None):
+    """The checked fields of a signal body - name, type, count, from, to -
+    as ({field: value}, None), or (None, why). `old` is the signal being
+    edited (None makes one: type, from and to are then needed)."""
+    out = {}
+    if 'type' in data or old is None:
+        kind = data.get('type')
+        if kind not in catalog._SIGNAL_TYPES:
+            names = ', '.join(t['id'] for t in catalog.FIBER_SIGNAL_TYPES)
+            return None, f'type must be one of {names}.'
+        out['type'] = kind
+    if 'name' in data:
+        if data['name'] is not None and not isinstance(data['name'], str):
+            return None, 'name must be text.'
+        out['name'] = (data['name'] or '').strip()[:catalog.FIBER_PLACE_TEXT_MAX]
+    if 'count' in data:
+        count = data['count']
+        if count is not None and (isinstance(count, bool)
+                                  or not isinstance(count, int) or count < 1):
+            return None, ('count must be a whole number of strands, 1 or '
+                          'more.')
+        out['count'] = count
+    for end in catalog.FIBER_SIGNAL_ENDS:
+        if end not in data and old is not None:
+            continue
+        spot = data.get(end)
+        if not isinstance(spot, dict):
+            return None, f'{end} must be {{place, device?, port?}}.'
+        if not catalog.fiber_place_ok(app.current_project, spot.get('place')):
+            where = 'starts' if end == 'from' else 'ends'
+            return None, (f'Pick where the signal {where}: a location or a '
+                          f'screen.')
+        for key in ('device', 'port'):
+            if spot.get(key) is not None and not isinstance(spot[key], str):
+                return None, f'{key} must be text.'
+        out[end] = catalog._fiber_place(spot)
+    ends = [(out.get(e) or (old or {}).get(e) or {}).get('place')
+            for e in catalog.FIBER_SIGNAL_ENDS]
+    if ends[0] is not None and ends[0] == ends[1]:
+        return None, 'A signal runs between two different places.'
+    return out, None
+
+
+def _signal_record(signal_id, fields, legs, patched=None):
+    """A signal in its stored shape (catalog._fiber_signal's)."""
+    raw = dict(fields, id=signal_id, legs=legs)
+    if patched:
+        raw['patched'] = patched
+    return catalog._fiber_signal(raw)
+
+
+def _copy_names(name, copies):
+    """Names for `copies` signals made at once: "Cam 1", "Cam 2" ...
+    counting on from a name that ends in a number."""
+    if copies == 1:
+        return [name]
+    m = re.match(r'^(.*?)(\d+)$', name or '')
+    if m:
+        return [f'{m.group(1)}{int(m.group(2)) + n}' for n in range(copies)]
+    return [f'{name} {n + 1}'.strip() for n in range(copies)]
+
+
+@processors_bp.route('/api/fiber-signals', methods=['GET'])
+def get_fiber_signals():
+    """The show's signals, the types and flows a signal can be, and the
+    barrels per location."""
+    return jsonify({
+        'signals': catalog.resolved_fiber_signals(app.current_project),
+        'types': list(catalog.FIBER_SIGNAL_TYPES),
+        'flows': catalog.FIBER_SIGNAL_FLOWS,
+        'barrels': catalog.fiber_barrels(app.current_project),
+    })
+
+
+@processors_bp.route('/api/fiber-signals', methods=['POST'])
+@fiber_one_at_a_time
+def add_fiber_signal():
+    """Add a signal: {type, from: {place, device?, port?}, to: {...},
+    name?, count?, legs?: [{cable, strands?, at?}], copies?}. The legs run
+    from `from` to `to`, each but the last with the location of its
+    barrel; a leg with no strands takes its cable's next free ones.
+    `copies` adds several alike at once (each on strands of its own, its
+    name counting on), one undo step. The reply's `signals` is their
+    ids."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        data = {}
+    fields, why = _signal_fields(data)
+    if why:
+        return jsonify({'error': why}), 400
+    copies = data.get('copies', 1)
+    if isinstance(copies, bool) or not isinstance(copies, int) \
+            or not 1 <= copies <= 50:
+        return jsonify({'error': 'copies must be a whole number, 1 to 50.'}), 400
+    body = data.get('legs') or []
+    if not isinstance(body, list):
+        return jsonify({'error': 'legs must be a list of {cable, strands?, '
+                                 'at?}.'}), 400
+    if copies > 1 and any(isinstance(leg, dict) and leg.get('strands')
+                          is not None for leg in body):
+        return jsonify({'error': 'Each copy takes strands of its own. Send '
+                                 'its legs without strands.'}), 400
+    boxes = _fiber_boxes()
+    taken = _taken(boxes)
+    need = catalog.fiber_signal_need(fields)
+    cables = _fiber_cables_by_id()
+    beaches = catalog._beach_ids(app.current_project)
+    runs = []
+    for n in range(copies):
+        legs, why = catalog.fit_fiber_legs(cables, body, need, taken, beaches,
+                                           closed=True,
+                                           words=_holder_words(boxes))
+        if why:
+            return jsonify({'error': why}), 400
+        taken.update({(leg['cable'], s): ('', None, i)
+                      for i, leg in enumerate(legs) for s in leg['strands']})
+        runs.append(legs)
+    made = []
+    for name, legs in zip(_copy_names(fields.get('name', ''), copies), runs):
+        record = _signal_record(f'sig{_next_seq()}', dict(fields, name=name),
+                                legs)
+        app.current_project.setdefault('fiberSignals', []).append(record)
+        made.append(record['id'])
+    log_event('fiber_signal_add', {'ids': made, 'type': fields['type'],
+                                   'from': fields['from'], 'to': fields['to'],
+                                   'legs': runs[0]})
+    return _state(201, extra={'signals': made})
+
+
+def _find_signal(signal_id):
+    return next((s for s in _fiber_signals() if isinstance(s, dict)
+                 and s.get('id') == signal_id), None)
+
+
+@processors_bp.route('/api/fiber-signals/<signal_id>', methods=['PUT'])
+@fiber_one_at_a_time
+def update_fiber_signal(signal_id):
+    """Change a signal: any of name, type, count, from, to, legs, and
+    `patched` ({from?: bool, to?: bool}, its two ends checked off as the
+    gear is plugged in). A new type or count re-picks each leg's strands on
+    the cables it rides. An end whose leg moves needs patching again."""
+    raw = _find_signal(signal_id)
+    if raw is None:
+        return jsonify({'error': 'Signal not found'}), 404
+    old = catalog._fiber_signal(raw)
+    data = request.json or {}
+    if not isinstance(data, dict):
+        data = {}
+    fields, why = _signal_fields(data, old)
+    if why:
+        return jsonify({'error': why}), 400
+    merged = dict(old, **fields)
+    if merged.get('count') is None:
+        merged.pop('count', None)
+    need = catalog.fiber_signal_need(merged)
+    legs = old['legs']
+    count_now = len(legs[0]['strands']) if legs else need
+    if 'legs' in data or (legs and need != count_now):
+        body = data.get('legs') if 'legs' in data else [
+            {k: v for k, v in leg.items() if k != 'strands'} for leg in legs]
+        boxes = _fiber_boxes()
+        legs, why = catalog.fit_fiber_legs(
+            _fiber_cables_by_id(), body or [], need,
+            _taken(boxes, (signal_id, None)),
+            catalog._beach_ids(app.current_project), closed=True,
+            words=_holder_words(boxes),
+            keep={leg['cable']: leg['strands'] for leg in old['legs']})
+        if why:
+            return jsonify({'error': why}), 400
+    patched = catalog.fiber_signal_patched(old)
+    for end, at in (('from', 0), ('to', -1)):
+        before = old['legs'][at] if old['legs'] else None
+        after = legs[at] if legs else None
+        if before != after:
+            patched[end] = False
+    if 'patched' in data:
+        ask = data['patched']
+        if not isinstance(ask, dict) or any(
+                k not in catalog.FIBER_SIGNAL_ENDS or not isinstance(v, bool)
+                for k, v in ask.items()):
+            return jsonify({'error': 'patched must be {from?, to?}, each true '
+                                     'or false.'}), 400
+        if not legs and any(ask.values()):
+            return jsonify({'error': (
+                f'{catalog._cap(catalog.fiber_signal_words(merged))} has no '
+                f'fiber yet. Give it its fiber before you check it off.')}), 400
+        patched.update(ask)
+    record = _signal_record(signal_id, {k: merged[k] for k in merged
+                                        if k not in ('id', 'legs', 'patched')},
+                            legs, patched)
+    signals = _fiber_signals()
+    signals[next(i for i, s in enumerate(signals) if s is raw)] = record
+    log_event('fiber_signal_update', {'id': signal_id, 'changed': list(data),
+                                      'legs': legs})
+    return _state()
+
+
+@processors_bp.route('/api/fiber-signals/<signal_id>', methods=['DELETE'])
+@fiber_one_at_a_time
+def delete_fiber_signal(signal_id):
+    """Take a signal out. A cable only it rode goes with it, the way the
+    last link off a TAC takes it, unless the cable says where it is laid."""
+    raw = _find_signal(signal_id)
+    if raw is None:
+        return jsonify({'error': 'Signal not found'}), 404
+    left = [s for s in _fiber_signals() if s is not raw]
+    if left:
+        app.current_project['fiberSignals'] = left
+    else:
+        app.current_project.pop('fiberSignals', None)
+    log_event('fiber_signal_delete', {'id': signal_id})
     return _state()
 
 

@@ -1094,11 +1094,34 @@ def rename_beach(beach_id):
 @project_bp.route('/api/beaches/<beach_id>', methods=['DELETE'])
 def delete_beach(beach_id):
     """Removes the beach and clears every beachId that pointed at it - the
-    screens, distros and boxes fall back to their own positions."""
+    screens, distros, processors and boxes fall back to their own
+    positions, and a trunk laid to it or a signal's end at it says nowhere.
+
+    Refused, with nothing changed, while a locked screen sits on it (a
+    locked screen never changes) or a barrel joins a run there (the run
+    would have nowhere to join)."""
     app._normalize_beaches(app.current_project)
     beach = app._find_beach(app.current_project, beach_id)
     if not beach:
         return jsonify({'error': 'Beach not found'}), 404
+    import routes_layers
+    held = []
+    for layer in app.current_project.get('layers') or []:
+        if isinstance(layer, dict) and layer.get('beachId') == beach_id:
+            for by in routes_layers._locked_by(app.current_project, layer):
+                if all(by is not h for h in held):
+                    held.append(by)
+    if held:
+        return jsonify({'error': routes_layers._locked_message(held),
+                        'locked': True}), 409
+    barrels = processor_catalog.fiber_barrels_at(app.current_project, beach_id)
+    if barrels:
+        return jsonify({'error': (
+            f'{beach["name"]} has {barrels} barrel'
+            f'{"" if barrels == 1 else "s"} joining fiber runs. Take '
+            f'{"it" if barrels == 1 else "them"} out of the runs first.')
+        }), 400
+    processor_catalog.clear_fiber_places(app.current_project, beach_id)
     app.current_project['beaches'] = [
         b for b in app.current_project.get('beaches') or [] if b is not beach]
     cleared = 0

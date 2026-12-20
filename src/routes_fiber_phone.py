@@ -234,18 +234,23 @@ def fiber_phone_put_back():
         boxes = catalog.fiber_box_index(_app.current_project.get('processors') or [])
         raw = (boxes.get(link.get('box')) or {}).get('raw')
         key, back = link.get('key'), link['from']
-        now = catalog.resolved_fiber_links(raw).get(key) or {}
-        taken = catalog.fiber_strands_taken(boxes, (link.get('box'), key))
+        # the leg of the run on this cable (a run takes each cable once), so
+        # a run over barrels puts back the leg the mark moved
+        legs = catalog.fiber_link_legs(catalog.resolved_fiber_links(raw).get(key))
+        leg = next((i for i, l in enumerate(legs) if l['cable'] == cable['id']), None)
+        now = legs[leg] if leg is not None else {}
+        taken = catalog.fiber_strands_taken(boxes, (link.get('box'), key),
+                                            catalog.show_fiber_signals(_app.current_project))
         if now.get('cable') != cable['id'] or now.get('strands') != link['to'] \
                 or any(catalog.fiber_link_patched(now).values()) \
                 or any((cable['id'], s) in taken for s in back) \
                 or any(s in marked and s != n for s in back) \
                 or not set(back) <= set(catalog.fiber_cable_positions(cable)):
             return jsonify({'error': 'That plug was changed since, so it was left as it is.'}), 409
-        catalog.restrand_fiber_link(raw, key, back)
+        catalog.restrand_fiber_link(raw, key, back, leg)
         patched = catalog.fiber_link_patched(link)
         if any(patched.values()):
-            raw['fiberLinks'][key]['patched'] = patched
+            catalog._raw_run_legs(raw, key)[leg]['patched'] = patched
     catalog._set_bad_strands(cable, marked | {n} if bad else marked - {n})
     log_event('fiber_phone_put_back', {'cable': cable['id'], 'strand': n, 'bad': bad,
                                        'link': link and {k: link.get(k) for k in ('box', 'key', 'from')}})

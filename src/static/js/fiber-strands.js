@@ -72,3 +72,63 @@ export function badStrandMove(cable, strands, n, taken) {
     const free = fiberGoodFree(probe, held);
     return free.length ? strands.map(s => (s === n ? free[0] : s)) : null;
 }
+
+// ---- Runs over several cables (Layout View, 2026-12-19) -------------------
+// processor_catalog's Layout View section owns the model; these are its
+// twins by the same names, and a test pins that they agree.
+//
+// A box's link may reach it over several cables joined by barrels:
+// link.via = [{ cable, strands, at }] are the legs before the box leg, in
+// order from the processor, `at` the location of the barrel after each. A
+// signal keeps its legs in signal.legs.
+
+// The legs of a run in order from where it starts: a box link's via legs
+// and then its box leg (the link itself), or a signal's legs. [] for a
+// copper link or none.
+export function fiberLinkLegs(link) {
+    if (!link || typeof link !== 'object') return [];
+    if ('legs' in link) return (link.legs || []).filter(l => l && typeof l === 'object' && l.cable);
+    if (!link.cable) return [];
+    if (!Array.isArray(link.via)) return [link];
+    return [...link.via.filter(l => l && typeof l === 'object'), link];
+}
+
+// What each strand position of a run does at the two ends of any one of
+// its legs, near the end toward the processor (a signal's from). Every leg
+// reads the same: a barrel joins strand k to strand k and crosses the
+// pair, as each TAC flips it.
+export function fiberStrandRoles(flow, count) {
+    const out = [];
+    for (let i = 0; i < Math.max(Number(count) || 0, 0); i++) {
+        let near, far;
+        if (flow === 'bidi') near = far = 'TX/RX';
+        else if (flow === 'one-way') { near = 'TX'; far = 'RX'; }
+        else if (flow === 'straight') near = far = (i % 2 === 0 ? 'A' : 'B');
+        else [near, far] = i % 2 === 0 ? ['TX', 'RX'] : ['RX', 'TX'];
+        out.push({ near, far });
+    }
+    return out;
+}
+
+// What a cable ends in, for a barrel: { name, per }, per 'strand' (a
+// single-fiber plug), 'pair' (a duplex plug) or 'cable' (one plug of every
+// strand: an MTP, an opticalCON).
+export function fiberCableEnd(cable) {
+    const c = cable || {};
+    if (c.kind === 'mtp') return { name: 'MTP', per: 'cable' };
+    if (c.kind === 'opticalcon-duo') return { name: 'opticalCON DUO', per: 'cable' };
+    if (c.kind === 'opticalcon-quad') return { name: 'opticalCON QUAD', per: 'cable' };
+    const conn = typeof c.connector === 'string' ? c.connector.trim() : '';
+    if (conn) return { name: conn, per: conn.toLowerCase().includes('duplex') ? 'pair' : 'strand' };
+    return { name: '', per: fiberPlugIsDuplex(c) ? 'pair' : 'strand' };
+}
+
+// The barrel joining two cables' ends: { type, hybrid, per, ends }.
+export function fiberBarrelJoin(nearCable, farCable) {
+    const a = fiberCableEnd(nearCable), b = fiberCableEnd(farCable);
+    const pers = [a.per, b.per];
+    const per = pers.includes('strand') ? 'strand' : pers.includes('pair') ? 'pair' : 'cable';
+    const hybrid = Boolean(a.name && b.name && a.name !== b.name);
+    const type = hybrid ? `${a.name} / ${b.name} hybrid` : (a.name || b.name);
+    return { type, hybrid, per, ends: [a.name, b.name] };
+}

@@ -1467,8 +1467,8 @@ def sync_next_processor_seq(project):
     lands on whichever of the two _find_processor meets first.
 
     Seeds above the highest run already minted anywhere in the tree - proc,
-    card and cvt ids all draw from the one counter (so do the show's snake
-    and fiber cable ids, snk and fib), and the heal's boxes
+    card and cvt ids all draw from the one counter (so do the show's snake,
+    fiber cable and fiber signal ids, snk, fib and sig), and the heal's boxes
     carry it inside a ``cvt<N>f<i>`` id. Never lowers a counter that is
     ahead, so restoring the same project twice does not change it. A project
     with no processors and no counter is left byte-for-byte untouched - the
@@ -1479,14 +1479,16 @@ def sync_next_processor_seq(project):
     processors = project.get('processors') or []
     snakes = project.get('snakes') or []
     fibers = project.get('fiberCables') or []
-    if not processors and not snakes and not fibers \
+    signals = show_fiber_signals(project)
+    if not processors and not snakes and not fibers and not signals \
             and 'next_processor_seq' not in project:
         return 1
     max_n = 0
 
     def _note(raw_id):
         nonlocal max_n
-        m = re.match(r'^(?:proc|card|cvt|snk|fib)(\d+)', raw_id or '')
+        m = re.match(r'^(?:proc|card|cvt|snk|fib|sig)(\d+)',
+                     raw_id if isinstance(raw_id, str) else '')
         if m:
             n = int(m.group(1))
             if n > max_n:
@@ -1512,6 +1514,9 @@ def sync_next_processor_seq(project):
     # several boxes, so it lives on the show beside the snakes).
     for cable in fibers:
         _note((cable or {}).get('id'))
+    # ...and the show's fiber signals (``sig<N>``).
+    for signal in signals:
+        _note((signal or {}).get('id') if isinstance(signal, dict) else None)
     try:
         stored = int(project.get('next_processor_seq'))
     except (TypeError, ValueError):
@@ -2283,6 +2288,9 @@ def resolved_show_snakes(project):
 #                              strandNames, badStrands?}]
 #   cvt['fiberLinks'] = {'p1': {cable, strands: [1, 2], patched?}, 'b1': {...}}
 #
+# (A link may also reach its box over several cables joined by barrels,
+# its `via`, and signals ride the same cables: the Layout View section.)
+#
 # - A TAC or an MTP ("mtp is basically a packaged tac"; its OWN kind by
 #   the 2026-09-25 ruling "If i choose tac 12 call it that if i choose mtp
 #   12 choose that") has any number of strands and is SHARED: several
@@ -2414,8 +2422,9 @@ def fiber_cable_mode_clash(boxes, box_id, cable_id):
         theirs = box_fiber_mode(get_device(other['res'].get('deviceId')))
         if not theirs or theirs == mine:
             continue
-        if any(link.get('cable') == cable_id
-               for link in resolved_fiber_links(other['raw']).values()):
+        if any(leg.get('cable') == cable_id
+               for link in resolved_fiber_links(other['raw']).values()
+               for leg in fiber_link_legs(link)):
             return other, theirs
     return None
 
@@ -2427,9 +2436,9 @@ def fiber_cable_mode(boxes, cable_id):
     first stated mode in tree order is the cable's."""
     for _bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
         mode = box_fiber_mode(get_device(entry['res'].get('deviceId')))
-        if mode and any(link.get('cable') == cable_id
+        if mode and any(leg.get('cable') == cable_id
                         for link in resolved_fiber_links(entry['raw'])
-                        .values()):
+                        .values() for leg in fiber_link_legs(link)):
             return mode
     return None
 
@@ -2876,11 +2885,68 @@ def _fiber_link(raw):
     patched = fiber_link_patched(raw)
     if any(patched.values()):
         link['patched'] = patched
+    via = _fiber_via(raw.get('via'))
+    if via:
+        link['via'] = via
     return link
 
 
+def _fiber_leg(raw, at=True):
+    """One earlier leg of a run, shaped: {cable, strands, at, patched?} -
+    else None. `at` False reads a leg with no barrel after it (a signal's
+    last), which then carries no `at`."""
+    if not isinstance(raw, dict):
+        return None
+    cable, strands = raw.get('cable'), raw.get('strands')
+    if not isinstance(cable, str) or not cable or not isinstance(strands, list) \
+            or any(isinstance(s, bool) or not isinstance(s, int) for s in strands):
+        return None
+    leg = {'cable': cable, 'strands': list(strands)}
+    if at:
+        where = raw.get('at')
+        if not isinstance(where, str) or not where:
+            return None
+        leg['at'] = where
+    patched = fiber_link_patched(raw)
+    if any(patched.values()):
+        leg['patched'] = patched
+    return leg
+
+
+def _fiber_via(raw):
+    """A link's earlier legs, shaped, or None: one leg that cannot be read
+    drops them all, and the run reads as its box leg alone."""
+    if not isinstance(raw, list) or not raw:
+        return None
+    legs = [_fiber_leg(leg) for leg in raw]
+    return None if any(leg is None for leg in legs) else legs
+
+
+def fiber_link_legs(link):
+    """The legs of a run, in order from where it starts: a box link's
+    `via` legs and then its box leg (the link itself: its cable, strands
+    and extension), or a signal's `legs`. [] for a copper link or none.
+
+    Leg i's `at` is the location of the barrel joining it to leg i + 1; the
+    last leg has none. Every reader of a run's strands goes through this,
+    so a reader that knows nothing of barrels still finds the box leg where
+    it always was. The page's twin is fiberLinkLegs in fiber-strands.js."""
+    if not isinstance(link, dict):
+        return []
+    if 'legs' in link:
+        return [leg for leg in link.get('legs') or []
+                if isinstance(leg, dict) and leg.get('cable')]
+    if not link.get('cable'):
+        return []
+    via = link.get('via')
+    return [leg for leg in via if isinstance(leg, dict)] \
+        + [link] if isinstance(via, list) else [link]
+
+
 # A link's two ends, checked off as they are patched: the processor's and
-# the breakout box's. Stored only while one is checked.
+# the breakout box's. Stored only while one is checked. On an earlier leg
+# of a run the same two words name its end toward the processor and its
+# end toward the breakout box (the barrel's side).
 FIBER_LINK_ENDS = ('processor', 'breakout')
 
 
@@ -2900,6 +2966,8 @@ def shown_fiber_links(cvt):
     for link in out.values():
         if 'cable' in link:
             link['patched'] = fiber_link_patched(link)
+            for leg in link.get('via') or []:
+                leg['patched'] = fiber_link_patched(leg)
     return out
 
 
@@ -3152,25 +3220,40 @@ def _apply_backup_unit(processors, resolved):
 
 
 def fiber_cables_in_use(project):
-    """The ids of every cable some box's link names right now."""
+    """The ids of every cable some run names right now: any leg of a box's
+    link (its box leg and the legs before a barrel) or of a signal."""
     used = set()
     for rec in _link_records((project or {}).get('processors') or []):
         for link in resolved_fiber_links(rec).values():
-            if link.get('cable'):
-                used.add(link['cable'])
+            used.update(leg['cable'] for leg in fiber_link_legs(link))
+    for signal in resolved_fiber_signals(project):
+        used.update(leg['cable'] for leg in signal['legs'])
     return used
 
 
-def fiber_strands_taken(boxes, skip=None):
-    """{(cableId, strand): (boxId, key)} over the show's links, one link
-    (`skip` = (boxId, key)) left out."""
+def fiber_strands_taken(boxes, skip=None, signals=None):
+    """{(cableId, strand): (owner, key, leg)} over every leg of the show's
+    runs: a box's link (owner the box id, key the link key) and a signal
+    (owner the signal id, key None), `leg` its index in fiber_link_legs.
+    One run (`skip` = (owner, key)) is left out. Box links come first, in
+    tree order, then the signals in their order, so nothing can take a
+    strand any of them holds."""
     taken = {}
+    skip = tuple(skip)[:2] if skip else None
     for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
         for key, link in resolved_fiber_links(entry['raw']).items():
-            if skip and (bid, key) == tuple(skip):
+            if skip == (bid, key):
                 continue
-            for s in link.get('strands') or []:
-                taken.setdefault((link['cable'], s), (bid, key))
+            for i, leg in enumerate(fiber_link_legs(link)):
+                for s in leg.get('strands') or []:
+                    taken.setdefault((leg['cable'], s), (bid, key, i))
+    for raw in signals or []:
+        signal = _fiber_signal(raw)
+        if signal is None or skip == (signal['id'], None):
+            continue
+        for i, leg in enumerate(signal['legs']):
+            for s in leg['strands']:
+                taken.setdefault((leg['cable'], s), (signal['id'], None, i))
     return taken
 
 
@@ -3266,13 +3349,64 @@ def fiber_link_words(boxes, box_id, key):
     return f"{box_model_title((entry or {}).get('res') or {})} {fiber_link_title(key, device)}"
 
 
-def restrand_fiber_link(raw, key, strands):
-    """Put a link on other strands of its cable. Its extension stays; both
-    ends need patching again. Returns whether an end had been patched."""
-    link = raw['fiberLinks'][key]
-    was = any(fiber_link_patched(link).values())
-    link['strands'] = list(strands)
-    link.pop('patched', None)
+def fiber_signal_words(signal):
+    """A signal mid sentence: its name, else "the SDI signal"."""
+    signal = signal or {}
+    name = (signal.get('name') or '').strip() if isinstance(
+        signal.get('name'), str) else ''
+    return name or f'the {fiber_signal_type(signal.get("type"))["name"]} signal'
+
+
+def _signal_by_id(signals, signal_id):
+    return next((s for s in signals or [] if isinstance(s, dict)
+                 and s.get('id') == signal_id), None)
+
+
+def fiber_run_words(boxes, owner, key, signals=None):
+    """A run by what it is: a box's link ("XD A X1"), or a signal."""
+    if key is None:
+        return fiber_signal_words(_signal_by_id(signals, owner))
+    return fiber_link_words(boxes, owner, key)
+
+
+def fiber_run_record(boxes, owner, key, signals=None):
+    """The raw record a run is stored on: the box's (its link under
+    fiberLinks[key]) or the signal itself."""
+    if key is None:
+        return _signal_by_id(signals, owner)
+    return (boxes.get(owner) or {}).get('raw')
+
+
+def _raw_run_legs(raw, key):
+    """The STORED legs of a run, in order (fiber_link_legs on the stored
+    link or signal), so a change to one is a change to the show."""
+    if key is None:
+        return [leg for leg in raw.get('legs') or [] if isinstance(leg, dict)]
+    return fiber_link_legs(raw['fiberLinks'][key])
+
+
+def restrand_fiber_link(raw, key, strands, leg=None):
+    """Put one leg of a run on other strands of its cable: a box's link
+    (`raw` its box, `key` its link) or a signal (`raw` the signal, `key`
+    None). `leg` is its index in fiber_link_legs, None for the box leg (a
+    signal's last). An extension stays; only that leg's checks clear - on a
+    signal, the end it plugs in at (its first leg's `from`, its last leg's
+    `to`). Returns whether a check had been on."""
+    legs = _raw_run_legs(raw, key)
+    i = len(legs) - 1 if leg is None else leg
+    target = legs[i]
+    target['strands'] = list(strands)
+    if key is not None:
+        was = any(fiber_link_patched(target).values())
+        target.pop('patched', None)
+        return was
+    patched = fiber_signal_patched(raw)
+    ends = ([FIBER_SIGNAL_ENDS[0]] if i == 0 else []) \
+        + ([FIBER_SIGNAL_ENDS[1]] if i == len(legs) - 1 else [])
+    was = any(patched[end] for end in ends)
+    for end in ends:
+        patched[end] = False
+    _set_signal_patched(raw, patched)
     return was
 
 
@@ -3289,10 +3423,23 @@ def bad_strand_move(cable, link, n, taken):
     return [free[0] if s == n else s for s in strands] if free else None
 
 
-def mark_fiber_strand(boxes, cable, n, bad):
-    """Mark one strand bad or good, and move the link off a bad one.
-    Returns what happened: {strand, bad, moved, boxId?, key?, from?, to?,
-    note}. Marking good again moves nothing back."""
+def _run_move(owner, key, leg, legs=2):
+    """Who a move or a mark is about: {boxId, key, leg?} or {signalId,
+    leg}. A box's link on one cable says no leg, as it always read."""
+    if key is None:
+        return {'signalId': owner, 'leg': leg}
+    out = {'boxId': owner, 'key': key}
+    if legs > 1:
+        out['leg'] = leg
+    return out
+
+
+def mark_fiber_strand(boxes, cable, n, bad, signals=None):
+    """Mark one strand bad or good, and move the leg on a bad one. Only
+    that leg moves - the run's other legs, across a barrel, stay - by this
+    cable's plug, and only that leg's checks clear. Returns what happened:
+    {strand, bad, moved, boxId? key? | signalId?, leg?, from?, to?, note}.
+    Marking good again moves nothing back."""
     name = _cap(_strand_words(n, cable))
     out = {'strand': n, 'bad': bad, 'moved': False}
     marked = set(fiber_bad_strands(cable))
@@ -3301,27 +3448,30 @@ def mark_fiber_strand(boxes, cable, n, bad):
         out['note'] = f'{name} is marked good.'
         return out
     _set_bad_strands(cable, marked | {n})
-    holder = fiber_strands_taken(boxes).get((cable['id'], n))
+    holder = fiber_strands_taken(boxes, signals=signals).get((cable['id'], n))
     if not holder:
         out['note'] = f'{name} is marked bad.'
         return out
-    bid, key = holder
-    raw = boxes[bid]['raw']
-    link = resolved_fiber_links(raw)[key]
-    where = fiber_link_words(boxes, bid, key)
-    out.update({'boxId': bid, 'key': key, 'from': list(link['strands'])})
-    to = bad_strand_move(cable, link, n, fiber_strands_taken(boxes, holder))
+    owner, key, i = holder
+    raw = fiber_run_record(boxes, owner, key, signals)
+    legs = _raw_run_legs(raw, key)
+    leg = legs[i]
+    where = fiber_run_words(boxes, owner, key, signals)
+    out.update(_run_move(owner, key, i, len(legs)))
+    out['from'] = list(leg['strands'])
+    to = bad_strand_move(cable, leg, n, fiber_strands_taken(
+        boxes, (owner, key), signals))
     if to is None:
-        pair = len(link['strands']) == 2 and fiber_plug_is_duplex(cable)
+        pair = len(leg['strands']) == 2 and fiber_plug_is_duplex(cable)
         what = 'pair' if pair else 'strand'
-        out['to'] = list(link['strands'])
+        out['to'] = list(leg['strands'])
         out['note'] = (f'{name} is marked bad, but {cable.get("name")} has no '
                        f'good free {what} left, so {where} is still on it.')
         return out
-    again = restrand_fiber_link(raw, key, to)
-    fresh = [s for s in to if s not in link['strands']]
-    spare = [s for s in link['strands']
-             if s != n and s not in to and s not in marked]
+    before = list(leg['strands'])
+    again = restrand_fiber_link(raw, key, to, i)
+    fresh = [s for s in to if s not in before]
+    spare = [s for s in before if s != n and s not in to and s not in marked]
     out.update({'moved': True, 'to': to})
     out['note'] = (f'{name} is marked bad. {where} moved to '
                    f'{_strands_words(fresh, cable)}'
@@ -3331,11 +3481,12 @@ def mark_fiber_strand(boxes, cable, n, bad):
     return out
 
 
-def check_fiber_swap(boxes, cable, frm, to):
-    """The links a swap of strands `frm` and `to` moves, and to where:
-    ([{boxId, key, from, to}], None), or (None, why). Each strand of `frm`
-    trades places with the one at the same place in `to`, so each link keeps
-    its order and one onto a spare simply moves."""
+def check_fiber_swap(boxes, cable, frm, to, signals=None):
+    """The legs a swap of strands `frm` and `to` moves, and to where:
+    ([{boxId, key, leg | signalId, leg, from, to}], None), or (None, why).
+    Each strand of `frm` trades places with the one at the same place in
+    `to`, so each leg keeps its order and one onto a spare simply moves. A
+    leg is the one on this cable: a run's legs across a barrel stay."""
     for strands in (frm, to):
         if not isinstance(strands, list) or not strands or any(
                 isinstance(s, bool) or not isinstance(s, int) for s in strands):
@@ -3354,7 +3505,7 @@ def check_fiber_swap(boxes, cable, frm, to):
                           f'no strand {s}.')
     trade = {**dict(zip(frm, to)), **dict(zip(to, frm))}
     bad = set(fiber_bad_strands(cable))
-    taken = fiber_strands_taken(boxes)
+    taken = fiber_strands_taken(boxes, signals=signals)
     holders = []
     for s in frm + to:
         held = taken.get((cable['id'], s))
@@ -3366,10 +3517,13 @@ def check_fiber_swap(boxes, cable, frm, to):
             return None, f'{_cap(_strand_words(stuck[0], cable))} is bad.'
         return None, 'Those strands are spares. There is no link to move.'
     moves = []
-    for bid, key in holders:
-        strands = resolved_fiber_links(boxes[bid]['raw'])[key]['strands']
+    for owner, key, i in holders:
+        raw = fiber_run_record(boxes, owner, key, signals)
+        legs = _raw_run_legs(raw, key)
+        strands = list(legs[i]['strands'])
+        words = fiber_run_words(boxes, owner, key, signals)
         if fiber_plug_is_duplex(cable) and any(s not in trade for s in strands):
-            return None, (f'{fiber_link_words(boxes, bid, key)} is on '
+            return None, (f'{_cap(words)} is on '
                           f'{_strands_words(strands, cable)}, and a duplex '
                           f'plug moves as a pair.')
         new = [trade.get(s, s) for s in strands]
@@ -3377,13 +3531,30 @@ def check_fiber_swap(boxes, cable, frm, to):
         if stuck:
             return None, (f'{_cap(_strand_words(stuck[0], cable))} is bad. '
                           f'Pick another strand.')
-        moves.append({'boxId': bid, 'key': key, 'from': strands, 'to': new})
+        moves.append(dict(_run_move(owner, key, i, len(legs)),
+                          **{'from': strands, 'to': new}))
     return moves, None
 
 
-def fiber_swap_note(boxes, cable, moves, again):
+def apply_fiber_moves(boxes, moves, signals=None):
+    """Put each move of check_fiber_swap in place. Returns whether any
+    check had been on."""
+    again = False
+    for m in moves:
+        owner, key = (m['signalId'], None) if 'signalId' in m \
+            else (m['boxId'], m['key'])
+        raw = fiber_run_record(boxes, owner, key, signals)
+        again = restrand_fiber_link(raw, key, m['to'], m.get('leg')) \
+            or again
+    return again
+
+
+def fiber_swap_note(boxes, cable, moves, again, signals=None):
     """What a swap did, in words."""
-    words = [fiber_link_words(boxes, m['boxId'], m['key']) for m in moves]
+    words = [_cap(fiber_run_words(boxes, *((m['signalId'], None)
+                                           if 'signalId' in m
+                                           else (m['boxId'], m['key'])),
+                                  signals=signals)) for m in moves]
     if len(moves) == 2:
         text = f'{words[0]} and {words[1]} swapped strands.'
     else:
@@ -3392,15 +3563,27 @@ def fiber_swap_note(boxes, cable, moves, again):
     return text + (' Patch both ends again.' if again else '')
 
 
+def fiber_holder_words(boxes, held, signals=None):
+    """Who holds a strand (a fiber_strands_taken value), mid sentence:
+    "XD A X1", or a signal."""
+    owner, key = held[0], held[1]
+    if key is None:
+        return fiber_signal_words(_signal_by_id(signals, owner))
+    other = boxes.get(owner)
+    other_device = get_device(((other or {}).get('res') or {}).get('deviceId'))
+    return f'{fiber_box_title(other)} {fiber_link_title(key, other_device)}'
+
+
 def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
-                     taken=None, need=None):
+                     taken=None, need=None, signals=None):
     """Why this link cannot be stored, or None.
 
     The rules, each refused with its reason: the key must be one of the
     box's links; the cable must exist (any kind, on any box - an opticalCON
     is shared like a TAC); the strands must be as many as the link needs
     (2, 1 with BiDi), each within the cable, none twice, none marked bad,
-    none held by another link.
+    none held by another link or signal; and a run takes each cable once
+    (the box leg is not on a cable its legs before a barrel take).
     `strands` None checks everything but the strands (the route then picks
     the next free ones).
     """
@@ -3435,6 +3618,10 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
         return fiber_mode_refusal(
             name, title, box_fiber_mode(device), fiber_box_title(other),
             other_mode)
+    own = resolved_fiber_links(raw).get(key) or {}
+    if any(leg['cable'] == cable_id for leg in own.get('via') or []):
+        return (f'{title} {fiber_link_title(key, device)} already runs on '
+                f'{name} before its barrel. A run takes each cable once.')
     if strands is None:
         return None
     if need is None:
@@ -3444,7 +3631,7 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
         return 'strands must be a list of strand numbers.'
     if snake:
         return _check_snake_channel(boxes, cable_id, cable, box_id, key,
-                                    strands, title, device, taken)
+                                    strands, title, device, taken, signals)
     if len(strands) != need:
         why = 'a BiDi link takes 1' if need == 1 else 'a link takes 2'
         return (f'{title} {fiber_link_title(key, device)} needs {need} '
@@ -3458,29 +3645,24 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
                     f'there is no strand {s}.')
     # A bad strand is never taken. A link still on one (nothing good was
     # free when it was marked) can keep it while its other strand moves.
-    own = resolved_fiber_links(raw).get(key) or {}
     kept = own.get('strands') or [] if own.get('cable') == cable_id else []
     for s in strands:
         if s in fiber_bad_strands(cable) and s not in kept:
             return (f'{name} strand {fiber_strand_name(s, cable)} is bad. '
                     f'Pick another strand.')
     if taken is None:
-        taken = fiber_strands_taken(boxes, (box_id, key))
+        taken = fiber_strands_taken(boxes, (box_id, key), signals)
     for s in strands:
         held = taken.get((cable_id, s))
         if held:
-            other = boxes.get(held[0])
-            other_device = get_device(((other or {}).get('res') or {})
-                                      .get('deviceId'))
             return (f'{name} strand {fiber_strand_name(s, cable)} is already '
-                    f'used by {fiber_box_title(other)} '
-                    f'{fiber_link_title(held[1], other_device)}, and a strand '
-                    f'carries one link.')
+                    f'used by {fiber_holder_words(boxes, held, signals)}, and '
+                    f'a strand carries one link.')
     return None
 
 
 def _check_snake_channel(boxes, cable_id, cable, box_id, key, channels,
-                         title, device, taken=None):
+                         title, device, taken=None, signals=None):
     """Why a link cannot take these channels of a Cat snake, or None: one
     channel, within the snake, not held by another link."""
     name = cable.get('name') or 'That snake'
@@ -3493,15 +3675,11 @@ def _check_snake_channel(boxes, cable_id, cable, box_id, key, channels,
         return (f'{name} has channels 1-{total}. There is no channel '
                 f'{ch}.')
     if taken is None:
-        taken = fiber_strands_taken(boxes, (box_id, key))
+        taken = fiber_strands_taken(boxes, (box_id, key), signals)
     held = taken.get((cable_id, ch))
     if held:
-        other = boxes.get(held[0])
-        other_device = get_device(((other or {}).get('res') or {})
-                                  .get('deviceId'))
         return (f'{name} channel {ch} is already used by '
-                f'{fiber_box_title(other)} '
-                f'{fiber_link_title(held[1], other_device)}. A channel '
+                f'{fiber_holder_words(boxes, held, signals)}. A channel '
                 f'carries one link.')
     return None
 
@@ -3521,8 +3699,19 @@ def settle_fiber(project, used_before=None):
       tree order keeps a contested strand;
     - a 1.4.0 opticalCON's ownerBoxId goes (an opticalCON is shared now,
       2026-10-08) - every link on it stays;
-    - a cable that a link named before this request (`used_before`) and
-      none names now goes - the last link let go of it.
+    - a link's legs before a barrel (`via`) that no longer hold go, and the
+      link stays on its box leg: each leg must be on a cable that is there
+      (never a Cat snake, never one the run already takes), on as many
+      strands as the box leg, each within the cable and held by nothing
+      else, with its barrel at a location the show has;
+    - a signal's legs are held to the same rules (fit_fiber_legs) after
+      every box's, and where one fails they all go - the signal stays,
+      with no fiber yet; a place that is gone reads as none;
+    - an unused trunk's places (fromBeachId, toBeachId) go once a run takes
+      it, or where the location is gone;
+    - a cable that a run named before this request (`used_before`) and
+      none names now goes - the last run let go of it - unless it has
+      places, as a trunk laid out between two locations does.
 
     Returns True where anything changed.
     """
@@ -3534,7 +3723,7 @@ def settle_fiber(project, used_before=None):
         rec.get('fiberLinks') is not None or 'boundTo' in rec
         or 'unbound' in rec
         for rec in _link_records(processors))
-    if not has_cables and not stored:
+    if not has_cables and not stored and 'fiberSignals' not in project:
         # An emptied list leaves no key behind.
         if 'fiberCables' in project:
             project.pop('fiberCables', None)
@@ -3552,13 +3741,15 @@ def settle_fiber(project, used_before=None):
                 changed = True
     cables = {c.get('id'): c for c in show_fiber_cables(project)
               if isinstance(c, dict)}
+    beaches = _beach_ids(project)
     # BiDi left on a box that cannot run it (a CVT10 Pro saved before it was
     # known to be duplex only) goes off, and its links are re-fitted to a
     # pair each, the way switching it off does.
     for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
         if entry['raw'].get('bidi') and not entry['res'].get('bidiAllowed'):
             entry['raw'].pop('bidi', None)
-            refit_fiber_bidi(boxes, cables, bid, False)
+            refit_fiber_bidi(boxes, cables, bid, False,
+                             project.get('fiberSignals'))
             changed = True
     taken = set()
     for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
@@ -3595,6 +3786,15 @@ def settle_fiber(project, used_before=None):
             if 'extension' in link \
                     and cable.get('kind') not in FIBER_STRANDED_KINDS:
                 link.pop('extension')
+            if 'via' in link:
+                why = cable.get('kind') == CAT_SNAKE or _legs_hold(
+                    cables, link['via'], len(strands), taken, beaches,
+                    {link['cable']}, closed=False)
+                if why:
+                    link.pop('via')
+                else:
+                    taken.update((leg['cable'], s) for leg in link['via']
+                                 for s in leg['strands'])
             kept[key] = link
         if kept != links:
             changed = True
@@ -3602,6 +3802,7 @@ def settle_fiber(project, used_before=None):
             raw['fiberLinks'] = kept
         else:
             raw.pop('fiberLinks', None)
+    held = taken
     # A copper link saved before links had names takes its default, in
     # tree order, numbered past every name already held (copper_default_name).
     taken = show_copper_link_names(project)
@@ -3617,6 +3818,8 @@ def settle_fiber(project, used_before=None):
                                                    taken=taken)
                 taken.add(link['name'])
                 changed = True
+    changed = _settle_fiber_signals(project, cables, beaches, held) \
+        or changed
     used = fiber_cables_in_use(project)
     out = []
     for cable in show_fiber_cables(project):
@@ -3634,8 +3837,14 @@ def settle_fiber(project, used_before=None):
             if bad != cable['badStrands']:
                 changed = True
             _set_bad_strands(cable, bad)
+        for end in FIBER_TRUNK_ENDS:
+            if end in cable and (cable.get('id') in used
+                                 or cable[end] not in beaches):
+                cable.pop(end)
+                changed = True
+        placed = any(end in cable for end in FIBER_TRUNK_ENDS)
         if used_before is not None and cable.get('id') in used_before \
-                and cable.get('id') not in used:
+                and cable.get('id') not in used and not placed:
             changed = True
             continue
         out.append(cable)
@@ -3863,31 +4072,52 @@ def _refit_past_bad(cable, first, taken):
     return free[:2] if len(free) > 1 else None
 
 
-def refit_fiber_bidi(boxes, cables, box_id, on):
+def _refit_leg_off(cable, strands, taken):
+    """The pair a one-strand leg grows to with BiDi switched off, else
+    None: the strand after its own, or past a bad one the next good ones
+    by the cable's plug."""
+    if cable is None or not strands:
+        return None
+    first = strands[0]
+    # the strand after it on the cable (an 8 fiber MTP's 4 is followed by
+    # its 9)
+    later = [s for s in fiber_cable_positions(cable) if s > first]
+    nxt = later[0] if later else None
+    bad = fiber_bad_strands(cable)
+    if nxt in bad or first in bad:
+        return _refit_past_bad(cable, first, taken)
+    if nxt is None or (cable.get('id'), nxt) in taken:
+        return None
+    return [first, nxt]
+
+
+def refit_fiber_bidi(boxes, cables, box_id, on, signals=None):
     """Re-fit one box's links to its BiDi switch, in place.
 
-    Switched ON, each link keeps its first strand, or its second where the
-    first is bad. Switched OFF, each tries the strand after its own; a link
-    that cannot have it (past the cable's count, or held by any link - this
-    box's own included) is cleared. Where that strand or its own is bad the
-    link takes the next good ones instead, by the cable's plug
-    (bad_strand_move). Either way a link whose strands changed needs
-    patching again. Returns the keys cleared.
+    Switched ON, each leg of each link keeps its first strand, or its
+    second where the first is bad. Switched OFF, each tries the strand
+    after its own; a link whose box leg cannot have it (past the cable's
+    count, or held by any run - this box's own included) is cleared, and
+    one whose legs before a barrel cannot have theirs keeps its box leg and
+    loses them. Where that strand or its own is bad the leg takes the next
+    good ones instead, by the cable's plug (bad_strand_move). Either way a
+    leg whose strands changed needs patching again. Returns the keys
+    cleared.
     """
     raw = boxes[box_id]['raw']
     links = resolved_fiber_links(raw)
     cleared = []
     if on:
         for link in links.values():
-            if 'strands' in link:
-                bad = fiber_bad_strands(cables.get(link['cable']))
-                good = [s for s in link['strands'] if s not in bad]
-                one = (good or link['strands'])[:1]
-                if one != link['strands']:
-                    link['strands'] = one
-                    link.pop('patched', None)
+            for leg in fiber_link_legs(link):
+                bad = fiber_bad_strands(cables.get(leg['cable']))
+                good = [s for s in leg['strands'] if s not in bad]
+                one = (good or leg['strands'])[:1]
+                if one != leg['strands']:
+                    leg['strands'] = one
+                    leg.pop('patched', None)
     else:
-        taken = fiber_strands_taken(boxes)
+        taken = fiber_strands_taken(boxes, signals=signals)
         for key in list(links):
             link = links[key]
             if 'copper' in link:
@@ -3896,28 +4126,30 @@ def refit_fiber_bidi(boxes, cables, box_id, on):
             # a Cat snake's link keeps its one channel
             if (cable or {}).get('kind') == CAT_SNAKE:
                 continue
-            first = link['strands'][0] if link['strands'] else None
-            # the strand after it on the cable (an 8 fiber MTP's 4 is
-            # followed by its 9)
-            later = [s for s in fiber_cable_positions(cable)
-                     if first and s > first] if cable else []
-            nxt = later[0] if later else None
-            bad = fiber_bad_strands(cable)
-            if cable is not None and first and (nxt in bad or first in bad):
-                pair = _refit_past_bad(cable, first, taken)
-            elif cable is None or nxt is None \
-                    or (link['cable'], nxt) in taken:
-                pair = None
-            else:
-                pair = [first, nxt]
+            pair = _refit_leg_off(cable, link['strands'], taken)
             if pair is None:
                 links.pop(key)
                 cleared.append(key)
-            else:
-                link['strands'] = pair
-                link.pop('patched', None)
-                taken.update({(link['cable'], s): (box_id, key)
-                              for s in pair})
+                continue
+            link['strands'] = pair
+            link.pop('patched', None)
+            taken.update({(link['cable'], s): (box_id, key) for s in pair})
+            grown = []
+            for leg in link.get('via') or []:
+                fit = _refit_leg_off(cables.get(leg['cable']), leg['strands'],
+                                     taken)
+                if fit is None:
+                    grown = None
+                    break
+                grown.append(fit)
+                taken.update({(leg['cable'], s): (box_id, key) for s in fit})
+            if grown is None:
+                link.pop('via', None)
+                continue
+            for leg, fit in zip(link.get('via') or [], grown):
+                if fit != leg['strands']:
+                    leg['strands'] = fit
+                    leg.pop('patched', None)
     if links:
         raw['fiberLinks'] = links
     else:
@@ -3953,9 +4185,716 @@ def resolved_fiber_cables(project):
             # none stored (an older show) reads Type A
             rec['polarity'] = cable.get('polarity') \
                 if cable.get('polarity') in MTP_POLARITIES else 'A'
+        # an unused trunk's places, only while it has them (settle_fiber)
+        for end in FIBER_TRUNK_ENDS:
+            if isinstance(cable.get(end), str):
+                rec[end] = cable[end]
         out.append(rec)
     return out
 
+
+
+# ── Layout View: places, runs over several cables, barrels, signals ──────
+#
+# The fiber is one copy, the show's (owner, 2026-12-19): Layout View draws
+# and edits the cables and links above, never a second plan kept in step.
+#
+# PLACES. A location is one of the show's beaches ({id, name}); a screen is
+# a place too, `screen:<layerId>`, read off the screens and never stored as
+# a location. A processor sits at a location (`processor.beachId`); a box
+# at its own beachId, else at the screens it feeds.
+#
+# RUNS OVER SEVERAL CABLES. A box's link may reach it over more than one
+# cable, joined by barrels:
+#
+#   link = {cable, strands, extension?, patched?,      <- the leg at the box
+#           via?: [{cable, strands, at, patched?}]}    <- the legs before it
+#
+# `via` holds the earlier legs in order from the processor; via[i].at is the
+# location of the barrel joining leg i to leg i + 1 (fiber_link_legs walks
+# them all). A barrel joins strand k of one leg to strand k of the next, in
+# the link's order, and every leg has as many strands as the box leg. A
+# run takes each cable once. A reader that knows nothing of `via` still
+# reads the box leg where it always was.
+#
+# TX AND RX. A link's first strand is TX at the processor and RX at the box.
+# Each TAC flips its pair end to end, and a barrel joins strand k to strand
+# k, so what arrives on strand 1 at a barrel (RX there) goes on as strand 1
+# of the next leg, sent on (TX there): every leg reads the same, TX at its
+# processor end and RX at its box end on its first strand, and the box end
+# of a two-leg run is what a one-leg run's is (fiber_leg_roles; a test pins
+# it). The barrel itself crosses the pair.
+#
+# BARRELS are derived, never stored (fiber_barrels): their count and type
+# come from the two cables' ends (fiber_barrel_join), listed per location.
+#
+# UNUSED TRUNKS. A cable no run takes yet may say where it is laid,
+# fromBeachId and toBeachId; they go once a run takes it (its runs say
+# then), and a cable with them is kept when its last run lets go.
+#
+# SIGNALS (owner: "Add signal could be a video input or similar thing"):
+#
+#   project['fiberSignals'] = [{id: 'sig<N>', name, type, count?,
+#       from: {place, device?, port?}, to: {place, device?, port?},
+#       legs: [{cable, strands, at?}], patched?: {from, to}}]
+#
+# A signal is a type (FIBER_SIGNAL_TYPES: its strands and its flow), two
+# places, and the legs it rides from `from` to `to`, each but the last
+# with the location of its barrel. `count` is its strands where they are
+# not its type's. Signals ride free strands: the one strand-taken map
+# (fiber_strands_taken) holds box links and signals both, so nothing can
+# double-book a strand. Its two ends are checked off as the gear is
+# plugged in (`patched`). Absent when there are none.
+
+FIBER_TRUNK_ENDS = ('fromBeachId', 'toBeachId')
+FIBER_SCREEN_PLACE = 'screen:'
+FIBER_SIGNAL_ENDS = ('from', 'to')
+FIBER_PLACE_TEXT_MAX = 200
+
+# How a signal's strands run, by position.
+FIBER_SIGNAL_FLOWS = {
+    'duplex': 'Duplex pairs (TX and RX flip ends)',
+    'one-way': 'One way, from end to to end',
+    'bidi': 'BiDi (both ways on each strand)',
+    'straight': 'Straight through (A to A, B to B)',
+}
+
+# What a signal can be, with the strands it takes and how they run.
+FIBER_SIGNAL_TYPES = (
+    {'id': 'sdi', 'name': 'SDI', 'strands': 1, 'flow': 'one-way'},
+    {'id': 'sdi-12g', 'name': '12G-SDI', 'strands': 1, 'flow': 'one-way'},
+    {'id': 'sdi-3g', 'name': '3G-SDI', 'strands': 1, 'flow': 'one-way'},
+    {'id': 'sdi-trx', 'name': 'SDI transceiver', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'sfp', 'name': 'SFP', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'sfp-bidi', 'name': 'BiDi SFP', 'strands': 1, 'flow': 'bidi'},
+    {'id': 'qsfp', 'name': 'QSFP', 'strands': 8, 'flow': 'duplex'},
+    {'id': 'network', 'name': 'Network', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'dante', 'name': 'Dante', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'madi', 'name': 'MADI', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'audio', 'name': 'Analog audio', 'strands': 1, 'flow': 'bidi'},
+    {'id': 'intercom', 'name': 'Intercom', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'camera', 'name': 'Camera / CCU', 'strands': 2, 'flow': 'straight'},
+    {'id': 'led', 'name': 'LED Duplex', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'led-bidi', 'name': 'LED BiDi', 'strands': 1, 'flow': 'bidi'},
+    {'id': 'opticalcon-duo', 'name': 'opticalCON DUO', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'opticalcon-quad', 'name': 'opticalCON QUAD', 'strands': 4, 'flow': 'duplex'},
+    {'id': 'kvm', 'name': 'KVM', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'tally', 'name': 'Tally / GPIO', 'strands': 2, 'flow': 'duplex'},
+    {'id': 'other', 'name': 'Other', 'strands': 2, 'flow': 'duplex'},
+)
+_SIGNAL_TYPES = {t['id']: t for t in FIBER_SIGNAL_TYPES}
+
+
+def fiber_signal_type(type_id):
+    """A signal type by id; Other for one this list does not have."""
+    return _SIGNAL_TYPES.get(type_id) or _SIGNAL_TYPES['other']
+
+
+def _beach_ids(project):
+    return {b.get('id') for b in (project or {}).get('beaches') or []
+            if isinstance(b, dict) and isinstance(b.get('id'), str)}
+
+
+def _beach_name(project, beach_id):
+    return next((b.get('name') or '' for b in (project or {}).get('beaches')
+                 or [] if isinstance(b, dict) and b.get('id') == beach_id),
+                '') or 'that location'
+
+
+def fiber_place_ok(project, place):
+    """Whether `place` is one of the show's: a location's id, or
+    `screen:<layerId>` for a screen it has."""
+    if not isinstance(place, str) or not place:
+        return False
+    if place.startswith(FIBER_SCREEN_PLACE):
+        rest = place[len(FIBER_SCREEN_PLACE):]
+        return any(isinstance(l, dict) and (l.get('type') or 'screen')
+                   == 'screen' and str(l.get('id')) == rest
+                   for l in (project or {}).get('layers') or [])
+    return place in _beach_ids(project)
+
+
+def _fiber_place(raw):
+    """One end of a signal, shaped: {place, device?, port?}; place None
+    where nobody picked one."""
+    raw = raw if isinstance(raw, dict) else {}
+    place = raw.get('place')
+    out = {'place': place if isinstance(place, str) and place else None}
+    for key in ('device', 'port'):
+        text = raw.get(key)
+        if isinstance(text, str) and text.strip():
+            out[key] = text.strip()[:FIBER_PLACE_TEXT_MAX]
+    return out
+
+
+def fiber_signal_patched(signal):
+    """Which ends of a signal are checked off: {'from': bool, 'to': bool}."""
+    raw = (signal or {}).get('patched')
+    raw = raw if isinstance(raw, dict) else {}
+    return {end: raw.get(end) is True for end in FIBER_SIGNAL_ENDS}
+
+
+def _set_signal_patched(signal, patched):
+    if any(patched.values()):
+        signal['patched'] = dict(patched)
+    else:
+        signal.pop('patched', None)
+
+
+def _fiber_signal(raw):
+    """One stored signal, shaped (the stored shape, keys in order), else
+    None. Legs that cannot be read go, all of them: the signal stays with
+    no fiber yet."""
+    if not isinstance(raw, dict) or not isinstance(raw.get('id'), str) \
+            or not raw.get('id'):
+        return None
+    kind = fiber_signal_type(raw.get('type'))
+    name = raw.get('name')
+    out = {'id': raw['id'],
+           'name': name.strip()[:FIBER_PLACE_TEXT_MAX]
+           if isinstance(name, str) else '',
+           'type': kind['id']}
+    count = raw.get('count')
+    if isinstance(count, int) and not isinstance(count, bool) and count >= 1 \
+            and count != kind['strands']:
+        out['count'] = count
+    out['from'] = _fiber_place(raw.get('from'))
+    out['to'] = _fiber_place(raw.get('to'))
+    legs_raw = raw.get('legs') if isinstance(raw.get('legs'), list) else []
+    legs = [_fiber_leg(leg, at=i < len(legs_raw) - 1)
+            for i, leg in enumerate(legs_raw)]
+    if any(leg is None for leg in legs):
+        legs = []
+    for leg in legs:
+        leg.pop('patched', None)
+    out['legs'] = legs
+    patched = fiber_signal_patched(raw)
+    if legs and any(patched.values()):
+        out['patched'] = patched
+    return out
+
+
+def fiber_signal_need(signal):
+    """The strands a signal takes on every leg."""
+    return (signal or {}).get('count') \
+        or fiber_signal_type((signal or {}).get('type'))['strands']
+
+
+def show_fiber_signals(project):
+    """The show's signals as stored, never creating the key on a read."""
+    raw = (project or {}).get('fiberSignals')
+    return raw if isinstance(raw, list) else []
+
+
+def resolved_fiber_signals(project):
+    """The show's signals as every reader takes them, in their order: the
+    stored shape, a place the show no longer has reading as none."""
+    out = []
+    seen = set()
+    for raw in show_fiber_signals(project):
+        signal = _fiber_signal(raw)
+        if signal is None or signal['id'] in seen:
+            continue
+        seen.add(signal['id'])
+        for end in FIBER_SIGNAL_ENDS:
+            if signal[end]['place'] and not fiber_place_ok(
+                    project, signal[end]['place']):
+                signal[end]['place'] = None
+        out.append(signal)
+    return out
+
+
+def fiber_next_free_run(cable, taken, need):
+    """The lowest `need` good free strands of `cable` for a run, else None:
+    whole pairs first where its plugs are duplex (fiber_next_free for one
+    or two)."""
+    if need <= 2:
+        return fiber_next_free(cable, taken, need)
+    if need % 2 == 0 and fiber_plug_is_duplex(cable):
+        free = set(fiber_good_free(cable, taken))
+        out = []
+        for pair in fiber_strand_pairs(cable):
+            if free.issuperset(pair):
+                out += pair
+            if len(out) == need:
+                return out
+    out = fiber_good_free(cable, taken)[:need]
+    return out if len(out) == need else None
+
+
+def _leg_strands_why(cable, strands, need, taken, words=None, keep=()):
+    """Why a leg cannot take these strands of `cable`, or None. A strand
+    marked bad that the leg already held (`keep`) may stay."""
+    name = cable.get('name') or 'That cable'
+    if not isinstance(strands, list) or any(
+            isinstance(s, bool) or not isinstance(s, int) for s in strands):
+        return 'strands must be a list of strand numbers.'
+    if len(strands) != need:
+        return (f'This run is on {need} strand{"" if need == 1 else "s"}, so '
+                f'each of its legs takes {need}.')
+    if len(set(strands)) != len(strands):
+        return 'A strand is named twice.'
+    positions = fiber_cable_positions(cable)
+    for s in strands:
+        if s not in positions:
+            return (f'{name} has strands {fiber_positions_text(positions)}, '
+                    f'so there is no strand {s}.')
+    bad = fiber_bad_strands(cable)
+    for s in strands:
+        if s in bad and s not in keep:
+            return (f'{name} strand {fiber_strand_name(s, cable)} is bad. '
+                    f'Pick another strand.')
+    for s in strands:
+        if (cable.get('id'), s) in taken:
+            held = taken[(cable.get('id'), s)] if isinstance(taken, dict) \
+                else None
+            who = words(held) if words and held else 'another run'
+            return (f'{name} strand {fiber_strand_name(s, cable)} is already '
+                    f'used by {who}, and a strand carries one link.')
+    return None
+
+
+def fit_fiber_legs(cables, legs, need, taken, beaches, exclude=(),
+                   closed=False, pick=True, words=None, keep=None):
+    """Check a run's legs and give a leg sent with no strands its next free
+    ones (`pick`). Returns (legs, None) shaped, or (None, why).
+
+    Each leg is {cable, strands?, at}: a cable the show has, never a Cat
+    snake, never one the run already takes (`exclude` too); as many
+    strands as the run (`need`), each within the cable, not bad, held by
+    nothing in `taken`; and `at`, the location of the barrel after it, one
+    of `beaches` and not the one before it. `closed` reads the last leg as
+    the run's end (a signal's), with no barrel after it. `keep` is {cable:
+    strands} a leg held before, so a bad strand it is still on may stay.
+    """
+    if not isinstance(legs, list):
+        return None, 'legs must be a list of {cable, strands?, at}.'
+    out = []
+    seen = set(exclude)
+    before = None
+    for i, raw in enumerate(legs):
+        last = closed and i == len(legs) - 1
+        if not isinstance(raw, dict) or not isinstance(raw.get('cable'), str):
+            return None, 'Each leg is {cable, strands?, at}.'
+        cable = cables.get(raw['cable'])
+        if cable is None:
+            return None, 'That fiber cable is not in this project.'
+        name = cable.get('name') or 'That cable'
+        if cable.get('kind') == CAT_SNAKE:
+            return None, f'{name} is a Cat snake. A barrel joins fiber.'
+        if raw['cable'] in seen:
+            return None, (f'{name} is in this run twice. A run takes each '
+                          f'cable once.')
+        seen.add(raw['cable'])
+        leg = {'cable': raw['cable']}
+        if not last:
+            at = raw.get('at')
+            if not isinstance(at, str) or not at:
+                return None, f'Pick the location of the barrel after {name}.'
+            if at not in beaches:
+                return None, 'That location is not in this show.'
+            if at == before:
+                return None, (f'{name} would start and end at the same '
+                              f'location.')
+            leg['at'] = before = at
+        strands = raw.get('strands')
+        if strands is None and pick:
+            strands = fiber_next_free_run(cable, taken, need)
+            if strands is None:
+                free = len(fiber_good_free(cable, taken))
+                return None, (f'{name} is full: every good strand is in use.'
+                              if not free else
+                              f'{name} has {free} free strand'
+                              f'{"" if free == 1 else "s"} and this run needs '
+                              f'{need}.')
+        why = _leg_strands_why(cable, strands, need, taken, words,
+                               (keep or {}).get(raw['cable']) or ())
+        if why:
+            return None, why
+        leg['strands'] = list(strands)
+        out.append(leg)
+    return out, None
+
+
+def _legs_hold(cables, legs, need, taken, beaches, exclude, closed):
+    """Why stored legs no longer hold, or None (settle_fiber)."""
+    return fit_fiber_legs(cables, legs, need, taken, beaches, exclude,
+                          closed, pick=False)[1]
+
+
+def _settle_fiber_signals(project, cables, beaches, held):
+    """Hold the signals to their rules, after every box's links (`held`,
+    the strands those keep). Returns True where anything changed."""
+    if 'fiberSignals' not in project:
+        return False
+    raw = project.get('fiberSignals')
+    taken = set(held)
+    out = []
+    for signal in resolved_fiber_signals(project):
+        if signal['legs']:
+            legs, why = fit_fiber_legs(cables, signal['legs'],
+                                       fiber_signal_need(signal), taken,
+                                       beaches, closed=True, pick=False)
+            if why:
+                signal['legs'] = []
+                signal.pop('patched', None)
+            else:
+                taken.update((leg['cable'], s) for leg in legs
+                             for s in leg['strands'])
+        out.append(signal)
+    changed = out != raw
+    if out:
+        project['fiberSignals'] = out
+    else:
+        project.pop('fiberSignals', None)
+    return changed
+
+
+# ── TX and RX along a run ────────────────────────────────────────────────
+
+def fiber_strand_roles(flow, count):
+    """What each strand position of a run does at the two ends of any one of
+    its legs: [{'near': 'TX', 'far': 'RX'}, ...], near the end toward the
+    processor (a signal's from). Duplex: the first of each pair sends from
+    the near end; one way: every strand does; BiDi: each strand carries
+    both ways; straight through: A to A, B to B. The same for every leg
+    (the barrels cross the pair). The page's twin is fiberStrandRoles."""
+    out = []
+    for i in range(max(int(count or 0), 0)):
+        if flow == 'bidi':
+            near = far = 'TX/RX'
+        elif flow == 'one-way':
+            near, far = 'TX', 'RX'
+        elif flow == 'straight':
+            near = far = 'A' if i % 2 == 0 else 'B'
+        else:
+            near, far = ('TX', 'RX') if i % 2 == 0 else ('RX', 'TX')
+        out.append({'near': near, 'far': far})
+    return out
+
+
+def fiber_run_flow(run):
+    """How a run's strands run: a signal's type's flow; a box's link is
+    duplex on two strands and BiDi on one."""
+    if isinstance(run, dict) and 'legs' in run:
+        return fiber_signal_type(run.get('type'))['flow']
+    return 'bidi' if len((run or {}).get('strands') or []) == 1 else 'duplex'
+
+
+def fiber_leg_roles(run):
+    """Each leg of a run with TX and RX at both its ends, per strand:
+    [{cable, at?, strands: [{strand, near, far}]}]."""
+    out = []
+    for leg in fiber_link_legs(run):
+        roles = fiber_strand_roles(fiber_run_flow(run), len(leg['strands']))
+        row = {'cable': leg['cable'],
+               'strands': [dict(r, strand=s)
+                           for s, r in zip(leg['strands'], roles)]}
+        if leg.get('at'):
+            row['at'] = leg['at']
+        out.append(row)
+    return out
+
+
+# ── Barrels ─────────────────────────────────────────────────────────────
+
+def fiber_cable_end(cable):
+    """What a cable ends in, for a barrel: {'name', 'per'}. `per` is how
+    many strands one barrel takes: 'strand' for a single-fiber plug (ST, a
+    plain LC), 'pair' for a duplex plug (LC duplex), 'cable' for one plug
+    of every strand (an MTP, an opticalCON). A TAC whose ends nobody named
+    goes by its Plugs setting, and its name is ''. The page's twin is
+    fiberCableEnd."""
+    cable = cable or {}
+    kind = cable.get('kind')
+    if kind == 'mtp':
+        return {'name': 'MTP', 'per': 'cable'}
+    if kind == 'opticalcon-duo':
+        return {'name': 'opticalCON DUO', 'per': 'cable'}
+    if kind == 'opticalcon-quad':
+        return {'name': 'opticalCON QUAD', 'per': 'cable'}
+    conn = cable.get('connector')
+    conn = conn.strip() if isinstance(conn, str) else ''
+    if conn:
+        return {'name': conn,
+                'per': 'pair' if 'duplex' in conn.lower() else 'strand'}
+    return {'name': '', 'per': 'pair' if fiber_plug_is_duplex(cable)
+            else 'strand'}
+
+
+def fiber_barrel_join(near_cable, far_cable):
+    """The barrel that joins two cables' ends: {type, hybrid, per, ends}.
+    Two LC duplex ends take an LC duplex barrel a link, two ST ends an ST
+    barrel a strand, and two different ends a hybrid named by both ("ST /
+    LC duplex hybrid"), one a strand where either end is single. `type` is
+    '' where neither end is named. The page's twin is fiberBarrelJoin."""
+    a, b = fiber_cable_end(near_cable), fiber_cable_end(far_cable)
+    pers = (a['per'], b['per'])
+    per = 'strand' if 'strand' in pers else 'pair' if 'pair' in pers \
+        else 'cable'
+    hybrid = bool(a['name'] and b['name'] and a['name'] != b['name'])
+    kind = f'{a["name"]} / {b["name"]} hybrid' if hybrid \
+        else a['name'] or b['name']
+    return {'type': kind, 'hybrid': hybrid, 'per': per,
+            'ends': [a['name'], b['name']]}
+
+
+def _fiber_runs(project):
+    """Every run with its legs, box links in tree order then signals:
+    [(ref, legs)], ref {boxId, key} or {signalId}. Read off the stored
+    records, so the tree is not resolved again for it."""
+    out = []
+    for rec in _link_records((project or {}).get('processors') or []):
+        for key, link in resolved_fiber_links(rec).items():
+            out.append(({'boxId': rec['id'], 'key': key},
+                        fiber_link_legs(link)))
+    for signal in resolved_fiber_signals(project):
+        out.append(({'signalId': signal['id']}, signal['legs']))
+    return out
+
+
+def fiber_barrels(project):
+    """Every barrel of the show, per location in the show's order:
+    [{at, name, barrels: [{n, type, hybrid, per, ends, from: {cable,
+    strands}, to: {cable, strands}, runs: [{boxId, key | signalId, leg}]}]}].
+
+    Derived, never stored. A barrel per strand, per pair or per cable pair
+    (fiber_barrel_join: one MTP coupler joins every run between the same
+    two cables), numbered B1, B2 ... at each location in cable and strand
+    order. `leg` is the leg the barrel ends."""
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict)}
+    order = {cid: i for i, cid in enumerate(cables)}
+    per_at = {}
+    whole = {}
+    for ref, legs in _fiber_runs(project):
+        for i in range(len(legs) - 1):
+            a, b = legs[i], legs[i + 1]
+            near, far = cables.get(a['cable']), cables.get(b['cable'])
+            if near is None or far is None or not a.get('at'):
+                continue
+            join = fiber_barrel_join(near, far)
+            run = dict(ref, leg=i)
+            rows = per_at.setdefault(a['at'], [])
+            if join['per'] == 'cable':
+                row = whole.get((a['at'], a['cable'], b['cable']))
+                if row is None:
+                    row = whole[(a['at'], a['cable'], b['cable'])] = dict(
+                        join, **{'from': {'cable': a['cable'], 'strands': []},
+                                 'to': {'cable': b['cable'], 'strands': []},
+                                 'runs': []})
+                    rows.append(row)
+                row['from']['strands'] += a['strands']
+                row['to']['strands'] += b['strands']
+                row['runs'].append(run)
+                continue
+            step = 2 if join['per'] == 'pair' else 1
+            for j in range(0, len(a['strands']), step):
+                rows.append(dict(join, **{
+                    'from': {'cable': a['cable'],
+                             'strands': a['strands'][j:j + step]},
+                    'to': {'cable': b['cable'],
+                           'strands': b['strands'][j:j + step]},
+                    'runs': [run]}))
+    out = []
+    for beach in (project or {}).get('beaches') or []:
+        rows = per_at.get((beach or {}).get('id'))
+        if not rows:
+            continue
+        rows.sort(key=lambda r: (order.get(r['from']['cable'], 0),
+                                 min(r['from']['strands'] or [0]),
+                                 order.get(r['to']['cable'], 0)))
+        for n, row in enumerate(rows, 1):
+            row['n'] = f'B{n}'
+        out.append({'at': beach['id'], 'name': beach.get('name') or '',
+                    'barrels': rows})
+    return out
+
+
+def fiber_barrels_at(project, beach_id):
+    """How many barrels sit at one location: a join of two legs of a run,
+    counted once per run (a whole-cable coupler is one per run here too)."""
+    return sum(1 for _ref, legs in _fiber_runs(project)
+               for leg in legs[:-1] if leg.get('at') == beach_id)
+
+
+def clear_fiber_places(project, beach_id):
+    """A location deleted: the trunks laid to it and the signal ends at it
+    say nowhere now. (A barrel there refuses the delete first.)"""
+    for cable in show_fiber_cables(project):
+        if isinstance(cable, dict):
+            for end in FIBER_TRUNK_ENDS:
+                if cable.get(end) == beach_id:
+                    cable.pop(end)
+    for signal in show_fiber_signals(project):
+        for end in FIBER_SIGNAL_ENDS:
+            spot = signal.get(end) if isinstance(signal, dict) else None
+            if isinstance(spot, dict) and spot.get('place') == beach_id:
+                spot['place'] = None
+
+
+def remap_fiber_places(project, remap):
+    """Locations folded into another (app._normalize_beaches): every place,
+    barrel and trunk end that named one names the other."""
+    if not remap:
+        return
+    def fix(rec, key):
+        if isinstance(rec, dict) and isinstance(rec.get(key), str) \
+                and rec[key] in remap:
+            rec[key] = remap[rec[key]]
+    for cable in show_fiber_cables(project):
+        for end in FIBER_TRUNK_ENDS:
+            fix(cable, end)
+    for rec in _link_records((project or {}).get('processors') or []):
+        links = rec.get('fiberLinks')
+        for link in links.values() if isinstance(links, dict) else []:
+            via = link.get('via') if isinstance(link, dict) else None
+            for leg in via if isinstance(via, list) else []:
+                fix(leg, 'at')
+    for signal in show_fiber_signals(project):
+        if not isinstance(signal, dict):
+            continue
+        for end in FIBER_SIGNAL_ENDS:
+            fix(signal.get(end), 'place')
+        for leg in signal.get('legs') or []:
+            fix(leg, 'at')
+
+
+# ── A barrel cut into a cable ─────────────────────────────────────────────
+
+def fiber_run_ends(project, boxes, owner, key, signals=None):
+    """Where a run starts and ends, where anyone said: a box link's
+    processor's location and its box's own; a signal's two places."""
+    if key is None:
+        signal = _fiber_signal(_signal_by_id(signals, owner)) or {}
+        return ((signal.get('from') or {}).get('place'),
+                (signal.get('to') or {}).get('place'))
+    entry = boxes.get(owner) or {}
+    proc = next((p for p in (project or {}).get('processors') or []
+                 if isinstance(p, dict) and p.get('id') == entry.get('procId')),
+                {})
+    return proc.get('beachId') or None, (entry.get('raw') or {}).get(
+        'beachId') or None
+
+
+def fiber_cable_runs(boxes, cable_id, signals=None):
+    """Every run with a leg on this cable, once each, box links in tree
+    order then signals: [(owner, key, leg)]."""
+    out = []
+    for (cid, _s), held in fiber_strands_taken(boxes, signals=signals).items():
+        if cid == cable_id and held not in out:
+            out.append(held)
+    return out
+
+
+def plan_fiber_barrel(project, boxes, cable, at, signals=None):
+    """How each run on `cable` is cut by a barrel at location `at`:
+    ([(owner, key, leg, reversed)], None), or (None, why). The cable keeps
+    the end its first run comes in at, and the new cable runs from the
+    barrel on; a run that rides the cable the other way (it arrives where
+    the first run starts) meets the new cable first."""
+    name = cable.get('name') or 'That cable'
+    place = _beach_name(project, at)
+    plan = []
+    ref = None
+    for owner, key, i in fiber_cable_runs(boxes, cable['id'], signals):
+        legs = _raw_run_legs(fiber_run_record(boxes, owner, key, signals), key)
+        start, end = fiber_run_ends(project, boxes, owner, key, signals)
+        near = start if i == 0 else legs[i - 1].get('at')
+        far = legs[i].get('at') if i < len(legs) - 1 else end
+        if at in (near, far):
+            return None, (f'{_cap(fiber_run_words(boxes, owner, key, signals))} '
+                          f'already {"starts" if at == near else "ends"} on '
+                          f'{name} at {place}.')
+        if ref is None:
+            ref = (near, far)
+        flip = (near, far) != ref and (
+            (near is not None and near == ref[1])
+            or (far is not None and far == ref[0]))
+        plan.append((owner, key, i, flip))
+    if not plan and at in (cable.get('fromBeachId'), cable.get('toBeachId')):
+        return None, f'{name} already ends at {place}.'
+    return plan, None
+
+
+def _put_run_legs(raw, key, legs):
+    """Store a run's legs back in order: a box link's box leg on the link
+    and the rest as its via; a signal's as its legs."""
+    def leg_of(leg, at):
+        out = {'cable': leg['cable'], 'strands': list(leg['strands'])}
+        if at and leg.get('at'):
+            out['at'] = leg['at']
+        return out
+    if key is None:
+        raw['legs'] = [leg_of(leg, i < len(legs) - 1)
+                       for i, leg in enumerate(legs)]
+        return
+    box = legs[-1]
+    link = {'cable': box['cable'], 'strands': list(box['strands'])}
+    if box.get('extension'):
+        link['extension'] = box['extension']
+    if any(fiber_link_patched(box).values()):
+        link['patched'] = fiber_link_patched(box)
+    via = []
+    for leg in legs[:-1]:
+        out = leg_of(leg, True)
+        if any(fiber_link_patched(leg).values()):
+            out['patched'] = fiber_link_patched(leg)
+        via.append(out)
+    if via:
+        link['via'] = via
+    raw['fiberLinks'][key] = link
+
+
+def apply_fiber_barrel(boxes, cable, new, at, plan, signals=None):
+    """Cut every run of the plan in two at `at`: the leg on `cable` becomes
+    a leg on it up to the barrel and a leg on `new` past it (or the other
+    way round where it runs reversed). The strands on `new` are the same
+    numbers where it has them free, else its next free ones. The near
+    end's check stays with the near leg and the far end's with the far
+    one. Returns None, or why where `new` has no room (nothing changed
+    then: the caller drops `new`)."""
+    taken = {}
+    picked = []
+    for owner, key, i, _flip in plan:
+        legs = _raw_run_legs(fiber_run_record(boxes, owner, key, signals), key)
+        same = list(legs[i]['strands'])
+        have = set(fiber_good_free(new, taken))
+        strands = same if have.issuperset(same) \
+            else fiber_next_free_run(new, taken, len(same))
+        if strands is None:
+            return (f'{new.get("name") or "The new cable"} has no room for '
+                    f'every run on {cable.get("name") or "that cable"}.')
+        taken.update({(new['id'], s): (owner, key, i) for s in strands})
+        picked.append(strands)
+    for (owner, key, i, flip), strands in zip(plan, picked):
+        raw = fiber_run_record(boxes, owner, key, signals)
+        legs = [dict(leg) for leg in _raw_run_legs(raw, key)]
+        leg = legs[i]
+        mine = {'cable': cable['id'], 'strands': list(leg['strands'])}
+        theirs = {'cable': new['id'], 'strands': list(strands)}
+        near, far = (theirs, mine) if flip else (mine, theirs)
+        near['at'] = at
+        if leg.get('at') and i < len(legs) - 1:
+            far['at'] = leg['at']
+        if key is not None:
+            checked = fiber_link_patched(leg)
+            if checked['processor']:
+                near['patched'] = {'processor': True, 'breakout': False}
+            if checked['breakout']:
+                far['patched'] = {'processor': False, 'breakout': True}
+            if leg.get('extension'):
+                far['extension'] = leg['extension']
+        legs[i:i + 1] = [near, far]
+        _put_run_legs(raw, key, legs)
+    if not plan:
+        # an unused trunk: each half keeps the end it has
+        if cable.get('toBeachId'):
+            new['toBeachId'] = cable['toBeachId']
+        if cable.get('fromBeachId') or cable.get('toBeachId'):
+            cable['toBeachId'] = at
+            new['fromBeachId'] = at
+    return None
 
 
 # ── Backup processors: the load migration and the follow ─────────────────
@@ -5704,6 +6643,9 @@ def resolve_processor(proc):
         # the MX2000 and the MX6000 only.
         'cardBased': is_card_based(device),
         'name': proc.get('name', ''),
+        # The beach the processor sits on (update_processor), None when
+        # nobody picked one: where its runs start in Layout View.
+        'beachId': proc.get('beachId') or None,
         'mode': proc.get('mode'),
         'redundancy': bool(proc.get('redundancy')),
         # Whether the panel offers the redundancy toggle at all. Everything
