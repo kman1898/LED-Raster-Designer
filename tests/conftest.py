@@ -385,6 +385,39 @@ def client_with_layer(client):
     return client
 
 
+UNSETTLED_UNIT = 'test-unsettled-unit'
+
+
+@pytest.fixture()
+def unsettled_unit(monkeypatch):
+    """A unit whose sources disagree on its port count (`ports.conflict`,
+    no default mode), put in the catalog for one test; returns its id.
+
+    The HELIOS Standard 4K was the catalog's only such device until the
+    owner settled it on 2026-12-19 (2025 brochure p.11: two fiber
+    outputs). The rule that an unsettled count stays unknown still holds
+    for the next device whose documents disagree, so the tests of that rule
+    run on this stand-in: the 4K's old entry, under a test id."""
+    import copy
+    import processor_catalog as catalog
+    cat = copy.deepcopy(catalog.load_catalog())
+    cat['devices'].append({
+        'id': UNSETTLED_UNIT, 'vendor': 'Megapixel',
+        'name': 'Unsettled test unit', 'kind': 'processor',
+        'form': 'all-in-one', 'family': 'megapixel',
+        'requiresDistribution': True,
+        'ports': {
+            'defaultMode': None, 'conflict': True,
+            'conflictReason': 'The newer documents say 2 and the older '
+                              'sheet says 3.',
+            'modes': [{'id': 'docs-new', 'label': 'Newer documents',
+                       'count': 2},
+                      {'id': 'sheet-old', 'label': 'Older sheet',
+                       'count': 3}]}})
+    monkeypatch.setattr(catalog, '_catalog_cache', cat)
+    return UNSETTLED_UNIT
+
+
 # ── Shared browser-test (Playwright) session fixtures ─────────────────────
 # Both test_browser.py and test_browser_flows.py use these, so only ONE
 # Playwright driver and ONE live server exist per session (two concurrent

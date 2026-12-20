@@ -13,7 +13,9 @@ that awkward:
   and an H9 of H_4xfiber cards are 100 ports and 160 ports. Read a ceiling off
   the chassis and you cap a wall at the wrong number.
 * A COUNT CAN BE UNKNOWN, AND MUST STAY UNKNOWN. docs/processor-port-table.md
-  records HELIOS Standard 4K as 2 or 3 depending on the document's age.
+  recorded the HELIOS Standard 4K as 2 or 3 depending on the document's age
+  until the owner settled it on the 2025 brochure's 2 (2026-12-19); the
+  tests of that rule now run on a stand-in (conftest unsettled_unit).
   Filling that in from a sibling model is the failure this whole file exists
   to prevent - the table spends a section explaining why two cards with four
   fiber connectors are 32 and 40 ports. (Brompton's SQ200 was NOT FOUND there
@@ -595,18 +597,35 @@ def test_the_sq200_counts_its_boxes_sockets_and_invents_nothing():
     assert (proc['ceiling'], proc['defined']) == (0, 0), proc
 
 
-def test_a_device_whose_sources_conflict_is_not_adjudicated():
-    """HELIOS Standard 4K is 2 in the 2025/2026 documents and 3 in the 2023
-    sheet. The table records the conflict and does not resolve it, so neither
-    number is a default - both are offered and the user says which document
-    they are working from."""
-    cap = catalog.port_capacity('megapixel-helios-4k')
+def test_a_device_whose_sources_conflict_is_not_adjudicated(unsettled_unit):
+    """A device whose documents disagree (2 or 3) keeps the conflict: the
+    table records it and does not resolve it, so neither number is a
+    default - both are offered and the user says which document they are
+    working from."""
+    cap = catalog.port_capacity(unsettled_unit)
     assert cap['count'] is None, f'the conflict was silently picked: {cap}'
+    assert cap['reason'], cap
     counts = sorted(m['count'] for m in
-                    catalog.get_device('megapixel-helios-4k')['ports']['modes'])
+                    catalog.get_device(unsettled_unit)['ports']['modes'])
     assert counts == [2, 3]
-    assert catalog.port_capacity('megapixel-helios-4k', 'docs-2025')['count'] == 2
-    assert catalog.port_capacity('megapixel-helios-4k', 'sheet-2023')['count'] == 3
+    assert catalog.port_capacity(unsettled_unit, 'docs-new')['count'] == 2
+    assert catalog.port_capacity(unsettled_unit, 'sheet-old')['count'] == 3
+
+
+def test_the_helios_4k_conflict_is_settled_on_the_2025_brochure():
+    """The owner settled the HELIOS Standard 4K on 2026-12-19, "Add 2 fiber
+    outputs" (2025 brochure p.11: "OUTPUTS 2 x 10Gb Fiber SFP+"). No
+    conflict is left: its one count is 2, the default, and the 2023
+    sheet's id reads as that count so an old file still resolves."""
+    device = catalog.get_device('megapixel-helios-4k')
+    assert not device['ports'].get('conflict')
+    assert catalog.port_capacity('megapixel-helios-4k') == {
+        'count': 2, 'known': True, 'mode': 'docs-2025', 'reason': ''}
+    assert [m['count'] for m in device['ports']['modes']] == [2]
+    assert catalog.port_capacity('megapixel-helios-4k',
+                                 'sheet-2023')['count'] == 2
+    assert catalog.canonical_mode(device, 'sheet-2023') == 'docs-2025'
+    assert '2025 p.11' in device['modesNote']
 
 
 def test_the_conditions_the_table_records_are_carried_across():
@@ -684,24 +703,25 @@ def test_a_chassis_ceiling_is_summed_from_the_cards_in_it(client):
     assert proc['cardsOver'] is False
 
 
-def test_an_unsettled_card_makes_the_whole_processor_unknown(client):
+def test_an_unsettled_card_makes_the_whole_processor_unknown(
+        client, unsettled_unit):
     """Summing around a card whose count is not settled would under-report the
-    machine, which is the wrong-ceiling failure wearing a different hat. The
-    HELIOS Standard 4K arrives unsettled on purpose - its sources say 2 and 3 -
-    and only saying which document you are working from settles it."""
-    state = add_processor(client, 'megapixel-helios-4k')
+    machine, which is the wrong-ceiling failure wearing a different hat. A
+    unit whose sources say 2 and 3 arrives unsettled on purpose, and only
+    saying which document you are working from settles it."""
+    state = add_processor(client, unsettled_unit)
     proc = only(state)
     assert proc['ceilingKnown'] is False
     assert proc['ceiling'] is None
     card_id = first_card(proc)['id']
 
     resp = client.put(f'/api/processors/{proc["id"]}/cards/{card_id}',
-                      json={'mode': 'docs-2025'})
+                      json={'mode': 'docs-new'})
     settled = only(resp.get_json())
     assert settled['ceilingKnown'] is True
     assert settled['ceiling'] == 2
-    # Settling the count settles the CEILING, not a socket list: the HELIOS
-    # is box-fed (2026-09-24, "same goes for Helios"), so with no RS12 on
+    # Settling the count settles the CEILING, not a socket list: the unit
+    # is box-fed (2026-09-24, "same goes for Helios"), so with no box on
     # it there is no port to list - its ports only ever come out of a box.
     assert first_card(settled)['boxFed'] is True
     assert first_card(settled)['ports'] == []
@@ -724,11 +744,12 @@ def test_an_all_in_one_gets_its_ports_without_a_slot_to_fill(client):
     assert resp.status_code == 400
 
 
-def test_a_processor_whose_count_is_unknown_still_goes_in_a_project(client):
-    """The HELIOS Standard 4K's sources disagree (2 or 3) and neither is a
-    default: it goes in a project, says its count is not settled, and
-    lists no socket its boxes do not deliver."""
-    state = add_processor(client, 'megapixel-helios-4k')
+def test_a_processor_whose_count_is_unknown_still_goes_in_a_project(
+        client, unsettled_unit):
+    """A unit whose sources disagree (2 or 3) has no default: it goes in a
+    project, says its count is not settled, and lists no socket its boxes
+    do not deliver."""
+    state = add_processor(client, unsettled_unit)
     proc = only(state)
     assert proc['ceilingKnown'] is False
     assert proc['ceiling'] is None
@@ -3850,7 +3871,8 @@ def test_1to1_is_the_default_and_is_stored_as_absence(client):
     assert 'Unknown redundancy mode' in resp.get_json()['error']
 
 
-def test_the_1to1_partner_pick_is_validated_with_the_counts(client):
+def test_the_1to1_partner_pick_is_validated_with_the_counts(
+        client, unsettled_unit):
     """A 1:1 backup mirrors port for port, so the pick is refused where the
     mirror cannot hold: itself, a card that is not there, a count that does
     not match (both counts in the reason), a count nobody settled."""
@@ -3876,9 +3898,9 @@ def test_the_1to1_partner_pick_is_validated_with_the_counts(client):
     assert 'has 40 ports' in why and 'has 6' in why, why
     assert 'counts must match' in why, why
 
-    # A unit whose count its sources never settled (the HELIOS Standard
-    # 4K: 2 or 3) cannot be checked port for port.
-    state = add_processor(client, 'megapixel-helios-4k')
+    # A unit whose count its sources never settled (2 or 3) cannot be
+    # checked port for port.
+    state = add_processor(client, unsettled_unit)
     unknown_card = first_card(state['resolved'][3])['id']
     resp = client.put(f'/api/processors/{a_pid}/cards/{a_card}',
                       json={'backupCardId': unknown_card})

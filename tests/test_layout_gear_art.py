@@ -65,6 +65,7 @@ def test_the_fiber_models_are_the_ones_the_catalog_says():
     assert 'novastar-card-h-20xrj45' not in ids
     assert 'brompton-s8' not in ids
     for want in ('brompton-sx40', 'novastar-mx40-pro', 'novastar-mctrl4k', 'brompton-xd',
+                 'megapixel-helios-4k',
                  'novastar-cvt4k-s', 'novastar-cvt10', 'megapixel-rs12', 'brompton-card-qd-s'):
         assert want in ids
     # every model drawn one by one is in the catalog
@@ -141,9 +142,12 @@ def test_the_named_labels_read_as_the_mockup(gear):
     got = gear.evaluate("""(devices) => Object.fromEntries(devices.map(d =>
         [d.id, window.G.fiberPorts(d).map(p => p.label)]))""",
                         [catalog.get_device(i) for i in
-                         ('brompton-sx40', 'novastar-mx40-pro', 'brompton-xd', 'novastar-cvt10',
+                         ('brompton-sx40', 'megapixel-helios-4k', 'novastar-mx40-pro',
+                          'brompton-xd', 'novastar-cvt10',
                           'novastar-cvt4k-s', 'megapixel-rs12')])
     assert got['brompton-sx40'] == ['A', 'B', 'C', 'D']
+    # the HELIOS Standard 4K's two fiber outputs (2025 brochure p.11)
+    assert got['megapixel-helios-4k'] == ['A', 'B']
     assert got['novastar-mx40-pro'] == ['1', '2', '3', '4']
     assert got['brompton-xd'] == ['X1', 'X2']
     assert got['novastar-cvt10'] == ['OPT 1', 'OPT 2']
@@ -244,8 +248,7 @@ def test_the_art_is_crisp_at_every_size(gear):
     drawing's own colors (or the canvas, where a small box's tabs leave a
     corner open) - nothing smoothed, nothing blended - drawn at a
     fractional spot on a canvas whose smoothing was on."""
-    devices = _fiber_devices() + [catalog.get_device('brompton-s8'),
-                                  catalog.get_device('megapixel-helios-4k')]
+    devices = _fiber_devices() + [catalog.get_device('brompton-s8')]
     got = gear.evaluate("""(devices) => {
         const G = window.G;
         const hex = (r, g, b) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');

@@ -1546,8 +1546,8 @@ class _Processors {
 
         // Only offered where the device actually has one. A mode here is a
         // documented output mode - independent vs copy/backup, 20-port vs
-        // 40-port - or, on the HELIOS Standard 4K, which document the count
-        // came from, because the sources disagree and were not adjudicated.
+        // 40-port - or, on a device whose sources disagree (ports.conflict),
+        // which document the count came from, because it was not adjudicated.
         if ((card.modes || []).length > 1) {
             const select = document.createElement('select');
             select.style.marginTop = '6px';

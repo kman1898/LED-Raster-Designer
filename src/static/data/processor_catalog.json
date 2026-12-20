@@ -1178,16 +1178,12 @@
       "kind": "processor",
       "form": "all-in-one",
       "family": "megapixel",
+      "trunks": 2,
+      "portsPerTrunk": 12,
       "requiresDistribution": true,
-      "ports": {
-        "defaultMode": null,
-        "conflict": true,
-        "conflictReason": "The 2025/2026 documents say 2 and the 2023 spec sheet says 3. The source table records the conflict and does not adjudicate it, so neither number is the default. Pick the one matching the document you are working from.",
-        "modes": [
-          {"id": "docs-2025", "label": "2025/2026 documents", "count": 2},
-          {"id": "sheet-2023", "label": "2023 spec sheet", "count": 3}
-        ]
-      }
+      "ports": {"defaultMode": "docs-2025", "modes": [{"id": "docs-2025", "label": "", "count": 2, "aliases": ["sheet-2023"]}]},
+      "modesNote": "Megapixel HELIOS brochure 2025 p.11, 4K Pre-Configured Kits: \"OUTPUTS 2 x 10Gb Fiber SFP+\". Each output goes straight to one RS12 / MSM4214X, and the kit ships two MSM4214X switches with BiDi SFP+ modules. The 2023 spec sheet p.2 said 3; the owner settled it on the 2025 figure (2026-12-19, \"Add 2 fiber outputs\"). A file saved with the 2023 count (sheet-2023) reads the 2 outputs.",
+      "note": "2x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports."
     },
     {
       "id": "megapixel-helios-jr",

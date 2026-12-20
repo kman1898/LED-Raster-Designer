@@ -418,12 +418,13 @@ def test_an_sq200_fills_only_the_sockets_its_boxes_deliver(client):
     assert 'capacity-unknown' not in kinds(res)
 
 
-def test_a_card_with_no_settled_port_count_takes_no_whole_card_fill(client):
-    """The HELIOS Standard 4K's sources disagree (2 or 3). Filling onto a
-    guessed ceiling would silently cap a wall, which is the failure the
-    catalog exists to prevent, so a card drop is refused and the strip row
-    says the count is not settled."""
-    state = add_processor(client, 'megapixel-helios-4k')
+def test_a_card_with_no_settled_port_count_takes_no_whole_card_fill(
+        client, unsettled_unit):
+    """A unit whose sources disagree (2 or 3 - the HELIOS Standard 4K's
+    shape until 2026-12-19). Filling onto a guessed ceiling would silently
+    cap a wall, which is the failure the catalog exists to prevent, so a
+    card drop is refused and the strip row says the count is not settled."""
+    state = add_processor(client, unsettled_unit)
     card = card_ids(state)[0]
     resp = client.post('/api/port-assignments/place-overflow',
                        json={'layerId': 'Main', 'cardId': card,

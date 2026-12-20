@@ -404,8 +404,9 @@ def port_capacity(device_id, mode=None, redundancy=False):
 
     Returns {'count', 'known', 'mode', 'reason'}. `count` is None whenever the
     number is not knowable from the source table - either the table never found
-    one or its sources disagree and it declined to adjudicate (HELIOS
-    Standard 4K, 2 or 3). Callers must carry the None through rather than
+    one or its sources disagree and it declined to adjudicate (the HELIOS
+    Standard 4K was 2 or 3 until the owner settled it on the 2025 brochure's
+    2 on 2026-12-19). Callers must carry the None through rather than
     substituting a zero or a sibling's number.
     """
     device = get_device(device_id)
@@ -5378,9 +5379,9 @@ def resolve_card(card, proc):
     # leaves a hole (1-10 and 21-40 is 30). The mode count stays the block
     # model above, and rides out as modeCeiling. A stocked SX40 - four XDs
     # on four trunks - is 40 either way. Only where a box can go on at all:
-    # a box-fed device with no trunk documented (the HELIOS Standard 4K,
-    # whose outputs are still being confirmed on a real unit) is left
-    # reading exactly as it did.
+    # a box-fed device with no trunk documented is left reading exactly as
+    # it did. (The HELIOS Standard 4K was one until 2026-12-19, when its two
+    # fiber outputs went in.)
     if box_fed and ceiling is not None and trunks:
         reach = sum(1 for p in primaries if not p['beyondCeiling'])
 
