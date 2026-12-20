@@ -104,6 +104,7 @@ class _FiberPlan {
             this.saveState(action);
             sendClientLog('fiber_plan_ends', { action, count: ends.length }, { area: 'fiber' });
             this._fpRender();
+            return [...new Set(ends.map(e => e.cable))].reduce((pr, id) => pr.then(() => this._fpAutoName(id)), Promise.resolve());
         }).catch(err => sendClientLog('fiber_plan_ends_failed', { error: String(err) }));
     }
 
@@ -151,6 +152,57 @@ class _FiberPlan {
         this._fpSaveBarrels([...this.fiberPlanBarrels(), bar], 'Fiber to Location');
     }
 
+    // A fiber's route name, "<left end> ↔ <right end>" (owner,
+    // 2026-12-20): the left end is the processor side - the processor's
+    // location (or the processor), or the location of the barrel it runs
+    // on from; the right end is the location of a barrel it runs into, or
+    // the screen its box feeds. Null until both ends are known.
+    _fpRouteName(cableId) {
+        const m = this._fpModel();
+        const screenOf = (b) => {
+            const l = b && b.layers && b.layers[0];
+            return l ? String(l.name || '').trim() : (b ? b.title : '');   // the screen's own name in full
+        };
+        const procPlace = (procKey) => {
+            const p = m.procs.find(q => q.key === procKey || q.outputs.some(o => o.id === procKey));
+            return p ? (p.beachId ? this._fpBeachName(p.beachId) : p.name) : '';
+        };
+        let left = '', right = '';
+        const end = this.fiberPlanEnds().find(e => e.cable === cableId);
+        if (end) left = procPlace(end.out);
+        const into = this._fpAllBarrels().find(b => b.to === cableId);
+        if (!left && into) left = this._fpBeachName(into.beachId) || '';
+        const outOf = this._fpAllBarrels().find(b => b.from === cableId);
+        if (outOf) right = this._fpBeachName(outOf.beachId) || '';
+        if (!left || !right) {
+            for (const b of m.boxes) for (const i of b.inputs) {
+                if (!i.cable || i.cable.id !== cableId) continue;
+                if (!right) right = screenOf(b);
+                if (!left && i.from) left = procPlace(i.from.out.id);
+            }
+        }
+        return left && right && left !== right ? `${left} ↔ ${right}` : null;
+    }
+
+    // Name a fiber by its route while its name is still one the app gave
+    // it: a "TAC A" default, or an earlier route name.
+    _fpAutoName(cableId) {
+        const c = this.getFiberCable(cableId);
+        if (!c) return Promise.resolve();
+        const name = String(c.name || '').trim();
+        const places = new Set();
+        for (const b of (typeof this.getBeaches === 'function' ? this.getBeaches() : [])) places.add(b.name);
+        const m = this._fpModel();
+        for (const p of m.procs) places.add(p.name);
+        for (const s of m.screens) { places.add(String(s.layer.name || '').trim()); places.add(String(s.layer.name || '').split(' - ')[0].trim()); }
+        const parts = name.split(/ ↔ | to /);
+        const given = !name || /^TAC [A-Z]{1,2}$/.test(name) || (parts.length === 2 && places.has(parts[0]) && places.has(parts[1]));
+        const want = this._fpRouteName(cableId);
+        if (!given || !want || want === name) return Promise.resolve();
+        sendClientLog('fiber_plan_route_name', { cable: cableId, from: name, to: want }, { area: 'fiber' });
+        return this.setFiberCable(cableId, { name: want }, 'Name Fiber').then(() => this._fpRender());
+    }
+
     // An open barrel straight on to a box input: ask for the new fiber's
     // size, make it, run the barrel on to it and the box input on its
     // strands - the one hop the person dragged, nothing more.
@@ -178,7 +230,7 @@ class _FiberPlan {
                 return this._fpSplitBarrel(bar, row, made.id).then(() => {
                     const strands = bidi ? [1] : [1, 2];
                     return this.setFiberLink(b.box, key, { cable: made.id, strands }, 'Set Fiber Link');
-                }).then(() => this._fpRender());
+                }).then(() => { this._fpRender(); return this._fpAutoName(made.id); });
             });
         });
         const modal = document.querySelector('#fp-modal-host .fp-modal');
@@ -237,6 +289,9 @@ class _FiberPlan {
             this.saveState(action);
             sendClientLog('fiber_plan_barrels', { action, count: barrels.length }, { area: 'fiber' });
             this._fpRender();
+            const ids = new Set();
+            for (const b of barrels) { ids.add(b.from); if (b.to) ids.add(b.to); }
+            return [...ids].reduce((pr, id) => pr.then(() => this._fpAutoName(id)), Promise.resolve());
         }).catch(err => sendClientLog('fiber_plan_barrels_failed', { error: String(err) }));
     }
 
@@ -2285,7 +2340,7 @@ class _FiberPlan {
         const last = this._fpSlots(target);
         const strands = this._fpLinkBidi(b.box, key) ? [n] : n < last ? [n, n + 1] : [n - 1, n];
         sendClientLog('fiber_plan_cable_dot', { cable: cableId, slot: c.slot, box: b.title, key }, { area: 'fiber' });
-        this.setFiberLink(b.box, key, { cable: cableId, strands }, 'Set Fiber Link').then(() => this._fpRender());
+        this.setFiberLink(b.box, key, { cable: cableId, strands }, 'Set Fiber Link').then(() => { this._fpRender(); return this._fpAutoName(cableId); });
     }
 
     // Where the locations were dragged to, kept in this browser for this
