@@ -842,10 +842,16 @@ class _FiberPlan {
         const bar = document.getElementById('fp-toolbar');
         host.addEventListener('wheel', (e) => {
             e.preventDefault();
-            if (e.ctrlKey || e.metaKey || Math.abs(e.deltaY) > 40 && !e.shiftKey) {
-                this._fpZoomBy(e.deltaY < 0 ? 1.1 : 1 / 1.1, e.clientX, e.clientY);
+            // owner, 2026-12-20: trackpad zoom and pan at half the speed.
+            // A pinch (ctrl) or Cmd+scroll zooms in proportion to the
+            // gesture; any other scroll pans.
+            const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+            const dx = e.deltaX * unit, dy = e.deltaY * unit;
+            if (e.ctrlKey || e.metaKey) {
+                const f = Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.01);
+                this._fpZoomBy(f, e.clientX, e.clientY);
             } else {
-                st.panX -= e.deltaX; st.panY -= e.deltaY;
+                st.panX -= dx * 0.5; st.panY -= dy * 0.5;
                 this._fpApplyView();
             }
         }, { passive: false });
