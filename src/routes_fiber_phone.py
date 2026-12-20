@@ -150,9 +150,113 @@ def _plugs(resolved):
                     }
 
 
+def place_name(project, place):
+    """A location or a screen by its name, '' for none."""
+    if not isinstance(place, str) or not place:
+        return ''
+    if place.startswith(catalog.FIBER_SCREEN_PLACE):
+        rest = place[len(catalog.FIBER_SCREEN_PLACE):]
+        layer = next((l for l in project.get('layers') or []
+                      if isinstance(l, dict) and str(l.get('id')) == rest), None)
+        return str((layer or {}).get('name') or '').strip()
+    beach = next((b for b in project.get('beaches') or []
+                  if isinstance(b, dict) and b.get('id') == place), None)
+    return str((beach or {}).get('name') or '').strip()
+
+
+def _barrel_words(name):
+    return f'Barrel at {name}' if name else 'Barrel'
+
+
+def _link_leg_words(row, legs, i, places):
+    """What a box link's leg `i` reads at each of its ends: the processor's
+    output and the box's input where the leg plugs into them, the run and
+    its barrel where it plugs into one."""
+    run = f'{row["title"]} · {row["input"]}'
+    last = len(legs) - 1
+    if i == 0:
+        near = {'title': ' · '.join(t for t in (row['unit'], catalog._cap(row['output'])) if t),
+                'to': f'To {run}' + (f' through {places[1]}' if last and places[1] else '')}
+    else:
+        near = {'title': run, 'to': _barrel_words(places[0])}
+    far = {'title': run, 'to': '' if i == last else _barrel_words(places[1])}
+    return {'processor': near, 'breakout': far}
+
+
+def _signal_leg_words(signal, kind, i, places, project):
+    """What a signal's leg `i` reads at each of its ends: the signal, and
+    where it plugs in there (its gear and the place it comes from or goes
+    to), or its barrel."""
+    title = f'{signal["name"]} · {kind}' if signal['name'] else kind
+    last = len(signal['legs']) - 1
+
+    def gear(end, other, word):
+        spot = signal[end]
+        where = place_name(project, signal[other]['place'])
+        return ' · '.join(t for t in (spot.get('device'), spot.get('port'),
+                                      f'{word} {where}' if where else '') if t)
+    near = gear('from', 'to', 'To') if i == 0 else _barrel_words(places[0])
+    far = gear('to', 'from', 'From') if i == last else _barrel_words(places[1])
+    return {'processor': {'title': title, 'to': near},
+            'breakout': {'title': title, 'to': far}}
+
+
+def _orient(rows):
+    """Which rows ride the cable the other way: the cable's ends are the
+    first row's, and a row that starts where the first one ends (or ends
+    where it starts) is turned round (processor_catalog plan_fiber_barrel
+    reads a cable the same way)."""
+    ref = rows[0]['_places'] if rows else (None, None)
+    for row in rows:
+        near, far = row['_places']
+        row['flip'] = (near, far) != ref and (
+            (near is not None and near == ref[1])
+            or (far is not None and far == ref[0]))
+    return ref
+
+
+def _end_names(project, rows):
+    """The two ends of a cable as the page names them: Processor end and
+    Breakout end where every row is a box's link on this cable alone, else
+    by the places at its two ends ("Video World end", "HL Truss end"). An
+    end with no place says what plugs in there: the processor, the
+    breakout box, a barrel."""
+    if all(r['kind'] == 'link' and r['legs'] == 1 for r in rows):
+        return {'processor': 'Processor end', 'breakout': 'Breakout end'}
+
+    def name(i):
+        """Cable end i (0 toward the processor) by the first row that names
+        a place there, else by what the first box link plugs in there."""
+        for r in rows:
+            own = 1 - i if r['flip'] else i
+            place = place_name(project, r['_places'][own])
+            if place:
+                return f'{place} end'
+        for r in rows:
+            own = 1 - i if r['flip'] else i
+            if r['kind'] == 'link':
+                outer = r['leg'] == 0 if own == 0 else r['leg'] == r['legs'] - 1
+                return ('Processor end' if own == 0 else 'Breakout end') if outer else 'Barrel end'
+        return ''
+    out = {'processor': name(0), 'breakout': name(1)}
+    if not out['processor'] or not out['breakout'] or out['processor'] == out['breakout']:
+        return {'processor': 'One end', 'breakout': 'Other end'}
+    return out
+
+
 def fiber_cards(project):
-    """The page's cables, in the show's order, each with a row per plug. A
-    cable nothing is plugged into is left out, and so is a Cat snake."""
+    """The page's cables, in the show's order, each with a row per plug: a
+    row per leg of a run on it (a box's link, each leg of one that crosses
+    barrels, and each leg of a signal). A cable nothing is plugged into is
+    left out, and so is a Cat snake.
+
+    Every row reads its own way: its `processor` end is the one toward the
+    processor (a signal's start) and `breakout` the one toward the box (its
+    finish). `flip` says the row rides the cable the other way round, so
+    the cable's own ends (`ends`, named by their places once a barrel or a
+    signal is on it) are the row's turned round. `checks` says which of the
+    row's ends can be checked off: a signal is checked only where it plugs
+    in, never at a barrel."""
     resolved = catalog.resolve_all(project.get('processors') or [])
     unit = _app.cable_unit(project)
     boxes = catalog.fiber_box_index(project.get('processors') or [], resolved)
@@ -175,14 +279,60 @@ def fiber_cards(project):
             'rows': [],
         }
     for link, row in _plugs(resolved):
-        card = cards.get(link['cable'])
-        if card is None:
+        legs = catalog.fiber_link_legs(link)
+        start, end = catalog.fiber_run_ends(project, boxes, row['box'], row['key'])
+        for i, leg in enumerate(legs):
+            card = cards.get(leg['cable'])
+            if card is None:
+                continue
+            last = i == len(legs) - 1
+            places = (start if i == 0 else legs[i - 1].get('at'), end if last else leg.get('at'))
+            names = tuple(place_name(project, p) for p in places)
+            out = dict(row, kind='link', leg=i, legs=len(legs),
+                       strands=list(leg.get('strands') or []),
+                       patched=catalog.fiber_link_patched(leg),
+                       checks={'processor': True, 'breakout': True},
+                       extension=extension_text(link, card, unit) if last else '',
+                       at=_link_leg_words(row, legs, i, names), _places=places)
+            if not last:
+                # a run takes each cable once: its id on this cable is its own
+                out['id'] = f'{row["id"]}@{leg["cable"]}'
+            card['rows'].append(out)
+    order = len(resolved)
+    for n, signal in enumerate(catalog.resolved_fiber_signals(project)):
+        kind = catalog.fiber_signal_type(signal['type'])['name']
+        patched = catalog.fiber_signal_patched(signal)
+        start, end = signal['from']['place'], signal['to']['place']
+        legs = signal['legs']
+        for i, leg in enumerate(legs):
+            card = cards.get(leg['cable'])
+            if card is None:
+                continue
+            first, last = i == 0, i == len(legs) - 1
+            places = (start if first else legs[i - 1].get('at'), end if last else leg.get('at'))
+            names = tuple(place_name(project, p) for p in places)
+            card['rows'].append({
+                'id': f'{signal["id"]}@{leg["cable"]}', 'kind': 'signal', 'signal': signal['id'],
+                'leg': i, 'legs': len(legs),
+                'url': f'/api/fiber-signals/{signal["id"]}',
+                'order': [order, n], 'unit': '', 'output': '',
+                'title': signal['name'] or kind, 'input': kind,
+                'strands': list(leg['strands']),
+                'patched': {'processor': first and patched['from'], 'breakout': last and patched['to']},
+                'checks': {'processor': first, 'breakout': last},
+                'extension': '', 'at': _signal_leg_words(signal, kind, i, names, project),
+                '_places': places,
+            })
+    out = []
+    for card in cards.values():
+        if not card['rows']:
             continue
-        row['strands'] = list(link.get('strands') or [])
-        row['patched'] = link['patched']
-        row['extension'] = extension_text(link, card, unit)
-        card['rows'].append(row)
-    return [c for c in cards.values() if c['rows']]
+        _orient(card['rows'])
+        card['ends'] = _end_names(project, card['rows'])
+        for row in card['rows']:
+            row.pop('_places')
+        out.append(card)
+    return out
 
 
 @fiber_phone_bp.route('/api/fiber-phone/cables')
@@ -209,10 +359,11 @@ def _whole(strands):
 def fiber_phone_put_back():
     """Take back a strand marked bad: {cable, strand, bad, link?}. `bad` is
     what the strand was before; `link`, where the mark moved one, is {box,
-    key, from, to, patched} - the strands it left, the ones it is on now and
-    the ends that were checked off. Refused, with nothing written, unless the
-    link is still where the mark put it, unpatched, and its old strands are
-    still free and good."""
+    key, from, to, patched} for a box's link, or {signal, from, to,
+    patched} for a signal - the strands its leg on this cable left, the
+    ones it is on now and the ends that were checked off. Refused, with
+    nothing written, unless the leg is still where the mark put it,
+    unpatched, and its old strands are still free and good."""
     import routes_project
     refused = routes_project.other_show_refusal('fiber_phone_other_show_refused', {'path': request.path})
     if refused:
@@ -232,26 +383,46 @@ def fiber_phone_put_back():
         if not isinstance(link, dict) or not _whole(link.get('from')) or not _whole(link.get('to')):
             return jsonify({'error': 'Say which link, and its strands.'}), 400
         boxes = catalog.fiber_box_index(_app.current_project.get('processors') or [])
-        raw = (boxes.get(link.get('box')) or {}).get('raw')
-        key, back = link.get('key'), link['from']
+        signals = catalog.show_fiber_signals(_app.current_project)
+        signal = link.get('signal')
+        owner, key = (signal, None) if signal is not None else (link.get('box'), link.get('key'))
+        raw = catalog.fiber_run_record(boxes, owner, key, signals) if isinstance(owner, str) else None
+        back = link['from']
         # the leg of the run on this cable (a run takes each cable once), so
         # a run over barrels puts back the leg the mark moved
-        legs = catalog.fiber_link_legs(catalog.resolved_fiber_links(raw).get(key))
+        if key is None:
+            shaped = catalog._fiber_signal(raw)
+            legs = shaped['legs'] if shaped else []
+        else:
+            legs = catalog.fiber_link_legs(catalog.resolved_fiber_links(raw).get(key))
         leg = next((i for i, l in enumerate(legs) if l['cable'] == cable['id']), None)
         now = legs[leg] if leg is not None else {}
-        taken = catalog.fiber_strands_taken(boxes, (link.get('box'), key),
-                                            catalog.show_fiber_signals(_app.current_project))
-        if now.get('cable') != cable['id'] or now.get('strands') != link['to'] \
-                or any(catalog.fiber_link_patched(now).values()) \
+        # the ends this leg plugs in at, checked off: a signal's own ends
+        # where the leg is its first or its last
+        if key is None:
+            ends = [e for e, on in (('from', leg == 0), ('to', leg is not None and leg == len(legs) - 1)) if on]
+            checked = any(catalog.fiber_signal_patched(shaped)[e] for e in ends) if shaped else False
+        else:
+            checked = any(catalog.fiber_link_patched(now).values())
+        taken = catalog.fiber_strands_taken(boxes, (owner, key), signals)
+        if now.get('cable') != cable['id'] or now.get('strands') != link['to'] or checked \
                 or any((cable['id'], s) in taken for s in back) \
                 or any(s in marked and s != n for s in back) \
                 or not set(back) <= set(catalog.fiber_cable_positions(cable)):
             return jsonify({'error': 'That plug was changed since, so it was left as it is.'}), 409
         catalog.restrand_fiber_link(raw, key, back, leg)
-        patched = catalog.fiber_link_patched(link)
-        if any(patched.values()):
-            catalog._raw_run_legs(raw, key)[leg]['patched'] = patched
+        if key is None:
+            was = link.get('patched') if isinstance(link.get('patched'), dict) else {}
+            patched = catalog.fiber_signal_patched(raw)
+            for end in ends:
+                patched[end] = was.get(end) is True
+            catalog._set_signal_patched(raw, patched)
+        else:
+            patched = catalog.fiber_link_patched(link)
+            if any(patched.values()):
+                catalog._raw_run_legs(raw, key)[leg]['patched'] = patched
     catalog._set_bad_strands(cable, marked | {n} if bad else marked - {n})
     log_event('fiber_phone_put_back', {'cable': cable['id'], 'strand': n, 'bad': bad,
-                                       'link': link and {k: link.get(k) for k in ('box', 'key', 'from')}})
+                                       'link': link and {k: link.get(k) for k in ('box', 'key', 'signal', 'from')
+                                                         if k in link}})
     return processors._state()

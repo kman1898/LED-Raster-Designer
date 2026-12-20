@@ -2574,6 +2574,22 @@ def update_fiber_signal(signal_id):
     data = request.json or {}
     if not isinstance(data, dict):
         data = {}
+    # A check from a phone says the leg it was pressed on, `leg` with its
+    # `cable` and `strands`: one that has moved since is not checked off,
+    # because nobody has patched it there (a box link's check reads the same).
+    if 'patched' in data and 'leg' in data:
+        leg = data['leg']
+        if isinstance(leg, bool) or not isinstance(leg, int) \
+                or not 0 <= leg < len(old['legs']):
+            return jsonify({'error': 'leg must be one of the signal’s legs, 0 '
+                                     'for the first.'}), 400
+        now = old['legs'][leg]
+        if ('cable' in data and data['cable'] != now['cable']) \
+                or ('strands' in data and data['strands'] != now['strands']):
+            words = catalog._cap(catalog.fiber_signal_words(old))
+            return jsonify({'error': f'{words} just moved to other strands. '
+                                     f'Look again before you check it off.',
+                            'moved': True}), 409
     fields, why = _signal_fields(data, old)
     if why:
         return jsonify({'error': why}), 400

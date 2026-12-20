@@ -23,6 +23,15 @@
 // by the rules the server moves it by (fiber-strands.js); the server has the
 // last word, and the note afterwards says what it did.
 //
+// A ROW IS ONE LEG of a run on this cable (routes_fiber_phone.py
+// fiber_cards): a box's link, a leg of one that crosses barrels, or a leg of
+// a signal. Each row reads its own way round, `processor` the end toward the
+// processor (a signal's start) and `breakout` the one toward the box; a row
+// that rides the cable the other way (`flip`) is turned round to the end the
+// phone is at (rowEnd). A cable with a barrel or a signal on it names its two
+// ends by their places ("Video World end"), and a signal's leg is checked off
+// only where the signal plugs in, never at a barrel (`checks`).
+//
 // The place, a fiber and an end, is in the page's address, so a reload, or
 // a phone that let the page go while it was in a pocket, comes back to it.
 //
@@ -54,6 +63,17 @@ const CHANGED = 'That plug was changed on another device since, so it was left a
 
 const ENDS = { processor: 'Processor end', breakout: 'Breakout end' };
 const otherEnd = (end) => (end === 'processor' ? 'breakout' : 'processor');
+// A cable's end as the page names it: "Processor end", or by its place.
+const endName = (cable, end) => (cable && cable.ends && cable.ends[end]) || ENDS[end];
+// ...and mid sentence: "the processor end", "the Video World end".
+const endWords = (cable, end) => {
+    const name = endName(cable, end);
+    return name === ENDS[end] ? name.toLowerCase() : name;
+};
+// The row's own end at the cable's end `end`.
+const rowEnd = (row, end) => (row.flip ? otherEnd(end) : end);
+// Whether the row can be checked off at its own end `end`.
+const canCheck = (row, end) => !row.checks || row.checks[end] !== false;
 
 const S = {
     connected: false,
@@ -127,10 +147,21 @@ const cap = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 const strandText = (cable, n, end) => strandOf(cable, shownAs(cable, n, end)).text;
 const strandsText = (cable, list, end) => list.map(n => strandText(cable, n, end)).join(' and ');
 
-// A plug by what it goes into at this end: "USR · Trunk A", "XD USR A · X1".
+// A plug by what it goes into at the row's own end `end`: "USR · Trunk A",
+// "XD USR A · X1", a signal by its name and type. The server words it.
 function titleAt(row, end) {
+    if (row.at) return row.at[end].title;
     return end === 'processor' ? [row.unit, cap(row.output)].filter(Boolean).join(' · ') : `${row.title} · ${row.input}`;
 }
+
+// The line under it: where the plug goes from here, or the barrel it is in.
+const toAt = (row, end) => (row.at ? row.at[end].to : end === 'processor' ? `To ${row.title} · ${row.input}` : '');
+
+// Whether the row's own end `end` is checked off, as this phone knows it.
+const doneAt = (row, end) => canCheck(row, end) && isPatched(row, end);
+
+// The rows that can be checked off at the cable's end `end`.
+const checkable = (cable, end) => cable.rows.filter(r => canCheck(r, rowEnd(r, end)));
 
 // ── the computer ──────────────────────────────────────────────────────────
 
@@ -227,8 +258,9 @@ function noteMoves(was, view) {
     }));
     if (!told.length) return;
     const [c, r] = told[0];
+    const end = rowEnd(r, S.place.end);
     toast(told.length === 1
-        ? `${titleAt(r, S.place.end)} moved to ${strandsText(c, strandsAt(c, r.strands, S.place.end), S.place.end)}.`
+        ? `${titleAt(r, end)} moved to ${strandsText(c, strandsAt(c, r.strands, end), end)}.`
         : `${told.length} plugs moved to other strands.`, LONG_TOAST_MS);
 }
 
@@ -285,7 +317,7 @@ function goTo(cable, end) {
     S.place = { cable: cable.id, end, name: cable.name, show: S.view.show, showName: S.view.name };
     setHistory('pushState', S.place, { inside: true });
     plog('fiber_phone_end', { cable: cable.id, name: cable.name, end },
-        { msg: `Phone is at the ${ENDS[end].toLowerCase()} of ${cable.name}` });
+        { msg: `Phone is at the ${endWords(cable, end)} of ${cable.name}` });
     render();
     window.scrollTo(0, 0);
 }
@@ -328,23 +360,36 @@ function inTurn(id, job) {
     return run;
 }
 
-// One end of a link checked or cleared, here at once and then on the
-// computer. The request says which strands were on the row that was tapped,
-// so a plug that moved meanwhile is not checked off where nobody patched it.
-// `onRefused` puts back what the caller did around it.
+// What checking the row's own end `end` sends: a box link's end, on the leg
+// of a run that crosses barrels; a signal's start or finish.
+function checkBody(cable, row, end, value) {
+    const seen = { cable: cable.id, strands: row.strands.slice() };
+    if (row.kind === 'signal') {
+        return { patched: { [end === 'processor' ? 'from' : 'to']: value }, leg: row.leg, ...seen };
+    }
+    return { end, patched: value, ...seen, ...(row.legs > 1 ? { leg: row.leg } : {}) };
+}
+
+// One end of a plug (the row's own `end`) checked or cleared, here at once
+// and then on the computer. The request says which strands were on the row
+// that was tapped, so a plug that moved meanwhile is not checked off where
+// nobody patched it. `value` is what the phone showed it change to, never a
+// flip of what the computer holds, so two phones that tap the same row each
+// get what they saw. `onRefused` puts back what the caller did around it.
 function putCheck(cable, row, end, value, onRefused) {
     const key = pendingKey(row.id, end);
     S.seq += 1;
     const mine = { value, seq: S.seq, settled: false };
     S.pending.set(key, mine);
-    const body = { end, patched: value, cable: cable.id, strands: row.strands.slice() };
+    const body = checkBody(cable, row, end, value);
     const show = S.view.show;
     const words = titleAt(row, end);
+    const at = endWords(cable, rowEnd(row, end));
     inTurn(row.id, () => ask(withShow(row.url, show), 'PUT', body)).then(res => {
         if (res.ok) {
             mine.settled = true;
             plog('fiber_phone_check', { cable: cable.id, link: row.id, end, patched: value },
-                { msg: `Phone ${value ? 'checked off' : 'cleared'} ${words} at the ${ENDS[end].toLowerCase()} of ${cable.name}` });
+                { msg: `Phone ${value ? 'checked off' : 'cleared'} ${words} at the ${at} of ${cable.name}` });
         } else {
             if (S.pending.get(key) === mine) S.pending.delete(key);
             refused(res, `check of ${words}`);
@@ -385,7 +430,11 @@ function press(id) {
     const cable = cableHere();
     const row = cable && cable.rows.find(r => r.id === id);
     if (!row) return;
-    const { end } = S.place;
+    const end = rowEnd(row, S.place.end);
+    if (!canCheck(row, end)) {
+        toast(`${titleAt(row, end)} is checked off where it plugs in, not at a barrel.`);
+        return;
+    }
     const before = isPatched(row, end);
     const entry = { kind: 'check', id, cable: cable.id, strands: row.strands.slice(), end, before, after: !before };
     pushUndo(entry);
@@ -428,9 +477,11 @@ function undoCheck(entry) {
         return;
     }
     putCheck(at.cable, at.row, entry.end, entry.before, () => S.undo.push(entry));
-    const here = S.place && S.place.end === entry.end && S.place.cable === entry.cable;
+    // the cable's end the check was made at, the row turned round
+    const cableEnd = rowEnd(at.row, entry.end);
+    const here = S.place && S.place.end === cableEnd && S.place.cable === entry.cable;
     const words = `${titleAt(at.row, entry.end)} is ${entry.before ? 'checked off again' : 'no longer checked off'}`
-        + (here ? '' : `, at the ${ENDS[entry.end].toLowerCase()} of ${at.cable.name}`);
+        + (here ? '' : `, at the ${endWords(at.cable, cableEnd)} of ${at.cable.name}`);
     toast(`Undone: ${words}.`);
     plog('fiber_phone_undo', { kind: 'check', link: entry.id, end: entry.end }, { msg: `Phone undid: ${words}` });
 }
@@ -443,7 +494,7 @@ function undoStrand(entry) {
         undoRefused(entry, CHANGED);
         return;
     }
-    const id = entry.link ? `${entry.link.box}:${entry.link.key}` : '';
+    const id = entry.link ? entry.row : '';
     if (id) S.ownMoves.add(id);
     const show = S.view.show;
     const body = { cable: entry.cable, strand: entry.strand, bad: entry.wasBad, link: entry.link };
@@ -481,7 +532,7 @@ function planFor(cable, row, n, end) {
     const already = bad.includes(n);
     const name = strandText(cable, n, end);
     const pair = row.strands.length === 2 && fiberPlugIsDuplex(cable);
-    const again = isPatched(row, 'processor') || isPatched(row, 'breakout') ? ' and need patching again' : '';
+    const again = doneAt(row, 'processor') || doneAt(row, 'breakout') ? ' and need patching again' : '';
     if (!to) {
         const what = `good free ${pair ? 'pair' : 'strand'}`;
         return { to, already, go: already ? 'No good strands left' : `Mark ${name} bad`,
@@ -512,6 +563,15 @@ function badNote(cable, row, n, did, end, again) {
     return `${name} is marked bad. ${title} moved to ${strandsText(cable, to, end)}.`
         + (spare.length ? ` ${cap(strandsText(cable, spare, end))} is a spare.` : '')
         + (again ? ' Patch both ends again.' : '');
+}
+
+// Whether the leg the mark moved had an end checked off before it moved:
+// a box link's leg by its own two ends, a signal by the ends this leg
+// plugs in at.
+function wasChecked(row, was) {
+    const w = was || {};
+    if (row.kind === 'signal') return !!((canCheck(row, 'processor') && w.from) || (canCheck(row, 'breakout') && w.to));
+    return !!(w.processor || w.breakout);
 }
 
 function openBad(id) {
@@ -551,7 +611,7 @@ function markBad() {
     bad.busy = true;
     const { cable, row } = at;
     const n = bad.pick;
-    const { end } = S.place;
+    const end = rowEnd(row, S.place.end);
     const wasBad = fiberBadStrands(cable).includes(n);
     const show = S.view.show;
     S.ownMoves.add(row.id);
@@ -568,12 +628,12 @@ function markBad() {
                 return;
             }
             if (S.view.show === show && (did.moved || !wasBad)) {
-                pushUndo({ kind: 'strand', cable: cable.id, strand: n, end, wasBad,
-                    link: did.moved ? { box: did.boxId, key: did.key, from: did.from, to: did.to, patched: res.data.wasPatched } : null });
+                const run = did.signalId ? { signal: did.signalId } : { box: did.boxId, key: did.key };
+                pushUndo({ kind: 'strand', cable: cable.id, strand: n, end, wasBad, row: row.id,
+                    link: did.moved ? { ...run, from: did.from, to: did.to, patched: res.data.wasPatched } : null });
             }
             plog('fiber_phone_bad', { cable: cable.id, strand: n, moved: !!did.moved }, { msg: `Phone: ${res.data.note}` });
-            const was = res.data.wasPatched || {};
-            toast(badNote(cable, row, n, did, end, was.processor || was.breakout), LONG_TOAST_MS);
+            toast(badNote(cable, row, n, did, end, wasChecked(row, res.data.wasPatched)), LONG_TOAST_MS);
             if (S.bad === bad) closeSheet();
             load();
         });
@@ -711,9 +771,13 @@ function newRow(id) {
     return node;
 }
 
-function drawRow(node, cable, row, end) {
-    const done = isPatched(row, end);
-    const far = isPatched(row, otherEnd(end));
+// `at` is the cable's end the phone is at; the row reads at its own end there.
+function drawRow(node, cable, row, at) {
+    const end = rowEnd(row, at);
+    const can = canCheck(row, end);
+    const done = doneAt(row, end);
+    const farCan = canCheck(row, otherEnd(end));
+    const far = doneAt(row, otherEnd(end));
     const bad = fiberBadStrands(cable);
     const moved = S.moved.has(row.id) && !done;
     const order = strandsAt(cable, row.strands, end);
@@ -721,8 +785,8 @@ function drawRow(node, cable, row, end) {
     const crosses = end === 'breakout' && row.strands.length === 2 && cable.kind.startsWith('opticalcon');
     const note = [end === 'breakout' ? row.extension : '', crosses ? 'Crosses inside' : '',
         mapped(cable, end) ? '' : `Processor legs · ${MTP_SEE_MAP}`,
-        `${ENDS[otherEnd(end)]} ${far ? 'patched' : 'open'}`].filter(Boolean).join(' · ');
-    const to = end === 'processor' ? `To ${row.title} · ${row.input}` : '';
+        farCan ? `${endName(cable, otherEnd(at))} ${far ? 'patched' : 'open'}` : ''].filter(Boolean).join(' · ');
+    const to = toAt(row, end);
     const info = node.querySelector('.fp-info');
     redraw(info, [title, to, note, far, moved, end, cable.kind, cable.polarity, cable.strands,
         order.map(n => [strandOf(cable, shownAs(cable, n, end)), bad.includes(n)])], () => {
@@ -734,7 +798,10 @@ function drawRow(node, cable, row, end) {
         info.appendChild(el('div', `fp-note${far ? ' on' : ''}`, note));
     });
     node.classList.toggle('done', done);
+    node.classList.toggle('fp-nocheck', !can);
     const check = node.querySelector('.fp-check');
+    if (can) check.removeAttribute('aria-hidden');
+    else check.setAttribute('aria-hidden', 'true');
     check.setAttribute('aria-checked', done ? 'true' : 'false');
     check.setAttribute('aria-label', `${title} patched`);
     node.querySelector('.fp-more').setAttribute('aria-label', `Mark a strand of ${title} bad`);
@@ -755,7 +822,7 @@ function renderList(cable, end) {
 
 function renderBadList(cable, end) {
     const on = new Map();
-    cable.rows.forEach(r => r.strands.forEach(n => on.set(n, titleAt(r, end))));
+    cable.rows.forEach(r => r.strands.forEach(n => on.set(n, titleAt(r, rowEnd(r, end)))));
     const list = fiberBadStrands(cable);
     const host = $('fp-bad-list');
     $('fp-bad').hidden = !list.length;
@@ -773,7 +840,10 @@ function renderBadList(cable, end) {
     }));
 }
 
-const countDone = (cable, end) => cable.rows.filter(r => isPatched(r, end)).length;
+const countDone = (cable, end) => cable.rows.filter(r => doneAt(r, rowEnd(r, end))).length;
+
+// "2 of 5 patched"; an end where every row is a signal's barrel has none.
+const patchedWords = (done, total) => (total ? `${done} of ${total} patched` : 'Only barrels here');
 
 function cableCard(cable) {
     const box = el('div', 'fp-card');
@@ -782,14 +852,15 @@ function cableCard(cable) {
     const ends = el('div', 'fp-ends');
     Object.keys(ENDS).forEach(end => {
         const done = countDone(cable, end);
+        const total = checkable(cable, end).length;
         const b = button('ph-btn fp-end');
         b.dataset.cable = cable.id;
         b.dataset.end = end;
-        b.appendChild(el('span', 'fp-end-name', ENDS[end]));
-        b.appendChild(el('span', 'fp-end-count', `${done} of ${cable.rows.length} patched`));
+        b.appendChild(el('span', 'fp-end-name', endName(cable, end)));
+        b.appendChild(el('span', 'fp-end-count', patchedWords(done, total)));
         const bar = el('span', 'fp-bar');
         const fill = el('i');
-        fill.style.width = `${(done / cable.rows.length) * 100}%`;
+        fill.style.width = `${total ? (done / total) * 100 : 0}%`;
         bar.appendChild(fill);
         b.appendChild(bar);
         ends.appendChild(b);
@@ -804,8 +875,9 @@ function renderPick() {
     const host = $('fp-pick');
     const first = S.place ? cableById(S.place.cable) : null;
     const rest = cables().filter(c => c !== first);
-    redraw(host, [first && first.id, cables().map(c => [c.id, c.name, c.about, c.rows.length,
-        countDone(c, 'processor'), countDone(c, 'breakout')])], () => {
+    redraw(host, [first && first.id, cables().map(c => [c.id, c.name, c.about, c.ends, c.rows.length,
+        countDone(c, 'processor'), countDone(c, 'breakout'), checkable(c, 'processor').length,
+        checkable(c, 'breakout').length])], () => {
         const group = (lead, list) => {
             host.appendChild(el('p', 'fp-lead', lead));
             const grid = el('div', 'fp-cards');
@@ -827,7 +899,7 @@ function renderSheet() {
     document.body.style.overflow = S.sheet ? 'hidden' : '';
     if (!at) return;
     const { cable, row } = at;
-    const { end } = S.place;
+    const end = rowEnd(row, S.place.end);
     const { pick, busy } = S.bad;
     const order = strandsAt(cable, row.strands, end);
     const bad = fiberBadStrands(cable);
@@ -897,9 +969,10 @@ function render() {
     if (cable) {
         const { end } = S.place;
         const done = countDone(cable, end);
-        $('fp-title').textContent = `${cable.name} · ${ENDS[end]}`;
-        sub.textContent = `${done} of ${cable.rows.length} patched`;
-        sub.classList.toggle('on', done === cable.rows.length);
+        const total = checkable(cable, end).length;
+        $('fp-title').textContent = `${cable.name} · ${endName(cable, end)}`;
+        sub.textContent = patchedWords(done, total);
+        sub.classList.toggle('on', total > 0 && done === total);
         renderList(cable, end);
     } else {
         $('fp-title').textContent = 'Fiber patch';
