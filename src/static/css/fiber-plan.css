@@ -9,7 +9,7 @@
     background-color: var(--ps-canvas, #1b1b1b);
     background-image: linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px);
     background-size: 24px 24px; }
-#fp-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 12px; color: #f0f0f0; }
+#fp-stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-size: 15px; color: #f0f0f0; }
 #fp-stage svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .fp-svg-flow, .fp-svg-drag { pointer-events: none; }
 .fp-svg-flow.fp-off { display: none; }
@@ -29,41 +29,41 @@
 #fp-drag-line { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; }
 
 .fp-zone { position: absolute; border: 1px dashed #5a5a5a; border-radius: 10px; background: rgba(255,255,255,0.02); pointer-events: none; }
-.fp-zone-name { position: absolute; left: 10px; top: 7px; font-size: 12px; font-weight: 800; letter-spacing: .02em; color: #f0f0f0; text-transform: uppercase; }
+.fp-zone-name { position: absolute; left: 10px; top: 6px; font-size: 15px; font-weight: 800; letter-spacing: .02em; color: #f0f0f0; text-transform: uppercase; }
 .fp-dev { position: absolute; cursor: pointer; }
-.fp-dev-name { font-size: 12px; font-weight: 800; color: #f0f0f0; white-space: nowrap; height: 16px; line-height: 16px; }
-.fp-box .fp-dev-name { font-size: 11px; font-weight: 700; }
+.fp-dev-name { font-size: 15px; font-weight: 800; color: #f0f0f0; white-space: nowrap; height: 20px; line-height: 20px; }
+.fp-box .fp-dev-name { font-size: 14px; font-weight: 700; }
 .fp-dev-name span { font-weight: 400; color: #969696; }
 .fp-sprite { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 .fp-sprite-none { box-sizing: border-box; border: 1px dashed #6b6e75; background: #2b2d32; color: #969696; font-size: 10px; display: flex; align-items: center; justify-content: center; }
 .fp-dev.fp-sel .fp-sprite { outline: 2px solid #fff; outline-offset: 2px; }
-.fp-group { position: absolute; font-size: 10.5px; font-weight: 800; letter-spacing: .06em; color: var(--ps-accent, #e22330); white-space: nowrap; text-transform: uppercase; }
-.fp-port-label { position: absolute; font-size: 9px; font-weight: 700; color: #969696; white-space: nowrap; pointer-events: none; }
+.fp-group { position: absolute; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: var(--ps-accent, #e22330); white-space: nowrap; text-transform: uppercase; }
+.fp-port-label { position: absolute; font-size: 13px; font-weight: 700; color: #969696; white-space: nowrap; pointer-events: none; }
 .fp-out-label { width: 58px; text-align: right; overflow: hidden; text-overflow: ellipsis; }
 .fp-dot { position: absolute; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid #9a9a9a; background: #1b1b1b; cursor: crosshair; }
 .fp-dot:hover { box-shadow: 0 0 0 3px rgba(255,255,255,0.25); }
 .fp-dot-on { border-color: #fff; }
 .fp-dot-idle { opacity: 0.35; cursor: default; }
 .fp-dot-hint { box-shadow: 0 0 0 4px rgba(255,255,255,0.35), 0 0 14px #fff; border-color: #fff; }
-.fp-ext-label { position: absolute; font-size: 9px; font-weight: 700; color: #c0c0c0; pointer-events: none; }
+.fp-ext-label { position: absolute; font-size: 11px; font-weight: 700; color: #c0c0c0; pointer-events: none; }
 .fp-ext-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; }
 .fp-bubble { position: absolute; box-sizing: border-box; border-radius: 14px; background: #fff; border: 2px solid #111; color: #111; font: inherit;
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 2px 6px; cursor: pointer; }
-.fp-bubble b { font-size: 12px; }
-.fp-bubble span { font-size: 10px; font-weight: 700; }
+.fp-bubble b { font-size: 15px; }
+.fp-bubble span { font-size: 12px; font-weight: 700; }
 .fp-bubble.fp-sel { border: 3px solid var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
 .fp-bubble.fp-warn .fp-len { color: #c0392b; }
 .fp-bubble b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .fp-bubble span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-.fp-barrel { position: absolute; box-sizing: border-box; border-radius: 13px; border: 2px solid #f0f0f0; background: #3a3a3a; color: #f0f0f0; font: inherit; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; }
+.fp-barrel { position: absolute; box-sizing: border-box; border-radius: 13px; border: 2px solid #f0f0f0; background: #3a3a3a; color: #f0f0f0; font: inherit; font-size: 12px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; cursor: pointer; padding: 0 6px; white-space: nowrap; overflow: hidden; }
 .fp-barrel.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 4px rgba(226,35,48,0.25); }
 .fp-barrel-where { position: absolute; text-align: center; font-size: 9.5px; font-weight: 800; color: #c0c0c0; text-transform: uppercase; letter-spacing: .05em; pointer-events: none; white-space: nowrap; }
 .fp-up-new[hidden] { display: none; }
 .fp-screen { position: absolute; box-sizing: border-box; border: 1.5px solid #9a9a9a; border-radius: 3px; display: flex; cursor: pointer;
     background-color: #101418; background-image: radial-gradient(rgba(120,170,255,0.22) 1px, transparent 1.2px); background-size: 5px 5px; }
 .fp-screen.fp-sel { border-color: #fff; }
-.fp-screen-name { position: absolute; font-size: 10px; font-weight: 800; color: #f0f0f0; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
-.fp-part { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; color: #f0f0f0; white-space: nowrap; overflow: hidden; }
+.fp-screen-name { position: absolute; font-size: 14px; font-weight: 800; color: #f0f0f0; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.fp-part { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #f0f0f0; white-space: nowrap; overflow: hidden; }
 .fp-land { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #f0f0f0; pointer-events: none; }
 .fp-empty { position: absolute; left: 40px; top: 40px; color: #969696; font-size: 14px; max-width: 420px; }
 
@@ -160,13 +160,17 @@
    arrow, easier connecting, moving things to a location */
 .fp-mid { border-color: #b07d00; background: rgba(242,193,78,0.05); }
 .fp-mid .fp-zone-name { color: #f2c14e; }
-.fp-mid-hint { position: absolute; left: 0; right: 0; top: 38px; text-align: center; font-size: 10px; color: #8a7a50; }
+.fp-mid-hint { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 12px; color: #8a7a50; }
 .fp-zone.fp-drop-on, .fp-add-loc.fp-drop-on { border: 2px solid #f2c14e; background: rgba(242,193,78,0.14); }
-.fp-add-loc { position: absolute; box-sizing: border-box; border: 1px dashed #5a5a5a; border-radius: 10px; background: transparent; color: #969696; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.fp-add-loc { position: absolute; box-sizing: border-box; border: 1px dashed #5a5a5a; border-radius: 10px; background: transparent; color: #969696; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .fp-add-loc:hover { color: #f0f0f0; border-color: #969696; }
-.fp-more { margin-left: 6px; font: inherit; font-size: 10px; font-weight: 700; line-height: 14px; padding: 0 5px; border-radius: 7px; border: 1px solid #4a4a4a; background: #262626; color: #c0c0c0; cursor: pointer; vertical-align: 1px; }
+.fp-more { margin-left: 6px; font: inherit; font-size: 12px; font-weight: 700; line-height: 16px; padding: 0 5px; border-radius: 7px; border: 1px solid #4a4a4a; background: #262626; color: #c0c0c0; cursor: pointer; vertical-align: 1px; }
 .fp-more:hover { color: #fff; border-color: #888; }
 .fp-dev, .fp-barrel { cursor: grab; }
 #fp-ghost { position: absolute; z-index: 20; pointer-events: none; padding: 4px 10px; border-radius: 6px; background: #f2c14e; color: #111; font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 .fp-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
 #fp-drag-line.fp-snap { stroke: #3fdc5a; stroke-dasharray: none; }
+.fp-loc-del { position: absolute; right: 6px; top: 5px; width: 20px; height: 20px; padding: 0; border-radius: 10px; border: 1px solid #5a5a5a; background: #262626; color: #c0c0c0; font: inherit; font-size: 14px; line-height: 17px; cursor: pointer; pointer-events: auto; }
+.fp-loc-del:hover { background: #e22330; border-color: #e22330; color: #fff; }
+.fp-del { background: #5a2226; border-color: #7a2a30; }
+.fp-mid .fp-zone-name { right: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

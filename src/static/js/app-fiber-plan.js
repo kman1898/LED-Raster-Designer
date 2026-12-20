@@ -38,9 +38,9 @@ const SPRITE_DIR = '/static/img/fiber-plan/';
 const SCALE = 3;                 // sprite pixels on screen
 const RACK_W = 72 * SCALE;       // a full rack width, 216 px
 const TALL_MAX = 216;            // the tallest a processor is drawn (an H15 shrinks to fit)
-const DOT_GAP = 14;              // between two dots on one device
+const DOT_GAP = 16;              // between two dots on one device
 const PAD = 24;
-const COL = { zone: 16, proc: 36, pdot: 300, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
+const COL = { zone: 16, proc: 36, pdot: 312, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
 const SCREEN_W = 132;
 const POLL_MS = 600;
 
@@ -344,7 +344,7 @@ class _FiberPlan {
                 const outs = this._fpShownOutputs(p);
                 const dotsH = Math.max(1, outs.length) * DOT_GAP;
                 const h = Math.max(spr.h, dotsH);
-                const block = { p, x: COL.proc, y: y + 18, spr, h, hidden: p.outputs.length - outs.length };
+                const block = { p, x: COL.proc, y: y + 22, spr, h, hidden: p.outputs.length - outs.length };
                 L.procs.push(block);
                 const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + DOT_GAP / 2;
                 outs.forEach((o, i) => L.dots.set(o.id, { x: COL.pdot, y: dy0 + i * DOT_GAP, out: o, proc: p }));
@@ -370,18 +370,18 @@ class _FiberPlan {
         const hasMid = midIds.length > 0;
         const colA = COL.pdot + 120;
         let zoneW = 180;
-        for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, this._fpSprite(b.deviceId).w + 64);
+        for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, this._fpSprite(b.deviceId).w + 90);
         const zoneX = colA + 150;
         const cableX = hasMid ? zoneX + zoneW + 60 : COL.pdot + 230;
         let my = PAD;
         const boxBlock = (b, x, dx, top) => {
             const spr = this._fpSprite(b.deviceId);
             const ins = this._fpShownInputs(b);
-            const dotsH = Math.max(1, ins.length) * 12;
+            const dotsH = Math.max(1, ins.length) * 15;
             const h = Math.max(spr.h, dotsH);
-            const block = { b, x, y: top + 16, spr, h, hidden: b.inputs.length - ins.length };
-            const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + 6;
-            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * 12, input: inp, box: b }));
+            const block = { b, x, y: top + 20, spr, h, hidden: b.inputs.length - ins.length };
+            const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + 7.5;
+            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * 15, input: inp, box: b }));
             block.mid = { x: x + spr.w, y: block.y + spr.h / 2 };
             return block;
         };
@@ -409,11 +409,11 @@ class _FiberPlan {
             const top = Math.max(my, want);
             let iy = top + 32;
             for (const bar of inZone) {
-                L.barrels.push({ bar, node: { x: zoneX + (zoneW - 84) / 2, y: iy + 13, w: 84, h: 26 } });
-                iy += 44;
+                L.barrels.push({ bar, node: { x: zoneX + (zoneW - 100) / 2, y: iy + 15, w: 100, h: 30 } });
+                iy += 48;
             }
             for (const b of boxes) {
-                const block = boxBlock(b, zoneX + 40, zoneX + 16, iy);
+                const block = boxBlock(b, zoneX + 74, zoneX + 16, iy);
                 block.inZone = id;
                 L.boxes.push(block);
                 iy = block.y + block.h + 18;
@@ -425,9 +425,9 @@ class _FiberPlan {
             L.drops.push({ ...zone, kind: 'mid' });
             my = top + h + 18;
         }
-        if (hasMid || beaches.length) {
+        {
             const tile = { x: hasMid ? zoneX : COL.pdot + 100, y: hasMid ? my : Math.max(procBottom, PAD), w: hasMid ? zoneW : 170, h: 52 };
-            if (!hasMid) tile.y = procBottom;
+            if (!hasMid) { tile.x = COL.pdot + 150; tile.y = PAD; }
             L.addTile = tile;
             L.drops.push({ ...tile, kind: 'add', beachId: null });
             my = Math.max(my, tile.y + tile.h + 18);
@@ -436,7 +436,7 @@ class _FiberPlan {
         // RIGHT: the boxes not at a middle location, in the order of the
         // outputs that feed them, grouped by the screens they feed
         const bdot = cableX + 230;
-        const boxX = bdot + 46;
+        const boxX = bdot + 54;
         const order = [];
         for (const p of model.procs) for (const o of p.outputs) if (o.boxId && !order.includes(o.boxId)) order.push(o.boxId);
         for (const b of model.boxes) if (!order.includes(b.id)) order.push(b.id);
@@ -449,7 +449,7 @@ class _FiberPlan {
             if (group !== lastGroup) {
                 by += lastGroup === null ? 0 : 12;
                 L.boxes.push({ header: group, x: bdot - 8, y: by });
-                by += 22;
+                by += 26;
                 lastGroup = group;
             }
             const block = boxBlock(b, boxX, bdot, by);
@@ -495,7 +495,7 @@ class _FiberPlan {
         }
         L.barrels = L.barrels.filter(k => k.up && k.down);
         L.cols = { cableX, bdot, boxX, screenX, zoneX, zoneW };
-        L.width = screenX + Math.max(SCREEN_W, ...L.screens.map(t => t.w)) + PAD * 2;
+        L.width = screenX + Math.max(SCREEN_W, ...L.screens.map(t => t.w)) + 150 + PAD * 2;
         L.height = Math.max(procBottom, by, sy, my, ...L.cables.map(c => c.y + c.h)) + PAD + 40;
         return L;
     }
@@ -521,7 +521,7 @@ class _FiberPlan {
             if (!ends.length) continue;          // a cable nothing uses is listed in the inspector, not drawn
             if (extra && extra.has(cable.id)) ends.push(extra.get(cable.id), extra.get(cable.id));
             const big = (cable.strands || 2) >= 24;
-            const w = big ? 132 : 112, h = big ? 54 : 48;
+            const w = big ? 158 : 138, h = big ? 64 : 58;
             list.push({ cable, x, y: ends.reduce((a, c) => a + c, 0) / ends.length - h / 2, w, h });
         }
         list.sort((a, b) => a.y - b.y);
@@ -549,15 +549,17 @@ class _FiberPlan {
             const dx = (x2 - x1) * k;
             return `M${x1} ${y1} C${x1 + dx} ${y1} ${x2 - dx} ${y2} ${x2} ${y2}`;
         };
+        // each location has an x to delete it (owner, 2026-12-20)
+        const delBtn = (z) => `<button type="button" class="fp-loc-del" data-fp-del-loc="${esc(z.beachId)}" title="Delete the location ${esc(z.name)}">×</button>`;
         // zones
         for (const z of L.zones) {
             H.push(`<div class="fp-zone" data-fp-zone="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
-                + `<span class="fp-zone-name">${esc(z.name)}</span></div>`);
+                + `<span class="fp-zone-name">${esc(z.name)}</span>${z.beachId ? delBtn(z) : ''}</div>`);
         }
         // the locations between the two sides, and the tile to add one
         for (const z of L.mids) {
             H.push(`<div class="fp-zone fp-mid${z.empty ? ' fp-mid-empty' : ''}" data-fp-mid="${esc(z.beachId)}" style="left:${z.x}px;top:${z.y}px;width:${z.w}px;height:${z.h}px">`
-                + `<span class="fp-zone-name">${esc(z.name)}</span>${z.empty ? '<span class="fp-mid-hint">Drag a barrel or a box here</span>' : ''}</div>`);
+                + `<span class="fp-zone-name">${esc(z.name)}</span>${z.beachId ? delBtn(z) : ''}${z.empty ? '<span class="fp-mid-hint">Drag a barrel or a box here</span>' : ''}</div>`);
         }
         if (L.addTile) {
             const a = L.addTile;
@@ -572,13 +574,13 @@ class _FiberPlan {
         for (const blk of L.procs) {
             const p = blk.p;
             const sel = this._fpIsSelected('proc', p.key) ? ' fp-sel' : '';
-            H.push(`<div class="fp-dev fp-proc${sel}" data-fp-kind="proc" data-fp-id="${esc(p.key)}" style="left:${blk.x}px;top:${blk.y - 18}px">`
+            H.push(`<div class="fp-dev fp-proc${sel}" data-fp-kind="proc" data-fp-id="${esc(p.key)}" style="left:${blk.x}px;top:${blk.y - 22}px">`
                 + `<div class="fp-dev-name">${esc(p.name)} <span>· ${esc(p.model)}</span>${more(`proc:${p.key}`, blk.hidden)}</div>`
                 + this._fpSpriteHtml(blk.spr, p.model || p.name) + '</div>');
             for (const o of p.outputs) {
                 const d = L.dots.get(o.id);
                 if (!d) continue;
-                H.push(`<span class="fp-port-label fp-out-label" style="left:${d.x - 66}px;top:${d.y - 7}px">${esc(o.title)}</span>`);
+                H.push(`<span class="fp-port-label fp-out-label" style="left:${d.x - 72}px;width:62px;text-align:right;top:${d.y - 8}px">${esc(o.title)}</span>`);
             }
         }
         // boxes and their group headers
@@ -591,13 +593,13 @@ class _FiberPlan {
             const sel = this._fpIsSelected('box', b.id) ? ' fp-sel' : '';
             const nearBlk = b.far ? L.boxes.find(k => k.b && k.b.id === b.far) : null;
             const note = nearBlk ? `backup of ${esc(this._fpBoxTitle(nearBlk.b.box))}` : '';
-            H.push(`<div class="fp-dev fp-box${sel}" data-fp-kind="box" data-fp-id="${esc(b.id)}" style="left:${blk.x}px;top:${blk.y - 16}px">`
+            H.push(`<div class="fp-dev fp-box${sel}" data-fp-kind="box" data-fp-id="${esc(b.id)}" style="left:${blk.x}px;top:${blk.y - 20}px">`
                 + `<div class="fp-dev-name">${esc(b.title)}${note ? ` <span>· ${note}</span>` : ''}${more(`box:${b.id}`, blk.hidden)}</div>`
                 + this._fpSpriteHtml(blk.spr, b.box.deviceName || b.title) + '</div>');
             for (const inp of b.inputs) {
                 const d = L.dots.get(`${b.id}:${inp.key}`);
                 if (!d) continue;
-                H.push(`<span class="fp-port-label" style="left:${d.x + 9}px;top:${d.y - 7}px">${esc(inp.title)}</span>`);
+                H.push(`<span class="fp-port-label" style="left:${d.x + 10}px;top:${d.y - 8}px">${esc(inp.title)}</span>`);
             }
         }
         // links: output -> bubble -> input, or a faint "needs a fiber" line
@@ -687,7 +689,7 @@ class _FiberPlan {
                     const roomy = t.w / n >= 52;
                     return `<span class="fp-part" title="${esc(label)}" style="${i ? 'border-left:1px dashed #8a8a8a' : ''}">${roomy ? esc(label) : ''}</span>`;
                 }).join('');
-                H.push(`<div class="fp-screen-name" style="left:${t.x}px;top:${t.y - 16}px">${esc(s.layer.name)}</div>`
+                H.push(`<div class="fp-screen-name" style="left:${t.x}px;top:${t.y - 19}px">${esc(s.layer.name)}</div>`
                     + `<div class="fp-screen${sel}" data-fp-kind="screen" data-fp-id="${esc(s.layer.id)}" style="left:${t.x}px;top:${t.y}px;width:${t.w}px;height:${t.h}px">${parts}</div>`);
                 for (const id of s.boxes) {
                     const blk = L.boxes.find(k => k.b && k.b.id === id);
@@ -860,6 +862,12 @@ class _FiberPlan {
             this._fpRender();
             return;
         }
+        const del = e.target.closest('[data-fp-del-loc]');
+        if (del) {
+            e.preventDefault();
+            this._fpDeleteLocation(del.getAttribute('data-fp-del-loc'));
+            return;
+        }
         const dot = e.target.closest('[data-fp-dot]');
         if (dot) {
             e.preventDefault();
@@ -994,7 +1002,7 @@ class _FiberPlan {
         }
         for (const blk of L.boxes) {
             if (!blk.b) continue;
-            const left = blk.inZone ? blk.x - 30 : L.cols.bdot - 14;
+            const left = blk.inZone ? blk.x - 60 : L.cols.bdot - 14;
             if (p.x >= left && p.x <= blk.x + blk.spr.w + 4 && p.y >= blk.y - 18 && p.y <= blk.y + blk.h + 4) return { kind: 'box', id: blk.b.id };
         }
         return null;
@@ -1165,6 +1173,21 @@ class _FiberPlan {
         }
     }
 
+    // Delete a location: whatever stood there goes back to no location,
+    // its barrels included; Undo puts it all back.
+    async _fpDeleteLocation(id) {
+        const beach = typeof this.beachById === 'function' ? this.beachById(id) : null;
+        if (!beach) return;
+        const bars = this.fiberPlanBarrels();
+        if (bars.some(b => b.beachId === id)) {
+            await this._fpSaveBarrels(bars.map(b => (b.beachId === id ? { ...b, beachId: null } : b)), 'Delete Location');
+        }
+        await this.removeBeach(id, 'Delete Location');
+        sendClientLog('fiber_plan_location_delete', { id }, { area: 'fiber' });
+        this._toast(`Deleted ${beach.name}. Undo brings it back.`, false, 3500);
+        this._fpRender();
+    }
+
     _fpAddLocation(then) {
         this._fpPrompt('Add location', 'Name, such as HL truss or FOH', '', (name) => {
             Promise.resolve(this.createBeach(name, 'Add Location')).then((beach) => {
@@ -1263,7 +1286,7 @@ class _FiberPlan {
         } else if (sel.kind === 'locations') {
             const beaches = typeof this.getBeaches === 'function' ? this.getBeaches() : [];
             html = head('Locations') + `<div class="fp-insp-body"><p class="fp-muted">Locations are the show's beaches: where processors stand, where boxes are pulled to, and where a barrel breaks a run. The pull list is sorted by them.</p>`
-                + beaches.map(b => row(b.name, '')).join('') + `<div class="fp-insp-actions">${btn('add-location', '+ Add location', true)}</div></div>`;
+                + beaches.map(b => row(b.name, `<button type="button" class="fp-link-btn fp-del" data-fp-act="del-location" data-id="${esc(b.id)}">Delete</button>`)).join('') + `<div class="fp-insp-actions">${btn('add-location', '+ Add location', true)}</div></div>`;
         }
         host.innerHTML = html;
         host.querySelectorAll('select[data-fp-beach]').forEach(sel2 => sel2.addEventListener('change', () => this._fpSetBeach(sel2)));
@@ -1327,6 +1350,7 @@ class _FiberPlan {
     _fpInspectorAction(act, el) {
         const st = this._fpState();
         const id = el.getAttribute('data-id');
+        if (act === 'del-location') { this._fpDeleteLocation(id); return; }
         if (act === 'edit-cable') this._fpOpenCableWindow(id);
         else if (act === 'strands') {
             if (typeof this.openStrands === 'function') this.openStrands(id);
