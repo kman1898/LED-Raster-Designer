@@ -2555,6 +2555,23 @@ def resolved_fiber_links(cvt):
 def fiber_link_need(cvt):
     """Strands per link on this box: 1 with BiDi, else 2."""
     return 1 if (cvt or {}).get('bidi') else 2
+def fiber_link_bidi(cvt, key=None):
+    """Whether one link of a box runs BiDi: its own switch where it has
+    one (`linkBidi`, per OPT - owner 2026-12-20: "need BiDi per OPT
+    interface"), else the box's."""
+    modes = (cvt or {}).get('linkBidi')
+    if key is not None and isinstance(modes, dict) and key in modes:
+        return bool(modes[key])
+    return bool((cvt or {}).get('bidi'))
+
+
+def fiber_link_need(cvt, cable=None, key=None):
+    """Strands per link on this box: 1 with BiDi, else 2 - and one channel
+    of a Cat snake (`cable`), whatever the box. With `key`, that link's own
+    BiDi switch counts first."""
+    if (cable or {}).get('kind') == CAT_SNAKE:
+        return 1
+    return 1 if fiber_link_bidi(cvt, key) else 2
 
 
 def fiber_default_name(project, kind):
@@ -2782,6 +2799,7 @@ def check_fiber_link(boxes, cables, box_id, key, cable_id, strands,
         return None
     if need is None:
         need = fiber_link_need(raw)
+        need = fiber_link_need(raw, cable, key)
     if not isinstance(strands, list) or any(
             isinstance(s, bool) or not isinstance(s, int) for s in strands):
         return 'strands must be a list of strand numbers.'
@@ -2861,6 +2879,7 @@ def settle_fiber(project, used_before=None):
     for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
         if entry['raw'].get('bidi') and not entry['res'].get('bidiAllowed'):
             entry['raw'].pop('bidi', None)
+            entry['raw'].pop('linkBidi', None)
             refit_fiber_bidi(boxes, cables, bid, False)
             changed = True
     taken = set()
@@ -2888,6 +2907,9 @@ def settle_fiber(project, used_before=None):
             strands = link['strands']
             if len(strands) != need or len(set(strands)) != len(strands) \
                     or any(s < 1 or s > total for s in strands) \
+            if len(strands) != fiber_link_need(raw, cable, key) \
+                    or len(set(strands)) != len(strands) \
+                    or any(s not in positions for s in strands) \
                     or any((link['cable'], s) in taken for s in strands):
                 continue
             taken.update((link['cable'], s) for s in strands)
@@ -3053,6 +3075,47 @@ def store_fiber_cable(project, rec, next_seq, cable=None):
 
 
 def refit_fiber_bidi(boxes, cables, box_id, on):
+def _store_snake_kind(project, rec, cable):
+    '''A Cat snake's kind and name. A name typed is kept; a blank one
+    hands the snake its default back; a default follows the kind ("Cat6A
+    snake A" made Cat6 reads "Cat6 snake A" where that letter is free), the
+    way a single Cat link's default name does.'''
+    old_kind = cable.get('copper')
+    old_name = (cable.get('name') or '').strip()
+    if 'copper' in rec:
+        cable['copper'] = rec['copper']
+    kind = cable['copper']
+    typed = (rec.get('name') or '').strip() if 'name' in rec else None
+    was_default = cat_snake_name_is_default(old_name, old_kind)
+    if typed:
+        cable['name'] = typed
+        return
+    if typed is None and old_name and not (kind != old_kind and was_default):
+        cable['name'] = old_name
+        return
+    taken = {(c.get('name') or '').strip() for c in show_fiber_cables(project)
+             if isinstance(c, dict) and c is not cable}
+    same = f'{cat_snake_word(kind)} {old_name.rsplit(" ", 1)[-1]}' \
+        if was_default else ''
+    cable['name'] = same if same and same not in taken \
+        else cat_snake_default_name(project, kind, skip=cable)
+
+
+def _refit_past_bad(cable, first, taken):
+    """The pair a one-strand link on `first` grows to where `first` or the
+    strand after it is bad: a whole good pair on a duplex plug, else its
+    own strand and the next good one. None where there is none."""
+    mine = {k: v for k, v in taken.items() if k != (cable.get('id'), first)}
+    if fiber_plug_is_duplex(cable):
+        return fiber_next_good_pair(cable, mine)
+    free = fiber_good_free(cable, mine)
+    if first in free:
+        free.remove(first)
+        return [first, free[0]] if free else None
+    return free[:2] if len(free) > 1 else None
+
+
+def refit_fiber_bidi(boxes, cables, box_id, on, keys=None):
     """Re-fit one box's links to its BiDi switch, in place.
 
     Switched ON, each link keeps its first strand. Switched OFF, each tries
@@ -3064,12 +3127,16 @@ def refit_fiber_bidi(boxes, cables, box_id, on):
     links = resolved_fiber_links(raw)
     cleared = []
     if on:
-        for link in links.values():
+        for lkey, link in links.items():
+            if keys is not None and lkey not in keys:
+                continue
             if 'strands' in link:
                 link['strands'] = link['strands'][:1]
     else:
         taken = fiber_strands_taken(boxes)
         for key in list(links):
+            if keys is not None and key not in keys:
+                continue
             link = links[key]
             if 'copper' in link:
                 continue
@@ -4118,6 +4185,10 @@ def resolve_card(card, proc):
             # Whether a link may be copper instead of fiber (the XD).
             'copperLinks': bool(cvt_device.get('copperLinks')),
             'bidi': bool(cvt.get('bidi')),
+            # each link's own BiDi switch where it has one (per OPT)
+            'linkBidi': {str(k): bool(v) for k, v in
+                         (cvt.get('linkBidi') or {}).items()}
+            if isinstance(cvt.get('linkBidi'), dict) else {},
             'bidiAllowed': fiber_bidi_allowed(cvt_device),
             # 'single' or 'multi' where the catalog says which fiber the
             # box takes (a CVT10-S, a CVT10-M), else None: the tray, its

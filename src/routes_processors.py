@@ -1599,6 +1599,8 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
         return None, why
     if strands is None:
         need = catalog.fiber_link_need(boxes[box_id]['raw'])
+        cable = cables[cable_id]
+        need = catalog.fiber_link_need(boxes[box_id]['raw'], cable, key)
         taken = catalog.fiber_strands_taken(boxes, (box_id, key))
         cable = cables[cable_id]
         strands = catalog.fiber_next_free(cable, taken, need)
@@ -2006,12 +2008,41 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 f'{res.get("deviceName") or title} is a {vendor} box. BiDi '
                 f'is offered on NovaStar and Megapixel boxes only.')}), 400
-    if 'bidi' in data and bool(cvt.get('bidi')) != data['bidi']:
+    if 'bidi' in data and (bool(cvt.get('bidi')) != data['bidi']
+                           or cvt.get('linkBidi')):
+        # the whole box: every OPT follows, its own switches cleared
+        cvt.pop('linkBidi', None)
         if data['bidi']:
             cvt['bidi'] = True
         else:
             cvt.pop('bidi', None)
         catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
                                  data['bidi'])
+    # One OPT's own switch (owner, 2026-12-20: "need BiDi per OPT
+    # interface"): {linkBidi: {key: bool}} re-fits that link only.
+    if 'linkBidi' in data:
+        modes = data['linkBidi']
+        keys = set(res.get('linkTitles') or {}) | set(
+            res.get('fiberLinkKeys') or [])
+        if not isinstance(modes, dict) or any(
+                not isinstance(v, bool) or k not in keys
+                for k, v in modes.items()):
+            return jsonify({'error': (
+                'linkBidi must map this box\'s links to true or false.')}), 400
+        if any(modes.values()) and not res.get('bidiAllowed'):
+            return jsonify({'error': (
+                f'{res.get("deviceName") or title} runs duplex only, so its '
+                f'links have no BiDi.')}), 400
+        cables = _fiber_cables_by_id()
+        for k, v in modes.items():
+            was = catalog.fiber_link_bidi(cvt, k)
+            store = cvt.setdefault('linkBidi', {})
+            store[k] = v
+            if was != v:
+                catalog.refit_fiber_bidi(boxes, cables, cvt_id, v, {k})
+        if cvt.get('linkBidi') and all(
+                bool(v) == bool(cvt.get('bidi'))
+                for v in cvt['linkBidi'].values()):
+            cvt.pop('linkBidi', None)
     log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data)})
     return _state()

@@ -622,7 +622,7 @@ class _FiberPlan {
                 if (!d) continue;
                 if (this._fpModeTagged(p)) {
                     const box = o.boxId && st.model.byBox.get(o.boxId);
-                    const bidi = !!(box && box.box.bidi);
+                    const bidi = !!(box && this._fpLinkBidi(box.box, o.linkKey));
                     H.push(`<span class="fp-mode-tag${bidi ? ' fp-mode-bidi' : ''}" style="left:${d.x - 72}px;width:62px;top:${d.y - 21}px">${bidi ? 'BiDi' : 'Duplex'}</span>`);
                 }
                 H.push(`<span class="fp-port-label fp-out-label" style="left:${d.x - 72}px;width:62px;text-align:right;top:${d.y - 8}px">${esc(o.title)}</span>`);
@@ -1375,7 +1375,7 @@ class _FiberPlan {
         const start = key ? b.inputs.findIndex(i => i.key === key) : b.inputs.indexOf(free[0]);
         if (start < 0) { this._toast(`${b.title} has no free input.`, true, 4000); this._fpRender(); return; }
         const jobs = [];
-        if (b.box.bidi) {
+        if (this._fpLinkBidi(b.box, b.inputs[start].key)) {
             let i = start;
             for (const s of strands) {
                 while (i < b.inputs.length && b.inputs[i].cable && b.inputs[i].key !== key) i++;
@@ -1967,7 +1967,7 @@ class _FiberPlan {
         // the dot's strand, and the next for a duplex link (the one before
         // at the last strand)
         const last = this._fpSlots(target);
-        const strands = b.box.bidi ? [n] : n < last ? [n, n + 1] : [n - 1, n];
+        const strands = this._fpLinkBidi(b.box, key) ? [n] : n < last ? [n, n + 1] : [n - 1, n];
         sendClientLog('fiber_plan_cable_dot', { cable: cableId, slot: c.slot, box: b.title, key }, { area: 'fiber' });
         this.setFiberLink(b.box, key, { cable: cableId, strands }, 'Set Fiber Link').then(() => this._fpRender());
     }
@@ -2006,17 +2006,44 @@ class _FiberPlan {
         if (!boxes.length) return '<span class="fp-muted">no boxes</span>';
         const can = boxes.filter(b => b.box.bidiAllowed);
         if (!can.length) return 'Duplex <span class="fp-muted">(no BiDi on this gear)</span>';
-        const on = can.filter(b => b.box.bidi).length;
+        const on = can.filter(b => b.box.bidi && !Object.values(b.box.linkBidi || {}).some(v => !v)).length;
         const mode = on === 0 ? 'duplex' : on === can.length ? 'bidi' : 'mixed';
         const b = (m, label) => `<button type="button" class="${mode === m ? 'on' : ''}" data-fp-act="fiber-mode" data-mode="${m}" data-kind="${kind}" data-id="${esc(id)}">${label}</button>`;
         return `<span class="fp-seg fp-seg-sm">${b('duplex', 'Duplex')}${b('bidi', 'BiDi')}</span>`;
+    }
+
+    // One link's BiDi: its own switch (per OPT) where it has one, else
+    // its box's.
+    _fpLinkBidi(box, key) {
+        const lb = box && box.linkBidi;
+        if (lb && key != null && Object.prototype.hasOwnProperty.call(lb, key)) return !!lb[key];
+        return !!(box && box.bidi);
+    }
+
+    _fpLinkSeg(b, key) {
+        if (!b) return '';
+        if (!b.box.bidiAllowed) return '<span class="fp-muted">Duplex (no BiDi on this gear)</span>';
+        const mode = this._fpLinkBidi(b.box, key) ? 'bidi' : 'duplex';
+        const id = esc(`${b.id}:${key}`);
+        const btn = (m, label) => `<button type="button" class="${mode === m ? 'on' : ''}" data-fp-act="link-mode" data-mode="${m}" data-id="${id}">${label}</button>`;
+        return `<span class="fp-seg fp-seg-sm">${btn('duplex', 'Duplex')}${btn('bidi', 'BiDi')}</span>`;
+    }
+
+    _fpSetLinkMode(linkId, want) {
+        const st = this._fpState();
+        const [boxId, key] = linkId.split(':');
+        const b = st.model.byBox.get(boxId);
+        if (!b || this._fpLinkBidi(b.box, key) === want) return;
+        sendClientLog('fiber_plan_link_mode', { box: b.title, key, bidi: want }, { area: 'fiber' });
+        this.setBoxFiber(b.box, { linkBidi: { [key]: want } }, want ? 'Set BiDi' : 'Set Duplex').then(() => this._fpRender());
     }
 
     _fpSetFiberMode(boxes, want) {
         let chain = Promise.resolve();
         let n = 0;
         for (const b of boxes) {
-            if (!b || !!b.box.bidi === want || (want && !b.box.bidiAllowed)) continue;
+            const mixed = b && Object.keys(b.box.linkBidi || {}).length;
+            if (!b || (!!b.box.bidi === want && !mixed) || (want && !b.box.bidiAllowed)) continue;
             n += 1;
             chain = chain.then(() => this.setBoxFiber(b.box, { bidi: want }, want ? 'Set BiDi' : 'Set Duplex'));
         }
@@ -2114,8 +2141,10 @@ class _FiberPlan {
             if (!p) { st.selected = null; return this._fpRenderInspector(); }
             html = head('Selected processor') + `<div class="fp-insp-body"><div class="fp-big">${esc(p.name)}</div><div class="fp-muted">${esc(p.model)}</div>`
                 + row('Location', p.backup ? esc(this._fpBeachName(p.beachId) || '-') : this._fpBeachSelect('proc', p.id, p.beachId))
-                + row('Fiber', this._fpFiberSeg(this._fpProcBoxes(p), 'proc', p.key))
-                + p.outputs.map(o => row(o.title, o.input ? esc(`${this._fpBoxTitle(o.input.box)} ${o.input.title}`) : '<span class="fp-muted">not used</span>')).join('')
+                + row('All OPTs', this._fpFiberSeg(this._fpProcBoxes(p), 'proc', p.key))
+                // each OPT its own Duplex | BiDi (owner, 2026-12-20)
+                + p.outputs.map(o => `<div class="fp-opt-row"><div class="fp-row"><span>${esc(o.title)}</span><span>${o.input ? esc(`${this._fpBoxTitle(o.input.box)} ${o.input.title}`) : '<span class="fp-muted">not used</span>'}</span></div>`
+                    + (o.input ? `<div class="fp-opt-mode">${this._fpLinkSeg(st.model.byBox.get(o.boxId), o.linkKey)}</div>` : '') + `</div>`).join('')
                 + '</div>';
         } else if (sel.kind === 'screen') {
             const s = m.screens.find(q => String(q.layer.id) === String(sel.id));
@@ -2219,6 +2248,7 @@ class _FiberPlan {
         const st = this._fpState();
         const id = el.getAttribute('data-id');
         if (act === 'del-location') { this._fpDeleteLocation(id); return; }
+        if (act === 'link-mode') { this._fpSetLinkMode(id, el.getAttribute('data-mode') === 'bidi'); return; }
         if (act === 'fiber-mode') {
             const want = el.getAttribute('data-mode') === 'bidi';
             const m = st.model;
@@ -2319,7 +2349,7 @@ class _FiberPlan {
         const cables = this.getFiberCables().filter(c => !homeRuns.has(c.id)
             && (!(this.fiberCableIsSnake && this.fiberCableIsSnake(c)) || b.box.copperLinks));
         const fits = cables.map(c => ({ c, free: this.fiberSpareStrands ? this.fiberSpareStrands(c, b.box, inp.key) : [] }))
-            .filter(x => (inp.cable && inp.cable.id === x.c.id) || (x.free && x.free.length >= (b.box.bidi ? 1 : 2)));
+            .filter(x => (inp.cable && inp.cable.id === x.c.id) || (x.free && x.free.length >= (this._fpLinkBidi(b.box, inp.key) ? 1 : 2)));
         const current = inp.cable ? inp.cable.id : null;
         const pick = current || (fits[0] ? fits[0].c.id : 'new');
         const procSpr = this._fpSprite(a.proc.deviceId), boxSpr = this._fpSprite(b.deviceId);
@@ -2669,7 +2699,7 @@ class _FiberPlan {
                 chain = chain.then(() => this.setBoxFiber(it.b.box, { bidi: want }, want ? 'Set BiDi' : 'Set Duplex'));
             }
         }
-        const per = (it) => (signal === 'bidi' && it.b.box.bidiAllowed) || (signal === 'auto' && it.b.box.bidi) ? 1 : 2;
+        const per = (it) => (signal === 'bidi' && it.b.box.bidiAllowed) || (signal === 'auto' && this._fpLinkBidi(it.b.box, it.key)) ? 1 : 2;
         if (cableId === 'new') {
             const need = items.reduce((a, it) => a + per(it), 0);
             const strands = FIBER_STRAND_SUGGESTIONS.find(n => n >= need) || need;
@@ -2725,7 +2755,7 @@ class _FiberPlan {
             const proc = list[0].inp.from.proc;
             const riding = [];
             for (const o of proc.outputs) if (o.input && o.input.cable && !riding.includes(o.input.cable.id)) riding.push(o.input.cable.id);
-            const per = (t) => (s.mode === 'bidi' && t.b.box.bidiAllowed) || (s.mode === 'auto' && t.b.box.bidi) ? 1 : 2;
+            const per = (t) => (s.mode === 'bidi' && t.b.box.bidiAllowed) || (s.mode === 'auto' && this._fpLinkBidi(t.b.box, t.inp.key)) ? 1 : 2;
             const need = list.reduce((a, t) => a + per(t), 0);
             const fit = riding.find(id => {
                 const c = this.getFiberCable(id);

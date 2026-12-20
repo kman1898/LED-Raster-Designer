@@ -211,3 +211,6 @@
 .fp-ced .fp-ced-wide { grid-column: 1 / -1; }
 .fp-loose-head { position: absolute; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: #9fd3ad; text-transform: uppercase; }
 .fp-port-pick { outline: 2px solid #ffd54a; outline-offset: 2px; border-radius: 50%; }
+.fp-opt-row { border-bottom: 1px solid rgba(255,255,255,.06); padding-bottom: 4px; margin-bottom: 2px; }
+.fp-opt-row .fp-row { border-bottom: 0; }
+.fp-opt-mode { display: flex; justify-content: flex-end; }
