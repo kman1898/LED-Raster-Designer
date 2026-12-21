@@ -260,3 +260,6 @@
 
 /* Undo, Redo and Print / PDF are off the Fiber Plan panel (owner, 2026-12-20); Cmd/Ctrl+Z still undoes */
 .fp-tool[data-fp-tool="undo"], .fp-tool[data-fp-tool="redo"], .fp-tool[data-fp-tool="print"], .fp-two:has([data-fp-tool="undo"]) { display: none !important; }
+
+/* the crossed wires say it; no TX⇄RX text (owner, 2026-12-20) */
+.fp-txrx { display: none !important; }
