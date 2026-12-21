@@ -2924,6 +2924,13 @@ class _FiberPlan {
                 const x1 = Math.max(z.x + z.w, ...rects.map(r => r.x + r.w + 14));
                 const y1 = Math.max(z.y + z.h, ...rects.map(r => r.y + r.h + 12));
                 Object.assign(z, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+                // a location with barrels is centered on them, always
+                // (owner, 2026-12-21): grown out to the same reach each side
+                if (z.kind === 'mid' && !z.down && m.bars.length) {
+                    const cx = m.bars.reduce((t, k) => t + k.node.x + k.node.w / 2, 0) / m.bars.length;
+                    const half = Math.max(cx - z.x, z.x + z.w - cx);
+                    z.x = cx - half; z.w = half * 2;
+                }
             }
             bottom = Math.max(bottom, z.y + z.h + 18);
         }
@@ -3328,6 +3335,10 @@ class _FiberPlan {
     _fpPositions() {
         const saved = this.project && this.project.fiberPlan && this.project.fiberPlan.layout;
         const pos = {};
+        // (on paper nothing is where a drag left it: the sheet lays itself
+        // out - nothing on anything else, every column aligned, owner
+        // 2026-12-21)
+        if (this._fpPrint) return pos;
         if (saved && typeof saved === 'object') {
             for (const [k, v] of Object.entries(saved)) {
                 if (v && Number.isFinite(v.dx) && Number.isFinite(v.dy)) pos[k] = { dx: v.dx, dy: v.dy };
