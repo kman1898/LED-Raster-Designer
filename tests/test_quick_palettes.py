@@ -1216,8 +1216,9 @@ NEW_IN_1_7 = [
 NEW_IN_1_8 = [
     # Data
     'strandsMove', 'strandBad', 'fiberPhone',
+    'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',
     # Binder and Exports
-    'fiberPage']
+    'fiberPage', 'showPaperwork']
 
 
 def test_the_guide_step_shows_the_palettes(page):

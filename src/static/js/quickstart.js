@@ -683,6 +683,158 @@
         var a = A();
         return bl.link.strands.map(function (n) { return a.fiberStrandName(n, bl.cable); }).join(' and ');
     }
+    // ── the Fiber Plan tab (1.8.0, app-fiber-plan.js) ────────────────────
+    // The tab listens for pointer events: pointerdown on its canvas (a
+    // port's dot), pointermove and pointerup on the window. It reads what
+    // lies under the pointer (document.elementFromPoint) and where on its
+    // stage the pointer is.
+    function fpState() { var a = A(); return a && a._fp ? a._fp : null; }
+    function fpModal() { return $('#fp-modal-host .fp-modal'); }
+    function fpOn() { var st = fpState(); return !!st && st.active && mode() === 'fiber-plan'; }
+    // The tab drawn from the show as it stands: its pictures loaded, its
+    // last drawing made from this very show, and no gesture, drag, window
+    // or undo step under way.
+    function fpReady() {
+        var a = A(), st = fpState();
+        if (!fpOn() || !st.manifest || !st.model || !st.layout || st.gesture || st.drag || fpModal()) return null;
+        if ((a._historyWritesOut || 0) > 0) return null;
+        try { if (st.sig !== a._fpSignature()) return null; } catch (e) { return null; }
+        return $('#fp-stage .fp-proc') ? st : null;
+    }
+    function openFiberPlan() {
+        var a = A();
+        closePopover(); hideMenus();
+        if (a && a._fpCloseModal) a._fpCloseModal();
+        switchView('fiber-plan');
+    }
+    // Past the run of Fiber Plan steps: no window of the tab left up, and
+    // the Data tab back, so nothing of the tab runs on into what comes
+    // next (the person's own show, when the guide ends there).
+    function leaveFiberPlan() {
+        var a = A();
+        if (a && a._fpCloseModal) a._fpCloseModal();
+        if (mode() === 'fiber-plan') switchView('data-flow');
+    }
+    function fpCenter(target) {
+        var el = typeof target === 'string' ? $(target) : target;
+        var r = el ? el.getBoundingClientRect() : null;
+        return r && (r.width || r.height) ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+    }
+    function fpDot(id) { return '#fp-stage [data-fp-dot="' + CSS.escape(id) + '"]'; }
+    // The tab's points for `targets`, each inside the canvas: the whole
+    // plan fitted in view first when one is not.
+    function fpInView(targets) {
+        var a = A();
+        var c = $('#fp-canvas') ? $('#fp-canvas').getBoundingClientRect() : null;
+        var read = function () {
+            var pts = targets.map(fpCenter);
+            var ok = c && pts.every(function (p) {
+                return p && p.x > c.left + 4 && p.x < c.right - 4 && p.y > c.top + 4 && p.y < c.bottom - 4;
+            });
+            return ok ? pts : null;
+        };
+        var pts = read();
+        if (!pts && a && a._fpFit) { a._fpFit(); pts = read(); }
+        return pts;
+    }
+    // A way from one point to another that passes over no fiber: a drag
+    // from an output that crosses a fiber's bubble picks that fiber up
+    // (_fpTrackVia), so the hand goes round the column of bubbles, through
+    // the gap nearest to where it is going.
+    function fpRoute(from, to) {
+        var lo = Math.min(from.x, to.x), hi = Math.max(from.x, to.x);
+        var obs = $$('#fp-stage [data-fp-kind="cable"], #fp-stage [data-fp-dot^="cab:"]').map(function (el) {
+            var r = el.getBoundingClientRect();
+            return { l: r.left - 12, r: r.right + 12, t: r.top - 12, b: r.bottom + 12 };
+        }).filter(function (o) { return o.r > lo && o.l < hi; });
+        if (!obs.length) return [to];
+        var left = Math.min.apply(null, obs.map(function (o) { return o.l; }));
+        var right = Math.max.apply(null, obs.map(function (o) { return o.r; }));
+        var c = $('#fp-canvas').getBoundingClientRect();
+        var y = c.top + 8, bottom = c.bottom - 8, bands = [];
+        obs.sort(function (p, q) { return p.t - q.t; }).forEach(function (o) {
+            if (o.t > y) bands.push([y, o.t]);
+            y = Math.max(y, o.b);
+        });
+        if (bottom > y) bands.push([y, bottom]);
+        var best = null;
+        bands.forEach(function (b) {
+            if (b[1] - b[0] < 8) return;
+            var yc = Math.max(b[0] + 4, Math.min(b[1] - 4, to.y));
+            if (best == null || Math.abs(yc - to.y) < Math.abs(best - to.y)) best = yc;
+        });
+        if (best == null) return [to];
+        return [{ x: left - 4, y: best }, { x: right + 4, y: best }, to];
+    }
+    // A drag on the tab from a port's dot along `path()` (read once the
+    // dot is pressed), let go at its last point.
+    function fpDrag(t, fromSel, path) {
+        var start = fpCenter(fromSel);
+        if (!start) return Promise.reject(new Error('the Fiber Plan has no ' + fromSel));
+        var ev = function (x, y, held, button) {
+            return { bubbles: true, cancelable: true, view: window, clientX: x, clientY: y,
+                     button: button, buttons: held, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+        };
+        var move = function (x, y) { window.dispatchEvent(new PointerEvent('pointermove', ev(x, y, 1, -1))); };
+        var pts = null;
+        return t.hover(start, { badge: 'Drag' }).then(function () {
+            // the dot as it is when the hand arrives
+            var el = $(fromSel), p = fpCenter(el);
+            if (!el || !p) throw new Error('the Fiber Plan has no ' + fromSel);
+            press(true);
+            el.dispatchEvent(new PointerEvent('pointerdown', ev(p.x, p.y, 1, 0)));
+            pts = path();
+            if (!pts || !pts.length) throw new Error('no way to drag from ' + fromSel);
+            return t.pause(PACE.dragPress);
+        }).then(function () {
+            return pts.reduce(function (chain, pt) {
+                return chain.then(function () {
+                    keepClear(pt);
+                    return animateTo(pt.x, pt.y, move, PACE.dragTravel);
+                }).then(function () { move(pt.x, pt.y); });
+            }, Promise.resolve());
+        }).then(function () {
+            return t.pause(PACE.dragHover);
+        }).then(function () {
+            var end = pts[pts.length - 1];
+            window.dispatchEvent(new PointerEvent('pointerup', ev(end.x, end.y, 0, 0)));
+            press(false);
+            ripple(end.x, end.y);
+            return t.pause(PACE.dragRest);
+        });
+    }
+    // The tab's window up (a new one: not `was`), rung, and its main
+    // button pressed.
+    function fpAnswer(t, was) {
+        return t.wait(function () { var m = fpModal(); return m && m !== was ? m : null; }, 8000).then(function (m) {
+            if (!m) throw new Error('the Fiber Plan window did not open');
+            return t.spot(m).then(function () { return t.pause(PACE.opened); }).then(function () {
+                return t.click(m.querySelector('[data-fp-m="ok"]'));
+            }).then(function () { return m; });
+        });
+    }
+    // The bare backup input of the guide's breakout box, and the output
+    // that feeds it, on the tab: {out, inId, key, inp, box}.
+    function fpBackupLink() {
+        var st = fpState(), b = box();
+        var mb = st && st.model && b ? st.model.byBox.get(b.id) : null;
+        var inp = mb ? mb.inputs.filter(function (i) { return i.backup && i.from; })[0] : null;
+        return inp ? { out: inp.from.out.id, inId: b.id + ':' + inp.key, key: inp.key, inp: inp, box: mb } : null;
+    }
+    function fpLinkCable(boxId, key) {
+        var a = A(), b = a.fiberBoxById ? a.fiberBoxById(boxId) : null;
+        var l = b && b.fiberLinks && b.fiberLinks[key];
+        return l && l.cable && a.getFiberCable ? a.getFiberCable(l.cable) : null;
+    }
+    // View > Show Paperwork's panel (app-paperwork.js).
+    function paperworkOpen() { var m = $('#paperwork-modal'); return !!m && m.style.display !== 'none'; }
+    function closePaperworkPanel() { var a = A(); if (paperworkOpen() && a && a.closePaperwork) a.closePaperwork(); }
+    // The location the guide adds on the tab.
+    var FP_LOCATION = 'Truss';
+    function fpLocation() {
+        var a = A();
+        return (a && a.getBeaches ? a.getBeaches() : []).filter(function (b) { return b.name === FP_LOCATION; })[0] || null;
+    }
     // ── a window shared from one step to the next ────────────────────────
     // A step's `window` names the windows it works in: a key, a list of
     // keys, or a function returning either (read live, so a key can carry
@@ -5841,9 +5993,9 @@
         // CVT or processor type on any hardware item"): the MODEL list at
         // the top of the box's gear (app-model-swap.js). The box keeps its
         // name, OPT and sockets; the CVT10 Pro-S is picked where it is
-        // offered, else the first model that is. The guide's last step: the
-        // new box is etherCON, and the practice steps before it plug a
-        // CVT10's RJ45 ports.
+        // offered, else the first model that is. The guide's last step on
+        // the Data tab: the new box is etherCON, and the practice steps
+        // before it plug a CVT10's RJ45 ports.
         boxModel: {
             since: '1.7.0',
             target: function () { var b = box(); return b ? '[data-hwpop="box-' + b.id + '"]' : '#hardware-dock-body .hw-dock-gear'; },
@@ -9321,6 +9473,45 @@
             },
             after: function () { hideMenus(); closeExport(); }
         },
+        // View > Show Paperwork (1.8.0, app-paperwork.js): the binder's
+        // pages for the tab that is open, painted as they export, in a
+        // panel over the app. Opened on the Pixel Map tab, whose overview
+        // and facts sheets every show has, then closed; nothing is saved.
+        showPaperwork: {
+            since: '1.8.0',
+            target: '[data-menu="view"]', place: 'bottom', title: 'See all the paperwork',
+            avoid: ['#menu-view [data-action="show-paperwork"]', '#paperwork-close'],
+            body: 'View &rsaquo; Show Paperwork lays out the binder&rsquo;s pages for the tab you are on, as they will export. Nothing is saved, and Close puts it away.',
+            before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
+            act: function (t) {
+                return t.click('[data-menu="view"]').then(function () {
+                    return t.wait(function () { var m = $('#menu-view'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the View menu did not open');
+                    return t.click('#menu-view [data-action="show-paperwork"]');
+                }).then(function () {
+                    // painted once the count says how many pages
+                    return t.wait(function () {
+                        var c = $('#paperwork-count');
+                        return paperworkOpen() && c && c.textContent && !/painting/.test(c.textContent) ? c : null;
+                    }, 30000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the paperwork was not painted');
+                    t.mem.count = c.textContent;
+                    t.mem.pages = $$('#paperwork-grid figure').length;
+                    return t.spot($('#paperwork-modal .paperwork-dialog')).then(function () { return t.pause(PACE.opened); });
+                }).then(function () {
+                    return t.click('#paperwork-close');
+                }).then(function () {
+                    return t.wait(function () { return !paperworkOpen(); });
+                });
+            },
+            check: function (mem) {
+                if (!mem.count || !mem.pages || paperworkOpen()) return null;
+                return mem.count + ', painted as they export. Close put the panel away and nothing was saved.';
+            },
+            after: function () { hideMenus(); closePaperworkPanel(); }
+        },
         preferences: {
             // Preferences stays up into the next step, Controls.
             window: 'prefs',
@@ -11671,6 +11862,231 @@
             },
             after: function () { closeIdmPhone(); closeBoxSheet(); }
         },
+        // The Fiber Plan tab (1.8.0, app-fiber-plan.js): the show's LED
+        // fiber drawn from the Data tab's hardware. The Data guide's last
+        // practice steps, on the demo show as the steps before hand it over:
+        // the tab opened, the breakout box's bare backup input given a
+        // fiber by a drag, a location added and a run dragged through it
+        // (a barrel there), then Auto patch for every input left bare.
+        // Each step names `fpStep`; the last of the run puts the Data tab
+        // back (leaveFiberPlan).
+        fiberPlanTab: {
+            fpStep: true,
+            since: '1.8.0',
+            target: '.view-tab[data-mode="fiber-plan"]', place: 'bottom', title: 'The Fiber Plan tab',
+            body: 'Fiber Plan draws the show&rsquo;s LED fiber from the Data tab&rsquo;s hardware: the processors on the left, a bubble for each fiber cable, and the boxes and screens they feed on the right.',
+            before: function () { closePopover(); hideMenus(); leaveFiberPlan(); },
+            act: function (t) {
+                return t.click('.view-tab[data-mode="fiber-plan"]').then(function () {
+                    return t.wait(fpReady, 8000);
+                }).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    return t.spot($('#fp-canvas')).then(function () { return t.pause(PACE.opened); });
+                });
+            },
+            check: function () {
+                var st = fpReady(), a = A();
+                if (!st) return null;
+                var m = st.model;
+                var procs = m.procs.filter(function (p) { return !p.backup; }).length;
+                var bare = a._fpUnpatched().length;
+                return procs + ' processors, ' + m.boxes.length + ' breakout boxes and ' + a.getFiberCables().length
+                    + ' cables, drawn live' + (bare ? '; ' + bare + ' box inputs have no fiber yet.' : '.');
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
+        // A drag from an output to the box input it feeds opens Add fiber
+        // with the show's first fiber that has the strands picked (_fpConnect,
+        // _fpOpenAddFiber): the breakout box's backup input, bare since the
+        // backup processor went in, goes on TAC A beside the main link. The
+        // hand goes round the fibers' bubbles: crossing one would take that
+        // fiber as the run's (_fpTrackVia).
+        fiberPlanPatch: {
+            fpStep: true,
+            since: '1.8.0',
+            target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
+            place: 'right', title: 'Give a link its fiber',
+            avoid: ['#fp-modal-host .fp-modal'],
+            body: 'Drag from an output to the box input it feeds, then pick the fiber in the window. Here the backup&rsquo;s OPT 1 goes on TAC A, beside the main link.',
+            before: openFiberPlan,
+            act: function (t) {
+                var l = null;
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    l = fpBackupLink();
+                    if (!l || l.inp.cable) throw new Error('the box has no bare backup input');
+                    t.mem.link = { boxId: box().id, key: l.key, out: l.inp.from.proc.name + ' ' + l.inp.from.out.title,
+                                   into: l.box.title + ' ' + l.inp.title };
+                    if (!fpInView([fpDot(l.out), fpDot(l.inId)])) throw new Error('the ports are not in view');
+                    return fpDrag(t, fpDot(l.out), function () {
+                        var from = fpCenter(fpDot(l.out)), to = fpCenter(fpDot(l.inId));
+                        return from && to ? fpRoute(from, to) : null;
+                    });
+                }).then(function () {
+                    return fpAnswer(t, null);
+                }).then(function () {
+                    return t.wait(function () { return fpReady() && fpLinkCable(t.mem.link.boxId, t.mem.link.key); }, 8000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the link took no fiber');
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var k = mem.link, c = k ? fpLinkCable(k.boxId, k.key) : null;
+                if (!c || !fpReady()) return null;
+                return k.out + ' feeds ' + k.into + ' on ' + (c.name || 'its fiber') + ' now, the fiber the main link rides.';
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
+        // + Add location (_fpAddLocation): a location the guide names, drawn
+        // in the middle of the plan for runs to break at.
+        fiberPlanLocation: {
+            fpStep: true,
+            since: '1.8.0',
+            target: '[data-fp-tool="add-location"]', place: 'right', title: 'Add a location',
+            avoid: ['#fp-modal-host .fp-modal'],
+            body: '+ Add location names a place a fiber run breaks, such as a truss or front of house. It is drawn in the middle of the plan, here as ' + FP_LOCATION + '.',
+            before: openFiberPlan,
+            act: function (t) {
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    if (fpLocation()) throw new Error('the show has ' + FP_LOCATION + ' already');
+                    return t.click('[data-fp-tool="add-location"]');
+                }).then(function () {
+                    return t.wait(function () { return $('#fp-modal-host #fp-prompt'); }, 6000);
+                }).then(function (f) {
+                    if (!f) throw new Error('Add location did not ask for a name');
+                    return t.type('#fp-modal-host #fp-prompt', FP_LOCATION);
+                }).then(function () {
+                    return t.click('#fp-modal-host [data-fp-m="ok"]');
+                }).then(function () {
+                    return t.wait(function () {
+                        var b = fpLocation();
+                        return b && fpReady() && $('#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]') ? b : null;
+                    }, 8000);
+                }).then(function (b) {
+                    if (!b) throw new Error('the location was not drawn');
+                    return t.spot($('#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]')).then(function () { return t.pause(PACE.rest); });
+                });
+            },
+            check: function () {
+                var b = fpLocation();
+                if (!b || !fpReady() || !$('#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]')) return null;
+                return b.name + ' is a location of the show now, in the middle of the plan. A fiber run dragged across it breaks there.';
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
+        // A drag through a location (_fpDragThrough): the first bare input
+        // left, from its output across the location onto the box input.
+        // No fiber in the show is open for it, so the tab asks the size of
+        // the run to the location and of the one on to the box; the guide
+        // takes the sizes it offers.
+        fiberPlanBarrel: {
+            fpStep: true,
+            since: '1.8.0',
+            target: function () { var b = fpLocation(); return b ? '#fp-stage [data-fp-mid="' + CSS.escape(b.id) + '"]' : '#fp-canvas'; },
+            place: 'right', title: 'Run fiber through a barrel',
+            avoid: ['#fp-modal-host .fp-modal'],
+            body: 'Drag from an output across a location and let go on its box. A barrel goes in there, with a fiber to it from the processor and one on from it to the box.',
+            before: openFiberPlan,
+            act: function (t) {
+                var a = A(), loc = fpLocation(), k = null, first = null;
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    if (!loc) throw new Error('the show has no ' + FP_LOCATION);
+                    var own = box() ? box().id : null;
+                    var bare = a._fpUnpatched().filter(function (u) { return u.b.id !== own; })[0];
+                    if (!bare) throw new Error('every box input has a fiber');
+                    k = { out: bare.inp.from.out.id, inId: bare.b.id + ':' + bare.inp.key, boxId: bare.b.id, key: bare.inp.key,
+                          from: bare.inp.from.proc.name + ' ' + bare.inp.from.out.title, into: bare.b.title + ' ' + bare.inp.title,
+                          beach: loc.id };
+                    t.mem.run = k;
+                    var mid = '#fp-stage [data-fp-mid="' + CSS.escape(loc.id) + '"]';
+                    if (!fpInView([fpDot(k.out), mid, fpDot(k.inId)])) throw new Error('the ports and the location are not in view');
+                    return fpDrag(t, fpDot(k.out), function () {
+                        var at = fpCenter(mid), to = fpCenter(fpDot(k.inId));
+                        return at && to ? [at].concat(fpRoute(at, to)) : null;
+                    });
+                }).then(function () {
+                    return fpAnswer(t, null);
+                }).then(function (m) {
+                    first = m;
+                    // the fiber on from the barrel: asked for too when no
+                    // fiber in the show is open for it
+                    return t.wait(function () {
+                        var w = fpModal();
+                        if (w && w !== first) return 'ask';
+                        return fpReady() && fpLinkCable(k.boxId, k.key) ? 'done' : null;
+                    }, 8000);
+                }).then(function (s) {
+                    if (s === 'ask') return fpAnswer(t, first);
+                    return null;
+                }).then(function () {
+                    return t.wait(function () {
+                        // and the new fibers' places on the plan kept with the show
+                        var c = fpLinkCable(k.boxId, k.key), lay = a.project.fiberPlan && a.project.fiberPlan.layout;
+                        return fpReady() && c && lay && lay['cab:' + c.id] ? c : null;
+                    }, 8000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the run did not reach the box');
+                    return t.spot($('#fp-stage [data-fp-mid="' + CSS.escape(loc.id) + '"]')).then(function () { return t.pause(PACE.rest); });
+                });
+            },
+            check: function (mem) {
+                var a = A(), k = mem.run;
+                if (!k || !fpReady()) return null;
+                var end = a.fiberPlanEnds().filter(function (e) { return e.out === k.out; })[0];
+                var bar = end ? a._fpAllBarrels().filter(function (b) { return b.from === end.cable && b.to && b.beachId === k.beach; })[0] : null;
+                var down = fpLinkCable(k.boxId, k.key), home = end ? a.getFiberCable(end.cable) : null;
+                if (!bar || !down || !home || bar.to !== down.id) return null;
+                return k.from + ' runs on ' + (home.name || 'a new fiber') + ' to ' + FP_LOCATION + ', through a barrel there, and on '
+                    + (down.name || 'a new fiber') + ' to ' + k.into + '.';
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
+        // Auto patch (_fpTool 'auto-on', _fpAutoPatchAll): turned on, it
+        // puts every bare input on its processor's fiber where that has the
+        // strands, else on a new one named for the processor, in one undo
+        // step, and stays on for the boxes that arrive later.
+        fiberPlanAuto: {
+            fpStep: true,
+            since: '1.8.0',
+            target: '#fp-auto-on', place: 'right', title: 'Patch every input at once',
+            body: 'Turn on Auto patch and every box input with no fiber goes on its processor&rsquo;s fiber, or on a new one named for it. Left on, it patches each box that arrives.',
+            before: openFiberPlan,
+            act: function (t) {
+                var a = A();
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    if (a.fiberPlanSettings().autoPatch.on) throw new Error('Auto patch is on already');
+                    var bare = a._fpUnpatched();
+                    if (!bare.length) throw new Error('every box input has a fiber');
+                    t.mem.links = bare.map(function (u) { return { boxId: u.b.id, key: u.inp.key }; });
+                    return t.click('#fp-auto-on');
+                }).then(function () {
+                    return t.wait(function () {
+                        return fpReady() && a.fiberPlanSettings().autoPatch.on && !a._fpUnpatched().length
+                            && t.mem.links.every(function (l) { return fpLinkCable(l.boxId, l.key); });
+                    }, 10000);
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Auto patch left inputs with no fiber');
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var a = A(), links = mem.links || [];
+                if (!links.length || !fpReady() || !a.fiberPlanSettings().autoPatch.on || a._fpUnpatched().length) return null;
+                var names = [];
+                for (var i = 0; i < links.length; i++) {
+                    var c = fpLinkCable(links[i].boxId, links[i].key);
+                    if (!c) return null;
+                    if (names.indexOf(c.name) < 0) names.push(c.name);
+                }
+                return 'Auto patch put ' + links.length + ' bare inputs on fiber, on ' + names.join(' and ')
+                    + '. It stays on for the boxes that arrive.';
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
         idmPhone: {
             since: '1.7.0',
             target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
@@ -12006,14 +12422,16 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'preferences', 'controls',
-                 'fileQuit']
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'showPaperwork', 'preferences',
+                 'controls', 'fileQuit']
     };
     // Steps that put in practice hardware or screens of their own: they
     // close their guide, after its runs, so nothing they add reaches a
-    // later run or another guide's demo show.
+    // later run or another guide's demo show. The Fiber Plan steps come
+    // last, on every processor and box the others put in.
     var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
-                         'mtpPolarity', 'catSnake', 'boxModel'];
+                         'mtpPolarity', 'catSnake', 'boxModel',
+                         'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom', 'groupSeamCorner'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',
