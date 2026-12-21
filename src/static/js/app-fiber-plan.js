@@ -2553,7 +2553,9 @@ class _FiberPlan {
         // Units never sit on one another (owner, 2026-12-20: a HELIOS
         // dropped on an SX40 hid behind it): whatever a moved unit lands
         // on is pushed down clear of it, and so on down the column.
-        const pushed = this._fpDisplace(keys, dx, dy, pos);
+        // (owner, 2026-12-20, later: dragging one box must not move the
+        // others, so nothing is pushed aside now)
+        const pushed = 0;
         this._fpSavePositions(pos);
         sendClientLog('fiber_plan_move_units', { count: keys.length, pushed }, { area: 'fiber' });
         this._fpRender();
