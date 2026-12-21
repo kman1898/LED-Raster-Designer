@@ -31,9 +31,9 @@
   },
   "novastar-ku20": {
    "sprite": "novastar-ku20.svg",
-   "w": 72,
+   "w": 36,
    "h": 8,
-   "u": 1,
+   "u": null,
    "family": "NovaStar controller",
    "kind": "processor",
    "handTuned": false
@@ -149,8 +149,8 @@
   "novastar-mctrl4k": {
    "sprite": "novastar-mctrl4k.svg",
    "w": 72,
-   "h": 8,
-   "u": 1,
+   "h": 16,
+   "u": 2,
    "family": "NovaStar MCTRL",
    "kind": "processor",
    "handTuned": true
@@ -221,8 +221,8 @@
   "novastar-novapro-uhd": {
    "sprite": "novastar-novapro-uhd.svg",
    "w": 72,
-   "h": 16,
-   "u": 2,
+   "h": 32,
+   "u": 4,
    "family": "NovaStar controller",
    "kind": "processor",
    "handTuned": false
@@ -230,8 +230,8 @@
   "novastar-novapro-uhd-jr": {
    "sprite": "novastar-novapro-uhd-jr.svg",
    "w": 72,
-   "h": 16,
-   "u": 2,
+   "h": 24,
+   "u": 3,
    "family": "NovaStar controller",
    "kind": "processor",
    "handTuned": true
@@ -239,8 +239,8 @@
   "novastar-novapro-hd": {
    "sprite": "novastar-novapro-hd.svg",
    "w": 72,
-   "h": 8,
-   "u": 1,
+   "h": 16,
+   "u": 2,
    "family": "NovaStar controller",
    "kind": "processor",
    "handTuned": false
@@ -391,9 +391,9 @@
   },
   "novastar-cvt4k-s": {
    "sprite": "novastar-cvt4k-s.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
+   "w": 72,
+   "h": 16,
+   "u": 2,
    "family": "NovaStar CVT",
    "kind": "cvt",
    "handTuned": true
@@ -409,6 +409,24 @@
   },
   "novastar-cvt10-pro": {
    "sprite": "novastar-cvt10-pro.svg",
+   "w": 72,
+   "h": 16,
+   "u": 2,
+   "family": "NovaStar CVT",
+   "kind": "cvt",
+   "handTuned": false
+  },
+  "novastar-cvt4k-m": {
+   "sprite": "novastar-cvt4k-m.svg",
+   "w": 72,
+   "h": 16,
+   "u": 2,
+   "family": "NovaStar CVT",
+   "kind": "cvt",
+   "handTuned": false
+  },
+  "novastar-cvt10-m": {
+   "sprite": "novastar-cvt10-m.svg",
    "w": 36,
    "h": 8,
    "u": null,
@@ -416,29 +434,11 @@
    "kind": "cvt",
    "handTuned": false
   },
-  "novastar-cvt4k-m": {
-   "sprite": "novastar-cvt4k-s.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
-   "family": "NovaStar CVT",
-   "kind": "cvt",
-   "handTuned": true
-  },
-  "novastar-cvt10-m": {
-   "sprite": "novastar-cvt10.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
-   "family": "NovaStar CVT",
-   "kind": "cvt",
-   "handTuned": true
-  },
   "novastar-cvt10-pro-m": {
-   "sprite": "novastar-cvt10-pro.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
+   "sprite": "novastar-cvt10-pro-m.svg",
+   "w": 72,
+   "h": 16,
+   "u": 2,
    "family": "NovaStar CVT",
    "kind": "cvt",
    "handTuned": false
@@ -527,8 +527,8 @@
   "novastar-novapro-uhd-jr-converter": {
    "sprite": "novastar-novapro-uhd-jr.svg",
    "w": 72,
-   "h": 16,
-   "u": 2,
+   "h": 24,
+   "u": 3,
    "family": "NovaStar controller",
    "kind": "cvt",
    "handTuned": true
@@ -545,8 +545,8 @@
   "brompton-s8": {
    "sprite": "brompton-s8.svg",
    "w": 72,
-   "h": 8,
-   "u": 1,
+   "h": 16,
+   "u": 2,
    "family": "Brompton Tessera",
    "kind": "processor",
    "handTuned": true
@@ -562,18 +562,18 @@
   },
   "brompton-m2": {
    "sprite": "brompton-m2.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
+   "w": 72,
+   "h": 16,
+   "u": 2,
    "family": "Brompton Tessera",
    "kind": "processor",
    "handTuned": false
   },
   "brompton-t1": {
    "sprite": "brompton-t1.svg",
-   "w": 36,
+   "w": 72,
    "h": 8,
-   "u": null,
+   "u": 1,
    "family": "Brompton Tessera",
    "kind": "processor",
    "handTuned": false
@@ -599,17 +599,17 @@
   "brompton-xd": {
    "sprite": "brompton-xd.svg",
    "w": 72,
-   "h": 8,
-   "u": 1,
+   "h": 16,
+   "u": 2,
    "family": "Brompton XD",
    "kind": "cvt",
    "handTuned": true
   },
   "brompton-xd-s": {
    "sprite": "brompton-xd-s.svg",
-   "w": 72,
+   "w": 36,
    "h": 8,
-   "u": 1,
+   "u": null,
    "family": "Brompton XD",
    "kind": "cvt",
    "handTuned": false
@@ -617,8 +617,8 @@
   "brompton-xd-t": {
    "sprite": "brompton-xd-t.svg",
    "w": 72,
-   "h": 8,
-   "u": 1,
+   "h": 16,
+   "u": 2,
    "family": "Brompton XD",
    "kind": "cvt",
    "handTuned": false
@@ -661,9 +661,9 @@
   },
   "megapixel-rs12": {
    "sprite": "megapixel-rs12.svg",
-   "w": 36,
-   "h": 8,
-   "u": null,
+   "w": 72,
+   "h": 12,
+   "u": 1.5,
    "family": "Megapixel box",
    "kind": "cvt",
    "handTuned": true
