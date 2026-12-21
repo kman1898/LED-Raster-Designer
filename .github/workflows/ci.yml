@@ -188,6 +188,11 @@ jobs:
           # apt-based system-dep install is the historically flaky step (mirror
           # slowness was tripping the old 3-min cap mid-install). Retry a few
           # times under a more generous overall timeout.
+          # The runner image also lists Microsoft's own package source, which
+          # our tests never use; on 2026-12-21 it answered 403 "no longer
+          # signed", apt update failed and so did the whole install. Drop it
+          # first so only the Ubuntu sources are read.
+          sudo grep -rl "packages.microsoft.com" /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
           for i in 1 2 3; do
             echo "::group::playwright install-deps chromium (attempt $i)"
             playwright install-deps chromium && { echo "::endgroup::"; exit 0; }
