@@ -941,11 +941,13 @@ class _FiberPlan {
                     const oo = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;   // the port's own TX / RX dot
                     const c = this._fpStrandColor(s, inp.cable);
                     const segs = [];
+                    let cu = c;   // the first leg is the home run's own strand colour (owner, 2026-12-20)
                     if (thru) {
                         // output -> the home run's strand -> the barrel's row
                         // for it -> the run's strand -> the box
                         const map = this._fpBarrelMap(thru.bar), tst = this._fpBarrelStart(thru.bar);
                         const up = map[s - tst] || s;
+                        cu = this._fpStrandColor(up, thru.up.cable);
                         const my = this._fpSlotY(thru.up, up);
                         const ry = this._fpBarrelRowY(thru, s - tst + 1);
                         segs.push(bez(a.x, a.y + oo, thru.up.x, my));
@@ -960,12 +962,14 @@ class _FiberPlan {
                     } else {
                         segs.push(bez(bub.x + bub.w, this._fpSlotY(bub, s), endX, z.y));
                     }
+                    (a.colors = a.colors || [])[j] = cu;
                     const tip = pair.length > 1 ? ` <title>${j === 0 ? 'TX' : 'RX'} · strand ${esc(this._fpStrandShort(s, inp.cable))}</title>` : '';
-                    for (const d of segs) {
-                        wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${selLink ? ' fp-wire-sel' : ''}" stroke="${c}" data-fp-link="${esc(linkId)}">${tip}</path>`);
+                    segs.forEach((d, si) => {
+                        const sc = thru && si < 2 ? cu : c;
+                        wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${selLink ? ' fp-wire-sel' : ''}" stroke="${sc}" data-fp-link="${esc(linkId)}">${tip}</path>`);
                         if (s > 12) wires.push(`<path d="${d}" class="fp-wire fp-tracer${pair.length > 1 ? ' fp-duplex' : ''}" data-fp-link="${esc(linkId)}"/>`);
                         flows.push(`<path d="${d}" class="fp-flow"/>`);
-                    }
+                    });
                 });
                 if (pair.length > 1) {
                     H.push(`<span class="fp-txrx" style="left:${flipX - 2}px;top:${z.y - 17}px" title="The pair rolls over here: TX from the processor meets RX on the box">TX⇄RX</span>`);
@@ -994,6 +998,7 @@ class _FiberPlan {
             pair.forEach((s, j) => {
                 const o = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;
                 const c = this._fpStrandColor(s, bub.cable);
+                (a.colors = a.colors || [])[j] = c;
                 const d = bez(a.x, a.y + o, bub.x, this._fpSlotY(bub, s));
                 const tip = `<title>${pair.length > 1 ? (j === 0 ? 'TX' : 'RX') + ' · ' : ''}strand ${esc(this._fpStrandShort(s, bub.cable))}</title>`;
                 wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${sel ? ' fp-wire-sel' : ''}" stroke="${c}" data-fp-kind="end" data-fp-id="${esc(e.out)}">${tip}</path>`);
@@ -1124,10 +1129,9 @@ class _FiberPlan {
             const bg = linked && d.color ? `;background:${d.color}` : '';
             if (isOut && this._fpOutDuplex(d.out, model)) {
                 // TX over RX: two dots, one port - pull either to patch both
-                const e = this.fiberPlanEnds().find(x => x.out === id);
-                const cb = e && this.getFiberCable(e.cable);
                 [-OPT_SPLIT, OPT_SPLIT].forEach((o, j) => {
-                    const sc = linked && e && cb && e.strands[j] ? `;background:${this._fpStrandColor(Number(e.strands[j]), cb)}` : bg;
+                    const col = linked && d.colors && (d.colors[j] || d.colors[0]);
+                    const sc = col ? `;background:${col}` : bg;
                     H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${sc}"></span>`);
                 });
             } else {
