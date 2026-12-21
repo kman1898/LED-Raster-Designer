@@ -534,12 +534,18 @@ class _FiberPlan {
     // thing to hide those if they're not connected").
     _fpShownOutputs(p) {
         const st = this._fpState();
-        return st.expanded.has(`proc:${p.key}`) ? p.outputs : p.outputs.filter(o => o.boxId);
+        // a Megapixel processor shows every trunk to patch from (owner,
+        // 2026-12-20: "the Helios needs to show all its trunks")
+        const mega = String((p.proc && p.proc.vendor) || '').toLowerCase().startsWith('megapixel');
+        return mega || st.expanded.has(`proc:${p.key}`) ? p.outputs : p.outputs.filter(o => o.boxId);
     }
 
     _fpShownInputs(b) {
         const st = this._fpState();
-        return st.expanded.has(`box:${b.id}`) ? b.inputs : b.inputs.filter(i => i.from || i.cable || i.copper);
+        // a box no output of its processor is tied to (an RS12 on a Helios
+        // trunk) shows its inputs so it can be patched by hand
+        const unfed = !b.inputs.some(i => i.from);
+        return st.expanded.has(`box:${b.id}`) || unfed ? b.inputs : b.inputs.filter(i => i.from || i.cable || i.copper);
     }
 
     // A screen tile at the screen's own shape (owner, 2026-12-20), inside
@@ -610,11 +616,15 @@ class _FiberPlan {
         const boxBlock = (b, x, dx, top) => {
             const spr = this._fpSprite(b.deviceId);
             const ins = this._fpShownInputs(b);
-            const dotsH = Math.max(1, ins.length) * 15;
+            // a box with one duplex input shows it as two dots, TX over RX
+            // (owner, 2026-12-20: the RS12 "needs to have two dots")
+            const duo = ins.length === 1 && this._fpInDuplex(ins[0], b);
+            const gap = duo ? 32 : 15;
+            const dotsH = Math.max(1, ins.length) * gap;
             const h = Math.max(spr.h, dotsH);
             const block = { b, x, y: top + 20, spr, h, hidden: b.inputs.length - ins.length };
-            const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + 7.5;
-            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * 15, input: inp, box: b }));
+            const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + gap / 2;
+            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * gap, input: inp, box: b, duo }));
             block.mid = { x: x + spr.w, y: block.y + spr.h / 2 };
             return block;
         };
@@ -907,7 +917,9 @@ class _FiberPlan {
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
-                const a = inp.from ? L.dots.get(inp.from.out.id) : null;
+                // a box no output is tied to (an RS12 on a Helios trunk) is
+                // drawn from its fiber alone: no port end to the run
+                const a = inp.from ? L.dots.get(inp.from.out.id) : (inp.cable && !inp.copper ? { x: 0, y: 0, fake: true, out: { id: null } } : null);
                 if (!z || !a) continue;
                 const linkId = `${b.id}:${inp.key}`;
                 const selLink = this._fpIsSelected('link', linkId) || (inp.cable && this._fpIsSelected('cable', inp.cable.id));
@@ -937,7 +949,8 @@ class _FiberPlan {
                 const pair = strands.length >= 2 ? [strands[0], strands[1]] : [s0];
                 const flipX = endX - 28;
                 pair.forEach((s, j) => {
-                    const o = pair.length > 1 ? (j === 0 ? -3 : 3) : 0;
+                    const split = z.duo ? OPT_SPLIT : 3;   // a duplex input's own TX / RX dots
+                    const o = pair.length > 1 ? (j === 0 ? -split : split) : 0;
                     const oo = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;   // the port's own TX / RX dot
                     const c = this._fpStrandColor(s, inp.cable);
                     const segs = [];
@@ -950,10 +963,10 @@ class _FiberPlan {
                         cu = this._fpStrandColor(up, thru.up.cable);
                         const my = this._fpSlotY(thru.up, up);
                         const ry = this._fpBarrelRowY(thru, s - tst + 1);
-                        segs.push(bez(a.x, a.y + oo, thru.up.x, my));
+                        if (!a.fake) segs.push(bez(a.x, a.y + oo, thru.up.x, my));
                         segs.push(bez(thru.up.x + thru.up.w, my, thru.node.x, ry));
                         segs.push(bez(thru.node.x + thru.node.w, ry, bub.x, this._fpSlotY(bub, s)));
-                    } else {
+                    } else if (!a.fake) {
                         segs.push(bez(a.x, a.y + oo, bub.x, this._fpSlotY(bub, s)));
                     }
                     if (pair.length > 1) {
@@ -965,7 +978,7 @@ class _FiberPlan {
                     (a.colors = a.colors || [])[j] = cu;
                     const tip = pair.length > 1 ? ` <title>${j === 0 ? 'TX' : 'RX'} · strand ${esc(this._fpStrandShort(s, inp.cable))}</title>` : '';
                     segs.forEach((d, si) => {
-                        const sc = thru && si < 2 ? cu : c;
+                        const sc = thru && si < (a.fake ? 1 : 2) ? cu : c;
                         wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${selLink ? ' fp-wire-sel' : ''}" stroke="${sc}" data-fp-link="${esc(linkId)}">${tip}</path>`);
                         if (s > 12) wires.push(`<path d="${d}" class="fp-wire fp-tracer${pair.length > 1 ? ' fp-duplex' : ''}" data-fp-link="${esc(linkId)}"/>`);
                         flows.push(`<path d="${d}" class="fp-flow"/>`);
@@ -1133,6 +1146,10 @@ class _FiberPlan {
                     const col = linked && d.colors && (d.colors[j] || d.colors[0]);
                     const sc = col ? `;background:${col}` : bg;
                     H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${sc}"></span>`);
+                });
+            } else if (!isOut && d.duo) {
+                [-OPT_SPLIT, OPT_SPLIT].forEach((o, j) => {
+                    H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${bg}"></span>`);
                 });
             } else {
                 const style = `left:${d.x - 6}px;top:${d.y - 6}px${bg}`;
@@ -2871,8 +2888,13 @@ class _FiberPlan {
     // (owner, 2026-12-20); a BiDi port is one dot.
     _fpOutDuplex(o, model) {
         const m = model || this._fpState().model;
+        if (o && !o.boxId) return true;   // a trunk nothing hangs on yet (a Helios) is a duplex pair
         const bx = o && o.boxId && m && m.byBox.get(o.boxId);
         return !!(bx && !this._fpLinkBidi(bx.box, o.linkKey));
+    }
+
+    _fpInDuplex(inp, b) {
+        return !!(inp && !inp.copper && b && b.box && !this._fpLinkBidi(b.box, inp.key));
     }
 
     _fpModeTagged(p) {
