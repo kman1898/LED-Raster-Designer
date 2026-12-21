@@ -18,8 +18,8 @@ What this pins:
     square of one of the drawing's own colors, never a blend, even drawn
     at a fractional spot on a canvas that had smoothing on.
 
-The module is not on any page yet (the Layout View tab comes later); this
-file is what keeps it from rotting.
+The Layout View tab draws with it (app-layout-view.js; its own test,
+test_layout_view.py, opens the tab); this file pins the drawings.
 
 Run locally:
     <venv python> scripts/run_tests.py --files tests/test_layout_gear_art.py

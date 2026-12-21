@@ -468,8 +468,10 @@ class _HardwareDock {
     }
 
     renderHardwareDock() {
-        // the Strands window reads the same show (app-strands.js)
+        // the Strands window reads the same show (app-strands.js), and so
+        // does the Layout View (app-layout-view.js)
         if (typeof this.strandsRefresh === 'function') this.strandsRefresh();
+        if (typeof this.layoutViewRefresh === 'function') this.layoutViewRefresh();
         // A rebuild asked for after a gesture whose tray has been drawn since
         // (app-naming _rebuildAfterGesture): what it would draw is on screen.
         if (this._dockRenderCurrent) return;

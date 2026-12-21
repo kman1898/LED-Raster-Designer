@@ -3623,3 +3623,79 @@ body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
 #strands-menu button small { display: block; margin-top: 2px; font-size: 12px; opacity: 0.8; }
 #strands-menu button:hover, #strands-menu button:focus { background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff); outline: none; }
 .strands-said { flex: 0 0 auto; min-height: 18px; margin: 6px 14px 0; line-height: 18px; }
+
+/* ── Layout View tab (app-layout-view.js) ─────────────────────────────────
+   Its own canvas over the 2D one inside #canvas-wrapper while the tab is
+   open, dark like the gear drawings it shows; the Selected fiber panel on
+   its right edge, the Strands / Cables and Live light switches and the zoom
+   in its bottom corners. The 2D strip above has nothing for this tab, so it
+   goes while the tab is open. */
+#canvas-container.lv-on #canvas-controls { display: none !important; }
+#lv-view { position: absolute; inset: 0; z-index: 4; background: #1c1d20; overflow: hidden;
+    user-select: none; -webkit-user-select: none; }
+#lv-view[hidden] { display: none; }
+#lv-canvas { position: absolute; left: 0; top: 0; bottom: 0; right: 300px; width: calc(100% - 300px); height: 100%;
+    display: block; outline: none; touch-action: none; cursor: grab; }
+#lv-view.lv-panning #lv-canvas { cursor: grabbing; }
+#lv-canvas.lv-pointing { cursor: pointer; }
+#lv-view.lv-is-empty #lv-side, #lv-view.lv-is-empty .lv-bar { display: none; }
+#lv-view.lv-is-empty #lv-canvas { right: 0; width: 100%; }
+#lv-empty { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); max-width: 460px; width: calc(100% - 48px);
+    box-sizing: border-box; padding: 22px 24px; border: 1px dashed #5d6169; border-radius: 10px; background: rgba(28, 29, 32, 0.92);
+    color: var(--ps-text, #f0f0f0); text-align: center; }
+#lv-empty[hidden] { display: none; }
+#lv-empty .lv-empty-head { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
+#lv-empty .lv-empty-text { font-size: 13px; line-height: 1.5; color: var(--ps-dim, #c0c0c0); margin: 0 0 14px; }
+.lv-bar { position: absolute; bottom: 12px; display: flex; align-items: center; gap: 6px; z-index: 2; }
+.lv-bar-left { left: 12px; }
+.lv-bar-right { right: 312px; }
+/* (theme.css styles every .btn with !important, so the pills say theirs the same way) */
+.lv-bar .btn.lv-pill { border-radius: 14px !important; padding: 4px 13px !important; }
+.lv-bar .btn.lv-pill.active { background: linear-gradient(#2fa452, #1f7a3a) !important; border-color: #145c2a !important;
+    color: #fff !important; }
+.lv-bar-right .btn { min-width: 30px; }
+.lv-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #3fd35a; margin-right: 6px;
+    vertical-align: 1px; }
+.lv-zoom-level { min-width: 46px; text-align: center; font-size: 12px; color: var(--ps-dim, #c0c0c0); }
+#lv-side { position: absolute; top: 0; right: 0; bottom: 0; width: 300px; box-sizing: border-box; overflow-y: auto;
+    background: var(--ps-panel, #2e2e2e); border-left: 1px solid var(--ps-dark, #131313); user-select: text; -webkit-user-select: text; }
+.lv-side-title { padding: 9px 14px; font-size: 13px; font-weight: 700; color: var(--ps-text, #f0f0f0);
+    background: var(--ps-titlebar, #3d3d3d); border-left: 3px solid var(--ps-accent, #e22330); }
+/* (room on the right for the right panel's fold button, which sits over this edge) */
+#lv-side-body { padding: 12px 26px 16px 14px; }
+.lv-side-none { font-size: 12px; line-height: 1.5; color: var(--ps-faint, #969696); margin: 0; }
+.lv-side-name { font-size: 20px; font-weight: 700; color: var(--ps-text, #f0f0f0); word-break: break-word; }
+.lv-side-route { font-size: 12px; color: var(--ps-dim, #c0c0c0); margin: 2px 0 10px; word-break: break-word; }
+.lv-facts { display: grid; grid-template-columns: auto 1fr; margin: 0 0 12px; font-size: 12px; }
+.lv-facts dt, .lv-facts dd { margin: 0; padding: 6px 0; border-bottom: 1px solid #3a3a3a; }
+.lv-facts dt { color: var(--ps-faint, #969696); text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; padding-right: 10px; }
+.lv-facts dd { text-align: right; color: var(--ps-text, #f0f0f0); }
+.lv-side-head { font-size: 11px; color: var(--ps-faint, #969696); text-transform: uppercase; letter-spacing: 0.04em; margin: 4px 0 6px; }
+.lv-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; margin-bottom: 12px; }
+.lv-swatch { position: relative; aspect-ratio: 1; border-radius: 3px; box-sizing: border-box; }
+.lv-swatch-used { background: var(--lv-sw); border: 1px solid rgba(255, 255, 255, 0.25); }
+.lv-swatch-used.lv-swatch-tracer { background: linear-gradient(var(--lv-sw) 0 35%, var(--lv-tr) 35% 65%, var(--lv-sw) 65%); }
+.lv-swatch-spare { background: #1d1e21; border: 1px solid #4a4d54; box-shadow: inset 0 -4px 0 var(--lv-sw); }
+.lv-swatch-bad { background: #1d1e21; border: 1px solid #e5484d; }
+.lv-swatch-bad::before, .lv-swatch-bad::after { content: ''; position: absolute; left: 20%; right: 20%; top: 50%; height: 2px;
+    background: #e5484d; }
+.lv-swatch-bad::before { transform: rotate(45deg); }
+.lv-swatch-bad::after { transform: rotate(-45deg); }
+.lv-side-actions { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.lv-side-btn { text-align: left; }
+.lv-editor { margin: 0 0 12px; padding: 8px; border: 1px solid #45484f; border-radius: 4px; background: var(--ps-inset, #1c1c1c); }
+.lv-pick { border: 1px solid #45484f; border-radius: 6px; padding: 10px 12px; background: #262729; }
+.lv-pick-head { font-size: 12px; font-weight: 700; color: var(--ps-text, #f0f0f0); margin-bottom: 4px; }
+.lv-pick-row { font-size: 12px; line-height: 1.55; color: var(--ps-dim, #c0c0c0); }
+.lv-note { font-size: 11px; line-height: 1.4; color: var(--ps-faint, #969696); margin: 0 0 8px; }
+.lv-list-head { font-size: 11px; font-weight: 700; color: var(--ps-dim, #c0c0c0); text-transform: uppercase; letter-spacing: 0.04em;
+    margin: 10px 0 4px; }
+.lv-list { display: flex; flex-direction: column; gap: 3px; }
+.lv-row { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; width: 100%; box-sizing: border-box; text-align: left;
+    padding: 5px 8px; border: 1px solid transparent; border-radius: 3px; background: var(--ps-tile, #3c3c3c); color: var(--ps-text, #f0f0f0);
+    font: inherit; cursor: pointer; }
+button.lv-row:hover { background: var(--ps-tile-hi, #454545); }
+.lv-row.active { border-color: var(--ps-accent, #e22330); }
+.lv-row-still { cursor: default; background: transparent; border-color: #3a3a3a; }
+.lv-row-name { font-size: 12px; font-weight: 600; }
+.lv-row-sub { font-size: 11px; color: var(--ps-faint, #969696); }

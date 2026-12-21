@@ -398,6 +398,7 @@
             <button class="view-tab" data-mode="cabinet-id" data-tooltip="Cabinet ID view, label and identify panels (matches Pixel Map layout)">Cabinet ID</button>
             <button class="view-tab" data-mode="show-look" data-tooltip="Show Look, rearrange screens to the real-world stage layout. Drives the layout shown in Data and Power views.">Show Look</button>
             <button class="view-tab" data-mode="data-flow" data-tooltip="Data flow view, signal routing and ports (uses Show Look layout)">Data</button>
+            <button class="view-tab" data-mode="layout-view" data-tooltip="Layout View, the show's fiber at a glance: the processors, the locations where barrels join cables, and the screens with their breakout boxes, every fiber cable and every strand between them. Click a fiber to see it.">Layout View</button>
             <button class="view-tab" data-mode="power" data-tooltip="Power view, electrical distribution (uses Show Look layout)">Power</button>
             <button class="view-tab" data-mode="rigging" data-tooltip="Header/Footer view, header and footer bars on each screen (uses Show Look layout)">Header/Footer</button>
             <button class="view-tab" data-mode="3d" data-tooltip="3D view, the screens standing on the stage in three dimensions. Shows the screens Show Look shows, each with its Pixel Map on the front.">3D</button>
@@ -2193,6 +2194,21 @@
                      view's own and are saved with the project. The fields
                      are built here once and only their values change, so a
                      round trip never takes focus from a field. -->
+                <!-- The Layout View's own panel (app-layout-view.js): how to get
+                     around, and the show's fibers and locations as lists. A
+                     fiber's row picks it and brings it into view. -->
+                <div class="panel tab-panel" data-tab="layout-view" style="display: none;">
+                    <div class="panel-header" data-tooltip="Layout View, Every fiber in the show, from the processors through the barrels to the breakout boxes. Read only for now: a fiber is added and changed on the Data tab.">
+                        <h2>Layout View</h2>
+                    </div>
+                    <div class="panel-content">
+                        <p class="lv-note">Click a fiber cable or a strand to see it. Drag to move around; the wheel zooms.</p>
+                        <div class="lv-list-head" data-tooltip="Fibers, The show's fiber cables. Click one to pick it and bring it into view.">Fibers</div>
+                        <div id="lv-fibers" class="lv-list"></div>
+                        <div class="lv-list-head" data-tooltip="Locations, The show's beaches and what is at each: processors, barrels and breakout boxes. Click one to bring it into view.">Locations</div>
+                        <div id="lv-locations" class="lv-list"></div>
+                    </div>
+                </div>
                 <div class="panel tab-panel" data-tab="3d" style="display: none;">
                     <div class="panel-header" data-tooltip="3D Placement, Where the selected screen stands on the stage: its position and rotation, its Curve and its 90&deg; corners.">
                         <h2>3D Placement</h2>
@@ -2870,6 +2886,33 @@
                 </div>
                 <div id="canvas-wrapper">
                     <canvas id="main-canvas"></canvas>
+                    <!-- The Layout View tab, over the 2D canvas while it is open
+                         (app-layout-view.js): its own canvas, the Selected fiber
+                         panel on its right, the Strands / Cables and Live light
+                         switches and the zoom in its bottom corners. -->
+                    <div id="lv-view" hidden>
+                        <canvas id="lv-canvas" aria-label="Layout View"></canvas>
+                        <div id="lv-empty" hidden>
+                            <div class="lv-empty-head"></div>
+                            <p class="lv-empty-text"></p>
+                            <button type="button" id="lv-empty-go" class="btn" data-tooltip="Data tab, Open the Data tab, where a breakout box's fiber is picked in its cable sheet.">Go to the Data tab</button>
+                        </div>
+                        <div class="lv-bar lv-bar-left" role="group" aria-label="What the view shows">
+                            <button type="button" id="lv-live" class="btn lv-pill" aria-pressed="false" data-tooltip="Live light, Each plug checked off, on a phone or in the Strands window, is ringed in green. It follows the checks as they are made."><span class="lv-live-dot" aria-hidden="true"></span>Live light</button>
+                            <button type="button" id="lv-show-strands" class="btn lv-pill" aria-pressed="true" data-tooltip="Strands, Every strand drawn in its own color, from its processor through its cable to its box.">Strands</button>
+                            <button type="button" id="lv-show-cables" class="btn lv-pill" aria-pressed="false" data-tooltip="Cables, One line per cable from each place it plugs in, the strands left out.">Cables</button>
+                        </div>
+                        <div class="lv-bar lv-bar-right" role="group" aria-label="Zoom">
+                            <button type="button" id="lv-zoom-out" class="btn" data-tooltip="Zoom out">-</button>
+                            <span id="lv-zoom-level" class="lv-zoom-level">100%</span>
+                            <button type="button" id="lv-zoom-in" class="btn" data-tooltip="Zoom in">+</button>
+                            <button type="button" id="lv-fit" class="btn" data-tooltip="Fit, Show the whole layout (Ctrl/Cmd+Shift+1)" data-control-tip="Fit, Show the whole layout ({key:fitToView})">Fit</button>
+                        </div>
+                        <aside id="lv-side" aria-label="Selected fiber">
+                            <div class="lv-side-title">Selected fiber</div>
+                            <div id="lv-side-body"></div>
+                        </aside>
+                    </div>
                     <!-- The 3D tab's viewport, over the 2D canvas while that
                          tab is open (app-stage3d.js puts its own canvas in). -->
                     <div id="s3d-view" hidden>

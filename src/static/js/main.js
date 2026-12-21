@@ -68,6 +68,8 @@ import './app-screen-groups.js';
 import './app-processors.js';
 import './app-fiber.js';
 import './app-strands.js';
+// The Layout View tab: the show's fiber drawn as one picture.
+import './app-layout-view.js';
 import './app-port-assignment.js';
 import './app-mirror-screens.js';
 import './app-dock.js';

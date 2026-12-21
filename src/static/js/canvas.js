@@ -2962,6 +2962,12 @@ class CanvasRenderer {
             if (window.app && typeof window.app._s3dOnRender === 'function') window.app._s3dOnRender();
             return;
         }
+        // The Layout View tab draws the show's fiber on its own canvas over
+        // this one (app-layout-view.js), the same way.
+        if (this.viewMode === 'layout-view' && !this.exportMode) {
+            if (window.app && typeof window.app._lvOnRender === 'function') window.app._lvOnRender();
+            return;
+        }
         // What a main pass drew goes to the log once the view is quiet
         // (render-log.js); an export or offscreen pass starts nothing.
         const _rlT0 = this._rlBegin ? this._rlBegin() : 0;
@@ -3930,6 +3936,12 @@ class CanvasRenderer {
             if (byUser && window.app && typeof window.app._s3dFit === 'function') {
                 window.app._s3dFit(true, null, { animate: true });
             }
+            return;
+        }
+        // The Layout View shows its whole layout instead, asked or not
+        // asked the same way (app-layout-view.js).
+        if (this.viewMode === 'layout-view') {
+            if (byUser && window.app && typeof window.app._lvFit === 'function') window.app._lvFit();
             return;
         }
         // Multi-canvas (v0.8 Slice 3): fit to the union bbox of all visible

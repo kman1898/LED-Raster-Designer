@@ -391,12 +391,12 @@ def wait_served_marks(page, name, keys):
     assert got == want, (got, want)
 
 
-def test_the_eighth_tab_opens_with_its_panel_and_tools(page):
+def test_the_last_tab_opens_with_its_panel_and_tools(page):
     reset_project(page)
     tabs = page.locator('.view-tab[data-mode]')
-    assert tabs.count() == 8
-    assert tabs.nth(7).get_attribute('data-mode') == 'idm'
-    assert tabs.nth(7).inner_text().strip() == 'IDM Locator'
+    assert tabs.count() == 9
+    assert tabs.nth(8).get_attribute('data-mode') == 'idm'
+    assert tabs.nth(8).inner_text().strip() == 'IDM Locator'
     assert page.is_visible('#idm-toolbar')
     assert page.is_visible('.tab-panel[data-tab="idm"]')
     # the Pixel Map's raster: the processor raster the output feeds

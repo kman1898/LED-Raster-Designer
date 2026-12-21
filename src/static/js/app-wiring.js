@@ -175,7 +175,7 @@ class _Wiring {
         return false;
     }
 
-    // The eight view tabs: switch the renderer, swap the sidebar panels,
+    // The nine view tabs: switch the renderer, swap the sidebar panels,
     // and refresh whichever panel the new view owns.
     _wireViewTabs() {
         // View tabs - the top strip's only. The Preferences dialog's tab
@@ -220,6 +220,9 @@ class _Wiring {
                     // The 3D tab draws in its own viewport over the canvas
                     // (app-stage3d.js); every other tab puts the canvas back.
                     if (typeof this._s3dSetActive === 'function') this._s3dSetActive(mode === '3d');
+                    // The Layout View the same way, its own canvas over this one
+                    // (app-layout-view.js).
+                    if (typeof this._lvSetActive === 'function') this._lvSetActive(mode === 'layout-view');
                     // The IDM Locator's marking tools join the canvas strip
                     // while its tab is open (app-idm-locator.js).
                     if (typeof this._idmSetActive === 'function') this._idmSetActive(mode === 'idm');
