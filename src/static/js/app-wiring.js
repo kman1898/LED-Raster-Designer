@@ -210,6 +210,7 @@ class _Wiring {
                 // The Fiber Plan tab draws in its own view the same way
                 // (app-fiber-plan.js).
                 if (typeof this._fpSetActive === 'function') this._fpSetActive(mode === 'fiber-plan');
+                if (typeof this._paperworkOnTab === 'function') this._paperworkOnTab();
                 // The IDM Locator's marking tools join the canvas strip
                 // while its tab is open (app-idm-locator.js).
                 if (typeof this._idmSetActive === 'function') this._idmSetActive(mode === 'idm');

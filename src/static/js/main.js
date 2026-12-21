@@ -39,6 +39,7 @@ import './app-cable-stock.js';
 import './app-beaches.js';
 import './app-pull-sheet-editor.js';
 import './app-binder.js';
+import './app-paperwork.js';
 import './app-binder-wiring.js';
 import './app-binder-fiber.js';
 import './app-canvas-ui.js';

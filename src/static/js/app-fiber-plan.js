@@ -71,7 +71,8 @@ class _FiberPlan {
     // (a cable deleted in the Strands window) is not read.
     fiberPlanBarrels() {
         const list = (this.project && this.project.fiberPlan && this.project.fiberPlan.barrels) || [];
-        return list.filter(b => b && this.getFiberCable(b.from) && this.getFiberCable(b.to));
+        return list.filter(b => b && this.getFiberCable(b.from) && this.getFiberCable(b.to)
+            && (!this._fpRunSel || this._fpRunSel.bars.has(b.id)));
     }
 
     // Every barrel, the open ones too: a fiber's far end patched to a
@@ -81,7 +82,8 @@ class _FiberPlan {
     _fpAllBarrels() {
         const list = (this.project && this.project.fiberPlan && this.project.fiberPlan.barrels) || [];
         return list.filter(b => b && this.getFiberCable(b.from)
-            && (b.to ? !!this.getFiberCable(b.to) : Array.isArray(b.fromStrands) && b.fromStrands.length > 0));
+            && (b.to ? !!this.getFiberCable(b.to) : Array.isArray(b.fromStrands) && b.fromStrands.length > 0)
+            && (!this._fpRunSel || this._fpRunSel.bars.has(b.id)));
     }
 
     _fpOpenBarrels() { return this._fpAllBarrels().filter(b => !b.to); }
@@ -90,7 +92,8 @@ class _FiberPlan {
     // [{out, cable, strands}].
     fiberPlanEnds() {
         const list = (this.project && this.project.fiberPlan && this.project.fiberPlan.ends) || [];
-        return list.filter(e => e && e.out && Array.isArray(e.strands) && this.getFiberCable(e.cable));
+        return list.filter(e => e && e.out && Array.isArray(e.strands) && this.getFiberCable(e.cable)
+            && (!this._fpRunSel || this._fpRunSel.ends.has(e.out)));
     }
 
     _fpSaveEnds(list, action) {
@@ -3905,26 +3908,113 @@ class _FiberPlan {
         const model = this._fpModel();
         if (!model.procs.length || !model.boxes.length) return;
         this._fpPreloadSprites();
+        this._bFiberRunPage(book, model, {
+            title: 'Fiber run sheet',
+            note: 'Each fiber in its strand color, through its cable. Dashed at a box: its fan-out, with the length. A barrel joins two fibers strand to strand at its location.',
+            page: 'run-sheet',
+        });
+        // every run that goes through a barrel, end to end on a sheet of its
+        // own: processor port, first fiber, barrel, second fiber, box port
+        // (owner, 2026-12-20: "draw each run end to end like this")
+        for (const run of this._fpBarrelRuns(model)) {
+            this._fpRunSel = run.sel;
+            try {
+                const sub = this._fpRunModel(model, run);
+                if (sub.procs.length && sub.boxes.length) {
+                    this._bFiberRunPage(book, sub, {
+                        title: `Fiber run · ${run.name}`, page: 'barrel-run',
+                        note: 'This run end to end: output, first fiber, barrel at its location, next fiber, breakout box. Each leg in its strand color.',
+                    });
+                }
+            } finally { this._fpRunSel = null; }
+        }
+    }
+
+    // The fibers a barrel ties together make one run: { sel: {bars, ends,
+    // cables} } and a name from its processors and boxes.
+    _fpBarrelRuns(model) {
+        const bars = this._fpAllBarrels();
+        const parent = new Map();
+        const find = (x) => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+        const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
+        for (const b of bars) { add(b.from); if (b.to) { add(b.to); parent.set(find(b.from), find(b.to)); } }
+        const groups = new Map();
+        for (const id of parent.keys()) {
+            const r = find(id);
+            if (!groups.has(r)) groups.set(r, new Set());
+            groups.get(r).add(id);
+        }
+        const out = [];
+        for (const cables of groups.values()) {
+            const sel = { cables, bars: new Set(bars.filter(b => cables.has(b.from)).map(b => b.id)),
+                          ends: new Set(this.fiberPlanEnds().filter(e => cables.has(e.cable)).map(e => e.out)) };
+            const run = { sel, cables };
+            const sub = this._fpRunModel(model, run);
+            run.name = [...sub.procs.map(p => p.name), '\u2192', ...sub.boxes.map(b => b.title)].join(' ').replace(/ \u2192 $/, '');
+            out.push(run);
+        }
+        return out;
+    }
+
+    // The model cut to one run: the boxes its fibers land on, the
+    // processors that feed them or hold an output on them, their screens.
+    _fpRunModel(model, run) {
+        const cables = run.cables;
+        const boxes = model.boxes.filter(b => b.inputs.some(i => i.cable && cables.has(i.cable.id)));
+        const boxIds = new Set(boxes.map(b => b.id));
+        const ends = this.fiberPlanEnds().filter(e => cables.has(e.cable)).map(e => e.out);
+        const procs = model.procs.filter(p => p.outputs.some(o => ends.includes(o.id)
+            || (o.input && o.input.cable && cables.has(o.input.cable.id))));
+        // an output that feeds a box outside this run is another run's
+        for (let i = 0; i < procs.length; i++) {
+            procs[i] = { ...procs[i], outputs: procs[i].outputs.filter(o => !o.boxId || boxIds.has(o.boxId)) };
+        }
+        const screens = model.screens.map(s => ({ ...s, boxes: s.boxes.filter(id => boxIds.has(id)), parts: s.parts.filter(id => boxIds.has(id)) }))
+            .filter(s => s.boxes.length);
+        const byBox = new Map(boxes.map(b => [b.id, b]));
+        return { procs, boxes, byBox, screens, cables: model.cables.filter(c => cables.has(c.id)) };
+    }
+
+    // The drawing's own extent: where it actually reaches, with a margin, so
+    // a sheet fills with the drawing and not with the layout's slack.
+    _fpExtent(L) {
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const take = (x, y, w = 0, h = 0) => {
+            if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+            x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x + w); y1 = Math.max(y1, y + h);
+        };
+        for (const z of L.zones) take(z.x, z.y, z.w, z.h);
+        for (const z of L.mids) if (!z.empty) take(z.x, z.y, z.w, z.h);
+        for (const s of L.screens) take(s.x, s.y - 22, Math.max(s.w, 260), s.h + 22);   // (its name runs on past the box)
+        for (const d of L.dots.values()) take(d.x - 70, d.y - 14, 140, 28);
+        for (const c of L.cables) take(c.x, c.y, c.w, c.h);
+        for (const b of L.boxes) take(b.x, b.y, 0, 0);
+        if (!Number.isFinite(x0)) return { x: 0, y: 0, w: L.width, h: L.height };
+        const M = 24;
+        return { x: x0 - M, y: y0 - M, w: x1 - x0 + M * 2, h: y1 - y0 + M * 2 };
+    }
+
+    _bFiberRunPage(book, model, { title, note, page }) {
         const L = this._fpLayout(model);
         const da = book.geo.da;
         const HEAD = 70, FOOT = 60;
-        const s = Math.min(da.w / L.width, (da.h - HEAD - FOOT) / L.height);
+        const E = this._fpExtent(L);
+        const s = Math.min(da.w / E.w, (da.h - HEAD - FOOT) / E.h);
         const names = model.procs.filter(p => !p.backup).map(p => p.name);
         this._bPage(book, {
-            kind: 'fiber', title: 'Fiber run sheet', sheetTitle: 'Fiber run sheet', subject: 'Fiber', layout: 'fiber',
-            cols: 1, names, fiber: { page: 'run-sheet', cables: model.cables.length, barrels: this.fiberPlanBarrels().length },
+            kind: 'fiber', title, sheetTitle: title, subject: 'Fiber', layout: 'fiber',
+            cols: 1, names, fiber: { page, cables: model.cables.length, barrels: this._fpAllBarrels().length },
         }, () => {
             const ctx = book.ctx;
-            this._bText(book, 'Fiber run sheet', da.x, da.y + 38, { size: 38, weight: 700, upper: true });
+            this._bText(book, title, da.x, da.y + 38, { size: 38, weight: 700, upper: true });
             ctx.fillStyle = '#111111';
             ctx.fillRect(da.x, da.y + 50, da.w, 4);
             ctx.save();
-            ctx.translate(da.x + Math.max(0, (da.w - L.width * s) / 2), da.y + HEAD);
+            ctx.translate(da.x + (da.w - E.w * s) / 2 - E.x * s, da.y + HEAD + ((da.h - HEAD - FOOT) - E.h * s) / 2 - E.y * s);
             ctx.scale(s, s);
             this._fpPaint(book, model, L);
             ctx.restore();
-            this._bText(book, 'Each fiber in its strand color, through its cable. Dashed at a box: its fan-out, with the length. A barrel joins two fibers strand to strand at its location.',
-                da.x, da.y + da.h - 20, { size: 22, weight: 400 });
+            this._bText(book, note, da.x, da.y + da.h - 20, { size: 22, weight: 400 });
         });
     }
 
