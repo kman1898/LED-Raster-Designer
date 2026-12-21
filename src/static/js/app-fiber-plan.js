@@ -1498,11 +1498,21 @@ class _FiberPlan {
     // their own), then the outputs and barrels in one save.
     async _fpUnpatch(target, mode) {
         const st = this._fpState();
-        const act = mode === 'run' ? 'Unpatch Run' : 'Unpatch Jump';
+        const act = mode === 'run' ? 'Unpatch Run' : mode === 'fiber' ? 'Unpatch Fiber' : 'Unpatch Jump';
         let links = [], dropEnds = new Set();
         const dropStrands = new Map();       // barrel id -> home strands taken off
         const reopen = new Set();            // barrel ids that stay, open
-        if (mode === 'run') {
+        if (mode === 'fiber') {
+            // this one fiber only: every link, output and barrel on it comes
+            // off; the fiber stays, and a barrel that fed it stays open
+            const id = target.cable;
+            for (const b of st.model.boxes) for (const i of b.inputs) if (i.cable && i.cable.id === id) links.push({ boxId: b.id, key: i.key });
+            for (const e of this.fiberPlanEnds()) if (e.cable === id) dropEnds.add(e.out);
+            for (const bar of this._fpAllBarrels()) {
+                if (bar.from === id) dropStrands.set(bar.id, new Set(this._fpBarrelMap(bar)));
+                else if (bar.to === id) reopen.add(bar.id);
+            }
+        } else if (mode === 'run') {
             const r = this._fpTraceRun(target.cable, target.strands);
             links = [...r.links.values()]; dropEnds = r.ends;
             for (const [id, set] of r.bars) dropStrands.set(id, set);
@@ -1550,7 +1560,7 @@ class _FiberPlan {
         this.saveState(act);
         st.selected = null; st.multi.clear();
         this._fpRender();
-        this._toast(mode === 'run' ? 'Unpatched the entire run. Undo brings it back.' : 'Unpatched that jump. Undo brings it back.', false, 3500);
+        this._toast(mode === 'run' ? 'Unpatched the entire run. Undo brings it back.' : mode === 'fiber' ? 'Unpatched that fiber. Undo brings it back.' : 'Unpatched that jump. Undo brings it back.', false, 3500);
     }
 
     _fpOpenUnpatchMenu(e) {
@@ -1573,7 +1583,7 @@ class _FiberPlan {
                 if (bar.to) items.push(['del:' + bar.to, `Delete ${nameOf(bar.to)} (after the barrel)`]);
             } else items.push(['del:' + target.cable, `Delete ${nameOf(target.cable)} (this jump)`]);
         } else {
-            items.push(['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
+            items.push(['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
         }
         if (run.cables.size > 1) items.push(['delrun', `Delete every fiber in this run (${run.cables.size})`]);
         target.runCables = [...run.cables];
@@ -3062,7 +3072,8 @@ class _FiberPlan {
                 + row('Links', users.length)
                 + this._fpStrandGrid(cable, users)
                 + `<div class="fp-insp-actions">${btn('strands', 'Strands… (swap, mark bad)', false, `data-id="${esc(cable.id)}"`)}`
-                + (users.length && !this.fiberBarrelInto(cable.id) ? btn('add-barrel', '+ Add barrel on this fiber', false, `data-id="${esc(cable.id)}"`) : '') + `</div>`
+                + (users.length && !this.fiberBarrelInto(cable.id) ? btn('add-barrel', '+ Add barrel on this fiber', false, `data-id="${esc(cable.id)}"`) : '')
+                + btn('unpatch-fiber', 'Unpatch fiber', false, `data-id="${esc(cable.id)}"`) + `</div>`
                 + `<div class="fp-note"><b>On the show pull list</b><br>${pull.map(esc).join('<br>')}</div></div>`;
         } else if (sel.kind === 'box') {
             const b = m.byBox.get(sel.id);
@@ -3242,6 +3253,7 @@ class _FiberPlan {
         else if (act === 'auto-now') this._fpAutoPatchAll(true);
         else if (act === 'add-barrel') this._fpOpenAddBarrel(id);
         else if (act === 'clear-end') { st.selected = null; this._fpClearEnd(id); }
+        else if (act === 'unpatch-fiber') this._fpUnpatch({ kind: 'cable', cable: id, strands: [] }, 'fiber');
         else if (act === 'remove-barrel') {
             st.selected = null;
             this._fpSaveBarrels(this.fiberPlanBarrels().filter(b => b.id !== id), 'Remove Barrel', this._fpOpenBarrels().filter(b => b.id !== id));
