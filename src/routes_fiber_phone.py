@@ -259,7 +259,8 @@ def fiber_cards(project):
     in, never at a barrel."""
     resolved = catalog.resolve_all(project.get('processors') or [])
     unit = _app.cable_unit(project)
-    boxes = catalog.fiber_box_index(project.get('processors') or [], resolved)
+    boxes = catalog.fiber_box_index(project.get('processors') or [], resolved,
+                                    project=project)
     cards = {}
     for cable in catalog.resolved_fiber_cables(project):
         if cable['kind'] == catalog.CAT_SNAKE:
@@ -279,7 +280,7 @@ def fiber_cards(project):
             'rows': [],
         }
     for link, row in _plugs(resolved):
-        legs = catalog.fiber_link_legs(link)
+        legs = catalog.fiber_link_legs(link, boxes.legs)
         start, end = catalog.fiber_run_ends(project, boxes, row['box'], row['key'])
         for i, leg in enumerate(legs):
             card = cards.get(leg['cable'])
@@ -382,7 +383,8 @@ def fiber_phone_put_back():
     if link is not None:
         if not isinstance(link, dict) or not _whole(link.get('from')) or not _whole(link.get('to')):
             return jsonify({'error': 'Say which link, and its strands.'}), 400
-        boxes = catalog.fiber_box_index(_app.current_project.get('processors') or [])
+        boxes = catalog.fiber_box_index(_app.current_project.get('processors') or [],
+                                        project=_app.current_project)
         signals = catalog.show_fiber_signals(_app.current_project)
         signal = link.get('signal')
         owner, key = (signal, None) if signal is not None else (link.get('box'), link.get('key'))
@@ -394,7 +396,7 @@ def fiber_phone_put_back():
             shaped = catalog._fiber_signal(raw)
             legs = shaped['legs'] if shaped else []
         else:
-            legs = catalog.fiber_link_legs(catalog.resolved_fiber_links(raw).get(key))
+            legs = catalog.fiber_link_legs(catalog.resolved_fiber_links(raw).get(key), boxes.legs)
         leg = next((i for i, l in enumerate(legs) if l['cable'] == cable['id']), None)
         now = legs[leg] if leg is not None else {}
         # the ends this leg plugs in at, checked off: a signal's own ends
@@ -410,7 +412,7 @@ def fiber_phone_put_back():
                 or any(s in marked and s != n for s in back) \
                 or not set(back) <= set(catalog.fiber_cable_positions(cable)):
             return jsonify({'error': 'That plug was changed since, so it was left as it is.'}), 409
-        catalog.restrand_fiber_link(raw, key, back, leg)
+        catalog.restrand_fiber_link(raw, key, back, leg, boxes)
         if key is None:
             was = link.get('patched') if isinstance(link.get('patched'), dict) else {}
             patched = catalog.fiber_signal_patched(raw)
@@ -420,7 +422,7 @@ def fiber_phone_put_back():
         else:
             patched = catalog.fiber_link_patched(link)
             if any(patched.values()):
-                catalog._raw_run_legs(raw, key)[leg]['patched'] = patched
+                catalog.set_run_leg_patched(boxes, raw, key, leg, patched)
     catalog._set_bad_strands(cable, marked | {n} if bad else marked - {n})
     log_event('fiber_phone_put_back', {'cable': cable['id'], 'strand': n, 'bad': bad,
                                        'link': link and {k: link.get(k) for k in ('box', 'key', 'signal', 'from')

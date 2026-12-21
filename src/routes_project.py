@@ -608,6 +608,13 @@ def save_project():
     # The bar's remembered Mixed pick held to its one shape (True, with
     # redundancy on, on a chassis that can mix). Idempotent.
     processor_catalog.settle_redundancy_mixed(app.current_project)
+    # A run saved this week with its legs before a barrel on the link
+    # (`via`, never shipped) has them laid as the Fiber Plan's barrels, the
+    # one barrel record (owner, 2026-12-20). Idempotent: no `via` is left.
+    via_problems = processor_catalog.migrate_fiber_via(app.current_project)
+    if via_problems:
+        log_event('fiber_via_converted', {'problems': via_problems},
+                  level='warn', area='data', msg=' '.join(via_problems))
     # The fiber store held to its rules the same way (links that no longer
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
@@ -831,6 +838,13 @@ def restore_project():
             level='warn' if fiber_plan_note['problems'] else 'info',
             area='data', msg=' '.join(
                 [fiber_plan_note['text']] + fiber_plan_note['problems']))
+    # A run saved this week with its legs before a barrel on the link
+    # (`via`, never shipped) has them laid as the Fiber Plan's barrels, the
+    # one barrel record (owner, 2026-12-20). Idempotent: no `via` is left.
+    via_problems = processor_catalog.migrate_fiber_via(app.current_project)
+    if via_problems:
+        log_event('fiber_via_converted', {'problems': via_problems},
+                  level='warn', area='data', msg=' '.join(via_problems))
     # The fiber store held to its rules the same way (links that no longer
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
@@ -951,6 +965,176 @@ def put_rigging_tool():
     app.current_project['riggingTool'] = tool
     log_event('rigging_tool', {'tool': tool})
     return jsonify({'riggingTool': tool})
+
+
+# The most units a Fiber Plan arrangement holds, and the farthest one moves.
+FIBER_LAYOUT_MAX = 5000
+FIBER_LAYOUT_REACH = 1000000
+
+
+@project_bp.route('/api/project/fiber-plan', methods=['PUT'])
+def put_fiber_plan():
+    """The Fiber Plan tab's own record, one for the show (app-fiber-plan.js),
+    and the ONE barrel record (owner, 2026-12-20; processor_catalog's Fiber
+    Plan section): `barrels`, `ends`, `autoPatch` and `layout` (the tab's
+    arrangement), each replaced whole where the body names it and kept
+    where it does not. Barrels, ends and the arrangement
+    are data (the page takes an undo step with them); Auto patch on or off
+    and the signal it patches with - 'auto' (each box as it is set),
+    'duplex' (a pair of strands) or 'bidi' (one strand, the box set to BiDi
+    where it can run it) - is a setting, like the Header/Footer tab's
+    Auto | Custom, saved with the show. The checks on legs before a barrel
+    (`patched`, set from the phone patch page) are never sent from here:
+    they stay, and a check on a strand no such leg holds any more goes.
+    Anything else in the body is ignored. Refused while the show still
+    holds an older planner's copy that could not be brought in."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    plan = app.current_project.get('fiberPlan')
+    if processor_catalog.fiber_plan_is_old(plan):
+        return jsonify({'error': (
+            'This show still holds an older fiber plan that could not be '
+            'brought in. Open the show again, or ask for help with it.')}), 409
+    plan = dict(plan) if isinstance(plan, dict) else {}
+    old = plan.get('autoPatch') if isinstance(plan.get('autoPatch'), dict) else {}
+    ap = data.get('autoPatch')
+    if ap is not None:
+        if not isinstance(ap, dict):
+            return jsonify({'error': 'autoPatch must be an object'}), 400
+        on = ap.get('on', old.get('on', False))
+        mode = ap.get('mode', old.get('mode', 'auto'))
+        if not isinstance(on, bool):
+            return jsonify({'error': 'autoPatch.on must be true or false'}), 400
+        if mode not in ('auto', 'duplex', 'bidi'):
+            return jsonify({'error': 'autoPatch.mode must be auto, duplex or bidi'}), 400
+        plan['autoPatch'] = {'on': on, 'mode': mode}
+    # Barrels: where a fiber run breaks at a location and goes on on another
+    # fiber - {id, beachId, from: the cable from the processor side, to: the
+    # cable on to the box (the one the box's link names), name}. Strand n of
+    # `from` meets strand n of `to`. A barrel is data, so the client takes
+    # its undo step with it.
+    if 'barrels' in data:
+        raw = data.get('barrels')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'barrels must be a list'}), 400
+        cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, seen = [], set()
+        taken = {}                       # from cable -> its strands a barrel already uses
+        landed = {}                      # to cable -> its strands a barrel already lands on
+        for b in raw:
+            if not isinstance(b, dict):
+                continue
+            bid, src, dst = b.get('id'), b.get('from'), b.get('to')
+            if not isinstance(bid, str) or not bid or bid in seen:
+                return jsonify({'error': 'Every barrel needs its own id'}), 400
+            # an open barrel (owner, 2026-12-20: every hop its own patch):
+            # a fiber's far end patched to a location, nothing on from it
+            # yet - its strands (fromStrands) are the ones that end there
+            if src not in cables or (dst is not None and (dst not in cables or src == dst)):
+                return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
+            if dst is None and not isinstance(b.get('fromStrands'), list):
+                return jsonify({'error': 'An open barrel names the strands that end at it'}), 400
+            beach = b.get('beachId')
+            if beach is not None and (not isinstance(beach, str) or not app._find_beach(app.current_project, beach)):
+                return jsonify({'error': 'Unknown location'}), 400
+            name = b.get('name')
+            item = {'id': bid, 'from': src, 'to': dst, 'beachId': beach or None}
+            # A cross-point barrel (owner, 2026-12-20): one home run feeds
+            # several barrels, each run taking its own strands of it -
+            # fromStrands[i] of `from` meets strand i+1 of `to`. Without
+            # it strand n meets strand n.
+            fs = b.get('fromStrands')
+            up_n = counts.get(src) if isinstance(counts.get(src), int) else 0
+            down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
+            if dst is None and isinstance(fs, list):
+                down_n = len(fs)
+            # a barrel may land further along the next fiber (toStart), when
+            # another barrel already runs onto its first strands
+            ts = b.get('toStart')
+            if ts is not None:
+                if not isinstance(ts, int) or isinstance(ts, bool) or ts < 1 or dst is None or ts > max(down_n, 1):
+                    return jsonify({'error': 'A barrel lands on a strand of the next fiber'}), 400
+                down_n = down_n - ts + 1
+                item['toStart'] = ts
+            if fs is not None:
+                if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
+                        or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
+                        or len(set(fs)) != len(fs)):
+                    return jsonify({'error': 'A barrel\'s strands must be strands of its home run, each once, no more than its run has'}), 400
+                item['fromStrands'] = list(fs)
+            used = set(fs) if fs is not None else set(range(1, min(down_n, up_n or down_n) + 1))
+            if dst is not None:
+                lo = item.get('toStart', 1)
+                span = set(range(lo, lo + len(fs if fs is not None else range(1, min(down_n, up_n or down_n) + 1))))
+                if span & landed.setdefault(dst, set()):
+                    return jsonify({'error': 'Two barrels cannot land on the same strand of a fiber'}), 400
+                landed[dst].update(span)
+            if used & taken.get(src, set()):
+                return jsonify({'error': 'Two barrels on one home run cannot share a strand'}), 400
+            taken.setdefault(src, set()).update(used)
+            if isinstance(name, str) and name.strip():
+                item['name'] = name.strip()[:80]
+            seen.add(bid)
+            kept.append(item)
+        plan['barrels'] = kept
+    # A processor output patched to one end of a fiber, nothing past it
+    # yet (owner, 2026-12-20: "OPT to one end of fiber"): {out, cable,
+    # strands}. The run on from there is patched hop by hop.
+    # The tab's arrangement (owner, 2026-12-21: saved with the show, so every
+    # computer draws and prints the same): {unitKey: {dx, dy}}, each unit's
+    # move from where the automatic layout puts it, whole pixels. A unit
+    # with no entry keeps its automatic place; an empty one is no key.
+    if 'layout' in data:
+        raw = data.get('layout')
+        if raw is None:
+            raw = {}
+        if not isinstance(raw, dict) or len(raw) > FIBER_LAYOUT_MAX:
+            return jsonify({'error': 'layout must map each moved unit to its {dx, dy}'}), 400
+        kept = {}
+        for key, move in raw.items():
+            if not isinstance(key, str) or not key or len(key) > 200 or not isinstance(move, dict):
+                return jsonify({'error': 'layout must map each moved unit to its {dx, dy}'}), 400
+            dx, dy = move.get('dx'), move.get('dy')
+            if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v
+                   or abs(v) > FIBER_LAYOUT_REACH for v in (dx, dy)):
+                return jsonify({'error': 'A unit moves by whole pixels, dx and dy'}), 400
+            if round(dx) or round(dy):
+                kept[key] = {'dx': int(round(dx)), 'dy': int(round(dy))}
+        if kept:
+            plan['layout'] = kept
+        else:
+            plan.pop('layout', None)
+    if 'ends' in data:
+        raw = data.get('ends')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'ends must be a list'}), 400
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, outs, held = [], set(), set()
+        for e in raw:
+            if not isinstance(e, dict):
+                continue
+            out, cab, st = e.get('out'), e.get('cable'), e.get('strands')
+            if not isinstance(out, str) or not out or out in outs:
+                return jsonify({'error': 'Each output is patched to one fiber end'}), 400
+            if cab not in counts:
+                return jsonify({'error': 'That fiber is not in the show'}), 400
+            n = counts.get(cab) if isinstance(counts.get(cab), int) else 0
+            if (not isinstance(st, list) or not st or len(st) > 2 or len(set(st)) != len(st)
+                    or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (n and s > n) for s in st)):
+                return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
+            if any((cab, s) in held for s in st):
+                return jsonify({'error': 'Two outputs cannot share a strand'}), 400
+            held.update((cab, s) for s in st)
+            outs.add(out)
+            kept.append({'out': out, 'cable': cab, 'strands': list(st)})
+        plan['ends'] = kept
+    app.current_project['fiberPlan'] = plan
+    processor_catalog.settle_leg_checks(app.current_project)
+    plan = app.current_project['fiberPlan']
+    log_event('fiber_plan_settings', {'fiberPlan': plan})
+    return jsonify({'fiberPlan': plan})
 
 
 @project_bp.route('/api/project/cabinet-id-look', methods=['PUT'])
@@ -1115,8 +1299,10 @@ def delete_beach(beach_id):
     positions, and a trunk laid to it or a signal's end at it says nowhere.
 
     Refused, with nothing changed, while a locked screen sits on it (a
-    locked screen never changes) or a barrel joins a run there (the run
-    would have nowhere to join)."""
+    locked screen never changes, and the error says which). A barrel of the
+    Fiber Plan there refuses it too, unless the body says {unpatch: true}
+    (the Fiber Plan's Delete location, after its warning): then every
+    barrel there goes in the same request, so it is one undo step."""
     app._normalize_beaches(app.current_project)
     beach = app._find_beach(app.current_project, beach_id)
     if not beach:
@@ -1132,7 +1318,18 @@ def delete_beach(beach_id):
         return jsonify({'error': routes_layers._locked_message(held),
                         'locked': True}), 409
     barrels = processor_catalog.fiber_barrels_at(app.current_project, beach_id)
-    if barrels:
+    body = request.get_json(silent=True)
+    # {unpatch: true} takes the Fiber Plan's barrels out; a signal's join
+    # there still refuses (a signal keeps its own legs)
+    unpatch = isinstance(body, dict) and body.get('unpatch') is True \
+        and barrels == sum(
+            1 for b in processor_catalog.fiber_plan_barrels(app.current_project)
+            if b.get('beachId') == beach_id)
+    if barrels and unpatch:
+        gone = processor_catalog.drop_fiber_barrels_at(app.current_project,
+                                                       beach_id)
+        log_event('beach_delete_unpatch', {'id': beach_id, 'barrels': gone})
+    elif barrels:
         return jsonify({'error': (
             f'{beach["name"]} has {barrels} barrel'
             f'{"" if barrels == 1 else "s"} joining fiber runs. Take '

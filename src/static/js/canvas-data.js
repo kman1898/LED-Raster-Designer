@@ -4,6 +4,26 @@
 // name, so a name defined in two canvas-*.js files is a silent overwrite -
 // tests/test_js_modules.py fails on that.
 Object.assign(CanvasRenderer.prototype, {
+    // A main or redundant port label's disc on the Data map (owner,
+    // 2026-12-20: "make them smaller so each fits inside a single panel's
+    // square"): set at the user's size, and stepped down until the disc
+    // fits the shorter side of the panel it sits on, so neighbors never
+    // overlap. { size, radius, lines }. The binder's wiring sheets size
+    // their discs through this too (app-binder-wiring _bwDisc), so the
+    // paper and the canvas agree. Measures with this.ctx.
+    _fitDataLabel(label, labelSize, panel) {
+        const fit = panel ? Math.min(panel.width, panel.height) * 0.96 : Infinity;
+        let size = labelSize, layout;
+        for (;;) {
+            this.ctx.font = `bold ${size}px ${projectFontFamily()}`;
+            const padding = Math.max(size < 10 ? 1 : 4, size * 0.2);
+            layout = this._layoutCircleLabel(label, size, size * 1.2, padding);
+            if (layout.radius * 2 <= fit || size <= 4) break;
+            size = Math.max(4, Math.floor(size * 0.9));
+        }
+        return { size, radius: layout.radius, lines: layout.lines };
+    },
+
     // ---- the Data map's plan, kept while only the view moves -------------
     //
     // Every Data redraw walked each screen's ports (calculatePortAssignments)
@@ -717,15 +737,11 @@ Object.assign(CanvasRenderer.prototype, {
             // inward so it stays fully inside the screen.
             // A spaced label ("SR A1") stacks at the spaces instead of
             // inflating the circle - see _layoutCircleLabel.
-            const sizeLabel = (label) => {
-                this.ctx.font = `bold ${labelSize}px ${projectFontFamily()}`;
-                const padding = Math.max(4, labelSize * 0.2);
-                const layout = this._layoutCircleLabel(
-                    label, labelSize, labelSize * 1.2, padding);
-                return { size: labelSize, radius: layout.radius, lines: layout.lines };
-            };
-            const primaryFit = sizeLabel(primaryLabel);
-            const returnFit = sizeLabel(returnLabel);
+            // Owner, 2026-12-20: a main or redundant label is never wider
+            // than the cabinet it sits on (_fitDataLabel).
+            const sizeLabel = (label, panel) => this._fitDataLabel(label, labelSize, panel);
+            const primaryFit = sizeLabel(primaryLabel, firstPanel);
+            const returnFit = sizeLabel(returnLabel, lastPanel);
 
             const shiftIntoBounds = (px, py, radius) => {
                 if (px - radius < layerLeft) px = layerLeft + radius;

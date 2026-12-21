@@ -298,7 +298,7 @@ def _names(pg, power=None, data=None):
 
 
 SIDES = [(f'{name} - {tab}', view) for name in ('WALL-L', 'WALL-R')
-         for tab in ('Power - Front View', 'Power Wiring', 'Data - Front View', 'Data Wiring')
+         for tab in ('Power - Front View', 'Power Wiring')
          for view in ('front',)]
 SIDES += [('WIDE-L - Power - Front View', 'front'), ('WIDE-R - Power - Front View', 'front'),
           ('WIDE-L - Power Wiring', 'front'), ('WIDE-R - Power Wiring', 'front'),
@@ -320,6 +320,37 @@ def test_a_label_on_the_seam_prints_whole(page, title, view):
     for b in out['astride']:
         for part in b['shares']:
             assert part >= 0.55, (title, 'label cut off at the edge of the screen', b)
+    assert not errors, errors
+
+
+# A Data map's port disc fits inside the panel it sits on (owner,
+# 2026-12-20: "make them smaller so each fits inside a single panel's
+# square"), so none reaches past its member's wall to stand on the seam:
+# the disc beside the seam prints whole on its own member, and nothing of
+# it is cut at the edge. (Its size in the fixture, 150, is far past a 320
+# panel: before the rule it stood astride the seam.)
+DATA_SIDES = [f'{name} - {tab}' for name in ('WALL-L', 'WALL-R')
+              for tab in ('Data - Front View', 'Data Wiring')]
+
+
+@pytest.mark.parametrize('title', DATA_SIDES)
+def test_a_data_disc_beside_the_seam_prints_whole_on_its_own_member(page, title):
+    pg, _ids, errors = page
+    out = _sheet(pg, title)
+    W = out['wall']
+    # the discs on this member's wall (the map notes the other member's
+    # too, off this sheet's wall)
+    meets = lambda b: (min(b['x'] + b['w'], W['x'] + W['w']) - max(b['x'], W['x']) > 1
+                       and min(b['y'] + b['h'], W['y'] + W['h']) - max(b['y'], W['y']) > 1)
+    discs = [b for b in out['labels'] if b['kind'] == 'disc' and meets(b)]
+    assert discs, (title, 'no port disc on the sheet')
+    assert not out['astride'], (title, 'a data disc stands past its wall', out['astride'])
+    for b in discs:
+        assert b['x'] >= W['x'] - 1 and b['x'] + b['w'] <= W['x'] + W['w'] + 1, (title, b, W)
+    # one stands at the seam's side of the wall, a panel's width from it
+    seam = W['x'] + W['w'] if title.startswith('WALL-L') else W['x']
+    panel = W['w'] / 5
+    assert any(min(abs(b['x'] - seam), abs(b['x'] + b['w'] - seam)) <= panel for b in discs), (title, discs, W)
     assert not errors, errors
 
 

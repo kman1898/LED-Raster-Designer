@@ -2,7 +2,9 @@
 app-fiber.js fiberStrandHolders).
 
 A row is whatever is on a cable's strands, every run and every leg of one:
-a box's link, the leg of a link before or after a barrel (link.via), a
+a box's link, the leg of a link before or after a Fiber Plan barrel (read
+back through project.fiberPlan.barrels), a barrel's own strands no box is
+patched through yet, a
 signal's leg (project.fiberSignals), a spare, a bad strand. A leg that
 plugs into a barrel reads "To barrel at HL Truss" or "From barrel at HL
 Truss" at that end; a signal reads its places at its ends and "Comms ·
@@ -40,7 +42,7 @@ SEED_JS = replaces_show("""async (duplex) => {
         body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
     const proj = await j('GET', '/api/project');
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = []; proj.beaches = [];
-    for (const k of ['port_assignments', 'pullSheet', 'fiberCables', 'fiberSignals', 'pullSheetEdits', 'snakes']) delete proj[k];
+    for (const k of ['port_assignments', 'pullSheet', 'fiberCables', 'fiberSignals', 'fiberPlan', 'pullSheetEdits', 'snakes']) delete proj[k];
     await j('PUT', '/api/project', proj);
     const beach = async (name) => (await j('POST', '/api/beaches', {name})).beach.id;
     const out = {vw: await beach('Video World'), truss: await beach('HL Truss'), foh: await beach('FOH')};
@@ -57,8 +59,10 @@ SEED_JS = replaces_show("""async (duplex) => {
     out.trunk = await cable('VW to Truss', 12);
     out.tail = await cable('Truss to XD', 4);
     out.fohTail = await cable('Truss to FOH', 4);
-    await j('PUT', `/api/processors/${out.pid}/cvts/${out.xds[0]}/fiber-links/p1`,
-        {cable: out.tail, via: [{cable: out.trunk, at: out.truss}]});
+    // the trunk's 1 and 2 meet the tail's at a barrel at the truss
+    await j('PUT', '/api/project/fiber-plan', {barrels: [
+        {id: 'bar1', from: out.trunk, to: out.tail, beachId: out.truss, fromStrands: [1, 2]}]});
+    await j('PUT', `/api/processors/${out.pid}/cvts/${out.xds[0]}/fiber-links/p1`, {cable: out.tail, strands: [1, 2]});
     await j('PUT', `/api/processors/${out.pid}/cvts/${out.xds[1]}/fiber-links/p1`, {cable: out.trunk});
     out.comms = (await j('POST', '/api/fiber-signals', {type: 'network', name: 'Comms',
         from: {place: out.vw, device: 'Switch 1', port: '24'}, to: {place: out.foh},
@@ -76,14 +80,19 @@ ROWS_JS = """() => [...document.querySelectorAll('#strands-modal .strands-row')]
     cells: [...r.querySelectorAll('.strands-cell, .strands-input, .strands-tag')].map(c => c.textContent),
     cls: ['bad', 'moved', 'free', 'link'].filter(c => r.classList.contains('strands-' + c))}))"""
 
-# Every leg of every run, as the server holds it: {rowId: {cable: strands}}.
+# Every leg of every run, as the server holds it: {rowId: {cable: strands}}
+# (a box link's legs before a barrel read back through the server's own
+# Fiber Plan barrels).
 SERVER_JS = """async () => {
     const st = await fetch('/api/processors').then(r => r.json());
     const sig = await fetch('/api/fiber-signals').then(r => r.json());
+    const proj = await fetch('/api/project').then(r => r.json());
+    const { fiberLegIndex, fiberLinkLegs } = await import('/static/js/fiber-strands.js');
+    const index = fiberLegIndex(proj);
     const out = {};
     const legs = (id, list) => list.forEach(l => { (out[id] = out[id] || {})[l.cable] = l.strands; });
     st.resolved.forEach(p => p.slots.forEach(s => ((s.card && s.card.cvts) || []).forEach(b =>
-        Object.entries(b.fiberLinks || {}).forEach(([k, l]) => { if (l.cable) legs(`${b.id}:${k}`, [...(l.via || []), l]); }))));
+        Object.entries(b.fiberLinks || {}).forEach(([k, l]) => { if (l.cable) legs(`${b.id}:${k}`, fiberLinkLegs(l, index)); }))));
     sig.signals.forEach(s => legs(s.id, s.legs));
     return out;
 }"""

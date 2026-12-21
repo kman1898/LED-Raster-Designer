@@ -32,10 +32,12 @@ class _FiberPhone {
         const add = (cable) => {
             if (cable && !this.fiberCableIsSnake(cable) && !ids.includes(cable.id)) ids.push(cable.id);
         };
+        const index = this.fiberLegIndex();
         boxes.forEach(box => this.fiberBoxLinks(box).forEach(l => {
             add(l.cable);
-            if (l.cable && l.link && Array.isArray(l.link.via)) {
-                l.link.via.forEach(leg => add(leg && this.getFiberCable(leg.cable)));
+            if (l.cable && l.link) {
+                this.fiberRunLegs(l.link, index).slice(0, -1).reverse()
+                    .forEach(leg => add(this.getFiberCable(leg.cable)));
             }
         }));
         if (!ids.length) return null;

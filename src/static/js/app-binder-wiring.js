@@ -601,7 +601,8 @@ class _BinderWiring {
         const family = (typeof this.getProjectFont === 'function') ? this.getProjectFont() : 'Arial';
         if (side === 'signal') {
             const size = layer.dataFlowLabelSize || 30;
-            return { r, bounds, boundsOf, family, size, minRadius: size * 1.2, padding: Math.max(4, size * 0.2) };
+            // a data label fits its panel, as the canvas sizes it (_fitDataLabel)
+            return { r, bounds, boundsOf, family, size, minRadius: size * 1.2, padding: Math.max(4, size * 0.2), fit: true };
         }
         const size = layer.powerLabelSize || 14;
         const pen = Math.max(1, Math.round(layer.powerLineWidth || 8));
@@ -625,7 +626,9 @@ class _BinderWiring {
             try {
                 rule.r.ctx = book.measureCtx;
                 book.measureCtx.font = `bold ${rule.size}px ${rule.family}`;
-                const out = rule.r._layoutCircleLabel(String(text), rule.size, rule.minRadius, rule.padding);
+                const out = rule.fit && typeof rule.r._fitDataLabel === 'function'
+                    ? rule.r._fitDataLabel(String(text), rule.size, p)
+                    : rule.r._layoutCircleLabel(String(text), rule.size, rule.minRadius, rule.padding);
                 if (out && Number.isFinite(out.radius)) rad = out.radius;
             } catch (_) { /* the fallback stands */ } finally { rule.r.ctx = saved; }
         }

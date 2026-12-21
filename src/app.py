@@ -2553,8 +2553,8 @@ def _create_beach(project, name):
 
 def _beach_records(project):
     """Every record that carries a beachId: the layers, the distros, the
-    processors and the breakout boxes (processors -> slots -> card ->
-    cvts)."""
+    processors (where the rack stands: the Fiber Plan tab's locations) and
+    the breakout boxes (processors -> slots -> card -> cvts)."""
     if not isinstance(project, dict):
         return []
     out = [l for l in (project.get('layers') or []) if isinstance(l, dict)]

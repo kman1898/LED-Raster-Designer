@@ -2,8 +2,10 @@
 (routes_fiber_phone.py fiber_cards and put-back, fiber-phone.js).
 
 A row is one leg of a run on the chosen cable: a box's link, each leg of
-one that crosses a barrel (link.via), and each leg of a signal
-(project.fiberSignals). What this file pins:
+one that crosses a Fiber Plan barrel (read back through the barrels,
+fiber_link_legs), and each leg of a signal (project.fiberSignals). A leg
+before a barrel is checked off in the Fiber Plan's own record
+(fiberPlan.patched, by its strands). What this file pins:
 
 * The server: every cable some leg rides is on the page, one that carries
   only a leg before a barrel or only signals too. A cable with a barrel or
@@ -66,6 +68,15 @@ def _signal(client, sid):
     return next(s for s in client.get('/api/fiber-signals').get_json()['signals'] if s['id'] == sid)
 
 
+def _barrel(client, *barrels):
+    """The Fiber Plan's barrels, put as the Fiber Plan tab puts them."""
+    return _ok(client.put('/api/project/fiber-plan', json={'barrels': list(barrels)}))['fiberPlan']
+
+
+def _plan(client):
+    return _ok(client.get('/api/project')).get('fiberPlan') or {}
+
+
 def _via_show(client):
     """Video World, HL Truss and FOH. An SX40 at Video World; XD A over a
     TAC 12 to the truss, a barrel there, and a TAC 4 on to it; XD B on the
@@ -92,8 +103,11 @@ def _via_show(client):
     ids['foh_tail'] = cable('Truss to FOH', 4)
     ids['cam'] = cable('FOH snake', 4)
     url = f"/api/processors/{ids['pid']}/cvts"
-    _ok(client.put(f"{url}/{ids['xds'][0]}/fiber-links/p1",
-                   json={'cable': ids['tail'], 'via': [{'cable': ids['trunk'], 'at': ids['truss']}]}))
+    # XD A: trunk strands 1 and 2 meet the tail's 1 and 2 at a barrel at the
+    # truss, and the box's link is on the tail
+    _barrel(client, {'id': 'bar1', 'from': ids['trunk'], 'to': ids['tail'], 'beachId': ids['truss'],
+                     'fromStrands': [1, 2]})
+    _ok(client.put(f"{url}/{ids['xds'][0]}/fiber-links/p1", json={'cable': ids['tail'], 'strands': [1, 2]}))
     _ok(client.put(f"{url}/{ids['xds'][1]}/fiber-links/p1", json={'cable': ids['trunk']}))
     ids['comms'] = signal(type='network', name='Comms',
                           **{'from': {'place': ids['vw'], 'device': 'Switch 1', 'port': '24'},
@@ -176,8 +190,8 @@ def test_an_end_with_no_place_says_what_plugs_in_there(client):
     pid, xds = st['processors'][-1]['id'], [b['id'] for b in st['processors'][-1]['slots'][0]['card']['cvts']]
     made = [_ok(client.post('/api/fiber-cables', json={'kind': 'tac', 'strands': 4, 'name': n}), 201)
             ['fiberCables'][-1]['id'] for n in ('Trunk', 'Tail')]
-    _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}/fiber-links/p1',
-                   json={'cable': made[1], 'via': [{'cable': made[0], 'at': truss}]}))
+    _barrel(client, {'id': 'bar1', 'from': made[0], 'to': made[1], 'beachId': truss})
+    _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}/fiber-links/p1', json={'cable': made[1], 'strands': [1, 2]}))
     cards = _cards(client)
     assert cards['Trunk']['ends'] == {'processor': 'Processor end', 'breakout': 'HL Truss end'}
     assert cards['Tail']['ends'] == {'processor': 'HL Truss end', 'breakout': 'Breakout end'}
@@ -191,9 +205,23 @@ def test_a_leg_before_a_barrel_is_checked_on_its_own(client):
     cards = _cards(client)
     assert _rows(cards['VW to Truss'])[via['id']]['patched'] == {'processor': False, 'breakout': True}
     assert cards['Truss to XD']['rows'][0]['patched'] == BOTH_OFF
+    # the check lives in the Fiber Plan's record, by the leg's strands; the
+    # box leg's own stays on the link
+    assert _plan(client)['patched'] == {ids['trunk']: {'breakout': [1, 2]}}
     why = _refused(client.put(via['url'], json={'end': 'processor', 'patched': True, 'leg': 0,
                                                 'cable': ids['trunk'], 'strands': [3, 4]}), 409)
     assert 'just moved to other strands' in why
+    # a barrels save that keeps the leg keeps its check ...
+    bar1 = {'id': 'bar1', 'from': ids['trunk'], 'to': ids['tail'], 'beachId': ids['truss'], 'fromStrands': [1, 2]}
+    _barrel(client, bar1, {'id': 'bar2', 'from': ids['trunk'], 'to': ids['foh_tail'], 'beachId': ids['truss'],
+                           'fromStrands': [11, 12]})
+    assert _plan(client)['patched'] == {ids['trunk']: {'breakout': [1, 2]}}
+    assert _rows(_cards(client)['VW to Truss'])[via['id']]['patched'] == {'processor': False, 'breakout': True}
+    # ... and one that takes the barrel away lets it go: the run is its box
+    # leg alone now
+    _barrel(client)
+    assert 'patched' not in _plan(client)
+    assert via['id'] not in _rows(_cards(client)['VW to Truss'])
 
 
 def test_a_signal_is_checked_at_its_ends_and_refused_once_it_moved(client):
@@ -299,7 +327,9 @@ class BarrelShow(Show):
         self.trunk = self.cable(strands=12, name='VW to Truss', connector='LC duplex', duplex=True)
         self.tail = self.cable(strands=4, name='Truss to XD', connector='LC duplex', duplex=True)
         self.foh_tail = self.cable(strands=4, name='Truss to FOH', connector='LC duplex', duplex=True)
-        self.link(self.pid, self.xds[0], cable=self.tail, via=[{'cable': self.trunk, 'at': self.truss}])
+        self.send('PUT', '/api/project/fiber-plan', {'barrels': [
+            {'id': 'bar1', 'from': self.trunk, 'to': self.tail, 'beachId': self.truss, 'fromStrands': [1, 2]}]})
+        self.link(self.pid, self.xds[0], cable=self.tail, strands=[1, 2])
         self.link(self.pid, self.xds[1], cable=self.trunk)
         self.comms = self.send('POST', '/api/fiber-signals', {
             'type': 'network', 'name': 'Comms',
@@ -390,7 +420,8 @@ def test_a_leg_before_a_barrel_checked_off_shows_everywhere(bshow, phones, compu
     # the leg on the far side of the barrel is a plug of its own
     assert bshow.links()[(bshow.xds[0], 'p1')]['patched'] == BOTH_OFF
     read = """(box) => { const l = window.app.fiberBoxById(box).fiberLinks.p1;
-        return [l.via[0].patched, l.patched]; }"""
+        const legs = window.app.fiberRunLegs(l);
+        return [legs[0].patched || {processor: false, breakout: false}, l.patched]; }"""
     assert settled(computer, lambda: computer.evaluate(read, bshow.xds[0]), lambda v: v[0]['breakout']) \
         == [{'processor': False, 'breakout': True}, BOTH_OFF]
     # Undo on the phone takes it off again, everywhere

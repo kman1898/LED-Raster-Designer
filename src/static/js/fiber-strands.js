@@ -73,24 +73,114 @@ export function badStrandMove(cable, strands, n, taken) {
     return free.length ? strands.map(s => (s === n ? free[0] : s)) : null;
 }
 
-// ---- Runs over several cables (Layout View, 2026-12-19) -------------------
-// processor_catalog's Layout View section owns the model; these are its
+// ---- Runs over several cables: the Fiber Plan's barrels -------------------
+// processor_catalog's Fiber Plan section owns the model; these are its
 // twins by the same names, and a test pins that they agree.
 //
-// A box's link may reach it over several cables joined by barrels:
-// link.via = [{ cable, strands, at }] are the legs before the box leg, in
-// order from the processor, `at` the location of the barrel after each. A
-// signal keeps its legs in signal.legs.
+// The ONE barrel record is the Fiber Plan tab's (owner, 2026-12-20):
+// project.fiberPlan.barrels = [{ id, from, to, beachId, fromStrands?,
+// toStart?, name? }]. A barrel at a location (beachId) joins fiber `from`
+// (the processor side) to fiber `to` (the box side): strand fromStrands[i]
+// of `from` meets strand toStart + i of `to` (toStart 1 and strands 1 up
+// where they are not given). `to` null is an open barrel: a fiber's far end
+// let go at a location, nothing on from it yet. A box's link names only its
+// box leg; the legs before it are read back through the barrels whose `to`
+// is that leg's fiber (fiberLinkLegs). A signal keeps its own legs.
 
-// The legs of a run in order from where it starts: a box link's via legs
-// and then its box leg (the link itself), or a signal's legs. [] for a
-// copper link or none.
-export function fiberLinkLegs(link) {
+// How many strands a cable has: an opticalCON's by its connector, else the
+// stored count (processor_catalog fiber_cable_strand_count).
+export function fiberCableStrandCount(cable) {
+    const kind = cable && cable.kind;
+    if (kind === 'opticalcon-duo') return 2;
+    if (kind === 'opticalcon-quad') return 4;
+    const n = Number(cable && cable.strands);
+    return Number.isInteger(n) && n > 0 ? n : 0;
+}
+
+// Where a barrel's first strand lands on its `to` fiber.
+export function fiberBarrelStart(bar) {
+    return Math.max(1, Number(bar && bar.toStart) || 1);
+}
+
+// A barrel's strands: [i] is the `from` fiber's strand that meets strand
+// fiberBarrelStart(bar) + i of `to`. An open barrel's are the strands that
+// end at it.
+export function fiberBarrelMap(bar, toCable) {
+    if (!bar) return [];
+    if (!bar.to) return (Array.isArray(bar.fromStrands) ? bar.fromStrands : []).map(Number);
+    const n = Math.max(1, (fiberCableStrandCount(toCable) || 1) - fiberBarrelStart(bar) + 1);
+    if (Array.isArray(bar.fromStrands) && bar.fromStrands.length) return bar.fromStrands.slice(0, n).map(Number);
+    return Array.from({ length: n }, (_, i) => i + 1);
+}
+
+// What every run reads its legs through, built once per read of the show:
+// the barrels by the fiber they run into, and the checks on legs before a
+// barrel (project.fiberPlan.patched = { cableId: { processor: [strands],
+// breakout: [strands] } }).
+export function fiberLegIndex(project) {
+    const cables = new Map();
+    for (const c of (project && project.fiberCables) || []) if (c && c.id) cables.set(c.id, c);
+    const plan = project && project.fiberPlan && typeof project.fiberPlan === 'object' ? project.fiberPlan : {};
+    const into = new Map();
+    const order = new Map();
+    for (const bar of Array.isArray(plan.barrels) ? plan.barrels : []) {
+        if (bar && bar.id && !order.has(bar.id)) order.set(bar.id, order.size);
+        if (!bar || !bar.to || bar.to === bar.from || !cables.has(bar.from) || !cables.has(bar.to)) continue;
+        if (!into.has(bar.to)) into.set(bar.to, []);
+        into.get(bar.to).push({ bar, map: fiberBarrelMap(bar, cables.get(bar.to)), start: fiberBarrelStart(bar) });
+    }
+    const patched = plan.patched && typeof plan.patched === 'object' ? plan.patched : {};
+    return { into, cables, patched, order };
+}
+
+// The leg before strands `strands` of fiber `cableId`: { cable, strands, at,
+// barrels } where every strand runs back through a barrel onto one fiber,
+// else null.
+export function fiberLegBack(index, cableId, strands) {
+    const list = (index && index.into && index.into.get(cableId)) || [];
+    if (!list.length || !strands || !strands.length) return null;
+    let from = null, at, out = [], bars = [];
+    for (const s of strands.map(Number)) {
+        const hit = list.find(k => s >= k.start && s < k.start + k.map.length);
+        if (!hit) return null;
+        if (from === null) { from = hit.bar.from; at = hit.bar.beachId || null; } else if (hit.bar.from !== from) return null;
+        out.push(hit.map[s - hit.start]);
+        if (!bars.includes(hit.bar.id)) bars.push(hit.bar.id);
+    }
+    return { cable: from, strands: out, at, barrels: bars };
+}
+
+// Which ends of a leg before a barrel are checked off: every strand of it.
+export function fiberLegPatched(index, cableId, strands) {
+    const rec = (index && index.patched && index.patched[cableId]) || {};
+    const all = (end) => Array.isArray(rec[end]) && strands.length > 0 && strands.every(s => rec[end].includes(Number(s)));
+    return { processor: all('processor'), breakout: all('breakout') };
+}
+
+// The legs of a run in order from where it starts: the legs a box link's
+// fiber runs back through barrels to (`index`, fiberLegIndex), then its box
+// leg (the link itself); or a signal's legs. [] for a copper link or none.
+// Each leg before a barrel carries `at` (the barrel's location), `barrels`
+// (their ids) and its checks where one is on.
+export function fiberLinkLegs(link, index = null) {
     if (!link || typeof link !== 'object') return [];
     if ('legs' in link) return (link.legs || []).filter(l => l && typeof l === 'object' && l.cable);
     if (!link.cable) return [];
-    if (!Array.isArray(link.via)) return [link];
-    return [...link.via.filter(l => l && typeof l === 'object'), link];
+    const out = [link];
+    if (!index) return out;
+    const seen = new Set([link.cable]);
+    let cur = { cable: link.cable, strands: (link.strands || []).map(Number) };
+    for (;;) {
+        const back = fiberLegBack(index, cur.cable, cur.strands);
+        if (!back || seen.has(back.cable)) break;
+        seen.add(back.cable);
+        const leg = { cable: back.cable, strands: back.strands, at: back.at, barrels: back.barrels };
+        const p = fiberLegPatched(index, back.cable, back.strands);
+        if (p.processor || p.breakout) leg.patched = p;
+        out.unshift(leg);
+        cur = leg;
+    }
+    return out;
 }
 
 // What each strand position of a run does at the two ends of any one of
@@ -123,14 +213,106 @@ export function fiberCableEnd(cable) {
     return { name: '', per: fiberPlugIsDuplex(c) ? 'pair' : 'strand' };
 }
 
-// The barrel joining two cables' ends: { type, hybrid, per, ends }.
+// The barrel joining two cables' ends: { type, hybrid, per, ends }. An end
+// nobody named takes the plug of a named duplex end across from it.
 export function fiberBarrelJoin(nearCable, farCable) {
-    const a = fiberCableEnd(nearCable), b = fiberCableEnd(farCable);
+    let a = fiberCableEnd(nearCable), b = fiberCableEnd(farCable);
+    if (!a.name && b.name && b.per === 'pair') a = { ...a, per: 'pair' };
+    if (!b.name && a.name && a.per === 'pair') b = { ...b, per: 'pair' };
     const pers = [a.per, b.per];
     const per = pers.includes('strand') ? 'strand' : pers.includes('pair') ? 'pair' : 'cable';
     const hybrid = Boolean(a.name && b.name && a.name !== b.name);
     const type = hybrid ? `${a.name} / ${b.name} hybrid` : (a.name || b.name);
     return { type, hybrid, per, ends: [a.name, b.name] };
+}
+
+// Barrels for these strands of a box-side fiber: one barrel a strand
+// (owner, 2026-12-21: "barrels are one per strand, always", LC duplex
+// fiber included), or one coupler where both ends are whole-cable plugs.
+function barrelQty(per, toStrands) {
+    if (!toStrands.length) return 0;
+    if (per === 'cable') return 1;
+    return new Set(toStrands).size;
+}
+
+// How a join is counted: 'cable' (one coupler) only where neither end has
+// strands of its own at the join - an MTP or an opticalCON on both sides -
+// else 'strand' (one barrel for every strand through the location).
+export function fiberBarrelPer(join) {
+    return join && join.per === 'cable' ? 'cable' : 'strand';
+}
+
+// How many barrels one barrel record takes, by the one rule every count
+// reads (the Fiber Plan's drawing and panel, the pull list, the show pull
+// sheet, the binder): one barrel for every strand it joins, LC duplex
+// included; one coupler where an MTP or an opticalCON meets another on
+// both sides. Every strand the barrel joins counts, whether a link is on
+// it yet or not. An open barrel joins nothing yet. Records at one place
+// that join the same two whole-cable plugs share their coupler:
+// fiberBarrelShares counts it once.
+//   { qty, type: "LC duplex barrel" | "MTP coupler" | ..., per, join }
+export function fiberBarrelCount(bar, fromCable, toCable) {
+    if (!bar || !bar.to || !fromCable || !toCable) return { qty: 0, type: '', per: '', join: null };
+    const join = fiberBarrelJoin(fromCable, toCable);
+    const per = fiberBarrelPer(join);
+    const s0 = fiberBarrelStart(bar);
+    const to = fiberBarrelMap(bar, toCable).map((_, i) => s0 + i);
+    const type = `${join.type || 'Fiber'} ${per === 'cable' ? 'coupler' : 'barrel'}`;
+    return { qty: barrelQty(per, to), type, per, join };
+}
+
+// The barrels to pull: one row per location and pair of fibers joined,
+// [{ at, from, to, qty, type, per, barrels: [ids] }] in the show's barrel
+// order (processor_catalog fiber_barrel_totals).
+export function fiberBarrelTotals(project) {
+    const rows = new Map();
+    for (const sh of fiberBarrelShares(project).values()) {
+        if (!rows.has(sh.group)) rows.set(sh.group, { at: sh.at, from: sh.from, to: sh.to, type: sh.type, per: sh.per, barrels: [], qty: 0, order: sh.order });
+        const row = rows.get(sh.group);
+        row.barrels.push(sh.id);
+        row.qty += sh.qty;
+        row.order = Math.min(row.order, sh.order);
+    }
+    return [...rows.values()].sort((a, b) => a.order - b.order).map(({ order, ...r }) => r);
+}
+
+// The one rule, record by record (the Fiber Plan's drawing and panel read
+// this; fiberBarrelTotals adds it up): every barrel a record's strands sit
+// in - one a strand, or the whole cable on a coupler - counts once, on the
+// first record (in the show's barrel order) at that place joining those two
+// fibers (only a coupler can be shared). Map(barrel id -> { id, group, at, from, to, type, per, order,
+// qty: the barrels it counts, shared: those another record counts,
+// sharedWith: [ids], units: [{ unit, rows: [i...], owner }] }).
+export function fiberBarrelShares(project) {
+    const index = fiberLegIndex(project);
+    const all = [];
+    for (const list of index.into.values()) for (const k of list) all.push(k);
+    all.sort((a, b) => index.order.get(a.bar.id) - index.order.get(b.bar.id));
+    const owners = new Map();      // group|unit -> barrel id
+    const out = new Map();
+    for (const { bar, map, start } of all) {
+        const c = fiberBarrelCount(bar, index.cables.get(bar.from), index.cables.get(bar.to));
+        const group = `${bar.beachId || ''}|${bar.from}|${bar.to}`;
+        const units = new Map();
+        map.forEach((_, i) => {
+            const t = start + i;
+            const u = c.per === 'cable' ? 0 : t;
+            if (!units.has(u)) units.set(u, []);
+            units.get(u).push(i);
+        });
+        const rec = { id: bar.id, group, at: bar.beachId || null, from: bar.from, to: bar.to, type: c.type, per: c.per,
+                      order: index.order.get(bar.id), qty: 0, shared: 0, sharedWith: [], units: [] };
+        for (const [u, rows] of units) {
+            const key = `${group}|${u}`;
+            if (!owners.has(key)) owners.set(key, bar.id);
+            const owner = owners.get(key);
+            if (owner === bar.id) rec.qty += 1;
+            else { rec.shared += 1; if (!rec.sharedWith.includes(owner)) rec.sharedWith.push(owner); }
+            rec.units.push({ unit: u, rows, owner });
+        }
+        out.set(bar.id, rec);
+    }
+    return out;
 }
 
 // What a signal can be (processor_catalog FIBER_SIGNAL_TYPES): its name,

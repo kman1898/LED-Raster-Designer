@@ -8,6 +8,25 @@ Fiber, from the binder to the stage. Every fiber cable gets a clear
 drawing and a map of every strand in the binder, and a phone at
 each end checks off the patch as it goes in.
 
+FIBER
+
+- NEW: The Fiber Plan tab draws the show's LED fiber: each processor at
+  its location, every fiber cable and barrel, and the breakout boxes and
+  screens they feed, in the strands' colors. Drag from an output to a box
+  input to patch it, drag through a location to put barrels on the way,
+  or patch a whole screen at once, and Auto patch can do it for you.
+  Barrels and the fiber to them go on the pull list and in the binder's
+  fiber pages, one barrel for every strand through a location (LC duplex
+  too), and one coupler where an MTP or opticalCON meets another. Where
+  you move things on the tab is saved with the show, so every computer
+  draws and prints it the same way.
+
+PAPERWORK
+
+- NEW: View > Show Paperwork shows the binder's pages for the tab you are
+  on, as they will export, side by side in a panel over the app. Click a
+  page to see it large. Nothing is saved.
+
 FIBER IN THE BINDER
 
 - NEW: A drawing for each fiber cable. The cable is one bubble in the
@@ -19,6 +38,16 @@ FIBER IN THE BINDER
   processor and output, the breakout box and input, the screen it feeds,
   and which end sends (TX) and which receives (RX). Spare strands say so,
   and a bad strand prints BAD in red.
+- NEW: Where a show has barrels, the binder prints the Fiber Plan's run
+  sheet, the whole show's fiber on one page, and a sheet for each run that
+  goes through a barrel, end to end from the processor's output to the
+  breakout box.
+
+DATA MAP
+
+- CHANGE: A port's label is never wider than the panel it sits on. On a
+  small panel the label shrinks to fit, so labels no longer run over their
+  neighbors, on the map and in the binder.
 
 PATCHING
 

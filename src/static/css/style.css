@@ -712,6 +712,33 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .notes-checklist-row:focus-within .notes-checklist-remove { visibility: visible; }
 .notes-checklist-remove:hover { color: var(--ps-text, #fff); }
 
+/* Show Paperwork (app-paperwork.js builds it): the binder's pages for the
+   open tab, a grid of page pictures in a panel over the app. */
+#paperwork-modal { position: fixed; inset: 0; z-index: 10000; align-items: stretch; justify-content: stretch; }
+#paperwork-modal .paperwork-dialog {
+    position: relative; display: flex; flex-direction: column; width: auto; max-width: none;
+    margin: 32px; padding: 0; border-radius: 4px; flex: 1; overflow: hidden;
+}
+#paperwork-modal .paperwork-head {
+    display: flex; gap: 14px; align-items: center; padding: 10px 16px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.5);
+}
+#paperwork-modal .paperwork-head b { font-size: 15px; }
+#paperwork-modal .paperwork-head #paperwork-count { flex: 1; color: var(--ps-dim, #ccc); }
+#paperwork-modal .paperwork-size input { width: 140px; vertical-align: middle; }
+#paperwork-modal .paperwork-grid {
+    flex: 1; overflow: auto; display: grid; gap: 18px; padding: 18px; align-content: start;
+    grid-template-columns: repeat(auto-fill, minmax(var(--pw, 300px), 1fr));
+}
+#paperwork-modal figure { margin: 0; cursor: zoom-in; }
+#paperwork-modal figure img { display: block; width: 100%; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+#paperwork-modal figcaption { margin-top: 6px; color: var(--ps-dim, #bbb); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#paperwork-modal .paperwork-big {
+    position: absolute; inset: 0; z-index: 2; overflow: auto; cursor: zoom-out; background: rgba(0, 0, 0, 0.92);
+}
+#paperwork-modal .paperwork-big[hidden] { display: none; }
+#paperwork-modal .paperwork-big img { display: block; margin: 20px auto; max-width: calc(100% - 40px); background: #fff; }
+
 /* Output to Display dialog (app-output-display.js builds it). */
 #output-display-modal .output-display-dialog {
     max-width: 460px; margin: 70px auto; padding: 0 0 16px; border-radius: 4px;

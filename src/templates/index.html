@@ -80,6 +80,7 @@
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="/static/css/color_picker.css">
     <link rel="stylesheet" href="/static/css/theme.css">
+    <link rel="stylesheet" href="/static/css/fiber-plan.css">
     <script defer src="/static/js/theme.js"></script>
     <script>window.LRD_PLATFORM = "{{ server_platform }}";</script>
 </head>
@@ -143,6 +144,7 @@
             <div class="menu-option" data-action="toggle-snap" data-label="Toggle Snap" data-shortcut-mac="Cmd+Shift+'" data-shortcut-win="Ctrl+Shift+'"></div>
             <div class="menu-divider"></div>
             <div class="menu-option" data-action="output-to-display" data-label="Output to Display…"></div>
+            <div class="menu-option" data-action="show-paperwork" data-label="Show Paperwork…" data-tooltip="Show Paperwork, the binder's pages for the tab you are on, as they will export, side by side in a panel over the app. Nothing is saved."></div>
             <div class="menu-divider"></div>
             <!-- Named panel layouts, shared by every screen (layout-dock.js
                  fills this each time the menu opens), and Reset Layout. -->
@@ -398,6 +400,7 @@
             <button class="view-tab" data-mode="cabinet-id" data-tooltip="Cabinet ID view, label and identify panels (matches Pixel Map layout)">Cabinet ID</button>
             <button class="view-tab" data-mode="show-look" data-tooltip="Show Look, rearrange screens to the real-world stage layout. Drives the layout shown in Data and Power views.">Show Look</button>
             <button class="view-tab" data-mode="data-flow" data-tooltip="Data flow view, signal routing and ports (uses Show Look layout)">Data</button>
+            <button class="view-tab" data-mode="fiber-plan" data-tooltip="Fiber Plan, the show's LED fiber drawn live: every processor, fiber cable, breakout box and the screens they feed. Drag from an output to its box to give that link a fiber.">Fiber Plan</button>
             <button class="view-tab" data-mode="power" data-tooltip="Power view, electrical distribution (uses Show Look layout)">Power</button>
             <button class="view-tab" data-mode="rigging" data-tooltip="Header/Footer view, header and footer bars on each screen (uses Show Look layout)">Header/Footer</button>
             <button class="view-tab" data-mode="3d" data-tooltip="3D view, the screens standing on the stage in three dimensions. Shows the screens Show Look shows, each with its Pixel Map on the front.">3D</button>
@@ -2281,6 +2284,32 @@
                      stored on the layer as idm and drawn by canvas-idm.js.
                      Fields are built once and only their values change, so a
                      round trip never takes focus from a field. -->
+                <!-- Fiber Plan (app-fiber-plan.js): the tab's toolbar. Purely LED
+                     fiber, SFP and network links: no signals other than those. -->
+                <div class="panel tab-panel" data-tab="fiber-plan" style="display: none;">
+                    <div class="panel-header" data-tooltip="Fiber Plan, Make fibers, patch screens and place things at locations. Everything here is the Data tab's hardware, so the binder and the pull list follow.">
+                        <h2>Fiber Plan</h2>
+                    </div>
+                    <div class="panel-content" id="fp-toolbar">
+                        <div class="fp-tac-row" data-tooltip="Add a fiber, A TAC on its own, on nothing yet: drag from its dots to the ports it runs between. Its ends (LC, ST, MTP...) are set when it is selected.">
+                            <div class="fp-tac-head">+ Add fiber</div>
+                            <button type="button" class="fp-tool add" data-fp-tool="tac-4">TAC 4</button><button type="button" class="fp-tool add" data-fp-tool="tac-8">TAC 8</button><button type="button" class="fp-tool add" data-fp-tool="tac-12">TAC 12</button><button type="button" class="fp-tool add" data-fp-tool="tac-24">TAC 24</button>
+                        </div>
+                        <button type="button" class="fp-tool add" data-fp-tool="patch-screen" data-tooltip="Patch LED screen, Pick a screen and put its box inputs on a fiber in one go."><b>+</b>Patch LED screen</button>
+                        <button type="button" class="fp-tool add" data-fp-tool="add-location" data-tooltip="Add location, A place gear stands or is pulled to: Video World, a truss, a beach. The pull list is sorted by them."><b>+</b>Add location</button>
+                        <button type="button" class="fp-tool add" data-fp-tool="add-barrel" data-tooltip="Add barrel, Break a fiber run at a location and join it to another fiber."><b>+</b>Add barrel</button>
+                        <button type="button" class="fp-tool" data-fp-tool="locations" data-tooltip="Locations, The show's locations.">Locations</button>
+                        <button type="button" class="fp-tool" data-fp-tool="fibers" data-tooltip="Fibers, Every fiber cable of the show.">Fibers</button>
+                        <div class="fp-auto">
+                            <div class="fp-auto-top"><span>Auto patch</span>
+                                <button type="button" id="fp-auto-on" class="fp-switch" role="switch" aria-checked="false" aria-label="Auto patch" data-fp-tool="auto-on" data-tooltip="Auto patch, When on, a box that arrives with bare inputs is put on its processor's fiber by itself, as the setting below picks. Turning it on patches every bare input now."><span></span></button></div>
+                            <div class="fp-seg" role="group" aria-label="Auto patch signal">
+                                <button type="button" data-fp-tool="mode-auto" data-tooltip="Auto, Each box as it is set: a pair of strands, or one on a box set to BiDi.">Auto</button><button type="button" data-fp-tool="mode-duplex" data-tooltip="LED Duplex, A pair of strands for every link.">Duplex</button><button type="button" data-fp-tool="mode-bidi" data-tooltip="LED BiDi, One strand per link, and the box is set to BiDi where it can run it.">BiDi</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="panel tab-panel" data-tab="idm" style="display: none;">
                     <div class="panel-header" data-tooltip="IDM Locator, One solid color on every screen to find dead pixels and bad modules, the module being pointed at, how many modules make up each cabinet, and every module marked bad. Click a module in the view to mark it; click it again to clear it.">
                         <h2>IDM Locator</h2>
@@ -2872,6 +2901,19 @@
                     <canvas id="main-canvas"></canvas>
                     <!-- The 3D tab's viewport, over the 2D canvas while that
                          tab is open (app-stage3d.js puts its own canvas in). -->
+                    <!-- The Fiber Plan tab's drawing, over the 2D canvas while that
+                         tab is open (app-fiber-plan.js). -->
+                    <div id="fp-view" hidden>
+                        <div id="fp-canvas"><div id="fp-stage"></div></div>
+                        <div id="fp-chips">
+                            <button type="button" class="fp-chip" data-fp-chip="live" data-tooltip="Live light, Light running along every fiber."><span class="fp-live-dot"></span> Live light</button>
+                            <button type="button" class="fp-chip" data-fp-chip="screens" data-tooltip="Screens, The screens the boxes feed, at the right.">Screens</button>
+                            <span class="fp-chip-gap"></span>
+                            <button type="button" class="fp-chip" data-fp-chip="out" aria-label="Zoom out">&minus;</button><span id="fp-zoom">100%</span><button type="button" class="fp-chip" data-fp-chip="in" aria-label="Zoom in">+</button><button type="button" class="fp-chip" data-fp-chip="fit" data-tooltip="Fit (F), Everything in view.">Fit</button>
+                        </div>
+                        <aside id="fp-inspector" aria-label="Fiber Plan inspector"></aside>
+                        <div id="fp-modal-host"></div>
+                    </div>
                     <div id="s3d-view" hidden>
                         <div id="s3d-message" hidden></div>
                         <!-- How to get around, one line in the view's corner: it never

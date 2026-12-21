@@ -1131,6 +1131,10 @@ def test_the_names_and_swatches_are_the_papers(e2e_server, pw_browser):
     try:
         pg = context.new_page()
         open_app(pg, e2e_server)
+        # the page reads the processor tree with its own request after the
+        # load (app-processors refreshProcessors), which open_app does not
+        # wait for: read the paper once all three processors are in
+        pg.wait_for_function("() => (window.app._processorsResolved || []).length === 3")
         paper = pg.evaluate("""() => {
             const app = window.app, out = {};
             app._bBoxPrints = () => true;   // no screens in this show, and nothing is off paper

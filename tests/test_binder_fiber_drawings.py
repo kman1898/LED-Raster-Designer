@@ -19,17 +19,20 @@ Synthetic shows of SX40s and their XDs, built by BUILD_JS from a short spec:
     without, on both palettes: no word is cut, no two words touch, no line
     or outline runs through a word, and nothing leaves the drawing area.
 
-Runs over barrels and signals (Layout View), on a show LAYOUT_JS builds
+Runs over the Fiber Plan's barrels and signals, on a show LAYOUT_JS builds
 (test_binder_fiber_pull.py):
 
-  - a two-leg run makes one barrel sheet, an AT column for the barrel's
-    location and a second CABLE column, each barrel joining strand k to
-    strand k in its strands' colors, the spare strands under the rows;
+  - a run through a barrel prints on the Fiber Plan's run sheets (owner,
+    2026-12-21: they replace the barrel sheets): the whole show's drawing,
+    then the run end to end, each barrel and the strands it joins; the
+    cable drawing keeps the runs no barrel joins;
   - a show with no barrel prints just as it did (the approved drawing's
     words pinned);
   - each leg's strand map names the barrel at its end, a signal prints
     with its own ends, the processor page says "via barrel at";
-  - the barrel sheet is as clear as the others, and the same in Simple.
+  - the run sheets are as clear as the others, and the same in Simple.
+  (tests/test_fiber_run_sheets.py: one sheet per run, every sheet size,
+  the same sheets from every computer.)
 
 Run: python scripts/run_tests.py --files tests/test_binder_fiber_drawings.py
 """
@@ -80,7 +83,7 @@ BUILD_JS = replaces_show("""async (spec) => {
     const proj = await j('GET', '/api/project');
     proj.layers = []; proj.groups = []; proj.processors = []; proj.distros = [];
     delete proj.port_assignments; delete proj.pullSheet; delete proj.fiberCables;
-    delete proj.pullSheetEdits; delete proj.binder;
+    delete proj.pullSheetEdits; delete proj.binder; delete proj.fiberPlan; delete proj.fiberSignals;
     await j('PUT', '/api/project', proj);
     await j('POST', '/api/layer/add', {name: 'WALL', columns: 8, rows: 8, cabinet_width: 200, cabinet_height: 200});
     const last = (list) => list[list.length - 1];
@@ -623,58 +626,39 @@ def test_a_show_with_no_barrel_prints_as_it_did(page):
     assert _kinds(pages) == ['drawing', 'drawing', 'strands', 'strands']
     assert pages[0]['texts'] == APPROVED_FIRST
     assert set(pages[0]['fiber']) == {'page', 'w', 'rowH', 'units', 'cables'}
-    assert 'barrels' in pg.evaluate("() => window.app.binderFiberPage()")
-    assert pg.evaluate("() => window.app.binderFiberPage().barrels") == []
+    assert 'runs' in pg.evaluate("() => window.app.binderFiberPage()")
+    assert pg.evaluate("() => window.app.binderFiberPage().runs") == []
 
 
-def test_a_two_leg_run_makes_one_barrel_sheet(page):
-    """The TAC 12 to HL Truss and both TAC 4s on one sheet with an AT HL
-    TRUSS column; each barrel joins strand k of the TAC 12's run to strand
-    k of its TAC 4's; the TAC 24 no barrel joins keeps its own drawing."""
+def test_a_run_through_a_barrel_prints_on_the_run_sheets(page):
+    """The TAC 12 to HL Truss and both TAC 4s print on the Fiber Plan's run
+    sheets: the whole show's drawing, then the run end to end, each barrel
+    there with the strands it joins on both sides; the TAC 24 no barrel
+    joins keeps its own cable drawing."""
     pg = page
     _layout(pg)
     pages = _pages(pg)
-    assert _kinds(pages) == ['drawing', 'barrels', 'strands', 'strands', 'strands', 'pull'], [p['title'] for p in pages]
-    assert pages[0]['title'] == 'Fiber · TAC A' and 'AT HL TRUSS' not in pages[0]['texts']
-    sheet = pages[1]
-    assert sheet['title'] == 'Fiber · Video World to HL Truss, Screen C, Screen H'
-    texts = sheet['texts']
-    heads = ['PROCESSOR', 'OUTPUT', 'AT THE PROCESSOR', 'CABLE', 'AT HL TRUSS', 'CABLE', 'AT THE BREAKOUT', 'BREAKOUT BOX']
-    assert texts[1:9] == heads, texts[:10]
-    drawn = sheet['fiber']
-    assert drawn['stages'] == 2 and drawn['heads'] == ['at HL Truss']
-    assert [(c['name'], c['stage'], c['runs']) for c in drawn['cables']] == [
-        ('VW-HL TRUSS', 0, 5), ('HL TRUSS-C', 1, 2), ('HL TRUSS-H', 1, 2)]
-    # (a bubble's name may wrap at its words; its kind and length once)
-    for t in ('TAC 12 · LC duplex', "300'", "150'", "120'"):
-        assert texts.count(t) == 1, t
-    assert texts.count('TAC 4 · LC duplex') == 2
-    by = {(b['head'], tuple(map(tuple, b['pairs']))) for b in drawn['barrels']}
-    assert by == {('barrel to XD A', (('1 Blue', '1 Blue'), ('2 Orange', '2 Orange'))),
-                  ('barrel to XD B', (('3 Green', '3 Green'), ('4 Brown', '4 Brown'))),
-                  ('barrel to XD A', (('5 Slate', '1 Blue'), ('6 White', '2 Orange'))),
-                  ('barrel to Switch H', (('9 Yellow', '3 Green'), ('10 Violet', '4 Brown')))}
-    assert all(b['at'] == 'HL Truss' and b['stage'] == 0 and b['per'] == 'pair' for b in drawn['barrels'])
-    assert 'BARREL TO XD A' in texts and '5 Slate → ' in texts
-    # the barrels yellow, each strand its color on both sides of it
-    ops = sheet['ops']
-    fills = [o for o in ops if o['op'] == 'rect' and o.get('fill') == '#fbefc4']
-    assert len(fills) == 4, len(fills)
-    swatches = {str(o.get('fill')).lower() for o in ops if o['op'] == 'rect'}
-    colors = pg.evaluate("""() => {
-        const app = window.app, c = app.getFiberCables().find(x => x.name === 'VW-HL TRUSS');
-        return [1, 5, 6].map(n => app._bStrandPiece(n, c).swatch.base);
-    }""")
-    assert {c.lower() for c in colors} <= swatches, (colors, swatches)
-    # the TAC 12's spare strands, beside the processor's plugs
-    assert drawn['spares'] == [{'cable': 'VW-HL TRUSS', 'text': '8, 11-12 spare', 'side': 'processor'}]
-    assert sheet['bubble']['note'] == ('Yellow: the barrels at HL Truss join VW-HL TRUSS to HL TRUSS-C and '
-                                       'HL TRUSS-H. A TAC pair flips between its ends.')
-    printer = _pages(pg, palette='printer')[1]
-    assert not [o for o in printer['ops'] if o['op'] == 'rect' and o.get('fill') == '#fbefc4']
-    assert printer['bubble']['note'].startswith('Shaded: the barrels at HL Truss')
-    facts = pg.evaluate("() => window.app.binderFiberPage().barrels")
-    assert facts == [{'cables': [['VW-HL TRUSS'], ['HL TRUSS-C', 'HL TRUSS-H']], 'stages': 2, 'runs': 5}]
+    assert _kinds(pages) == ['drawing', 'run-sheet', 'barrel-run', 'strands', 'strands', 'strands', 'pull'], \
+        [p['title'] for p in pages]
+    assert pages[0]['title'] == 'Fiber · TAC A'
+    assert pages[1]['title'] == 'Fiber run sheet'
+    run = pages[2]
+    assert run['title'] == 'Fiber run · HL CHAT, HL DELAY to XD A, XD B'
+    # (the drawing's words are its own text ops)
+    words = lambda p: [str(o['text']) for o in p['ops'] if o['op'] == 'text']
+    texts = words(run)
+    for t in ('VW-HL TRUSS', 'HL TRUSS-C', 'HL TRUSS-H', 'HL TRUSS', 'HL CHAT', 'HL DELAY'):
+        assert t in texts, t
+    # three barrel records at HL Truss, two strands each: a barrel for every
+    # strand (owner, 2026-12-21), each strand named both sides
+    assert texts.count('BARREL') == 6
+    for t in ('1 Blue', '2 Orange', '3 Green', '4 Brown', '5 Slate', '6 White'):
+        assert t in texts, t
+    # (the overview has the TAC 24's run too; the run's sheet does not)
+    assert 'TAC A' in words(pages[1]) and 'TAC A' not in texts
+    assert run['bubble']['note'].startswith('This run end to end')
+    facts = pg.evaluate("() => window.app.binderFiberPage().runs")
+    assert facts == [{'cables': [['VW-HL TRUSS'], ['HL TRUSS-C', 'HL TRUSS-H']], 'runs': 5}]
     assert pg.errors == []
 
 
@@ -702,14 +686,8 @@ def test_each_legs_strand_map_names_the_barrel_at_its_end(page):
 def test_a_signal_prints_with_its_own_ends(page):
     pg = page
     _layout(pg)
-    sheet = [p for p in _pages(pg) if p['fiber']['page'] == 'barrels'][0]
-    links = {l['unit']: l for l in sheet['fiber']['links']}
-    assert links['CAM 1 · 12G-SDI'] == {'unit': 'CAM 1 · 12G-SDI', 'output': 'OUT 3', 'box': 'Camera 1', 'input': 'IN',
-                                        'signal': True, 'cables': ['VW-HL TRUSS']}
-    assert links['PROD NET · Network']['cables'] == ['VW-HL TRUSS', 'HL TRUSS-H']
-    assert links['PROD NET · Network']['box'] == 'Switch H'
-    for t in ('CAM 1 · 12G-SDI', 'Router · Video World', 'Camera 1', 'HL Truss'):
-        assert t in ' '.join(sheet['texts']), t
+    # (a run through a barrel prints on the Fiber Plan's run sheets, which
+    # draw the LED fiber: a signal on one is on its cables' strand maps)
     trunk = {s['n']: s for s in _facts(pg)['VW-HL TRUSS']['strands']}
     assert (trunk[7]['processor'], trunk[7]['output'], trunk[7]['box'], trunk[7]['signal']) == (
         'CAM 1 · 12G-SDI', 'OUT 3', 'Camera 1', 'TX')
@@ -718,7 +696,7 @@ def test_a_signal_prints_with_its_own_ends(page):
     spec = dict(MOCK, signals=[{'name': 'CAM 2', 'type': 'sdi', 'from': {'place': 0, 'port': 'OUT 4'},
                                 'to': {'place': 4, 'device': 'Camera 2'}, 'legs': [[3, None]]}])
     _layout(pg, spec)
-    first = _pages(pg)[0]
+    first = [p for p in _pages(pg) if p['fiber']['page'] == 'drawing'][0]
     assert first['title'] == 'Fiber · TAC A'
     assert [x['unit'] for x in first['fiber']['cables'][0]['links']][-1] == 'CAM 2 · SDI'
     assert 'BiDi' not in first['bubble']['note']

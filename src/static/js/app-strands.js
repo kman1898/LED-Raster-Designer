@@ -259,8 +259,22 @@ class _Strands {
                 plain: false,
             };
         }
+        if (who.barrel) {
+            // a barrel's own strands of its fiber: joined there, no box
+            // patched through them yet
+            const bar = who.barrel;
+            const words = this._strandsBarrel('the', bar.beachId).replace(/^the barrel$/, 'a barrel');
+            return {
+                near: ['', ''],
+                far: [this._strandsBarrel('To', bar.beachId), bar.to ? 'no box on past it yet' : 'nothing on past it yet'],
+                input: '',
+                who: words,
+                swap: words,
+                plain: false,
+            };
+        }
         const ends = this._strandsEnds(who.box, who.key);
-        const runLegs = fiberLinkLegs(who.box.fiberLinks[who.key]);
+        const runLegs = this.fiberRunLegs(who.box.fiberLinks[who.key]);
         const source = [ends.processor, ends.output].filter(Boolean).join(' ');
         return {
             near: first ? [ends.processor, ends.output]
@@ -295,7 +309,7 @@ class _Strands {
                 : !single && mate && !seen.has(mate) && !users.has(mate) ? [n, mate] : [n];
             strands.forEach(s => seen.add(s));
             rows.push({
-                id: !who ? `free:${n}` : who.signal ? who.signal.id : `${who.box.id}:${who.key}`,
+                id: !who ? `free:${n}` : who.signal ? who.signal.id : who.barrel ? `barrel:${who.barrel.id}` : `${who.box.id}:${who.key}`,
                 strands, bad: strands.filter(s => bad.has(s)),
                 link: who ? { ...this._strandsRunWords(who), legs: this._strandsLegs(strands, cable) } : null,
             });

@@ -43,7 +43,7 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, fiberFarStrand, fiberStrandsAtBox,
          fiberStrandPositions } from './mtp-polarity.js';
-import { fiberBadStrands, fiberGoodFree, fiberLinkLegs } from './fiber-strands.js';
+import { fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberLegIndex, fiberBarrelMap } from './fiber-strands.js';
 
 // TIA-598-D, in order, with the swatch the app paints for each. The
 // server's twin is processor_catalog.FIBER_COLORS.
@@ -293,13 +293,26 @@ class _Fiber {
     fiberCableMode(cable) {
         const id = cable && cable.id;
         if (!id) return null;
+        const index = this.fiberLegIndex();
         for (const { box } of this._fiberAllBoxes()) {
             const mode = this.boxFiberMode(box);
             // (a run over barrels takes the cables of its earlier legs too)
             if (mode && Object.values(box.fiberLinks || {}).some(l => l && (l.cable === id
-                    || (Array.isArray(l.via) && l.via.some(v => v && v.cable === id))))) return mode;
+                    || fiberLinkLegs(l, index).some(v => v && v.cable === id)))) return mode;
         }
         return null;
+    }
+
+    // The Fiber Plan's barrels as every run reads its legs through them
+    // (fiber-strands.js fiberLegIndex): read off the show as it is now.
+    fiberLegIndex() {
+        return fiberLegIndex(this.project);
+    }
+
+    // A box link's legs in order from the processor: the legs its fiber runs
+    // back to through the Fiber Plan's barrels, then the link itself.
+    fiberRunLegs(link, index = null) {
+        return fiberLinkLegs(link, index || this.fiberLegIndex());
     }
 
     // The first other box on `cable` whose stated mode is not `box`'s:
@@ -781,10 +794,12 @@ class _Fiber {
 
     // Every strand of one cable any run holds, whatever leg of it is on the
     // cable: Map strand -> { box, key, leg, legs, strands } for a box's link
-    // (its box leg, or a leg before a barrel), { signal, leg, legs, strands }
-    // for a signal. `leg` is the leg's index from the processor (a signal's
-    // start), `strands` the leg's own. Box links first in tray order, then
-    // the signals, as the server's strand-taken map reads them
+    // (its box leg, or a leg before a Fiber Plan barrel), { signal, leg,
+    // legs, strands } for a signal, and { barrel, leg: 0, legs: 1, strands }
+    // for a barrel's own strands of its fiber that no run is patched through
+    // yet. `leg` is the leg's index from the processor (a signal's start),
+    // `strands` the leg's own. Box links first in tray order, then the
+    // signals, then the barrels, as the server's strand-taken map reads them
     // (processor_catalog fiber_strands_taken).
     fiberStrandHolders(cableId) {
         const used = new Map();
@@ -793,12 +808,21 @@ class _Fiber {
             const strands = (leg.strands || []).map(Number);
             strands.forEach(s => { if (!used.has(s)) used.set(s, { ...who, leg: i, legs: legs.length, strands }); });
         });
+        const index = this.fiberLegIndex();
         for (const { box } of this._fiberAllBoxes()) {
-            for (const [key, link] of Object.entries(box.fiberLinks || {})) hold(fiberLinkLegs(link), { box, key });
+            for (const [key, link] of Object.entries(box.fiberLinks || {})) hold(fiberLinkLegs(link, index), { box, key });
         }
         const signals = (this.project && Array.isArray(this.project.fiberSignals)) ? this.project.fiberSignals : [];
         for (const signal of signals) {
             if (signal && signal.id) hold(fiberLinkLegs({ legs: signal.legs }), { signal });
+        }
+        const plan = this.project && this.project.fiberPlan;
+        for (const bar of (plan && Array.isArray(plan.barrels) ? plan.barrels : [])) {
+            if (!bar || bar.from !== cableId || !index.cables.has(bar.from)) continue;
+            if (bar.to && (!index.cables.has(bar.to) || bar.to === bar.from)) continue;
+            // only the strands no run on it holds yet
+            const strands = fiberBarrelMap(bar, index.cables.get(bar.to)).map(Number).filter(s => !used.has(s));
+            strands.forEach(s => used.set(s, { barrel: bar, leg: 0, legs: 1, strands }));
         }
         return used;
     }

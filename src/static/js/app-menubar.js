@@ -402,6 +402,9 @@ class _MenuBar {
             case 'export-pull-sheet':
                 this.openExportModal('pull-sheet');
                 break;
+            case 'show-paperwork':
+                this.showPaperwork();
+                break;
             case 'export-binder':
                 this.openExportModal('binder');
                 break;

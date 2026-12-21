@@ -1,10 +1,11 @@
-"""Layout View's model: runs over several cables joined by barrels.
+"""Runs over several cables, joined by the Fiber Plan's barrels.
 
-A box's link may reach it over more than one cable: link.via holds the legs
-before the box leg, in order from the processor, each with the location of
-the barrel after it (processor_catalog's Layout View section). Barrels are
-derived per location, never stored. A processor sits at a location
-(processor.beachId), and a trunk no run takes yet may say where it is laid.
+A box's link stores its box leg, the fiber that lands on the box. The
+legs before it are read back through the Fiber Plan's barrel records
+(project.fiberPlan.barrels: {id, from, to, beachId, fromStrands?,
+toStart?}), the one barrel record (owner, 2026-12-20), by fiber_link_legs
+with a FiberLegIndex. A processor sits at a location (processor.beachId),
+and a trunk no run takes yet may say where it is laid.
 
 The rules are processor_catalog's; the page's twins (fiber-strands.js) are
 pinned to them at the end, under node.
@@ -63,6 +64,10 @@ def _link(client, pid, box, key='p1', **body):
     return client.put(f'/api/processors/{pid}/cvts/{box}/fiber-links/{key}', json=body)
 
 
+def _put_barrels(client, barrels):
+    return _ok(client.put('/api/project/fiber-plan', json={'barrels': barrels}))['fiberPlan']
+
+
 def _state(client):
     return client.get('/api/processors').get_json()
 
@@ -84,28 +89,42 @@ def _project(client):
     return client.get('/api/project').get_json()
 
 
-def _two_leg(client):
+def _legs(client, box, key='p1'):
+    project = _project(client)
+    return catalog.fiber_link_legs(_raw_link(client, box, key), catalog.FiberLegIndex(project))
+
+
+def _plan(client):
+    return _project(client).get('fiberPlan') or {}
+
+
+def _two_leg(client, from_strands=(1, 2)):
     """The sheet's case: a processor at Video World, a TAC 12 to HL Truss,
     a barrel there, a TAC 4 on to XD A. Returns the ids."""
     vw, truss = _beach(client, 'Video World'), _beach(client, 'HL Truss')
     pid, xds = _sx40(client, beach=vw)
     trunk = _cable(client, connector='LC duplex', duplex=True, name='VW to Truss')
     tail = _cable(client, strands=4, connector='LC duplex', duplex=True, name='Truss to C')
-    _ok(_link(client, pid, xds[0], cable=tail, via=[{'cable': trunk, 'at': truss}]))
+    _ok(_link(client, pid, xds[0], cable=tail))
+    bar = {'id': 'bar1', 'from': trunk, 'to': tail, 'beachId': truss}
+    if from_strands is not None:
+        bar['fromStrands'] = list(from_strands)
+    _put_barrels(client, [bar])
     return {'vw': vw, 'truss': truss, 'pid': pid, 'xds': xds, 'trunk': trunk, 'tail': tail}
 
 
 # ── an old show ──────────────────────────────────────────────────────────
 
 def test_a_show_from_before_saves_byte_for_byte(client):
-    """A 1.8 show has no via, no signals and no processor beach: it passes
-    the load funnel and the settle untouched, every key as it was."""
+    """A 1.8 show has no Fiber Plan, no signals and no processor beach: it
+    passes the load funnel and the settle untouched, every key as it was."""
     pid, xds = _sx40(client)
     tac = _cable(client)
     _ok(_link(client, pid, xds[0], cable=tac))
     _ok(_link(client, pid, xds[1], cable=tac, strands=[5, 6]))
     old = copy.deepcopy(_project(client))
     assert 'fiberSignals' not in old and 'beachId' not in old['processors'][0]
+    assert 'fiberPlan' not in old
     project = copy.deepcopy(old)
     assert catalog.settle_fiber(project) is False
     assert json.dumps(project) == json.dumps(old)
@@ -113,14 +132,15 @@ def test_a_show_from_before_saves_byte_for_byte(client):
     again = _project(client)
     for key in ('processors', 'fiberCables', 'beaches'):
         assert json.dumps(again.get(key)) == json.dumps(old.get(key)), key
-    assert 'fiberSignals' not in again
+    assert 'fiberSignals' not in again and 'fiberPlan' not in again
     _ok(client.put('/api/project', json=old))
     again = _project(client)
     assert json.dumps(again['processors']) == json.dumps(old['processors'])
     assert json.dumps(again['fiberCables']) == json.dumps(old['fiberCables'])
-    # and a reader that knows nothing of barrels still finds the box leg
-    assert catalog.fiber_link_legs(old['processors'][0]['slots'][0]['card']['cvts'][0]
-                                   ['fiberLinks']['p1']) == [{'cable': tac, 'strands': [1, 2]}]
+    # with no barrels a run is its box leg, read with or without the plan
+    link = old['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1']
+    assert catalog.fiber_link_legs(link) == [{'cable': tac, 'strands': [1, 2]}]
+    assert catalog.fiber_link_legs(link, catalog.FiberLegIndex(old)) == [{'cable': tac, 'strands': [1, 2]}]
 
 
 # ── a processor at a location ────────────────────────────────────────────
@@ -150,13 +170,14 @@ def test_a_processor_beach_is_held_on_load_and_cleared_on_delete(client):
 
 # ── a run over two cables ────────────────────────────────────────────────
 
-def test_a_run_over_a_barrel_is_one_link_with_its_earlier_leg(client):
+def test_a_run_over_a_barrel_reads_its_earlier_leg_from_the_plan(client):
     ids = _two_leg(client)
     link = _raw_link(client, ids['xds'][0])
-    assert link == {'cable': ids['tail'], 'strands': [1, 2],
-                    'via': [{'cable': ids['trunk'], 'strands': [1, 2], 'at': ids['truss']}]}
-    legs = catalog.fiber_link_legs(link)
-    assert [l['cable'] for l in legs] == [ids['trunk'], ids['tail']]
+    # the link stores its box leg only
+    assert link == {'cable': ids['tail'], 'strands': [1, 2]}
+    legs = _legs(client, ids['xds'][0])
+    assert legs == [{'cable': ids['trunk'], 'strands': [1, 2], 'at': ids['truss'], 'barrels': ['bar1']},
+                    {'cable': ids['tail'], 'strands': [1, 2]}]
     # the trunk's next link takes the strands after the run's
     _ok(_link(client, ids['pid'], ids['xds'][1], cable=ids['trunk']))
     assert _raw_link(client, ids['xds'][1])['strands'] == [3, 4]
@@ -166,80 +187,63 @@ def test_a_run_over_a_barrel_is_one_link_with_its_earlier_leg(client):
     assert catalog.fiber_cables_in_use(_project(client)) == {ids['trunk'], ids['tail']}
 
 
-def test_one_request_makes_the_cable_its_link_and_its_run(client):
+def test_a_barrels_own_strands_are_taken_before_a_link_rides_them(client):
+    """A barrel joins its strands whether a box link runs through them yet
+    or not: no link is put on one."""
+    ids = _two_leg(client)
+    _put_barrels(client, _plan(client)['barrels'] + [
+        {'id': 'bar2', 'from': ids['trunk'], 'to': ids['tail'], 'beachId': ids['truss'],
+         'fromStrands': [7, 8], 'toStart': 3}])
+    why = _refused(_link(client, ids['pid'], ids['xds'][1], cable=ids['trunk'], strands=[7, 8]))
+    assert 'already used by the barrel at HL Truss' in why
+    project = _project(client)
+    taken = catalog.fiber_strands_taken(catalog.fiber_box_index(project['processors'], project=project))
+    assert taken[(ids['trunk'], 1)] == (ids['xds'][0], 'p1', 0)
+    assert taken[(ids['trunk'], 7)] == ('bar2', catalog.FIBER_BARREL_HOLDER, 0)
+    # a link onto the barrel's far strands runs through it
+    _ok(_link(client, ids['pid'], ids['xds'][1], cable=ids['tail']))
+    assert _raw_link(client, ids['xds'][1])['strands'] == [3, 4]
+    assert _legs(client, ids['xds'][1])[0]['strands'] == [7, 8]
+
+
+def test_a_via_sent_is_never_stored(client):
+    """Runs over barrels are the Fiber Plan's: a new cable's link never
+    keeps a `via` it is sent."""
     vw, truss = _beach(client, 'Video World'), _beach(client, 'HL Truss')
     pid, xds = _sx40(client, beach=vw)
-    trunk = _cable(client, connector='LC duplex', duplex=True)
-    st = _ok(client.post('/api/fiber-cables', json={
-        'kind': 'tac', 'strands': 4, 'connector': 'LC duplex',
+    trunk = _cable(client)
+    _ok(client.post('/api/fiber-cables', json={
+        'kind': 'tac', 'strands': 4,
         'link': {'boxId': xds[0], 'key': 'p1', 'via': [{'cable': trunk, 'at': truss}]}}), 201)
-    tail = st['fiberCables'][-1]['id']
-    assert _raw_link(client, xds[0])['via'] == [{'cable': trunk, 'strands': [1, 2], 'at': truss}]
-    # a leg with no cable gets one made like the new one
-    st = _ok(client.post('/api/fiber-cables', json={
-        'kind': 'tac', 'strands': 4, 'connector': 'ST',
-        'link': {'boxId': xds[1], 'key': 'p1', 'via': [{'at': truss}]}}), 201)
-    made = st['fiberCables'][-2:]
-    assert [c['connector'] for c in made] == ['ST', 'ST'] and made[0]['name'] != made[1]['name']
-    assert _raw_link(client, xds[1])['via'][0]['cable'] == made[1]['id']
-    # a refusal stores no cable at all
-    before = _project(client)['fiberCables']
-    _refused(client.post('/api/fiber-cables', json={
-        'kind': 'tac', 'strands': 4,
-        'link': {'boxId': xds[2], 'key': 'p1', 'via': [{'at': 'b99'}]}}))
-    _refused(client.post('/api/fiber-cables', json={
-        'kind': 'tac', 'strands': 4,
-        'link': {'boxId': xds[2], 'key': 'p1', 'via': [{'cable': trunk, 'at': truss, 'strands': [1, 2]}]}}))
-    assert _project(client)['fiberCables'] == before
-    assert tail in {c['id'] for c in before}
+    assert 'via' not in _raw_link(client, xds[0])
+    assert 'fiberPlan' not in _project(client)
 
 
-def test_the_via_refusals_say_why_and_store_nothing(client):
-    ids = _two_leg(client)
-    snake = _cable(client, 'cat-snake', 4, copper='Cat6A')
-    before = copy.deepcopy(_project(client)['processors'])
-    pid, box = ids['pid'], ids['xds'][0]
-    cases = [
-        ({'via': [{'cable': ids['tail'], 'at': ids['truss']}]}, 'twice'),
-        ({'via': [{'cable': 'fib999', 'at': ids['truss']}]}, 'not in this project'),
-        ({'via': [{'cable': snake, 'at': ids['truss']}]}, 'Cat snake'),
-        ({'via': [{'cable': ids['trunk']}]}, 'Pick the location'),
-        ({'via': [{'cable': ids['trunk'], 'at': 'b99'}]}, 'not in this show'),
-        ({'via': [{'cable': ids['trunk'], 'at': ids['truss'], 'strands': [1]}]}, 'each of its legs takes 2'),
-        ({'via': [{'cable': ids['trunk'], 'at': ids['truss'], 'strands': [13, 14]}]}, 'no strand 13'),
-        ({'via': 'x'}, 'via must be'),
-    ]
-    for body, words in cases:
-        assert words in _refused(_link(client, pid, box, **body)), body
-    assert _project(client)['processors'] == before
-    # and the barrels come out with null
-    _ok(_link(client, pid, box, via=None))
-    assert 'via' not in _raw_link(client, box)
-
-
-def test_a_box_leg_moved_keeps_its_run_and_copper_drops_it(client):
+def test_the_run_follows_its_box_leg(client):
+    """The legs before a barrel are read off the fiber the box leg is on:
+    moved to another fiber, the run is that fiber's; moved back, it runs
+    through the barrel again. The barrel stays where it was laid."""
     ids = _two_leg(client)
     other = _cable(client, strands=4, connector='LC duplex', duplex=True)
     _ok(_link(client, ids['pid'], ids['xds'][0], cable=other))
-    link = _raw_link(client, ids['xds'][0])
-    assert link['cable'] == other and link['via'][0]['cable'] == ids['trunk']
-    # the box leg cannot go onto the cable its run already takes
-    assert 'takes each cable once' in _refused(
-        _link(client, ids['pid'], ids['xds'][0], cable=ids['trunk']))
+    assert _legs(client, ids['xds'][0]) == [{'cable': other, 'strands': [1, 2]}]
+    assert [b['id'] for b in _plan(client)['barrels']] == ['bar1']
+    _ok(_link(client, ids['pid'], ids['xds'][0], cable=ids['tail'], strands=[1, 2]))
+    assert [l['cable'] for l in _legs(client, ids['xds'][0])] == [ids['trunk'], ids['tail']]
 
 
 # ── barrels ──────────────────────────────────────────────────────────────
 
-def test_the_barrels_are_derived_per_location(client):
+def test_the_barrels_are_listed_per_location(client):
     ids = _two_leg(client)
     # every change's reply carries them, and so does the signals' read
-    st = _ok(_link(client, ids['pid'], ids['xds'][0], via=[{'cable': ids['trunk'], 'at': ids['truss']}]))
+    st = _ok(_link(client, ids['pid'], ids['xds'][0], cable=ids['tail'], strands=[1, 2]))
     assert st['fiberBarrels'] == [{'at': ids['truss'], 'name': 'HL Truss', 'barrels': [{
-        'n': 'B1', 'type': 'LC duplex', 'hybrid': False, 'per': 'pair',
-        'ends': ['LC duplex', 'LC duplex'],
+        'id': 'bar1', 'n': 'B1', 'type': 'LC duplex', 'hybrid': False, 'per': 'pair',
+        'ends': ['LC duplex', 'LC duplex'], 'qty': 2,
         'from': {'cable': ids['trunk'], 'strands': [1, 2]},
-        'to': {'cable': ids['tail'], 'strands': [1, 2]},
-        'runs': [{'boxId': ids['xds'][0], 'key': 'p1', 'leg': 0}]}]}]
+        'to': {'cable': ids['tail'], 'strands': [1, 2]}}]}]
+    assert st['fiberPlan']['barrels'][0]['id'] == 'bar1'
     assert _barrels(client) == st['fiberBarrels']
     assert 'fiberBarrels' not in _state(client) and catalog.fiber_barrels_at(_project(client), ids['truss']) == 1
 
@@ -256,24 +260,52 @@ def test_the_barrels_are_derived_per_location(client):
      {'type': 'MTP / LC duplex hybrid', 'hybrid': True, 'per': 'pair'}),
     ({'kind': 'tac'}, {'kind': 'tac', 'duplex': True}, {'type': '', 'hybrid': False, 'per': 'strand'}),
     ({'kind': 'tac', 'duplex': True}, {'kind': 'tac', 'duplex': True}, {'type': '', 'hybrid': False, 'per': 'pair'}),
+    # an end nobody named takes the named duplex plug across from it
+    ({'kind': 'tac'}, {'kind': 'tac', 'connector': 'LC duplex'},
+     {'type': 'LC duplex', 'hybrid': False, 'per': 'pair'}),
+    ({'kind': 'tac', 'connector': 'LC duplex'}, {'kind': 'tac'},
+     {'type': 'LC duplex', 'hybrid': False, 'per': 'pair'}),
+    ({'kind': 'tac', 'connector': 'ST'}, {'kind': 'tac'}, {'type': 'ST', 'hybrid': False, 'per': 'strand'}),
 ])
 def test_a_barrels_type_and_count_come_from_the_two_ends(near, far, want):
     got = catalog.fiber_barrel_join(dict(near, strands=12), dict(far, strands=12))
     assert {k: got[k] for k in want} == want
 
 
-def test_st_ends_take_a_barrel_a_strand_and_mtp_one_a_cable_pair(client):
+def test_one_rule_counts_a_barrel_a_strand_or_a_coupler(client):
+    """fiber_barrel_count: one barrel for every strand, LC duplex included
+    (owner, 2026-12-21: "barrels are one per strand, always"); one coupler
+    where an MTP meets an MTP; fiber_barrel_totals adds the records up."""
     vw, truss = _beach(client, 'Video World'), _beach(client, 'HL Truss')
     pid, xds = _sx40(client, beach=vw)
     st_a, st_b = _cable(client, connector='ST'), _cable(client, connector='ST')
     m1, m2 = _cable(client, 'mtp', 12), _cable(client, 'mtp', 12)
-    _ok(_link(client, pid, xds[0], cable=st_b, via=[{'cable': st_a, 'at': truss}]))
-    _ok(_link(client, pid, xds[1], cable=m2, via=[{'cable': m1, 'at': truss}]))
-    _ok(_link(client, pid, xds[2], cable=m2, via=[{'cable': m1, 'at': truss}]))
-    rows = _barrels(client)[0]['barrels']
-    assert [(r['n'], r['type'], r['from']['strands']) for r in rows] == [
-        ('B1', 'ST', [1]), ('B2', 'ST', [2]), ('B3', 'MTP', [1, 2, 3, 4])]
-    assert len(rows[2]['runs']) == 2
+    lc_a = _cable(client, strands=24, connector='LC duplex')
+    lc_b = _cable(client, strands=4, connector='LC duplex')
+    lc_c = _cable(client, strands=4, connector='LC duplex')
+    _ok(_link(client, pid, xds[0], cable=st_b))
+    _ok(_link(client, pid, xds[1], cable=m2))
+    _ok(_link(client, pid, xds[2], cable=m2))
+    _put_barrels(client, [
+        {'id': 'bar1', 'from': st_a, 'to': st_b, 'beachId': truss, 'fromStrands': [1, 2]},
+        {'id': 'bar2', 'from': m1, 'to': m2, 'beachId': truss},
+        # a TAC 4 breakout off a home run, all four strands: four barrels
+        {'id': 'bar3', 'from': lc_a, 'to': lc_b, 'beachId': truss, 'fromStrands': [5, 6, 7, 8]},
+        # two BiDi records on one pair of another breakout: two strands, two
+        {'id': 'bar4', 'from': lc_a, 'to': lc_c, 'beachId': vw, 'fromStrands': [1]},
+        {'id': 'bar5', 'from': lc_a, 'to': lc_c, 'beachId': vw, 'fromStrands': [2], 'toStart': 2},
+    ])
+    rows = {r['id']: r for at in _barrels(client) for r in at['barrels']}
+    assert [(i, rows[i]['type'], rows[i]['qty']) for i in ('bar1', 'bar2', 'bar3', 'bar4', 'bar5')] == [
+        ('bar1', 'ST', 2), ('bar2', 'MTP', 1), ('bar3', 'LC duplex', 4),
+        ('bar4', 'LC duplex', 1), ('bar5', 'LC duplex', 1)]
+    totals = catalog.fiber_barrel_totals(_project(client))
+    assert [(t['barrels'], t['type'], t['qty']) for t in totals] == [
+        (['bar1'], 'ST barrel', 2), (['bar2'], 'MTP coupler', 1), (['bar3'], 'LC duplex barrel', 4),
+        (['bar4', 'bar5'], 'LC duplex barrel', 2)]
+    # an open barrel joins nothing yet
+    assert catalog.fiber_barrel_count({'id': 'x', 'from': lc_a, 'to': None, 'fromStrands': [9]},
+                                      {'kind': 'tac', 'strands': 24}, None)['qty'] == 0
 
 
 # ── TX and RX across a barrel ────────────────────────────────────────────
@@ -281,14 +313,12 @@ def test_st_ends_take_a_barrel_a_strand_and_mtp_one_a_cable_pair(client):
 def test_tx_and_rx_read_the_same_on_every_leg(client):
     """The sheet: OPT 1 on 5 Slate and 6 White of the TAC 12, a barrel at
     HL Truss onto 1 Blue and 2 Orange of a TAC 4. Each TAC flips its pair
-    and the barrel joins strand k to strand k, so the first strand is TX at
+    and the barrel joins the strands in order, so the first strand is TX at
     the processor, RX into the barrel, TX out of it and RX at the box: the
     box end of a two-leg run reads what a one-leg run's does."""
-    ids = _two_leg(client)
-    _ok(_link(client, ids['pid'], ids['xds'][0], cable=ids['tail'], strands=[1, 2],
-              via=[{'cable': ids['trunk'], 'strands': [5, 6], 'at': ids['truss']}]))
+    ids = _two_leg(client, from_strands=(5, 6))
     link = _raw_link(client, ids['xds'][0])
-    roles = catalog.fiber_leg_roles(link)
+    roles = catalog.fiber_leg_roles(link, catalog.FiberLegIndex(_project(client)))
     assert roles == [
         {'cable': ids['trunk'], 'at': ids['truss'], 'strands': [
             {'strand': 5, 'near': 'TX', 'far': 'RX'}, {'strand': 6, 'near': 'RX', 'far': 'TX'}]},
@@ -306,25 +336,36 @@ def test_tx_and_rx_read_the_same_on_every_leg(client):
 # ── bad strands and swaps across a barrel ────────────────────────────────
 
 def test_a_bad_strand_moves_only_its_own_leg(client):
-    ids = _two_leg(client)
+    """A bad strand on the leg before the barrel moves that leg by the
+    trunk's plug - the barrel takes the new strands - and clears only that
+    leg's checks; the box leg stays, checks and all."""
+    ids = _two_leg(client, from_strands=None)        # the whole TAC 4 joined, 1-4 to 1-4
     pid, box = ids['pid'], ids['xds'][0]
     for leg, end in ((None, 'processor'), (None, 'breakout'), (0, 'processor'), (0, 'breakout')):
         body = {'end': end, 'patched': True}
         if leg is not None:
             body['leg'] = leg
         _ok(client.put(f'/api/processors/{pid}/cvts/{box}/fiber-links/p1/patched', json=body))
+    # the leg's checks are the Fiber Plan's, by its strands
+    assert _plan(client)['patched'] == {ids['trunk']: {'processor': [1, 2], 'breakout': [1, 2]}}
+    assert _legs(client, box)[0]['patched'] == {'processor': True, 'breakout': True}
     st = _ok(client.put(f"/api/fiber-cables/{ids['trunk']}/strands/1", json={'bad': True}))
-    assert st['strand']['leg'] == 0 and st['strand']['to'] == [3, 4]
+    # the duplex plug moved the pair past the barrel's own 3 and 4
+    assert st['strand']['leg'] == 0 and st['strand']['to'] == [5, 6]
     assert st['wasPatched'] == {'processor': True, 'breakout': True}
+    assert _plan(client)['barrels'][0]['fromStrands'] == [5, 6, 3, 4]
+    assert 'patched' not in _plan(client)
+    assert _legs(client, box)[0] == {'cable': ids['trunk'], 'strands': [5, 6], 'at': ids['truss'],
+                                     'barrels': ['bar1']}
     link = _raw_link(client, box)
-    # the duplex plug moved the pair on the trunk; the box leg stayed, checks and all
-    assert link['via'] == [{'cable': ids['trunk'], 'strands': [3, 4], 'at': ids['truss']}]
     assert link['strands'] == [1, 2] and link['patched'] == {'processor': True, 'breakout': True}
-    # a single plug moves only the bad strand
+    # a single plug moves only the bad strand: the box leg here, through the
+    # same barrel
     _ok(client.put(f"/api/fiber-cables/{ids['tail']}", json={'duplex': False}))
     st = _ok(client.put(f"/api/fiber-cables/{ids['tail']}/strands/2", json={'bad': True}))
     assert st['strand']['leg'] == 1 and _raw_link(client, box)['strands'] == [1, 3]
     assert 'patched' not in _raw_link(client, box)
+    assert _legs(client, box)[0]['strands'] == [5, 3]
 
 
 def test_a_swap_moves_the_leg_on_that_cable(client):
@@ -334,12 +375,14 @@ def test_a_swap_moves_the_leg_on_that_cable(client):
     # a run over a barrel says which leg; a link on one cable reads as it always did
     assert [(m['boxId'], m.get('leg'), m['to']) for m in st['moves']] == [
         (ids['xds'][0], 0, [3, 4]), (ids['xds'][1], None, [1, 2])]
-    assert _raw_link(client, ids['xds'][0])['via'][0]['strands'] == [3, 4]
+    assert _plan(client)['barrels'][0]['fromStrands'] == [3, 4]
+    assert _legs(client, ids['xds'][0])[0]['strands'] == [3, 4]
     assert _raw_link(client, ids['xds'][0])['strands'] == [1, 2]
+    assert _raw_link(client, ids['xds'][1])['strands'] == [1, 2]
     assert 'swapped strands' in st['note']
 
 
-def test_bidi_refits_every_leg(client):
+def test_bidi_refits_the_box_leg_and_the_run_follows(client):
     truss = _beach(client, 'HL Truss')
     st = _ok(client.post('/api/processors', json={'deviceId': 'novastar-h9'}), 201)
     pid = st['processors'][-1]['id']
@@ -349,71 +392,20 @@ def test_bidi_refits_every_leg(client):
                          json={'deviceId': 'novastar-cvt10', 'pair': False}), 201)
     box = st['processors'][-1]['slots'][0]['card']['cvts'][0]['id']
     trunk, tail = _cable(client), _cable(client, strands=4)
-    _ok(_link(client, pid, box, cable=tail, via=[{'cable': trunk, 'at': truss}]))
+    _ok(_link(client, pid, box, cable=tail))
+    _put_barrels(client, [{'id': 'bar1', 'from': trunk, 'to': tail, 'beachId': truss}])
     _ok(client.put(f'/api/processors/{pid}/cvts/{box}/fiber', json={'bidi': True}))
-    assert _raw_link(client, box) == {'cable': tail, 'strands': [1],
-                                      'via': [{'cable': trunk, 'strands': [1], 'at': truss}]}
+    assert _raw_link(client, box) == {'cable': tail, 'strands': [1]}
+    assert [l['strands'] for l in _legs(client, box)] == [[1], [1]]
     _ok(client.put(f'/api/processors/{pid}/cvts/{box}/fiber', json={'bidi': False}))
-    assert _raw_link(client, box) == {'cable': tail, 'strands': [1, 2],
-                                      'via': [{'cable': trunk, 'strands': [1, 2], 'at': truss}]}
-
-
-# ── cutting a cable with a barrel ────────────────────────────────────────
-
-def test_a_barrel_cuts_every_run_on_a_cable_in_one_request(client):
-    vw, truss = _beach(client, 'Video World'), _beach(client, 'HL Truss')
-    pid, xds = _sx40(client, beach=vw)
-    tac = _cable(client, connector='LC duplex', duplex=True, name='TAC A')
-    _ok(_link(client, pid, xds[0], cable=tac))
-    _ok(_link(client, pid, xds[1], cable=tac, strands=[5, 6]))
-    _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}/fiber-links/p1',
-                   json={'extension': {'kind': 'patch', 'ft': 50}}))
-    for end in ('processor', 'breakout'):
-        _ok(client.put(f'/api/processors/{pid}/cvts/{xds[0]}/fiber-links/p1/patched',
-                       json={'end': end, 'patched': True}))
-    st = _ok(client.post(f'/api/fiber-cables/{tac}/barrel',
-                         json={'at': truss, 'cable': {'ft': 150}}), 201)
-    new = st['cable']
-    made = next(c for c in st['fiberCables'] if c['id'] == new)
-    assert made['strands'] == 12 and made.get('connector') == 'LC duplex' and made['ft'] == 150
-    assert 'HL Truss' in st['note']
-    a, b = _raw_link(client, xds[0]), _raw_link(client, xds[1])
-    assert a['cable'] == new and a['strands'] == [1, 2] and a['extension']['ft'] == 50
-    assert a['patched'] == {'processor': False, 'breakout': True}
-    assert a['via'] == [{'cable': tac, 'strands': [1, 2], 'at': truss,
-                         'patched': {'processor': True, 'breakout': False}}]
-    assert b == {'cable': new, 'strands': [5, 6], 'via': [{'cable': tac, 'strands': [5, 6], 'at': truss}]}
-    # a smaller cable past the barrel takes its next free strands
-    _ok(client.post(f'/api/fiber-cables/{new}/barrel', json={'at': _beach(client, 'Screen'),
-                                                            'cable': {'kind': 'tac', 'strands': 4}}), 201)
-    assert [l['strands'] for l in catalog.fiber_link_legs(_raw_link(client, xds[1]))] == [[5, 6], [5, 6], [3, 4]]
-
-
-def test_the_barrel_refusals_say_why(client):
-    vw, truss = _beach(client, 'Video World'), _beach(client, 'HL Truss')
-    pid, xds = _sx40(client, beach=vw)
-    tac = _cable(client, name='TAC A')
-    snake = _cable(client, 'cat-snake', 4, copper='Cat6A')
-    _ok(_link(client, pid, xds[0], cable=tac))
-    assert 'already starts on TAC A at Video World' in _refused(
-        client.post(f'/api/fiber-cables/{tac}/barrel', json={'at': vw}))
-    assert 'not in this show' in _refused(client.post(f'/api/fiber-cables/{tac}/barrel', json={'at': 'b99'}))
-    assert 'Pick the location' in _refused(client.post(f'/api/fiber-cables/{tac}/barrel', json={}))
-    assert 'Cat snake' in _refused(client.post(f'/api/fiber-cables/{snake}/barrel', json={'at': truss}))
-    _ok(_link(client, pid, xds[1], cable=tac))
-    _ok(_link(client, pid, xds[2], cable=tac))
-    before = _project(client)
-    assert 'room' in _refused(client.post(f'/api/fiber-cables/{tac}/barrel', json={
-        'at': truss, 'cable': {'kind': 'tac', 'strands': 4}}))
-    assert _project(client)['fiberCables'] == before['fiberCables']
-    assert _project(client)['processors'] == before['processors']
-    assert _refused(client.post('/api/fiber-cables/fib999/barrel', json={'at': truss}), 404)
+    assert _raw_link(client, box) == {'cable': tail, 'strands': [1, 2]}
+    assert [l['strands'] for l in _legs(client, box)] == [[1, 2], [1, 2]]
 
 
 # ── unused trunks ────────────────────────────────────────────────────────
 
 def test_an_unused_trunk_keeps_its_places_until_a_run_takes_it(client):
-    vw, truss, foh = _beach(client, 'Video World'), _beach(client, 'HL Truss'), _beach(client, 'FOH')
+    vw, foh = _beach(client, 'Video World'), _beach(client, 'FOH')
     pid, xds = _sx40(client, beach=vw)
     st = _ok(client.post('/api/fiber-cables', json={
         'kind': 'tac', 'strands': 24, 'fromBeachId': vw, 'toBeachId': foh}), 201)
@@ -421,11 +413,8 @@ def test_an_unused_trunk_keeps_its_places_until_a_run_takes_it(client):
     assert (trunk['fromBeachId'], trunk['toBeachId']) == (vw, foh)
     assert _refused(client.post('/api/fiber-cables', json={'kind': 'tac', 'strands': 4,
                                                            'fromBeachId': 'b99'})) == 'Unknown beach'
-    # cut in the middle: each half keeps its own end
-    st = _ok(client.post(f"/api/fiber-cables/{trunk['id']}/barrel", json={'at': truss}), 201)
-    halves = {c['id']: c for c in st['fiberCables']}
-    assert (halves[trunk['id']]['fromBeachId'], halves[trunk['id']]['toBeachId']) == (vw, truss)
-    assert (halves[st['cable']]['fromBeachId'], halves[st['cable']]['toBeachId']) == (truss, foh)
+    other = _ok(client.post('/api/fiber-cables', json={'kind': 'tac', 'strands': 4, 'fromBeachId': foh}),
+                201)['fiberCables'][-1]['id']
     # a run takes it: its runs say where it goes now
     _ok(_link(client, pid, xds[0], cable=trunk['id']))
     placed = next(c for c in _state(client)['fiberCables'] if c['id'] == trunk['id'])
@@ -435,25 +424,25 @@ def test_an_unused_trunk_keeps_its_places_until_a_run_takes_it(client):
     _ok(_link(client, pid, xds[0], cable=None))
     assert trunk['id'] not in {c['id'] for c in _state(client)['fiberCables']}
     # one with places stays
-    other = st['cable']
     _ok(client.put(f'/api/fiber-cables/{other}', json={'toBeachId': vw}))
     assert next(c for c in _state(client)['fiberCables'] if c['id'] == other)['toBeachId'] == vw
 
 
-def test_settle_drops_a_run_that_no_longer_holds(client):
+def test_settle_lets_go_of_a_via_and_of_checks_no_leg_holds(client):
     ids = _two_leg(client)
     project = _project(client)
     link = project['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1']
-    for broken in ([{'cable': ids['trunk'], 'strands': [1], 'at': ids['truss']}],
-                   [{'cable': ids['trunk'], 'strands': [1, 2], 'at': 'b99'}],
-                   [{'cable': ids['tail'], 'strands': [3, 4], 'at': ids['truss']}],
-                   [{'cable': 'fib999', 'strands': [1, 2], 'at': ids['truss']}],
-                   'nonsense'):
-        bad = copy.deepcopy(project)
-        bad['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1'] = dict(link, via=broken)
-        assert catalog.settle_fiber(bad) is True
-        kept = bad['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1']
-        assert kept == {'cable': ids['tail'], 'strands': [1, 2]}, broken
+    # a `via` left on a link is no longer read: settle drops it
+    bad = copy.deepcopy(project)
+    bad['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1'] = dict(
+        link, via=[{'cable': ids['trunk'], 'strands': [1, 2], 'at': ids['truss']}])
+    assert catalog.settle_fiber(bad) is True
+    assert bad['processors'][0]['slots'][0]['card']['cvts'][0]['fiberLinks']['p1'] == link
+    # a check on a strand no leg before a barrel holds goes; one that does stays
+    checked = copy.deepcopy(project)
+    checked['fiberPlan']['patched'] = {ids['trunk']: {'processor': [1, 2, 9], 'breakout': [11]}}
+    assert catalog.settle_fiber(checked) is True
+    assert checked['fiberPlan']['patched'] == {ids['trunk']: {'processor': [1, 2]}}
     good = copy.deepcopy(project)
     assert catalog.settle_fiber(good) is False and good == project
     gone = copy.deepcopy(project)
@@ -475,13 +464,17 @@ def test_a_beach_with_barrels_or_a_locked_screen_is_not_deleted(client):
     stage = _beach(client, 'Stage')
     _ok(client.put(f'/api/layer/{lid}', json={'beachId': stage}))
     _ok(client.put(f'/api/layer/{lid}', json={'locked': True}))
-    resp = client.delete(f'/api/beaches/{stage}')
-    assert resp.status_code == 409 and resp.get_json()['locked'] is True
-    assert resp.get_json()['error'] == 'Screen L is locked. Unlock it to change it.'
+    # a locked screen refuses with its own words, even with {unpatch: true}
+    for body in (None, {'unpatch': True}):
+        resp = client.delete(f'/api/beaches/{stage}', json=body)
+        assert resp.status_code == 409 and resp.get_json()['locked'] is True
+        assert resp.get_json()['error'] == 'Screen L is locked. Unlock it to change it.'
     assert stage in {b['id'] for b in _project(client)['beaches']}
-    # with the barrel taken out, the location goes and the processor's is cleared
-    _ok(_link(client, ids['pid'], ids['xds'][0], via=None))
-    _ok(client.delete(f"/api/beaches/{ids['truss']}"))
+    # the Fiber Plan's Delete location: the barrels go with it, in one request
+    _ok(client.delete(f"/api/beaches/{ids['truss']}", json={'unpatch': True}))
+    assert ids['truss'] not in {b['id'] for b in _project(client)['beaches']}
+    assert _plan(client)['barrels'] == []
+    assert [l['cable'] for l in _legs(client, ids['xds'][0])] == [ids['tail']]
     _ok(client.delete(f"/api/beaches/{ids['vw']}"))
     assert _project(client)['processors'][0]['beachId'] is None
 
@@ -498,9 +491,11 @@ def test_a_private_show_opens_as_it_was(client, path):
         show = json.load(fh)
     _ok(client.put('/api/project', json=show))
     again = _project(client)
-    # a plan saved under fiberPlan is brought in on open and the key goes
-    # (test_fiber_plan_import.py)
-    assert 'fiberPlan' not in again
+    # an older planner's copy under fiberPlan is brought in on open
+    # (test_fiber_plan_import.py); the Fiber Plan's own record stays
+    assert not catalog.fiber_plan_is_old(again.get('fiberPlan'))
+    if not catalog.fiber_plan_is_old(show.get('fiberPlan')):
+        assert (again.get('fiberPlan') or {}).get('barrels') == (show.get('fiberPlan') or {}).get('barrels')
     want = [(p.get('id'), p.get('beachId')) for p in show.get('processors') or []]
     assert [(p.get('id'), p.get('beachId')) for p in again.get('processors') or []] == want
     project = copy.deepcopy(again)
@@ -527,36 +522,80 @@ def test_the_js_and_python_layout_rules_agree(tmp_path):
             if rng.random() < 0.5:
                 cable['duplex'] = rng.random() < 0.7
         cables.append(cable)
+    # shows of a few fibers joined by barrels, and links on them
+    shows = []
+    for _ in range(40):
+        fibers = [{'id': f'c{i}', 'kind': rng.choice(['tac', 'tac', 'mtp', 'opticalcon-quad']),
+                   'strands': rng.choice([2, 4, 12, 24]),
+                   'connector': rng.choice(['LC duplex', 'ST', ''])} for i in range(4)]
+        barrels = []
+        for j in range(rng.choice([0, 1, 2, 3, 4])):
+            a, b = rng.sample(range(4), 2)
+            bar = {'id': f'bar{j + 1}', 'from': f'c{a}', 'to': rng.choice([f'c{b}', f'c{b}', None]),
+                   'beachId': rng.choice(['b1', 'b2', None])}
+            if rng.random() < 0.7 or bar['to'] is None:
+                bar['fromStrands'] = rng.sample(range(1, 13), rng.choice([1, 2, 4]))
+            if bar['to'] and rng.random() < 0.3:
+                bar['toStart'] = rng.choice([1, 2, 3])
+            barrels.append(bar)
+        patched = {f'c{rng.randrange(4)}': {'processor': rng.sample(range(1, 9), 3)}}
+        show = {'fiberCables': fibers, 'fiberPlan': {'barrels': barrels, 'patched': patched}}
+        n = rng.choice([1, 2])
+        start = rng.choice([1, 2, 3])
+        show_links = [{'cable': f'c{rng.randrange(4)}', 'strands': list(range(start, start + n))}
+                      for _ in range(3)]
+        shows.append({'show': show, 'links': show_links})
     for _ in range(50):
         n = rng.choice([1, 2])
-        via = [{'cable': f'v{i}', 'strands': list(range(1, n + 1)), 'at': f'b{i}'}
-               for i in range(rng.choice([0, 0, 1, 2]))]
-        link = {'cable': 'box', 'strands': list(range(1, n + 1))}
-        if via:
-            link['via'] = via
-        links.append(rng.choice([link, {'copper': 'Cat6A'}, {'type': 'sdi', 'legs': via}]))
+        legs = [{'cable': f'v{i}', 'strands': list(range(1, n + 1)), 'at': f'b{i}'}
+                for i in range(rng.choice([0, 0, 1, 2]))]
+        links.append(rng.choice([{'cable': 'box', 'strands': list(range(1, n + 1))},
+                                 {'copper': 'Cat6A'}, {'type': 'sdi', 'legs': legs}]))
     for flow in list(catalog.FIBER_SIGNAL_FLOWS) + ['nonsense']:
         roles.append([flow, rng.choice([0, 1, 2, 3, 8])])
     pairs = [[rng.choice(cables), rng.choice(cables)] for _ in range(200)]
+
+    def counts(show):
+        cab = {c['id']: c for c in show['fiberCables']}
+        return [{k: v for k, v in catalog.fiber_barrel_count(b, cab.get(b['from']), cab.get(b['to'])).items()
+                 if k != 'join'} for b in show['fiberPlan']['barrels']]
+
+    def totals(show):
+        return [{k: r[k] for k in ('at', 'from', 'to', 'qty', 'type', 'per', 'barrels')}
+                for r in catalog.fiber_barrel_totals(show)]
     want = {
         'ends': [catalog.fiber_cable_end(c) for c in cables],
         'joins': [catalog.fiber_barrel_join(a, b) for a, b in pairs],
         'legs': [catalog.fiber_link_legs(l) for l in links],
+        'plans': [[catalog.fiber_link_legs(l, catalog.FiberLegIndex(s['show'])) for l in s['links']]
+                  for s in shows],
+        'counts': [counts(s['show']) for s in shows],
+        'totals': [totals(s['show']) for s in shows],
         'roles': [catalog.fiber_strand_roles(f, n) for f, n in roles],
     }
+    # the cases are worth their name: some runs cross a barrel
+    assert any(len(legs) > 1 for plan in want['plans'] for legs in plan)
     script = tmp_path / 'parity.mjs'
     module = pathlib.Path(ROOT, 'src', 'static', 'js', 'fiber-strands.js').resolve().as_uri()
     data = tmp_path / 'cases.json'
-    data.write_text(json.dumps({'cables': cables, 'pairs': pairs, 'links': links, 'roles': roles}),
-                    encoding='utf-8')
+    data.write_text(json.dumps({'cables': cables, 'pairs': pairs, 'links': links, 'roles': roles,
+                                'shows': shows}), encoding='utf-8')
     script.write_text(f"""
 import {{ readFileSync }} from 'node:fs';
 import * as m from '{module}';
 const c = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+const counts = (s) => s.fiberPlan.barrels.map(b => {{
+    const cab = new Map(s.fiberCables.map(x => [x.id, x]));
+    const {{ join, ...rest }} = m.fiberBarrelCount(b, cab.get(b.from) || null, cab.get(b.to) || null);
+    return rest;
+}});
 console.log(JSON.stringify({{
     ends: c.cables.map(m.fiberCableEnd),
     joins: c.pairs.map(([a, b]) => m.fiberBarrelJoin(a, b)),
-    legs: c.links.map(m.fiberLinkLegs),
+    legs: c.links.map(l => m.fiberLinkLegs(l)),
+    plans: c.shows.map(s => {{ const ix = m.fiberLegIndex(s.show); return s.links.map(l => m.fiberLinkLegs(l, ix)); }}),
+    counts: c.shows.map(s => counts(s.show)),
+    totals: c.shows.map(s => m.fiberBarrelTotals(s.show).map(r => ({{ at: r.at, from: r.from, to: r.to, qty: r.qty, type: r.type, per: r.per, barrels: r.barrels }}))),
     roles: c.roles.map(([f, n]) => m.fiberStrandRoles(f, n)),
 }}));
 """, encoding='utf-8')
@@ -564,4 +603,6 @@ console.log(JSON.stringify({{
                          encoding='utf-8', timeout=120)
     assert out.returncode == 0, out.stderr[-2000:]
     got = json.loads(out.stdout.strip().splitlines()[-1])
-    assert got == json.loads(json.dumps(want))
+    want = json.loads(json.dumps(want))
+    for key in want:
+        assert got[key] == want[key], key

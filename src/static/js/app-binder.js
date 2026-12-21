@@ -1506,6 +1506,10 @@ class _Binder {
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
         await this._ensureBinderLogo();
+        // the Fiber Plan's gear drawings, for its run sheets (a bitmap each)
+        if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
+            try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
+        }
         // The choices are staged on the show first, so the revision logged
         // below takes them into its one undo entry and its one POST; with
         // no revision to log they take an entry of their own.
@@ -1900,6 +1904,11 @@ class _Binder {
         // The CAT SNAKE page follows it, on the same checkbox, where an XD link
         // rides a Cat snake (owner, 2026-11-18: with fiber or without).
         if (opts.fiber === true && !scopeLayer) {
+            // ONE set of fiber sheets, all read from the Fiber Plan's barrels
+            // (owner, 2026-12-20): the cable drawings, a barrel sheet per run
+            // over barrels, the strand maps and the PULL LIST · FIBER
+            // (app-binder-fiber.js). The Fiber Plan's own drawing stays on
+            // its tab.
             this._bFiberSheets(book);
             this._bCatSnakeSheets(book);
         }
@@ -12727,7 +12736,7 @@ class _Binder {
                 typed.add(c.id);
                 return name;
             };
-            // A RUN OVER BARRELS (Layout View, link.via): its cables in
+            // A RUN OVER BARRELS (the Fiber Plan's barrels): its cables in
             // order, "VW TRUSS (TAC 12 · LC duplex) via barrel at HL Truss
             // to TRUSS C (TAC 4 · LC duplex)", its strands at the processor
             // on its first leg; at the breakout its box leg's, as ever.

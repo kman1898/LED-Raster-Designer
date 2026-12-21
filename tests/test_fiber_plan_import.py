@@ -1,11 +1,14 @@
-"""A fiber plan saved under `fiberPlan` is brought into the show, once.
+"""An older planner's fiber plan saved under `fiberPlan` is brought into
+the show, once.
 
-A show saved by a fork's fiber planner carries a second copy of its fiber
-under `fiberPlan`. On open (PUT /api/project) its trunks become the show's
-fiber cables, its barrels the runs' legs (a box link's `via`, a signal's
-legs), its bad strands the cables' badStrands, and the key goes. The note
-rides the answer once (`_fiber_plan_notice`) and the log; whatever did not
-come in as planned is named in it, never lost quietly.
+A show saved by an older fiber planner carries a second copy of its fiber
+under `fiberPlan` (locations, cables, channels). On open (PUT /api/project)
+its trunks become the show's fiber cables, its barrels the Fiber Plan's
+barrel records (a signal's own legs), its bad strands the cables'
+badStrands, and the old copy goes: `fiberPlan` is the Fiber Plan tab's
+record from then on. The note rides the answer once (`_fiber_plan_notice`)
+and the log; whatever did not come in as planned is named in it, never lost
+quietly. A Fiber Plan record (barrels, ends, autoPatch) is never touched.
 
 tests/data/fiber_plan_show.json is a made-up show in the plan's own format:
 a processor at Video World with one box on a TAC 4 to the Upstage Wall
@@ -15,7 +18,7 @@ channel colliding with a strand a box link takes, a line to a box the show
 does not have, a bad strand, and two places the show has no beach for.
 
 Run:
-    python3 -m pytest tests/test_fiber_plan_import.py -q
+    "<venv python>" scripts/run_tests.py --files tests/test_fiber_plan_import.py
 """
 
 import copy
@@ -71,11 +74,16 @@ def _beach_id(project, name):
 
 # ── what comes in ────────────────────────────────────────────────────────
 
+def _legs(project, link):
+    return catalog.fiber_link_legs(link, catalog.FiberLegIndex(project))
+
+
 def test_the_plan_comes_in_as_the_shows_own_fiber(client):
     got = _open(client, _show())
-    assert 'fiberPlan' not in got
+    # the older copy is gone: fiberPlan is the Fiber Plan's own record now
+    assert not catalog.fiber_plan_is_old(got['fiberPlan'])
     project = client.get('/api/project').get_json()
-    assert 'fiberPlan' not in project
+    assert set(project['fiberPlan']) == {'barrels', 'patched'}
 
     # beaches: the two the show had, and one made for each place it lacked
     # (one with no beach of its own, one whose beach is gone)
@@ -90,6 +98,10 @@ def test_the_plan_comes_in_as_the_shows_own_fiber(client):
         'FOH Riser → Camera Shed']
     wall = _cable(project, 'TAC 4 Wall')
     assert wall['id'] == 'fib3' and wall['strands'] == 4
+    # the show had no ends or mode for it: the plan's fill them in, its own
+    # name stays, and its plugs stay single (the tray's default)
+    assert wall['connector'] == 'LC duplex' and wall['mode'] == 'single'
+    assert 'duplex' not in wall
     trunk = _cable(project, 'Video World → Mid Truss')
     assert trunk['kind'] == 'tac' and trunk['strands'] == 24
     assert trunk['connector'] == 'ST' and trunk['ft'] == 300
@@ -105,16 +117,25 @@ def test_the_plan_comes_in_as_the_shows_own_fiber(client):
     assert spare['fromBeachId'] == foh and spare['toBeachId'] == shed
 
     # the box links: p1 kept on the show's own strands, the trunk before its
-    # barrel at Mid Truss; p2, only in the plan, made the same way
+    # barrel at Mid Truss; p2, only in the plan, made the same way. The
+    # link stores its box leg; the leg before it is the Fiber Plan's barrel
     links = _box(project)['fiberLinks']
-    assert links['p1'] == {
-        'cable': 'fib3', 'strands': [1, 2],
-        'via': [{'cable': trunk['id'], 'strands': [1, 2], 'at': mid,
-                 'patched': {'processor': True, 'breakout': False}}]}
-    assert links['p2'] == {
-        'cable': 'fib3', 'strands': [3, 4],
-        'patched': {'processor': False, 'breakout': True},
-        'via': [{'cable': trunk['id'], 'strands': [3, 4], 'at': mid}]}
+    assert links['p1'] == {'cable': 'fib3', 'strands': [1, 2]}
+    assert links['p2'] == {'cable': 'fib3', 'strands': [3, 4],
+                           'patched': {'processor': False, 'breakout': True}}
+    assert project['fiberPlan']['barrels'] == [
+        {'id': 'bar1', 'from': trunk['id'], 'to': 'fib3', 'beachId': mid,
+         'fromStrands': [1, 2]},
+        {'id': 'bar2', 'from': trunk['id'], 'to': 'fib3', 'beachId': mid,
+         'fromStrands': [3, 4], 'toStart': 3}]
+    # the plan's check at the trunk's processor end is the Fiber Plan's
+    assert project['fiberPlan']['patched'] == {trunk['id']: {'processor': [1, 2]}}
+    p1 = _legs(project, links['p1'])
+    assert p1[0] == {'cable': trunk['id'], 'strands': [1, 2], 'at': mid, 'barrels': ['bar1'],
+                     'patched': {'processor': True, 'breakout': False}}
+    assert _legs(project, links['p2'])[0] == {
+        'cable': trunk['id'], 'strands': [3, 4], 'at': mid, 'barrels': ['bar2']}
+    assert 'via' not in links['p1'] and 'via' not in links['p2']
 
     # signals: the SDI from the switcher (the sending end) to the locked
     # screen; the colliding one kept with no fiber; the line to a box the
@@ -132,9 +153,13 @@ def test_the_plan_comes_in_as_the_shows_own_fiber(client):
     assert lost_box['legs'] == [{'cable': trunk['id'], 'strands': [7, 8]}]
     assert [s['id'] for s in project['fiberSignals']] == ['sig7', 'sig8', 'sig9']
 
-    # the barrels the runs now make at Mid Truss
+    # the barrels at Mid Truss: two records, ST to LC duplex, a hybrid
+    # barrel a strand (fiber_barrel_count), four to pull
     barrels = client.get('/api/fiber-signals').get_json()['barrels']
-    assert [(b['at'], len(b['barrels'])) for b in barrels] == [(mid, 4)]
+    assert [(b['at'], len(b['barrels'])) for b in barrels] == [(mid, 2)]
+    assert [(r['type'], r['per'], r['qty']) for r in barrels[0]['barrels']] == [
+        ('ST / LC duplex hybrid', 'strand', 2)] * 2
+    assert [r['qty'] for r in catalog.fiber_barrel_totals(project)] == [4]
 
     # the show holds to its own rules as it stands
     assert catalog.settle_fiber(copy.deepcopy(project)) is False
@@ -207,7 +232,7 @@ def test_a_locked_screen_is_never_changed():
     locked = next(l for l in show['layers'] if l.get('locked'))
     before = json.dumps(show['layers'], sort_keys=True)
     note = catalog.migrate_fiber_plan(show)
-    assert note and 'fiberPlan' not in show
+    assert note and not catalog.fiber_plan_is_old(show['fiberPlan'])
     assert json.dumps(show['layers'], sort_keys=True) == before
     # the signal still ends at it, by its place
     feed = next(s for s in show['fiberSignals'] if s['name'] == 'Program Feed')
@@ -225,7 +250,7 @@ def test_a_colliding_channel_is_reported_not_lost():
     # the strand it wanted stays the box link's
     trunk = next(c for c in show['fiberCables'] if c['name'] == 'Video World → Mid Truss')
     taken = catalog.fiber_strands_taken(
-        catalog.fiber_box_index(show['processors']), signals=show['fiberSignals'])
+        catalog.fiber_box_index(show['processors'], project=show), signals=show['fiberSignals'])
     assert taken[(trunk['id'], 1)] == ('cvt2', 'p1', 0)
 
 
@@ -241,12 +266,21 @@ def test_a_plan_that_cannot_be_brought_in_leaves_the_show_as_it_was(monkeypatch)
     assert json.dumps(show, sort_keys=True) == before
 
 
-def test_an_unreadable_plan_goes_and_says_so():
-    show = _show()
-    show['fiberPlan'] = 'not a plan'
-    note = catalog.migrate_fiber_plan(show)
-    assert 'fiberPlan' not in show
-    assert note['problems'] == ['The fiber plan could not be read, so nothing was brought in.']
+def test_only_the_older_format_is_ever_brought_in():
+    """Only a plan of locations, cables and channels is the older planner's:
+    anything else under fiberPlan - the Fiber Plan's record, or something
+    that is not a plan at all - is never touched or taken away."""
+    for kept in ('not a plan',
+                 {'barrels': [], 'ends': []},
+                 {'autoPatch': {'on': True, 'mode': 'auto'}},
+                 {'barrels': [{'id': 'bar1', 'from': 'fib3', 'to': None,
+                               'beachId': None, 'fromStrands': [1]}],
+                  'cables': []}):
+        show = _show()
+        show['fiberPlan'] = copy.deepcopy(kept)
+        text = json.dumps(show, sort_keys=True)
+        assert catalog.migrate_fiber_plan(show) is None
+        assert json.dumps(show, sort_keys=True) == text
 
 
 def test_the_page_shows_the_note_once_and_never_keeps_it():
@@ -272,9 +306,12 @@ OPEN_JS = replaces_show("""async (file) => {
     const server = await (await fetch('/api/project')).json();
     return {
         ok, toasts: toasts(),
-        onShow: Object.keys(app.project).filter(k => k === 'fiberPlan' || k === '_fiber_plan_notice'),
-        inFile: Object.keys(saved).filter(k => k === 'fiberPlan' || k === '_fiber_plan_notice'),
-        onServer: Object.keys(server).filter(k => k === 'fiberPlan' || k === '_fiber_plan_notice'),
+        onShow: Object.keys(app.project).filter(k => k === '_fiber_plan_notice'),
+        inFile: Object.keys(saved).filter(k => k === '_fiber_plan_notice'),
+        onServer: Object.keys(server).filter(k => k === '_fiber_plan_notice'),
+        oldOnShow: !!(app.project.fiberPlan && 'channels' in app.project.fiberPlan),
+        oldInFile: !!(saved.fiberPlan && 'channels' in saved.fiberPlan),
+        barrels: ((server.fiberPlan || {}).barrels || []).length,
         history: JSON.stringify(app.history || []).includes('_fiber_plan_notice'),
         links: (server.processors[0].slots[0].card.cvts[0].fiberLinks || {}),
     };
@@ -308,8 +345,10 @@ def test_the_page_says_it_once_and_keeps_one_copy(page):
     assert said[0].startswith('The fiber plan saved with this show is now part of its fiber')
     assert 'Confidence Return is a signal with no fiber yet' in said[0]
     assert out['onShow'] == [] and out['inFile'] == [] and out['onServer'] == [], out
+    assert out['oldOnShow'] is False and out['oldInFile'] is False, out
     assert out['history'] is False
-    assert set(out['links']) == {'p1', 'p2'} and out['links']['p1']['via'], out['links']
+    assert set(out['links']) == {'p1', 'p2'} and 'via' not in out['links']['p1'], out['links']
+    assert out['barrels'] == 2, out
     # the file it saves opens again without a word
     again = pg.evaluate(OPEN_JS.replace('i < 100', 'i < 10'),
                         json.loads(pg.evaluate("() => window.app.serializeProjectForFile()")))
@@ -324,8 +363,9 @@ LOCAL = sorted(glob.glob(os.path.join(HERE, 'fixtures-local', 'live-show-*.json'
 LOCAL_PLANS = []
 for _path in LOCAL:
     with open(_path, encoding='utf-8') as _fh:
-        if '"fiberPlan"' in _fh.read():
-            LOCAL_PLANS.append(_path)
+        _text = _fh.read()
+    if '"fiberPlan"' in _text and catalog.fiber_plan_is_old(json.loads(_text).get('fiberPlan')):
+        LOCAL_PLANS.append(_path)
 
 
 @pytest.mark.skipif(not LOCAL_PLANS, reason='no private show with a fiber plan here')
@@ -337,7 +377,7 @@ def test_a_private_show_brings_its_plan_in(client, path):
     got = _open(client, show)
     note = got['_fiber_plan_notice']
     assert not note.get('failed'), note
-    assert 'fiberPlan' not in got
+    assert not catalog.fiber_plan_is_old(got.get('fiberPlan'))
     counts = note['counts']
     print(f"\n{os.path.basename(path)}: {json.dumps(counts)}"
           f"\n  problems: {len(note['problems'])}")

@@ -183,11 +183,13 @@ def test_canvas_has_content(page):
 
 
 def test_view_tabs_exist(page):
-    """All view tabs (Pixel, Cabinet, Show Look, Data, Power, Header/Footer, 3D, IDM Locator) exist."""
-    # [data-mode] keeps this to the eight view tabs: the Preferences dialog
+    """All view tabs (Pixel, Cabinet, Show Look, Data, Fiber Plan, Power, Header/Footer, 3D, IDM Locator) exist."""
+    # [data-mode] keeps this to the nine view tabs: the Preferences dialog
     # reuses the .view-tab class for its own tabs.
     tabs = page.locator('.view-tab[data-mode]')
-    assert tabs.count() == 8, f"Expected the eight view tabs, found {tabs.count()}"
+    assert tabs.count() == 9, f"Expected the nine view tabs, found {tabs.count()}"
+    assert [tabs.nth(i).get_attribute('data-mode') for i in range(9)] == [
+        'pixel-map', 'cabinet-id', 'show-look', 'data-flow', 'fiber-plan', 'power', 'rigging', '3d', 'idm']
 
 
 def test_switching_views_doesnt_crash(page):
@@ -195,11 +197,11 @@ def test_switching_views_doesnt_crash(page):
     errors = []
     page.on('pageerror', lambda err: errors.append(str(err)))
 
-    # Only the eight view tabs: the Preferences dialog reuses the .view-tab
+    # Only the nine view tabs: the Preferences dialog reuses the .view-tab
     # class for its own (hidden) tabs, and a hidden button cannot be clicked.
     tabs = page.locator('.view-tab[data-mode]')
     count = tabs.count()
-    assert count == 8, f'expected the eight view tabs, found {count}'
+    assert count == 9, f'expected the nine view tabs, found {count}'
     for i in range(count):
         tabs.nth(i).click()
         page.wait_for_timeout(200)

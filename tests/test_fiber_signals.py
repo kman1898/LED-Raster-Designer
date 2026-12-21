@@ -130,9 +130,10 @@ def test_a_run_over_a_barrel_and_whole_pairs_for_eight(client):
     legs = _signal(client, ids[0])['legs']
     assert legs == [{'cable': trunk, 'strands': [1, 2, 3, 4, 5, 6, 7, 8], 'at': truss},
                     {'cable': tail, 'strands': [1, 2, 3, 4, 5, 6, 7, 8]}]
-    rows = client.get('/api/fiber-signals').get_json()['barrels'][0]['barrels']
-    assert [r['from']['strands'] for r in rows] == [[1, 2], [3, 4], [5, 6], [7, 8]]
-    assert rows[0]['runs'] == [{'signalId': ids[0], 'leg': 0}]
+    # the barrels listed are the Fiber Plan's records only (the one barrel
+    # record, LED fiber for 1.8): a signal's join is on its legs
+    assert client.get('/api/fiber-signals').get_json()['barrels'] == []
+    assert catalog.fiber_barrels_at(client.get('/api/project').get_json(), truss) == 1
     roles = catalog.fiber_leg_roles(_signal(client, ids[0]))
     assert [r['near'] for r in roles[1]['strands'][:2]] == ['TX', 'RX']
 

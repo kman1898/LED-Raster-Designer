@@ -220,6 +220,12 @@ class _Wiring {
                     // The 3D tab draws in its own viewport over the canvas
                     // (app-stage3d.js); every other tab puts the canvas back.
                     if (typeof this._s3dSetActive === 'function') this._s3dSetActive(mode === '3d');
+                    // The Fiber Plan tab draws in its own view the same way
+                    // (app-fiber-plan.js).
+                    if (typeof this._fpSetActive === 'function') this._fpSetActive(mode === 'fiber-plan');
+                    // Show Paperwork, while open, shows the new tab's pages
+                    // (app-paperwork.js).
+                    if (typeof this._paperworkOnTab === 'function') this._paperworkOnTab();
                     // The IDM Locator's marking tools join the canvas strip
                     // while its tab is open (app-idm-locator.js).
                     if (typeof this._idmSetActive === 'function') this._idmSetActive(mode === 'idm');

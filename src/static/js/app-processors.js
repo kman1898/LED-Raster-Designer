@@ -140,6 +140,12 @@ class _Processors {
             if (data.fiberSignals.length) this.project.fiberSignals = data.fiberSignals;
             else delete this.project.fiberSignals;
         }
+        // ...and the Fiber Plan's record (barrels, ends, checks): a fiber
+        // edit can change it (a deleted fiber takes its barrels with it).
+        if ('fiberPlan' in data && this.project) {
+            if (data.fiberPlan && typeof data.fiberPlan === 'object') this.project.fiberPlan = data.fiberPlan;
+            else if (this.project.fiberPlan && !('locations' in this.project.fiberPlan)) delete this.project.fiberPlan;
+        }
         // The show's subnet and gateway, the same way (app-network.js).
         if (typeof this._adoptShowNetwork === 'function') this._adoptShowNetwork(data);
         // Only stamp the key onto the project once there is something to
