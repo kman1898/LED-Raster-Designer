@@ -975,6 +975,8 @@ class _FiberPlan {
                         segs.push(bez(bub.x + bub.w, this._fpSlotY(bub, s), endX, z.y));
                     }
                     (a.colors = a.colors || [])[j] = cu;
+                    // the wires cross at the box: TX lands on the lower dot
+                    if (pair.length > 1 && z.duo) (z.colors = z.colors || [])[1 - j] = c;
                     const tip = pair.length > 1 ? ` <title>${j === 0 ? 'TX' : 'RX'} · strand ${esc(this._fpStrandShort(s, inp.cable))}</title>` : '';
                     segs.forEach((d, si) => {
                         const sc = thru && si < (a.fake ? 1 : 2) ? cu : c;
@@ -1148,7 +1150,8 @@ class _FiberPlan {
                 });
             } else if (!isOut && d.duo) {
                 [-OPT_SPLIT, OPT_SPLIT].forEach((o, j) => {
-                    H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${bg}"></span>`);
+                    const sc = linked && d.colors && d.colors[j] ? `;background:${d.colors[j]}` : bg;
+                    H.push(`<span class="${cls} fp-dot-${j ? 'rx' : 'tx'}" data-fp-dot="${esc(id)}" title="${j ? 'RX' : 'TX'}" style="left:${d.x - 6}px;top:${d.y + o - 6}px${sc}"></span>`);
                 });
             } else {
                 const style = `left:${d.x - 6}px;top:${d.y - 6}px${bg}`;
