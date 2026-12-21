@@ -1110,7 +1110,7 @@ class _MirrorScreens {
         const hit = list.find(c => c.trunkIndex === at);
         if (!hit) return null;
         const copied = hit.copiesTrunk;
-        const primary = pair ? null : ((card.cvts || []).find(b => !b.beyondTrunks
+        const primary = pair ? null : ((card.cvts || []).find(b => !this.boxPastTrunks(b)
             && !b.copyRole && Number.isInteger(b.trunkIndex)
             && b.trunkIndex <= copied && copied < b.trunkIndex + (b.trunksIn || 1)) || null);
         return { trunk: at, title: this.trunkSpanTitle(card, at, takes),
@@ -1168,7 +1168,7 @@ class _MirrorScreens {
         }
         const device = typeof this._processorDevice === 'function'
             ? this._processorDevice(body.deviceId) : null;
-        const takes = body.inputs || (device && device.trunksIn) || 1;
+        const takes = body.inputs || (device && (device.defaultInputs || device.trunksIn)) || 1;
         const landing = this.boxCopyLanding(card, takes,
             body.trunk != null ? body.trunk : null);
         if (landing) landing.model = (device && device.name) || '';
@@ -1313,7 +1313,7 @@ class _MirrorScreens {
         const byNumber = new Map((card.ports || []).map(p => [p.number, p]));
         const rows = [];
         (card.cvts || []).forEach(cvt => {
-            if (cvt.copyRole || cvt.beyondTrunks || !cvt.portCount) return;
+            if (cvt.copyRole || this.boxPastTrunks(cvt) || !cvt.portCount) return;
             const numbers = [];
             const own = cvt.portNumbers
                 || Array.from({ length: cvt.portCount }, (_, i) => cvt.firstPort + i);

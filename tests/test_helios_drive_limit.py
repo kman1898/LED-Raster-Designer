@@ -121,10 +121,11 @@ def test_the_8k_drives_eight_outputs_of_twelve():
     assert catalog.drive_count(device, None) is None
     # only a device whose count is its outputs is read this way
     flagged = [d['id'] for d in catalog.devices() if d.get('countsOutputs')]
-    assert flagged == [HELIOS_8K], flagged
+    assert flagged == [HELIOS_8K, 'megapixel-helios-4k'], flagged
+    assert catalog.port_limit('megapixel-helios-4k')['count'] == 24
     for device_id in ('brompton-sx40', 'novastar-card-h-4xfiber',
                       'novastar-mx40-pro', 'megapixel-helios-jr',
-                      'megapixel-helios-4k', RS12):
+                      RS12):
         assert (catalog.port_limit(device_id)['count']
                 == catalog.port_capacity(device_id)['count']), device_id
 

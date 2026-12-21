@@ -290,7 +290,9 @@ class _PortAssignment {
                 }
                 // A canvas refusal (ULL lowering an SX40's canvas) is said
                 // in the red toast as well, wherever the user is.
-                if (data.canvas) this._canvasRefusalSay(why);
+                // ...and so is a published processor limit (a HELIOS
+                // link or its pixel total - the server's `toast`).
+                if (data.canvas || data.toast) this._canvasRefusalSay(why);
                 else if (typeof this._dockSay === 'function') this._dockSay(why);
                 sendClientLog('link_cap_setting_refused', { error: why });
                 return false;
@@ -383,7 +385,8 @@ class _PortAssignment {
                     // made: nothing landed, and the strip may be folded.
                     // A canvas refusal also gets the red toast (owner,
                     // 2026-11-04): the dock may be folded away.
-                    if (data.canvas) {
+                    if (data.canvas || data.toast) {
+                        // a HELIOS link or pixel total too (`toast`)
                         this._canvasRefusalSay(data.error);
                     } else if ((data.linkCap || data.mirror || data.cardMix)
                             && typeof this._dockSay === 'function') {

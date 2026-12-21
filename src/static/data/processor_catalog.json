@@ -1170,6 +1170,12 @@
       "requiresDistribution": true,
       "countsOutputs": true,
       "countsOutputsNote": "The 8 below is fiber outputs, not ports. Each output feeds one RS12 of 12 ports, so the unit drives up to 8 x 12 = 96 (owner, 2026-12-19: \"Fix it\"). Read as a port ceiling, the 8 stopped an 8K at 8 ports.",
+      "linkCap": {"ports": 10, "table": "megapixel-1g", "rate": "10G", "maxPixels": 8500000},
+      "linkCapNote": "Each 10G link carries 10 x the HELIOS 1G per-port capacity at the screen's bit depth and frame rate, floored, and never more than 8.5M px. HELIOS System Capacity Basics: \"Pixels per switch: 485,000 (1 Gb/s link) x 10 (fiber link is 10 Gb/s) = 4,850,000.\" HELIOS Release Notes v24.03.0, Version 22.11.1 bug fixes, p.42: \"Pixel max bandwidth limit capped to 8.5M pixels per 10G link (#1204).\" A switch on one fiber is checked whole; a switch on two (20G) has ports 1-6 checked against its first link and 7-12 against its second. Over it is refused, never warned.",
+      "linkCapSource": "https://support.megapixelvr.com/support/solutions/articles/103000262246-helios-system-capacity-basics ; https://megapixelvr.com/downloads/HELIOS_Release_Notes_v24.03.0.pdf",
+      "pixelLimit": 35000000,
+      "pixelLimitNote": "HELIOS Quickstart Guide 2024-10-18 p.15, Technical Specifications: \"Maximum pixels per Processor 35M pixels\". HELIOS System Capacity Basics: \"HELIOS can process up to 35 million pixels.\" Over it is refused, never warned.",
+      "pixelLimitSource": "https://megapixelvr.com/wp-content/uploads/2024/10/HELIOS-Quickstart.pdf ; https://support.megapixelvr.com/support/solutions/articles/103000262246-helios-system-capacity-basics",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 8}]},
       "note": "8x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports. The 100G QSFP is an INPUT; there is no 100G output anywhere in the line. The 8 is trunks, where the SX40's 40 is fixture ports; the source table counts the two vendors at different tiers and does not reconcile them."
     },
@@ -1180,16 +1186,20 @@
       "kind": "processor",
       "form": "all-in-one",
       "family": "megapixel",
+      "trunks": 2,
+      "portsPerTrunk": 12,
       "requiresDistribution": true,
-      "ports": {
-        "defaultMode": null,
-        "conflict": true,
-        "conflictReason": "The 2025/2026 documents say 2 and the 2023 spec sheet says 3. The source table records the conflict and does not adjudicate it, so neither number is the default. Pick the one matching the document you are working from.",
-        "modes": [
-          {"id": "docs-2025", "label": "2025/2026 documents", "count": 2},
-          {"id": "sheet-2023", "label": "2023 spec sheet", "count": 3}
-        ]
-      }
+      "countsOutputs": true,
+      "countsOutputsNote": "The 2 below is fiber outputs, not ports. Each output feeds one RS12 of 12 ports, so the unit drives up to 2 x 12 = 24.",
+      "linkCap": {"ports": 10, "table": "megapixel-1g", "rate": "10G", "maxPixels": 8500000},
+      "linkCapNote": "Each 10G link carries 10 x the HELIOS 1G per-port capacity at the screen's bit depth and frame rate, floored, and never more than 8.5M px. HELIOS System Capacity Basics: \"Pixels per switch: 485,000 (1 Gb/s link) x 10 (fiber link is 10 Gb/s) = 4,850,000.\" HELIOS Release Notes v24.03.0, Version 22.11.1 bug fixes, p.42: \"Pixel max bandwidth limit capped to 8.5M pixels per 10G link (#1204).\" A switch on one fiber is checked whole; a switch on two (20G) has ports 1-6 checked against its first link and 7-12 against its second. Over it is refused, never warned.",
+      "linkCapSource": "https://support.megapixelvr.com/support/solutions/articles/103000262246-helios-system-capacity-basics ; https://megapixelvr.com/downloads/HELIOS_Release_Notes_v24.03.0.pdf",
+      "pixelLimit": 8847360,
+      "pixelLimitNote": "4096 x 2160 = 8,847,360 px. Megapixel HELIOS brochure 2025 p.11, 4K Pre-Configured Kits: \"Up to 4K (4096 x 2160)\". The owner ruled it the 4K's total on 2026-12-21, held the way the 8K's 35M is: over it is refused with the screens named, never warned. The 35M in the HELIOS Quickstart Guide (2024-10-18 p.15) is the 8 x 10Gb HELIOS Standard's, not this unit's.",
+      "pixelLimitSource": "Megapixel HELIOS brochure 2025, p.11 (4K Pre-Configured Kits)",
+      "ports": {"defaultMode": "docs-2025", "modes": [{"id": "docs-2025", "label": "", "count": 2, "aliases": ["sheet-2023"]}]},
+      "modesNote": "Megapixel HELIOS brochure 2025 p.11, 4K Pre-Configured Kits: \"OUTPUTS 2 x 10Gb Fiber SFP+\". Each output goes straight to one RS12 / MSM4214X, and the kit ships two MSM4214X switches with BiDi SFP+ modules. The 2023 spec sheet p.2 said 3; the owner settled it on the 2025 figure (2026-12-19, \"Add 2 fiber outputs\"). A file saved with the 2023 count (sheet-2023) reads the 2 outputs.",
+      "note": "2x 10Gb fiber SFP+, each feeding an RS12 that fans out to 12 copper ports."
     },
     {
       "id": "megapixel-helios-jr",
@@ -1209,6 +1219,13 @@
       "family": "megapixel",
       "connector": "ethercon",
       "capAtTrunk": false,
+      "trunksIn": 2,
+      "singleInput": {"ports": 12},
+      "defaultInputs": 1,
+      "inputLabels": {"1": "10G (one fiber)", "2": "20G (two fibers)"},
+      "portsPerInput": 6,
+      "inputsNote": "20G is set per switch. HELIOS Release Notes v24.03.0 p.13: \"20G switch aggregated 2 x 10G support (#518).\" \"Connect an additional 10G link to a M4250 switch to get twice the bandwidth.\" \"Ports are then split in half with ports 1-6 using the first 10G link and ports 7-12 using the second 10G link.\" \"First 10G link is still used for switch management\". A box saved before reads 10G (one fiber), its single link carrying all 12 ports.",
+      "inputsSource": "https://megapixelvr.com/downloads/HELIOS_Release_Notes_v24.03.0.pdf",
       "ports": {"defaultMode": "default", "modes": [{"id": "default", "label": "", "count": 12}]},
       "note": "12x 1/2.5Gb etherCON out; fiber ports 13/14 come IN from the HELIOS. Port 13 feeds outputs 1-6 and port 14 feeds 7-12; they are not interchangeable. 1G vs 2.5G is a per-port rate set by the tile, not a different port count. Its spare SFP slot cannot add a port."
     },
@@ -1227,6 +1244,8 @@
           {"id": "copper-sfp", "label": "With a copper SFP", "count": 9}
         ]
       },
+      "inputsNote": "One fiber only, no 20G. HELIOS Release Notes v24.03.0 p.13: \"NOTE: This capability is NOT available with the older 8-port M4200 switches due to switch firmware limitation.\"",
+      "inputsSource": "https://megapixelvr.com/downloads/HELIOS_Release_Notes_v24.03.0.pdf",
       "note": "The only device in the table where a spare SFP slot ADDS a real port. The MSM4214X explicitly cannot."
     }
   ]

@@ -298,7 +298,9 @@ def plan(project, proc, cvt_id, device, next_seq=None):
         for bid, b in was.items():
             a = now.get(bid) or {}
             if bid == cvt_id:
-                if a.get('beyondTrunks') \
+                # past its trunks: no room (a HELIOS's switch is never -
+                # it sits on the unit's outputs, onOutputs)
+                if (a.get('beyondTrunks') and not a.get('onOutputs')) \
                         or a.get('trunkIndex') != b.get('trunkIndex'):
                     moved = moved or 'room'
             elif a.get('trunkIndex') != b.get('trunkIndex') \

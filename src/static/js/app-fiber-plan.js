@@ -554,7 +554,7 @@ class _FiberPlan {
                 }
                 const titles = card.trunkTitles || [];
                 const cvts = (card.cvts || []).filter(Boolean);
-                const onTrunk = cvts.filter(b => !b.beyondTrunks && Number.isInteger(b.trunkIndex));
+                const onTrunk = cvts.filter(b => this.fiberBoxOnTrunk(b));
                 for (let t = 0; t < titles.length; t++) {
                     const box = onTrunk.find(b => b.trunkIndex <= t && t < b.trunkIndex + (b.trunksIn || 1));
                     const k = box ? t - box.trunkIndex + 1 : 0;

@@ -72,6 +72,31 @@ WORDING
   in the Hardware tray, on the cable sheets and in the binder. It used to
   say "loop".
 
+HARDWARE
+
+- NEW: An RS12 behind a HELIOS can run on 20G (two fibers): it takes two
+  of the HELIOS outputs, ports 1 to 6 on the first fiber and 7 to 12 on
+  the second. The Fiber Plan tab, the binder's fiber pages and the pull
+  list show both fibers. Each switch is set on its own, and a show saved
+  before reads 10G.
+- NEW: Each fiber from a HELIOS carries at most 10 times the HELIOS 1G
+  port figure at the screen's bit depth and frame rate, and never more
+  than 8.5 million pixels. A placement or a setting that goes past it is
+  refused with the screens named.
+- NEW: A HELIOS 8K processes at most 35 million pixels, and a HELIOS 4K
+  at most 4096 x 2160, 8,847,360 pixels. A placement past either is
+  refused with the screens named.
+- FIX: The HELIOS 4K has its two fiber outputs, 12 ports on each RS12, up
+  to 24, so a switch can go on it at last. A show that picked the older
+  sheet's three outputs reads two.
+- FIX: A switch behind a HELIOS sits on the outputs it takes. The
+  processor panel no longer says "no trunk left for this box", a screen
+  dropped on the switch in the Hardware tray lands, and an RS12 can
+  become a GSM4210P. A switch keeps its outputs when the one before it
+  goes.
+- FIX: The binder names the HELIOS outputs each switch is on, and an
+  output that feeds a switch no longer reads "not used".
+
 v1.7.7 - December 20, 2026
 ----------------------------
 
