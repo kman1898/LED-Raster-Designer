@@ -618,13 +618,12 @@ class _FiberPlan {
             const ins = this._fpShownInputs(b);
             // a box with one duplex input shows it as two dots, TX over RX
             // (owner, 2026-12-20: the RS12 "needs to have two dots")
-            const duo = ins.length === 1 && this._fpInDuplex(ins[0], b);
-            const gap = duo ? 32 : 15;
+            const gap = ins.some(inp => this._fpInDuplex(inp, b)) ? 32 : 15;
             const dotsH = Math.max(1, ins.length) * gap;
             const h = Math.max(spr.h, dotsH);
             const block = { b, x, y: top + 20, spr, h, hidden: b.inputs.length - ins.length };
             const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + gap / 2;
-            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * gap, input: inp, box: b, duo }));
+            ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * gap, input: inp, box: b, duo: this._fpInDuplex(inp, b) }));
             block.mid = { x: x + spr.w, y: block.y + spr.h / 2 };
             return block;
         };
