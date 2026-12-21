@@ -2552,7 +2552,9 @@ def _create_beach(project, name):
 
 def _beach_records(project):
     """Every record that carries a beachId: the layers, the distros, the
-    breakout boxes (processors -> slots -> card -> cvts)."""
+    breakout boxes (processors -> slots -> card -> cvts), and the
+    processors themselves (where the rack stands: the Fiber Plan tab's
+    locations, 2026-12-19)."""
     if not isinstance(project, dict):
         return []
     out = [l for l in (project.get('layers') or []) if isinstance(l, dict)]
@@ -2560,6 +2562,7 @@ def _beach_records(project):
     for proc in project.get('processors') or []:
         if not isinstance(proc, dict):
             continue
+        out.append(proc)
         for slot in proc.get('slots') or []:
             card = slot.get('card') if isinstance(slot, dict) else None
             if not isinstance(card, dict):

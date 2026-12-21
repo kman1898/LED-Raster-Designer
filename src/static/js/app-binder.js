@@ -1901,6 +1901,8 @@ class _Binder {
             this._bFiberSheets(book);
             this._bFiberSheets(book, true);
         }
+        // the Fiber Plan tab's drawing follows on one sheet (app-fiber-plan.js)
+        if (opts.fiber === true && !scopeLayer && typeof this._bFiberRunSheet === 'function') this._bFiberRunSheet(book);
         if (opts.pull) this._bPullSheets(book, positions);
         const hardware = [];
         if (opts.hardware) {

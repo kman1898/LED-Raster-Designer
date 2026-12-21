@@ -1711,6 +1711,40 @@ class _PullList {
                 }
             }
         }
+        // BARRELS (the Fiber Plan tab, owner 2026-12-19: "fiber, barrels
+        // and fan-outs go in the main pull list"): each barrel's coupler,
+        // and the fiber that runs to it from the processor side - which no
+        // box link names, so nothing above said it - where the barrel is
+        // (its location), else the first position.
+        if (typeof this.fiberPlanBarrels === 'function') {
+            for (const bar of this.fiberPlanBarrels()) {
+                const up = this.getFiberCable(bar.from);
+                const down = this.getFiberCable(bar.to);
+                if (!up || !down || !fiberSeen.has(`fib:${down.id}`)) continue;
+                // ...and on the hardware rows of the processor whose links
+                // the barrel's fiber carries on to
+                const host = (typeof this._fiberAllBoxes === 'function' ? this._fiberAllBoxes() : [])
+                    .find(h => this.fiberBoxLinks(h.box).some(l => l.cable && l.cable.id === down.id));
+                const place = (r) => {
+                    if (!gearAt(r, this.pullLocationOf(bar), null) && bases.length) land(bases[0].key, r, null);
+                    if (host) hw('processor', host.proc.id, host.proc.name || host.proc.deviceName || host.proc.id).rows.push({ ...r });
+                };
+                // one barrel per channel the join carries (owner, 2026-12-20)
+                const bp = this.fiberBarrelPull(bar) || { qty: 1, type: 'barrel' };
+                place({ type: bp.type, length: 'EA', qty: bp.qty, label: bar.name || '',
+                        notes: `${up.name || ''} to ${down.name || ''}`, side: 'data' });
+                const key = `fib:${up.id}`;
+                if (fiberSeen.has(key)) continue;
+                fiberSeen.add(key);
+                const ft = this.parseCableLength(up.ft);
+                const has = Number.isFinite(ft) && ft > 0;
+                const len = this._pullFiberCableLength(up, ft);
+                const r = { type: this.fiberCableTypeText(up), length: len.text, qty: 1, label: up.name || '',
+                            notes: has ? (typeof this.fiberCableOverText === 'function' ? this.fiberCableOverText(up) : '') : 'no length', side: 'data' };
+                if (len.pieces) r._pieces = len.pieces.slice();
+                place(r);
+            }
+        }
         const boxesOn = new Map();            // String(distroId) -> boxes in use
         const directOn = new Map();           // String(distroId) -> direct outputs in use
         for (const key of boxesSeen) {

@@ -686,12 +686,23 @@ def update_processor(processor_id):
         catalog.set_network(proc['backupUnit'], data.get('backupNetwork'))
     if 'redundancyMixed' in data:
         _set_redundancy_mixed(proc, data.get('redundancyMixed'))
+    # Where the processor stands (the Fiber Plan tab's locations,
+    # 2026-12-19): one of the show's beaches, picked as a box's is; null or
+    # blank clears it, an id that names no beach is refused.
+    if 'beachId' in data:
+        value = data.get('beachId')
+        if value is None or value == '':
+            proc.pop('beachId', None)
+        elif not isinstance(value, str) or not app._find_beach(app.current_project, value):
+            return jsonify({'error': 'Unknown beach'}), 400
+        else:
+            proc['beachId'] = value
     changed = _apply(proc, data, ('name', 'mode', 'redundancy'))
     if not proc.get('redundancy'):
         # Off is another segment: the Mixed pick goes with it.
         proc.pop('redundancyMixed', None)
     for key in ('backupUnit', 'redundancyPairs', 'cardsRedundancyMode',
-                'redundancyMixed', 'network', 'backupNetwork'):
+                'redundancyMixed', 'network', 'backupNetwork', 'beachId'):
         if key in data:
             changed[key] = data.get(key)
     log_event('processor_update', {'id': processor_id, 'name': proc.get('name'),
@@ -1662,7 +1673,7 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
         return None, why
     if strands is None:
         cable = cables[cable_id]
-        need = catalog.fiber_link_need(boxes[box_id]['raw'], cable)
+        need = catalog.fiber_link_need(boxes[box_id]['raw'], cable, key)
         taken = catalog.fiber_strands_taken(boxes, (box_id, key))
         strands = catalog.fiber_next_free(cable, taken, need)
         if strands is None:
@@ -1808,6 +1819,51 @@ def update_fiber_cable(cable_id):
         'id': cable_id, 'changed': list(data),
         'values': {('channels' if k == 'strands' and channels else k):
                    cable.get(k) for k in data if k in cable}})
+    return _state()
+
+
+@processors_bp.route('/api/fiber-cables/<cable_id>', methods=['DELETE'])
+def delete_fiber_cable(cable_id):
+    """Take one cable out of the show (Fiber Plan Delete, owner
+    2026-12-20): every box link on it is cleared and every barrel that
+    joins it goes with it. One request, so one undo step."""
+    cable = _find_fiber_cable(cable_id)
+    if not cable:
+        return jsonify({'error': 'Fiber cable not found'}), 404
+    cleared = []
+    for box_id, entry in _fiber_boxes().items():
+        raw = entry['raw']
+        links = raw.get('fiberLinks') or {}
+        for key in [k for k, v in links.items()
+                    if isinstance(v, dict) and v.get('cable') == cable_id]:
+            links.pop(key)
+            cleared.append(f'{box_id}:{key}')
+        if 'fiberLinks' in raw and not links:
+            raw.pop('fiberLinks', None)
+    left = [c for c in catalog.show_fiber_cables(app.current_project)
+            if not (isinstance(c, dict) and c.get('id') == cable_id)]
+    if left:
+        app.current_project['fiberCables'] = left
+    else:
+        app.current_project.pop('fiberCables', None)
+    plan = app.current_project.get('fiberPlan')
+    barrels = []
+    if isinstance(plan, dict) and isinstance(plan.get('barrels'), list):
+        keep = []
+        for b in plan['barrels']:
+            # every barrel that joins the fiber goes with it, both ways
+            # (owner, 2026-12-20: "the middle patch remains. i need to
+            # delete that")
+            if not isinstance(b, dict) or b.get('from') == cable_id or b.get('to') == cable_id:
+                barrels.append(b.get('id') if isinstance(b, dict) else None)
+                continue
+            keep.append(b)
+        plan['barrels'] = keep
+    if isinstance(plan, dict) and isinstance(plan.get('ends'), list):
+        plan['ends'] = [e for e in plan['ends']
+                        if not (isinstance(e, dict) and e.get('cable') == cable_id)]
+    log_event('fiber_cable_delete', {'id': cable_id, 'name': cable.get('name'),
+                                     'links': cleared, 'barrels': barrels})
     return _state()
 
 
@@ -1983,13 +2039,42 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 f'{res.get("deviceName") or title} is a {vendor} box. BiDi '
                 f'is offered on NovaStar and Megapixel boxes only.')}), 400
-    if 'bidi' in data and bool(cvt.get('bidi')) != data['bidi']:
+    if 'bidi' in data and (bool(cvt.get('bidi')) != data['bidi']
+                           or cvt.get('linkBidi')):
+        # the whole box: every OPT follows, its own switches cleared
+        cvt.pop('linkBidi', None)
         if data['bidi']:
             cvt['bidi'] = True
         else:
             cvt.pop('bidi', None)
         catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
                                  data['bidi'])
+    # One OPT's own switch (owner, 2026-12-20: "need BiDi per OPT
+    # interface"): {linkBidi: {key: bool}} re-fits that link only.
+    if 'linkBidi' in data:
+        modes = data['linkBidi']
+        keys = set(res.get('linkTitles') or {}) | set(
+            res.get('fiberLinkKeys') or [])
+        if not isinstance(modes, dict) or any(
+                not isinstance(v, bool) or k not in keys
+                for k, v in modes.items()):
+            return jsonify({'error': (
+                'linkBidi must map this box\'s links to true or false.')}), 400
+        if any(modes.values()) and not res.get('bidiAllowed'):
+            return jsonify({'error': (
+                f'{res.get("deviceName") or title} runs duplex only, so its '
+                f'links have no BiDi.')}), 400
+        cables = _fiber_cables_by_id()
+        for k, v in modes.items():
+            was = catalog.fiber_link_bidi(cvt, k)
+            store = cvt.setdefault('linkBidi', {})
+            store[k] = v
+            if was != v:
+                catalog.refit_fiber_bidi(boxes, cables, cvt_id, v, {k})
+        if cvt.get('linkBidi') and all(
+                bool(v) == bool(cvt.get('bidi'))
+                for v in cvt['linkBidi'].values()):
+            cvt.pop('linkBidi', None)
     log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data)})
     return _state()
 

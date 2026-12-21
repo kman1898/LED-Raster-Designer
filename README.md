@@ -115,6 +115,7 @@ and Binder and Exports.
 | **Cabinet ID** | Cabinet numbering in the style you choose (A1, 1,1, 01 and more). An id never leaves its cabinet. |
 | **Show Look** | Rearrange the screens to match the stage. Pixel Map keeps the processor layout; Show Look drives the Data and Power views, so wiring and power maps read the way the show is built. |
 | **Data** | Ports snaked across the wall in any of eight flow patterns or drawn by hand, wired to the processor, card and breakout box that carry them. |
+| **Fiber Plan** | The show's LED fiber drawn live: each processor by its location, every fiber cable, barrel and fan-out, the breakout boxes and the screens they feed. Drag from an output to its box to give that link a fiber, patch a whole screen at once, or let Auto patch do it. Barrels and home runs go on the pull list, and the binder gets a Fiber run sheet. |
 | **Power** | Circuits across the wall the same way, wired to the distro and the multi that feed them, with the amps on every leg. |
 | **Header/Footer** | The header and footer bars above and below each wall, laid by Auto from the sizes you stock or by hand, and counted on the pull sheet. Curve a wall with the bars you have and the app gives the angle to lock at every joint, or fold it at a 90 degree corner. |
 | **3D** | Every Show Look screen on a stage, built from its cabinets with its Pixel Map on the front, curved and cornered as set. Move and turn screens by dragging, and export the stage as a picture or each screen as a 3D model. |

@@ -941,6 +941,133 @@ def put_cabinet_id_look():
     return jsonify({'cabinetIdLook': look})
 
 
+@project_bp.route('/api/project/fiber-plan', methods=['PUT'])
+def put_fiber_plan():
+    """The Fiber Plan tab's own data, one for the show (app-fiber-plan.js):
+    Auto patch on or off and the signal it patches with - 'auto' (each box
+    as it is set), 'duplex' (a pair of strands) or 'bidi' (one strand, the
+    box set to BiDi where it can run it). A setting, not an edit, like the
+    Header/Footer tab's Auto | Custom: no undo entry on the client, saved
+    with the show. Anything else in the body is ignored."""
+    data = request.json or {}
+    if not isinstance(data, dict):
+        return jsonify({'error': 'expected an object'}), 400
+    plan = app.current_project.get('fiberPlan')
+    plan = dict(plan) if isinstance(plan, dict) else {}
+    old = plan.get('autoPatch') if isinstance(plan.get('autoPatch'), dict) else {}
+    ap = data.get('autoPatch')
+    if ap is not None:
+        if not isinstance(ap, dict):
+            return jsonify({'error': 'autoPatch must be an object'}), 400
+        on = ap.get('on', old.get('on', False))
+        mode = ap.get('mode', old.get('mode', 'auto'))
+        if not isinstance(on, bool):
+            return jsonify({'error': 'autoPatch.on must be true or false'}), 400
+        if mode not in ('auto', 'duplex', 'bidi'):
+            return jsonify({'error': 'autoPatch.mode must be auto, duplex or bidi'}), 400
+        plan['autoPatch'] = {'on': on, 'mode': mode}
+    # Barrels: where a fiber run breaks at a location and goes on on another
+    # fiber - {id, beachId, from: the cable from the processor side, to: the
+    # cable on to the box (the one the box's link names), name}. Strand n of
+    # `from` meets strand n of `to`. A barrel is data, so the client takes
+    # its undo step with it.
+    if 'barrels' in data:
+        raw = data.get('barrels')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'barrels must be a list'}), 400
+        cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, seen = [], set()
+        taken = {}                       # from cable -> its strands a barrel already uses
+        landed = {}                      # to cable -> its strands a barrel already lands on
+        for b in raw:
+            if not isinstance(b, dict):
+                continue
+            bid, src, dst = b.get('id'), b.get('from'), b.get('to')
+            if not isinstance(bid, str) or not bid or bid in seen:
+                return jsonify({'error': 'Every barrel needs its own id'}), 400
+            # an open barrel (owner, 2026-12-20: every hop its own patch):
+            # a fiber's far end patched to a location, nothing on from it
+            # yet - its strands (fromStrands) are the ones that end there
+            if src not in cables or (dst is not None and (dst not in cables or src == dst)):
+                return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
+            if dst is None and not isinstance(b.get('fromStrands'), list):
+                return jsonify({'error': 'An open barrel names the strands that end at it'}), 400
+            beach = b.get('beachId')
+            if beach is not None and (not isinstance(beach, str) or not app._find_beach(app.current_project, beach)):
+                return jsonify({'error': 'Unknown location'}), 400
+            name = b.get('name')
+            item = {'id': bid, 'from': src, 'to': dst, 'beachId': beach or None}
+            # A cross-point barrel (owner, 2026-12-20): one home run feeds
+            # several barrels, each run taking its own strands of it -
+            # fromStrands[i] of `from` meets strand i+1 of `to`. Without
+            # it strand n meets strand n.
+            fs = b.get('fromStrands')
+            up_n = counts.get(src) if isinstance(counts.get(src), int) else 0
+            down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
+            if dst is None and isinstance(fs, list):
+                down_n = len(fs)
+            # a barrel may land further along the next fiber (toStart), when
+            # another barrel already runs onto its first strands
+            ts = b.get('toStart')
+            if ts is not None:
+                if not isinstance(ts, int) or isinstance(ts, bool) or ts < 1 or dst is None or ts > max(down_n, 1):
+                    return jsonify({'error': 'A barrel lands on a strand of the next fiber'}), 400
+                down_n = down_n - ts + 1
+                item['toStart'] = ts
+            if fs is not None:
+                if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
+                        or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
+                        or len(set(fs)) != len(fs)):
+                    return jsonify({'error': 'A barrel\'s strands must be strands of its home run, each once, no more than its run has'}), 400
+                item['fromStrands'] = list(fs)
+            used = set(fs) if fs is not None else set(range(1, min(down_n, up_n or down_n) + 1))
+            if dst is not None:
+                lo = item.get('toStart', 1)
+                span = set(range(lo, lo + len(fs if fs is not None else range(1, min(down_n, up_n or down_n) + 1))))
+                if span & landed.setdefault(dst, set()):
+                    return jsonify({'error': 'Two barrels cannot land on the same strand of a fiber'}), 400
+                landed[dst].update(span)
+            if used & taken.get(src, set()):
+                return jsonify({'error': 'Two barrels on one home run cannot share a strand'}), 400
+            taken.setdefault(src, set()).update(used)
+            if isinstance(name, str) and name.strip():
+                item['name'] = name.strip()[:80]
+            seen.add(bid)
+            kept.append(item)
+        plan['barrels'] = kept
+    # A processor output patched to one end of a fiber, nothing past it
+    # yet (owner, 2026-12-20: "OPT to one end of fiber"): {out, cable,
+    # strands}. The run on from there is patched hop by hop.
+    if 'ends' in data:
+        raw = data.get('ends')
+        if not isinstance(raw, list):
+            return jsonify({'error': 'ends must be a list'}), 400
+        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        kept, outs, held = [], set(), set()
+        for e in raw:
+            if not isinstance(e, dict):
+                continue
+            out, cab, st = e.get('out'), e.get('cable'), e.get('strands')
+            if not isinstance(out, str) or not out or out in outs:
+                return jsonify({'error': 'Each output is patched to one fiber end'}), 400
+            if cab not in counts:
+                return jsonify({'error': 'That fiber is not in the show'}), 400
+            n = counts.get(cab) if isinstance(counts.get(cab), int) else 0
+            if (not isinstance(st, list) or not st or len(st) > 2 or len(set(st)) != len(st)
+                    or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (n and s > n) for s in st)):
+                return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
+            if any((cab, s) in held for s in st):
+                return jsonify({'error': 'Two outputs cannot share a strand'}), 400
+            held.update((cab, s) for s in st)
+            outs.add(out)
+            kept.append({'out': out, 'cable': cab, 'strands': list(st)})
+        plan['ends'] = kept
+    app.current_project['fiberPlan'] = plan
+    log_event('fiber_plan_settings', {'fiberPlan': plan})
+    return jsonify({'fiberPlan': plan})
+
+
 @project_bp.route('/api/project/idm-field', methods=['PUT'])
 def put_idm_field():
     """The IDM Locator's field: one solid color for every screen and the

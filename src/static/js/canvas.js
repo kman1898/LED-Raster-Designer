@@ -2962,6 +2962,9 @@ class CanvasRenderer {
             if (window.app && typeof window.app._s3dOnRender === 'function') window.app._s3dOnRender();
             return;
         }
+        // The Fiber Plan tab draws in its own view over this canvas
+        // (app-fiber-plan.js), which follows the show by itself.
+        if (this.viewMode === 'fiber-plan' && !this.exportMode) return;
         // What a main pass drew goes to the log once the view is quiet
         // (render-log.js); an export or offscreen pass starts nothing.
         const _rlT0 = this._rlBegin ? this._rlBegin() : 0;
@@ -3926,6 +3929,10 @@ class CanvasRenderer {
         // saved camera only when the fit happened to look the same way,
         // and the camera never moves by surprise. The tab frames itself the
         // first time a show with no saved camera opens it.
+        if (this.viewMode === 'fiber-plan') {
+            if (window.app && typeof window.app._fpFit === 'function') window.app._fpFit();
+            return;
+        }
         if (this.viewMode === '3d') {
             if (byUser && window.app && typeof window.app._s3dFit === 'function') {
                 window.app._s3dFit(true, null, { animate: true });
