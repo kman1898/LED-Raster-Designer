@@ -11,6 +11,10 @@ a home run to USR onto the TAC 24:
   all for a show with no barrel;
 * no wire runs through any lettering, no two words touch, and every sheet
   stays inside its drawing area, on letter, tabloid, A4 and ARCH D;
+* a wire for every strand through a barrel, each leg in its own strand's
+  color, ending at the strand's name by the barrel; every wire one line
+  from end to end, never a stub round a word; every wire cased in ink so a
+  white strand reads on white paper;
 * each drawing fills its drawing area (the binder's "Bigger drawings"), and
   no word on a run sheet prints smaller than the smallest on the strand
   maps and the pull list of the same sheet, with the title block and
@@ -213,6 +217,171 @@ def test_each_run_sheet_fills_its_drawing_area_in_type_the_binder_prints(page, s
             if p['page'] == 'barrel-run':
                 assert p['fiber']['type'] >= p['fiber']['want'] - 0.01, (sheet, block, p['title'], p['fiber'])
             assert abs(p['least'] - p['fiber']['type']) < 0.05, (sheet, block, p['title'], p['least'], p['fiber'])
+    assert pg.errors == []
+
+
+# Every wire of every run sheet, and the strands' names by each barrel
+# (the sheet's own display list: a wire is a colored stroke over an ink
+# casing along the same points):
+#   wires:  {color, width, casing, dash, length} each
+#   labels: a strand's name by a barrel, `side` 'in' (the home run's side)
+#           or 'out', the colors of the wires that end at its open side
+#           (`wires`) and the color its name says (`want`)
+#   zones:  each barrel location, its name, the strands through it (names
+#           on the home run's side) and the wires into it, the names on the
+#           far side and the wires out of it
+#   loose:  a wire's end at no port, no fiber's box, no strand's name and
+#           no other wire: in mid-air
+WIRES_JS = """(opts) => {
+    const app = window.app;
+    const mc = document.createElement('canvas').getContext('2d');
+    const INK = '#111111';
+    const out = [];
+    app.planBinder(opts).forEach((p, i) => {
+        if (p.kind !== 'fiber' || !/run/.test((p.fiber || {}).page || '')) return;
+        const r0 = app.renderBinderPage(opts, i);
+        const ops = r0.record.ops;
+        const scale = (r0.fiber || {}).scale || 1;
+        const same = (a, b) => a.length === b.length && a.every(([x, y], k) => x === b[k][0] && y === b[k][1]);
+        const len = (pts) => pts.slice(1).reduce((s, [x, y], k) => s + Math.hypot(x - pts[k][0], y - pts[k][1]), 0);
+        // a wire: a colored stroke over an ink casing along the same points
+        const wires = [];
+        ops.forEach((o, k) => {
+            if (o.op !== 'line' || o.stroke === INK) return;
+            const casing = ops.slice(0, k).reverse().find(c => c.op === 'line' && c.stroke === INK && c.width > o.width && same(c.points, o.points));
+            if (casing) wires.push({color: o.stroke, width: o.width, casing: casing.width, dash: (o.dash || []).length > 0,
+                                    pts: o.points, length: len(o.points)});
+        });
+        const word = (o) => {
+            mc.font = app._bFont(o.size, o.weight);
+            const w = mc.measureText(o.text).width;
+            const x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x;
+            return {t: o.text, x0: x, x1: x + w, mid: o.y - o.size * 0.34, size: o.size};
+        };
+        const texts = ops.filter(o => o.op === 'text' && String(o.text).trim());
+        // each barrel (a framed BARREL, COUPLER or SAME ... word) and the
+        // strands' names on its two sides
+        const frames = ops.filter(o => o.op === 'rect' && o.stroke && o.stroke !== '#b07d00');
+        const barrels = frames.filter(r => texts.some(t => /BARREL|COUPLER/.test(t.text) && t.x > r.x && t.x < r.x + r.w && t.y > r.y && t.y < r.y + r.h + 2));
+        const labels = [];
+        for (const r of barrels) {
+            for (const t of texts) {
+                if (t.y < r.y - 2 || t.y > r.y + r.h + t.size) continue;
+                if (t.align === 'right' && t.x <= r.x && t.x > r.x - 3 * t.size) labels.push({...word(t), side: 'in', bar: r});
+                if (t.align === 'left' && t.x >= r.x + r.w && t.x < r.x + r.w + 3 * t.size) labels.push({...word(t), side: 'out', bar: r});
+            }
+        }
+        const uniq = [];
+        for (const l of labels) if (!uniq.some(m => m.side === l.side && m.x0 === l.x0 && m.mid === l.mid)) uniq.push(l);
+        // the wires that end at a name's open side
+        const ends = (w) => [w.pts[0], w.pts[w.pts.length - 1]];
+        for (const l of uniq) {
+            l.wires = wires.filter(w => !w.dash && ends(w).some(([x, y]) => Math.abs(y - l.mid) < l.size * 0.3
+                && (l.side === 'in' ? x < l.x0 && x > l.x0 - l.size : x > l.x1 && x < l.x1 + l.size))).map(w => w.color);
+            const m = /^[A-L]?(\\d+)\\s/.exec(l.t);
+            l.want = m ? app.fiberStrandSwatch(Number(m[1]), {}).base : null;
+        }
+        // the barrels' locations, and the names in each
+        const zones = ops.filter(o => o.op === 'rect' && o.stroke === '#b07d00').map(z => {
+            const inZ = uniq.filter(l => l.x0 >= z.x && l.x1 <= z.x + z.w && l.mid >= z.y && l.mid <= z.y + z.h);
+            const name = texts.find(t => t.color === '#8a6200' && t.x >= z.x && t.x <= z.x + z.w && t.y >= z.y && t.y <= z.y + z.h);
+            return {name: name ? name.text : null, strands: inZ.filter(l => l.side === 'in').length,
+                    wiresIn: inZ.filter(l => l.side === 'in').reduce((s, l) => s + l.wires.length, 0),
+                    namesOut: inZ.filter(l => l.side === 'out').length,
+                    wiresOut: inZ.filter(l => l.side === 'out').reduce((s, l) => s + l.wires.length, 0)};
+        });
+        // every wire's two ends: at a port, at a fiber's box, at a strand's
+        // name or where another wire goes on (a fan-out), never in mid-air
+        const dots = ops.filter(o => o.op === 'rect' && o.fill === INK && Math.abs(o.w - 8 * scale) < 0.5 && Math.abs(o.w - o.h) < 0.5);
+        const near = (x, y, r, m) => x >= r.x - m && x <= r.x + r.w + m && y >= r.y - m && y <= r.y + r.h + m;
+        const onEdge = (x, y, r) => y >= r.y - 1 && y <= r.y + r.h + 1 && (Math.abs(x - r.x) < 1.5 || Math.abs(x - r.x - r.w) < 1.5);
+        const loose = [];
+        for (const w of wires) {
+            for (const [x, y] of ends(w)) {
+                const ok = dots.some(d => near(x, y, d, 3)) || frames.some(r => onEdge(x, y, r))
+                    || uniq.some(l => Math.abs(y - l.mid) < l.size * 0.3 && (x < l.x0 && x > l.x0 - l.size || x > l.x1 && x < l.x1 + l.size))
+                    || wires.some(v => v !== w && ends(v).some(([a, b]) => Math.hypot(a - x, b - y) < 1));
+                if (!ok) { const t = texts.map(o => ({...word(o), y: o.y})).sort((a, b) => Math.hypot((a.x0 + a.x1) / 2 - x, a.mid - y) - Math.hypot((b.x0 + b.x1) / 2 - x, b.mid - y))[0]; loose.push([w.color, Math.round(x), Math.round(y), t ? t.t : null]); }
+            }
+        }
+        out.push({title: p.title, page: p.fiber.page, wires: wires.map(({pts, ...w}) => w), loose,
+                  labels: uniq.map(({bar, ...l}) => l), zones});
+    });
+    return out;
+}"""
+
+
+def _wires(pg, **kw):
+    return pg.evaluate(WIRES_JS, _opts(**kw))
+
+
+@pytest.mark.parametrize('sheet', SHEETS)
+def test_a_wire_for_every_strand_through_a_barrel_each_leg_in_its_own_color(page, sheet):
+    """Barrels are one per strand (owner), each strand named on both sides,
+    and every strand has its own wire: from its home run to its name, and
+    from its name on the far side on to the next fiber, each in the color
+    of its own strand (owner, 2026-12-21: a leg was drawn in the color of
+    the strand after the barrel, and the second strand of a pair had no
+    wire at all)."""
+    pg = page
+    _build(pg)
+    through = pg.evaluate("""() => {
+        const app = window.app, out = {};
+        for (const b of app._fpAllBarrels()) {
+            const name = String(app._fpBeachName(b.beachId) || 'No location').toUpperCase();
+            out[name] = (out[name] || 0) + app._fpBarrelMap(b).length;
+        }
+        return out;
+    }""")
+    assert through and sum(through.values()) >= 6, through
+    for block in (False, True):
+        pages = _wires(pg, sheet=sheet, titleBlock=block)
+        assert len(pages) == 3, [p['title'] for p in pages]
+        for p in pages:
+            assert p['labels'], (sheet, p['title'])
+            for lab in p['labels']:
+                # one wire ends at each strand's name, in the color it names
+                assert lab['want'] and lab['wires'] == [lab['want'].lower()], (sheet, block, p['title'], lab)
+            for z in p['zones']:
+                assert z['wiresIn'] == z['strands'] and z['wiresOut'] == z['namesOut'] == z['strands'], (sheet, p['title'], z)
+        # the whole show's sheet: as many wires into each location as
+        # strands go through it
+        assert {z['name']: z['wiresIn'] for z in pages[0]['zones'] if z['strands']} == through, (sheet, pages[0]['zones'])
+    assert pg.errors == []
+
+
+@pytest.mark.parametrize('sheet', SHEETS)
+def test_every_wire_reads_as_one_line_from_end_to_end(page, sheet):
+    """No wire stops in mid-air or breaks into stubs round a word (owner,
+    2026-12-21): each runs whole from a port, a fiber's box or a strand's
+    name to the next, and ends at a strand's name on its open side rather
+    than through it."""
+    pg = page
+    _build(pg)
+    for kw in ({'sheet': sheet}, {'sheet': sheet, 'titleBlock': True, 'palette': 'printer'}):
+        for p in _wires(pg, **kw):
+            assert p['wires'], (kw, p['title'])
+            assert not p['loose'], (kw, p['title'], p['loose'][:6])
+            short = [round(w['length'], 1) for w in p['wires'] if w['length'] < 12]
+            assert not short, (kw, p['title'], short)
+    assert pg.errors == []
+
+
+def test_a_white_strand_reads_on_white_paper(page):
+    """Every wire is cased in ink, at least one page unit (1/200 in) each
+    side of its core on every sheet, so a white strand prints as a white
+    line between two dark ones."""
+    pg = page
+    _build(pg)
+    white = pg.evaluate("() => window.app.fiberStrandSwatch(6, {}).base.toLowerCase()")
+    for sheet in SHEETS:
+        pages = _wires(pg, sheet=sheet)
+        whites = [w for p in pages for w in p['wires'] if w['color'] == white]
+        assert whites, (sheet, sorted({w['color'] for p in pages for w in p['wires']}))
+        for p in pages:
+            for w in p['wires']:
+                assert w['casing'] - w['width'] >= 2, (sheet, p['title'], w)
+                assert w['width'] >= 2, (sheet, p['title'], w)
     assert pg.errors == []
 
 

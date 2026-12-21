@@ -64,6 +64,13 @@ const PAPER = { sprite: 0.5, type: 11, wire: 70 };
 // taller room, at most the pull list's 33.6; reached by a type step of at
 // most `steps` (_bFiberRunPage).
 const RUN_TYPE = { min: 20, letterRoom: 1410, max: 33.6, steps: 3 };
+// A wire on paper, in page units at least: its colored core, and the ink
+// casing's edge on each side of it, so a white strand reads on white paper
+// at any scale a sheet draws at (_fpPaintPass).
+const WIRE = { core: 2, edge: 1.2 };
+// A processor's name and model on paper end this far short of its ports'
+// dots: past them run the wires of the processors over it.
+const HEAD_CLEAR = 10;
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -687,6 +694,9 @@ class _FiberPlan {
             this._fpTextW(this.fiberCableShortKind(cable), 10, 600) + 20, this._fpTextW(len, 10, 600) + 20);
     }
 
+    // On paper every fiber's box is as wide as the widest the drawing has.
+    _fpPaperBubW(model) { return Math.max(158, ...model.cables.map(c => this._fpBubbleW(c))); }
+
     _fpBeachName(id) {
         const b = typeof this.beachById === 'function' ? this.beachById(id) : null;
         return b ? b.name : '';
@@ -734,7 +744,9 @@ class _FiberPlan {
         const paper = !!this._fpPrint;
         const u = this._fpU();
         // (on paper a processor's model goes under its name where the two
-        // would make the column wider than its picture and ports need)
+        // would make the column wider than its picture and ports need; a
+        // name or a model ends HEAD_CLEAR short of the ports' dots, where
+        // the wires of the processors over it run down)
         const twoLine = new Set();
         if (paper) {
             // on paper the processors' column is as wide as its pictures,
@@ -744,9 +756,9 @@ class _FiberPlan {
                 const outs = this._fpShownOutputs(p);
                 const lab = Math.max(0, ...outs.map(o => this._fpTextW(o.short || o.title, 9, 700)));
                 const body = this._fpSprite(p.deviceId).w + lab + 24;
-                const one = this._fpTextW(p.name, 14, 800) + 6 * u + this._fpTextW(`· ${p.model}`, 12, 400) - 26;
+                const one = this._fpTextW(p.name, 14, 800) + 6 * u + this._fpTextW(`· ${p.model}`, 12, 400) + HEAD_CLEAR;
                 if (one > body) twoLine.add(p.key);
-                need = Math.max(need, body, one > body ? Math.max(this._fpTextW(p.name, 14, 800), this._fpTextW(p.model, 12, 400)) - 26 : one);
+                need = Math.max(need, body, one > body ? Math.max(this._fpTextW(p.name, 14, 800), this._fpTextW(p.model, 12, 400)) + HEAD_CLEAR : one);
             }
             for (const z of zoneOrder) need = Math.max(need, this._fpTextW(String(z ? this._fpBeachName(z) : 'No location').toUpperCase(), 13, 800) - 6);
             COL.pdot = COL.proc + need;
@@ -789,11 +801,30 @@ class _FiberPlan {
         if (barrels.some(b => !b.beachId)) midIds.push('');
         const zoneBox = new Map();
         for (const b of model.boxes) if (b.beachId && midIds.includes(b.beachId)) zoneBox.set(b.id, b.beachId);
+        // (on paper a location's boxes whose every fiber comes through a
+        // barrel stand past the barrels, with the other boxes, in a frame of
+        // their location's: each run reads left to right - barrel, next
+        // fiber, box - and never back across the barrels and the strands'
+        // names. downIds: the locations framed there)
+        const downIds = new Set();
+        const kept = new Set(barrels.map(b => b.beachId || ''));
+        if (paper) {
+            const onto = new Set(barrels.map(b => b.to).filter(Boolean));
+            for (const k of model.boxes) {
+                const id = zoneBox.get(k.id);
+                if (id === undefined) continue;
+                const fibers = k.inputs.filter(i => i.cable && !i.copper).map(i => i.cable.id);
+                if (fibers.length && fibers.every(c => onto.has(c))) { zoneBox.delete(k.id); downIds.add(id); }
+            }
+        }
+        for (const id of zoneBox.values()) kept.add(id);
+        // (a location paper has moved every unit of: not drawn between)
+        const gone = (id) => downIds.has(id) && !kept.has(id);
         const hasMid = midIds.length > 0;
         const colA = COL.pdot + (paper ? PAPER.wire : 120);
         // (on paper: the widest fiber box, a box's widest input name, a
         // barrel as wide as its word and its strand names)
-        const bubW = paper ? Math.max(158, ...model.cables.map(c => this._fpBubbleW(c))) : 158;
+        const bubW = paper ? this._fpPaperBubW(model) : 158;
         const inLab = (b) => Math.max(0, ...this._fpShownInputs(b).map(i => this._fpTextW(i.title, 9, 700)));
         const boxW = (b) => Math.max(this._fpSprite(b.deviceId).w, paper ? this._fpTextW(b.title, 12, 700) : 0);
         const barW = paper ? Math.max(64, this._fpTextW('SAME COUPLER', 7, 800) + 22) : 64;
@@ -827,6 +858,7 @@ class _FiberPlan {
         if (barrels.length) zoneW = Math.max(zoneW, paper ? barW + (barLab + 14) * 2 + 16 : 270);       // a barrel with its strand names on both sides
         // the name in full beside + Cross-point and the x (owner, 2026-12-20: "BACK" cut off)
         for (const id of midIds) {
+            if (gone(id)) continue;
             const name = id ? this._fpBeachName(id) : 'No location';
             zoneW = Math.max(zoneW, paper ? this._fpTextW(name.toUpperCase(), 12, 800) + 30 : name.length * 11 + 160);
         }
@@ -840,7 +872,10 @@ class _FiberPlan {
             const ins = this._fpShownInputs(b);
             // a box with one duplex input shows it as two dots, TX over RX
             // (owner, 2026-12-20: the RS12 "needs to have two dots")
-            const gap = paper ? Math.max(15, this._fpType(9) + 5) : ins.some(inp => this._fpInDuplex(inp, b)) ? 32 : 15;
+            // (on paper an input whose fan-out has a length takes the room
+            // for its length's words over its wires, clear of the next)
+            const long = paper && ins.length > 1 && ins.some(inp => { const e = this.fiberLinkExtension(inp); const ft = e ? this.parseCableLength(e.ft) : NaN; return Number.isFinite(ft) && ft > 0; });
+            const gap = paper ? Math.max(15, this._fpType(9) + 5, long ? 16 * u + 10 : 0) : ins.some(inp => this._fpInDuplex(inp, b)) ? 32 : 15;
             const dotsH = Math.max(1, ins.length) * gap;
             const h = Math.max(spr.h, dotsH);
             const block = { b, x, y: top + 20 * u, spr, h, hidden: b.inputs.length - ins.length };
@@ -859,6 +894,7 @@ class _FiberPlan {
             return ys;
         };
         for (const id of midIds) {
+            if (gone(id)) continue;
             const inZone = barrels.filter(b => (b.beachId || '') === id);
             const boxes = model.boxes.filter(k => zoneBox.get(k.id) === id);
             let need = 32 * u + inZone.length * 44 * u;
@@ -924,20 +960,45 @@ class _FiberPlan {
                 ? [line] : fill(line.split(/(?<= -) /), size, room)));
         };
         const hdrLines = (text) => wrap(text, 11, hdrRoom);
+        // (a group's heading starts over its inputs' dots; on paper just past
+        // them, clear of the wires that come in to the dots)
+        const hdrIn = paper ? -6 : 8;
         const LH = 15 * u;
         const order = [];
         for (const p of model.procs) for (const o of p.outputs) if (o.boxId && !order.includes(o.boxId)) order.push(o.boxId);
         for (const b of model.boxes) if (!order.includes(b.id)) order.push(b.id);
+        // (the boxes paper frames past the barrels, downIds)
+        const down = new Set(right.filter(b => b.beachId && downIds.has(b.beachId)).map(b => b.id));
         let by = PAD;
         let lastGroup = null;
+        // (each location framed past the barrels, downIds, at the head of the
+        // column in the order of the outputs that feed it, its boxes in it on
+        // the column's dots, its name over its boxes' names, clear of the
+        // wires into its inputs' dots)
+        const frame = (id) => {
+            const held = order.map(k => model.byBox.get(k)).filter(b => b && down.has(b.id) && b.beachId === id);
+            const top = by + (by > PAD ? 12 : 0);
+            let iy = top + 32 * u;
+            for (const b of held) {
+                const k = boxBlock(b, boxX, bdot, iy);
+                k.inZone = id; k.down = true;
+                L.boxes.push(k);
+                iy = k.y + k.h + 18 * u;
+            }
+            const x = bdot - 16 - inX, name = this._fpBeachName(id);
+            const w = Math.max(boxX + Math.max(0, ...held.map(boxW)), boxX + this._fpTextW(name.toUpperCase(), 12, 800)) + 16 - x;
+            L.mids.push({ beachId: id, name, x, y: top, w, h: iy - top + 4, empty: false, down: true, nameX: boxX });
+            by = iy + 22;
+        };
+        [...new Set(order.filter(id => down.has(id)).map(id => model.byBox.get(id).beachId))].forEach(frame);
         for (const id of order) {
-            if (zoneBox.has(id)) continue;
+            if (zoneBox.has(id) || down.has(id)) continue;
             const b = model.byBox.get(id);
             const group = b.layers.map(l => l.name).join(', ') || (b.beachId ? this._fpBeachName(b.beachId) : '') || 'No screen yet';
             if (group !== lastGroup) {
                 by += lastGroup === null ? 0 : 12;
                 const lines = hdrLines(group);
-                L.boxes.push({ header: group, lines, x: bdot - 8, y: by });
+                L.boxes.push({ header: group, lines, x: bdot - hdrIn, y: by });
                 by += 26 * u + (lines.length - 1) * LH;
                 lastGroup = group;
             }
@@ -956,7 +1017,7 @@ class _FiberPlan {
         {
             let hdr = null, ys = [], xs = [], top = null;
             for (const blk of L.boxes) delete blk.hdr;
-            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42 * u - (hdr.lines.length - 1) * LH; hdr.x = Math.min(...xs) - 8; if (top) top.hdr = true; } };
+            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42 * u - (hdr.lines.length - 1) * LH; hdr.x = Math.min(...xs) - hdrIn; if (top) top.hdr = true; } };
             for (const blk of L.boxes) {
                 if (blk.header) { settle(); hdr = blk; ys = []; xs = []; top = null; }
                 else if (blk.b && hdr && !blk.inZone) { if (!top || blk.y < top.y) top = blk; ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
@@ -1026,7 +1087,7 @@ class _FiberPlan {
             for (const cable of model.cables) {
                 if (drawn.has(cable.id) || (this.fiberCableIsSnake && this.fiberCableIsSnake(cable))) continue;
                 const big = (cable.strands || 2) >= 24;
-                const w = this._fpBubbleW(cable);
+                const w = paper ? bubW : this._fpBubbleW(cable);
                 const shown = this._fpShownStrands(model, cable);
                 const h = Math.max((big ? 64 : 58) * u, shown.length * 10 + 14) + (paper ? 0 : this._fpNameExtra(cable, w, model));
                 if (!L.loose.length) ly += 36;
@@ -1090,6 +1151,10 @@ class _FiberPlan {
             const h = Math.max((big ? 64 : 58) * this._fpU(), shown.length * 10 + 14) + (this._fpPrint ? 0 : this._fpNameExtra(cable, w, model));
             list.push({ cable, shown, x, y: ends.reduce((a, c) => a + c, 0) / ends.length - h / 2, w, h });
         }
+        // (on paper every fiber's box is as wide as the widest, _fpPaperBubW:
+        // the wires leave a column on one edge, and none from a narrow box
+        // runs on under a wider one beside it)
+        if (this._fpPrint) for (const c of list) c.w = this._fpPaperBubW(model);
         list.sort((a, b) => a.y - b.y);
         if (list.length && list[0].y < PAD + 30) list[0].y = PAD + 30;   // a tall bubble stays on the plan
         for (let i = 1; i < list.length; i++) {
@@ -2825,12 +2890,14 @@ class _FiberPlan {
         const shiftBar = (k, dx, dy) => { k.node.x += dx; k.node.y += dy; };
         const members = (z) => ({
             procs: L.procs.filter(k => (k.p.beachId || '') === z.beachId && z.kind === 'zone'),
-            boxes: L.boxes.filter(k => k.b && k.inZone === z.beachId && z.kind === 'mid'),
-            bars: L.barrels.filter(k => (k.bar.beachId || '') === z.beachId && z.kind === 'mid'),
+            boxes: L.boxes.filter(k => k.b && k.inZone === z.beachId && z.kind === 'mid' && !k.down === !z.down),
+            bars: L.barrels.filter(k => (k.bar.beachId || '') === z.beachId && z.kind === 'mid' && !z.down),
         });
         const zones = [...L.zones.map(z => Object.assign(z, { kind: 'zone' })), ...L.mids.map(z => Object.assign(z, { kind: 'mid' }))];
+        // (a location paper sets past the barrels, and its boxes, keep where
+        // paper puts them: a move on the tab was from where the tab had them)
         for (const z of zones) {
-            const o = off(`zone:${z.beachId || '-'}`) || (z.kind === 'mid' ? off(z.beachId || '-') : null);
+            const o = z.down ? null : off(`zone:${z.beachId || '-'}`) || (z.kind === 'mid' ? off(z.beachId || '-') : null);
             if (!o) continue;
             const dx = o.dx || 0, dy = o.dy || 0;
             z.x += dx; z.y += dy;
@@ -2840,7 +2907,7 @@ class _FiberPlan {
             m.bars.forEach(k => shiftBar(k, dx, dy));
         }
         for (const k of L.procs) { const o = off(`proc:${k.p.key}`); if (o) shiftProc(k, o.dx || 0, o.dy || 0); }
-        for (const k of L.boxes) { if (!k.b) continue; const o = off(`box:${k.b.id}`); if (o) shiftBox(k, o.dx || 0, o.dy || 0); }
+        for (const k of L.boxes) { if (!k.b || k.down) continue; const o = off(`box:${k.b.id}`); if (o) shiftBox(k, o.dx || 0, o.dy || 0); }
         for (const k of L.barrels) { const o = off(`bar:${k.bar.id}`); if (o) shiftBar(k, o.dx || 0, o.dy || 0); }
         // each location holds its units
         let bottom = 0;
@@ -4565,17 +4632,21 @@ class _FiberPlan {
         // (_fpU) widens the columns round the words and not the pictures
         // or the wires' runs, so a larger step prints them larger, if less
         // than in step: each try asks for the step that would reach it at
-        // the last one's scale, and so climbs to it from under it, up to
-        // the most there is (RUN_TYPE.steps).
+        // the last one's scale, or further where the last two tries show the
+        // type grows slower than that (the line through them), and so climbs
+        // to it from under it, up to the most there is (RUN_TYPE.steps).
         const want = Math.min(RUN_TYPE.max, RUN_TYPE.min * Math.max(1, room.h / RUN_TYPE.letterRoom));
-        let fit = null;
-        for (let k = 0, t = 1; k < 8; k++) {
+        let fit = null, last = null;
+        for (let k = 0, t = 1; k < 12; k++) {
             const L = this._fpPrinting(sel, () => this._fpLayout(model), t);
             const E = this._fpPrinting(sel, () => this._fpExtent(L), t);
             const s = Math.min(room.w / E.w, room.h / E.h);
             fit = { t, L, E, s, type: PAPER.type * t * s };
             if (fit.type >= want || t >= RUN_TYPE.steps) break;
-            t = Math.min(RUN_TYPE.steps, Math.ceil(t * want / fit.type * 20) / 20 + 0.05);
+            let next = t * want / fit.type;
+            if (last && fit.type > last.type) next = Math.max(next, t + (want - fit.type) * (t - last.t) / (fit.type - last.type));
+            last = fit;
+            t = Math.min(RUN_TYPE.steps, Math.ceil(next * 20) / 20 + 0.05);
         }
         const { t, L, E, s } = fit;
         const names = model.procs.filter(p => !p.backup).map(p => p.name);
@@ -4591,7 +4662,7 @@ class _FiberPlan {
             ctx.save();
             ctx.translate(room.x + (room.w - E.w * s) / 2 - E.x * s, room.y + (room.h - E.h * s) / 2 - E.y * s);
             ctx.scale(s, s);
-            this._fpPrinting(sel, () => this._fpPaint(book, model, L), t);
+            this._fpPrinting(sel, () => this._fpPaint(book, model, L, s), t);
             ctx.restore();
             // (what the sheet drew, for the checks: its scale, its type
             // step, its smallest word and the size it was after, its room)
@@ -4602,15 +4673,46 @@ class _FiberPlan {
 
     // The drawing, in print ink, through the binder's context: straight
     // strokes, rectangles, text and bitmaps only (all its recorder keeps).
-    // No wire ever runs through lettering (owner, 2026-12-21): the words
-    // are set first (a pass on a scratch canvas that only measures them),
-    // and every wire then breaks where it would cross one, under it, and
-    // goes on past it.
-    _fpPaint(book, model, L) {
+    // No wire ever runs through lettering (owner, 2026-12-21): the drawing
+    // is laid out so a wire ends at the word that names it (a strand's
+    // name by its barrel) and every other word stands clear of the wires.
+    // Only as a last resort, where a word still lands on one, the wire
+    // breaks under it and goes on past it: the words are set first (a
+    // pass on a scratch canvas that only measures them), then the wires.
+    // `s` the scale the sheet draws at (page units a drawing unit).
+    _fpPaint(book, model, L, s = 1) {
         const words = [];
         const scratch = document.createElement('canvas').getContext('2d');
-        this._fpPaintPass(book, scratch, model, L, words, true);
-        this._fpPaintPass(book, book.ctx, model, L, words, false);
+        const was = this._fpPaperS;
+        this._fpPaperS = s;
+        try {
+            this._fpPaintPass(book, scratch, model, L, words, true);
+            this._fpPaintPass(book, book.ctx, model, L, words, false);
+        } finally { this._fpPaperS = was; }
+    }
+
+    // A drawn barrel's rows on paper, each with its strands' names where
+    // the sheet sets them (measured in `ctx` with `font`, the pass's own):
+    // [{ f, ds, up, down, y, base, left: { text, x, edge }, right }], `f`
+    // the home run's strand, `ds` the next fiber's, `y` the row's middle
+    // and `base` its names' baseline, `edge` a name's outer side (where
+    // its wire ends), `right` null for an open barrel.
+    _fpBarrelRows(k, ctx, font) {
+        const up = this.getFiberCable(k.bar.from), down = this.getFiberCable(k.bar.to);
+        const size = this._fpType(8);
+        font(size, 700);
+        const wide = (s) => ctx.measureText(String(s)).width;
+        return this._fpBarrelMap(k.bar).map((f, i) => {
+            const y = this._fpBarrelRowY(k, i + 1);
+            const ds = i + this._fpBarrelStart(k.bar);
+            const lt = this._fpStrandShort(f, up);
+            const lx = k.node.x - 4, rx = k.node.x + k.node.w + 4;
+            const rt = down ? this._fpStrandShort(ds, down) : null;
+            // (the baseline set so the name's middle is level with its wire)
+            return { f, ds, up, down, y, base: y + size * 0.34,
+                     left: { text: lt, x: lx, edge: lx - wide(lt) },
+                     right: down ? { text: rt, x: rx, edge: rx + wide(rt) } : null };
+        });
     }
 
     // The pieces of a polyline clear of every box (`clear`, [{x, y, w, h}]):
@@ -4657,6 +4759,12 @@ class _FiberPlan {
         // with its size, _fpU)
         const u = this._fpU();
         const font = (size, weight = 400) => { ctx.font = typeof this._bFont === 'function' ? this._bFont(size, weight) : `${weight} ${size}px sans-serif`; };
+        // A wire on paper: its colored core and the ink casing round it, in
+        // drawing units, never thinner on the page than WIRE says (`ps` the
+        // sheet's scale), and the room it keeps from every word (`clear`).
+        const ps = this._fpPaperS || 1;
+        const core = Math.max(2.4, WIRE.core / ps), casing = core + 2 * Math.max(0.8, WIRE.edge / ps);
+        const clear = casing / 2 + 1;
         // (`max`: the room it has; a longer one is set smaller to fit)
         const text = (str, x, y, size, weight, color = INK, align = 'left', max = 0) => {
             size = this._fpType(size);
@@ -4667,9 +4775,11 @@ class _FiberPlan {
             }
             ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic';
             if (measuring) {
-                const w = ctx.measureText(String(str)).width * 1.08;
+                // (its width as this very font sets it, the same in the
+                // scratch pass and on the sheet, and a wire's room round it)
+                const w = ctx.measureText(String(str)).width;
                 const x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
-                words.push({ x: x0 - 3, y: y - size * 0.85 - 2, w: w + 6, h: size * 1.05 + 4 });
+                words.push({ x: x0 - clear, y: y - size * 0.85 - clear, w: w + clear * 2, h: size * 1.05 + clear * 2 });
                 return;
             }
             ctx.fillText(String(str), x, y);
@@ -4710,10 +4820,6 @@ class _FiberPlan {
                 if (spr.h >= this._fpType(10) * 1.3 + 4) text(label, x + spr.w / 2, y + spr.h / 2 + 4 * u, 10, 600, DIM, 'center', spr.w - 6);
             }
         };
-        const strand = (inp) => {
-            const n = Number(((inp.link && inp.link.strands) || [])[0]);
-            return n ? this.fiberStrandSwatch(n, inp.cable).base : '#888888';
-        };
         // zones, the processors' and the locations between
         for (const z of L.zones) {
             box(z.x, z.y, z.w, z.h, 1.5, [8, 6]);
@@ -4723,42 +4829,92 @@ class _FiberPlan {
             if (z.empty) continue;
             ctx.strokeStyle = '#b07d00'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]);
             ctx.strokeRect(z.x, z.y, z.w, z.h); ctx.setLineDash([]);
-            text(String(z.name).toUpperCase(), z.x + 10, z.y + 19 * u, 12, 800, '#8a6200');
+            text(String(z.name).toUpperCase(), z.nameX != null ? z.nameX : z.x + 10, z.y + 19 * u, 12, 800, '#8a6200');
         }
-        // links first, under everything
+        // links first, under everything: a wire for every strand (owner,
+        // 2026-12-21), each leg in its own strand's color, cased in ink so a
+        // white strand reads on white paper
+        const wire = (pts, color, dash = []) => { stroke(pts, INK, casing, dash); stroke(pts, color, core, dash); };
+        const bend = (x1, y1, x2, y2) => {
+            const dx = (x2 - x1) * 0.5;
+            const pts = [];
+            for (let i = 0; i <= 18; i++) {
+                const t = i / 18, v = 1 - t;
+                pts.push([v * v * v * x1 + 3 * v * v * t * (x1 + dx) + 3 * v * t * t * (x2 - dx) + t * t * t * x2,
+                          v * v * v * y1 + 3 * v * v * t * y1 + 3 * v * t * t * y2 + t * t * t * y2]);
+            }
+            return pts;
+        };
+        const color = (n, cable) => (n ? this.fiberStrandSwatch(n, cable).base : '#888888');
+        const slot = (bub, n) => this._fpSlotY(bub, n);
+        // (the strands of one link part a little at its dots, TX over RX)
+        const part = (j, n) => (n > 1 ? (j === 0 ? -2 : 2) : 0);
         const bubbleOf = new Map(L.cables.map(c => [c.cable.id, c]));
+        const fed = new Set();
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
                 const a = inp.from ? L.dots.get(inp.from.out.id) : null;
-                if (!z || !a) continue;
-                if (inp.copper) { curve(a.x, a.y, z.x, z.y, DIM, 2); continue; }
-                if (!inp.cable) { curve(a.x, a.y, z.x, z.y, '#bbbbbb', 1.5, [3, 5]); continue; }
+                if (!z) continue;
+                if (inp.copper) { if (a) curve(a.x, a.y, z.x, z.y, DIM, 2); continue; }
+                if (!inp.cable) { if (a) curve(a.x, a.y, z.x, z.y, '#bbbbbb', 1.5, [3, 5]); continue; }
                 const bub = bubbleOf.get(inp.cable.id);
                 if (!bub) continue;
-                const color = strand(inp);
+                if (a) fed.add(inp.from.out.id);
                 const ext = this.fiberLinkExtension(inp);
                 const endX = ext ? z.x - (L.stub || 34) : z.x;
-                const s0p = (((inp.link && inp.link.strands) || [])[0]) || 1;
-                const hops = this._fpHops(L, inp.cable.id, s0p);
-                const segs = [];
-                const my = bub.y + bub.h / 2;
-                if (hops.length) {
-                    // every hop of the run, the output's wire on the first fiber
-                    segs.push([a.x, a.y, hops[0].k.up.x, hops[0].k.up.y + hops[0].k.up.h / 2]);
-                    hops.forEach((h, hi) => {
-                        const next = hops[hi + 1] ? hops[hi + 1].k.up : bub;
-                        segs.push([h.k.up.x + h.k.up.w, h.k.up.y + h.k.up.h / 2, h.k.node.x, h.k.node.y],
-                                  [h.k.node.x + h.k.node.w, h.k.node.y, next.x, next.y + next.h / 2]);
-                    });
-                } else segs.push([a.x, a.y, bub.x, my]);
-                segs.push([bub.x + bub.w, my, endX, z.y]);
-                for (const [x1, y1, x2, y2] of segs) { curve(x1, y1, x2, y2, INK, 4); curve(x1, y1, x2, y2, color, 2.4); }
+                const pair = ((inp.link && inp.link.strands) || []).map(Number).filter(n => n > 0).slice(0, 2);
+                if (!pair.length) pair.push(1);
+                pair.forEach((s, j) => {
+                    const o = part(j, pair.length);
+                    // the output onto the first fiber of the run (a run
+                    // through barrels starts on its home run: the legs
+                    // through each barrel are the barrel's own, below)
+                    const hops = this._fpHops(L, inp.cable.id, s);
+                    const first = hops.length ? { bub: hops[0].k.up, s: hops[0].up } : { bub, s };
+                    if (a) wire(bend(a.x, a.y + o, first.bub.x, slot(first.bub, first.s)), color(first.s, first.bub.cable));
+                    // the last fiber onto the box, its fan-out dashed
+                    const c = color(s, inp.cable);
+                    wire(bend(bub.x + bub.w, slot(bub, s), endX, z.y + o), c);
+                    if (ext) wire([[endX, z.y + o], [z.x, z.y + o]], c, [4, 3]);
+                });
                 if (ext) {
-                    curve(endX, z.y, z.x, z.y, color, 2.4, [4, 3]);
                     const ft = this.parseCableLength(ext.ft);
-                    if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), (endX + z.x) / 2, z.y - 6 * u, 10, 700, INK, 'center');
+                    if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), (endX + z.x) / 2, z.y - 6 * u - 2, 10, 700, INK, 'center');
                 }
+            }
+        }
+        // an output on one end of a fiber with nothing past it yet: its
+        // strands run to that end of the fiber and stop, as on the tab
+        for (const e of this.fiberPlanEnds()) {
+            const a = L.dots.get(e.out), bub = bubbleOf.get(e.cable);
+            if (!a || !bub || fed.has(e.out)) continue;
+            const pair = (e.strands || []).map(Number).filter(n => n > 0).slice(0, 2);
+            pair.forEach((s, j) => wire(bend(a.x, a.y + part(j, pair.length), bub.x, slot(bub, s)), color(s, bub.cable)));
+        }
+        // Through each barrel, every strand on its own wire, whether or not
+        // a box is on it yet: from its home run to its strand's name, and
+        // from the name on the far side on to the next fiber. A wire ends
+        // at its name's open side, never through it: the names of a column
+        // stand in line by the barrels, and each wire bends in clear of the
+        // column and runs level into its own name.
+        const cols = new Map();
+        const rows = L.barrels.map(k => {
+            const list = this._fpBarrelRows(k, ctx, font);
+            const key = Math.round(k.node.x);
+            const col = cols.get(key) || { l: Infinity, r: -Infinity };
+            for (const r of list) { col.l = Math.min(col.l, r.left.edge); if (r.right) col.r = Math.max(col.r, r.right.edge); }
+            cols.set(key, col);
+            return { k, list, col };
+        });
+        const gap = Math.max(2 + 2 * u, clear + 0.5);
+        for (const { k, list, col } of rows) {
+            for (const r of list) {
+                const lx = r.left.edge - gap, cl = col.l - gap;
+                wire([...bend(k.up.x + k.up.w, slot(k.up, r.f), cl, r.y), ...(lx > cl + 0.5 ? [[lx, r.y]] : [])], color(r.f, r.up));
+                if (!r.right || !k.down) continue;
+                const rx = r.right.edge + gap, cr = col.r + gap;
+                wire([...(rx < cr - 0.5 ? [[rx, r.y]] : []), ...bend(cr, r.y, k.down.x, slot(k.down, r.ds))], color(r.ds, r.down));
             }
         }
         // the data from each box to its screen part
@@ -4836,12 +4992,11 @@ class _FiberPlan {
                 text(b.word, k.node.x + k.node.w / 2, (b.y0 + b.y1) / 2 + 3 * u, 7, 800, b.shared ? DIM : INK, 'center', k.node.w - inset * 2 - 6);
             }
             if (k.bar.name) text(String(k.bar.name), k.node.x + k.node.w / 2, k.node.y - k.node.h / 2 - 5 * u, 10, 800, INK, 'center');
-            const up = this.getFiberCable(k.bar.from), down = this.getFiberCable(k.bar.to);
-            this._fpBarrelMap(k.bar).forEach((f, i) => {
-                const y = this._fpBarrelRowY(k, i + 1) + 3 * u;
-                text(this._fpStrandShort(f, up), k.node.x - 4, y, 8, 700, INK, 'right');
-                if (down) text(this._fpStrandShort(i + this._fpBarrelStart(k.bar), down), k.node.x + k.node.w + 4, y, 8, 700, INK, 'left');
-            });
+            // each strand's name on both sides, where its wire ends
+            for (const r of this._fpBarrelRows(k, ctx, font)) {
+                text(r.left.text, r.left.x, r.base, 8, 700, INK, 'right');
+                if (r.right) text(r.right.text, r.right.x, r.base, 8, 700, INK, 'left');
+            }
         }
         // screens
         for (const t of L.screens) {
