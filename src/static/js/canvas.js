@@ -2215,9 +2215,6 @@ class CanvasRenderer {
         // The Fiber Plan tab draws in its own view over this canvas
         // (app-fiber-plan.js), which follows the show by itself.
         if (this.viewMode === 'fiber-plan' && !this.exportMode) return;
-        // What a main pass drew goes to the log once the view is quiet
-        // (render-log.js); an export or offscreen pass starts nothing.
-        const _rlT0 = this._rlBegin ? this._rlBegin() : 0;
         // v0.8.7.8: bump a per-render token so screen-fill gradients are built
         // at most once per layer per frame (cached on the layer keyed by this).
         this._renderPass = (this._renderPass || 0) + 1;
@@ -3039,16 +3036,8 @@ class CanvasRenderer {
 
     fitToView() {
         // Fit on the 3D tab frames the stage instead (app-stage3d.js).
-    fitToView(byUser = false) {
-        // Fit on the 3D tab frames the stage instead (app-stage3d.js), when
-        // the person asks for it (the shortcut, View > Fit). The fits the
-        // app makes by itself - at launch, on a load, on a new screen -
-        // leave the 3D camera where it is: a reload into the tab kept its
-        // saved camera only when the fit happened to look the same way,
-        // and the camera never moves by surprise. The tab frames itself the
-        // first time a show with no saved camera opens it.
         if (this.viewMode === 'fiber-plan') {
-            if (byUser && window.app && typeof window.app._fpFit === 'function') window.app._fpFit();
+            if (window.app && typeof window.app._fpFit === 'function') window.app._fpFit();
             return;
         }
         if (this.viewMode === '3d') {

@@ -653,8 +653,7 @@ def update_processor(processor_id):
         # Off is another segment: the Mixed pick goes with it.
         proc.pop('redundancyMixed', None)
     for key in ('backupUnit', 'redundancyPairs', 'cardsRedundancyMode',
-                'redundancyMixed'):
-                'redundancyMixed', 'network', 'backupNetwork', 'beachId'):
+                'redundancyMixed', 'beachId'):
         if key in data:
             changed[key] = data.get(key)
     log_event('processor_update', {'id': processor_id, 'changed': list(changed)})
@@ -1598,9 +1597,7 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
     if why:
         return None, why
     if strands is None:
-        need = catalog.fiber_link_need(boxes[box_id]['raw'])
-        cable = cables[cable_id]
-        need = catalog.fiber_link_need(boxes[box_id]['raw'], cable, key)
+        need = catalog.fiber_link_need(boxes[box_id]['raw'], key)
         taken = catalog.fiber_strands_taken(boxes, (box_id, key))
         cable = cables[cable_id]
         strands = catalog.fiber_next_free(cable, taken, need)
@@ -1775,74 +1772,6 @@ def delete_fiber_cable(cable_id):
     log_event('fiber_cable_delete', {'id': cable_id, 'name': cable.get('name'),
                                      'links': cleared, 'barrels': barrels})
     return _state()
-
-
-def _strand_cable(cable_id):
-    """The fiber cable a strand route works on: (cable, None), or (None,
-    the refusal)."""
-    cable = _find_fiber_cable(cable_id)
-    if not cable:
-        return None, (jsonify({'error': 'Fiber cable not found'}), 404)
-    if cable.get('kind') == catalog.CAT_SNAKE:
-        return None, (jsonify({'error': (
-            'A Cat snake has channels, not strands. Pick its channel on the '
-            'breakout box.')}), 400)
-    return cable, None
-
-
-@processors_bp.route('/api/fiber-cables/<cable_id>/strands/<int:strand>',
-                     methods=['PUT'])
-@fiber_one_at_a_time
-def mark_fiber_strand(cable_id, strand):
-    """Mark one strand {bad: true} or {bad: false}. The link on a strand
-    marked bad moves to good ones by the cable's plug
-    (processor_catalog.mark_fiber_strand), and the reply's `strand` and
-    `note` say what happened."""
-    cable, refusal = _strand_cable(cable_id)
-    if refusal:
-        return refusal
-    data = request.json or {}
-    if not isinstance(data, dict) or not isinstance(data.get('bad'), bool):
-        return jsonify({'error': 'bad must be true or false.'}), 400
-    positions = catalog.fiber_cable_positions(cable)
-    if strand not in positions:
-        return jsonify({'error': (
-            f'{cable.get("name")} has strands '
-            f'{catalog.fiber_positions_text(positions)}, so there is no '
-            f'strand {strand}.')}), 400
-    boxes = _fiber_boxes()
-    # what the link was checked off as before it moved, for a phone's Undo
-    on, key = catalog.fiber_strands_taken(boxes).get((cable_id, strand)) or (None, None)
-    patched = catalog.fiber_link_patched(boxes[on]['raw']['fiberLinks'][key]) if on else None
-    done = catalog.mark_fiber_strand(boxes, cable, strand, data['bad'])
-    note = done.pop('note')
-    log_event('fiber_strand_mark', dict(done, cable=cable_id))
-    return _state(extra={'note': note, 'strand': done, 'wasPatched': patched})
-
-
-@processors_bp.route('/api/fiber-cables/<cable_id>/swap', methods=['POST'])
-@fiber_one_at_a_time
-def swap_fiber_strands(cable_id):
-    """Trade the links on strands {from: [7, 8], to: [11, 12]}, or move the
-    one there is where the others are spares."""
-    cable, refusal = _strand_cable(cable_id)
-    if refusal:
-        return refusal
-    data = request.json or {}
-    if not isinstance(data, dict):
-        data = {}
-    boxes = _fiber_boxes()
-    moves, why = catalog.check_fiber_swap(boxes, cable, data.get('from'),
-                                          data.get('to'))
-    if why:
-        return jsonify({'error': why}), 400
-    again = [catalog.restrand_fiber_link(boxes[m['boxId']]['raw'], m['key'],
-                                         m['to']) for m in moves]
-    log_event('fiber_strand_swap', {'cable': cable_id, 'from': data['from'],
-                                    'to': data['to'], 'moves': moves})
-    return _state(extra={
-        'note': catalog.fiber_swap_note(boxes, cable, moves, any(again)),
-        'moves': moves})
 
 
 def _find_link_record(proc, rec_id):

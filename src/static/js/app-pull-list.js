@@ -1537,7 +1537,7 @@ class _PullList {
                 const has = Number.isFinite(ft) && ft > 0;
                 const len = this._pullFiberCableLength(up, ft);
                 const r = { type: this.fiberCableTypeText(up), length: len.text, qty: 1, label: up.name || '',
-                            notes: has ? this.fiberCableOverText(up) : 'no length', side: 'data' };
+                            notes: has ? (typeof this.fiberCableOverText === 'function' ? this.fiberCableOverText(up) : '') : 'no length', side: 'data' };
                 if (len.pieces) r._pieces = len.pieces.slice();
                 place(r);
             }
