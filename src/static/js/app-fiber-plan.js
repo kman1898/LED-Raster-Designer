@@ -1115,10 +1115,66 @@ class _FiberPlan {
             k.down = L.cables.find(c => c.cable.id === k.bar.to) || null;
         }
         L.barrels = L.barrels.filter(k => k.up && (k.down || !k.bar.to));
+        if (paper) this._fpCenterColumns(L);
         L.cols = { cableX, bdot, boxX, screenX, zoneX, zoneW };
         L.width = screenX + Math.max(SCREEN_W, ...L.screens.map(t => t.w)) + 150 + PAD * 2;
         L.height = Math.max(procBottom, by, sy, my, farY, ...L.cables.map(c => c.y + c.h)) + PAD + 40;
         return L;
+    }
+
+    // On paper every column rides on one middle line (owner, 2026-12-21: "a
+    // lot of up and down"): each column - processors, fibers, locations,
+    // boxes, screens - moved as a whole, its order and gaps as they are, so
+    // its middle is the tallest column's, and the wires between leave and
+    // arrive level, not slanting from one top to another.
+    _fpCenterColumns(L) {
+        const u = this._fpU();
+        const cols = new Map();
+        const col = (key) => { if (!cols.has(key)) cols.set(key, { items: [], top: Infinity, bot: -Infinity }); return cols.get(key); };
+        const take = (c, y, h, fn) => { c.top = Math.min(c.top, y); c.bot = Math.max(c.bot, y + h); c.items.push(fn); };
+        const procs = col('proc');
+        for (const k of L.procs) {
+            const r = this._fpUnitRect('proc', k);
+            take(procs, r.y, r.h, (dy) => { k.y += dy; for (const o of k.p.outputs) { const d = L.dots.get(o.id); if (d) d.y += dy; } });
+        }
+        for (const z of L.zones) take(procs, z.y, z.h, (dy) => { z.y += dy; });
+        const mid = col('mid'), right = col('right');
+        const midZones = new Set(L.mids.filter(z => !z.down && !z.empty));
+        for (const z of L.mids) {
+            const c = z.down ? right : mid;
+            take(c, z.y, z.h, (dy) => { z.y += dy; });
+        }
+        for (const k of L.barrels) take(mid, k.node.y - k.node.h / 2, k.node.h, (dy) => { k.node.y += dy; });
+        for (const k of L.boxes) {
+            if (k.header) { take(right, k.y - 4, 18, (dy) => { k.y += dy; }); continue; }
+            const r = this._fpUnitRect('box', k);
+            const c = k.inZone && !k.down ? mid : right;
+            take(c, r.y, r.h, (dy) => {
+                k.y += dy; k.mid.y += dy;
+                for (const inp of k.b.inputs) { const d = L.dots.get(`${k.b.id}:${inp.key}`); if (d) d.y += dy; }
+            });
+        }
+        for (const k of L.screens) {
+            const over = 22 * u + ((k.lines || [1]).length - 1) * 15 * u;
+            take(col('screen'), k.y - over, k.h + over, (dy) => { k.y += dy; });
+        }
+        for (const c of L.cables) take(col(`cab:${Math.round(c.x)}`), c.y, c.h, (dy) => { c.y += dy; });
+        let mx = null, best = -1;
+        for (const c of cols.values()) if (c.items.length && c.bot - c.top > best) { best = c.bot - c.top; mx = (c.top + c.bot) / 2; }
+        if (mx === null) return;
+        for (const c of cols.values()) {
+            if (!c.items.length) continue;
+            const dy = Math.round(mx - (c.top + c.bot) / 2);
+            if (dy) c.items.forEach(fn => fn(dy));
+        }
+        // (the page's top moves up to the first thing on it)
+        let top = Infinity;
+        for (const c of cols.values()) top = Math.min(top, c.top + Math.round(mx - (c.top + c.bot) / 2));
+        if (top < PAD && Number.isFinite(top)) {
+            const dy = PAD - top;
+            for (const c of cols.values()) c.items.forEach(fn => fn(dy));
+            mx += dy;
+        }
     }
 
     // One column of bubbles: each cable `pick` takes, beside the middle of
