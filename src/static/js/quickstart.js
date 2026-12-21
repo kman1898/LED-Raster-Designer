@@ -5241,7 +5241,7 @@
         },
         cableSheet: {
             target: '#hardware-dock-body .hw-dock-cablebtn-data', place: 'top', title: 'The cable sheet',
-            body: 'The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: checkbox, port, screen and home run, one row per port.',
+            body: 'The &#8801; over the processor&rsquo;s ports flips its chips into a cable sheet: checkbox, port, screen, home run and snake, one row per port.',
             before: function () { switchView('data-flow'); },
             act: function (t) {
                 return t.click('#hardware-dock-body .hw-dock-cablebtn-data').then(function () {
@@ -5277,6 +5277,35 @@
             check: function () {
                 var s = snake();
                 return s && Number(s.ft) === 100 ? (s.name || 'SNAKE A') + ' has a 100 ft home run; Tab moved to the next length.' : null;
+            }
+        },
+        // A snake picked per port, like a TAC (1.8.0; owner, 2026-12-21:
+        // "Pick a snake per port, like TAC"): the first loose pinned port
+        // picks SNAKE A in its Snake list and becomes its fifth channel,
+        // under its name and home run. Ports apart from each other share a
+        // snake this way, which one sweep never allowed.
+        pickSnake: {
+            sheetStep: true,
+            since: '1.8.0',
+            target: function () { var o = owner(); return o ? '[data-lrd-field="data-snake-pick-' + o.id + '-' + loosePinnedSocket() + '"]' : '[data-lrd-field^="data-snake-pick-"]'; },
+            place: 'top', title: 'Add a port to a snake',
+            body: 'Every port has a Snake list, like a TAC: pick a snake and the port joins it as one more channel, with its name and home run. New snake starts a new one.',
+            before: function () { switchView('data-flow'); openSheet(); },
+            act: function (t) {
+                var o = owner(), s = snake(), n = loosePinnedSocket();
+                t.mem.socket = n;
+                return t.select('[data-lrd-field="data-snake-pick-' + o.id + '-' + n + '"]', s.id).then(function () {
+                    return t.wait(function () {
+                        var q = snake();
+                        return q && (q.members || []).some(function (m) { return m.socket === n; }) ? q : null;
+                    });
+                });
+            },
+            check: function (mem) {
+                var s = snake();
+                if (!s || !(s.members || []).some(function (m) { return m.socket === mem.socket; })) return null;
+                return 'Port ' + mem.socket + ' joined ' + (s.name || 'SNAKE A') + ', which is '
+                    + A().snakeSizeText(s.name, s.members.length) + ' now on one home run.';
             }
         },
         loosePortLength: {
@@ -12393,7 +12422,7 @@
         data: ['processing', 'flowPattern', 'zPattern', 'addProcessor', 'nameProcessor', 'redundancy',
                'backupProcessor', 'processorIp', 'mixedRedundancy', 'cardNames', 'dropProcessor', 'releasePort',
                'attachmentFlag', 'pinPort', 'clearPortByMenu', 'clearCard', 'dropProcessorAgain',
-               'snakePorts', 'cableSheet', 'snakeHomeRun', 'loosePortLength', 'dataJumpers', 'dataCableTags',
+               'snakePorts', 'cableSheet', 'snakeHomeRun', 'pickSnake', 'loosePortLength', 'dataJumpers', 'dataCableTags',
                'overrideRun', 'addBreakoutBox', 'fiberMode', 'fiberConverter', 'boxFiber', 'fiberStrands', 'fiberExtension', 'strandsMove', 'strandBad',
                'procCableList',
                'allProcLists'],

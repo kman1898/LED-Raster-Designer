@@ -80,6 +80,15 @@ SHOW LOOK
   screen back as one undo step and is off, saying why, when they already
   match, and Reset All to Pixel Map, which puts every screen back.
 
+DATA SNAKES
+
+- NEW: Pick a snake for each port, the way a breakout box picks a TAC.
+  Every port on a cable sheet has a Snake list: pick a snake and the port
+  joins it as one more channel, with its name and home run, or pick New
+  snake to start one. Ports with other ports between them, even on
+  different breakout boxes, can now share one snake. To combine two
+  snakes, right-click a snake's tag and pick Add to snake.
+
 WORDING
 
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:

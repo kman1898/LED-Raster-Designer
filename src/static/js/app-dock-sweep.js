@@ -342,6 +342,27 @@ class _DockSweep {
         const chip = el.closest('[data-hwdock^="port-"]');
         const sw = this._traySweep;
         const entries = [];
+        // "Add to snake" (owner, 2026-12-21: "Pick a snake per port, like
+        // TAC"): a list of the show's other snakes, each as the port's
+        // picker reads it ("SNAKE D · 2 channel · CVT 3"). Null where there
+        // is no other snake to add to.
+        let join = null;
+        const joinList = (label, title, others, run) => {
+            if (!others.length) return null;
+            return {
+                label, title,
+                entries: others.map(c => ({
+                    label: c.text,
+                    title,
+                    run: () => {
+                        this._traySweepClear(false);
+                        run(c.id).then(() => {
+                            if (window.canvasRenderer) window.canvasRenderer.render();
+                        });
+                    },
+                })),
+            };
+        };
         const snakeEntries = (owner, snake) => {
             const name = snake.name || 'snake';
             const across = this.snakeSpansOwners(snake)
@@ -372,6 +393,13 @@ class _DockSweep {
                     });
                 },
             });
+            // The whole snake joins another: its channels become that
+            // snake's, under its name and home run, and this one goes.
+            join = joinList(`Add ${name} to snake`,
+                `Every channel of ${name} joins the snake picked, which keeps `
+                    + 'its name and home run. One undo step.',
+                this.snakeChoices(snake.id),
+                (into) => this.combineSnakes(snake.id, into));
         };
         if (bracket) {
             const [kind, id] = bracket.dataset.lrdSnakeOwner.split(':');
@@ -380,7 +408,7 @@ class _DockSweep {
                 && this.getShowSnake(bracket.dataset.lrdSnakeId);
             if (!snake) return null;
             snakeEntries(owner, snake);
-            return { entries };
+            return { entries, join };
         }
         if (!chip) return null;
         const at = this._traySweepOwnerOf(chip);
@@ -449,12 +477,19 @@ class _DockSweep {
                     },
                 });
             }
-            return { entries, scope: 'selection' };
+            // The lit ports join a snake as its channels: every snake but
+            // the one that already holds all of them.
+            join = joinList(n === 1 ? 'Add to snake' : `Add these ${n} to snake`,
+                `The lit port${n === 1 ? '' : 's'} join${n === 1 ? 's' : ''} the snake picked, `
+                    + 'with its name and home run. One undo step.',
+                this.snakeChoices(oneSnake ? inside[0].id : null),
+                (into) => this.addPortsToSnake(lit, into));
+            return { entries, join, scope: 'selection' };
         }
         const snake = this.dataPortSnake(owner, socket);
         if (!snake) return null;
         snakeEntries(owner, snake);
-        return { entries };
+        return { entries, join };
     }
 }
 
