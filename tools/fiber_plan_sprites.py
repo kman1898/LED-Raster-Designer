@@ -207,10 +207,22 @@ def _():
 
 @sprite('brompton-qd-s')
 def _():
+    """Tessera QD-S: black half-rack 1U box, name plate left, round touchscreen, finned grille, small logo right."""
     s = S(36, 8); box(s, BROM)
-    s.r(4, 2, 6, 1, W)
-    for i in range(6):
-        s.p(13 + 3 * i, 4, G if i < 4 else '#3a3a40')
+    s.r(2, 1, 32, 6, '#202024')                                   # fins
+    SCR, RING, LOGO = '#07070a', '#d4d4d8', '#e8e8ec'
+    s.p(3, 4, '#8a8f99'); s.p(32, 4, '#8a8f99')                   # end screws
+    s.r(5, 3, 3, 1, '#a0a0a8'); s.r(5, 5, 2, 1, '#a0a0a8')        # "QD-S" name plate
+    cx, cy = 10, 1                                                # 6x6 round touchscreen
+    s.r(cx, cy, 6, 6, RING)
+    for dx, dy in ((0, 0), (5, 0), (0, 5), (5, 5)):
+        s.p(cx + dx, cy + dy, '#202024')
+    s.r(cx + 1, cy + 1, 4, 4, SCR); s.r(cx + 2, cy + 2, 2, 2, LOGO)
+    for k in range(3):                                            # finned grille: slots cut from top / bottom
+        s.r(18 + 4 * k, 0, 1, 5, '#050506')
+        s.r(20 + 4 * k, 3, 1, 5, '#050506')
+    s.r(29, 3, 3, 1, '#202024')
+    s.p(30, 3, RING); s.p(29, 4, RING); s.p(31, 4, RING); s.p(30, 5, RING)   # small round logo, right
     return s
 
 
@@ -258,21 +270,24 @@ def _():
 
 
 def hseries(u, enhanced=False):
+    """H series chassis: the LCD screen sits in the middle of the front, near the top."""
     h = 8 * u
     s = S(72, h); rack(s, NOVA)
     s.r(4, 2, 2, h - 4, '#7d818b'); s.r(66, 2, 2, h - 4, '#7d818b')
     sh = min(10, max(5, h // 3))
-    s.r(9, 3, 18, sh, '#0e1a33'); s.r(10, 4, 16, sh - 2, '#1d4fa8')
-    s.r(11, 5, 8, 1, '#9fd0ff')
+    sw = 18; sx = (72 - sw) // 2                      # centered
+    s.r(sx, 3, sw, sh, '#0e1a33'); s.r(sx + 1, 4, sw - 2, sh - 2, '#1d4fa8')
+    s.r(sx + 2, 5, 8, 1, '#9fd0ff')
     if sh > 6:
-        s.r(11, 7, 12, 1, '#5fa8ff'); s.r(11, 9 if sh > 8 else 8, 6, 1, '#5fa8ff')
-    nova_mark(s, 30, 4, 12)
-    s.r(30, 7, 4, 1, W)
+        s.r(sx + 2, 7, 12, 1, '#5fa8ff'); s.r(sx + 2, 9 if sh > 8 else 8, 6, 1, '#5fa8ff')
+    nova_mark(s, 9, 4, 12)
+    s.r(9, 7, 4, 1, W)
     if enhanced:
-        s.r(35, 7, 3, 1, '#f28c28')        # Enhanced badge
+        s.r(14, 7, 3, 1, '#f28c28')        # Enhanced badge
+        s.p(62, 3, W); s.r(61, 4, 3, 1, W); s.p(62, 5, W)    # white plus, top right
     top = 3 + sh + 2 if u > 2 else 9
     for y in range(max(top, 9 if u <= 2 else top), h - 3, 2):
-        for x in range(30 if u <= 2 else 9, 63, 2):
+        for x in range(9, 63, 2):
             s.p(x + (y // 2) % 2, y, NVENT)
     s.r(60, h - 4, 3, 2, OFF); s.p(61, h - 4, G)
     return s
@@ -482,12 +497,190 @@ DRAW['novastar-card-mx-4x10g'] = lambda: card(NOVA, 4, label=B)
 DRAW['novastar-card-mx-1x40g'] = lambda: card(NOVA, 1, label=B)
 
 
+
+# ---------------------------------------------------------------- corrections (rack units cross-checked against spec sheets)
+AQUA = '#2fd4d4'
+GLYPH = {'S': ('.##', '#..', '..#', '##.'), 'M': ('#...#', '##.##', '#.#.#', '#...#')}
+
+
+def mode_letter(s, ch, color):
+    """A small letter, top right, half the height of the drawing: yellow S = single mode, aqua M = multimode.
+    The glyph (4 rows) is drawn k pixels per cell (k = the drawing's height in rack units), so it is 4 px tall on a
+    1U unit and 8 px tall on a 2U unit."""
+    k = s.h // 8
+    ears = 3 if s.w == 72 else 2
+    x0 = s.w - ears - 2 - len(GLYPH[ch][0]) * k
+    y0 = k
+    for j, row in enumerate(GLYPH[ch]):
+        for i, c in enumerate(row):
+            if c == '#':
+                s.r(x0 + i * k, y0 + j * k, k, k, color)
+
+
+def with_letter(fn, ch):
+    def go():
+        s = fn()
+        mode_letter(s, ch, Y if ch == 'S' else AQUA)
+        return s
+    return go
+
+
+# MCTRL4K is a 2U unit (96 mm tall)
+@sprite('novastar-mctrl4k')
+def _():
+    s = S(72, 16); rack(s, NOVA); handles(s, 16)
+    s.r(7, 3, 14, 10, '#0e1a33'); s.r(8, 4, 12, 8, '#1d4fa8'); s.r(9, 5, 5, 1, '#9fd0ff'); s.r(9, 7, 7, 1, '#5fa8ff')
+    knob(s, 24, 5, NOVA[0]); s.r(31, 6, 3, 3, OFF); s.r(36, 6, 4, 1, '#8a8a92')
+    nova_mark(s, 36, 10, 10)
+    vents(s, 48, 62, 3, 14, NVENT); s.r(63, 4, 3, 6, R)
+    return s
+
+
+# NovaPro UHD is a 4U chassis, NovaPro HD is 2U
+DRAW['novastar-novapro-uhd'] = lambda: nova_ctrl(4, scr=16, btns=8, lit=1)
+DRAW['novastar-novapro-hd'] = lambda: nova_ctrl(2, scr=12, btns=6, lit=1)
+
+
+# NovaPro UHD Jr is 139 mm tall = 3U
+@sprite('novastar-novapro-uhd-jr')
+def _():
+    s = S(72, 24); rack(s, NOVA); handles(s, 24)
+    s.r(7, 4, 14, 9, '#0e1a33'); s.r(8, 5, 12, 7, '#1d4fa8'); s.r(9, 6, 7, 1, '#9fd0ff'); s.r(9, 8, 5, 1, '#5fa8ff')
+    knob(s, 23, 6, NOVA[0]); s.r(29, 7, 3, 2, OFF)
+    buttons(s, 35, 6, 6, lit=1)
+    s.r(35, 12, 23, 1, NVENT); nova_mark(s, 35, 16, 12)
+    vents(s, 35, 55, 18, 22, NVENT)
+    s.r(61, 6, 3, 3, OFF); s.p(62, 7, R)
+    s.r(61, 15, 2, 2, '#8a8a92')
+    return s
+
+
+# KU20 is half-rack width, 1U tall
+@sprite('novastar-ku20')
+def _():
+    s = S(36, 8); box(s, NOVA)
+    screen(s, 4, 2, 7, 4, 1)
+    knob(s, 13, 2, NOVA[0]); s.r(19, 3, 2, 2, OFF)
+    nova_mark(s, 23, 2, 8)
+    grille(s, 23, 32, 4, 7, NVENT); s.r(33, 2, 1, 3, R)
+    return s
+
+
+# CVT4K-S / -M are rack-width, 2U (500 x 386 x 96 mm); CVT10 Pro-S / -M are rack-width 2U (88.1 mm)
+def cvt4k():
+    s = S(72, 16); rack(s, NOVA)
+    nova_mark(s, 7, 4, 12)
+    s.p(7, 9, R); s.p(9, 9, G); s.p(13, 9, G); s.p(15, 9, G); s.p(17, 9, G)
+    vents(s, 30, 55, 3, 14, NVENT)
+    return s
+
+
+def cvt10_pro():
+    s = S(72, 16); rack(s, NOVA)
+    nova_mark(s, 7, 4, 10); s.r(19, 4, 3, 1, W)            # Pro badge
+    s.p(7, 9, R); s.p(9, 9, G); s.p(11, 9, G); s.r(15, 8, 3, 2, OFF); s.r(20, 8, 2, 2, '#8a8a92')
+    vents(s, 30, 55, 3, 14, NVENT)
+    return s
+
+
+def cvt10():
+    s = S(36, 8); box(s, NOVA)
+    nova_mark(s, 5, 2, 8)
+    s.p(5, 5, R); s.p(7, 5, G); s.r(10, 4, 3, 2, OFF); s.r(15, 4, 2, 2, '#8a8a92')
+    vents(s, 19, 25, 2, 7, NVENT)
+    return s
+
+
+for _name, _fn in (('novastar-cvt4k', cvt4k), ('novastar-cvt10-pro', cvt10_pro), ('novastar-cvt10', cvt10)):
+    for _ch, _suffix in (('S', 's'), ('M', 'm')):
+        _key = {'novastar-cvt4k': 'novastar-cvt4k-' + _suffix,
+                'novastar-cvt10-pro': 'novastar-cvt10-pro' + ('' if _ch == 'S' else '-m'),
+                'novastar-cvt10': 'novastar-cvt10' + ('' if _ch == 'S' else '-m')}[_name]
+        DRAW[_key] = with_letter(_fn, _ch)
+
+
+# Brompton S8 is 2U (88.9 mm), M2 is a 2U rack case, T1 is a full-width 1U, XD is 2U
+def brom_2u(lit, handles_on=False):
+    s = S(72, 16); rack(s, BROM)
+    if handles_on:
+        handles(s, 16)
+    s.r(6, 3, 12, 1, W); s.r(6, 5, 8, 1, '#9a9aa2')
+    for i in range(lit):
+        s.p(6 + 2 * i, 9, G if i % 2 == 0 else B)
+    s.r(20, 8, 3, 3, B); s.r(24, 8, 3, 3, R)
+    s.r(30, 9, 3, 1, '#8a8a92'); s.r(30, 11, 3, 1, '#8a8a92')
+    vents(s, 38, 64, 3, 13, BVENT); s.p(66, 3, G)
+    return s
+
+
+DRAW['brompton-s8'] = lambda: brom_2u(4)
+DRAW['brompton-m2'] = lambda: brom_2u(2, True)
+
+
+@sprite('brompton-t1')
+def _():
+    s = S(72, 8); rack(s, BROM)
+    s.r(5, 2, 8, 1, W); s.p(5, 5, G); s.p(8, 5, B)
+    s.r(19, 3, 2, 2, B); s.r(22, 3, 2, 2, R)
+    vents(s, 38, 64, 2, 7, BVENT); s.p(66, 2, G)
+    return s
+
+
+def brom_xd2(ports, on):
+    s = S(72, 16); rack(s, BROM)
+    s.r(6, 3, 14, 10, '#0c0c0e'); s.r(7, 4, 12, 8, '#1b6aa6'); s.r(8, 5, 6, 1, '#a9dcff')
+    step = 30 // ports if ports <= 10 else 2
+    for i in range(ports):
+        s.p(24 + max(2, step) * i, 8, G if i < on else '#3a3a40')
+    s.r(24, 5, 10, 1, '#9a9aa2'); s.p(66, 4, G)
+    return s
+
+
+DRAW['brompton-xd'] = lambda: brom_xd2(10, 7)
+
+
+# Brompton XD-S is 1U high, half-rack width (Brompton datasheet: "1U high, half rack width 10G to 1G Data Distribution Unit")
+@sprite('brompton-xd-s')
+def _():
+    s = S(36, 8); box(s, BROM)
+    s.r(4, 2, 7, 4, '#1b6aa6'); s.r(5, 3, 3, 1, '#a9dcff')
+    for i in range(12):
+        s.p(13 + (i % 6) * 3, 3 + (i // 6) * 2, G if i < 9 else '#3a3a40')
+    s.p(32, 2, G)
+    return s
+
+
+# Brompton XD-T is 2U, full rack width, with a round LCD touchscreen in the middle (Brompton online help, Tessera XD-T)
+@sprite('brompton-xd-t')
+def _():
+    s = S(72, 16); rack(s, BROM)
+    s.r(7, 3, 2, 10, '#7d818b'); s.r(63, 3, 2, 10, '#7d818b')      # side handles
+    s.r(10, 6, 5, 1, W)                                              # XD-T label
+    cx, cy = 36, 8                                                   # round screen, centered
+    for dy in range(-5, 6):
+        for dx in range(-5, 6):
+            d2 = dx * dx + dy * dy
+            if d2 <= 25:
+                s.p(cx + dx, cy + dy, '#e9e9ee' if d2 >= 17 else '#0c0c0e')
+    s.r(cx - 2, cy - 1, 5, 3, '#1b6aa6'); s.p(cx, cy, '#a9dcff')
+    s.r(58, 7, 2, 2, '#8a8a92'); s.r(60, 3, 2, 1, Y)                 # touring model: yellow tag
+    return s
+
+
+# Megapixel RS12 / MSM4214X is a full-width 1U switch
+@sprite('megapixel-rs12')
+def _():
+    s = S(72, 8); rack(s, MEGA)
+    s.r(8, 1, 40, 6, '#2b2d32'); s.r(10, 2, 10, 1, W)
+    for i in range(14):
+        s.p(10 + 2 * i, 5, G if i < 11 else '#5a5e66')
+    s.r(52, 2, 14, 4, MVENT)
+    return s
+
+
 # ---------------------------------------------------------------- which drawing each device uses
 # Fiber-converter entries are the same box as the processor they are.
 SHARE = {
-    'novastar-cvt4k-m': 'novastar-cvt4k-s',
-    'novastar-cvt10-m': 'novastar-cvt10',
-    'novastar-cvt10-pro-m': 'novastar-cvt10-pro',
     'novastar-mctrl660-pro-converter': 'novastar-mctrl660-pro',
     'novastar-vx400-converter': 'novastar-vx400',
     'novastar-vx400-pro-converter': 'novastar-vx400-pro',
