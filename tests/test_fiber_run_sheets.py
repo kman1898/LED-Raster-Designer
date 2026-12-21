@@ -23,7 +23,13 @@ a home run to USR onto the TAC 24:
   that each kept a different arrangement of their own print the same
   sheets once the first has put its arrangement in the show, and the
   second leaves its own alone;
-* a move in the tab is kept with the show as one undo step.
+* a move in the tab is kept with the show as one undo step;
+* the sheets lay themselves out: what is moved on the tab stays on the
+  tab, and nothing on a sheet sits on anything else;
+* a location with barrels is centered on them, on the sheets and on the
+  tab, where a barrel dragged aside stays where it was dropped;
+* every column of a sheet (processors, fibers, locations, boxes, screens)
+  rides on one middle line.
 
 Run:
     <venv python> scripts/run_tests.py --files tests/test_fiber_run_sheets.py
@@ -454,4 +460,179 @@ def test_a_move_in_the_tab_is_kept_with_the_show_as_one_undo_step(page):
     pg.evaluate("() => window.app.undo()")
     pg.wait_for_function("(k) => !((window.app.project.fiberPlan || {}).layout || {})[k]", arg=unit)
     pg.click('[data-mode="pixel-map"]')
+    assert pg.errors == []
+
+
+# ── the sheets lay themselves out ────────────────────────────────────────
+
+# One straight run: a processor's output on a TAC 12 to the truss, a barrel
+# there onto a TAC 4 to the one box at its screen.
+STRAIGHT = {
+    'beaches': ['Video World', 'Truss', 'Screen H'],
+    'procs': [{'name': 'DELAY', 'beach': 0, 'boxes': {'0': {'beach': 2}}}],
+    'cables': [_tac(12, 'VW-TRUSS', 300), _tac(4, 'TRUSS-H', 120)],
+    'links': [[0, 0, 'p1', 1, [[0, 1]]]],
+}
+
+
+def _open_tab(pg):
+    pg.click('[data-mode="fiber-plan"]')
+    pg.wait_for_function("() => window.app._fp && window.app._fp.active && window.app._fp.model")
+
+
+def _settled(pg, n):
+    """The tab's moves kept with the show: `n` units in its layout."""
+    pg.wait_for_function("(n) => Object.keys((window.app.project.fiberPlan || {}).layout || {}).length === n", arg=n)
+    pg.wait_for_function("() => !(window.app._historyWritesOut > 0)")
+
+
+def test_run_sheets_lay_themselves_out_whatever_is_moved_on_the_tab(page):
+    """A move on the Fiber Plan tab stays on the tab: every fiber and barrel
+    dragged onto the first processor there, the tab draws them on it, and
+    the sheets print as they did before the moves, nothing on anything
+    else."""
+    pg = page
+    _build(pg)
+    plain = pg.evaluate(SHEET_OPS_JS, _opts())
+    assert len(plain) == 3
+    _open_tab(pg)
+    moved = pg.evaluate("""() => {
+        const app = window.app;
+        const of = (kind) => app._fpUnits().filter(u => u.kind === kind).map(u => u.key);
+        const onto = app._fpUnits().find(u => u.kind === 'proc').rect;
+        // (the barrels first: a fiber's box stands beside the barrel it meets)
+        const keys = [...of('barrel'), ...of('cable')];
+        for (const k of keys) {
+            const r = app._fpUnits().find(u => u.key === k).rect;
+            app._fpMoveUnits([k], onto.x - r.x, onto.y - r.y);
+        }
+        return {keys, onto};
+    }""")
+    assert len(moved['keys']) >= 6, moved
+    _settled(pg, len(moved['keys']))
+    # the tab draws every one where it was dropped
+    at = pg.evaluate("""(keys) => {
+        const units = window.app._fpUnits();
+        return keys.map(k => units.find(u => u.key === k)).map(u => [Math.round(u.rect.x), Math.round(u.rect.y)]);
+    }""", moved['keys'])
+    onto = [round(moved['onto']['x']), round(moved['onto']['y'])]
+    assert all(abs(x - onto[0]) <= 1 and abs(y - onto[1]) <= 1 for x, y in at), (at, onto)
+    pg.click('[data-mode="pixel-map"]')
+    # the sheets do not
+    assert pg.evaluate(SHEET_OPS_JS, _opts()) == plain
+    for kw in ({}, {'sheet': 'tabloid', 'titleBlock': True}):
+        opts = _opts(**kw)
+        runs = [p for p in pg.evaluate(RULE_JS, [opts]) if p['kind'] == 'fiber' and 'run' in p['title'].lower()]
+        assert len(runs) == 3 and not _struck(runs), (kw, _struck(runs)[:6])
+        touching = [t for t in pg.evaluate(TOUCH_JS, opts) if t.lower().startswith('fiber run')]
+        assert not touching, (kw, touching[:6])
+    assert pg.errors == []
+
+
+# Each barrel location on the run sheets: its frame's middle across and its
+# barrels' (the framed BARREL and COUPLER words in it).
+CENTERS_JS = """(opts) => {
+    const app = window.app, out = [];
+    app.planBinder(opts).forEach((p, i) => {
+        if (p.kind !== 'fiber' || !/run/.test((p.fiber || {}).page || '')) return;
+        const ops = app.renderBinderPage(opts, i).record.ops;
+        const texts = ops.filter(o => o.op === 'text' && /BARREL|COUPLER/.test(String(o.text)));
+        const bars = ops.filter(o => o.op === 'rect' && o.stroke && o.stroke !== '#b07d00'
+            && texts.some(t => t.x > o.x && t.x < o.x + o.w && t.y > o.y && t.y < o.y + o.h + 2));
+        for (const z of ops.filter(o => o.op === 'rect' && o.stroke === '#b07d00')) {
+            const inZ = bars.filter(b => b.x >= z.x && b.x + b.w <= z.x + z.w && b.y >= z.y && b.y + b.h <= z.y + z.h);
+            if (!inZ.length) continue;
+            out.push({title: p.title, zone: z.x + z.w / 2, barrels: inZ.reduce((t, b) => t + b.x + b.w / 2, 0) / inZ.length,
+                      scale: p.scale || 1});
+        }
+    });
+    return out;
+}"""
+
+
+def test_a_location_with_barrels_is_centered_on_them(page):
+    """On paper and on the tab a location's frame is centered on its
+    barrels, grown out the same each side; on the tab a barrel dragged
+    aside stays where it was dropped and its location grows round it."""
+    pg = page
+    _build(pg)
+    for kw in ({}, {'sheet': 'archd', 'titleBlock': True}):
+        found = pg.evaluate(CENTERS_JS, _opts(**kw))
+        assert len(found) >= 4, (kw, found)
+        for z in found:
+            assert abs(z['zone'] - z['barrels']) <= 1, (kw, z)
+    _open_tab(pg)
+    probe = """() => {
+        const L = window.app._fp.layout || window.app._fpState().layout;
+        return L.barrels.map(k => ({id: k.bar.id, at: k.bar.beachId || '', x: k.node.x, w: k.node.w}))
+            .map(b => ({...b, zone: L.mids.filter(z => !z.down && (z.beachId || '') === b.at).map(z => ({x: z.x, w: z.w}))[0]}));
+    }"""
+    before = pg.evaluate(probe)
+    bar = before[0]
+    pg.evaluate("(k) => window.app._fpMoveUnits([k], 180, 0)", f"bar:{bar['id']}")
+    _settled(pg, 1)
+    after = pg.evaluate(probe)
+    moved = next(b for b in after if b['id'] == bar['id'])
+    assert abs(moved['x'] - (bar['x'] + 180)) <= 1, (bar, moved)
+    for b in after:
+        if b['at'] != bar['at']:
+            continue
+        same = [c for c in after if c['at'] == bar['at']]
+        mid = sum(c['x'] + c['w'] / 2 for c in same) / len(same)
+        z = b['zone']
+        assert abs(z['x'] + z['w'] / 2 - mid) <= 1, (z, mid)
+        assert z['x'] <= b['x'] and b['x'] + b['w'] <= z['x'] + z['w'], (z, b)
+    # the other locations are as they were
+    for b, was in zip(after, before):
+        if b['at'] != bar['at']:
+            assert b == was
+    pg.click('[data-mode="pixel-map"]')
+    assert pg.errors == []
+
+
+# Every column of each run sheet's drawing (as the sheet lays it out, at
+# its first type step): its top and bottom, the words over it taken in.
+COLUMNS_JS = """() => {
+    const app = window.app;
+    const model = app._fpPrinting(null, () => app._fpModel());
+    const runs = [{name: 'whole show', sel: null, model}].concat(
+        app._fpPrinting(null, () => app._fpBarrelRuns(model)).map(run => ({name: run.name, sel: run.sel,
+            model: app._fpPrinting(run.sel, () => app._fpRunModel(model, run))})));
+    return runs.map(run => app._fpPrinting(run.sel, () => {
+        const L = app._fpLayout(run.model);
+        const cols = {};
+        const take = (key, y0, y1) => {
+            const c = cols[key] || (cols[key] = [Infinity, -Infinity]);
+            c[0] = Math.min(c[0], y0); c[1] = Math.max(c[1], y1);
+        };
+        for (const z of L.zones) take('processors', z.y, z.y + z.h);
+        for (const z of L.mids) if (!z.down) take('locations', z.y, z.y + z.h);
+        for (const z of L.mids) if (z.down) take('boxes', z.y, z.y + z.h);
+        for (const k of L.boxes) {
+            if (k.header) { take('boxes', k.y - 4, k.y + 14); continue; }
+            const r = app._fpUnitRect('box', k);
+            take(k.inZone && !k.down ? 'locations' : 'boxes', r.y, r.y + r.h);
+        }
+        const u = app._fpU();
+        for (const s of L.screens) take('screens', s.y - 22 * u - ((s.lines || [1]).length - 1) * 15 * u, s.y + s.h);
+        for (const c of L.cables) take(`fibers at ${Math.round(c.x)}`, c.y, c.y + c.h);
+        return {name: run.name, cols: Object.fromEntries(Object.entries(cols).map(([k, [a, b]]) => [k, (a + b) / 2]))};
+    }, 1));
+}"""
+
+
+@pytest.mark.parametrize('spec', [TWO_RUNS, STRAIGHT], ids=['two-runs', 'straight'])
+def test_every_column_of_a_run_sheet_rides_on_one_middle_line(page, spec):
+    """Processors, fibers, locations, boxes and screens each centered on
+    one middle line, so a run reads across the sheet rather than from one
+    column's top to the next."""
+    pg = page
+    _build(pg, spec)
+    sheets = pg.evaluate(COLUMNS_JS)
+    assert len(sheets) == (3 if spec is TWO_RUNS else 2), sheets
+    for s in sheets:
+        cols = s['cols']
+        assert {'processors', 'locations', 'screens'} <= set(cols) and len(cols) >= 5, s
+        mids = sorted(cols.values())
+        assert mids[-1] - mids[0] <= 1, s
     assert pg.errors == []
