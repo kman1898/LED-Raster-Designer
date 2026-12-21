@@ -1202,6 +1202,8 @@ class _FiberPlan {
         const st = this._fpState();
         const stage = document.getElementById('fp-stage');
         if (stage) stage.style.transform = `translate(${st.panX}px, ${st.panY}px) scale(${st.zoom})`;
+        // selection glows grow as the view zooms out, so a pick still shows
+        if (stage) stage.style.setProperty('--fp-inv', String(Math.min(4, Math.max(1, 1 / (st.zoom || 1)))));
         const z = document.getElementById('fp-zoom');
         if (z) z.textContent = `${Math.round(st.zoom * 100)}%`;
     }

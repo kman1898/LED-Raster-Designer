@@ -29,15 +29,15 @@
 #fp-drag-line { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; }
 
 .fp-zone { position: absolute; border: 1px dashed #5a5a5a; border-radius: 10px; background: rgba(255,255,255,0.02); pointer-events: none; }
-.fp-zone-name { position: absolute; left: 10px; top: 6px; font-size: 15px; font-weight: 800; letter-spacing: .02em; color: #f0f0f0; text-transform: uppercase; }
+.fp-zone-name { position: absolute; left: 10px; top: 6px; font-size: 18.75px; font-weight: 800; letter-spacing: .02em; color: #f0f0f0; text-transform: uppercase; }
 .fp-dev { position: absolute; cursor: pointer; }
-.fp-dev-name { font-size: 15px; font-weight: 800; color: #f0f0f0; white-space: nowrap; height: 20px; line-height: 20px; }
-.fp-box .fp-dev-name { font-size: 14px; font-weight: 700; }
+.fp-dev-name { font-size: 18.75px; font-weight: 800; color: #f0f0f0; white-space: nowrap; height: 20px; line-height: 20px; }
+.fp-box .fp-dev-name { font-size: 17.5px; font-weight: 700; }
 .fp-dev-name span { font-weight: 400; color: #969696; }
 .fp-sprite { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
 .fp-sprite-none { box-sizing: border-box; border: 1px dashed #6b6e75; background: #2b2d32; color: #969696; font-size: 10px; display: flex; align-items: center; justify-content: center; }
 .fp-dev.fp-sel .fp-sprite { outline: 2px solid #fff; outline-offset: 2px; }
-.fp-group { position: absolute; font-size: 14px; font-weight: 800; letter-spacing: .06em; color: var(--ps-accent, #e22330); white-space: nowrap; text-transform: uppercase; }
+.fp-group { position: absolute; font-size: 17.5px; font-weight: 800; letter-spacing: .06em; color: var(--ps-accent, #e22330); white-space: nowrap; text-transform: uppercase; }
 .fp-port-label { position: absolute; font-size: 13px; font-weight: 700; color: #969696; white-space: nowrap; pointer-events: none; }
 .fp-out-label { width: 58px; text-align: right; overflow: hidden; text-overflow: ellipsis; }
 .fp-dot { position: absolute; width: 12px; height: 12px; box-sizing: border-box; border-radius: 50%; border: 2px solid #9a9a9a; background: #1b1b1b; cursor: crosshair; }
@@ -62,7 +62,7 @@
 .fp-screen { position: absolute; box-sizing: border-box; border: 1.5px solid #9a9a9a; border-radius: 3px; display: flex; cursor: pointer;
     background-color: #101418; background-image: radial-gradient(rgba(120,170,255,0.22) 1px, transparent 1.2px); background-size: 5px 5px; }
 .fp-screen.fp-sel { border-color: #fff; }
-.fp-screen-name { position: absolute; font-size: 14px; font-weight: 800; color: #f0f0f0; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.fp-screen-name { position: absolute; font-size: 17.5px; font-weight: 800; color: #f0f0f0; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 .fp-part { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 800; color: #f0f0f0; white-space: nowrap; overflow: hidden; }
 .fp-land { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #f0f0f0; pointer-events: none; }
 .fp-empty { position: absolute; left: 40px; top: 40px; color: #969696; font-size: 14px; max-width: 420px; }
@@ -193,7 +193,7 @@
 #fp-align button:hover { background: #4aa3ff; color: #111; }
 .fp-cab-more { position: absolute; margin: 0; z-index: 3; white-space: nowrap; }
 .fp-barrel-x { font-size: 10px; letter-spacing: .06em; padding: 0; writing-mode: horizontal-tb; }
-.fp-barrel-name { position: absolute; text-align: center; font-size: 12px; font-weight: 800; color: #f0f0f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.fp-barrel-name { position: absolute; text-align: center; font-size: 15px; font-weight: 800; color: #f0f0f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .fp-xs { position: absolute; width: 86px; display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700; color: #e0e0e0; white-space: nowrap; pointer-events: none; }
 .fp-xs-l { justify-content: flex-end; }
 .fp-xs i { width: 8px; height: 8px; border-radius: 50%; flex: none; border: 1px solid #000; }
@@ -263,3 +263,8 @@
 
 /* the crossed wires say it; no TX⇄RX text (owner, 2026-12-20) */
 .fp-txrx { display: none !important; }
+
+/* the pick's glow holds its size on screen when zoomed far out (owner, 2026-12-20) */
+.fp-dev.fp-sel .fp-sprite { outline-width: calc(2px * var(--fp-inv, 1)); outline-offset: calc(2px * var(--fp-inv, 1)); box-shadow: 0 0 calc(10px * var(--fp-inv, 1)) calc(2px * var(--fp-inv, 1)) rgba(255,255,255,0.45); }
+.fp-bubble.fp-sel, .fp-barrel.fp-sel { box-shadow: 0 0 0 calc(4px * var(--fp-inv, 1)) rgba(226,35,48,0.3), 0 0 calc(10px * var(--fp-inv, 1)) calc(3px * var(--fp-inv, 1)) rgba(226,35,48,0.6); }
+.fp-wire-sel { stroke-width: calc(3.5px * var(--fp-inv, 1)); filter: drop-shadow(0 0 calc(3px * var(--fp-inv, 1)) rgba(255,255,255,0.75)); }
