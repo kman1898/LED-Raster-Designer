@@ -34,7 +34,7 @@
 // _enforce_group_integrity, so the SERVER decides what a membership that
 // disagrees with itself repairs to - none of that logic is repeated here.
 import { LEDRasterApp } from './app-core.js';
-import { sendClientLog, holdDragOff, nameFieldEnter, escapeCovered } from './helpers.js';
+import { sendClientLog, holdDragOff, nameFieldEnter, escapeCovered, showLookOwn } from './helpers.js';
 import { stripScreenFeeds, SCREEN_FEED_KEYS } from './app-clipboard.js';
 import { s3dCopyPlacement } from './app-stage3d.js';
 
@@ -1358,8 +1358,13 @@ class _ScreenGroups {
             // member takes the SAME nudge, so the wall keeps its shape.
             clone.offset_x = (Number(src.offset_x) || 0) + 50;
             clone.offset_y = (Number(src.offset_y) || 0) + 50;
-            if (src.showOffsetX != null) clone.showOffsetX = (Number(src.showOffsetX) || 0) + 50;
-            if (src.showOffsetY != null) clone.showOffsetY = (Number(src.showOffsetY) || 0) + 50;
+            // A Show Look place set on its own takes the nudge; one that
+            // follows the Pixel Map follows the copy's (app-clipboard.js
+            // _carryShow).
+            const ownShow = showLookOwn(src);
+            clone.showOffsetX = ownShow && src.showOffsetX != null ? (Number(src.showOffsetX) || 0) + 50 : clone.offset_x;
+            clone.showOffsetY = ownShow && src.showOffsetY != null ? (Number(src.showOffsetY) || 0) + 50 : clone.offset_y;
+            clone.showLookMoved = ownShow;
             // Its 3D place takes the same nudge in mm on every member - the
             // first member's 50 px - so the copied wall keeps its shape in
             // the 3D view too (app-stage3d.js).

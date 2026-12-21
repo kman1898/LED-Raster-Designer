@@ -1,6 +1,7 @@
 // LEDRasterApp core: constructor, socket wiring, and primary UI setup.
 // Feature areas live in the app-*.js modules, which extend the prototype.
-import { evaluateMathExpression, sendClientLog, setClientLogPage, setupColorPickerWithHex, isTypingTarget, installEnterEndsEdit, installNameDragSelects, escapeLayerOpen } from './helpers.js';
+import { evaluateMathExpression, sendClientLog, setClientLogPage, setupColorPickerWithHex, isTypingTarget, installEnterEndsEdit, installNameDragSelects, escapeLayerOpen,
+    showLookOwn, showLookDiffers, showLookFollow } from './helpers.js';
 
 // The tabs the NAMES switch keeps a value for, by the canvas's view mode
 // (setupNameDisplayToggles; owner, 2026-10-01: "Yes, per tab"; per group
@@ -2595,6 +2596,11 @@ export class LEDRasterApp {
         if (this._followingHolds('layer', { id, keys: body && typeof body === 'object' ? Object.keys(body) : [] })) {
             return Promise.resolve(new Response(JSON.stringify(body), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         }
+        // The screen the page holds keeps its Show Look following its
+        // Pixel Map place (_showLookSettle), whichever edit saves it.
+        if (body && this.project && (this.project.layers || []).some(l => l.id === id && l === body)) {
+            this._showLookSettle(body);
+        }
         // The body and the edit marker are taken now; only the send waits
         // for the write before it (_queueLayerWrite).
         const edit = this._layerPutIsAnEdit() ? '?edited=1&' : '?';
@@ -2916,6 +2922,48 @@ export class LEDRasterApp {
         const known = this._layerKnown && this._layerKnown.project === this.project
             && this._layerKnown.layers.get(id);
         return known || null;
+    }
+
+    // SHOW LOOK FOLLOWS THE PIXEL MAP (helpers.js showLookOwn), on every
+    // save of a screen, whatever moved it: the net under the moves that
+    // keep it themselves (a drag, typed X / Y, Center on Canvas). Read
+    // against the screen as the server holds it (_layerKnownKeys):
+    //   * set on its own (showLookMoved) - nothing to do;
+    //   * its Show Look place changed and its Pixel Map place did not - a
+    //     Show Look move that did not say so: it is set on its own now;
+    //   * otherwise it follows: its Show Look place is its Pixel Map place.
+    // A screen from a show saved before the flag is judged by its numbers
+    // as the server holds them, and stamped. Returns true when it wrote.
+    _showLookSettle(layer) {
+        if (!layer || layer.id === undefined || layer.showLookMoved === true) return false;
+        const known = this._layerKnownKeys(layer.id);
+        const was = (key) => {
+            if (!known || !known.has(key)) return undefined;
+            try { return JSON.parse(known.get(key)); } catch (_) { return undefined; }
+        };
+        const before = known ? {
+            offset_x: was('offset_x'), offset_y: was('offset_y'),
+            showOffsetX: was('showOffsetX'), showOffsetY: was('showOffsetY'),
+            show_canvas_id: was('show_canvas_id'), canvas_id: was('canvas_id'),
+            showLookMoved: was('showLookMoved'),
+        } : null;
+        if (layer.showLookMoved == null) {
+            const own = showLookOwn(before || layer);
+            layer.showLookMoved = own;
+            if (own) return true;
+        }
+        if (!showLookDiffers(layer)) return showLookFollow(layer);
+        const num = (v) => Number(v) || 0;
+        const offsetMoved = !!before && (num(before.offset_x) !== num(layer.offset_x)
+            || num(before.offset_y) !== num(layer.offset_y));
+        const showMoved = !!before && (num(before.showOffsetX ?? before.offset_x) !== num(layer.showOffsetX)
+            || num(before.showOffsetY ?? before.offset_y) !== num(layer.showOffsetY)
+            || (before.show_canvas_id || null) !== (layer.show_canvas_id || null));
+        if (showMoved && !offsetMoved) {
+            layer.showLookMoved = true;
+            return true;
+        }
+        return showLookFollow(layer);
     }
 
     // The server's copy of a screen, taken in: what the server holds.

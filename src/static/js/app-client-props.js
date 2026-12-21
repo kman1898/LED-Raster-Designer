@@ -4,7 +4,7 @@
 // raster size the toolbar shows (saveRasterSize / syncRasterFromProject /
 // loadRasterSize).
 import { LEDRasterApp } from './app-core.js';
-import { sendClientLog } from './helpers.js';
+import { sendClientLog, showLookOwn } from './helpers.js';
 
 class _ClientProps {
     // Load client-side properties from localStorage
@@ -275,6 +275,12 @@ class _ClientProps {
             // label - defaults OFF for the same reason ("the same option
             // for data homeruns", 2026-09-06).
             if (layer.showDataCableTags === undefined) layer.showDataCableTags = false;
+            // Whether its Show Look place was set on its own (helpers.js
+            // showLookOwn): a show saved before the flag says so only by
+            // its numbers, read here once, before the place is filled in.
+            if (layer.showLookMoved !== true && layer.showLookMoved !== false) {
+                layer.showLookMoved = showLookOwn(layer);
+            }
             // Show Look position, default to processor offset for older
             // projects so they open looking identical to before.
             if (layer.showOffsetX === undefined || layer.showOffsetX === null) {

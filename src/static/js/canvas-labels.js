@@ -1354,6 +1354,8 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
                 const snappedNameRect = this.snapRect(plateX, plateY, nameWidth, nameHeight);
                 this.ctx.fillRect(snappedNameRect.x, snappedNameRect.y, snappedNameRect.width, snappedNameRect.height);
+                // the render log's color read leaves out what this covers
+                if (this._rlCover) this._rlCover(snappedNameRect.x, snappedNameRect.y, snappedNameRect.width, snappedNameRect.height);
 
                 // Draw BLACK text - each of the name's lines centered on the
                 // plate; a single line sits at the plate's center exactly as
@@ -1519,6 +1521,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
             const snappedBgRect = this.snapRect(bgX, bgY, bgWidth, bgHeight);
             this.ctx.fillRect(snappedBgRect.x, snappedBgRect.y, snappedBgRect.width, snappedBgRect.height);
+            if (this._rlCover) this._rlCover(snappedBgRect.x, snappedBgRect.y, snappedBgRect.width, snappedBgRect.height);
 
             // Draw white text
             this.ctx.fillStyle = cfg.labelsColor || '#ffffff';
@@ -1594,6 +1597,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
             const snappedInfoRect = this.snapRect(bgX, bgY, bgWidth, bgHeight);
             this.ctx.fillRect(snappedInfoRect.x, snappedInfoRect.y, snappedInfoRect.width, snappedInfoRect.height);
+            if (this._rlCover) this._rlCover(snappedInfoRect.x, snappedInfoRect.y, snappedInfoRect.width, snappedInfoRect.height);
 
             // Draw text
             this.ctx.fillStyle = cfg.labelsColor || '#ffffff';
@@ -1918,6 +1922,7 @@ Object.assign(CanvasRenderer.prototype, {
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
             const snappedCornerRect = this.snapRect(bgX, bgY, plateW, plateH);
             this.ctx.fillRect(snappedCornerRect.x, snappedCornerRect.y, snappedCornerRect.width, snappedCornerRect.height);
+            if (this._rlCover) this._rlCover(snappedCornerRect.x, snappedCornerRect.y, snappedCornerRect.width, snappedCornerRect.height);
 
             // Draw text
             this.ctx.fillStyle = cfg.labelsColor || '#ffffff';

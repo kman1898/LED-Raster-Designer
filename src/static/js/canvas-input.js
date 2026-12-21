@@ -644,15 +644,17 @@ Object.assign(CanvasRenderer.prototype, {
                         startY: useShow
                             ? (layer.showOffsetY ?? layer.offset_y ?? 0)
                             : (layer.offset_y ?? 0),
-                        // Capture whether this layer's show position was
-                        // linked to its processor position at drag-start
-                        // (i.e. equal). If so, dragging in pixel-map should
-                        // also update showOffset so Show Look / Data / Power
-                        // track the new position. Once they diverge (because
-                        // the user moved the layer in Show Look), pixel-map
-                        // drags stop touching showOffset.
-                        showLinkedX: !useShow && (Number(layer.showOffsetX ?? layer.offset_x ?? 0) === Number(layer.offset_x ?? 0)),
-                        showLinkedY: !useShow && (Number(layer.showOffsetY ?? layer.offset_y ?? 0) === Number(layer.offset_y ?? 0)),
+                        // A screen whose Show Look place follows its Pixel
+                        // Map place (helpers.js showLookOwn: not set on its
+                        // own on Show Look) takes it along on a Pixel Map
+                        // drag, on every move and at the drop, so Show Look
+                        // / Data / Power track the new position.
+                        showLinkedX: !useShow && !window.showLookOwn(layer),
+                        showLinkedY: !useShow && !window.showLookOwn(layer),
+                        // A Show Look drag: set on its own already, or once
+                        // it really moves (a drag that ends where it began
+                        // leaves it following).
+                        showWasOwn: window.showLookOwn(layer),
                         // Only the processor-position drag mutates panel.x/y
                         // (panels live in processor coords). Show-position
                         // drag is rendered via ctx.translate so panels stay
@@ -1121,9 +1123,12 @@ Object.assign(CanvasRenderer.prototype, {
                     const nextY = item.startY + snapDy;
                     if (showMode) {
                         // Show Look drag, only the show position changes;
-                        // panels stay at their processor coords.
+                        // panels stay at their processor coords. Moved, it
+                        // is set on its own and follows the Pixel Map no
+                        // more.
                         layer.showOffsetX = nextX;
                         layer.showOffsetY = nextY;
+                        layer.showLookMoved = !!item.showWasOwn || nextX !== item.startX || nextY !== item.startY;
                     } else {
                         layer.offset_x = nextX;
                         layer.offset_y = nextY;
@@ -1801,9 +1806,18 @@ Object.assign(CanvasRenderer.prototype, {
                     if (showMode) {
                         layer.showOffsetX = nextX;
                         layer.showOffsetY = nextY;
+                        layer.showLookMoved = !!item.showWasOwn || nextX !== item.startX || nextY !== item.startY;
                     } else {
                         layer.offset_x = nextX;
                         layer.offset_y = nextY;
+                        // The drop is where the screen lands, and its Show
+                        // Look place lands with it while it follows. Only
+                        // the moves wrote it before: a release a few pixels
+                        // from the last move the page handled (a quick drop
+                        // does that) left the two apart, and the screen
+                        // never followed again.
+                        if (item.showLinkedX) layer.showOffsetX = nextX;
+                        if (item.showLinkedY) layer.showOffsetY = nextY;
                         const startMap = new Map((item.panelStarts || []).map(p => [p.id, p]));
                         layer.panels.forEach(panel => {
                             const start = startMap.get(panel.id);
@@ -1901,6 +1915,8 @@ Object.assign(CanvasRenderer.prototype, {
                                     if (!item || !l) return;
                                     l.offset_x = item.startX;
                                     l.offset_y = item.startY;
+                                    if (item.showLinkedX) l.showOffsetX = item.startX;
+                                    if (item.showLinkedY) l.showOffsetY = item.startY;
                                     const startMap = new Map((item.panelStarts || []).map(p => [p.id, p]));
                                     (l.panels || []).forEach(panel => {
                                         const start = startMap.get(panel.id);
@@ -1963,6 +1979,8 @@ Object.assign(CanvasRenderer.prototype, {
                                 const _ws1 = this._canvasWorkspace(srcCanvas);
                                 l.showOffsetX = (Number(l.showOffsetX) || 0) + (_ws1.wx - _ws2.wx);
                                 l.showOffsetY = (Number(l.showOffsetY) || 0) + (_ws1.wy - _ws2.wy);
+                                // on another Show Look canvas: set on its own
+                                l.showLookMoved = true;
                             });
                             const toUpdate = window.app.getSelectedLayers
                                 ? window.app.getSelectedLayers()

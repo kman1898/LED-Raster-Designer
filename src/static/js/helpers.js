@@ -871,8 +871,72 @@ function escapeLayerOpen(event) {
     return _escapeRead(event).open;
 }
 
+// SHOW LOOK FOLLOWS THE PIXEL MAP UNTIL IT IS MOVED THERE (the owner's
+// ruling): a screen's Show Look place starts as a copy of its Pixel Map
+// place and follows every Pixel Map move, however the screen was added or
+// moved, until the user sets it on Show Look itself. `showLookMoved` says
+// which: true once a Show Look move set it on its own, false while it
+// follows. It is written only by the moves themselves (a Show Look drag,
+// typed Show Look X / Y, Center on Canvas on Show Look, a Show Look canvas
+// change) and cleared by the two Show Look resets.
+//
+// It used to be read off the numbers alone: a screen whose two places were
+// equal followed, any other kept its Show Look place. So the first time the
+// two came apart by accident - a drop whose last mouse move and release
+// were a few pixels apart wrote the Pixel Map place and not the Show Look
+// one - the screen stopped following for good, and every copy made of it
+// carried the stale place on (+50 a copy).
+//
+// A screen saved before the flag has only its numbers, and they cannot say
+// whether a Show Look place that differs was set on purpose: such a screen
+// keeps it (it reads as set on its own), and an equal one follows.
+function _showNum(v) {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+}
+
+// The Show Look place or canvas differs from the Pixel Map's.
+function showLookDiffers(layer) {
+    if (!layer) return false;
+    if (layer.showOffsetX != null && _showNum(layer.showOffsetX) !== _showNum(layer.offset_x)) return true;
+    if (layer.showOffsetY != null && _showNum(layer.showOffsetY) !== _showNum(layer.offset_y)) return true;
+    return !!(layer.show_canvas_id && layer.show_canvas_id !== layer.canvas_id);
+}
+
+// The Show Look place was set on its own (and so no longer follows).
+function showLookOwn(layer) {
+    if (!layer) return false;
+    if (layer.showLookMoved === true) return true;
+    if (layer.showLookMoved === false) return false;
+    return showLookDiffers(layer);
+}
+
+// A screen that follows takes its Pixel Map place as its Show Look place;
+// true when that changed anything. One set on its own is left alone.
+function showLookFollow(layer) {
+    if (!layer || showLookOwn(layer)) return false;
+    const x = _showNum(layer.offset_x);
+    const y = _showNum(layer.offset_y);
+    const changed = layer.showOffsetX !== x || layer.showOffsetY !== y || layer.showLookMoved !== false;
+    layer.showOffsetX = x;
+    layer.showOffsetY = y;
+    layer.showLookMoved = false;
+    return changed;
+}
+
+// Nothing a Reset Selected to Pixel Map would change on the screen itself:
+// its place, its Show Look canvas and its Show Look rotation all mirror
+// the Pixel Map.
+function showLookMatchesPixelMap(layer) {
+    if (!layer) return true;
+    if (showLookDiffers(layer)) return false;
+    if (layer.show_canvas_id) return false;
+    return layer.showRotation == null;
+}
+
 export { evaluateMathExpression, isMacOS, sendClientLog, sendClientLogOnChange, setClientLogPage, clientLogLastAction, registerGlobalClientLogging, setupColorPickerWithHex, normalizeHex, refreshAllColorSwatches, isTypingTarget, installEnterEndsEdit, installNameDragSelects, installFieldGuard, commitEditOnPress, isSingleLineField,
-    FLOW_SNAKE_PATTERNS, FLOW_Z_PATTERNS, FLOW_AUTO_PATTERNS, isZFlowPattern, isVerticalFlowPattern, holdDragOff, nameFieldEnter, escapeCovered, escapeLayerOpen };
+    FLOW_SNAKE_PATTERNS, FLOW_Z_PATTERNS, FLOW_AUTO_PATTERNS, isZFlowPattern, isVerticalFlowPattern, holdDragOff, nameFieldEnter, escapeCovered, escapeLayerOpen,
+    showLookDiffers, showLookOwn, showLookFollow, showLookMatchesPixelMap };
 
 // Classic (non-module) scripts call these by name at runtime
 // (canvas.js -> sendClientLog, color_picker.js -> normalizeHex,
@@ -885,3 +949,6 @@ window.normalizeHex = normalizeHex;
 window.isTypingTarget = isTypingTarget;
 window.escapeCovered = escapeCovered;
 window.escapeLayerOpen = escapeLayerOpen;
+// canvas-input.js (a classic script) moves screens on both views.
+window.showLookOwn = showLookOwn;
+window.showLookFollow = showLookFollow;

@@ -148,6 +148,9 @@ def add_layer():
         'customPortOverrides', 'powerCustomOverrides',
         'randomDataColors',
         'showOffsetX', 'showOffsetY',
+        # Whether that Show Look place was set on its own (app.show_look_own);
+        # app.settle_show_look reads it below.
+        'showLookMoved',
         # v0.8.5: per-layer override for which canvas the layer belongs to
         # in Show Look (and Data + Power, which render at the show layout).
         # null/missing = mirror canvas_id.
@@ -228,6 +231,9 @@ def add_layer():
                 needs_rebuild = True
     if needs_rebuild:
         layer['panels'] = _build_panels(layer)
+    # A new screen's Show Look follows its Pixel Map place unless the copy
+    # it was made from had one set on its own (app-clipboard.js _carryShow).
+    app.settle_show_look(layer, data)
     # The 3D placement a duplicate / paste carries (app-clipboard.js nudges
     # it with the copy), held to its shape and its joint limit.
     if 'stage3d' in data and (layer.get('type') or 'screen') == 'screen':
@@ -295,6 +301,16 @@ def add_layer():
     _other_pages_follow()
     return jsonify(layer)
 
+def _carry_show_look(layer, data):
+    """An image or text copy's Show Look place (app-clipboard.js
+    _carryShow): kept when its source's was set on its own, else its Pixel
+    Map place, which it then follows."""
+    for key in ('showOffsetX', 'showOffsetY', 'showLookMoved', 'show_canvas_id'):
+        if key in data:
+            layer[key] = data[key]
+    app.settle_show_look(layer, data)
+
+
 @layers_bp.route('/api/layer/add-image', methods=['POST'])
 def add_image_layer():
     data = request.json or {}
@@ -316,6 +332,7 @@ def add_image_layer():
         if key in data:
             layer[key] = data[key]
     _assign_canvas_id(layer, data)
+    _carry_show_look(layer, data)
     log_event('add_image_layer', {'name': layer.get('name'), 'id': layer.get('id')})
     app.current_project['layers'].append(layer)
     app.current_project['is_pristine'] = False
@@ -344,6 +361,7 @@ def add_text_layer():
         if key in data:
             layer[key] = data[key]
     _assign_canvas_id(layer, data)
+    _carry_show_look(layer, data)
     log_event('add_text_layer', {'name': layer.get('name'), 'id': layer.get('id')})
     app.current_project['layers'].append(layer)
     app.current_project['is_pristine'] = False
@@ -558,6 +576,7 @@ def update_layer(layer_id):
     logged_before = log_diff.snapshot(layer, [k for k in data if not k.startswith('_')])
     previous_offset_x = layer.get('offset_x', 0)
     previous_offset_y = layer.get('offset_y', 0)
+    previous_show_look = app.show_look_place(layer)
     previous_group_id = layer.get('group_id')
     previous_beach_id = layer.get('beachId')
 
@@ -701,8 +720,9 @@ def update_layer(layer_id):
                 # used to be dropped.
                 'customPortOverrides', 'powerCustomOverrides',
                 'screenNameSize',
-                # Show Look position (separate from offset_x/y).
-                'showOffsetX', 'showOffsetY',
+                # Show Look position (separate from offset_x/y), and
+                # whether it was set on its own (app.settle_show_look).
+                'showOffsetX', 'showOffsetY', 'showLookMoved',
                 # v0.8.5: per-layer Show Look canvas override. null clears.
                 'show_canvas_id',
                 # v0.11.0: screen group membership. The client PUTs the whole
@@ -887,6 +907,10 @@ def update_layer(layer_id):
         else:
             layer['idm'] = data.get('idm')
     app.normalize_idm_layer(layer)
+    # Show Look follows the Pixel Map until it is set on its own
+    # (app.settle_show_look): the page says which; a body that does not is
+    # judged by what it changed.
+    app.settle_show_look(layer, data, previous_show_look)
     _log_layer_edit(layer, logged_before)
 
     if edited:
@@ -1161,6 +1185,9 @@ def move_layer_to_show_canvas(layer_id):
     if not layer:
         return jsonify({'error': 'Layer not found'}), 404
     layer['show_canvas_id'] = target_id
+    # Put on another Show Look canvas: its Show Look is set on its own.
+    if target_id is not None and target_id != layer.get('canvas_id'):
+        layer['showLookMoved'] = True
     log_event('layer_move_to_show_canvas', {
         'layer_id': layer_id, 'target_show_canvas_id': target_id,
     })

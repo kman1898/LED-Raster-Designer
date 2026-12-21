@@ -7,7 +7,8 @@
 // did. Nothing here is shared between blocks: every handle and closure
 // a block uses is declared inside it.
 import { LEDRasterApp } from './app-core.js';
-import { evaluateMathExpression, sendClientLog, setupColorPickerWithHex, commitEditOnPress } from './helpers.js';
+import { evaluateMathExpression, sendClientLog, setupColorPickerWithHex, commitEditOnPress,
+    showLookMatchesPixelMap } from './helpers.js';
 
 // How long after one custom-mode box change a REVERSED change with no
 // pointer or key press in between is read as the same click firing twice
@@ -390,6 +391,37 @@ class _Wiring {
         
     }
 
+    // Reset Selected to Pixel Map is off while it has nothing to do: no
+    // screen selected, or every selected screen already matches the Pixel
+    // Map (its Show Look place, rotation and canvas, and its canvas's Show
+    // Look size and place). The tooltip says which. Called with the
+    // selection on every Screen Info refresh (loadLayerToInputs).
+    _refreshShowLookReset(layers) {
+        const btn = document.getElementById('show-look-reset');
+        if (!btn) return;
+        const list = (layers || []).filter(Boolean);
+        const canvases = (this.project && this.project.canvases) || [];
+        const canvasMatches = (l) => {
+            const c = canvases.find(x => x && x.id === l.canvas_id);
+            if (!c) return true;
+            const rw = Number(c.raster_width) || 0;
+            const rh = Number(c.raster_height) || 0;
+            if (rw && rw !== (Number(c.show_raster_width) || 0)) return false;
+            if (rh && rh !== (Number(c.show_raster_height) || 0)) return false;
+            return c.show_workspace_x == null && c.show_workspace_y == null;
+        };
+        const matching = list.every(l => showLookMatchesPixelMap(l) && canvasMatches(l));
+        btn.disabled = list.length === 0 || matching;
+        const lead = 'Reset Selected to Pixel Map, ';
+        btn.dataset.tooltip = list.length === 0
+            ? lead + 'Select a screen to put its Show Look position back on its Pixel Map position.'
+            : matching
+                ? lead + (list.length === 1
+                    ? 'This screen already matches the Pixel Map. Its Show Look position, rotation and canvas are its Pixel Map ones, and it follows every Pixel Map move.'
+                    : 'The selected screens already match the Pixel Map. Their Show Look positions, rotations and canvases are their Pixel Map ones, and they follow every Pixel Map move.')
+                : lead + 'Put every selected screen\'s Show Look position back on its Pixel Map position, and its Rotation back to Same as Pixel Map, as one undo step. Its canvas\'s Show Look size goes back to its Pixel Map size too. From then on it follows the Pixel Map again.';
+    }
+
     // Screen Info: the numeric geometry inputs, the Show Look resets,
     // Image Scale, Drop Shadow, Show Numbers and the weight unit.
     _wireScreenInfo() {
@@ -409,12 +441,21 @@ class _Wiring {
             }
         });
 
-        // Show Look "Reset to Pixel Map Position" button
+        // Show Look "Reset Selected to Pixel Map" button (the owner, 2026-12-21:
+        // "Reset selected screen to pixel map and reset all should be the
+        // options"; it read "Reset to Pixel Map Position"): EVERY selected
+        // screen, as one undo step. It is off, and its tooltip says why,
+        // while every selected screen already matches the Pixel Map
+        // (_refreshShowLookReset), so a click never does nothing silently.
         const showResetBtn = document.getElementById('show-look-reset');
         if (showResetBtn) {
             showResetBtn.addEventListener('click', () => {
                 const layers = this.getSelectedLayers ? this.getSelectedLayers() : (this.currentLayer ? [this.currentLayer] : []);
                 if (layers.length === 0) return;
+                sendClientLog('show_look_reset', {
+                    screens: layers.length,
+                    differ: layers.filter(l => !showLookMatchesPixelMap(l)).map(l => l.id),
+                });
                 // v0.10.5: snapshot AFTER the reset (see applyDisplayOrder);
                 // taken before, Undo-then-Redo lost the reset.
                 // Through the edit funnel: a locked screen keeps its Show
@@ -422,12 +463,14 @@ class _Wiring {
                 this.applyToSelectedLayers(l => {
                     l.showOffsetX = l.offset_x;
                     l.showOffsetY = l.offset_y;
+                    // following the Pixel Map again (helpers.js showLookOwn)
+                    l.showLookMoved = false;
                     // and its turn: Same as Pixel Map (app-look-turn.js)
                     if (l.showRotation != null) l.showRotation = null;
                     // v0.8.5: also clear the Show Look canvas override so
                     // the layer falls back to mirroring its Pixel Map
                     // canvas membership (canvas_id).
-                    l.show_canvas_id = null;
+                    if (l.show_canvas_id != null) l.show_canvas_id = null;
                 });
                 this.updateLayers(layers, false);
                 // v0.8.5.2: also re-link the Show Look raster of every
@@ -467,7 +510,7 @@ class _Wiring {
                         this.updateCanvas(cid, patch, { skipHistory: true });
                     });
                 }
-                this.saveState('Reset Show Look Position');
+                this.saveState('Reset Selected to Pixel Map');
                 this.loadLayerToInputs();
                 if (window.canvasRenderer) window.canvasRenderer.render();
             });
@@ -492,6 +535,7 @@ class _Wiring {
                 allLayers.forEach(l => {
                     l.showOffsetX = l.offset_x;
                     l.showOffsetY = l.offset_y;
+                    l.showLookMoved = false;
                     l.show_canvas_id = null;
                     // every Show Look rotation back to Same as Pixel Map
                     if (l.showRotation != null) l.showRotation = null;
@@ -528,7 +572,7 @@ class _Wiring {
                         this.updateCanvas(c.id, patch, { skipHistory: true });
                     });
                 }
-                this.saveState('Reset Entire Show Look');
+                this.saveState('Reset All to Pixel Map');
                 this.loadLayerToInputs();
                 if (window.canvasRenderer) window.canvasRenderer.render();
             });
