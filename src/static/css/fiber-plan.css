@@ -257,3 +257,6 @@
 /* black fiber strands read on the dark canvas: a white glow round the wire and its dots (owner, 2026-12-20) */
 .fp-wire[stroke="#1A1A1A" i], .fp-wire[stroke="#1a1a1a" i] { filter: drop-shadow(0 0 1px rgba(255,255,255,0.7)) drop-shadow(0 0 2px rgba(255,255,255,0.35)); }
 .fp-dot[style*="#1A1A1A" i], .fp-cdot[style*="#1A1A1A" i], .fp-dot[style*="rgb(26, 26, 26)"], .fp-cdot[style*="rgb(26, 26, 26)"] { box-shadow: 0 0 0 1px rgba(255,255,255,0.8), 0 0 3px 1px rgba(255,255,255,0.35); }
+
+/* Undo, Redo and Print / PDF are off the Fiber Plan panel (owner, 2026-12-20); Cmd/Ctrl+Z still undoes */
+.fp-tool[data-fp-tool="undo"], .fp-tool[data-fp-tool="redo"], .fp-tool[data-fp-tool="print"], .fp-two:has([data-fp-tool="undo"]) { display: none !important; }
