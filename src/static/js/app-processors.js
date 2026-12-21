@@ -1466,7 +1466,9 @@ class _Processors {
             .filter(d => !d.converterPorts
                          || !!(d.converterPorts[card.deviceId] || []).length)
             .map(d => {
-                if ((d.trunksIn || 1) <= card.trunksFree) return d;
+                // What the box takes as it goes on: its catalog default
+                // (an RS12's one fiber, defaultInputs), else its nameplate.
+                if ((d.defaultInputs || d.trunksIn || 1) <= card.trunksFree) return d;
                 if (d.singleInput && card.trunksFree >= 1) {
                     return Object.assign({}, d, {
                         name: `${d.name} (1 ${this._boxInputWord(d)})`,
@@ -1483,6 +1485,15 @@ class _Processors {
     // or 'OPT1' (spaced as its maker spaces it) - else 'input' (an XD's
     // 'X1' names a port, not a word to count by). The server's
     // box_input_word, for catalog devices.
+    // Whether a resolved box hangs past its card's trunks, with nothing to
+    // plug it into: beyondTrunks, except on a unit whose count is its
+    // OUTPUTS (a HELIOS), whose boxes stay past the block model yet sit on
+    // real outputs (the server's onOutputs). The one reading every panel,
+    // tray and fiber reader takes.
+    boxPastTrunks(box) {
+        return !!(box && box.beyondTrunks && !box.onOutputs);
+    }
+
     _boxInputWord(d) {
         const first = String((((d && d.linkPorts) || {}).primary || [])[0] || '');
         const hit = /^(.*\S)\s+\d+$/.exec(first) || /^([A-Za-z]{2,})\d+$/.exec(first);
@@ -1557,8 +1568,8 @@ class _Processors {
 
         // Only offered where the device actually has one. A mode here is a
         // documented output mode - independent vs copy/backup, 20-port vs
-        // 40-port - or, on the HELIOS Standard 4K, which document the count
-        // came from, because the sources disagree and were not adjudicated.
+        // 40-port - or, on a device whose sources disagree (ports.conflict),
+        // which document the count came from, because it was not adjudicated.
         if ((card.modes || []).length > 1) {
             const select = document.createElement('select');
             select.style.marginTop = '6px';
@@ -1788,9 +1799,26 @@ class _Processors {
         const word = cvt.inputWord || 'input';
         const full = cvt.inputsFull || 2;
         const now = cvt.trunksIn || full;
-        [[1, `One ${word}: this box delivers only that ${word}'s ports.`],
-         [full, `${full} ${word}: this box delivers all its ports.`]]
-            .forEach(([n, tip]) => {
+        // A switch whose settings have names (an RS12: "10G (one fiber)",
+        // "20G (two fibers)" - the catalog's inputLabels) says them; its
+        // links, not its count of inputs, are what is being set.
+        const labels = cvt.inputLabels || null;
+        if (labels) {
+            cap.textContent = 'UPLINK';
+            cap.title = 'How many fibers from the processor this switch runs on.';
+            bar.setAttribute('aria-label', 'Uplink');
+        }
+        const half = cvt.portsPerInput || 6;
+        const choices = labels
+            ? [[1, labels[1] || '10G (one fiber)',
+                'One fiber from the processor carries all its ports.'],
+               [full, labels[full] || '20G (two fibers)',
+                `Two fibers, two outputs on the processor: ports 1-${half} on the first, `
+                + `${half + 1}-${half * 2} on the second.`]]
+            : [[1, `1 ${word}`, `One ${word}: this box delivers only that ${word}'s ports.`],
+               [full, `${full} ${word}`, `${full} ${word}: this box delivers all its ports.`]];
+        choices
+            .forEach(([n, text, tip]) => {
                 const lit = n === now;
                 const seg = document.createElement('button');
                 seg.type = 'button';
@@ -1798,13 +1826,21 @@ class _Processors {
                 seg.setAttribute('role', 'radio');
                 seg.setAttribute('aria-checked', lit ? 'true' : 'false');
                 seg.dataset.level = String(n);
-                seg.textContent = `${n} ${word}`;
+                seg.textContent = text;
                 seg.title = tip;
                 seg.addEventListener('click', () => {
                     if (lit) return;
+                    // Fewer links can overload the one left (an RS12 from
+                    // 20G to 10G), so where a link is capped the screens
+                    // ride along and the server holds it the way it holds
+                    // a placement.
+                    const body = { inputs: n };
+                    if (cvt.linkCapPorts && typeof this._assignmentScreens === 'function') {
+                        body.screens = this._assignmentScreens({ limits: true });
+                    }
                     this._processorRequest(
                         `/api/processors/${proc.id}/cvts/${cvt.id}`, 'PUT',
-                        { inputs: n }, 'Set Box Inputs');
+                        body, labels ? 'Set Switch Uplink' : 'Set Box Inputs');
                 });
                 bar.appendChild(seg);
             });
@@ -1965,7 +2001,7 @@ class _Processors {
         }
         const backupOfId = cvt.backupOf
             || (card.redundancyPairing ? cvt.duplicateOf : null);
-        if (cvt.beyondTrunks) {
+        if (this.boxPastTrunks(cvt)) {
             // There is no trunk left to hang it on. Not refused - somebody may
             // be drawing a machine they have not built - but it is the one
             // thing that can push a card past its ceiling, so it says so.
@@ -2013,7 +2049,7 @@ class _Processors {
         // so on its own line).
         const backers = (card.cvts || []).filter(b => b.id !== cvt.id
             && (b.backupOf === cvt.id || (cvt.backedUpBy || []).includes(b.id)));
-        if (backers.length && !backupOfId && !cvt.beyondTrunks) {
+        if (backers.length && !backupOfId && !this.boxPastTrunks(cvt)) {
             const by = document.createElement('div');
             by.dataset.lrdField = `processor-cvt-backedby-${cvt.id}`;
             by.style.color = '#c8a04a';

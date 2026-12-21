@@ -581,6 +581,14 @@ class _Fiber {
         return out;
     }
 
+    // Whether a box hangs on its card's outputs for the fiber readers (the
+    // Fiber Plan tab, the binder's fiber rows): on its trunks, from
+    // box.trunkIndex for box.trunksIn of them, unless it hangs past them
+    // (boxPastTrunks: a HELIOS's RS12s never do).
+    fiberBoxOnTrunk(box) {
+        return !!box && Number.isInteger(box.trunkIndex) && !this.boxPastTrunks(box);
+    }
+
     fiberBoxById(id) {
         const hit = this._fiberAllBoxes().find(b => b.box.id === id);
         return hit ? hit.box : null;

@@ -111,8 +111,13 @@ def test_only_the_cvt4k_s_documents_one_input():
     catalog entry, and no other box grows one."""
     with_it = [d['id'] for d in catalog.devices('cvt') if d.get('singleInput')]
     # and its multimode twin, the CVT4K-M, which behaves exactly as it
-    # does but for its fiber (owner, 2026-11-04)
-    assert with_it == [CVT4K, 'novastar-cvt4k-m'], with_it
+    # does but for its fiber (owner, 2026-11-04) - and the RS12, whose
+    # switch is the other way round: one fiber (10G) by default, two (20G)
+    # when set (HELIOS Release Notes v24.03.0 p.13; defaultInputs)
+    assert with_it == [CVT4K, 'novastar-cvt4k-m', 'megapixel-rs12'], with_it
+    rs12 = catalog.get_device('megapixel-rs12')
+    assert catalog.box_trunks_in({}, rs12) == 1
+    assert catalog.box_trunks_in({'inputs': 2}, rs12) == 2
     box = catalog.get_device(CVT4K)
     assert box['singleInput'] == {'ports': 8}
     assert catalog.trunks_in(box) == 2, 'trunks_in keeps the nameplate'

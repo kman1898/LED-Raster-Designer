@@ -12813,7 +12813,7 @@ class _Binder {
             const titles = card.trunkTitles || [];
             const outputOf = (box, l) => onCard(slot, card,
                 titles[(box.trunkIndex || 0) + Number(l.key.slice(1)) - 1] || box.trunkTitle || '');
-            const onTrunk = boxes.filter(b => !b.beyondTrunks && Number.isInteger(b.trunkIndex));
+            const onTrunk = boxes.filter(b => this.fiberBoxOnTrunk(b));
             for (let t = 0; t < titles.length; t++) {
                 const covering = onTrunk.find(b => b.trunkIndex <= t && t < b.trunkIndex + (b.trunksIn || 1));
                 if (!covering) { rows.push(unused(onCard(slot, card, titles[t]))); continue; }

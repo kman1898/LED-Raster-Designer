@@ -1859,7 +1859,7 @@ class _HardwareDock {
             // A box whose next place is a copy OPT says so: "CVT4K-S on
             // OPT 3-4", the OPTs that copy CVT4K-S A-B's (boxCopyLanding).
             const landing = typeof this.boxCopyLanding === 'function'
-                ? this.boxCopyLanding(found.card, d.addInputs || d.trunksIn || 1) : null;
+                ? this.boxCopyLanding(found.card, d.addInputs || d.defaultInputs || d.trunksIn || 1) : null;
             if (landing && !landing.pair) {
                 item.textContent = `${d.name} on ${landing.title}`;
                 const name = landing.primary ? (landing.primary.displayTitle
@@ -1900,7 +1900,7 @@ class _HardwareDock {
         const trunks = (card && card.trunks) || 0;
         const taken = new Set();
         ((card && card.cvts) || []).forEach(b => {
-            if (b.beyondTrunks || !Number.isInteger(b.trunkIndex)) return;
+            if (this.boxPastTrunks(b) || !Number.isInteger(b.trunkIndex)) return;
             for (let k = 0; k < (b.trunksIn || 1); k++) taken.add(b.trunkIndex + k);
         });
         for (let t = 0; t + takes <= trunks; t++) {
@@ -1932,7 +1932,7 @@ class _HardwareDock {
         const seen = new Set();
         (fits || []).forEach(fit => {
             if (seen.has(fit.id)) return;
-            const full = fit.addInputs || fit.trunksIn || 1;
+            const full = fit.addInputs || fit.defaultInputs || fit.trunksIn || 1;
             const t = open.find(s => [...Array(full).keys()].every(k => open.includes(s + k)));
             // NOT THE SAME BOX TWICE (owner, 2026-12-01: "the options it
             // is giving me for backing up CVT's to each other makes no
@@ -2119,7 +2119,7 @@ class _HardwareDock {
                 type: 'box', cardId: card.id, boxId: cvt.id,
                 first: Math.min(...nums), last: Math.max(...nums),
                 title: boxTitle,
-                beyondTrunks: !!cvt.beyondTrunks,
+                beyondTrunks: this.boxPastTrunks(cvt),
             },
             row && row.cont ? `box-${cvt.id}-${row.cont}` : `box-${cvt.id}`,
             // a loop row's strip header already prints the model; a
@@ -2312,7 +2312,7 @@ class _HardwareDock {
                 type: 'box', cardId: card.id, boxId: near.id,
                 first: Math.min(...nums), last: Math.max(...nums),
                 title: near.displayTitle || near.name || near.deviceName,
-                beyondTrunks: !!near.beyondTrunks,
+                beyondTrunks: this.boxPastTrunks(near),
             },
             `loop-${near.id}`,
             model,

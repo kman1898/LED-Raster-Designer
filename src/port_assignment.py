@@ -395,14 +395,48 @@ def cards_in(processors):
                 # link (a QD-S output - resolve_card's linkCapPorts), with
                 # what a refusal calls each and the line's rate: see
                 # link_cap_refusal. Empty everywhere else.
-                'linkCaps': {c['id']: {'ports': c['linkCapPorts'],
-                                       'title': c.get('displayTitle')
-                                       or c.get('deviceName'),
-                                       'rate': card.get('trunkRate') or '',
-                                       'table': c.get('linkCapTable')}
-                             for c in card.get('cvts') or []
-                             if c.get('linkCapPorts') and c.get('linkCapTable')},
+                'linkCaps': _link_caps(card),
+                # THE UNIT'S TOTAL (a HELIOS 8K's 35M px, a HELIOS 4K's
+                # 4096 x 2160, the catalog's pixelLimit): every pixel its sockets carry, held in
+                # pixel_limit_refusal. None where none is published.
+                'pixelLimit': catalog.pixel_limit(
+                    catalog.get_device(proc.get('deviceId'))),
+                'processorTitle': _proc_title(
+                    proc, catalog.get_device(proc.get('deviceId'))),
             })
+    return out
+
+
+def _link_caps(card):
+    """The links whose summed pixels are capped, keyed by box id: a box on
+    a QD-S output or a HELIOS output (resolve_card's linkCapPorts), with
+    what a refusal calls it, the line's rate, the most the link carries
+    (linkCapMax) and its sockets. A box on two links (an RS12 on 20G,
+    portsPerInput 6) is two entries, `<box>#1` for its outputs 1-6 and
+    `<box>#2` for 7-12 (HELIOS Release Notes v24.03.0 p.13: "ports 1-6
+    using the first 10G link and ports 7-12 using the second"). Empty on
+    every other card."""
+    out = {}
+    for c in card.get('cvts') or []:
+        if not (c.get('linkCapPorts') and c.get('linkCapTable')):
+            continue
+        title = c.get('displayTitle') or c.get('deviceName')
+        spec = {'ports': c['linkCapPorts'], 'title': title,
+                'rate': c.get('linkCapRate') or card.get('trunkRate') or '',
+                'table': c.get('linkCapTable'),
+                'max': c.get('linkCapMax'),
+                # a link that names the screens on it in a refusal
+                'named': bool(c.get('linkCapMax'))}
+        numbers = [p['number'] for p in c.get('ports') or []]
+        per = c.get('portsPerInput')
+        takes = c.get('trunksIn') or 1
+        if per and takes > 1:
+            for k in range(takes):
+                out[f"{c['id']}#{k + 1}"] = dict(
+                    spec, title=f'{title} link {k + 1}',
+                    sockets=numbers[k * per:(k + 1) * per])
+        else:
+            out[c['id']] = dict(spec, sockets=numbers)
     return out
 
 
@@ -2230,10 +2264,12 @@ def link_loads(processors, screens, state):
         if not caps:
             continue
         box_of = {}
-        for box_id, numbers in (card.get('boxSockets') or {}).items():
-            if box_id in caps:
-                for n in numbers:
-                    box_of.setdefault(n, box_id)
+        for box_id, spec in caps.items():
+            numbers = spec.get('sockets')
+            if numbers is None:
+                numbers = (card.get('boxSockets') or {}).get(box_id) or []
+            for n in numbers:
+                box_of.setdefault(n, box_id)
         for pin in pins:
             if pin['cardId'] != card['cardId']:
                 continue
@@ -2249,27 +2285,59 @@ def link_loads(processors, screens, state):
                                                spec['table'], settings[2])
             rec = out.setdefault(box_id, {
                 'title': spec['title'], 'rate': spec['rate'], 'load': 0,
-                'cap': None, 'settings': None, 'screens': []})
+                'cap': None, 'settings': None, 'screens': [],
+                'named': bool(spec.get('named'))})
             if 0 <= pin['index'] < len(pixels):
                 rec['load'] += pixels[pin['index']]
             if scr['name'] not in rec['screens']:
                 rec['screens'].append(scr['name'])
-            cap = spec['ports'] * per_port
+            # 10 x the per-port figure, floored, and never past the most
+            # one link carries (a HELIOS output's 8.5M px).
+            cap = int(spec['ports'] * per_port)
+            if spec.get('max'):
+                cap = min(cap, int(spec['max']))
             if cap > 0 and (rec['cap'] is None or cap < rec['cap']):
                 rec['cap'] = cap
                 rec['settings'] = settings
     return out
 
 
-def link_cap_refusal(processors, screens_before, state_before,
-                     screens_after, state_after):
-    """Why going from `before` to `after` is refused on a box's link cap,
-    or None. Refused where a box ends up over its cap AND fuller than it
-    was - so an edit that leaves an already-over box no worse (a legacy
-    file, a release) still goes through, and the first box in tree order
-    that the edit pushed over is the one named."""
-    before = link_loads(processors, screens_before, state_before)
-    after = link_loads(processors, screens_after, state_after)
+def _names_text(names):
+    """"WALL", "WALL and LEFT", "WALL, LEFT and IMAG"."""
+    names = [n for n in names if n]
+    if len(names) <= 1:
+        return ''.join(names)
+    return ', '.join(names[:-1]) + ' and ' + names[-1]
+
+
+def link_cap_check(processors, screens_before, state_before,
+                   screens_after, state_after):
+    """link_cap_refusal's answer as {'error', 'toast'}, or None. `toast`
+    is on where the refusal is a published processor limit said in the
+    red error toast as well as the strip (a HELIOS link or total, like
+    the Brompton canvas rule); a QD-S box's link is said in the strip as
+    it always was."""
+    found = _link_over(link_loads(processors, screens_before, state_before),
+                       link_loads(processors, screens_after, state_after))
+    if found:
+        return found
+    why = pixel_limit_refusal(processors, screens_before, state_before,
+                              screens_after, state_after)
+    return {'toast': True, 'error': why} if why else None
+
+
+def link_cap_change_refusal(processors_before, processors_after, screens,
+                            state):
+    """link_cap_check for a HARDWARE change (an RS12 set from 20G back to
+    10G: one link now carries all twelve ports), on the same screens and
+    pins: {'error', 'toast'} or None."""
+    return _link_over(link_loads(processors_before, screens, state),
+                      link_loads(processors_after, screens, state))
+
+
+def _link_over(before, after):
+    """The first link `after` pushes over its cap and fuller than it was
+    in `before`, said as a refusal ({'error', 'toast'}), or None."""
     for box_id, rec in after.items():
         cap = rec['cap']
         if not cap or rec['load'] <= cap:
@@ -2281,9 +2349,85 @@ def link_cap_refusal(processors, screens_before, state_before,
         if load_text == cap_text:
             load_text, cap_text = f'{rec["load"]:,}', f'{cap:,}'
         link = f'{rec["rate"]} link' if rec['rate'] else 'link'
-        return (f'{rec["title"]} carries {load_text} px, over its {link}\'s '
-                f'{cap_text} at {_settings_text(rec["settings"])}. Lower the '
-                f'frame rate or bit depth.')
+        if rec.get('named'):
+            return {'toast': True, 'error': (
+                f'{rec["title"]} would carry {load_text} px from '
+                f'{_names_text(rec["screens"])}, over its {link}\'s '
+                f'{cap_text} at {_settings_text(rec["settings"])}. Move '
+                f'ports to another switch, or lower the frame rate or bit '
+                f'depth.')}
+        return {'toast': False, 'error': (
+            f'{rec["title"]} carries {load_text} px, over its {link}\'s '
+            f'{cap_text} at {_settings_text(rec["settings"])}. Lower the '
+            f'frame rate or bit depth.')}
+    return None
+
+
+def link_cap_refusal(processors, screens_before, state_before,
+                     screens_after, state_after):
+    """Why going from `before` to `after` is refused on a box's link cap
+    or a unit's pixel total, or None. Refused where a box ends up over its
+    cap AND fuller than it was - so an edit that leaves an already-over box
+    no worse (a legacy file, a release) still goes through, and the first
+    box in tree order that the edit pushed over is the one named."""
+    found = link_cap_check(processors, screens_before, state_before,
+                           screens_after, state_after)
+    return found['error'] if found else None
+
+
+# ── The unit's pixel total ────────────────────────────────────────────────
+#
+# A HELIOS 8K processes at most 35M pixels (HELIOS Quickstart Guide
+# 2024-10-18 p.15: "Maximum pixels per Processor 35M pixels"), and a
+# HELIOS 4K at most 4096 x 2160 = 8,847,360 (HELIOS brochure 2025 p.11:
+# "Up to 4K (4096 x 2160)"), whatever their links carry. A unit's total is every pixel on every socket of its cards,
+# off the same portPixels the link caps read. Over it is REFUSED with the
+# screens named, never warned, and an edit that leaves an already-over
+# unit no fuller still goes through (an old show opens as it was).
+
+def pixel_totals(processors, screens, state):
+    """{processorId: {'title', 'load', 'limit', 'screens'}} for every
+    processor with a published pixel limit that carries a measured
+    pinned port."""
+    screens_by_id = {s['layerId']: s for s in _clean_screens(screens)}
+    pins = _clean_pins((state or {}).get('pins'))
+    cards = {c['cardId']: c for c in cards_in(processors)
+             if c.get('pixelLimit')}
+    out = {}
+    for pin in pins:
+        card = cards.get(pin['cardId'])
+        scr = screens_by_id.get(pin['layerId'])
+        pixels = (scr or {}).get('portPixels')
+        if not card or pixels is None:
+            continue
+        rec = out.setdefault(card['processorId'], {
+            'title': card['processorTitle'], 'load': 0,
+            'limit': card['pixelLimit'], 'screens': []})
+        if 0 <= pin['index'] < len(pixels):
+            rec['load'] += pixels[pin['index']]
+        if scr['name'] not in rec['screens']:
+            rec['screens'].append(scr['name'])
+    return out
+
+
+def pixel_limit_refusal(processors, screens_before, state_before,
+                        screens_after, state_after):
+    """Why `after` is refused on a processor's pixel total, or None:
+    over its limit AND fuller than `before`."""
+    before = pixel_totals(processors, screens_before, state_before)
+    after = pixel_totals(processors, screens_after, state_after)
+    for proc_id, rec in after.items():
+        if rec['load'] <= rec['limit']:
+            continue
+        was = before.get(proc_id)
+        if was and was['load'] >= rec['load']:
+            continue
+        load_text, cap_text = _mpx(rec['load']), _mpx(rec['limit'])
+        if load_text == cap_text:
+            load_text, cap_text = f'{rec["load"]:,}', f'{rec["limit"]:,}'
+        return (f'{rec["title"]} would process {load_text} px from '
+                f'{_names_text(rec["screens"])}, over its {cap_text} px '
+                f'limit. Move a screen to another processor.')
     return None
 
 

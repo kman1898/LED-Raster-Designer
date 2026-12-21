@@ -1108,7 +1108,7 @@ def add_cvt(processor_id, card_id):
         rcard = _resolved_card(card_id) or {}
         open_ = set(rcard.get('copyTrunksOpen') or [])
         takes = (inputs if inputs is not None
-                 else catalog.trunks_in(box_device or {})) or 1
+                 else catalog.default_inputs(box_device or {})) or 1
         if isinstance(trunk, bool) or not isinstance(trunk, int) \
                 or not all(t in open_ for t in range(trunk, trunk + takes)):
             return jsonify({'error': 'That box cannot go on that copy '
@@ -1116,10 +1116,9 @@ def add_cvt(processor_id, card_id):
     cvt = catalog.new_cvt(device_id, _next_seq(), data.get('name', ''))
     if not cvt:
         return jsonify({'error': f'Unknown device: {device_id}'}), 400
-    # Stored only when short of the nameplate: absent means all its inputs.
-    if inputs is not None \
-            and inputs < catalog.trunks_in(box_device):
-        cvt['inputs'] = inputs
+    # Stored only where it differs from what the box runs on by default
+    # (store_box_inputs): absent is the nameplate, or an RS12's one fiber.
+    catalog.store_box_inputs(cvt, box_device, inputs)
     if trunk is not None:
         cvt['trunk'] = trunk
     card.setdefault('cvts', []).append(cvt)
@@ -1260,12 +1259,44 @@ def update_cvt(processor_id, cvt_id):
                 name = card_device.get('name', 'This card')
                 word = catalog.box_input_word(box_device)
                 every = 'both' if trunks == 2 else f'all {trunks}'
+                labels = catalog.box_input_labels(box_device) or {}
+                if labels.get(inputs):
+                    # A switch whose settings have names (an RS12 on 20G)
+                    # says them, and the unit's outputs it would take.
+                    have = (f'{every} outputs on {name} are used'
+                            if free <= 0 else
+                            f'{name} has {free} output free')
+                    return jsonify({'error': (
+                        f'{box_device.get("name", "This box")} on '
+                        f'{labels[inputs]} takes {inputs} outputs, and '
+                        f'{have}. Remove a box or set another to '
+                        f'{labels.get(1, "one fiber")} first.')}), 400
                 have = (f'{every} trunks on {name} are used'
                         if free <= 0 else f'{name} has {free} free')
                 return jsonify({'error': (
                     f'{box_device.get("name", "This box")} on {inputs} '
                     f'{word} takes {inputs} trunks, and {have}. Free a '
                     f'trunk first.')}), 400
+    # ...and a switch set back to fewer links (an RS12 from 20G to 10G:
+    # one fiber now carries all twelve ports) is held to its link the way
+    # a placement is (port_assignment.link_cap_change_refusal), off the
+    # screens the client sends with the change. Refused, never warned.
+    if inputs is not None and isinstance(data.get('screens'), list):
+        before_procs = app.current_project.get('processors') or []
+        after_procs = copy.deepcopy(before_procs)
+        trial = next((c for p in after_procs for s in p.get('slots') or []
+                      for c in ((s.get('card') or {}).get('cvts') or [])
+                      if c.get('id') == cvt_id), None)
+        if trial is not None:
+            catalog.store_box_inputs(
+                trial, catalog.get_device(trial.get('deviceId')) or {},
+                inputs)
+            found = assignment.link_cap_change_refusal(
+                before_procs, after_procs, data.get('screens'),
+                app.current_project.get(assignment.STATE_KEY) or {})
+            if found:
+                return jsonify({'error': found['error'], 'linkCap': True,
+                                'toast': found['toast']}), 409
     # MIRROR OR BACKUP, per box on a copy OPT of a per-box mode (the MX40
     # Pro's 20-port OPT 3/4, owner 2026-10-30: "Either, you pick"). Checked
     # against the box as it resolves now; refused where there is no choice.
@@ -1327,12 +1358,11 @@ def update_cvt(processor_id, cvt_id):
     changed = _apply(cvt, data, ('name', 'portLabelTemplate',
                                  'returnLabelTemplate', 'mode'))
     if inputs is not None:
-        # Stored only when short of the nameplate: absent is all inputs.
+        # Stored only where it differs from the box's default
+        # (store_box_inputs): absent is the nameplate, or an RS12's one
+        # fiber, so a box saved before the setting reads as it did.
         box_device = catalog.get_device(cvt.get('deviceId')) or {}
-        if inputs < catalog.trunks_in(box_device):
-            cvt['inputs'] = inputs
-        else:
-            cvt.pop('inputs', None)
+        catalog.store_box_inputs(cvt, box_device, inputs)
         changed['inputs'] = inputs
     for key in ('fiberType', 'fiberFt', 'location', 'beachId'):
         if key in data:
