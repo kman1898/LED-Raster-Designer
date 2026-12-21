@@ -692,6 +692,13 @@ class _MenuBar {
                         : (((acts.slots || [])[Number(bp[1])] || {}).entries || [])[Number(bp[2])];
                     if (en && !en.disabled && typeof en.run === 'function') en.run();
                 }
+                // "Add to snake"'s entries (app-dock-sweep.js
+                // _prepareSnakeMenu), armed at open time: hw-snake-j<n>.
+                const sj = action && /^hw-snake-j(\d+)$/.exec(action);
+                if (sj && this._snakeMenuActions && this._snakeMenuActions.join) {
+                    const en = (this._snakeMenuActions.join.entries || [])[Number(sj[1])];
+                    if (en && typeof en.run === 'function') en.run();
+                }
                 if (action && action.startsWith('hw-out-')) {
                     const i = parseInt(action.replace('hw-out-', ''), 10);
                     const en = this._outputsMenuActions

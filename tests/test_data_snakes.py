@@ -468,8 +468,8 @@ TRAY_JS = """([kind, id]) => {
 }"""
 
 # The sheet's rows as read: snake rows and port rows in order, its
-# headers, how many selects it holds (none - the data plug is CAT and not
-# asked), the buttons by key and by label, and whether the controls row
+# headers, how many selects it holds (each port's Snake picker and nothing
+# else - the data plug is CAT and not asked), the buttons by key and by label, and whether the controls row
 # comes BEFORE the table in DOM order (the controls ride on top).
 SHEET_JS = """([kind, id]) => {
     const sheet = document.querySelector(
@@ -480,6 +480,7 @@ SHEET_JS = """([kind, id]) => {
     return {
         headers: [...sheet.querySelectorAll('th')].map(th => th.textContent),
         selects: sheet.querySelectorAll('select').length,
+        pickers: sheet.querySelectorAll('select.hw-dock-snake-select').length,
         cells: [...sheet.querySelectorAll('tr')].filter(tr => tr.querySelector('td'))
             .map(tr => tr.querySelectorAll('td').length),
         quickFirst: !!(quick && table && sheet.firstElementChild === quick
@@ -546,7 +547,8 @@ MENU_JS = """() => {
         items: !shown ? [] : [...menu.querySelectorAll('.menu-option')]
             .filter(el => getComputedStyle(el).display !== 'none')
             .filter(el => !el.closest('.menu-submenu'))
-            .map(el => ({action: el.dataset.action, text: el.textContent.trim()})),
+            .map(el => ({action: el.dataset.action,
+                         text: (el.querySelector(':scope > .menu-label-text') || el).textContent.trim()})),
     };
 }"""
 
@@ -866,9 +868,10 @@ def test_the_card_sheet_types_loose_lengths_that_read_in_the_corner(page):
     assert [r['kind'] for r in sheet['rows']] == ['free'] * 8, sheet
     assert [r['label'] for r in sheet['rows']] == [
         f'{n} · SR-{n}' for n in range(9, 17)], sheet
-    # four columns, no plug column, no select anywhere on the data sheet
-    assert sheet['headers'] == ['', 'port', 'screen', 'home run'], sheet
-    assert sheet['selects'] == 0 and set(sheet['cells']) == {4}, sheet
+    # five columns, no plug column: the only select on a row is the port's
+    # Snake picker (2026-12-21, "Pick a snake per port, like TAC")
+    assert sheet['headers'] == ['', 'port', 'screen', 'home run', 'snake'], sheet
+    assert sheet['selects'] == sheet['pickers'] == 8 and set(sheet['cells']) == {5}, sheet
     assert pg.evaluate(f"""() => !document.querySelector(
         '[data-lrd-field="data-cable-connector-{cid}-9"]')"""), (
         'the data sheet asks no connector')
@@ -967,7 +970,8 @@ def test_the_sheet_ticks_and_snakes_and_undo_loosens(page):
     assert [r['ft'] for r in sheet['rows'][3:6]] == [''] * 3, sheet
     assert [r['ftKey'] for r in sheet['rows'][3:6]] == [
         f'data-cable-ft-{cid}-{n}' for n in (11, 12, 13)], sheet
-    assert sheet['selects'] == 0 and set(sheet['cells']) == {4}, sheet
+    ports = [r for r in sheet['rows'] if r['kind'] != 'snake']
+    assert sheet['selects'] == sheet['pickers'] == len(ports) and set(sheet['cells']) == {5}, sheet
     assert sheet['rows'][2]['name'] == 'SNAKE B', sheet
     # the snake's name field is sized to its text: max(6, len + 1)
     assert sheet['rows'][2]['nameSize'] == len('SNAKE B') + 1, sheet['rows'][2]
@@ -1259,8 +1263,10 @@ def test_unsnake_from_the_bracket_menu_and_from_lit_chips(page):
     tag.scroll_into_view_if_needed()
     b = tag.bounding_box()
     menu = _right_click(pg, b['x'] + b['width'] / 2, b['y'] + b['height'] / 2)
+    # ...and "Add FOH to snake", with the box's other snake to join
+    # (2026-12-21, "Pick a snake per port, like TAC")
     assert [i['text'] for i in menu['items']] == [
-        'Rename FOH', 'Set home run of FOH…', 'Unsnake FOH'], menu
+        'Rename FOH', 'Set home run of FOH…', 'Unsnake FOH', 'Add FOH to snake'], menu
     index = pg.evaluate(STATE_JS, ids)['index']
     pg.locator('#context-menu [data-action="hw-snake-n2"]').click()
     _settle(pg)
@@ -1799,11 +1805,11 @@ def test_the_backup_boxs_sheet_reads_like_the_primarys(e2e_server, pw_browser):
             # a primary row says nothing more than its cell, so no row title
             assert all(r['rowTitle'] == '' for r in a['rows'][:5]), a['rows']
             # the geometry: never a table wider than its sheet, every HOME
-            # RUN cell on the sheet, four cells a row, nothing cut
+            # RUN cell on the sheet, five cells a row, nothing cut
             for which, sh in sheets.items():
                 assert sh['tableW'] <= sh['sheetW'] + 0.5, (which, sh['tableW'], sh['sheetW'])
                 assert sh['tableRight'] <= sh['sheetRight'] + 0.5, (which, sh)
-                assert all(r['homeRunOn'] and r['cells'] == 4 for r in sh['rows']), (which, sh['rows'])
+                assert all(r['homeRunOn'] and r['cells'] == 5 for r in sh['rows']), (which, sh['rows'])
                 assert not any(r['whoClipped'] for r in sh['rows']), (which, sh['rows'])
             assert errors == [], errors
         finally:
@@ -1818,7 +1824,7 @@ def test_the_backup_boxs_sheet_reads_like_the_primarys(e2e_server, pw_browser):
 
 def test_a_long_list_of_screens_cuts_to_an_ellipsis_never_widening_the_sheet(page):
     """Belt and braces for the cell itself: a SCREEN cell holding more than
-    ~24ch of names clips with an ellipsis and carries the whole text as its
+    ~17ch of names clips with an ellipsis and carries the whole text as its
     title, so no list of screens can ever push the inputs off the sheet
     again - checked on the seed's card sheet by planting a long text in a
     cell's text block and measuring the table against the sheet."""

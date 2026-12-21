@@ -336,6 +336,27 @@ class _ContextMenu {
             item.title = en.title || '';
             item.classList.toggle('menu-disabled', !!en.disabled);
         });
+        // "Add to snake": a row with a list of the other snakes.
+        const join = snake && snake.join;
+        const jrow = menu.querySelector('[data-action="hw-snake-join"]');
+        if (jrow && join) {
+            jrow.style.display = '';
+            jrow.title = join.title || '';
+            const lbl = jrow.querySelector('#hw-snake-join-label');
+            if (lbl) lbl.textContent = join.label;
+            const sub = jrow.querySelector('#hw-snake-join-submenu');
+            if (sub) {
+                sub.innerHTML = '';
+                join.entries.forEach((en, i) => {
+                    const item = document.createElement('div');
+                    item.className = 'menu-option';
+                    item.dataset.action = `hw-snake-j${i}`;
+                    item.textContent = en.label;
+                    item.title = en.title || '';
+                    sub.appendChild(item);
+                });
+            }
+        }
         const sdiv = menu.querySelector('.menu-divider.hw-snake-only');
         if (sdiv && snakeEntries.length && (clear || merge)) {
             sdiv.style.display = '';

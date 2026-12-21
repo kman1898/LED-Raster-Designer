@@ -988,7 +988,7 @@ class _DockCableSheets {
         sheet.dataset.lrdCableSheet = `${owner.kind}:${owner.id}`;
         const table = document.createElement('table');
         const thead = document.createElement('tr');
-        ['', 'port', 'screen', 'home run'].forEach(h => {
+        ['', 'port', 'screen', 'home run', 'snake'].forEach(h => {
             const th = document.createElement('th');
             th.textContent = h;
             thead.appendChild(th);
@@ -1076,7 +1076,7 @@ class _DockCableSheets {
         // The cell wears its full text as a title too, and a row whose
         // detail says more than its cell - a return end - carries it on
         // the row. The text sits in a block of its own inside the cell:
-        // style.css cuts it to an ellipsis at ~24ch, and a block's
+        // style.css cuts it to an ellipsis at ~17ch, and a block's
         // max-width caps what it asks of the column, where a cap on the
         // cell itself still lets the table grow to the text's full width.
         const who = (td, tr, text, detail) => {
@@ -1106,7 +1106,7 @@ class _DockCableSheets {
                 cap.className = 'hw-dock-cable-caption';
                 cap.dataset.lrdCableCaption = owner.id;
                 const td = document.createElement('td');
-                td.colSpan = 4;
+                td.colSpan = 5;
                 td.className = 'hw-dock-cable-dim';
                 td.textContent = port.sheetCaption;
                 cap.appendChild(td);
@@ -1199,6 +1199,8 @@ class _DockCableSheets {
                 // A snake row's word slot is EMPTY - the slot still takes
                 // its 30px, so the input below it starts at the same x.
                 tr.appendChild(runCell('', ft));
+                // its SNAKE cell is empty: the picker is each port's own
+                tr.appendChild(document.createElement('td'));
                 table.appendChild(tr);
             }
             const tr = document.createElement('tr');
@@ -1253,6 +1255,12 @@ class _DockCableSheets {
             ft.addEventListener('change', commit);
             walk(ft);
             tr.appendChild(runCell(snake ? 'ext' : '', ft));
+            // The port's Snake picker, like a box link's TAC pick (owner,
+            // 2026-12-21: "Pick a snake per port, like TAC"). A backup
+            // output's own cable rides no snake, so its cell is empty.
+            const pick = document.createElement('td');
+            if (!own) pick.appendChild(this._dockBuildSnakePicker(owner, n, snake, after));
+            tr.appendChild(pick);
             table.appendChild(tr);
         });
         // The fills below reach EVERY row the sheet lists, another box's
@@ -1374,6 +1382,52 @@ class _DockCableSheets {
         sheet.appendChild(quick);
         sheet.appendChild(table);
         return sheet;
+    }
+
+    // ONE PORT'S SNAKE PICKER, a box link's TAC pick for data (owner,
+    // 2026-12-21: "Pick a snake per port, like TAC"; "once snake is chosen
+    // you can either combine or you can start a new one"). It lists every
+    // snake of the show by its name, size and units ("SNAKE D · 2 channel ·
+    // CVT 3"), so two snakes that share a name are told apart, then New
+    // snake and None. Picking a snake makes the port another channel of it,
+    // under its one name and home run; New snake makes a snake of this
+    // port alone; None takes it out of its snake. ONE undo step each.
+    _dockBuildSnakePicker(owner, socket, snake, after) {
+        const sel = document.createElement('select');
+        sel.className = 'hw-dock-cable-connector hw-dock-snake-select';
+        sel.dataset.lrdField = `data-snake-pick-${owner.id}-${socket}`;
+        sel.title = (snake ? `${this.snakeChoiceText(snake)}. ` : '')
+            + 'The snake this port rides. Pick a snake to make this port '
+            + 'another channel of it, with its name and home run, or New snake '
+            + 'to start one. One undo step.';
+        const opt = (value, label) => {
+            const o = document.createElement('option');
+            o.value = value;
+            o.textContent = label;
+            sel.appendChild(o);
+        };
+        const gap = () => {
+            const o = document.createElement('option');
+            o.disabled = true;
+            o.textContent = '──────────';
+            sel.appendChild(o);
+        };
+        const choices = this.snakeChoices();
+        choices.forEach(c => opt(c.id, c.text));
+        if (choices.length) gap();
+        opt('new', 'New snake');
+        gap();
+        opt('', 'None');
+        sel.value = snake ? snake.id : '';
+        sel.addEventListener('change', () => {
+            const v = sel.value;
+            this.pickPortSnake(owner, socket, v).then(() => {
+                after();
+                // a refused or empty pick shows what is stored again
+                this._rebuildAfterGesture(() => this.renderHardwareDock());
+            });
+        });
+        return sel;
     }
 
     // THE BOX'S FIBER SECTION - the sheet's first block, above the quick

@@ -2740,6 +2740,226 @@ class _Processors {
                                       { members: list }, 'Unsnake');
     }
 
+    // ---- picking a snake, like a TAC -----------------------------------
+    //
+    // "Pick a snake per port, like TAC" (owner, 2026-12-21): a port picks
+    // its snake the way a box's link picks a TAC - any snake of the show,
+    // which it joins, or New snake - and "since it is like old workflow
+    // there is just one name": a port that joins a snake becomes another
+    // channel of it and takes its name and home run, nothing asked. So
+    // ports with other ports between them, on one unit or several, can
+    // share a snake, which one unbroken sweep never allowed. A whole
+    // snake picks the same way (a tag's "Add to snake"): its channels join
+    // the other snake, which keeps its name and length, and the emptied
+    // one goes. Every pick is ONE request chain and ONE history entry, and
+    // a port that feeds a locked screen never moves.
+
+    // How a snake is offered in a list: "SNAKE D · 2 channel · CVT 3" - its
+    // name, the whole snake's size and the units it sits on, so two snakes
+    // that share a name are told apart.
+    snakeChoiceText(snake) {
+        const name = (snake && snake.name) || 'snake';
+        const on = [...new Set(this.snakeOwners(snake)
+            .map(o => this.dataOwnerTitle(o)).filter(Boolean))];
+        const parts = [name, this.snakeSizeText(name, ((snake && snake.members) || []).length)];
+        if (on.length) parts.push(on.join(', '));
+        return parts.join(' · ');
+    }
+
+    // The show's snakes a pick offers, `exceptId` left out, in show order.
+    snakeChoices(exceptId = null) {
+        return this.getShowSnakes().filter(s => s.id !== exceptId)
+            .map(s => ({ id: s.id, text: this.snakeChoiceText(s), snake: s }));
+    }
+
+    // One port as the log says it: "CVT 6 port 4".
+    _snakeMemberWords(m) {
+        const at = this._dataCableOwner(m.kind, m.id);
+        if (!at) return `port ${m.socket}`;
+        return `${this.dataOwnerTitle(at)} port ${this.dataSocketLocal(at, m.socket)}`;
+    }
+
+    // The locked screens (layers) the ports of these members feed.
+    _snakeMembersLockedBy(members) {
+        const held = new Map();
+        const layers = (this.project && this.project.layers) || [];
+        (members || []).forEach(m => {
+            const at = this._dataCableOwner(m.kind, m.id);
+            if (!at) return;
+            this._portOccupants(at.cardId, m.socket).forEach(o => {
+                const l = layers.find(x => String(x.id) === String(o.layerId));
+                if (l && typeof this._layerLocked === 'function' && this._layerLocked(l)) {
+                    held.set(l.id, l);
+                }
+            });
+        });
+        return [...held.values()];
+    }
+
+    // True, with the locked error said and logged, where a pick would move
+    // a port that feeds a locked screen: a locked screen never changes
+    // (owner, 2026-10-16), and that holds for the cable its ports ride.
+    _snakePickRefused(members, what) {
+        const held = this._snakeMembersLockedBy(members);
+        if (!held.length) return false;
+        const names = held.map(l => l.name || `Screen ${l.id}`);
+        if (typeof this._showLockedError === 'function') this._showLockedError(held);
+        sendClientLog('data_snake_pick_locked_refused', {
+            ports: (members || []).map(m => this._snakeMemberWords(m)), screens: names,
+        }, { area: 'data', level: 'warn',
+             msg: `${what} refused: ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} locked` });
+        return true;
+    }
+
+    // These members join `snakeId` as channels of it: each leaves any snake
+    // it was in (an emptied one goes), a loose port forgets its own home run
+    // (the snake's is its home run now, as Snake does), and a snaked port
+    // keeps its extension - the shorter cable to its panel is still there.
+    // `action` names the ONE entry. Resolves true when they joined.
+    joinSnake(members, snakeId, action = 'Add to Snake') {
+        const target = this.getShowSnake(snakeId);
+        if (!target) return Promise.resolve(false);
+        const key = (m) => `${m.kind}:${m.id}:${m.socket}`;
+        const have = new Set((target.members || []).map(key));
+        const seen = new Set();
+        const list = (members || []).filter(Boolean)
+            .map(m => ({ kind: m.kind, id: m.id, socket: parseInt(m.socket, 10) }))
+            .filter(m => {
+                if (!Number.isFinite(m.socket) || have.has(key(m)) || seen.has(key(m))) return false;
+                seen.add(key(m));
+                return true;
+            });
+        if (!list.length) return Promise.resolve(false);
+        const riding = list.filter(m => {
+            const at = this._dataCableOwner(m.kind, m.id);
+            return at && this.dataPortSnake(at, m.socket);
+        });
+        const byOwner = new Map();
+        list.filter(m => !riding.includes(m)).forEach(m => {
+            const at = this._dataCableOwner(m.kind, m.id);
+            if (!at || !((at.rec.portCables || {})[String(m.socket)])) return;
+            const k = `${m.kind}:${m.id}`;
+            if (!byOwner.has(k)) byOwner.set(k, { owner: at, sockets: [] });
+            byOwner.get(k).sockets.push(m.socket);
+        });
+        // The leaving and the forgetting ride ahead of the PUT that joins
+        // them, with no entry of their own: the PUT's entry is the pick,
+        // so one undo takes all of it back (_clearForSnake's pattern).
+        let chain = riding.length
+            ? this._processorRequest('/api/snakes/loosen', 'POST', { members: riding })
+            : Promise.resolve();
+        byOwner.forEach(({ owner, sockets }) => {
+            chain = chain.then(() => {
+                const again = this._dataCableOwner(owner.kind, owner.id);
+                if (!again) return null;
+                const stores = this._dataCableStores(again);
+                sockets.forEach(n => { delete stores.portCables[String(n)]; });
+                return this._dataCablePut(again, stores);
+            });
+        });
+        return chain.then(() => {
+            const now = this.getShowSnake(snakeId);
+            if (!now) return false;
+            const all = (now.members || [])
+                .map(m => ({ kind: m.kind, id: m.id, socket: m.socket }))
+                .concat(list);
+            return this._processorRequest(`/api/snakes/${snakeId}/members`, 'PUT',
+                                          { members: all }, action)
+                .then(() => {
+                    const after = this.getShowSnake(snakeId);
+                    const on = new Set(((after && after.members) || []).map(key));
+                    return list.every(m => on.has(key(m)));
+                });
+        });
+    }
+
+    // A port's Snake picker (the data cable sheet): '' takes it out of its
+    // snake, 'new' makes a fresh snake of it (the show's first free SNAKE
+    // letter), a snake's id makes it another channel of that snake. ONE
+    // entry each; a port feeding a locked screen is refused and stays.
+    pickPortSnake(owner, socket, choice) {
+        if (!owner) return Promise.resolve(false);
+        const m = this.snakeMember(owner, socket);
+        const was = this.dataPortSnake(owner, m.socket);
+        const port = this._snakeMemberWords(m);
+        const say = (msg, extra = {}) => sendClientLog('data_snake_pick', {
+            port, from: was ? was.name : null, ...extra,
+        }, { area: 'data', msg });
+        if (!choice) {
+            if (!was) return Promise.resolve(false);
+            if (this._snakePickRefused([m], `Taking ${port} out of ${was.name}`)) return Promise.resolve(false);
+            return this.loosenPorts([m]).then(() => {
+                say(`${port} left ${was.name || 'its snake'}`, { to: null });
+                return true;
+            });
+        }
+        if (choice === 'new') {
+            if (this._snakePickRefused([m], `A new snake for ${port}`)) return Promise.resolve(false);
+            return this.snakePorts([m]).then(id => {
+                const s = id ? this.getShowSnake(id) : null;
+                if (s) say(`${port} is a new snake, ${s.name}`, { to: s.name, made: true });
+                return !!s;
+            });
+        }
+        const target = this.getShowSnake(choice);
+        if (!target || (was && was.id === target.id)) return Promise.resolve(false);
+        if (this._snakePickRefused([m], `Adding ${port} to ${target.name}`)) return Promise.resolve(false);
+        return this.joinSnake([m], target.id, 'Add to Snake').then(ok => {
+            const s = this.getShowSnake(target.id);
+            if (ok && s) {
+                say(`${port} joined ${s.name}, ${this.snakeSizeText(s.name, s.members.length)} now`,
+                    { to: s.name, channels: s.members.length });
+            }
+            return ok;
+        });
+    }
+
+    // Lit ports (the tray's sweep) join one snake: "Add to snake". ONE entry.
+    addPortsToSnake(members, snakeId) {
+        const target = this.getShowSnake(snakeId);
+        const list = (members || []).filter(Boolean);
+        if (!target || !list.length) return Promise.resolve(false);
+        const what = `Adding ${list.length} port${list.length === 1 ? '' : 's'} to ${target.name}`;
+        if (this._snakePickRefused(list, what)) return Promise.resolve(false);
+        return this.joinSnake(list, target.id, 'Add to Snake').then(ok => {
+            const s = this.getShowSnake(target.id);
+            if (ok && s) {
+                sendClientLog('data_snake_pick', {
+                    ports: list.map(m => this._snakeMemberWords(m)), to: s.name, channels: s.members.length,
+                }, { area: 'data',
+                     msg: `${list.length} port${list.length === 1 ? '' : 's'} joined ${s.name}, `
+                        + `${this.snakeSizeText(s.name, s.members.length)} now` });
+            }
+            return ok;
+        });
+    }
+
+    // A whole snake joins another: all of `fromId`'s channels become
+    // channels of `intoId`, which keeps its name and length; `fromId` goes.
+    // ONE 'Combine Snakes' entry.
+    combineSnakes(fromId, intoId) {
+        const from = this.getShowSnake(fromId);
+        const into = this.getShowSnake(intoId);
+        if (!from || !into || from.id === into.id) return Promise.resolve(false);
+        const fromText = this.snakeChoiceText(from);
+        const intoText = this.snakeChoiceText(into);
+        const members = (from.members || []).map(m => ({ kind: m.kind, id: m.id, socket: m.socket }));
+        if (this._snakePickRefused(members, `Combining ${fromText} into ${intoText}`)) {
+            return Promise.resolve(false);
+        }
+        return this.joinSnake(members, into.id, 'Combine Snakes').then(ok => {
+            const s = this.getShowSnake(into.id);
+            if (ok && s) {
+                sendClientLog('data_snake_combine', {
+                    from: fromText, into: intoText, channels: s.members.length,
+                }, { area: 'data',
+                     msg: `${fromText} combined into ${intoText}: ${s.name} is `
+                        + `${this.snakeSizeText(s.name, s.members.length)} now` });
+            }
+            return ok;
+        });
+    }
+
     // Rename / re-length / re-plug one snake. `patch` carries any of
     // name, ft, connector; `action` names the entry ('Rename Snake',
     // 'Set Snake Home Run'). One snake, wherever it is edited from - the

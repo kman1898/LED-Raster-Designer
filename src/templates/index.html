@@ -373,6 +373,14 @@
             <div class="menu-option hw-snake-only" data-action="hw-snake-n1" style="display: none;"></div>
             <div class="menu-option hw-snake-only" data-action="hw-snake-n2" style="display: none;"></div>
             <div class="menu-option hw-snake-only" data-action="hw-snake-n3" style="display: none;"></div>
+            <!-- "Add to snake" (2026-12-21, "Pick a snake per port, like
+                 TAC"): the lit ports, or the whole snake under the cursor,
+                 join another snake - its entries, one per snake, written at
+                 open time and acting through hw-snake-j<n>. -->
+            <div class="menu-option menu-has-submenu hw-snake-only" data-action="hw-snake-join" style="display: none;">
+                <span class="menu-label-text" id="hw-snake-join-label"></span>
+                <div id="hw-snake-join-submenu" class="menu-submenu"></div>
+            </div>
         </div>
 
         <div id="toolbar">

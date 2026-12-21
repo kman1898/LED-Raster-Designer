@@ -2588,6 +2588,15 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     background: rgba(90, 140, 220, 0.10); border-radius: 3px; padding: 1px 2px;
 }
 .hw-dock-fiber-select { width: auto; max-width: 26ch; }
+/* a port's Snake picker on the data sheet (its TAC pick for data): a
+   narrow face that reads the snake's name, the start of every label, so
+   the sheet keeps its width; the open list shows every snake's whole label
+   and the face's title the one picked */
+.hw-dock-snake-select { width: 12ch; min-width: 0; max-width: 12ch; }
+/* the SCREEN cell gives the Snake column its room: names cut at 17ch here,
+   not the power sheet's 24ch, so the table still fits its cell in a wide
+   monospace font (Linux); the whole name rides the cell's title */
+.hw-dock-cablesheet-data td.hw-dock-cable-who .hw-dock-cable-who-text { max-width: 17ch; }
 .hw-dock-fiber-strand {
     display: inline-flex; align-items: center; gap: 4px;
     background: #1b1b1b; color: #eeeeee; border: 1px solid #444;
@@ -3017,7 +3026,7 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
    out at CONTENT width (width: auto, not the power sheet's 100%), and a
    table wider than the cell scrolls the SHEET sideways (the
    .hw-dock-cablesheet overflow-x: auto above) instead of widening
-   anything. The SCREEN cell keeps its 24ch ellipsis cap. */
+   anything. The SCREEN cell is cut to an ellipsis at 17ch. */
 .hw-dock-cablesheet-data table { width: auto; }
 /* ── the HOME RUN column lines up (2026-09-09: "also these columns dont
    line up") ────────────────────────────────────────────────────────────
