@@ -3077,7 +3077,7 @@ class _FiberPlan {
                 + row('Fiber', i.cable ? esc(i.cable.name) : i.copper ? esc(this.copperLinkName(i.copper)) : 'none')
                 + row('Strands', i.cable ? esc((((i.link && i.link.strands) || []).map(n => this.fiberStrandName(n, i.cable))).join(', ')) : '-')
                 + `<div class="fp-insp-actions">${btn('add-link', i.cable ? 'Change fiber…' : 'Add fiber…', true, `data-id="${esc(sel.id)}"`)}`
-                + (i.cable || i.copper ? btn('clear-link', 'Take the fiber off', false, `data-id="${esc(sel.id)}"`) : '') + '</div></div>';
+                + (i.cable || i.copper ? btn('clear-link', 'Unpatch fiber', false, `data-id="${esc(sel.id)}"`) : '') + '</div></div>';
         } else if (sel.kind === 'barrel') {
             const bar = this._fpAllBarrels().find(b => b.id === sel.id);
             if (!bar) { st.selected = null; return this._fpRenderInspector(); }
@@ -3113,7 +3113,7 @@ class _FiberPlan {
                 + `<div class="fp-muted">On one end of ${esc(cable.name || 'the fiber')}. Drag the fiber's other end to a location, or to a box input.</div>`
                 + row('Fiber', esc(cable.name || ''))
                 + row('Strands', esc(e.strands.map(s => this._fpStrandShort(s, cable)).join(' + ')))
-                + `<div class="fp-insp-actions">${btn('clear-end', 'Take it off the fiber', false, `data-id="${esc(e.out)}"`)}</div></div>`;
+                + `<div class="fp-insp-actions">${btn('clear-end', 'Unpatch fiber', false, `data-id="${esc(e.out)}"`)}</div></div>`;
         } else if (sel.kind === 'fibers') {
             const cables = this.getFiberCables();
             html = head('Fibers') + `<div class="fp-insp-body">` + (cables.length ? cables.map(c => `<button type="button" class="fp-list-btn" data-fp-act="select-cable" data-id="${esc(c.id)}"><b>${esc(c.name || c.id)}</b> <span>${esc(this.fiberCableTypeText ? this.fiberCableTypeText(c) : c.kind)}</span></button>`).join('')
