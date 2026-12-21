@@ -852,6 +852,7 @@ class _FiberPlan {
         const stub = extW ? Math.max(34, extW + 12) : 34;
         L.stub = stub;
         const inX = paper && extW ? stub : 0;          // a location's boxes' inputs, past their fan-outs
+        L.inX = inX;
         const boxIn = (b) => (paper ? inX + 16 + 9 * u + inLab(b) + 12 : 74);
         let zoneW = paper ? 0 : 180;
         for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, paper ? boxIn(b) + boxW(b) + 16 : this._fpSprite(b.deviceId).w + 90);
@@ -934,10 +935,10 @@ class _FiberPlan {
 
         // RIGHT: the boxes not at a middle location, in the order of the
         // outputs that feed them, grouped by the screens they feed
-        // (on paper: past the widest fiber box, and as far on as the boxes'
-        // input names need)
+        // (on paper: past the widest fiber box, the wires' bends, the
+        // fan-outs' lengths, and as far on as the boxes' input names need)
         const right = model.boxes.filter(b => !zoneBox.has(b.id));
-        const bdot = cableX + (paper ? bubW + Math.max(PAPER.wire, inX + 24) : 230);
+        const bdot = cableX + (paper ? bubW + PAPER.wire + inX : 230);
         const boxX = bdot + (paper ? 9 * u + Math.max(0, ...right.map(inLab)) + 12 : 54);
         // (on paper a long list of screens over the boxes, and a long
         // screen name, breaks after a comma or a dash, on as many lines as
@@ -1115,10 +1116,65 @@ class _FiberPlan {
             k.down = L.cables.find(c => c.cable.id === k.bar.to) || null;
         }
         L.barrels = L.barrels.filter(k => k.up && (k.down || !k.bar.to));
+        if (paper) this._fpCenterColumns(L);
         L.cols = { cableX, bdot, boxX, screenX, zoneX, zoneW };
         L.width = screenX + Math.max(SCREEN_W, ...L.screens.map(t => t.w)) + 150 + PAD * 2;
         L.height = Math.max(procBottom, by, sy, my, farY, ...L.cables.map(c => c.y + c.h)) + PAD + 40;
         return L;
+    }
+
+    // On paper every column rides on one middle line (owner, 2026-12-21: "a
+    // lot of up and down"): each column - processors, fibers, locations,
+    // boxes, screens - moved as a whole, its order and gaps as they are, so
+    // its middle is the tallest column's: the drawing reads across one
+    // middle line, not from one column's top to the next.
+    _fpCenterColumns(L) {
+        const u = this._fpU();
+        const cols = new Map();
+        const col = (key) => { if (!cols.has(key)) cols.set(key, { items: [], top: Infinity, bot: -Infinity }); return cols.get(key); };
+        const take = (c, y, h, fn) => { c.top = Math.min(c.top, y); c.bot = Math.max(c.bot, y + h); c.items.push(fn); };
+        const procs = col('proc');
+        for (const k of L.procs) {
+            const r = this._fpUnitRect('proc', k);
+            take(procs, r.y, r.h, (dy) => { k.y += dy; for (const o of k.p.outputs) { const d = L.dots.get(o.id); if (d) d.y += dy; } });
+        }
+        for (const z of L.zones) take(procs, z.y, z.h, (dy) => { z.y += dy; });
+        const mid = col('mid'), right = col('right');
+        for (const z of L.mids) {
+            const c = z.down ? right : mid;
+            take(c, z.y, z.h, (dy) => { z.y += dy; });
+        }
+        for (const k of L.barrels) take(mid, k.node.y - k.node.h / 2, k.node.h, (dy) => { k.node.y += dy; });
+        for (const k of L.boxes) {
+            if (k.header) { take(right, k.y - 4, 18, (dy) => { k.y += dy; }); continue; }
+            const r = this._fpUnitRect('box', k);
+            const c = k.inZone && !k.down ? mid : right;
+            take(c, r.y, r.h, (dy) => {
+                k.y += dy; k.mid.y += dy;
+                for (const inp of k.b.inputs) { const d = L.dots.get(`${k.b.id}:${inp.key}`); if (d) d.y += dy; }
+            });
+        }
+        for (const k of L.screens) {
+            const over = 22 * u + ((k.lines || [1]).length - 1) * 15 * u;
+            take(col('screen'), k.y - over, k.h + over, (dy) => { k.y += dy; });
+        }
+        for (const c of L.cables) take(col(`cab:${Math.round(c.x)}`), c.y, c.h, (dy) => { c.y += dy; });
+        let mx = null, best = -1;
+        for (const c of cols.values()) if (c.items.length && c.bot - c.top > best) { best = c.bot - c.top; mx = (c.top + c.bot) / 2; }
+        if (mx === null) return;
+        for (const c of cols.values()) {
+            if (!c.items.length) continue;
+            const dy = Math.round(mx - (c.top + c.bot) / 2);
+            if (dy) c.items.forEach(fn => fn(dy));
+        }
+        // (nothing over the page's top margin: all of it down to PAD where a
+        // column would start above it)
+        let top = Infinity;
+        for (const c of cols.values()) top = Math.min(top, c.top + Math.round(mx - (c.top + c.bot) / 2));
+        if (top < PAD && Number.isFinite(top)) {
+            const dy = PAD - top;
+            for (const c of cols.values()) c.items.forEach(fn => fn(dy));
+        }
     }
 
     // One column of bubbles: each cable `pick` takes, beside the middle of
@@ -2924,6 +2980,13 @@ class _FiberPlan {
                 const x1 = Math.max(z.x + z.w, ...rects.map(r => r.x + r.w + 14));
                 const y1 = Math.max(z.y + z.h, ...rects.map(r => r.y + r.h + 12));
                 Object.assign(z, { x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
+                // a location with barrels is centered on them, always
+                // (owner, 2026-12-21): grown out to the same reach each side
+                if (z.kind === 'mid' && !z.down && m.bars.length) {
+                    const cx = m.bars.reduce((t, k) => t + k.node.x + k.node.w / 2, 0) / m.bars.length;
+                    const half = Math.max(cx - z.x, z.x + z.w - cx);
+                    z.x = cx - half; z.w = half * 2;
+                }
             }
             bottom = Math.max(bottom, z.y + z.h + 18);
         }
@@ -3328,6 +3391,10 @@ class _FiberPlan {
     _fpPositions() {
         const saved = this.project && this.project.fiberPlan && this.project.fiberPlan.layout;
         const pos = {};
+        // (on paper nothing is where a drag left it: the sheet lays itself
+        // out - nothing on anything else, every column aligned, owner
+        // 2026-12-21)
+        if (this._fpPrint) return pos;
         if (saved && typeof saved === 'object') {
             for (const [k, v] of Object.entries(saved)) {
                 if (v && Number.isFinite(v.dx) && Number.isFinite(v.dy)) pos[k] = { dx: v.dx, dy: v.dy };
@@ -4873,9 +4940,13 @@ class _FiberPlan {
                     const hops = this._fpHops(L, inp.cable.id, s);
                     const first = hops.length ? { bub: hops[0].k.up, s: hops[0].up } : { bub, s };
                     if (a) wire(bend(a.x, a.y + o, first.bub.x, slot(first.bub, first.s)), color(first.s, first.bub.cable));
-                    // the last fiber onto the box, its fan-out dashed
+                    // the last fiber onto the box, its fan-out dashed; where
+                    // fan-outs' lengths stand by the inputs, every wire bends
+                    // in short of them and runs level into its own input, so
+                    // one to a box higher up never crosses another's length
                     const c = color(s, inp.cable);
-                    wire(bend(bub.x + bub.w, slot(bub, s), endX, z.y + o), c);
+                    const inX = Math.min(endX, z.x - (L.inX || 0));
+                    wire([...bend(bub.x + bub.w, slot(bub, s), inX, z.y + o), ...(inX < endX ? [[endX, z.y + o]] : [])], c);
                     if (ext) wire([[endX, z.y + o], [z.x, z.y + o]], c, [4, 3]);
                 });
                 if (ext) {

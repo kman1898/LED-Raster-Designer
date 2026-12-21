@@ -43,6 +43,10 @@ FIBER IN THE BINDER
   goes through a barrel, end to end from the processor's output to the
   breakout box. Each drawing fills its page, and a run's sheet prints
   its words as large as the binder's other fiber pages.
+- CHANGE: The run sheets lay themselves out, so what you move on the Fiber
+  Plan tab stays on the tab and nothing on a sheet sits on anything else.
+  Every column is centered on one middle line, and a location with barrels
+  is centered on them, on the sheets and on the tab.
 
 DATA MAP
 
