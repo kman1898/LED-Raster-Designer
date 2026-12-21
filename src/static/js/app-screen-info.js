@@ -2,7 +2,7 @@
 // monolithic app.js), attached to the prototype via the carrier class.
 import { LEDRasterApp } from './app-core.js';
 import { evaluateMathExpression, sendClientLog, refreshAllColorSwatches,
-    FLOW_AUTO_PATTERNS, isZFlowPattern } from './helpers.js';
+    FLOW_AUTO_PATTERNS, isZFlowPattern, showLookOwn } from './helpers.js';
 
 // The automatic flow patterns a screen can be walked in (the sixteen tiles
 // under Data Flow: eight snakes and their eight Z twins), in the order the
@@ -1766,6 +1766,9 @@ class _ScreenInfo {
         // edit changed (app-power-sources pruneOldPowerRules); another
         // screen it writes off rides along unsent, as above.
         if (typeof this.pruneOldPowerRules === 'function') this.pruneOldPowerRules();
+        // Its Show Look follows its Pixel Map place, in this undo step
+        // (app-core _showLookSettle).
+        if (typeof this._showLookSettle === 'function') this._showLookSettle(this.currentLayer);
 
         // Save state before update if requested
         if (saveHistory) {
@@ -2072,6 +2075,10 @@ class _ScreenInfo {
             if (lifted.length) layers = layers.concat(lifted);
         }
 
+        // Each one's Show Look follows its Pixel Map place, in this undo
+        // step (app-core _showLookSettle).
+        if (typeof this._showLookSettle === 'function') layers.forEach(l => this._showLookSettle(l));
+
         if (saveHistory) {
             this.saveState(historyAction);
         }
@@ -2111,7 +2118,7 @@ class _ScreenInfo {
             // then only ever carry the newest value, never resurrect an older
             // one. Names only, so there is nothing here to go stale.
             const preservedKeys = [
-                'showOffsetX', 'showOffsetY', 'screenNameOffsetX',
+                'showOffsetX', 'showOffsetY', 'showLookMoved', 'screenNameOffsetX',
                 'screenNameOffsetY', 'screenNameOffsetXPixelMap',
                 'screenNameOffsetYPixelMap',
                 'screenNameOffsetXCabinet',
@@ -2497,12 +2504,15 @@ class _ScreenInfo {
                         return;
                     }
                     movedByGroup.add(member.id);
-                    const linkedX = Number(member.showOffsetX ?? member.offset_x ?? 0) === Number(member.offset_x ?? 0);
-                    const linkedY = Number(member.showOffsetY ?? member.offset_y ?? 0) === Number(member.offset_y ?? 0);
-                    if (move.dx) { member.offset_x = (Number(member.offset_x) || 0) + move.dx; if (linkedX) member.showOffsetX = member.offset_x; }
-                    if (move.dy) { member.offset_y = (Number(member.offset_y) || 0) + move.dy; if (linkedY) member.showOffsetY = member.offset_y; }
+                    // Show Look follows the move unless it was set on its
+                    // own (helpers.js showLookOwn); a typed Show Look X / Y
+                    // sets it on its own.
+                    const linked = !showLookOwn(member);
+                    if (move.dx) { member.offset_x = (Number(member.offset_x) || 0) + move.dx; if (linked) member.showOffsetX = member.offset_x; }
+                    if (move.dy) { member.offset_y = (Number(member.offset_y) || 0) + move.dy; if (linked) member.showOffsetY = member.offset_y; }
                     if (move.sdx) member.showOffsetX = (Number(member.showOffsetX ?? member.offset_x) || 0) + move.sdx;
                     if (move.sdy) member.showOffsetY = (Number(member.showOffsetY ?? member.offset_y) || 0) + move.sdy;
+                    if (move.sdx || move.sdy) member.showLookMoved = true;
                     if (!targetLayers.includes(member)) {
                         if (!this._pendingGroupPeerIds) this._pendingGroupPeerIds = new Set();
                         this._pendingGroupPeerIds.add(member.id);   // rides the same PUT and undo step
@@ -2531,14 +2541,13 @@ class _ScreenInfo {
                     lockedRefused.push(layer);
                 }
             } else {
-                // Capture whether the show offset is currently linked to the
-                // processor offset (i.e. equal). If so, editing the pixel-map
-                // offset should also update showOffset so Show Look / Data /
-                // Power follow the move. Once they diverge (because the user
-                // explicitly set a different show offset), pixel-map edits
-                // stop touching showOffset.
-                const linkedX = Number(layer.showOffsetX ?? layer.offset_x ?? 0) === Number(layer.offset_x ?? 0);
-                const linkedY = Number(layer.showOffsetY ?? layer.offset_y ?? 0) === Number(layer.offset_y ?? 0);
+                // A screen whose Show Look place follows its Pixel Map
+                // place (not set on its own on Show Look, helpers.js
+                // showLookOwn) takes a typed Pixel Map X / Y along, so Show
+                // Look / Data / Power follow the move. A typed Show Look
+                // X / Y sets it on its own.
+                const linkedX = !showLookOwn(layer);
+                const linkedY = linkedX;
                 if (applyOffsetX) {
                     // v0.9.3: the field shows the rotated footprint's left; convert
                     // back to the stored (unrotated) offset.
@@ -2557,6 +2566,11 @@ class _ScreenInfo {
                 }
                 if (applyShowOffsetY) {
                     layer.showOffsetY = showOffsetYVal - window.canvasRenderer.getLayerFootprintOffset(layer, 'show').dy;
+                }
+                if ((applyShowOffsetX || applyShowOffsetY)
+                        && (layer.showLookMoved === true || Number(layer.showOffsetX) !== Number(layer.offset_x)
+                            || Number(layer.showOffsetY) !== Number(layer.offset_y))) {
+                    layer.showLookMoved = true;
                 }
             }
             if (isImage) {
@@ -2809,6 +2823,7 @@ class _ScreenInfo {
         if (typeof this.refreshRiggingPanel === 'function') this.refreshRiggingPanel();
         const layers = this.getSelectedLayers();
         this._screenInfoNoScreen(layers.length === 0);
+        if (typeof this._refreshShowLookReset === 'function') this._refreshShowLookReset(layers);
         if (layers.length === 0) {
             // What follows the selection hides with it: Cmd/Ctrl on the last
             // selected row or group header left the Names switch up with no

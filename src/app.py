@@ -1785,6 +1785,79 @@ def normalize_power_breakouts(project, at=None):
     return wrote
 
 
+def _show_num(value):
+    try:
+        return float(value or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def show_look_differs(layer):
+    """The layer's Show Look place (or Show Look canvas) differs from its
+    Pixel Map one."""
+    if not isinstance(layer, dict):
+        return False
+    for show, pixel in (('showOffsetX', 'offset_x'), ('showOffsetY', 'offset_y')):
+        if layer.get(show) is not None and _show_num(layer.get(show)) != _show_num(layer.get(pixel)):
+            return True
+    show_canvas = layer.get('show_canvas_id')
+    return bool(show_canvas) and show_canvas != layer.get('canvas_id')
+
+
+def show_look_own(layer):
+    """Was the layer's Show Look place set on its own (on Show Look)? A
+    screen's Show Look starts as a copy of its Pixel Map place and FOLLOWS
+    it until then (the owner's ruling; helpers.js showLookOwn is the
+    page's twin). `showLookMoved` says so; a layer saved before the flag
+    has only its numbers: a place that differs reads as set on its own
+    (nothing says it was not), an equal one follows."""
+    if not isinstance(layer, dict):
+        return False
+    flag = layer.get('showLookMoved')
+    if isinstance(flag, bool):
+        return flag
+    return show_look_differs(layer)
+
+
+def settle_show_look(layer, data=None, before=None):
+    """Stamp `showLookMoved` on a layer a route just wrote, and put a
+    following layer's Show Look place on its Pixel Map place.
+
+    `data` is the request body; a body that names showLookMoved (the page
+    always does) is taken at its word. Without it (a script, an older
+    page) the layer is judged by what the request says: `before` is the
+    layer's place fields before it (None for a layer just made). A layer
+    set on its own stays so; a body that gives a Show Look place or
+    canvas other than its Pixel Map one sets it on its own; every other
+    layer follows, a Pixel Map move taking its Show Look place along."""
+    if not isinstance(layer, dict):
+        return layer
+    data = data if isinstance(data, dict) else {}
+    if isinstance(data.get('showLookMoved'), bool):
+        own = data['showLookMoved']
+    elif before is None:
+        own = show_look_differs(layer)
+    elif show_look_own(before):
+        own = True
+    else:
+        named = any(k in data for k in ('showOffsetX', 'showOffsetY', 'show_canvas_id'))
+        own = named and show_look_differs(layer)
+    layer['showLookMoved'] = bool(own)
+    if not own:
+        layer['showOffsetX'] = layer.get('offset_x', 0)
+        layer['showOffsetY'] = layer.get('offset_y', 0)
+    return layer
+
+
+SHOW_LOOK_PLACE_KEYS = ('offset_x', 'offset_y', 'showOffsetX', 'showOffsetY',
+                        'show_canvas_id', 'canvas_id', 'showLookMoved')
+
+
+def show_look_place(layer):
+    """The fields settle_show_look reads as `before`."""
+    return {k: layer.get(k) for k in SHOW_LOOK_PLACE_KEYS} if isinstance(layer, dict) else {}
+
+
 def _assign_canvas_id(layer, data=None):
     """Stamp a layer with a canvas_id (caller-provided or active canvas).
 
@@ -1925,6 +1998,9 @@ def create_layer(name, columns, rows, cabinet_width, cabinet_height, offset_x=0,
         # data / power use showOffsetX/Y (the real-world stage layout).
         'showOffsetX': offset_x,
         'showOffsetY': offset_y,
+        # ...and follows it (show_look_own) until the user sets it on its
+        # own on Show Look.
+        'showLookMoved': False,
         'panel_width_mm': 500.0,
         'panel_height_mm': 500.0,
         'panel_weight': 20.0,

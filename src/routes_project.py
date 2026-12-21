@@ -715,7 +715,13 @@ def restore_project():
     # Backfill showOffsetX/Y on layers from older projects that pre-date the
     # Show Look feature, default them to the layer's processor offset so
     # existing projects open with the show layout = pixel layout.
+    # A layer saved before `showLookMoved` (app.show_look_own) is judged
+    # by its numbers, once, before the place is filled in: a Show Look
+    # place that differs from its Pixel Map place is kept (nothing in the
+    # file says it was not set on purpose), an equal one follows.
     for layer in app.current_project.get('layers', []):
+        if not isinstance(layer.get('showLookMoved'), bool):
+            layer['showLookMoved'] = app.show_look_own(layer)
         if layer.get('showOffsetX') is None:
             layer['showOffsetX'] = layer.get('offset_x', 0)
         if layer.get('showOffsetY') is None:

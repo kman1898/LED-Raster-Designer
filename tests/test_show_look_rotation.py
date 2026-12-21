@@ -524,8 +524,8 @@ def test_power_and_data_sheets_draw_the_screen_as_it_hangs(page):
 
 
 def test_the_show_look_resets_put_the_turn_back_to_following(page):
-    """Reset to Pixel Map Position (the selected screen) and Reset Entire
-    Show Look (every screen) mirror the Pixel Map again, turn included."""
+    """Reset Selected to Pixel Map (the selected screens) and Reset All to
+    Pixel Map (every screen) mirror the Pixel Map again, turn included."""
     pg, ids, errors, _ = page
     for button in ('#show-look-reset', '#show-look-reset-all'):
         _reset(pg, ids, view='show-look', show=0)

@@ -4,7 +4,7 @@
 // remapCopiedLayerPaths) that decides what wiring a copy is allowed to
 // carry. Undo / redo and delete stay in app-history.js.
 import { LEDRasterApp } from './app-core.js';
-import { sendClientLog } from './helpers.js';
+import { sendClientLog, showLookOwn } from './helpers.js';
 import { s3dCopyPlacement } from './app-stage3d.js';
 import { idmCopyLayout } from './app-idm-locator.js';
 
@@ -94,11 +94,21 @@ function _carryImageShadow(layer) {
 // export the moment the user hits Duplicate, without them asking. The
 // server's create_layer defaults group_id to null, so omitting it is the
 // whole mechanism.
+//
+// Only a Show Look place SET ON ITS OWN is carried (helpers.js showLookOwn).
+// A screen whose Show Look follows its Pixel Map makes a copy that follows
+// its own: the copy's Show Look place is its Pixel Map place. A follower's
+// stale Show Look place carried on (+50 a copy) is how a run of copies
+// ended up on a cascade on Show Look that none of them followed.
 function _carryShow(l, dx, dy) {
     const out = {};
-    if (l.showOffsetX != null) out.showOffsetX = (Number(l.showOffsetX) || 0) + (dx || 0);
-    if (l.showOffsetY != null) out.showOffsetY = (Number(l.showOffsetY) || 0) + (dy || 0);
-    if (l.show_canvas_id) out.show_canvas_id = l.show_canvas_id;
+    const own = showLookOwn(l);
+    const x = own && l.showOffsetX != null ? l.showOffsetX : l.offset_x;
+    const y = own && l.showOffsetY != null ? l.showOffsetY : l.offset_y;
+    out.showOffsetX = (Number(x) || 0) + (dx || 0);
+    out.showOffsetY = (Number(y) || 0) + (dy || 0);
+    out.showLookMoved = own;
+    if (own && l.show_canvas_id) out.show_canvas_id = l.show_canvas_id;
     return out;
 }
 

@@ -1178,7 +1178,7 @@ class _PortAssignment {
 
     _canvasGeomKeys() {
         return ['columns', 'rows', 'cabinet_width', 'cabinet_height',
-                'offset_x', 'offset_y', 'showOffsetX', 'showOffsetY',
+                'offset_x', 'offset_y', 'showOffsetX', 'showOffsetY', 'showLookMoved',
                 'rotation', 'flowPattern', 'portMappingMode', 'portNumberOrder',
                 'customPortPaths', 'customPortOverrides', 'sizeByDimensions',
                 'targetWidth', 'targetHeight', 'targetUnit', 'panels'];

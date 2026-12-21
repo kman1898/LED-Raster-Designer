@@ -21,7 +21,11 @@
 //     of the seams and the centered number); off by more than 6 a channel is
 //     a mismatch and the line is a warning. A gradient, a see-through fill,
 //     the printer palette or a test pattern has no one color to hold it
-//     against: the line says the check was skipped and why.
+//     against: the line says the check was skipped and why. A read under a
+//     label plate the frame drew (_rlCover: the name plate, the size block,
+//     the info block, an X, Y readout) is no read of the cabinet and is left
+//     out: on a small cabinet a readout and the name block can sit over
+//     both of its points, and that was logged as a wrong color.
 (function () {
     'use strict';
 
@@ -249,7 +253,7 @@
     Object.assign(C.prototype, {
         _rlBegin() {
             if (this.exportMode || this._idmPass) return 0;
-            this._rlFrame = { counts: {}, errors: new Map(), samples: [], skip: null, ctx: this.ctx };
+            this._rlFrame = { counts: {}, errors: new Map(), samples: [], covers: [], skip: null, ctx: this.ctx };
             return now() || 1;
         },
 
@@ -263,6 +267,21 @@
             const f = this._rlFrame;
             if (!f || this.exportMode) return;
             if (!f.errors.has(key)) f.errors.set(key, String(text || key));
+        },
+
+        // A label plate just drawn over the cabinets (canvas-labels.js: the
+        // name plate, the size block, the info block, an X, Y readout), in the
+        // current drawing frame: kept as a box on the page, so the color
+        // read leaves out the points under it.
+        _rlCover(x, y, w, h) {
+            const f = this._rlFrame;
+            if (!f || this.exportMode || !(w > 0) || !(h > 0)) return;
+            let m;
+            try { m = this.ctx.getTransform(); } catch (_) { return; }
+            const pts = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]
+                .map(([px, py]) => [m.a * px + m.c * py + m.e, m.b * px + m.d * py + m.f]);
+            const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+            f.covers.push([Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)]);
         },
 
         // A cabinet of the selected screen just filled (renderPixelMap,
@@ -375,9 +394,16 @@
             if (!f.samples.length) return { screen: screenName(cur), skipped: f.skip || 'not on screen' };
             const out = { screen: screenName(cur), drew: {}, expect: {}, mismatch: [] };
             let read = 0;
+            let under = 0;
+            // a point under a label plate is the plate's color, not the
+            // cabinet's (_rlCover), with a pixel of give for its edge
+            const covered = ([x, y]) => (f.covers || []).some(([x1, y1, x2, y2]) =>
+                x >= x1 - 1 && x <= x2 + 1 && y >= y1 - 1 && y <= y2 + 1);
             f.samples.forEach((s) => {
                 const name = `r${s.row}c${s.col}`;
-                const reads = s.pts.map(([x, y]) => pixel(f.ctx, x, y));
+                const pts = s.pts.filter(p => !covered(p));
+                if (!pts.length) { under += 1; return; }
+                const reads = pts.map(([x, y]) => pixel(f.ctx, x, y));
                 const got = reads.find(p => p && near(p, s.rgb)) || reads.find(Boolean);
                 if (!got) return;
                 read += 1;
@@ -385,7 +411,8 @@
                 out.expect[name] = s.expect;
                 if (reads.every(p => p) && reads.every(p => !near(p, s.rgb))) out.mismatch.push(name);
             });
-            return read ? out : { screen: screenName(cur), skipped: 'off the page' };
+            if (read) return out;
+            return { screen: screenName(cur), skipped: under ? 'labels over the cabinets read' : 'off the page' };
         },
 
         // The view's counts that are cheap to read off what was drawn.

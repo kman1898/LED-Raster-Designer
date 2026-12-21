@@ -3,6 +3,7 @@
 // also owns _esc, the escaping alias every sidebar panel builder passes
 // user text through before interpolating it into innerHTML.
 import { LEDRasterApp } from './app-core.js';
+import { showLookOwn } from './helpers.js';
 
 class _ContextMenu {
 
@@ -785,13 +786,18 @@ class _ContextMenu {
             }
 
             if (useShow) {
+                const wasX = Number(layer.showOffsetX ?? layer.offset_x) || 0;
+                const wasY = Number(layer.showOffsetY ?? layer.offset_y) || 0;
                 if (axis === 'x' || axis === 'both') layer.showOffsetX = centeredX;
                 if (axis === 'y' || axis === 'both') layer.showOffsetY = centeredY;
+                // centered on Show Look: set on its own there
+                if (Number(layer.showOffsetX) !== wasX || Number(layer.showOffsetY) !== wasY) layer.showLookMoved = true;
             } else {
-                // Keep Show Look following the move while the two are linked
-                // (same rule the Screen Info offset fields use).
-                const linkedX = Number(layer.showOffsetX ?? layer.offset_x ?? 0) === Number(layer.offset_x ?? 0);
-                const linkedY = Number(layer.showOffsetY ?? layer.offset_y ?? 0) === Number(layer.offset_y ?? 0);
+                // Keep Show Look following the move unless it was set on
+                // its own (helpers.js showLookOwn; the rule the Screen Info
+                // offset fields use).
+                const linkedX = !showLookOwn(layer);
+                const linkedY = linkedX;
                 if (axis === 'x' || axis === 'both') {
                     layer.offset_x = centeredX;
                     if (linkedX) layer.showOffsetX = centeredX;
