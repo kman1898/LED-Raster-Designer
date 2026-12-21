@@ -166,6 +166,26 @@ class _History {
         return out;
     }
 
+    // The Fiber Plan's Auto patch, on or off, and the signal it patches
+    // with (project.fiberPlan.autoPatch) are a setting, not an edit
+    // (routes_project put_fiber_plan, like the IDM Locator's field): an
+    // Undo or a Redo puts back the show's edits and leaves it as it is
+    // now, whatever the step's copy of the show held. `_autoPatchNow` the
+    // one in force (null for none); `_keepAutoPatch` puts it on the
+    // restored project.
+    _autoPatchNow() {
+        const plan = this.project && this.project.fiberPlan;
+        return plan && plan.autoPatch ? JSON.parse(JSON.stringify(plan.autoPatch)) : null;
+    }
+
+    _keepAutoPatch(now) {
+        const plan = this.project && this.project.fiberPlan;
+        if (!this.project || (!now && !(plan && 'autoPatch' in plan))) return;
+        const next = { ...(plan && typeof plan === 'object' ? plan : {}) };
+        if (now) next.autoPatch = now; else delete next.autoPatch;
+        this.project.fiberPlan = next;
+    }
+
     saveState(action) {
         this._noteLogAction(action);
         // v0.10.7.2: history isn't allocated until resetHistory() runs, which is
@@ -546,14 +566,16 @@ class _History {
             // The IDM Locator's field color and live highlight are view
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
-            // held.
+            // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
+            const autoPatch = this._autoPatchNow();
             const undone = this._historyStepDiff(this.project, state.project);
             this.project = JSON.parse(JSON.stringify(state.project));
             this._shareBinderLogo(this.project, state.project);
             if (idmField !== undefined) this.project.idmField = JSON.parse(JSON.stringify(idmField));
             if (idmHighlight !== undefined) this.project.idmHighlight = JSON.parse(JSON.stringify(idmHighlight));
+            this._keepAutoPatch(autoPatch);
             this.dedupeProjectLayers('undo_restore');
             // The restored entry's numbers are the ones in force now.
             if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();
@@ -876,14 +898,16 @@ class _History {
             // The IDM Locator's field color and live highlight are view
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
-            // held.
+            // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
+            const autoPatch = this._autoPatchNow();
             const redone = this._historyStepDiff(this.project, state.project);
             this.project = JSON.parse(JSON.stringify(state.project));
             this._shareBinderLogo(this.project, state.project);
             if (idmField !== undefined) this.project.idmField = JSON.parse(JSON.stringify(idmField));
             if (idmHighlight !== undefined) this.project.idmHighlight = JSON.parse(JSON.stringify(idmHighlight));
+            this._keepAutoPatch(autoPatch);
             this.dedupeProjectLayers('redo_restore');
             if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();
             if (typeof this._replanAdopt === 'function') this._replanAdopt();

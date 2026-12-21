@@ -19,6 +19,9 @@ What this file pins:
 * Pan and zoom move the drawing without drawing it again.
 * Auto patch never follows an Undo or a Redo: a box an undo brings back
   stays as it was, and the Redo is still there and works.
+* Auto patch on or off and its mode are a setting, not an edit: Undo and
+  Redo past the moment it was switched leave it as it is, on the page and
+  in the show the server holds, and take no step of their own.
 * Barrels are one per strand, LC duplex included (owner, 2026-12-21):
   two one-strand barrels on one pair are two barrels in the drawing, in
   the panel and on the pull list, and the tab's count adds up to the pull
@@ -318,8 +321,8 @@ def _can_redo(page):
 def test_auto_patch_never_follows_an_undo_or_a_redo(page, e2e_server):
     ids = _open(page, e2e_server)
     sx_b = ids['procs'][1]
-    # Auto patch on, in every step's copy of the show (the setting rides the
-    # Fiber Plan record, which an undo puts back)
+    # Auto patch on (a setting: no undo puts it back, and every step's copy
+    # of the show holds it too)
     page.evaluate("() => window.app._fpSaveSettings({ autoPatch: { on: true, mode: 'auto' } })")
     page.wait_for_function("() => window.app.fiberPlanSettings().autoPatch.on")
     page.evaluate("() => window.app.resetHistory('Fiber Plan test')")
@@ -353,6 +356,60 @@ def test_auto_patch_never_follows_an_undo_or_a_redo(page, e2e_server):
     assert not page.evaluate("(b) => !!window.app.fiberBoxById(b)", sx_b['box'])
     assert _steps(page) == at + 1
     page.evaluate("() => window.app._fpSaveSettings({ autoPatch: { on: false } })")
+
+
+def _stored_auto_patch(page):
+    return page.evaluate("() => fetch('/api/project').then(r => r.json()).then(p => (p.fiberPlan || {}).autoPatch || null)")
+
+
+def test_auto_patch_stays_as_it_is_through_undo_and_redo(page, e2e_server):
+    ids = _open(page, e2e_server)
+    home, run_a, run_b, truss = ids['home'], ids['runA'], ids['runB'], ids['truss']
+    base = _steps(page)
+    # an edit, then Auto patch switched on (Duplex), then another edit
+    page.evaluate("""([home, runB, truss]) => window.app._fpSaveBarrels([...window.app.fiberPlanBarrels(),
+        { id: 'barA', from: home, to: runB, beachId: truss, fromStrands: [3, 4] }], 'Add Barrel')""",
+                  [home, run_b, truss])
+    settled(page, lambda: len(_plan(page).get('barrels', [])), lambda n: n == 2, 8000)
+    _quiet(page)
+    assert _steps(page) == base + 1
+    page.evaluate("() => window.app._fpSaveSettings({ autoPatch: { on: true, mode: 'duplex' } })")
+    page.wait_for_function("() => window.app.fiberPlanSettings().autoPatch.on")
+    want = {'on': True, 'mode': 'duplex'}
+    assert _stored_auto_patch(page) == want
+    assert _steps(page) == base + 1, 'switching Auto patch is no undo step'
+    page.evaluate("(c) => window.app._fpUnpatch({ kind: 'cable', cable: c, strands: [1, 2] }, 'run')", run_a)
+    settled(page, lambda: _plan(page).get('ends'), lambda now: now == [], 8000)
+    _quiet(page)
+    assert _steps(page) == base + 2
+    after = {k: v for k, v in _plan(page).items() if k != 'autoPatch'}
+    length = page.evaluate("() => window.app.history.length")
+    # back past the moment it was switched on: the edits go, the setting stays
+    _undo(page)
+    _undo(page)
+    page.wait_for_timeout(1500)                       # several polls: no Auto patch step follows
+    _quiet(page)
+    assert _steps(page) == base and _can_redo(page)
+    assert page.evaluate("() => window.app.history.length") == length
+    assert len(_plan(page).get('barrels', [])) == 1 and _plan(page).get('ends')
+    assert page.evaluate("() => window.app.fiberPlanSettings().autoPatch") == want
+    assert _stored_auto_patch(page) == want
+    # and forward again
+    _redo(page)
+    _redo(page)
+    page.wait_for_timeout(1500)
+    _quiet(page)
+    assert _steps(page) == base + 2 and page.evaluate("() => window.app.history.length") == length
+    assert {k: v for k, v in _plan(page).items() if k != 'autoPatch'} == after
+    assert page.evaluate("() => window.app.fiberPlanSettings().autoPatch") == want
+    assert _stored_auto_patch(page) == want
+    # switched off, it stays off through Undo the same way
+    page.evaluate("() => window.app._fpSaveSettings({ autoPatch: { on: false, mode: 'auto' } })")
+    page.wait_for_function("() => !window.app.fiberPlanSettings().autoPatch.on")
+    _undo(page)
+    assert page.evaluate("() => window.app.fiberPlanSettings().autoPatch") == {'on': False, 'mode': 'auto'}
+    assert _stored_auto_patch(page) == {'on': False, 'mode': 'auto'}
+    assert page.errors == []
 
 
 def test_barrels_are_one_per_strand_in_the_tab_and_on_the_pull_list(page, e2e_server):

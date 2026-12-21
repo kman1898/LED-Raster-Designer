@@ -11,6 +11,10 @@ a home run to USR onto the TAC 24:
   all for a show with no barrel;
 * no wire runs through any lettering, no two words touch, and every sheet
   stays inside its drawing area, on letter, tabloid, A4 and ARCH D;
+* each drawing fills its drawing area (the binder's "Bigger drawings"), and
+  no word on a run sheet prints smaller than the smallest on the strand
+  maps and the pull list of the same sheet, with the title block and
+  without;
 * the arrangement is the show's (project.fiberPlan.layout): two computers
   that each kept a different arrangement of their own print the same
   sheets once the first has put its arrangement in the show, and the
@@ -137,6 +141,78 @@ def test_no_wire_runs_through_a_word_and_every_sheet_fits(page, sheet):
         assert not off, (kw, off)
         texts = [t for p in _pages(pg, **kw) for t in _words(p)]
         assert not [t for t in texts if '…' in t or '—' in t or '–' in t or 'loop' in t.lower()], kw
+    assert pg.errors == []
+
+
+# Each Fiber page's words and marks: per page its kind, the room a run
+# sheet's drawing has (r.fiber.room), the box its marks fill inside that
+# room (words measured as the binder sets them) and the smallest word on
+# the sheet left of the title block.
+FILL_JS = """([opts, tbX]) => {
+    const app = window.app;
+    const mc = document.createElement('canvas').getContext('2d');
+    return app.planBinder(opts).map((p, i) => ({p, i})).filter(x => x.p.kind === 'fiber').map(({p, i}) => {
+        const r = app.renderBinderPage(opts, i);
+        const ops = r.record.ops;
+        const room = r.fiber && r.fiber.room;
+        const inRoom = (x, y) => room && x >= room.x - 1 && x <= room.x + room.w + 1 && y >= room.y - 1 && y <= room.y + room.h + 1;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        const take = (x, y) => { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); };
+        const words = [];
+        for (const o of ops) {
+            if (o.op === 'text') {
+                if (!String(o.text).trim() || o.x >= tbX) continue;
+                if (room && !inRoom(o.x, o.y)) continue;
+                words.push(o.size);
+                mc.font = app._bFont(o.size, o.weight);
+                const w = mc.measureText(o.text).width;
+                const x = o.align === 'center' ? o.x - w / 2 : o.align === 'right' ? o.x - w : o.x;
+                take(x, o.y - o.size * 0.74); take(x + w, o.y + o.size * 0.2);
+            } else if (room && o.points) {
+                o.points.filter(([x, y]) => inRoom(x, y)).forEach(([x, y]) => take(x, y));
+            } else if (room && o.w != null && o.h != null && inRoom(o.x, o.y)) {
+                take(o.x, o.y); take(o.x + o.w, o.y + o.h);
+            }
+        }
+        return {title: p.title, page: p.fiber.page, room, fiber: r.fiber,
+                drawn: room ? {x: x0, y: y0, w: x1 - x0, h: y1 - y0} : null,
+                least: words.length ? Math.min(...words) : null};
+    });
+}"""
+
+INCHES = {'letter': (11, 8.5), 'tabloid': (17, 11), 'a4': (11.69, 8.27), 'archd': (36, 24)}
+
+
+@pytest.mark.parametrize('sheet', SHEETS)
+def test_each_run_sheet_fills_its_drawing_area_in_type_the_binder_prints(page, sheet):
+    """The binder's "Bigger drawings": the drawing scaled up until it meets
+    the room's width or its height (85% of the one that limits it, the
+    margin round the drawing and the drawing's own shape the rest), never
+    past it; and no word on a run sheet printed smaller than the smallest
+    on the strand maps and the pull list of the same sheet."""
+    pg = page
+    _build(pg)
+    for block in (False, True):
+        tb_x = INCHES[sheet][0] * 200 - 50 - (480 if block else 0)
+        pages = pg.evaluate(FILL_JS, [_opts(sheet=sheet, titleBlock=block), tb_x])
+        runs = [p for p in pages if p['page'] in ('run-sheet', 'barrel-run')]
+        others = [p for p in pages if p['page'] in ('strands', 'pull')]
+        assert len(runs) == 3 and others, [p['title'] for p in pages]
+        least = min(p['least'] for p in others)
+        for p in runs:
+            room, drawn = p['room'], p['drawn']
+            fill = max(drawn['w'] / room['w'], drawn['h'] / room['h'])
+            assert fill >= 0.85, (sheet, block, p['title'], round(fill, 3), drawn, room)
+            assert drawn['x'] >= room['x'] - 1 and drawn['x'] + drawn['w'] <= room['x'] + room['w'] + 1, (sheet, block, p['title'])
+            assert drawn['y'] >= room['y'] - 1 and drawn['y'] + drawn['h'] <= room['y'] + room['h'] + 1, (sheet, block, p['title'])
+            assert p['least'] >= least - 0.01, (sheet, block, p['title'], p['least'], least, p['fiber'])
+            # the sheet says what it set: its smallest word, and a run's the
+            # size it was after (the whole show's overview takes the most
+            # type steps there are, and a big show's prints smaller: each
+            # run has its own sheet)
+            if p['page'] == 'barrel-run':
+                assert p['fiber']['type'] >= p['fiber']['want'] - 0.01, (sheet, block, p['title'], p['fiber'])
+            assert abs(p['least'] - p['fiber']['type']) < 0.05, (sheet, block, p['title'], p['least'], p['fiber'])
     assert pg.errors == []
 
 

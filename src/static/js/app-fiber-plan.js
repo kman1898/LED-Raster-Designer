@@ -51,6 +51,19 @@ const PAD = 24;
 const COL = { zone: 16, proc: 36, pdot: 336, box: 0, bdot: 0, screen: 0 };   // box columns set per layout
 const SCREEN_W = 132;
 const POLL_MS = 600;
+// ON PAPER (the binder's run sheets, owner 2026-12-21, "Bigger drawings":
+// leftover space goes to the drawing, and a crew reads it at arm's length):
+// the words are what matters, so the gear pictures are drawn at PAPER.sprite
+// of their size on the tab, no word is set under PAPER.type, the columns
+// close up to the words they hold, and the sheet scales the drawing up to
+// fill its drawing area. Never on the tab.
+const PAPER = { sprite: 0.5, type: 11, wire: 70 };
+// The smallest word a run sheet prints, in page units (200 an inch): the
+// binder's smallest type on its other Fiber pages, 20 on a letter sheet
+// (its room under the title, letterRoom, 1410 high), larger in step with a
+// taller room, at most the pull list's 33.6; reached by a type step of at
+// most `steps` (_bFiberRunPage).
+const RUN_TYPE = { min: 20, letterRoom: 1410, max: 33.6, steps: 3 };
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -636,10 +649,42 @@ class _FiberPlan {
 
     _fpSprite(deviceId) {
         const m = (this._fpState().manifest || {})[deviceId];
-        if (!m) return { src: null, w: RACK_W, h: 8 * SCALE };
+        const k = this._fpPrint ? PAPER.sprite : 1;
+        if (!m) return { src: null, w: RACK_W * k, h: 8 * SCALE * k };
         let w = m.w * SCALE, h = m.h * SCALE;
         if (h > TALL_MAX) { w = Math.round(w * TALL_MAX / h); h = TALL_MAX; }
-        return { src: SPRITE_DIR + m.sprite, w, h };
+        return { src: SPRITE_DIR + m.sprite, w: w * k, h: h * k };
+    }
+
+    // A word's width as the binder sets it (its font), for the paper
+    // layout's columns; `size` raised to PAPER.type as the sheet prints it.
+    _fpTextW(str, size, weight = 400) {
+        const st = this._fpState();
+        if (!st.measure) st.measure = document.createElement('canvas').getContext('2d');
+        const ctx = st.measure;
+        const s = this._fpType(size);
+        ctx.font = typeof this._bFont === 'function' ? this._bFont(s, weight) : `${weight} ${s}px sans-serif`;
+        return ctx.measureText(String(str == null ? '' : str)).width;
+    }
+
+    // A word's size: on paper never under PAPER.type, and all of them
+    // times the sheet's type step (_fpU).
+    _fpType(size) { return this._fpPrint ? Math.max(size, PAPER.type) * this._fpU() : size; }
+
+    // The type step on paper (_bFiberRunPage picks it per sheet; 1 on the
+    // tab): the room the words take grows with it, the pictures and the
+    // wires' runs do not, so the words print larger.
+    _fpU() { return this._fpPrint ? (this._fpPaperT || 1) : 1; }
+
+    // A fiber's box: 138 wide (158 for 24 strands and up), and on paper as
+    // wide as its name and kind need.
+    _fpBubbleW(cable) {
+        const w = (cable.strands || 2) >= 24 ? 158 : 138;
+        if (!this._fpPrint) return w;
+        const ft = this.parseCableLength(cable.ft);
+        const len = Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : 'no length';
+        return Math.max(w, this._fpTextW(cable.name || '', 12, 800) + 20,
+            this._fpTextW(this.fiberCableShortKind(cable), 10, 600) + 20, this._fpTextW(len, 10, 600) + 20);
     }
 
     _fpBeachName(id) {
@@ -686,24 +731,46 @@ class _FiberPlan {
         // at), in tray order
         const zoneOrder = [];
         for (const p of model.procs) if (!zoneOrder.includes(p.beachId || '')) zoneOrder.push(p.beachId || '');
+        const paper = !!this._fpPrint;
+        const u = this._fpU();
+        // (on paper a processor's model goes under its name where the two
+        // would make the column wider than its picture and ports need)
+        const twoLine = new Set();
+        if (paper) {
+            // on paper the processors' column is as wide as its pictures,
+            // ports' names, processors' names and locations' names need
+            let need = 0;
+            for (const p of model.procs) {
+                const outs = this._fpShownOutputs(p);
+                const lab = Math.max(0, ...outs.map(o => this._fpTextW(o.short || o.title, 9, 700)));
+                const body = this._fpSprite(p.deviceId).w + lab + 24;
+                const one = this._fpTextW(p.name, 14, 800) + 6 * u + this._fpTextW(`· ${p.model}`, 12, 400) - 26;
+                if (one > body) twoLine.add(p.key);
+                need = Math.max(need, body, one > body ? Math.max(this._fpTextW(p.name, 14, 800), this._fpTextW(p.model, 12, 400)) - 26 : one);
+            }
+            for (const z of zoneOrder) need = Math.max(need, this._fpTextW(String(z ? this._fpBeachName(z) : 'No location').toUpperCase(), 13, 800) - 6);
+            COL.pdot = COL.proc + need;
+        }
         let y = PAD;
         for (const z of zoneOrder) {
             const top = y;
-            y += 30;
+            y += 30 * u;
             for (const p of model.procs.filter(q => (q.beachId || '') === z)) {
                 const spr = this._fpSprite(p.deviceId);
                 const outs = this._fpShownOutputs(p);
                 // a Brompton, Megapixel or NovaStar port carries its
-                // BiDi / Duplex label above it (owner, 2026-12-20)
-                const tagged = this._fpModeTagged(p);
-                const gap = tagged ? 36 : (outs.some(o => this._fpOutDuplex(o, model)) ? 32 : DOT_GAP);   // room for the tag over each port (owner, 2026-12-20: no crowding)
+                // BiDi / Duplex label above it (owner, 2026-12-20; on the
+                // tab only, so paper keeps the plain gap)
+                const tagged = !paper && this._fpModeTagged(p);
+                const gap = paper ? Math.max(DOT_GAP, this._fpType(9) + 6) : tagged ? 36 : (outs.some(o => this._fpOutDuplex(o, model)) ? 32 : DOT_GAP);   // room for the tag over each port (owner, 2026-12-20: no crowding)
                 const dotsH = Math.max(1, outs.length) * gap;
                 const h = Math.max(spr.h, dotsH);
-                const block = { p, x: COL.proc, y: y + 22, spr, h, hidden: p.outputs.length - outs.length };
+                const head = (22 + (twoLine.has(p.key) ? 16 : 0)) * u;
+                const block = { p, x: COL.proc, y: y + head, head, two: twoLine.has(p.key), spr, h, hidden: p.outputs.length - outs.length };
                 L.procs.push(block);
                 const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + gap / 2 + (tagged ? 6 : 0);
                 outs.forEach((o, i) => L.dots.set(o.id, { x: COL.pdot, y: dy0 + i * gap, out: o, proc: p }));
-                y = block.y + h + 26;
+                y = block.y + h + 26 * u;
             }
             const zone = { beachId: z, name: z ? this._fpBeachName(z) : 'No location', x: COL.zone, y: top, w: COL.pdot + 40 - COL.zone, h: y - top };
             L.zones.push(zone);
@@ -723,26 +790,60 @@ class _FiberPlan {
         const zoneBox = new Map();
         for (const b of model.boxes) if (b.beachId && midIds.includes(b.beachId)) zoneBox.set(b.id, b.beachId);
         const hasMid = midIds.length > 0;
-        const colA = COL.pdot + 120;
-        let zoneW = 180;
-        for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, this._fpSprite(b.deviceId).w + 90);
-        if (barrels.length) zoneW = Math.max(zoneW, 270);       // a barrel with its strand names on both sides
+        const colA = COL.pdot + (paper ? PAPER.wire : 120);
+        // (on paper: the widest fiber box, a box's widest input name, a
+        // barrel as wide as its word and its strand names)
+        const bubW = paper ? Math.max(158, ...model.cables.map(c => this._fpBubbleW(c))) : 158;
+        const inLab = (b) => Math.max(0, ...this._fpShownInputs(b).map(i => this._fpTextW(i.title, 9, 700)));
+        const boxW = (b) => Math.max(this._fpSprite(b.deviceId).w, paper ? this._fpTextW(b.title, 12, 700) : 0);
+        const barW = paper ? Math.max(64, this._fpTextW('SAME COUPLER', 7, 800) + 22) : 64;
+        let barLab = 0;
+        if (paper) {
+            for (const bar of barrels) {
+                const up = this.getFiberCable(bar.from), down = this.getFiberCable(bar.to);
+                this._fpBarrelMap(bar).forEach((f, i) => {
+                    barLab = Math.max(barLab, this._fpTextW(this._fpStrandShort(f, up), 8, 700));
+                    if (down) barLab = Math.max(barLab, this._fpTextW(this._fpStrandShort(i + this._fpBarrelStart(bar), down), 8, 700));
+                });
+                if (bar.name) barLab = Math.max(barLab, (this._fpTextW(bar.name, 10, 800) - barW) / 2);
+            }
+        }
+        // (on paper a box's fan-out, dashed into its input, is as long as
+        // its length's words over it, L.stub)
+        let extW = 0;
+        if (paper) {
+            for (const b of model.boxes) for (const inp of b.inputs) {
+                const ext = this.fiberLinkExtension(inp);
+                const ft = ext ? this.parseCableLength(ext.ft) : NaN;
+                if (Number.isFinite(ft) && ft > 0) extW = Math.max(extW, this._fpTextW(this.pullLengthText(ft), 10, 700));
+            }
+        }
+        const stub = extW ? Math.max(34, extW + 12) : 34;
+        L.stub = stub;
+        const inX = paper && extW ? stub : 0;          // a location's boxes' inputs, past their fan-outs
+        const boxIn = (b) => (paper ? inX + 16 + 9 * u + inLab(b) + 12 : 74);
+        let zoneW = paper ? 0 : 180;
+        for (const b of model.boxes) if (zoneBox.has(b.id)) zoneW = Math.max(zoneW, paper ? boxIn(b) + boxW(b) + 16 : this._fpSprite(b.deviceId).w + 90);
+        if (barrels.length) zoneW = Math.max(zoneW, paper ? barW + (barLab + 14) * 2 + 16 : 270);       // a barrel with its strand names on both sides
         // the name in full beside + Cross-point and the x (owner, 2026-12-20: "BACK" cut off)
-        for (const id of midIds) zoneW = Math.max(zoneW, (id ? this._fpBeachName(id) : 'No location').length * 11 + 160);
+        for (const id of midIds) {
+            const name = id ? this._fpBeachName(id) : 'No location';
+            zoneW = Math.max(zoneW, paper ? this._fpTextW(name.toUpperCase(), 12, 800) + 30 : name.length * 11 + 160);
+        }
         // clear of the widest home-run bubble beside it (158), with a gap:
         // at 150 a big bubble ran into the location's name
-        const zoneX = colA + 180;
-        const cableX = hasMid ? zoneX + zoneW + 60 : COL.pdot + 230;
+        const zoneX = colA + (paper ? bubW + 40 : 180);
+        const cableX = hasMid ? zoneX + zoneW + (paper ? 40 : 60) : COL.pdot + (paper ? PAPER.wire : 230);
         let my = PAD;
         const boxBlock = (b, x, dx, top) => {
             const spr = this._fpSprite(b.deviceId);
             const ins = this._fpShownInputs(b);
             // a box with one duplex input shows it as two dots, TX over RX
             // (owner, 2026-12-20: the RS12 "needs to have two dots")
-            const gap = ins.some(inp => this._fpInDuplex(inp, b)) ? 32 : 15;
+            const gap = paper ? Math.max(15, this._fpType(9) + 5) : ins.some(inp => this._fpInDuplex(inp, b)) ? 32 : 15;
             const dotsH = Math.max(1, ins.length) * gap;
             const h = Math.max(spr.h, dotsH);
-            const block = { b, x, y: top + 20, spr, h, hidden: b.inputs.length - ins.length };
+            const block = { b, x, y: top + 20 * u, spr, h, hidden: b.inputs.length - ins.length };
             const dy0 = block.y + Math.max(0, (spr.h - dotsH) / 2) + gap / 2;
             ins.forEach((inp, i) => L.dots.set(`${b.id}:${inp.key}`, { x: dx, y: dy0 + i * gap, input: inp, box: b, duo: this._fpInDuplex(inp, b) }));
             block.mid = { x: x + spr.w, y: block.y + spr.h / 2 };
@@ -760,30 +861,30 @@ class _FiberPlan {
         for (const id of midIds) {
             const inZone = barrels.filter(b => (b.beachId || '') === id);
             const boxes = model.boxes.filter(k => zoneBox.get(k.id) === id);
-            let need = 32 + inZone.length * 44;
+            let need = 32 * u + inZone.length * 44 * u;
             const ys = [];
             for (const bar of inZone) ys.push(...outYs(bar.to));
             for (const b of boxes) {
                 const ins = this._fpShownInputs(b);
-                need += Math.max(this._fpSprite(b.deviceId).h, Math.max(1, ins.length) * 12) + 34;
+                need += Math.max(this._fpSprite(b.deviceId).h, Math.max(1, ins.length) * 12 * u) + 34 * u;
                 for (const i of b.inputs) if (i.from && L.dots.get(i.from.out.id)) ys.push(L.dots.get(i.from.out.id).y);
             }
             const want = ys.length ? ys.reduce((a, c) => a + c, 0) / ys.length - need / 2 : my;
             const top = Math.max(my, want);
-            let iy = top + 32;
+            let iy = top + 32 * u;
             for (const bar of inZone) {
                 const rows = this._fpBarrelMap(bar).length;
-                const nh = Math.max(30, rows * 18 + 10);
-                L.barrels.push({ bar, node: { x: zoneX + (zoneW - 64) / 2, y: iy + nh / 2, w: 64, h: nh } });
-                iy += nh + (bar.name ? 34 : 20);
+                const nh = Math.max(30 * u, rows * 18 * u + 10);
+                L.barrels.push({ bar, node: { x: zoneX + (zoneW - barW) / 2, y: iy + nh / 2, w: barW, h: nh } });
+                iy += nh + (bar.name ? 34 : 20) * u;
             }
             for (const b of boxes) {
-                const block = boxBlock(b, zoneX + 74, zoneX + 16, iy);
+                const block = boxBlock(b, zoneX + boxIn(b), zoneX + 16 + inX, iy);
                 block.inZone = id;
                 L.boxes.push(block);
-                iy = block.y + block.h + 18;
+                iy = block.y + block.h + 18 * u;
             }
-            const empty = iy === top + 32;
+            const empty = iy === top + 32 * u;
             const h = Math.max(empty ? 74 : 0, iy - top + 4);
             const zone = { beachId: id, name: id ? this._fpBeachName(id) : 'No location', x: zoneX, y: top, w: zoneW, h, empty };
             L.mids.push(zone);
@@ -797,8 +898,33 @@ class _FiberPlan {
 
         // RIGHT: the boxes not at a middle location, in the order of the
         // outputs that feed them, grouped by the screens they feed
-        const bdot = cableX + 230;
-        const boxX = bdot + 54;
+        // (on paper: past the widest fiber box, and as far on as the boxes'
+        // input names need)
+        const right = model.boxes.filter(b => !zoneBox.has(b.id));
+        const bdot = cableX + (paper ? bubW + Math.max(PAPER.wire, inX + 24) : 230);
+        const boxX = bdot + (paper ? 9 * u + Math.max(0, ...right.map(inLab)) + 12 : 54);
+        // (on paper a long list of screens over the boxes, and a long
+        // screen name, breaks after a comma or a dash, on as many lines as
+        // it takes, rather than run on past the boxes)
+        const hdrRoom = boxX - bdot + 8 + Math.max(0, ...right.map(boxW)) + PAPER.wire - 24;
+        // (a screen's own name stays whole where it is no more than a third
+        // wider than the room: the column widens to it)
+        const fill = (parts, size, room) => {
+            const lines = [];
+            for (const piece of parts) {
+                const cur = lines.length ? lines[lines.length - 1] : null;
+                if (cur !== null && this._fpTextW(`${cur} ${piece}`.toUpperCase(), size, 800) <= room) lines[lines.length - 1] = `${cur} ${piece}`;
+                else lines.push(piece);
+            }
+            return lines;
+        };
+        const wrap = (text, size, room) => {
+            if (!paper) return [text];
+            return fill(String(text).split(/(?<=,) /), size, room).flatMap(line => (this._fpTextW(line.toUpperCase(), size, 800) <= room * 1.34
+                ? [line] : fill(line.split(/(?<= -) /), size, room)));
+        };
+        const hdrLines = (text) => wrap(text, 11, hdrRoom);
+        const LH = 15 * u;
         const order = [];
         for (const p of model.procs) for (const o of p.outputs) if (o.boxId && !order.includes(o.boxId)) order.push(o.boxId);
         for (const b of model.boxes) if (!order.includes(b.id)) order.push(b.id);
@@ -810,13 +936,14 @@ class _FiberPlan {
             const group = b.layers.map(l => l.name).join(', ') || (b.beachId ? this._fpBeachName(b.beachId) : '') || 'No screen yet';
             if (group !== lastGroup) {
                 by += lastGroup === null ? 0 : 12;
-                L.boxes.push({ header: group, x: bdot - 8, y: by });
-                by += 26;
+                const lines = hdrLines(group);
+                L.boxes.push({ header: group, lines, x: bdot - 8, y: by });
+                by += 26 * u + (lines.length - 1) * LH;
                 lastGroup = group;
             }
             const block = boxBlock(b, boxX, bdot, by);
             L.boxes.push(block);
-            by = block.y + block.h + 18;
+            by = block.y + block.h + 18 * u;
         }
         // dropping a box back in this column takes it off its location
         L.drops.push({ kind: 'column', beachId: null, x: bdot - 20, y: 0, w: RACK_W + 90, h: Math.max(by, 400) });
@@ -829,7 +956,7 @@ class _FiberPlan {
         {
             let hdr = null, ys = [], xs = [], top = null;
             for (const blk of L.boxes) delete blk.hdr;
-            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42; hdr.x = Math.min(...xs) - 8; if (top) top.hdr = true; } };
+            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42 * u - (hdr.lines.length - 1) * LH; hdr.x = Math.min(...xs) - 8; if (top) top.hdr = true; } };
             for (const blk of L.boxes) {
                 if (blk.header) { settle(); hdr = blk; ys = []; xs = []; top = null; }
                 else if (blk.b && hdr && !blk.inZone) { if (!top || blk.y < top.y) top = blk; ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
@@ -839,20 +966,35 @@ class _FiberPlan {
 
         // the screens at the far right, each at its own shape, beside the
         // boxes that feed it
-        const screenX = boxX + RACK_W + 90;
+        // (on paper: past the widest box and its name, and the screens'
+        // names over the boxes, PAPER.wire on)
+        let screenX = boxX + RACK_W + 90;
+        if (paper) {
+            screenX = boxX + Math.max(0, ...right.map(boxW)) + PAPER.wire;
+            for (const blk of L.boxes) if (blk.header) for (const line of blk.lines) screenX = Math.max(screenX, blk.x + this._fpTextW(line.toUpperCase(), 11, 800) + 24);
+        }
         let sy = PAD;
         // top to bottom in the order of the boxes that feed them, so the
         // data lines do not cross
         const wanted = model.screens.map((s) => {
-            const sz = this._fpScreenSize(s.layer);
+            const sz = { ...this._fpScreenSize(s.layer) };
+            if (paper) {
+                // on paper a narrow screen widens to hold its boxes' names
+                const n = Math.max(1, s.parts.length);
+                const lab = Math.max(0, ...s.parts.map(id => model.byBox.get(id)).filter(Boolean).map(b => this._fpTextW(this._fpShortBox(b), 10, 800)));
+                sz.w = Math.max(sz.w, n * (lab + 12));
+                sz.h = Math.max(sz.h, this._fpType(10) + 10);
+            }
             const ys = s.boxes.map(id => L.boxes.find(k => k.b && k.b.id === id)).filter(Boolean).map(k => k.mid.y);
             return { s, sz, want: ys.length ? ys.reduce((a, c) => a + c, 0) / ys.length - sz.h / 2 : Infinity };
         }).sort((a, b) => a.want - b.want);
         for (const { s, sz, want: w } of wanted) {
             const want = Number.isFinite(w) ? w : sy;
-            const top = Math.max(sy + 18, want);
-            L.screens.push({ s, x: screenX, y: top, w: sz.w, h: sz.h });
-            sy = top + sz.h + 14;
+            // (its name over it, on paper on as many lines as it takes)
+            const lines = wrap(s.layer.name, 10, Math.max(sz.w, hdrRoom));
+            const top = Math.max(sy + 18 * u + (lines.length - 1) * LH, want);
+            L.screens.push({ s, lines, x: screenX, y: top, w: sz.w, h: sz.h });
+            sy = top + sz.h + 14 * u;
         }
         // each screen where it was dragged to
         {
@@ -884,9 +1026,9 @@ class _FiberPlan {
             for (const cable of model.cables) {
                 if (drawn.has(cable.id) || (this.fiberCableIsSnake && this.fiberCableIsSnake(cable))) continue;
                 const big = (cable.strands || 2) >= 24;
-                const w = big ? 158 : 138;
+                const w = this._fpBubbleW(cable);
                 const shown = this._fpShownStrands(model, cable);
-                const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w, model);
+                const h = Math.max((big ? 64 : 58) * u, shown.length * 10 + 14) + (paper ? 0 : this._fpNameExtra(cable, w, model));
                 if (!L.loose.length) ly += 36;
                 const bub = { cable, shown, x: lx, y: ly, w, h, loose: true };
                 L.cables.push(bub);
@@ -942,9 +1084,10 @@ class _FiberPlan {
             if (!ends.length) continue;          // a cable nothing uses is listed in the inspector, not drawn
             if (extra && extra.has(cable.id)) ends.push(extra.get(cable.id), extra.get(cable.id));
             const big = (cable.strands || 2) >= 24;
-            const w = big ? 158 : 138;
+            const w = this._fpBubbleW(cable);
             const shown = this._fpShownStrands(model, cable);
-            const h = Math.max(big ? 64 : 58, shown.length * 10 + 14) + this._fpNameExtra(cable, w, model);
+            // (on paper its name is on one line, the box as wide as it)
+            const h = Math.max((big ? 64 : 58) * this._fpU(), shown.length * 10 + 14) + (this._fpPrint ? 0 : this._fpNameExtra(cable, w, model));
             list.push({ cable, shown, x, y: ends.reduce((a, c) => a + c, 0) / ends.length - h / 2, w, h });
         }
         list.sort((a, b) => a.y - b.y);
@@ -2724,8 +2867,9 @@ class _FiberPlan {
     // A unit's box on the stage (stage px): its picture and name, a
     // processor out to its ports.
     _fpUnitRect(kind, blk) {
-        if (kind === 'proc') return { x: blk.x, y: blk.y - 22, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + 22 };
-        if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - (blk.hdr ? 44 : 20), w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + (blk.hdr ? 44 : 20) };
+        const head = blk.head || 22, u = this._fpU();
+        if (kind === 'proc') return { x: blk.x, y: blk.y - head, w: Math.max(blk.spr.w, (COL.pdot - COL.proc) + 8), h: blk.h + head };
+        if (kind === 'box') return { x: Math.min(blk.x, blk.dotX - 8), y: blk.y - (blk.hdr ? 44 : 20) * u, w: blk.x + blk.spr.w - Math.min(blk.x, blk.dotX - 8), h: blk.h + (blk.hdr ? 44 : 20) * u };
         if (kind === 'barrel') return { x: blk.node.x, y: blk.node.y - blk.node.h / 2, w: blk.node.w, h: blk.node.h };
         if (kind === 'screen') return { x: blk.x, y: blk.y - 20, w: blk.w, h: blk.h + 20 };
         if (kind === 'cable') return { x: blk.x, y: blk.y, w: blk.w, h: blk.h };
@@ -4311,14 +4455,16 @@ class _FiberPlan {
     // Draw for paper: `fn` with every reader of the tab's own view (ports
     // opened with their arrow, a unit dragged right now) set aside, the
     // run `sel` picked where given (fiberPlanBarrels, fiberPlanEnds), and
-    // the tab's columns (COL) as they were after.
-    _fpPrinting(sel, fn) {
+    // the tab's columns (COL) as they were after; `t` the sheet's type
+    // step (_fpU) where given.
+    _fpPrinting(sel, fn, t = null) {
         const keep = { ...COL };
-        const was = [this._fpPrint, this._fpRunSel];
+        const was = [this._fpPrint, this._fpRunSel, this._fpPaperT];
         this._fpPrint = true;
         if (sel !== undefined && sel !== null) this._fpRunSel = sel;
+        if (t) this._fpPaperT = t;
         try { return fn(); } finally {
-            [this._fpPrint, this._fpRunSel] = was;
+            [this._fpPrint, this._fpRunSel, this._fpPaperT] = was;
             Object.assign(COL, keep);
         }
     }
@@ -4384,10 +4530,20 @@ class _FiberPlan {
         };
         for (const z of L.zones) take(z.x, z.y, z.w, z.h);
         for (const z of L.mids) if (!z.empty) take(z.x, z.y, z.w, z.h);
-        for (const s of L.screens) take(s.x, s.y - 22, Math.max(s.w, 260), s.h + 22);   // (its name runs on past the box)
-        for (const d of L.dots.values()) take(d.x - 70, d.y - 14, 140, 28);
+        // (a screen's name runs on past its box; a box's name past its
+        // picture, a heading past its boxes: measured, as the sheet sets them)
+        const u = this._fpU();
+        for (const s of L.screens) {
+            const lines = s.lines || [s.s.layer.name];
+            const over = 22 * u + (lines.length - 1) * 15 * u;
+            take(s.x, s.y - over, Math.max(s.w, ...lines.map(l => this._fpTextW(l, 10, 800) + 4)), s.h + over);
+        }
+        for (const d of L.dots.values()) take(d.x - 14, d.y - 14, 28, 28);
         for (const c of L.cables) take(c.x, c.y, c.w, c.h);
-        for (const b of L.boxes) take(b.x, b.y, 0, 0);
+        for (const b of L.boxes) {
+            if (b.header) take(b.x, b.y - 4, this._fpTextW(String(b.header).toUpperCase(), 11, 800), 18);
+            else take(b.x, b.y - 20, Math.max(b.spr.w, this._fpTextW(b.b.title, 12, 700)), b.h + 20);
+        }
         if (!Number.isFinite(x0)) return { x: 0, y: 0, w: L.width, h: L.height };
         const M = 24;
         return { x: x0 - M, y: y0 - M, w: x1 - x0 + M * 2, h: y1 - y0 + M * 2 };
@@ -4396,13 +4552,32 @@ class _FiberPlan {
     // One run sheet: `model` drawn to fill the sheet (its own extent,
     // _fpExtent), title over it, note under it; `sel` the run it is.
     _bFiberRunPage(book, model, sel, { title, note, page }) {
-        const L = this._fpPrinting(sel, () => this._fpLayout(model));
         const da = book.geo.da;
         // the title over it, and under it the view bubble the binder's other
         // fiber pages close with: its number, its name and the note
         const HEAD = 70, FOOT = BINDER_STYLE.BUBBLE_H + 24;
-        const E = this._fpExtent(L);
-        const s = Math.min(da.w / E.w, (da.h - HEAD - FOOT) / E.h);
+        const room = { x: da.x, y: da.y + HEAD, w: da.w, h: da.h - HEAD - FOOT };
+        // The drawing as large as the room under the title holds it (the
+        // binder's "Bigger drawings": leftover space goes to the drawing),
+        // its words at least the size of the smallest on the binder's other
+        // Fiber pages (RUN_TYPE: 0.1 in on a letter sheet, in step with a
+        // taller sheet's room up to the pull list's type). The type step
+        // (_fpU) widens the columns round the words and not the pictures
+        // or the wires' runs, so a larger step prints them larger, if less
+        // than in step: each try asks for the step that would reach it at
+        // the last one's scale, and so climbs to it from under it, up to
+        // the most there is (RUN_TYPE.steps).
+        const want = Math.min(RUN_TYPE.max, RUN_TYPE.min * Math.max(1, room.h / RUN_TYPE.letterRoom));
+        let fit = null;
+        for (let k = 0, t = 1; k < 8; k++) {
+            const L = this._fpPrinting(sel, () => this._fpLayout(model), t);
+            const E = this._fpPrinting(sel, () => this._fpExtent(L), t);
+            const s = Math.min(room.w / E.w, room.h / E.h);
+            fit = { t, L, E, s, type: PAPER.type * t * s };
+            if (fit.type >= want || t >= RUN_TYPE.steps) break;
+            t = Math.min(RUN_TYPE.steps, Math.ceil(t * want / fit.type * 20) / 20 + 0.05);
+        }
+        const { t, L, E, s } = fit;
         const names = model.procs.filter(p => !p.backup).map(p => p.name);
         const view = ++book.views;
         this._bPage(book, {
@@ -4414,10 +4589,13 @@ class _FiberPlan {
             ctx.fillStyle = '#111111';
             ctx.fillRect(da.x, da.y + 50, da.w, 4);
             ctx.save();
-            ctx.translate(da.x + (da.w - E.w * s) / 2 - E.x * s, da.y + HEAD + ((da.h - HEAD - FOOT) - E.h * s) / 2 - E.y * s);
+            ctx.translate(room.x + (room.w - E.w * s) / 2 - E.x * s, room.y + (room.h - E.h * s) / 2 - E.y * s);
             ctx.scale(s, s);
-            this._fpPrinting(sel, () => this._fpPaint(book, model, L));
+            this._fpPrinting(sel, () => this._fpPaint(book, model, L), t);
             ctx.restore();
+            // (what the sheet drew, for the checks: its scale, its type
+            // step, its smallest word and the size it was after, its room)
+            if (book.log && book.page && book.page.painting) book.log.fiber = { page, scale: s, step: t, type: fit.type, want, room };
             this._bViewBubble(book, view, title, da.x + 20, da.y + da.h - BINDER_STYLE.BUBBLE_H - 8, note, da.w - 20);
         });
     }
@@ -4475,9 +4653,13 @@ class _FiberPlan {
 
     _fpPaintPass(book, ctx, model, L, words, measuring) {
         const INK = '#111111', DIM = '#777777';
+        // (the type step: every word's offset from what it labels grows
+        // with its size, _fpU)
+        const u = this._fpU();
         const font = (size, weight = 400) => { ctx.font = typeof this._bFont === 'function' ? this._bFont(size, weight) : `${weight} ${size}px sans-serif`; };
         // (`max`: the room it has; a longer one is set smaller to fit)
         const text = (str, x, y, size, weight, color = INK, align = 'left', max = 0) => {
+            size = this._fpType(size);
             font(size, weight);
             if (max > 0) {
                 const w0 = ctx.measureText(String(str)).width;
@@ -4521,7 +4703,12 @@ class _FiberPlan {
             const m = (this._fpState().manifest || {})[deviceId];
             const c = m && this._fpState().spriteCanvas ? this._fpState().spriteCanvas.get(m.sprite) : null;
             if (c) ctx.drawImage(c, x, y, spr.w, spr.h);
-            else { box(x, y, spr.w, spr.h, 1.5); text(label, x + spr.w / 2, y + spr.h / 2 + 4, 10, 600, DIM, 'center'); }
+            else {
+                // (a drawing not loaded yet: its outline, the model's name in
+                // it where it fits - the name over it says it anyway)
+                box(x, y, spr.w, spr.h, 1.5);
+                if (spr.h >= this._fpType(10) * 1.3 + 4) text(label, x + spr.w / 2, y + spr.h / 2 + 4 * u, 10, 600, DIM, 'center', spr.w - 6);
+            }
         };
         const strand = (inp) => {
             const n = Number(((inp.link && inp.link.strands) || [])[0]);
@@ -4530,13 +4717,13 @@ class _FiberPlan {
         // zones, the processors' and the locations between
         for (const z of L.zones) {
             box(z.x, z.y, z.w, z.h, 1.5, [8, 6]);
-            text(String(z.name).toUpperCase(), z.x + 10, z.y + 19, 13, 800);
+            text(String(z.name).toUpperCase(), z.x + 10, z.y + 19 * u, 13, 800);
         }
         for (const z of L.mids) {
             if (z.empty) continue;
             ctx.strokeStyle = '#b07d00'; ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]);
             ctx.strokeRect(z.x, z.y, z.w, z.h); ctx.setLineDash([]);
-            text(String(z.name).toUpperCase(), z.x + 10, z.y + 19, 12, 800, '#8a6200');
+            text(String(z.name).toUpperCase(), z.x + 10, z.y + 19 * u, 12, 800, '#8a6200');
         }
         // links first, under everything
         const bubbleOf = new Map(L.cables.map(c => [c.cable.id, c]));
@@ -4551,7 +4738,7 @@ class _FiberPlan {
                 if (!bub) continue;
                 const color = strand(inp);
                 const ext = this.fiberLinkExtension(inp);
-                const endX = ext ? z.x - 34 : z.x;
+                const endX = ext ? z.x - (L.stub || 34) : z.x;
                 const s0p = (((inp.link && inp.link.strands) || [])[0]) || 1;
                 const hops = this._fpHops(L, inp.cable.id, s0p);
                 const segs = [];
@@ -4570,7 +4757,7 @@ class _FiberPlan {
                 if (ext) {
                     curve(endX, z.y, z.x, z.y, color, 2.4, [4, 3]);
                     const ft = this.parseCableLength(ext.ft);
-                    if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), endX - 4, z.y - 6, 10, 700);
+                    if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), (endX + z.x) / 2, z.y - 6 * u, 10, 700, INK, 'center');
                 }
             }
         }
@@ -4589,27 +4776,36 @@ class _FiberPlan {
         }
         // processors and their outputs
         for (const blk of L.procs) {
-            text(blk.p.name, blk.x, blk.y - 4, 14, 800);
-            font(14, 800);
-            const w = ctx.measureText(blk.p.name).width;
-            text(`· ${blk.p.model}`, blk.x + w + 6, blk.y - 4, 12, 400, DIM);
+            // (its model under its name where the two would not fit on one line)
+            if (blk.two) {
+                text(blk.p.name, blk.x, blk.y - 4 - 16 * u, 14, 800);
+                text(blk.p.model, blk.x, blk.y - 4 * u, 12, 400, DIM);
+            } else {
+                text(blk.p.name, blk.x, blk.y - 4 * u, 14, 800);
+                font(this._fpType(14), 800);
+                const w = ctx.measureText(blk.p.name).width;
+                text(`· ${blk.p.model}`, blk.x + w + 6 * u, blk.y - 4 * u, 12, 400, DIM);
+            }
             sprite(blk.p.deviceId, blk.x, blk.y, blk.spr, blk.p.model);
             for (const o of blk.p.outputs) {
                 const d = L.dots.get(o.id);
                 if (!d) continue;
-                text(o.short || o.title, d.x - 10, d.y + 3.5, 9, 700, DIM, 'right');
+                text(o.short || o.title, d.x - 10, d.y + 3.5 * u, 9, 700, DIM, 'right');
             }
         }
         // boxes and their group headings
         for (const blk of L.boxes) {
             // (a long list of screens set smaller, never past the screens)
-            if (blk.header) { text(String(blk.header).toUpperCase(), blk.x, blk.y + 10, 11, 800, INK, 'left', Math.max(60, L.cols.screenX - 16 - blk.x)); continue; }
-            text(blk.b.title, blk.x, blk.y - 4, 12, 700);
+            if (blk.header) {
+                (blk.lines || [blk.header]).forEach((line, i) => text(String(line).toUpperCase(), blk.x, blk.y + 10 * u + i * 15 * u, 11, 800, INK, 'left', Math.max(60, L.cols.screenX - 16 - blk.x)));
+                continue;
+            }
+            text(blk.b.title, blk.x, blk.y - 4 * u, 12, 700);
             sprite(blk.b.deviceId, blk.x, blk.y, blk.spr, blk.b.title);
             for (const inp of blk.b.inputs) {
                 const d = L.dots.get(`${blk.b.id}:${inp.key}`);
                 if (!d) continue;
-                text(inp.title, d.x + 9, d.y + 3.5, 9, 700, DIM);
+                text(inp.title, d.x + 9 * u, d.y + 3.5 * u, 9, 700, DIM);
             }
         }
         // dots
@@ -4625,37 +4821,38 @@ class _FiberPlan {
             box(x, y, w, h, 2.5);
             const ft = this.parseCableLength(c.ft);
             const len = Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : 'no length';
-            text(c.name || '', x + w / 2, y + h / 2 - 6, 12, 800, INK, 'center');
-            text(this.fiberCableShortKind(c), x + w / 2, y + h / 2 + 7, 10, 600, INK, 'center');
-            text(len, x + w / 2, y + h / 2 + 19, 10, 600, len === 'no length' ? '#c0392b' : INK, 'center');
+            text(c.name || '', x + w / 2, y + h / 2 - 6 * u, 12, 800, INK, 'center');
+            text(this.fiberCableShortKind(c), x + w / 2, y + h / 2 + 7 * u, 10, 600, INK, 'center');
+            text(len, x + w / 2, y + h / 2 + 19 * u, 10, 600, len === 'no length' ? '#c0392b' : INK, 'center');
         };
         for (const c of L.cables) bubble(c.cable, c.x, c.y, c.w, c.h);
         for (const k of L.barrels) {
             // each barrel it takes, over the rows it joins (_fpBarrelUnits)
             // (one another record here counts is the same barrel, dashed)
-            for (const u of this._fpBarrelUnits(k)) {
-                const h = u.y1 - u.y0 + 12, inset = u.shared ? 2 : 6;
-                ctx.fillStyle = '#ffffff'; ctx.fillRect(k.node.x + inset, u.y0 - 6, k.node.w - inset * 2, h);
-                box(k.node.x + inset, u.y0 - 6, k.node.w - inset * 2, h, 1.5, u.shared ? [3, 2] : []);
-                text(u.word, k.node.x + k.node.w / 2, (u.y0 + u.y1) / 2 + 3, 7, 800, u.shared ? DIM : INK, 'center', k.node.w - inset * 2 - 6);
+            for (const b of this._fpBarrelUnits(k)) {
+                const h = b.y1 - b.y0 + 12 * u, inset = b.shared ? 2 : 6;
+                ctx.fillStyle = '#ffffff'; ctx.fillRect(k.node.x + inset, b.y0 - 6 * u, k.node.w - inset * 2, h);
+                box(k.node.x + inset, b.y0 - 6 * u, k.node.w - inset * 2, h, 1.5, b.shared ? [3, 2] : []);
+                text(b.word, k.node.x + k.node.w / 2, (b.y0 + b.y1) / 2 + 3 * u, 7, 800, b.shared ? DIM : INK, 'center', k.node.w - inset * 2 - 6);
             }
-            if (k.bar.name) text(String(k.bar.name), k.node.x + k.node.w / 2, k.node.y - k.node.h / 2 - 5, 10, 800, INK, 'center');
+            if (k.bar.name) text(String(k.bar.name), k.node.x + k.node.w / 2, k.node.y - k.node.h / 2 - 5 * u, 10, 800, INK, 'center');
             const up = this.getFiberCable(k.bar.from), down = this.getFiberCable(k.bar.to);
             this._fpBarrelMap(k.bar).forEach((f, i) => {
-                const y = this._fpBarrelRowY(k, i + 1) + 3;
+                const y = this._fpBarrelRowY(k, i + 1) + 3 * u;
                 text(this._fpStrandShort(f, up), k.node.x - 4, y, 8, 700, INK, 'right');
                 if (down) text(this._fpStrandShort(i + this._fpBarrelStart(k.bar), down), k.node.x + k.node.w + 4, y, 8, 700, INK, 'left');
             });
         }
         // screens
         for (const t of L.screens) {
-            text(t.s.layer.name, t.x, t.y - 5, 10, 800);
+            const lines = t.lines || [t.s.layer.name];
+            lines.forEach((line, i) => text(line, t.x, t.y - 5 * u - (lines.length - 1 - i) * 15 * u, 10, 800));
             box(t.x, t.y, t.w, t.h, 2);
             const n = Math.max(1, t.s.parts.length);
             t.s.parts.forEach((id, i) => {
                 const blk = L.boxes.find(k => k.b && k.b.id === id);
                 if (i) stroke([[t.x + (t.w / n) * i, t.y], [t.x + (t.w / n) * i, t.y + t.h]], DIM, 1, [3, 3]);
-                if (blk) text(this._fpShortBox(blk.b), t.x + (t.w / n) * (i + 0.5), t.y + t.h / 2 + 4, 10, 800, INK, 'center');
+                if (blk) text(this._fpShortBox(blk.b), t.x + (t.w / n) * (i + 0.5), t.y + t.h / 2 + 4 * u, 10, 800, INK, 'center');
             });
         }
     }

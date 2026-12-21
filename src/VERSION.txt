@@ -41,7 +41,8 @@ FIBER IN THE BINDER
 - NEW: Where a show has barrels, the binder prints the Fiber Plan's run
   sheet, the whole show's fiber on one page, and a sheet for each run that
   goes through a barrel, end to end from the processor's output to the
-  breakout box.
+  breakout box. Each drawing fills its page, and a run's sheet prints
+  its words as large as the binder's other fiber pages.
 
 DATA MAP
 

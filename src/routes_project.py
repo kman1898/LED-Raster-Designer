@@ -983,7 +983,8 @@ def put_fiber_plan():
     and the signal it patches with - 'auto' (each box as it is set),
     'duplex' (a pair of strands) or 'bidi' (one strand, the box set to BiDi
     where it can run it) - is a setting, like the Header/Footer tab's
-    Auto | Custom, saved with the show. The checks on legs before a barrel
+    Auto | Custom, saved with the show: no undo step, and an Undo or a Redo
+    leaves it as it is (app-history.js _keepAutoPatch). The checks on legs before a barrel
     (`patched`, set from the phone patch page) are never sent from here:
     they stay, and a check on a strand no such leg holds any more goes.
     Anything else in the body is ignored. Refused while the show still
