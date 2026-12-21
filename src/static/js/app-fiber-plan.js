@@ -1030,8 +1030,8 @@ class _FiberPlan {
             this._fpBarrelMap(k.bar).forEach((f, i) => {
                 const y = this._fpBarrelRowY(k, i + 1);
                 const c = this._fpStrandColor(f, up);
-                if (k.up) wires.push(`<path d="${bez(k.up.x + k.up.w, this._fpSlotY(k.up, f), k.node.x, y)}" class="fp-wire" stroke="${c}"/>`);
-                if (k.down) wires.push(`<path d="${bez(k.node.x + k.node.w, y, k.down.x, this._fpSlotY(k.down, i + this._fpBarrelStart(k.bar)))}" class="fp-wire" stroke="${this._fpStrandColor(i + this._fpBarrelStart(k.bar), down)}"/>`);
+                if (k.up) wires.push(`<path d="${bez(k.up.x + k.up.w, this._fpSlotY(k.up, f), k.node.x, y)}" class="fp-wire" stroke="${c}" data-fp-kind="cable" data-fp-id="${esc(k.bar.from)}"/>`);
+                if (k.down) wires.push(`<path d="${bez(k.node.x + k.node.w, y, k.down.x, this._fpSlotY(k.down, i + this._fpBarrelStart(k.bar)))}" class="fp-wire" stroke="${this._fpStrandColor(i + this._fpBarrelStart(k.bar), down)}" data-fp-kind="cable" data-fp-id="${esc(k.bar.to)}"/>`);
             });
             if (k.bar.name) H.push(`<div class="fp-barrel-name" style="left:${k.node.x - 60}px;top:${k.node.y + k.node.h / 2 + 2}px;width:${k.node.w + 120}px">${esc(k.bar.name)}</div>`);
             // one barrel per channel (owner, 2026-12-20), in a frame that
