@@ -1764,7 +1764,7 @@ class _BinderFiber {
             const aStrands = [], bStrands = [];
             for (const k of index.into.get(t.to) || []) {
                 if (!t.barrels.includes(k.bar.id)) continue;
-                k.map.forEach((s, i) => { aStrands.push(s); bStrands.push(k.start + i); });
+                k.map.forEach((s, i) => { aStrands.push(s); bStrands.push(k.lands[i]); });
             }
             add(t.at, [t.type, modeOf(a)].filter(Boolean).join(' · '), t.qty, a, aStrands, b, bStrands);
         }

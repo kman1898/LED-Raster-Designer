@@ -545,6 +545,18 @@ def test_the_js_and_python_layout_rules_agree(tmp_path):
         show_links = [{'cable': f'c{rng.randrange(4)}', 'strands': list(range(start, start + n))}
                       for _ in range(3)]
         shows.append({'show': show, 'links': show_links})
+    # 8 fiber MTPs, their strands 1-4 and 9-12, on both sides of a barrel
+    for i in range(24):
+        near, far = [('mtp', 8), ('mtp', 8), ('tac', 12)][i % 3], [('mtp', 8), ('tac', 8), ('mtp', 8)][i % 3]
+        fibers = [{'id': f'c{j}', 'kind': k, 'strands': n} for j, (k, n) in enumerate((near, far))]
+        have = [catalog.fiber_cable_positions(c) for c in fibers]
+        bar = {'id': 'bar1', 'from': 'c0', 'to': 'c1', 'beachId': 'b1'}
+        if i % 2:
+            bar['fromStrands'] = rng.sample(have[0], rng.choice([2, 4]))
+        if i % 4 > 1:
+            bar['toStart'] = have[1][rng.choice([2, 4])]
+        shows.append({'show': {'fiberCables': fibers, 'fiberPlan': {'barrels': [bar]}},
+                      'links': [{'cable': 'c1', 'strands': have[1][k:k + 2]} for k in (0, 2, 4, 6)]})
     for _ in range(50):
         n = rng.choice([1, 2])
         legs = [{'cable': f'v{i}', 'strands': list(range(1, n + 1)), 'at': f'b{i}'}

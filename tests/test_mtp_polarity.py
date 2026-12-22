@@ -230,6 +230,50 @@ def test_an_old_8_fiber_mtp_reads_its_5_to_8_as_9_to_12(client):
     assert _links_of(client, boxes[0])['p1']['strands'] == [9, 10]
 
 
+def test_the_fiber_plans_own_strands_move_the_same_way(client):
+    """The Fiber Plan tab counted an 8 fiber MTP 1-8 through 1.8.0-beta.2:
+    an output's end, a barrel's strands of it, where a barrel lands on it
+    and a check on a leg, saved on 5-8, are the same fibers on 9-12 once
+    loaded. A TAC of 8 keeps its 5-8, and a second load changes nothing."""
+    import copy
+    _pid, _boxes = _h9_boxes(client, 1)
+    mtp, far, tac, tail = [_ok(client.post('/api/fiber-cables', json=body), 201)['fiberCables'][-1]['id'] for body in (
+        {'kind': 'mtp', 'strands': 8}, {'kind': 'mtp', 'strands': 8}, {'kind': 'tac', 'strands': 8}, {'kind': 'tac', 'strands': 4})]
+    old = client.get('/api/project').get_json()
+    old['fiberPlan'] = {
+        'ends': [{'out': 'x:1', 'cable': mtp, 'strands': [3, 4]}, {'out': 'x:2', 'cable': mtp, 'strands': [5, 6]},
+                 {'out': 'x:3', 'cable': tac, 'strands': [5, 6]}],
+        'barrels': [{'id': 'bar1', 'from': mtp, 'to': far, 'beachId': None, 'fromStrands': [3, 4], 'toStart': 3},
+                    {'id': 'bar2', 'from': mtp, 'to': far, 'beachId': None, 'fromStrands': [5, 6], 'toStart': 5},
+                    {'id': 'bar3', 'from': tac, 'to': tail, 'beachId': None, 'fromStrands': [5, 6], 'toStart': 3},
+                    {'id': 'bar4', 'from': mtp, 'to': None, 'beachId': None, 'fromStrands': [8]}]}
+    for _ in range(2):
+        _ok(client.post('/api/project', json=copy.deepcopy(old)))
+        for plan in (client.get('/api/project').get_json()['fiberPlan'], client.get('/api/processors').get_json().get('fiberPlan')):
+            if plan is None:
+                continue
+            assert [e['strands'] for e in plan['ends']] == [[3, 4], [9, 10], [5, 6]]
+            assert [(b['fromStrands'], b.get('toStart')) for b in plan['barrels']] == [
+                ([3, 4], 3), ([9, 10], 9), ([5, 6], 3), ([12], None)]
+        old = client.get('/api/project').get_json()
+    # and the tab may send them back as they are now, never a strand it has not
+    _ok(client.put('/api/project/fiber-plan', json={'ends': old['fiberPlan']['ends'], 'barrels': old['fiberPlan']['barrels']}))
+    assert _refused(client.put('/api/project/fiber-plan', json={'ends': [{'out': 'x:1', 'cable': mtp, 'strands': [5, 6]}]})) \
+        == 'An output takes one or two strands of its fiber'
+    assert _refused(client.put('/api/project/fiber-plan', json={'barrels': [{'id': 'b', 'from': mtp, 'to': tail, 'fromStrands': [5]}]})) \
+        .startswith("A barrel's strands must be strands of its home run")
+    assert _refused(client.put('/api/project/fiber-plan', json={'barrels': [{'id': 'b', 'from': tac, 'to': mtp, 'fromStrands': [1], 'toStart': 5}]})) \
+        == 'A barrel lands on a strand of the next fiber'
+
+
+def test_an_output_on_5_holds_an_mtp_12_from_becoming_an_8(client):
+    mtp = _ok(client.post('/api/fiber-cables', json={'kind': 'mtp', 'strands': 12}), 201)['fiberCables'][-1]['id']
+    _ok(client.put('/api/project/fiber-plan', json={'ends': [{'out': 'x:1', 'cable': mtp, 'strands': [5, 6]}]}))
+    assert _refused(client.put(f'/api/fiber-cables/{mtp}', json={'strands': 8})).startswith('Strand 5 is in use, and an 8 fiber MTP')
+    _ok(client.put('/api/project/fiber-plan', json={'ends': [{'out': 'x:1', 'cable': mtp, 'strands': [9, 10]}]}))
+    _ok(client.put(f'/api/fiber-cables/{mtp}', json={'strands': 8}))
+
+
 def test_the_pull_words_say_the_polarity():
     import processor_catalog as catalog
     assert catalog.fiber_cable_type_text({'kind': 'mtp', 'strands': 24}) == 'MTP 24 Type A'

@@ -37,7 +37,8 @@
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 import { FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, FIBER_EXTENSION_KINDS } from './app-fiber.js';
-import { fiberBarrelShares, fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberNextGoodPair, fiberPlugIsDuplex } from './fiber-strands.js';
+import { fiberBarrelLands, fiberBarrelMap, fiberBarrelShares, fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberNextGoodPair, fiberPlugIsDuplex } from './fiber-strands.js';
+import { fiberPositionsFor } from './mtp-polarity.js';
 import { BINDER_STYLE } from './app-binder.js';
 import { idmLockedBy, idmLockedMessage } from './idm-core.js';
 
@@ -188,9 +189,8 @@ class _FiberPlan {
         const now = new Map(after.map(b => [b.id, b]));
         const out = new Set();
         const trace = (b) => {
-            const map = this._fpBarrelMap(b);
-            this._fpBoxesOfRun(b.from, map).forEach(x => out.add(x));
-            if (b.to) this._fpBoxesOfRun(b.to, map.map((_, i) => this._fpBarrelStart(b) + i)).forEach(x => out.add(x));
+            this._fpBoxesOfRun(b.from, this._fpBarrelMap(b)).forEach(x => out.add(x));
+            if (b.to) this._fpBoxesOfRun(b.to, this._fpBarrelLands(b)).forEach(x => out.add(x));
         };
         for (const [id, b] of was) if (!now.has(id) || key(now.get(id)) !== key(b)) trace(b);
         for (const [id, b] of now) if (!was.has(id) || key(was.get(id)) !== key(b)) trace(b);
@@ -386,7 +386,7 @@ class _FiberPlan {
     }
 
     // An open barrel on to the next fiber: its channels meet that fiber's
-    // strands from 1 up. Nothing past it is patched.
+    // first free strands. Nothing past it is patched.
     _fpCloseBarrel(barId, cableId, row = 0) {
         const bar = this._fpAllBarrels().find(b => b.id === barId);
         const down = this.getFiberCable(cableId);
@@ -405,14 +405,14 @@ class _FiberPlan {
         const map = this._fpBarrelMap(bar);
         // the barrel lands on the first free strands of the next fiber
         const free = this._fpDownFree(cableId, bar.id);
-        let start = 1;
-        while (start <= (Number(down && down.strands) || 0) && !free.has(start)) start++;
-        if (!down || start > (Number(down.strands) || 0)) {
+        const have = this._fpPositions(down);
+        const at = have.findIndex(s => free.has(s)), start = have[at];
+        if (!down || at < 0) {
             this._toast(`${down && down.name || 'That fiber'} has no free strands left; pick another fiber.`, true, 4500);
             return Promise.resolve();
         }
         let run = 0;
-        while (free.has(start + run)) run++;
+        while (free.has(have[at + run])) run++;
         const n = Math.max(1, Math.min(run, map.length - row));
         const takes = map.slice(row, row + n);
         const left = map.filter(s => !takes.includes(s));
@@ -902,9 +902,10 @@ class _FiberPlan {
         if (paper) {
             for (const bar of barrels) {
                 const up = this.getFiberCable(bar.from), down = this.getFiberCable(bar.to);
+                const lands = this._fpBarrelLands(bar);
                 this._fpBarrelMap(bar).forEach((f, i) => {
                     barLab = Math.max(barLab, this._fpTextW(this._fpStrandShort(f, up), 8, 700));
-                    if (down) barLab = Math.max(barLab, this._fpTextW(this._fpStrandShort(i + this._fpBarrelStart(bar), down), 8, 700));
+                    if (down) barLab = Math.max(barLab, this._fpTextW(this._fpStrandShort(lands[i], down), 8, 700));
                 });
                 if (bar.name) barLab = Math.max(barLab, (this._fpTextW(bar.name, 10, 800) - barW) / 2);
             }
@@ -1455,7 +1456,7 @@ class _FiberPlan {
                         if (!a.fake) seg(bez(a.x, a.y + oo, h0.k.up.x, this._fpSlotY(h0.k.up, h0.up)), cu, h0.up);
                         hops.forEach((h, hi) => {
                             const hc = this._fpStrandColor(h.up, h.k.up.cable);
-                            const ry = this._fpBarrelRowY(h.k, h.s - this._fpBarrelStart(h.k.bar) + 1);
+                            const ry = this._fpBarrelRowY(h.k, this._fpBarrelLands(h.k.bar).indexOf(h.s) + 1);
                             seg(bez(h.k.up.x + h.k.up.w, this._fpSlotY(h.k.up, h.up), h.k.node.x, ry), hc, h.up);
                             const next = hops[hi + 1] ? hops[hi + 1].k.up : bub;
                             const nc = hops[hi + 1] ? this._fpStrandColor(h.s, next.cable) : c;
@@ -1536,11 +1537,12 @@ class _FiberPlan {
             const up = this.getFiberCable(k.bar.from), down = this.getFiberCable(k.bar.to);
             // the home run's strands into the barrel, and on to the next
             // fiber, drawn whether or not a box is on them yet
+            const lands = this._fpBarrelLands(k.bar);
             this._fpBarrelMap(k.bar).forEach((f, i) => {
                 const y = this._fpBarrelRowY(k, i + 1);
                 const c = this._fpStrandColor(f, up);
                 if (k.up) wires.push(`<path d="${bez(k.up.x + k.up.w, this._fpSlotY(k.up, f), k.node.x, y)}" class="fp-wire" stroke="${c}" data-fp-kind="cable" data-fp-id="${esc(k.bar.from)}"/>`);
-                if (k.down) wires.push(`<path d="${bez(k.node.x + k.node.w, y, k.down.x, this._fpSlotY(k.down, i + this._fpBarrelStart(k.bar)))}" class="fp-wire" stroke="${this._fpStrandColor(i + this._fpBarrelStart(k.bar), down)}" data-fp-kind="cable" data-fp-id="${esc(k.bar.to)}"/>`);
+                if (k.down) wires.push(`<path d="${bez(k.node.x + k.node.w, y, k.down.x, this._fpSlotY(k.down, lands[i]))}" class="fp-wire" stroke="${this._fpStrandColor(lands[i], down)}" data-fp-kind="cable" data-fp-id="${esc(k.bar.to)}"/>`);
             });
             if (k.bar.name) H.push(`<div class="fp-barrel-name" style="left:${k.node.x - 60}px;top:${k.node.y + k.node.h / 2 + 2}px;width:${k.node.w + 120}px">${esc(k.bar.name)}</div>`);
             // each barrel it takes (fiberBarrelShares: one for every strand,
@@ -1559,7 +1561,7 @@ class _FiberPlan {
                 const cu = this._fpStrandColor(f, up);
                 H.push(`<span class="fp-xs fp-xs-l" style="left:${k.node.x - 92}px;top:${y - 7}px"><i style="background:${cu}"></i>${esc(this._fpStrandShort(f, up))}</span>`);
                 if (down) {
-                    const ds = i + this._fpBarrelStart(k.bar);
+                    const ds = lands[i];
                     const cd = this._fpStrandColor(ds, down);
                     H.push(`<span class="fp-xs fp-xs-r" style="left:${k.node.x + k.node.w + 6}px;top:${y - 7}px"><i style="background:${cd}"></i>${esc(this._fpStrandShort(ds, down))}</span>`);
                 }
@@ -1986,7 +1988,7 @@ class _FiberPlan {
         const cabEl = el.closest('[data-fp-kind="cable"]');
         if (cabEl && !barEl) {
             const c = this.getFiberCable(cabEl.getAttribute('data-fp-id'));
-            if (c) return { kind: 'cable', cable: c.id, strands: Array.from({ length: Number(c.strands) || 0 }, (_, i) => i + 1), label: c.name || 'Fiber' };
+            if (c) return { kind: 'cable', cable: c.id, strands: this._fpPositions(c), label: c.name || 'Fiber' };
         }
         if (barEl) {
             const bar = this._fpAllBarrels().find(x => x.id === barEl.getAttribute('data-fp-id'));
@@ -2014,9 +2016,11 @@ class _FiberPlan {
                 if (i.cable && i.cable.id === c && st.includes(s)) { out.links.set(`${b.id}:${i.key}`, { boxId: b.id, key: i.key }); st.forEach(x => push(c, x)); }
             }
             for (const bar of bars) {
-                const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
-                if (bar.from === c && map.includes(s)) { note(bar, s); if (bar.to) push(bar.to, s0 + map.indexOf(s)); }
-                if (bar.to === c && map[s - s0] != null && s >= s0) { note(bar, map[s - s0]); push(bar.from, map[s - s0]); }
+                if (bar.from !== c && bar.to !== c) continue;
+                const map = this._fpBarrelMap(bar), lands = this._fpBarrelLands(bar);
+                if (bar.from === c && map.includes(s)) { note(bar, s); if (bar.to) push(bar.to, lands[map.indexOf(s)]); }
+                const up = bar.to === c ? map[lands.indexOf(s)] : null;
+                if (up != null) { note(bar, up); push(bar.from, up); }
             }
         }
         return out;
@@ -2075,7 +2079,7 @@ class _FiberPlan {
             if (!dropStrands.has(bar.id) && !reopen.has(bar.id)) continue;
             const map = this._fpBarrelMap(bar);
             touched.push(...this._fpBoxesOfRun(bar.from, map));
-            if (bar.to) touched.push(...this._fpBoxesOfRun(bar.to, map.map((_, i) => this._fpBarrelStart(bar) + i)));
+            if (bar.to) touched.push(...this._fpBoxesOfRun(bar.to, this._fpBarrelLands(bar)));
         }
         if (this._fpRefuseLocked(touched)) return;
         sendClientLog('fiber_plan_unpatch', { mode, kind: target.kind, links: links.length, ends: dropEnds.size, barrels: dropStrands.size + reopen.size }, { area: 'fiber' });
@@ -2094,14 +2098,14 @@ class _FiberPlan {
             if (reopen.has(bar.id)) { const o = { ...bar, to: null, fromStrands: this._fpBarrelMap(bar) }; delete o.toStart; bars.push(o); continue; }
             const gone = dropStrands.get(bar.id);
             if (!gone) { bars.push({ ...bar }); continue; }
-            const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
+            const map = this._fpBarrelMap(bar), lands = this._fpBarrelLands(bar);
             if (!bar.to) { const keep = map.filter(s => !gone.has(s)); if (keep.length) bars.push({ ...bar, fromStrands: keep }); continue; }
             // a closed barrel keeps the rows left, in runs that stay together
             let run = null;
             const flush = () => { if (run) { const o = { ...bar, id: bars.some(x => x.id === bar.id) ? freshId() : bar.id, fromStrands: run.fs }; if (run.start > 1) o.toStart = run.start; else delete o.toStart; bars.push(o); run = null; } };
             map.forEach((s, i) => {
                 if (gone.has(s)) { flush(); return; }
-                if (run) run.fs.push(s); else run = { start: s0 + i, fs: [s] };
+                if (run) run.fs.push(s); else run = { start: lands[i], fs: [s] };
             });
             flush();
         }
@@ -2363,8 +2367,8 @@ class _FiberPlan {
         const freshId = () => { while (ids.has(`bar${n}`)) n++; ids.add(`bar${n}`); return `bar${n}`; };
         const barrels = [];
         for (const bar of this._fpAllBarrels()) {
-            const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
-            const rows = map.map((s, i) => { const at = to.get(`${bar.from}#${s}`); return { from: at ? cable.id : bar.from, s: at || s, row: s0 + i }; });
+            const lands = this._fpBarrelLands(bar);
+            const rows = this._fpBarrelMap(bar).map((s, i) => { const at = to.get(`${bar.from}#${s}`); return { from: at ? cable.id : bar.from, s: at || s, row: lands[i] }; });
             if (rows.every(x => x.from === bar.from)) { barrels.push({ ...bar }); continue; }
             const runs = [];
             for (const x of rows) {
@@ -2731,9 +2735,9 @@ class _FiberPlan {
             if (!(step && step.fiber)) madeIds.push(down.id);
             await this._fpSplitBarrel(bar, 0, down.id);
             const into = this._fpAllBarrels().find(b => b.to === down.id && b.from === fiber.id && this._fpBarrelMap(b).includes(strands[0])) || bar;
-            const map = this._fpBarrelMap(into), s0b = this._fpBarrelStart(into);
-            strands = strands.map(s => map.indexOf(s) + s0b).filter(x => x >= s0b);
-            if (!strands.length) strands = Array.from({ length: width }, (_, k) => 1 + k);
+            const map = this._fpBarrelMap(into), lands = this._fpBarrelLands(into);
+            strands = strands.map(s => lands[map.indexOf(s)]).filter(Boolean);
+            if (!strands.length) strands = this._fpPositions(down).slice(0, width);
             fiber = down;
         }
         await this.setFiberLink(bx.box, key, { cable: fiber.id, strands: strands.slice(0, t.width) }, this._fpAct('Set Fiber Link'));
@@ -3005,7 +3009,8 @@ class _FiberPlan {
             const bar = bars.find(x => strands.every(s => this._fpBarrelMap(x).includes(s)));
             if (!bar) { this._toast('Those strands go to different barrels; pick strands of one run.', true, 4500); this._fpRender(); return; }
             target = this.getFiberCable(bar.to) || cable;
-            strands = strands.map(s => this._fpBarrelMap(bar).indexOf(s) + this._fpBarrelStart(bar));
+            const map = this._fpBarrelMap(bar), lands = this._fpBarrelLands(bar);
+            strands = strands.map(s => lands[map.indexOf(s)]);
         }
         let boxId = null, key = null;
         if (toDot && L.dots.get(toDot) && !L.dots.get(toDot).out) [boxId, key] = toDot.split(':');
@@ -3124,7 +3129,7 @@ class _FiberPlan {
                 }
                 const n = Number(outPick);
                 const taken = takenOf(hc.id), fs = [];
-                for (let s = 1; fs.length < n && s <= (Number(hc.strands) || 0); s++) if (!taken.has(s)) fs.push(s);
+                for (const s of this._fpPositions(hc)) if (fs.length < n && !taken.has(s)) fs.push(s);
                 if (fs.length < n) { this._toast(`${hc.name || 'The home run'} has no ${n} strands left.`, true, 5000); return; }
                 return make({ kind: 'tac', strands: n, connector: 'LC duplex', ...(name ? { name } : {}) }).then(async (bc) => {
                     if (!bc) return;
@@ -3149,7 +3154,7 @@ class _FiberPlan {
         const cables = ids.map(id => this.getFiberCable(id)).filter(Boolean);
         if (!cables.length) return;
         // a fiber that a locked screen's box runs on stays
-        if (this._fpRefuseLocked(cables.flatMap(c => this._fpBoxesOfRun(c.id, Array.from({ length: Number(c.strands) || 0 }, (_, i) => i + 1))))) return;
+        if (this._fpRefuseLocked(cables.flatMap(c => this._fpBoxesOfRun(c.id, this._fpPositions(c))))) return;
         const go = () => {
             sendClientLog('fiber_plan_delete_cables', { cables: cables.map(c => c.name || c.id) }, { area: 'fiber' });
             let chain = Promise.resolve();
@@ -3753,6 +3758,12 @@ class _FiberPlan {
         return Math.max(1, Math.min(144, n));
     }
 
+    // The strand numbers the tab draws and patches a fiber by: 1 up, and an
+    // 8 fiber MTP's 1-4 and 9-12, as everywhere in the app (mtp-polarity.js
+    // MTP_BASE8_POSITIONS). A strand's dot is its number less one,
+    // cab:<fiber>:<side>:8 for strand 9.
+    _fpPositions(cable) { return cable ? fiberPositionsFor(cable.kind, cable.strands) : []; }
+
     // The y of a strand's dot on a bubble (its row among the strands shown).
     _fpSlotY(bub, strand) {
         const list = bub.shown || [];
@@ -3776,8 +3787,8 @@ class _FiberPlan {
                 if (inp.cable.id === cable.id) st.forEach(s => used.add(s));
                 for (const bar of bars) {
                     if (bar.to !== inp.cable.id) continue;
-                    const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
-                    st.forEach(s => { if (map[s - s0]) used.add(map[s - s0]); });
+                    const map = this._fpBarrelMap(bar), lands = this._fpBarrelLands(bar);
+                    st.forEach(s => { const up = map[lands.indexOf(s)]; if (up) used.add(up); });
                 }
             }
         }
@@ -3818,19 +3829,21 @@ class _FiberPlan {
     }
 
     _fpShownStrands(model, cable, folded = false) {
-        const n = this._fpSlots(cable);
-        const all = Array.from({ length: n }, (_, i) => i + 1);
+        const all = fiberPositionsFor(cable.kind, this._fpSlots(cable));
         if (!this._fpPrint && !folded && this._fpState().expanded.has(`cab:${cable.id}`)) return all;
-        const used = [...this._fpUsedStrands(model, cable)].filter(s => s >= 1 && s <= n).sort((a, b) => a - b);
+        const taken = this._fpUsedStrands(model, cable);
+        const used = all.filter(s => taken.has(s));
         return used.length ? used : all;
     }
 
-    // A barrel's strands: [i] is the home run's strand that meets strand
-    // i+1 of the run. A plain barrel is strand n to strand n.
-    // Where a barrel's first channel lands on the next fiber: strand 1, or
-    // further along when another barrel already runs onto the first
-    // strands (owner, 2026-12-20: take the open strands of a fiber).
-    _fpBarrelStart(bar) { return Math.max(1, Number(bar && bar.toStart) || 1); }
+    // A barrel's strands of its home run, and the strands of the next fiber
+    // they meet, one for each ([] for an open barrel): fiber-strands.js. The
+    // first lands on strand 1, or further along when another barrel already
+    // runs onto the first strands (owner, 2026-12-20: take the open strands
+    // of a fiber).
+    _fpBarrelMap(bar) { return fiberBarrelMap(bar, this.getFiberCable(bar.to), this.getFiberCable(bar.from)); }
+
+    _fpBarrelLands(bar) { return fiberBarrelLands(bar, this.getFiberCable(bar.to), this.getFiberCable(bar.from)); }
 
     // The strands of a fiber no barrel runs onto, no output is patched to,
     // no box sits on and no barrel leaves from.
@@ -3841,7 +3854,7 @@ class _FiberPlan {
         const taken = new Set();
         for (const b of this._fpAllBarrels()) {
             if (b.id === ignoreBarId) continue;
-            if (b.to === cableId) { const s0 = this._fpBarrelStart(b); this._fpBarrelMap(b).forEach((_, i) => taken.add(s0 + i)); }
+            if (b.to === cableId) this._fpBarrelLands(b).forEach(s => taken.add(s));
             if (b.from === cableId) this._fpBarrelMap(b).forEach(s => taken.add(Number(s)));
         }
         for (const e of this.fiberPlanEnds()) if (e.cable === cableId) e.strands.forEach(s => taken.add(Number(s)));
@@ -3849,26 +3862,18 @@ class _FiberPlan {
         if (m) for (const b of m.boxes) for (const i of b.inputs) {
             if (i.cable && i.cable.id === cableId) ((i.link && i.link.strands) || []).forEach(s => taken.add(Number(s)));
         }
-        for (let s = 1; s <= (Number(c.strands) || 0); s++) if (!taken.has(s)) free.add(s);
+        for (const s of this._fpPositions(c)) if (!taken.has(s)) free.add(s);
         return free;
     }
 
     // First strand of a run of `n` free strands on the fiber, or 0.
     _fpFreeRun(cableId, n, ignoreBarId) {
         const free = this._fpDownFree(cableId, ignoreBarId);
-        const last = Number((this.getFiberCable(cableId) || {}).strands) || 0;
-        for (let s = 1; s + n - 1 <= last; s++) {
-            if (Array.from({ length: n }, (_, k) => s + k).every(x => free.has(x))) return s;
+        const have = this._fpPositions(this.getFiberCable(cableId));
+        for (let i = 0; i + n <= have.length; i++) {
+            if (have.slice(i, i + n).every(x => free.has(x))) return have[i];
         }
         return 0;
-    }
-
-    _fpBarrelMap(bar) {
-        if (!bar.to) return (bar.fromStrands || []).map(Number);
-        const down = this.getFiberCable(bar.to);
-        const n = Math.max(1, (Number(down && down.strands) || 1) - this._fpBarrelStart(bar) + 1);
-        if (Array.isArray(bar.fromStrands) && bar.fromStrands.length) return bar.fromStrands.slice(0, n).map(Number);
-        return Array.from({ length: n }, (_, i) => i + 1);
     }
 
     // A strand of a fiber traced back through the drawn barrels to where it
@@ -3883,9 +3888,9 @@ class _FiberPlan {
         let cab = cableId, s = strand;
         while (!seen.has(cab)) {
             seen.add(cab);
-            const k = L.barrels.find(x => x.bar.to === cab && s >= this._fpBarrelStart(x.bar) && s < this._fpBarrelStart(x.bar) + this._fpBarrelMap(x.bar).length);
+            const k = L.barrels.find(x => x.bar.to === cab && this._fpBarrelLands(x.bar).includes(s));
             if (!k || !k.up) break;
-            const up = this._fpBarrelMap(k.bar)[s - this._fpBarrelStart(k.bar)];
+            const up = this._fpBarrelMap(k.bar)[this._fpBarrelLands(k.bar).indexOf(s)];
             hops.unshift({ k, up, s });
             cab = k.bar.from; s = up;
         }
@@ -4393,12 +4398,12 @@ class _FiberPlan {
             return strands ? { cable, strands } : null;
         }
         const homes = at != null ? [at] : this._fpOwnStrands(cable, t, 'end');
-        const next = (n) => { const bar = bars.find(x => this._fpBarrelMap(x).includes(n)); return bar ? { bar, s: this._fpBarrelMap(bar).indexOf(n) + this._fpBarrelStart(bar) } : null; };
+        const next = (n) => { const bar = bars.find(x => this._fpBarrelMap(x).includes(n)); return bar ? { bar, s: this._fpBarrelLands(bar)[this._fpBarrelMap(bar).indexOf(n)] } : null; };
         for (const n of homes) { const k = next(n); if (k) return this._fpInputSpot(this.getFiberCable(k.bar.to), t, k.s, depth + 1); }
         if (at != null) return null;
         for (const bar of bars) {
-            const down = this.getFiberCable(bar.to), s0 = this._fpBarrelStart(bar);
-            const only = new Set(this._fpBarrelMap(bar).map((_, i) => s0 + i));
+            const down = this.getFiberCable(bar.to);
+            const only = new Set(this._fpBarrelLands(bar));
             const strands = this._fpStrandsFor(down, t.width, this._fpBusy(down, [t], true), opt(down, { only }));
             if (strands) return { cable: down, strands };
         }
@@ -4618,6 +4623,7 @@ class _FiberPlan {
                 return;
             }
             const up = this.getFiberCable(bar.from), down = this.getFiberCable(bar.to);
+            const lands = this._fpBarrelLands(bar);
             const count = this.fiberBarrelPull(bar) || { qty: 0, shared: 0, sharedWith: [], type: 'barrel', per: 'strand' };
             html = head('Selected barrel') + `<div class="fp-insp-body"><div class="fp-big">${esc(bar.name || this.fiberBarrelPullText(bar) || 'Barrel')}</div>`
                 + `<div class="fp-muted">${esc(up.name || '')} meets ${esc(down.name || '')}${bar.fromStrands ? ', a cross-point' : ', strand to strand'}</div>`
@@ -4626,7 +4632,7 @@ class _FiberPlan {
                 + (count.shared ? row('Shared', `${count.shared} <span class="fp-muted">(${esc(`in the same barrel as ${this._fpBarrelWho(count.sharedWith)}, counted there`)})</span>`) : '')
                 + row('From the processor', esc(`${up.name || ''} · ${this.fiberCableShortKind(up)}`))
                 + row('On to the box', esc(`${down.name || ''} · ${this.fiberCableShortKind(down)}`))
-                + `<div class="fp-h">Strands</div>` + this._fpBarrelMap(bar).map((f, i) => row(this._fpStrandShort(f, up), esc(`→ ${this._fpStrandShort(i + this._fpBarrelStart(bar), down)}`))).join('')
+                + `<div class="fp-h">Strands</div>` + this._fpBarrelMap(bar).map((f, i) => row(this._fpStrandShort(f, up), esc(`→ ${this._fpStrandShort(lands[i], down)}`))).join('')
                 + `<div class="fp-insp-actions">${btn('remove-barrel', 'Remove barrel', false, `data-id="${esc(bar.id)}"`)}</div>`
                 + `<div class="fp-note"><b>On the show pull list</b><br>${esc(this.fiberBarrelPullText(bar))}<br>1 × ${esc(this.fiberCableTypeText(up))}, at ${esc(bar.beachId ? this._fpBeachName(bar.beachId) : 'the first position')}</div></div>`;
         } else if (sel.kind === 'end') {
@@ -4670,7 +4676,7 @@ class _FiberPlan {
         users.forEach(u => ((u.i.link && u.i.link.strands) || []).forEach(s => taken.add(Number(s))));
         const bad = new Set(this.fiberBadStrands ? this.fiberBadStrands(cable) : []);
         const cells = [];
-        for (let s = 1; s <= n; s++) {
+        for (const s of this._fpPositions(cable)) {
             const sw = this.fiberStrandSwatch(s, cable);
             const on = taken.has(s);
             const style = on ? `background:${sw.base}${sw.tracer ? `;background-image:linear-gradient(transparent 40%, ${sw.tracer} 40%, ${sw.tracer} 60%, transparent 60%)` : ''}` : '';
@@ -5093,11 +5099,10 @@ class _FiberPlan {
             + `<div class="fp-grid3 fp-up-new"><div><label class="fp-label" for="fp-bar-name">Its name</label><input id="fp-bar-name" type="text" class="fp-input" value="${esc(`${down.name || 'Fiber'} home run`)}"></div>`
             + `<div><label class="fp-label" for="fp-bar-ft">Its length (${esc(this.cableUnitWord ? this.cableUnitWord() : 'ft')})</label><input id="fp-bar-ft" type="text" class="fp-input"></div><div></div></div>`
             + `<p class="fp-muted">Strand 1 meets strand 1, 2 meets 2, all the way through. On a bigger home run already feeding other barrels, this run takes its next free strands. The barrel and the new fiber go on the show pull list at the barrel's location.</p>`;
-        const allOf = (c) => Array.from({ length: Number(c && c.strands) || 0 }, (_, i) => i + 1);
         const modal = this._fpModal('Add barrel', build(), 'Add barrel', (mm) => {
             const beachId = this._fpPick(mm, 'beach') || null;
             const up = this._fpPick(mm, 'up') || 'new';
-            if (this._fpRefuseLocked(this._fpBoxesOfRun(down.id, allOf(down)))) return;
+            if (this._fpRefuseLocked(this._fpBoxesOfRun(down.id, this._fpPositions(down)))) return;
             const nextId = () => {
                 const ids = this._fpBarrelIds();
                 let n = ids.size + 1;
@@ -5110,7 +5115,7 @@ class _FiberPlan {
                 const want = Number(down.strands) || 1;
                 if (takenOf(fromId).size || Number(up && up.strands) !== want) {
                     const taken = takenOf(fromId), fs = [];
-                    for (let n = 1; fs.length < want && n <= (Number(up && up.strands) || 0); n++) if (!taken.has(n)) fs.push(n);
+                    for (const n of this._fpPositions(up)) if (fs.length < want && !taken.has(n)) fs.push(n);
                     bar.fromStrands = fs;
                 }
                 return this._fpSaveBarrels([...this.fiberPlanBarrels(), bar], 'Add Barrel');
@@ -5167,7 +5172,7 @@ class _FiberPlan {
         this._fpModal(`Cross-point at ${this._fpBeachName(beachId) || 'this location'}`, body, 'Add barrels', (mm) => {
             const picked = [...mm.querySelectorAll('[data-fp-run]')].filter(x => x.checked).map(x => x.getAttribute('data-fp-run'));
             if (!picked.length) { this._toast('Pick at least one run.', true, 3000); return true; }
-            if (this._fpRefuseLocked(picked.flatMap(id => this._fpBoxesOfRun(id, Array.from({ length: Number((this.getFiberCable(id) || {}).strands) || 0 }, (_, i) => i + 1))))) return;
+            if (this._fpRefuseLocked(picked.flatMap(id => this._fpBoxesOfRun(id, this._fpPositions(this.getFiberCable(id)))))) return;
             const home = this._fpPick(mm, 'home') || 'new';
             const total = need(picked);
             const build = (homeId) => {
@@ -5299,7 +5304,7 @@ class _FiberPlan {
         return mk.then((hc) => {
             if (!hc) return;
             const taken = takenOf(hc.id), fs = [];
-            for (let s = 1; fs.length < n && s <= (Number(hc.strands) || 0); s++) if (!taken.has(s)) fs.push(s);
+            for (const s of this._fpPositions(hc)) if (fs.length < n && !taken.has(s)) fs.push(s);
             const list = [...this.fiberPlanBarrels()];
             const ids = this._fpBarrelIds(list);
             let i = ids.size + 1;
@@ -5463,8 +5468,8 @@ class _FiberPlan {
             const bar = this._fpAllBarrels().find(b => b.from === cable && this._fpBarrelMap(b).includes(strands[0]));
             if (!bar) return { cable, strands };
             if (!bar.to) return null;
-            const map = this._fpBarrelMap(bar), s0 = this._fpBarrelStart(bar);
-            strands = strands.filter(n => map.includes(n)).map(n => map.indexOf(n) + s0);
+            const map = this._fpBarrelMap(bar), lands = this._fpBarrelLands(bar);
+            strands = strands.filter(n => map.includes(n)).map(n => lands[map.indexOf(n)]);
             cable = bar.to;
         }
         return null;
@@ -5765,9 +5770,10 @@ class _FiberPlan {
         const size = this._fpType(8);
         font(size, 700);
         const wide = (s) => ctx.measureText(String(s)).width;
+        const lands = this._fpBarrelLands(k.bar);
         return this._fpBarrelMap(k.bar).map((f, i) => {
             const y = this._fpBarrelRowY(k, i + 1);
-            const ds = i + this._fpBarrelStart(k.bar);
+            const ds = lands[i];
             const lt = this._fpStrandShort(f, up);
             const lx = k.node.x - 4, rx = k.node.x + k.node.w + 4;
             const rt = down ? this._fpStrandShort(ds, down) : null;

@@ -829,7 +829,7 @@ class _Fiber {
             if (!bar || bar.from !== cableId || !index.cables.has(bar.from)) continue;
             if (bar.to && (!index.cables.has(bar.to) || bar.to === bar.from)) continue;
             // only the strands no run on it holds yet
-            const strands = fiberBarrelMap(bar, index.cables.get(bar.to)).map(Number).filter(s => !used.has(s));
+            const strands = fiberBarrelMap(bar, index.cables.get(bar.to), index.cables.get(bar.from)).map(Number).filter(s => !used.has(s));
             strands.forEach(s => used.set(s, { barrel: bar, leg: 0, legs: 1, strands }));
         }
         return used;

@@ -16,7 +16,7 @@
 //
 // `taken` below is the strands of THIS cable links hold: a Set or a Map keyed
 // by strand.
-import { fiberStrandPositions } from './mtp-polarity.js';
+import { fiberPositionsFor, fiberStrandPositions, MTP_BASE8_POSITIONS } from './mtp-polarity.js';
 
 export function fiberBadStrands(cable) {
     const have = new Set(fiberStrandPositions(cable));
@@ -81,8 +81,9 @@ export function badStrandMove(cable, strands, n, taken) {
 // project.fiberPlan.barrels = [{ id, from, to, beachId, fromStrands?,
 // toStart?, name? }]. A barrel at a location (beachId) joins fiber `from`
 // (the processor side) to fiber `to` (the box side): strand fromStrands[i]
-// of `from` meets strand toStart + i of `to` (toStart 1 and strands 1 up
-// where they are not given). `to` null is an open barrel: a fiber's far end
+// of `from` meets the i-th strand of `to` from toStart on (toStart 1 and
+// strands 1 up where they are not given), each fiber by its own strand
+// numbers: an 8 fiber MTP's fifth is 9 (fiberBarrelLands). `to` null is an open barrel: a fiber's far end
 // let go at a location, nothing on from it yet. A box's link names only its
 // box leg; the legs before it are read back through the barrels whose `to`
 // is that leg's fiber (fiberLinkLegs). A signal keeps its own legs.
@@ -102,15 +103,32 @@ export function fiberBarrelStart(bar) {
     return Math.max(1, Number(bar && bar.toStart) || 1);
 }
 
+// The strands of `to` a barrel may land on: from its first to the fiber's
+// last, by the fiber's own numbers.
+function barrelRows(bar, toCable) {
+    const start = fiberBarrelStart(bar);
+    const have = fiberPositionsFor(toCable && toCable.kind, fiberCableStrandCount(toCable));
+    const i = have.indexOf(start);
+    return i < 0 ? [start] : i ? have.slice(i) : have;
+}
+
 // A barrel's strands: [i] is the `from` fiber's strand that meets strand
-// fiberBarrelStart(bar) + i of `to`. An open barrel's are the strands that
+// fiberBarrelLands(...)[i] of `to`. An open barrel's are the strands that
 // end at it.
-export function fiberBarrelMap(bar, toCable) {
+export function fiberBarrelMap(bar, toCable, fromCable = null) {
     if (!bar) return [];
     if (!bar.to) return (Array.isArray(bar.fromStrands) ? bar.fromStrands : []).map(Number);
-    const n = Math.max(1, (fiberCableStrandCount(toCable) || 1) - fiberBarrelStart(bar) + 1);
+    const n = barrelRows(bar, toCable).length;
     if (Array.isArray(bar.fromStrands) && bar.fromStrands.length) return bar.fromStrands.slice(0, n).map(Number);
+    if (fromCable && fromCable.kind === 'mtp' && Number(fromCable.strands) === 8) return MTP_BASE8_POSITIONS.slice(0, n);
     return Array.from({ length: n }, (_, i) => i + 1);
+}
+
+// The strands of `to` a barrel's strands (fiberBarrelMap) meet, one for
+// each; [] for an open barrel.
+export function fiberBarrelLands(bar, toCable, fromCable = null) {
+    if (!bar || !bar.to) return [];
+    return barrelRows(bar, toCable).slice(0, fiberBarrelMap(bar, toCable, fromCable).length);
 }
 
 // What every run reads its legs through, built once per read of the show:
@@ -127,7 +145,8 @@ export function fiberLegIndex(project) {
         if (bar && bar.id && !order.has(bar.id)) order.set(bar.id, order.size);
         if (!bar || !bar.to || bar.to === bar.from || !cables.has(bar.from) || !cables.has(bar.to)) continue;
         if (!into.has(bar.to)) into.set(bar.to, []);
-        into.get(bar.to).push({ bar, map: fiberBarrelMap(bar, cables.get(bar.to)), start: fiberBarrelStart(bar) });
+        const to = cables.get(bar.to), from = cables.get(bar.from);
+        into.get(bar.to).push({ bar, map: fiberBarrelMap(bar, to, from), lands: fiberBarrelLands(bar, to, from) });
     }
     const patched = plan.patched && typeof plan.patched === 'object' ? plan.patched : {};
     return { into, cables, patched, order };
@@ -141,10 +160,10 @@ export function fiberLegBack(index, cableId, strands) {
     if (!list.length || !strands || !strands.length) return null;
     let from = null, at, out = [], bars = [];
     for (const s of strands.map(Number)) {
-        const hit = list.find(k => s >= k.start && s < k.start + k.map.length);
+        const hit = list.find(k => k.lands.includes(s));
         if (!hit) return null;
         if (from === null) { from = hit.bar.from; at = hit.bar.beachId || null; } else if (hit.bar.from !== from) return null;
-        out.push(hit.map[s - hit.start]);
+        out.push(hit.map[hit.lands.indexOf(s)]);
         if (!bars.includes(hit.bar.id)) bars.push(hit.bar.id);
     }
     return { cable: from, strands: out, at, barrels: bars };
@@ -255,8 +274,7 @@ export function fiberBarrelCount(bar, fromCable, toCable) {
     if (!bar || !bar.to || !fromCable || !toCable) return { qty: 0, type: '', per: '', join: null };
     const join = fiberBarrelJoin(fromCable, toCable);
     const per = fiberBarrelPer(join);
-    const s0 = fiberBarrelStart(bar);
-    const to = fiberBarrelMap(bar, toCable).map((_, i) => s0 + i);
+    const to = fiberBarrelLands(bar, toCable, fromCable);
     const type = `${join.type || 'Fiber'} ${per === 'cable' ? 'coupler' : 'barrel'}`;
     return { qty: barrelQty(per, to), type, per, join };
 }
@@ -290,12 +308,11 @@ export function fiberBarrelShares(project) {
     all.sort((a, b) => index.order.get(a.bar.id) - index.order.get(b.bar.id));
     const owners = new Map();      // group|unit -> barrel id
     const out = new Map();
-    for (const { bar, map, start } of all) {
+    for (const { bar, lands } of all) {
         const c = fiberBarrelCount(bar, index.cables.get(bar.from), index.cables.get(bar.to));
         const group = `${bar.beachId || ''}|${bar.from}|${bar.to}`;
         const units = new Map();
-        map.forEach((_, i) => {
-            const t = start + i;
+        lands.forEach((t, i) => {
             const u = c.per === 'cable' ? 0 : t;
             if (!units.has(u)) units.set(u, []);
             units.get(u).push(i);
