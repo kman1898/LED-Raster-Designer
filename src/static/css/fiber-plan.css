@@ -13,6 +13,14 @@
 #fp-stage svg { position: absolute; left: 0; top: 0; overflow: visible; }
 .fp-svg-flow, .fp-svg-drag { pointer-events: none; }
 .fp-svg-flow.fp-off { display: none; }
+/* The moving light redraws for as long as the tab is open. On a layer of its
+   own only the light is painted again, not the wires, sprites and names under
+   and over it; and the plan on one too, so a pan slides what is painted. By
+   opacity, not transform: a transform layer is painted at one size and
+   stretched, so the wires went grainy zoomed out and soft zoomed in. */
+#fp-stage, .fp-svg-flow { will-change: opacity; }
+/* the light holds still while the plan is being panned (_fpPanning) */
+#fp-canvas.fp-panning .fp-flow { animation-play-state: paused; }
 .fp-wire { fill: none; stroke-width: 2; cursor: pointer; }
 .fp-wire:hover { stroke-width: 3.5; }
 .fp-wire-sel { stroke-width: 3.5; filter: drop-shadow(0 0 3px rgba(255,255,255,0.6)); }
@@ -23,7 +31,8 @@
 .fp-ext { stroke-dasharray: 3 3; pointer-events: none; }
 .fp-data { fill: none; stroke: #a8a8a8; stroke-width: 2; }
 .fp-data-backup { stroke-dasharray: 5 4; }
-.fp-flow { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.75; stroke-dasharray: 3 15; animation: fpflow 1.4s linear infinite; }
+.fp-flow { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.75; stroke-dasharray: 3 15; animation: fpflow 1.4s steps(42) infinite; }
+/* (42 steps in 1.4 s: 30 pictures a second, under half a pixel a step) */
 @keyframes fpflow { to { stroke-dashoffset: -18; } }
 @media (prefers-reduced-motion: reduce) { .fp-flow { animation: none; } }
 #fp-drag-line, #fp-drag-line-2 { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; }

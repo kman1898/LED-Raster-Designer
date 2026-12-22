@@ -50,6 +50,15 @@ Object.assign(CanvasRenderer.prototype, {
         if (this._dataPlanWorldMemo && this._dataPlanWorldMemo.seq === seq) {
             return this._dataPlanWorldMemo.key;
         }
+        const key = this._dataPlanWorldKey();
+        this._dataPlanWorldMemo = { seq, key };
+        return key;
+    },
+
+    // The same string, read off the show as it is now (the Fiber Plan tab
+    // keeps its boxes' screens by it, app-fiber-plan.js _fpWithRuns: that
+    // tab draws with no canvas render under it to count by).
+    _dataPlanWorldKey() {
         const app = window.app;
         const project = (app && app.project) || {};
         const skip = (k, v) => ((k === 'panels' || (typeof k === 'string' && k.length > 1 && k.charAt(0) === '_'))
@@ -76,9 +85,7 @@ Object.assign(CanvasRenderer.prototype, {
         } catch (e) { /* no storage: the server's preferences alone */ }
         parts.push(JSON.stringify([project.groups || null, project.processors || null,
             project.port_assignments || null, project.cableUnit || null]), prefs);
-        const key = parts.join('\u0001');
-        this._dataPlanWorldMemo = { seq, key };
-        return key;
+        return parts.join('\u0001');
     },
 
     // One of a screen's two Data plans ('ports' or 'jumpers'), from the

@@ -253,6 +253,16 @@ class _PortRouting {
         if (orderedForCapacity.length === 0) {
             return finish([], plan);
         }
+        // The same cabinets a row (or a column) at a time, in the walk's own
+        // order: gathered once, where every line of the walk used to look
+        // through the whole wall for its own.
+        const lineCabinets = new Map();
+        orderedForCapacity.forEach(p => {
+            const idx = isHorizontalFirst ? rowOfPanel(p) : colOfPanel(p);
+            const line = lineCabinets.get(idx);
+            if (line) line.push(p); else lineCabinets.set(idx, [p]);
+        });
+        const cabinetsOfLine = (idx) => lineCabinets.get(idx) || [];
 
         const ports = [];
 
@@ -474,7 +484,7 @@ class _PortRouting {
                 if (!usesRectangle) {
                     // Non-rectangle processors: sum actual pixel areas
                     return unitIdxList.reduce((total, idx) => {
-                        const panels = orderedForCapacity.filter(p => (isHorizontalFirst ? rowOfPanel(p) === idx : colOfPanel(p) === idx));
+                        const panels = cabinetsOfLine(idx);
                         return total + panels.reduce((sum, p) => sum + this.getPanelPixelArea(p), 0);
                     }, 0);
                 }
@@ -488,7 +498,7 @@ class _PortRouting {
                 let hasVisible = false;
                 let own = 0;
                 unitIdxList.forEach(idx => {
-                    const visible = orderedForCapacity.filter(p => (isHorizontalFirst ? rowOfPanel(p) === idx : colOfPanel(p) === idx) && !this.isPanelDataDark(p));
+                    const visible = cabinetsOfLine(idx).filter(p => !this.isPanelDataDark(p));
                     visible.forEach(p => {
                         hasVisible = true;
                         const x1 = Number(p.x) || 0;
@@ -580,7 +590,7 @@ class _PortRouting {
 
             unitIndices.forEach((unitIdx, linePos) => {
                 if (layer._capacityError) return;
-                const unitPanelsAll = orderedForCapacity.filter(p => (isHorizontalFirst ? rowOfPanel(p) === unitIdx : colOfPanel(p) === unitIdx));
+                const unitPanelsAll = cabinetsOfLine(unitIdx);
                 if (unitPanelsAll.length === 0) return;
                 // Skip rows/columns with no visible panels
                 const visibleInUnit = unitPanelsAll.filter(p => !this.isPanelDataDark(p));
@@ -833,6 +843,8 @@ class _PortRouting {
             while (reserved.includes(nextPortNum)) nextPortNum++;
             return nextPortNum++;
         };
+        // the wall's cabinets by row and column, built once for every port
+        let lookup = null;
         ports.forEach((port) => {
             // v0.11.0: only the Organized branch stores row/column indices;
             // the Low Latency branch carries its own ordered panel list.
@@ -841,7 +853,8 @@ class _PortRouting {
             // walk dropped them above. A port cut from a line too long for
             // one port (splitUnit) carries its own ordered panels instead.
             const portPanels = ((isOrganized && !llGeometry && !port.panels)
-                ? this.getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, port.unitIndices || [], false, plan)
+                ? this.getOrganizedPanelsForUnits(layer, pattern, isHorizontalFirst, port.unitIndices || [], false, plan,
+                    lookup || (lookup = this._organizedPanelLookup(layer, plan)))
                 : (port.panels || []))
                 .filter(p => !this.isPanelDataDark(p))
                 .filter(p => claimed.size === 0 || !claimed.has(p));

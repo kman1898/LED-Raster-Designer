@@ -523,6 +523,10 @@ class _FiberPlan {
     //   boxes:  [{ id, box, title, deviceId, inputs:[{ key, title, backup, link, cable, copper, from }], layers:[layer], far }]
     //   screens:[{ layer, parts:[boxId] }]
     _fpModel() {
+        return this._fpWithRuns(() => this._fpModelNow());
+    }
+
+    _fpModelNow() {
         const procs = [];
         const boxes = [];
         const byBox = new Map();
@@ -636,8 +640,38 @@ class _FiberPlan {
     // _bfBoxNote, as layers): a port crossing two members names both. A
     // hidden screen is left out of the drawing, and kept with `all` (the
     // locked-screen check).
+    //
+    // Finding them walks a wall's whole port plan, and a redraw asks for
+    // every port of every box: on a show of eleven processors one click
+    // took half a second, and a unit being dragged did it every frame. So
+    // each box's screens are kept (as ids, read back off the show as it is)
+    // until something they are read from changes: _fpWithRuns.
     _fpBoxLayers(box, all = false) {
         if (!box || box.linkHost || typeof this._portOccupants !== 'function') return [];
+        return this._fpWithRuns((kept) => {
+            const layers = (this.project && this.project.layers) || [];
+            const key = `${all ? 'all' : 'shown'}:${box.id}`;
+            if (!kept.has(key)) kept.set(key, this._fpBoxLayersNow(box, all, kept).map(l => l.id));
+            return kept.get(key).map(id => layers.find(l => l.id === id)).filter(Boolean);
+        });
+    }
+
+    // Runs fn(kept) with what is kept of the port plans: a Map that starts
+    // empty whenever the show it was read from has changed - a screen, its
+    // cabinets, a group, a processor, a port's screen or a preference. The
+    // show is compared once, by the outermost call.
+    _fpWithRuns(fn) {
+        const st = this._fpState();
+        if (st.runsOpen) return fn(st.runs);
+        const r = window.canvasRenderer;
+        const world = r && typeof r._dataPlanWorldKey === 'function'
+            ? `${r._dataPlanWorldKey()}\u0001${this._processorsRaw || ''}\u0001${JSON.stringify(this._assignment || null)}` : null;
+        if (!st.runs || world === null || st.runsWorld !== world) { st.runs = new Map(); st.runsWorld = world; }
+        st.runsOpen = true;
+        try { return fn(st.runs); } finally { st.runsOpen = false; }
+    }
+
+    _fpBoxLayersNow(box, all, kept) {
         const hit = typeof this._fiberAllBoxes === 'function' ? this._fiberAllBoxes().find(b => b.box.id === box.id) : null;
         const card = hit && hit.card;
         if (!card) return [];
@@ -650,7 +684,9 @@ class _FiberPlan {
             for (const o of shown(port.number) || []) {
                 const carrier = o && layers.find(l => String(l.id) === String(o.layerId));
                 if (!carrier) continue;
-                const runs = typeof this._pullPortRuns === 'function' ? this._pullPortRuns(carrier) : [];
+                const wall = `runs:${carrier.id}`;
+                if (!kept.has(wall)) kept.set(wall, typeof this._pullPortRuns === 'function' ? this._pullPortRuns(carrier) : []);
+                const runs = kept.get(wall);
                 const run = runs.find(r => r.num === o.number);
                 if (run && typeof this._bItemLayers === 'function') this._bItemLayers(carrier, run.panels, run.layers).forEach(add);
                 else add(carrier);
@@ -1653,6 +1689,18 @@ class _FiberPlan {
         if (z) z.textContent = `${Math.round(st.zoom * 100)}%`;
     }
 
+    // A pan is under way, and the moving light holds still for it: from the
+    // drag's press until its button comes up, or from a scroll until it has
+    // been still for a moment (fiber-plan.css .fp-panning).
+    _fpPanning(on, ms = 0) {
+        const st = this._fpState();
+        const host = document.getElementById('fp-canvas');
+        clearTimeout(st.panTimer);
+        st.panTimer = null;
+        if (host) host.classList.toggle('fp-panning', !!on);
+        if (on && ms) st.panTimer = setTimeout(() => this._fpPanning(false), ms);
+    }
+
     _fpFit() {
         const st = this._fpState();
         const host = document.getElementById('fp-canvas');
@@ -1704,9 +1752,11 @@ class _FiberPlan {
             const dx = e.deltaX * unit, dy = e.deltaY * unit;
             if (e.ctrlKey || e.metaKey) {
                 const f = Math.exp(-Math.max(-60, Math.min(60, dy)) * 0.01);
+                this._fpPanning(false);
                 this._fpZoomBy(f, e.clientX, e.clientY);
             } else {
                 st.panX -= dx; st.panY -= dy;
+                this._fpPanning(true, 200);
                 this._fpApplyView();
             }
         }, { passive: false });
@@ -1716,8 +1766,9 @@ class _FiberPlan {
             this._fpPointerDown(e);
             const k = st.drag && st.drag.kind;
             if (k === 'pan' || k === 'zone' || k === 'move') host.classList.add('fp-grabbing');
+            if (k === 'pan') this._fpPanning(true);
         });
-        window.addEventListener('pointerup', () => host.classList.remove('fp-grabbing'), true);
+        window.addEventListener('pointerup', () => { host.classList.remove('fp-grabbing'); this._fpPanning(false); }, true);
         host.addEventListener('contextmenu', (e) => {
             e.preventDefault();
             // the app's own right-click menu (Pixel Map's) has nothing to do
