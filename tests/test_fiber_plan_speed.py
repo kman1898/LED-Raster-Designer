@@ -16,7 +16,9 @@ What this module holds, with real gestures:
     screens from before it: a screen hidden and shown again, renamed, its
     port order and bit depth, the cabinets of a group's screen hidden and
     the group taken apart, the ports taken off, undo and redo, another
-    copy of the show put in place, and a lock (its boxes refuse);
+    copy of the show put in place, and a lock (its boxes refuse, the
+    screen hidden or not);
+  - a screen hidden or shown with its eye button redraws the open tab;
   - the moving light holds still while the plan is panned (fp-panning) and
     runs on as the button comes up, as a scroll comes to rest and as a zoom
     starts.
@@ -285,6 +287,51 @@ def test_a_lock_made_after_the_drawing_holds(page):
     assert page.evaluate("(b) => window.app._fpLockedFor([b]).map(l => l.name)", box) == []
     page.evaluate("(id) => { window.app.project.layers.find(l => l.id === id).locked = true; }", a)
     assert page.evaluate("(b) => window.app._fpLockedFor([b]).map(l => l.name)", box) == ['Wall A']
+
+
+def test_the_eye_button_redraws_the_open_tab(page):
+    a, _ = page.ids['screens']
+    tile = page.locator(f'#fp-stage [data-fp-kind="screen"][data-fp-id="{a}"]')
+    assert tile.count() == 1
+    eye = page.locator(f'.layer-visibility-btn[onclick*="({a})"]')
+    eye.click()
+    tile.wait_for(state='detached', timeout=5000)
+    _true(page)
+    eye.click()
+    tile.wait_for(state='attached', timeout=5000)
+    _true(page)
+
+
+def test_a_locked_screen_holds_its_fiber_while_it_is_hidden(page):
+    """Hidden with its eye button, a locked screen is off the drawing and
+    still never changes: its box's fiber is refused with the locked error."""
+    a, _ = page.ids['screens']
+    box = page.evaluate("(id) => window.app._fp.model.boxes.find(b => b.layers.some(l => l.id === id)).id", a)
+    held = "(b) => window.app._fpLockedFor([b]).map(l => l.name)"
+    page.evaluate("(id) => window.app.createFiberCable({ kind: 'tac', strands: 12, connector: 'LC duplex' }).then(() => window.app.toggleLayerVisibility(id))", a)
+    rig.quiet(page)
+    assert page.evaluate(held, box) == [], 'hidden and not locked'
+    _put(page, a, {'locked': True})
+    rig.open_tab(page)
+    assert page.evaluate(held, box) == ['Wall A']
+    assert not any('Wall A' in s.split('|')[0] for s in _true(page)), 'it stays off the drawing'
+    out, box_in = next(o for o in rig.outs(page) if o[1] and o[1].startswith(f'{box}:'))
+    cable = page.evaluate("() => window.app.getFiberCables()[0].id")
+    before = rig.show(page)
+    for start in (out, box_in):
+        rig.hush(page)
+        rig.drag(page, rig.dot(start), rig.bubble(cable))
+        assert 'Wall A is locked. Unlock it to change it.' in rig.toast(page)
+        assert rig.show(page) == before
+    # shown again, and unlocked while hidden: the kept answers follow
+    page.evaluate("(id) => window.app.toggleLayerVisibility(id)", a)
+    rig.quiet(page)
+    assert page.evaluate(held, box) == ['Wall A']
+    assert any('Wall A' in s.split('|')[0] for s in _true(page))
+    page.evaluate("(id) => window.app.toggleLayerVisibility(id)", a)
+    rig.quiet(page)
+    _put(page, a, {'locked': False})
+    assert page.evaluate(held, box) == []
 
 
 def test_the_light_holds_still_through_a_pan(page):

@@ -517,7 +517,7 @@ class _FiberPlan {
     _fpSignature() {
         const p = this.project || {};
         return JSON.stringify([this._processorsRaw || '', p.fiberCables || null, p.beaches || null, p.fiberPlan || null,
-                               (p.layers || []).map(l => [l.id, l.name, l.hidden]),
+                               (p.layers || []).map(l => [l.id, l.name, l.hidden, l.visible !== false]),
                                p.port_assignments ? p.port_assignments.pins : null]);
     }
 
@@ -691,11 +691,12 @@ class _FiberPlan {
         if (!card) return [];
         const layers = (this.project && this.project.layers) || [];
         const out = [];
-        const add = (l) => { if (l && (all || !l.hidden) && !out.includes(l)) out.push(l); };
-        const shown = typeof this._bShownOccupants === 'function'
+        const add = (l) => { if (l && (all || (!l.hidden && l.visible !== false)) && !out.includes(l)) out.push(l); };
+        // (_bShownOccupants leaves out a screen hidden with its eye button)
+        const on = !all && typeof this._bShownOccupants === 'function'
             ? (n) => this._bShownOccupants(card.id, n) : (n) => this._portOccupants(card.id, n) || [];
         for (const port of box.ports || []) {
-            for (const o of shown(port.number) || []) {
+            for (const o of on(port.number) || []) {
                 const carrier = o && layers.find(l => String(l.id) === String(o.layerId));
                 if (!carrier) continue;
                 const wall = `runs:${carrier.id}`;
