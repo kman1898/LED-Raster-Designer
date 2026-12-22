@@ -40,7 +40,7 @@
 import { badStrandMove, fiberBadStrands, fiberPlugIsDuplex } from './fiber-strands.js';
 import { MTP_SEE_MAP, fiberFarStrand, fiberStrandsAtBox } from './mtp-polarity.js';
 import {
-    $, ORIGIN, logTurns, phoneMessage, phoneSocket, plog, setTheme, showTheme, themeNow, toast,
+    $, ORIGIN, TAP, logTurns, noZoom, oneTap, phoneMessage, phoneSocket, plog, setTheme, showTheme, themeNow, toast,
 } from './phone-page.js';
 
 const UNDO_MAX = 50;
@@ -940,6 +940,7 @@ function messageNow() {
 }
 
 function render() {
+    const under = taps.under();
     const msg = messageNow();
     if (msg !== S.saidMessage) {
         S.saidMessage = msg;
@@ -981,6 +982,7 @@ function render() {
         if (show) renderPick();
     }
     renderSheet();
+    taps.redrawn(under);
 }
 
 // ── touch ─────────────────────────────────────────────────────────────────
@@ -990,6 +992,25 @@ function render() {
 // when it lifts, so the click that follows is let go.
 let finger = null;
 let letGoOfClick = false;
+
+// What a tap would land on, by name where a redraw makes it anew: a row's
+// three dots or the row itself, a fiber's end, a strand to pick or to mark
+// good, any other button itself, the shade beside a sheet, or null.
+function tapTarget(el) {
+    if (!el) return null;
+    if (el.id === 'fp-shade') return 'shade';
+    const row = el.closest('.fp-row');
+    if (row) return `${el.closest('.fp-more') ? 'dots' : 'row'} ${row.dataset.link}`;
+    const at = el.closest('button');
+    if (!at) return null;
+    const { end, cable, pick, good } = at.dataset;
+    return end ? `end ${cable} ${end}` : pick ? `pick ${pick}` : good ? `good ${good}` : at;
+}
+
+// A quick double tap is one tap everywhere here (phone-page.js oneTap): on
+// a plug it checked it and cleared it again, and one that opened or closed
+// something went on to what came up under the finger.
+const taps = oneTap('fiber_phone', { what: tapTarget });
 
 function fingerOff() {
     if (finger) clearTimeout(finger.timer);
@@ -1005,10 +1026,12 @@ function wireRows() {
     host.addEventListener('pointerdown', (e) => {
         const node = e.target.closest('.fp-row');
         if (!node || e.button > 0 || e.target.closest('.fp-more')) return;
-        finger = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+        const { clientX: x, clientY: y } = e;
+        finger = { x, y, timer: setTimeout(() => {
             fingerOff();
             letGoOfClick = true;
             buzz(30);
+            taps.held(x, y);
             openBad(node.dataset.link);
         }, HOLD_MS) };
     });
@@ -1019,7 +1042,8 @@ function wireRows() {
     });
     ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, fingerOff));
     window.addEventListener('scroll', fingerOff, { passive: true });
-    document.addEventListener('click', (e) => {
+    // (on the window, so it is let go before oneTap takes it for a tap)
+    window.addEventListener('click', (e) => {
         if (!letGoOfClick) return;
         letGoOfClick = false;
         e.preventDefault();
@@ -1031,6 +1055,7 @@ function wireRows() {
         if (!node) return;
         e.preventDefault();
         fingerOff();
+        if (!S.sheet) taps.held(e.clientX, e.clientY);
         openBad(node.dataset.link);
     });
     host.addEventListener('click', (e) => {
@@ -1137,7 +1162,7 @@ function connect() {
 }
 
 // For the tests: the page's state and its socket.
-window.fiberPhone = { S, load, socket: () => socket };
+window.fiberPhone = { S, load, TAP, socket: () => socket };
 
 try { history.scrollRestoration = 'manual'; } catch (_) { /* the browser's own way */ }
 try { scrollToRestore = JSON.parse(sessionStorage.getItem(SCROLL_KEY)); } catch (_) { scrollToRestore = null; }
@@ -1145,6 +1170,7 @@ S.place = placeFrom(history.state);
 // a reload while a sheet was open lands on the page under it
 if (history.state && history.state.sheet) setHistory('replaceState', S.place, { inside: !!history.state.inside });
 logTurns('fiber_phone');
+noZoom('fiber_phone');
 wire();
 connect();
 load();

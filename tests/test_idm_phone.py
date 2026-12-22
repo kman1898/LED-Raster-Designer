@@ -534,8 +534,8 @@ def close_options(ph):
 
 def next_tap(ph):
     """Long enough after a tap that the next one at its spot is a new one,
-    not the second half of a double tap (idm-phone.js oneTap)."""
-    ph.wait_for_timeout(600)
+    not the second half of a double tap (phone-page.js oneTap)."""
+    ph.wait_for_timeout(100 + ph.evaluate("() => (window.idmPhone || window.fiberPhone).TAP.ms"))
 
 
 def swap_off(pg):
@@ -1006,11 +1006,9 @@ def test_the_phone_page_never_zooms(page, e2e_server, pw_browser):
         }""")
         assert tried == {'stuck': 6, 'again': 2, 'same': True, 'touched': True}, tried
         assert not ph._errors, ph._errors
-        # the fiber page keeps its own ways
-        ph.goto(e2e_server.rstrip('/') + '/fiber-phone', wait_until='domcontentloaded')
-        assert ph.get_attribute('meta[name="viewport"]', 'content') == 'width=device-width, initial-scale=1, viewport-fit=cover'
-        assert ph.evaluate("() => getComputedStyle(document.body).touchAction") == 'auto'
-        # (and the same pinch does zoom there, so it was a real one above)
+        # (the same pinch does zoom a page without the guards, so it was a
+        # real one above)
+        ph.goto('data:text/html,<meta name="viewport" content="width=device-width, initial-scale=1"><p>Plain')
         assert pinch(ph, cdp) > 1.5
     finally:
         ctx.close()
@@ -1023,17 +1021,17 @@ def spot(ph, sel):
 
 
 def tap_window(ph, ms):
-    ph.evaluate("(ms) => { window.idmPhone.TAP.ms = ms; }", ms)
+    ph.evaluate("(ms) => { (window.idmPhone || window.fiberPhone).TAP.ms = ms; }", ms)
 
 
-def double_tap(ph, sel):
-    """Two real taps at one spot, one right after the other. The window is
-    wide while they are made, so a slow machine's pace never decides the
-    test, and back to its half second after; that half second is pinned
-    in test_a_quick_double_tap_checks_one_module."""
-    x, y = spot(ph, sel)
-    tap_window(ph, 10000)
+def double_tap(ph, sel, at=None):
+    """Two real taps at one spot, `at` or the middle of `sel`, one right
+    after the other. The window is wide between them, so a slow machine's
+    pace never decides the test, and back to its half second after; that half second is pinned in
+    test_a_quick_double_tap_checks_one_module."""
+    x, y = at or spot(ph, sel)
     ph.touchscreen.tap(x, y)
+    tap_window(ph, 10000)
     ph.touchscreen.tap(x, y)
     ph.wait_for_timeout(300)
     tap_window(ph, 500)
@@ -1069,8 +1067,8 @@ def test_a_quick_double_tap_checks_one_module(page, e2e_server, pw_browser):
         assert ph.evaluate("() => window.__toast") == 0
         # it holds back that spot alone: two fast taps on two rows both count
         a, b = spot(ph, row(order[5])), spot(ph, row(order[0]))
-        tap_window(ph, 10000)
         ph.touchscreen.tap(*a)
+        tap_window(ph, 10000)
         ph.touchscreen.tap(*b)
         assert settled(ph, swapped, lambda v: len(v) == 3) == [order[0], order[5], order[2]]
         tap_window(ph, 500)
