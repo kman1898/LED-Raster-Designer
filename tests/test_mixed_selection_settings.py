@@ -537,8 +537,6 @@ def test_reset_selected_still_covers_the_text_and_logo(page):
     tab(page, 'show-look')
     typed('#show-offset-x', '500')(page)
     saves(page)
-    tab(page, 'pixel-map')
-    tab(page, 'show-look')
     page.locator('#show-look-reset').click()
     saves(page)
     after = layers_of(page)

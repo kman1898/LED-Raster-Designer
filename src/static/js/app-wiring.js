@@ -395,7 +395,8 @@ class _Wiring {
     // screen selected, or every selected screen already matches the Pixel
     // Map (its Show Look place, rotation and canvas, and its canvas's Show
     // Look size and place). The tooltip says which. Called with the
-    // selection on every Screen Info refresh (loadLayerToInputs).
+    // selection on every Screen Info refresh (loadLayerToInputs) and on
+    // every redraw of the Show Look tab (_showLookResetOnRender).
     _refreshShowLookReset(layers) {
         const btn = document.getElementById('show-look-reset');
         if (!btn) return;
@@ -411,15 +412,31 @@ class _Wiring {
             return c.show_workspace_x == null && c.show_workspace_y == null;
         };
         const matching = list.every(l => showLookMatchesPixelMap(l) && canvasMatches(l));
-        btn.disabled = list.length === 0 || matching;
+        const off = list.length === 0 || matching;
+        if (btn.disabled !== off) btn.disabled = off;
         const lead = 'Reset Selected to Pixel Map, ';
-        btn.dataset.tooltip = list.length === 0
+        const tip = list.length === 0
             ? lead + 'Select a screen to put its Show Look position back on its Pixel Map position.'
             : matching
                 ? lead + (list.length === 1
                     ? 'This screen already matches the Pixel Map. Its Show Look position, rotation and canvas are its Pixel Map ones, and it follows every Pixel Map move.'
                     : 'The selected screens already match the Pixel Map. Their Show Look positions, rotations and canvases are their Pixel Map ones, and they follow every Pixel Map move.')
                 : lead + 'Put every selected screen\'s Show Look position back on its Pixel Map position, and its Rotation back to Same as Pixel Map, as one undo step. Its canvas\'s Show Look size goes back to its Pixel Map size too. From then on it follows the Pixel Map again.';
+        if (btn.dataset.tooltip !== tip) btn.dataset.tooltip = tip;
+    }
+
+    // After every redraw of the Show Look tab (canvas.js render): whatever
+    // moved a screen redrew it, a typed offset, a drag, Center on Canvas,
+    // undo, redo or another computer, so the button never waits for the
+    // next Screen Info refresh. The selection is read as it is, with no
+    // cleanup of the screen list (getSelectedLayers) in a redraw.
+    _showLookResetOnRender() {
+        const r = window.canvasRenderer;
+        if (!r || r.viewMode !== 'show-look' || !this.project || !this.project.layers) return;
+        const ids = this.selectedLayerIds;
+        this._refreshShowLookReset(ids && ids.size
+            ? this.project.layers.filter(l => l && ids.has(l.id))
+            : (this.currentLayer ? [this.currentLayer] : []));
     }
 
     // Screen Info: the numeric geometry inputs, the Show Look resets,

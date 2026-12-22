@@ -2926,6 +2926,11 @@ class CanvasRenderer {
         if (!this.exportMode && !this._idmPass && window.app && typeof window.app._lookTurnOnRender === 'function') {
             window.app._lookTurnOnRender();
         }
+        // Show Look's Reset Selected to Pixel Map is on only while a selected
+        // screen differs from its Pixel Map place (app-wiring.js).
+        if (!this.exportMode && !this._idmPass && window.app && typeof window.app._showLookResetOnRender === 'function') {
+            window.app._showLookResetOnRender();
+        }
         // The IDM Locator tab (canvas-idm.js, app-idm-locator.js) stands
         // the cabinets where the Pixel Map does - the same raster positions,
         // the picture Output to Display puts on the wall - but draws every

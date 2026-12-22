@@ -42,7 +42,7 @@ Run locally:
 import json
 
 import pytest
-from conftest import private_fixture, private_fixture_missing, replaces_show, settled
+from conftest import open_app, private_fixture, private_fixture_missing, replaces_show, settled
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -388,6 +388,90 @@ def test_reset_selected_to_pixel_map_resets_every_selected_screen_in_one_step(pa
     assert got['server']['B'] == before['B'], got
     assert got['server']['C'] == before['C'], got
     assert pg.evaluate(RESET_STATE_JS)['disabled'] is False
+    assert errors == []
+
+
+def _reset_reads(pg, on):
+    """The button within a moment is on (`on`) or off, and its tooltip
+    says the same."""
+    state = settled(pg, lambda: pg.evaluate(RESET_STATE_JS), lambda s: s['disabled'] is not on, 1500)
+    assert state['disabled'] is not on, state
+    assert ('already match' in state['tip']) is not on, state
+
+
+def _type(pg, field, text):
+    pg.locator(field).fill(text)
+    pg.keyboard.press('Enter')
+
+
+def _one_on_show_look(pg):
+    ids = _show(pg, [{'name': 'A', 'columns': 2, 'rows': 2, 'offset_x': 100, 'offset_y': 0}])
+    _view(pg, 'show-look')
+    _no_snap(pg)
+    _select(pg, [ids['A']])
+    _reset_reads(pg, False)
+    return ids
+
+
+def test_reset_selected_follows_a_typed_show_look_offset_at_once(page):
+    """On as soon as the typed place differs from the Pixel Map's, off
+    again when the typed place matches it, and through undo and redo."""
+    pg, errors = page
+    _one_on_show_look(pg)
+    for field, away, home in (('#show-offset-x', '500', '100'), ('#show-offset-y', '70', '0')):
+        _type(pg, field, away)
+        _reset_reads(pg, True)
+        _type(pg, field, home)
+        _reset_reads(pg, False)
+    _type(pg, '#show-offset-x', '640')
+    _reset_reads(pg, True)
+    pg.evaluate("() => document.activeElement && document.activeElement.blur()")
+    pg.evaluate("() => window.app.undo()")
+    _reset_reads(pg, False)
+    pg.evaluate("() => window.app.redo()")
+    _reset_reads(pg, True)
+    pg.locator('#show-look-reset').click()
+    _reset_reads(pg, False)
+    got = settled(pg, lambda: _places(pg), lambda v: _follows(v['server']['A']))
+    assert _follows(got['server']['A']), got
+    assert errors == []
+
+
+def test_reset_selected_follows_a_show_look_drag_and_center_on_canvas(page):
+    pg, errors = page
+    ids = _one_on_show_look(pg)
+    _drag(pg, ids['A'], [150, 50], [450, 250])
+    _reset_reads(pg, True)
+    pg.locator('#show-look-reset').click()
+    _reset_reads(pg, False)
+    pg.evaluate("() => { window.canvasRenderer.fitToView(); window.canvasRenderer.render(); }")
+    at = pg.evaluate("""() => { const r = window.canvasRenderer, b = r.canvas.getBoundingClientRect();
+        return [b.left + 150 * r.zoom + r.panX, b.top + 50 * r.zoom + r.panY]; }""")
+    pg.mouse.click(at[0], at[1], button='right')
+    pg.locator('#context-menu [data-action="center-both"]').click()
+    _reset_reads(pg, True)
+    pg.evaluate("() => window.app.undo()")
+    _reset_reads(pg, False)
+    assert errors == []
+
+
+def test_reset_selected_follows_a_change_from_another_computer(page, e2e_server, pw_browser):
+    pg, errors = page
+    ids = _one_on_show_look(pg)
+    context = pw_browser.new_context(viewport={'width': 1200, 'height': 800})
+    context.add_init_script("try{localStorage.setItem('lrd_quickstart_first_run_done','1');"
+                            "localStorage.setItem('lrd_quickstart_disabled','1');}catch(e){}")
+    try:
+        other = context.new_page()
+        open_app(other, e2e_server)
+        _view(other, 'show-look')
+        _select(other, [ids['A']])
+        for x, on in (('800', True), ('100', False)):
+            _type(other, '#show-offset-x', x)
+            pg.wait_for_function("x => window.app.project.layers[0].showOffsetX === Number(x)", arg=x, timeout=8000)
+            _reset_reads(pg, on)
+    finally:
+        context.close()
     assert errors == []
 
 
