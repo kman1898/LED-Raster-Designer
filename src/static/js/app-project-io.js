@@ -75,8 +75,12 @@ class _ProjectIo {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(this.project)
         });
-        // the newest one, for _saveShowAgain (app-screen-groups)
-        this._showSave = save.catch(() => {});
+        // the newest one, for _saveShowAgain, and every one on its way, for
+        // _sendGroupChange (app-screen-groups)
+        const landed = this._showSave = save.catch(() => {});
+        if (!this._showSavesOut) this._showSavesOut = new Set();
+        this._showSavesOut.add(landed);
+        landed.then(() => this._showSavesOut.delete(landed));
         save.then(() => {
             document.getElementById('status-message').textContent = 'Project saved';
             setTimeout(() => {
