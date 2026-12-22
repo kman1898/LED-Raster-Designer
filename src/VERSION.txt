@@ -113,6 +113,8 @@ IDM LOCATOR ON A PHONE
   beside the title, closed each time the list opens. While Swap mode or
   Whole wall is on, or the list reads from the back, one small line says
   so, and a tap on it opens Options. A phone on its side shows rows too.
+- FIX: A quick double tap on Swapped checks one module. It used to check
+  the next one too, as its row slid up under the finger.
 - FIX: The page no longer zooms in, by a pinch, a double tap or anything
   else, so the buttons stay where they are.
 
