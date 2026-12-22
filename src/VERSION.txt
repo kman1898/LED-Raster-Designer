@@ -17,7 +17,8 @@ FIBER
   or patch a whole screen at once. New links run Duplex or BiDi as you
   pick, or as each box is set. Turn on Auto patch and every output that
   feeds a box runs to it by itself. Right-click a port, a processor or a
-  box and pick Change fiber to move its links to another fiber.
+  box and pick Change fiber to move its links to another fiber. Make a
+  Cat snake or a Cat cable for an XD right on the plan.
   Barrels and the fiber to them go on the pull list and in the binder's
   fiber pages, one barrel for every strand through a location (LC duplex
   too), and one coupler where an MTP or opticalCON meets another. Things

@@ -991,6 +991,14 @@ FIBER_LAYOUT_MAX = 5000
 FIBER_LAYOUT_REACH = 1000000
 
 
+def _cat_snakes():
+    """{id: name} of the show's Cat snakes: no barrel joins one, and an
+    output takes one channel of it."""
+    return {c.get('id'): c.get('name') or 'That cable'
+            for c in processor_catalog.show_fiber_cables(app.current_project)
+            if isinstance(c, dict) and c.get('kind') == processor_catalog.CAT_SNAKE}
+
+
 @project_bp.route('/api/project/fiber-plan', methods=['PUT'])
 def put_fiber_plan():
     """The Fiber Plan tab's own record, one for the show (app-fiber-plan.js),
@@ -1040,6 +1048,7 @@ def put_fiber_plan():
             return jsonify({'error': 'barrels must be a list'}), 400
         cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
         counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        snakes = _cat_snakes()
         kept, seen = [], set()
         taken = {}                       # from cable -> its strands a barrel already uses
         landed = {}                      # to cable -> its strands a barrel already lands on
@@ -1054,6 +1063,9 @@ def put_fiber_plan():
             # yet - its strands (fromStrands) are the ones that end there
             if src not in cables or (dst is not None and (dst not in cables or src == dst)):
                 return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
+            for cid in (src, dst):
+                if cid in snakes:
+                    return jsonify({'error': f'{snakes[cid]} is a Cat snake. A barrel joins fiber.'}), 400
             if dst is None and not isinstance(b.get('fromStrands'), list):
                 return jsonify({'error': 'An open barrel names the strands that end at it'}), 400
             beach = b.get('beachId')
@@ -1140,6 +1152,7 @@ def put_fiber_plan():
         if not isinstance(raw, list):
             return jsonify({'error': 'ends must be a list'}), 400
         counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        snakes = _cat_snakes()
         kept, outs, held = [], set(), set()
         for e in raw:
             if not isinstance(e, dict):
@@ -1153,6 +1166,8 @@ def put_fiber_plan():
             if (not isinstance(st, list) or not st or len(st) > 2 or len(set(st)) != len(st)
                     or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (n and s > n) for s in st)):
                 return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
+            if cab in snakes and len(st) != 1:
+                return jsonify({'error': f'{snakes[cab]} is a Cat snake: an output takes one channel of it.'}), 400
             if any((cab, s) in held for s in st):
                 return jsonify({'error': 'Two outputs cannot share a strand'}), 400
             held.update((cab, s) for s in st)

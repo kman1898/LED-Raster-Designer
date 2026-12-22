@@ -12187,6 +12187,41 @@
             },
             after: function (next) { fpCloseMenu(); if (!next || !next.fpStep) leaveFiberPlan(); }
         },
+        // + Cat snake (app-fiber-cat.js _fpOpenNewSnake): one made with what
+        // its window offers, drawn on nothing yet beside the fibers.
+        fiberPlanCat: {
+            fpStep: true,
+            since: '1.8.0',
+            target: '[data-fp-tool="cat-snake"]', place: 'right', title: 'Make a Cat snake',
+            avoid: ['#fp-modal-host .fp-modal'],
+            body: '+ Cat snake adds a Cat6A, Cat6 or Cat5e snake for the XDs. Drag an output to it and one of its channels to an XD input: each link takes one channel.',
+            before: openFiberPlan,
+            act: function (t) {
+                var a = A(), had = [];
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    had = a.getFiberCables().map(function (c) { return c.id; });
+                    return t.click('[data-fp-tool="cat-snake"]');
+                }).then(function () {
+                    return fpAnswer(t, null);
+                }).then(function () {
+                    return t.wait(function () {
+                        var c = a.getFiberCables().filter(function (x) { return had.indexOf(x.id) < 0; })[0];
+                        return c && fpReady() && $('#fp-stage [data-fp-kind="cable"][data-fp-id="' + CSS.escape(c.id) + '"]') ? c : null;
+                    }, 8000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the Cat snake was not drawn');
+                    t.mem.snake = c.id;
+                    return t.spot($('#fp-stage [data-fp-kind="cable"][data-fp-id="' + CSS.escape(c.id) + '"]')).then(function () { return t.pause(PACE.rest); });
+                });
+            },
+            check: function (mem) {
+                var c = mem.snake ? A().getFiberCable(mem.snake) : null;
+                if (!c || !fpReady()) return null;
+                return c.name + ' is on the plan with ' + c.strands + ' channels free, ready to patch.';
+            },
+            after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
         idmPhone: {
             since: '1.7.0',
             target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
@@ -12531,7 +12566,8 @@
     // last, on every processor and box the others put in.
     var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
                          'mtpPolarity', 'catSnake', 'boxModel',
-                         'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto', 'fiberPlanChange'];
+                         'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto', 'fiberPlanChange',
+                         'fiberPlanCat'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom', 'groupSeamCorner'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',

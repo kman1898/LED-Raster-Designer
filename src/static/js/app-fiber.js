@@ -69,6 +69,9 @@ export const FIBER_STRAND_SUGGESTIONS = [4, 6, 8, 12, 24, 48];
 // What the New Cat snake step offers (owner, 2026-11-18: 2, 4, 6 and any
 // count typed).
 export const CAT_SNAKE_CHANNELS = [2, 4, 6];
+// Cat has no strand colors (owner, 2026-12-22: "cat cable doesn't need fiber
+// color coding"): a snake's channels and a Cat cable are drawn in this gray.
+export const PLAIN_COLOR = '#C8C8C8';
 // A TAC's ends, offered; free text is taken too. An MTP names none.
 export const TAC_CONNECTORS = ['ST', 'LC', 'LC duplex'];
 
@@ -125,6 +128,7 @@ export function fiberStrandName(n, cable) {
 export function fiberStrandSwatch(n, cable) {
     const c = cable || {};
     const num = parseInt(n, 10);
+    if (c.kind === 'cat-snake') return { base: PLAIN_COLOR, tracer: null };
     if (!Number.isFinite(num) || num < 1) return { base: '#777777', tracer: null };
     const [name, base] = FIBER_COLORS[(num - 1) % 12];
     const tier = Math.floor((num - 1) / 12);
