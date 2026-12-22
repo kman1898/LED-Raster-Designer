@@ -11883,7 +11883,7 @@
             target: function () { var b = box(); return b ? '[data-lrd-field="fiber-phone-' + b.id + '"]' : '#hardware-dock-body .hw-dock-fiber-phone'; },
             place: 'top', title: 'Patch fiber with a phone',
             avoid: ['#hardware-dock-body .hw-dock-fiber-phone', '#idm-phone-modal .modal-content'],
-            body: 'Patch on a phone shows a QR code to scan on the same network. A phone at each end checks off every plug, live on both phones and here, and holding a row marks a strand bad and moves its plug to good ones.',
+            body: 'Patch on a phone, here or on the Fiber Plan tab, shows a QR code to scan on the same network. A phone at each end checks off every plug, live on both phones and here, and holding a row marks a strand bad.',
             before: function () { switchView('data-flow'); closePopover(); closeIdmPhone(); openBoxSheet(); },
             act: function (t) {
                 var b = box();

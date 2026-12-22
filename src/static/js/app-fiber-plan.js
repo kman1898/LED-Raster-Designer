@@ -2165,6 +2165,7 @@ class _FiberPlan {
                     if (bar.to) items.push(['del:' + bar.to, `Delete ${nameOf(bar.to)} (after the barrel)`]);
                 } else items.push(['del:' + target.cable, `Delete ${nameOf(target.cable)} (this jump)`]);
             } else {
+                if (!this.fiberCableIsSnake(this.getFiberCable(target.cable))) items.push(['phone', 'Patch on a phone']);
                 items.push(['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
             }
             if (target.kind !== 'strand' && run.cables.size > 1) items.push(['delrun', `Delete every fiber in this run (${run.cables.size})`]);
@@ -2196,7 +2197,8 @@ class _FiberPlan {
             if (!b) return;
             this._fpCloseUnpatchMenu();
             const act = b.getAttribute('data-m');
-            if (act === 'delrun') this._fpDeleteCables(target.runCables);
+            if (act === 'phone') this._fpPatchOnPhone(target.cable);
+            else if (act === 'delrun') this._fpDeleteCables(target.runCables);
             else if (act.startsWith('del:')) this._fpDeleteCables([act.slice(4)]);
             else this._fpUnpatch(target, act);
         });
@@ -3324,6 +3326,8 @@ class _FiberPlan {
         } else if (tool === 'fibers') {
             st.selected = { kind: 'fibers', id: 'all' };
             this._fpRender();
+        } else if (tool === 'phone') {
+            this._fpPatchOnPhone();
         } else if (tool === 'auto-on') {
             const now = this.fiberPlanSettings().autoPatch;
             this._fpSaveSettings({ autoPatch: { on: !now.on } }).then(() => {
@@ -3333,6 +3337,17 @@ class _FiberPlan {
         } else if (tool && tool.startsWith('mode-')) {
             this._fpSaveSettings({ autoPatch: { mode: tool.slice(5) } }).then(() => this._fpSyncToolbar());
         }
+    }
+
+    // Patch on a phone (app-fiber-phone.js): the QR code for `cableId`, or
+    // the fiber selected, or the show's first, with every other fiber of the
+    // show in the dialog's list. A Cat snake has no strands to patch.
+    _fpPatchOnPhone(cableId = null) {
+        const sel = this._fpState().selected;
+        const first = cableId || (sel && sel.kind === 'cable' ? sel.id : null);
+        const ids = this.getFiberCables().filter(c => c && !this.fiberCableIsSnake(c)).map(c => c.id);
+        if (!ids.length) { this._toast('No fibers yet. Add a fiber first, then patch it from a phone.', false, 4000); return; }
+        this.openFiberPhoneDialog(ids.includes(first) ? [first, ...ids.filter(id => id !== first)] : ids);
     }
 
     // ---- free placement ---------------------------------------------------
@@ -4676,6 +4691,7 @@ class _FiberPlan {
                 + row('Links', users.length)
                 + this._fpStrandGrid(cable, users)
                 + `<div class="fp-insp-actions">${btn('strands', 'Strands… (swap, mark bad)', false, `data-id="${esc(cable.id)}"`)}`
+                + (this.fiberCableIsSnake(cable) ? '' : btn('phone', 'Patch on a phone', false, `data-id="${esc(cable.id)}"`))
                 + (users.length && !this.fiberBarrelInto(cable.id) ? btn('add-barrel', '+ Add barrel on this fiber', false, `data-id="${esc(cable.id)}"`) : '')
                 + btn('unpatch-fiber', 'Unpatch fiber', false, `data-id="${esc(cable.id)}"`) + `</div>`
                 + `<div class="fp-note"><b>On the show pull list</b><br>${pull.map(esc).join('<br>')}</div></div>`;
@@ -4830,6 +4846,8 @@ class _FiberPlan {
         else if (act === 'strands') {
             if (typeof this.openStrands === 'function') this.openStrands(id);
             else this._fpOpenCableWindow(id);
+        } else if (act === 'phone') {
+            this._fpPatchOnPhone(id);
         } else if (act === 'add-link') {
             const [boxId, key] = id.split(':');
             const inp = st.model.byBox.get(boxId).inputs.find(i => i.key === key);

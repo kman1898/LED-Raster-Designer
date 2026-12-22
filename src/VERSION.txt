@@ -62,9 +62,10 @@ DATA MAP
 PATCHING
 
 - NEW: Patch fiber from a phone. Patch on a phone, on a breakout box's
-  cable sheet, shows a QR code. Pick the fiber and the end you are at,
-  then check off each plug. A phone at each end and the computer all stay
-  up to date, so you can see when the other end is in.
+  cable sheet or on the Fiber Plan tab, shows a QR code. Pick the fiber
+  and the end you are at, then check off each plug. A phone at each end
+  and the computer all stay up to date, so you can see when the other end
+  is in.
 - NEW: Mark a strand bad, on the phone or the computer, and the link moves
   to the next good strand by itself. Where a TAC has duplex plugs, set
   Plugs to Duplex in its Edit fields or the Strands window, and the whole

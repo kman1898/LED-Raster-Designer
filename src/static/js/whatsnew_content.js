@@ -30,7 +30,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'A map of every strand',
               d: 'Each cable also gets a strand map: a row per strand with both ends, which end sends and which receives, the spares, and any bad strand in red.' },
             { h: 'Patch from a phone',
-              d: 'On a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
+              d: 'On the Fiber Plan tab or a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
             { h: 'Mark a strand bad',
               d: 'Mark it on the phone or the computer and the link moves to the next good strand by itself, or the whole pair does on a TAC set to Duplex. A bad strand is never picked again until you mark it good.' },
             { h: 'Drag to swap strands',
