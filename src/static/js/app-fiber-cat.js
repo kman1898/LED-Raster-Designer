@@ -19,7 +19,7 @@
 //     coding nor two port holes").
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
-import { CAT_SNAKE_CHANNELS, COPPER_LINK_KINDS } from './app-fiber.js';
+import { CAT_SNAKE_CHANNELS, COPPER_LINK_KINDS, PLAIN_COLOR } from './app-fiber.js';
 
 const CAT_KINDS = COPPER_LINK_KINDS.map(([k]) => k);
 
@@ -47,7 +47,13 @@ class _FiberCat {
         return live.length > 0 && live.every(i => this._fpLinkCat(i));
     }
 
-    _fpModelHasCat(model) { return model.boxes.some(b => b.inputs.some(i => this._fpLinkCat(i))); }
+    // What the run sheet's note says of the wires it draws in gray.
+    _fpGrayWords(model) {
+        const cat = model.boxes.some(b => b.inputs.some(i => this._fpLinkCat(i)));
+        const plain = model.cables.some(c => !this._fpIsSnake(c) && this.fiberCableIsPlain(c));
+        return plain && cat ? ' A fiber read in numbers and a Cat cable or snake are gray.'
+            : plain ? ' A fiber read in numbers is gray.' : cat ? ' A Cat cable or snake is gray.' : '';
+    }
 
     // The single Cat cable on a link ("box:key"), or null.
     _fpCatOn(linkId) {
@@ -162,10 +168,10 @@ class _FiberCat {
         return ctx.measureText(text).width;
     }
 
-    // The room a snake's box keeps at each side for its channel numbers, so
-    // no name, route or kind runs under them.
+    // The room a box keeps at each side for its channel or strand numbers
+    // (_fpLaneNo), so no name, route or kind runs under them.
     _fpLanePad(cable) {
-        return Math.ceil(this._fpTabTextW(`Ch ${cable.strands || 2}`, 10)) + 12;
+        return Math.ceil(this._fpTabTextW(`${this._fpIsSnake(cable) ? 'Ch ' : ''}${cable.strands || 2}`, 10)) + 12;
     }
 
     // A snake's box, wide enough for its kind and size in full between them.
@@ -196,9 +202,62 @@ class _FiberCat {
             + `style="left:${a.x + 16}px;top:${a.y - 10}px">${esc(this._fpCatTagWords(copper))}</button>`;
     }
 
-    // "Ch 1" beside each of a snake's dots, inside its box.
-    _fpCatChannel(n, side, x, y) {
-        return `<span class="fp-ch fp-ch-${side}" style="left:${side === 'l' ? x + 8 : x - 38}px;top:${y - 7}px">Ch ${n}</span>`;
+    // "Ch 1" beside each of a snake's dots, inside its box, and the strand's
+    // number beside those of a fiber read in numbers.
+    _fpLaneNo(cable, n, side, x, y) {
+        return `<span class="fp-ch fp-ch-${side}" style="left:${side === 'l' ? x + 8 : x - 38}px;top:${y - 7}px">${this._fpIsSnake(cable) ? `Ch ${n}` : n}</span>`;
+    }
+
+    // ---- a fiber read in numbers ---------------------------------------------
+    //
+    // Its strands have no colors (fiberCableIsPlain), so nothing of it is
+    // drawn in one: its wires are gray round a dark core, thinner than a Cat
+    // cable's, its strands go by number. Two dots, BiDi, barrels and bad
+    // strands are as on any fiber.
+
+    // The wires drawn, each gray one with its core over it.
+    _fpPlainCores(wires) {
+        return wires.map(w => {
+            const d = w.includes(`stroke="${PLAIN_COLOR}"`) && w.match(/ d="([^"]+)"/);
+            return d ? `${w}<path d="${d[1]}" class="fp-plain-core"/>` : w;
+        });
+    }
+
+    // Colors | Numbers in a fiber's side panel, and the right-click row
+    // that swaps it (owner, 2026-12-22: "we should have a way to swap on
+    // fiber screen too").
+    _fpLabelsRow(cable) {
+        const now = cable.labels === 'numbers' ? 'numbers' : 'colors';
+        const b = (v, t) => `<button type="button" class="${now === v ? 'on' : ''}" aria-pressed="${now === v}" data-fp-act="strand-labels" data-mode="${v}" data-id="${esc(cable.id)}">${t}</button>`;
+        return `<div class="fp-row"><span>Strands read</span><span class="fp-seg fp-seg-sm">${b('colors', 'Colors')}${b('numbers', 'Numbers')}</span></div>`;
+    }
+
+    // With several fibers selected, the row is for all of them.
+    _fpLabelsItem(cableId) {
+        const cable = this.getFiberCable(cableId);
+        const picked = this._fpPickedFibers();
+        const n = picked.includes(cableId) ? picked.length : 1;
+        const to = cable.labels === 'numbers' ? 'colors' : 'numbers';
+        return [`labels:${to}`, `Strands read in ${to}${n > 1 ? ` (${n} fibers)` : ''}`];
+    }
+
+    // The fibers selected, no Cat snake among them.
+    _fpPickedFibers() {
+        const st = this._fpState();
+        const ids = [...st.multi].filter(k => k.startsWith('cab:')).map(k => k.slice(4));
+        if (st.selected && st.selected.kind === 'cable' && !ids.includes(st.selected.id)) ids.push(st.selected.id);
+        return ids.filter(id => { const c = this.getFiberCable(id); return c && !this._fpIsSnake(c); });
+    }
+
+    // These fibers' strands read in colors or in numbers: the Data tab's
+    // own setting, one undo step for all of them.
+    _fpSetLabels(ids, labels) {
+        const todo = ids.map(id => this.getFiberCable(id)).filter(c => c && !this._fpIsSnake(c) && (c.labels === 'numbers' ? 'numbers' : 'colors') !== labels);
+        if (!todo.length) return undefined;
+        sendClientLog('fiber_plan_strand_labels', { cables: todo.map(c => c.id), labels }, { area: 'fiber' });
+        return this._fpGesture(null, async () => {
+            for (const c of todo) await this.setFiberCable(c.id, { labels }, this._fpAct('Set Strand Labels'));
+        });
     }
 
     // ---- the side panel --------------------------------------------------------

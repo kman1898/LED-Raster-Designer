@@ -285,6 +285,14 @@
 .fp-dev.fp-sel .fp-sprite { outline-width: calc(2px * var(--fp-inv, 1)); outline-offset: calc(2px * var(--fp-inv, 1)); box-shadow: 0 0 calc(10px * var(--fp-inv, 1)) calc(2px * var(--fp-inv, 1)) rgba(255,255,255,0.45); }
 .fp-bubble.fp-sel, .fp-barrel.fp-sel { box-shadow: 0 0 0 calc(4px * var(--fp-inv, 1)) rgba(226,35,48,0.3), 0 0 calc(10px * var(--fp-inv, 1)) calc(3px * var(--fp-inv, 1)) rgba(226,35,48,0.6); }
 .fp-wire-sel { stroke-width: calc(3.5px * var(--fp-inv, 1)); filter: drop-shadow(0 0 calc(3px * var(--fp-inv, 1)) rgba(255,255,255,0.75)); }
+/* a fiber read in numbers: gray round a dark core, no strand color
+   (app-fiber-cat.js _fpPlainCores), and no swatch beside its strands */
+.fp-wire[stroke="#C8C8C8"] { stroke-width: 3.6; }
+.fp-wire[stroke="#C8C8C8"]:hover { stroke-width: 5; }
+.fp-wire-sel[stroke="#C8C8C8"] { stroke-width: calc(5px * var(--fp-inv, 1)); }
+.fp-plain-core { fill: none; stroke: #1b1b1b; stroke-width: 1.2; pointer-events: none; }
+.fp-xs i[style*="#C8C8C8"] { display: none; }
+.fp-strand.on[style*="#C8C8C8"] { color: #111; }
 /* a Cat snake: its channel numbers inside its box, its warning in the length */
 .fp-ch { position: absolute; width: 30px; font-size: 10px; font-weight: 700; line-height: 14px; color: #555; white-space: nowrap; pointer-events: none; z-index: 2; }
 .fp-ch-r { text-align: right; }

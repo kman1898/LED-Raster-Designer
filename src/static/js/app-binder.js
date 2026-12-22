@@ -8762,9 +8762,8 @@ class _Binder {
     // 2026-10-17) - no swatch, and no tint in the strand map, anywhere.
     _bStrandPiece(n, cable) {
         // a Cat snake's channel has no color either ("Ch 3")
-        const plain = cable && (cable.labels === 'numbers' || cable.kind === 'cat-snake');
         return { text: this.fiberStrandName(n, cable),
-                 swatch: plain ? null : this.fiberStrandSwatch(n, cable) };
+                 swatch: this.fiberCableIsPlain(cable) ? null : this.fiberStrandSwatch(n, cable) };
     }
 
     // A box's fiber, one input at a time (fiberLinkInputs), or null where

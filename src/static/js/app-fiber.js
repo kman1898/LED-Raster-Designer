@@ -70,7 +70,8 @@ export const FIBER_STRAND_SUGGESTIONS = [4, 6, 8, 12, 24, 48];
 // count typed).
 export const CAT_SNAKE_CHANNELS = [2, 4, 6];
 // Cat has no strand colors (owner, 2026-12-22: "cat cable doesn't need fiber
-// color coding"): a snake's channels and a Cat cable are drawn in this gray.
+// color coding"): a snake's channels and a Cat cable are drawn in this gray,
+// and so is a fiber read in numbers (fiberCableIsPlain).
 export const PLAIN_COLOR = '#C8C8C8';
 // A TAC's ends, offered; free text is taken too. An MTP names none.
 export const TAC_CONNECTORS = ['ST', 'LC', 'LC duplex'];
@@ -123,12 +124,20 @@ export function fiberStrandName(n, cable) {
     return `${num} ${color}/${tracer}` + (tier > 1 ? ` x${tier}` : '');
 }
 
+// A cable whose strands wear no color: a Cat snake, and a fiber read in
+// numbers ("If it is numbers only then don't use colors as they won't have
+// colors in real life", owner, 2026-10-17). It gets no swatch anywhere.
+export function fiberCableIsPlain(cable) {
+    return !!cable && (cable.kind === 'cat-snake' || cable.labels === 'numbers');
+}
+
 // The swatch a strand wears: its color, and the tracer stripe past 12 (none
-// in sub-units, where the strand's own color is plain).
+// in sub-units, where the strand's own color is plain). A plain cable's is
+// PLAIN_COLOR, for what draws the strand itself, a wire or its dot.
 export function fiberStrandSwatch(n, cable) {
     const c = cable || {};
     const num = parseInt(n, 10);
-    if (c.kind === 'cat-snake') return { base: PLAIN_COLOR, tracer: null };
+    if (fiberCableIsPlain(c)) return { base: PLAIN_COLOR, tracer: null };
     if (!Number.isFinite(num) || num < 1) return { base: '#777777', tracer: null };
     const [name, base] = FIBER_COLORS[(num - 1) % 12];
     const tier = Math.floor((num - 1) / 12);
@@ -151,6 +160,10 @@ class _Fiber {
 
     fiberStrandSwatch(n, cable) {
         return fiberStrandSwatch(n, cable);
+    }
+
+    fiberCableIsPlain(cable) {
+        return fiberCableIsPlain(cable);
     }
 
     // The strand numbers a cable has, in order: 1..count, except an 8

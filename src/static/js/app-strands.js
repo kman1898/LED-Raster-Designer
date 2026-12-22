@@ -460,7 +460,8 @@ class _Strands {
             ? `linear-gradient(${base} 35%, ${tracer} 35% 65%, ${base} 65%)` : base;
         const name = document.createElement('span');
         name.textContent = this.fiberStrandName(n, cable);
-        b.append(sw, name);
+        if (this.fiberCableIsPlain(cable)) b.append(name);
+        else b.append(sw, name);
         b.addEventListener('click', (e) => {
             e.stopPropagation();
             const r = b.getBoundingClientRect();
