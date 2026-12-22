@@ -197,6 +197,13 @@ def around(page, start, end):
     return (x0 + 6, top), (x1 - 6, top), end
 
 
+def suggested(page):
+    """The name the window up now suggests in its empty Name box."""
+    page.wait_for_function("() => { const n = document.querySelector('#fp-modal-host #fp-new-name'); return n && n.placeholder; }")
+    assert page.input_value('#fp-new-name') == ''
+    return page.get_attribute('#fp-new-name', 'placeholder')
+
+
 def ends(page):
     """{output: [cable, strands]} of the show the page holds."""
     return {e['out']: [e['cable'], e['strands']] for e in

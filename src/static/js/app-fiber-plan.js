@@ -352,12 +352,14 @@ class _FiberPlan {
         const up = this.getFiberCable(bar.from);
         const body = `<p>A new fiber is needed from ${esc(this._fpBeachName(bar.beachId) || 'the barrel')} to ${esc(b.title)}.</p>`
             + `<div class="fp-h">Strands</div><div class="fp-qks">` + sizes.filter(n => n >= need).map(n => this._fpQk('n', String(n), `TAC ${n}`, n === pick)).join('') + `</div>`
+            + `<div>${this._fpNameField('fp-new-name')}</div>`
             + `<p class="fp-muted">It takes that many strands of the barrel you dragged; the rest of its ${rows} stay open.</p>`;
         let n = pick;
         if (this._fpRefuseLocked([b.id])) return;
-        this._fpModal('Add a new fiber?', body, 'Make fiber', () => {
+        const modal = this._fpModal('Add a new fiber?', body, 'Make fiber', (mm) => {
+            const name = this._fpNewName(mm);
             sendClientLog('fiber_plan_barrel_to_box', { bar: bar.id, box: b.title, key, strands: n }, { area: 'fiber' });
-            return this._fpNewFiber({ kind: 'tac', strands: n, connector: 'LC duplex' }, `Add TAC ${n}`).then((made) => {
+            return this._fpMakeFiber(n, name).then((made) => {
                 if (!made) return;
                 return this._fpSplitBarrel(bar, row, made.id).then(() => {
                     const t = this._fpTakes(inId);
@@ -365,8 +367,8 @@ class _FiberPlan {
                 }).then(() => { this._fpRender(); this._fpCenterFibers([made.id]); return this._fpAutoName(made.id); });
             });
         });
-        const modal = document.querySelector('#fp-modal-host .fp-modal');
-        if (modal) modal.addEventListener('fp-pick', (ev) => { if (ev.detail.group === 'n') n = Number(ev.detail.value); });
+        this._fpSuggestName(modal);
+        modal.addEventListener('fp-pick', (ev) => { if (ev.detail.group === 'n') n = Number(ev.detail.value); });
     }
 
     // An open barrel on to the next fiber: its channels meet that fiber's
@@ -2517,15 +2519,17 @@ class _FiberPlan {
         }
     }
 
-    // The new fiber's strand count, asked of the person: a promise of the
-    // number, or null if they cancel.
-    _fpAskStrands(title, intro, sizes, def) {
+    // A new fiber's strand count and name, asked of the person: a promise
+    // of { n, name }, or null if they cancel. `skip`: names promised to
+    // fibers of this drag that are still to be made.
+    _fpAskStrands(title, intro, sizes, def, skip = []) {
         return new Promise((resolve) => {
             let n = def, done = false;
-            const body = `<p>${intro}</p><div class="fp-h">Strands</div><div class="fp-qks">` + sizes.map(s => this._fpQk('n', String(s), `TAC ${s}`, s === def)).join('') + `</div>`;
-            this._fpModal(title, body, 'Make fiber', () => { done = true; resolve(n); });
-            const modal = document.querySelector('#fp-modal-host .fp-modal');
-            if (modal) modal.addEventListener('fp-pick', (ev) => { if (ev.detail.group === 'n') n = Number(ev.detail.value); });
+            const body = `<p>${intro}</p><div class="fp-h">Strands</div><div class="fp-qks">` + sizes.map(s => this._fpQk('n', String(s), `TAC ${s}`, s === def)).join('') + `</div>`
+                + `<div>${this._fpNameField('fp-new-name')}</div>`;
+            const modal = this._fpModal(title, body, 'Make fiber', (m) => { done = true; resolve({ n, name: this._fpNewName(m) }); });
+            this._fpSuggestName(modal, '#fp-new-name', skip);
+            modal.addEventListener('fp-pick', (ev) => { if (ev.detail.group === 'n') n = Number(ev.detail.value); });
             const host = document.getElementById('fp-modal-host');
             const watch = new MutationObserver(() => { if (!done && !host.querySelector('.fp-modal')) { watch.disconnect(); done = true; resolve(null); } });
             watch.observe(host, { childList: true });
@@ -2569,9 +2573,8 @@ class _FiberPlan {
         }
     }
 
-    _fpMakeFiber(n) {
-        const before = new Set(this.getFiberCables().map(c => c.id));
-        return this.createFiberCable({ kind: 'tac', strands: n, connector: 'LC duplex' }, this._fpAct(`Add TAC ${n}`)).then(() => this.getFiberCables().find(c => !before.has(c.id)) || null);
+    _fpMakeFiber(n, name = '') {
+        return this._fpNewFiber({ kind: 'tac', strands: n, connector: 'LC duplex', ...(name ? { name } : {}) }, `Add TAC ${n}`);
     }
 
     // The chain: output -> (fiber | location)... -> box input, one undo
@@ -2600,9 +2603,9 @@ class _FiberPlan {
         const madeIds = [];
         if (via[0].kind === 'cable') { fiber = this.getFiberCable(via[0].id); i = 1; }
         else {
-            const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc((od.proc && od.proc.beachId ? this._fpBeachName(od.proc.beachId) : '') || (od.proc ? od.proc.name : 'the processor'))} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
-            if (!n) return;
-            fiber = await this._fpMakeFiber(n);
+            const ask = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc((od.proc && od.proc.beachId ? this._fpBeachName(od.proc.beachId) : '') || (od.proc ? od.proc.name : 'the processor'))} to ${esc(this._fpBeachName(via[0].id) || 'the location')}.`, [4, 8, 12, 24, 48], 24);
+            if (!ask) return;
+            fiber = await this._fpMakeFiber(ask.n, ask.name);
             if (fiber) madeIds.push(fiber.id);
         }
         if (!fiber) return;
@@ -2631,9 +2634,10 @@ class _FiberPlan {
             }
             if (pick) { skip.add(pick.id); plan.set(k, { fiber: pick }); continue; }
             const sizes = [1, 2, 4, 8, 12, 24].filter(x => x >= width);
-            const n = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc(this._fpBeachName(via[k].id) || 'the barrel')} to ${esc(bx.title)}.`, sizes, sizes[0]);
-            if (!n) return;
-            plan.set(k, { n });
+            const ask = await this._fpAskStrands('Add a new fiber?', `A new fiber is needed from ${esc(this._fpBeachName(via[k].id) || 'the barrel')} to ${esc(bx.title)}.`, sizes, sizes[0],
+                [...plan.values()].map(x => x.name).filter(Boolean));
+            if (!ask) return;
+            plan.set(k, ask);
         }
         // the output on the strands it is on already, else the first free.
         // Every strand a barrel already takes off this fiber is held, a box
@@ -2651,7 +2655,7 @@ class _FiberPlan {
             const nxt = via[i + 1];
             const step = plan.get(i);
             if (nxt && nxt.kind === 'cable') i++;
-            const down = step && step.fiber ? step.fiber : await this._fpMakeFiber((step && step.n) || width);
+            const down = step && step.fiber ? step.fiber : await this._fpMakeFiber((step && step.n) || width, step && step.name);
             if (!down) return;
             if (!(step && step.fiber)) madeIds.push(down.id);
             await this._fpSplitBarrel(bar, 0, down.id);
@@ -2972,7 +2976,7 @@ class _FiberPlan {
         const outId = d.out ? fromId : (d.input && d.input.from ? d.input.from.out.id : null);
         const inId = d.out ? this._fpPartner(fromId) : fromId;
         if (!outId) { this._toast('Drag from a processor output, or from a box input a processor feeds.', true, 4500); return; }
-        if (!inId) { this._fpOpenRunToLocation(outId, null, beachId); return; }
+        if (!inId) return this._fpOpenRunToLocation(outId, null, beachId);
         const [boxId, key] = inId.split(':');
         const b = st.model.byBox.get(boxId);
         const inp = b && b.inputs.find(i => i.key === key);
@@ -2994,7 +2998,7 @@ class _FiberPlan {
             this._fpOpenAddBarrel(inp.cable.id, beachId);
             return;
         }
-        this._fpOpenRunToLocation(outId, inId, beachId);
+        return this._fpOpenRunToLocation(outId, inId, beachId);
     }
 
     // A processor output dropped on a location (owner, 2026-12-20): the
@@ -3004,7 +3008,7 @@ class _FiberPlan {
     // another size is picked - named the way the show names its TACs
     // ("TAC A", "TAC A home run"). The box's input goes on that fiber
     // where the output feeds one; else the far fiber waits, on nothing.
-    _fpOpenRunToLocation(outId, inId, beachId) {
+    async _fpOpenRunToLocation(outId, inId, beachId) {
         const st = this._fpState();
         const m = st.model;
         const proc = m.procs.find(p => p.outputs.some(o => o.id === outId));
@@ -3020,11 +3024,7 @@ class _FiberPlan {
         // a home run here already: one a barrel at this location runs from
         const homes = this.getFiberCables().filter(c => c.kind === 'tac' && !usedBy.has(c.id) && !into.has(c.id)
             && this.fiberPlanBarrels().some(x => x.from === c.id && (x.beachId || null) === beachId));
-        const names = new Set(this.getFiberCables().map(c => c.name));
-        let base = proc ? `TAC ${proc.name}` : '';
-        if (!base || names.has(base)) {
-            for (let i = 0; i < 26; i++) { const n = `TAC ${String.fromCharCode(65 + i)}`; if (!names.has(n)) { base = n; break; } }
-        }
+        const base = (await this._fpNames()).tac || 'TAC';
         const where = this._fpBeachName(beachId) || 'this location';
         const body = `<p class="fp-muted">${esc(proc ? `${proc.name} ${out ? out.title || '' : ''}` : 'This output')} runs to ${esc(where)}${b ? `, then on to ${esc(b.title)} ${esc(inp ? inp.title : '')}` : ''}.</p>`
             + `<div class="fp-h">Home run, processor to ${esc(where)}</div><div class="fp-qks">${homes.map((c, i) => this._fpQk('home', c.id, c.name || c.id, i === 0, `${this.fiberCableShortKind(c)} · ${(Number(c.strands) || 0) - takenOf(c.id).size} free`)).join('')}`
@@ -4686,7 +4686,35 @@ class _FiberPlan {
             + `<div><label class="fp-label" for="fp-new-ft">Length (${esc(this.cableUnitWord ? this.cableUnitWord() : 'ft')})</label><input id="fp-new-ft" type="text" class="fp-input" inputmode="decimal"></div><div></div></div>`;
     }
 
+    // The name a new fiber gets while the person types none: the show's
+    // next one for its kind, TAC B or MTP A, from the one rule that names
+    // them (the server's, processor_catalog fiber_default_name). Shown in
+    // the empty Name box, it follows the kind picked, comes back when the
+    // box is cleared, and is what is saved (_fpNewName).
+    _fpNames(skip = []) {
+        const q = skip.map(s => `skip=${encodeURIComponent(s)}`).join('&');
+        return fetch(`/api/fiber-cables/names${q ? `?${q}` : ''}`).then(r => r.json()).then(d => (d && d.names) || {}).catch(() => ({}));
+    }
+
+    _fpSuggestName(modal, input = '#fp-new-name', skip = []) {
+        let names = {};
+        const show = (kind) => { const el = modal.querySelector(input); if (el) el.placeholder = names[kind || this._fpPick(modal, 'kind') || 'tac'] || ''; };
+        modal.addEventListener('fp-pick', (e) => { if (e.detail.group === 'kind') show(e.detail.value); });
+        modal._fpNamesIn = this._fpNames(skip).then(n => { names = n; show(); });
+        return modal._fpNamesIn;
+    }
+
+    _fpNewName(modal, input = '#fp-new-name') {
+        const el = modal.querySelector(input);
+        return el ? el.value.trim() || el.placeholder || '' : '';
+    }
+
+    _fpNameField(id, label = 'Name') {
+        return `<label class="fp-label" for="${id}">${esc(label)}</label><input id="${id}" type="text" class="fp-input">`;
+    }
+
     _fpWireNewFiber(modal) {
+        this._fpSuggestName(modal);
         modal.addEventListener('fp-pick', (e) => {
             const { group, value } = e.detail;
             if (group !== 'kind') return;
@@ -4701,7 +4729,7 @@ class _FiberPlan {
         const body = { kind };
         if (kind === 'tac' || kind === 'mtp') body.strands = Number(this._fpPick(modal, 'strands')) || 12;
         if (kind === 'tac') body.connector = this._fpPick(modal, 'ends') || 'LC duplex';
-        const name = modal.querySelector('#fp-new-name').value.trim();
+        const name = this._fpNewName(modal);
         const ft = modal.querySelector('#fp-new-ft').value.trim();
         if (name) body.name = name;
         if (ft) body.ft = ft;
@@ -5024,6 +5052,7 @@ class _FiberPlan {
                 + `<div class="fp-h">Signal</div><div class="fp-qks">${this._fpQk('signal', 'auto', 'As set', mode === 'auto', 'what each box is set to')}${this._fpQk('signal', 'duplex', 'LED Duplex', mode === 'duplex', 'a pair of strands')}${this._fpQk('signal', 'bidi', 'LED BiDi', mode === 'bidi', 'one strand, sets the link to BiDi')}</div>`
                 + `<div class="fp-h">Box inputs for this screen</div><div class="fp-prows">${rows.join('') || '<p class="fp-muted">No box input on this screen is fed yet.</p>'}</div>`
                 + `<div class="fp-h">Fiber</div><div class="fp-qks">${cables.map((c, i) => this._fpQk('pcable', c.id, c.name || c.id, i === 0, this.fiberCableShortKind ? this.fiberCableShortKind(c) : c.kind)).join('')}${this._fpQk('pcable', 'new', '+ New TAC', !cables.length, 'sized to fit')}</div>`
+                + `<div class="fp-new"${cables.length ? ' hidden' : ''}>${this._fpNameField('fp-new-name')}</div>`
                 // via a location (owner, 2026-12-20): the fiber runs from a
                 // home run through barrels there
                 + `<div class="fp-h">Via a location</div><div class="fp-qks">${this._fpQk('via', '', 'Direct', !via, 'no barrel')}`
@@ -5040,7 +5069,7 @@ class _FiberPlan {
             const cable = this._fpPick(mm, 'pcable') || 'new';
             const where = this._fpPick(mm, 'via') || '';
             const before = new Set(this.getFiberCables().map(c => c.id));
-            const done = this._fpPatchLinks(links, cable, signal);
+            const done = this._fpPatchLinks(links, cable, signal, cable === 'new' ? this._fpNewName(mm) : null);
             if (!where) return done;
             // a new location is named in a window of its own, once this one
             // has closed; canceling it leaves the run direct
@@ -5054,11 +5083,14 @@ class _FiberPlan {
                 if (made) return this._fpRunViaLocation(made, beachId);
             });
         }, true);
+        this._fpSuggestName(modal);
         modal.addEventListener('fp-pick', (e) => {
+            if (e.detail.group === 'pcable') { modal.querySelector('.fp-new').hidden = e.detail.value !== 'new'; return; }
             if (e.detail.group === 'via') { via = e.detail.value; return; }
             if (e.detail.group !== 'screen') return;
             screen = m.screens.find(s => String(s.layer.id) === e.detail.value) || screen;
             modal.querySelector('.fp-modal-body').innerHTML = build();
+            this._fpSuggestName(modal);
         });
     }
 

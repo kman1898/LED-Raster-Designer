@@ -1893,6 +1893,18 @@ def _store_trunk_places(data, cable):
                 cable[end] = data[end]
 
 
+@processors_bp.route('/api/fiber-cables/names', methods=['GET'])
+def get_fiber_cable_names():
+    """The name each kind of fiber made now would get, {names: {tac: 'TAC
+    B', mtp: 'MTP A', ...}} (fiber_default_name): what a window that makes
+    one suggests, and so what is saved where the person types none. `skip`
+    (repeated) is a name another window already promised."""
+    skip = {s.strip() for s in request.args.getlist('skip') if s.strip()}
+    return jsonify({'names': {
+        kind: catalog.fiber_default_name(app.current_project, kind, skip)
+        for kind in catalog.FIBER_KINDS if kind != catalog.CAT_SNAKE}})
+
+
 @processors_bp.route('/api/fiber-cables', methods=['POST'])
 def add_fiber_cable():
     """Make one cable - a TAC or an MTP of any strand count, an

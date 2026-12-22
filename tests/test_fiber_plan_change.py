@@ -285,6 +285,7 @@ def test_a_fiber_with_no_room_is_listed_with_the_reason(page):
         drag(page, dot(o), bubble(ids['cables'][0]))
         drag(page, dot(i), bubble(ids['cables'][0]))
     drag(page, dot(ports[0][1]), bubble(ids['cables'][2]))
+    drag(page, dot(ports[1][1]), bubble(ids['cables'][2]))
     was, before = links(page), steps(page)
     lines = change(page, dot(ports[4][0]), 'Change fiber for Card 2, 4 OPTs', None)
     assert lines == ['MTP A · on it now', 'SMALL · 3 free, needs 4', 'PAIR · full', 'New fiber...']

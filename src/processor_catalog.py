@@ -3507,11 +3507,13 @@ def fiber_link_need(cvt, cable=None, key=None):
     return 1 if fiber_link_bidi(cvt, key) else 2
 
 
-def fiber_default_name(project, kind):
+def fiber_default_name(project, kind, skip=()):
     """The first free default name for a new cable of `kind`, show-wide:
     TAC A, TAC B ... and MTP A ... each on its own letters (the snakes'
-    lettering), DUO 1, QUAD 1 ... numbered."""
+    lettering), DUO 1, QUAD 1 ... numbered. `skip`: names already
+    promised to cables about to be made."""
     taken = {(c.get('name') or '').strip() for c in show_fiber_cables(project)}
+    taken.update(skip)
     prefix = _FIBER_NAME_PREFIX.get(kind, 'TAC ')
     if kind in FIBER_KIND_FIBERS:
         n = 1
