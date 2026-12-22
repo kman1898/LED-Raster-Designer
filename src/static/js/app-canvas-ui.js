@@ -344,14 +344,16 @@ class _CanvasUi {
         });
     }
 
-    _applyProjectUpdate(data) {
+    // `sent`: the show as the request went (_showAsSent), so an edit made
+    // before the answer came stays (_keepEditsSince).
+    _applyProjectUpdate(data, sent = null) {
         // Undo audit: same shape guard _adoptRepairedProject applies. The
         // canvas/layer routes return {'error': ...} bodies on a stale id, and
         // callers reach here without checking r.ok - adopting one as
         // this.project let the very next saveState record an empty project.
         if (!data || !Array.isArray(data.layers)) return;
         this._logCanvasSizesTaken(this.project, data, 'server_answer');
-        data = this._keepEditsSince(data);
+        data = this._keepEditsSince(data, sent);
         // Preserve client-side properties that may be on existing layers
         // before we overwrite the project reference.
         const savedClientProps = {};
@@ -498,15 +500,17 @@ class _CanvasUi {
             body.raster_height = prefs.rasterHeight;
             body.show_raster_height = prefs.rasterHeight;
         }
+        const sent = this._showAsSent();
         return fetch('/api/canvas', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(body)
         }).then(r => r.json()).then(data => {
-            this._applyProjectUpdate(data);
+            this._applyProjectUpdate(data, sent);
             // saveState AFTER mutation so the snapshot captures the new canvas.
             // One Cmd+Z then reverts exactly this Add.
             if (typeof this.saveState === 'function') this.saveState('Add Canvas');
+            this._saveShowAgain(sent);
         });
     }
 

@@ -1516,18 +1516,22 @@ class _ScreenInfo {
         const pullBefore = typeof this._pullLiveRowKeys === 'function'
             ? this._pullLiveRowKeys() : null;
         
+        const sent = this._showAsSent();
         fetch(`/api/layer/${layerId}`, {
             method: 'DELETE'
         })
         .then(res => res.json())
         .then(project => {
-            this.project = project;
-            
-            // Restore client-side properties to remaining layers
-            this.project.layers.forEach(layer => {
+            // Restore client-side properties to remaining layers, as they
+            // were when the request went; an edit made since goes on top
+            // (_keepEditsSince), and the deleted screen stays out.
+            project.layers.forEach(layer => {
                 if (savedClientProps[layer.id]) {
                     Object.assign(layer, savedClientProps[layer.id]);
                 }
+            });
+            this.project = this._keepEditsSince(project, sent, [layerId]);
+            this.project.layers.forEach(layer => {
                 // Whatever the server handed back, a screen carries an
                 // eligible breakout (2026-09-22).
                 if (typeof this.normalizePowerBreakout === 'function') {
@@ -1560,6 +1564,7 @@ class _ScreenInfo {
             
             // Save state after delete
             this.saveState('Delete Layer');
+            this._saveShowAgain(sent);
         });
     }
     

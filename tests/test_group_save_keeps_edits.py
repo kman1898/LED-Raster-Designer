@@ -597,3 +597,170 @@ def test_a_show_opened_with_a_name_still_being_typed_goes_ahead(page):
     for side in ('page', 'server'):
         assert out[side]['groups'] == [], (side, out)
     assert out['steps'] == ['Initial State'], out
+
+
+# ── a canvas added, a screen deleted: the answer is the whole show too ───
+
+SETTLE_JS = """async () => { const a = window.app;
+    await a._groupCommitChain; await a._layerSavesSettled(); await a._distroPushQueue;
+    for (let s; s !== a._showSave;) { s = a._showSave; await s; }
+    if (a._flushPendingSaveState) a._flushPendingSaveState();
+    await a._layerSavesSettled(); }"""
+
+
+class HoldOne:
+    """Holds the answer to the first `method` request to `url` until go()."""
+
+    def __init__(self, page, method, url):
+        self.page, self.method, self.url, self.held = page, method, re.compile(url), []
+
+    def __enter__(self):
+        def handler(route):
+            if route.request.method == self.method and not self.held:
+                self.held.append((route, route.fetch()))
+            else:
+                route.fallback()
+        self.page.route(self.url, handler)
+        return self
+
+    def wait(self):
+        for _ in range(200):
+            if self.held:
+                return
+            self.page.wait_for_timeout(25)
+        raise AssertionError(f'no {self.method} was sent')
+
+    def go(self):
+        self.held[0][0].fulfill(response=self.held[0][1])
+
+    def __exit__(self, *exc):
+        self.page.unroute_all(behavior='ignoreErrors')
+
+
+@pytest.mark.parametrize('edit', ['names', 'width', 'rename', 'move', 'distro'])
+def test_an_edit_made_while_a_canvas_is_added_is_kept(page, edit):
+    _seed(page)
+    page.evaluate("() => window.app.groupSelectedLayers()")
+    make, holds = EDITS[edit]
+    with HoldOne(page, 'POST', r'.*/api/canvas$') as hold:
+        page.evaluate("() => { window.__done = false; window.app.addCanvas().then(() => { window.__done = true; }); }")
+        hold.wait()
+        make(page)
+        page.wait_for_timeout(150)
+        hold.go()
+        page.wait_for_function("() => window.__done === true", timeout=15000)
+        page.evaluate(SETTLE_JS)
+        out = page.evaluate(READ_JS)
+    for side in ('page', 'server'):
+        assert holds(out[side]), (side, out)
+        assert out[side]['canvases'] == 2, (side, out)
+        assert [g[1] for g in out[side]['groups']] == [2], (side, out)
+    assert out['steps'][-1] == 'Add Canvas' and len(out['steps']) == 4, out
+    back = _undo(page)
+    for side in ('page', 'server'):
+        assert back[side]['canvases'] == 1 and holds(back[side]), (side, back)
+    assert not page._errors, page._errors
+
+
+def test_two_quick_edits_of_a_screen_reach_the_server_as_a_canvas_lands(page):
+    """The second edit's save waits its turn behind the first when the
+    canvas's answer comes: it still goes out."""
+    ids = _seed(page)
+    with HoldOne(page, 'POST', r'.*/api/canvas$') as canvas, HoldOne(page, 'PUT', r'.*/api/layer/\d+.*') as save:
+        page.evaluate("() => { window.__done = false; window.app.addCanvas().then(() => { window.__done = true; }); }")
+        canvas.wait()
+        page.evaluate("""(id) => { const a = window.app; const l = a.project.layers.find(x => x.id === id);
+            for (const name of ['ONE', 'TWO']) { l.name = name; a._putLayer(id, {name}); a.saveState('Rename Layer'); } }""",
+                      ids['C'])
+        save.wait()
+        canvas.go()
+        page.wait_for_function("() => window.__done === true", timeout=15000)
+        save.go()
+        page.evaluate(SETTLE_JS)
+        out = page.evaluate(READ_JS)
+    for side in ('page', 'server'):
+        assert 'TWO' in out[side]['layers'] and out[side]['canvases'] == 2, (side, out)
+
+
+@pytest.mark.parametrize('late', ['DELETE', 'GET', 'menu'])
+@pytest.mark.parametrize('edit', ['names', 'width', 'move', 'distro'])
+def test_an_edit_made_while_a_screen_is_deleted_is_kept(page, edit, late):
+    """The edit made before either answer is in stays and the screen stays
+    gone. Each has its own undo step, in the order they were made."""
+    ids = _seed(page)
+    page.evaluate("() => window.app.groupSelectedLayers()")
+    make, holds = EDITS[edit]
+    page.evaluate("(id) => { const a = window.app; a.setSelectedLayersByIds([id], id); }", ids['C'])
+    with HoldOne(page, 'DELETE' if late == 'menu' else late, r'.*/api/(project|layer/\d+)$') as hold:
+        page.evaluate("""([id, menu]) => { const a = window.app;
+            if (menu) a.deleteLayer(id); else a.deleteCurrentLayer(); }""", [ids['C'], late == 'menu'])
+        hold.wait()
+        page.evaluate("""([a, b]) => { const app = window.app;
+            app.setSelectedLayersByIds([a, b], a); app.loadLayerToInputs(); }""", [ids['A'], ids['B']])
+        make(page)
+        page.wait_for_timeout(150)
+        hold.go()
+        page.wait_for_function("() => !window.app.deletionInProgress"
+                               " && window.app.history.some(h => h.action === 'Delete Layer')", timeout=15000)
+        page.evaluate(SETTLE_JS)
+    page.wait_for_timeout(300)
+    out = page.evaluate(READ_JS)
+    for side in ('page', 'server'):
+        assert holds(out[side]), (side, out)
+        assert sorted(out[side]['layers']) == ['A', 'B'], (side, out)
+        assert [g[1] for g in out[side]['groups']] == [2], (side, out)
+    # by the last read ('GET') the screen was gone before the edit was made
+    deleted_last = late != 'GET'
+    assert len(out['steps']) == 4 and out['steps'][3 if deleted_last else 2] == 'Delete Layer', out
+    back = _undo(page)
+    for side in ('page', 'server'):
+        assert holds(back[side]) is deleted_last, (side, back)
+        assert ('C' in back[side]['layers']) is deleted_last, (side, back)
+    back = _undo(page)
+    for side in ('page', 'server'):
+        assert not holds(back[side]) and 'C' in back[side]['layers'], (side, back)
+    assert not page._errors, page._errors
+
+
+@BOTH_WAYS
+@pytest.mark.parametrize('menu', [False, True])
+@pytest.mark.parametrize('verb', ['group', 'duplicate'])
+def test_a_screen_deleted_while_a_group_saves_never_comes_back(page, verb, menu, how):
+    """Another screen, and one the change itself just made (the server has
+    never heard of it when its delete arrives)."""
+    ids = _seed(page)
+    js = "a.groupSelectedLayers()"
+    if verb == 'duplicate':
+        page.evaluate("() => window.app.groupSelectedLayers()")
+        js = "a.duplicateGroup(a.project.groups[0].id)"
+    with Hold(page, how) as hold:
+        hold.group("() => { const a = window.app; window.__done = false; " + js
+                   + ".then(() => { window.__done = true; }); }")
+        gone = page.evaluate("(ids) => window.app.project.layers.map(l => l.id).find(id => !ids.includes(id))",
+                             list(ids.values())) if verb == 'duplicate' else ids['C']
+        page.evaluate("""([id, menu]) => { const a = window.app; a.setSelectedLayersByIds([id], id);
+            if (menu) a.deleteLayer(id); else a.deleteCurrentLayer(); }""", [gone, menu])
+        page.wait_for_function("() => window.app.history[window.app.historyIndex].action === 'Delete Layer'", timeout=15000)
+        ids_js = "p => p.layers.map(l => l.id)"
+        assert gone not in page.evaluate(f"() => ({ids_js})(window.app.project)")
+        out = hold.settle()
+    page.wait_for_timeout(300)
+    assert gone not in page.evaluate(f"() => ({ids_js})(window.app.project)"), out
+    assert gone not in page.evaluate(f"async () => ({ids_js})(await (await fetch('/api/project')).json())"), out
+    assert [g[1] for g in out['page']['groups']][0] == 2 and out['same'], out
+    assert not page._errors, page._errors
+
+
+def test_a_delete_the_server_refuses_leaves_the_show(page):
+    ids = _seed(page)
+    page.route(re.compile(r'.*/api/layer/\d+$'), lambda route: route.fulfill(
+        status=409, content_type='application/json', body='{"error": "no"}'))
+    try:
+        page.evaluate("(id) => { const a = window.app; a.setSelectedLayersByIds([id], id); a.deleteCurrentLayer(); }",
+                      ids['C'])
+        page.wait_for_function("() => !window.app.deletionInProgress", timeout=15000)
+    finally:
+        page.unroute_all(behavior='ignoreErrors')
+    out = page.evaluate(READ_JS)
+    for side in ('page', 'server'):
+        assert sorted(out[side]['layers']) == ['A', 'B', 'C'], (side, out)

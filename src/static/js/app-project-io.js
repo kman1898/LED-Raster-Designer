@@ -70,12 +70,14 @@ class _ProjectIo {
     saveProject() {
         this.project.app_version = this.appVersion();
         if (typeof this.stampPowerRules === 'function') this.stampPowerRules(this.project);
-        fetch('/api/project', {
+        const save = fetch('/api/project', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(this.project)
-        })
-        .then(() => {
+        });
+        // the newest one, for _saveShowAgain (app-screen-groups)
+        this._showSave = save.catch(() => {});
+        save.then(() => {
             document.getElementById('status-message').textContent = 'Project saved';
             setTimeout(() => {
                 document.getElementById('status-message').textContent = 'Ready';

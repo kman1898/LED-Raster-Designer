@@ -105,8 +105,9 @@ class _History {
         // view takes the opened project's saved camera when this moves
         // (app-stage3d.js _s3dAdoptViewState).
         this._projectEpoch = (this._projectEpoch || 0) + 1;
-        // a group change still on its way was of the show going away
+        // a group change or a delete still on its way was of the show going away
         this._groupOut = null;
+        this._deleteStep = undefined;
         // A held number's step so far belonged to the history going away;
         // the hold goes on, and what it changes from here is a step of the
         // new one (_wireNumberHold).
@@ -429,6 +430,7 @@ class _History {
         // A group change the server has not answered was made before
         // whatever comes now: its step is taken first (app-screen-groups).
         if (this._groupOut) this._takeGroupStep();
+        this._takeDeleteStep();
         if (!this._saveStateTimer) return;
         clearTimeout(this._saveStateTimer);
         this._saveStateTimer = null;
@@ -436,6 +438,16 @@ class _History {
         this._pendingSaveAction = null;
         this._pendingSaveKey = null;
         if (pending) this.saveState(pending);
+    }
+
+    // The step of a delete the server has answered (`_deleteStep`, the show
+    // without the screen) and whose last read is still on its way, taken
+    // before the step of an edit made meanwhile. null: taken.
+    _takeDeleteStep() {
+        const json = this._deleteStep;
+        if (!json) return;
+        this._deleteStep = null;
+        this._takeStep('Delete Layer', json);
     }
 
     // ONE STEP PER HELD NUMBER (owner, 2026-11-18). Holding a number
@@ -1084,14 +1096,20 @@ class _History {
             ? this._pullLiveRowKeys() : null;
         this.currentLayer = null;
         
-        // Delete all selected layers sequentially
+        // Delete all selected layers sequentially. An edit made while they
+        // land stays (_keepEditsSince); a screen the server took out (`gone`)
+        // never comes back with it.
+        const gone = [];
+        const began = this._showAsSent();
+        this._deleteStep = undefined;
         const deleteNext = (ids) => {
+            const sent = this._showAsSent();
             if (ids.length === 0) {
                 // All deletes done - refresh project
                 fetch('/api/project')
                     .then(res => res.json())
                     .then(project => {
-                        this.project = project;
+                        this.project = this._keepEditsSince(project, sent, gone);
                         this.dedupeProjectLayers('delete_layer');
                         
                         if (this.project.layers.length > 0) {
@@ -1131,7 +1149,10 @@ class _History {
                         // WITHOUT the deleted screen, so redo re-applies the
                         // delete. See the note where deletionInProgress is
                         // set.
-                        this.saveState('Delete Layer');
+                        const taken = this._deleteStep === null;
+                        this._deleteStep = undefined;
+                        if (!taken) this.saveState('Delete Layer');
+                        this._saveShowAgain(began);
                         this.updateUI();
                     })
                     .finally(() => {
@@ -1160,7 +1181,11 @@ class _History {
             fetch(`/api/layer/${id}`, { method: 'DELETE' })
                 .then(res => res.json())
                 .then(project => {
-                    this.project = project;
+                    // refused: the screen stays, and so does the show
+                    if (!project || !Array.isArray(project.layers)) throw new Error(project && project.error);
+                    gone.push(id);
+                    this.project = this._keepEditsSince(project, sent, gone);
+                    this._deleteStep = this._showJson();
                     // The view is drawn again once the last delete lands,
                     // but a highlight on the deleted screen went with this
                     // reply: the IDM Locator's readout follows it now, so

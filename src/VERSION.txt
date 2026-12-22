@@ -146,8 +146,8 @@ HARDWARE
 
 SAVING
 
-- FIX: An edit made right after grouping screens, or after any other
-  change to a group, is kept. On a busy computer it could go back.
+- FIX: An edit made right after changing a group, adding a canvas or
+  deleting a screen is kept. On a busy computer it could go back.
 
 v1.7.7 - December 20, 2026
 ----------------------------
