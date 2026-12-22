@@ -69,8 +69,17 @@ What this file pins:
   tab or the phone; members that disagree in a saved show count the
   first one's way. A member standing apart, or meeting another only at a
   corner, counts from its own 0,0 with its own Rows from.
-* Rows from (owner, 2026-11-24): each screen's heading on both lists, on
-  the tab and the phone, has a Top / Bottom switch; Bottom counts its
+* The phone's swap list is its rows (owner, 2026-12-22: "I want the
+  majority of the page to be swapping info only"): Swap mode, its colors,
+  Whole wall, Front / Back and Rows from are behind one Options button,
+  closed each time the list opens. Closed, one small line says what is on
+  that is not the usual, and opens the options; the rows scroll while the
+  top bar and Undo and Redo stay put, on a phone held upright or on its
+  side. The main screen's Swap mode tag opens the options at its switch.
+* Rows from (owner, 2026-11-24): each screen has a Top / Bottom switch, in
+  its heading on the tab's lists and in the phone's options, where the
+  phone's headings say "Rows from the bottom" (and "top" when the screens
+  differ); Bottom counts its
   cabinet rows up from the bottom (and, past 3 x 3, a module's row in its
   cabinet too), the words never change. A screen with a footer starts on
   Bottom, a header or neither on Top. A pick is that screen's, kept with
@@ -499,6 +508,27 @@ def open_swap(ph):
     ph.wait_for_selector('#ph-swap-sheet', state='visible')
 
 
+def open_options(ph):
+    """The swap list's options, from its Options button."""
+    if ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'false':
+        ph.tap('#ph-swap-options')
+    ph.wait_for_selector('#ph-swap-panel', state='visible')
+
+
+def close_options(ph):
+    if ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'true':
+        ph.tap('#ph-swap-options')
+    ph.wait_for_selector('#ph-swap-panel', state='hidden')
+
+
+def swap_off(pg):
+    """Swap mode and Whole wall off, whatever a test left on: the show's
+    reset keeps them, so they would reach the next test."""
+    pg.evaluate("""() => fetch('/api/project/idm-swap', {method: 'PUT', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({swap: {on: false, color: '#ffffff'}, origin: 'test'})})""")
+    settled(pg, lambda: pg.evaluate("() => window.app.project.idmSwap"), lambda v: not v or not (v['on'] or v.get('whole')))
+
+
 def close_swap(ph):
     ph.tap('#ph-swap-close')
     ph.wait_for_selector('#ph-swap-sheet', state='hidden')
@@ -695,6 +725,154 @@ MENU_JS = """() => {
         pad: Array.from(document.querySelectorAll('.ph-pad button')).map(box),
     };
 }"""
+
+
+SWAP_PAGE_JS = """() => {
+    const box = (sel) => { const e = document.querySelector(sel); if (!e || !e.offsetParent) return null;
+        const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; };
+    const s = document.getElementById('ph-swap-scroll');
+    return {vw: innerWidth, vh: innerHeight, scroll: box('#ph-swap-scroll'), first: box('#ph-list .ph-row'),
+        back: box('#ph-swap-close'), title: box('#ph-swap-title'), options: box('#ph-swap-options'),
+        status: box('#ph-swap-status'), undo: box('#ph-swap-undo'), redo: box('#ph-swap-redo'),
+        titleCut: (e => e.scrollWidth > e.clientWidth)(document.getElementById('ph-swap-title')),
+        at: s.scrollTop, end: s.scrollHeight - s.clientHeight, pageAt: scrollY,
+        wide: document.documentElement.scrollWidth > innerWidth || s.scrollWidth > s.clientWidth};
+}"""
+
+
+# The size, and the share of the page the list had with the settings above
+# it (2026-12-22, two screens): no whole row on a phone on its side.
+@pytest.mark.parametrize('size, was', [((390, 844), 0.49), ((320, 568), 0.24), ((430, 932), 0.55),
+                                       ((568, 320), 0.05), ((844, 390), 0.04)])
+def test_the_swap_list_is_its_rows_with_the_settings_behind_options(page, e2e_server, pw_browser, size, was):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    # a long list: every module of IdmA's 3 x 2 cabinets
+    put_marks(page, 'IdmA', 2, 2, [f'{c},{r},{x},{y}' for c in range(3) for r in range(2) for x in range(2) for y in range(2)])
+    ctx, ph = open_phone(pw_browser, e2e_server, size=size)
+    try:
+        open_swap(ph)
+        # closed: the rows start right under the title, nothing else above
+        got = ph.evaluate(SWAP_PAGE_JS)
+        assert ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'false'
+        assert ph.get_attribute('#ph-swap-options', 'aria-controls') == 'ph-swap-panel'
+        assert ph.inner_text('#ph-swap-options') == 'Options'
+        assert not ph.is_visible('#ph-swap-panel') and got['status'] is None, got
+        share = (got['scroll'][3] - got['scroll'][1]) / got['vh']
+        assert share >= 0.75 and share > was + 0.25, (share, was)
+        assert got['first'][1] - got['back'][3] <= 60, got
+        assert not got['wide'] and not got['titleCut'], got
+        # the title stays in the bar, whatever the font
+        assert got['title'][1] >= got['back'][1] and got['title'][3] <= got['back'][3], got
+        # Options is on the right of the title; every button a finger's size
+        assert got['back'][2] <= got['title'][0] and got['title'][2] <= got['options'][0], got
+        for name in ('back', 'options', 'undo', 'redo'):
+            l, t, r, b = got[name]
+            assert r - l >= 44 and b - t >= 44 and l >= 0 and r <= got['vw'] and b <= got['vh'], (name, got)
+        # the rows scroll to the last; the bars stay put
+        ph.evaluate("() => { document.getElementById('ph-swap-scroll').scrollTop = 1e6; }")
+        end = ph.evaluate(SWAP_PAGE_JS)
+        assert end['at'] == pytest.approx(end['end'], abs=1) and end['at'] > 300 and end['pageAt'] == 0, end
+        assert [end[k] for k in ('back', 'options', 'undo', 'redo')] == [got[k] for k in ('back', 'options', 'undo', 'redo')]
+        assert ph.evaluate("""() => document.getElementById('ph-clear-list').getBoundingClientRect().bottom
+            <= document.getElementById('ph-swap-scroll').getBoundingClientRect().bottom""")
+        # open: at the top of the settings; closed: the rows where they stood
+        ph.evaluate("() => { document.getElementById('ph-swap-scroll').scrollTop = 333; }")
+        ph.tap('#ph-swap-options')
+        assert ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'true'
+        assert ph.evaluate(SWAP_PAGE_JS)['at'] == 0
+        sizes = ph.evaluate("""() => Array.from(document.querySelectorAll('#ph-swap-panel button')).map(b => {
+            const r = b.getBoundingClientRect(); return [b.textContent.trim(), r.width, r.height, r.left, r.right]; })""")
+        assert len(sizes) == 12, sizes
+        assert all(w >= 44 and h >= 44 and l >= 0 and r <= size[0] for _, w, h, l, r in sizes), sizes
+        # the last of them can be reached
+        ph.tap('[data-ph-rows="top"]')
+        ph.tap('#ph-swap-options')
+        assert ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'false'
+        assert ph.evaluate(SWAP_PAGE_JS)['at'] == 333
+        # read from the back: one small line says so, and opens the options
+        ph.tap('#ph-swap-options')
+        ph.tap('[data-ph-side="back"]')
+        assert not ph.is_visible('#ph-swap-status')
+        ph.tap('#ph-swap-options')
+        assert ph.inner_text('#ph-swap-status') == 'From the back'
+        line = ph.evaluate(SWAP_PAGE_JS)
+        assert line['status'][3] - line['status'][1] >= 44
+        assert line['status'][1] >= line['options'][3] and line['status'][3] <= line['scroll'][1], line
+        assert line['scroll'][1] - got['scroll'][1] <= 38, line
+        assert (line['scroll'][3] - line['scroll'][1]) / line['vh'] >= 0.65, line
+        # with everything on it takes no more room, and is never cut
+        ph.evaluate("() => window.idmPhone.setSwap({on: true, whole: true})")
+        settled(page, lambda: page.evaluate("() => (window.app.project.idmSwap || {}).whole"), lambda v: v is True)
+        assert ph.inner_text('#ph-swap-status') == 'From the back · Swap mode on · Whole wall on'
+        assert ph.evaluate(SWAP_PAGE_JS)['scroll'] == line['scroll']
+        assert ph.evaluate("""() => { const e = document.getElementById('ph-swap-status'), b = e.getBoundingClientRect();
+            const r = document.createRange(); r.selectNodeContents(e); const t = r.getBoundingClientRect();
+            return t.top >= b.top && t.bottom <= b.bottom && t.left >= b.left && t.right <= b.right; }""")
+        ph.tap('#ph-swap-status')
+        ph.wait_for_selector('#ph-swap-panel', state='visible')
+        # closed again the next time the list opens
+        close_swap(ph)
+        open_swap(ph)
+        assert ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'false' and not ph.is_visible('#ph-swap-panel')
+        # and after a reload, which keeps Back and what is on
+        open_options(ph)
+        ph.reload(wait_until='domcontentloaded')
+        ph.wait_for_function("() => window.idmPhone && window.idmPhone.S.connected && window.idmPhone.app.project", timeout=15000)
+        open_swap(ph)
+        assert not ph.is_visible('#ph-swap-panel')
+        assert ph.inner_text('#ph-swap-status') == 'From the back · Swap mode on · Whole wall on'
+        # Undo and its note, wherever the pair stands
+        ph.evaluate("() => window.idmPhone.setSwap({on: false})")
+        assert settled(ph, lambda: ph.is_enabled('#ph-swap-undo'), lambda v: v) is True
+        ph.tap('#ph-swap-undo')
+        assert settled(ph, lambda: ph.inner_text('#ph-swap-status'), lambda v: 'Swap mode on' in v)
+        note = ph.evaluate("""() => { const r = document.getElementById('ph-toast').getBoundingClientRect();
+            return [document.getElementById('ph-toast').classList.contains('show'), r.top, r.bottom]; }""")
+        assert note[0] and note[1] >= 0 and note[2] <= size[1], note
+        # an empty list: its one line under the title
+        ph.evaluate("() => window.idmPhone.setSwap({on: false, whole: false})")
+        settled(page, lambda: page.evaluate("() => window.app.project.idmSwap"), lambda v: not v or not (v['on'] or v.get('whole')))
+        put_marks(page, 'IdmA', 2, 2, [])
+        assert settled(ph, lambda: ph.inner_text('#ph-list'), lambda t: 'No marks yet' in t)
+        assert ph.inner_text('#ph-swap-status') == 'From the back'
+        open_options(ph)
+        assert not ph.is_visible('#ph-rows-from')
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+        swap_off(page)
+        page.evaluate("() => window.app._idmSetField({rowsFrom: {}})")
+
+
+@pytest.mark.parametrize('size', [(390, 844), (568, 320)])
+def test_the_swap_mode_tag_opens_the_options_at_its_switch(page, e2e_server, pw_browser, size):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    put_marks(page, 'IdmA', 2, 2, ['0,0,0,0', '1,0,1,1'])
+    ctx, ph = open_phone(pw_browser, e2e_server, size=size)
+    try:
+        for patch, sel in (({'on': True, 'whole': False}, '[data-ph-swap="on"]'),
+                           ({'on': False, 'whole': True}, '[data-ph-whole="on"]')):
+            ph.evaluate("(p) => window.idmPhone.setSwap(p)", patch)
+            settled(ph, lambda: ph.is_visible('#ph-swap-tag'), lambda v: v)
+            ph.tap('#ph-swap-tag')
+            ph.wait_for_selector('#ph-swap-panel', state='visible')
+            assert ph.get_attribute('#ph-swap-options', 'aria-expanded') == 'true'
+            assert ph.evaluate("(s) => document.activeElement === document.querySelector(s)", sel), sel
+            assert ph.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect(),
+                b = document.getElementById('ph-swap-scroll').getBoundingClientRect();
+                return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }""", sel), sel
+            # turned off right there
+            ph.tap(sel.replace('"on"', '"off"'))
+            settled(page, lambda: page.evaluate("() => window.app.project.idmSwap"),
+                    lambda v: not v or not (v['on'] or v.get('whole')))
+            close_swap(ph)
+            assert not ph.is_visible('#ph-swap-tag')
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+        swap_off(page)
 
 
 def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_browser):
@@ -1099,6 +1277,7 @@ def test_front_and_back_name_the_place_then_the_ids(page, e2e_server, pw_browser
             == 'Col 1, Row 1 · Top left module'
         assert ph.inner_text('#ph-ids') == 'IdmA · Cabinet A1 · Module A1'
         open_swap(ph)
+        open_options(ph)
         ph.tap('[data-ph-side="back"]')
         rows = phone_rows(ph)
         assert rows[0]['text'] == 'Col 1, Row 1 · Top right module' and rows[0]['where'] == 'Cabinet A1 · Module A1', rows
@@ -1299,6 +1478,7 @@ def test_a_grouped_screen_counts_its_columns_across_the_group(page, e2e_server, 
             rows = [r['text'] for r in tab_rows(page)]
             assert rows == list(want['WallL'].values()) + list(want['WallR'].values()), (side, rows)
             open_swap(ph)
+            open_options(ph)
             ph.tap(f'[data-ph-side="{side}"]')
             assert settled(ph, lambda: [r['text'] for r in phone_rows(ph)], lambda v: v == rows) == rows, side
             close_swap(ph)
@@ -1406,9 +1586,11 @@ def test_grouped_screens_apart_count_on_their_own(page, e2e_server, pw_browser):
         # switch (owner, 2026-12-03)
         rows = settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v == [['Group 1', 'top']])
         assert rows == [['Group 1', 'top']], rows
-        assert ph.locator('#ph-list [data-ph-rows="bottom"]').count() == 1
+        assert ph.locator('[data-ph-rows="bottom"]').count() == 1
         # Bottom from the phone sets both; the tab follows live
-        ph.tap('#ph-list [data-ph-rows="bottom"]')
+        open_options(ph)
+        assert ph.inner_text('.ph-rows-name') == 'Group 1'
+        ph.tap('[data-ph-rows="bottom"]')
         assert settled(page, lambda: (served_field(page) or {}).get('rowsFrom'),
                        lambda v: v == {str(l_id): 'bottom', str(r_id): 'bottom'}) \
             == {str(l_id): 'bottom', str(r_id): 'bottom'}
@@ -2145,6 +2327,13 @@ ROWS_TAB_JS = """() => Array.from(document.querySelectorAll('#idm-list .idm-grou
 
 ROWS_PHONE_JS = """() => Array.from(document.querySelectorAll('#ph-list .ph-group, #ph-swapped-list .ph-group')).map(h => [
     h.querySelector('.ph-group-name').textContent,
+    h.dataset.phRowsFrom])"""
+
+# What the headings say of it, and the switches in the options.
+ROWS_SAID_JS = """() => Array.from(document.querySelectorAll('#ph-list .ph-group, #ph-swapped-list .ph-group')).map(h => {
+    const way = h.querySelector('.ph-group-rows'); return way ? way.textContent : ''; })"""
+ROWS_PICKS_JS = """() => Array.from(document.querySelectorAll('#ph-rows-from .ph-rows')).map(h => [
+    h.querySelector('.ph-rows-name').textContent,
     h.querySelector('[data-ph-rows][aria-pressed="true"]').dataset.phRows])"""
 
 
@@ -2201,9 +2390,13 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
     try:
         open_swap(ph)
         assert ph.evaluate(ROWS_PHONE_JS) == [['IdmA', 'top'], ['IdmB', 'bottom']]
+        # the screens differ: each heading says its way
+        assert ph.evaluate(ROWS_SAID_JS) == ['Rows from the top', 'Rows from the bottom']
+        open_options(ph)
+        assert ph.evaluate(ROWS_PICKS_JS) == [['IdmA', 'top'], ['IdmB', 'bottom']]
         assert [r['text'] for r in phone_rows(ph)] == texts
         assert ph.inner_text('#ph-side-label') == ('Columns counted from the left as you face the front of the wall; '
-                                                   'rows from the top or bottom, as set beside each screen.')
+                                                   'rows from the top or bottom, as set for each screen below.')
         # IdmA to Bottom on the tab: the phone follows live; never an undo step
         h0 = history_index(page)
         a_id = page.evaluate("() => window.app.project.layers.find(x => x.name === 'IdmA').id")
@@ -2216,22 +2409,30 @@ def test_rows_count_from_the_top_or_the_bottom_per_screen(page, e2e_server, pw_b
         page.wait_for_timeout(300)
         assert history_index(page) == h0
         # the phone flips IdmB to Top: the tab follows live
-        ph.tap('#ph-list [data-ph-rows="top"][data-ph-layer="%d"]' % page.evaluate(
+        assert ph.evaluate(ROWS_SAID_JS) == ['Rows from the bottom'] * 2
+        ph.tap('[data-ph-rows="top"][data-ph-layer="%d"]' % page.evaluate(
             "() => window.app.project.layers.find(x => x.name === 'IdmB').id"))
         assert settled(page, lambda: page.evaluate(ROWS_TAB_JS), lambda v: v[1] == ['IdmB · 2 marks', 'top'])[1] \
             == ['IdmB · 2 marks', 'top']
         assert [r['text'] for r in tab_rows(page)][2:] == ['Col 1, Row 1 · Module row 1, col 1',
                                                            'Col 2, Row 2 · Module row 4, col 3']
-        # the Swapped list counts the same way, with its own switch
+        # the Swapped list counts the same way; a screen on both lists has
+        # one switch in the options
         ph.tap('#ph-list .ph-row[data-ph-key="2,1,1,0"] input')
         assert settled(page, lambda: [r['text'] for r in swapped_tab(page)], lambda v: len(v) == 1) \
             == ['Col 3, Row 1 · Top right module']
         assert settled(ph, lambda: [r['text'] for r in swapped_phone(ph)], lambda v: len(v) == 1) \
             == ['Col 3, Row 1 · Top right module']
+        assert [n for n, _ in ph.evaluate(ROWS_PICKS_JS)] == ['IdmA', 'IdmB']
         page.click(f'#idm-swapped-list [data-idm-rows="top"][data-idm-layer="{a_id}"]')
         assert settled(ph, lambda: [r['text'] for r in swapped_phone(ph)], lambda v: v and 'Row 2' in v[0]) \
             == ['Col 3, Row 2 · Top right module']
         assert [r['text'] for r in tab_rows(page)][0] == 'Col 1, Row 1 · Top left module'
+        page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{a_id}"]')
+        settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v and v[0] == ['IdmA', 'bottom'])
+        # every screen from the top, the usual: the headings say nothing
+        page.click(f'#idm-list [data-idm-rows="top"][data-idm-layer="{a_id}"]')
+        assert settled(ph, lambda: ph.evaluate(ROWS_SAID_JS), lambda v: not any(v)) == [''] * 3
         page.click(f'#idm-list [data-idm-rows="bottom"][data-idm-layer="{a_id}"]')
         settled(ph, lambda: ph.evaluate(ROWS_PHONE_JS), lambda v: v and v[0] == ['IdmA', 'bottom'])
         # the phone's readout reads the same way, and says so
@@ -2566,9 +2767,14 @@ def test_screenshots(page, e2e_server, pw_browser):
             ph.wait_for_timeout(300)
             ph.screenshot(path=os.path.join(SHOTS, f'idm-phone-swap-list-dark-{tag}.png'))
             if size == (390, 844):
+                open_options(ph)
                 ph.tap('[data-ph-side="back"]')
                 ph.wait_for_timeout(200)
+                ph.screenshot(path=os.path.join(SHOTS, f'idm-phone-swap-list-options-dark-{tag}.png'))
+                close_options(ph)
+                ph.wait_for_timeout(200)
                 ph.screenshot(path=os.path.join(SHOTS, f'idm-phone-swap-list-back-dark-{tag}.png'))
+                open_options(ph)
                 ph.tap('[data-ph-side="front"]')
                 close_swap(ph)
                 ph.tap('#ph-theme')

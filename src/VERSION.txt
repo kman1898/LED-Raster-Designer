@@ -106,6 +106,14 @@ DATA SNAKES
   different breakout boxes, can now share one snake. To combine two
   snakes, right-click a snake's tag and pick Add to snake.
 
+IDM LOCATOR ON A PHONE
+
+- CHANGE: The swap list on a phone is all rows. Swap mode, its colors,
+  Whole wall, Front or Back and Rows from are behind one Options button
+  beside the title, closed each time the list opens. While Swap mode or
+  Whole wall is on, or the list reads from the back, one small line says
+  so, and a tap on it opens Options. A phone on its side shows rows too.
+
 WORDING
 
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:

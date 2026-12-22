@@ -217,6 +217,7 @@ def test_phone_changes_reach_the_wall_while_the_designer_is_hidden(designer, e2e
         _on_wall(out, 96, 96, red, 'a mark from the phone')
         ph.tap('#ph-swap-open')
         ph.wait_for_selector('#ph-swap-sheet', state='visible')
+        ph.tap('#ph-swap-options')
         ph.tap('[data-ph-swap="on"]')
         _on_wall(out, 288, 160, black, 'Swap mode on')
         assert not black(pixel(out, 96, 96))

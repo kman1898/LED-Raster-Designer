@@ -17,7 +17,8 @@
          marks, owner 2026-11-30), the swap list and the
          controller's button list are sheets of their own over it. A held
          arrow repeats, faster the longer it is held. Swap mode (owner,
-         2026-11-24) is switched at the top of the swap list; while it is on
+         2026-11-24) is switched in the swap list's Options, where all of its
+         settings are so the page is the rows (owner, 2026-12-22); while it is on
          a tag on the main screen says so and the arrows and Mark wait. Dark
          unless this phone
          picked light (owner, 2026-11-17), whatever the phone's own setting. -->
@@ -78,8 +79,41 @@
         .ph-confirm-actions .ph-btn { min-height: 52px; font-size: 17px; }
         .ph-confirm-ok { background: var(--accent) !important; color: var(--on-accent) !important;
             border-color: var(--accent) !important; font-weight: 700; }
-        /* the swap list's own pair, under the list */
-        .ph-sheet-actions { padding: 8px 0 max(8px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+        /* the swap list's own pair, under the list: lower than the main
+           screen's, so the rows get the room */
+        .ph-sheet-actions { padding: 6px 0 max(6px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+        .ph-sheet-actions .ph-btn { min-height: 44px; }
+        #ph-swap-sheet .ph-sheet-in { gap: 6px; }
+        #ph-swap-sheet .ph-scroll { overscroll-behavior: contain; }
+        /* in a wide font the count goes under the title, inside the bar */
+        #ph-swap-title { line-height: 1.15; }
+        #ph-swap-title .ph-count { display: inline-block; white-space: nowrap; }
+        .ph-swap-options { flex: 0 0 auto; padding: 6px 14px; font-weight: 600; }
+        .ph-swap-options[aria-expanded="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+        /* one line of small text that takes a whole finger: its touch room
+           reaches over the gaps above and under it, and holds a second line
+           in a wide font without moving the rows */
+        .ph-swap-status { flex: 0 0 auto; display: block; width: 100%; min-height: 44px; margin: -6px 0; padding: 0 2px;
+            border: 0; background: transparent; color: var(--dim); font-size: 14px; line-height: 1.2; font-weight: 600; text-align: left; cursor: pointer; }
+        .ph-swap-panel { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; padding: 2px 2px 14px;
+            border-bottom: 2px solid var(--line); }
+        /* the smallest phones: the title and the line whole on one line */
+        @media (max-width: 340px) {
+            .ph-swap-status { font-size: 13px; }
+            #ph-swap-title { font-size: 17px; }
+            #ph-swap-title .ph-count { font-size: 14px; }
+            #ph-swap-sheet .ph-sheet-head .ph-btn { padding: 6px 10px; }
+        }
+        /* A phone on its side: Undo and Redo go up beside Options, so the
+           rows get the height. */
+        @media (max-height: 480px) and (orientation: landscape) {
+            #ph-swap-sheet .ph-sheet-in { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px;
+                grid-template-rows: auto auto minmax(0, 1fr); max-width: 640px; }
+            #ph-swap-sheet .ph-swap-status { grid-column: 1 / -1; grid-row: 2; }
+            #ph-swap-sheet .ph-scroll { grid-column: 1 / -1; grid-row: 3; }
+            #ph-swap-sheet .ph-sheet-actions { grid-column: 2; grid-row: 1; padding: 0; border: 0; align-content: center; }
+            .ph-sheet-actions .ph-btn { min-height: 48px; min-width: 68px; }
+        }
         /* A held arrow repeats: no long-press menu, no text picked up, no
            scroll taking the touch from a finger resting on it. */
         .ph-pad .ph-btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; }
@@ -97,14 +131,19 @@
         .ph-swatch[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
         .ph-swatch[aria-pressed="true"] .ph-sw-name { font-weight: 700; }
         .ph-count { font-weight: 400; color: var(--faint); font-size: 16px; }
-        .ph-side-label { flex: 0 0 auto; font-size: 14px; color: var(--faint); margin: 0; }
+        .ph-side-label { font-size: 14px; color: var(--faint); margin: 0; }
         .ph-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 15px; font-weight: 700;
             color: var(--dim); margin: 14px 0 6px; }
         .ph-group-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-        /* a screen's Rows from switch, beside its name */
-        .ph-rows { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; font-weight: 400; }
-        .ph-rows-label { font-size: 14px; color: var(--faint); }
-        .ph-rows .ph-seg button { flex: 0 0 auto; min-width: 72px; min-height: 44px; font-size: 16px; padding: 0 10px; }
+        #ph-list .ph-group:first-child { margin-top: 4px; }
+        /* the way its rows count, where a reader could take it wrong */
+        .ph-group-rows { flex: 0 0 auto; font-weight: 400; font-size: 14px; }
+        /* Rows from in the options: each screen's switch, beside its name */
+        .ph-rows-from { display: flex; flex-direction: column; gap: 8px; }
+        .ph-rows-title { font-size: 17px; font-weight: 700; }
+        .ph-rows { display: flex; align-items: center; gap: 10px; }
+        .ph-rows-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font-size: 16px; color: var(--dim); }
+        .ph-rows .ph-seg button { flex: 0 0 auto; min-width: 76px; font-size: 16px; padding: 0 10px; }
         .ph-row { display: flex; align-items: stretch; gap: 6px; border-top: 1px solid var(--line); }
         .ph-row-go { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left;
             background: transparent; border: 0; padding: 10px 2px; min-height: 60px; cursor: pointer; }
@@ -119,13 +158,11 @@
             font-size: 16px; color: var(--dim); cursor: pointer; }
         .ph-swap input { width: 32px; height: 32px; margin: 0; accent-color: var(--accent); cursor: pointer; }
         .ph-row.here .ph-row-go { font-weight: 700; }
-        /* Swap mode: its switch, its colors and Whole wall at the top of
-           the swap list, and the tag on the main screen while either is on. The
-           colors are one short row, so the list keeps the room. */
-        .ph-swapmode { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; }
+        /* Swap mode: its switch, its colors and Whole wall in the swap
+           list's options, and the tag on the main screen while either is on. */
+        .ph-swapmode { display: flex; align-items: center; gap: 10px; }
         .ph-swapmode-label { flex: 0 0 6.2em; font-size: 17px; font-weight: 700; }
         .ph-swapmode .ph-seg { flex: 1 1 auto; }
-        .ph-swap-colors { flex: 0 0 auto; }
         .ph-swap-colors .ph-swatch { min-height: 48px; flex-direction: row; justify-content: center; gap: 6px; padding: 4px; }
         .ph-swap-colors .ph-sw-chip { width: 20px; height: 20px; border-radius: 5px; }
         .ph-swap-tag { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%;
@@ -156,10 +193,10 @@
         </header>
         <div id="ph-message" class="ph-message" role="status" hidden></div>
         <!-- Swap mode's tag: there while it or Whole wall is on, so nobody
-             forgets it; a tap opens the swap list, where the switches are. -->
+             forgets it; a tap opens the swap list's options at the switch. -->
         <button type="button" id="ph-swap-tag" class="ph-btn ph-swap-tag" hidden>
             <span id="ph-swap-tag-main" class="ph-swap-tag-main">Swap mode is on</span>
-            <span id="ph-swap-tag-sub" class="ph-swap-tag-sub">Only the modules still to swap are lit. Tap to open the swap list.</span>
+            <span id="ph-swap-tag-sub" class="ph-swap-tag-sub">Only the modules still to swap are lit. Tap to go to its switch.</span>
         </button>
         <section id="ph-controls" class="ph-controls" hidden>
             <div class="ph-readout" id="ph-readout">
@@ -236,38 +273,50 @@
             <div class="ph-sheet-head">
                 <button type="button" id="ph-swap-close" class="ph-btn ph-back">&#8249; Back</button>
                 <h2 id="ph-swap-title">Swap list <span id="ph-count" class="ph-count"></span></h2>
+                <button type="button" id="ph-swap-options" class="ph-btn ph-swap-options" aria-expanded="false" aria-controls="ph-swap-panel">Options</button>
             </div>
-            <!-- Swap mode (owner, 2026-11-24): the wall black but for the
-                 modules still to swap, lit in one color, picked on the row
-                 under it (owner, 2026-11-30); Whole wall lights every
-                 module in it instead, with Swap mode on or off (owner,
-                 2026-12-02). The computer has the same switches. -->
-            <div class="ph-swapmode">
-                <span class="ph-swapmode-label" id="ph-swapmode-label">Swap mode</span>
-                <div class="ph-seg" role="group" aria-labelledby="ph-swapmode-label">
-                    <button type="button" data-ph-swap="off" aria-pressed="true">Off</button>
-                    <button type="button" data-ph-swap="on" aria-pressed="false">On</button>
+            <!-- What the list is set to when that is not the usual, while the
+                 options are closed; a tap opens them (idm-phone.js
+                 renderOptions). -->
+            <button type="button" id="ph-swap-status" class="ph-swap-status" hidden></button>
+            <div id="ph-swap-scroll" class="ph-scroll">
+                <!-- The list's options (owner, 2026-12-22): closed each time
+                     the list opens, so the page is the rows. They scroll with
+                     the rows, so they fit a phone on its side too. -->
+                <div id="ph-swap-panel" class="ph-swap-panel" role="group" aria-label="Swap list options" hidden>
+                    <!-- Swap mode (owner, 2026-11-24): the wall black but for the
+                         modules still to swap, lit in one color, picked on the row
+                         under it (owner, 2026-11-30); Whole wall lights every
+                         module in it instead, with Swap mode on or off (owner,
+                         2026-12-02). The computer has the same switches. -->
+                    <div class="ph-swapmode">
+                        <span class="ph-swapmode-label" id="ph-swapmode-label">Swap mode</span>
+                        <div class="ph-seg" role="group" aria-labelledby="ph-swapmode-label">
+                            <button type="button" data-ph-swap="off" aria-pressed="true">Off</button>
+                            <button type="button" data-ph-swap="on" aria-pressed="false">On</button>
+                        </div>
+                    </div>
+                    <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode and Whole wall color">
+                        <button type="button" class="ph-swatch" data-ph-swap-color="#ffffff" style="--sw: #ffffff" aria-label="White" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">White</span></button>
+                        <button type="button" class="ph-swatch" data-ph-swap-color="#ff0000" style="--sw: #ff0000" aria-label="Red" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Red</span></button>
+                        <button type="button" class="ph-swatch" data-ph-swap-color="#00ff00" style="--sw: #00ff00" aria-label="Green" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Green</span></button>
+                        <button type="button" class="ph-swatch" data-ph-swap-color="#0000ff" style="--sw: #0000ff" aria-label="Blue" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Blue</span></button>
+                    </div>
+                    <div class="ph-swapmode">
+                        <span class="ph-swapmode-label" id="ph-whole-label">Whole wall</span>
+                        <div class="ph-seg" role="group" aria-labelledby="ph-whole-label">
+                            <button type="button" data-ph-whole="off" aria-pressed="true">Off</button>
+                            <button type="button" data-ph-whole="on" aria-pressed="false">On</button>
+                        </div>
+                    </div>
+                    <div class="ph-seg ph-side" role="group" aria-label="Count from the">
+                        <button type="button" data-ph-side="front" aria-pressed="true">Front</button>
+                        <button type="button" data-ph-side="back" aria-pressed="false">Back</button>
+                    </div>
+                    <p id="ph-side-label" class="ph-side-label">Counted from the top left as you face the front of the wall.</p>
+                    <!-- Rows from, a line for each screen on the list -->
+                    <div id="ph-rows-from" class="ph-rows-from" hidden></div>
                 </div>
-            </div>
-            <div id="ph-swap-colors" class="ph-swatches ph-swap-colors" role="group" aria-label="Swap mode and Whole wall color">
-                <button type="button" class="ph-swatch" data-ph-swap-color="#ffffff" style="--sw: #ffffff" aria-label="White" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">White</span></button>
-                <button type="button" class="ph-swatch" data-ph-swap-color="#ff0000" style="--sw: #ff0000" aria-label="Red" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Red</span></button>
-                <button type="button" class="ph-swatch" data-ph-swap-color="#00ff00" style="--sw: #00ff00" aria-label="Green" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Green</span></button>
-                <button type="button" class="ph-swatch" data-ph-swap-color="#0000ff" style="--sw: #0000ff" aria-label="Blue" aria-pressed="false"><span class="ph-sw-chip"></span><span class="ph-sw-name">Blue</span></button>
-            </div>
-            <div class="ph-swapmode">
-                <span class="ph-swapmode-label" id="ph-whole-label">Whole wall</span>
-                <div class="ph-seg" role="group" aria-labelledby="ph-whole-label">
-                    <button type="button" data-ph-whole="off" aria-pressed="true">Off</button>
-                    <button type="button" data-ph-whole="on" aria-pressed="false">On</button>
-                </div>
-            </div>
-            <div class="ph-seg ph-side" role="group" aria-label="Count from the">
-                <button type="button" data-ph-side="front" aria-pressed="true">Front</button>
-                <button type="button" data-ph-side="back" aria-pressed="false">Back</button>
-            </div>
-            <p id="ph-side-label" class="ph-side-label">Counted from the top left as you face the front of the wall.</p>
-            <div class="ph-scroll">
                 <div id="ph-list"></div>
                 <!-- Clear list (owner, 2026-11-30): the swap list emptied
                      when the job is done, after a confirm; one undo step. -->

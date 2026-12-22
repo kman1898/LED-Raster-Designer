@@ -45,10 +45,11 @@ What this file pins:
   clear; Cancel changes nothing, Clear closes the Menu, the computer sees
   it, the phone's Undo brings it back and Redo clears again, and a locked
   screen keeps its marks and the confirm says so.
-* The phone: its swap list has the same switch and the colors under it; the
+* The phone: its swap list's options have the same switch and the colors
+  under it; the
   computer and the phone follow each other live; closing the swap list
   leaves it on; while it is on a tag on the main screen says so (a tap
-  opens the swap list) and the arrows and Mark wait; a check there darkens
+  opens the options at its switch) and the arrows and Mark wait; a check there darkens
   the module on the wall; its change is one undo step on the computer and
   its own Undo takes it back.
 * The log: the view's render_view line and the output's output_frame line
@@ -228,7 +229,7 @@ from test_idm_field_highlight import (  # noqa: E402
     wait_pixel, point, open_tab,
 )
 from test_idm_phone import (  # noqa: E402
-    open_phone, open_swap, close_swap, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
+    open_phone, open_swap, close_swap, open_options, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
     open_menu, close_menu, toast_clear_of,
 )
 
@@ -577,7 +578,7 @@ def test_the_phone_and_the_computer_follow_each_other(page, e2e_server, pw_brows
         ph.evaluate("() => window.idmPhone.jobs.move('right', false)")
         assert 'Swap mode is on' in ph.inner_text('#ph-toast')
         assert hl(page) == hl0
-        # the tag opens the swap list, where the switch reads On
+        # the tag opens the swap list's options, where the switch reads On
         ph.tap('#ph-swap-tag')
         ph.wait_for_selector('#ph-swap-sheet', state='visible')
         assert ph.get_attribute('[data-ph-swap="on"]', 'aria-pressed') == 'true'
@@ -593,8 +594,8 @@ def test_the_phone_and_the_computer_follow_each_other(page, e2e_server, pw_brows
         ph.tap('[data-ph-swap="on"]')
         assert settled(page, lambda: swap_of(page)['on'], lambda v: v is True) is True
         wall_is(out, (255, 255, 255))
-        # a color from the row under the switch (always shown, owner
-        # 2026-11-30): the computer's quick color and the wall follow
+        # a color from the row under the switch: the computer's quick color
+        # and the wall follow
         assert ph.is_visible('#ph-swap-colors')
         ph.tap('[data-ph-swap-color="#ff0000"]')
         assert settled(page, lambda: swap_of(page)['color'], lambda v: v == '#ff0000') == '#ff0000'
@@ -668,14 +669,15 @@ def test_the_phone_tag_fits_the_main_screen(page, e2e_server, pw_browser, size):
         got = ph.evaluate(FIT_JS)
         assert got == {'scrolls': False, 'tagIn': True, 'padIn': True}, got
         open_swap(ph)
+        # the list its room, with the options closed
+        room = ph.evaluate("() => document.querySelector('#ph-swap-sheet .ph-scroll').clientHeight")
+        assert room >= size[1] * 0.75 - 38, room
+        open_options(ph)
         sizes = ph.evaluate("""() => ['[data-ph-swap="off"]', '[data-ph-swap="on"]', '[data-ph-whole="off"]',
                 '[data-ph-whole="on"]', '[data-ph-swap-color="#ff0000"]', '#ph-swap-undo', '#ph-swap-redo'].map(s => {
             const r = document.querySelector(s).getBoundingClientRect(); return [s, r.width, r.height, r.bottom]; })""")
         vh = size[1]
         assert all(w >= 44 and h >= 44 and b <= vh + 0.5 for _, w, h, b in sizes), sizes
-        # the switches, the colors and the pair leave the list its room
-        room = ph.evaluate("() => document.querySelector('#ph-swap-sheet .ph-scroll').clientHeight")
-        assert room >= 200, room
         close_swap(ph)
         assert not ph._errors, ph._errors
     finally:
@@ -816,6 +818,7 @@ def test_the_phone_picks_the_color_and_whole_wall(page, e2e_server, pw_browser):
     ctx, ph = open_phone(pw_browser, e2e_server)
     try:
         open_swap(ph)
+        open_options(ph)
         assert ph.is_visible('#ph-swap-colors')
         assert ph.get_attribute('[data-ph-whole="off"]', 'aria-pressed') == 'true'
         # each color from the phone: the computer, its buttons and the wall follow
@@ -850,6 +853,7 @@ def test_the_phone_picks_the_color_and_whole_wall(page, e2e_server, pw_browser):
         # Swap mode off from the phone leaves Whole wall on, and the wall
         # whole; the tags on both say Whole wall
         open_swap(ph)
+        open_options(ph)
         ph.tap('[data-ph-swap="off"]')
         assert settled(page, lambda: swap_of(page), lambda v: not v['on']) == \
             {'on': False, 'color': '#ffffff', 'whole': True}
@@ -861,6 +865,7 @@ def test_the_phone_picks_the_color_and_whole_wall(page, e2e_server, pw_browser):
         assert ph.is_visible('#ph-swap-tag') and ph.inner_text('#ph-swap-tag-main') == 'Whole wall is on'
         # a color from the phone with Swap mode off: the whole wall follows
         open_swap(ph)
+        open_options(ph)
         ph.tap('[data-ph-swap-color="#00ff00"]')
         assert settled(page, lambda: swap_of(page)['color'], lambda v: v == '#00ff00') == '#00ff00'
         whole_is(out, (0, 255, 0))
@@ -1025,7 +1030,7 @@ def test_mark_and_the_arrows_wait_while_whole_wall_is_on(page, e2e_server, pw_br
         assert ph.inner_text('#ph-swap-tag-main') == 'Whole wall is on'
         assert ph.is_enabled('#ph-mark') and ph.is_enabled('[data-ph-move="right"]')
         ph.tap('#ph-mark')
-        note = 'Whole wall is on. Turn it off on the swap list to move or mark.'
+        note = 'Whole wall is on. Turn it off in the swap list\'s Options to move or mark.'
         assert note in settled(ph, lambda: ph.inner_text('#ph-toast'), lambda t: note in t, 3000)
         ph.tap('[data-ph-move="right"]')
         page.wait_for_timeout(300)
@@ -1114,6 +1119,7 @@ def lists_read(page, ph, a, b):
     rule = 'the swap list runs column by column from stage right, front or back'
     for side in ('front', 'back'):
         page.click(f'[data-idm-side="{side}"]')
+        open_options(ph)
         ph.tap(f'[data-ph-side="{side}"]')
         assert page.evaluate(ORDER_JS, side == 'back') == want, (rule, side)
         assert settled(page, lambda: [r['key'] for r in tab_rows(page)], lambda v: v == a + b) == a + b, (rule, side)
