@@ -37,13 +37,13 @@
 // on the computer too) and comes back if that change is taken back. A new
 // change here ends the redo steps, as it does on the computer.
 //
-// Swap mode (owner, 2026-11-24) is switched at the top of the swap list,
+// Swap mode (owner, 2026-11-24) is switched in the swap list's Options,
 // with its colors and Whole wall under it (owner, 2026-11-30): the wall
 // goes black but for the modules still to swap, or with Whole wall every
 // module is lit (PUT /api/project/idm-swap, `idm_swap_updated`,
 // one undo step on the computer and on this phone's Undo). It stays on
 // until it is switched off, wherever the phone goes: a tag on the main
-// screen says so (a tap opens the swap list), and the arrows, Mark, Next
+// screen says so (a tap opens the options at its switch), and the arrows, Mark, Next
 // screen, Change canvas and a tap on a row move and mark nothing. Whole
 // wall works with Swap mode off too (owner, 2026-12-02): every module lit
 // in the color and nothing else, the tag reading Whole wall; the arrows
@@ -65,6 +65,12 @@
 // Clear all marks (owner, 2026-11-30), last. The phone's own back gesture
 // closes a sheet. The page is dark unless this
 // phone picked light (owner, 2026-11-17), kept per device.
+//
+// The swap list's page is its rows (owner, 2026-12-22): Swap mode, its
+// colors, Whole wall, Front / Back and each screen's Rows from are behind
+// its Options button, closed each time the list opens. Closed, one small
+// line says what is not the usual (renderOptions), and a heading says so
+// where its rows count from the bottom (listGroup).
 import {
     idmHighlightOf, idmTargetOf, idmStepFrom, idmStartModule, idmNextScreenFrom, idmNextCanvasFrom,
     idmCanvasList, idmActiveCanvas, idmCanvasIdOf, idmDescribe, idmMarkGroups, idmLockedBy, idmLockedMessage,
@@ -119,6 +125,8 @@ const S = {
     cabinet: readStore(STEP_KEY) === 'cabinet',
     side: readStore(SIDE_KEY) === 'back' ? 'back' : 'front',
     sheet: null,                  // 'menu' | 'swap' | 'pad' while one is open
+    options: false,               // the swap list's options, open
+    optionsFrom: 0,               // where the rows stood when they opened
     stroke: null,                 // a paint under way (A held)
     undo: [],                     // this phone's own changes: {layerId, before, after, action}, or
                                   // {kind: 'swap', before, after, action} for Swap mode
@@ -769,7 +777,7 @@ function swapNow() {
 function swapRefuses() {
     const sw = swapNow();
     if (!sw.on && !sw.whole) return false;
-    toast(`${sw.on ? 'Swap mode' : 'Whole wall'} is on. Turn it off on the swap list to move or mark.`);
+    toast(`${sw.on ? 'Swap mode' : 'Whole wall'} is on. Turn it off in the swap list's Options to move or mark.`);
     return true;
 }
 
@@ -932,9 +940,10 @@ function render() {
     renderField();
     renderSwap();
     renderList();
+    renderOptions();
 }
 
-// Swap mode: the switch, its colors and Whole wall on the swap list, the
+// Swap mode: the switch, its colors and Whole wall in the options, the
 // tag on the main screen, and the arrows and Mark waiting while it is on.
 function renderSwap() {
     const sw = swapNow();
@@ -951,12 +960,50 @@ function renderSwap() {
     $('ph-swap-tag-main').textContent = !sw.on ? 'Whole wall is on'
         : sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
     $('ph-swap-tag-sub').textContent = sw.whole
-        ? 'Every module is lit in one color. Tap to open the swap list.'
-        : 'Only the modules still to swap are lit. Tap to open the swap list.';
+        ? 'Every module is lit in one color. Tap to go to its switch.'
+        : 'Only the modules still to swap are lit. Tap to go to its switch.';
     // Swap mode waits with the arrows and Mark grayed; Whole wall alone
     // leaves them live, and a tap says Whole wall is on (swapRefuses).
     document.querySelectorAll('[data-ph-move], #ph-mark, [data-ph-step]').forEach(b => { b.disabled = sw.on; });
     if (sw.on || sw.whole) holdStop();
+}
+
+// The swap list's options, open or closed, and with them closed the line
+// that says what is not the usual: nothing when it reads from the front
+// with Swap mode and Whole wall off.
+function renderOptions() {
+    const sw = swapNow();
+    const said = [];
+    if (S.side === 'back') said.push('From the back');
+    if (sw.on) said.push('Swap mode on');
+    if (sw.whole) said.push('Whole wall on');
+    const text = said.join(' \u00b7 ');
+    const line = $('ph-swap-status');
+    line.textContent = text;
+    line.setAttribute('aria-label', `${text}. Open Options.`);
+    line.hidden = S.options || !text;
+    $('ph-swap-panel').hidden = !S.options;
+    $('ph-swap-options').setAttribute('aria-expanded', S.options ? 'true' : 'false');
+}
+
+// The options open at the top, over the rows; closed, the rows are back
+// where they stood. From the line or the main screen's tag they open at
+// the switch that is on (`land`).
+function setOptions(open, land = false) {
+    const box = $('ph-swap-scroll');
+    if (open && !S.options) S.optionsFrom = box.scrollTop;
+    const shut = !open && S.options;
+    S.options = open;
+    renderOptions();
+    if (shut) box.scrollTop = S.optionsFrom;
+    if (!open) return;
+    box.scrollTop = 0;
+    if (!land) return;
+    const sw = swapNow();
+    const at = document.querySelector(sw.on ? '[data-ph-swap="on"]' : sw.whole ? '[data-ph-whole="on"]'
+        : `[data-ph-side="${S.side}"]`);
+    at.focus({ preventScroll: true });
+    at.scrollIntoView({ block: 'nearest' });
 }
 
 // ── the theme and the sheets ──────────────────────────────────────────────
@@ -990,6 +1037,7 @@ function openSheet(name) {
     if (S.sheet === name || !SHEETS[name]) return;
     const replace = !!S.sheet && !(S.sheet === 'menu' && name === 'pad');
     S.sheet = name;
+    S.options = false;
     try {
         if (replace) history.replaceState({ phSheet: name }, '');
         else history.pushState({ phSheet: name }, '');
@@ -1091,13 +1139,15 @@ function renderList() {
     const face = S.side === 'back' ? 'back' : 'front';
     const side = S.side === 'back' ? 'right' : 'left';
     $('ph-side-label').textContent = ways.size > 1
-        ? `Columns counted from the ${side} as you face the ${face} of the wall; rows from the top or bottom, as set beside each screen.`
+        ? `Columns counted from the ${side} as you face the ${face} of the wall; rows from the top or bottom, as set for each screen below.`
         : `Counted from the ${ways.has('bottom') ? 'bottom' : 'top'} ${side} as you face the ${face} of the wall.`;
     // the count is what is left to swap; the Swapped list counts its own
     const total = groups.reduce((n, g) => n + g.rows.length, 0);
     const swapped = done.reduce((n, g) => n + g.rows.length, 0);
     $('ph-count').textContent = total ? `(${total})` : '';
     $('ph-swap-open').textContent = total ? `Swap list (${total})` : 'Swap list';
+    renderRowsFrom(groups.concat(done));
+    const mixed = ways.size > 1;
     host.innerHTML = '';
     // with every row checked, "All swapped" and Clear list say it all
     if (!groups.length && !swapped) {
@@ -1106,7 +1156,7 @@ function renderList() {
         empty.textContent = 'No marks yet. Mark a bad module and it is listed here.';
         host.appendChild(empty);
     }
-    groups.forEach(g => listGroup(host, g, h, false));
+    groups.forEach(g => listGroup(host, g, h, false, mixed));
     // Clear list: there while the list has a row; with nothing left to
     // swap it is the next step, beside "All swapped"
     const allDone = !!swapped && !total;
@@ -1117,13 +1167,56 @@ function renderList() {
     $('ph-swapped-count').textContent = swapped ? `(${swapped})` : '';
     const list = $('ph-swapped-list');
     list.innerHTML = '';
-    done.forEach(g => listGroup(list, g, h, true));
+    done.forEach(g => listGroup(list, g, h, true, mixed));
+}
+
+// Rows from in the options: one line for each screen (or joined wall) on
+// either list, its Top / Bottom switch beside its name; Bottom is for a
+// wall stacked on the ground. A screen has one, though both lists head it.
+function renderRowsFrom(groups) {
+    const host = $('ph-rows-from');
+    host.innerHTML = '';
+    host.hidden = !groups.length;
+    if (!groups.length) return;
+    const title = document.createElement('div');
+    title.className = 'ph-rows-title';
+    title.textContent = 'Rows from';
+    host.appendChild(title);
+    const seen = new Set();
+    groups.forEach(g => {
+        if (seen.has(g.layer.id)) return;
+        seen.add(g.layer.id);
+        const name = g.name || g.layer.name || 'Screen';
+        const rows = document.createElement('div');
+        rows.className = 'ph-rows';
+        const word = document.createElement('span');
+        word.className = 'ph-rows-name';
+        word.textContent = name;
+        const seg = document.createElement('div');
+        seg.className = 'ph-seg';
+        seg.setAttribute('role', 'group');
+        seg.setAttribute('aria-label', `${name}: rows counted from the`);
+        ROWS_FROM.forEach(v => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.dataset.phRows = v;
+            b.dataset.phLayer = String(g.layer.id);
+            b.setAttribute('aria-pressed', g.rowsFrom === v ? 'true' : 'false');
+            b.textContent = v === 'bottom' ? 'Bottom' : 'Top';
+            seg.appendChild(b);
+        });
+        rows.appendChild(word);
+        rows.appendChild(seg);
+        host.appendChild(rows);
+    });
 }
 
 // One heading's rows in a list: its name (a screen's, or the group's for
 // grouped screens that touch, one joined wall; idm-core listHeadings),
 // then a row per module with its Swapped checkbox (checked on the Swapped list).
-function listGroup(host, g, h, swapped) {
+// The heading says which way its rows count when that is from the bottom,
+// or when the screens listed differ (`mixed`).
+function listGroup(host, g, h, swapped, mixed) {
     const name = g.name || g.layer.name || 'Screen';
     const head = document.createElement('div');
     head.className = 'ph-group';
@@ -1131,29 +1224,13 @@ function listGroup(host, g, h, swapped) {
     label.className = 'ph-group-name';
     label.textContent = name;
     head.appendChild(label);
-    // the screen's Rows from switch: Top, or Bottom for a wall
-    // stacked on the ground
-    const rows = document.createElement('div');
-    rows.className = 'ph-rows';
-    const word = document.createElement('span');
-    word.className = 'ph-rows-label';
-    word.textContent = 'Rows from';
-    const seg = document.createElement('div');
-    seg.className = 'ph-seg';
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', `${name}: rows counted from the`);
-    ROWS_FROM.forEach(v => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.dataset.phRows = v;
-        b.dataset.phLayer = String(g.layer.id);
-        b.setAttribute('aria-pressed', g.rowsFrom === v ? 'true' : 'false');
-        b.textContent = v === 'bottom' ? 'Bottom' : 'Top';
-        seg.appendChild(b);
-    });
-    rows.appendChild(word);
-    rows.appendChild(seg);
-    head.appendChild(rows);
+    head.dataset.phRowsFrom = g.rowsFrom;
+    if (mixed || g.rowsFrom === 'bottom') {
+        const way = document.createElement('span');
+        way.className = 'ph-group-rows';
+        way.textContent = `Rows from the ${g.rowsFrom}`;
+        head.appendChild(way);
+    }
     host.appendChild(head);
     g.rows.forEach(x => {
         const words = `${name} · ${x.place}`;
@@ -1334,10 +1411,11 @@ function wire() {
         const want = e.state && e.state.phSheet;
         if (want === S.sheet) return;
         S.sheet = SHEETS[want] ? want : null;
+        S.options = false;
         render();
     });
     // Swap mode: its switch, a color, Whole wall, and the main screen's
-    // tag, which opens the swap list.
+    // tag, which opens the swap list's options at the switch.
     document.querySelectorAll('[data-ph-swap]').forEach(b => {
         b.addEventListener('click', () => setSwap({ on: b.dataset.phSwap === 'on' }));
     });
@@ -1347,7 +1425,13 @@ function wire() {
     document.querySelectorAll('[data-ph-whole]').forEach(b => {
         b.addEventListener('click', () => setSwap({ whole: b.dataset.phWhole === 'on' }));
     });
-    $('ph-swap-tag').addEventListener('click', () => openSheet('swap'));
+    $('ph-swap-tag').addEventListener('click', () => { openSheet('swap'); setOptions(true, true); });
+    $('ph-swap-options').addEventListener('click', () => setOptions(!S.options));
+    $('ph-swap-status').addEventListener('click', () => setOptions(true, true));
+    $('ph-rows-from').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ph-rows]');
+        if (b) setRowsFrom(Number(b.dataset.phLayer), b.dataset.phRows);
+    });
     document.querySelectorAll('[data-ph-side]').forEach(b => {
         b.addEventListener('click', () => {
             S.side = b.dataset.phSide === 'back' ? 'back' : 'front';
@@ -1360,11 +1444,6 @@ function wire() {
     ['ph-list', 'ph-swapped-list'].forEach(id => {
         const list = $(id);
         list.addEventListener('click', (e) => {
-            const rows = e.target.closest('[data-ph-rows]');
-            if (rows) {
-                setRowsFrom(Number(rows.dataset.phLayer), rows.dataset.phRows);
-                return;
-            }
             if (e.target.closest('.ph-swap')) return;
             const row = e.target.closest('[data-ph-key]');
             if (!row || blocked() || swapRefuses()) return;

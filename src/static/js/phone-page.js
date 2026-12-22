@@ -93,12 +93,13 @@ export function toast(text, ms = TOAST_MS) {
 
 // The note stands just above the Undo and Redo pair on show (the main
 // screen's or the swap list's), so it never hides their words (1.7.0 QA);
-// with neither on show, at the foot of the page.
+// with neither on show, or the pair at the top (the swap list on a phone
+// on its side), at the foot of the page.
 function placeToast(el) {
     let top = null;
     document.querySelectorAll('.ph-actions').forEach(bar => {
         const b = bar.getBoundingClientRect();
-        if (!b.height || !b.width) return;
+        if (!b.height || !b.width || b.top < window.innerHeight / 2) return;
         // the pair on top here, not one under an open sheet
         const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
         if (at && bar.contains(at)) top = top === null ? b.top : Math.min(top, b.top);

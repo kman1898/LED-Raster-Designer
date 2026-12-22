@@ -12191,7 +12191,7 @@
             since: '1.7.0',
             target: '#idm-phone-open', place: 'right', title: 'Walk the wall with a phone',
             avoid: ['#idm-phone-open', '#idm-phone-modal .modal-content'],
-            body: 'Use a phone shows a QR code to scan on the same network. Big buttons move the highlight and Mark marks, and Menu holds Next screen, Change canvas, Clear highlight, the colors and Clear all marks.',
+            body: 'Use a phone shows a QR code to scan on the same network. Big buttons move and mark, Menu holds Next screen, the colors and the clears, and Swap list keeps Swap mode and Front or Back behind Options.',
             before: function () { openIdm(); closeIdmPhone(); },
             act: function (t) {
                 return t.click('#idm-phone-open').then(function () {
