@@ -3336,11 +3336,13 @@
     function appSettled() {
         var a = A();
         if (!a) return Promise.resolve();
-        try { if (a._flushPendingSaveState) a._flushPendingSaveState(); } catch (e) {}
-        try { if (a._s3dFlushCamera) a._s3dFlushCamera(); } catch (e) {}
-        var p = null;
-        try { p = a._layerSavesSettled ? a._layerSavesSettled() : null; } catch (e) { p = null; }
-        return withLimit(Promise.resolve(p).catch(function () {}), SETTLE_LIMIT, null).then(painted);
+        // a group change on its way first: its answer brings its undo step
+        var p = Promise.resolve(a._groupCommitChain).then(function () {
+            if (a._flushPendingSaveState) a._flushPendingSaveState();
+            try { if (a._s3dFlushCamera) a._s3dFlushCamera(); } catch (e) {}
+            return a._layerSavesSettled ? a._layerSavesSettled() : null;
+        });
+        return withLimit(p.catch(function () {}), SETTLE_LIMIT, null).then(painted);
     }
     // The step's act, held to ACT_LIMIT: an act that never ends is a step
     // that failed, never a guide that hangs with the input shield up.

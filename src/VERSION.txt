@@ -147,6 +147,11 @@ HARDWARE
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
 
+SAVING
+
+- FIX: An edit made right after grouping screens, or after any other
+  change to a group, is kept. On a busy computer it could go back.
+
 v1.7.7 - December 20, 2026
 ----------------------------
 

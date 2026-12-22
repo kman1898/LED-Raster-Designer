@@ -437,6 +437,30 @@ def other_show_refusal(event, details):
                     'showChanged': True}), 409
 
 
+# A page's requests that put a whole show in place are numbered in the order
+# they were made (app-core _replaceQuery), and nothing on the page waits for an
+# earlier one. One that gets here after a newer one of the same page is
+# refused: taken, a group change overtaken by an undo or a show opened put the
+# older show back on the server (2026-12-22). page -> its newest number.
+_newest_replace = {}
+
+
+def _replaced_since(marker):
+    page, token = marker['client'], marker['token']
+    if not page or token is None:
+        return False
+    with _rev_lock:
+        if token < _newest_replace.get(page, 0):
+            return True
+        _newest_replace[page] = token
+    return False
+
+
+def _refuse_older_replace():
+    log_event('project_replace_older_refused', _replace_marker('restore'))
+    return jsonify({'error': 'A newer change of this page is already in place.'}), 409
+
+
 def _note_show_replaced(reason):
     if reason in SHOW_CHANGE_REASONS:
         with _rev_lock:
@@ -480,6 +504,8 @@ def emit_project_edited():
 
 @project_bp.route('/api/project/new', methods=['POST'])
 def new_project():
+    if _replaced_since(_replace_marker('new')):
+        return _refuse_older_replace()
     _note_show_replaced(_replace_marker('new')['reason'])
     app.next_layer_id = 1  # Reset counter for new project
     app.current_project = app._build_initial_project()
@@ -688,6 +714,8 @@ def restore_project():
                 f'Please update the app.'
             )
         }), 400
+    if _replaced_since(_replace_marker('restore')):
+        return _refuse_older_replace()
     # `keep_pristine`: the guide's exit (and its recovery after a reload)
     # puts the user's own project back through this route - the world as
     # it was before the guide touched anything. When that snapshot is still
