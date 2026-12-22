@@ -703,7 +703,7 @@
     }
     function openFiberPlan() {
         var a = A();
-        closePopover(); hideMenus();
+        closePopover(); hideMenus(); fpCloseMenu();
         if (a && a._fpCloseModal) a._fpCloseModal();
         switchView('fiber-plan');
     }
@@ -813,6 +813,26 @@
             }).then(function () { return m; });
         });
     }
+    // A right-click on the tab: its own menu (_fpOpenUnpatchMenu), up when
+    // the promise ends.
+    function fpRightClick(t, sel) {
+        return t.hover(sel, { badge: 'Right-click' }).then(function () {
+            var el = $(sel), p = fpCenter(el);
+            if (!el || !p) throw new Error('the Fiber Plan has no ' + sel);
+            var at = { bubbles: true, cancelable: true, view: window, clientX: p.x, clientY: p.y, button: 2, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+            press(true);
+            el.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ buttons: 2 }, at)));
+            window.dispatchEvent(new PointerEvent('pointerup', Object.assign({ buttons: 0 }, at)));
+            // the port as it is drawn after the press
+            ($(sel) || el).dispatchEvent(new MouseEvent('contextmenu', at));
+            press(false);
+            return t.wait(function () { return $('#fp-ctx'); }, 4000);
+        }).then(function (m) {
+            if (!m) throw new Error('the Fiber Plan menu did not open');
+            return t.spot(m).then(function () { return t.pause(PACE.menuHold); });
+        });
+    }
+    function fpCloseMenu() { var a = A(); if (a && a._fpCloseUnpatchMenu) a._fpCloseUnpatchMenu(); }
     // The bare backup input of the guide's breakout box, and the output
     // that feeds it, on the tab: {out, inId, key, inp, box}.
     function fpBackupLink() {
@@ -12074,14 +12094,16 @@
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
         },
         // Auto patch (_fpTool 'auto-on', _fpAutoPatchAll): turned on, it
-        // puts every bare input on its processor's fiber where that has the
+        // runs every output that feeds a box to it, on the fiber its output,
+        // its box, its card or its processor is on where that has the
         // strands, else on a new one named for the processor, in one undo
-        // step, and stays on for the boxes that arrive later.
+        // step, and stays on for the links started and the boxes that
+        // arrive later.
         fiberPlanAuto: {
             fpStep: true,
             since: '1.8.0',
             target: '#fp-auto-on', place: 'right', title: 'Patch every input at once',
-            body: 'Turn on Auto patch and every box input with no fiber goes on its processor&rsquo;s fiber, or on a new one named for it. Left on, it patches each box that arrives.',
+            body: 'Turn on Auto patch and every output that feeds a box runs to it, on its processor&rsquo;s fiber or a new one. Left on, it finishes each link you start and patches each box that arrives.',
             before: openFiberPlan,
             act: function (t) {
                 var a = A();
@@ -12115,6 +12137,55 @@
                     + '. It stays on for the boxes that arrive.';
             },
             after: function (next) { if (!next || !next.fpStep) leaveFiberPlan(); }
+        },
+        // Change fiber (_fpChangeRows, _fpChangeFiber): the backup's output
+        // right-clicked, and the first fiber its list offers with room, or a
+        // new one where none has. Both ends of the link go.
+        fiberPlanChange: {
+            fpStep: true,
+            since: '1.8.0',
+            target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
+            place: 'right', title: 'Change the fiber',
+            avoid: ['#fp-ctx', '#fp-ctx .menu-submenu-pinned > .menu-submenu', '#fp-modal-host .fp-modal'],
+            body: 'Right-click an output, a processor or a box and pick Change fiber: the list says how many strands each fiber has free. Both ends of the link move, and Auto patch leaves them there.',
+            before: openFiberPlan,
+            act: function (t) {
+                var a = A(), l = null, to = null;
+                return t.wait(fpReady, 8000).then(function (st) {
+                    if (!st) throw new Error('the Fiber Plan did not draw');
+                    l = fpBackupLink();
+                    if (!l || !l.inp.cable) throw new Error('the backup link has no fiber');
+                    t.mem.link = { boxId: box().id, key: l.key, out: l.inp.from.proc.name + ' ' + l.inp.from.out.title, was: l.inp.cable.name || 'its fiber' };
+                    if (!fpInView([fpDot(l.out)])) throw new Error('the port is not in view');
+                    return fpRightClick(t, fpDot(l.out));
+                }).then(function () {
+                    return t.click('#fp-ctx [data-fp-change="0"] > .menu-label-text');
+                }).then(function () {
+                    return t.wait(function () { return $('#fp-ctx [data-fp-change="0"].menu-submenu-pinned'); }, 4000);
+                }).then(function (row) {
+                    if (!row) throw new Error('the list of fibers did not open');
+                    var pick = row.querySelector('[data-fp-to]:not(.menu-disabled)');
+                    to = pick.getAttribute('data-fp-to');
+                    return t.pause(PACE.menuHold).then(function () { return t.click(pick); });
+                }).then(function () {
+                    return to === 'new' ? fpAnswer(t, null) : null;
+                }).then(function () {
+                    return t.wait(function () {
+                        var c = fpReady() && fpLinkCable(t.mem.link.boxId, t.mem.link.key);
+                        return c && c.id !== l.inp.cable.id ? c : null;
+                    }, 8000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the link did not change its fiber');
+                    t.mem.link.now = c.id;
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var k = mem.link, c = k ? fpLinkCable(k.boxId, k.key) : null;
+                if (!c || c.id !== k.now || !fpReady()) return null;
+                return k.out + ' went from ' + k.was + ' to ' + (c.name || 'its new fiber') + ', and its box with it.';
+            },
+            after: function (next) { fpCloseMenu(); if (!next || !next.fpStep) leaveFiberPlan(); }
         },
         idmPhone: {
             since: '1.7.0',
@@ -12460,7 +12531,7 @@
     // last, on every processor and box the others put in.
     var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
                          'mtpPolarity', 'catSnake', 'boxModel',
-                         'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto'];
+                         'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto', 'fiberPlanChange'];
     var HEADER_PRACTICE = ['groupCurve', 'curveCustom', 'groupSeamCorner'];
     var POWER_PRACTICE = ['powerZPattern', 'circuitNumbers', 'mixedSources', 'resetHole', 'redrawCircuits',
                           'edisonOutlet', 'pluggedBreaker', 'socaTwofer', 'socaTwoferLeg', 'socaTwoferHomeRun',

@@ -250,6 +250,13 @@
 #fp-ctx .fp-ctx-h { font-size: 11px; color: #9a9a9a; padding: 4px 8px 6px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fp-ctx button { font: inherit; font-size: 13px; color: #f0f0f0; background: transparent; border: 0; text-align: left; padding: 7px 10px; border-radius: 5px; cursor: pointer; }
 #fp-ctx button:hover { background: #3e3e3e; }
+/* Change fiber: the app's own rows and lists (style.css .menu-has-submenu) */
+#fp-ctx .menu-option { padding: 7px 10px; border-radius: 5px; }
+/* (room for the arrow after the longest label, a long name cut short) */
+#fp-ctx .menu-has-submenu { gap: 18px; }
+#fp-ctx .menu-has-submenu > .menu-label-text { max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
+#fp-ctx .menu-has-submenu::after { flex: none; }
+#fp-ctx .menu-submenu { max-height: 70vh; overflow-y: auto; }
 
 /* a fiber box is easy to click and grab: its hit area reaches past the edge */
 .fp-bubble::after { content: ''; position: absolute; inset: -9px; }

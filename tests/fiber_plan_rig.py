@@ -108,7 +108,7 @@ def new_page(pw_browser, open_app, url, width=1700, height=1000):
 
 def open_tab(page):
     page.evaluate("""() => { const st = window.app._fp;
-        if (st) { st.expanded.clear(); st.multi.clear(); st.picks.clear(); st.selected = null; st.seenBoxes = null; } }""")
+        if (st) { st.expanded.clear(); st.multi.clear(); st.picks.clear(); st.selected = null; } }""")
     page.click('[data-mode="pixel-map"]')
     page.click('[data-mode="fiber-plan"]')
     page.wait_for_function("""() => { const a = window.app, st = a._fp;

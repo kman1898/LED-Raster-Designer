@@ -22,7 +22,7 @@ window.WHATS_NEW_CONTENT = {
         title: 'A Fiber Plan tab, new fiber pages in the binder, patching fiber from a phone, bad strands, and dragging strands to swap them',
         items: [
             { h: 'The Fiber Plan tab',
-              d: 'A new tab draws the show\'s LED fiber live: the processors, a bubble for each fiber cable, and the breakout boxes and screens they feed. Drag from an output to its box to give a link a fiber, drag across a location to put a barrel there, or turn on Auto patch.' },
+              d: 'A new tab draws the show\'s LED fiber live: the processors, a bubble for each fiber cable, and the breakout boxes and screens they feed. Drag from an output to its box to give a link a fiber, drag across a location to put a barrel there, or turn on Auto patch and it runs every one. Right-click a port, a processor or a box to change its fiber.' },
             { h: 'See all the paperwork',
               d: 'View > Show Paperwork lays out the binder\'s pages for the tab you are on, as they will export. Nothing is saved.' },
             { h: 'A drawing for every fiber cable',

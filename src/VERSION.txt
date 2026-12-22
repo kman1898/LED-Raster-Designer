@@ -14,12 +14,15 @@ FIBER
   its location, every fiber cable and barrel, and the breakout boxes and
   screens they feed, in the strands' colors. Drag from an output to a box
   input to patch it, drag through a location to put barrels on the way,
-  or patch a whole screen at once, and Auto patch can do it for you.
+  or patch a whole screen at once. New links run Duplex or BiDi as you
+  pick, or as each box is set. Turn on Auto patch and every output that
+  feeds a box runs to it by itself. Right-click a port, a processor or a
+  box and pick Change fiber to move its links to another fiber.
   Barrels and the fiber to them go on the pull list and in the binder's
   fiber pages, one barrel for every strand through a location (LC duplex
-  too), and one coupler where an MTP or opticalCON meets another. Where
-  you move things on the tab is saved with the show, so every computer
-  draws and prints it the same way.
+  too), and one coupler where an MTP or opticalCON meets another. Things
+  stay where you put them on the tab, and that is saved with the show, so
+  every computer draws it the same way.
 
 PAPERWORK
 
