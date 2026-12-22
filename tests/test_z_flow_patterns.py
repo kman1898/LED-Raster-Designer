@@ -153,7 +153,7 @@ def test_max_capacity_cuts_the_z_walk_where_the_port_fills(page):
     assert _cells(got) == [walk[:32], walk[32:64], walk[64:]]
 
 
-# ── the long-row split and the Port numbers switch on a Z ──────────────
+# ── the long-row split and the Port order switch on a Z ──────────────
 
 
 @pytest.mark.parametrize("snake", ['tl-h', 'tr-h', 'bl-h', 'br-h'])

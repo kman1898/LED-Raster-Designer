@@ -1021,7 +1021,7 @@ def test_the_flat_refusals_come_before_the_settings(client):
     ({}, {'customPortPaths': {'1': [{'row': 0, 'col': 0}]}}),
     # a memory and a cursor
     ({'lastFlowPattern': 'br-v'}, {'customPortIndex': 7}),
-    # no line cut: the Port numbers row is hidden, and nothing moves
+    # no line cut: the Port order row is hidden, and nothing moves
     ({}, {'portNumberOrder': 'down'}),
     # a run drawn on a custom screen: its overrides are not read, a step
     # naming its own screen is that screen, and an emptied run is no run
@@ -1054,15 +1054,15 @@ def test_a_file_with_a_retired_processor_is_its_successor():
 
 
 def test_the_port_number_order_counts_where_lines_are_cut(client):
-    """Across or Down is a real difference on a screen whose rows are cut
-    into more than one port, asked on the server's own walk."""
+    """Across first or Down first is a real difference on a screen whose
+    rows are cut into more than one port, asked on the server's own walk."""
     pid, cid, a, b, screens = mirror_rig(client)
     wide = {'columns': 50}    # a row is more than one port at 8-bit 60
     _ok(client.put(f'/api/layer/{a}', json=wide))
     _ok(client.put(f'/api/layer/{b}', json=dict(wide, portNumberOrder='down')))
     assert client.get(f'/api/layer/{b}/mirror-refusal?of={a}') \
-        .get_json()['error'] == ("Not allowed: SR's port numbers run Down and "
-                                 "SL's run Across")
+        .get_json()['error'] == ("Not allowed: SR's Port order is Down first and "
+                                 "SL's is Across first")
     # no difference once the source says it too
     _ok(client.put(f'/api/layer/{a}', json={'portNumberOrder': 'down'}))
     assert client.get(f'/api/layer/{b}/mirror-refusal?of={a}') \

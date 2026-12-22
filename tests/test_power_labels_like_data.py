@@ -3,7 +3,7 @@
 The owner, 2026-11-04: typed power labels "should match how we do data for
 now". A typed data port name (portLabelOverridesPrimary, keyed by number)
 stays on its NUMBER when the ports renumber (Organized / Max Capacity, the
-Port numbers switch, a flow pattern, a redraw cut back, Return to
+Port order switch, a flow pattern, a redraw cut back, Return to
 automatic), with one exception: a redraw that ends with nothing drawn on
 its port hands the number back to the walk, and then the names follow the
 cabinets they rode when the redraw opened (_repairEmptyOverrides,

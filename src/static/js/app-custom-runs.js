@@ -1387,8 +1387,8 @@ class _CustomRuns {
         // neighboring runs on one circuit through a 2fer / 3fer.
         const sharing = isPower && this._customFillShares(owner);
         // Where each cabinet sits along its line, counted from the
-        // pattern's start side: the Port numbers switch (and on power the
-        // Circuit numbers switch, the owner's ruling of 2026-11-02) puts a
+        // pattern's start side: the Port order switch (and on power the
+        // Circuit order switch, the owner's ruling of 2026-11-02) puts a
         // run cut differently from the lines around it under the stack its
         // first cabinet sits under (_splitRunStacks), as the automatic walk
         // does.

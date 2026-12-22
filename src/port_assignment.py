@@ -1607,8 +1607,8 @@ def mirror_setting_differences(source, mirror):
             and a['order'] != b['order'] \
             and (port_number_order_matters(source)
                  or port_number_order_matters(mirror)):
-        out.append(f'{b_name}\'s port numbers run {b["order"].capitalize()} '
-                   f'and {a_name}\'s run {a["order"].capitalize()}')
+        out.append(f'{b_name}\'s Port order is {b["order"].capitalize()} first '
+                   f'and {a_name}\'s is {a["order"].capitalize()} first')
     if a['runs'] != b['runs']:
         def count(n):
             if not n:

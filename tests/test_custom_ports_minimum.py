@@ -538,7 +538,7 @@ def test_custom_apply_pattern_organized_splits_the_same_way(page):
     assert got['drawn'] == got['walked']
 
 
-# ── The Port numbers switch (portNumberOrder: 'across' | 'down') ──────
+# ── The Port order switch (portNumberOrder: 'across' | 'down') ──────
 #
 # The owner's ruling, 2026-11-01: the ports Organized cuts from a long row
 # stay the same runs; Down numbers them down the stacks (port 1 row 1

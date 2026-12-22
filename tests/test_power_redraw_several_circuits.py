@@ -24,9 +24,9 @@ keyboard events:
   thing back, and a locked screen gets the locked error.
 
 The wall is synthetic: 4 x 5 cabinets of 900 W on 208 V x 20 A, on no
-distro, cabled top-down (tl-v), Organized, no splitters, Circuit numbers
-Across. A column is 4,500 W, past one circuit's 4,160 W (the full 20 A on
-no distro), so each column cuts into its top
+distro, cabled top-down (tl-v), Organized, no splitters, Circuit order
+Across first. A column is 4,500 W, past one circuit's 4,160 W (the full
+20 A on no distro), so each column cuts into its top
 four cabinets and a one-cabinet leftover; numbered across, the tops are
 circuits 1-4 and the leftovers 5-8 (S1-1 to S1-6, then S2-1 and S2-2).
 

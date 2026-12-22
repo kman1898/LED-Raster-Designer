@@ -820,15 +820,15 @@ class _MergeRuns {
 
     // ── A show saved before the column-first Down numbering (QA, 1.6.0) ──
     //
-    // 1.6.0 beta 4 changed the numbers Port numbers on Down (Across on a
-    // vertical pattern) gives a line cut differently from the stacks, like
-    // a bottom row of half-height cabinets (_splitRunStacks): its runs
-    // were numbered by their place along the line (5, 10, 15, ...) and now
-    // join the stack they start under (5, 14, 23, ...). The cabinets did
-    // not move, only the numbers, but the cards are pinned by number: an
-    // older show opened as it was saved had its card sockets silently
-    // driving other cabinets. So on open, each automatic screen of such a
-    // show is read both ways and the card pins and typed port names move
+    // 1.6.0 beta 4 changed the numbers Port order gives on Down first (Across
+    // first on a vertical pattern) to a line cut differently from the
+    // stacks, like a bottom row of half-height cabinets
+    // (_splitRunStacks): its runs were numbered by their place along the
+    // line (5, 10, 15, ...) and now join the stack they start under
+    // (5, 14, 23, ...). The cabinets did not move, only the numbers, but
+    // the cards are pinned by number: an older show opened as it was
+    // saved had its card sockets silently driving other cabinets. So on
+    // open, each automatic screen of such a show is read both ways and the card pins and typed port names move
     // with their cabinets to the new numbers (_followPortsByCabinet,
     // locally: this runs before the project's own PUT, which carries
     // them). Returns the sentences for the toast.
@@ -886,8 +886,8 @@ class _MergeRuns {
             if (!followed) return;
             const shown = moved.filter(([, to]) => to !== null).slice(0, 3)
                 .map(([n, to]) => `${this._portNumberText(n)} is now ${this._portNumberText(to)}`);
-            notes.push(`${l.name || 'Screen'}: this show was saved before Port numbers on `
-                + `${l.portNumberOrder === 'down' ? 'Down' : 'Across'} changed, so some ports have `
+            notes.push(`${l.name || 'Screen'}: this show was saved before the `
+                + `${l.portNumberOrder === 'down' ? 'Down' : 'Across'} first port order changed, so some ports have `
                 + `new numbers (${shown.join(', ')}${moved.length > 3 ? ', ...' : ''}). `
                 + 'Their card ports and names moved with their cabinets.');
         });
@@ -919,7 +919,7 @@ class _MergeRuns {
     // the open, since the stamp no longer says so after the next save, and
     // follows in the step that unlocks it (followDueLeftovers).
     //
-    // A setting that renumbers (Organized or Max Capacity, Port numbers, a
+    // A setting that renumbers (Organized or Max Capacity, Port order, a
     // pattern) is not this: there a typed name stays on its number and so
     // does the pin.
 

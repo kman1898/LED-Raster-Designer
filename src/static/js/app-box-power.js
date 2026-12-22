@@ -1262,7 +1262,7 @@ class _BoxPower {
     // The owner, 2026-11-19: a powered box follows its PANEL, the way a card
     // pin rides its cabinets across a port renumber - on ANY change that
     // renumbers a circuit or takes it away (a repack, a resize, a redraw,
-    // Organized or Max Capacity, 2fer packing, the Circuit numbers switch,
+    // Organized or Max Capacity, 2fer packing, the Circuit order switch,
     // merged circuits, ...). A box at the start notes the circuit's first
     // panel, a box at the end the last of its run (the record's `panel`, a
     // scoped cabinet key). After the change the box rides whatever circuit that

@@ -1,5 +1,5 @@
 """Organized power cuts a row (or column) too big for one circuit, the
-Circuit numbers switch, and the eight Z flow patterns.
+Circuit order switch, and the eight Z flow patterns.
 
 The owner's rulings, 2026-11-01:
 
@@ -12,7 +12,7 @@ The owner's rulings, 2026-11-01:
   2. The short leftover is a circuit like any other: with splitters on,
      the leftovers share through 2fers / 3fers.
   3. The same for a column too tall for one circuit (vertical first).
-  4. Circuit numbers: Across | Down (layer.powerNumberOrder; missing
+  4. Circuit order: Across first | Down first (layer.powerNumberOrder; missing
      follows the flow: Across on horizontal first, Down on vertical
      first). The circuits stay the same runs; only the numbers move.
      Across numbers along each line first, Down down the stacks, then the
@@ -458,7 +458,7 @@ def test_switch_shows_only_where_a_row_is_cut_and_saves_down(page, e2e_server):
         res.id = wide.id;
         return res;
     }""")
-    assert out['field'] is None, 'a new screen stores no Circuit numbers until it is set'
+    assert out['field'] is None, 'a new screen stores no Circuit order until it is set'
     # vertical first with no saved order follows the flow: Down is lit and
     # circuit 2 is column 1's second run, down the column
     assert out['tallShown'] is True and out['tallField'] is None
@@ -476,6 +476,92 @@ def test_switch_shows_only_where_a_row_is_cut_and_saves_down(page, e2e_server):
     proj = _api(e2e_server, 'GET', '/api/project')
     layer = next(l for l in proj['layers'] if l['id'] == out['id'])
     assert layer['powerNumberOrder'] == 'down'
+
+
+# The switches' names, 2026-12-21: "Circuit order" and "Port order", with
+# "Across first" and "Down first". The old names, "Circuit numbers" with
+# "Across" and "Down", did not say what the switch does.
+
+ORDER_SWITCHES = {
+    'power': ('power-number', 'Circuit order', 'powerNumberOrder'),
+    'data-flow': ('port-number', 'Port order', 'portNumberOrder'),
+}
+
+
+@pytest.mark.parametrize('mode', ORDER_SWITCHES)
+def test_order_switch_names_and_down_first_puts_two_under_one(page, mode):
+    """Both names and both buttons read as they should and fit on one line
+    with the panel at its narrowest, and a real click on Down first moves
+    number 2 from beside number 1 to under it."""
+    prefix, label, field = ORDER_SWITCHES[mode]
+    lid = page.evaluate("""async (mode) => {
+        const a = window.app;
+        const layer = await fetch('/api/layer/add', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: 'ORDER ' + mode, columns: 90, rows: 5, cabinet_width: 192,
+                                   cabinet_height: 384, offset_x: 0, offset_y: 30000 }) }).then(r => r.json());
+        a.initializeLayerDefaults(layer);
+        a.setScreenVoltage(layer, 208);
+        Object.assign(layer, { powerAmperage: 16, powerAmperageCustom: 16, panelWatts: 150,
+            powerOrganized: true, powerMaximize: false, powerFlowPattern: 'tl-h',
+            processorType: 'novastar-armor', bitDepth: 8, frameRate: 60, lowLatency: false,
+            flowPattern: 'tl-h', portMappingMode: 'organized' });
+        a.upsertProjectLayer(layer);
+        a.updateLayers([layer]);
+        a.selectLayer(a.project.layers.find(l => l.id === layer.id));
+        return layer.id;
+    }""", mode)
+    starts = """([id, mode]) => {
+        const a = window.app;
+        const l = a.project.layers.find(x => x.id === id);
+        if (mode === 'power') {
+            return a.calculatePowerAssignments(l).circuits.slice(0, 2).map(c => [c[0].row, c[0].col]);
+        }
+        const got = a.calculatePortAssignments(l);
+        return [1, 2].map(n => got.find(x => x.port === n && x.isPortStart).panel)
+            .map(p => [p.row, p.col]);
+    }"""
+    page.click(f'#view-tabs .view-tab[data-mode="{mode}"]')
+    # the Settings panel at its narrowest (theme.js, left x min)
+    page.evaluate("document.documentElement.style.setProperty('--lrd-left-w', '180px')")
+    try:
+        # the panel slides to its width
+        page.wait_for_function("""() => Math.abs(document.getElementById('left-sidebar')
+            .getBoundingClientRect().width - 180) < 0.01""", timeout=10000)
+        row = page.locator(f'#{prefix}-order-row')
+        across = page.locator(f'#{prefix}-across')
+        down = page.locator(f'#{prefix}-down')
+        across.scroll_into_view_if_needed()
+        assert row.locator('label').text_content().strip() == label
+        assert across.text_content().strip() == 'Across first'
+        assert down.text_content().strip() == 'Down first'
+        tip = row.get_attribute('data-tooltip')
+        assert tip.startswith(label + ', Across first numbers the '), tip
+        fit = row.evaluate("""(el) => {
+            const bar = document.getElementById('left-sidebar').getBoundingClientRect();
+            return { width: Math.round(bar.width), buttons: [...el.querySelectorAll('button')].map(b => {
+                const r = document.createRange();
+                r.selectNodeContents(b);
+                const box = b.getBoundingClientRect();
+                return { lines: new Set([...r.getClientRects()].map(x => Math.round(x.top))).size,
+                         top: Math.round(box.top), over: b.scrollWidth > b.clientWidth,
+                         inside: box.left >= bar.left && box.right <= bar.right };
+            }) };
+        }""")
+        assert fit['width'] == 180, fit
+        assert [(b['lines'], b['over'], b['inside']) for b in fit['buttons']] == [(1, False, True)] * 2, fit
+        assert fit['buttons'][0]['top'] == fit['buttons'][1]['top'], fit
+
+        first, second = page.evaluate(starts, [lid, mode])
+        assert first == [0, 0] and second[0] == 0 and second[1] > 0, (first, second)
+        down.click()
+        assert page.evaluate(starts, [lid, mode]) == [[0, 0], [1, 0]]
+        assert page.evaluate("([id, f]) => window.app.project.layers.find(l => l.id === id)[f]",
+                             [lid, field]) == 'down'
+        across.click()
+        assert page.evaluate(starts, [lid, mode]) == [first, second]
+    finally:
+        page.evaluate("document.documentElement.style.removeProperty('--lrd-left-w')")
 
 
 # ── 4. the Z patterns ────────────────────────────────────────────────────
@@ -624,7 +710,7 @@ def test_custom_apply_pattern_follows_the_z_order(page):
 # ── 5. a line cut differently from the stacks ───────────────────────────
 #
 # The owner's rulings, 2026-11-02: "Power will be the same" as the data
-# side's Port numbers, and "columns always supersede row". On the owner's
+# side's Port order, and "columns always supersede row". On the owner's
 # 85 x 5 shape with a bottom row of half-height cabinets, a full row of
 # 150 W cabinets is cut 22 + 22 + 22 + 19 a circuit (3,328 W), the half
 # row (75 W a cabinet) 44 + 41. Down numbers each stack's own rows, and a
@@ -748,7 +834,7 @@ def test_a_half_row_shares_as_before_and_numbers_by_its_stack(page):
 # ── 6. custom power follows the switch ──────────────────────────────────
 #
 # The owner's ruling, 2026-11-02: custom power follows Down like data. A
-# custom power screen shows the Circuit numbers switch wherever Apply
+# custom power screen shows the Circuit order switch wherever Apply
 # Pattern would cut a line, and Apply Pattern numbers the circuits it cuts
 # by stacks when Down is picked (Across on a vertical pattern), through
 # the same _stackSplitRuns the data fill and the automatic walk use. Which

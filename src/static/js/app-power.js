@@ -287,7 +287,7 @@ class _Power {
         // function, behind the early returns below (no current layer / image
         // layer), so the buttons could latch into a stale state.
         this.updatePortMappingButtons();
-        // The Port numbers row beside it (app-screen-info.js), same reason.
+        // The Port order row beside it (app-screen-info.js), same reason.
         if (typeof this.updatePortNumberOrderControl === 'function') {
             this.updatePortNumberOrderControl();
         }
@@ -1136,7 +1136,7 @@ class _Power {
         // The cap under the custom controls reads the same figures.
         this._syncCustomFillReadout('power');
         // A change that cuts a row, or stops cutting one, shows or hides
-        // the Circuit numbers switch.
+        // the Circuit order switch.
         this.syncPowerNumberOrder(layer);
         // Deferred, not called inline: this runs synchronously inside the
         // change handlers of the static Power fields (panel watts, voltage,
@@ -6547,7 +6547,7 @@ class _Power {
     // after balancing it goes to circuit five. The extension needs to follow
     // that move." Ruled the same day: when the automatic plan renumbers its
     // circuits (a redraw ends and the circuits after it slide left, Organized
-    // or Max Capacity, 2fer packing, the Circuit numbers switch), a circuit's
+    // or Max Capacity, 2fer packing, the Circuit order switch), a circuit's
     // cable (powerCircuitCables, its length and its connector pick) stays
     // with the circuit's FIRST cabinet, the one it plugs into:
     //   - that cabinet still starts a circuit: the cable goes to it;
@@ -7507,7 +7507,7 @@ class _Power {
         return (last && last !== 'custom') ? last : 'tl-h';
     }
 
-    // The screen's Circuit numbers switch (powerNumberOrder), the owner's
+    // The screen's Circuit order switch (powerNumberOrder), the owner's
     // ruling of 2026-11-01, worded and read the way the data side's Port
     // numbers switch is (portNumberOrderOf). It decides only how the
     // circuits Organized cuts from a row (or a column) too big for one
@@ -7542,7 +7542,7 @@ class _Power {
     }
 
     // True when the circuits cut from long lines are to be numbered stack
-    // by stack, i.e. when the Circuit numbers switch points ACROSS the
+    // by stack, i.e. when the Circuit order switch points ACROSS the
     // lines rather than along them: Down on a horizontal-first pattern,
     // Across on a vertical-first one. Never with Maximize Power Use, which
     // packs every circuit full and cuts no line. The automatic walk
@@ -7555,7 +7555,7 @@ class _Power {
         return isHorizontalFirst ? order === 'down' : order === 'across';
     }
 
-    // Does the Circuit numbers switch do anything on this screen? On an
+    // Does the Circuit order switch do anything on this screen? On an
     // automatic Organized screen, where its walk cuts a row (or a column)
     // into several circuits; a group member routed on its owner reads the
     // owner's walk. Returns that walking screen, or null.
@@ -7612,7 +7612,7 @@ class _Power {
         }
     }
 
-    // The Circuit numbers row under Organized: shown only where it does
+    // The Circuit order row under Organized: shown only where it does
     // something (powerNumberOrderApplies), its lit button the order the
     // walking screen numbers by now (powerNumberOrder - unset follows the
     // flow: Across on horizontal first, Down on vertical first).
@@ -7860,7 +7860,7 @@ class _Power {
                     if (!item.piece) return null;
                     return { line: item.at[0], seg: item.at[1], pos: byPlace ? undefined : item.pos };
                 });
-            // THE NUMBERS (the Circuit numbers switch, powerNumberOrder):
+            // THE NUMBERS (the Circuit order switch, powerNumberOrder):
             // along the walk, or down the stacks - Down on a
             // horizontal-first pattern, Across on a vertical-first one,
             // where the lines are columns. `items` in walk order; returns
@@ -7882,7 +7882,7 @@ class _Power {
             // stacks (stackOrder), so the leftovers at the far end sit next
             // to each other and share the way neighboring runs always
             // have. That reading is the packing's own and never moves with
-            // the Circuit numbers switch: renumbering never changes which
+            // the Circuit order switch: renumbering never changes which
             // cabinets share a circuit. It reads every piece by its place
             // along its unit (byPlace), as it always has, so a unit cut
             // differently from the stacks shares exactly as before; only
