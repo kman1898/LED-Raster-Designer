@@ -73,7 +73,9 @@ def page(e2e_server, pw_browser):
 @pytest.fixture(autouse=True)
 def _guide_closed(page):
     yield
-    page.evaluate("() => window.QuickStart.end()")
+    # Not awaited in the page: a guide that cannot end fails the wait below,
+    # where awaiting it held the whole run (page.evaluate has no limit).
+    page.evaluate("() => { window.QuickStart.end(); }")
     page.wait_for_function(
         "() => !window.QuickStart.state().visible && !window.QuickStart.state().running",
         timeout=60000)
