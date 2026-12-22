@@ -1351,6 +1351,41 @@ document.addEventListener('visibilitychange', () => {
     padRun();
 });
 
+// ── no zooming ────────────────────────────────────────────────────────────
+
+// The page never zooms (owner, 2026-12-22). The viewport's limits and the
+// touch-action (idm_phone.html) do it on most phones; an iPhone pinches
+// past the limits, so its gesture events and a two finger move are stopped
+// here. One finger is never touched: the lists scroll and the arrows hold
+// as they did.
+const ZOOM_TRIES = 3;
+function noZoom() {
+    const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, stop, { passive: false }));
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
+    const view = window.visualViewport;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!view || !meta) return;
+    // A page the browser brings back zoomed in (a tab reopened, the phone
+    // turned): its limits set again put it at its own size. A few tries,
+    // so a browser that will not is left alone until it is right again.
+    const limits = meta.content;
+    let tries = 0;
+    const unzoom = () => {
+        if (view.scale <= 1.01) { tries = 0; return; }
+        if (tries >= ZOOM_TRIES) return;
+        tries += 1;
+        plog('idm_phone_unzoom', { scale: Math.round(view.scale * 100) / 100, tries },
+            { level: 'warn', msg: `Phone page was zoomed to ${view.scale.toFixed(2)}, put back to its own size` });
+        meta.content = limits.replace('maximum-scale=1,', 'maximum-scale=1.001,');
+        requestAnimationFrame(() => { meta.content = limits; });
+    };
+    view.addEventListener('resize', unzoom);
+    window.addEventListener('pageshow', unzoom);
+    document.addEventListener('visibilitychange', () => { tries = 0; if (document.visibilityState !== 'hidden') unzoom(); });
+    unzoom();
+}
+
 // ── wiring ────────────────────────────────────────────────────────────────
 
 let socket = null;
@@ -1573,6 +1608,7 @@ try {
     if (history.state && history.state.phSheet) history.replaceState(null, '');
 } catch (_) { /* nothing to tidy */ }
 logTurns('idm_phone');
+noZoom();
 wire();
 // A pad paired before the page loaded shows once a button is pressed.
 for (const pad of padList()) S.padNames.set(pad.index, idmPadName(pad.id));

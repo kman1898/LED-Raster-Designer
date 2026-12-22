@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- This page never zooms (owner, 2026-12-22): the limits here, the
+         touch-action below, and for iPhones, which pass over both for a
+         pinch, idm-phone.js noZoom. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
     <!-- The IDM Locator on a phone (routes_idm_phone.py, idm-phone.js): a
          tech walking the wall moves the live highlight, marks modules and
@@ -27,6 +30,10 @@
     {% include 'phone_boot.html' %}
     {% include 'phone_style.html' %}
     <style>
+        /* A finger scrolls and taps; no pinch and no double tap zooms. A
+           field under 16px would make an iPhone zoom in to it. */
+        *, button { touch-action: pan-x pan-y; }
+        input, select, textarea { font-size: 16px; }
         /* The main screen: one column the height of the phone's screen. */
         .ph-app {
             display: flex; flex-direction: column; gap: 8px;
