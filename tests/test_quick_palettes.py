@@ -1217,7 +1217,7 @@ NEW_IN_1_8 = [
     # Data
     'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone',
     'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',
-    'fiberPlanChange',
+    'fiberPlanChange', 'fiberPlanCat',
     # Binder and Exports
     'fiberPage', 'showPaperwork']
 

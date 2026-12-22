@@ -27,7 +27,10 @@
 .fp-tracer { stroke: #111; stroke-dasharray: 4 4; pointer-events: none; }
 .fp-need { stroke: #6f6f6f; stroke-dasharray: 2 5; stroke-width: 2; }
 .fp-need:hover { stroke: #f0f0f0; }
-.fp-copper { stroke: #b8b8b8; stroke-width: 2; }
+/* Cat (app-fiber-cat.js): a gray jacket round a dark core, no strand color */
+.fp-copper { stroke: #c8c8c8; stroke-width: 5; }
+.fp-copper:hover { stroke-width: 6.5; }
+.fp-copper-core { fill: none; stroke: #1b1b1b; stroke-width: 1.6; pointer-events: none; }
 .fp-ext { stroke-dasharray: 3 3; pointer-events: none; }
 /* a link whose two ends sit on different strands: broken and glowing, so it
    never reads as a red strand, a ! at each end and a ring on its strands */
@@ -144,7 +147,8 @@
 .fp-btn { font: inherit; font-size: 14px; color: #f0f0f0; background: linear-gradient(#3e3e3e,#343434); border: 1px solid #131313; border-radius: 8px; padding: 8px 22px; min-height: 40px; cursor: pointer; }
 .fp-btn.primary { font-weight: 700; color: #fff; background: linear-gradient(#ef3340, var(--ps-accent, #e22330)); border-color: #8f1218; }
 .fp-h { font-size: 11px; color: #a8a8a8; text-transform: uppercase; letter-spacing: .08em; margin-top: 6px; }
-.fp-h[hidden], .fp-qks[hidden], .fp-new[hidden] { display: none; }
+.fp-h[hidden], .fp-qks[hidden], .fp-new[hidden], .fp-new-cat[hidden], .fp-cat-over[hidden] { display: none; }
+.fp-new-cat { display: flex; flex-direction: column; gap: 6px; }
 .fp-qks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .fp-qk { font: inherit; color: #eee; background: linear-gradient(#444,#383838); border: 1px solid #131313; border-radius: 9px; padding: 5px 11px; min-height: 36px; min-width: 56px;
     text-align: left; display: flex; flex-direction: column; justify-content: center; gap: 1px; cursor: pointer; }
@@ -289,3 +293,12 @@
 .fp-dev.fp-sel .fp-sprite { outline-width: calc(2px * var(--fp-inv, 1)); outline-offset: calc(2px * var(--fp-inv, 1)); box-shadow: 0 0 calc(10px * var(--fp-inv, 1)) calc(2px * var(--fp-inv, 1)) rgba(255,255,255,0.45); }
 .fp-bubble.fp-sel, .fp-barrel.fp-sel { box-shadow: 0 0 0 calc(4px * var(--fp-inv, 1)) rgba(226,35,48,0.3), 0 0 calc(10px * var(--fp-inv, 1)) calc(3px * var(--fp-inv, 1)) rgba(226,35,48,0.6); }
 .fp-wire-sel { stroke-width: calc(3.5px * var(--fp-inv, 1)); filter: drop-shadow(0 0 calc(3px * var(--fp-inv, 1)) rgba(255,255,255,0.75)); }
+/* a Cat snake: its channel numbers inside its box, its warning in the length */
+.fp-ch { position: absolute; width: 30px; font-size: 10px; font-weight: 700; line-height: 14px; color: #555; white-space: nowrap; pointer-events: none; z-index: 2; }
+.fp-ch-r { text-align: right; }
+/* a single Cat cable: its name and length on its wire, by the output */
+.fp-cat-tag { position: absolute; height: 20px; box-sizing: border-box; padding: 0 8px; border-radius: 10px; border: 1.5px solid #c8c8c8; background: #1b1b1b; color: #f0f0f0; font: inherit; font-size: 12px; font-weight: 700; line-height: 16px; white-space: nowrap; cursor: pointer; }
+.fp-cat-tag:hover { background: #333; }
+.fp-cat-tag.fp-warn { color: #ff8a80; }
+.fp-cat-tag.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 calc(3px * var(--fp-inv, 1)) rgba(226,35,48,0.35); }
+.fp-wire-sel.fp-copper { stroke-width: calc(6.5px * var(--fp-inv, 1)); }

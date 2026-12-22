@@ -43,12 +43,8 @@ def _note_fiber_in_use():
         # The Fiber Plan tab's own edits (app-processors.js
         # _processorRequest): only Delete takes a fiber off the plan
         # (owner, 2026-12-21: "they need to both stay"), so one an unpatch
-        # or a move leaves empty stays as it is. A Cat snake, which the
-        # plan does not draw empty, still goes with its last link.
-        used = {c.get('id') for c in
-                catalog.show_fiber_cables(app.current_project)
-                if isinstance(c, dict) and c.get('id') in used
-                and c.get('kind') == catalog.CAT_SNAKE}
+        # or a move leaves empty stays as it is, a Cat snake too.
+        used = set()
     g.fiber_used_before = used
 
 
@@ -1918,11 +1914,18 @@ def get_fiber_cable_names():
     """The name each kind of fiber made now would get, {names: {tac: 'TAC
     B', mtp: 'MTP A', ...}} (fiber_default_name): what a window that makes
     one suggests, and so what is saved where the person types none. `skip`
-    (repeated) is a name another window already promised."""
+    (repeated) is a name another window already promised. `cat` is the same
+    for Cat, by its kind: {snake: {Cat6A: 'Cat6A snake A', ...}, cable:
+    {Cat6A: 'Cat6A 1', ...}}."""
     skip = {s.strip() for s in request.args.getlist('skip') if s.strip()}
     return jsonify({'names': {
         kind: catalog.fiber_default_name(app.current_project, kind, skip)
-        for kind in catalog.FIBER_KINDS if kind != catalog.CAT_SNAKE}})
+        for kind in catalog.FIBER_KINDS if kind != catalog.CAT_SNAKE},
+        'cat': {
+            'snake': {k: catalog.cat_snake_default_name(app.current_project, k)
+                      for k, _ft in catalog.COPPER_LINK_KINDS},
+            'cable': {k: catalog.copper_default_name(app.current_project, k)
+                      for k, _ft in catalog.COPPER_LINK_KINDS}}})
 
 
 @processors_bp.route('/api/fiber-cables', methods=['POST'])
