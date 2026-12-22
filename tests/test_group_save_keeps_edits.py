@@ -21,7 +21,7 @@ Run locally:
 import re
 
 import pytest
-from conftest import open_app, replaces_show
+from conftest import open_app, replaces_show, settled
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -764,3 +764,31 @@ def test_a_delete_the_server_refuses_leaves_the_show(page):
     out = page.evaluate(READ_JS)
     for side in ('page', 'server'):
         assert sorted(out[side]['layers']) == ['A', 'B', 'C'], (side, out)
+
+
+def test_a_group_never_waits_for_a_save_of_the_whole_show(page):
+    """A save of the whole show made just before the group gets no answer:
+    the group still reaches the server. Once that save lands, from before the
+    group, the group stays there."""
+    _seed(page)
+    held = []
+
+    def hold(route):
+        if route.request.method == 'POST' and not held:
+            held.append(route)
+        else:
+            route.fallback()
+    groups_js = "async () => (await (await fetch('/api/project')).json()).groups.length"
+    page.route(re.compile(r'.*/api/project$'), hold)
+    try:
+        page.evaluate("() => { const a = window.app; a.saveProject(); a.groupSelectedLayers(); }")
+        got = settled(page, lambda: page.evaluate(groups_js), lambda n: n == 1, 5000)
+        assert held and got == 1, (len(held), got)
+        with page.expect_response(lambda r: r.request.method == 'POST' and r.url.endswith('/api/project')):
+            held[0].continue_()
+        page.wait_for_timeout(500)
+        assert page.evaluate(groups_js) == 1
+        assert page.evaluate("() => window.app.project.groups.length") == 1
+    finally:
+        page.unroute_all(behavior='ignoreErrors')
+    assert not page._errors, page._errors

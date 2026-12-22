@@ -660,12 +660,17 @@ class _ScreenGroups {
             // A screen's save still on its way lands first: landing
             // after this PUT, it put the screen back as it was before
             // the change, out of the group (2026-11-16).
-            // So does a save of the whole show (saveProject).
             if (typeof this._layerSavesSettled === 'function') await this._layerSavesSettled();
-            await this._showSave;
             if (this._groupOut !== out) return false;
             sent = this._showJson();
             seqs = this._layerSeqsNow();
+            // A save of the whole show still on its way is not waited for:
+            // landing after this PUT, from before the change, it takes the
+            // group off the server, so the show goes again once it has.
+            const at = this._showInPlace();
+            (this._showSavesOut || []).forEach(save => save.then(() => {
+                if (this._showInPlace() === at) this.saveProject();
+            }));
             const res = await fetch(`/api/project?${this._replaceQuery('group')}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
