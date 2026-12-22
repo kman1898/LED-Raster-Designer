@@ -61,6 +61,8 @@ DATA MAP
 
 PATCHING
 
+- FIX: On the Data tab, a fiber whose strands read in numbers shows no
+  color beside them.
 - NEW: Patch fiber from a phone. Patch on a phone, on a breakout box's
   cable sheet or on the Fiber Plan tab, shows a QR code. Pick the fiber
   and the end you are at, then check off each plug. A phone at each end

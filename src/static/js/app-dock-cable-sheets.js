@@ -2160,8 +2160,8 @@ class _DockCableSheets {
             ? `Leg ${leg} at this box: strand ${strand} of ${cable.name} at the processor, `
               + `${mtpPolarityWord(this.fiberMtpPolarity(cable))}. Click to change it.`
             : `${snake ? 'Channel' : 'Strand'} ${strand} of ${cable.name}. Click to change it.`;
-        // a Cat snake's channel has no color
-        if (!snake) chip.appendChild(this._fiberSwatch(shown, cable));
+        // a Cat snake's channel has no color, nor has a strand read by number
+        if (!this.fiberCableIsPlain(cable)) chip.appendChild(this._fiberSwatch(shown, cable));
         const chipName = document.createElement('span');
         chipName.textContent = this.fiberStrandName(shown, cable);
         chip.appendChild(chipName);
@@ -2501,7 +2501,7 @@ class _DockCableSheets {
         for (const n of this.fiberStrandPositions(cable)) {
             const cell = document.createElement('label');
             cell.className = 'hw-dock-fiber-name';
-            cell.appendChild(this._fiberSwatch(n, cable));
+            if (!this.fiberCableIsPlain(cable)) cell.appendChild(this._fiberSwatch(n, cable));
             const f = input('text', `fiber-strand-name-${cable.id}-${n}`,
                 (cable.strandNames || {})[String(n)] || '');
             f.placeholder = fiberStrandName(n, plain);

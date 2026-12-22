@@ -748,7 +748,8 @@ class _FiberPlan {
     // wide as its name and kind need.
     _fpBubbleW(cable) {
         const w = (cable.strands || 2) >= 24 ? 158 : 138;
-        if (!this._fpPrint) return this._fpIsSnake(cable) ? this._fpSnakeW(cable, w) : w;
+        // (room beside its dots for the numbers of a cable with no colors)
+        if (!this._fpPrint) return this._fpIsSnake(cable) ? this._fpSnakeW(cable, w) : this.fiberCableIsPlain(cable) ? w + 2 * this._fpLanePad(cable) - 12 : w;
         const ft = this.parseCableLength(cable.ft);
         const len = Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : 'no length';
         return Math.max(w, this._fpTextW(cable.name || '', 12, 800) + 20,
@@ -1281,7 +1282,7 @@ class _FiberPlan {
         const w = width || this._fpBubbleW(cable);
         const least = ((cable.strands || 2) >= 24 ? 64 : 58) * this._fpU();
         // (on paper its name is on one line, the box as wide as it)
-        const extra = this._fpPrint ? 0 : this._fpNameExtra(cable, this._fpIsSnake(cable) ? w + 12 - 2 * this._fpLanePad(cable) : w, model);
+        const extra = this._fpPrint ? 0 : this._fpNameExtra(cable, this.fiberCableIsPlain(cable) ? w + 12 - 2 * this._fpLanePad(cable) : w, model);
         const high = (list) => Math.max(least, list.length * 10 + 14) + extra;
         const shown = this._fpShownStrands(model, cable);
         const h0 = high(this._fpShownStrands(model, cable, true));
@@ -1501,7 +1502,7 @@ class _FiberPlan {
                             return;
                         }
                         wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${selLink ? ' fp-wire-sel' : ''}" stroke="${sc}" data-fp-link="${esc(linkId)}">${tip}</path>`);
-                        if (strand > 12) wires.push(`<path d="${d}" class="fp-wire fp-tracer${pair.length > 1 ? ' fp-duplex' : ''}" data-fp-link="${esc(linkId)}"/>`);
+                        if (strand > 12 && sc !== PLAIN_COLOR) wires.push(`<path d="${d}" class="fp-wire fp-tracer${pair.length > 1 ? ' fp-duplex' : ''}" data-fp-link="${esc(linkId)}"/>`);
                         flows.push(`<path d="${d}" class="fp-flow"/>`);
                     });
                 });
@@ -1564,7 +1565,7 @@ class _FiberPlan {
             const len = Number.isFinite(ft) && ft > 0 ? (this.pullLengthText ? this.pullLengthText(ft) : `${ft}'`) : 'no length';
             const over = this.fiberCableOverText(cable);
             H.push(`<button type="button" class="fp-bubble${this._fpIsSnake(cable) ? ' fp-snake' : ''}${sel}${len === 'no length' || over ? ' fp-warn' : ''}"${over ? ` title="${esc(over)}"` : ''} data-fp-kind="cable" data-fp-id="${esc(cable.id)}" `
-                + `style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px${this._fpIsSnake(cable) ? `;padding:2px ${this._fpLanePad(cable)}px` : ''}">`
+                + `style="left:${c.x}px;top:${c.y}px;width:${c.w}px;height:${c.h}px${this.fiberCableIsPlain(cable) ? `;padding:2px ${this._fpLanePad(cable)}px` : ''}">`
                 + `<b>${esc(cable.name || kind)}</b>${this._fpRouteHtml(cable, st.model)}${cable.name ? `<span>${esc(kind)}</span>` : ''}<span class="fp-len">${esc(len)}</span></button>`);
         }
         // barrels, in their locations
@@ -1663,8 +1664,8 @@ class _FiberPlan {
                     const id = `cab:${c.cable.id}:${side}:${s}`;
                     const x = side === 'l' ? c.x : c.x + c.w;
                     L.cdots.set(id, { x, y, cable: c.cable, slot: s, side, cdot: true });
-                    if (cat) H.push(this._fpCatChannel(strand, side, x, y));
-                    H.push(`<span class="fp-cdot${cat ? ' fp-cdot-cat' : ''}${used ? ' fp-cdot-on' : ''}${apartOn.has(`${c.cable.id}#${strand}`) ? ' fp-cdot-apart' : ''}${st.picks.has(id) ? ' fp-port-pick' : ''}" data-fp-dot="${esc(id)}" title="${esc(c.cable.name || '')} · ${cat ? '' : `${esc(String(s + 1))} `}${esc(name)}${used ? ' (in use)' : ' (free)'}" style="left:${x - 4}px;top:${y - 4}px;border-color:${color}${used ? `;background:${color}` : ''}"></span>`);
+                    if (this.fiberCableIsPlain(c.cable)) H.push(this._fpLaneNo(c.cable, strand, side, x, y));
+                    H.push(`<span class="fp-cdot${cat ? ' fp-cdot-cat' : ''}${used ? ' fp-cdot-on' : ''}${apartOn.has(`${c.cable.id}#${strand}`) ? ' fp-cdot-apart' : ''}${st.picks.has(id) ? ' fp-port-pick' : ''}" data-fp-dot="${esc(id)}" title="${esc(c.cable.name || '')} · ${cat || name === String(s + 1) ? '' : `${esc(String(s + 1))} `}${esc(name)}${used ? ' (in use)' : ' (free)'}" style="left:${x - 4}px;top:${y - 4}px;border-color:${color}${used ? `;background:${color}` : ''}"></span>`);
                 }
             }
         }
@@ -1705,7 +1706,7 @@ class _FiberPlan {
         const svg = (cls, inner) => `<svg class="${cls}" width="${L.width}" height="${L.height}" aria-hidden="true">${inner}</svg>`;
         stage.style.width = `${L.width}px`;
         stage.style.height = `${L.height}px`;
-        stage.innerHTML = svg('fp-svg-wires', wires.join('') + redWires.join('') + over.join(''))
+        stage.innerHTML = svg('fp-svg-wires', this._fpPlainCores(wires).join('') + redWires.join('') + over.join(''))
             + svg(`fp-svg-flow${st.live ? '' : ' fp-off'}`, flows.join(''))
             + H.join('')
             + (model.procs.length ? '' : `<div class="fp-empty">No processors yet. Add them in the Data tab's hardware tray, then plan their fiber here.</div>`);
@@ -2196,7 +2197,7 @@ class _FiberPlan {
                 } else items.push(['del:' + target.cable, `Delete ${nameOf(target.cable)} (this jump)`]);
             } else {
                 if (!this.fiberCableIsSnake(this.getFiberCable(target.cable))) items.push(['phone', 'Patch on a phone']);
-                items.push(['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
+                items.push(this._fpLabelsItem(target.cable), ['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
             }
             if (target.kind !== 'strand' && run.cables.size > 1) items.push(['delrun', `Delete every fiber in this run (${run.cables.size})`]);
             target.runCables = [...run.cables];
@@ -2230,6 +2231,7 @@ class _FiberPlan {
             const act = b.getAttribute('data-m');
             if (act === 'phone') this._fpPatchOnPhone(target.cable);
             else if (act === 'delcat') this._fpDeleteCat(target.linkId);
+            else if (act.startsWith('labels:')) { const all = this._fpPickedFibers(); this._fpSetLabels(all.includes(target.cable) ? all : [target.cable], act.slice(7)); }
             else if (act === 'delrun') this._fpDeleteCables(target.runCables);
             else if (act.startsWith('del:')) this._fpDeleteCables([act.slice(4)]);
             else this._fpUnpatch(target, act);
@@ -4893,7 +4895,7 @@ class _FiberPlan {
             const sw = this.fiberStrandSwatch(s, cable);
             const on = taken.has(s);
             const style = on ? `background:${sw.base}${sw.tracer ? `;background-image:linear-gradient(transparent 40%, ${sw.tracer} 40%, ${sw.tracer} 60%, transparent 60%)` : ''}` : '';
-            cells.push(`<span class="fp-strand${on ? ' on' : ''}${bad.has(s) ? ' bad' : ''}" title="${esc(this.fiberStrandName(s, cable))}" style="${style}">${bad.has(s) ? '✕' : ''}</span>`);
+            cells.push(`<span class="fp-strand${on ? ' on' : ''}${bad.has(s) ? ' bad' : ''}" title="${esc(this.fiberStrandName(s, cable))}" style="${style}">${bad.has(s) ? '✕' : this.fiberCableIsPlain(cable) ? s : ''}</span>`);
         }
         return `<div class="fp-strands">${cells.join('')}</div>`;
     }
@@ -4919,6 +4921,7 @@ class _FiberPlan {
         const st = this._fpState();
         const id = el.getAttribute('data-id');
         if (act === 'del-location') { this._fpDeleteLocation(id); return; }
+        if (act === 'strand-labels') { this._fpSetLabels([id], el.getAttribute('data-mode')); return; }
         if (act === 'link-mode') { this._fpSetLinkMode(id, el.getAttribute('data-mode') === 'bidi'); return; }
         if (act === 'fiber-mode') {
             const want = el.getAttribute('data-mode') === 'bidi';
@@ -5202,7 +5205,7 @@ class _FiberPlan {
         if (this._fpIsSnake(cable)) return this._fpSnakeEditor(cable, f, unit);
         return `<div class="fp-ced">${f('name', 'Name', cable.name || '', true)}${f('ft', `Length (${unit})`, cable.ft)}`
             + (cable.kind === 'tac' || cable.kind === 'mtp' ? f('strands', 'Strands', cable.strands) : '')
-            + ends + `</div>`;
+            + ends + `</div>` + this._fpLabelsRow(cable);
     }
 
     _fpCableField(el) {
@@ -5815,7 +5818,7 @@ class _FiberPlan {
             if (!model.procs.length || !model.boxes.length) return;
             this._bFiberRunPage(book, model, null, {
                 title: 'Fiber run sheet',
-                note: `Each fiber in its strand color, through its cable.${this._fpModelHasCat(model) ? ' A Cat cable or snake is gray.' : ''} Dashed at a box: its fan-out, with the length. A barrel joins two fibers strand to strand at its location.`,
+                note: `Each fiber in its strand color, through its cable.${this._fpGrayWords(model)} Dashed at a box: its fan-out, with the length. A barrel joins two fibers strand to strand at its location.`,
                 page: 'run-sheet',
             });
             for (const run of this._fpBarrelRuns(model)) {
