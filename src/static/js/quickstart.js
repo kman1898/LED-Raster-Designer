@@ -4921,15 +4921,15 @@
                 return 'On the Z pattern every column started at the top. The wall is back on top-left, vertical first.';
             }
         },
-        // Port numbers (layer.portNumberOrder): shown only where Organized
+        // Port order (layer.portNumberOrder): shown only where Organized
         // cuts a row into more than one port, so the step adds a screen
         // whose rows are 8 cabinets of 512 x 256 on NovaStar Armor, 5 to a
         // port: each row is a port of 5 and a port of 3.
         portNumbers: {
             since: '1.6.0',
-            target: '#port-number-order-row', place: 'right', title: 'Port numbers',
+            target: '#port-number-order-row', place: 'right', title: 'Port order',
             avoid: ['#port-number-down'],
-            body: 'A row too long for one port is cut into ports of whole cabinets. Port numbers sets their order: Across goes along each row, Down goes down the stacks and starts each new stack back at the first row.',
+            body: 'A row too long for one port is cut into ports of whole cabinets. Across first numbers them along each row; Down first numbers down one section, so port 2 sits under port 1, then starts the next section.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
                 var a = A(), w = wall();
@@ -4961,7 +4961,7 @@
                         return row && row.style.display !== 'none' ? row : null;
                     });
                 }).then(function (row) {
-                    if (!row) throw new Error('Port numbers is not shown for LONG ROWS');
+                    if (!row) throw new Error('Port order is not shown for LONG ROWS');
                     return t.click('#port-number-down');
                 }).then(function () {
                     return t.wait(function () { var l = find(); return l && l.portNumberOrder === 'down'; });
@@ -9865,16 +9865,16 @@
                 return 'Circuit 1 runs row 1 left to right, then row 2 starts again at the left.';
             }
         },
-        // Circuit numbers (powerNumberOrder): shown only where Organized
+        // Circuit order (powerNumberOrder): shown only where Organized
         // cuts a row too long for one circuit. WIDE WALL goes to 200 W a
         // cabinet, so a row (4,800 W) is over a circuit (4,160 W, the full
         // 20 A on no distro) and is cut into circuits of 20 and 4; Down
         // numbers them down the stacks.
         circuitNumbers: {
             since: '1.6.0',
-            target: '#power-number-order-row', place: 'right', title: 'Circuit numbers',
+            target: '#power-number-order-row', place: 'right', title: 'Circuit order',
             avoid: ['#power-number-down'],
-            body: 'A row too long for one circuit is cut into circuits of whole panels. Circuit numbers sets their order: Across goes along each row, Down goes down the stacks and starts each new stack back at the top.',
+            body: 'A row too long for one circuit is cut into circuits of whole panels. Across first numbers them along each row; Down first numbers down one section, so circuit 2 sits under circuit 1, then starts the next section.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
                 var a = A();
@@ -9891,7 +9891,7 @@
                     var row = $('#power-number-order-row');
                     return row && row.style.display !== 'none' ? row : null;
                 }).then(function (row) {
-                    if (!row) throw new Error('Circuit numbers is not shown for WIDE WALL');
+                    if (!row) throw new Error('Circuit order is not shown for WIDE WALL');
                     return t.click('#power-number-down');
                 }).then(function () {
                     return t.wait(function () {

@@ -1204,7 +1204,7 @@ class _Wiring {
             mappingMaxCapBtn.addEventListener('click', () => setMappingMode('max-capacity'));
         }
 
-        // Port numbers (Across / Down): how Organized numbers the ports it
+        // Port order (Across first / Down first): how Organized numbers the ports it
         // cuts from a row or column too long for one port. Only the numbers
         // move; every port keeps its cabinets.
         const setPortNumberOrder = (order) => {
@@ -1214,7 +1214,7 @@ class _Wiring {
             this.saveClientSideProperties();
             this.updatePortCapacityDisplay();
             this.updatePortLabelEditor();
-            this.updateLayers(this.getSelectedLayers(), true, 'Change Port Numbers');
+            this.updateLayers(this.getSelectedLayers(), true, 'Change Port Order');
             window.canvasRenderer.render();
         };
         const portNumberAcrossBtn = document.getElementById('port-number-across');
@@ -1915,7 +1915,7 @@ class _Wiring {
             });
         }
 
-        // Circuit numbers: Across | Down (powerNumberOrder). Only the
+        // Circuit order: Across first | Down first (powerNumberOrder). Only the
         // numbers move; which cabinets share a circuit never does.
         document.querySelectorAll('#power-number-order-row [data-order]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1930,7 +1930,7 @@ class _Wiring {
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
                 this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
-                    true, 'Change Circuit Numbers');
+                    true, 'Change Circuit Order');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
             });

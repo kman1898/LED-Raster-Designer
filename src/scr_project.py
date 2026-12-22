@@ -537,7 +537,7 @@ def _empty_rect():
     return {'minX': 0, 'minY': 0, 'maxX': 0, 'maxY': 0, 'count': 0}
 
 
-# ── the Port numbers switch (app-port-routing.js portNumbersStack) ──────
+# ── the Port order switch (app-port-routing.js portNumbersStack) ──────
 
 def port_numbers_stack(layer, is_horizontal_first):
     """True when Organized's runs cut from long lines are numbered stack by
@@ -685,7 +685,7 @@ def stack_line_leftovers(runs, cells_of, along_of, join):
 # ── the port walk (app-export-io.js calculatePortAssignments) ────────────
 
 def port_number_order_matters(layer):
-    """app-screen-info.js portNumberOrderMatters: does the Port numbers
+    """app-screen-info.js portNumberOrderMatters: does the Port order
     switch change anything on this screen? Only in Organized, outside Low
     Latency, and only where a row or column is cut into more than one
     port: an automatic screen asked in its own pattern, a custom one in a
@@ -1009,11 +1009,11 @@ def calculate_port_assignments(layer, canvas_height=0, warnings=None, stats=None
         if ports:
             stack_line_leftovers(ports, lambda run: run['panels'],
                                  lambda p: _int(p.get(along_key)), join_leftovers)
-        # `stats['split']`: whether the Port numbers switch has anything to
+        # `stats['split']`: whether the Port order switch has anything to
         # number (port_number_order_matters).
         if stats is not None:
             stats['split'] = any(p.get('split') for p in ports)
-        # The Port numbers switch: the runs cut from long lines keep their
+        # The Port order switch: the runs cut from long lines keep their
         # cabinets and only change number (port_numbers_stack).
         if ports and port_numbers_stack(layer, is_horizontal_first):
             ports = stack_split_runs(ports)

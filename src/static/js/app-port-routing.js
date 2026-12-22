@@ -132,7 +132,7 @@ class _PortRouting {
     // Calculate port assignments for panels
     //
     // `opts` is for the "fewest ports" question (getLayerPortsMinimum) and
-    // the Port numbers control: `pattern` walks the screen in that automatic
+    // the Port order control: `pattern` walks the screen in that automatic
     // pattern instead of its own, `solo` walks THIS screen's cabinets alone,
     // with no group crossing and no per-run overrides, so the answer is what
     // the screen needs on its own under ideal circumstances, and `stats`
@@ -532,7 +532,7 @@ class _PortRouting {
             // and a new cable comes from the side the pattern starts on (the
             // owner, 2026-09-04: "the cables typically come from the same
             // side"). The cuts therefore line up down the wall, which is what
-            // lets the Port numbers switch number them as stacks.
+            // lets the Port order switch number them as stacks.
             // Every capacity rule is the walk's own: the Armor / 1G reserved
             // rectangle of the visible cabinets, the 5G narrow-port penalty
             // read for that rectangle, a half tile at its own size, and
@@ -691,10 +691,10 @@ class _PortRouting {
                     };
                 },
             });
-            // `opts.stats.split` tells the Port numbers control whether it
+            // `opts.stats.split` tells the Port order control whether it
             // has anything to number (updatePortNumberOrderControl).
             if (opts && opts.stats) opts.stats.split = ports.some(p => !!p.split);
-            // The Port numbers switch (portNumberOrder): the ports cut from
+            // The Port order switch (portNumberOrder): the ports cut from
             // long lines keep their cabinets and only change NUMBER.
             if (this.portNumbersStack(layer, isHorizontalFirst)) {
                 const stacked = this._stackSplitRuns(ports, p => p.split || null);
@@ -868,7 +868,7 @@ class _PortRouting {
         return finish(assignments, plan);
     }
 
-    // The Port numbers switch (the owner's ruling, 2026-11-01). Organized
+    // The Port order switch (the owner's ruling, 2026-11-01). Organized
     // cuts a row too long for one port into runs of whole cabinets along it,
     // and the switch decides only how those runs are NUMBERED:
     //   Across  along each row first: port 1 is row 1's first run, port 2
@@ -899,7 +899,7 @@ class _PortRouting {
         return horizontal ? 'across' : 'down';
     }
 
-    // The automatic pattern the Port numbers switch is read against: the
+    // The automatic pattern the Port order switch is read against: the
     // screen's own, or on a custom screen the one it remembers.
     _portNumberPattern(layer) {
         const own = (layer && layer.flowPattern) || 'tl-h';
@@ -935,7 +935,7 @@ class _PortRouting {
     // row comes after the stack's rows and a top row before them
     // (_splitRunStacks). Where every line cuts the same, the stacks are the
     // runs' own places along the line, the numbering it always had.
-    // "Power will be the same" (the owner, 2026-11-02): the Circuit numbers
+    // "Power will be the same" (the owner, 2026-11-02): the Circuit order
     // switch stacks Organized power's cut circuits through this too
     // (calculatePowerAssignments stackOrder), and "columns always supersede
     // row": a run numbers inside the stack its first cabinet sits under.
@@ -1039,7 +1039,7 @@ class _PortRouting {
     // `cellsOf(run)` its cabinets, `alongOf(cell)` where one sits along its
     // line, `join(acc, next, n)` the run of `acc` with line `n` of the
     // stack (`next`) added, or null when the port cannot carry it. The
-    // stacked run keeps the top line's `split`, so the Port numbers switch
+    // stacked run keeps the top line's `split`, so the Port order switch
     // numbers it by its first cabinet. Edits `runs` in place; the count of
     // runs folded into others. The automatic walk and the custom Apply
     // Pattern fill both stack here, so the two cannot drift apart;

@@ -509,7 +509,7 @@ PRACTICE_STEPS = ('mirrorScreen', 'portNumbers', 'portsMinimum',
 
 def test_practice_screens_ignore_the_processing_preferences(page):
     """1.6.0 QA: with 10-bit, 50 Hz and Low Latency in Preferences, "Redraw
-    several ports as one" and "Port numbers" did not take - their practice
+    several ports as one" and "Port order" did not take - their practice
     screens took the preferences' processing (initializeLayerDefaults), so
     a port carried fewer cabinets than the step counts on. Every screen a
     guide puts in is 8-bit, 60 Hz, Low Latency off, whatever the

@@ -1088,7 +1088,7 @@ def test_each_difference_is_said_and_matched(page, case):
 
 
 def test_the_port_number_order_is_a_difference_where_lines_are_cut(page):
-    """Across or Down moves ports on a screen whose rows are cut, and the
+    """Across first or Down first moves ports on a screen whose rows are cut, and the
     page's walk and the server's agree on it."""
     pg, errors = page
     ids, primary, mirror = mirror_rig(pg)
@@ -1101,8 +1101,8 @@ def test_the_port_number_order_is_a_difference_where_lines_are_cut(page):
     }""", ids)
     pg.evaluate(FIELDS_JS, {str(ids['s2']): {'portNumberOrder': 'down'}})
     server = pg.evaluate(SERVER_REFUSAL_JS, [ids['s2'], ids['s1']])
-    assert server == ("Not allowed: Screen2's port numbers run Down and "
-                      "Screen1's run Across"), server
+    assert server == ("Not allowed: Screen2's Port order is Down first and "
+                      "Screen1's is Across first"), server
     pill, text = released(pg, ids, mirror, ids['s2'])
     assert pill == {'ok': False, 'message': server}, pill
     answer(pg, 'Match Screen2 to Screen1')

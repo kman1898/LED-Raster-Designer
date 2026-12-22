@@ -735,9 +735,9 @@ class _MirrorScreens {
                 && a.order !== b.order
                 && (this.portNumberOrderMatters(source)
                     || this.portNumberOrderMatters(mirror))) {
-            const word = (o) => (o === 'down' ? 'Down' : 'Across');
-            out.push(`${bName}'s port numbers run ${word(b.order)} and `
-                + `${aName}'s run ${word(a.order)}`);
+            const word = (o) => (o === 'down' ? 'Down first' : 'Across first');
+            out.push(`${bName}'s Port order is ${word(b.order)} and `
+                + `${aName}'s is ${word(a.order)}`);
         }
         if (JSON.stringify(a.runs) !== JSON.stringify(b.runs)) {
             const count = (n) => (n ? `${n} custom run${n === 1 ? '' : 's'}`

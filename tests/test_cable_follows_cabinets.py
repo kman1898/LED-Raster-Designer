@@ -15,7 +15,7 @@ with the circuit's first cabinet, the one it plugs into:
   circuit.
 
 Covered here, each through the app's own gesture: Organized to Max
-Capacity, 2fer packing on and off, the Circuit numbers switch, Return to
+Capacity, 2fer packing on and off, the Circuit order switch, Return to
 automatic, a redraw that ends with its circuit cut back (the cabinets it
 held slide into the walk), a redraw that ends with nothing drawn, and a
 redraw ended by redrawing another circuit. One undo puts every cable back,
@@ -347,7 +347,7 @@ def test_2fer_packing_on_and_off_carries_the_cables(page):
     _undo_restores(pg, p1, c1)
 
 
-# ── The Circuit numbers switch ────────────────────────────────────────────
+# ── The Circuit order switch ────────────────────────────────────────────
 
 def test_the_circuit_numbers_switch_keeps_each_cable_on_its_cabinets(page):
     """6 x 6 at four cabinets a circuit cuts each column in two. Along the

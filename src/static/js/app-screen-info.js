@@ -401,7 +401,7 @@ class _ScreenInfo {
         return this.getLayerPortsMinimumDetail(layer, assignments).ports;
     }
 
-    // Does the Port numbers switch change anything on this screen? Only in
+    // Does the Port order switch change anything on this screen? Only in
     // Organized, outside Low Latency (which walks cabinet by cabinet in both
     // modes), and only where a row or column is cut into more than one port.
     // An automatic screen is asked in its own pattern; a custom one in a
@@ -429,7 +429,7 @@ class _ScreenInfo {
         }
     }
 
-    // The Port numbers row under Port Mapping: shown only where it matters,
+    // The Port order row under Port Mapping: shown only where it matters,
     // its highlight from the shown screen's portNumberOrder.
     updatePortNumberOrderControl() {
         const row = document.getElementById('port-number-order-row');

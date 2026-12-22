@@ -94,6 +94,12 @@ WORDING
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:
   in the Hardware tray, on the cable sheets and in the binder. It used to
   say "loop".
+- CHANGE: The switch for the order circuits are numbered in is now called
+  Circuit order, with Across first and Down first to pick from. On the
+  Data tab it is Port order, with the same two buttons. They used to be
+  called Circuit numbers and Port numbers. Down first numbers down one
+  section, so circuit 2 sits under circuit 1, then starts the next
+  section. Only the names changed: every show keeps its numbers.
 
 HARDWARE
 

@@ -790,7 +790,7 @@ def test_an_empty_override_outside_a_redraw_closes_up_at_the_next_edit(page):
 
 # ── A show saved before the column-first Down numbering (QA, 1.6.0) ─────
 #
-# 1.6.0 beta 4 renumbered Port numbers on Down where a row is cut
+# 1.6.0 beta 4 renumbered Port order on Down first where a row is cut
 # differently from the rows above it: the owner's 85 x 5 wall with a bottom
 # row of half-height cabinets, 8 to a port above and 17 to a port in the
 # half row. Its bottom-row runs were P5, P10, P15, P20, P25 (by place along
@@ -841,7 +841,7 @@ def test_an_older_down_show_keeps_its_cards_on_their_cabinets(page, tmp_path):
     assert sorted(s['pins']) == sorted(server_pins(page))
     assert s['labels'] == {'14': 'BOTTOM 2', '10': 'TOP 3'}
     notes = page.evaluate("() => window.__notes")
-    assert any('saved before Port numbers on Down changed' in n and 'P10 is now P14' in n
+    assert any('saved before the Down first port order changed' in n and 'P10 is now P14' in n
                for n in notes), notes
 
 
@@ -853,7 +853,7 @@ def test_a_down_show_saved_by_this_numbering_is_left_as_it_is(page, tmp_path):
     assert sorted(s['pins']) == sorted(OLD_PINS)
     assert s['labels'] == OLD_LABELS
     notes = page.evaluate("() => window.__notes")
-    assert not any('Port numbers on Down' in n for n in notes), notes
+    assert not any('port order changed' in n for n in notes), notes
 
 
 def test_predates_stack_numbering_reads_the_beta(page):
