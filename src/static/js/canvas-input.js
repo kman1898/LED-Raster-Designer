@@ -425,7 +425,7 @@ Object.assign(CanvasRenderer.prototype, {
             // labels, so shift+drag on them always moves the whole layer
             // regardless of view mode.
             if (window.app && window.app.currentLayer) {
-                const layerType = window.app.currentLayer.type || 'screen';
+                const layerType = window.app.pickedLayer().type || 'screen';
                 const isScreenLayer = layerType === 'screen';
                 if (isScreenLayer && this.viewMode !== 'pixel-map' && this.viewMode !== 'show-look') {
                     if (window.app._layerLocked(window.app.currentLayer)) {
@@ -586,7 +586,7 @@ Object.assign(CanvasRenderer.prototype, {
                 // On data-flow / power / cabinet-id: drag screen name label only.
                 // v0.8.3: text and image layers always do whole-layer move on
                 // any tab (they don't have per-tab screen-name labels).
-                const layerType = window.app.currentLayer.type || 'screen';
+                const layerType = window.app.pickedLayer().type || 'screen';
                 const isScreenLayer = layerType === 'screen';
                 const wholeLayerMove = !isScreenLayer
                     || this.viewMode === 'pixel-map'

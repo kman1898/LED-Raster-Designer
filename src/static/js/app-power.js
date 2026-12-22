@@ -223,7 +223,7 @@ class _Power {
             this.saveClientSideProperties();
             // v0.8.2: PUT to server (keyboard shortcut path needs the same
             // server sync as the on-screen Next/Prev buttons).
-            this.updateLayers(this.getSelectedLayers());
+            this.updateLayers(this.getSettingsLayers());
             this.updateCustomFlowUI();
             this.updatePortLabelEditor();
             window.canvasRenderer.render();

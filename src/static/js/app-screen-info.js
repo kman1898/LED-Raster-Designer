@@ -1211,6 +1211,9 @@ class _ScreenInfo {
             const firstId = this.selectedLayerIds.values().next().value;
             this.currentLayer = this.project.layers.find(l => l.id === firstId) || null;
         }
+        // A text or image layer caught last leaves the lead to the last
+        // screen caught (app-selection.js _leadWithScreen).
+        this._leadWithScreen([...hits].reverse());
         this.lastSelectedLayerId = this.currentLayer ? this.currentLayer.id : null;
         if (!this.selectionAnchorLayerId && this.currentLayer) {
             this.selectionAnchorLayerId = this.currentLayer.id;
@@ -2304,8 +2307,12 @@ class _ScreenInfo {
     }
     
     updateLayerFromInputs() {
+        // The place fields (X / Y) are every selected layer's; every other
+        // field is a setting, and goes to the layers the panel shows
+        // (app-selection.js getSettingsLayers: the screens).
         const targetLayers = this.getSelectedLayers();
         if (targetLayers.length === 0) return;
+        const settingsLayers = this.getSettingsLayers();
         
         // ONLY WHAT WAS EDITED IS WRITTEN (2026-10-02: a cabinet height edit
         // on a group turned a 20-wide member 21 wide - "i only want values to
@@ -2573,6 +2580,7 @@ class _ScreenInfo {
                     layer.showLookMoved = true;
                 }
             }
+            if (!settingsLayers.includes(layer)) return;
             if (isImage) {
                 if (imageScaleVal !== null && !Number.isNaN(imageScaleVal)) {
                     layer.imageScale = Math.max(0.01, imageScaleVal);
@@ -2714,7 +2722,8 @@ class _ScreenInfo {
         // own values snap back into the fields.
         if (this._reportLockedEdit) this._reportLockedEdit(lockedRefused);
 
-        this.updateLayers(targetLayers);
+        const placed = applyOffsetX || applyOffsetY || applyShowOffsetX || applyShowOffsetY;
+        this.updateLayers(placed ? targetLayers : settingsLayers);
         // v0.10.5: every caller of this method is a 'change' handler, i.e. an
         // edit the user has already committed (typed and tabbed out, toggled a
         // checkbox, picked from a dropdown). Those each deserve their own undo
@@ -2820,10 +2829,16 @@ class _ScreenInfo {
         if (typeof this._standInOutOfView === 'function' && this._standInOutOfView()) {
             return this._withStandInOutOfView(() => this.loadLayerToInputs());
         }
+        this._leadWithScreen();
         if (typeof this.refreshRiggingPanel === 'function') this.refreshRiggingPanel();
-        const layers = this.getSelectedLayers();
+        // `layers` is what the settings are about: the selected screens,
+        // whatever text and image layers are selected with them
+        // (app-selection.js getSettingsLayers). `every` is the whole
+        // selection, for the place fields and the Show Look reset.
+        const every = this.getSelectedLayers();
+        const layers = this.getSettingsLayers();
         this._screenInfoNoScreen(layers.length === 0);
-        if (typeof this._refreshShowLookReset === 'function') this._refreshShowLookReset(layers);
+        if (typeof this._refreshShowLookReset === 'function') this._refreshShowLookReset(every);
         if (layers.length === 0) {
             // What follows the selection hides with it: Cmd/Ctrl on the last
             // selected row or group header left the Names switch up with no
@@ -2864,9 +2879,9 @@ class _ScreenInfo {
         });
         this.updateLayerPanelVisibility(allImages, allText);
 
-        const getCommon = (getter) => {
-            const first = getter(layers[0]);
-            const mixed = layers.some(l => getter(l) !== first);
+        const getCommon = (getter, among = layers) => {
+            const first = getter(among[0]);
+            const mixed = among.some(l => getter(l) !== first);
             return { mixed, value: first };
         };
 
@@ -2902,12 +2917,12 @@ class _ScreenInfo {
         // _listPickedMember), which a typed value then moves on its own.
         const listPicked = this._listPickedMember ? this._listPickedMember() : null;
         const origin = (l) => (this._groupOrigin && l !== listPicked ? this._groupOrigin(l) : null);
-        setTextInput('offset-x', getCommon(l => { const o = origin(l); return o ? o.x : Math.round((Number(l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dx); }));
-        setTextInput('offset-y', getCommon(l => { const o = origin(l); return o ? o.y : Math.round((Number(l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }));
+        setTextInput('offset-x', getCommon(l => { const o = origin(l); return o ? o.x : Math.round((Number(l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dx); }, every));
+        setTextInput('offset-y', getCommon(l => { const o = origin(l); return o ? o.y : Math.round((Number(l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l).dy); }, every));
         // Show Look offsets, separate from processor offsets (Pixel Map),
         // shown the same way: the turned footprint's top-left.
-        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : Math.round((Number(l.showOffsetX ?? l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dx); }));
-        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : Math.round((Number(l.showOffsetY ?? l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dy); }));
+        setTextInput('show-offset-x', getCommon(l => { const o = origin(l); return o ? o.showX : Math.round((Number(l.showOffsetX ?? l.offset_x) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dx); }, every));
+        setTextInput('show-offset-y', getCommon(l => { const o = origin(l); return o ? o.showY : Math.round((Number(l.showOffsetY ?? l.offset_y) || 0) + window.canvasRenderer.getLayerFootprintOffset(l, 'show').dy); }, every));
         if (this._refreshGroupMoveNote) this._refreshGroupMoveNote(layers);
 
         // Image layer controls
@@ -3535,7 +3550,7 @@ class _ScreenInfo {
             rotateXYEl.checked = mixed ? false : first;
         }
         // The beach the selection sits on (mixed shows a dash).
-        if (typeof this.loadBeachPicker === 'function') this.loadBeachPicker(this.getSelectedLayers());
+        if (typeof this.loadBeachPicker === 'function') this.loadBeachPicker(layers);
         // On Windows the visible element is a separate ".../-swatch" div (the
         // native input is hidden), and its background is otherwise only set
         // while editing. Refresh it here so selecting a layer always shows

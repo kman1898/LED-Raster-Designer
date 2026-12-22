@@ -327,7 +327,7 @@ class _PixelSelect {
             });
             const first = undone[0].over[0];
             const count = undone.reduce((s, u) => s + u.over.length, 0);
-            const who = undone.length > 1 || this.getSelectedLayers().length > 1
+            const who = undone.length > 1 || this.getSettingsLayers().length > 1
                 ? `${undone[0].layer.name}: ` : '';
             this._toast(
                 `Custom mode off. ${who}${this._runListText(first.runIds, undone[0].layer)

@@ -53,7 +53,7 @@ class _Colors {
         // repaint). Record ONE undo step here — every gradient control funnels
         // through this method, so the whole editor was previously non-undoable.
         if (isFinal) {
-            this.updateLayers(this.getSelectedLayers());
+            this.updateLayers(this.getSettingsLayers());
             this.debouncedSaveState('Update Gradient', 400, 'gradient');
         }
     }
@@ -541,7 +541,7 @@ class _Colors {
         // isFinal is the commit; record ONE undo step (every palette control
         // funnels through here, so the whole palette editor was non-undoable).
         if (isFinal) {
-            this.updateLayers(this.getSelectedLayers());
+            this.updateLayers(this.getSettingsLayers());
             this.debouncedSaveState('Update Palette', 400, 'palette');
         }
     }

@@ -162,7 +162,7 @@ class _QuickPalettes {
                 msg: `Palette hue ${st.shift > 0 ? '+' : ''}${st.shift} deg: `
                     + turned.slice(0, 6).map(l => `${l.name} ${this._qpPairOf(l).join(' / ')}`).join(', '),
             });
-            this.updateLayers(this.getSelectedLayers());
+            this.updateLayers(this.getSettingsLayers());
             if (run) this.debouncedSaveState(HUE_STEP, HUE_RUN_MS, HUE_STEP_KEY);
             else this.saveState(HUE_STEP);
         };
@@ -354,7 +354,7 @@ class _QuickPalettes {
             if (layer.transparentFill) layer.transparentFill = false;
         });
         if (window.canvasRenderer) window.canvasRenderer.render();
-        this.updateLayers(this.getSelectedLayers());
+        this.updateLayers(this.getSettingsLayers());
         this.saveState('Apply Quick Palette');
         this._qpSyncColorInputs();
         if (typeof this.loadPaletteEditor === 'function') this.loadPaletteEditor();

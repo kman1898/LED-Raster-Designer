@@ -471,7 +471,7 @@ class _Wiring {
                     // the layer falls back to mirroring its Pixel Map
                     // canvas membership (canvas_id).
                     if (l.show_canvas_id != null) l.show_canvas_id = null;
-                });
+                }, { everyType: true });
                 this.updateLayers(layers, false);
                 // v0.8.5.2: also re-link the Show Look raster of every
                 // canvas touched by these layers back to its Pixel Map
@@ -650,7 +650,7 @@ class _Wiring {
                 // The edit funnel holds a locked image as it is, and names it.
                 this.applyToSelectedLayers(l => {
                     if ((l.type || 'screen') === 'image') l.imageOpacity = pct;
-                });
+                }, { everyType: true });
                 window.canvasRenderer.render();
             };
             imageOpacityRange.addEventListener('input', applyLiveOpacity);
@@ -673,7 +673,7 @@ class _Wiring {
             // The edit funnel holds a locked image as it is, and names it.
             this.applyToSelectedLayers(l => {
                 if ((l.type || 'screen') === 'image') mutate(l);
-            });
+            }, { everyType: true });
             window.canvasRenderer.render();
             if (isFinal) {
                 this.updateLayers(targets);
@@ -748,7 +748,7 @@ class _Wiring {
             panelWeightUnitInput.addEventListener('change', () => {
                 if (!this.currentLayer) return;
                 const newUnit = panelWeightUnitInput.value || 'kg';
-                const screens = this.getSelectedLayers()
+                const screens = this.getSettingsLayers()
                     .filter(l => l && (l.type || 'screen') === 'screen');
                 screens.forEach(layer => {
                     const oldUnit = layer.weight_unit || 'kg';
@@ -794,7 +794,7 @@ class _Wiring {
                 this.applyToSelectedLayers(layer => {
                     layer.cabinetIdStyle = radio.value;
                 });
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 window.canvasRenderer.render();
                 this.saveState('Change Cabinet ID Style');
             });
@@ -807,7 +807,7 @@ class _Wiring {
                 this.applyToSelectedLayers(layer => {
                     layer.cabinetIdPosition = radio.value;
                 });
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 window.canvasRenderer.render();
                 this.saveState('Change Cabinet ID Position');
             });
@@ -819,7 +819,7 @@ class _Wiring {
                 layer.cabinetIdColor = val;
             });
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Cabinet ID Color', 400, 'cabinet-id-color');
             }
             window.canvasRenderer.render();
@@ -850,7 +850,7 @@ class _Wiring {
             });
             window.canvasRenderer.render();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Border Color', 400, 'border-color');
             }
         });
@@ -860,7 +860,7 @@ class _Wiring {
             this.applyToSelectedLayers(layer => { layer.labelsColor = val; });
             window.canvasRenderer.render();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Label Color', 400, 'labels-color');
             }
         });
@@ -872,7 +872,7 @@ class _Wiring {
             });
             window.canvasRenderer.render();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Border Color', 400, 'border-color-cabinet');
             }
         });
@@ -884,7 +884,7 @@ class _Wiring {
             });
             window.canvasRenderer.render();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Border Color', 400, 'border-color-data');
             }
         });
@@ -896,7 +896,7 @@ class _Wiring {
             });
             window.canvasRenderer.render();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Border Color', 400, 'border-color-power');
             }
         });
@@ -919,7 +919,7 @@ class _Wiring {
                 });
                 this.applyToSelectedLayers(layer => { layer.panel_border_width = v; });
                 window.canvasRenderer.render();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Border Width');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Border Width');
             });
         });
 
@@ -980,7 +980,7 @@ class _Wiring {
                 this.applyToSelectedLayers(layer => {
                     layer.infoLabelSize = parseInt(infoLabelSizeInput.value, 10) || 14;
                 });
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Info Label Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Info Label Size');
                 this.saveClientSideProperties();
                 window.canvasRenderer.render();
             });
@@ -1019,7 +1019,7 @@ class _Wiring {
                         this.applyToSelectedLayers(layer => {
                             layer[prop] = checkbox.checked;
                         });
-                        this.updateLayers(this.getSelectedLayers());
+                        this.updateLayers(this.getSettingsLayers());
                         window.canvasRenderer.render();
                         this.saveState('Toggle Screen Name');
                     }
@@ -1043,7 +1043,7 @@ class _Wiring {
                 this.applyToSelectedLayers(layer => {
                     if ((layer.type || 'screen') === 'screen') layer[prop] = on;
                 });
-                this.updateLayers(this.getSelectedLayers(), true, action);
+                this.updateLayers(this.getSettingsLayers(), true, action);
                 window.canvasRenderer.render();
             });
         });
@@ -1072,7 +1072,7 @@ class _Wiring {
                 this.saveClientSideProperties();
                 this.updatePortCapacityDisplay();
                 this.updatePortLabelEditor();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Processor Type');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Processor Type');
                 window.canvasRenderer.render();
             });
         }
@@ -1115,7 +1115,7 @@ class _Wiring {
                     this.saveClientSideProperties();
                     this.updatePortCapacityDisplay();
                     this.updatePortLabelEditor();
-                    this.updateLayers(this.getSelectedLayers(), true, 'Change Low Latency');
+                    this.updateLayers(this.getSettingsLayers(), true, 'Change Low Latency');
                     window.canvasRenderer.render();
                 });
             });
@@ -1152,7 +1152,7 @@ class _Wiring {
                     this.saveClientSideProperties();
                     this.updatePortCapacityDisplay();
                     this.updatePortLabelEditor();
-                    this.updateLayers(this.getSelectedLayers(), true, 'Change Bit Depth');
+                    this.updateLayers(this.getSettingsLayers(), true, 'Change Bit Depth');
                     window.canvasRenderer.render();
                 });
             });
@@ -1166,7 +1166,7 @@ class _Wiring {
                     this.saveClientSideProperties();
                     this.updatePortCapacityDisplay();
                     this.updatePortLabelEditor();
-                    this.updateLayers(this.getSelectedLayers(), true, 'Change Frame Rate');
+                    this.updateLayers(this.getSettingsLayers(), true, 'Change Frame Rate');
                     window.canvasRenderer.render();
                 });
             });
@@ -1193,7 +1193,7 @@ class _Wiring {
             this.saveClientSideProperties();
             this.updatePortCapacityDisplay();
             this.updatePortLabelEditor();
-            this.updateLayers(this.getSelectedLayers(), true, 'Change Port Mapping Mode');
+            this.updateLayers(this.getSettingsLayers(), true, 'Change Port Mapping Mode');
             window.canvasRenderer.render();
         };
         
@@ -1214,7 +1214,7 @@ class _Wiring {
             this.saveClientSideProperties();
             this.updatePortCapacityDisplay();
             this.updatePortLabelEditor();
-            this.updateLayers(this.getSelectedLayers(), true, 'Change Port Numbers');
+            this.updateLayers(this.getSettingsLayers(), true, 'Change Port Numbers');
             window.canvasRenderer.render();
         };
         const portNumberAcrossBtn = document.getElementById('port-number-across');
@@ -1304,7 +1304,7 @@ class _Wiring {
                     layer.arrowLineWidth = parseInt(arrowLineWidthInput.value) || 6;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Arrow Line Width');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Arrow Line Width');
                 window.canvasRenderer.render();
             });
         }
@@ -1329,7 +1329,7 @@ class _Wiring {
                     layer.portLabelTemplatePrimary = portTemplatePrimaryInput.value || 'P#';
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Port Label Template');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Port Label Template');
                 window.canvasRenderer.render();
             });
         }
@@ -1339,7 +1339,7 @@ class _Wiring {
                     layer.portLabelTemplateReturn = portTemplateReturnInput.value || 'R#';
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Port Label Template');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Port Label Template');
                 window.canvasRenderer.render();
             });
         }
@@ -1359,7 +1359,7 @@ class _Wiring {
 
         if (portApplySelectedBtn) {
             portApplySelectedBtn.addEventListener('click', () => {
-                const targetLayers = this.getSelectedLayers();
+                const targetLayers = this.getSettingsLayers();
                 if (targetLayers.length === 0) return;
                 const selectedPorts = getSelectedPortNumbers();
                 if (selectedPorts.length === 0) return;
@@ -1393,7 +1393,7 @@ class _Wiring {
 
         if (portClearSelectedBtn) {
             portClearSelectedBtn.addEventListener('click', () => {
-                const targetLayers = this.getSelectedLayers();
+                const targetLayers = this.getSettingsLayers();
                 if (targetLayers.length === 0) return;
                 const selectedPorts = getSelectedPortNumbers();
                 if (selectedPorts.length === 0) return;
@@ -1548,7 +1548,7 @@ class _Wiring {
                     }
                     this.saveState('Custom Port Change');
                     this.saveClientSideProperties();
-                    this.updateLayers(this.getSelectedLayers());
+                    this.updateLayers(this.getSettingsLayers());
                     this.updateCustomFlowUI();
                     this.updatePortLabelEditor();
                     window.canvasRenderer.render();
@@ -1563,7 +1563,7 @@ class _Wiring {
                     layer.arrowSize = parseInt(arrowSizeInput.value) || 12;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Arrow Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Arrow Size');
                 window.canvasRenderer.render();
             });
         }
@@ -1575,7 +1575,7 @@ class _Wiring {
                     layer.randomDataColors = randomColorsCheck.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Random Data Colors');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Random Data Colors');
                 window.canvasRenderer.render();
             });
         }
@@ -1682,7 +1682,7 @@ class _Wiring {
             // cannot run is rewritten by normalizePowerBreakout in the
             // same step (L21-30 at 208 -> 110 becomes Edison).
             const commitVoltage = (val, custom) => {
-                const selected = this.getSelectedLayers();
+                const selected = this.getSettingsLayers();
                 const changed = selected.some(
                     l => (parseFloat(l.powerVoltage) || 0) !== val);
                 if (!changed) return;
@@ -1694,7 +1694,7 @@ class _Wiring {
                 });
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Voltage');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Voltage');
                 window.canvasRenderer.render();
             };
             powerVoltageSelect.addEventListener('change', () => {
@@ -1755,7 +1755,7 @@ class _Wiring {
                 });
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Amperage');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Amperage');
                 window.canvasRenderer.render();
             });
             powerAmperageCustomInput.addEventListener('change', () => {
@@ -1766,7 +1766,7 @@ class _Wiring {
                 });
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Amperage');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Amperage');
                 window.canvasRenderer.render();
             });
         }
@@ -1795,7 +1795,7 @@ class _Wiring {
                 });
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Panel Watts');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Panel Watts');
                 window.canvasRenderer.render();
             });
         }
@@ -1813,14 +1813,14 @@ class _Wiring {
                 if (parsed === null && !emptied) return;
                 const val = none ? null : parsed;
                 powerPanelWattsAvgInput.value = none ? '' : this._formatEvaluatedNumber(parsed);
-                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
                 this.applyToSelectedLayers(layer => {
                     layer.panelWattsAvg = val;
                 });
                 this._cableCarryApply(carry);
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
                     true, 'Change Average Watts');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
@@ -1833,14 +1833,14 @@ class _Wiring {
         const powerPlanAverageCheckbox = document.getElementById('power-plan-average');
         if (powerPlanAverageCheckbox) {
             powerPlanAverageCheckbox.addEventListener('change', () => {
-                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
                 this.applyToSelectedLayers(layer => {
                     layer.powerPlanAverage = powerPlanAverageCheckbox.checked;
                 });
                 this._cableCarryApply(carry);
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
                     true, 'Change Power Mode');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
@@ -1853,7 +1853,7 @@ class _Wiring {
                     layer.powerLineWidth = parseInt(powerLineWidthInput.value, 10) || 8;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Line Width');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Line Width');
                 window.canvasRenderer.render();
             });
         }
@@ -1864,7 +1864,7 @@ class _Wiring {
                     layer.powerLabelSize = parseInt(powerLabelSizeInput.value, 10) || 14;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Label Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Label Size');
                 window.canvasRenderer.render();
             });
         }
@@ -1873,7 +1873,7 @@ class _Wiring {
             powerMaximizeCheckbox.addEventListener('change', () => {
                 // The circuits renumber: each cable stays with its cabinets
                 // (_cableCarryBegin, owner 2026-11-04).
-                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
                 this.applyToSelectedLayers(layer => {
                     layer.powerMaximize = powerMaximizeCheckbox.checked;
                     if (powerMaximizeCheckbox.checked) {
@@ -1886,7 +1886,7 @@ class _Wiring {
                 if (powerOrganizedCheckbox && powerMaximizeCheckbox.checked) {
                     powerOrganizedCheckbox.checked = false;
                 }
-                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
                     true, 'Change Power Mode');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
@@ -1895,7 +1895,7 @@ class _Wiring {
 
         if (powerOrganizedCheckbox) {
             powerOrganizedCheckbox.addEventListener('change', () => {
-                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
                 this.applyToSelectedLayers(layer => {
                     layer.powerOrganized = powerOrganizedCheckbox.checked;
                     if (powerOrganizedCheckbox.checked) {
@@ -1908,7 +1908,7 @@ class _Wiring {
                 if (powerMaximizeCheckbox && powerOrganizedCheckbox.checked) {
                     powerMaximizeCheckbox.checked = false;
                 }
-                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
                     true, 'Change Power Mode');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
@@ -1921,7 +1921,7 @@ class _Wiring {
             btn.addEventListener('click', () => {
                 const order = btn.getAttribute('data-order');
                 // Only the numbers move: each cable stays with its cabinets.
-                const carry = this._cableCarryBegin(this.getSelectedLayers());
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
                 this.applyToSelectedLayers(layer => {
                     layer.powerNumberOrder = order;
                 });
@@ -1929,7 +1929,7 @@ class _Wiring {
                 this._cableCarryApply(carry);
                 this.saveClientSideProperties();
                 this.updatePowerCapacityDisplay();
-                this.updateLayers([...new Set([...this.getSelectedLayers(), ...carry.changed])],
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
                     true, 'Change Circuit Numbers');
                 this._cableCarrySay(carry);
                 window.canvasRenderer.render();
@@ -1942,7 +1942,7 @@ class _Wiring {
                     layer.powerRandomColors = powerRandomColorsCheckbox.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Power Random Colors');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Power Random Colors');
                 window.canvasRenderer.render();
             });
         }
@@ -1952,7 +1952,7 @@ class _Wiring {
                     layer.powerColorCodedView = powerColorCodedViewCheckbox.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Power Color Coding');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Power Color Coding');
                 updatePowerCircuitColorSection();
                 window.canvasRenderer.render();
             });
@@ -1979,7 +1979,7 @@ class _Wiring {
                     layer.powerCircuitColors = colors;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Circuit Colors');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Circuit Colors');
                 updatePowerCircuitColorSection();
                 window.canvasRenderer.render();
             });
@@ -1999,7 +1999,7 @@ class _Wiring {
                     layer.showDataFlowPortInfo = showDataFlowPortInfoEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Port Info Labels');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Port Info Labels');
                 window.canvasRenderer.render();
             });
         }
@@ -2009,7 +2009,7 @@ class _Wiring {
                     layer.showDataFlowPortLoad = showDataFlowPortLoadEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Port Load Labels');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Port Load Labels');
                 window.canvasRenderer.render();
             });
         }
@@ -2019,7 +2019,7 @@ class _Wiring {
                     layer.showPowerCircuitInfo = showPowerCircuitInfoEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Circuit Info Labels');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Circuit Info Labels');
                 window.canvasRenderer.render();
             });
         }
@@ -2033,7 +2033,7 @@ class _Wiring {
                     layer.showPowerNferTags = showPowerNferTagsEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle 2fer / 3fer Tags');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle 2fer / 3fer Tags');
                 window.canvasRenderer.render();
             });
         }
@@ -2048,7 +2048,7 @@ class _Wiring {
                     layer.showPowerCircuitAmps = showPowerCircuitAmpsEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Circuit Amps');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Circuit Amps');
                 window.canvasRenderer.render();
             });
         }
@@ -2061,7 +2061,7 @@ class _Wiring {
                     layer.showPowerCableTags = showPowerCableTagsEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Cable Tags');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Cable Tags');
                 window.canvasRenderer.render();
             });
         }
@@ -2074,7 +2074,7 @@ class _Wiring {
                     layer.showDataCableTags = showDataCableTagsEl.checked;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Data Tags');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Data Tags');
                 window.canvasRenderer.render();
             });
         }
@@ -2105,13 +2105,13 @@ class _Wiring {
                 // rendering the wall off a stale one is how this last showed
                 // up as labels that were a frame behind.
                 this._restateNaming();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Power Label Template');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Power Label Template');
             });
         }
 
         if (powerLabelApplyBtn) {
             powerLabelApplyBtn.addEventListener('click', () => {
-                const targetLayers = this.getSelectedLayers();
+                const targetLayers = this.getSettingsLayers();
                 if (targetLayers.length === 0) return;
                 const selectedCircuits = getSelectedPowerCircuits();
                 if (selectedCircuits.length === 0) return;
@@ -2136,7 +2136,7 @@ class _Wiring {
 
         if (powerLabelClearBtn) {
             powerLabelClearBtn.addEventListener('click', () => {
-                const targetLayers = this.getSelectedLayers();
+                const targetLayers = this.getSettingsLayers();
                 if (targetLayers.length === 0) return;
                 const selectedCircuits = getSelectedPowerCircuits();
                 if (selectedCircuits.length === 0) return;
@@ -2309,7 +2309,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Data Flow Color', 400, 'data-flow-color');
             }
             window.canvasRenderer.render();
@@ -2322,7 +2322,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Arrow Color', 400, 'arrow-color');
             }
             window.canvasRenderer.render();
@@ -2335,7 +2335,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Primary Port Color', 400, 'primary-color');
             }
             window.canvasRenderer.render();
@@ -2348,7 +2348,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Primary Text Color', 400, 'primary-text-color');
             }
             window.canvasRenderer.render();
@@ -2361,7 +2361,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Backup Port Color', 400, 'backup-color');
             }
             window.canvasRenderer.render();
@@ -2374,7 +2374,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Backup Text Color', 400, 'backup-text-color');
             }
             window.canvasRenderer.render();
@@ -2386,7 +2386,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Power Line Color', 400, 'power-line-color');
             }
             window.canvasRenderer.render();
@@ -2398,7 +2398,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Power Arrow Color', 400, 'power-arrow-color');
             }
             window.canvasRenderer.render();
@@ -2410,7 +2410,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Power Label Background', 400, 'power-label-bg-color');
             }
             window.canvasRenderer.render();
@@ -2422,7 +2422,7 @@ class _Wiring {
             });
             this.saveClientSideProperties();
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Power Label Text Color', 400, 'power-label-text-color');
             }
             window.canvasRenderer.render();
@@ -2435,7 +2435,7 @@ class _Wiring {
                     layer.dataFlowLabelSize = parseInt(labelSizeInput.value) || 12;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Data Flow Label Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Data Flow Label Size');
                 window.canvasRenderer.render();
             });
         }
@@ -2448,7 +2448,7 @@ class _Wiring {
                     layer.screenNameSizeDataFlow = parseInt(screenNameSizeInput.value) || 30;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Screen Name Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Screen Name Size');
                 window.canvasRenderer.render();
             });
         }
@@ -2461,7 +2461,7 @@ class _Wiring {
                     layer.screenNameSizeCabinet = parseInt(screenNameSizeCabinetInput.value) || 30;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Screen Name Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Screen Name Size');
                 window.canvasRenderer.render();
             });
         }
@@ -2474,7 +2474,7 @@ class _Wiring {
                     layer.screenNameSizeRigging = parseInt(screenNameSizeRiggingInput.value) || 30;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Screen Name Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Screen Name Size');
                 window.canvasRenderer.render();
             });
         }
@@ -2487,7 +2487,7 @@ class _Wiring {
                     layer.screenNameSizePower = parseInt(screenNameSizePowerInput.value) || 30;
                 });
                 this.saveClientSideProperties();
-                this.updateLayers(this.getSelectedLayers(), true, 'Change Screen Name Size');
+                this.updateLayers(this.getSettingsLayers(), true, 'Change Screen Name Size');
                 window.canvasRenderer.render();
             });
         }
@@ -2527,7 +2527,7 @@ class _Wiring {
             // drag (debounced) instead of one per frame - the latter buries the
             // real history under dozens of 1-value color steps.
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Fill Color', 400, 'color1-picker');
             }
         });
@@ -2540,7 +2540,7 @@ class _Wiring {
             window.canvasRenderer.render();
             if (this._qpColorsEdited) this._qpColorsEdited(qpBefore);
             if (isFinal) {
-                this.updateLayers(this.getSelectedLayers());
+                this.updateLayers(this.getSettingsLayers());
                 this.debouncedSaveState('Change Fill Color', 400, 'color2-picker');
             }
         });
@@ -2553,7 +2553,7 @@ class _Wiring {
                 const checked = transparentFillEl.checked;
                 this.applyToSelectedLayers(layer => { layer.transparentFill = checked; });
                 window.canvasRenderer.render();
-                this.updateLayers(this.getSelectedLayers(), true, 'Toggle Transparent Fill');
+                this.updateLayers(this.getSettingsLayers(), true, 'Toggle Transparent Fill');
             });
         }
 
@@ -2568,7 +2568,7 @@ class _Wiring {
                 // moves: Screen Info shows where the screen sits now, not
                 // where it sat before the turn.
                 this.loadLayerToInputs();
-                this.updateLayers(this.getSelectedLayers(), true, 'Rotate Screen');
+                this.updateLayers(this.getSettingsLayers(), true, 'Rotate Screen');
             });
         }
 
@@ -2583,7 +2583,7 @@ class _Wiring {
                 rotateLabelsEl.indeterminate = false;
                 this.applyToSelectedLayers(layer => { layer.rotateLabels = on; });
                 window.canvasRenderer.render();
-                this.updateLayers(this.getSelectedLayers(), true, 'Turn Labels With Screen');
+                this.updateLayers(this.getSettingsLayers(), true, 'Turn Labels With Screen');
             });
         }
 
@@ -2599,7 +2599,7 @@ class _Wiring {
                 rotateXYEl.indeterminate = false;
                 this.applyToSelectedLayers(layer => { layer.rotateXY = on; });
                 window.canvasRenderer.render();
-                this.updateLayers(this.getSelectedLayers(), true, 'Turn X/Y With Screen');
+                this.updateLayers(this.getSettingsLayers(), true, 'Turn X/Y With Screen');
             });
         }
 

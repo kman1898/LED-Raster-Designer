@@ -1214,7 +1214,7 @@ class _RunOverrides {
      * changed, so nothing else is sent.
      */
     _pathPersistLayers(ownerLayer) {
-        const layers = this.getSelectedLayers() || [];
+        const layers = this.getSettingsLayers() || [];
         if (ownerLayer && !layers.some(l => l && l.id === ownerLayer.id)) {
             return layers.concat([ownerLayer]);
         }

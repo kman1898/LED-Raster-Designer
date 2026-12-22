@@ -70,7 +70,7 @@ class _LookTurn {
         // Show Offset X / Y show the turned footprint's top-left, which a
         // turn moves.
         if (typeof this.loadLayerToInputs === 'function') this.loadLayerToInputs();
-        this.updateLayers(this.getSelectedLayers(), true, 'Show Look Rotation');
+        this.updateLayers(this.getSettingsLayers(), true, 'Show Look Rotation');
     }
 
     // The Show Look tab's Rotation field for the selection: the first
