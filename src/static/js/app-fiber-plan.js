@@ -233,6 +233,20 @@ class _FiberPlan {
             && (!this._fpRunSel || this._fpRunSel.ends.has(e.out)));
     }
 
+    // True where a box input's output is saved on another fiber than the
+    // input's run starts on, or on other strands of it: let go there with
+    // Auto patch off, its box input still where it was. Its line then goes
+    // where it is saved, and the box input's from its own fiber alone.
+    _fpOutApart(inp) {
+        if (!inp.from || !inp.cable || inp.copper) return false;
+        const ends = (this.project && this.project.fiberPlan && this.project.fiberPlan.ends) || [];
+        const e = ends.find(x => x && x.out === inp.from.out.id && Array.isArray(x.strands) && this.getFiberCable(x.cable));
+        if (!e) return false;
+        const leg = fiberLinkLegs({ cable: inp.cable.id, strands: (inp.link && inp.link.strands) || [] }, this.fiberLegIndex())[0];
+        const a = e.strands.map(Number), b = leg.strands.map(Number);
+        return e.cable !== leg.cable || !(a.every(s => b.includes(s)) || b.every(s => a.includes(s)));
+    }
+
     _fpSaveEnds(list, action) {
         const ends = list.map(e => ({ out: e.out, cable: e.cable, strands: e.strands.map(Number) }));
         // a box that feeds a locked screen keeps its fiber
@@ -1392,7 +1406,8 @@ class _FiberPlan {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
                 // a box no output is tied to (an RS12 on a Helios trunk) is
                 // drawn from its fiber alone: no port end to the run
-                const a = inp.from ? L.dots.get(inp.from.out.id) : (inp.cable && !inp.copper ? { x: 0, y: 0, fake: true, out: { id: null } } : null);
+                // (nor has one whose output is on another fiber: _fpOutApart)
+                const a = inp.from && !this._fpOutApart(inp) ? L.dots.get(inp.from.out.id) : (inp.cable && !inp.copper ? { x: 0, y: 0, fake: true, out: { id: null } } : null);
                 if (!z || !a) continue;
                 const linkId = `${b.id}:${inp.key}`;
                 const selLink = this._fpIsSelected('link', linkId) || (inp.cable && this._fpIsSelected('cable', inp.cable.id));
@@ -5901,7 +5916,7 @@ class _FiberPlan {
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
-                const a = inp.from ? L.dots.get(inp.from.out.id) : null;
+                const a = inp.from && !this._fpOutApart(inp) ? L.dots.get(inp.from.out.id) : null;
                 if (!z) continue;
                 if (inp.copper) { if (a) curve(a.x, a.y, z.x, z.y, DIM, 2); continue; }
                 if (!inp.cable) { if (a) curve(a.x, a.y, z.x, z.y, '#bbbbbb', 1.5, [3, 5]); continue; }

@@ -424,6 +424,78 @@ def test_a_locked_screen_refuses_a_drop(page):
     assert not ends(page) and not links(page) and not bidi(page, box_in) and steps(page) == before
 
 
+# ── an output on one fiber, its box input on another ─────────────────────
+
+# the fiber each wire that leaves an output's dot runs to, and the strand,
+# as drawn; and the box input the wires that end at its dot come from
+WIRES_JS = """([out, inp]) => {
+    const a = window.app, L = a._fp.layout, o = L.dots.get(out), z = L.dots.get(inp);
+    const nums = (p) => p.getAttribute('d').match(/-?[0-9.]+(?:e-?[0-9]+)?/g).map(Number);
+    const paths = [...document.querySelectorAll('#fp-stage .fp-svg-wires path.fp-wire')].filter(p => !p.classList.contains('fp-need') && !p.classList.contains('fp-tracer')).map(nums);
+    const near = (x, y) => { for (const c of L.cables) for (const s of c.shown) if (Math.abs(a._fpSlotY(c, s) - y) < 0.01 && (Math.abs(c.x - x) < 0.01 || Math.abs(c.x + c.w - x) < 0.01)) return [c.cable.id, s]; return null; };
+    const from = paths.filter(n => Math.abs(n[0] - o.x) < 0.01 && Math.abs(n[1] - o.y) < 8).map(n => near(n[n.length - 2], n[n.length - 1]));
+    const to = paths.filter(n => near(n[0], n[1]) && n[0] < z.x && Math.abs(n[n.length - 1] - z.y) < 8).map(n => near(n[0], n[1]));
+    return [from, to];
+}"""
+
+
+def test_a_drop_on_another_fiber_shows_at_once(page):
+    """Auto patch off: only the output moves, and the plan draws it where it
+    is saved, its box input still on the fiber it was on."""
+    ids = rig.build(page, {'procs': [{'name': 'MAIN', 'device': H5, 'cards': [{'device': H4F, 'boxes': [{'device': CVT}]}]}],
+                           'cables': [{'kind': 'tac', 'strands': 12, 'name': 'TAC A'}, {'kind': 'tac', 'strands': 12, 'name': 'TAC B'}],
+                           'links': [[0, 'p1', 0, [1, 2]], [0, 'p2', 0, [3, 4]]]})
+    a, b = ids['cables']
+    mode(page, 'auto')
+    out, box_in = outs(page)[0]
+    wires = lambda: page.evaluate(WIRES_JS, [out, box_in])  # noqa: E731
+    whole = [[[a, 1], [a, 2]], [[a, 1], [a, 2]]]
+    assert wires() == whole
+    drag(page, dot(out), bubble(a))
+    assert ends(page)[out] == [a, [1, 2]] and wires() == whole, 'on the strands of its link: one run, as before'
+    n0 = steps(page)
+    drag(page, dot(out), bubble(b))
+    assert ends(page)[out] == [b, [1, 2]] and links(page)[box_in] == [a, [1, 2]]
+    assert wires() == [[[b, 1], [b, 2]], [[a, 1], [a, 2]]]
+    assert steps(page) == n0 + 1
+    # the other link of the box is as it was
+    assert page.evaluate(WIRES_JS, outs(page)[1]) == [[[a, 3], [a, 4]], [[a, 3], [a, 4]]]
+    undo(page)
+    assert wires() == whole
+    # onto other strands of the same fiber
+    page.click(f'[data-fp-more="cab:{a}"]')
+    drag(page, dot(out), strand(a, 7))
+    assert ends(page)[out] == [a, [7, 8]] and wires() == [[[a, 7], [a, 8]], [[a, 1], [a, 2]]]
+    undo(page)
+    page.click(f'[data-fp-more="cab:{a}"]')
+    # its box input after it: one run again
+    drag(page, dot(out), bubble(b))
+    drag(page, dot(box_in), bubble(b))
+    assert ends(page)[out] == [b, [1, 2]] and links(page)[box_in] == [b, [1, 2]]
+    assert wires() == [[[b, 1], [b, 2]], [[b, 1], [b, 2]]]
+    assert page.errors == []
+
+
+def test_an_output_on_the_home_run_of_its_box_is_one_run(page):
+    """Its box input past a barrel: the output is on the run's first fiber,
+    which is where it is drawn."""
+    ids = rig.build(page, {'beaches': ['Truss'], 'procs': [{'name': 'MAIN', 'device': H5, 'cards': [{'device': H4F, 'boxes': [{'device': CVT}]}]}],
+                           'cables': [{'kind': 'tac', 'strands': 12, 'name': 'HOME'}, {'kind': 'tac', 'strands': 12, 'name': 'NEXT'}, {'kind': 'tac', 'strands': 12, 'name': 'OTHER'}],
+                           'links': [[0, 'p1', 1, [1, 2]]]}, tab=False)
+    home, next_, other = ids['cables']
+    out, box_in = outs(page)[0]
+    page.evaluate("""async ([home, next, beach, out]) => { const a = window.app;
+        await a._fpSaveBarrels([{ id: 'bar-1', from: home, to: next, beachId: beach, fromStrands: [5, 6] }], 'Add Barrel');
+        await a._fpSaveEnds([{ out, cable: home, strands: [5, 6] }], 'Patch Output to Fiber'); }""", [home, next_, ids['beaches'][0], out])
+    rig.open_tab(page)
+    mode(page, 'auto')
+    assert page.evaluate(WIRES_JS, [out, box_in]) == [[[home, 5], [home, 6]], [[next_, 1], [next_, 2]]]
+    drag(page, dot(out), bubble(other))
+    assert ends(page)[out][0] == other
+    assert page.evaluate(WIRES_JS, [out, box_in]) == [[[other, 1], [other, 2]], [[next_, 1], [next_, 2]]]
+    assert page.errors == []
+
+
 # ── an emptied fiber stays ───────────────────────────────────────────────
 
 def _unpatch(page, cable, act='fiber'):
