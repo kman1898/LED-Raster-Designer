@@ -117,6 +117,12 @@ HARDWARE
   dropped on the switch in the Hardware tray lands, and an RS12 can
   become a GSM4210P. A switch keeps its outputs when the one before it
   goes.
+- CHANGE: Two or more switches of one model on the same HELIOS get a
+  letter each, "RS12 / MSM4214X A" and "RS12 / MSM4214X B", so they can
+  be told apart everywhere the app and its paperwork name them. The
+  letter is the output the switch is on, "A-B" for one on 20G. A name you
+  typed stays as it is, and a switch alone on its HELIOS keeps the plain
+  name.
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
 

@@ -520,12 +520,14 @@ def test_a_switch_keeps_its_output_when_the_one_before_it_goes(client):
 def test_each_switch_names_the_outputs_it_takes(client):
     """The binder's box band, its Breakout boxes table and the wiring
     sheet print a box's trunkTitle: a HELIOS's switch names its outputs
-    there, its own name unchanged."""
+    there, and two of a model wear those letters in their names
+    (test_helios_switch_letters.py)."""
     pid, cid = _helios_with(client, HELIOS_8K, 1, inputs=2)
     assert add_box(client, pid, cid).status_code == 201
     boxes = the_card(client, cid)['cvts']
     assert [(b['trunkTitle'], b['displayTitle']) for b in boxes] == [
-        ('trunk A-B', 'RS12 / MSM4214X'), ('trunk C', 'RS12 / MSM4214X')], boxes
+        ('trunk A-B', 'RS12 / MSM4214X A-B'),
+        ('trunk C', 'RS12 / MSM4214X C')], boxes
 
 
 @pytest.mark.parametrize('unit', [HELIOS_8K, HELIOS_4K])

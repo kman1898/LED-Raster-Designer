@@ -1717,20 +1717,23 @@ def data_port_connector(cvt_device, card_device, proc_device, box=False):
     return DEFAULT_DATA_CABLE_CONNECTOR
 
 
+def _letters(n):
+    """The n-th name letter, 0-based: A, B, ... Z, AA, AB."""
+    out = ''
+    while True:
+        out = chr(ord('A') + n % 26) + out
+        n = n // 26 - 1
+        if n < 0:
+            return out
+
+
 def _snake_letter_name(taken, prefix=SNAKE_NAME_PREFIX):
     """The first free default name - SNAKE A, SNAKE B, ... SNAKE Z, SNAKE AA.
     The fiber cables letter the same way under their own prefix ("TAC A",
     "MTP A")."""
     n = 0
     while True:
-        letters = ''
-        k = n
-        while True:
-            letters = chr(ord('A') + k % 26) + letters
-            k = k // 26 - 1
-            if k < 0:
-                break
-        name = prefix + letters
+        name = prefix + _letters(n)
         if name not in taken:
             return name
         n += 1
@@ -6743,6 +6746,52 @@ def _trunk_title(device, unit, index, takes=1):
     return f'trunk {letter}'
 
 
+def switch_letters(cvts):
+    """{box id: letter} for the switches on one HELIOS that need telling
+    apart: two or more of one model, each on its default name. A switch
+    alone of its model is not in it and keeps the plain name (owner,
+    2026-12-21: letters where several share a processor, "unless renamed").
+
+    The letter is the output the switch is on, the way an XD on output B is
+    "XD B": "RS12 / MSM4214X B", or "A-B" for one on 20G. So a switch keeps
+    its letter when the one before it goes, as it keeps its output
+    (hold_box_trunks). A name typed on another box here that already reads
+    the same sends it on to the next letter no typed name and no output in
+    use has. Worked out every resolve and stored nowhere: a show saved
+    before reads its letters on open, unchanged.
+    """
+    def same(text):
+        return ' '.join(str(text or '').split()).casefold()
+
+    models = [box['deviceId'] for box in cvts]
+    runs = {box['id']: range(box['trunkIndex'],
+                             box['trunkIndex'] + (box['trunksIn'] or 1))
+            for box in cvts}
+    in_use = {n for run in runs.values() for n in run}
+    # A typed name, as typed and as the paper prints it with the model in
+    # front (box_model_title).
+    named = [box for box in cvts if (box['name'] or '').strip()]
+    taken = {same(text) for box in named
+             for text in (box['name'], box_model_title(box))}
+    out = {}
+    for box in sorted(cvts, key=lambda b: b['trunkIndex']):
+        if (box['name'] or '').strip() or models.count(box['deviceId']) < 2:
+            continue
+        run = runs[box['id']]
+        letter = _letters(run[0])
+        if len(run) > 1:
+            letter += f'-{_letters(run[-1])}'
+        n = run[-1]
+        while same(f'{box["deviceName"]} {letter}') in taken:
+            n += 1
+            while n in in_use:
+                n += 1
+            letter = _letters(n)
+        taken.add(same(f'{box["deviceName"]} {letter}'))
+        out[box['id']] = letter
+    return out
+
+
 def _number_spans(numbers):
     """Socket numbers as runs - '11-20', '1-10, 21-25', '7' - sorted."""
     runs = []
@@ -7341,7 +7390,12 @@ def resolve_card(card, proc):
     # output letter instead of the box's model: the XD-S on output A of the
     # QD-S on OUT 1 is "QD 1 A" (owner, 2026-09-28) - the way an SX40's XD
     # is "XD A". A name typed on the box still wins.
+    #
+    # A HELIOS's switch hangs past the block model, so it has no trunk
+    # letter of its own; two or more of one model get theirs from
+    # switch_letters, and one alone stays plain.
     unit = card_unit_title(card, proc)
+    alike = switch_letters(cvts) if counts_outputs(device) else {}
     for box in cvts:
         letter = ''
         if (trunks >= 2 and not box['beyondTrunks']
@@ -7354,14 +7408,15 @@ def resolve_card(card, proc):
         box['trunkLetter'] = letter
         box['displayTitle'] = (box['name'] or '').strip() \
             or (f'{unit} {letter}' if unit and letter else '') \
-            or (box['deviceName'] + (f' {letter}' if letter else ''))
+            or ' '.join(filter(None, (box['deviceName'],
+                                      letter or alike.get(box['id']))))
         # THE TRUNK AS THE CARD'S FACE PRINTS IT, for paper that names where
         # a box hangs: "OPT 1" ("OPT 1-2" for a box eating two) on a card
         # whose catalog entry documents that word (trunkWord - the NovaStar
         # H cards' notes say OPT), else the app's own letter, "trunk A".
         # Nothing where there is nothing to name. A HELIOS's switch has no
-        # letter (its name stays the model's) yet names the outputs it is
-        # on (onOutputs): "trunk A", "trunk A-B" for one on 20G.
+        # trunk letter yet names the outputs it is on (onOutputs):
+        # "trunk A", "trunk A-B" for one on 20G.
         box['trunkTitle'] = (_trunk_title(device, unit, box['trunkIndex'],
                                           box['trunksIn'] or 1)
                              if letter or box.get('onOutputs') else '')
