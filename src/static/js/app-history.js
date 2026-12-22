@@ -22,6 +22,38 @@ function sameJsonValue(a, b) {
     return true;
 }
 
+// The server's answer `got` to a request made when a value was `was`, with
+// what the page changed since (`now`) kept: a list of records with ids record
+// by record, a record key by key, anything else whole. Only what the page did
+// not touch is the server's, and a record either side took out stays out.
+function mergeNewer(was, now, got) {
+    if (sameJsonValue(was, now)) return got;
+    if (sameJsonValue(was, got)) return now;
+    const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (plain(now) && plain(got)) {
+        const old = plain(was) ? was : {};
+        const out = {};
+        new Set([...Object.keys(got), ...Object.keys(now)]).forEach(k => {
+            const v = mergeNewer(old[k], now[k], got[k]);
+            if (v !== undefined) out[k] = v;
+        });
+        return out;
+    }
+    const records = (v) => Array.isArray(v) && v.every(x => plain(x) && x.id !== undefined);
+    if (records(was) && records(now) && records(got)) {
+        const byId = (list) => new Map(list.map(x => [x.id, x]));
+        const w = byId(was), n = byId(now), g = byId(got);
+        const ids = got.map(x => x.id).filter(id => n.has(id) || !w.has(id))
+            .concat(now.map(x => x.id).filter(id => !g.has(id) && !w.has(id)));
+        if (!sameJsonValue(was.map(x => x.id), now.map(x => x.id))) {
+            const at = (id) => (n.has(id) ? now.findIndex(x => x.id === id) : now.length);
+            ids.sort((a, b) => at(a) - at(b));
+        }
+        return ids.map(id => mergeNewer(w.get(id), n.get(id), g.get(id)));
+    }
+    return now;
+}
+
 // Per-screen settings that change only what the canvas draws - labels,
 // tags, borders - and nothing the tray, the Power and Data figures or the
 // naming read (each one searched for, 2026-12-19). An undo step that
@@ -73,6 +105,8 @@ class _History {
         // view takes the opened project's saved camera when this moves
         // (app-stage3d.js _s3dAdoptViewState).
         this._projectEpoch = (this._projectEpoch || 0) + 1;
+        // a group change still on its way was of the show going away
+        this._groupOut = null;
         // A held number's step so far belonged to the history going away;
         // the hold goes on, and what it changes from here is a step of the
         // new one (_wireNumberHold).
@@ -392,6 +426,9 @@ class _History {
      * first keeps saveState()'s own flush call from recursing.
      */
     _flushPendingSaveState() {
+        // A group change the server has not answered was made before
+        // whatever comes now: its step is taken first (app-screen-groups).
+        if (this._groupOut) this._takeGroupStep();
         if (!this._saveStateTimer) return;
         clearTimeout(this._saveStateTimer);
         this._saveStateTimer = null;
@@ -772,6 +809,30 @@ class _History {
             return JSON.stringify(v) === undefined ? 'null' : JSON.stringify(v);
         };
         return walk(value);
+    }
+
+    _sameJson(a, b) {
+        return sameJsonValue(a, b);
+    }
+
+    // The show as JSON, as a history entry holds it.
+    _showJson() {
+        return JSON.stringify(this.project, this._snapshotReplacer);
+    }
+
+    // The edits between two copies of the show (`was` to `now`) put on top
+    // of `show`, as a show of its own that shares nothing with the three.
+    // A screen is in a group when the group lists it, whatever an older
+    // answer said of the screen.
+    _mergeEdits(was, now, show) {
+        const out = JSON.parse(JSON.stringify(mergeNewer(was, now, show), this._snapshotReplacer));
+        const groupOf = new Map();
+        (out.groups || []).forEach(g => (g.layer_ids || []).forEach(id => groupOf.set(id, g.id)));
+        (out.layers || []).forEach(l => {
+            if (groupOf.has(l.id)) l.group_id = groupOf.get(l.id);
+            else if (l.group_id) l.group_id = null;
+        });
+        return out;
     }
 
     _adoptRestoredProjectRepair(entry, repaired) {

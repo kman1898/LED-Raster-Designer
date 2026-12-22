@@ -29,6 +29,7 @@ Run locally:
 """
 import math
 import os
+import re
 import sys
 
 import pytest
@@ -573,6 +574,51 @@ def test_a_footer_a_group_change_brings_lifts_the_placed_member_and_undo_drops_i
     page.evaluate(f"""async () => {{ const a = window.app; const g = a.project.layers.find(l => l.id === {L}).group_id;
         await a.ungroupSelectedLayers(g); }}""")
     assert settled(page, lambda: layer(page, R)['stage3d'], lambda s: s['y'] < 1)['y'] == pytest.approx(0, abs=0.002)
+    assert page.errors == []
+
+
+def test_the_footer_lift_is_the_group_changes_own_with_an_edit_made_meanwhile(page):
+    """The group is still on its way when a screen is renamed: WALL-R lifts
+    with the group's step, not with the rename's and not never. Grouping,
+    then the way back, each with a rename while the server answers."""
+    L, R = reset(page, [
+        {'name': 'WALL-L', 'columns': 3, 'rows': 2, 'extra': {'riggingFooterBars': [2, 2], 'riggingSide': 'footer',
+                                                              'riggingCustom': True}},
+        {'name': 'WALL-R', 'columns': 3, 'rows': 2, 'offset_x': 384,
+         'extra': {'riggingSide': 'footer', 'stage3d': dict(PLACED)}},
+    ])
+
+    def change_and_rename(js, name):
+        held = []
+
+        def hold(route):
+            held.append((route, route.fetch())) if not held else route.continue_()
+        page.route(re.compile(r'.*/api/project\?.*reason=group.*'), hold)
+        try:
+            page.evaluate("(js) => { window.__done = false; eval(js).then(() => { window.__done = true; }); }", js)
+            settled(page, lambda: len(held), lambda n: n == 1)
+            page.evaluate("""([id, name]) => { const a = window.app;
+                const l = a.project.layers.find(x => x.id === id);
+                l.name = name; a._putLayer(id, { name }); a.saveState('Rename Layer'); }""", [L, name])
+            held[0][0].fulfill(response=held[0][1])
+            page.wait_for_function("() => window.__done === true")
+        finally:
+            page.unroute_all(behavior='ignoreErrors')
+        page.evaluate("() => window.app._layerSavesSettled()")
+
+    def steps():
+        return page.evaluate(f"""() => window.app.history.slice(-2).map(h => [h.action,
+            h.project.layers.find(l => l.id === {L}).name, h.project.layers.find(l => l.id === {R}).stage3d.y])""")
+
+    change_and_rename(f"(async () => {{ const a = window.app; a.setSelectedLayersByIds([{L}, {R}], {L});"
+                      " await a.groupSelectedLayers(); })()", 'ONE')
+    lift = pytest.approx(FOOT_MM, abs=0.002)
+    assert steps() == [['Group Screens', 'WALL-L', lift], ['Rename Layer', 'ONE', lift]]
+    assert layer(page, R)['stage3d']['y'] == lift and served(page, R)['stage3d']['y'] == lift
+    change_and_rename(f"window.app.ungroupSelectedLayers(window.app.project.layers.find(l => l.id === {L}).group_id)", 'TWO')
+    down = pytest.approx(0, abs=0.002)
+    assert steps() == [['Ungroup Screens', 'ONE', down], ['Rename Layer', 'TWO', down]]
+    assert layer(page, R)['stage3d']['y'] == down and served(page, R)['stage3d']['y'] == down
     assert page.errors == []
 
 

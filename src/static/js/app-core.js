@@ -1429,8 +1429,8 @@ export class LEDRasterApp {
         });
         // A group change this page still has on its way answers for the
         // project before this one: let go (app-screen-groups
-        // _commitGroupChange drops a superseded answer).
-        this._groupCommitSeq = (this._groupCommitSeq || 0) + 1;
+        // _commitGroupChange drops the answer).
+        this._groupOut = null;
         if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();
         if (typeof this._qpProjectChanged === 'function') this._qpProjectChanged();
         this._circuitTailCache = null;
@@ -1979,6 +1979,7 @@ export class LEDRasterApp {
             this.project.layers[index] = copy;
             return copy;
         }
+        if (this._groupOut) this._keepGroupChange(live, copy);
         Object.keys(live).forEach(key => {
             if (!Object.prototype.hasOwnProperty.call(copy, key)) delete live[key];
         });
@@ -2836,7 +2837,10 @@ export class LEDRasterApp {
     // (_ownShowReplaces): a read of the server's show that went before it
     // answers for the show it replaced, and is let go (_replacedSince).
     _noteShowReplaced(seqs, { follow = false } = {}) {
-        if (!follow) this._ownShowReplaces = (this._ownShowReplaces || 0) + 1;
+        if (!follow) {
+            this._ownShowReplaces = (this._ownShowReplaces || 0) + 1;
+            this._groupOut = null;   // a group change on its way is let go
+        }
         const at = seqs || this._layerSeqsNow();
         if (!this._layerEchoFloor) this._layerEchoFloor = new Map();
         at.forEach((seq, id) => {

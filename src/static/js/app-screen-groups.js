@@ -43,6 +43,10 @@ import { s3dCopyPlacement } from './app-stage3d.js';
 const ROUTE_SIZES_DIFFER_TEXT =
     'Cabinet sizes differ, so runs stay per screen. Use Custom to run across.';
 
+// How many times a group change sends the show while edits keep coming in
+// under its answer (_commitGroupChange).
+const GROUP_SENDS = 5;
+
 class _ScreenGroups {
 
     // The settings every member must agree on BEFORE it can be a group.
@@ -593,14 +597,19 @@ class _ScreenGroups {
     // the snapshot is taken AFTER that, so the single history entry holds the
     // repaired state and an undo restores it whole.
     //
-    // Two things make that adoption DETERMINISTIC rather than a race:
-    //   1. commits are serialized on one promise chain, so a second group
-    //      action never has its PUT in flight alongside the first. Without it,
-    //      two overlapping commits both send `this.project` and the later
-    //      response could be the one built from the STALER body.
-    //   2. each issued commit takes a token; a response whose token is no
-    //      longer the newest is logged and dropped instead of overwriting a
-    //      project a newer commit already adopted.
+    // NOTHING WAITS FOR THE ANSWER, and an edit made before it comes is kept
+    // (2026-12-22; it used to be thrown away with the show the answer
+    // replaced). `_groupOut` is the change on its way:
+    //   * its undo step is taken with the answer, or before the first step,
+    //     undo, save or Open that comes sooner (_takeGroupStep);
+    //   * edits made since go on top of the answer, on the page and in the
+    //     steps taken since, and the show is sent again with them: their own
+    //     saves may have got to the server ahead of this change and been
+    //     written over by it;
+    //   * a newer group change takes over from this one (it sends the whole
+    //     show, this change in it), and an undo, a redo, a show opened or
+    //     made new lets it go. The server refuses the older request if it
+    //     gets there last (routes_project _replaced_since).
     // `_groupCommitDepth` is the flag the path sanitizer reads so it cannot
     // prune wiring out of a project that is mid-commit.
     // `releaseScreensPorts` (Delete Group): the screens this commit takes out
@@ -612,62 +621,201 @@ class _ScreenGroups {
     // before the change (_pullLiveRowKeys); an edit on a row that went is
     // dropped once the repaired project is in, before the snapshot.
     _commitGroupChange(actionLabel, { releaseScreensPorts = false, pullBefore = null } = {}) {
-        const run = async () => {
-            const token = (this._groupCommitSeq = (this._groupCommitSeq || 0) + 1);
-            this._groupCommitDepth = (this._groupCommitDepth || 0) + 1;
-            let repaired = null;
-            try {
-                // A screen's save still on its way lands first: landing
-                // after this PUT, it put the screen back as it was before
-                // the change, out of the group (2026-11-16).
-                if (typeof this._layerSavesSettled === 'function') await this._layerSavesSettled();
-                const res = await fetch(`/api/project?${this._replaceQuery('group')}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(releaseScreensPorts
-                        ? { ...this.project, release_screens_ports: true } : this.project),
-                });
-                repaired = await res.json();
-            } catch (err) {
-                sendClientLog('screen_group_commit_failed', {
-                    action: actionLabel, error: String(err),
-                });
-            } finally {
-                this._groupCommitDepth -= 1;
-            }
-            if (token !== this._groupCommitSeq) {
-                sendClientLog('screen_group_commit_superseded', {
-                    action: actionLabel, token, current: this._groupCommitSeq,
-                });
-            } else {
-                this._adoptRepairedProject(repaired);
-                if (pullBefore) this._dropPullEditsGoneWith(pullBefore);
-            }
-            // Every group verb rewrites the screen selection (hide, delete,
-            // duplicate, the cross-canvas regroup, the adopt above): the
-            // Pixel Map cabinet selection is pruned to match, so keys on a
-            // screen that left it cannot come back with it later.
-            if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
-            this.saveState(actionLabel);
-            sendClientLog('screen_group_change', {
-                action: actionLabel,
-                groups: (this.project.groups || []).map(g => ({
-                    id: g.id, name: g.name, members: (g.layer_ids || []).length,
-                })),
-            });
-            this.renderLayers();
-            if (typeof this.loadLayerToInputs === 'function') {
-                try { this.loadLayerToInputs(); } catch (_) { /* inputs are optional here */ }
-            }
-            if (window.canvasRenderer) window.canvasRenderer.render();
+        const prior = this._groupOut;
+        if (prior) this._takeGroupStep();
+        const tip = Array.isArray(this.history) ? this.history[this.historyIndex] : null;
+        const made = this._showJson();
+        const out = this._groupOut = {
+            action: actionLabel,
+            made,                                  // the show with the change
+            before: prior ? prior.before           // and before it
+                : tip ? tip.project : JSON.parse(made),
+            pullBefore,
+            release: releaseScreensPorts || !!(prior && prior.release),
+            due: true,                             // its step is still to take
+            entry: prior ? prior.entry : null,     // the first step taken early
         };
-        const chain = Promise.resolve(this._groupCommitChain || null)
-            .catch(() => {})
-            .then(run);
-        // The stored chain swallows failures so one broken commit cannot wedge
-        // every later one; the returned promise still rejects for the caller.
-        this._groupCommitChain = chain.catch(() => {});
-        return chain;
+        const run = async () => {
+            for (let sends = 0; sends < GROUP_SENDS && this._groupOut === out; sends++) {
+                if (!(await this._sendGroupChange(out))) break;
+            }
+            if (this._groupOut === out) this._groupOut = null;
+        };
+        const done = Promise.resolve().then(run);
+        // For whoever watches for every change on its way to be done (a
+        // guide between its steps): never waited on by an edit.
+        this._groupCommitChain = Promise.all([this._groupCommitChain, done.catch(() => {})]);
+        return done;
+    }
+
+    // Send the show with the change `out` and take the answer in. True when
+    // edits were made meanwhile, so the show has to go again.
+    async _sendGroupChange(out) {
+        let repaired = null;
+        let sent = null;
+        let seqs = null;
+        this._groupCommitDepth = (this._groupCommitDepth || 0) + 1;
+        try {
+            // A screen's save still on its way lands first: landing
+            // after this PUT, it put the screen back as it was before
+            // the change, out of the group (2026-11-16).
+            if (typeof this._layerSavesSettled === 'function') await this._layerSavesSettled();
+            if (this._groupOut !== out) return false;
+            sent = this._showJson();
+            seqs = this._layerSeqsNow();
+            const res = await fetch(`/api/project?${this._replaceQuery('group')}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(out.release
+                    ? { ...this.project, release_screens_ports: true } : this.project),
+            });
+            repaired = await res.json();
+            // A hand on a drag, or a name open for typing in the list, keeps
+            // the screen under it until it lets go.
+            while (this._groupOut === out && (this._gestureHeld() || this._listNameOpen())) {
+                await new Promise(ok => setTimeout(ok, 50));
+            }
+        } catch (err) {
+            sendClientLog('screen_group_commit_failed', { action: out.action, error: String(err) });
+        } finally {
+            this._groupCommitDepth -= 1;
+        }
+        if (this._groupOut !== out) {
+            sendClientLog('screen_group_commit_superseded', { action: out.action });
+            return false;
+        }
+        const answered = !!repaired && Array.isArray(repaired.layers) && Array.isArray(repaired.groups);
+        const was = answered ? JSON.parse(sent) : null;
+        const now = answered ? this._showJson() : null;
+        const edited = answered && now !== sent && !this._sameJson(was, JSON.parse(now));
+        let typing = null;
+        // The change's step holds none of the edits made since.
+        if (edited) this._takeGroupStep();
+        if (answered) {
+            out.release = false;
+            // What the server repaired goes into the steps taken early too.
+            if (out.entry) {
+                const from = Math.max(0, this.history.indexOf(out.entry));
+                for (let i = from; i <= this.historyIndex; i++) {
+                    this.history[i].project = this._mergeEdits(was, this.history[i].project, repaired);
+                }
+            }
+            typing = this._typingInScreenInfo();
+            this._adoptRepairedProject(edited
+                ? this._mergeEdits(was, JSON.parse(this._showJson()), repaired) : repaired);
+            // the echoes of saves made before the send are older than this
+            this._noteShowReplaced(seqs, { follow: true });
+        }
+        if (out.pullBefore) this._dropPullEditsGoneWith(out.pullBefore);
+        out.pullBefore = null;
+        // Every group verb rewrites the screen selection (hide, delete,
+        // duplicate, the cross-canvas regroup, the adopt above): the
+        // Pixel Map cabinet selection is pruned to match, so keys on a
+        // screen that left it cannot come back with it later.
+        if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
+        if (out.due) {
+            out.due = false;
+            this.saveState(out.action);
+            out.entry = this.history[this.historyIndex];
+        } else if (typeof this._replanAdopt === 'function') {
+            this._replanAdopt();
+        }
+        sendClientLog('screen_group_change', {
+            action: out.action,
+            edited,
+            groups: (this.project.groups || []).map(g => ({
+                id: g.id, name: g.name, members: (g.layer_ids || []).length,
+            })),
+        });
+        this.renderLayers();
+        if (typeof this.loadLayerToInputs === 'function') {
+            try { this.loadLayerToInputs(); } catch (_) { /* inputs are optional here */ }
+        }
+        // a figure being typed stays in its field, to commit as typed
+        if (typing && document.activeElement === typing.el) typing.el.value = typing.value;
+        if (window.canvasRenderer) window.canvasRenderer.render();
+        return edited;
+    }
+
+    // The undo step of the group change on its way, before its answer: the
+    // show as the change left it, with none of the edits made since. It goes
+    // through saveState on a copy, so what a step settles on its own way (the
+    // multi numbers, a footer's lift) is settled in this step and not in the
+    // next one, then put on the show the page holds.
+    _takeGroupStep() {
+        const out = this._groupOut;
+        if (!out || !out.due || !Array.isArray(this.history)) return;
+        out.due = false;
+        const live = this.project;
+        const was = JSON.parse(this._showJson());
+        // a later edit's own step, still waiting for its timer or its hand
+        const { _saveStateTimer: timer, _numberHold: hold, _layerKnown: known } = this;
+        const qp = typeof this._qpState === 'function' ? this._qpState() : {};
+        const qpBefore = qp.before;
+        this._saveStateTimer = null;
+        this._numberHold = null;
+        qp.before = null;
+        this.project = JSON.parse(out.made);
+        try {
+            if (out.pullBefore) this._dropPullEditsGoneWith(out.pullBefore);
+            out.pullBefore = null;
+            this.saveState(out.action);
+        } finally {
+            this.project = live;
+            this._saveStateTimer = timer;
+            this._numberHold = hold;
+            this._layerKnown = known;
+            qp.before = qpBefore;
+            this._circuitTailCache = null;
+        }
+        const step = this.history[this.historyIndex];
+        if (!out.entry) out.entry = step;
+        const next = this._mergeEdits(JSON.parse(out.made), was, step.project);
+        const put = (into, old, now) => new Set([...Object.keys(old), ...Object.keys(now)]).forEach(k => {
+            if (k === 'layers' || this._sameJson(old[k], now[k])) return;
+            if (now[k] === undefined) delete into[k]; else into[k] = now[k];
+        });
+        put(live, was, next);
+        was.layers.forEach((l, i) => put(live.layers[i], l, next.layers.find(x => x.id === l.id) || l));
+        if (typeof this._replanAdopt === 'function') this._replanAdopt();
+    }
+
+    // The server's copy of a screen, answered while a group change is on its
+    // way, may be from before the change: what the change set on the screen
+    // stays (app-core _takeServerCopy). The cabinets are always the server's.
+    _keepGroupChange(live, copy) {
+        const out = this._groupOut;
+        if (!out.show) out.show = JSON.parse(out.made);
+        const of = (show) => ((show && show.layers) || []).find(l => l.id === live.id);
+        const was = of(out.before), made = of(out.show);
+        if (!was || !made) return;
+        new Set([...Object.keys(was), ...Object.keys(made)]).forEach(k => {
+            if (k === 'panels' || this._sameJson(was[k], made[k])) return;
+            if (live[k] === undefined) delete copy[k]; else copy[k] = live[k];
+        });
+    }
+
+    // A whole show the server answered with (`data`: a canvas added), while a
+    // group change is on its way: it may be from before the change, so what
+    // the page changed since the step before the change stays on top of it.
+    // Taken into the project the page holds, so the saves of its screens
+    // still waiting their turn are of this show and go out (_putLayer).
+    _keepEditsSince(data) {
+        const out = this._groupOut;
+        if (!out || !data || !Array.isArray(data.layers)) return data;
+        const live = this.project;
+        const next = this._mergeEdits(out.before, JSON.parse(this._showJson()), data);
+        Object.keys(live).forEach(k => { if (!(k in next)) delete live[k]; });
+        // a server's change of the show is not a re-plan (app-replan-multis)
+        const tip = this.history[this.historyIndex];
+        if (tip) tip.replanProject = null;
+        return Object.assign(live, next);
+    }
+
+    // A name open for typing in the Screens list.
+    _listNameOpen() {
+        const el = document.activeElement;
+        return !!(el && el.classList && el.classList.contains('editing'));
     }
 
     // ── membership actions ───────────────────────────────────────────────

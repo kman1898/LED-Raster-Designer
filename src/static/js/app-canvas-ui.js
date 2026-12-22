@@ -351,6 +351,7 @@ class _CanvasUi {
         // this.project let the very next saveState record an empty project.
         if (!data || !Array.isArray(data.layers)) return;
         this._logCanvasSizesTaken(this.project, data, 'server_answer');
+        data = this._keepEditsSince(data);
         // Preserve client-side properties that may be on existing layers
         // before we overwrite the project reference.
         const savedClientProps = {};
