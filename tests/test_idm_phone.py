@@ -81,6 +81,12 @@ What this file pins:
   an iPhone's gesture events and a two finger move and leaves one finger
   alone; a page that comes back zoomed in sets its limits again. The
   fiber page is as it was.
+* A quick double tap on the swap list is one tap (owner, 2026-12-22): the
+  row that slides in under the finger is left alone, on both lists, on
+  Clear list and the confirm, and on the options the main screen's tag
+  opens under it, also when the list redraws late. Two taps at two places
+  both count, a tap at the same spot half a second on counts, and a
+  keyboard's or screen reader's press is never held back.
 * Rows from (owner, 2026-11-24): each screen has a Top / Bottom switch, in
   its heading on the tab's lists and in the phone's options, where the
   phone's headings say "Rows from the bottom" (and "top" when the screens
@@ -526,6 +532,12 @@ def close_options(ph):
     ph.wait_for_selector('#ph-swap-panel', state='hidden')
 
 
+def next_tap(ph):
+    """Long enough after a tap that the next one at its spot is a new one,
+    not the second half of a double tap (idm-phone.js oneTap)."""
+    ph.wait_for_timeout(600)
+
+
 def swap_off(pg):
     """Swap mode and Whole wall off, whatever a test left on: the show's
     reset keeps them, so they would reach the next test."""
@@ -830,6 +842,7 @@ def test_the_swap_list_is_its_rows_with_the_settings_behind_options(page, e2e_se
         # Undo and its note, wherever the pair stands
         ph.evaluate("() => window.idmPhone.setSwap({on: false})")
         assert settled(ph, lambda: ph.is_enabled('#ph-swap-undo'), lambda v: v) is True
+        next_tap(ph)
         ph.tap('#ph-swap-undo')
         assert settled(ph, lambda: ph.inner_text('#ph-swap-status'), lambda v: 'Swap mode on' in v)
         note = ph.evaluate("""() => { const r = document.getElementById('ph-toast').getBoundingClientRect();
@@ -869,6 +882,7 @@ def test_the_swap_mode_tag_opens_the_options_at_its_switch(page, e2e_server, pw_
                 b = document.getElementById('ph-swap-scroll').getBoundingClientRect();
                 return r.top >= b.top - 1 && r.bottom <= b.bottom + 1; }""", sel), sel
             # turned off right there
+            next_tap(ph)
             ph.tap(sel.replace('"on"', '"off"'))
             settled(page, lambda: page.evaluate("() => window.app.project.idmSwap"),
                     lambda v: not v or not (v['on'] or v.get('whole')))
@@ -961,7 +975,7 @@ def test_the_phone_page_never_zooms(page, e2e_server, pw_browser):
         ph.tap('#ph-swap-options')
         ph.tap('#ph-swap-options')
         assert not ph.is_visible('#ph-swap-panel') and scale() == 1
-        for key in ('0,0,0,0', '0,0,0,1'):
+        for key in ('1,0,0,0', '0,0,0,0'):
             ph.tap(f'#ph-list .ph-row[data-ph-key="{key}"] input')
         assert settled(page, lambda: len(marks_of(page, 'IdmA')), lambda n: n == 22) == 22
         settled(ph, lambda: ph.evaluate("() => window.idmPhone.S.undo.length"), lambda n: n == 2)
@@ -1000,6 +1014,171 @@ def test_the_phone_page_never_zooms(page, e2e_server, pw_browser):
         assert pinch(ph, cdp) > 1.5
     finally:
         ctx.close()
+
+
+def spot(ph, sel):
+    x, y = ph.evaluate("""(s) => { const r = document.querySelector(s).getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2]; }""", sel)
+    return x, y
+
+
+def tap_window(ph, ms):
+    ph.evaluate("(ms) => { window.idmPhone.TAP.ms = ms; }", ms)
+
+
+def double_tap(ph, sel):
+    """Two real taps at one spot, one right after the other. The window is
+    wide while they are made, so a slow machine's pace never decides the
+    test, and back to its half second after; that half second is pinned
+    in test_a_quick_double_tap_checks_one_module."""
+    x, y = spot(ph, sel)
+    tap_window(ph, 10000)
+    ph.touchscreen.tap(x, y)
+    ph.touchscreen.tap(x, y)
+    ph.wait_for_timeout(300)
+    tap_window(ph, 500)
+    next_tap(ph)
+    return x, y
+
+
+def test_a_quick_double_tap_checks_one_module(page, e2e_server, pw_browser):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    order = [f'{c},0,{x},{y}' for c in range(3) for x in range(2) for y in range(2)][:7]
+    put_marks(page, 'IdmA', 2, 2, order)
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    row = lambda key: f'#ph-list .ph-row[data-ph-key="{key}"] input'  # noqa: E731
+    swapped = lambda: keys(swapped_phone(ph))  # noqa: E731
+    open_keys = lambda: keys(phone_rows(ph))  # noqa: E731
+    clicks = lambda: ph.evaluate("() => window.__taps.splice(0)")  # noqa: E731
+    try:
+        assert ph.evaluate("() => window.idmPhone.TAP") == {'ms': 500, 'px': 40}
+        # every tap as the page is handed it, before the guard sees it
+        ph.evaluate("""() => { window.__taps = []; window.addEventListener('click', e => {
+            if (e.detail) window.__taps.push([Math.round(e.clientX), Math.round(e.clientY)]); }, true); }""")
+        open_swap(ph)
+        assert open_keys() == order
+        clicks()
+        # a row in the middle: the next one slides in and is left alone
+        ph.evaluate("() => { window.__toast = 0; new MutationObserver(() => { window.__toast += 1; })"
+                    ".observe(document.getElementById('ph-toast'), {childList: true}); }")
+        double_tap(ph, row(order[2]))
+        got = [c for c in clicks() if c]
+        assert len(got) == 2 and got[0] == got[1], 'both taps reached the page, at one spot'
+        assert swapped() == [order[2]] and open_keys() == [k for k in order if k != order[2]]
+        assert ph.evaluate("() => window.__toast") == 0
+        # it holds back that spot alone: two fast taps on two rows both count
+        a, b = spot(ph, row(order[5])), spot(ph, row(order[0]))
+        tap_window(ph, 10000)
+        ph.touchscreen.tap(*a)
+        ph.touchscreen.tap(*b)
+        assert settled(ph, swapped, lambda v: len(v) == 3) == [order[0], order[5], order[2]]
+        tap_window(ph, 500)
+        # the same spot once the half second is over: it counts
+        ph.wait_for_timeout(700)
+        x, y = spot(ph, row(order[1]))
+        ph.touchscreen.tap(x, y)
+        assert settled(ph, swapped, lambda v: len(v) == 4)[0] == order[1]
+        assert spot(ph, row(order[3])) == (x, y), 'the next row is where that one was'
+        ph.wait_for_timeout(700)
+        ph.touchscreen.tap(x, y)
+        assert settled(ph, swapped, lambda v: len(v) == 5)[0] == order[3]
+        # the last two rows: the last one, with Clear list sliding in, and
+        # the only one
+        for key in (order[6], order[4]):
+            next_tap(ph)
+            n = len(swapped())
+            double_tap(ph, row(key))
+            assert swapped()[0] == key and len(swapped()) == n + 1, key
+            assert not ph.is_visible('#ph-confirm')
+        assert open_keys() == []
+        # the Swapped list: one unchecked, the one sliding in kept
+        was = swapped()
+        double_tap(ph, f'#ph-swapped-list .ph-row[data-ph-key="{was[1]}"] input')
+        assert open_keys() == [was[1]] and swapped() == [k for k in was if k != was[1]]
+        # one save each: the computer agrees
+        assert settled(page, lambda: sorted(marks_of(page, 'IdmA')), lambda v: v == [was[1]]) == [was[1]]
+        # a double tap on Undo is two undos: nothing slid under it
+        double_tap(ph, '#ph-swap-undo')
+        assert settled(ph, lambda: len(swapped()), lambda n: n == 6) == 6
+        # Clear list: the confirm it opens is not answered by the second tap
+        x, y = spot(ph, '#ph-clear-list')
+        ph.evaluate("""([x, y]) => { const b = document.querySelector('.ph-confirm-box').style, s = document.getElementById('ph-confirm');
+            s.hidden = false; const r = document.getElementById('ph-confirm-ok').getBoundingClientRect(); s.hidden = true;
+            b.position = 'relative'; b.left = (x - r.left - r.width / 2) + 'px'; b.top = (y - r.top - r.height / 2) + 'px'; }""", [x, y])
+        double_tap(ph, '#ph-clear-list')
+        assert ph.is_visible('#ph-confirm') and len(swapped()) == 6
+        ph.tap('#ph-confirm-cancel')
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+
+
+def test_the_double_tap_guard_holds_through_a_late_redraw_and_lets_a_keyboard_by(page, e2e_server, pw_browser):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    order = [f'{c},0,{x},{y}' for c in range(3) for x in range(2) for y in range(2)]
+    put_marks(page, 'IdmA', 2, 2, order[1:8])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    row = lambda key: f'#ph-list .ph-row[data-ph-key="{key}"] input'  # noqa: E731
+    swapped = lambda: keys(swapped_phone(ph))  # noqa: E731
+    try:
+        open_swap(ph)
+        # a wider window than a finger needs, so a slow machine's own pace
+        # never decides the test; the half second itself is pinned above
+        ph.evaluate("() => { window.idmPhone.TAP.ms = 3000; }")
+        x, y = spot(ph, row(order[3]))
+        ph.touchscreen.tap(x, y)
+        assert settled(ph, swapped, lambda v: v) == [order[3]]
+        ph.wait_for_timeout(3300)
+        # the tap is long past; another device's mark slides the rows down,
+        # and the row that came in under the finger is left alone
+        page.evaluate("""([key]) => { const app = window.app, l = app.project.layers.find(x => x.name === 'IdmA');
+            l.idm = JSON.parse(JSON.stringify(l.idm)); l.idm.marks[key] = {style: 'color', color: '#ff1a1a'};
+            app.updateLayers([l], true, 'Marks'); }""", [order[0]])
+        settled(ph, lambda: keys(phone_rows(ph)), lambda v: order[0] in v)
+        ph.touchscreen.tap(x, y)
+        ph.wait_for_timeout(200)
+        assert swapped() == [order[3]]
+        # a redraw that moves nothing starts no new wait
+        ph.wait_for_timeout(3300)
+        ph.evaluate("() => { window.idmPhone.render(); }")
+        ph.touchscreen.tap(x, y)
+        assert settled(ph, lambda: len(swapped()), lambda n: n == 2) == 2
+        # no finger, no spot: the keyboard's Space and a screen reader's
+        # press on the row that slid in both count, at once
+        first = keys(phone_rows(ph))[:2]
+        ph.focus(row(first[0]))
+        ph.keyboard.press('Space')
+        ph.evaluate("(s) => document.querySelector(s).click()", row(first[1]))
+        assert settled(ph, lambda: len(swapped()), lambda n: n == 4) == 4
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+
+
+def test_a_double_tap_on_the_swap_mode_tag_leaves_the_switch_alone(page, e2e_server, pw_browser):
+    """The tag opens the options at the switch, which can come up right
+    under the finger: a second quick tap there turns nothing off."""
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    put_marks(page, 'IdmA', 2, 2, ['0,0,0,0', '1,0,1,1'])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    try:
+        ph.evaluate("() => window.idmPhone.setSwap({on: true})")
+        settled(ph, lambda: ph.is_visible('#ph-swap-tag'), lambda v: v)
+        double_tap(ph, '#ph-swap-tag')
+        ph.wait_for_selector('#ph-swap-panel', state='visible')
+        assert ph.evaluate("() => window.idmPhone.app.project.idmSwap.on") is True
+        assert ph.get_attribute('[data-ph-swap="on"]', 'aria-pressed') == 'true'
+        # one tap, once the half second is over
+        ph.tap('[data-ph-swap="off"]')
+        settled(ph, lambda: ph.evaluate("() => window.idmPhone.app.project.idmSwap.on"), lambda v: v is False)
+        assert ph.get_attribute('[data-ph-swap="off"]', 'aria-pressed') == 'true'
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+        swap_off(page)
 
 
 def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_browser):
@@ -1279,6 +1458,7 @@ def test_a_swapped_tick_moves_the_row_and_an_untick_puts_it_back(page, e2e_serve
         # the last checks empty the open list; Clear all marks clears both
         open_swap(ph)
         for k in ('0,0,0,0', '1,0,1,1', '2,1,0,0'):
+            next_tap(ph)
             ph.tap(f'#ph-list .ph-row[data-ph-key="{k}"] input')
             settled(page, lambda: served_idm(page, 'IdmA'), lambda v, k=k: v and k not in v['marks'])
         # every row checked: "All swapped" with Clear list beside it (owner, 2026-11-30)

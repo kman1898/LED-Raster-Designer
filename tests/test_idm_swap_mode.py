@@ -229,7 +229,7 @@ from test_idm_field_highlight import (  # noqa: E402
     wait_pixel, point, open_tab,
 )
 from test_idm_phone import (  # noqa: E402
-    open_phone, open_swap, close_swap, open_options, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
+    open_phone, open_swap, close_swap, open_options, next_tap, history_index, put_marks, tab_rows, phone_rows, swapped_phone,
     open_menu, close_menu, toast_clear_of,
 )
 
@@ -585,6 +585,7 @@ def test_the_phone_and_the_computer_follow_each_other(page, e2e_server, pw_brows
         # the phone turns it off: the computer, the server and the wall follow,
         # and it is one undo step on the computer
         h0 = history_index(page)
+        next_tap(ph)
         ph.tap('[data-ph-swap="off"]')
         assert settled(page, lambda: swap_of(page)['on'], lambda v: v is False) is False
         assert settled(page, lambda: history_index(page), lambda v: v == h0 + 1) == h0 + 1
@@ -1283,6 +1284,7 @@ def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_bro
         # every row checked: All swapped, with Clear list the next step
         for name, k in (('IdmA', '0,0,0,0'), ('IdmA', '1,0,1,1'), ('IdmA', '2,1,0,0'), ('IdmB', '0,0,0,0')):
             lid = page.evaluate("(n) => window.app.project.layers.find(x => x.name === n).id", name)
+            next_tap(ph)
             ph.tap(f'#ph-list .ph-row[data-ph-layer="{lid}"][data-ph-key="{k}"] input')
             settled(page, lambda: served_lists(page)[name][0], lambda v, k=k: k not in v)
         done = {'IdmA': [[], ['0,0,0,0', '1,0,1,1', '2,1,0,0']], 'IdmB': [[], ['0,0,0,0']]}
@@ -1291,6 +1293,7 @@ def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_bro
         assert 'done' in ph.get_attribute('#ph-clear-bar', 'class')
         assert settled(page, lambda: page.is_visible('#idm-all-swapped'), lambda v: v) is True
         # it asks first in the middle of the screen; Cancel changes nothing
+        next_tap(ph)
         ph.tap('#ph-clear-list')
         assert ph.is_visible('#ph-confirm')
         assert ph.inner_text('#ph-confirm-text') == 'Clear the swap list? 4 swapped.'
@@ -1302,7 +1305,9 @@ def test_clear_list_on_the_phone_with_its_undo_and_redo(page, e2e_server, pw_bro
         page.wait_for_timeout(300)
         assert served_lists(page) == done
         # Clear: both screens empty, on the computer too
+        next_tap(ph)
         ph.tap('#ph-clear-list')
+        next_tap(ph)
         ph.tap('#ph-confirm-ok')
         assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
         assert settled(ph, lambda: ph.is_visible('#ph-clear-bar'), lambda v: not v) is False
@@ -1356,6 +1361,7 @@ def test_clear_all_marks_in_the_phone_menu_with_its_undo_and_redo(page, e2e_serv
             return [r.left + r.width / 2, r.top + r.height / 2, window.innerWidth / 2, window.innerHeight / 2]; }""")
         assert abs(box[0] - box[2]) <= 2 and abs(box[1] - box[3]) <= 2, box
         # Cancel changes nothing and leaves the Menu open
+        next_tap(ph)
         ph.tap('#ph-confirm-cancel')
         assert not ph.is_visible('#ph-confirm')
         page.wait_for_timeout(300)
@@ -1363,6 +1369,7 @@ def test_clear_all_marks_in_the_phone_menu_with_its_undo_and_redo(page, e2e_serv
         assert ph.is_visible('#ph-menu-sheet')
         # Clear: every mark and Swapped entry on every screen, the Menu closed
         ph.tap('#ph-clear-marks')
+        next_tap(ph)
         ph.tap('#ph-confirm-ok')
         assert settled(page, lambda: served_lists(page), lambda v: v == EMPTY) == EMPTY
         ph.wait_for_selector('#ph-menu-sheet', state='hidden')
@@ -1405,6 +1412,7 @@ def test_clear_all_marks_in_the_phone_menu_keeps_a_locked_screen(page, e2e_serve
             ph.tap('#ph-clear-marks')
             said = 'Clear all 3 marks on 1 screen? IdmB is locked, so its marks stay.'
             assert ph.inner_text('#ph-confirm-text') == said
+            next_tap(ph)
             ph.tap('#ph-confirm-ok')
             want = {'IdmA': [[], []], 'IdmB': [['0,0,0,0'], []]}
             assert settled(page, lambda: served_lists(page), lambda v: v == want) == want

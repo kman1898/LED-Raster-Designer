@@ -143,6 +143,8 @@ const S = {
     pads: new Map(), padNames: new Map(), frame: 0,
     hold: null,                   // a held arrow: {stop, live}
     confirm: null,                // the open confirm's answer: (yes) => {}
+    press: null,                  // the finger's touch that has made no tap yet: {x, y, t}
+    tap: null,                    // the last tap that counted: {x, y, t, what, moved} (oneTap)
     sendTimer: null, lastSend: 0,
 };
 
@@ -909,6 +911,7 @@ function messageNow() {
 }
 
 function render() {
+    const under = underTap();
     const msg = messageNow();
     // what stands in the way of the controls, when it changes
     if (msg !== S.saidMessage) {
@@ -941,6 +944,7 @@ function render() {
     renderSwap();
     renderList();
     renderOptions();
+    if (S.tap && underTap() !== under) S.tap.moved = performance.now();
 }
 
 // Swap mode: the switch, its colors and Whole wall in the options, the
@@ -1351,6 +1355,63 @@ document.addEventListener('visibilitychange', () => {
     padRun();
 });
 
+// ── one tap, one row ─────────────────────────────────────────────────────
+
+// A checked row leaves the list and the next one slides in under the
+// finger, so a quick double tap checked two modules (owner, 2026-12-22:
+// "Stop a quick double tap"). On the swap list and its confirm, a second
+// tap at the first one's spot, soon after it or after the redraw that slid
+// something else in there, does nothing: on a row, or on a button that was
+// not under the first tap. The title's bar is left out: Options comes up
+// where Swap list was, and opening it does no harm. A tap anywhere else counts however fast it is,
+// and so does a keyboard's or a screen reader's press, which has no
+// finger's spot.
+const TAP = { ms: 500, px: 40 };
+
+// What a tap would land on: a row, wherever on it, or a Rows from button
+// by name (each redraw makes them anew), any other button itself, or null.
+function tapTarget(el) {
+    const row = el && el.closest('[data-ph-key]');
+    if (row) return `row ${row.dataset.phLayer}:${row.dataset.phKey}`;
+    const at = el && el.closest('button');
+    if (!at) return null;
+    return at.dataset.phRows ? `rows ${at.dataset.phLayer}:${at.dataset.phRows}` : at;
+}
+
+// What is under the last tap's spot now, while the swap list is open.
+function underTap() {
+    if (!S.tap || S.sheet !== 'swap') return null;
+    return tapTarget(document.elementFromPoint(S.tap.x, S.tap.y));
+}
+
+function oneTap() {
+    document.addEventListener('pointerdown', (e) => {
+        if (e.isPrimary) S.press = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+    }, true);
+    document.addEventListener('pointercancel', () => { S.press = null; }, true);
+    document.addEventListener('click', (e) => {
+        // a checkbox's label clicks its box in turn: the same tap, let by
+        const press = S.press;
+        S.press = null;
+        if (!press || !e.detail) return;
+        const what = tapTarget(e.target);
+        const last = S.tap;
+        const isRow = (w) => typeof w === 'string' && w.startsWith('row ');
+        if (last && e.target.closest('#ph-swap-scroll, .ph-sheet-actions, #ph-confirm')
+            && Math.hypot(press.x - last.x, press.y - last.y) <= TAP.px
+            && press.t - Math.max(last.t, last.moved) < TAP.ms
+            && ((isRow(what) && isRow(last.what))
+                || (what && tapTarget(document.elementFromPoint(last.x, last.y)) !== last.what))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            plog('idm_phone_double_tap', { on: typeof what === 'string' ? what : what.id || what.textContent.trim() },
+                { level: 'debug', msg: 'Phone let a quick second tap at the same spot go by' });
+            return;
+        }
+        S.tap = { x: press.x, y: press.y, t: e.timeStamp, what, moved: 0 };
+    }, true);
+}
+
 // ── no zooming ────────────────────────────────────────────────────────────
 
 // The page never zooms (owner, 2026-12-22). The viewport's limits and the
@@ -1599,7 +1660,7 @@ function wire() {
 
 // For the tests: the page's state and its jobs.
 window.idmPhone = {
-    S, jobs, app, renderer: r, origin: ORIGIN, render, setSwapped, setSwap, padTick, openSheet, closeSheet, holdStop,
+    S, jobs, app, renderer: r, origin: ORIGIN, render, setSwapped, setSwap, padTick, openSheet, closeSheet, holdStop, TAP,
     socket: () => socket,
 };
 
@@ -1609,6 +1670,7 @@ try {
 } catch (_) { /* nothing to tidy */ }
 logTurns('idm_phone');
 noZoom();
+oneTap();
 wire();
 // A pad paired before the page loaded shows once a button is pressed.
 for (const pad of padList()) S.padNames.set(pad.index, idmPadName(pad.id));
