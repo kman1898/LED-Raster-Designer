@@ -16,6 +16,9 @@ What this file pins, with real pointer drags (fiber_plan_rig):
   nothing that has its place.
 * A show from before ({dx, dy}) opens as it was left, with nothing unsaved,
   and then keeps its places the same way.
+* Ports opened with a processor's arrow move what is below them down, and
+  back as they are folded: nothing saved, no undo step, and a drag or an
+  align made meanwhile lands where it is let go.
 * An untouched show opens with nothing written and nothing unsaved.
 * Reset gives the automatic arrangement; paper never reads the places.
 
@@ -277,6 +280,188 @@ def test_reset_gives_the_automatic_arrangement(page):
     page.keyboard.press('Escape')
     held(auto, places(page))
     assert page.evaluate("() => (window.app.project.fiberPlan || {}).layout || null") is None
+
+
+# ── a processor's ports opened with its arrow ─────────────────────────────
+
+# MAIN has four ports nothing is on, SX stands under it and FAR under that,
+# at a location of its own.
+ROOM = {
+    'beaches': ['Stage Left'],
+    'procs': [{'name': 'MAIN', 'device': H5, 'cards': [{'device': H4F, 'boxes': [{'device': CVT}]}, {'device': H4F, 'boxes': [{'device': CVT}]}]},
+              {'name': 'SX', 'device': SX40}, {'name': 'FAR', 'device': SX40, 'beach': 0}],
+    'cables': [{'kind': 'mtp', 'strands': 24, 'name': 'MTP A'}],
+    'links': [[0, 'p1', 0, [1, 2]]],
+}
+
+
+def _sprite(proc):
+    return f'#fp-stage .fp-proc[data-fp-id="{proc}"] .fp-sprite'
+
+
+def _arrow(page, proc):
+    page.click(f'#fp-stage [data-fp-more="proc:{proc}"]')
+    page.wait_for_timeout(50)
+
+
+def _kept(page):
+    """What the show holds of the arrangement, its undo steps, and whether
+    it has anything unsaved."""
+    return page.evaluate("""() => fetch('/api/project').then(r => r.json()).then(p => [(p.fiberPlan || {}).layout || null,
+        window.app.historyIndex, window.app.projectHasUnsavedChanges()])""")
+
+
+def _room(page, dragged=True):
+    """(MAIN, SX, FAR, FAR's location) of ROOM, with every place kept."""
+    ids = rig.build(page, ROOM)
+    main, sx, far = [p['id'] for p in ids['procs']]
+    if dragged:
+        x, y = at(page, _sprite(sx))
+        drag(page, _sprite(sx), (x + 25, y + 6))
+    return main, sx, far, f"zone:{ids['beaches'][0]}", ids['cables'][0]
+
+
+def _shifted(was, now, keys):
+    """Every one of `keys` straight down by one and the same amount, and
+    nothing else moved; the amount."""
+    held(was, now, less=keys)
+    by = {k: (round(now[k][0] - was[k][0]), round(now[k][1] - was[k][1])) for k in keys}
+    assert len(set(by.values())) == 1, by
+    (dx, dy), = set(by.values())
+    assert dx == 0 and dy > 20, by
+    return dy
+
+
+@pytest.mark.parametrize('dragged', [True, False], ids=['dragged', 'never-dragged'])
+def test_opened_ports_move_what_is_below_only_while_open(page, dragged):
+    main, sx, far, zone, cable = _room(page, dragged)
+    below = [f'proc:{sx}', f'proc:{far}', zone]
+    was, kept = places(page), _kept(page)
+    assert (kept[0] is not None) == dragged
+    for _ in range(2):
+        _arrow(page, main)
+        assert not apart(page), apart(page)
+        _shifted(was, places(page), below)
+        assert _kept(page) == kept, 'nothing saved and no step'
+        frames = page.evaluate("() => window.app._fp.layout.zones.map(z => [z.y, z.y + z.h])")
+        assert frames[0][1] < frames[1][0], 'and the locations stand clear'
+        _arrow(page, main)
+        held(was, places(page))
+        assert _kept(page) == kept
+    # patched while they are open: nothing moves, and what is kept is where
+    # each stands with them folded
+    _arrow(page, main)
+    now = places(page)
+    drag(page, dot(outs(page)[4][0]), bubble(cable))
+    assert ends(page)
+    held(now, places(page))
+    _arrow(page, main)
+    held(was, places(page))
+    undo(page)
+    held(was, places(page))
+    assert _kept(page)[0] == kept[0] and page.errors == []
+
+
+def test_units_dragged_while_ports_are_open(page):
+    main, sx, far, zone, _ = _room(page)
+    look = "() => window.app._fp.zoom"
+    below = [f'proc:{sx}', f'proc:{far}', zone]
+    was = places(page)
+    _arrow(page, main)
+    open_ = places(page)
+    dy = _shifted(was, open_, below)
+
+    # one under the opened ports: with the pointer, and it stays where it
+    # was let go; folded, it is up by what it was moved down
+    x, y = at(page, _sprite(sx))
+    z = page.evaluate(look)
+    move = (40 / z, 9 / z)
+    mid = []
+
+    def live():
+        page.wait_for_timeout(60)
+        mid.append(places(page))
+
+    drag(page, _sprite(sx), (x + 40, y + 9), hold=live)
+    want = {**open_, f'proc:{sx}': [open_[f'proc:{sx}'][0] + move[0], open_[f'proc:{sx}'][1] + move[1]]}
+    held(want, mid[0])
+    held(want, places(page))
+    assert not apart(page), apart(page)
+    _arrow(page, main)
+    held({k: ([v[0], v[1] - dy] if k in below else v) for k, v in want.items()}, places(page))
+    undo(page)
+    held(was, places(page))
+
+    # out from under them: it stays where it was let go, folded too
+    _arrow(page, main)
+    page.evaluate("() => window.app._fpFit()")
+    clear = page.evaluate("""() => { const a = window.app, r = document.getElementById('fp-stage').getBoundingClientRect();
+        const L = a._fp.layout, c = L.cables[0]; return [r.left + (c.x + c.w / 2) * a._fp.zoom, r.top + (Math.max(...a._fpUnits().filter(u => u.kind === 'cable').map(u => u.rect.y + u.rect.h)) + 200) * a._fp.zoom]; }""")
+    open_ = places(page)
+    drag(page, _sprite(sx), clear, hold=live)
+    now = places(page)
+    held({f'proc:{sx}': mid[1][f'proc:{sx}']}, now)
+    held(open_, now, less=[f'proc:{sx}', zone])
+    _arrow(page, main)
+    held({f'proc:{sx}': now[f'proc:{sx}']}, places(page))
+    held(was, places(page), less=[f'proc:{sx}'])
+    undo(page)
+    held(was, places(page))
+
+    # the opened one itself: what is below stands still under the drag
+    # (the frame round it goes with it)
+    _arrow(page, main)
+    open_ = places(page)
+    x, y = at(page, _sprite(main))
+    drag(page, _sprite(main), (x + 30, y + 4), hold=live)
+    held(open_, mid[2], less=[f'proc:{main}', 'zone:null'])
+    held(mid[2], places(page))
+    _arrow(page, main)
+    held(was, places(page), less=[f'proc:{main}', 'zone:null'])
+    undo(page)
+
+    # a whole location
+    _arrow(page, main)
+    open_ = places(page)
+    name = f'#fp-stage [data-fp-zone-move="{zone[5:]}"]'
+    x, y = at(page, name)
+    z = page.evaluate(look)
+    drag(page, name, (x + 20, y + 15))
+    now = places(page)
+    held({k: [open_[k][0] + 20 / z, open_[k][1] + 15 / z] for k in (f'proc:{far}', zone)}, now)
+    held(open_, now, less=[f'proc:{far}', zone])
+    undo(page)
+    _arrow(page, main)
+    held(was, places(page))
+    assert page.errors == []
+
+
+def test_picked_and_lined_up_while_ports_are_open(page):
+    main, sx, far, zone, _ = _room(page)
+    was = places(page)
+    _arrow(page, main)
+    dy = _shifted(was, places(page), [f'proc:{sx}', f'proc:{far}', zone])
+    # a box drawn round SX where it is drawn now picks SX alone
+    r = page.evaluate("""(k) => { const s = window.app._fp, b = document.getElementById('fp-stage').getBoundingClientRect();
+        const q = window.app._fpUnits().find(u => u.key === k).rect;
+        return [b.left + (q.x + q.w - 6) * s.zoom, b.top + (q.y + 4) * s.zoom, b.left + (q.x + q.w + 30) * s.zoom, b.top + (q.y + q.h - 6) * s.zoom]; }""", f'proc:{sx}')
+    drag(page, (r[2], r[1]), (r[0], r[3]))
+    assert page.evaluate("() => [...window.app._fp.multi]") == [f'proc:{sx}']
+    page.keyboard.down('Shift')
+    page.click(_sprite(main))
+    page.keyboard.up('Shift')
+    page.click('[data-fp-align="left"]')
+    quiet(page)
+    left = {**was, f'proc:{sx}': was[f'proc:{sx}']}
+    lx = min(was[f'proc:{sx}'][0], was[f'proc:{main}'][0])
+    left[f'proc:{sx}'] = [lx, was[f'proc:{sx}'][1]]
+    left[f'proc:{main}'] = [lx, was[f'proc:{main}'][1]]
+    held({k: ([v[0], v[1] + dy] if k in (f'proc:{sx}', f'proc:{far}', zone) else v) for k, v in left.items()}, places(page))
+    page.keyboard.press('Escape')
+    _arrow(page, main)
+    held(left, places(page))
+    undo(page)
+    held(was, places(page))
 
 
 @pytest.mark.skipif(bool(private_fixture_missing(LIVE)), reason=str(private_fixture_missing(LIVE)))

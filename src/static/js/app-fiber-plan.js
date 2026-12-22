@@ -784,7 +784,10 @@ class _FiberPlan {
         const L = { procs: [], boxes: [], screens: [], zones: [], mids: [], drops: [], dots: new Map(), width: 0, height: 0 };
         // where the units stand (_fpPlaces): `at` null is the automatic
         // arrangement, with the moves an older show holds on top of it
-        const { at, off } = this._fpPlaces();
+        // (with ports opened, that arrangement as it is with them folded)
+        const own = this._fpPlaces();
+        const at = own.at || (this._fpPortsOpen() ? this._fpTakePlaces(this._fpFolded(model)) : null);
+        const off = at ? {} : own.off;
         L.at = at;
         L.off = off;
         L.taken = [];
@@ -1078,7 +1081,7 @@ class _FiberPlan {
         {
             let hdr = null, ys = [], xs = [], top = null;
             for (const blk of L.boxes) delete blk.hdr;
-            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42 * u - (hdr.lines.length - 1) * LH; hdr.x = Math.min(...xs) - hdrIn; if (top) top.hdr = true; } };
+            const settle = () => { if (hdr && ys.length) { hdr.y = Math.min(...ys) - 42 * u - (hdr.lines.length - 1) * LH; hdr.x = Math.min(...xs) - hdrIn; if (top) top.hdr = hdr; } };
             for (const blk of L.boxes) {
                 if (blk.header) { settle(); hdr = blk; ys = []; xs = []; top = null; }
                 else if (blk.b && hdr && !blk.inZone) { if (!top || blk.y < top.y) top = blk; ys.push(blk.y); xs.push(blk.dotX != null ? blk.dotX : blk.x - 40); }
@@ -1167,6 +1170,7 @@ class _FiberPlan {
             if (at) this._fpSettle(L, key, () => ({ x: c.x, y: c.y, w: c.w, h: c.room }), (dx, dy) => { c.x += dx; c.y += dy; }, c);
             else if (o) { c.x += o.dx || 0; c.y += o.dy || 0; }
         }
+        farY = Math.max(farY, this._fpMakeRoom(L));
         {
             if (L.loose.length) {
                 const inUse = L.loose.some(c => this.fiberPlanEnds().some(e => e.cable === c.cable.id) || this._fpOpenBarrels().some(b => b.from === c.cable.id));
@@ -2458,8 +2462,8 @@ class _FiberPlan {
             drag.moved = true;
             // the units follow the pointer live, wires and all (owner,
             // 2026-12-20: "exactly the same as the barrel box drag")
-            if (!drag.at) drag.at = this._fpTakePlaces();
-            st.liveMove = { keys: drag.keys, at: drag.at, dx: (e.clientX - drag.x) / st.zoom, dy: (e.clientY - drag.y) / st.zoom };
+            if (!drag.at) { drag.at = this._fpTakePlaces(); drag.room = st.layout.room; }
+            st.liveMove = { keys: drag.keys, at: drag.at, room: drag.room, dx: (e.clientX - drag.x) / st.zoom, dy: (e.clientY - drag.y) / st.zoom };
             if (!st.liveRaf) {
                 st.liveRaf = requestAnimationFrame(() => { st.liveRaf = null; if (st.liveMove) this._fpRender(); });
             }
@@ -3340,7 +3344,7 @@ class _FiberPlan {
         let bottom = 0;
         for (const z of zones) {
             const m = members(z);
-            z.base = { x: z.x, y: z.y, w: z.w };
+            z.base = { x: z.x, y: z.y, w: z.w, h: z.h };
             const rects = [
                 ...m.procs.map(k => this._fpUnitRect('proc', k)),
                 ...m.boxes.map(k => this._fpUnitRect('box', k)),
@@ -3458,8 +3462,8 @@ class _FiberPlan {
 
     // Where every unit on the tab stands now: Map(unitKey -> {x, y}), whole
     // pixels; a location its frame and width (_fpApplyPositions' base).
-    _fpTakePlaces() {
-        const L = this._fpState().layout;
+    // With ports opened, where it stands with them folded (_fpFolded).
+    _fpTakePlaces(L = this._fpFolded()) {
         const at = new Map();
         const put = (key, x, y, w) => at.set(key, { x: Math.round(x), y: Math.round(y), ...(w ? { w: Math.round(w) } : {}) });
         if (!L) return at;
@@ -3469,6 +3473,118 @@ class _FiberPlan {
         for (const k of L.barrels) put(`bar:${k.bar.id}`, k.node.x, k.node.y - k.node.h / 2);
         for (const k of L.screens) put(`scr:${k.s.layer.id}`, k.x, k.y);
         for (const c of L.cables) put(`cab:${c.cable.id}`, c.x, c.y);
+        return at;
+    }
+
+    // ---- room for opened ports ----------------------------------------------
+    //
+    // A processor or a box with its ports opened by its arrow is taller than
+    // the place it keeps. All that stands under it moves down by as much as
+    // it grew, and is back as they are folded. Nothing of that is a place:
+    // the show keeps each unit where it stands with every port folded, so
+    // opening saves nothing and takes no undo step.
+
+    _fpPortsOpen() { return !this._fpPrint && [...this._fpState().expanded].some(k => !k.startsWith('cab:')); }
+
+    // The layout with every processor's and box's ports folded.
+    _fpFolded(model = this._fpState().model) {
+        const st = this._fpState();
+        if (!this._fpPortsOpen() || !model) return st.layout;
+        const open = st.expanded;
+        st.expanded = new Set([...open].filter(k => k.startsWith('cab:')));
+        try { return this._fpLayout(model); } finally { st.expanded = open; }
+    }
+
+    // Every unit of a layout with the location that holds it (`z`).
+    _fpRoomUnits(L) {
+        const zone = (list, id) => list.find(z => z.beachId === (id || '')) || null;
+        const out = [
+            ...L.procs.map(k => ({ key: `proc:${k.p.key}`, kind: 'proc', blk: k, z: zone(L.zones, k.p.beachId) })),
+            ...L.boxes.filter(k => k.b).map(k => ({ key: `box:${k.b.id}`, kind: 'box', blk: k, z: k.inZone ? zone(L.mids, k.inZone) : null })),
+            ...L.barrels.map(k => ({ key: `bar:${k.bar.id}`, kind: 'barrel', blk: k, z: zone(L.mids, k.bar.beachId) })),
+            ...L.screens.map(k => ({ key: `scr:${k.s.layer.id}`, kind: 'screen', blk: k, z: null })),
+            ...L.cables.map(k => ({ key: `cab:${k.cable.id}`, kind: 'cable', blk: k, z: null })),
+        ];
+        // (a location with nothing in it stands for itself)
+        for (const z of [...L.zones, ...L.mids]) if (!out.some(u => u.z === z)) out.push({ key: this._fpZoneKey(z), kind: 'zone', blk: z, z });
+        return out;
+    }
+
+    // How far down each unit and location goes: Map(unitKey -> px). `grown`
+    // Map(unitKey -> px) is what each opened one grew by, `by` a move
+    // tried on some units first, Map(unitKey -> {dx, dy}). A location goes
+    // with its units, as far as all of them do.
+    _fpRoomFor(L, grown, by = null) {
+        const list = this._fpRoomUnits(L).map(u => {
+            const r = this._fpUnitRect(u.kind, u.blk), m = (by && by.get(u.key)) || { dx: 0, dy: 0 };
+            const more = u.kind === 'proc' || u.kind === 'box' ? u.blk.h - u.blk.h0 : 0;
+            return { key: u.key, z: u.z, x: r.x + m.dx, w: r.w, y: r.y + m.dy, end: r.y + m.dy + r.h - more, down: 0 };
+        }).sort((a, b) => a.y - b.y);
+        const out = new Map(), zones = new Map();
+        list.forEach((b, i) => {
+            for (const a of list.slice(0, i)) {
+                const down = a.down + (grown.get(a.key) || 0);
+                if (down > b.down && b.y >= a.end - 2 && a.x < b.x + b.w && b.x < a.x + a.w) b.down = down;
+            }
+            if (b.down) out.set(b.key, b.down);
+            if (b.z) zones.set(b.z, Math.min(b.down, zones.has(b.z) ? zones.get(b.z) : Infinity));
+        });
+        for (const [z, down] of zones) if (down) out.set(this._fpZoneKey(z), down);
+        return out;
+    }
+
+    // Makes the room in a layout just laid out; how far down it reaches.
+    // During a drag it stays as it was when the drag began.
+    _fpMakeRoom(L) {
+        L.room = new Map();
+        L.grown = new Map();
+        if (this._fpPrint) return 0;
+        for (const k of L.procs) if (k.h > k.h0) L.grown.set(`proc:${k.p.key}`, k.h - k.h0);
+        for (const k of L.boxes) if (k.b && k.h > k.h0) L.grown.set(`box:${k.b.id}`, k.h - k.h0);
+        if (!L.grown.size) return 0;
+        const lm = this._fpState().liveMove;
+        L.room = lm && lm.room ? lm.room : this._fpRoomFor(L, L.grown);
+        const units = this._fpRoomUnits(L);
+        for (const { key, kind, blk } of units) {
+            const dy = L.room.get(key) || 0;
+            if (!dy) continue;
+            if (kind === 'barrel') { blk.node.y += dy; continue; }
+            blk.y += dy;
+            const dots = kind === 'proc' ? blk.p.outputs.map(o => o.id) : kind === 'box' ? blk.b.inputs.map(i => `${blk.b.id}:${i.key}`) : [];
+            for (const id of dots) { const d = L.dots.get(id); if (d) d.y += dy; }
+            if (kind === 'box') { blk.mid.y += dy; if (blk.hdr) blk.hdr.y += dy; }
+        }
+        // each location holds its units where they are now
+        const zones = [...L.zones, ...L.mids];
+        for (const z of zones) {
+            const rects = units.filter(u => u.z === z && u.blk !== z).map(u => this._fpUnitRect(u.kind, u.blk));
+            if (!rects.length) continue;
+            const y = z.base.y + (L.room.get(this._fpZoneKey(z)) || 0);
+            z.y = Math.min(y, ...rects.map(r => r.y - 32));
+            z.h = Math.max(y + z.base.h, ...rects.map(r => r.y + r.h + 12)) - z.y;
+        }
+        L.drops = L.drops.filter(r => r.kind !== 'zone' && r.kind !== 'mid').concat(zones.map(z => ({ ...z })));
+        return Math.max(...units.map(u => { const r = this._fpUnitRect(u.kind, u.blk); return r.y + r.h; }), ...zones.map(z => z.y + z.h)) + 18;
+    }
+
+    // The arrangement with `keys` let go (dx, dy) from where they are drawn.
+    // With ports opened, the places that draw them right there: one that
+    // still stands under them keeps out of the room they take, one dragged
+    // out from under them no longer does.
+    _fpLetGo(keys, dx, dy) {
+        const L = this._fpState().layout, F = this._fpFolded();
+        const at = this._fpTakePlaces(F);
+        if (!L || !L.grown.size) return this._fpShifted(at, keys, dx, dy);
+        const held = [...this._fpWithMembers(keys)];
+        let room = L.room, by = null;
+        for (let i = 0; i < 4; i++) {
+            const now = i < 3 ? room : new Map();       // (let go on the opened ports: it goes under them)
+            by = new Map(held.map(k => [k, { dx, dy: dy + (L.room.get(k) || 0) - (now.get(k) || 0) }]));
+            const next = this._fpRoomFor(F, L.grown, by);
+            if (held.every(k => (next.get(k) || 0) === (now.get(k) || 0))) break;
+            room = next;
+        }
+        for (const [k, m] of by) { const p = at.get(k); if (p) at.set(k, { ...p, x: p.x + m.dx, y: p.y + m.dy }); }
         return at;
     }
 
@@ -3514,8 +3630,7 @@ class _FiberPlan {
     }
 
     // Every unit drawn now: [{key, kind, id, rect}].
-    _fpUnits() {
-        const L = this._fpState().layout;
+    _fpUnits(L = this._fpState().layout) {
         if (!L) return [];
         const out = [];
         for (const k of L.procs) out.push({ key: `proc:${k.p.key}`, kind: 'proc', id: k.p.key, rect: this._fpUnitRect('proc', k) });
@@ -3535,7 +3650,7 @@ class _FiberPlan {
     // 2026-12-20: dragging one box must not move the others).
     _fpMoveUnits(keys, dx, dy) {
         if (!keys.length || (!dx && !dy)) return;
-        this._fpSavePositions(this._fpShifted(this._fpTakePlaces(), keys, dx, dy));
+        this._fpSavePositions(this._fpLetGo(keys, dx, dy));
         sendClientLog('fiber_plan_move_units', { count: keys.length }, { area: 'fiber' });
         this._fpRender();
     }
@@ -3543,7 +3658,8 @@ class _FiberPlan {
     // Line the selected units up on one edge or center, or space them evenly.
     _fpAlign(how) {
         const st = this._fpState();
-        const units = this._fpUnits().filter(u => st.multi.has(u.key));
+        // (lined up as they stand with every port folded)
+        const units = this._fpUnits(this._fpFolded()).filter(u => st.multi.has(u.key));
         if (units.length < 2) return;
         const picked = new Set(units.map(u => u.key));
         let at = this._fpTakePlaces();
