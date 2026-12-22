@@ -1403,6 +1403,11 @@ class _FiberPlan {
         // links: output -> bubble -> input, or a faint "needs a fiber" line
         const bubbleOf = new Map(L.cables.map(c => [c.cable.id, c]));
         const used = new Set();
+        // links whose two ends sit on different strands (_fpApart): red and
+        // broken, over every other wire, a ! at each end
+        const apart = new Map(this._fpApart().flatMap(x => [[x.linkId, x], [x.out, x]]));
+        const redWires = [];
+        const apartMark = (x, left, top) => H.push(`<span class="fp-apart" data-fp-link="${esc(x.linkId)}" title="${esc(this._fpApartWhy(x))}" style="left:${left - 7}px;top:${top - 7}px">!</span>`);
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
@@ -1427,6 +1432,7 @@ class _FiberPlan {
                 if (!bub) continue;
                 const strands = ((inp.link && inp.link.strands) || []).map(Number);
                 const color = this._fpStrandColor(strands[0], inp.cable);
+                const broken = apart.get(linkId);     // its output is drawn on its own strand, with the ends below
                 const idx = model.boxes.indexOf(b) + inp.key.length;
                 const off = ((idx % 7) - 3) * 2;
                 const ext = this.fiberLinkExtension ? this.fiberLinkExtension(inp) : null;
@@ -1453,7 +1459,7 @@ class _FiberPlan {
                     if (hops.length) {
                         const h0 = hops[0];
                         cu = this._fpStrandColor(h0.up, h0.k.up.cable);
-                        if (!a.fake) seg(bez(a.x, a.y + oo, h0.k.up.x, this._fpSlotY(h0.k.up, h0.up)), cu, h0.up);
+                        if (!a.fake && !broken) seg(bez(a.x, a.y + oo, h0.k.up.x, this._fpSlotY(h0.k.up, h0.up)), cu, h0.up);
                         hops.forEach((h, hi) => {
                             const hc = this._fpStrandColor(h.up, h.k.up.cable);
                             const ry = this._fpBarrelRowY(h.k, this._fpBarrelLands(h.k.bar).indexOf(h.s) + 1);
@@ -1462,7 +1468,7 @@ class _FiberPlan {
                             const nc = hops[hi + 1] ? this._fpStrandColor(h.s, next.cable) : c;
                             seg(bez(h.k.node.x + h.k.node.w, ry, next.x, this._fpSlotY(next, h.s)), nc, h.s);
                         });
-                    } else if (!a.fake) {
+                    } else if (!a.fake && !broken) {
                         seg(bez(a.x, a.y + oo, bub.x, this._fpSlotY(bub, s)), c, s);
                     }
                     if (pair.length > 1) {
@@ -1471,10 +1477,14 @@ class _FiberPlan {
                     } else {
                         seg(bez(bub.x + bub.w, this._fpSlotY(bub, s), endX, z.y), c, s);
                     }
-                    (a.colors = a.colors || [])[j] = cu;
+                    if (!broken) (a.colors = a.colors || [])[j] = cu;
                     // the wires cross at the box: TX lands on the lower dot
                     if (pair.length > 1 && z.duo) (z.colors = z.colors || [])[1 - j] = c;
                     const tip = pair.length > 1 ? ` <title>${j === 0 ? 'TX' : 'RX'} · strand ${esc(this._fpStrandShort(s, inp.cable))}</title>` : '';
+                    if (broken) {
+                        segs.forEach(({ d }) => redWires.push(`<path d="${d}" class="fp-wire fp-apart-wire${selLink ? ' fp-wire-sel' : ''}" data-fp-link="${esc(linkId)}"><title>${esc(this._fpApartWhy(broken))}</title></path>`));
+                        return;
+                    }
                     segs.forEach(({ d, color: sc, strand }) => {
                         wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${selLink ? ' fp-wire-sel' : ''}" stroke="${sc}" data-fp-link="${esc(linkId)}">${tip}</path>`);
                         if (strand > 12) wires.push(`<path d="${d}" class="fp-wire fp-tracer${pair.length > 1 ? ' fp-duplex' : ''}" data-fp-link="${esc(linkId)}"/>`);
@@ -1492,9 +1502,11 @@ class _FiberPlan {
                     }
                     H.push(`<span class="fp-ext-dot" style="left:${endX - 3}px;top:${z.y - 3}px;background:${color}"></span>`);
                 }
-                used.add(a.out.id); used.add(linkId);
-                a.color = a.color || color;
+                used.add(linkId);
                 z.color = color;
+                if (broken) { apartMark(broken, endX - 20, z.y); continue; }
+                used.add(a.out.id);
+                a.color = a.color || color;
             }
         }
         // an output on one end of a fiber, nothing past it yet: the pair
@@ -1505,11 +1517,17 @@ class _FiberPlan {
             if (!a || !bub || used.has(e.out)) continue;
             const sel = this._fpIsSelected('end', e.out) || this._fpIsSelected('cable', e.cable);
             const pair = e.strands.slice(0, 2).map(Number);
+            const broken = apart.get(e.out);
+            if (broken) apartMark(broken, a.x + 20, a.y);
             pair.forEach((s, j) => {
                 const o = pair.length > 1 ? (j === 0 ? -OPT_SPLIT : OPT_SPLIT) : 0;
                 const c = this._fpStrandColor(s, bub.cable);
                 (a.colors = a.colors || [])[j] = c;
                 const d = bez(a.x, a.y + o, bub.x, this._fpSlotY(bub, s));
+                if (broken) {
+                    redWires.push(`<path d="${d}" class="fp-wire fp-apart-wire${sel ? ' fp-wire-sel' : ''}" data-fp-kind="end" data-fp-id="${esc(e.out)}"><title>${esc(this._fpApartWhy(broken))}</title></path>`);
+                    return;
+                }
                 const tip = `<title>${pair.length > 1 ? (j === 0 ? 'TX' : 'RX') + ' · ' : ''}strand ${esc(this._fpStrandShort(s, bub.cable))}</title>`;
                 wires.push(`<path d="${d}" class="fp-wire${pair.length > 1 ? ' fp-duplex' : ''}${sel ? ' fp-wire-sel' : ''}" stroke="${c}" data-fp-kind="end" data-fp-id="${esc(e.out)}">${tip}</path>`);
                 flows.push(`<path d="${d}" class="fp-flow"/>`);
@@ -1603,6 +1621,7 @@ class _FiberPlan {
         // each fiber's links as dots on both its sides (owner, 2026-12-20):
         // filled when a link is on it, open when free; drag one to a port
         L.cdots = new Map();
+        const apartOn = new Set([...apart.values()].flatMap(x => [...x.a, ...x.z].map(s => `${x.cable.id}#${s}`)));
         for (const c of L.cables) {
             const usedSet = this._fpUsedStrands(model, c.cable);
             const n = this._fpSlots(c.cable);
@@ -1623,7 +1642,7 @@ class _FiberPlan {
                     const id = `cab:${c.cable.id}:${side}:${s}`;
                     const x = side === 'l' ? c.x : c.x + c.w;
                     L.cdots.set(id, { x, y, cable: c.cable, slot: s, side, cdot: true });
-                    H.push(`<span class="fp-cdot${used ? ' fp-cdot-on' : ''}${st.picks.has(id) ? ' fp-port-pick' : ''}" data-fp-dot="${esc(id)}" title="${esc(c.cable.name || '')} · ${esc(String(s + 1))} ${esc(name)}${used ? ' (in use)' : ' (free)'}" style="left:${x - 4}px;top:${y - 4}px;border-color:${color}${used ? `;background:${color}` : ''}"></span>`);
+                    H.push(`<span class="fp-cdot${used ? ' fp-cdot-on' : ''}${apartOn.has(`${c.cable.id}#${strand}`) ? ' fp-cdot-apart' : ''}${st.picks.has(id) ? ' fp-port-pick' : ''}" data-fp-dot="${esc(id)}" title="${esc(c.cable.name || '')} · ${esc(String(s + 1))} ${esc(name)}${used ? ' (in use)' : ' (free)'}" style="left:${x - 4}px;top:${y - 4}px;border-color:${color}${used ? `;background:${color}` : ''}"></span>`);
                 }
             }
         }
@@ -1664,7 +1683,7 @@ class _FiberPlan {
         const svg = (cls, inner) => `<svg class="${cls}" width="${L.width}" height="${L.height}" aria-hidden="true">${inner}</svg>`;
         stage.style.width = `${L.width}px`;
         stage.style.height = `${L.height}px`;
-        stage.innerHTML = svg('fp-svg-wires', wires.join('') + over.join(''))
+        stage.innerHTML = svg('fp-svg-wires', wires.join('') + redWires.join('') + over.join(''))
             + svg(`fp-svg-flow${st.live ? '' : ' fp-off'}`, flows.join(''))
             + H.join('')
             + (model.procs.length ? '' : `<div class="fp-empty">No processors yet. Add them in the Data tab's hardware tray, then plan their fiber here.</div>`);
@@ -4243,6 +4262,94 @@ class _FiberPlan {
         this._toast(say, true, 5000);
     }
 
+    // ---- a link's two ends on different strands ----------------------------
+
+    // The links that cannot work: the output goes in on one strand of a
+    // fiber and the box is on another strand of that same fiber (on any leg
+    // of its run: through a barrel, the strand its own runs back to). An end
+    // not patched, one on another fiber, copper and a Cat snake are never in
+    // it, nor a BiDi strand that is one of its output's pair. Worked out
+    // once for each drawing of the plan. [{ linkId, out, name, box, cable,
+    // a: the output's strands, z: the box's, through: past a barrel }]
+    _fpApart() {
+        const st = this._fpState(), m = st.model;
+        if (!m) return [];
+        if (st.apart && st.apart.of === m) return st.apart.list;
+        const ends = new Map(this.fiberPlanEnds().map(e => [e.out, e]));
+        const list = [];
+        let index = null;
+        for (const b of ends.size ? m.boxes : []) for (const inp of b.inputs) {
+            const e = inp.from && inp.cable && inp.link && !inp.copper ? ends.get(inp.from.out.id) : null;
+            if (!e || (this.fiberCableIsSnake && this.fiberCableIsSnake(inp.cable))) continue;
+            const here = inp.cable.id === e.cable;
+            if (!here && !index) index = this.fiberLegIndex();
+            const leg = here ? inp.link : fiberLinkLegs({ cable: inp.cable.id, strands: inp.link.strands }, index).find(l => l.cable === e.cable);
+            const a = e.strands.map(Number), z = ((leg && leg.strands) || []).map(Number);
+            const [few, many] = a.length <= z.length ? [a, z] : [z, a];
+            if (few.every(s => many.includes(s))) continue;
+            list.push({ linkId: `${b.id}:${inp.key}`, out: e.out, cable: this.getFiberCable(e.cable), a, z, through: !here,
+                        name: `${m.procs.length > 1 ? `${inp.from.proc.name} ` : ''}${inp.from.out.short || inp.from.out.title}`, box: `${b.title} ${inp.title}` });
+        }
+        st.apart = { of: m, list };
+        return list;
+    }
+
+    // Why, in plain words: the mark's tooltip and the side panel's note.
+    _fpApartWhy(x) {
+        const say = (list) => `strand${list.length > 1 ? 's' : ''} ${list.map(s => this._fpStrandShort(s, x.cable)).join(' and ')}`;
+        return `${x.name} goes in on ${say(x.a)} of ${x.cable.name || 'the fiber'} and ${x.box} ${x.through ? 'runs back to' : 'is on'} ${say(x.z)}. `
+            + `Put both ends on the same strand${x.a.length > 1 && x.z.length > 1 ? 's' : ''}.`;
+    }
+
+    // The outputs to move so `x`'s goes on its box's strands: its own, and
+    // each one in the way that is itself off its box's. null where one in
+    // the way is right where it is.
+    _fpApartOuts(x) {
+        const all = this._fpApart(), ends = this.fiberPlanEnds(), take = [x];
+        for (let i = 0; i < take.length; i++) {
+            for (const e of ends) {
+                if (e.out === take[i].out || e.cable !== x.cable.id || !e.strands.some(s => take[i].z.includes(Number(s)))) continue;
+                const y = all.find(k => k.out === e.out);
+                if (!y) return null;
+                if (!take.includes(y)) take.push(y);
+            }
+        }
+        return take;
+    }
+
+    // Whether the box may come to its output's strands instead: all free,
+    // none bad, and no barrel on the way to sort out first.
+    _fpApartBoxGoes(x) {
+        if (x.through || x.a.length !== x.z.length) return false;
+        const t = this._fpTakes(x.linkId, null, 'auto');
+        const busy = this._fpBusy(x.cable, [t], true), bad = fiberBadStrands(x.cable);
+        return !!t.b && !x.a.some(s => busy.has(s) || bad.includes(s));
+    }
+
+    // The side panel's note for each of `list`, with its one click fixes.
+    _fpApartNotes(list) {
+        return list.map(x => {
+            const outs = this._fpApartOuts(x);
+            const to = (s) => `strand${s.length > 1 ? 's' : ''} ${s.join(' and ')}`;
+            const go = (side, text) => `<button type="button" class="fp-insp-btn" data-fp-act="apart-fix" data-side="${side}" data-id="${esc(x.linkId)}">${esc(text)}</button>`;
+            return `<div class="fp-note fp-apart-note" data-fp-apart="${esc(x.linkId)}"><b>Ends on different strands</b><br>${esc(this._fpApartWhy(x))}`
+                + (outs ? go('out', outs.length > 1 ? `Move ${outs.length} outputs to their boxes' strands` : `Move ${x.name} to ${to(x.z)}`) : '')
+                + (this._fpApartBoxGoes(x) ? go('box', `Move ${x.box} to ${to(x.a)}`) : '') + '</div>';
+        }).join('');
+    }
+
+    // One of those clicked: one undo step, and a locked screen refuses it
+    // (_fpPutLinks).
+    _fpApartFix(linkId, side) {
+        const x = this._fpApart().find(k => k.linkId === linkId);
+        const outs = x && side === 'out' ? this._fpApartOuts(x) : null;
+        if (!x || (side === 'out' ? !outs : !this._fpApartBoxGoes(x))) return;
+        sendClientLog('fiber_plan_ends_matched', { link: linkId, side, cable: x.cable.id, output: x.a, box: x.z, outputs: outs ? outs.length : 0 }, { area: 'fiber' });
+        const jobs = side === 'out' ? outs.map(y => ({ t: this._fpTakesOut(y.out, 'auto'), cable: y.cable, strands: [...y.z], end: true }))
+            : [{ t: this._fpTakes(linkId, null, 'auto'), cable: x.cable, strands: [...x.a], link: true }];
+        return this._fpGesture('Match Both Ends', () => this._fpPutLinks(jobs, 'Match Both Ends'));
+    }
+
     _fpFreeCount(cable, ts, box = false) { return fiberGoodFree(cable, this._fpBusy(cable, ts, box)).length; }
 
     // BiDi asked of gear that has none: said once, not refused.
@@ -4550,6 +4657,7 @@ class _FiberPlan {
                 + row('Boxes', m ? m.boxes.length : 0)
                 + row('Fiber cables', this.getFiberCables().length)
                 + row('Inputs with no fiber', todo ? `<b class="fp-warn-text">${todo}</b>` : '0')
+                + (this._fpApart().length ? row('Ends on different strands', `<b class="fp-warn-text">${this._fpApart().length}</b>`) : '')
                 + (todo ? `<div class="fp-insp-actions">${btn('auto-now', `Patch the ${todo} now`, true)}</div>` : '')
                 + '</div>';
         } else if (sel.kind === 'cable') {
@@ -4562,6 +4670,7 @@ class _FiberPlan {
             // edited right here, no window (owner, 2026-12-20)
             html = head('Selected fiber') + `<div class="fp-insp-body"><div class="fp-big">${esc(cable.name || '')}</div>`
                 + `<div class="fp-muted">${esc(this.fiberCableTypeText ? this.fiberCableTypeText(cable) : cable.kind)}</div>`
+                + this._fpApartNotes(this._fpApart().filter(x => x.cable.id === cable.id || users.some(u => `${u.b.id}:${u.i.key}` === x.linkId)))
                 + this._fpCableEditor(cable)
                 + row('Length', Number.isFinite(ft) && ft > 0 ? esc(this.pullLengthText(ft)) : '<b class="fp-warn-text">no length</b>')
                 + row('Links', users.length)
@@ -4604,6 +4713,7 @@ class _FiberPlan {
             if (!i) { st.selected = null; return this._fpRenderInspector(); }
             html = head('Selected link') + `<div class="fp-insp-body"><div class="fp-big">${esc(i.from ? `${i.from.proc.name} · ${i.from.out.title}` : '')}</div>`
                 + `<div class="fp-muted">to ${esc(b.title)} ${esc(i.title)}</div>`
+                + this._fpApartNotes(this._fpApart().filter(x => x.linkId === sel.id))
                 + row('Fiber', i.cable ? esc(i.cable.name) : i.copper ? esc(this.copperLinkName(i.copper)) : 'none')
                 + row('Strands', i.cable ? esc((((i.link && i.link.strands) || []).map(n => this.fiberStrandName(n, i.cable))).join(', ')) : '-')
                 + `<div class="fp-insp-actions">${btn('add-link', i.cable ? 'Change fiber…' : 'Add fiber…', true, `data-id="${esc(sel.id)}"`)}`
@@ -4642,6 +4752,7 @@ class _FiberPlan {
             const cable = this.getFiberCable(e.cable);
             html = head('Output on a fiber') + `<div class="fp-insp-body"><div class="fp-big">${esc(dd.proc ? dd.proc.name : '')} ${esc(dd.out.short || dd.out.title)}</div>`
                 + `<div class="fp-muted">On one end of ${esc(cable.name || 'the fiber')}. Drag the fiber's other end to a location, or to a box input.</div>`
+                + this._fpApartNotes(this._fpApart().filter(x => x.out === e.out))
                 + row('Fiber', esc(cable.name || ''))
                 + row('Strands', esc(e.strands.map(s => this._fpStrandShort(s, cable)).join(' + ')))
                 + `<div class="fp-insp-actions">${btn('clear-end', 'Unpatch fiber', false, `data-id="${esc(e.out)}"`)}</div></div>`;
@@ -4737,6 +4848,7 @@ class _FiberPlan {
         else if (act === 'add-location') this._fpAddLocation();
         else if (act === 'auto-now') this._fpAutoPatchAll(true);
         else if (act === 'add-barrel') this._fpOpenAddBarrel(id);
+        else if (act === 'apart-fix') this._fpApartFix(id, el.getAttribute('data-side'));
         else if (act === 'clear-end') { st.selected = null; this._fpClearEnd(id); }
         else if (act === 'unpatch-fiber') this._fpUnpatch({ kind: 'cable', cable: id, strands: [] }, 'fiber');
         else if (act === 'remove-barrel') {

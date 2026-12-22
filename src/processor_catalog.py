@@ -3383,6 +3383,67 @@ def fiber_output_links(boxes):
     return out
 
 
+def _ends_apart(a, b):
+    """Whether an output's strands and its link's on one fiber do not match:
+    neither holds the other (a BiDi strand is one of its output's pair).
+    The page's twin is app-fiber-plan.js _fpApart."""
+    return not (set(a) <= set(b) or set(b) <= set(a))
+
+
+def _plan_ends_with_legs(project):
+    """Each output the Fiber Plan has on a fiber its box's run goes through:
+    [(its end, the strands that run is on there)]."""
+    plan = fiber_plan_record(project)
+    ends = [e for e in (plan or {}).get('ends') or []
+            if isinstance(e, dict) and isinstance(e.get('strands'), list)]
+    if not ends:
+        return []
+    boxes = fiber_box_index((project or {}).get('processors') or [],
+                            project=project)
+    feeds, legs, out = fiber_output_links(boxes), _legs_of(boxes), []
+    for e in ends:
+        bid, key = feeds.get(e.get('out')) or (None, None)
+        link = resolved_fiber_links(boxes[bid]['raw']).get(key) if bid else None
+        strands = next((leg['strands'] for leg in fiber_link_legs(link, legs)
+                        if leg['cable'] == e.get('cable')
+                        and leg.get('strands')), None) if link else None
+        if strands:
+            out.append((e, list(strands)))
+    return out
+
+
+def fiber_ends_in_step(project):
+    """The outputs that are on their link's own strands, before a request
+    moves links: what follow_fiber_ends may take along."""
+    return {(e['out'], e['cable']) for e, strands in _plan_ends_with_legs(project)
+            if not _ends_apart(e['strands'], strands)}
+
+
+def follow_fiber_ends(project, in_step):
+    """A link moved to other strands of its fiber from outside the Fiber Plan
+    tab (a strand marked bad, a swap, the Data tab) takes its output along,
+    where the two were on the same strands before (`in_step`,
+    fiber_ends_in_step) and no other output holds the new ones. Returns the
+    outputs moved."""
+    moves = [(e, strands) for e, strands in _plan_ends_with_legs(project)
+             if (e['out'], e['cable']) in in_step
+             and _ends_apart(e['strands'], strands)] if in_step else []
+    while True:
+        going = {e['out'] for e, _ in moves}
+        held = {(e['cable'], s)
+                for e in (fiber_plan_record(project) or {}).get('ends') or []
+                if isinstance(e, dict) and e.get('out') not in going
+                for s in e.get('strands') or []}
+        stay = [m for m in moves
+                if any((m[0]['cable'], s) in held for s in m[1])]
+        if not stay:
+            break
+        moves = [m for m in moves if m not in stay]
+    for e, strands in moves:
+        e['strands'] = strands
+    return [e['out'] for e, _ in moves]
+
+
 def settle_bidi_ends(project, boxes=None):
     """A BiDi output is on ONE strand (owner, 2026-12-21: "How can it be on
     7 through 8? It's a bidi."): an output's end the Fiber Plan holds two
