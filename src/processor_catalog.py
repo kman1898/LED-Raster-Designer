@@ -2756,7 +2756,9 @@ def migrate_mtp_base8(project):
     """An 8 fiber MTP saved before it was Base-8 (2026-11-18) numbered its
     strands 1-8: a link holding 5-8 moves to 9-12, the same fibers by
     position (5 is the fifth fiber, now in position 9), and a strand name
-    typed on 5-8 moves with it. Idempotent - an 8 fiber MTP can never hold
+    typed on 5-8 moves with it. The Fiber Plan tab went on counting them
+    1-8 through 1.8.0-beta.2, so its record moves the same way
+    (_plan_mtp_base8). Idempotent - an 8 fiber MTP can never hold
     5-8 now, so a second pass finds nothing - and run by settle_fiber, so
     every load, every undo or redo snapshot PUT back, and every request
     holds it. A TAC or opticalCON is never touched. Returns True where
@@ -2793,6 +2795,55 @@ def migrate_mtp_base8(project):
             if str(old) in names:
                 text = names.pop(str(old))
                 names.setdefault(str(new), text)
+                changed = True
+    return _plan_mtp_base8(project, base8, shift) or changed
+
+
+def _plan_mtp_base8(project, base8, shift):
+    """The Fiber Plan's own strands of the 8 fiber MTPs `base8`, moved by
+    `shift` (5-8 to 9-12): an output's end, a barrel's strands of its home
+    run (fromStrands) and where it lands on the next fiber (toStart), and the
+    checks on legs before a barrel. Two outputs that land on one strand: the
+    first keeps it. Returns whether anything moved."""
+    plan = fiber_plan_record(project)
+    if plan is None:
+        return False
+    changed = False
+
+    def move(strands):
+        return [shift.get(s, s) if isinstance(s, int)
+                and not isinstance(s, bool) else s for s in strands]
+
+    for bar in fiber_plan_barrels(project):
+        given = bar.get('fromStrands')
+        if bar['from'] in base8 and isinstance(given, list) \
+                and move(given) != given:
+            bar['fromStrands'] = move(given)
+            changed = True
+        if bar.get('to') in base8 and fiber_barrel_start(bar) in shift:
+            bar['toStart'] = shift[bar['toStart']]
+            changed = True
+    ends, held = [], set()
+    for end in plan.get('ends') if isinstance(plan.get('ends'), list) else []:
+        strands = end.get('strands') if isinstance(end, dict) else None
+        if isinstance(strands, list) and end.get('cable') in base8:
+            new = move(strands)
+            mine = {(end['cable'], s) for s in new}
+            if new != strands:
+                changed = True
+                if mine & held:
+                    continue
+                end['strands'] = new
+            held |= mine
+        ends.append(end)
+    if changed and isinstance(plan.get('ends'), list):
+        plan['ends'] = ends
+    patched = plan.get('patched')
+    for cable_id in base8 if isinstance(patched, dict) else ():
+        rec = patched.get(cable_id)
+        for end, strands in (rec.items() if isinstance(rec, dict) else ()):
+            if isinstance(strands, list) and move(strands) != strands:
+                rec[end] = move(strands)
                 changed = True
     return changed
 
@@ -3018,11 +3069,12 @@ def _fiber_leg(raw, at=True):
 #     patched:   {cableId: {'processor': [n], 'breakout': [n]}}}
 #
 # A barrel at a location (beachId) joins fiber `from` (the processor side)
-# to fiber `to` (the box side): strand fromStrands[i] of `from` meets strand
-# toStart + i of `to` (toStart 1, and strands 1 up where fromStrands is not
-# given). `to` None is an open barrel: a fiber's far end let go at a
-# location with nothing on from it yet, its fromStrands the strands that
-# end there. PUT /api/project/fiber-plan checks them (routes_project).
+# to fiber `to` (the box side): strand fromStrands[i] of `from` meets the i-th
+# strand of `to` from toStart on (toStart 1, and strands 1 up where
+# fromStrands is not given), each fiber by its own strand numbers: an 8
+# fiber MTP's fifth is 9 (fiber_barrel_lands). `to` None is an open barrel:
+# a fiber's far end let go at a location with nothing on from it yet, its
+# fromStrands the strands that end there. PUT /api/project/fiber-plan checks them (routes_project).
 #
 # A box's link names only its BOX LEG, the fiber that lands on the box. The
 # legs before it are read back through the barrels whose `to` is that
@@ -3068,9 +3120,17 @@ def fiber_barrel_start(bar):
         else 1
 
 
-def fiber_barrel_map(bar, to_cable):
+def _barrel_rows(bar, to_cable):
+    """The strands of `to` a barrel may land on: from its first to the
+    fiber's last, by the fiber's own numbers."""
+    start = fiber_barrel_start(bar)
+    have = fiber_cable_positions(to_cable)
+    return have[have.index(start):] if start in have else [start]
+
+
+def fiber_barrel_map(bar, to_cable, from_cable=None):
     """A barrel's strands: [i] is the `from` fiber's strand that meets
-    strand fiber_barrel_start(bar) + i of `to`. An open barrel's are the
+    strand fiber_barrel_lands(...)[i] of `to`. An open barrel's are the
     strands that end at it. The page's twin is fiberBarrelMap."""
     bar = bar or {}
     given = bar.get('fromStrands')
@@ -3078,11 +3138,32 @@ def fiber_barrel_map(bar, to_cable):
              and not isinstance(s, bool)] if isinstance(given, list) else []
     if not bar.get('to'):
         return given
-    n = max(1, (fiber_cable_strand_count(to_cable) or 1)
-            - fiber_barrel_start(bar) + 1)
+    n = len(_barrel_rows(bar, to_cable))
     if given:
         return given[:n]
+    if (from_cable or {}).get('kind') == 'mtp' \
+            and fiber_cable_strand_count(from_cable) == 8:
+        return list(MTP_BASE8_POSITIONS[:n])
     return list(range(1, n + 1))
+
+
+def fiber_barrel_lands(bar, to_cable, from_cable=None):
+    """The strands of `to` a barrel's strands (fiber_barrel_map) meet, one
+    for each. The page's twin is fiberBarrelLands."""
+    return _barrel_rows(bar, to_cable)[
+        :len(fiber_barrel_map(bar, to_cable, from_cable))]
+
+
+def fiber_plan_strands_on(project, cable_id):
+    """The strands of a fiber the Fiber Plan names itself: its outputs'
+    ends, and where a barrel starts to land on it."""
+    out = {fiber_barrel_start(bar) for bar in fiber_plan_barrels(project)
+           if bar.get('to') == cable_id}
+    for end in (fiber_plan_record(project) or {}).get('ends') or []:
+        if isinstance(end, dict) and end.get('cable') == cable_id:
+            out.update(s for s in end.get('strands') or []
+                       if isinstance(s, int))
+    return out
 
 
 class FiberLegIndex:
@@ -3105,9 +3186,10 @@ class FiberLegIndex:
             self.barrels.append(bar)
             if to is None:
                 continue
+            near = self.cables[bar['from']]
             self.into.setdefault(to, []).append(
-                (bar, fiber_barrel_map(bar, self.cables[to]),
-                 fiber_barrel_start(bar)))
+                (bar, fiber_barrel_map(bar, self.cables[to], near),
+                 fiber_barrel_lands(bar, self.cables[to], near)))
         plan = fiber_plan_record(project)
         patched = (plan or {}).get('patched')
         self.patched = patched if isinstance(patched, dict) else {}
@@ -3121,15 +3203,15 @@ class FiberLegIndex:
             return None
         src, at, out, bars = None, None, [], []
         for s in strands:
-            hit = next((h for h in hits if h[2] <= s < h[2] + len(h[1])), None)
+            hit = next((h for h in hits if s in h[2]), None)
             if hit is None:
                 return None
-            bar, mapping, start = hit
+            bar, mapping, lands = hit
             if src is None:
                 src, at = bar['from'], bar.get('beachId') or None
             elif bar['from'] != src:
                 return None
-            out.append(mapping[s - start])
+            out.append(mapping[lands.index(s)])
             if bar['id'] not in bars:
                 bars.append(bar['id'])
         return {'cable': src, 'strands': out, 'at': at, 'barrels': bars}
@@ -3188,14 +3270,18 @@ def add_run_barrels(project, legs):
         for bar in barrels:
             if bar.get('from') not in cables:
                 continue
-            to = cables.get(bar.get('to'))
-            mapping = fiber_barrel_map(bar, to)
+            to, near = cables.get(bar.get('to')), cables[bar['from']]
+            mapping = fiber_barrel_map(bar, to, near)
             off.setdefault(bar['from'], set()).update(mapping)
             if bar.get('to') == cable_id and to is not None:
-                start = fiber_barrel_start(bar)
-                for i, s in enumerate(mapping):
-                    into[start + i] = (bar, s)
+                for t, s in zip(fiber_barrel_lands(bar, to, near), mapping):
+                    into[t] = (bar, s)
         return into, off
+
+    def follows(t, last, cable_id):
+        """Whether strand `t` is the one after `last` on a fiber."""
+        have = fiber_cable_positions(cables[cable_id])
+        return last in have and have[have.index(last) + 1:][:1] == [t]
 
     for i in range(len(legs) - 1):
         near, far = legs[i], legs[i + 1]
@@ -3222,7 +3308,8 @@ def add_run_barrels(project, legs):
         fresh.sort()
         block = []
         for t, s in fresh + [(None, None)]:
-            if block and (t is None or t != block[-1][0] + 1):
+            if block and (t is None or not follows(t, block[-1][0],
+                                                   far['cable'])):
                 bar = {'id': _next_barrel_id(barrels), 'from': near['cable'],
                        'to': far['cable'], 'beachId': near.get('at') or None,
                        'fromStrands': [x[1] for x in block]}
@@ -3797,7 +3884,8 @@ def fiber_strands_taken(boxes, skip=None, signals=None):
     for bar in legs.barrels if legs is not None else []:
         if skip == (bar['id'], FIBER_BARREL_HOLDER):
             continue
-        for s in fiber_barrel_map(bar, legs.cables.get(bar.get('to'))):
+        for s in fiber_barrel_map(bar, legs.cables.get(bar.get('to')),
+                                  legs.cables.get(bar['from'])):
             taken.setdefault((bar['from'], s), (bar['id'], FIBER_BARREL_HOLDER,
                                                 0))
     return taken
@@ -3949,8 +4037,9 @@ def fiber_run_legs(boxes, owner, key, raw=None, signals=None):
         return [leg for leg in raw.get('legs') or [] if isinstance(leg, dict)]
     legs = _legs_of(boxes)
     if key == FIBER_BARREL_HOLDER:
-        to = legs.cables.get(raw.get('to')) if legs is not None else None
-        return [{'cable': raw['from'], 'strands': fiber_barrel_map(raw, to),
+        cables = legs.cables if legs is not None else {}
+        return [{'cable': raw['from'], 'strands': fiber_barrel_map(
+                     raw, cables.get(raw.get('to')), cables.get(raw['from'])),
                  'barrels': [raw['id']]}]
     return fiber_link_legs((raw.get('fiberLinks') or {}).get(key), legs)
 
@@ -4039,8 +4128,9 @@ def _move_barrel_strands(boxes, leg, strands):
         bar = _barrel_by_id(boxes, bar_id)
         if bar is None:
             continue
-        to = legs.cables.get(bar.get('to')) if legs is not None else None
-        mapping = fiber_barrel_map(bar, to)
+        cables = legs.cables if legs is not None else {}
+        mapping = fiber_barrel_map(bar, cables.get(bar.get('to')),
+                                   cables.get(bar.get('from')))
         if any(s in trade for s in mapping):
             bar['fromStrands'] = [trade.get(s, s) for s in mapping]
     return _clear_leg_checks(project, leg['cable'],
@@ -5345,8 +5435,7 @@ def fiber_barrel_count(bar, from_cable, to_cable):
         return {'qty': 0, 'type': '', 'per': '', 'join': None}
     join = fiber_barrel_join(from_cable, to_cable)
     per = fiber_barrel_per(join)
-    start = fiber_barrel_start(bar)
-    to = list(range(start, start + len(fiber_barrel_map(bar, to_cable))))
+    to = fiber_barrel_lands(bar, to_cable, from_cable)
     kind = f'{join["type"] or "Fiber"} ' \
         f'{"coupler" if per == "cable" else "barrel"}'
     return {'qty': _barrel_qty(per, to), 'type': kind, 'per': per,
@@ -5372,9 +5461,7 @@ def fiber_barrel_totals(project):
             row = rows[k] = {'at': k[0], 'from': k[1], 'to': k[2],
                              'type': count['type'], 'per': count['per'],
                              'barrels': [], '_to': set()}
-        start = fiber_barrel_start(bar)
-        row['_to'].update(range(start, start + len(
-            fiber_barrel_map(bar, far))))
+        row['_to'].update(fiber_barrel_lands(bar, far, near))
         row['barrels'].append(bar['id'])
     out = []
     for row in rows.values():
@@ -5397,13 +5484,12 @@ def fiber_barrels(project):
         if not bar.get('to'):
             continue
         near, far = legs.cables[bar['from']], legs.cables[bar['to']]
-        mapping = fiber_barrel_map(bar, far)
-        start = fiber_barrel_start(bar)
+        mapping = fiber_barrel_map(bar, far, near)
         count = fiber_barrel_count(bar, near, far)
         row = dict(count['join'], id=bar['id'], qty=count['qty'],
                    **{'from': {'cable': bar['from'], 'strands': mapping},
-                      'to': {'cable': bar['to'], 'strands': list(range(
-                          start, start + len(mapping)))}})
+                      'to': {'cable': bar['to'], 'strands':
+                             fiber_barrel_lands(bar, far, near)}})
         if isinstance(bar.get('name'), str) and bar['name'].strip():
             row['name'] = bar['name'].strip()
         per_at.setdefault(bar.get('beachId') or None, []).append(row)

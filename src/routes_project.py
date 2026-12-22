@@ -991,6 +991,17 @@ FIBER_LAYOUT_MAX = 5000
 FIBER_LAYOUT_REACH = 1000000
 
 
+def _fiber_plan_strands():
+    """{cable id: its strand numbers} of the show's fibers, [] for one
+    with no count (processor_catalog.fiber_positions_for)."""
+    out = {}
+    for c in app.current_project.get('fiberCables') or []:
+        if isinstance(c, dict):
+            n = c.get('strands')
+            out[c.get('id')] = processor_catalog.fiber_positions_for(c.get('kind'), n) if isinstance(n, int) else []
+    return out
+
+
 @project_bp.route('/api/project/fiber-plan', methods=['PUT'])
 def put_fiber_plan():
     """The Fiber Plan tab's own record, one for the show (app-fiber-plan.js),
@@ -1039,7 +1050,8 @@ def put_fiber_plan():
         if not isinstance(raw, list):
             return jsonify({'error': 'barrels must be a list'}), 400
         cables = {c.get('id') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
-        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        # each fiber's strand numbers: 1 up, an 8 fiber MTP's 1-4 and 9-12
+        have = _fiber_plan_strands()
         kept, seen = [], set()
         taken = {}                       # from cable -> its strands a barrel already uses
         landed = {}                      # to cable -> its strands a barrel already lands on
@@ -1063,31 +1075,27 @@ def put_fiber_plan():
             item = {'id': bid, 'from': src, 'to': dst, 'beachId': beach or None}
             # A cross-point barrel (owner, 2026-12-20): one home run feeds
             # several barrels, each run taking its own strands of it -
-            # fromStrands[i] of `from` meets strand i+1 of `to`. Without
-            # it strand n meets strand n.
+            # fromStrands[i] of `from` meets the i-th strand of `to`. Without
+            # it the first meets the first, the second the second.
             fs = b.get('fromStrands')
-            up_n = counts.get(src) if isinstance(counts.get(src), int) else 0
-            down_n = counts.get(dst) if isinstance(counts.get(dst), int) else 0
-            if dst is None and isinstance(fs, list):
-                down_n = len(fs)
+            up, down = have.get(src) or [], have.get(dst) or []
             # a barrel may land further along the next fiber (toStart), when
             # another barrel already runs onto its first strands
             ts = b.get('toStart')
             if ts is not None:
-                if not isinstance(ts, int) or isinstance(ts, bool) or ts < 1 or dst is None or ts > max(down_n, 1):
+                if not isinstance(ts, int) or isinstance(ts, bool) or dst is None or ts not in (down or [1]):
                     return jsonify({'error': 'A barrel lands on a strand of the next fiber'}), 400
-                down_n = down_n - ts + 1
+                down = [s for s in down if s >= ts]
                 item['toStart'] = ts
             if fs is not None:
-                if (not isinstance(fs, list) or not fs or len(fs) > max(down_n, 1)
-                        or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up_n and s > up_n) for s in fs)
+                if (not isinstance(fs, list) or not fs or (dst is not None and len(fs) > max(len(down), 1))
+                        or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (up and s not in up) for s in fs)
                         or len(set(fs)) != len(fs)):
                     return jsonify({'error': 'A barrel\'s strands must be strands of its home run, each once, no more than its run has'}), 400
                 item['fromStrands'] = list(fs)
-            used = set(fs) if fs is not None else set(range(1, min(down_n, up_n or down_n) + 1))
+            used = set(fs) if fs is not None else set((up or range(1, len(down) + 1))[:len(down)])
             if dst is not None:
-                lo = item.get('toStart', 1)
-                span = set(range(lo, lo + len(fs if fs is not None else range(1, min(down_n, up_n or down_n) + 1))))
+                span = set((down or [1])[:len(used)])
                 if span & landed.setdefault(dst, set()):
                     return jsonify({'error': 'Two barrels cannot land on the same strand of a fiber'}), 400
                 landed[dst].update(span)
@@ -1139,7 +1147,7 @@ def put_fiber_plan():
         raw = data.get('ends')
         if not isinstance(raw, list):
             return jsonify({'error': 'ends must be a list'}), 400
-        counts = {c.get('id'): c.get('strands') for c in app.current_project.get('fiberCables') or [] if isinstance(c, dict)}
+        have = _fiber_plan_strands()
         kept, outs, held = [], set(), set()
         for e in raw:
             if not isinstance(e, dict):
@@ -1147,11 +1155,10 @@ def put_fiber_plan():
             out, cab, st = e.get('out'), e.get('cable'), e.get('strands')
             if not isinstance(out, str) or not out or out in outs:
                 return jsonify({'error': 'Each output is patched to one fiber end'}), 400
-            if cab not in counts:
+            if cab not in have:
                 return jsonify({'error': 'That fiber is not in the show'}), 400
-            n = counts.get(cab) if isinstance(counts.get(cab), int) else 0
             if (not isinstance(st, list) or not st or len(st) > 2 or len(set(st)) != len(st)
-                    or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (n and s > n) for s in st)):
+                    or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (have[cab] and s not in have[cab]) for s in st)):
                 return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
             if any((cab, s) in held for s in st):
                 return jsonify({'error': 'Two outputs cannot share a strand'}), 400

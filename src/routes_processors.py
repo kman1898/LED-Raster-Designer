@@ -1963,6 +1963,10 @@ def update_fiber_cable(cable_id):
     data = request.json or {}
     boxes = _fiber_boxes()
     used = {s for (cid, s) in _taken(boxes) if cid == cable_id}
+    if cable.get('kind') == 'mtp' and data.get('strands') == 8:
+        # the Fiber Plan's outputs and barrels on 5-8, which an 8 fiber MTP
+        # does not have
+        used |= catalog.fiber_plan_strands_on(app.current_project, cable_id)
     why = catalog.check_fiber_cable(data, cable, used, unit=app.cable_unit())
     if why:
         return jsonify({'error': why}), 400
