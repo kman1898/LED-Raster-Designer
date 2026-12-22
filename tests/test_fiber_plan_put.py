@@ -185,6 +185,10 @@ def test_the_arrangement_rides_the_show(client, show):
     _ok(client.put(URL, json={'autoPatch': {'on': True}}))
     assert _stored()['layout'] == plan['layout']
     # an empty one is no key at all
+    # and each unit's place, as the tab keeps them now, 0 among them
+    places = {'cab:fib1': {'x': 480.4, 'y': 0}, 'zone:b1': {'x': -4, 'y': 90, 'w': 270}}
+    plan = _ok(client.put(URL, json={'layout': places}))['fiberPlan']
+    assert plan['layout'] == {'cab:fib1': {'x': 480, 'y': 0}, 'zone:b1': {'x': -4, 'y': 90, 'w': 270}} == _stored()['layout']
     _ok(client.put(URL, json={'layout': {}}))
     assert 'layout' not in _stored()
 
@@ -197,6 +201,9 @@ def test_the_arrangement_rides_the_show(client, show):
     ({'cab:1': {'dx': True, 'dy': 1}}, 'A unit moves by whole pixels, dx and dy'),
     ({'cab:1': {'dx': 1}}, 'A unit moves by whole pixels, dx and dy'),
     ({'cab:1': {'dx': 1e9, 'dy': 1}}, 'A unit moves by whole pixels, dx and dy'),
+    ({'cab:1': {'x': 1}}, 'A unit stands at whole pixels, x and y'),
+    ({'cab:1': {'x': 1, 'y': '2'}}, 'A unit stands at whole pixels, x and y'),
+    ({'cab:1': {'x': 1, 'y': 2, 'w': True}}, 'A unit stands at whole pixels, x and y'),
 ])
 def test_an_arrangement_that_is_not_one_is_refused(client, show, layout, why):
     before = _stored()

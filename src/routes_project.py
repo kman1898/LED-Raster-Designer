@@ -619,6 +619,7 @@ def save_project():
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
     processor_catalog.settle_fiber(app.current_project)
+    _settle_bidi_ends()
     # Same funnel duty for port attachment: see restore_project below.
     if port_assignment.retire_auto(app.current_project):
         log_event('port_assignment_auto_retired', {'at': 'save_project'})
@@ -855,6 +856,7 @@ def restore_project():
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
     processor_catalog.settle_fiber(app.current_project)
+    _settle_bidi_ends()
     # Auto-numbering retired (user ruling, 2026-09-03): a file saved before
     # it carries no `autoRetired` mark, and its auto-drawn ports have to be
     # frozen into pins ONCE so the drawing does not change on load. The
@@ -971,6 +973,17 @@ def put_rigging_tool():
     app.current_project['riggingTool'] = tool
     log_event('rigging_tool', {'tool': tool})
     return jsonify({'riggingTool': tool})
+
+
+def _settle_bidi_ends():
+    """A BiDi output saved on two strands (1.8.0-beta.1's mistake) is on one
+    from here: repaired on every load, like the rest of the fiber store,
+    said once in the log in plain words. Idempotent."""
+    moves = processor_catalog.settle_bidi_ends(app.current_project)
+    if moves:
+        log_event('fiber_bidi_ends_trimmed', {'ends': moves}, area='data',
+                  msg=processor_catalog.bidi_ends_words(app.current_project,
+                                                        moves))
 
 
 # The most units a Fiber Plan arrangement holds, and the farthest one moves.
@@ -1090,9 +1103,11 @@ def put_fiber_plan():
     # yet (owner, 2026-12-20: "OPT to one end of fiber"): {out, cable,
     # strands}. The run on from there is patched hop by hop.
     # The tab's arrangement (owner, 2026-12-21: saved with the show, so every
-    # computer draws and prints the same): {unitKey: {dx, dy}}, each unit's
-    # move from where the automatic layout puts it, whole pixels. A unit
-    # with no entry keeps its automatic place; an empty one is no key.
+    # computer draws and prints the same): {unitKey: {x, y}}, where each unit
+    # stands, whole pixels, so nothing patched later moves it (a location's
+    # width, w, too). {dx, dy}, a move from where the automatic layout puts
+    # the unit, is how a show from before holds it. A unit with no entry
+    # keeps its automatic place; an empty arrangement is no key.
     if 'layout' in data:
         raw = data.get('layout')
         if raw is None:
@@ -1103,6 +1118,13 @@ def put_fiber_plan():
         for key, move in raw.items():
             if not isinstance(key, str) or not key or len(key) > 200 or not isinstance(move, dict):
                 return jsonify({'error': 'layout must map each moved unit to its {dx, dy}'}), 400
+            if 'x' in move or 'y' in move:
+                spot = {k: move.get(k) for k in ('x', 'y', 'w') if k != 'w' or 'w' in move}
+                if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v
+                       or abs(v) > FIBER_LAYOUT_REACH for v in spot.values()):
+                    return jsonify({'error': 'A unit stands at whole pixels, x and y'}), 400
+                kept[key] = {k: int(round(v)) for k, v in spot.items()}
+                continue
             dx, dy = move.get('dx'), move.get('dy')
             if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v != v
                    or abs(v) > FIBER_LAYOUT_REACH for v in (dx, dy)):

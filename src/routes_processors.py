@@ -38,7 +38,18 @@ def _note_fiber_in_use():
     # can prune the ones the request let go of - the last link off a TAC,
     # a box deleted with its links - and leave a cable made a moment ago
     # with no link yet alone (settle_fiber).
-    g.fiber_used_before = catalog.fiber_cables_in_use(app.current_project)
+    used = catalog.fiber_cables_in_use(app.current_project)
+    if request.headers.get('X-LRD-Keep-Fiber') == '1':
+        # The Fiber Plan tab's own edits (app-processors.js
+        # _processorRequest): only Delete takes a fiber off the plan
+        # (owner, 2026-12-21: "they need to both stay"), so one an unpatch
+        # or a move leaves empty stays as it is. A Cat snake, which the
+        # plan does not draw empty, still goes with its last link.
+        used = {c.get('id') for c in
+                catalog.show_fiber_cables(app.current_project)
+                if isinstance(c, dict) and c.get('id') in used
+                and c.get('kind') == catalog.CAT_SNAKE}
+    g.fiber_used_before = used
 
 
 @processors_bp.before_request
@@ -516,6 +527,9 @@ def _state(status=200, extra=None):
     # and a cable the request left with no link goes.
     catalog.settle_fiber(app.current_project,
                          g.get('fiber_used_before'))
+    # ...and an output whose link was just switched to BiDi is on one
+    # strand, its box input's.
+    catalog.settle_bidi_ends(app.current_project)
     app.current_project['is_pristine'] = False
     import routes_project
     routes_project.emit_project_edited()

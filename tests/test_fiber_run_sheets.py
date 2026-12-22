@@ -435,9 +435,10 @@ def test_two_computers_print_the_same_sheets_once_the_layout_rides_the_show(page
             context.close()
     (a, left_a), (b, left_b) = sheets
     assert len(a) == 3 and a == b
-    # the first browser's arrangement is the show's now, taken once
+    # the first browser's arrangement is the show's now, taken once, every
+    # unit's place as it was drawn with it
     stored = pg.evaluate("() => fetch('/api/project').then(r => r.json()).then(p => p.fiberPlan.layout)")
-    assert stored == kept_a
+    assert set(kept_a) <= set(stored) and all('x' in v and 'y' in v and 'dx' not in v for v in stored.values()), stored
     assert left_a is None
     # the second kept its own, unused: the show had one
     assert left_b is not None
@@ -451,12 +452,14 @@ def test_a_move_in_the_tab_is_kept_with_the_show_as_one_undo_step(page):
     pg.wait_for_function("() => window.app._fp && window.app._fp.active && window.app._fp.model")
     at = pg.evaluate("() => window.app.historyIndex")
     unit = f'cab:{ids["cables"][1]}'
+    was = pg.evaluate("() => Object.fromEntries(window.app._fpTakePlaces())")
     pg.evaluate("(k) => window.app._fpMoveUnits([k], 30, 50)", unit)
     pg.wait_for_function("(k) => ((window.app.project.fiberPlan || {}).layout || {})[k]", arg=unit)
     pg.wait_for_function("() => !(window.app._historyWritesOut > 0)")
     assert pg.evaluate("() => window.app.historyIndex") == at + 1
     stored = pg.evaluate("() => fetch('/api/project').then(r => r.json()).then(p => p.fiberPlan.layout)")
-    assert stored == {unit: {'dx': 30, 'dy': 50}}
+    # its new place, and every other unit's as it was
+    assert stored == {**was, unit: {'x': was[unit]['x'] + 30, 'y': was[unit]['y'] + 50}}
     pg.evaluate("() => window.app.undo()")
     pg.wait_for_function("(k) => !((window.app.project.fiberPlan || {}).layout || {})[k]", arg=unit)
     pg.click('[data-mode="pixel-map"]')
@@ -480,9 +483,9 @@ def _open_tab(pg):
     pg.wait_for_function("() => window.app._fp && window.app._fp.active && window.app._fp.model")
 
 
-def _settled(pg, n):
-    """The tab's moves kept with the show: `n` units in its layout."""
-    pg.wait_for_function("(n) => Object.keys((window.app.project.fiberPlan || {}).layout || {}).length === n", arg=n)
+def _settled(pg):
+    """The tab's moves kept with the show."""
+    pg.wait_for_function("() => Object.keys((window.app.project.fiberPlan || {}).layout || {}).length > 0")
     pg.wait_for_function("() => !(window.app._historyWritesOut > 0)")
 
 
@@ -509,7 +512,7 @@ def test_run_sheets_lay_themselves_out_whatever_is_moved_on_the_tab(page):
         return {keys, onto};
     }""")
     assert len(moved['keys']) >= 6, moved
-    _settled(pg, len(moved['keys']))
+    _settled(pg)
     # the tab draws every one where it was dropped
     at = pg.evaluate("""(keys) => {
         const units = window.app._fpUnits();
@@ -570,7 +573,7 @@ def test_a_location_with_barrels_is_centered_on_them(page):
     before = pg.evaluate(probe)
     bar = before[0]
     pg.evaluate("(k) => window.app._fpMoveUnits([k], 180, 0)", f"bar:{bar['id']}")
-    _settled(pg, 1)
+    _settled(pg)
     after = pg.evaluate(probe)
     moved = next(b for b in after if b['id'] == bar['id'])
     assert abs(moved['x'] - (bar['x'] + 180)) <= 1, (bar, moved)

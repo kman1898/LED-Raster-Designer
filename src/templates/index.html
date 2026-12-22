@@ -2308,12 +2308,17 @@
                         <button type="button" class="fp-tool add" data-fp-tool="add-barrel" data-tooltip="Add barrel, Break a fiber run at a location and join it to another fiber."><b>+</b>Add barrel</button>
                         <button type="button" class="fp-tool" data-fp-tool="locations" data-tooltip="Locations, The show's locations.">Locations</button>
                         <button type="button" class="fp-tool" data-fp-tool="fibers" data-tooltip="Fibers, Every fiber cable of the show.">Fibers</button>
+                        <!-- How a link runs, for every patch made on the tab; Auto
+                             patch, the switch that patches, is a box of its own. -->
+                        <div class="fp-auto">
+                            <div class="fp-auto-top"><span>New links run</span></div>
+                            <div class="fp-seg" role="group" aria-label="New links run">
+                                <button type="button" data-fp-tool="mode-auto" data-tooltip="As set, Each link you drag or Auto patch makes runs the way its box is set: a pair of strands, or one where it is set to BiDi.">As set</button><button type="button" data-fp-tool="mode-duplex" data-tooltip="Duplex, Each link you drag or Auto patch makes is set to Duplex and takes a pair of strands.">Duplex</button><button type="button" data-fp-tool="mode-bidi" data-tooltip="BiDi, Each link you drag or Auto patch makes is set to BiDi and takes one strand. Gear with no BiDi stays Duplex.">BiDi</button>
+                            </div>
+                        </div>
                         <div class="fp-auto">
                             <div class="fp-auto-top"><span>Auto patch</span>
-                                <button type="button" id="fp-auto-on" class="fp-switch" role="switch" aria-checked="false" aria-label="Auto patch" data-fp-tool="auto-on" data-tooltip="Auto patch, When on, a box that arrives with bare inputs is put on its processor's fiber by itself, as the setting below picks. Turning it on patches every bare input now."><span></span></button></div>
-                            <div class="fp-seg" role="group" aria-label="Auto patch signal">
-                                <button type="button" data-fp-tool="mode-auto" data-tooltip="Auto, Each box as it is set: a pair of strands, or one on a box set to BiDi.">Auto</button><button type="button" data-fp-tool="mode-duplex" data-tooltip="LED Duplex, A pair of strands for every link.">Duplex</button><button type="button" data-fp-tool="mode-bidi" data-tooltip="LED BiDi, One strand per link, and the box is set to BiDi where it can run it.">BiDi</button>
-                            </div>
+                                <button type="button" id="fp-auto-on" class="fp-switch" role="switch" aria-checked="false" aria-label="Auto patch" data-fp-tool="auto-on" data-tooltip="Auto patch, Patches for you. Turning it on puts every bare box input on a fiber now, and each box that arrives later. Links already patched stay where they are."><span></span></button></div>
                         </div>
                     </div>
                 </div>

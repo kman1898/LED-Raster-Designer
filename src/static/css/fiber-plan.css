@@ -26,7 +26,7 @@
 .fp-flow { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.75; stroke-dasharray: 3 15; animation: fpflow 1.4s linear infinite; }
 @keyframes fpflow { to { stroke-dashoffset: -18; } }
 @media (prefers-reduced-motion: reduce) { .fp-flow { animation: none; } }
-#fp-drag-line { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; }
+#fp-drag-line, #fp-drag-line-2 { fill: none; stroke: #fff; stroke-width: 3; stroke-dasharray: 7 5; }
 
 .fp-zone { position: absolute; border: 1px dashed #5a5a5a; border-radius: 10px; background: rgba(255,255,255,0.02); pointer-events: none; }
 .fp-zone-name { position: absolute; left: 10px; top: 6px; font-size: 18.75px; font-weight: 800; letter-spacing: .02em; color: #f0f0f0; text-transform: uppercase; }
@@ -167,7 +167,7 @@
 .fp-dev, .fp-barrel { cursor: grab; }
 #fp-ghost { position: absolute; z-index: 20; pointer-events: none; padding: 4px 10px; border-radius: 6px; background: #f2c14e; color: #111; font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,0.5); }
 .fp-dot::after { content: ''; position: absolute; inset: -8px; border-radius: 50%; }
-#fp-drag-line.fp-snap { stroke: #3fdc5a; stroke-dasharray: none; }
+#fp-drag-line.fp-snap, #fp-drag-line-2.fp-snap { stroke: #3fdc5a; stroke-dasharray: none; }
 .fp-loc-del { position: absolute; right: 6px; top: 5px; width: 20px; height: 20px; padding: 0; border-radius: 10px; border: 1px solid #5a5a5a; background: #262626; color: #c0c0c0; font: inherit; font-size: 14px; line-height: 17px; cursor: pointer; pointer-events: auto; }
 .fp-loc-del:hover { background: #e22330; border-color: #e22330; color: #fff; }
 .fp-del { background: #5a2226; border-color: #7a2a30; }

@@ -3274,6 +3274,92 @@ def migrate_fiber_via(project):
     return problems
 
 
+def fiber_output_links(boxes):
+    """The box link each processor output feeds, by the Fiber Plan's name
+    for the output: {out: (box id, link key)}. A card's output t is
+    'proc:card:t', the backup unit's the same with ':b' (app-fiber-plan.js
+    _fpModel); a link-host card's (a QD-S) are 'proc:card:p1' and ':b1'."""
+    out = {}
+    for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
+        res, base = entry['res'], f'{entry["procId"]}:{entry["cardId"]}'
+        keys = res.get('fiberLinkKeys') or []
+        first = res.get('trunkIndex')
+        for key in keys:
+            if bid == entry['cardId']:
+                name = f'{base}:{key}'
+            elif isinstance(first, int):
+                name = f'{base}:{first + int(key[1:]) - 1}' \
+                    + (':b' if key.startswith('b') else '')
+            else:
+                continue
+            out.setdefault(name, (bid, key))
+    return out
+
+
+def settle_bidi_ends(project, boxes=None):
+    """A BiDi output is on ONE strand (owner, 2026-12-21: "How can it be on
+    7 through 8? It's a bidi."): an output's end the Fiber Plan holds two
+    strands for, whose link runs BiDi, keeps one. 1.8.0-beta.1 stored pairs
+    there by mistake.
+
+    It keeps the strand its own box input is on, on that same fiber, where
+    no other output needs that strand once every pair is down to one; else
+    the first strand of its pair. A Duplex end keeps its pair, and so does
+    an output nothing hangs on, whose mode nobody can say. Idempotent.
+    Returns what changed, [(out, cable id, strands before, strand kept)].
+    """
+    plan = fiber_plan_record(project)
+    ends = [e for e in (plan or {}).get('ends') or []
+            if isinstance(e, dict) and isinstance(e.get('strands'), list)]
+    if not any(len(e['strands']) > 1 for e in ends):
+        return []
+    if boxes is None:
+        boxes = fiber_box_index((project or {}).get('processors') or [],
+                                project=project)
+    feeds, legs = fiber_output_links(boxes), _legs_of(boxes)
+    keep = {}                            # index of the end -> its strand
+    for i, e in enumerate(ends):
+        bid, key = feeds.get(e.get('out')) or (None, None)
+        if len(e['strands']) < 2 or bid is None \
+                or not fiber_link_bidi(boxes[bid]['raw'], key):
+            continue
+        link = resolved_fiber_links(boxes[bid]['raw']).get(key)
+        own = next((leg['strands'][0]
+                    for leg in fiber_link_legs(link, legs) if leg.get('strands')
+                    and leg['cable'] == e.get('cable')), None) \
+            if link and link.get('cable') else None
+        keep[i] = own if own is not None else e['strands'][0]
+    while True:
+        needs = {}
+        for i, e in enumerate(ends):
+            for s in [keep[i]] if i in keep else e['strands']:
+                needs.setdefault((e.get('cable'), s), []).append(i)
+        back = [i for i, s in keep.items()
+                if len(needs[(ends[i].get('cable'), s)]) > 1
+                and s != ends[i]['strands'][0]]
+        if not back:
+            break
+        for i in back:
+            keep[i] = ends[i]['strands'][0]
+    out = []
+    for i, s in keep.items():
+        out.append((ends[i]['out'], ends[i].get('cable'),
+                    list(ends[i]['strands']), s))
+        ends[i]['strands'] = [s]
+    return out
+
+
+def bidi_ends_words(project, moves):
+    """settle_bidi_ends' repairs in plain words, for the log."""
+    names = {c.get('id'): c.get('name') for c in show_fiber_cables(project)
+             if isinstance(c, dict)}
+    return ' '.join(
+        f'Output {out} runs BiDi, so it keeps strand {kept} of '
+        f'{names.get(cable) or cable} (it was on '
+        f'{" and ".join(str(s) for s in was)}).'
+        for out, cable, was, kept in moves)
+
+
 def settle_leg_checks(project, boxes=None):
     """Let go of every check on a strand no leg before a barrel holds at
     that end any more, and of a checks record that is not one. Returns True

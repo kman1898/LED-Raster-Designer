@@ -212,9 +212,12 @@ class _Processors {
         const steps = !!action && typeof this._historyWriteOut === 'function';
         if (steps) this._historyWriteOut();
         const landed = () => { if (steps) this._historyWriteLanded(); };
+        // An edit made on the Fiber Plan tab leaves a fiber it empties on the
+        // plan (routes_processors _note_fiber_in_use).
+        const keeps = !!(this._fp && this._fp.gesture);
         return out(fetch(url, {
             method,
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...(keeps ? { 'X-LRD-Keep-Fiber': '1' } : {}) },
             body: body === undefined ? undefined : JSON.stringify(body),
         })
             .then(r => r.json())
