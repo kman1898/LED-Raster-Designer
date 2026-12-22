@@ -52,6 +52,20 @@ def _note_fiber_in_use():
     g.fiber_used_before = used
 
 
+# The requests that may put a link on other strands of its fiber.
+_MOVES_LINKS = {'processors.set_fiber_link', 'processors.update_box_fiber',
+                'processors.mark_fiber_strand',
+                'processors.swap_fiber_strands'}
+
+
+@processors_bp.before_request
+def _note_ends_in_step():
+    # The Fiber Plan's outputs that sit on their links' own strands as the
+    # request comes in: _state takes them along with links it moves.
+    if request.endpoint in _MOVES_LINKS:
+        g.fiber_ends_in_step = catalog.fiber_ends_in_step(app.current_project)
+
+
 @processors_bp.before_request
 def _refuse_another_show():
     # A phone names the show its change was made for (fiber-phone.js); one
@@ -530,6 +544,12 @@ def _state(status=200, extra=None):
     # ...and an output whose link was just switched to BiDi is on one
     # strand, its box input's.
     catalog.settle_bidi_ends(app.current_project)
+    # ...and an output goes along with a link the request moved to other
+    # strands of its fiber.
+    moved = catalog.follow_fiber_ends(app.current_project,
+                                      g.get('fiber_ends_in_step'))
+    if moved:
+        log_event('fiber_ends_followed', {'outputs': moved})
     app.current_project['is_pristine'] = False
     import routes_project
     routes_project.emit_project_edited()

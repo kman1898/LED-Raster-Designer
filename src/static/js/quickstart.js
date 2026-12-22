@@ -11956,7 +11956,7 @@
             target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
             place: 'right', title: 'Give a link its fiber',
             avoid: ['#fp-modal-host .fp-modal'],
-            body: 'Drag from an output to the box input it feeds, then pick the fiber in the window. Here the backup&rsquo;s OPT 1 goes on TAC A, beside the main link.',
+            body: 'Drag from an output to the box input it feeds, then pick the fiber: here the backup&rsquo;s OPT 1 goes on TAC A, beside the main link. A red link has its two ends on different strands: click it to see why.',
             before: openFiberPlan,
             act: function (t) {
                 var l = null;

@@ -21,7 +21,7 @@ strands go through the routes the computer uses (routes_processors.py). Page,
 addresses and "is a show open" are the IDM Locator phone page's own
 (routes_idm_phone.py).
 """
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 
 import app as _app
 import processor_catalog as catalog
@@ -412,6 +412,8 @@ def fiber_phone_put_back():
                 or any(s in marked and s != n for s in back) \
                 or not set(back) <= set(catalog.fiber_cable_positions(cable)):
             return jsonify({'error': 'That plug was changed since, so it was left as it is.'}), 409
+        # (the output goes back with it: processors._state)
+        g.fiber_ends_in_step = catalog.fiber_ends_in_step(_app.current_project)
         catalog.restrand_fiber_link(raw, key, back, leg, boxes)
         if key is None:
             was = link.get('patched') if isinstance(link.get('patched'), dict) else {}

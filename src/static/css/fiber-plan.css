@@ -29,6 +29,14 @@
 .fp-need:hover { stroke: #f0f0f0; }
 .fp-copper { stroke: #b8b8b8; stroke-width: 2; }
 .fp-ext { stroke-dasharray: 3 3; pointer-events: none; }
+/* a link whose two ends sit on different strands: broken and glowing, so it
+   never reads as a red strand, a ! at each end and a ring on its strands */
+.fp-wire.fp-apart-wire { stroke: #ff3b47; stroke-width: calc(3px * var(--fp-inv, 1)); stroke-dasharray: 9 5; filter: drop-shadow(0 0 3px rgba(255,59,71,0.85)); }
+.fp-apart { position: absolute; z-index: 4; width: 14px; height: 14px; border-radius: 50%; background: #ff3b47; box-shadow: 0 0 0 1.5px #fff; color: #fff; font-size: 11px; font-weight: 900; line-height: 14px; text-align: center; cursor: pointer; transform: scale(min(var(--fp-inv, 1), 1.5)); }
+.fp-cdot-apart { box-shadow: 0 0 0 2px #1b1b1b, 0 0 0 4px #ff3b47; }
+.fp-note.fp-apart-note { margin: 8px 0; border-color: #ff3b47; }
+.fp-note.fp-apart-note b { color: #ff8a80; }
+.fp-apart-note .fp-insp-btn { margin-top: 7px; }
 .fp-data { fill: none; stroke: #a8a8a8; stroke-width: 2; }
 .fp-data-backup { stroke-dasharray: 5 4; }
 .fp-flow { fill: none; stroke: #fff; stroke-width: 2; opacity: 0.75; stroke-dasharray: 3 15; animation: fpflow 1.4s steps(42) infinite; }
