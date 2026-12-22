@@ -623,6 +623,7 @@ class _ScreenGroups {
     _commitGroupChange(actionLabel, { releaseScreensPorts = false, pullBefore = null } = {}) {
         const prior = this._groupOut;
         if (prior) this._takeGroupStep();
+        this._takeDeleteStep();
         const tip = Array.isArray(this.history) ? this.history[this.historyIndex] : null;
         const made = this._showJson();
         const out = this._groupOut = {
@@ -659,7 +660,9 @@ class _ScreenGroups {
             // A screen's save still on its way lands first: landing
             // after this PUT, it put the screen back as it was before
             // the change, out of the group (2026-11-16).
+            // So does a save of the whole show (saveProject).
             if (typeof this._layerSavesSettled === 'function') await this._layerSavesSettled();
+            await this._showSave;
             if (this._groupOut !== out) return false;
             sent = this._showJson();
             seqs = this._layerSeqsNow();
@@ -795,21 +798,55 @@ class _ScreenGroups {
         });
     }
 
-    // A whole show the server answered with (`data`: a canvas added), while a
-    // group change is on its way: it may be from before the change, so what
-    // the page changed since the step before the change stays on top of it.
+    // The show as a request goes whose answer is the whole show, for
+    // _keepEditsSince to read the answer against.
+    _showAsSent() {
+        return { json: this._showJson(), at: this._showInPlace(), save: this._showSave };
+    }
+
+    // Which show the page is on: another after an undo, a redo, a show
+    // opened or made new.
+    _showInPlace() {
+        return `${this._projectEpoch || 0}|${this._showReplaceMark()}|${this._foreignReplaces || 0}`;
+    }
+
+    // A whole show the server answered with (`data`: a canvas added, a
+    // screen deleted), with every edit made on the page since the request
+    // went (`sent`, _showAsSent) kept. While a group change is on its way the
+    // answer may be from before it, so what the page changed since the step
+    // before that change stays too. `gone`: the screens deleted, which stay
+    // out whatever the page still held of them.
     // Taken into the project the page holds, so the saves of its screens
     // still waiting their turn are of this show and go out (_putLayer).
-    _keepEditsSince(data) {
+    _keepEditsSince(data, sent = null, gone = []) {
         const out = this._groupOut;
-        if (!out || !data || !Array.isArray(data.layers)) return data;
+        if (!data || !Array.isArray(data.layers)) return data;
+        const without = (show) => {
+            show.layers = show.layers.filter(l => !gone.includes(l.id));
+            (show.groups || []).forEach(g => {
+                if (gone.length && Array.isArray(g.layer_ids)) g.layer_ids = g.layer_ids.filter(id => !gone.includes(id));
+            });
+            return show;
+        };
+        const since = sent && sent.at === this._showInPlace() && sent.json !== this._showJson();
+        if (!out && !since) return without(data);
         const live = this.project;
-        const next = this._mergeEdits(out.before, JSON.parse(this._showJson()), data);
+        const next = without(this._mergeEdits(out ? out.before : JSON.parse(sent.json),
+            JSON.parse(this._showJson()), data));
         Object.keys(live).forEach(k => { if (!(k in next)) delete live[k]; });
         // a server's change of the show is not a re-plan (app-replan-multis)
         const tip = this.history[this.historyIndex];
         if (tip) tip.replanProject = null;
         return Object.assign(live, next);
+    }
+
+    // A save of the whole show made while a canvas was being added or a
+    // screen deleted (`sent`, _showAsSent) may have reached the server after
+    // it, from before it: the show goes again as the page now has it, so the
+    // canvas stays and the screen stays gone there too.
+    _saveShowAgain(sent) {
+        if (this._showSave === sent.save) return;
+        this._showSave.then(() => { if (this._showInPlace() === sent.at) this.saveProject(); });
     }
 
     // A name open for typing in the Screens list.
