@@ -99,6 +99,7 @@ def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
     answered, then the PUT. The demo show keeps its six pins, on the page
     and on the server, and the binder offers the Fiber page."""
     held = {}
+    fetching = []   # the server has not answered yet, so not in `held`
 
     def hold(route):
         kind = route.request.headers.get('x-test-hold')
@@ -107,7 +108,18 @@ def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
             return
         # the screen PUT reaches the server now and is answered later; the
         # resolve reaches it only when let go
-        held[kind] = (route, route.fetch() if kind == 'layer' else None)
+        if kind == 'layer':
+            fetching.append(kind)
+            held[kind] = (route, route.fetch())
+            fetching.remove(kind)
+        else:
+            held[kind] = (route, None)
+
+    def wait_until(cond):
+        for _ in range(600):
+            if cond():
+                return
+            page.wait_for_timeout(50)
 
     page.route('**/api/port-assignments/resolve', hold)
     page.route('**/api/layer/*', hold)
@@ -119,6 +131,9 @@ def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
         page.wait_for_function(
             "() => { const a = window.app; return a.project && a.project.name === 'Demo Show'"
             " && (a._restorePutPending || 0) > 0; }", timeout=60000)
+        # The page is there as soon as the PUT is sent; on a busy computer
+        # the server answers it later, and only then is it held.
+        wait_until(lambda: len(held) == 2)
         assert set(held) == {'resolve', 'layer'}, held.keys()
         route, _ = held.pop('resolve')
         route.fulfill(response=route.fetch())
@@ -140,7 +155,11 @@ def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
         }""")
         assert got == {'page': 6, 'server': 6, 'fiber': True, 'tick': True}, got
     finally:
-        for route, resp in held.values():
+        # Everything held is answered, a PUT still at the server included:
+        # with one left over the guide never ends.
+        wait_until(lambda: not fetching)
+        while held:
+            _, (route, resp) = held.popitem()
             route.fulfill(response=resp or route.fetch())
         page.unroute('**/api/port-assignments/resolve', hold)
         page.unroute('**/api/layer/*', hold)
