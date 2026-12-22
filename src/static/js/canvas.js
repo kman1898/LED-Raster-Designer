@@ -1161,13 +1161,18 @@ class CanvasRenderer {
     }
 
     // The Pixel Map rotation, 0/90/180/270 (any other angle draws unturned).
+    // A screen's only: an edit of screens selected with a logo or a text
+    // label once wrote the screens' rotation on those too, and a show saved
+    // then still carries it. They turn by layerAngle (canvas-images.js).
     pixelMapTurnDeg(layer) {
+        if (layer && (layer.type || 'screen') !== 'screen') return 0;
         return CanvasRenderer.quarterTurn(layer && layer.rotation);
     }
 
     // The Show Look rotation: its own when set, the Pixel Map's otherwise.
     showLookTurnDeg(layer) {
-        if (layer && layer.showRotation !== null && layer.showRotation !== undefined) {
+        if (layer && (layer.type || 'screen') === 'screen'
+                && layer.showRotation !== null && layer.showRotation !== undefined) {
             return CanvasRenderer.quarterTurn(layer.showRotation);
         }
         return this.pixelMapTurnDeg(layer);
@@ -2163,7 +2168,7 @@ class CanvasRenderer {
             // Toggling a selected member OUT removes its whole group.
             unit.forEach(m => sel.delete(m.id));
             if (app.currentLayer && !sel.has(app.currentLayer.id)) {
-                const nextId = sel.values().next().value;
+                const nextId = app._firstSelectedId();
                 app.currentLayer = nextId
                     ? (app.project.layers.find(l => l.id === nextId) || null)
                     : null;

@@ -743,7 +743,7 @@ class _CrossLayerPaths {
     }
 
     _persistWith(touched) {
-        const sel = this.getSelectedLayers() || [];
+        const sel = this.getSettingsLayers() || [];
         const ids = new Set(sel.map(l => l && l.id));
         return sel.concat((touched || []).filter(l => l && !ids.has(l.id)));
     }

@@ -102,7 +102,7 @@ class _LayerTurn {
         // in the one error (locked-screen rule).
         this.applyToSelectedLayers(l => {
             if (isTurnable(l)) l.layerAngle = angle;
-        });
+        }, { everyType: true });
         if (window.canvasRenderer) window.canvasRenderer.render();
         if (!commit) return;
         const turned = targets.filter(l => !(this._layerLocked && this._layerLocked(l)));

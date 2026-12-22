@@ -1,10 +1,15 @@
 // app-selection: the multi-select model for LEDRasterApp - which layers
 // are selected (getSelectedLayers, setSelectedLayersByIds,
 // toggleLayerSelection, selectLayerRange), applying an edit to all of
-// them (applyToSelectedLayers), and the project-layer list hygiene the
+// them (applyToSelectedLayers), which of them the settings are about
+// (getSettingsLayers: the screens), and the project-layer list hygiene the
 // selection depends on (upsertProjectLayer, dedupeProjectLayers).
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
+
+function isScreen(layer) {
+    return !!layer && (layer.type || 'screen') === 'screen';
+}
 
 class _Selection {
     getSelectedLayers() {
@@ -14,6 +19,68 @@ class _Selection {
             return this.currentLayer ? [this.currentLayer] : [];
         }
         return this.project.layers.filter(l => this.selectedLayerIds.has(l.id));
+    }
+
+    // THE LAYERS THE SETTINGS SHOW AND WRITE (owner, 2026-12-21: with the
+    // whole canvas selected, a text label and logos in it, "the screen
+    // values are not shown any longer ... even though all the screens are
+    // the same except for the text and logos"). With any screen selected
+    // that is the selected SCREENS: a text or image layer has none of their
+    // settings, so counting it read every field as mixed, and an edit wrote
+    // screen settings onto it. With no screen selected it is everything
+    // selected (text, images, or both).
+    //
+    // Every fill (loadLayerToInputs) and every write (applyToSelectedLayers,
+    // updateLayerFromInputs) goes through here. What every layer has - its
+    // place, its lock, its canvas, showing, copying, deleting - reads
+    // getSelectedLayers and covers them all.
+    getSettingsLayers() {
+        const layers = this.getSelectedLayers();
+        const screens = layers.filter(isScreen);
+        return screens.length ? screens : layers;
+    }
+
+    // The other half of that rule: the panels read much of what they show
+    // off currentLayer, so with a screen selected currentLayer IS a screen.
+    // A text or image layer picked last hands the lead to the first of
+    // `order` that is a selected screen, else the screen that led before,
+    // else the topmost selected one. Which layer the pick was on is kept
+    // (pickedLayer). Run by _screenSelectionChanged and, for any selection
+    // made another way, by loadLayerToInputs.
+    _leadWithScreen(order = []) {
+        const cur = this.currentLayer;
+        const ids = this.selectedLayerIds;
+        if (this._pickedOver && (!cur || cur.id !== this._pickedOver.lead)) this._pickedOver = null;
+        if (cur && !isScreen(cur) && ids && ids.has(cur.id) && this.project && this.project.layers) {
+            const screens = this.project.layers.filter(l => isScreen(l) && ids.has(l.id));
+            if (screens.length) {
+                const lead = [...order, this._leadScreenId]
+                    .map(id => screens.find(l => l.id === id)).find(Boolean) || screens[screens.length - 1];
+                this.currentLayer = lead;
+                this._pickedOver = { picked: cur.id, lead: lead.id };
+            }
+        }
+        if (isScreen(this.currentLayer)) this._leadScreenId = this.currentLayer.id;
+    }
+
+    // The layer the last pick was on: a text or image layer _leadWithScreen
+    // passed over while it stays selected, else currentLayer. For what acts
+    // on the one layer clicked, not on the settings: Copy, and a Shift drag
+    // on the tabs where a screen's drag moves its name.
+    pickedLayer() {
+        const over = this._pickedOver;
+        const cur = this.currentLayer;
+        if (over && cur && cur.id === over.lead && this.selectedLayerIds && this.selectedLayerIds.has(over.picked)) {
+            return this.project.layers.find(l => l.id === over.picked) || cur;
+        }
+        return cur;
+    }
+
+    // The first selected id, a screen's before any other's.
+    _firstSelectedId() {
+        const ids = [...(this.selectedLayerIds || [])];
+        const screen = ids.find(id => isScreen(this.project.layers.find(l => l.id === id)));
+        return screen !== undefined ? screen : ids[0];
     }
 
     upsertProjectLayer(layer) {
@@ -63,8 +130,11 @@ class _Selection {
         if (typeof this._noteLayersKnown === 'function') this._noteLayersKnown();
     }
 
-    applyToSelectedLayers(fn) {
-        const layers = this.getSelectedLayers();
+    // `fn` over the layers the settings write (getSettingsLayers): the
+    // selected screens, when there are any. `everyType` runs it over every
+    // selected layer, for what text and image layers have too.
+    applyToSelectedLayers(fn, { everyType = false } = {}) {
+        const layers = everyType ? this.getSelectedLayers() : this.getSettingsLayers();
         // v0.11.0: a screen group is ONE screen, so an edit to a member is an
         // edit to the wall. Rather than teach ~70 control handlers about
         // groups, snapshot the shareable fields here, let `fn` do its existing
@@ -115,7 +185,7 @@ class _Selection {
         if (primaryId && this.selectedLayerIds.has(primaryId)) {
             this.currentLayer = this.project.layers.find(l => l.id === primaryId) || this.currentLayer;
         } else if (this.selectedLayerIds.size > 0) {
-            const firstId = this.selectedLayerIds.values().next().value;
+            const firstId = this._firstSelectedId();
             this.currentLayer = this.project.layers.find(l => l.id === firstId) || this.currentLayer;
         } else {
             this.currentLayer = null;
@@ -143,6 +213,7 @@ class _Selection {
     // left it, and the bulk bar recounts. The render path only reads the
     // selection (_pixelMapSelectionHits); this is where it is pruned.
     _screenSelectionChanged() {
+        this._leadWithScreen();
         if (typeof this._prunePixelMapSelection === 'function') this._prunePixelMapSelection();
         if (typeof this.updatePixelMapBulkActionUI === 'function') this.updatePixelMapBulkActionUI();
     }
@@ -156,7 +227,7 @@ class _Selection {
         } else if (this.selectedLayerIds.has(layer.id)) {
             this.selectedLayerIds.delete(layer.id);
             if (this.currentLayer && this.currentLayer.id === layer.id) {
-                const nextId = this.selectedLayerIds.values().next().value;
+                const nextId = this._firstSelectedId();
                 this.currentLayer = nextId ? this.project.layers.find(l => l.id === nextId) : null;
             }
         } else {
@@ -195,6 +266,8 @@ class _Selection {
         const rangeIds = order.slice(from, to + 1);
         this.selectedLayerIds = new Set(rangeIds);
         this.currentLayer = layer;
+        // Shift on a text or image row: the screen nearest it leads.
+        this._leadWithScreen(startIndex <= endIndex ? [...rangeIds].reverse() : rangeIds);
         this.lastSelectedLayerId = layer.id;
         // Slice 4 + Slice 13: same preserveSelection trick as
         // toggleLayerSelection so a shift-click range selection that crosses
@@ -275,13 +348,14 @@ class _Selection {
         const canvasOf = (layer) => (renderer && renderer._effectiveLayerCanvasId)
             ? renderer._effectiveLayerCanvasId(layer)
             : (layer.canvas_id || null);
-        const ids = this.project.layers
+        const layers = this.project.layers
             .filter(l => l.visible !== false)
-            .filter(l => !activeId || canvasOf(l) === activeId)
-            .map(l => l.id);
+            .filter(l => !activeId || canvasOf(l) === activeId);
+        const ids = layers.map(l => l.id);
         if (ids.length === 0) return 'none';
+        const screens = layers.filter(isScreen).map(l => l.id);
         const primaryId = (this.currentLayer && ids.includes(this.currentLayer.id))
-            ? this.currentLayer.id : ids[ids.length - 1];
+            ? this.currentLayer.id : (screens.length ? screens : ids).slice(-1)[0];
         this.setSelectedLayersByIds(ids, primaryId);
         return 'layers';
     }

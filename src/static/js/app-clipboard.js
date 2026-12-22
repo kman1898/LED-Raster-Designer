@@ -750,18 +750,20 @@ class _Clipboard {
     // ===== COPY/PASTE =====
     
     copyLayer() {
-        if (!this.currentLayer) return;
+        // The one layer picked last, of whatever type (app-selection.js).
+        const layer = this.pickedLayer();
+        if (!layer) return;
         
-        this.clipboard = JSON.parse(JSON.stringify(this.currentLayer));
+        this.clipboard = JSON.parse(JSON.stringify(layer));
         // Header/Footer bars as a copy of this screen alone keeps them, read
         // now, while its group is still there to read the row from.
         if (typeof this.riggingCopyFields === 'function') {
-            Object.assign(this.clipboard, this.riggingCopyFields(this.currentLayer) || {});
+            Object.assign(this.clipboard, this.riggingCopyFields(layer) || {});
         }
         sendClientLog('copy_layer', {
-            id: this.currentLayer.id,
-            name: this.currentLayer.name,
-            type: this.currentLayer.type || 'screen'
+            id: layer.id,
+            name: layer.name,
+            type: layer.type || 'screen'
         });
     }
     
