@@ -1,8 +1,9 @@
 // phone-page: what every phone page does the same way, kept in one place
 // for the IDM Locator's page (idm-phone.js) and the fiber patch page
 // (fiber-phone.js): its line in the app log, what it keeps on the phone,
-// its light or dark theme, the note at the foot of the screen, its
-// connection to the computer and the plain words for what stands in its way.
+// its light or dark theme, the note at the foot of the screen, the guards
+// against a quick double tap and against zooming, its connection to the
+// computer and the plain words for what stands in its way.
 // The page's id, theme and log are set up before this loads, by
 // templates/phone_boot.html; the look they share is phone_style.html.
 
@@ -105,6 +106,107 @@ function placeToast(el) {
         if (at && bar.contains(at)) top = top === null ? b.top : Math.min(top, b.top);
     });
     el.style.bottom = top === null ? '' : `${Math.max(16, Math.round(window.innerHeight - top + 8))}px`;
+}
+
+// ── one tap at a time ─────────────────────────────────────────────────────
+
+// A tap often changes what is under the finger: a checked module leaves the
+// swap list and the next one slides in, a picked fiber opens its plugs, a
+// sheet comes up or goes. The second half of a quick double tap then did
+// something nobody asked for (owner, 2026-12-22: "Stop a quick double
+// tap"). So a second tap at the first one's spot does nothing when it comes
+// this soon after it, or after the redraw that put something else there. A
+// tap anywhere else counts however fast it is, and so does a keyboard's or
+// a screen reader's press, which has no finger's spot.
+export const TAP = { ms: 500, px: 40 };
+
+// Puts the guard on the page, whose log lines start with `prefix`. `what`
+// names what a tap on an element would do, or gives null where it does
+// nothing; by name, since a redraw makes its rows anew. Then, if wanted:
+// `within`, the only part of the page held back; `twice(name)`, true for
+// what may be pressed twice at once while it stays put; `watching()`, false
+// while a redraw need not be looked at. What comes back is for the page:
+//   under(), redrawn(before)  around a redraw: did it change the spot?
+//   held(x, y)                a finger resting there did something itself
+export function oneTap(prefix, { what, within = '', twice = () => false, watching = () => true }) {
+    let press = null;   // the touch that has made no tap yet: {x, y, t}
+    let last = null;    // the last tap that counted: {x, y, t, on, under, moved, resting}
+    const at = (x, y) => what(document.elementFromPoint(x, y));
+    const under = () => (last && watching() ? at(last.x, last.y) : null);
+    document.addEventListener('pointerdown', (e) => {
+        if (!e.isPrimary) return;
+        press = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+        if (last) last.resting = false;
+    }, true);
+    document.addEventListener('pointercancel', () => { press = null; }, true);
+    // a resting finger's half second starts when it lifts
+    ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, (e) => {
+        if (!last || !last.resting) return;
+        last.t = e.timeStamp;
+        last.resting = false;
+    }, true));
+    document.addEventListener('click', (e) => {
+        // a checkbox's label clicks its box in turn: the same tap, let by
+        const tap = press;
+        press = null;
+        if (!tap || !e.detail) return;
+        const on = what(e.target);
+        if (on && last && (!within || e.target.closest(within))
+            && Math.hypot(tap.x - last.x, tap.y - last.y) <= TAP.px
+            && tap.t - Math.max(last.t, last.moved) < TAP.ms
+            && (at(last.x, last.y) !== last.under || (on === last.on && !twice(on)))) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            plog(`${prefix}_double_tap`, { on: typeof on === 'string' ? on : on.id || on.textContent.trim() },
+                { level: 'debug', msg: 'Phone let a quick second tap at the same spot go by' });
+            return;
+        }
+        last = { x: tap.x, y: tap.y, t: e.timeStamp, on, under: at(tap.x, tap.y), moved: 0, resting: false };
+    }, true);
+    return {
+        under,
+        redrawn(before) { if (last && under() !== before) last.moved = performance.now(); },
+        held(x, y) {
+            const on = at(x, y);
+            press = null;
+            last = { x, y, t: performance.now(), on, under: on, moved: 0, resting: true };
+        },
+    };
+}
+
+// ── no zooming ────────────────────────────────────────────────────────────
+
+// A phone page never zooms (owner, 2026-12-22). The viewport's limits (each
+// page's own) and the touch-action (phone_style.html) do it on most phones;
+// an iPhone pinches past the limits, so its gesture events and a two finger
+// move are stopped here. One finger is never touched: lists scroll and a
+// held button or row holds as it did.
+const ZOOM_TRIES = 3;
+export function noZoom(prefix) {
+    const stop = (e) => { if (e.cancelable) e.preventDefault(); };
+    ['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, stop, { passive: false }));
+    document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) stop(e); }, { passive: false });
+    const view = window.visualViewport;
+    const meta = document.querySelector('meta[name="viewport"]');
+    if (!view || !meta) return;
+    // A page the browser brings back zoomed in (a tab reopened, the phone
+    // turned): its limits set again put it at its own size. A few tries,
+    // so a browser that will not is left alone until it is right again.
+    const limits = meta.content;
+    let tries = 0;
+    const unzoom = () => {
+        if (view.scale <= 1.01) { tries = 0; return; }
+        if (tries >= ZOOM_TRIES) return;
+        tries += 1;
+        plog(`${prefix}_unzoom`, { scale: Math.round(view.scale * 100) / 100, tries },
+            { level: 'warn', msg: `Phone page was zoomed to ${view.scale.toFixed(2)}, put back to its own size` });
+        meta.content = limits.replace('maximum-scale=1,', 'maximum-scale=1.001,');
+        requestAnimationFrame(() => { meta.content = limits; });
+    };
+    view.addEventListener('resize', unzoom);
+    window.addEventListener('pageshow', unzoom);
+    document.addEventListener('visibilitychange', () => { tries = 0; if (document.visibilityState !== 'hidden') unzoom(); });
+    unzoom();
 }
 
 // ── the connection ────────────────────────────────────────────────────────

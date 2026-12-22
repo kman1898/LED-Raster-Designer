@@ -25,6 +25,11 @@ What this file pins:
   phone's back gesture, a lost connection, another show, a cable deleted
   while it is open and a refused request. It fits 360 x 640 to a tablet,
   upright and sideways, and shows typed names as text.
+* A quick double tap is one tap (owner, 2026-12-22): on a plug, on Undo,
+  Menu, Back and a row's three dots, and where the first tap, or a hold,
+  put something else under the finger. Two fast taps on two plugs both
+  count, and so do a tap after half a second and a keyboard's. The page
+  never zooms, as the IDM Locator's (test_idm_phone.py).
 
 Run locally:
     <venv python> scripts/run_tests.py --files tests/test_fiber_phone.py
@@ -51,6 +56,8 @@ import qr_reader  # noqa: E402
 from test_fiber_strands import (  # noqa: E402
     NONE, _bad, _box, _cable, _cvts, _link, _mark, _ok, _patch, _refused, _strands, _sx40,
 )
+
+from test_idm_phone import double_tap, next_tap, pinch, spot, swipe, tap_window  # noqa: E402
 
 BOTH = {'processor': True, 'breakout': True}
 
@@ -701,6 +708,7 @@ def test_single_plugs_replace_one_strand_and_say_when_none_is_left(e2e_server, p
     assert settled(ph, lambda: show_strands(s, xds[1]), lambda v: v == [6, 2]) == [6, 2]
     # undo, newest first: back on the bad one, then 2 bad again, then 4 good
     for strands, bad in (([6, 4], [3, 4]), ([6, 4], [2, 3, 4]), ([6, 4], [2, 3]), ([3, 4], [2])):
+        next_tap(ph)
         ph.tap('#fp-undo')
         got = settled(ph, lambda: (show_strands(s, xds[1]), s.bad(tac)), lambda v, w=(strands, bad): v == w)
         assert got == (strands, bad)
@@ -810,11 +818,13 @@ def test_a_scroll_never_checks_and_undo_takes_back_this_phones_own(show, phones)
     a, b = show.right[0], show.right[1]
     tap_row(ph, a)
     tap_row(ph, b)
+    next_tap(ph)
     tap_row(ph, b)
     toast_says(ph, 'is no longer checked off')
     ph.tap('#fp-undo')
     wait_checked(ph, b)
     toast_says(ph, 'is checked off again')
+    next_tap(ph)
     ph.tap('#fp-undo')
     wait_checked(ph, b, want=False)
     settled(ph, lambda: show.links()[(b, 'p1')]['patched'], lambda p: p == NONE)
@@ -822,6 +832,7 @@ def test_a_scroll_never_checks_and_undo_takes_back_this_phones_own(show, phones)
     settled(ph, lambda: show.links()[(a, 'p1')]['patched']['breakout'], bool)
     show.patch(show.usr, a, 'breakout', on=False)
     wait_checked(ph, a, want=False)
+    next_tap(ph)
     ph.tap('#fp-undo')
     toast_says(ph, 'changed on another device')
     assert ph.is_disabled('#fp-undo') and show.links()[(a, 'p1')]['patched'] == NONE
@@ -835,6 +846,168 @@ def test_fast_taps_land_in_the_order_they_were_made(show, phones):
             ph.evaluate("(sel) => document.querySelector(sel).click()", f'{row(box)} .fp-check')
         ph.wait_for_function("() => !window.fiberPhone.S.chains.size && !window.fiberPhone.S.pending.size")
         assert checked(ph, box) is want and show.links()[(box, 'p1')]['patched']['breakout'] is want
+
+
+def test_a_quick_double_tap_is_one_tap(show, phones):
+    ph = phones(at(show.tac, 'breakout'))
+    state = "() => { const s = window.fiberPhone.S; return [s.sheet, s.undo.length, s.place && s.place.end]; }"
+    a, b, c = show.right[0], show.right[1], show.right[2]
+    assert ph.evaluate("() => window.fiberPhone.TAP") == {'ms': 500, 'px': 40}
+    ph.evaluate("""() => { window.__taps = []; window.addEventListener('click', e => {
+        if (e.detail) window.__taps.push([Math.round(e.clientX), Math.round(e.clientY)]); }, true); }""")
+    # a plug, on its words and on its box: checked, and left checked
+    for box, part in ((a, '.fp-name'), (b, '.fp-check')):
+        double_tap(ph, f'{row(box)} {part}')
+        got = ph.evaluate("() => window.__taps.splice(0)")
+        assert len(got) == 2 and got[0] == got[1], 'both taps reached the page, at one spot'
+        assert checked(ph, box)
+    assert ph.evaluate(state) == [None, 2, 'breakout'] and not ph.is_visible('#ph-toast.show')
+    settled(ph, lambda: show.links()[(b, 'p1')]['patched']['breakout'], bool)
+    # tapped again after the half second, it clears
+    tap_row(ph, b)
+    assert not checked(ph, b)
+    # two fast taps on two plugs both count, side by side or not
+    x, y = spot(ph, f'{row(b)} .fp-name')
+    next_tap(ph)
+    ph.touchscreen.tap(x, y)
+    tap_window(ph, 10000)
+    ph.touchscreen.tap(*spot(ph, f'{row(c)} .fp-name'))
+    assert checked(ph, b) and checked(ph, c)
+    tap_window(ph, 500)
+    next_tap(ph)
+    foot, top = (ph.locator(row(box)).bounding_box() for box in (b, c))
+    ph.touchscreen.tap(x, foot['y'] + foot['height'] - 6)
+    tap_window(ph, 10000)
+    ph.touchscreen.tap(x, top['y'] + 6)
+    assert not checked(ph, b) and not checked(ph, c)
+    tap_window(ph, 500)
+    next_tap(ph)
+    # no finger, no spot: a keyboard's press and a screen reader's count
+    ph.focus(f'{row(c)} .fp-check')
+    ph.keyboard.press('Enter')
+    assert checked(ph, c)
+    ph.evaluate("(s) => document.querySelector(s).click()", f'{row(c)} .fp-check')
+    assert not checked(ph, c)
+    # Undo takes back one step, the three dots leave their sheet up
+    steps = ph.evaluate(state)[1]
+    double_tap(ph, '#fp-undo')
+    assert ph.evaluate(state)[1] == steps - 1 and checked(ph, c)
+    double_tap(ph, f'{row(a)} .fp-more')
+    assert ph.is_visible('#fp-shade') and ph.evaluate(state)[0] == 'bad'
+    assert not ph.locator('#fp-picks [aria-checked="true"]').count()
+    ph.tap('#fp-cancel')
+    ph.wait_for_selector('#fp-shade', state='hidden')
+    assert not ph._errors, ph._errors
+
+
+def test_a_double_tap_never_reaches_what_came_up_under_the_finger(show, phones):
+    ph = phones()
+    none_checked = lambda: not ph.locator('.fp-check[aria-checked="true"]').count()  # noqa: E731
+    # the page's own hit test: what of it is at a spot
+    under = lambda x, y, sel: ph.evaluate("([x, y, s]) => !!document.elementFromPoint(x, y).closest(s)", [x, y, sel])  # noqa: E731
+
+    # an end picked: its plugs come up under the finger
+    x, y = double_tap(ph, f'[data-cable="{show.tac}"][data-end="breakout"]')
+    ph.wait_for_selector(row(show.right[0]))
+    assert under(x, y, '.fp-row') and none_checked() and not ph.is_visible('#fp-shade')
+    # a held row at the top: the sheet comes up below it, and a quick tap as
+    # the finger lifts, now on the shade, does not close it
+    def held(box):
+        r = ph.locator(f'{row(box)} .fp-info').bounding_box()
+        tap_window(ph, 10000)
+        hold(ph, f'{row(box)} .fp-info')
+        ph.wait_for_selector('#fp-shade', state='visible')
+        spot_ = r['x'] + 40, r['y'] + r['height'] / 2
+        ph.touchscreen.tap(*spot_)
+        assert ph.is_visible('#fp-shade') and not ph.locator('#fp-picks [aria-checked="true"]').count()
+        tap_window(ph, 500)
+        next_tap(ph)
+        return spot_
+    x, y = held(show.right[0])
+    assert under(x, y, '#fp-shade') and not under(x, y, '.fp-sheet')
+    pick = spot(ph, '#fp-picks [data-pick]')[1]
+    ph.touchscreen.tap(x, y)
+    ph.wait_for_selector('#fp-shade', state='hidden')
+    # one held where the first strand comes up: it is not picked, and a tap
+    # after the half second picks it
+    low = ph.evaluate("""(pick) => { const mid = (n) => { const r = n.getBoundingClientRect(); return r.top + r.height / 2; };
+        const node = [...document.querySelectorAll('.fp-row .fp-info')].find(n => mid(n) >= pick);
+        window.scrollBy(0, mid(node) - pick);
+        return node.closest('.fp-row').dataset.link.split(':')[0]; }""", pick)
+    next_tap(ph)
+    x, y = held(low)
+    assert under(x, y, '#fp-picks [data-pick]')
+    ph.touchscreen.tap(x, y)
+    assert ph.locator('#fp-picks [aria-checked="true"]').count() == 1
+    # Cancel, then Mark bad, which closes the sheet once the computer has
+    # answered: the row under each is left alone
+    ph.evaluate("() => window.scrollTo(0, 200)")
+    x, y = double_tap(ph, '#fp-cancel')
+    ph.wait_for_selector('#fp-shade', state='hidden')
+    assert under(x, y, '.fp-row') and none_checked()
+    ph.tap(f'{row(show.right[2])} .fp-more')
+    ph.wait_for_selector('#fp-shade', state='visible')
+    ph.tap('#fp-picks [data-pick] >> nth=0')
+    x, y = spot(ph, '#fp-go')
+    next_tap(ph)
+    ph.touchscreen.tap(x, y)
+    tap_window(ph, 10000)
+    ph.wait_for_selector('#fp-shade', state='hidden')
+    ph.touchscreen.tap(x, y)
+    assert under(x, y, '.fp-row') and none_checked() and len(show.bad(show.tac)) == 1
+    tap_window(ph, 500)
+    next_tap(ph)
+    ph.touchscreen.tap(x, y)
+    assert not none_checked()
+    # Back: one step back, and the fiber that comes up is not opened
+    ph.evaluate("() => window.scrollTo(0, 0)")
+    x, y = double_tap(ph, '#fp-back')
+    ph.wait_for_selector('.fp-card', state='visible')
+    assert ph.evaluate("() => window.fiberPhone.S.place") is None and '/fiber-phone' in ph.url
+    # Menu, its colors and its Back, each once
+    double_tap(ph, '#fp-menu-open')
+    assert ph.is_visible('#fp-menu') and ph.get_attribute('html', 'data-theme') == 'dark'
+    double_tap(ph, '#fp-theme')
+    assert ph.get_attribute('html', 'data-theme') == 'light'
+    double_tap(ph, '#fp-menu-close')
+    assert not ph.is_visible('#fp-menu') and ph.is_visible('.fp-card')
+
+
+def test_the_page_never_zooms(show, phones):
+    ph = phones()
+    cdp = ph.context.new_cdp_session(ph)
+    limits = [p.strip() for p in ph.get_attribute('meta[name="viewport"]', 'content').split(',')]
+    assert limits == ['width=device-width', 'initial-scale=1', 'minimum-scale=1', 'maximum-scale=1', 'user-scalable=no',
+                      'viewport-fit=cover']
+    actions = "() => [...new Set([...document.querySelectorAll('html, body, body *')].map(n => getComputedStyle(n).touchAction))]"
+    scale = "() => window.visualViewport.scale"
+    # the fibers, one end's plugs, the bad strand sheet
+    assert ph.evaluate(actions) == ['pan-x pan-y'] and pinch(ph, cdp) == 1
+    next_tap(ph)
+    ph.tap(f'[data-cable="{show.tac}"][data-end="breakout"]')
+    ph.wait_for_selector(row(show.right[0]))
+    assert ph.evaluate(actions) == ['pan-x pan-y'] and pinch(ph, cdp) == 1
+    double_tap(ph, '#fp-title')
+    double_tap(ph, f'{row(show.right[0])} .fp-name')
+    assert ph.evaluate(scale) == 1 and checked(ph, show.right[0])
+    assert not any(checked(ph, box) for box in show.right[1:] + show.left)
+    # what an iPhone sends for a pinch is stopped; one finger is not
+    got = ph.evaluate("""() => {
+        const fire = (e) => { row.dispatchEvent(e); return e.defaultPrevented; };
+        const row = document.querySelector('.fp-row .fp-info');
+        const touch = (id) => new Touch({identifier: id, target: row, clientX: 100 + 40 * id, clientY: 300});
+        const move = (n) => new TouchEvent('touchmove', {bubbles: true, cancelable: true,
+            touches: Array.from({length: n}, (_, i) => touch(i)), changedTouches: [touch(0)]});
+        return [...['gesturestart', 'gesturechange', 'gestureend'].map(n => fire(new Event(n, {bubbles: true, cancelable: true}))),
+            fire(move(2)), fire(move(1))];
+    }""")
+    assert got == [True, True, True, True, False], got
+    swipe(cdp, 120, 700, 300)
+    assert settled(ph, lambda: ph.evaluate("() => window.scrollY"), lambda v: v > 150) > 150
+    ph.wait_for_timeout(600)
+    hold(ph, f'{row(show.right[3])} .fp-info')
+    ph.wait_for_selector('#fp-shade', state='visible')
+    assert pinch(ph, cdp) == 1 and ph.is_visible('#fp-shade')
 
 
 def test_a_reload_comes_back_to_the_same_place(show, phones):
@@ -887,11 +1060,13 @@ def test_a_phone_that_slept_catches_up(show, phones):
     ph.wait_for_selector('#fp-message', state='hidden')
     # a request that does not get there puts the tap back and says so
     ph.route('**/patched?**', lambda route: route.abort())
+    next_tap(ph)
     tap_row(ph, box)
     toast_says(ph, 'did not reach the computer')
     wait_checked(ph, box, want=False)
     assert ph.is_disabled('#fp-undo')
     ph.unroute('**/patched?**')
+    next_tap(ph)
     tap_row(ph, box)
     wait_checked(ph, box)
     settled(ph, lambda: show.links()[(box, 'p1')]['patched']['breakout'], bool)

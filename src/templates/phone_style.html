@@ -20,7 +20,12 @@
             font: 16px/1.3 system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
             -webkit-text-size-adjust: 100%; overflow-x: hidden;
         }
-        button { font: inherit; color: var(--btn-text); touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+        button { font: inherit; color: var(--btn-text); -webkit-tap-highlight-color: transparent; }
+        /* A finger scrolls and taps; no pinch and no double tap zooms (with
+           each page's viewport limits and phone-page.js noZoom). A field
+           under 16px would make an iPhone zoom in to it. */
+        * { touch-action: pan-x pan-y; }
+        input, select, textarea { font-size: 16px; }
         [hidden] { display: none !important; }
         .ph-top { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; min-height: 48px; }
         .ph-who { flex: 1 1 auto; min-width: 0; }

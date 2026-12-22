@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- This page never zooms (owner, 2026-12-22): the limits here, the
+         touch-action in phone_style.html, and for iPhones, which pass over
+         both for a pinch, phone-page.js noZoom. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
     <meta name="color-scheme" content="dark">
     <!-- The fiber patch page on a phone (routes_fiber_phone.py,
          fiber-phone.js): a tech at either end of a fiber cable checks off
@@ -54,7 +57,7 @@
            phone's own long-press menu stays away. */
         .fp-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
         .fp-row { min-width: 0; display: flex; align-items: stretch; gap: 10px; padding: 10px 12px; background: var(--card);
-            border: 1px solid var(--line); border-radius: 14px; cursor: pointer; touch-action: manipulation;
+            border: 1px solid var(--line); border-radius: 14px; cursor: pointer;
             -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
         .fp-row:active { border-color: var(--check-line); }
         .fp-info { flex: 1 1 auto; min-width: 0; }
