@@ -76,6 +76,11 @@ What this file pins:
   that is not the usual, and opens the options; the rows scroll while the
   top bar and Undo and Redo stay put, on a phone held upright or on its
   side. The main screen's Swap mode tag opens the options at its switch.
+* The page never zooms (owner, 2026-12-22): the viewport's limits, a
+  touch-action with no pinch or double tap in it, and a guard that stops
+  an iPhone's gesture events and a two finger move and leaves one finger
+  alone; a page that comes back zoomed in sets its limits again. The
+  fiber page is as it was.
 * Rows from (owner, 2026-11-24): each screen has a Top / Bottom switch, in
   its heading on the tab's lists and in the phone's options, where the
   phone's headings say "Rows from the bottom" (and "top" when the screens
@@ -873,6 +878,128 @@ def test_the_swap_mode_tag_opens_the_options_at_its_switch(page, e2e_server, pw_
     finally:
         ctx.close()
         swap_off(page)
+
+
+def swipe(cdp, x, y0, y1):
+    """One finger dragged up or down the screen."""
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchStart', 'touchPoints': [{'x': x, 'y': y0}]})
+    for i in range(1, 9):
+        cdp.send('Input.dispatchTouchEvent', {'type': 'touchMove',
+                                              'touchPoints': [{'x': x, 'y': y0 + (y1 - y0) * i / 8}]})
+    cdp.send('Input.dispatchTouchEvent', {'type': 'touchEnd', 'touchPoints': []})
+
+
+def pinch(ph, cdp):
+    """Two fingers spread apart in the middle of the screen; the zoom after."""
+    def touch(kind, apart):
+        cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [] if apart is None else [
+            {'x': 190, 'y': 400 - apart, 'id': 0}, {'x': 190, 'y': 400 + apart, 'id': 1}]})
+    touch('touchStart', 40)
+    for apart in range(50, 210, 10):
+        touch('touchMove', apart)
+    touch('touchEnd', None)
+    ph.wait_for_timeout(300)
+    return ph.evaluate("() => window.visualViewport.scale")
+
+
+def test_the_phone_page_never_zooms(page, e2e_server, pw_browser):
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    put_marks(page, 'IdmA', 2, 2, [f'{c},{r},{x},{y}' for c in range(3) for r in range(2) for x in range(2) for y in range(2)])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    scale = lambda: ph.evaluate("() => window.visualViewport.scale")  # noqa: E731
+    try:
+        cdp = ctx.new_cdp_session(ph)
+        limits = ph.get_attribute('meta[name="viewport"]', 'content')
+        for part in ('initial-scale=1', 'minimum-scale=1', 'maximum-scale=1', 'user-scalable=no', 'viewport-fit=cover'):
+            assert part in [p.strip() for p in limits.split(',')], limits
+        # nothing on the page lets a pinch or a double tap zoom, the arrows
+        # keep their hold, and no field is small enough for an iPhone to
+        # zoom in to
+        actions = ph.evaluate("""() => Array.from(new Set(Array.from(document.querySelectorAll('html, body, body *'))
+            .map(e => (e.closest('.ph-pad .ph-btn') ? 'pad: ' : '') + getComputedStyle(e).touchAction))).sort()""")
+        assert actions == ['pad: none', 'pan-x pan-y'], actions
+        assert ph.evaluate("""() => Array.from(document.querySelectorAll('input, select, textarea'))
+            .every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)""")
+        # a pinch, on the main screen and on the swap list
+        assert pinch(ph, cdp) == 1
+        open_swap(ph)
+        assert pinch(ph, cdp) == 1
+        # what an iPhone sends for a pinch is stopped; one finger is not
+        got = ph.evaluate("""() => {
+            const fire = (target, e) => { target.dispatchEvent(e); return e.defaultPrevented; };
+            const row = document.querySelector('#ph-list .ph-row-text'), out = {};
+            ['gesturestart', 'gesturechange', 'gestureend'].forEach(n => {
+                out[n] = fire(row, new Event(n, {bubbles: true, cancelable: true})); });
+            const touch = (id, y) => new Touch({identifier: id, target: row, clientX: 100 + 40 * id, clientY: y});
+            const move = (n) => new TouchEvent('touchmove', {bubbles: true, cancelable: true,
+                touches: Array.from({length: n}, (_, i) => touch(i, 300)), changedTouches: [touch(0, 300)]});
+            out.one = fire(row, move(1)); out.two = fire(row, move(2));
+            return out;
+        }""")
+        assert got == {'gesturestart': True, 'gesturechange': True, 'gestureend': True, 'one': False, 'two': True}, got
+        # one finger scrolls the list
+        swipe(cdp, 120, 600, 250)
+        assert settled(ph, lambda: ph.evaluate(SWAP_PAGE_JS)['at'], lambda v: v > 150) > 150
+        # (once it has come to rest: set back to the top any sooner, the
+        # rest of the swipe scrolls it on)
+        ph.evaluate("""async () => { const s = document.getElementById('ph-swap-scroll');
+            for (let last = -1, still = 0; still < 10; still = s.scrollTop === last ? still + 1 : 0, last = s.scrollTop)
+                await new Promise(r => setTimeout(r, 30));
+            s.scrollTop = 0; }""")
+        assert ph.evaluate(SWAP_PAGE_JS)['at'] == 0
+        # fast double taps, on the title, a heading, a row and Options: no
+        # zoom, and each tap counts
+        for sel in ('#ph-swap-title', '#ph-list .ph-group-name'):
+            x, y = ph.evaluate("""(s) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(s));
+                const b = r.getBoundingClientRect(); return [b.left + 10, b.top + b.height / 2]; }""", sel)
+            ph.touchscreen.tap(x, y)
+            ph.touchscreen.tap(x, y)
+            ph.wait_for_timeout(350)
+            assert scale() == 1, sel
+        assert len(phone_rows(ph)) == 24
+        ph.tap('#ph-swap-options')
+        ph.tap('#ph-swap-options')
+        assert not ph.is_visible('#ph-swap-panel') and scale() == 1
+        for key in ('0,0,0,0', '0,0,0,1'):
+            ph.tap(f'#ph-list .ph-row[data-ph-key="{key}"] input')
+        assert settled(page, lambda: len(marks_of(page, 'IdmA')), lambda n: n == 22) == 22
+        settled(ph, lambda: ph.evaluate("() => window.idmPhone.S.undo.length"), lambda n: n == 2)
+        ph.tap('#ph-swap-undo')
+        ph.tap('#ph-swap-undo')
+        assert settled(page, lambda: len(marks_of(page, 'IdmA')), lambda n: n == 24) == 24
+        ph.wait_for_timeout(350)
+        assert scale() == 1
+        # brought back zoomed in: the limits are set again, and left alone
+        # by a browser that will not after a few tries
+        tried = ph.evaluate("""async () => {
+            const meta = document.querySelector('meta[name="viewport"]'), was = meta.content, seen = [];
+            const watch = new MutationObserver(ms => ms.forEach(() => seen.push(meta.content)));
+            watch.observe(meta, {attributes: true});
+            let scale = 1.6;
+            Object.defineProperty(visualViewport, 'scale', {configurable: true, get: () => scale});
+            for (let i = 0; i < 6; i++) {
+                visualViewport.dispatchEvent(new Event('resize'));
+                await new Promise(r => setTimeout(r, 80));
+            }
+            const stuck = seen.length;
+            scale = 1; visualViewport.dispatchEvent(new Event('resize'));
+            scale = 1.6; window.dispatchEvent(new Event('pageshow'));
+            await new Promise(r => setTimeout(r, 80));
+            delete visualViewport.scale;
+            watch.disconnect();
+            return {stuck, again: seen.length - stuck, same: meta.content === was, touched: seen.length > 0};
+        }""")
+        assert tried == {'stuck': 6, 'again': 2, 'same': True, 'touched': True}, tried
+        assert not ph._errors, ph._errors
+        # the fiber page keeps its own ways
+        ph.goto(e2e_server.rstrip('/') + '/fiber-phone', wait_until='domcontentloaded')
+        assert ph.get_attribute('meta[name="viewport"]', 'content') == 'width=device-width, initial-scale=1, viewport-fit=cover'
+        assert ph.evaluate("() => getComputedStyle(document.body).touchAction") == 'auto'
+        # (and the same pinch does zoom there, so it was a real one above)
+        assert pinch(ph, cdp) > 1.5
+    finally:
+        ctx.close()
 
 
 def test_the_menu_holds_what_jumps_or_repaints_the_wall(page, e2e_server, pw_browser):
