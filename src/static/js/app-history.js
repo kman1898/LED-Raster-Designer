@@ -22,6 +22,38 @@ function sameJsonValue(a, b) {
     return true;
 }
 
+// The server's answer `got` to a group change that went when a value was
+// `was`, with what the page changed since (`now`) kept: a list of records with
+// ids record by record, a record key by key, anything else whole. Only what
+// the page did not touch is the server's.
+function mergeNewer(was, now, got) {
+    if (sameJsonValue(was, now)) return got;
+    if (sameJsonValue(was, got)) return now;
+    const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+    if (plain(now) && plain(got)) {
+        const old = plain(was) ? was : {};
+        const out = {};
+        new Set([...Object.keys(got), ...Object.keys(now)]).forEach(k => {
+            const v = mergeNewer(old[k], now[k], got[k]);
+            if (v !== undefined) out[k] = v;
+        });
+        return out;
+    }
+    const records = (v) => Array.isArray(v) && v.every(x => plain(x) && x.id !== undefined);
+    if (records(was) && records(now) && records(got)) {
+        const byId = (list) => new Map(list.map(x => [x.id, x]));
+        const w = byId(was), n = byId(now), g = byId(got);
+        const ids = got.map(x => x.id).filter(id => n.has(id) || !w.has(id))
+            .concat(now.map(x => x.id).filter(id => !g.has(id) && !w.has(id)));
+        if (!sameJsonValue(was.map(x => x.id), now.map(x => x.id))) {
+            const at = (id) => (n.has(id) ? now.findIndex(x => x.id === id) : now.length);
+            ids.sort((a, b) => at(a) - at(b));
+        }
+        return ids.map(id => mergeNewer(w.get(id), n.get(id), g.get(id)));
+    }
+    return now;
+}
+
 // Per-screen settings that change only what the canvas draws - labels,
 // tags, borders - and nothing the tray, the Power and Data figures or the
 // naming read (each one searched for, 2026-12-19). An undo step that
@@ -76,6 +108,8 @@ class _History {
         // A held number's step so far belonged to the history going away;
         // the hold goes on, and what it changes from here is a step of the
         // new one (_wireNumberHold).
+        // So did a group change still on its way (app-screen-groups).
+        if (typeof this._letGroupChangesGo === 'function') this._letGroupChangesGo();
         if (this._numberHold) { this._numberHold.action = null; this._numberHold.json = null; }
         this.history = [];
         this.historyIndex = -1;
@@ -200,6 +234,9 @@ class _History {
         // A number spinner held down (or a slider dragged) is one step,
         // taken when it is let go (_wireNumberHold).
         if (this._numberHoldTakes(action)) return;
+        // A group change still on its way was made before this one: this
+        // step waits for its (app-screen-groups _commitGroupChange).
+        if (typeof this._groupHoldsStep === 'function' && this._groupHoldsStep(action)) return;
         // Any other step made during a hold lands after the hold's ticks so
         // far, as their own step: this one carries none of them.
         if (this._numberHold && this._numberHold.action) this._numberHoldCheckpoint();
@@ -319,6 +356,13 @@ class _History {
         // one string shared by every entry that holds the same logo, not
         // a fresh copy per entry (_shareBinderLogo).
         this._shareBinderLogo(snapshot, current ? current.project : this.project);
+        // What the server's answer to a group change added, once later
+        // edits have taken their steps: part of the newest one, not a step
+        // of its own (app-screen-groups _commitGroupChange).
+        if (this._foldIntoLastStep && current) {
+            current.project = snapshot;
+            return;
+        }
         const state = {
             action: action,
             project: snapshot,
@@ -664,6 +708,12 @@ class _History {
         const inflight = [...(this._inflightLayerPuts || [])]
             .concat([...((this._layerPutChains && this._layerPutChains.values()) || [])]
                 .map(p => Promise.resolve(p).catch(() => {})));
+        // And behind a group change on its way, which is let go: it was
+        // made on the show this one takes the place of.
+        if (typeof this._groupChangeOut === 'function' && this._groupChangeOut()) {
+            this._letGroupChangesGo();
+            inflight.push(this._groupCommitChain);
+        }
         // Every one of those is older than the show put back here, and so
         // is its echo, which can still land after this PUT's answer: it is
         // dropped (app-core _noteShowReplaced). Leaving a guide put the
@@ -772,6 +822,12 @@ class _History {
             return JSON.stringify(v) === undefined ? 'null' : JSON.stringify(v);
         };
         return walk(value);
+    }
+
+    // The edits between two copies of the show (`was` to `now`, JSON) put
+    // on top of `show`, as a show of its own.
+    _mergeEdits(was, now, show) {
+        return JSON.parse(JSON.stringify(mergeNewer(JSON.parse(was), JSON.parse(now), show)));
     }
 
     _adoptRestoredProjectRepair(entry, repaired) {

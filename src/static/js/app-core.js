@@ -29,7 +29,26 @@ setClientLogPage(PAGE_CLIENT_ID);
 const SHOW_WRITE = /^\/api\/(project|layer|canvas|processors|port-assignments|beaches)(\/|$)/;
 const NOT_SHOW_WRITES = new Set(['/api/project/unsaved', '/api/project/stage3d',
     '/api/port-assignments/resolve', '/api/port-assignments/link-check']);
-export const LIVE_WRITES = { out: 0, onSettled: null, onGuideRefused: null };
+// `gate`: a group change on its way (app-screen-groups _commitGroupChange),
+// which puts the whole show on the server. A write made meanwhile goes once
+// it is answered: overtaking it, the write was put back by the older show.
+// `reading`: answers here whose body is still being read, so what they
+// bring is not on the page yet. `waiting`: who waits for both to be none.
+export const LIVE_WRITES = {
+    out: 0, onSettled: null, onGuideRefused: null, gate: null, reading: 0, waiting: [],
+};
+
+// Is a write to the show on its way, or its answer not taken in yet?
+export function liveWritesOut() {
+    return LIVE_WRITES.out > 0 || LIVE_WRITES.reading > 0;
+}
+// Resolves once none is.
+export function liveWritesLanded() {
+    return liveWritesOut() ? new Promise(resolve => LIVE_WRITES.waiting.push(resolve)) : Promise.resolve();
+}
+function liveWritesTell() {
+    if (!liveWritesOut()) LIVE_WRITES.waiting.splice(0).forEach(resolve => resolve());
+}
 
 // ONLY THE PAGE THAT MAKES A CHANGE WRITES IT (owner, 2026-11-10). The
 // running app is a live service and other tabs and devices follow along.
@@ -135,7 +154,12 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
             holdRefused(this, input, init);
             return Promise.reject(new TypeError('LED Raster Designer is not running'));
         }
-        const raw = native.call(this, input, init);
+        const go = () => native.call(this, input, init);
+        const raw = write && LIVE_WRITES.gate ? LIVE_WRITES.gate.then(() => {
+            if (!SERVER_LINK.gone) return go();
+            holdRefused(this, input, init);
+            throw new TypeError('LED Raster Designer is not running');
+        }) : go();
         if (long) {
             const over = () => { SERVER_LINK.working = Math.max(0, SERVER_LINK.working - 1); };
             SERVER_LINK.working += 1;
@@ -160,11 +184,24 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
             if (LIVE_WRITES.out === 0) {
                 setTimeout(() => {
                     if (LIVE_WRITES.out === 0 && typeof LIVE_WRITES.onSettled === 'function') LIVE_WRITES.onSettled();
+                    liveWritesTell();
                 }, 0);
             }
         };
+        // Its body read, and what the caller does with it done.
+        const watchBody = (res) => {
+            const read = res.json;
+            res.json = function () {
+                LIVE_WRITES.reading += 1;
+                const done = () => setTimeout(() => { LIVE_WRITES.reading -= 1; liveWritesTell(); }, 0);
+                const body = read.call(res);
+                body.then(done, done);
+                return body;
+            };
+        };
         return sent.then((res) => {
             landed();
+            if (res && typeof res.json === 'function') watchBody(res);
             // refused while a guide runs on another page (routes_project)
             if (res && res.status === 409 && res.headers.get('X-LRD-Guide') === 'running'
                     && typeof LIVE_WRITES.onGuideRefused === 'function') {
@@ -1220,6 +1257,7 @@ export class LEDRasterApp {
         // A number held here: its ticks so far are its own step, not the
         // other page's (app-history _numberHoldCheckpoint).
         if (otherPage && typeof this._numberHoldCheckpoint === 'function') this._numberHoldCheckpoint();
+        if (otherPage && typeof this._takeGroupStepsDue === 'function') this._takeGroupStepsDue();
         sendClientLog('socket_layer_updated', { id: layer.id, own: !!own });
         // The server's copy of a screen is taken in and shown; nothing
         // worked out on the way is written back (FOLLOWING). Another
@@ -1397,6 +1435,7 @@ export class LEDRasterApp {
             // a snapshot still waiting is of this page's own edit, before the replace
             if (typeof this._flushPendingSaveState === 'function') this._flushPendingSaveState();
             if (typeof this._numberHoldCheckpoint === 'function') this._numberHoldCheckpoint();
+            if (typeof this._takeGroupStepsDue === 'function') this._takeGroupStepsDue();
         } else if (this._saveStateTimer) {
             // the show it was of is gone, and its history with it
             clearTimeout(this._saveStateTimer);
@@ -2547,7 +2586,17 @@ export class LEDRasterApp {
         return tracked;
     }
 
+    // A group change on its way counts with them (app-screen-groups
+    // _commitGroupChange), and so do the saves it leaves behind: a guide's next
+    // step ran while the group was still saving, and its edit went with the
+    // group's answer (2026-12-21). The group change itself waits on
+    // _screenSavesSettled, never on this, or it would wait for itself.
     _layerSavesSettled() {
+        if (!this._groupChangeOut()) return this._screenSavesSettled();
+        return this._groupCommitChain.then(() => this._layerSavesSettled());
+    }
+
+    _screenSavesSettled() {
         const pending = [...(this._inflightLayerPuts || [])]
             .concat([...((this._layerPutChains && this._layerPutChains.values()) || [])])
             // and an undo or redo's restore PUT (app-history

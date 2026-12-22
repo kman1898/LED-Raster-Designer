@@ -144,6 +144,13 @@ HARDWARE
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
 
+RELIABILITY
+
+- FIX: On a slow or busy computer, an edit made right after grouping
+  screens no longer goes back. The Names switch, a size, a move, a name,
+  a distro and a processor are all kept, each as its own undo step, and
+  an undo pressed right after grouping takes the group back.
+
 v1.7.7 - December 20, 2026
 ----------------------------
 

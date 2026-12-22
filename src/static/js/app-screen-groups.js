@@ -33,7 +33,7 @@
 // project. /api/project (restore_project) is the one funnel that runs
 // _enforce_group_integrity, so the SERVER decides what a membership that
 // disagrees with itself repairs to - none of that logic is repeated here.
-import { LEDRasterApp } from './app-core.js';
+import { LEDRasterApp, LIVE_WRITES, liveWritesOut, liveWritesLanded } from './app-core.js';
 import { sendClientLog, holdDragOff, nameFieldEnter, escapeCovered, showLookOwn } from './helpers.js';
 import { stripScreenFeeds, SCREEN_FEED_KEYS } from './app-clipboard.js';
 import { s3dCopyPlacement } from './app-stage3d.js';
@@ -42,6 +42,10 @@ import { s3dCopyPlacement } from './app-stage3d.js';
 // members' cabinet sizes differ (updateGroupRouteControl).
 const ROUTE_SIZES_DIFFER_TEXT =
     'Cabinet sizes differ, so runs stay per screen. Use Custom to run across.';
+
+// How many times a group change sends the show while edits keep coming in
+// under its answer (_commitGroupChange).
+const GROUP_SENDS = 10;
 
 class _ScreenGroups {
 
@@ -611,55 +615,47 @@ class _ScreenGroups {
     // `pullBefore` (Delete Group): the pull sheet's rows as they printed
     // before the change (_pullLiveRowKeys); an edit on a row that went is
     // dropped once the repaired project is in, before the snapshot.
+    //
+    // AN EDIT MADE WHILE THE CHANGE IS ON ITS WAY IS KEPT (2026-12-21). The
+    // answer holds the show as it was sent, so taking it in over a newer
+    // edit threw the edit away: the guide's "Name each group", clicked while
+    // the group was still saving on a busy PC, read Screens and went back.
+    //   * On the server: a write made meanwhile goes after this one
+    //     (app-core LIVE_WRITES.gate).
+    //   * On the page: the edits made since are put back on top of the
+    //     answer (_takeGroupAnswer), and the show is sent again as it then
+    //     stands, up to GROUP_SENDS times.
+    //   * In the history: a step asked for meanwhile waits
+    //     (_groupHoldsStep) and is taken after this one's, each from the
+    //     show as it was made, on top of the answer.
+    // An Undo or Redo pressed meanwhile waits for all of them, as for any
+    // edit the server has not answered (_holdHistoryKey). A show opened,
+    // made new or put back takes this one's place: the change is let go
+    // (_letGroupChangesGo).
     _commitGroupChange(actionLabel, { releaseScreensPorts = false, pullBefore = null } = {}) {
+        const change = {
+            action: actionLabel,
+            json: JSON.stringify(this.project, this._snapshotReplacer),
+            release: releaseScreensPorts,
+            pullBefore,
+            // the steps asked for since: {action, json}
+            edits: [],
+            // a step of an earlier edit still waiting for its own timer
+            // was, and is, one step with this one
+            earlierEdit: !!this._saveStateTimer,
+            taken: false,
+            gone: false,
+        };
+        if (!this._groupChanges) this._groupChanges = [];
+        this._groupChanges.push(change);
+        this._historyWriteOut();
         const run = async () => {
-            const token = (this._groupCommitSeq = (this._groupCommitSeq || 0) + 1);
-            this._groupCommitDepth = (this._groupCommitDepth || 0) + 1;
-            let repaired = null;
             try {
-                // A screen's save still on its way lands first: landing
-                // after this PUT, it put the screen back as it was before
-                // the change, out of the group (2026-11-16).
-                if (typeof this._layerSavesSettled === 'function') await this._layerSavesSettled();
-                const res = await fetch(`/api/project?${this._replaceQuery('group')}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(releaseScreensPorts
-                        ? { ...this.project, release_screens_ports: true } : this.project),
-                });
-                repaired = await res.json();
-            } catch (err) {
-                sendClientLog('screen_group_commit_failed', {
-                    action: actionLabel, error: String(err),
-                });
+                await this._sendGroupChange(change);
             } finally {
-                this._groupCommitDepth -= 1;
+                this._groupChanges = this._groupChanges.filter(c => c !== change);
+                this._historyWriteLanded();
             }
-            if (token !== this._groupCommitSeq) {
-                sendClientLog('screen_group_commit_superseded', {
-                    action: actionLabel, token, current: this._groupCommitSeq,
-                });
-            } else {
-                this._adoptRepairedProject(repaired);
-                if (pullBefore) this._dropPullEditsGoneWith(pullBefore);
-            }
-            // Every group verb rewrites the screen selection (hide, delete,
-            // duplicate, the cross-canvas regroup, the adopt above): the
-            // Pixel Map cabinet selection is pruned to match, so keys on a
-            // screen that left it cannot come back with it later.
-            if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
-            this.saveState(actionLabel);
-            sendClientLog('screen_group_change', {
-                action: actionLabel,
-                groups: (this.project.groups || []).map(g => ({
-                    id: g.id, name: g.name, members: (g.layer_ids || []).length,
-                })),
-            });
-            this.renderLayers();
-            if (typeof this.loadLayerToInputs === 'function') {
-                try { this.loadLayerToInputs(); } catch (_) { /* inputs are optional here */ }
-            }
-            if (window.canvasRenderer) window.canvasRenderer.render();
         };
         const chain = Promise.resolve(this._groupCommitChain || null)
             .catch(() => {})
@@ -668,6 +664,237 @@ class _ScreenGroups {
         // every later one; the returned promise still rejects for the caller.
         this._groupCommitChain = chain.catch(() => {});
         return chain;
+    }
+
+    async _sendGroupChange(change) {
+        if (change.gone) return;
+        const actionLabel = change.action;
+        const token = (this._groupCommitSeq = (this._groupCommitSeq || 0) + 1);
+        const superseded = () => change.gone || token !== this._groupCommitSeq;
+        const asItStands = () => JSON.stringify(this.project, this._snapshotReplacer);
+        // An edit since the change whose step still waits for its timer.
+        const flush = () => { if (change.taken || !change.earlierEdit) this._flushPendingSaveState(); };
+        this._groupCommitDepth = (this._groupCommitDepth || 0) + 1;
+        try {
+            for (let sends = 1; ; sends += 1) {
+                // A screen's save still on its way lands first: landing
+                // after this PUT, it put the screen back as it was before
+                // the change, out of the group (2026-11-16).
+                await this._screenSavesSettled();
+                if (superseded()) break;
+                flush();
+                // With edits made already, the show as the change left it
+                // goes first, so its step holds the change alone.
+                const alone = !change.taken && (change.edits.length > 0 || this._groupChanges.length > 1);
+                const sent = alone ? change.json : asItStands();
+                const show = alone ? JSON.parse(sent) : this.project;
+                const req = fetch(`/api/project?${this._replaceQuery('group')}`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(change.release && !change.taken
+                        ? { ...show, release_screens_ports: true } : show),
+                });
+                const gate = LIVE_WRITES.gate = req.then(() => {}, () => {});
+                let repaired = null;
+                try {
+                    // read here, not counted as an answer still to take in
+                    repaired = JSON.parse(await (await req).text());
+                } finally {
+                    if (LIVE_WRITES.gate === gate) LIVE_WRITES.gate = null;
+                }
+                if (superseded() || !repaired || !Array.isArray(repaired.layers)
+                    || !Array.isArray(repaired.groups)) break;
+                await this._editsLanded(superseded);
+                if (superseded()) break;
+                flush();
+                const edited = change.edits.length > 0 || !this._showStillAs(sent);
+                this._takeGroupAnswer(change, repaired, sent, asItStands());
+                // Another group change waits: it sends the whole show.
+                if (!edited || this._groupChanges.length > 1) break;
+                sendClientLog('screen_group_commit_edited_meanwhile', { action: actionLabel, sends });
+                if (sends >= GROUP_SENDS) break;
+                this._showGroupChange();
+            }
+        } catch (err) {
+            sendClientLog('screen_group_commit_failed', {
+                action: actionLabel, error: String(err),
+            });
+        } finally {
+            this._groupCommitDepth -= 1;
+        }
+        if (change.gone) {
+            sendClientLog('screen_group_commit_show_replaced', { action: actionLabel });
+            return;
+        }
+        if (token !== this._groupCommitSeq) {
+            sendClientLog('screen_group_commit_superseded', {
+                action: actionLabel, token, current: this._groupCommitSeq,
+            });
+        }
+        if (!change.taken) {
+            // No answer to take in: the show stays as the page has it.
+            if (change.pullBefore && !superseded()) this._dropPullEditsGoneWith(change.pullBefore);
+            if (change.edits.length || this._groupChanges.length > 1) this._takeGroupStepsDue(change);
+            else this._groupStep(change);
+        }
+        sendClientLog('screen_group_change', {
+            action: actionLabel,
+            groups: (this.project.groups || []).map(g => ({
+                id: g.id, name: g.name, members: (g.layer_ids || []).length,
+            })),
+        });
+        this._showGroupChange();
+    }
+
+    // The change's own step, from the show as it stands.
+    _groupStep(change) {
+        change.taken = true;
+        // Every group verb rewrites the screen selection (hide, delete,
+        // duplicate, the cross-canvas regroup, the adopt): the Pixel Map
+        // cabinet selection is pruned to match, so keys on a screen that
+        // left it cannot come back with it later.
+        if (typeof this._screenSelectionChanged === 'function') this._screenSelectionChanged();
+        this._saveStepNow(change.action);
+    }
+
+    _saveStepNow(action, { fold = false } = {}) {
+        const was = this._groupReplaying;
+        this._groupReplaying = true;
+        this._foldIntoLastStep = fold;
+        try {
+            this.saveState(action);
+        } finally {
+            this._groupReplaying = was;
+            this._foldIntoLastStep = false;
+        }
+    }
+
+    // The server's answer to `change`, taken in: `repaired` is the show it
+    // was sent (`sent`) as the server repaired it, `now` the show on the
+    // page. Its step is taken from the answer as it came. Then every edit
+    // made since goes on top, in the order they were made (each the
+    // difference between the show before it and after it, _mergeEdits),
+    // with its own step; the changes waiting behind this one are moved onto
+    // the answer too, their steps still theirs to take.
+    _takeGroupAnswer(change, repaired, sent, now) {
+        let was = sent;
+        const onTop = (json) => {
+            if (json !== was) this._adoptRepairedProject(this._mergeEdits(was, json, this.project));
+            was = json;
+        };
+        const held = () => JSON.stringify(this.project, this._snapshotReplacer);
+        this._adoptRepairedProject(repaired);
+        // every write made so far has landed: its echo is older than this
+        // (app-core _noteShowReplaced)
+        this._noteShowReplaced(null, { follow: true });
+        const waiting = this._groupChanges.filter(c => c !== change);
+        const again = change.taken;
+        if (!again) {
+            if (change.pullBefore) this._dropPullEditsGoneWith(change.pullBefore);
+            this._groupStep(change);
+            change.edits.forEach(edit => {
+                onTop(edit.json);
+                this._saveStepNow(edit.action);
+            });
+            change.edits = [];
+        }
+        waiting.forEach(c => [c, ...c.edits].forEach(step => {
+            onTop(step.json);
+            step.json = held();
+        }));
+        onTop(now);
+        // Sent again, its step taken before: what the server repaired this
+        // time joins the newest step.
+        if (again && !waiting.length) this._saveStepNow(change.action, { fold: true });
+    }
+
+    // The list, the fields and the drawing after a group change.
+    _showGroupChange() {
+        this.renderLayers();
+        if (typeof this.loadLayerToInputs === 'function') {
+            // a field being typed in keeps its typing
+            const typing = this._typingInScreenInfo();
+            try { this.loadLayerToInputs(); } catch (_) { /* inputs are optional here */ }
+            if (typing && document.activeElement === typing.el) typing.el.value = typing.value;
+        }
+        if (window.canvasRenderer) window.canvasRenderer.render();
+    }
+
+    // True while a group change is on its way.
+    _groupChangeOut() {
+        return !!(this._groupChanges && this._groupChanges.length);
+    }
+
+    // saveState asks: does this step wait for a group change made before
+    // it? Then it is kept, with the show as it is now, and taken after the
+    // change's own (_takeGroupAnswer).
+    _groupHoldsStep(action) {
+        if (this._groupReplaying || !this._groupChangeOut()) return false;
+        const last = this._groupChanges[this._groupChanges.length - 1];
+        if (last.taken) return false;
+        last.edits.push({ action, json: JSON.stringify(this.project, this._snapshotReplacer) });
+        return true;
+    }
+
+    // The steps still waiting for an answer, taken now from the show as
+    // each edit left it: no answer came, or another page's change is about
+    // to take a step. All of them, or those up to `last` and its edits.
+    _takeGroupStepsDue(last = null) {
+        for (const change of this._groupChanges || []) {
+            if (!change.taken) {
+                change.taken = true;
+                [change, ...change.edits].forEach(step => this._takeStep(step.action, step.json));
+                change.edits = [];
+            }
+            if (change === last) break;
+        }
+    }
+
+    // Another show takes this one's place: the group changes on their way
+    // take no step in it, and their answers are let go.
+    _letGroupChangesGo() {
+        (this._groupChanges || []).forEach(change => {
+            change.gone = change.taken = true;
+            change.edits = [];
+        });
+    }
+
+    // Is the show on the page the one `json` holds (runtime caches aside)?
+    _showStillAs(json) {
+        const now = JSON.stringify(this.project, this._snapshotReplacer);
+        return now === json
+            || this._canonicalJson(JSON.parse(now)) === this._canonicalJson(JSON.parse(json));
+    }
+
+    // Resolves once every edit made meanwhile is on the page: its write
+    // answered, a delete's or a processor's step taken (waited for a few
+    // seconds at most), no hand on a gesture, which keeps the screen under
+    // it (app-core _holdForGesture), and no name open for typing in the
+    // Screens list, which is rebuilt once the answer is in. Over at once
+    // when another show has taken this one's place (`superseded`).
+    async _editsLanded(superseded) {
+        const pause = () => new Promise(resolve => setTimeout(resolve, 20));
+        const naming = () => {
+            const el = document.activeElement;
+            return !!(el && el.matches && !el.readOnly && el.matches(
+                '.layer-name-input, .canvas-name-input, .screen-group-name-input, .beach-name-input'));
+        };
+        for (let waits = 0; ;) {
+            await liveWritesLanded();
+            if (superseded()) return;
+            const landing = this.deletionInProgress
+                || (this._historyWritesOut || 0) > this._groupChanges.length;
+            if (this._gestureHeld()) {
+                await new Promise(resolve => this._holdForGesture('group_commit', resolve));
+            } else if (naming()) {
+                await pause();
+            } else if (landing && waits < 250) {
+                waits += 1;
+                await pause();
+            } else if (!liveWritesOut()) {
+                return;
+            }
+        }
     }
 
     // ── membership actions ───────────────────────────────────────────────
