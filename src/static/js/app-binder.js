@@ -6444,7 +6444,7 @@ class _Binder {
             ignoreRaster: r.ignoreRasterBounds, noBadge: r.binderNoBadge,
             stages: r.renderStages,
             rigRoom: r.riggingTopRoom, rigRoomBelow: r.riggingBottomRoom, rigSolo: r.riggingSolo,
-            rigSides: r.riggingSideRooms, rigTags: r.riggingTagRooms,
+            rigSides: r.riggingSideRooms, rigTags: r.riggingTagRooms, tagRoom: r.tagRoom,
             active: this.project ? this.project.active_canvas_id : null,
             canvasVis: canvases.map(c => [c, c.visible]),
             layerVis: (this.project.layers || []).map(l => [l, l.visible]),
@@ -6749,6 +6749,12 @@ class _Binder {
                 r.zoom = zoom * S;
                 r.panX = ((ox - area.x) - (ws.wx + wall.x) * zoom) * S;
                 r.panY = ((oy - area.y) - (ws.wy + wall.y) * zoom) * S;
+                // a cable tag centered on a port of the wall's end column may
+                // reach past the wall as far as the sheet has room beside it
+                const past = gutter || subject.kind === 'member' ? null
+                    : this._bTagRoom(book, layer, view, subject, { geo, used, over, local, wall });
+                r.tagRoom = past && { x1: mirrored ? crw - past.x2 : past.x1, x2: mirrored ? crw - past.x1 : past.x2,
+                                      y1: wall.y, y2: wall.y + wall.h };
                 // The map draws its OWN lettering above the wall (a multi
                 // band pill, its leg ruler). The binder then draws its
                 // column ruler in the same strip and had been printing
@@ -6835,6 +6841,13 @@ class _Binder {
                     geo.astride = astride.map(b => ({ x: area.x + b.x / S, y: area.y + b.y / S,
                                                       w: b.w / S, h: b.h / S }));
                 }
+                // a tag past the wall's edge: the wall's outline breaks for it
+                if (r.tagRoom) {
+                    const w = geo.wall;
+                    const tags = boxes.filter(b => b && (b.kind === 'tag' || b.kind === 'gang'));
+                    geo.astride = this._bAstride(tags, [(w.x - area.x) * S, (w.y - area.y) * S, w.w * S, w.h * S])
+                        .map(b => ({ x: area.x + b.x / S, y: area.y + b.y / S, w: b.w / S, h: b.h / S }));
+                }
                 if (book.log) {
                     // the breakout boxes' tags and their lines to the wall,
                     // where they stand on the sheet
@@ -6882,6 +6895,7 @@ class _Binder {
             r.exportTransparentBg = saved.transparent;
             r.hideScreenNames = saved.hideNames;
             r.ignoreRasterBounds = saved.ignoreRaster;
+            r.tagRoom = saved.tagRoom;
             r.binderNoBadge = saved.noBadge;
             r.boxPowerOff = false;
             r.boxPowerOnly = null;
@@ -6908,6 +6922,32 @@ class _Binder {
         const r = window.canvasRenderer;
         if (!r || typeof r.socaBandLift !== 'function') return 0;
         return Math.max(0, ...(layers || []).map(l => r.socaBandLift(l) || 0));
+    }
+
+    // ---- past the wall's edge ------------------------------------------------
+
+    // How far to the left and the right a Power or Data map's cable tags may
+    // reach past the wall and still stand clear on the sheet: { x1, x2 } in
+    // the canvas's drawn frame, or null on a sheet with none. On the left
+    // the row ruler's band is kept outside them (_bRulersDraw stands it off
+    // the map's ink); both sides stop short of the multis' brackets, where
+    // there are any, and of the drawing's own room. A side the breakout
+    // boxes' tags or a label astride the wall already reach past gives none.
+    _bTagRoom(book, layer, view, subject, { geo, used, over, local, wall }) {
+        if (view !== 'power' && view !== 'data-flow') return null;
+        const scr = book.list && book.list.byScreen ? book.list.byScreen[layer.id] : null;
+        const spans = view === 'power' && book.list
+            ? this._bBracketSpans(book, layer, scr, subject, (px, py, pw, ph, on) => local(px, py, pw, ph, on || layer)) : [];
+        const right = (sp) => (sp.x1 + sp.x2) / 2 >= wall.x + wall.w / 2;
+        const base = book.bracketBase || BR_BASE;
+        const HAIR = 4;
+        const side = (free, bracket, held) => (held > 0 ? 0
+            : Math.max(0, Math.min(free, bracket === null ? Infinity : bracket - BR_TICK) - HAIR));
+        const w = geo.wall;
+        const l = side(w.x - used.x - this._bRulerBand(book, subject).left,
+                       spans.some(sp => !right(sp)) ? base.L - this._bRulerBand(book, subject).left : null, over.left);
+        const r = side(used.x + used.w - w.x - w.w, spans.some(right) ? base.R : null, over.right);
+        return { x1: wall.x - l / geo.zoom, x2: wall.x + wall.w + r / geo.zoom };
     }
 
     // ---- a member's edge -----------------------------------------------------

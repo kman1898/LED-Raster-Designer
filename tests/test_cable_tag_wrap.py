@@ -20,7 +20,8 @@ out through cableTagLayout(text, labelSize) -> { lines, width, height }:
     saves more space and kind of looks cleaner"), and a length is never
     broken, a stock split in feet or in meters included;
   - a wrapped pill is lines x lineHeight + 4 tall, the widest line plus
-    padding wide, its lines left-aligned and centered on y, and it keeps
+    padding wide, each line centered in it (owner, 2026-12-23), the stack
+    centered on y, and it keeps
     the one-line pill's corner radius;
   - cableTagWidth is the wrapped width (the flip-inside rule keeps working);
   - the greedy balanced split is ONE helper (_balancedSplit) shared with the
@@ -262,9 +263,10 @@ def test_a_long_tag_wraps_to_the_fewest_lines_under_the_cap(page):
     assert ys == sorted(ys), 'lines must draw top to bottom'
     assert ys[1] - ys[0] == pytest.approx(reg['size']), 'leading is the tag size'
     assert sum(ys) / len(ys) == pytest.approx(100), 'the stack centers on y'
-    assert len({t['x'] for t in out['texts']}) == 1, 'lines are left-aligned'
 
     pill = out['rects'][0]
+    assert all(t['x'] == pytest.approx(pill['x'] + pill['w'] / 2) for t in out['texts']), \
+        'every line is centered in the pill (test_cable_tags_centered.py)'
     assert pill['h'] == pytest.approx(2 * reg['size'] + 4)
     assert pill['w'] == pytest.approx(max(widths) + reg['padX'] * 2)
     assert pill['rad'] == pytest.approx((reg['size'] + 4) / 2), \

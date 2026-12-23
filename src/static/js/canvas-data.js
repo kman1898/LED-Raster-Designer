@@ -405,7 +405,9 @@ Object.assign(CanvasRenderer.prototype, {
     // hung clear on one side of discs that share a center line are lined
     // up with the one farthest out (the lowest under the row, the highest
     // over it), each only where it lands clear there - inside the screen,
-    // off every disc and every other pill - else it stays where it was.
+    // off every disc and every other pill - else it stays where it was. A
+    // tag put on two lines to keep it over its port is left out: a line
+    // taller, it would lift the rest of its row off their discs.
     // `placed` and `taken` are updated in place.
     _alignDataTagRows(heads, placed, labelSize, bounds, discs, taken) {
         const eps = 1e-6;
@@ -413,7 +415,7 @@ Object.assign(CanvasRenderer.prototype, {
         heads.forEach((h, i) => {
             const tag = placed[i] && placed[i].tag;
             const side = tag && tag.opts && tag.opts.side;
-            if (!tag || !tag.clear || (side !== 'below' && side !== 'above')) return;
+            if (!tag || !tag.clear || tag.opts.wrap === 'two' || (side !== 'below' && side !== 'above')) return;
             const key = `${side}|${Math.round(h.own.y * 2) / 2}`;
             if (!rows.has(key)) rows.set(key, { side, members: [] });
             rows.get(key).members.push(i);
@@ -595,6 +597,7 @@ Object.assign(CanvasRenderer.prototype, {
                              top: Math.min(...corners.map(c => c.y)),
                              right: Math.max(...corners.map(c => c.x)),
                              bottom: Math.max(...corners.map(c => c.y)) };
+            if (pendingTags.length) bounds.room = this._tagRoomOf(layer, F, bounds);
             const discsU = labelDiscs.map(d => Object.assign(F.toU(d.x, d.y), { r: d.r }));
             const paint = (text, at, kind) => {
                 const pivot = F.fromU(at.x, at.y);

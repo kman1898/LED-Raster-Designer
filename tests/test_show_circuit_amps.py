@@ -264,8 +264,8 @@ def test_checked_a_screen_planned_by_average_reads_its_average(page):
 
 def test_a_circuit_pill_is_centered_on_every_line(page):
     """The 3fer with its amps wraps over three lines, each centered in the
-    pill, on the canvas; a cable tag on one line and a data tag are as
-    they were."""
+    pill, on the canvas, as is a data tag of more than one line (owner,
+    2026-12-23); a tag on one line is as it was."""
     pg, errors, _ = page
     out = pg.evaluate("""() => {
         const r = window.canvasRenderer, ctx = r.ctx, texts = [], rects = [];
@@ -286,7 +286,8 @@ def test_a_circuit_pill_is_centered_on_every_line(page):
     assert lo['amps'] == [['3fer ·', '16.2 A', 'of 20 A'], True], lo
     for k in ('fer', 'over', 'single', 'alone', 'cable'):
         assert lo[k][1] is True, (k, lo)
-    assert lo['cableOne'][1] is False and lo['data'][1] is False, lo
+    assert len(lo['data'][0]) > 1 and lo['data'][1] is True, lo
+    assert lo['cableOne'][1] is False, lo
     [(left, w)] = out['rects']
     assert [t[0] for t in out['texts']] == ['3fer ·', '16.2 A', 'of 20 A'], out
     for _, x, align in out['texts']:

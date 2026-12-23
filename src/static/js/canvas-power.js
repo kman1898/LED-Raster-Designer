@@ -388,6 +388,7 @@ Object.assign(CanvasRenderer.prototype, {
                              top: Math.min(...corners.map(c => c.y)),
                              right: Math.max(...corners.map(c => c.x)),
                              bottom: Math.max(...corners.map(c => c.y)) };
+            if (pendingTags.length) bounds.room = this._tagRoomOf(layer, F, bounds);
             const discsU = labelDiscs.map(d => Object.assign(F.toU(d.x, d.y), { r: d.r }));
             const ownU = (d) => discsU[labelDiscs.indexOf(d)];
             const paint = (text, at, colors, kind) => {
@@ -1432,7 +1433,14 @@ Object.assign(CanvasRenderer.prototype, {
      * other tag on two at its joint (_tagJoint; "2fer" over "OVER").
      * A circuit's own pill (_nferTagText: "3fer", "16.2 A of 20 A",
      * "OVER" and their joins) is centered on every line too (owner,
-     * 2026-12-18: "it should be centered not left adjusted").
+     * 2026-12-18: "it should be centered not left adjusted"). So is every
+     * other tag of more than one line, a snake over its extension
+     * (2026-12-23). `stands`: a tag that keeps off the discs round it by its
+     * one-line height, however many lines it is on (_tagMore) - a cable, a
+     * circuit's pill, a tag broken at its joint. A data tag past the cap
+     * keeps off by its whole height, as it always has. `wrap` 'two' puts a
+     * data tag on two lines at its words, for a place one line would leave
+     * off its port's center (_placeCableTag).
      */
     cableTagLayout(text, labelSize, wrap) {
         // The tag's text is 85% of the map's label size (owner, 2026-09-26,
@@ -1448,7 +1456,7 @@ Object.assign(CanvasRenderer.prototype, {
         const seq = this._planEpoch || 0;
         if (!this._tagLayouts || this._tagLayouts.seq !== seq) this._tagLayouts = { seq, done: new Map() };
         const cable = wrap === false ? null : this._cableTagParts(str);
-        const key = `${projectFontFamily()}|${size}|${cable || wrap ? 2 : 1}|${str}`;
+        const key = `${projectFontFamily()}|${size}|${wrap === 'two' ? 'w' : cable || wrap ? 2 : 1}|${str}`;
         const had = this._tagLayouts.done.get(key);
         if (had) return had;
         this.ctx.save();
@@ -1466,7 +1474,7 @@ Object.assign(CanvasRenderer.prototype, {
                 lines = [cable[0], ...this._balancedSplit(units, 2, widthOf)];
             }
             widest = Math.max(...lines.map(widthOf));
-        } else if (widest > cap) {
+        } else if (wrap === 'two' || widest > cap) {
             const units = this._cableTagUnits(str);
             for (let n = 2; n <= Math.min(units.length, 3); n++) {
                 lines = this._balancedSplit(units, n, widthOf);
@@ -1480,10 +1488,11 @@ Object.assign(CanvasRenderer.prototype, {
             widest = Math.max(...lines.map(widthOf));
         }
         this.ctx.restore();
+        const stands = !!cable || wrap === 'two' || this._isCircuitTagText(str)
+            || (!!joint && lines[0] === joint[0] && lines[1] === joint[1]);
         const out = {
-            lines, size, padX, lineHeight,
-            centered: !!cable || this._isCircuitTagText(str)
-                || (!!joint && lines[0] === joint[0] && lines[1] === joint[1]),
+            lines, size, padX, lineHeight, stands,
+            centered: stands || lines.length > 1,
             width: widest + padX * 2,
             height: lines.length * lineHeight + 4,
         };
@@ -1514,12 +1523,13 @@ Object.assign(CanvasRenderer.prototype, {
     // the room shifts inside them the way the circle's center was shifted
     // inside the screen. `opts.left` / `opts.right` do the same for a
     // below / above pill, which is centered on its label rather than hung
-    // off its edge and so has no side of its own to keep: it slides along
-    // the screen's edge instead of hanging over it. A pill hung LEFT or
+    // off its edge and so has no side of its own to keep: they are how far
+    // it may reach (_tagSpan: past the screen's edge where the space beside
+    // is empty), and it slides rather than pass them. A pill hung LEFT or
     // RIGHT is never slid - it would leave the label it names.
     // `opts.wrap`: its lines (cableTagLayout). `more` is the height its
-    // centered lines past the first add: a pill stands off a disc by its
-    // one-line height, however many lines it is on (_tagCover).
+    // lines past the first add: a pill stands off a disc by its one-line
+    // height, however many lines it is on (_tagCover).
     cableTagRect(text, x, y, labelSize, opts) {
         const tag = this.cableTagLayout(text, labelSize, opts && opts.wrap);
         const side = (opts && opts.side) || ((opts && opts.flip) ? 'left' : 'right');
@@ -1557,7 +1567,7 @@ Object.assign(CanvasRenderer.prototype, {
     },
 
     _tagMore(layout) {
-        return layout.centered ? (layout.lines.length - 1) * layout.lineHeight : 0;
+        return layout.stands ? (layout.lines.length - 1) * layout.lineHeight : 0;
     },
 
     // A point of the frame drawCableTag notes its box in, carried where the
@@ -1573,6 +1583,219 @@ Object.assign(CanvasRenderer.prototype, {
     // edge, half inside, half out), from the layout it was measured with.
     _tagRim(layout) {
         return Math.max(1, layout.size * 0.1);
+    },
+
+    // THE TAG OVER ITS PORT (owner, 2026-12-23: "we have non centered cable
+    // tags"). A pill over or under a disc on a wall's first or last column
+    // is centered on it wherever the part past the wall's edge lands on
+    // empty space; it used to slide back inside the wall every time. Empty
+    // is: no cabinet of another screen, no multi band, text or image there,
+    // and inside the picture (the canvas's raster; a binder drawing's own
+    // room, `tagRoom`; in any other drawing the raster does not bound, one
+    // screen's own picture among them, the screen itself). Between two
+    // screens that both have tags the room is shared, so their tags never
+    // meet. And a pill keeps off another screen's cabinets where that
+    // screen stands in this one's blank corner, inside the box round it.
+    //
+    // This is that room for one pass, in its upright frame `F` and set on
+    // its `bounds` as `room`: { x1, x2 (the picture's edges), step (_tagStep), own (rects of
+    // the screen's cabinets), walls (rects to keep off, `b1` and `b2` the
+    // edges of the screen each is part of, `tags` whether that screen has
+    // tags of its own) }, each rect { x1, y1, x2, y2 }.
+    _tagRoomOf(layer, F, bounds) {
+        const cross = !!this._crossMemberPass;
+        const fr = cross ? null : this._layerDrawFrame(layer);
+        const point = (x, y) => {
+            if (!fr) return F.toU(x, y);
+            const dx = x - fr.off.dx - (fr.rot ? fr.cx : 0), dy = y - fr.off.dy - (fr.rot ? fr.cy : 0);
+            return fr.rot ? F.toU(fr.cx + dx * fr.cos + dy * fr.sin, fr.cy - dx * fr.sin + dy * fr.cos) : F.toU(dx, dy);
+        };
+        const carry = (r) => {
+            const a = point(r.x1, r.y1), b = point(r.x2, r.y2);
+            return { x1: Math.min(a.x, b.x), y1: Math.min(a.y, b.y), x2: Math.max(a.x, b.x), y2: Math.max(a.y, b.y) };
+        };
+        const box = { x1: bounds.left, y1: bounds.top, x2: bounds.right, y2: bounds.bottom };
+        const meets = (a, b) => Math.min(a.x2, b.x2) - Math.max(a.x1, b.x1) > 0.01
+            && Math.min(a.y2, b.y2) - Math.max(a.y1, b.y1) > 0.01;
+        let edge = null;
+        if (this.tagRoom) edge = this.tagRoom;
+        else if (!this.ignoreRasterBounds && this.rasterWidth > 0 && this.rasterHeight > 0) {
+            edge = { x1: 0, y1: 0, x2: this.rasterWidth, y2: this.rasterHeight };
+        }
+        const pic = edge ? carry(edge) : box;
+        const room = { x1: pic.x1, x2: pic.x2, own: [], walls: [], step: this._tagStep(layer) };
+        if (this.soloScreen) return room;
+        const mine = new Set(cross ? this._groupDrawnMembers(layer) : [layer]);
+        const all = this._tagWallsOn(this._effectiveLayerCanvasId(layer));
+        const at = all.findIndex(w => w.layer === layer);
+        for (const w of all) if (mine.has(w.layer)) room.own.push(...w.cells.map(carry));
+        all.forEach((w, i) => {
+            if (mine.has(w.layer)) return;
+            const whole = carry(w.box);
+            const keep = (r, tags) => {
+                if (Math.min(r.y2, box.y2) - Math.max(r.y1, box.y1) > 0) {
+                    room.walls.push({ ...r, b1: whole.x1, b2: whole.x2, step: w.step, tags });
+                }
+            };
+            // a text or an image over this screen is as it was
+            if (!w.cells.length) { if (!meets(whole, box)) keep(whole, false); return; }
+            // a screen drawn later cuts this one's writing off where the
+            // boxes round the two meet (canvas.js _clipOutLaterLayers)
+            if (!cross && i > at && meets(whole, box)) {
+                keep({ x1: Math.max(whole.x1, box.x1), y1: Math.max(whole.y1, box.y1),
+                       x2: Math.min(whole.x2, box.x2), y2: Math.min(whole.y2, box.y2) }, false);
+            }
+            for (const [list, tags] of [[w.cells, w.tags], [w.over, false]]) {
+                for (const c of list) {
+                    const r = carry(c);
+                    if (i > at || !room.own.some(o => meets(o, r))) { keep(r, tags); continue; }
+                    // (under this screen: only what of it stands out beside)
+                    if (r.x1 < box.x1) keep({ ...r, x2: box.x1 }, tags);
+                    if (r.x2 > box.x2) keep({ ...r, x1: box.x2 }, tags);
+                }
+            }
+        });
+        return room;
+    },
+
+    // What stands on a canvas, in draw order and in the canvas's own frame:
+    // [{ layer, box, cells (a screen's cabinets, joined into as few rects as
+    // they make; none for a text or an image), over (its multi bands on the
+    // Power tab), tags (whether it has cable tags on this tab) }]. Worked
+    // out once a plan (canvas.js render's _planEpoch), for every tag.
+    _tagWallsOn(canvasId) {
+        const key = `${this._planEpoch || 0}|${this.viewMode}`;
+        if (!this._tagWalls || this._tagWalls.key !== key) this._tagWalls = { key, on: new Map() };
+        const had = this._tagWalls.on.get(canvasId);
+        if (had) return had;
+        const layers = (window.app && window.app.project && window.app.project.layers) || [];
+        const rect = (b) => ({ x1: b.x, y1: b.y, x2: b.x + b.width, y2: b.y + b.height });
+        const power = this.viewMode === 'power';
+        const out = [];
+        for (const layer of layers) {
+            if (!layer || layer.visible === false || this._effectiveLayerCanvasId(layer) !== canvasId) continue;
+            const box = rect(this.getLayerFootprintInActiveView(layer));
+            if ((layer.type || 'screen') !== 'screen') { out.push({ layer, box, cells: [], over: [], step: 0, tags: false }); continue; }
+            const fr = this._layerDrawFrame(layer);
+            const shown = (layer.panels || []).filter(p => p && !p.hidden);
+            if (!shown.length) continue;
+            const over = [];
+            if (power && layer.showSocaBrackets === true) {
+                // the bands' height as renderSocaBrackets stacks them
+                const size = Math.max(11, (layer.powerLabelSize || 14) * 0.9);
+                const h = 12 + Math.max(8, size * 0.62) * 1.9 + (size + 6) / 2 + size + (this.socaBandLift(layer) || 0);
+                const b = this.getLayerBounds(layer);
+                over.push(rect(this._drawnPanelRect(fr, { x: b.x, y: b.y - h, width: b.width, height: h })));
+            }
+            out.push({ layer, box, over, step: this._tagStep(layer), tags: power || layer.showDataCableTags === true,
+                       cells: shown.length === layer.panels.length ? [box]
+                           : this._tagJoined(shown.map(p => rect(this._drawnPanelRect(fr, p)))) });
+        }
+        this._tagWalls.on.set(canvasId, out);
+        return out;
+    },
+
+    // The shorter side of a screen's cabinet, in pixels.
+    _tagStep(layer) {
+        return Math.min(Number(layer.cabinet_width) || 0, Number(layer.cabinet_height) || 0);
+    },
+
+    // Cabinets' rects joined along their rows, then down where the rows
+    // under them reach as far.
+    _tagJoined(rects) {
+        const near = (a, b) => Math.abs(a - b) < 0.01;
+        const rows = [];
+        for (const r of rects.slice().sort((a, b) => a.y1 - b.y1 || a.y2 - b.y2 || a.x1 - b.x1)) {
+            const last = rows[rows.length - 1];
+            if (last && near(last.y1, r.y1) && near(last.y2, r.y2) && r.x1 <= last.x2 + 0.01) last.x2 = Math.max(last.x2, r.x2);
+            else rows.push({ ...r });
+        }
+        const out = [];
+        for (const r of rows) {
+            const up = out.find(o => near(o.y2, r.y1) && near(o.x1, r.x1) && near(o.x2, r.x2));
+            if (up) up.y2 = r.y2; else out.push(r);
+        }
+        return out;
+    },
+
+    // How far a pill `w` wide (its rim in) over or under the disc at `x` may
+    // reach, { left, right }, where it stands from `y1` to `y2` on the page:
+    // to the nearest thing on each side, or half way there where that is a
+    // screen with tags of its own (_tagShare). Too narrow for the pill that way: right
+    // up to what is there. Too narrow still, or no `room` known
+    // (_tagRoomOf): the screen's own edges.
+    _tagSpan(bounds, x, y1, y2, w) {
+        const room = bounds.room;
+        const edges = { left: bounds.left, right: bounds.right };
+        if (!room || !(x > room.x1 && x < room.x2)) return edges;
+        let near1 = room.x1, near2 = room.x2, left = room.x1, right = room.x2;
+        for (const o of room.walls) {
+            const a = Math.max(y1, o.y1), b = Math.min(y2, o.y2);
+            if (b - a <= 0.01 || (o.x1 < x && o.x2 > x)) continue;
+            const after = o.x1 >= x, at = after ? o.x1 : o.x2;
+            if (after) near2 = Math.min(near2, at); else near1 = Math.max(near1, at);
+            // (the wall beside the disc is what is shared the room with)
+            const to = o.tags ? this._tagShare(bounds, o, at, after, a, b) : at;
+            if (after) right = Math.min(right, to); else left = Math.max(left, to);
+        }
+        if (left < x && right > x && right - left >= w - 1e-6) return { left, right };
+        if (near2 - near1 >= w - 1e-6) return { left: near1, right: near2 };
+        return edges;
+    },
+
+    // Where the room between this screen and the edge `at` of another one,
+    // `o` (to the right of it: `after`), is shared, for a pill from `a` to
+    // `b`: half way between the two screens where they stand apart by half
+    // a cabinet or more; else, between two stepped edges, half way between
+    // their cabinets row by row, the nearest of those. Worked out alike
+    // from both sides, so the two never both reach a spot.
+    _tagShare(bounds, o, at, after, a, b) {
+        const mine = after ? bounds.right : bounds.left, theirs = after ? o.b1 : o.b2;
+        const hairOff = (to) => {
+            // a hair between the two tags, where there is room to give
+            const hair = Math.min(1, Math.abs(at - to));
+            return after ? to - hair : to + hair;
+        };
+        const apart = after ? theirs - mine : mine - theirs;
+        if (apart > 0 && apart >= Math.min(bounds.room.step, o.step) / 2) return hairOff((mine + theirs) / 2);
+        const own = bounds.room.own.filter(r => r.y1 < b - 0.01 && r.y2 > a + 0.01 && (after ? r.x2 <= at + 0.01 : r.x1 >= at - 0.01));
+        const ys = [a, b, ...own.flatMap(r => [r.y1, r.y2]).filter(y => y > a && y < b)].sort((p, q) => p - q);
+        let to = null;
+        for (let i = 0; i + 1 < ys.length; i++) {
+            if (ys[i + 1] - ys[i] <= 0.01) continue;
+            const y = (ys[i] + ys[i + 1]) / 2;
+            const here = own.filter(r => r.y1 < y && r.y2 > y).map(r => (after ? r.x2 : r.x1));
+            const last = !here.length ? mine : after ? Math.max(...here) : Math.min(...here);
+            const half = (last + at) / 2;
+            to = to === null ? half : after ? Math.min(to, half) : Math.max(to, half);
+        }
+        return to === null ? at : hairOff(to);
+    },
+
+    // Whether a pill `rc` stands where one may: between the screen's top and
+    // bottom and, over or under its disc `own`, in the room _tagSpan gives
+    // it; else inside the screen's sides, and beside its disc on no other
+    // screen's cabinets. `rim` past its rect counts; `by` is let go.
+    _tagInside(bounds, rc, own, rim, by) {
+        const x1 = rc.x - rim, x2 = rc.x + rc.w + rim, y1 = rc.y - rim, y2 = rc.y + rc.h + rim;
+        if (y1 < bounds.top - by || y2 > bounds.bottom + by) return false;
+        const hung = rc.side === 'above' || rc.side === 'below';
+        const span = hung && own ? this._tagSpan(bounds, own.x, y1, y2, x2 - x1) : bounds;
+        if (x1 < span.left - by || x2 > span.right + by) return false;
+        if (hung || !rc.side || !bounds.room) return true;
+        return !bounds.room.walls.some(o => Math.min(x2, o.x2) - Math.max(x1, o.x1) > by + 0.5
+            && Math.min(y2, o.y2) - Math.max(y1, o.y1) > by + 0.5);
+    },
+
+    // How a tag goes on two lines where one would stand off its port's
+    // center (cableTagLayout's `wrap`): a data tag at its words ("SNAKE E"
+    // over "+10'"), a circuit's pill at its joint. Undefined where it has no
+    // second line to go on, or is on more than one already.
+    _tagTwoLines(text, labelSize) {
+        const str = String(text);
+        if (this.cableTagLayout(str, labelSize).lines.length > 1) return undefined;
+        const wrap = this._isCircuitTagText(str) ? true : 'two';
+        return this.cableTagLayout(str, labelSize, wrap).lines.length > 1 ? wrap : undefined;
     },
 
     // Where a cable tag goes so it covers no OTHER label of its screen -
@@ -1685,12 +1908,18 @@ Object.assign(CanvasRenderer.prototype, {
             : side === 'left' ? { x: cx - radius, y: offLine('left') }
             : side === 'below' ? { x: cx, y: cy + radius + lift }
             : { x: cx, y: cy - radius - lift };
-        const candidate = (side) => {
+        const candidate = (side, lines = wrap) => {
             const a = anchor(side);
-            const opts = { side, flip: side === 'left', top: bounds.top, bottom: bounds.bottom,
-                           left: bounds.left, right: bounds.right };
-            if (wrap !== undefined) opts.wrap = wrap;
+            const opts = { side, flip: side === 'left', top: bounds.top, bottom: bounds.bottom };
+            if (lines !== undefined) opts.wrap = lines;
+            // centered on the disc, then how far it had to slide off it
+            const free = this.cableTagRect(text, a.x, a.y, labelSize, opts);
+            const span = side === 'above' || side === 'below'
+                ? this._tagSpan(bounds, cx, free.y - free.rim, free.y + free.h + free.rim, free.w + 2 * free.rim) : bounds;
+            opts.left = span.left;
+            opts.right = span.right;
             const rect = this.cableTagRect(text, a.x, a.y, labelSize, opts);
+            const off = Math.abs(rect.x - free.x);
             // the column the cost is read over: the pill, and the one
             // stacked centered with it when there is one - over it when the
             // pill hangs under the disc (the splitter next to the disc),
@@ -1701,15 +1930,17 @@ Object.assign(CanvasRenderer.prototype, {
                 const sy = rect.y - stack.gap - stack.h;
                 const x0 = Math.min(rect.x, sx), x1 = Math.max(rect.x + rect.w, sx + stack.w);
                 cover = { x: x0, y: sy, w: x1 - x0, h: rect.y + rect.h - sy, gap: rect.gap, rim: rect.rim,
-                          more: rect.more + (stack.more || 0) };
+                          more: rect.more + (stack.more || 0),
+                          parts: [rect, { x: sx, y: sy, w: stack.w, h: stack.h, side }] };
             } else if (stack) {
                 const sx = rect.x + rect.w / 2 - stack.w / 2;
                 const sy = rect.y + rect.h + stack.gap;
                 const x0 = Math.min(rect.x, sx), x1 = Math.max(rect.x + rect.w, sx + stack.w);
                 cover = { x: x0, y: rect.y, w: x1 - x0, h: sy + stack.h - rect.y, gap: rect.gap, rim: rect.rim,
-                          more: rect.more + (stack.more || 0) };
+                          more: rect.more + (stack.more || 0),
+                          parts: [rect, { x: sx, y: sy, w: stack.w, h: stack.h, side }] };
             }
-            return { x: a.x, y: a.y, opts, rect, cover };
+            return { x: a.x, y: a.y, opts, rect, cover, off };
         };
         const eps = 1e-6;
         const cover = this._tagCover(bounds, discs, own, taken, !!place);
@@ -1755,9 +1986,20 @@ Object.assign(CanvasRenderer.prototype, {
         const cost = (r, side) => cover(r)
             + (side === 'left' || side === 'right' ? lineCost(r) : 0);
         const strip = (c, clear) => ({ x: c.x, y: c.y, opts: c.opts, rect: c.rect, clear });
+        // Off its disc's center for want of room, and nearer to it on two
+        // lines (owner, 2026-12-15: "we can wrap text"): on two, unless
+        // that would cover something one line does not.
+        const nearest = (side) => {
+            const c = candidate(side);
+            if (wrap !== undefined || !(c.off > eps)) return c;
+            const lines = this._tagTwoLines(text, labelSize);
+            const two = lines === undefined ? null : candidate(side, lines);
+            if (!two || two.off > c.off - labelSize * 0.25) return c;
+            return cost(two.cover, side) <= Math.max(eps, cost(c.cover, side)) ? two : c;
+        };
         let best = null, bestCost = Infinity;
         for (const side of order) {
-            const c = candidate(side);
+            const c = nearest(side);
             const k = cost(c.cover, side);
             if (k <= eps) return strip(c, true);
             if (k < bestCost) { bestCost = k; best = c; }
@@ -2022,10 +2264,9 @@ Object.assign(CanvasRenderer.prototype, {
             return { x: b.x + b.w / 2, y: b.y + b.h / 2, r: d.r };
         }));
         const fixed = jobs.flatMap((job, j) => job.fixed.map(pages[j]));
-        const spot = (j, s, room) => {
+        const spot = (j, s, room, own) => {
             const { bounds } = jobs[j];
-            const out = s.rects.some(r => r.x < bounds.left - HAIR || r.y < bounds.top - HAIR
-                || r.x + r.w > bounds.right + HAIR || r.y + r.h > bounds.bottom + HAIR);
+            const out = s.rects.some(r => !this._tagInside(bounds, r, own, 0, HAIR));
             const rects = s.rects.map(pages[j]);
             let bad = rects.length > 1 ? covers(rects[0], rects[1], 0) : 0;
             for (const r of rects) {
@@ -2041,7 +2282,7 @@ Object.assign(CanvasRenderer.prototype, {
             job.heads.forEach((head, i) => {
                 const p = job.placed[i];
                 const rects = [p.tag, p.pill].filter(Boolean).map(q => q.rect);
-                items.push({ j, i, head, room, spots: [spot(j, { ...p, rects, cost: this._pillOffDisc(p) ? 500 : 0 }, 0)] });
+                items.push({ j, i, head, room, spots: [spot(j, { ...p, rects, cost: this._pillOffDisc(p) ? 500 : 0 }, 0, head.own)] });
             });
             job.badges.forEach((b, i) => {
                 items.push({ j, i, badge: b, room: b.badge.gap, spots: [spot(j, { badge: b.rect, rects: [b.rect], cost: 0 }, 0)] });
@@ -2072,7 +2313,7 @@ Object.assign(CanvasRenderer.prototype, {
                     .map((at, i) => ({ badge: at(), cost: 10 + i, beside: i > 1 })).map(s => ({ ...s, rects: [s.badge] }));
             // (of two heads the later one wraps)
             const late = 1 + (items.length - it.i) * 1e-4;
-            it.spots.push(...spots.map(s => spot(it.j, { ...s, cost: s.cost * late + 1e-3 }, it.room))
+            it.spots.push(...spots.map(s => spot(it.j, { ...s, cost: s.cost * late + 1e-3 }, it.room, it.head && it.head.own))
                 .filter(s => !(s.beside && s.out)));
             const all = it.spots.flatMap(s => s.rects);
             const x = Math.min(...all.map(r => r.x)) - it.room, y = Math.min(...all.map(r => r.y)) - it.room;
@@ -2345,12 +2586,9 @@ Object.assign(CanvasRenderer.prototype, {
     // as one; it goes to the other side instead.
     _tagCover(bounds, discs, own, taken, withOwn) {
         const eps = 1e-6;
-        // (with its rim, half of which is stroked outside the rect)
-        const inside = (rc) => {
-            const r = rc.rim || 0;
-            return rc.x - r >= bounds.left - eps && rc.x + rc.w + r <= bounds.right + eps
-                && rc.y - r >= bounds.top - eps && rc.y + rc.h + r <= bounds.bottom + eps;
-        };
+        // (with its rim, half of which is stroked outside the rect; a column
+        // pill by pill)
+        const inside = (rc) => (rc.parts || [rc]).every(p => this._tagInside(bounds, p, own, rc.rim || 0, eps));
         const meets = (rc, d) => {
             const qx = Math.max(rc.x, Math.min(d.x, rc.x + rc.w));
             const qy = Math.max(rc.y, Math.min(d.y, rc.y + rc.h));
@@ -2411,7 +2649,7 @@ Object.assign(CanvasRenderer.prototype, {
         const left = base.x + base.w / 2 - tag.width / 2;
         const candidate = (top) => {
             const rect = { x: left, y: top, w: tag.width, h: tag.height, rim: this._tagRim(tag) / 2,
-                           more: this._tagMore(tag) };
+                           more: this._tagMore(tag), side: base.side };
             return { x: rect.x - labelSize * 0.25, y: rect.y + rect.h / 2,
                      opts: wrap === undefined ? { side: 'right' } : { side: 'right', wrap }, rect };
         };
@@ -2579,8 +2817,7 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.strokeStyle = c.rim;
         this.ctx.stroke();
         this.ctx.fillStyle = c.ink;
-        // (a cable's two lines, two lines broken at the tag's joint and
-        // every line of a circuit's own pill are centered in the pill)
+        // (every line of a tag on more than one is centered in the pill)
         const textX = tag.centered ? left + pillW / 2 : left + padX;
         this.ctx.textAlign = tag.centered ? 'center' : 'left';
         this.ctx.textBaseline = 'middle';
@@ -2590,9 +2827,8 @@ Object.assign(CanvasRenderer.prototype, {
                 this.ctx.fillText(tag.lines[i], textX, y + (i - (n - 1) / 2) * lineHeight);
             }
         } else {
-            // One line is _fillText, the same call as before the wrap; any
-            // other stack is left-aligned at the pill's text edge, centered
-            // on y.
+            // One line is _fillText, the same call as before the wrap; a
+            // stack is centered on y.
             this._fillWrappedLabel(tag.lines, textX, y, size, lineHeight);
         }
         this.ctx.restore();
@@ -3595,8 +3831,9 @@ Object.assign(CanvasRenderer.prototype, {
     // multi band with its bracket - drawn onto a scratch context that only
     // notes where the ink goes, the same whatever stages this render
     // paints. A screen no bigger than its own lettering has its circuits'
-    // discs and tags noted too (on any other they stay on the cabinets),
-    // marked `wiring`.
+    // discs and tags noted too, marked `wiring`; on any other they stay on
+    // the cabinets, but for a tag over its port at the wall's edge, noted
+    // where it reaches past it (_tagRoomOf).
     _boxPowerAvoid(layers, inFrame) {
         if (typeof inFrame !== 'function') return [];
         const out = [];
@@ -3659,8 +3896,14 @@ Object.assign(CanvasRenderer.prototype, {
                 inFrame(l, null, () => {
                     if (l.showSocaBrackets === true) R.renderSocaBrackets.call(this, l);
                     wiring = true;
-                    if (Math.min(b.width, b.height) < 6 * (l.powerLabelSize || 14)) R.renderPowerArrows.call(this, l);
+                    const small = Math.min(b.width, b.height) < 6 * (l.powerLabelSize || 14);
+                    const from = out.length;
+                    if (small || l.showPowerCableTags === true || l.showPowerCircuitAmps === true) R.renderPowerArrows.call(this, l);
                     wiring = false;
+                    if (!small) {
+                        const w = this._boxPageFrame(l).wall;
+                        out.push(...out.splice(from).filter(r => r.x < w.x - 1 || r.x + r.w > w.x + w.w + 1));
+                    }
                     R.renderLayerLabels.call(this, l);
                 });
             }

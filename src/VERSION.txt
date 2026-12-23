@@ -75,6 +75,10 @@ DATA MAP
 - CHANGE: A port's label is never wider than the panel it sits on. On a
   small panel the label shrinks to fit, so labels no longer run over their
   neighbors, on the map and in the binder.
+- FIX: Cable tags are centered. Every line of a tag is centered in it, and
+  a tag at the end of a wall is centered on its port, on one line or two.
+  Where another screen or the edge of the picture is in the way, the tag
+  still moves over to stay clear of it. The Power map does the same.
 
 HEADER/FOOTER
 
