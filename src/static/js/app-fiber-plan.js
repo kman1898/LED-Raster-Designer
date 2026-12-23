@@ -1089,11 +1089,12 @@ class _FiberPlan {
             if (group !== lastGroup) {
                 by += lastGroup === null ? 0 : 12;
                 const lines = hdrLines(group);
-                L.boxes.push({ header: group, lines, x: bdot - hdrIn, y: by });
+                L.boxes.push({ header: group, lines, x: bdot - hdrIn, y: by, ids: [] });
                 by += 26 * u + (lines.length - 1) * LH;
                 lastGroup = group;
             }
             const block = boxBlock(b, boxX, bdot, by);
+            [...L.boxes].reverse().find(k => k.header).ids.push(b.id);
             L.boxes.push(block);
             by = block.y + block.h0 + 18 * u;
         }
@@ -1396,7 +1397,7 @@ class _FiberPlan {
         // boxes and their group headers
         for (const blk of L.boxes) {
             if (blk.header) {
-                H.push(`<div class="fp-group" style="left:${blk.x}px;top:${blk.y}px">${esc(blk.header)}</div>`);
+                H.push(`<div class="fp-group" data-fp-group="${esc(blk.ids.join(' '))}" title="Right-click to change the fiber of everything here" style="left:${blk.x}px;top:${blk.y}px">${esc(blk.header)}</div>`);
                 continue;
             }
             const b = blk.b;
@@ -2298,6 +2299,61 @@ class _FiberPlan {
             const ts = b.inputs.filter(i => !i.copper).map(i => this._fpTakes(`${b.id}:${i.key}`, null, 'auto'));
             add(`Change fiber for ${b.title}, ${many(ts.length, 'input')}`, `${b.title}, ${many(ts.length, 'input')}`, ts);
         };
+        // Everything of several at once (owner, 2026-12-22: "right click and
+        // change fiber to option on the groups themselves"): each link one
+        // time, in the order of the outputs that feed them, so the first
+        // output lands on the picked fiber's first free strands.
+        const order = new Map(m.procs.flatMap(p => p.outputs).map((o, i) => [o.id, i]));
+        const together = (name, boxes, procs = []) => {
+            const seen = new Map();
+            const take = (t) => { const k = t.linkId || t.outId; if (!seen.has(k)) seen.set(k, t); };
+            for (const b of boxes) b.inputs.filter(i => !i.copper).forEach(i => take(this._fpTakes(`${b.id}:${i.key}`, null, 'auto')));
+            for (const p of procs) all(p.outputs).forEach(take);
+            const at = (t) => (order.has(t.outId) ? order.get(t.outId) : Infinity);
+            const ts = [...seen.values()].sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
+            add(`Change fiber for ${name}, ${many(ts.length, 'link')}`, `${name}, ${many(ts.length, 'link')}`, ts);
+            return ts.length;
+        };
+        // some screens' boxes, then their whole screen group's where it has more
+        const ofScreens = (name, boxes, layers) => {
+            const n = together(name, boxes);
+            for (const g of new Set(layers.map(l => this.getGroupOfLayer(l)).filter(Boolean))) {
+                const ids = new Set(g.layer_ids || []);
+                const more = m.boxes.filter(b => b.layers.some(l => ids.has(l.id)));
+                if (more.reduce((a, b) => a + b.inputs.filter(i => !i.copper).length, 0) > n) together(`all of ${g.name || 'the group'}`, more);
+            }
+        };
+        const headEl = el.closest('[data-fp-group]');
+        if (headEl) {
+            const ids = headEl.getAttribute('data-fp-group').split(' ');
+            const under = ids.map(k => m.byBox.get(k)).filter(Boolean);
+            const layers = [...new Set(under.flatMap(b => b.layers))];
+            // (a box of these screens that stands at a location too)
+            const boxes = layers.length ? m.boxes.filter(b => ids.includes(b.id) || b.layers.some(l => layers.includes(l))) : under;
+            ofScreens(headEl.textContent, boxes, layers);
+            return rows;
+        }
+        const zoneEl = el.closest('[data-fp-zone-move]');
+        if (zoneEl) {
+            const at = zoneEl.getAttribute('data-fp-zone-move');
+            together(zoneEl.textContent, m.boxes.filter(b => b.beachId === at), m.procs.filter(p => p.beachId === at));
+            return rows;
+        }
+        // one of the units picked together: all of them
+        const unitEl = el.closest('[data-fp-kind="proc"], [data-fp-kind="box"], [data-fp-kind="screen"]');
+        const unit = unitEl && this._fpUnitKey(unitEl.getAttribute('data-fp-kind'), unitEl.getAttribute('data-fp-id'));
+        if (unit && st.multi.size > 1 && st.multi.has(unit)) {
+            const has = (kind, k) => st.multi.has(this._fpUnitKey(kind, k));
+            const scr = new Set(m.screens.filter(s => has('screen', s.layer.id)).flatMap(s => s.boxes));
+            const boxes = m.boxes.filter(b => has('box', b.id) || scr.has(b.id)), procs = m.procs.filter(p => has('proc', p.key));
+            together(`the ${many(boxes.length + procs.length, 'unit')} selected`, boxes, procs);
+        }
+        const scrEl = el.closest('[data-fp-kind="screen"]');
+        if (scrEl) {
+            const s = m.screens.find(x => String(x.layer.id) === scrEl.getAttribute('data-fp-id'));
+            if (s) ofScreens(s.layer.name, m.boxes.filter(b => b.layers.some(l => l.id === s.layer.id)), [s.layer]);
+            return rows;
+        }
         const dotEl = el.closest('[data-fp-dot]');
         const id = dotEl && dotEl.getAttribute('data-fp-dot');
         const d = id && st.layout.dots.get(id);

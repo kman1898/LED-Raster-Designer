@@ -443,3 +443,73 @@ def test_the_pointer_can_stop_between_change_fiber_and_its_list(page, side):
         assert sub.is_visible(), f'closed at x {x}: the row {a}, the list {b}'
         x += step
     page.keyboard.press('Escape')
+
+
+# ── everything of several at once ────────────────────────────────────────
+
+GROUP_JS = """async (names) => { const a = window.app;
+    const p = await (await fetch('/api/project')).json();
+    const mine = p.layers.filter(l => names.includes(l.name));
+    p.groups = [{id: 'g1', name: 'IMAG', layer_ids: mine.map(l => l.id), visible: true, collapsed: false, routeDataAsOne: false}];
+    for (const l of mine) l.group_id = 'g1';
+    await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p)});
+    a.project = await (await fetch('/api/project')).json();
+    await a.refreshProcessors(); await a.refreshPortAssignment(); a.renderLayers(); a.resetHistory('Fiber Plan test'); }"""
+
+
+def test_a_whole_group_changes_fiber_from_its_heading(page):
+    """(owner, 2026-12-22: "a right click and change fiber to option on the
+    groups themselves") A screen's heading, the screen itself, the whole
+    screen group, a location and the units picked together."""
+    ids = rig.build(page, {'beaches': ['TRUSS'], 'procs': [{'name': n, 'device': SX40} for n in 'ABC'],
+                           'cables': [{'kind': 'mtp', 'strands': 24, 'name': 'MTP A'}, {'kind': 'mtp', 'strands': 24, 'name': 'MTP B'}, {'kind': 'tac', 'strands': 4, 'name': 'TAC A'}]})
+    a, b, small = ids['cables']
+    assert page.evaluate(FEED_JS) == 3
+    page.evaluate(GROUP_JS, ['FEED A', 'FEED B'])
+    rig.open_tab(page)
+    page.evaluate("(c) => window.app._fpGesture('Test', () => window.app._fpPutLinks(window.app._fpState().model.boxes.flatMap(b => b.inputs.map(i => `${b.id}:${i.key}`)).slice(0, 12).map((k, n) => { const t = window.app._fpTakes(k); return { t, cable: window.app.getFiberCable(c), strands: [n * 2 + 1, n * 2 + 2].slice(0, t.width), link: true }; })))", a)
+    quiet(page)
+    was = links(page)
+    assert len(was) == 12 and {v[0] for v in was.values()} == {a}
+    first = {n: page.evaluate("(n) => { const m = window.app._fp.model; return m.boxes.filter(b => b.layers.some(l => l.name === n)).flatMap(b => b.inputs.map(i => `${b.id}:${i.key}`)); }", f'FEED {n}') for n in 'ABC'}
+    assert all(len(v) == 1 for v in first.values())
+    rig.steps(page)
+
+    head = '#fp-stage .fp-group:text-is("{}")'
+    # one screen's heading, and the whole group it is in
+    assert menu(page, head.format('FEED A')) == ['Change fiber for FEED A, 1 link', 'Change fiber for all of IMAG, 2 links']
+    assert menu(page, head.format('FEED C')) == ['Change fiber for FEED C, 1 link'], 'not in a group'
+    n = steps(page)
+    change(page, head.format('FEED A'), 'Change fiber for all of IMAG, 2 links', 'MTP B')
+    now = links(page)
+    assert [now[first[x][0]] for x in 'AB'] == [[b, [1, 2]], [b, [3, 4]]], 'in the order of the outputs'
+    assert {k: v for k, v in now.items() if k not in first['A'] + first['B']} == {k: v for k, v in was.items() if k not in first['A'] + first['B']}
+    assert steps(page) == n + 1
+    undo(page)
+    assert links(page) == was
+
+    # the screen itself says the same
+    screen = page.evaluate("() => `#fp-stage .fp-screen[data-fp-id=\"${window.app.project.layers.find(l => l.name === 'FEED B').id}\"]`")
+    assert menu(page, screen) == ['Change fiber for FEED B, 1 link', 'Change fiber for all of IMAG, 2 links']
+    page.keyboard.press('Escape')
+
+    # units picked together: every link of them, once (boxes clear of the
+    # align buttons, which come up over the top of the plan)
+    page.evaluate("() => { const a = window.app, s = a._fp; s.multi = new Set(s.model.boxes.slice(5, 8).map(b => a._fpUnitKey('box', b.id))); a._fpRender(); }")
+    box = page.evaluate("() => `#fp-stage .fp-box[data-fp-id=\"${window.app._fp.model.boxes[6].id}\"]`")
+    assert menu(page, box)[0] == 'Change fiber for the 3 units selected, 3 links'
+    lines = change(page, box, 'Change fiber for the 3 units selected, 3 links', None)
+    assert any(x.startswith('TAC A') and 'needs 6' in x for x in lines), lines
+    page.keyboard.press('Escape')
+    page.evaluate("() => { const a = window.app; a._fp.multi.clear(); a._fpRender(); }")
+
+    # a location: everything standing there
+    page.evaluate("async ([p, at]) => { const a = window.app; a._fpPlace('proc', a._fp.model.procs[p].key, at); }", [2, ids['beaches'][0]])
+    quiet(page)
+    page.wait_for_function("(b) => document.querySelector(`#fp-stage [data-fp-zone-move=\"${b}\"]`)", arg=ids['beaches'][0])
+    at_truss = f'#fp-stage [data-fp-zone-move="{ids["beaches"][0]}"] >> nth=0'
+    page.locator(at_truss).click(button='right')
+    said = page.evaluate("() => [...document.querySelectorAll('#fp-ctx [data-fp-change] > .menu-label-text')].map(e => e.textContent)")
+    assert said == ['Change fiber for TRUSS, 4 links'], said
+    page.keyboard.press('Escape')
+    assert page.errors == []

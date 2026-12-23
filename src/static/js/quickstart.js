@@ -12149,7 +12149,7 @@
             target: function () { var l = fpBackupLink(); return l ? fpDot(l.out) : '#fp-canvas'; },
             place: 'right', title: 'Change the fiber',
             avoid: ['#fp-ctx', '#fp-ctx .menu-submenu-pinned > .menu-submenu', '#fp-modal-host .fp-modal'],
-            body: 'Right-click an output, a processor or a box and pick Change fiber: the list says how many strands each fiber has free. Both ends of the link move, and Auto patch leaves them there.',
+            body: 'Right-click an output, a processor or a box and pick Change fiber: the list says how many strands each fiber has free. A right-click on a screen, its red heading or a location changes everything there at once. Both ends of the link move, and Auto patch leaves them there.',
             before: openFiberPlan,
             act: function (t) {
                 var a = A(), l = null, to = null;
