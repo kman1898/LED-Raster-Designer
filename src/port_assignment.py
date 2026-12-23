@@ -2651,6 +2651,18 @@ def released_sockets(processors, pins_before, pins_after):
         - taken_by_pins(processors, pins_after)
 
 
+def carrying_sockets(processors, screens, state):
+    """{(cardId, socket)} with a screen port or a backup return on them:
+    every pin and its return (taken_by_pins), and what the resolution draws
+    on top of them - a copy output feeding a mirror screen holds no pin.
+    What a Clear asks before a snake goes (catalog.forget_cleared_snakes)."""
+    out = taken_by_pins(processors, (state or {}).get('pins'))
+    occupancy = resolve(processors, screens, state)['occupancy']
+    for card_id, sockets in occupancy.items():
+        out.update((card_id, int(n)) for n, held in sockets.items() if held)
+    return out
+
+
 def pins_of(project):
     """A copy of the pins `project` holds now, [] when it holds none - the
     "before" a screen delete reads ahead of its prune, for
@@ -2669,7 +2681,8 @@ def forget_released_port_cables(project, pins_before):
     they held forget their port cables exactly as a released port does
     (owner, 2026-10-17): a socket another screen still claims keeps its
     cable, the return a released main carried goes with it
-    (released_sockets), and the snakes stay - they are the sockets' loom.
+    (released_sockets), and the snakes stay: only a Clear on the Data tab
+    takes a snake (catalog.forget_cleared_snakes).
     The delete routes call this AFTER their prune; the restore funnel only
     on the group delete's request marker, so undo, redo and a file load
     change nothing. Returns the released sockets whose cable went.

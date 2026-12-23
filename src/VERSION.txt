@@ -188,6 +188,11 @@ DATA SNAKES
   backup you picked and where the port plugs in. Trying to change one says
   the screen is locked. Quick fill and Fill skip those ports and fill the
   rest.
+- FIX: Clearing ports on the Data tab clears their snakes too. Clear a
+  port, a breakout box or a processor, and a snake with no port left in
+  use goes, with its name and length. A snake with a port still in use
+  stays whole, and undo puts it all back. Clear also works on a box that
+  holds nothing but an old snake.
 
 IDM LOCATOR ON A PHONE
 

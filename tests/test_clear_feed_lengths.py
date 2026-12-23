@@ -14,7 +14,10 @@ Power
 - Unfeed a screen: off a distro, or onto another, the old feed's lengths go.
 
 Data
-- Release a port: its own port cable (socket to screen). Its snake stays.
+- Clear a port: its own port cable (socket to screen). Its snake stays
+  while another of its ports is in use, and goes with the last one (owner,
+  2026-12-23 - tests/test_clear_takes_snakes.py). A port moved forgets the
+  cable and never the snake.
 - Remove a card or processor: every port cable on it, and the snakes that
   lived only on it.
 - Remove a breakout box: its port cables and its fiber / copper runs.
@@ -718,12 +721,13 @@ def _pins(project=None):
     return sorted((x['cardId'], x['port']) for x in (p.get('port_assignments') or {}).get('pins') or [])
 
 
-def test_releasing_a_port_forgets_its_port_cable_and_keeps_its_snake(page):
+def test_clearing_a_port_forgets_its_cable_and_its_snake_with_the_last_port(page):
     """W's port 1 (socket 1) released - the run's Clear port: socket 1's 25'
     goes, on the server and in the browser's tree; sockets 2 and 3 keep
-    theirs, and the snake on 1-2 keeps its 150'. A cable on a socket
-    nothing is on (9) does not print in the binder. Undo puts socket 1's
-    cable back with the pin."""
+    theirs, and the snake on 1-2 keeps its 150' for port 2. Port 2 cleared
+    as well takes the snake (owner, 2026-12-23). A cable on a socket
+    nothing is on (9) does not print in the binder. Undo puts socket 2's
+    cable and the snake back, then socket 1's cable with its pin."""
     pg = page
     ids = pg.evaluate(DATA_JS, {'card': CARD})
     assert _pins() == [(ids['cardId'], n) for n in (1, 2, 3, 4)], _pins()
@@ -731,7 +735,7 @@ def test_releasing_a_port_forgets_its_port_cable_and_keeps_its_snake(page):
     assert any("25'" in str(t) for t in texts)
     assert not [t for t in texts if "99'" in str(t)], 'a cable on an empty socket printed'
     pg.evaluate("""(id) => window.app._assignmentRequest('/api/port-assignments/unpin', 'POST',
-        { layerId: String(id), index: 0 }, null, 'Release Port')""", ids['layerId'])
+        { layerId: String(id), index: 0, clear: true }, null, 'Release Port')""", ids['layerId'])
     srv = _wait_server(pg, lambda p: (ids['cardId'], 1) not in _pins(p))
     assert _cables(ids['cardId'], srv) == [2, 3, 9]
     assert [s['ft'] for s in srv.get('snakes') or []] == [150]
@@ -739,6 +743,15 @@ def test_releasing_a_port_forgets_its_port_cable_and_keeps_its_snake(page):
         for (const p of window.app.project.processors || []) for (const s of p.slots || [])
             if (s.card && s.card.id === cid) return Object.keys(s.card.portCables || {}).map(Number);
         return null; }""", ids['cardId']) == [2, 3, 9]
+    pg.evaluate("""(id) => window.app._assignmentRequest('/api/port-assignments/unpin', 'POST',
+        { layerId: String(id), index: 1, clear: true }, null, 'Release Port')""", ids['layerId'])
+    srv = _wait_server(pg, lambda p: (ids['cardId'], 2) not in _pins(p))
+    assert _cables(ids['cardId'], srv) == [3, 9] and not srv.get('snakes')
+    assert pg.evaluate("() => (window.app.project.snakes || []).length") == 0
+    pg.evaluate("() => window.app.undo()")
+    srv = _wait_server(pg, lambda p: (ids['cardId'], 2) in _pins(p))
+    assert _cables(ids['cardId'], srv) == [2, 3, 9]
+    assert [s['ft'] for s in srv.get('snakes') or []] == [150]
     pg.evaluate("() => window.app.undo()")
     srv = _wait_server(pg, lambda p: (ids['cardId'], 1) in _pins(p))
     assert _cables(ids['cardId'], srv) == [1, 2, 3, 9]

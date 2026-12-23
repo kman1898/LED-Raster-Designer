@@ -114,14 +114,15 @@ class _DockMenus {
         return {
             label: `Clear port ${label}`,
             title: `Take this port off its ${this.unitWordForCard(port.cardId)}; it stays unattached until `
-                + 'you place it again. Names and templates are untouched, '
-                + 'and undo puts it back.',
+                + 'you place it again. A snake with no port left in use goes '
+                + 'too. Port names and templates are untouched, and undo puts '
+                + 'it all back.',
             run: () => {
                 sendClientLog('dock_clear', { kind: 'run',
                     layerId: scr.layerId, index: port.index });
                 return this._assignmentRequest(
                     '/api/port-assignments/unpin', 'POST',
-                    { layerId: scr.layerId, index: port.index },
+                    { layerId: scr.layerId, index: port.index, clear: true },
                     null, 'Release Port');
             },
         };
@@ -833,6 +834,35 @@ class _DockMenus {
             + 'splits into its own legs and never joins another.';
     }
 
+    // The Clear of a port, box or card with no screen port on it but a
+    // snake left there (owner, 2026-12-23): the snakes go, and the unit's
+    // backup picks (`picks`, port numbers) in the same undo step.
+    _clearMenuForSnakes(payload, label, snakes, sockets, found, picks) {
+        const names = snakes.map(s => s.name || 'a snake');
+        const text = names.length === 1 ? names[0]
+            : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+        const them = names.length === 1 ? 'it' : 'them';
+        return {
+            label,
+            title: `Nothing is attached to ${payload.title}, but ${text} `
+                + `${names.length === 1 ? 'is' : 'are'} still there. Clear `
+                + `${them}${picks.length ? ' and its backup picks' : ''}; `
+                + `undo puts ${picks.length ? 'them' : them} back.`,
+            run: () => {
+                sendClientLog('dock_clear', { kind: 'snakes', payload,
+                                              snakes: names,
+                                              picks: picks.length });
+                const action = `Clear ${names.length === 1 ? 'Snake' : 'Snakes'}`;
+                const release = this._dockReleasePins(
+                    [], picks.length ? null : action, sockets);
+                return picks.length
+                    ? release.then(() => this._dockClearPortPicks(
+                        found, picks, action))
+                    : release;
+            },
+        };
+    }
+
     // A dock chip: the same clears, from the hardware end of the cable.
     _clearMenuForDock(payload) {
         if (payload.type === 'port') {
@@ -877,6 +907,12 @@ class _DockMenus {
                 // own tile says so; the menu must not contradict it.
                 const rp = this._dockResolvedPort(payload.cardId,
                                                   payload.port);
+                const snakes = this.unusedSnakesOn(payload.cardId, [payload.port]);
+                if (snakes.length) {
+                    return this._clearMenuForSnakes(payload, label, snakes,
+                        [{ cardId: payload.cardId, ports: [payload.port] }],
+                        found, pick && !(rp && rp.backsUp) ? [payload.port] : []);
+                }
                 if (rp && rp.backsUp) {
                     return {
                         label, disabled: true,
@@ -905,7 +941,8 @@ class _DockMenus {
                     + (pick ? ', and clear the socket\'s hand-picked '
                         + 'backup port'
                         : '')
-                    + '. Undo puts it back.',
+                    + '. A snake with no port left in use goes too. Undo '
+                    + 'puts it all back.',
                 run: () => {
                     sendClientLog('dock_clear', { kind: 'port', payload });
                     const release = this._dockReleasePins(
@@ -950,12 +987,27 @@ class _DockMenus {
                     }
                 });
             }
+            // Every socket being cleared, so a snake left on one with
+            // nothing on its ports goes too.
+            const unit = found && (payload.type === 'box'
+                ? (found.card.cvts || []).filter(b => b.id === payload.boxId)
+                : [found.card, ...(found.card.cvts || [])]);
+            const nums = [...new Set((unit || []).flatMap(
+                d => (d.ports || []).map(p => p.number)))];
+            const sockets = [{ cardId: payload.cardId, ports: nums }];
+            if (!pins.length) {
+                const snakes = this.unusedSnakesOn(payload.cardId, nums);
+                if (snakes.length) {
+                    return this._clearMenuForSnakes(payload, label, snakes,
+                                                    sockets, found, picks);
+                }
+            }
             if (!pins.length && !picks.length) {
                 return {
                     label, disabled: true,
                     title: `Nothing is attached to ${payload.title} and it `
-                        + 'holds no per-port backup picks, so there is '
-                        + 'nothing to clear.',
+                        + 'holds no per-port backup picks and no unused '
+                        + 'snakes, so there is nothing to clear.',
                 };
             }
             return {
@@ -964,7 +1016,8 @@ class _DockMenus {
                     + 'stay unattached until placed again'
                     + (picks.length
                         ? ', and clear its per-port backup picks' : '')
-                    + ', as one undoable step.',
+                    + '. Snakes with no port left in use go too. One '
+                    + 'undoable step.',
                 run: () => {
                     sendClientLog('dock_clear',
                                   { kind: payload.type, payload,
@@ -972,7 +1025,8 @@ class _DockMenus {
                                     picks: picks.length });
                     const release = pins.length
                         ? this._dockReleasePins(
-                            pins, picks.length ? null : 'Release Ports')
+                            pins, picks.length ? null : 'Release Ports',
+                            sockets)
                         : Promise.resolve();
                     // The picks ride the same gesture; the snapshot moves
                     // to the last request so one Ctrl+Z restores pins and
