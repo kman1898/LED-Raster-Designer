@@ -5,10 +5,11 @@ plug on a phone as it goes in, and marks a strand bad.
   GET  /fiber-phone               the page (templates/fiber_phone.html,
                                   static/js/fiber-phone.js); ?cable=<id>
                                   opens it at one cable
-  GET  /f/<show>/<cable>          the short address a QR code on the binder's
-                                  Fiber sheets carries (app-fiber-codes.js):
-                                  the page at that cable, with the show the
-                                  paper is from (routes_project show_code)
+  GET  /f/<show>                  the short address the QR code on the
+                                  binder's Fiber sheets carries
+                                  (app-fiber-code.js): the page's list of
+                                  fibers, with the show the paper is from
+                                  (routes_project show_code)
   GET  /api/fiber-phone/address   the addresses a phone can open it at, for
                                   the QR code (app-fiber-phone.js)
   GET  /api/fiber-phone/cables    the whole page's data: every fiber cable
@@ -45,11 +46,10 @@ def fiber_phone_page():
     return serve_phone_page('fiber_phone.html', 'fiber_phone_page')
 
 
-@fiber_phone_bp.route('/f/<show>/<cable>')
-def fiber_phone_from_paper(show, cable):
-    """The page at the cable a printed code names. `-` names no show."""
-    asked = {'cable': cable} if show == '-' else {'cable': cable, 'show': show}
-    response = redirect(f'{FIBER_PHONE_PATH}?{urlencode(asked)}')
+@fiber_phone_bp.route('/f/<show>')
+def fiber_phone_from_paper(show):
+    """The page, off the paper of the show with that code. `-` names none."""
+    response = redirect(FIBER_PHONE_PATH + ('' if show == '-' else f'?{urlencode({"show": show})}'))
     response.headers['Cache-Control'] = 'no-store'
     return response
 

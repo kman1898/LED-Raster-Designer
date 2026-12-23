@@ -5940,6 +5940,8 @@ class _FiberPlan {
         // fiber pages close with: its number, its name and the note
         const HEAD = 70, FOOT = BINDER_STYLE.BUBBLE_H + 24;
         const room = { x: da.x, y: da.y + HEAD, w: da.w, h: da.h - HEAD - FOOT };
+        // a QR code in the corner of a sheet with no title block
+        const code = this._bfCodeFoot(book);
         // The drawing as large as the room under the title holds it (the
         // binder's "Bigger drawings": leftover space goes to the drawing),
         // its words at least the size of the smallest on the binder's other
@@ -5952,17 +5954,27 @@ class _FiberPlan {
         // type grows slower than that (the line through them), and so climbs
         // to it from under it, up to the most there is (RUN_TYPE.steps).
         const want = Math.min(RUN_TYPE.max, RUN_TYPE.min * Math.max(1, room.h / RUN_TYPE.letterRoom));
-        let fit = null, last = null;
-        for (let k = 0, t = 1; k < 12; k++) {
-            const L = this._fpPrinting(sel, () => this._fpLayout(model), t);
-            const E = this._fpPrinting(sel, () => this._fpExtent(L), t);
-            const s = Math.min(room.w / E.w, room.h / E.h);
-            fit = { t, L, E, s, type: PAPER.type * t * s };
-            if (fit.type >= want || t >= RUN_TYPE.steps) break;
-            let next = t * want / fit.type;
-            if (last && fit.type > last.type) next = Math.max(next, t + (want - fit.type) * (t - last.t) / (fit.type - last.type));
-            last = fit;
-            t = Math.min(RUN_TYPE.steps, Math.ceil(next * 20) / 20 + 0.05);
+        const fitted = () => {
+            let fit = null, last = null;
+            for (let k = 0, t = 1; k < 12; k++) {
+                const L = this._fpPrinting(sel, () => this._fpLayout(model), t);
+                const E = this._fpPrinting(sel, () => this._fpExtent(L), t);
+                const s = Math.min(room.w / E.w, room.h / E.h);
+                fit = { t, L, E, s, type: PAPER.type * t * s };
+                if (fit.type >= want || t >= RUN_TYPE.steps) break;
+                let next = t * want / fit.type;
+                if (last && fit.type > last.type) next = Math.max(next, t + (want - fit.type) * (t - last.t) / (fit.type - last.type));
+                last = fit;
+                t = Math.min(RUN_TYPE.steps, Math.ceil(next * 20) / 20 + 0.05);
+            }
+            return fit;
+        };
+        let fit = fitted();
+        // (a drawing that reaches the code's corner stands over it instead)
+        if (code.h && room.x + (room.w + fit.E.w * fit.s) / 2 > da.x + da.w - code.w
+                && room.y + (room.h + fit.E.h * fit.s) / 2 > da.y + da.h - code.h) {
+            room.h = Math.min(room.h, da.h - HEAD - code.h);
+            fit = fitted();
         }
         const { t, L, E, s } = fit;
         const names = model.procs.filter(p => !p.backup).map(p => p.name);
@@ -5983,7 +5995,7 @@ class _FiberPlan {
             // (what the sheet drew, for the checks: its scale, its type
             // step, its smallest word and the size it was after, its room)
             if (book.log && book.page && book.page.painting) book.log.fiber = { page, scale: s, step: t, type: fit.type, want, room };
-            this._bViewBubble(book, view, title, da.x + 20, da.y + da.h - BINDER_STYLE.BUBBLE_H - 8, note, da.w - 20);
+            this._bViewBubble(book, view, title, da.x + 20, da.y + da.h - BINDER_STYLE.BUBBLE_H - 8, note, da.w - 20 - code.w);
         });
     }
 

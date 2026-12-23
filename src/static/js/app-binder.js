@@ -551,8 +551,8 @@ class _Binder {
         }
         const revNote = document.getElementById('export-binder-revision-note');
         if (revNote) revNote.addEventListener('change', () => { this.noteBinderRevision(revNote.value); });
-        // The QR codes on the Fiber sheets and their address
-        // (app-fiber-codes.js).
+        // The QR code on the Fiber sheets and its address
+        // (app-fiber-code.js).
         this._initFiberCodeControls();
         // The logo: the show's, read from a PNG / JPEG file.
         const logo = document.getElementById('export-binder-logo');
@@ -780,7 +780,7 @@ class _Binder {
         // ...and before the Maps checkbox: what its Simple set printed, the
         // wiring drawings alone or the maps alone
         if (typeof raw.simpleMaps !== 'boolean') out.simpleMaps = !out.wiring;
-        return this._binderCodeChoices(out, raw);
+        return this._binderCodeChoice(out, raw);
     }
 
     // The choices an export printed, as project.binder.sheets keeps them.
@@ -793,14 +793,14 @@ class _Binder {
         };
         for (const k of BINDER_TICKS) out[k] = opts[k] !== false;
         if (opts.simpleMaps == null) out.simpleMaps = !out.wiring;
-        return this._binderCodeChoices(out, opts);
+        return this._binderCodeChoice(out, opts);
     }
 
-    // The QR codes on the Fiber sheets (app-fiber-codes.js) are off unless
-    // the show has them on, so unlike the checkboxes a set names them only
-    // then; their address only where one was typed.
-    _binderCodeChoices(out, from) {
-        if (from.fiberCodes === true) out.fiberCodes = true;
+    // The QR code on the Fiber sheets (app-fiber-code.js) is off unless the
+    // show has it on, so unlike the checkboxes a set names it only then; its
+    // address only where one was typed.
+    _binderCodeChoice(out, from) {
+        if (from.fiberCode === true) out.fiberCode = true;
         if (typeof from.fiberCodeIp === 'string' && !this.fiberCodeIpProblem(from.fiberCodeIp)) {
             out.fiberCodeIp = from.fiberCodeIp.trim();
         }
@@ -944,7 +944,7 @@ class _Binder {
             // the Fiber pages (app-binder-fiber.js): a show's, printed only
             // where the show uses fiber
             fiber: on('export-binder-fiber', scope.kind === 'show'),
-            // ...with a QR code for each cable, and the address they open
+            // ...with the QR code that opens them on a phone, and its address
             ...this.readFiberCodeOptions(),
             // the Network page (app-network.js): a show's, printed only
             // where a processor has an IP
@@ -1528,9 +1528,9 @@ class _Binder {
         if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
             try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
         }
-        // The address and the show's code its QR codes carry
-        // (app-fiber-codes.js); without a good address, no export.
-        const coded = this.fiberCodesPrint(opts) && await this.prepareFiberCodes(opts);
+        // The address and the show's code its QR code carries
+        // (app-fiber-code.js); without a good address, no export.
+        const coded = this.fiberCodePrints(opts) && await this.prepareFiberCode(opts);
         // The choices are staged on the show first, so the revision logged
         // below takes them into its one undo entry and its one POST; with
         // no revision to log they take an entry of their own.
@@ -1579,7 +1579,7 @@ class _Binder {
         sendClientLog('export_binder_start', {
             pages: pages.length, palette: opts.palette, scope: opts.scope.kind, sheet: opts.sheet,
             view: this.getBinderInfo().view, mode: opts.mode === 'simple' ? 'simple' : 'full',
-            ...(this.fiberCodesPrint(opts) ? { codes: (this._bfCodeBase(opts) || []).join('') } : {}),
+            ...(this.fiberCodePrints(opts) ? { fiberCode: (this._bfCodeLines(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
         });
         const response = await fetch('/api/export/pdf-from-pages', {
@@ -2946,7 +2946,8 @@ class _Binder {
     // corner. With the title block off the sheet is the white and the
     // drawing alone: no border rule, no column, no rev line - the sheet
     // names itself at the foot, where its body draws the view bubble and
-    // the subject heading.
+    // the subject heading. (A Fiber sheet's QR code is in the title block,
+    // or without one in the sheet's corner: app-fiber-code.js.)
     _bPageFrame(book, page) {
         const ctx = book.ctx;
         const { W, H, border, da, titleBlock } = book.geo;
@@ -2955,6 +2956,7 @@ class _Binder {
         ctx.fillRect(0, 0, W, H);
         // (a map sheet's VIEW BAND last, after the title block)
         if (!titleBlock) {
+            if (book.fiberCode) this._bfCodeCorner(book);
             if (book.geo.viewBand) this._bViewBand(book, book.geo.viewBand);
             return;
         }
@@ -3106,7 +3108,9 @@ class _Binder {
     // REVISIONS, the show block, the people, the sheet title, the sheet
     // number and the date. Every section a fixed height in inches but
     // REVISIONS, which takes what the sheet leaves - the tall box. A blank
-    // field prints its label and nothing else.
+    // field prints its label and nothing else. A Fiber sheet with a QR code
+    // on it (app-fiber-code.js) has it at the foot of that box, and the
+    // table over it is as much shorter.
     _bTitleBlock(book, page) {
         const ctx = book.ctx;
         const { tb } = book.geo;
@@ -3138,7 +3142,8 @@ class _Binder {
             py += 30 + (values.length - 1) * 28 + 48;
         }
         const hShow = 170, hPeople = py - 48 + 54, hTitle = 90, hNumber = 150;
-        const hRev = Math.max(120, tb.h - (hLogo + hShow + hPeople + hTitle + hNumber));
+        const hCode = book.fiberCode ? this._bfCodeHeight(book.fiberCode) : 0;
+        const hRev = Math.max(120, tb.h - (hLogo + hShow + hPeople + hTitle + hNumber) - hCode);
         const rule = (y) => { ctx.fillStyle = INK; ctx.fillRect(tb.x, y - 1, tb.w, 3); };
         // the column's own left edge
         ctx.fillStyle = INK;
@@ -3183,10 +3188,17 @@ class _Binder {
         // two-line cell. Rows follow as tall as they are, as many as fit.
         const descW = 0.44 * inner - 8;
         let ry = y + 96, printed = 0;
-        for (const r of b.revisions) {
-            const lines = this._bWrap(book, r.description, SZ.tbSmall, 400, descW, 3);
+        const linesOf = (r) => this._bWrap(book, r.description, SZ.tbSmall, 400, descW, 3);
+        let revisions = b.revisions;
+        if (hCode) {
+            // the shorter table gives up its oldest rows, never the newest
+            const tall = (list) => list.reduce((s, r) => s + 30 + (linesOf(r).length - 1) * 22, 0);
+            while (revisions.length > 1 && 66 + tall(revisions) > hRev - 4) revisions = revisions.slice(1);
+        }
+        for (const r of revisions) {
+            const lines = linesOf(r);
             if (ry + (lines.length - 1) * 22 > y + hRev - 4) break;
-            this._bText(book, String(r.no || printed + 1), mid(0), ry, { size: SZ.tbSmall, align: 'center', maxWidth: room(0) });
+            this._bText(book, String(r.no || b.revisions.indexOf(r) + 1), mid(0), ry, { size: SZ.tbSmall, align: 'center', maxWidth: room(0) });
             this._bText(book, r.date, mid(1), ry, { size: SZ.tbSmall, align: 'center', maxWidth: room(1) });
             this._bText(book, r.by, mid(2), ry, { size: SZ.tbSmall, align: 'center', maxWidth: room(2) });
             lines.forEach((t, k) => this._bText(book, t, mid(3), ry + k * 22,
@@ -3200,6 +3212,11 @@ class _Binder {
         }
         sections.revisions = { y, h: hRev, rows: printed };
         y += hRev; rule(y);
+        if (hCode) {
+            this._bfCodeColumn(book, x, y, w);
+            sections.code = { y, h: hCode };
+            y += hCode; rule(y);
+        }
 
         // 3. the show: name, VENUE, dates
         this._bText(book, m.show, x + w / 2, y + 50, { size: SZ.tbShow, weight: 700, align: 'center', maxWidth: inner, shrink: true });

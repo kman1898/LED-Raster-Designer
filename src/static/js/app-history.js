@@ -616,7 +616,7 @@ class _History {
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
-            // And the show's code, on paper by now (app-fiber-codes.js).
+            // And the show's code, on paper by now (app-fiber-code.js).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
             const showCode = this.project ? this.project.showCode : undefined;
@@ -975,7 +975,7 @@ class _History {
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
-            // And the show's code, on paper by now (app-fiber-codes.js).
+            // And the show's code, on paper by now (app-fiber-code.js).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
             const showCode = this.project ? this.project.showCode : undefined;

@@ -1,22 +1,24 @@
-"""The QR codes on the binder's Fiber sheets (app-fiber-codes.js; owner,
-2026-12-22), from the export dialog to the phone.
+"""The QR code on the binder's Fiber sheets (app-fiber-code.js; owner,
+2026-12-23: "We don't need multi QR codes. We just need one"), from the
+export dialog to the phone.
 
-* On paper: one code per fiber cable, under that cable's own bubble, each
-  read back here off the filled shapes the PDF gets and naming its cable, its
-  show and the address printed under it. Never under 20 mm, dark on white,
-  its white margin clear, nothing cut, touching or off the sheet, and the
-  type of the drawing the size it is without codes, at letter and tabloid,
-  on both palettes. A cable drawn on the run sheets has its code on its
-  strand map. A Cat cable and a Cat snake have none. Off, every page is the
-  one it always was.
+* On paper: exactly one code on every fiber drawing, strand map and run
+  sheet, the same one in the same place, and none on any other page. Read
+  back here off the filled shapes the PDF gets: 20 mm or more, dark on
+  white, its white margin clear, its address by it in type. With the title
+  block it is at the foot of the Revisions box and the drawing is the one
+  printed without it, to the last mark; with no title block it is in the
+  sheet's corner, where only a drawing that reaches down there closes up,
+  on the same pages, and a full one goes a few percent smaller. Every size of sheet, both palettes,
+  Full and Simple.
 * The dialog: off until checked, only with Fiber on and in a show that uses
   fiber; the address filled in with this computer's and typed over; one that
   is no address, or that no phone reaches, refused beside the box with the
   dialog still up. Saved with the show, and a show without it unchanged.
 * The show's code: made once, kept through undo, a rename, a save and a
   restart; another show's is another.
-* The phone: the short address opens the cable; paper from another show, or
-  for a fiber that is gone, says so over this show's list.
+* The phone: the short address opens the list of this show's fibers; off
+  another show's paper it says so over the list.
 
 Run:
     <venv python> scripts/run_tests.py --files tests/test_binder_fiber_qr.py
@@ -53,16 +55,17 @@ LEAST = 20 / 25.4 * 200
 # Pictures of the sheets, the dialog and the phone, for looking at.
 SHOTS = os.environ.get('LRD_FIBER_QR_SHOTS')
 
-# One link on each of eight cables: the bubbles with the least room there is.
+# One link on each of eight cables: a full page and one with a single row.
 TINY = {
     'procs': [{'name': f'RACK {i + 1}'} for i in range(2)],
     'cables': [_tac(4) for _ in range(8)],
     'links': [[p, b, 'p1', p * 4 + b] for p in range(2) for b in range(4)],
 }
+THREE = {**TINY, 'cables': TINY['cables'][:3], 'links': TINY['links'][:3]}
 
 
 def _coded(**kw):
-    return _opts(**{'fiberCodes': True, 'fiberCodeIp': IP, **kw})
+    return _opts(**{'fiberCode': True, 'fiberCodeIp': IP, **kw})
 
 
 def _on(pg, spec, build=_show):
@@ -75,152 +78,176 @@ def _pages(pg, opts):
     return pg.evaluate(PAGES_JS, opts)
 
 
-def _codes(ops):
-    """Every QR code of a page, off its filled shapes: {text, side, x, y,
-    total} in page px. A code is a white square with black in it."""
-    out = []
-    rects = [o for o in ops if o['op'] == 'rect']
-    for i, sq in enumerate(rects):
-        if sq.get('fill') != '#ffffff' or abs(sq['w'] - sq['h']) > 0.01 or sq['w'] < 100:
-            continue
-        dark = []
-        for r in rects[i + 1:]:
-            if r.get('fill') != '#000000':
-                break
-            dark.append(r)
-        if not dark:
-            continue
-        mod = min(min(r['w'], r['h']) for r in dark)
-        n = round(sq['w'] / mod) - 8
-        assert abs(sq['w'] / mod - (n + 8)) < 0.05, (sq, mod)
-        grid = [[0] * n for _ in range(n)]
-        for r in dark:
-            c0, r0 = (r['x'] - sq['x']) / mod - 4, (r['y'] - sq['y']) / mod - 4
-            cw, rh = r['w'] / mod, r['h'] / mod
-            for v in (c0, r0, cw, rh):
-                assert abs(v - round(v)) < 0.05, (r, mod)
-            for y in range(round(r0), round(r0 + rh)):
-                for x in range(round(c0), round(c0 + cw)):
-                    assert 0 <= x < n and 0 <= y < n, 'black in the white margin'
-                    grid[y][x] = 1
-        out.append({'text': qr_reader.read(grid)['text'], 'side': n * mod, 'total': sq['w'],
-                    'x': sq['x'], 'y': sq['y']})
-    return out
+def _black(o):
+    return o['op'] == 'rect' and o.get('fill') == '#000000'
 
 
-def _over(ops, code):
-    """What else is printed on the code's square, white margin and all."""
-    x0, y0 = code['x'], code['y']
-    x1, y1 = x0 + code['total'], y0 + code['total']
+def _code(ops):
+    """The page's QR code, off its filled shapes: {text, side, margin, x, y}
+    in page px, or None. Nothing else on a sheet is this black."""
+    dark = [o for o in ops if _black(o)]
+    if not dark:
+        return None
+    x0, y0 = min(r['x'] for r in dark), min(r['y'] for r in dark)
+    side = max(r['x'] + r['w'] for r in dark) - x0
+    assert abs(max(r['y'] + r['h'] for r in dark) - y0 - side) < 0.01
+    mod = min(min(r['w'], r['h']) for r in dark)
+    n = round(side / mod)
+    grid = [[0] * n for _ in range(n)]
+    for r in dark:
+        at = [(r['x'] - x0) / mod, (r['y'] - y0) / mod, r['w'] / mod, r['h'] / mod]
+        assert all(abs(v - round(v)) < 0.05 for v in at), (r, mod)
+        c, w0, w, h = (round(v) for v in at)
+        for y in range(w0, w0 + h):
+            for x in range(c, c + w):
+                grid[y][x] = 1
+    return {'text': qr_reader.read(grid)['text'], 'side': side, 'margin': mod * 4, 'x': x0, 'y': y0}
+
+
+def _over(ops, code, w, h):
+    """What else is printed on the code or its white margin."""
+    m = code['margin'] - 0.5
+    x0, y0, x1, y1 = code['x'] - m, code['y'] - m, code['x'] + code['side'] + m, code['y'] + code['side'] + m
+    assert x0 > 0 and y0 > 0 and x1 < w and y1 < h, 'the white margin runs off the sheet'
     hits = []
+
+    def line(a, b):
+        return any(x0 < a[0] + (b[0] - a[0]) * k / 40 < x1 and y0 < a[1] + (b[1] - a[1]) * k / 40 < y1 for k in range(41))
     for o in ops:
+        if _black(o):
+            continue
         if o['op'] == 'line':
-            pts = o['points']
-            for (ax, ay), (bx, by) in zip(pts, pts[1:]):
-                if any(x0 < ax + (bx - ax) * k / 20 < x1 and y0 < ay + (by - ay) * k / 20 < y1 for k in range(21)):
-                    hits.append(('line', pts[0], pts[-1]))
-                    break
-        elif o['op'] == 'text' and not o.get('rotate'):
-            w = len(str(o['text'])) * o['size'] * 0.45
-            x = o['x'] - (w / 2 if o['align'] == 'center' else w if o['align'] == 'right' else 0)
-            if x < x1 and x + w > x0 and o['y'] > y0 and o['y'] - o['size'] * 0.7 < y1:
-                hits.append(('text', o['text']))
+            if any(line(a, b) for a, b in zip(o['points'], o['points'][1:])):
+                hits.append(o)
+        elif o['op'] == 'text':
+            tw = len(str(o['text'])) * o['size'] * 0.45
+            x = o['x'] - (tw / 2 if o['align'] == 'center' else tw if o['align'] == 'right' else 0)
+            if x < x1 and x + tw > x0 and o['y'] > y0 and o['y'] - o['size'] * 0.7 < y1:
+                hits.append(o)
+        elif o['op'] == 'rect':
+            a, b = (o['x'], o['y']), (o['x'] + o['w'], o['y'] + o['h'])
+            if o.get('fill') == '#ffffff' and o['w'] >= w - 1:
+                continue
+            around = a[0] <= x0 and a[1] <= y0 and b[0] >= x1 and b[1] >= y1
+            if a[0] < x1 and b[0] > x0 and a[1] < y1 and b[1] > y0 and not (around and not o.get('fill')):
+                hits.append(o)
     return hits
 
 
-def _address(pg, cable, code=CODE):
+ALL_JS = """(opts) => { const a = window.app; return a.planBinder(opts).map((p, i) => ({
+    kind: p.kind, title: p.title, scale: p.scale || 1, page: (p.fiber || {}).page || null, w: p.w, h: p.h,
+    ops: a.renderBinderPage(opts, i).record.ops })); }"""
+
+
+def _left(o):
+    if o['op'] == 'line':
+        return min(p[0] for p in o['points'])
+    return o.get('x', 0)
+
+
+def _address(pg, code=CODE):
     port = pg.evaluate("() => window.location.port")
-    return f'http://{IP}:{port}/f/{code}/{cable}'
+    return f'http://{IP}:{port}/f/{code}'
 
 
 # ── on paper ─────────────────────────────────────────────────────────────
 
-def test_each_cable_has_its_own_code_beside_its_name(page):
-    """One cable on the first drawing, two on the second: each code reads as
-    its own cable's address, stands under that cable's name and no other's,
-    and has the address under it in type."""
+SHEETS = ('letter', 'a4', 'tabloid', 'a3', 'archc', 'archd')
+
+
+@pytest.mark.parametrize('sheet', SHEETS)
+@pytest.mark.parametrize('frame', [True, False], ids=['frame', 'bare'])
+def test_one_code_on_every_fiber_sheet_and_the_drawing_as_it_was(page, frame, sheet):
     pg = page
-    tac_a, tac_b, tac_c = _on(pg, APPROVED)['cables']
-    pages = _pages(pg, _coded())
-    assert [p['title'] for p in pages[:2]] == ['Fiber · TAC A', 'Fiber · TAC B, TAC C']
-    got = [_codes(p['ops']) for p in pages]
-    assert [[c['text'] for c in g] for g in got] == [
-        [_address(pg, tac_a)], [_address(pg, tac_b), _address(pg, tac_c)], [], []]
-    for p, codes, names in zip(pages, got, (['TAC A'], ['TAC B', 'TAC C'])):
-        assert [c['url'] for c in p['fiber']['codes']] == [c['text'] for c in codes]
-        for code, name in zip(codes, names):
-            above = [o for o in p['ops'] if o['op'] == 'text' and o['y'] <= code['y']
-                     and code['x'] < o['x'] < code['x'] + code['total'] and o['align'] == 'center']
-            words = [o['text'] for o in sorted(above, key=lambda o: o['y'])]
-            assert [w for w in words if w.startswith('TAC ') and '·' not in w][-1] == name, words
-        for code in codes:
-            under = sorted((o for o in p['ops'] if o['op'] == 'text' and o['align'] == 'center'
-                            and abs(o['x'] - code['x'] - code['total'] / 2) < 1
-                            and 0 < o['y'] - code['y'] - code['total'] < 60), key=lambda o: o['y'])
-            assert ''.join(o['text'] for o in under[:2]) == code['text'], [o['text'] for o in under]
-        assert "Scan a cable's code with a phone to check off its patch." in p['bubble']['note']
+    shows = [(FULL, _show), (MOCK, _layout)] + ([(BIG, _show), (TINY, _show), (LONG, _show)]
+                                                if sheet in ('letter', 'tabloid') else [])
+    for spec, build in shows:
+        _on(pg, spec, build)
+        kw = {'sheet': sheet, 'titleBlock': frame, 'cover': True, 'pull': True, 'hardware': True, 'wiring': True}
+        on, off = pg.evaluate(ALL_JS, _coded(**kw)), pg.evaluate(ALL_JS, _opts(**kw))
+        assert [p['title'] for p in on] == [p['title'] for p in off]
+        assert not any(_code(p['ops']) for p in off)
+        spots = set()
+        for a, b in zip(on, off):
+            code = _code(a['ops'])
+            if a['kind'] != 'fiber' or a['page'] == 'pull':
+                assert code is None and a['ops'] == b['ops'], a['title']
+                continue
+            assert code and code['text'] == _address(pg), a['title']
+            assert code['side'] >= LEAST and not _over(a['ops'], code, a['w'], a['h']), \
+                (a['title'], _over(a['ops'], code, a['w'], a['h'])[:3])
+            spots.add((round(code['x']), round(code['y'])))
+            words = [o['text'] for o in a['ops'] if o['op'] == 'text']
+            assert ''.join(words[words.index(_address(pg).rsplit('/f/', 1)[0]):][:2]) == _address(pg), a['title']
+            if frame:
+                column = a['w'] - 50 - 480
+                assert code['x'] > column
+                keep = lambda p: [o for o in p['ops'] if _left(o) < column - 2]
+                assert keep(a) == keep(b), a['title']
+            else:
+                # the same words at the same size; the same drawing to the
+                # last mark where it leaves the corner free
+                mine = [o for o in a['ops'] if not _black(o)]
+                extra = len(mine) - len(b['ops'])
+                assert 5 <= extra <= 6, (a['title'], extra)
+                mine = mine[:1] + mine[1 + extra:]
+                size = lambda ops: [(o['text'], round(o['size'], 1)) for o in ops if o['op'] == 'text']
+                if a['page'] in ('drawing', 'strands'):
+                    if a['scale'] == b['scale']:
+                        assert size(mine) == size(b['ops']), a['title']
+                    else:
+                        # a full page: a touch smaller, the sheet's whole width
+                        assert b['scale'] * 0.93 < a['scale'] < b['scale'], a['title']
+                        assert [t for t, _ in size(mine)] == [t for t, _ in size(b['ops'])], a['title']
+                        wide = max(o['x'] + o['w'] for o in mine if o['op'] == 'rect' and o['w'] < a['w'] - 1)
+                        assert a['w'] - 53 < wide <= a['w'] - 49, (a['title'], wide)
+                corner = code['y'] - code['margin']
+                low = max((o['y'] + o.get('h', 0) for o in b['ops'] if 'y' in o and o.get('w', 0) < a['w'] - 1), default=0)
+                if low < corner:
+                    assert mine == b['ops'], a['title']
+        assert len(spots) == 1, spots
     assert pg.errors == []
 
 
-@pytest.mark.parametrize('name,spec', [('approved', APPROVED), ('full', FULL), ('big', BIG),
-                                       ('tiny', TINY), ('long', LONG)])
-def test_a_code_scans_and_covers_nothing(page, name, spec):
-    """Every fiber cable coded at every size of sheet, in color and for a
-    printer: 20 mm or more, nothing on its white margin, no word cut or
-    touched, nothing off the sheet, and the drawing's type as large as it
-    is with no codes."""
+@pytest.mark.parametrize('name,spec', [('full', FULL), ('big', BIG), ('tiny', TINY), ('long', LONG), ('joined', MOCK)])
+def test_the_code_touches_nothing(page, name, spec):
     pg = page
-    ids = _on(pg, spec)
-    fibers = set(ids['cables'])
+    _on(pg, spec, _layout if spec is MOCK else _show)
     for kw in ({}, {'titleBlock': True}, {'sheet': 'tabloid'}, {'sheet': 'tabloid', 'titleBlock': True},
-               {'palette': 'printer', 'titleBlock': True}):
+               {'palette': 'printer'}, {'mode': 'simple', 'simpleMaps': True}):
         pages, plain = _pages(pg, _coded(**kw)), _pages(pg, _opts(**kw))
-        seen = set()
-        for p in pages:
-            codes = _codes(p['ops'])
-            assert len(codes) == len(p['fiber'].get('codes', [])), (kw, p['title'])
-            for c in codes:
-                assert c['side'] >= LEAST, (kw, p['title'], c)
-                assert not _over(p['ops'], c), (kw, p['title'], c, _over(p['ops'], c)[:4])
-                seen.add(c['text'].rsplit('/', 1)[1])
-        assert seen == fibers, kw
-        scale = lambda ps: {p['scale'] for p in ps if p['fiber']['page'] == 'drawing'}
-        assert min(scale(pages)) >= min(scale(plain)) * 0.97, (kw, scale(pages), scale(plain))
+        assert {_code(p['ops'])['text'] for p in pages if p['fiber']['page'] != 'pull'} == {_address(pg)}, kw
         off = _offenders([p for p in pg.evaluate(BOUNDS_JS, [_coded(**kw), TOL]) if p['kind'] == 'fiber'])
         assert not off, (kw, off)
         touching = pg.evaluate(TOUCH_JS, _coded(**kw))
         assert not touching, (kw, touching[:6])
         cut = [t for p in pages for t in p['texts'] if '…' in t]
-        assert not cut or cut == [t for p in plain for t in p['texts'] if '…' in t], (kw, cut)
-    assert pg.errors == []
+        assert cut == [t for p in plain for t in p['texts'] if '…' in t], (kw, cut)
 
 
-def test_a_joined_cable_has_its_code_on_its_strand_map(page):
-    """Cables a barrel joins have no drawing of their own: their code is at
-    the foot of their strand map, under their name. No cable has two."""
+def test_the_shorter_revisions_box_keeps_the_newest(page):
+    """A long history under a logo: the code takes its room from the oldest
+    rows, never the one this export logged."""
     pg = page
-    truss, c, h, tac = _on(pg, MOCK, _layout)['cables']
-    for kw in ({}, {'titleBlock': True}, {'sheet': 'tabloid'}):
-        pages = _pages(pg, _coded(**kw))
-        where = [(p['fiber']['page'], x['text'].rsplit('/', 1)[1]) for p in pages for x in _codes(p['ops'])]
-        assert sorted(where) == sorted([('drawing', tac)] + [('strands', i) for i in (truss, c, h)]), (kw, where)
-        for p in pages:
-            for x in _codes(p['ops']):
-                assert x['side'] >= LEAST and not _over(p['ops'], x), (p['title'], _over(p['ops'], x)[:4])
-        off = _offenders([p for p in pg.evaluate(BOUNDS_JS, [_coded(**kw), TOL]) if p['kind'] == 'fiber'])
-        assert not off, (kw, off)
-        assert not pg.evaluate(TOUCH_JS, _coded(**kw)), kw
+    _on(pg, APPROVED)
+    pg.evaluate("""() => { const b = window.app.project.binder = window.app.project.binder || {};
+        b.revisions = Array.from({length: 40}, (_, i) => ({no: i + 1, rev: `1.${i}`, date: '12/23/26', by: 'AB',
+                                                         description: `Change number ${i + 1}`})); }""")
+    try:
+        texts = _pages(pg, _coded(titleBlock=True))[0]['texts']
+        assert 'Change number 40' in texts and 'Change number 1' not in texts
+        assert '40' in texts
+    finally:
+        pg.evaluate("() => { delete window.app.project.binder.revisions; }")
 
 
-def test_no_code_for_a_cat_snake_or_a_cat_cable(page):
+def test_a_show_with_only_cat_cable_prints_no_code(page):
+    """Its phone page would have nothing to check off."""
     pg = page
-    spec = {'procs': [{'name': 'RACK 1'}], 'cables': [_tac(12), {'kind': 'cat-snake', 'strands': 4, 'copper': 'Cat6A'}],
-            'links': [[0, 0, 'p1', 0], [0, 1, 'p1', 1], [0, 2, 'p1', {'copper': 'Cat6A', 'ft': 120}]]}
-    tac, snake = _on(pg, spec)['cables']
-    sheets = pg.evaluate("""(opts) => window.app.planBinder(opts).map((p, i) => ({kind: p.kind,
-        ops: window.app.renderBinderPage(opts, i).record.ops}))""", _coded())
-    assert snake != tac and len({s['kind'] for s in sheets}) > 1, {s['kind'] for s in sheets}
-    assert [c['text'] for s in sheets for c in _codes(s['ops'])] == [_address(pg, tac)]
+    _on(pg, {'procs': [{'name': 'RACK 1'}], 'cables': [{'kind': 'cat-snake', 'strands': 4, 'copper': 'Cat6A'}],
+             'links': [[0, 1, 'p1', 0], [0, 2, 'p1', {'copper': 'Cat6A', 'ft': 120}]]})
+    pages = pg.evaluate(ALL_JS, _coded(titleBlock=True))
+    assert pages and not any(_code(p['ops']) for p in pages), [p['title'] for p in pages]
 
 
 def test_off_every_page_is_as_it_was(page):
@@ -233,20 +260,19 @@ def test_off_every_page_is_as_it_was(page):
     for spec, build in ((APPROVED, _show), (BIG, _show), (MOCK, _layout)):
         _on(pg, spec, build)
         plain = pg.evaluate(all_js, _opts(titleBlock=True))
-        assert pg.evaluate(all_js, _coded(titleBlock=True, fiberCodes=False)) == plain
-        assert not any('codes' in p for p in plain)
+        assert pg.evaluate(all_js, _coded(titleBlock=True, fiberCode=False)) == plain
         assert pg.evaluate(all_js, _coded(fiber=False)) == pg.evaluate(all_js, _opts(fiber=False))
 
 
 # ── the dialog ───────────────────────────────────────────────────────────
 
 DIALOG = """() => { const $ = (id) => document.getElementById(id), seen = (e) => !!e && e.offsetParent !== null;
-    return { row: seen($('export-binder-codes-row')), on: $('export-binder-fiberCodes').checked,
-             can: !$('export-binder-fiberCodes').disabled, box: seen($('export-binder-fiberCodeIp')),
-             ip: $('export-binder-fiberCodeIp').value, note: $('export-binder-codes-note').firstChild
-                 ? $('export-binder-codes-note').firstChild.textContent : '',
-             bad: $('export-binder-codes-note').classList.contains('bad'),
-             use: [...document.querySelectorAll('.binder-codes-use')].map(b => b.textContent),
+    return { row: seen($('export-binder-code-row')), on: $('export-binder-fiberCode').checked,
+             can: !$('export-binder-fiberCode').disabled, box: seen($('export-binder-fiberCodeIp')),
+             ip: $('export-binder-fiberCodeIp').value, note: $('export-binder-code-note').firstChild
+                 ? $('export-binder-code-note').firstChild.textContent : '',
+             bad: $('export-binder-code-note').classList.contains('bad'),
+             use: [...document.querySelectorAll('.binder-code-use')].map(b => b.textContent),
              up: getComputedStyle($('export-modal')).display !== 'none' }; }"""
 
 
@@ -266,7 +292,7 @@ def _open(pg):
 
 
 def _check(pg):
-    pg.locator('#export-binder-fiberCodes').click()
+    pg.locator('#export-binder-fiberCode').click()
     pg.wait_for_function("() => window.app._fiberCodeInfo")
     return pg.evaluate(DIALOG)
 
@@ -296,15 +322,15 @@ def test_the_option_is_off_until_checked_and_needs_fiber(page, lan):
     assert (first['row'], first['on'], first['can'], first['box']) == (True, False, True, False), first
     on = _check(pg)
     assert on['box'] and on['ip'] == IP and not on['bad'] and not on['use'], on
-    assert on['note'].startswith('To scan a code, a phone must be on the same network'), on
+    assert on['note'].startswith('To scan it, a phone must be on the same network'), on
     pg.locator('#export-binder-fiber').click()
     off = pg.evaluate(DIALOG)
     assert not off['can'] and not off['box'], off
-    assert pg.evaluate("() => window.app.fiberCodesPrint(window.app.readBinderOptions())") is False
+    assert pg.evaluate("() => window.app.fiberCodePrints(window.app.readBinderOptions())") is False
     pg.locator('#export-binder-fiber').click()
     assert pg.evaluate(DIALOG)['box']
     # every control has its tooltip
-    for sel in ('#export-binder-fiberCodes-label', '#export-binder-fiberCodeIp'):
+    for sel in ('#export-binder-fiberCode-label', '#export-binder-fiberCodeIp'):
         assert pg.get_attribute(sel, 'data-tooltip')
     pg.evaluate("() => { document.getElementById('export-modal').style.display = 'none'; }")
     # a show with no fiber is not offered it
@@ -356,7 +382,7 @@ def test_the_addresses_follow_the_phone_dialog(page, lan):
     _open(pg)
     two = _check(pg)
     assert two['ip'] == IP and two['use'] == ['Use 10.0.0.7'] and 'more than one network' in two['note'], two
-    pg.locator('.binder-codes-use').click()
+    pg.locator('.binder-code-use').click()
     assert pg.evaluate(DIALOG)['ip'] == '10.0.0.7'
     assert pg.evaluate("() => localStorage.getItem('lrdIdmPhoneAddress')") == '10.0.0.7'
     assert pg.evaluate("() => window.app.readFiberCodeOptions().fiberCodeIp") == ''
@@ -385,7 +411,7 @@ def test_the_option_and_the_shows_code_are_saved_with_the_show(page, lan):
     has all three. A second export, a new name and an undo keep the code;
     another show has none."""
     pg = page
-    tac_a = _fresh(pg)['cables'][0]
+    _fresh(pg)
     _open(pg)
     _check(pg)
     pg.fill('#export-binder-fiberCodeIp', '192.168.50.2')
@@ -393,12 +419,12 @@ def test_the_option_and_the_shows_code_are_saved_with_the_show(page, lan):
     served = _served(pg)
     code = served['showCode']
     assert re.fullmatch('[a-hjkmnp-z2-9]{5}', code), code
-    assert served['binder']['sheets']['fiberCodes'] is True
+    assert served['binder']['sheets']['fiberCode'] is True
     assert served['binder']['sheets']['fiberCodeIp'] == '192.168.50.2'
     assert pg.evaluate("() => window.app.project.showCode") == code
     first = _pages(pg, _coded(fiberCodeIp='192.168.50.2'))[0]
     port = pg.evaluate("() => window.location.port")
-    assert _codes(first['ops'])[0]['text'] == f'http://192.168.50.2:{port}/f/{code}/{tac_a}'
+    assert _code(first['ops'])['text'] == f'http://192.168.50.2:{port}/f/{code}'
     # the dialog opens on them
     again = _open(pg)
     assert again['on'] and again['ip'] == '192.168.50.2', again
@@ -436,14 +462,14 @@ def test_a_filled_in_address_is_not_kept(page, lan):
     _check(pg)
     _export(pg)
     sheets = _served(pg)['binder']['sheets']
-    assert sheets['fiberCodes'] is True and 'fiberCodeIp' not in sheets, sheets
+    assert sheets['fiberCode'] is True and 'fiberCodeIp' not in sheets, sheets
     lan('10.1.1.9')
     _open(pg)
     pg.wait_for_function("() => document.getElementById('export-binder-fiberCodeIp').value === '10.1.1.9'")
     pg.evaluate("() => { document.getElementById('export-modal').style.display = 'none'; }")
 
 
-def test_a_show_without_codes_is_left_alone(page, lan):
+def test_a_show_without_it_is_left_alone(page, lan):
     """An export with the option off adds nothing to the show, so an older
     show opens, exports and saves as it did."""
     pg = page
@@ -457,7 +483,7 @@ def test_a_show_without_codes_is_left_alone(page, lan):
 
 # ── the show's code and the short address ───────────────────────────────
 
-def test_the_code_is_made_once(client):
+def test_the_shows_code_is_made_once(client):
     assert client.get('/api/fiber-phone/cables').get_json()['code'] == ''
     code = client.post('/api/project/show-code').get_json()['showCode']
     assert re.fullmatch('[a-hjkmnp-z2-9]{5}', code)
@@ -467,13 +493,13 @@ def test_the_code_is_made_once(client):
     assert client.get('/api/fiber-phone/cables').get_json()['code'] == ''
 
 
-def test_the_short_address_opens_the_page_at_the_cable(client):
-    for path, to in (('/f/k3x9q/fib12', '/fiber-phone?cable=fib12&show=k3x9q'),
-                     ('/f/-/fib12', '/fiber-phone?cable=fib12'),
-                     ('/f/a%26b/c%20d', '/fiber-phone?cable=c+d&show=a%26b')):
+def test_the_short_address_opens_the_list(client):
+    for path, to in (('/f/k3x9q', '/fiber-phone?show=k3x9q'), ('/f/-', '/fiber-phone'),
+                     ('/f/a%26b', '/fiber-phone?show=a%26b')):
         res = client.get(path)
         assert res.status_code == 302 and res.headers['Location'].endswith(to), (path, res.headers['Location'])
         assert res.headers['Cache-Control'] == 'no-store'
+    assert client.get('/f/k3x9q/fib12').status_code == 404
 
 
 # ── the phone ────────────────────────────────────────────────────────────
@@ -485,60 +511,60 @@ def _paper(phones, base, path):
     return ph
 
 
-def test_a_code_opens_its_cable_after_a_rename_and_a_reopen(show, phones):
+OTHER = 'This code was printed for another show, not the one open on the computer now.'
+
+
+def test_the_code_opens_this_shows_list(show, phones):
+    """Every fiber to tap, and nothing said; the same after a rename and the
+    show opened again."""
+    second = show.cable(strands=12, name='TAC Q')
+    show.link(show.usl, show.left[0], cable=second)
     code = show.send('POST', '/api/project/show-code')['showCode']
-    ph = _paper(phones, show.base, f'/f/{code}/{show.tac}')
-    ph.wait_for_selector('.fp-card', state='visible')
-    assert ph.locator('.fp-paper').count() == 0
-    assert ph.locator('.fp-card h2').first.inner_text() == 'TAC A'
-    # renamed and opened again: the same paper
     saved = show.send('GET', '/api/project')
-    show.send('PUT', '/api/project?reason=open', dict(saved, name='Renamed'))
-    ph = _paper(phones, show.base, f'/f/{code}/{show.tac}')
-    ph.wait_for_selector('.fp-card', state='visible')
-    assert ph.locator('.fp-paper').count() == 0
-
-
-def test_paper_from_another_show_never_opens_this_ones_cable(show, phones):
-    """The id is a cable here too, which is what makes it dangerous."""
-    show.send('POST', '/api/project/show-code')
-    ph = _paper(phones, show.base, f'/f/zzzzz/{show.tac}')
-    ph.wait_for_selector('.fp-paper', state='visible')
-    assert ph.inner_text('.fp-paper') == 'This code was printed for another show, not the one open on the computer now.'
-    assert not ph.is_visible('#fp-list') and ph.is_visible('.fp-card')
-    # a show that never printed a code is another show as well
-    saved = show.send('GET', '/api/project')
-    saved.pop('showCode')
-    show.send('PUT', '/api/project?reason=open', saved)
-    ph = _paper(phones, show.base, f'/f/zzzzz/{show.tac}')
-    ph.wait_for_selector('.fp-paper', state='visible')
-    # it stays until a fiber is picked, then is gone
-    ph.reload()
-    ready(ph)
-    ph.wait_for_selector('.fp-card', state='visible')
+    for name in ('Patch test', 'Renamed'):
+        show.send('PUT', '/api/project?reason=open', dict(saved, name=name))
+        ph = _paper(phones, show.base, f'/f/{code}')
+        ph.wait_for_selector('.fp-card', state='visible')
+        assert ph.locator('.fp-card h2').all_inner_texts() == ['TAC A', 'TAC Q']
+        assert not ph.is_visible('#fp-list') and ph.locator('.fp-paper').count() == 0
     ph.locator('.fp-card button').first.tap()
     ph.wait_for_selector('#fp-list', state='visible')
+
+
+def test_another_shows_paper_says_so_over_this_shows_list(show, phones):
+    show.send('POST', '/api/project/show-code')
+    ph = _paper(phones, show.base, '/f/zzzzz')
+    ph.wait_for_selector('.fp-paper', state='visible')
+    assert ph.inner_text('.fp-paper') == OTHER and ph.is_visible('.fp-card')
+    # through a reload and the menu, until a fiber is picked
+    ph.reload()
+    ready(ph)
+    ph.wait_for_selector('.fp-paper', state='visible')
+    ph.locator('.fp-card button').first.tap()
+    ph.wait_for_selector('#fp-list', state='visible')
+    ph.go_back()
+    ph.wait_for_selector('.fp-card', state='visible')
     assert ph.locator('.fp-paper').count() == 0
 
 
-def test_opening_the_papers_show_opens_its_cable(show, phones):
-    """The tech scanned first: the computer opens the right show, and the
-    phone goes to the cable without a second scan."""
+def test_a_show_that_never_printed_a_code_is_another_show(show, phones, monkeypatch):
+    ph = _paper(phones, show.base, '/f/zzzzz')
+    ph.wait_for_selector('.fp-paper', state='visible')
+    # with no fiber in it either, it says both
+    import routes_project
+    monkeypatch.setattr(routes_project, 'launch_settled', lambda: True)
+    show.send('POST', '/api/project/new?reason=new')
+    ph.wait_for_function("(t) => document.getElementById('fp-message').textContent.startsWith(t + ' No fiber to patch yet.')", arg=OTHER)
+
+
+def test_opening_the_papers_own_show_clears_the_word(show, phones):
     code = show.send('POST', '/api/project/show-code')['showCode']
     right = show.send('GET', '/api/project')
     show.send('PUT', '/api/project?reason=open', dict(right, showCode='yyyyy', name='Other'))
-    ph = _paper(phones, show.base, f'/f/{code}/{show.tac}')
+    ph = _paper(phones, show.base, f'/f/{code}')
     ph.wait_for_selector('.fp-paper', state='visible')
     show.send('PUT', '/api/project?reason=open', right)
     ph.wait_for_selector('.fp-paper', state='detached')
-    ph.wait_for_function("(id) => window.fiberPhone.S.place && window.fiberPhone.S.place.cable === id", arg=show.tac)
-
-
-def test_paper_for_a_fiber_that_is_gone_says_so(show, phones):
-    code = show.send('POST', '/api/project/show-code')['showCode']
-    ph = _paper(phones, show.base, f'/f/{code}/fib9999')
-    ph.wait_for_selector('.fp-paper', state='visible')
-    assert ph.inner_text('.fp-paper') == 'The fiber this code was printed for is no longer used in this show.'
     assert ph.is_visible('.fp-card')
 
 
@@ -551,28 +577,26 @@ SHOT_JS = """(opts) => { const app = window.app;
 
 
 @pytest.mark.skipif(not SHOTS, reason='LRD_FIBER_QR_SHOTS is the folder for the pictures')
-def test_screenshots(page, lan, show, phones):
+def test_screenshots(page, lan):
     from PIL import Image
     pg = page
-    for name, spec, build in (('approved', APPROVED, _show), ('full', FULL, _show), ('big', BIG, _show),
-                              ('tiny', TINY, _show), ('long', LONG, _show), ('joined', MOCK, _layout)):
+    for name, spec, build, kw in (
+            ('full', FULL, _show, {}), ('three', THREE, _show, {}), ('joined', MOCK, _layout, {}),
+            ('full-bare', FULL, _show, {'titleBlock': False}), ('three-bare', THREE, _show, {'titleBlock': False}),
+            ('joined-bare', MOCK, _layout, {'titleBlock': False}), ('tabloid', FULL, _show, {'sheet': 'tabloid'})):
         _on(pg, spec, build)
-        for i, p in enumerate(pg.evaluate(SHOT_JS, _coded(titleBlock=True))):
+        for i, p in enumerate(pg.evaluate(SHOT_JS, _coded(**{'titleBlock': True, **kw}))):
             im = Image.open(io.BytesIO(base64.b64decode(p['data'].split(',')[1]))).convert('RGB')
-            im.save(os.path.join(SHOTS, f'qr-{name}-{i + 1}.png'))
+            im.save(os.path.join(SHOTS, f'qr1-{name}-{i + 1}.png'))
     _fresh(pg)
-    lan(IP, '10.0.0.7')
     _open(pg)
-    pg.locator('#export-modal .modal-content').screenshot(path=os.path.join(SHOTS, 'qr-dialog-off.png'))
     _check(pg)
-    pg.locator('#export-modal .modal-content').screenshot(path=os.path.join(SHOTS, 'qr-dialog-on.png'))
-    pg.fill('#export-binder-fiberCodeIp', '192.168.1')
-    pg.locator('#export-modal .modal-content').screenshot(path=os.path.join(SHOTS, 'qr-dialog-refused.png'))
+    pg.locator('#export-modal .modal-content').screenshot(path=os.path.join(SHOTS, 'qr1-dialog.png'))
     pg.evaluate("() => { document.getElementById('export-modal').style.display = 'none'; }")
 
 
 @pytest.mark.skipif(not SHOTS, reason='LRD_FIBER_QR_SHOTS is the folder for the pictures')
 def test_phone_screenshots(show, phones):
-    ph = _paper(phones, show.base, f'/f/zzzzz/{show.tac}')
+    ph = _paper(phones, show.base, '/f/zzzzz')
     ph.wait_for_selector('.fp-paper', state='visible')
-    ph.screenshot(path=os.path.join(SHOTS, 'qr-phone-other-show.png'))
+    ph.screenshot(path=os.path.join(SHOTS, 'qr1-phone-other-show.png'))

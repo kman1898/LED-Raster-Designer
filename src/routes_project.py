@@ -426,11 +426,11 @@ def show_token():
     return f"{app.SERVER_SESSION_ID}.{_show['n']}"
 
 
-# A show's own code (app-fiber-codes.js): what the QR codes on its paper carry
-# beside a cable's id, which repeats from show to show. Made the first time
-# codes print and saved with the show (`showCode`), so it outlives a new name,
-# a save and a restart; a show that never printed one has none. No letter or
-# digit that reads as another, since it can be typed off the paper.
+# A show's own code (app-fiber-code.js): what the QR code on its paper names it
+# by, so a phone can say when the paper is another show's. Made the first time
+# the QR code prints and saved with the show (`showCode`), so it outlives a new
+# name, a save and a restart; a show that never printed one has none. No letter
+# or digit that reads as another, since it can be typed off the paper.
 _CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
 
 
