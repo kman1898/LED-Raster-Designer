@@ -202,24 +202,27 @@ class _DockSweep {
         const up = (ev) => {
             document.removeEventListener('mousemove', move);
             document.removeEventListener('mouseup', up);
-            // The press that armed the sweep still synthesizes a click on
-            // the chip face, and that click would open the chip's editor
-            // nobody asked for - swallow exactly that one (the drag's own
-            // trick), lifted on the next macrotask.
-            const swallow = (ce) => {
-                ce.stopPropagation();
-                ce.preventDefault();
-            };
-            document.addEventListener('click', swallow, true);
-            setTimeout(() => {
-                document.removeEventListener('click', swallow, true);
-            }, 0);
+            this._traySwallowClick();
             this._traySweepExtend(ev.clientX, ev.clientY);
             this._traySweepMenu(ev.clientX, ev.clientY);
         };
         document.addEventListener('mousemove', move);
         document.addEventListener('mouseup', up);
         this._traySweepArmKeys();
+    }
+
+    // A press on a chip still synthesizes a click on its face when it is let
+    // go, and that click would open an editor nobody asked for: swallow
+    // exactly that one (the drag's own trick), lifted on the next macrotask.
+    _traySwallowClick() {
+        const swallow = (e) => {
+            e.stopPropagation();
+            e.preventDefault();
+        };
+        document.addEventListener('click', swallow, true);
+        setTimeout(() => {
+            document.removeEventListener('click', swallow, true);
+        }, 0);
     }
 
     // The snake menu for the lit ports, shown at (x, y): on a lit chip or
@@ -339,7 +342,8 @@ class _DockSweep {
             }
         };
         // A plain press anywhere but on the menu or the ghost bracket closes
-        // the menu and drops the selection, a lit chip's included. (On a Mac
+        // the menu and drops the selection. On a port chip, lit or not, that
+        // is all it does: it opens no editor and drags nothing. (On a Mac
         // Ctrl+press is a right-click, and its menu follows.)
         this._traySweepDownHandler = (e) => {
             if (!this._traySweep || e.button !== 0 || e.altKey
@@ -348,6 +352,11 @@ class _DockSweep {
             if (t && t.closest && t.closest('#context-menu, .hw-dock-snake-ghost')) return;
             this.hideContextMenu();
             this._traySweepClear();
+            if (t && t.closest && t.closest('[data-hwdock^="port-"]')) {
+                e.stopPropagation();
+                document.addEventListener('mouseup', () => this._traySwallowClick(),
+                                          { capture: true, once: true });
+            }
         };
         // A click on the ghost bracket or its tag is the menu again, and
         // goes no further: the page's own click would close it.
@@ -384,8 +393,9 @@ class _DockSweep {
         const sw = this._traySweep;
         if (!sw || !sw.members.length) return Promise.resolve(null);
         const members = sw.members.slice();
-        this._traySweepClear(false);
+        this._traySweepClear();
         this.hideContextMenu();
+        if (this._snakeMakeRefused(members)) return Promise.resolve(null);
         sendClientLog('data_snake_ports', {
             owners: [...new Set(members.map(m => m.id))],
             sockets: members.map(m => m.socket),
@@ -474,9 +484,10 @@ class _DockSweep {
                 title: `Take every port out of ${name}, wherever it sits; `
                     + 'the ports stay where they are. One undo step.',
                 run: () => {
+                    this._traySweepClear();
+                    if (this._snakeLoosenRefused(null, snake.id)) return;
                     sendClientLog('data_loosen_snake',
                                   { owner: owner.id, snake: snake.id });
-                    this._traySweepClear(false);
                     this.loosenPorts(null, snake.id).then(() => {
                         if (window.canvasRenderer) window.canvasRenderer.render();
                     });
@@ -560,7 +571,7 @@ class _DockSweep {
                     title: 'Take the lit ports out of their snakes; the '
                         + 'ports stay where they are. One undo step.',
                     run: () => {
-                        this._traySweepClear(false);
+                        this._traySweepClear();
                         this.loosenPorts(lit).then(() => {
                             if (window.canvasRenderer) window.canvasRenderer.render();
                         });

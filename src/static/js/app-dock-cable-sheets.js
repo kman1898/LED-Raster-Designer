@@ -1407,6 +1407,8 @@ class _DockCableSheets {
                 }
                 const away = members.filter(
                     m => !(m.kind === owner.kind && m.id === owner.id)).length;
+                // refused, the checks stay: uncheck the locked port and go on
+                if (this._snakeMakeRefused(members)) return;
                 this._clearAllCableTicks();
                 this.snakePorts(members).then(() => {
                     if (away) {
@@ -1429,6 +1431,7 @@ class _DockCableSheets {
                         + 'Unsnake.');
                     return;
                 }
+                if (this._snakeLoosenRefused(members)) return;
                 this._clearAllCableTicks();
                 this.loosenPorts(members).then(after);
             }));
