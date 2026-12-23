@@ -27,6 +27,17 @@ FIBER
   you put them on the tab, and that is saved with the show, so every
   computer draws it the same way.
 
+EXPORTS
+
+- NEW: Right-click a screen on any tab and pick Export PNG of this screen
+  to save a picture of that screen alone. A 1152 x 1536 screen is a file of
+  1152 x 1536 pixels, wherever the screen stands, drawn as the tab you are
+  on draws it: Pixel Map, Cabinet ID, Show Look, Data or Power. Blank
+  cabinets are transparent. On Header/Footer the file is larger, with room
+  for the bars and the bend angles. The other tabs save the Pixel Map.
+- CHANGE: Export this screen on the same menu is now called Export this
+  screen's binder, which is what it makes.
+
 PAPERWORK
 
 - NEW: View > Show Paperwork shows the binder's pages for the tab you are

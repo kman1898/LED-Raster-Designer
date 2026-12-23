@@ -97,7 +97,8 @@ GESTURE_PHRASES = [
     'Center on Canvas',
     'Group Screens',
     'Move to Canvas',
-    'Export this screen',
+    'Export PNG of this screen',
+    "Export this screen's binder",
     # Show Look
     "show position",
     # 3D
@@ -278,7 +279,8 @@ HANDLER_MARKERS = [
     ('setGroupExpanded', 'app-screen-groups.js', 'Click a group header'),
     ('canGroupSelection', 'app-context-menu.js', 'Group Screens'),
     ('openMoveToCanvasMenu', 'app-menubar.js', 'Move to Canvas'),
-    ('_prepareBinderMenu', 'app-context-menu.js', 'Export this screen'),
+    ('_prepareBinderMenu', 'app-context-menu.js', "Export this screen's binder"),
+    ('_prepareScreenPngMenu', 'app-context-menu.js', 'Export PNG of this screen'),
     ('centerLayersOnCanvas', 'app-context-menu.js', 'Center on Canvas'),
     ('_prepareBeachMenu', 'app-beaches.js', 'Put on beach'),
     ('_prepareChangeCabinetMenu', 'app-context-menu.js', 'Change cabinet'),

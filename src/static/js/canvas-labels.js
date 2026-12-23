@@ -1757,8 +1757,10 @@ Object.assign(CanvasRenderer.prototype, {
             // v0.9.3: the rotated footprint, so the readouts sit at the
             // rotated screen's corners and report that orientation's
             // coordinates.
+            // (one screen's own picture, turned back upright, still reads
+            // the corners it has on the tab: soloScreen.corners)
             this._renderCornerReadouts(layer, this.getLayerFootprintBounds(layer),
-                null, null, null, off(layer));
+                null, null, null, off(layer), this.soloScreen ? this.soloScreen.corners : null);
         }
         if (plan && plan.host === layer) {
             const shown = mode !== 'both' ? [] : plan.members.flatMap(m =>
@@ -1848,8 +1850,10 @@ Object.assign(CanvasRenderer.prototype, {
     // it is the readout the unturned screen has in that corner of its own,
     // carried round with the screen: never off the screen, and two plates
     // share an edge only where they would on the screen unturned.
-    _renderCornerReadouts(cfg, bounds, plan = null, host = null, skip = null, off = null) {
-        const corners = this._cornerReadouts(cfg, bounds, off).filter(c => c.show && !(skip && skip(c)));
+    _renderCornerReadouts(cfg, bounds, plan = null, host = null, skip = null, off = null, reads = null) {
+        const corners = this._cornerReadouts(cfg, bounds, off)
+            .map((c, i) => (reads ? { ...c, text: reads[i] } : c))
+            .filter(c => c.show && !(skip && skip(c)));
         if (!corners.length) return;
         const turn = this._cornerReadoutTurn(cfg, plan);
         const swap = turn === 90 || turn === 270;

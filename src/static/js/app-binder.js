@@ -1045,7 +1045,7 @@ class _Binder {
         if (row) row.style.display = n ? 'flex' : 'none';
     }
 
-    // The canvas's right-click: "Export this screen..." opens the same
+    // The canvas's right-click: "Export this screen's binder..." opens the same
     // dialog preset to the binder with only that screen's sheets checked.
     openScreenBinderExport(layer) {
         if (typeof this._standInHoldsFiles === 'function' && this._standInHoldsFiles('export-screen-binder')) return;
@@ -1057,21 +1057,10 @@ class _Binder {
     }
 
     // The screen the right-click landed on, for the menu item above:
-    // hit-tested where the cursor is (the wiring views do not select on
-    // right-click), else the selected screen.
+    // found where the cursor is (app-screen-png.js; the wiring views do not
+    // select on right-click), else the selected screen.
     _prepareBinderMenu(x, y) {
-        const r = window.canvasRenderer;
-        let layer = null;
-        if (r && r.canvas) {
-            const under = document.elementFromPoint(x, y);
-            if (under === r.canvas) {
-                const rect = r.canvas.getBoundingClientRect();
-                const worldY = ((y - rect.top) - r.panY) / r.zoom;
-                const worldX = r._unmirrorWorldX(((x - rect.left) - r.panX) / r.zoom, worldY);
-                const hit = r.getLayerAt(worldX, worldY);
-                if (hit && (hit.type || 'screen') === 'screen') layer = hit;
-            }
-        }
+        let layer = this.screenUnderPointer(x, y);
         if (!layer && this.currentLayer && (this.currentLayer.type || 'screen') === 'screen') {
             layer = this.currentLayer;
         }

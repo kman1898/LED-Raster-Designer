@@ -9589,6 +9589,28 @@
             },
             after: function () { hideMenus(); closeExport(); }
         },
+        // Export PNG of this screen (1.8.0, app-screen-png.js): the item on
+        // a screen's right-click menu, pointed at and put away again. A
+        // click on it would open the save dialog, so the guide stops short.
+        screenPng: {
+            since: '1.8.0',
+            target: '#main-canvas', place: 'left', title: 'A picture of one screen',
+            avoid: ['#context-menu', function () { var w = wall(); return w ? T.cabinetPoint(w, { index: 0 }) : null; }],
+            body: 'Right-click a screen on any tab and pick Export PNG of this screen. The file is that screen alone, as the tab draws it, at the screen&rsquo;s own pixel size.',
+            before: function () { closeExport(); hideMenus(); switchView('pixel-map'); only(wall()); frameWalls(); },
+            act: function (t) {
+                return t.rightClick(t.cabinetPoint(wall(), { index: 0 })).then(function () {
+                    var item = $('#context-menu [data-action="export-screen-png"]');
+                    if (!item || item.style.display === 'none') throw new Error('Export PNG of this screen is not on the menu');
+                    t.mem.item = item.title;
+                    return t.hover(item, { speed: PACE.menuTravel, hover: PACE.opened });
+                }).then(function () { hideMenus(); });
+            },
+            check: function (mem) {
+                return mem.item ? 'The item reads "' + mem.item + '" The menu closed and nothing was saved.' : null;
+            },
+            after: function () { hideMenus(); }
+        },
         // View > Show Paperwork (1.8.0, app-paperwork.js): the binder's
         // pages for the tab that is open, painted as they export, in a
         // panel over the app. Opened on the Pixel Map tab, whose overview
@@ -12625,7 +12647,7 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'showPaperwork', 'preferences',
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'screenPng', 'showPaperwork', 'preferences',
                  'controls', 'fileQuit']
     };
     // Steps that put in practice hardware or screens of their own: they

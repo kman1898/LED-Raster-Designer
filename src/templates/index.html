@@ -244,10 +244,13 @@
                 <span class="menu-label-text">Put on beach</span>
                 <div id="beach-submenu" class="menu-submenu"></div>
             </div>
-            <!-- The binder, for one screen (app-binder.js). Shown when the
-                 right-click lands on a screen on the canvas. -->
+            <!-- One screen's own files: a picture of it at its own pixel
+                 size (app-screen-png.js, saved at once; shown when the
+                 right-click lands on a screen) and its binder pages
+                 (app-binder.js). -->
             <div class="menu-divider screen-export-only"></div>
-            <div class="menu-option screen-export-only" data-action="export-screen-binder" data-label="Export this screen…"></div>
+            <div class="menu-option screen-png-only" data-action="export-screen-png" data-label="Export PNG of this screen"></div>
+            <div class="menu-option screen-export-only" data-action="export-screen-binder" data-label="Export this screen's binder…"></div>
             <!-- Output to Display (app-output-display.js): the canvas under
                  the cursor, to another monitor. Canvas area only. -->
             <div class="menu-divider output-display-only"></div>
@@ -4280,7 +4283,7 @@
                     <tr><td class="sc-key">Shift+drag a screen</td><td>Move the screen (a group moves as one)</td></tr>
                     <tr><td class="sc-key">Shift+drag a screen onto another canvas</td><td>Move it there; hold <span data-sc-mod>Ctrl</span> or Alt as well to duplicate it there</td></tr>
                     <tr><td class="sc-key">Drag a canvas's dashed outline</td><td>Move the canvas in the workspace</td></tr>
-                    <tr><td class="sc-key">Right-click a screen</td><td>Center on Canvas (X / Y / both), Group Screens, Ungroup, Move to Canvas…, Change cabinet…, Put on beach, Export this screen…</td></tr>
+                    <tr><td class="sc-key">Right-click a screen</td><td>Center on Canvas (X / Y / both), Group Screens, Ungroup, Move to Canvas…, Change cabinet…, Put on beach, Export PNG of this screen, Export this screen's binder…</td></tr>
                 </table>
             </section>
             <section class="sc-group">
@@ -4400,7 +4403,7 @@
                     <tr><td class="sc-key">Shift+click a row</td><td>Select the range from the last pick, across canvases</td></tr>
                     <tr><td class="sc-key"><span data-sc-mod>Ctrl</span>+click a row</td><td>Toggle it in or out of the selection</td></tr>
                     <tr><td class="sc-key"><span data-sc-mod>Ctrl</span>+right-click a row</td><td>Toggle it and open the menu</td></tr>
-                    <tr><td class="sc-key">Right-click a row</td><td>The screen menu: Put on beach, Group Screens, Export this screen…, Move to Canvas…, Change cabinet…</td></tr>
+                    <tr><td class="sc-key">Right-click a row</td><td>The screen menu: Put on beach, Group Screens, Export PNG of this screen, Export this screen's binder…, Move to Canvas…, Change cabinet…</td></tr>
                     <tr><td class="sc-key">▦ on a row</td><td>Change cabinet…: re-pick the screen's cabinet from the catalog or a preset; columns, rows, position, ports and circuits stay</td></tr>
                     <tr><td class="sc-key">Double-click a name</td><td>Rename a screen, canvas, group or beach (Enter commits, Esc reverts)</td></tr>
                     <tr><td class="sc-key">Drag a row</td><td>Reorder screens within their canvas</td></tr>

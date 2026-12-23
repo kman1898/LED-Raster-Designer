@@ -716,7 +716,9 @@ Object.assign(CanvasRenderer.prototype, {
                         if (!this._crossMemberPass) drawCircuitBranches(members.map(homePanelsOf), members[0]);
                         return;
                     }
-                    if (this._deferCrossMember(layer, true)) return;
+                    if (this._deferCrossMember(layer, true, (id) => members.some(n =>
+                        this._resolvePathPanels(layer, layer.powerCustomPaths[n] || [])
+                            .some(h => h.layer && h.layer.id === id)))) return;
                     drawCircuitBranches(members.map(n =>
                         this._crossMemberDrawPanels(layer, layer.powerCustomPaths[n] || [])), members[0]);
                     return;
@@ -766,7 +768,8 @@ Object.assign(CanvasRenderer.prototype, {
             const owners = layer._powerCircuitOwners && layer._powerCircuitOwners[idx];
             const crosses = Array.isArray(owners)
                 && owners.some(id => id != null && id !== layer.id);
-            if (this._deferCrossMember(layer, crosses)) return;
+            if (this._deferCrossMember(layer, crosses,
+                (id) => circuitPanels.some((p, i) => (owners[i] == null ? layer.id : owners[i]) === id))) return;
             // A crossing circuit is drawn through each cabinet's own member's
             // frame; a cabinet on a member this view does not draw is left off
             // the line rather than run onto blank paper.
@@ -841,7 +844,7 @@ Object.assign(CanvasRenderer.prototype, {
         if (!layer || layer.showSocaBrackets !== true || (layer.type || 'screen') !== 'screen') return 0;
         if (!window.app || typeof window.app.getSocaPlan !== 'function') return 0;
         // the turn the power map draws: the screen as it hangs
-        const deg = this.showLookTurnDeg(layer);
+        const deg = this._soloTurn(layer, this.showLookTurnDeg(layer));
         if (deg === 90 || deg === 270) return 0;
         const placed = this._socaBandRows(window.app.getSocaPlan(layer) || []);
         const rows = Math.max(0, ...placed.map(p => p.r));

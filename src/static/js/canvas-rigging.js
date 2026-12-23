@@ -180,7 +180,7 @@ Object.assign(CanvasRenderer.prototype, {
         // under on the wall, and the numbers stay upright.
         const raw = this.getLayerBoundsInActiveView(layer);
         const box = { x: raw.x, y: raw.y, width: raw.width, height: raw.height };
-        const deg = typeof app.riggingTurn === 'function' ? app.riggingTurn(layer) : 0;
+        const deg = this._soloTurn(layer, typeof app.riggingTurn === 'function' ? app.riggingTurn(layer) : 0);
         const wall = app.riggingWallPanels(layer);
         const cols = app.riggingColumns(layer);
         // the wall's columns in this frame: a half column half as wide

@@ -122,6 +122,12 @@ class CanvasRenderer {
         // else about the render changes. The names are the layer names a
         // Photoshop user reads, see RENDER_STAGES.
         this.renderStages = null;
+        // The PNG of one screen (app-screen-png.js): { layer, turn, peers,
+        // offs, corners }, set for that one render and null outside it. The
+        // pass still plans every screen, so the ports, circuits and tags are
+        // the tab's own, but paints this one alone, turned back upright
+        // (_soloMuted, _soloTurn).
+        this.soloScreen = null;
 
         // Label display settings
         this.showLabelName = true;
@@ -1086,6 +1092,8 @@ class CanvasRenderer {
     // `layer` on its canvas, leaving out `skip` (a group's own members).
     // Empty outside the label pass.
     _layersDrawnAfter(layer, skip = []) {
+        // (one screen's own picture: nothing else is in it to cover it)
+        if (this.soloScreen) return [];
         const drawn = this._labelPassDrawn || [];
         const at = drawn.findIndex(d => d.layer === layer);
         if (at < 0) return [];
@@ -1212,7 +1220,31 @@ class CanvasRenderer {
     // the view draws (_turnSource). The panels and arrows turn; the
     // writing stands upright unless checked (see ONE RULE above).
     _layerRotationDeg(layer) {
-        return this._turnSource() === 'hung' ? this.showLookTurnDeg(layer) : this.pixelMapTurnDeg(layer);
+        const deg = this._turnSource() === 'hung' ? this.showLookTurnDeg(layer) : this.pixelMapTurnDeg(layer);
+        return this._turnOverride ? deg : this._soloTurn(layer, deg);
+    }
+
+    // ONE SCREEN ALONE (soloScreen, the PNG of one screen). A plan's own
+    // measures (_withTurn) read the show as it is; only the drawing changes.
+    //
+    // Is `layer` some other screen, planned but not painted?
+    _soloMuted(layer) {
+        return !!this.soloScreen && this.soloScreen.layer !== layer;
+    }
+
+    // ...and not even in the screen's group, so nothing of the screen's is
+    // drawn in its pass either.
+    _soloApart(layer) {
+        return this._soloMuted(layer) && !this.soloScreen.peers.has(layer);
+    }
+
+    // The turn a screen is drawn at: the screen stands upright, and its
+    // group turns back with it, so a run crossing to a neighbor still leaves
+    // over the edge the neighbor is on.
+    _soloTurn(layer, deg) {
+        const s = this.soloScreen;
+        if (!s || !s.turn || (layer !== s.layer && !s.peers.has(layer))) return deg;
+        return (deg - s.turn + 360) % 360;
     }
 
     // v0.9.3: rotation geometry for a screen. Rotates AROUND THE SCREEN CENTER
@@ -1595,6 +1627,10 @@ class CanvasRenderer {
      * {dx: 0, dy: 0} for pixel-map / cabinet-id (no shift).
      */
     getLayerRenderOffset(layer) {
+        // (one screen's own picture, turned back upright: its group's other
+        // screens stand round it as they do on the tab, _soloTurn)
+        const solo = !this._turnOverride && this.soloScreen && this.soloScreen.offs.get(layer);
+        if (solo) return solo;
         if (!layer || !this.isShowLookView()) return { dx: 0, dy: 0 };
         const procX = Number(layer.offset_x) || 0;
         const procY = Number(layer.offset_y) || 0;
@@ -2447,15 +2483,20 @@ class CanvasRenderer {
     // remembered; in the overlay pass only crossing paths draw. Returns true
     // when the caller should skip.
     _deferCrossMemberPath(ownerLayer, path) {
-        return this._deferCrossMember(ownerLayer, this._pathCrossesMembers(ownerLayer, path));
+        return this._deferCrossMember(ownerLayer, this._pathCrossesMembers(ownerLayer, path),
+            (id) => this._resolvePathPanels(ownerLayer, path).some(h => h.layer && h.layer.id === id));
     }
 
     // The same decision for a run whose crossing is already known - an
     // AUTOMATIC port or circuit, where the answer comes from the assignment's
     // own layer ids rather than from a stored path. Split out so the two kinds
-    // of crossing run cannot drift into two queueing rules.
-    _deferCrossMember(ownerLayer, crosses) {
-        if (this._crossMemberPass) return !crosses;
+    // of crossing run cannot drift into two queueing rules. `reaches(id)` says
+    // whether the run stands on that screen: one screen's own picture
+    // (soloScreen) leaves out a run between two of its neighbors.
+    _deferCrossMember(ownerLayer, crosses, reaches = null) {
+        if (this._crossMemberPass) {
+            return !crosses || !!(this.soloScreen && reaches && !reaches(this.soloScreen.layer.id));
+        }
         if (crosses) {
             if (!this._crossMemberOwners) this._crossMemberOwners = [];
             if (!this._crossMemberOwners.includes(ownerLayer)) {
@@ -2529,7 +2570,7 @@ class CanvasRenderer {
         this._crossMemberPass = true;
         try {
             owners.forEach(layer => {
-                if (!layer || !layer.visible) return;
+                if (!layer || !layer.visible || this._soloApart(layer)) return;
                 const cid = this._effectiveLayerCanvasId(layer);
                 const canvas = Array.isArray(canvases) ? canvases.find(c => c && c.id === cid) : null;
                 const prevCanvas = this._activeRenderCanvas;
@@ -3016,7 +3057,9 @@ class CanvasRenderer {
         
         this.ctx.save();
         // Round pan values to prevent sub-pixel anti-aliasing seams between panels
-        this.ctx.setTransform(this.zoom, 0, 0, this.zoom, Math.round(this.panX), Math.round(this.panY));
+        // (one screen's own picture stands exactly at its corner instead)
+        const _snap = (v) => (this.soloScreen ? v : Math.round(v));
+        this.ctx.setTransform(this.zoom, 0, 0, this.zoom, _snap(this.panX), _snap(this.panY));
 
         // v0.8.6: Wiring-view perspective is per-canvas. Each canvas
         // independently applies its own mirror transform inside the
@@ -3226,7 +3269,8 @@ class CanvasRenderer {
                     }
                     // The IDM Locator puts the field alone on the wall: no
                     // images, no text.
-                    if (this._idmPass && (layer.type || 'screen') !== 'screen') {
+                    // Nor does one screen's own picture (soloScreen).
+                    if ((this._idmPass || this.soloScreen) && (layer.type || 'screen') !== 'screen') {
                         if (needsShift) this.ctx.restore();
                         return;
                     }
@@ -3291,7 +3335,10 @@ class CanvasRenderer {
                     // IDM Locator: the field, its borders and the marks in
                     // place of the cabinets (canvas-idm.js).
                     if (this._idmPass) this.renderIdmLayer(layer);
-                    else layer.panels.forEach(panel => {
+                    else if (!this._soloMuted(layer)) layer.panels.forEach(panel => {
+                        // One screen's own picture leaves a blank cabinet
+                        // out whole, its dashed ghost too.
+                        if (this.soloScreen && panel.hidden) return;
                         // Cheap early skip for panels entirely outside the raster.
                         // Skip this optimization while rotating, a rotated panel
                         // may land inside the view even if its unrotated pos is out
@@ -3314,7 +3361,7 @@ class CanvasRenderer {
                     // members and the decision about which member draws it
                     // cannot be made from this layer alone.
                     this._svgGroup('Test pattern', layer);
-                    if (!this._idmPass && this._stageOn('Test pattern')) this.renderCircleWithX(layer);
+                    if (!this._idmPass && this._stageOn('Test pattern') && !this._soloApart(layer)) this.renderCircleWithX(layer);
 
                     // The screen's writing waits for the label pass, after
                     // every border, outline and grid line (_renderLayerWriting).
@@ -3371,7 +3418,7 @@ class CanvasRenderer {
                 this._riggingWalls = [];    // ... and the walls Add bend picks a seam on
                 this._riggingBent = null;   // (the bent walls, worked out once a frame)
                 window.app.project.layers.forEach(layer => {
-                    if (layer.visible) {
+                    if (layer.visible && !this._soloMuted(layer)) {
                         this._svgGroup('Rigging', layer);
                         _withLayerWs(layer, () => this.renderRiggingBars(layer));
                     }
@@ -3558,6 +3605,15 @@ class CanvasRenderer {
                 try {
                     _withLayerWs(layer, () => {
                         this.ctx.save();
+                        // Another screen of the group one screen's own
+                        // picture is drawn from: its pass runs (the runs it
+                        // owns that cross into the screen are queued in
+                        // it), and nothing of it is painted.
+                        if (this._soloMuted(layer)) {
+                            this.ctx.beginPath();
+                            this.ctx.rect(0, 0, 0, 0);
+                            this.ctx.clip();
+                        }
                         if (later) this._clipOutLaterLayers(layer, later);
                         const { dx, dy } = this.getLayerRenderOffset(layer);
                         if (dx || dy) this.ctx.translate(dx, dy);
@@ -3627,7 +3683,7 @@ class CanvasRenderer {
                 _boxPowerPass('feeds');
             }
             _labelLayers.forEach(layer => {
-                if (!layer || !layer.visible) return;
+                if (!layer || !layer.visible || this._soloApart(layer)) return;
                 _inLayerFrame(layer, this._layersDrawnAfter(layer),
                     (rotating) => this._renderLayerWriting(layer, rotating),
                     () => {
@@ -3705,7 +3761,7 @@ class CanvasRenderer {
             // under the pixel grid (Data Flow mode only)
             if (this.viewMode === 'data-flow' && _wiringStageOn) {
                 window.app.project.layers.forEach(layer => {
-                    if (layer.visible) {
+                    if (layer.visible && !this._soloMuted(layer)) {
                         this._svgGroup('Data', layer);
                         _withLayerWs(layer, () => this.renderCapacityErrorOverlay(layer));
                     }
@@ -3713,7 +3769,7 @@ class CanvasRenderer {
             }
             if (this.viewMode === 'power' && _wiringStageOn) {
                 window.app.project.layers.forEach(layer => {
-                    if (layer.visible) {
+                    if (layer.visible && !this._soloMuted(layer)) {
                         this._svgGroup('Power', layer);
                         _withLayerWs(layer, () => this.renderPowerErrorOverlay(layer));
                     }

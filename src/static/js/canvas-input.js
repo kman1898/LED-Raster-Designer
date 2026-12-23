@@ -3145,11 +3145,13 @@ Object.assign(CanvasRenderer.prototype, {
         return null;
     },
 
-    getLayerAt(worldX, worldY) {
+    // `screensOnly`: the screen there, under any image or text on it.
+    getLayerAt(worldX, worldY, screensOnly = false) {
         if (!window.app || !window.app.project) return null;
         for (let i = window.app.project.layers.length - 1; i >= 0; i--) {
             const layer = window.app.project.layers[i];
             if (!layer.visible) continue;
+            if (screensOnly && (layer.type || 'screen') !== 'screen') continue;
             // Hit-test against the layer's bounds in the *active view*, since
             // worldX/worldY are in the view's coord space (Show Look / Data /
             // Power render at the show position). v0.8: bounds returned by

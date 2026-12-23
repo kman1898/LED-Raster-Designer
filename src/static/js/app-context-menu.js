@@ -126,8 +126,13 @@ class _ContextMenu {
         const snake = (typeof this._prepareSnakeMenu === 'function')
             ? this._prepareSnakeMenu(x, y) : null;
         this._snakeMenuActions = snake;
-        // "Export this screen..." (app-binder.js): the screen under the
-        // cursor on the canvas, else the selected screen; never on the dock.
+        // "Export PNG of this screen" (app-screen-png.js): the screen under
+        // the cursor, on the canvas, the 3D view or the Screens list.
+        const screenPng = (!inDock && typeof this._prepareScreenPngMenu === 'function')
+            ? this._prepareScreenPngMenu(x, y) : null;
+        this._screenPngMenuLayer = screenPng ? screenPng.layer : null;
+        // "Export this screen's binder..." (app-binder.js): the same screen,
+        // else the selected one; never on the dock.
         this._binderMenuLayer = (!inDock && typeof this._prepareBinderMenu === 'function')
             ? this._prepareBinderMenu(x, y) : null;
         // "Put on beach" (app-beaches.js _prepareBeachMenu): a submenu of
@@ -212,6 +217,11 @@ class _ContextMenu {
             menu.querySelectorAll('.screen-export-only').forEach(el => {
                 el.style.display = this._binderMenuLayer ? '' : 'none';
             });
+            const pngItem = menu.querySelector('[data-action="export-screen-png"]');
+            if (pngItem) {
+                pngItem.style.display = screenPng ? '' : 'none';
+                pngItem.title = screenPng ? screenPng.title : '';
+            }
             // "Output to Display…" (app-output-display.js): on the canvas
             // area only, starting on the canvas under the cursor.
             this._outputDisplayMenuCanvasId = this._prepareOutputDisplayMenu(x, y);

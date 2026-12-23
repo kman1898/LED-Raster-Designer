@@ -208,19 +208,25 @@ class _ExportIo {
         };
     }
 
-    loadExportSuffixesToUI() {
-        const defaults = this.getExportSuffixDefaults();
+    // What each view is called in a file's name: the person's own words from
+    // the Export window where they set any, else the defaults.
+    savedExportSuffixes() {
+        const out = this.getExportSuffixDefaults();
         let saved = {};
         try {
-            saved = JSON.parse(localStorage.getItem('exportSuffixes') || '{}');
+            saved = JSON.parse(localStorage.getItem('exportSuffixes') || '{}') || {};
         } catch (e) {
             saved = {};
         }
+        for (const key of Object.keys(out)) if (typeof saved[key] === 'string') out[key] = saved[key];
+        return out;
+    }
+
+    loadExportSuffixesToUI() {
+        const saved = this.savedExportSuffixes();
         const apply = (id, key) => {
             const el = document.getElementById(id);
-            if (!el) return;
-            const val = typeof saved[key] === 'string' ? saved[key] : defaults[key];
-            el.value = val || '';
+            if (el) el.value = saved[key] || '';
         };
         apply('export-suffix-pixel-map', 'pixel-map');
         apply('export-suffix-cabinet-id', 'cabinet-id');

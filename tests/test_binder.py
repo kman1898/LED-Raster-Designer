@@ -745,7 +745,7 @@ def test_a_single_screen_scope_yields_only_that_screens_sheets(page):
         app.hideContextMenu();
         return { shown, label: el.textContent, layer: app._binderMenuLayer && app._binderMenuLayer.name };
     }""")
-    assert menu['shown'] and menu['label'].startswith('Export this screen')
+    assert menu['shown'] and menu['label'] == "Export this screen's binder\u2026"
     assert menu['layer'] in ('WALL-A', 'WALL-B', 'CENTER')
 
 

@@ -448,6 +448,11 @@ class _MenuBar {
             case 'export-screen-binder':
                 this.openScreenBinderExport(this._binderMenuLayer || this.currentLayer);
                 break;
+            // The screen under the pointer as a picture of its own size
+            // (app-screen-png.js): saved at once, no window.
+            case 'export-screen-png':
+                this.exportScreenPng(this._screenPngMenuLayer);
+                break;
             case 'preferences':
                 this.openPreferencesModal();
                 break;

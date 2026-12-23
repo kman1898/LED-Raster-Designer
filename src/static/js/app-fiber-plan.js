@@ -2184,7 +2184,10 @@ class _FiberPlan {
         this._fpCloseUnpatchMenu();
         const target = this._fpUnpatchTarget(e.target);
         const change = this._fpChangeRows(e.target);
-        if (!target && !change.length) return;
+        // a screen's drawing: its Pixel Map as a picture too (app-screen-png.js)
+        const scrEl = e.target.closest('[data-fp-kind="screen"]');
+        const screen = scrEl && ((this.project && this.project.layers) || []).find(l => String(l.id) === scrEl.getAttribute('data-fp-id'));
+        if (!target && !change.length && !screen) return;
         const view = document.getElementById('fp-view');
         const r = view.getBoundingClientRect();
         const m = document.createElement('div');
@@ -2209,13 +2212,14 @@ class _FiberPlan {
             if (target.kind !== 'strand' && run.cables.size > 1) items.push(['delrun', `Delete every fiber in this run (${run.cables.size})`]);
             target.runCables = [...run.cables];
         }
+        if (screen) items.push(['screen-png', 'Export PNG of this screen', this.screenPngTitle(screen)]);
         // Change fiber: a row for the port and one for its card, its
         // processor or its box, each with the fibers to pick from
         const rows = change.map((c, i) => `<div class="menu-option menu-has-submenu" data-fp-change="${i}" tabindex="0"><span class="menu-label-text">${esc(c.label)}</span><div class="menu-submenu">`
             + this._fpChangeChoices(c.ts).map(x => `<div class="menu-option${x.why ? ' menu-disabled' : ''}" data-fp-to="${esc(x.id)}"${x.why ? ` title="${esc(x.why)}" aria-disabled="true"` : ''}>${esc(x.text)}</div>`).join('')
             + `<div class="menu-divider"></div><div class="menu-option" data-fp-to="new">New fiber...</div>${this._fpCatChangeNew(c.ts)}</div></div>`).join('');
-        m.innerHTML = `<div class="fp-ctx-h">${esc(target ? target.label : change[0].title)}</div>` + rows + (rows && items.length ? '<div class="menu-divider"></div>' : '')
-            + items.map(([k, l]) => `<button type="button" data-m="${esc(k)}">${esc(l)}</button>`).join('');
+        m.innerHTML = `<div class="fp-ctx-h">${esc(target ? target.label : change.length ? change[0].title : screen.name)}</div>` + rows + (rows && items.length ? '<div class="menu-divider"></div>' : '')
+            + items.map(([k, l, tip]) => `<button type="button" data-m="${esc(k)}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(l)}</button>`).join('');
         m.addEventListener('pointerdown', (ev) => ev.stopPropagation());
         m.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
         m.addEventListener('click', (ev) => {
@@ -2236,7 +2240,8 @@ class _FiberPlan {
             if (!b) return;
             this._fpCloseUnpatchMenu();
             const act = b.getAttribute('data-m');
-            if (act === 'phone') this._fpPatchOnPhone(target.cable);
+            if (act === 'screen-png') this.exportScreenPng(screen);
+            else if (act === 'phone') this._fpPatchOnPhone(target.cable);
             else if (act === 'delcat') this._fpDeleteCat(target.linkId);
             else if (act.startsWith('labels:')) { const all = this._fpPickedFibers(); this._fpSetLabels(all.includes(target.cable) ? all : [target.cable], act.slice(7)); }
             else if (act === 'delrun') this._fpDeleteCables(target.runCables);

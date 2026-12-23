@@ -87,6 +87,7 @@ import './app-stage3d-handles.js';
 import './app-stage3d-panel.js';
 import './app-obj-export.js';
 import './app-stage3d-png.js';
+import './app-screen-png.js';
 import './app-idm-locator.js';
 import './app-idm-gamepad.js';
 import './app-idm-phone.js';

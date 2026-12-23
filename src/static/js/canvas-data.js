@@ -933,7 +933,8 @@ Object.assign(CanvasRenderer.prototype, {
             const items = ports.get(portNum) || [];
             const crosses = items.some(i =>
                 i.layerId !== undefined && i.layerId !== null && i.layerId !== layer.id);
-            if (this._deferCrossMember(layer, crosses)) return;
+            if (this._deferCrossMember(layer, crosses,
+                (id) => items.some(i => (i.layerId == null ? layer.id : i.layerId) === id))) return;
             if (crosses) {
                 const hits = this._autoCrossMemberHits(layer, items);
                 // Drawn through each cabinet's own member's frame; SCORED on the
