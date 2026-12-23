@@ -115,7 +115,7 @@ export function s3dSanitize(value) {
 // stored column angles its own: turned off, the Curve takes its angles
 // away (app-curve.js _curveUnlay), and a first beta's 3D tab angles on a
 // screen without a Curve are left out, so the screen stands flat but for
-// its corners.
+// its corners and the bends set by hand (s3dBendJoints).
 export function s3dCurveOn(layer) {
     const c = layer && layer.riggingCurve;
     return !!c && typeof c === 'object' && c.on === true;
@@ -293,6 +293,34 @@ export function s3dCornerSeams(layer, cols) {
     const out = new Map();
     for (const c of s3dCornersOn(layer, cols)) if (!Number.isInteger(c.at)) out.set(Math.round(c.at - 1.5), c);
     return out;
+}
+
+// BENDS (owner, 2026-12-22: "i want to be able to put a degree change on a
+// panel in specific spots"): the seams of a screen set to bend by hand with
+// the Curve off, `riggingBends` on the layer, { "j": signed degrees }, j the
+// 0-based seam between columns j + 1 and j + 2 as the Curve's joints count
+// them, positive toward the audience. j one past the last such seam is the
+// seam with the screen of its group on its right (app-bends.js). Flat ones,
+// junk and anything past the joint limit are dropped or held.
+export function s3dCleanBends(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+    Object.keys(raw).forEach(k => {
+        if (!/^\d+$/.test(k)) return;
+        const a = finite(raw[k], null);
+        if (a === null || Math.abs(a) < 1e-9) return;
+        out[String(parseInt(k, 10))] = clampJoint(a);
+    });
+    return out;
+}
+
+// The bends a screen is built with, its own seams only: none while its Curve
+// is on, whose joints rule then.
+export function s3dBendJoints(layer) {
+    if (!layer || !layer.riggingBends || s3dCurveOn(layer)) return {};
+    const cols = Number(layer.columns) || 0;
+    const own = s3dCleanBends(layer.riggingBends);
+    return Object.fromEntries(Object.entries(own).filter(([j]) => Number(j) < cols - 1));
 }
 
 // The corners of `layer` that land on a screen `cols` columns wide: a
@@ -584,7 +612,8 @@ export function s3dBaseOffset(layer, placement) {
 export function s3dResolve(layer, block) {
     const p = s3dSanitize(block);
     if (!p) return p;
-    if (!s3dCurveOn(layer)) p.jointsCol = {};
+    // (with the Curve off, the seams bent by hand)
+    if (!s3dCurveOn(layer)) p.jointsCol = s3dBendJoints(layer);
     if (p.pivot === PIVOT) return p;
     const off = quatRotate(quatFromPlacement(p), s3dBaseOffset(layer, p));
     return { ...p, x: p.x + off[0], y: p.y + off[1], z: p.z + off[2], pivot: PIVOT };
@@ -1035,7 +1064,7 @@ class _Stage3D {
         const rect = this._s3dShowRect(layer, lay.byId);
         return {
             x: round(rect.left + rect.w / 2, 3), y: round(rect.bottom + lay.lift, 3), z: 0,
-            pitch: 0, yaw: 0, roll: 0, jointsCol: {}, pivot: PIVOT,
+            pitch: 0, yaw: 0, roll: 0, jointsCol: s3dBendJoints(layer), pivot: PIVOT,
         };
     }
 
@@ -1153,7 +1182,7 @@ class _Stage3D {
         const onStage = new Set(lay.items.map(i => i.layer.id));
         const seen = all.filter(l => onStage.has(l.id));
         const members = seen.length ? seen : all;
-        const at = new Map(all.map(l => [l.id, home ? this._s3dShowLookPlacement(l, lay) : this._s3dPlacementOf(l, lay)]));
+        const at = new Map(all.map(l => [l.id, home ? { ...this._s3dShowLookPlacement(l, lay), jointsCol: {} } : this._s3dPlacementOf(l, lay)]));
         const turns = new Map(members.map(l => [l.id, quatFromPlacement(at.get(l.id))]));
         const wall = !home && typeof this.riggingWallMiddle === 'function' ? this.riggingWallMiddle(all[0]) : null;
         const facing = (turn) => members.filter(l => quatSame(turns.get(l.id), turn));
@@ -1457,7 +1486,7 @@ class _Stage3D {
         const layout = this._s3dLayout();
         const back = () => all.forEach(l => {
             const own = s3dResolve(l, l.stage3d);
-            l.stage3d = own && Object.keys(own.jointsCol).length
+            l.stage3d = own && s3dCurveOn(l) && Object.keys(own.jointsCol).length
                 ? { ...this._s3dShowLookPlacement(l, layout), jointsCol: own.jointsCol } : null;
         });
         // A curved group's screens stand chained again from their Show Look

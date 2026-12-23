@@ -212,17 +212,30 @@ def test_a_joint_set_by_hand_keeps_its_angle_saves_and_auto_hands_it_back(page, 
     assert page.errors == []
 
 
-def test_a_bend_under_a_bar_is_refused_either_way(page):
+def test_a_bend_under_a_bar_moves_it_and_a_bar_over_a_bend_is_refused(page):
     ids = curved_singles(page)
     wid = ids[0]
     tool(page, 'custom')
     assert lay_bars(page, wid, 2, 0, 1) is True
     lay = layer(page, wid)
     n = history_len(page)
-    # a joint under the double, set to bend: refused, nothing changed
+    # a joint under the double, set to bend (owner, 2026-12-22): the double
+    # gives way to two singles that meet there, the rest stays, one undo step
+    assert [0, 2] in placed(lay)
+    act(page, lambda: page.evaluate("() => window.app.setRiggingCurveJoint(0, 5)"))
+    moved = layer(page, wid)
+    assert placed(moved) == [[0, 1], [1, 1]] + placed(lay)[1:]
+    assert joints_of(moved)[0] == 5 and moved['riggingCustom'] is True
+    assert history_len(page) == n + 1
+    page.evaluate('window.app.undo()')
+    assert placed(settled(page, lambda: layer(page, wid), lambda l: placed(l) == placed(lay))) == placed(lay)
+    # with only the double on, nothing can take its place: refused
+    page.evaluate("([id]) => { window.app.project.layers.find(l => l.id === id).riggingSizes = [2]; }", [wid])
+    n, lay = history_len(page), layer(page, wid)
     assert page.evaluate("() => window.app.setRiggingCurveJoint(0, 5)") is False
-    assert toast_says(page, 'holds it straight')
+    assert toast_says(page, 'Turn on more sizes')
     assert layer(page, wid) == lay and history_len(page) == n
+    page.evaluate("([id]) => { window.app.project.layers.find(l => l.id === id).riggingSizes = [1, 2]; }", [wid])
     # an angle the panel does not lock at: refused
     assert page.evaluate("() => window.app.setRiggingCurveJoint(4, 6)") is False
     assert toast_says(page, 'does not lock at')

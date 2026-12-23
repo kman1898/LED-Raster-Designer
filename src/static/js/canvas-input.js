@@ -46,6 +46,17 @@ Object.assign(CanvasRenderer.prototype, {
         if (this.viewMode === 'rigging' && e.button === 0 && !this.spacePressed
                 && !e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
             const app = window.app;
+            // Add bend is waiting for its seam: this press picks it, or
+            // calls it off away from the walls. A press on the angle at a
+            // seam changes it (app-bends.js openRiggingBend).
+            const seam = app && app._bendArm ? this.riggingSeamAt(mouseX, mouseY) : this.riggingTagAt(mouseX, mouseY);
+            if (seam || (app && app._bendArm)) {
+                const on = seam && app.project.layers.find(l => l.id === seam.layerId);
+                if (app._riggingGhost) app._riggingGhost = null;
+                if (on) app.openRiggingBend(on, seam.j, e.clientX, e.clientY);
+                else app.riggingBendArm(false);
+                return;
+            }
             // An edge between two bars is checked first.
             const edge = this.riggingEdgeAt(mouseX, mouseY);
             const bar = edge ? null : this.riggingBarAt(mouseX, mouseY);
@@ -1276,6 +1287,10 @@ Object.assign(CanvasRenderer.prototype, {
             // IDM Locator: the plain mouse, no-entry on a locked screen
             // (a canvas edge does not move on this tab).
             this.canvas.style.cursor = window.app._idmCursorAt(worldX, worldY);
+        } else if (this.viewMode === 'rigging' && !this.isDragging && window.app && window.app._bendArm) {
+            // Add bend: the seam a click would pick, marked down the wall.
+            window.app.riggingBendHover(this.riggingSeamAt(mouseX, mouseY));
+            this.canvas.style.cursor = window.app._bendHover ? 'pointer' : 'default';
         } else if (this.isDraggingLabelBlock) {
             this.canvas.style.cursor = 'move';
         } else if (!this.isDragging && !this.isDraggingLayer && !this.isDraggingScreenName && !this.isDraggingGroupName && !this.isDraggingCanvas
@@ -1302,6 +1317,9 @@ Object.assign(CanvasRenderer.prototype, {
                 && !e.shiftKey && !e.altKey && !this.isSelectingPanels && !this.isSelectingLayers
                 && this._canvasEdgeAtPoint(worldX, worldY)) {
                 this.canvas.style.cursor = 'move';
+            } else if (this.viewMode === 'rigging' && this.riggingTagAt(mouseX, mouseY)) {
+                this._riggingHover(null);
+                this.canvas.style.cursor = 'pointer';       // the angle at a seam
             } else if (this.viewMode === 'rigging' && this.riggingEdgeAt(mouseX, mouseY)) {
                 this._riggingHover(null);
                 this.canvas.style.cursor = 'ew-resize';     // an edge between bars
@@ -2152,9 +2170,10 @@ Object.assign(CanvasRenderer.prototype, {
                 // another): a press there lays nothing, so no ghost
                 if (row && typeof app.riggingOnEdge === 'function' && !app.riggingOnEdge(row, layer, panel)) {
                     // nothing to drop here
-                } else if (row && (row.spots || []).length) {
+                } else if (row && ((row.spots || []).length || (row.bends || []).length)) {
                     // Around a corner: its own piece on its panels, a bar
-                    // stopped at it beside them (app-rigging riggingCustomLay).
+                    // stopped at it, or at a bend, beside them (app-rigging
+                    // riggingCustomLay).
                     const lay = app.riggingCustomLay(row, panel, panel, size);
                     const spot = lay.spots[0];
                     if (spot) ghost = { layerId: z.layerId, rowKey: z.rowKey, start: spot.start, size: spot.size, corner: spot.at };

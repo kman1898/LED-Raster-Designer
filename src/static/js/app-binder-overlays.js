@@ -71,6 +71,8 @@ const RENDER_OVERLAYS = {
         why: (r, [l]) => (l && l.riggingSide ? `riggingSide ${l.riggingSide}` : 'Header/Footer'),
         count: (r, [l]) => ((l && Array.isArray(l.riggingBars) ? l.riggingBars.length : 0)
             + (l && Array.isArray(l.riggingFooterBars) ? l.riggingFooterBars.length : 0)) || 1 },
+    _drawRiggingAngles: { kind: 'bend angles', why: 'riggingBends / the Curve',
+        count: (r, [l, bent]) => window.app.riggingBendsShown(bent, l).length || 1 },
     _drawRiggingFold: { kind: 'bar folds', why: 'riggingCurve' },
     _drawRiggingGhost: { kind: 'bars over a neighbor (dashed)', why: 'a group seam' },
     _drawRiggingMisfit: { kind: 'bars that no longer fit', why: 'a misfit' },

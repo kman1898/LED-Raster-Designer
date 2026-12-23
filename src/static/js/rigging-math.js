@@ -323,6 +323,64 @@ const RiggingMath = (() => {
         return out;
     }
 
+    // ---- bends ---------------------------------------------------------------
+    //
+    // A BAR HOLDS ITS JOINTS STRAIGHT, so two bars meet at every seam that
+    // bends (owner, 2026-12-22). `joints` are the bending seams of a row,
+    // 0-based: joint j is the seam between panels j and j + 1 (0-based).
+
+    // The stretches of a row cut at its bending seams, for edgeRuns: a run
+    // never crosses one. The stretches as they are with no bend.
+    function cutSegs(width, segs, joints) {
+        const list = Array.isArray(segs) ? segs : [[0, width]];
+        const at = (joints || []).map(j => j + 1).sort((a, b) => a - b);
+        if (!at.length) return list;
+        const out = [];
+        for (const [a, b] of list) {
+            let from = a;
+            for (const p of at) if (p > from && p < b) { out.push([from, p]); from = p; }
+            if (b > from) out.push([from, b]);
+        }
+        return out;
+    }
+
+    // Does a bar run across joint j?
+    function crossesJoint(b, j) {
+        return !!b && b.start <= j && j + 1 < b.start + b.size;
+    }
+
+    // The bar of `placed` running across joint j, or null.
+    function barOverJoint(placed, j) {
+        return (placed || []).find(b => crossesJoint(b, j)) || null;
+    }
+
+    // A row laid by hand with a bend put at joint j: the bar in the way is
+    // replaced by bars of `sizes` on each side of the seam, every other bar
+    // stays where it is. { placed, moved, short }: `placed` null when the
+    // sizes cannot make a side, `short` that side's panels.
+    function openJoint(placed, j, sizes) {
+        const over = barOverJoint(placed, j);
+        const list = (placed || []).map(b => ({ start: b.start, size: b.size }));
+        if (!over) return { placed: list, moved: false, short: 0 };
+        const left = j + 1 - over.start;
+        const right = over.start + over.size - (j + 1);
+        const out = list.filter(b => !(b.start === over.start && b.size === over.size));
+        for (const [from, n] of [[over.start, left], [j + 1, right]]) {
+            const bars = fitBars(n, sizes);
+            if (!bars) return { placed: null, moved: false, short: n };
+            let at = from;
+            for (const size of bars) { out.push({ start: at, size }); at += size; }
+        }
+        return { placed: out.sort((a, b) => a.start - b.start), moved: true, short: 0 };
+    }
+
+    // The first free run of a row the sizes cannot cover, in panels, or 0
+    // when every one can be (fitAround gives null for the first).
+    function shortRun(width, sizes, pieces, segs = null) {
+        for (const [a, b] of edgeRuns(width, pieces, segs)) if (!fitBars(b - a, sizes)) return b - a;
+        return 0;
+    }
+
     // Auto across a row with corner pieces: each free run between the
     // pieces (and the row's ends) fitted on its own, so no bar crosses a
     // corner. Placed bars left to right, or null when a run cannot be made
@@ -761,7 +819,9 @@ const RiggingMath = (() => {
     // across a step or a gap, or, where members stand over one another,
     // stored on a member whose edge is not the wall's there (each placed
     // bar's `k`, its member's index in the row, -1 for one inside).
-    function rowProblem(placed, width, spans, custom, pieces = [], wallEdge = null) {
+    // `bends`, the row's bending joints: a bar across one (`bend`, there only
+    // when one does) is wrong in any row.
+    function rowProblem(placed, width, spans, custom, pieces = [], wallEdge = null, bends = []) {
         const own = (placed || []).slice().sort((a, b) => a.start - b.start);
         const laid = (pieces || []).filter(p => p && p.size > 0);
         const list = [...own, ...laid].sort((a, b) => a.start - b.start);
@@ -799,13 +859,15 @@ const RiggingMath = (() => {
                         && wallEdge.edge[b.start] !== b.k)) { inside = true; break; }
             }
         }
-        if (!past && !overlap && !gap && !corner && !inside) return null;
-        return { have, wall, past, overlap, gap, corner, inside, custom: !!custom };
+        const bend = (bends || []).some(j => barOverJoint(own, j));
+        if (!past && !overlap && !gap && !corner && !inside && !bend) return null;
+        return { have, wall, past, overlap, gap, corner, inside, custom: !!custom, ...(bend ? { bend } : {}) };
     }
 
     return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, barName,
              cornerWord, cornerName, wallPanels, barPanels, barsFit,
              CORNER, cornerSlots, cornerPieces, cornersClash, freeRuns, edgeRuns, fitAround, layAround,
+             cutSegs, barOverJoint, openJoint, shortRun,
              placedOf, storeOf, placeBars, barsForClick, barsForDrag, barAtPanel, resizeEdgeAt, moveInBlock,
              runsOf, wallRows, edgeSpans, ownerIndex, distribute, clipTo, rowProblem };
 })();

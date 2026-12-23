@@ -59,6 +59,25 @@ DATA MAP
   small panel the label shrinks to fit, so labels no longer run over their
   neighbors, on the map and in the binder.
 
+HEADER/FOOTER
+
+- NEW: Bend a wall at the seams you pick. On the Header/Footer tab, press
+  Add bend, click the seam and pick the angle, toward the audience or away
+  from it, out of the angles the panel locks at. Each bend has its own
+  angle, and the rest of the wall stays flat. If a bar runs across that
+  seam, the bars move so two meet there, and bars you laid by hand on the
+  rest of the wall stay where they are. The 3D tab and Export OBJ build the
+  wall the same way.
+- NEW: The Header/Footer drawing shows the angle at every seam that bends,
+  on a wall you bent yourself and on a curved one. Click an angle to change
+  it.
+- NEW: The binder's Header/Footer sheet prints the angles, a small view of
+  the wall from above and one line for the crew, like "Lock 3 joints at 5
+  degrees (after panels 3, 6 and 9)". A flat wall's sheet is the same as
+  before.
+- CHANGE: When you set a joint of a curved wall by hand, a bar running
+  across it moves out of the way. It used to refuse.
+
 PATCHING
 
 - FIX: On the Data tab, a fiber whose strands read in numbers shows no

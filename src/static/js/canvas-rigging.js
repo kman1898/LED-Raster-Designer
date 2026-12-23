@@ -10,6 +10,10 @@ const RIGGING_MIN_BAR_PX = 18;
 const RIGGING_MIN_GAP_PX = 4;
 const RIGGING_MIN_FONT_PX = 11;
 const RIGGING_ZONE_PAD = 12;
+// The angle at a seam that bends, on its tag: its size as a share of the bar
+// strip's height, and the rows its tags may stand in before they shrink.
+const RIGGING_TAG_SHARE = 0.42;
+const RIGGING_TAG_ROWS = 2;
 
 Object.assign(CanvasRenderer.prototype, {
     // Every bar, edge and strip the mouse can find is kept in its wall's
@@ -77,6 +81,37 @@ Object.assign(CanvasRenderer.prototype, {
         return null;
     },
 
+    // The angle tag under a point: { layerId, key, j } of its seam, or null.
+    riggingTagAt(mouseX, mouseY) {
+        const tags = this._riggingTags || [];
+        for (let i = tags.length - 1; i >= 0; i--) {
+            const t = tags[i];
+            const p = this._riggingLocal(t.f, mouseX, mouseY);
+            const pad = 3 / t.f.s;
+            if (p.x >= t.lx0 - pad && p.x <= t.lx1 + pad && p.y >= t.ly0 - pad && p.y <= t.ly1 + pad) return t;
+        }
+        return null;
+    },
+
+    // While Add bend waits for its click: the seam nearest a point on a wall
+    // or its bar strip (app-bends.js riggingBendAt), or null off the walls.
+    riggingSeamAt(mouseX, mouseY) {
+        const app = window.app;
+        const walls = this._riggingWalls || [];
+        for (let i = walls.length - 1; i >= 0; i--) {
+            const w = walls[i];
+            const p = this._riggingLocal(w.f, mouseX, mouseY);
+            if (p.x < w.lx0 || p.x > w.lx1 || p.y < w.ly0 || p.y > w.ly1) continue;
+            const layer = app.project.layers.find(l => l.id === w.layerId);
+            let edge = 0;
+            for (let e = 1; e <= w.panels; e++) {
+                if (Math.abs(this._riggingEdgeX(w.geo, e) - p.x) < Math.abs(this._riggingEdgeX(w.geo, edge) - p.x)) edge = e;
+            }
+            return layer ? app.riggingBendAt(layer, edge) : null;
+        }
+        return null;
+    },
+
     // The panel of a zone's ROW under a canvas point (may run onto a
     // neighbor in a group's row, or past either end: the caller clamps).
     riggingZoneRowPanel(zone, mouseX, mouseY) {
@@ -135,7 +170,8 @@ Object.assign(CanvasRenderer.prototype, {
         const rows = app.riggingRowsOf(layer);
         const shows = (row) => (solo ? app.riggingSliceOf(layer, row.kind).length > 0
             : row.placed.some(b => b.owner === layer) || (row.pieces || []).some(p => p.owner === layer));
-        if (!interactive && !rows.some(shows)) return;
+        const bent = this._riggingBentOf(layer);
+        if (!interactive && !rows.some(shows) && !bent) return;
 
         // The wall as built, unturned: its own columns along its own bottom.
         // A rotation turns only the picture (owner, 2026-11-10),
@@ -239,6 +275,12 @@ Object.assign(CanvasRenderer.prototype, {
                 });
             }
             if (shows(row)) this._drawRiggingRow(layer, row, box, top, h, style, geo, solo, f);
+            if (bent && bent.row.kind === row.kind) {
+                const tags = this.riggingTagRooms;
+                this._drawRiggingAngles(layer, bent, { box, top, h, gap, header, geo, f, m, solo, clip: clipToRaster, lift,
+                    room: tags ? tags[app.riggingPictureSide(layer, header ? 'top' : 'bottom')] : Infinity });
+            }
+            if (interactive) this._drawRiggingSeam(layer, { box, top, h, header, geo, f, panels: wall });
             if (interactive) this._drawRiggingGhost(layer, row, top, h, style, geo);
         }
         this._keepTextUpright = upright.keep;
@@ -429,6 +471,203 @@ Object.assign(CanvasRenderer.prototype, {
                 this._drawRiggingMisfit(x0, x1 - x0, top, barH, endSpan.x + endSpan.w, style.minFont);
             }
         }
+    },
+
+    // The wall `layer` is on with its angles (app-bends.js riggingBentWall),
+    // where its bar row runs over `layer`; null for a flat one. Worked out
+    // once a frame for the whole wall.
+    _riggingBentOf(layer) {
+        const app = window.app;
+        if (typeof app.riggingBentWall !== 'function') return null;
+        const live = !this.exportMode;
+        const kept = live ? (this._riggingBent || (this._riggingBent = new Map())) : new Map();
+        if (!kept.has(layer.id)) {
+            const wall = app.riggingBentWall(layer);
+            kept.set(layer.id, wall);
+            if (wall) wall.row.layers.forEach(m => kept.set(m.id, wall));
+        }
+        const wall = kept.get(layer.id);
+        return wall && wall.row.layers.includes(layer) ? wall : null;
+    },
+
+    // THE ANGLES (owner, 2026-12-22: "have it represented on the
+    // header/footer"): at every seam that bends, bent by hand or by the
+    // Curve, its angle on a tag past the bars, clear of their sizes, with a
+    // line down to the seam: "5°", and the way it goes, "5° toward", on a
+    // wall that bends both ways. Each screen draws the ones on its own seams
+    // and the one on the seam with the screen on its right; the binder's
+    // sheet of one screen the one on its left too. The tags stand in one
+    // row, two where they would run into each other, and shrink after that;
+    // a wall that bends with no bars has them against the wall.
+    _drawRiggingAngles(layer, bent, o) {
+        const app = window.app;
+        const { row, angles, both } = bent;
+        const off = row.offsets[row.layers.indexOf(layer)], n = row.panels[row.layers.indexOf(layer)];
+        const plan = this._riggingTagPlan(layer, bent, o);
+        const ctx = this.ctx;
+        const bars = row.placed.length > 0 || row.pieces.length > 0;
+        const { box, top, h, header, geo } = o;
+        let at = header ? (bars ? top : box.y) : (bars ? top + h : box.y + box.height);
+        let dir = header ? -1 : 1;
+        // A picture of the raster ends at its edges: the tags of a wall too
+        // near one stand over the wall instead of being cut off.
+        if (o.clip && (header ? at - plan.reach < 0
+            : Number.isFinite(this.rasterHeight) && at + plan.reach > this.rasterHeight)) {
+            dir = -dir;
+            at = header ? Math.max(box.y, bars ? top + h : box.y) : Math.min(box.y + box.height, bars ? top : box.y + box.height);
+        }
+        const ink = this.printerMode ? PRINTER_INK : '#111111';
+        const lw = Math.max(plan.font * 0.07, o.lift ? 1 / o.f.s : 0.5);
+        const mine = plan.tags.filter(t => t.j + 1 > off && t.j + 1 <= off + n || (o.solo && t.j + 1 === off));
+        ctx.save();
+        ctx.setLineDash([]);
+        const xOf = (t) => this._riggingEdgeX(geo, t.j + 1 - off);
+        const yOf = (t) => at + dir * (plan.lead + t.tier * plan.step + plan.out / 2);
+        for (const t of mine) {
+            for (const [color, w] of [['#ffffff', lw * 3], [ink, lw * 1.4]]) {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = w;
+                ctx.beginPath();
+                ctx.moveTo(xOf(t), at);
+                ctx.lineTo(xOf(t), yOf(t));
+                ctx.stroke();
+            }
+        }
+        ctx.font = `bold ${plan.font}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        for (const t of mine) {
+            const x = xOf(t), y = yOf(t);
+            const w = plan.sideways ? plan.high : t.wide, hh = plan.sideways ? t.wide : plan.high;
+            const r = Math.min(w, hh) * 0.28;
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = ink;
+            ctx.lineWidth = lw;
+            ctx.beginPath();
+            ctx.moveTo(x - w / 2 + r, y - hh / 2);
+            ctx.arcTo(x + w / 2, y - hh / 2, x + w / 2, y + hh / 2, r);
+            ctx.arcTo(x + w / 2, y + hh / 2, x - w / 2, y + hh / 2, r);
+            ctx.arcTo(x - w / 2, y + hh / 2, x - w / 2, y - hh / 2, r);
+            ctx.arcTo(x - w / 2, y - hh / 2, x + w / 2, y - hh / 2, r);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = ink;
+            this._fillText(app.riggingBendTag(angles[t.j], both), x, y + plan.font * 0.05);
+            if (!this.exportMode && this._riggingTags) {
+                this._riggingTags.push({ layerId: layer.id, key: row.key, j: t.j, text: app.riggingBendTag(angles[t.j], both), f: o.f,
+                                         lx0: x - w / 2, lx1: x + w / 2, ly0: y - hh / 2, ly1: y + hh / 2,
+                                         ...this._riggingScreenBox(o.m, x - w / 2, y - hh / 2, x + w / 2, y + hh / 2) });
+            }
+        }
+        ctx.restore();
+    },
+
+    // How the tags of a whole wall stand, the same for every screen of it:
+    // { font, high, out (how far a tag stands off the wall), lead (its line's
+    // least length), step (one row of tags to the next), reach, sideways,
+    // tags: [{ j, wide, tier }] }. The largest type that stands them clear of
+    // each other, and of each other's lines, in the room; on the live view,
+    // too far out to read them all, the ones that fit.
+    _riggingTagPlan(layer, bent, o) {
+        const app = window.app;
+        const { row, angles, both } = bent;
+        // where each seam stands along the whole wall, in this screen's units
+        const scale = (m) => { const c = app.riggingColumns(m); return c.total > 0 ? app._riggingRect(m).w / c.total : 1; };
+        const own = o.geo.k / (scale(layer) || 1);
+        const seam = new Map();
+        const origin = [];
+        row.layers.forEach((m, i) => {
+            const c = app.riggingColumns(m), s = scale(m) * own;
+            const from = i ? origin[i - 1] : 0;
+            for (let p = 1; p <= row.panels[i]; p++) seam.set(row.offsets[i] + p, from + (p < c.widths.length ? c.lefts[p] : c.total) * s);
+            origin[i] = from + c.total * s;
+        });
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.font = 'bold 100px sans-serif';
+        const list = angles.map((a, j) => ({ j, a })).filter(b => b.a).map(b => ({
+            j: b.j, x: seam.get(b.j + 1), len: ctx.measureText(app.riggingBendTag(b.a, both)).width / 100,
+        }));
+        ctx.restore();
+        // (a picture turned a quarter, its letters kept upright: the tags
+        // stand along the wall by their height)
+        const sideways = !!this._keepTextUpright && Math.abs(Math.sin(this._activeRotationRad || 0)) > 0.7;
+        const longest = Math.max(...list.map(t => t.len));
+        const lay = (font, tiers, drop = false) => {
+            const high = font * 1.35, air = font * 0.25;
+            const out = sideways ? (longest + 0.6) * font : high;
+            const lead = font * 0.4, step = out + font * 0.2;
+            const right = new Array(tiers).fill(-Infinity);
+            const line = new Array(tiers).fill(-Infinity);   // the last line up to a tag of each row
+            const tags = [];
+            for (const t of list) {
+                const wide = (t.len + 0.6) * font;
+                const half = (sideways ? high : wide) / 2;
+                let tier = -1;
+                for (let k = 0; k < tiers && tier < 0; k++) {
+                    if (t.x - half < right[k] + air) continue;
+                    if (line.slice(k + 1).some(l => t.x - half < l + air * 0.5)) continue;
+                    if (right.slice(0, k).some(r => t.x < r + air * 0.5)) continue;
+                    tier = k;
+                }
+                if (tier < 0) { if (drop) continue; return null; }
+                right[tier] = t.x + half;
+                line[tier] = t.x;
+                tags.push({ j: t.j, wide, tier });
+            }
+            const rows = 1 + Math.max(0, ...tags.map(t => t.tier));
+            const reach = lead + rows * step;
+            return { font, high, out, lead, step, reach, sideways, tags };
+        };
+        const room = Number.isFinite(o.room) ? o.room : Infinity;
+        const min = o.lift ? RIGGING_MIN_FONT_PX / o.f.s : Number.isFinite(room) ? room * 0.1 : 6;
+        // (on a sheet the room says it, whatever the wall's own scale)
+        const base = Math.max(min, (Number.isFinite(room) ? room : o.h) * RIGGING_TAG_SHARE);
+        const fits = (font, most) => {
+            for (let k = 1; k <= most; k++) {
+                const p = lay(font, k);
+                if (p && p.reach <= room + 1e-6) return p;
+            }
+            return null;
+        };
+        for (let font = base; font > min * 1.0001; font *= 0.95) {
+            const p = fits(font, RIGGING_TAG_ROWS);
+            if (p) return p;
+        }
+        return fits(min, 3) || lay(min, o.lift ? 2 : 3, true);
+    },
+
+    // The seam Add bend would pick, or the one its angles are open for: a
+    // dashed line down the whole wall and across its bar strip.
+    _drawRiggingSeam(layer, o) {
+        const app = window.app;
+        const { box, top, h, geo, f, panels } = o;
+        if (app._bendArm && this._riggingWalls) {
+            this._riggingWalls.push({ layerId: layer.id, f, geo, panels, lx0: box.x, lx1: box.x + box.width,
+                                      ly0: Math.min(top, box.y), ly1: Math.max(top + h, box.y + box.height) });
+        }
+        const mark = app._bendHover || app._bendPop;
+        if (!mark) return;
+        const row = app._curveRow(layer);
+        if (!row || row.key !== mark.key) return;
+        const low = (row.below || []).find(b => b.layer === layer);
+        const edge = mark.j + 1 - (low ? low.at : app.riggingOffsetIn(row, layer));
+        if (edge < 0 || edge > panels) return;
+        const x = this._riggingEdgeX(geo, edge);
+        const strip = !low && (row.placed.length || row.pieces.length);
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x, strip ? Math.min(top, box.y) : box.y);
+        ctx.lineTo(x, strip ? Math.max(top + h, box.y + box.height) : box.y + box.height);
+        for (const [color, w] of [['rgba(0, 0, 0, 0.65)', 6], ['#4fc3f7', 3]]) {
+            ctx.strokeStyle = color;
+            ctx.lineWidth = w / f.s;
+            ctx.setLineDash(w === 3 ? [9 / f.s, 5 / f.s] : []);
+            ctx.stroke();
+        }
+        ctx.restore();
     },
 
     // The fold down a corner piece: a dashed line across the bar, with a

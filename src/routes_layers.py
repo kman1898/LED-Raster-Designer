@@ -129,6 +129,9 @@ def add_layer():
         'riggingBarStarts', 'riggingFooterBarStarts', 'riggingSide', 'riggingCustom', 'riggingCurve',
         'riggingCustomSaved',
         'riggingCorners',
+        # The tab's Bends (app-bends.js): the seams set by hand to bend,
+        # held to their shape by app-stage3d.js s3dCleanBends.
+        'riggingBends',
         'showLabelNameRigging', 'screenNameSizeRigging',
         'showLabelName', 'showLabelNameCabinet', 'showLabelNameDataFlow', 'showLabelNamePower',
         'showLabelSizePx', 'showLabelSizeM', 'showLabelSizeFt', 'showLabelWeight',
@@ -651,7 +654,7 @@ def update_layer(layer_id):
                 # riggingCustomSaved: the bars a wall had laid by hand when
                 # its Curve went on, put back at Curve off (app-curve.js).
                 'riggingCurve', 'riggingCustomSaved',
-                'riggingCorners',
+                'riggingCorners', 'riggingBends',
                 'showLabelNameRigging', 'screenNameSizeRigging',
                 'powerLabelSize', 'powerLabelBgColor', 'powerLabelTextColor',
                 'powerLabelTemplate', 'powerLabelOverrides', 'powerCustomPaths', 'powerCustomIndex',

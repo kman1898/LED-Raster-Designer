@@ -738,6 +738,7 @@ class _Corners {
         // The angle the Curve gives each seam, as the screen
         // stands without its corners: a corner on a seam takes its place.
         const seamAngles = this._cornerSeamAngles(primary);
+        const curves = this.riggingCurveOn(primary);
         const sig = JSON.stringify([primary.id, cols, list.map(c => c.at), spots.map(words)]);
         if (host.dataset.sig !== sig) {
             host.dataset.sig = sig;
@@ -753,10 +754,10 @@ class _Corners {
                 [...sel.options].forEach(o => {
                     const v = Number(o.value);
                     o.disabled = v !== c.at && !this._cornerFreeAt(primary, v, c.at);
-                    // A seam the Curve bends says so: a corner there takes
-                    // the place of that angle.
+                    // A seam the Curve (or the person, app-bends.js) bends
+                    // says so: a corner there takes the place of that angle.
                     const a = Number.isInteger(v) ? 0 : (seamAngles[Math.round(v - 1.5)] || 0);
-                    const text = words(v) + (a ? `, curve ${degWord(a)}` : '')
+                    const text = words(v) + (a ? `, ${curves ? 'curve' : 'bend'} ${degWord(a)}` : '')
                         + (o.disabled ? (used.includes(v) ? ', has a corner' : ', too close') : '');
                     if (o.textContent !== text) o.textContent = text;
                 });
@@ -772,7 +773,7 @@ class _Corners {
                     gone.style.cssText = 'color: #aaa; font-size: 11px; margin-top: 2px;';
                     row.appendChild(gone);
                 }
-                gone.textContent = `This seam has no curve angle while the corner is on it. Its ${degWord(a)} comes back if the corner goes.`;
+                gone.textContent = `This seam has no ${curves ? 'curve angle' : 'bend'} while the corner is on it. Its ${degWord(a)} comes back if the corner goes.`;
             } else if (gone) {
                 gone.remove();
             }
@@ -927,7 +928,8 @@ class _Corners {
         const n = built.colLen.length;
         // a corner on the seam at either end, with the screen beside it
         const ends = this._cornerListOf(layer).filter(c => c.at < 1 || c.at > this._cornerCols(layer));
-        const bent = corners.length || ends.length || built.colJ.some(a => a);
+        // (a wall bent by hand and no corner has its plan under Bends)
+        const bent = corners.length || ends.length || (this.riggingCurveOn(layer) && built.colJ.some(a => a));
         if (!n || !bent) {
             host.innerHTML = '';
             host.dataset.sig = '';

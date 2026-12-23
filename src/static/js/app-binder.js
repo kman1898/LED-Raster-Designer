@@ -207,6 +207,14 @@ const BLOCK_GAP = 22;
 // The tables' column: 3.5 in wide, a gap between columns; a view's bubble
 // takes this much under its map.
 const COL_W = 700;
+// The angles at a bent wall's seams on a Header/Footer sheet: the room past
+// its bars for them (theirs as they run out from the wall, where a turned
+// picture's stand beside it and say which way they go), and past the wall's
+// ends for one at an end.
+const BEND_TAGS = { h: 64, long: 150, side: 40, wide: 70 };
+// ...and the wall from above beside them: as drawn at most, and its lines'
+// width where a sheet's columns are narrowed for the drawing.
+const WALL_PLAN = { h: 150, w: 420, line: 6 };
 // A fiber strand's swatch (its color, a square this big) and the room it
 // takes in front of the strand's name, the gap after it included - sized
 // to read across a room (2026-10-17: "bigger, bolder color").
@@ -6398,7 +6406,7 @@ class _Binder {
             ignoreRaster: r.ignoreRasterBounds, noBadge: r.binderNoBadge,
             stages: r.renderStages,
             rigRoom: r.riggingTopRoom, rigRoomBelow: r.riggingBottomRoom, rigSolo: r.riggingSolo,
-            rigSides: r.riggingSideRooms,
+            rigSides: r.riggingSideRooms, rigTags: r.riggingTagRooms,
             active: this.project ? this.project.active_canvas_id : null,
             canvasVis: canvases.map(c => [c, c.visible]),
             layerVis: (this.project.layers || []).map(l => [l, l.visible]),
@@ -6677,16 +6685,21 @@ class _Binder {
                 r.printerMode = book.meta.palette === 'printer';
                 // The Rigging sheet's header bars take the strip above the
                 // wall: the gutter's height, in canvas units at this zoom.
-                r.riggingTopRoom = view === 'rigging' ? Math.max(0, G.top - 8) / zoom : null;
-                r.riggingBottomRoom = view === 'rigging' ? Math.max(0, G.bottom - 8) / zoom : null;
+                // (less the part of it that is the bend angles', past the
+                // bars: _bRiggingGutter's `tags`)
+                const tags = (view === 'rigging' && G.tags) || NO_OVERHANG;
+                r.riggingTopRoom = view === 'rigging' ? Math.max(0, G.top - 8 - tags.top) / zoom : null;
+                r.riggingBottomRoom = view === 'rigging' ? Math.max(0, G.bottom - 8 - tags.bottom) / zoom : null;
                 // A screen whose picture is turned (as it hangs, its Show Look rotation)
                 // has its bars beside the wall: each side's strip, the sheet's
                 // left and right swapped on a mirrored rear view.
-                const room = (g) => Math.max(0, g - 8) / zoom;
+                const room = (g, t) => Math.max(0, g - 8 - t) / zoom;
                 r.riggingSideRooms = view === 'rigging' ? {
-                    top: room(G.top), bottom: room(G.bottom),
-                    left: room(mirrored ? G.right : G.left), right: room(mirrored ? G.left : G.right),
+                    top: room(G.top, tags.top), bottom: room(G.bottom, tags.bottom),
+                    left: room(mirrored ? G.right : G.left, tags.left), right: room(mirrored ? G.left : G.right, tags.right),
                 } : null;
+                r.riggingTagRooms = tags === NO_OVERHANG ? null : { left: tags.left / zoom, right: tags.right / zoom,
+                                                                    top: tags.top / zoom, bottom: tags.bottom / zoom };
                 // A sheet of one screen draws its row's bars over it, a
                 // neighbor's too, and dashes what carries on over the
                 // neighbor (canvas-rigging.js renderRiggingBars).
@@ -6840,6 +6853,7 @@ class _Binder {
             r.riggingTopRoom = saved.rigRoom;
             r.riggingBottomRoom = saved.rigRoomBelow;
             r.riggingSideRooms = saved.rigSides;
+            r.riggingTagRooms = saved.rigTags;
             r.riggingSolo = saved.rigSolo;
             r.viewMode = saved.viewMode;
             r.zoom = saved.zoom;
@@ -8272,7 +8286,29 @@ class _Binder {
                 || (Array.isArray(layer.riggingFooterBars) && layer.riggingFooterBars.length > 0)) return true;
         // a screen whose only bars are corner pieces
         if (typeof this.riggingCornerPiecesOf === 'function' && this.riggingCornerPiecesOf(layer).length) return true;
+        // one that bends, bars or none: its angles are the crew's to set
+        if (this._bBentWalls([layer]).length) return true;
         return typeof this.riggingSharedBarsOf === 'function' && this.riggingSharedBarsOf(layer).length > 0;
+    }
+
+    // The bent walls (app-bends.js riggingBentWall) on a sheet of `layers`,
+    // the ones with a bend it draws: [{ wall, layer, line }], `layer` the one
+    // screen it is a sheet of (null for a group's), `line` the crew's: "Lock 3
+    // joints at 5° (after panels 3, 6 and 9)." [] for flat ones.
+    _bBentWalls(layers) {
+        if (typeof this.riggingBentWall !== 'function') return [];
+        const out = new Map();
+        for (const l of layers) {
+            const wall = this.riggingBentWall(l);
+            if (!wall || !wall.row.layers.includes(l) || out.has(wall.row.key)) continue;
+            const layer = layers.length === 1 ? l : null;
+            // (never broken between "panel" and its number)
+            const line = this.riggingCrewLine(wall, layer).replace(/(panels?) (?=\d)/g, '$1\u00a0');
+            if (line) out.set(wall.row.key, { wall, layer, line: `${line}.` });
+        }
+        const list = [...out.values()];
+        // (a group standing as two walls: each says which it is)
+        return list.length < 2 ? list : list.map(b => ({ ...b, line: `${this._curveWallName(b.wall.row)}: ${b.line}` }));
     }
 
     // The map's gutters for a header/footer sheet: the default's room above
@@ -8292,7 +8328,129 @@ class _Binder {
             if (has(l, 'footer')) out[side('bottom')] = Math.max(out[side('bottom')], MAP_GUTTER.top);
             if (has(l, 'header')) out[side('top')] = Math.max(out[side('top')], MAP_GUTTER.top);
         }
+        // The angles of a wall that bends, past its bars (`tags`: their part
+        // of each side's room). A flat wall's sheet has none of it.
+        for (const bent of this._bBentWalls(this._bSubject(target).layers)) {
+            const { row, both } = bent.wall;
+            const side = this.riggingPictureSide(bent.layer || row.layers[0], row.kind === 'footer' ? 'bottom' : 'top');
+            const room = both && (side === 'left' || side === 'right') ? BEND_TAGS.long : BEND_TAGS.h;
+            const bars = row.placed.length > 0 || row.pieces.length > 0;
+            out[side] = Math.max(out[side], (bars ? MAP_GUTTER.top : 8) + room);
+            out.tags = { left: 0, right: 0, top: 0, bottom: 0, ...out.tags, [side]: room };
+            if (side === 'top' || side === 'bottom') {
+                const ends = both ? BEND_TAGS.wide : BEND_TAGS.side;
+                out.left = Math.max(out.left, ends);
+                out.right = Math.max(out.right, ends);
+            }
+        }
         return out;
+    }
+
+    // A bent wall's block on its Header/Footer sheet: the wall from above, as
+    // it is built, and the crew's one line under it.
+    _bBendBlock(book, target) {
+        return this._bBentWalls(this._bSubject(target).layers).map(bent => this._bBendLines(book, bent));
+    }
+
+    _bBendLines(book, bent) {
+        const text = bent.line;
+        const wrap = (w) => this._bCellLines(book, text, SZ.cell, 700, w, Infinity, true);
+        const plan = this._bWallPlan(book, bent);
+        const lines = [];
+        lines.push({ h: H4_H, head: true, draw: (ctx, x, y, w) => {
+            this._bText(book, 'Bends, from above', x, y + 30, { size: SZ.h4, weight: 700, upper: true, maxWidth: w, shrink: true });
+            ctx.fillStyle = RULE;
+            ctx.fillRect(x, y + H4_H - 6, w, 2);
+        } });
+        lines.push({ h: plan.h + 10, draw: (ctx, x, y, w) => plan.draw(x, y + 6, w) });
+        // (measured at the narrowest it is laid; a wider column wraps it
+        // looser and clips nothing)
+        const n = wrap(WALL_PLAN.w - 8).length;
+        lines.push({ h: n * LIST_H + 8, draw: (ctx, x, y, w) => {
+            const out = wrap(w - 4);
+            out.forEach((t, k) => this._bText(book, t, x, y + 25 + k * LIST_H, { size: SZ.cell, weight: 700, maxWidth: w, shrink: true, log: false }));
+            this._bLogLine(book, text);
+        } });
+        lines.naturalW = WALL_PLAN.w;
+        return { lines, minW: WALL_PLAN.w };
+    }
+
+    // Lines of text logged as the one text they are.
+    _bLogLine(book, text, size = SZ.cell) {
+        if (!book.log || !book.page || !book.page.painting) return;
+        book.log.texts.push(text);
+        if (book.log.textInfo) book.log.textInfo.push({ text, size, weight: 700 });
+    }
+
+    // THE WALL FROM ABOVE on a sheet: { h, draw(x, y, w) }. The audience at
+    // its foot, as on the tab, and on a rear sheet at its head, the whole
+    // turned round, so its left is the drawing's left. The ends carry their
+    // panels' numbers, the ones the crew line counts by; a dot is a bend, a
+    // square a corner. On a sheet of one screen of a group the rest of the
+    // wall is there in gray.
+    _bWallPlan(book, bent) {
+        const plan = this.riggingWallPlan(bent.layer || bent.wall.row.layers[0]);
+        const back = VIEW_PERSPECTIVE[book && book.meta && book.meta.view] === 'back';
+        const s = back ? -1 : 1;
+        const pts = plan.pts.map(p => ({ x: s * p.x, y: s * p.y }));
+        const { row } = plan;
+        const k = bent.layer ? row.layers.indexOf(bent.layer) : -1;
+        const from = k < 0 ? 0 : row.offsets[k], to = k < 0 ? row.width : from + row.panels[k];
+        const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys);
+        const across = Math.max(1, Math.max(...xs) - x0), deep = Math.max(...ys) - y0;
+        // the ends' numbers beside it, the audience's word over or under it
+        // (under a corner an end may point that way too)
+        // (and an end inside the wall has its number behind it)
+        const pad = { x: 40, y: plan.corners.length ? 34 : to - from < row.width ? 28 : 16, word: 26 };
+        const scaleAt = (w) => Math.min((w - 2 * pad.x) / across, deep > 0 ? (WALL_PLAN.h - 2 * pad.y) / deep : Infinity);
+        const tall = (z) => Math.ceil(deep * z + 2 * pad.y);
+        const h = tall(scaleAt(COL_W)) + pad.word;
+        return { h, draw: (x, y, w) => {
+            const ctx = book.ctx;
+            const z = Math.min(scaleAt(w), scaleAt(COL_W));
+            const ox = x + (w - across * z) / 2 - x0 * z;
+            const oy = y + (back ? pad.word : 0) + (h - pad.word - deep * z) / 2 - y0 * z;
+            const on = (p) => [ox + p.x * z, oy + p.y * z];
+            const line = (list, color, width) => {
+                ctx.strokeStyle = color;
+                ctx.lineWidth = width;
+                ctx.setLineDash([]);
+                ctx.lineJoin = 'round';
+                ctx.beginPath();
+                list.forEach((p, i) => (i ? ctx.lineTo(...on(p)) : ctx.moveTo(...on(p))));
+                ctx.stroke();
+            };
+            if (to - from < row.width) line(pts, FAINT, WALL_PLAN.line - 2);
+            const mine = pts.slice(plan.at[from], plan.at[to] + 1);
+            line(mine, INK, WALL_PLAN.line);
+            ctx.fillStyle = INK;
+            for (const q of plan.seams) {
+                if (q.j + 1 < from || q.j + 1 > to) continue;
+                const [cx, cy] = on({ x: s * q.x, y: s * q.y });
+                ctx.beginPath();
+                ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            for (const q of plan.corners) {
+                const [cx, cy] = on({ x: s * q.x, y: s * q.y });
+                ctx.fillRect(cx - 7, cy - 7, 14, 14);
+            }
+            // each end's panel, straight out past the end, or behind the
+            // wall where it runs on into the next screen
+            const end = (p, next, n, last) => {
+                const [ax, ay] = on(p), [bx, by] = on(next);
+                const d = Math.hypot(ax - bx, ay - by) || 1;
+                const ux = (ax - bx) / d, uy = (ay - by) / d;
+                this._bText(book, String(n), ...(last ? [ax + ux * 22, ay + uy * 22] : [ax - ux * 16, ay - uy * 16 - s * 20]),
+                            { size: 20, weight: 700, align: 'center', baseline: 'middle' });
+            };
+            if (mine.length > 1) {
+                end(mine[0], mine[1], 1, from === 0);
+                end(mine[mine.length - 1], mine[mine.length - 2], to - from, to === row.width);
+            }
+            this._bText(book, 'Audience', x + w / 2, back ? y + 18 : y + h - 4, { size: 20, align: 'center' });
+        } };
     }
 
     // How far a one-screen Header/Footer sheet's bars reach past the wall
@@ -8390,7 +8548,7 @@ class _Binder {
                 rows: lines,
             }) };
         });
-        return [...notes, ...blocks];
+        return [...notes, ...this._bBendBlock(book, target), ...blocks];
     }
 
     // What a Header/Footer sheet has to say over its tables - or, in Simple,
@@ -10443,14 +10601,18 @@ class _Binder {
         const title = `${s.name} - Header/Footer - ${view}`;
         const sheetTitle = `${s.name} · HEADER/FOOTER · ${view.toUpperCase()}`;
         const layer = s.kind === 'layer' ? s.layers[0] : s;
-        const blocks = [...this._bStripNotes(this._bRiggingNotes(s).flatMap(n => n.rows.map(t => `${n.title}: ${t}`))),
-                        ...this._bSimpleTotals(s)];
+        // (a bent wall's crew line and its view from above among them)
+        const bent = this._bBentWalls(s.layers);
+        const blocks = [...this._bStripNotes([...this._bRiggingNotes(s).flatMap(n => n.rows.map(t => `${n.title}: ${t}`)),
+                                              ...bent.map(b => b.line)]),
+                        ...this._bSimpleTotals(s), ...bent.map(b => ({ kind: 'plan', plan: this._bWallPlan(book, b), rows: [] }))];
         // (the bars' room over and under the wall only: the rulers' room is
         // kept at the drawing's head and left, SIMPLE_RULER; beside the wall
         // too, where a turned picture puts its bars)
         const full = this._bRiggingGutter(s);
         const gutter = { top: full.top > MAP_GUTTER.bottom ? full.top : 0,
-                         bottom: full.bottom > MAP_GUTTER.bottom ? full.bottom : 0, ...this._bSimpleRiggingSides(book, s) };
+                         bottom: full.bottom > MAP_GUTTER.bottom ? full.bottom : 0, ...this._bSimpleRiggingSides(book, s),
+                         ...(full.tags ? { tags: full.tags } : {}) };
         const at = this._bSimpleChoose(book, key, blocks, (w, h) => {
             const { x, y } = book.geo.da;
             const area = this._bLessStageLine({ x: x + SIMPLE_RULER.left, y: y + SIMPLE_RULER.top,
@@ -10779,6 +10941,12 @@ class _Binder {
         let y = 0;
         for (const b of blocks) {
             if (out.length) y += STRIP.row;
+            if (b.kind === 'plan') {
+                // (the wall from above, _bWallPlan)
+                out.push({ kind: b.kind, x: 0, y, w: Math.min(w, WALL_PLAN.w), h: b.plan.h, entries: [], rules: [], draw: b.plan.draw });
+                y += b.plan.h;
+                continue;
+            }
             if (b.kind === 'fiber') {
                 const f = this._bFiberLay(book, b, w), down = (list) => list.map(q => ({ ...q, y: q.y + y }));
                 out.push({ kind: b.kind, x: 0, y, ...f, entries: down(f.entries), rules: down(f.rules) });
@@ -10832,7 +11000,7 @@ class _Binder {
             return [...(C.halves === 2 ? [2 * C.one + STRIP.pair] : []), C.one,
                     ...[2, 3].filter(n => n <= C.cols.length).map(n => this._bFiberPartsW(this._bFiberBreak(C, 0, n)))].map(Math.ceil);
         }
-        const cells = blocks.map(b => this._bStripCells(book, b));
+        const cells = blocks.filter(b => b.kind !== 'plan').map(b => this._bStripCells(book, b));
         const width = (of) => Math.min(STRIP.beside, Math.max(...cells.map(c => c.halves * of(c) + (c.halves - 1) * STRIP.pair)));
         const one = width(c => c.natural), least = width(c => Math.min(c.natural, STRIP.narrow));
         return [...new Set([one, (one + least) / 2, least].map(Math.ceil))];
@@ -10860,6 +11028,7 @@ class _Binder {
                 }
                 return text;
             });
+            if (b.draw) b.draw(b.x, b.y, b.w);
             ctx.fillStyle = RULE;
             for (const r of b.rules) ctx.fillRect(r.x, r.y, r.w, r.h);
             return { kind: b.kind, size: SZ.cell * k, x: x0 + k * b.x, y: y0 + k * b.y, w: k * b.w, h: k * b.h, texts,

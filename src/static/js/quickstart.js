@@ -421,6 +421,18 @@
         var box = r.canvas.getBoundingClientRect();
         return { x: box.left + z.x0 + z.dir * (n + 0.5) * z.unitPx, y: box.top + (z.kind === 'footer' ? z.y1 - 4 : z.y0 + 4) };
     }
+    // Add bend on the Header/Footer tab: the client point on the seam after
+    // the wall's panel n, just inside the wall, from the renderer's zone
+    // list, or null when none is drawn.
+    function bendSeamPoint(n) {
+        var r = R();
+        var w = wall();
+        if (!r || !w || !r._riggingZones) return null;
+        var z = r._riggingZones.find(function (q) { return q.layerId === w.id; });
+        if (!z) return null;
+        var box = r.canvas.getBoundingClientRect();
+        return { x: box.left + z.x0 + z.dir * n * z.unitPx, y: box.top + (z.kind === 'footer' ? z.y0 - 30 : z.y1 + 30) };
+    }
     // The client point at the middle of the demo wall's Pixel Map info bar,
     // read from the box the renderer drew it in (canvas-labels.js
     // _cacheLabelBlockRect) - the same box a press is tested against - or
@@ -7510,6 +7522,59 @@
                         function (c) { return c.textContent; }).join(', ') + ', set by you.' : null;
             }
         },
+        // A bend on one seam (1.8.0, app-bends.js): Add bend, a click on the
+        // seam after panel 6, where two of the wall's bars already meet, and
+        // an angle from the lock positions the step before set. Taken off
+        // again, so the Curve step finds the wall flat.
+        riggingBend: {
+            since: '1.8.0',
+            target: '#rigging-bends', place: 'right', title: 'Bend one seam',
+            avoid: [function () { return bendSeamPoint(6); }],
+            body: 'Press Add bend, click a seam on the wall and pick a lock position. The bars move so two meet there, and the angle shows on the drawing and in the binder.',
+            before: function () {
+                switchView('rigging');
+                var w = wall();
+                if (w) A().setSelectedLayersByIds([w.id], w.id);
+                A().refreshRiggingPanel();
+            },
+            act: function (t) {
+                var bends = function () { var w = wall(); return w ? A().riggingBendsOf(w) : {}; };
+                return t.click('#rigging-bend-add').then(function () {
+                    var at = bendSeamPoint(6);
+                    if (!at) throw new Error('no seam to click on the wall');
+                    return t.hover(at).then(function () {
+                        t.canvasMove(at, { buttons: 0 });
+                        return t.pause(PACE.hover);
+                    }).then(function () {
+                        t.canvasDown(at);
+                        t.canvasUp(at);
+                        return t.wait(function () {
+                            var pop = $('#rigging-bend-pop');
+                            return pop && !pop.hidden && pop.querySelector('[data-bend-angle="5"]');
+                        });
+                    });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the angles did not open at the seam');
+                    return t.click('#rigging-bend-pop [data-bend-angle="5"]');
+                }).then(function () {
+                    return t.wait(function () { return bends()['5'] === 5; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the bend was not set');
+                    var line = $('#rigging-bend-head');
+                    t.mem.said = (line && line.textContent) || '';
+                    return t.spot('#rigging-bends').then(function () { return t.pause(PACE.opened); });
+                }).then(function () {
+                    return t.click('#rigging-bend-list [data-bend-remove="5"]');
+                }).then(function () {
+                    return t.wait(function () { return !Object.keys(bends()).length; });
+                });
+            },
+            check: function (mem) {
+                var w = wall();
+                return w && mem.said && !Object.keys(A().riggingBendsOf(w)).length
+                    ? mem.said + ', after panel 6 of ' + (w.name || 'the wall') + '. × took it off and the wall is flat again.' : null;
+            }
+        },
         // The Header/Footer tab's Curve (1.7.0, app-curve.js): checked, the
         // curve calculator lays the wall's bars from the lit sizes and sets
         // the angle at every join between them. Left on, so the 3D steps
@@ -7589,7 +7654,7 @@
         riggingCorner: {
             since: '1.7.0',
             target: '#rigging-corners', place: 'right', title: 'Bend a corner',
-            body: 'Add corner folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in 3D. Every corner is 90&deg;, so a gentler bend comes from the Curve.',
+            body: 'Add corner folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in 3D. Every corner is 90&deg;, so use Add bend or the Curve for a gentler one.',
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -11271,13 +11336,14 @@
                 return 'G, Z, 1, Enter: ' + w2.name + ' stepped 1 ft toward the audience in one undo step.';
             }
         },
-        // The gentle bends come from the Curve (the riggingCurve step left
+        // The gentle bends come from the Header/Footer tab, by hand or, as
+        // here, from the Curve (the riggingCurve step left
         // DEMO WALL curved): the 3D panel shows it as it stands, read only,
         // with a link to its settings on the Header/Footer tab.
         s3dCurve: {
             since: '1.7.0',
             target: '#s3d-curve-info', ring: ['#s3d-curve-info', '#s3d-curve-edit'], place: 'right', title: 'The Curve in 3D',
-            body: 'The gentle bends come from the Curve on the Header/Footer tab, shown here as they stand. Curve settings opens it for this screen.',
+            body: 'The bends set on the Header/Footer tab, by the Curve or by hand, show here as they stand. Curve settings opens it for this screen.',
             before: function () { return open3d().then(function () { only(wall()); }); },
             act: function (t) {
                 return t.spot($('#s3d-curve-info')).then(function () { return t.pause(PACE.opened); });
@@ -12544,7 +12610,7 @@
                 'sweepShare', 'balance', 'addService', 'serviceRating', 'serviceDistro', 'feederLength'],
         // Header/Footer and Curves
         headerFooter: ['riggingTab', 'riggingSizes', 'riggingAuto', 'riggingDrag', 'riggingCustom', 'riggingSide',
-                       'riggingTotals', 'riggingCurveLocks', 'riggingCurve', 'riggingCorner', 'riggingCornerBars',
+                       'riggingTotals', 'riggingCurveLocks', 'riggingBend', 'riggingCurve', 'riggingCorner', 'riggingCornerBars',
                        'riggingCornerSide'],
         // Pixel Map: beaches and a second screen
         pixelScreens: ['addBeach', 'screenBeach', 'addScreen', 'beachByMenu', 'crossScreens'],
