@@ -293,6 +293,12 @@ class _MenuBar {
         return /Mac|iPhone|iPad|iPod/.test(navigator.platform) || /Mac/.test(navigator.userAgent);
     }
 
+    // On a Mac a press with Ctrl held is the right-click (the menu event
+    // comes with it), whatever button number it carries.
+    _isMacRightClick(e) {
+        return !!(e && e.ctrlKey && this._isMacPlatform());
+    }
+
     // The printed key is the person's (app-controls controlMenuShortcut):
     // the template's own words while the action keeps its shipped keys.
     updateShortcutLabels() {

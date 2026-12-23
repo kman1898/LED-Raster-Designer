@@ -5229,7 +5229,7 @@
         },
         snakePorts: {
             target: '#hardware-dock-body .hw-dock-grid', place: 'top', title: 'Snake the ports',
-            body: 'Hold Alt and sweep across port chips, then right-click and pick Snake. Four ports ride one home run.',
+            body: 'Hold Alt (Option on a Mac) and drag across port chips, then let go. Pick Snake from the menu that opens, and the four ports ride one home run.',
             before: function () { switchView('data-flow'); closeSheet(); },
             act: function (t) {
                 var c = card();
@@ -5238,7 +5238,8 @@
                 // The press on the first chip, then a slow pass across the
                 // next three with a mousemove per frame (app-dock-sweep.js
                 // _traySweepExtend lights each chip as the cursor crosses
-                // it), a rest with the four lit, then the right-click.
+                // it), a rest with the four lit, then the release, which
+                // opens the snake menu under the cursor.
                 return t.hover(face(1), { badge: 'Alt' }).then(function (p) {
                     press(true);
                     mouse('mousedown', face(1), p.x, p.y, { altKey: true, buttons: 1 });
@@ -5255,11 +5256,14 @@
                     }, Promise.resolve());
                 }).then(function () {
                     mouse('mousemove', document, last.x, last.y, { altKey: true, buttons: 1 });
-                    mouse('mouseup', document, last.x, last.y, { altKey: true, buttons: 0 });
-                    press(false);
                     return t.pause(PACE.sweepRest);
                 }).then(function () {
-                    return t.rightClick(last);
+                    mouse('mouseup', document, last.x, last.y, { altKey: true, buttons: 0 });
+                    press(false);
+                    badge('');
+                    return t.spot('#context-menu');
+                }).then(function () {
+                    return t.pause(PACE.menuHold);
                 }).then(function () {
                     return t.pickMenu('hw-snake-n0');
                 }).then(function () {

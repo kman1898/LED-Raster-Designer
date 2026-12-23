@@ -2773,13 +2773,17 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     white-space: nowrap; pointer-events: auto; cursor: context-menu;
     max-width: 100%; overflow: hidden; text-overflow: ellipsis;
 }
-.hw-dock-snake-ghost { border-style: dashed; opacity: .85; }
-.hw-dock-snake-ghost .hw-dock-snake-tag { border-style: dashed; }
+/* the sweep's own bracket: a click or a right-click on it is the snake menu */
+.hw-dock-snake-ghost { border-style: none dashed dashed; pointer-events: auto; cursor: pointer; }
+.hw-dock-snake-ghost .hw-dock-snake-tag { border-style: dashed; cursor: pointer; }
+/* ports already in a snake can be swept too: their brackets fade behind it */
+.hw-dock-grid:has(> .hw-dock-snake-ghost) > .hw-dock-snake:not(.hw-dock-snake-ghost) { opacity: .25; }
 /* the data chip's top line carries "9 SR-9", so its length rides the
    SECOND line (the occupant - "SL - MAIN · 10'"), in the data blue */
 .hw-dock-chip-cable-data { color: #8fd0ff; }
-/* the sweep's lit chips: the canvas Alt-sweep's look (the mock's .sel) */
-.hw-dock-tile.hw-dock-chip-sel {
+/* the sweep's lit chips: the canvas Alt-sweep's look (the mock's .sel), over
+   every state theme.css gives a chip - in use, a backup's gold, a clash */
+#hardware-dock .hw-dock-tile.hw-dock-chip-sel {
     border-color: #ff5555 !important;
     box-shadow: 0 0 0 2px rgba(255, 85, 85, .35), 0 2px 3px rgba(0, 0, 0, .55) !important;
 }

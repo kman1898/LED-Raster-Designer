@@ -19,9 +19,15 @@ class _ContextMenu {
         return this._escapeAttr(s);
     }
 
-    showContextMenu(x, y) {
+    // `show` puts the menu somewhere other than the point it speaks for: the
+    // tray sweep let go off its ports (app-dock-sweep.js _traySweepMenu).
+    // The pointer is on no one port then, so none is offered to clear.
+    showContextMenu(x, y, show = null) {
         const menu = document.getElementById('context-menu');
         if (!menu) return;
+        // A right-click on the open menu is for what lies under it, the
+        // tray's chips as much as the canvas.
+        menu.style.display = 'none';
         this._bindContextSubmenus(menu);
         this._closePinnedSubmenus();
         // The SURFACE under the cursor is decided before any item is: the
@@ -38,7 +44,7 @@ class _ContextMenu {
         // _prepareClearMenu). The label and the title are written at open
         // time because they name the thing under the cursor; an impossible
         // clear stays on the menu, disabled, with the reason as its title.
-        let clear = (typeof this._prepareClearMenu === 'function')
+        let clear = (!show && typeof this._prepareClearMenu === 'function')
             ? this._prepareClearMenu(x, y) : null;
         this._clearMenuAction = clear;
         // The way back from a drop-implied split, offered only where a
@@ -458,8 +464,8 @@ class _ContextMenu {
         const margin = 8;
         const maxX = window.innerWidth - menuRect.width - margin;
         const maxY = window.innerHeight - menuRect.height - margin;
-        const clampedX = Math.max(margin, Math.min(x, maxX));
-        const clampedY = Math.max(margin, Math.min(y, maxY));
+        const clampedX = Math.max(margin, Math.min(show ? show.x : x, maxX));
+        const clampedY = Math.max(margin, Math.min(show ? show.y : y, maxY));
         menu.style.left = `${clampedX}px`;
         menu.style.top = `${clampedY}px`;
         menu.style.visibility = 'visible';
@@ -512,7 +518,12 @@ class _ContextMenu {
 
     hideContextMenu() {
         const menu = document.getElementById('context-menu');
+        const wasOpen = !!menu && menu.style.display === 'block';
         if (menu) menu.style.display = 'none';
+        // The tray's lit ports go with the menu that spoke for them: one
+        // Esc, or one click away, ends both (owner, 2026-12-23).
+        if (wasOpen && this._snakeMenuActions
+                && this._snakeMenuActions.scope === 'selection') this._traySweepClear();
         if (this._dropSubmenuHold) this._dropSubmenuHold();
         this._closePinnedSubmenus();
     }
