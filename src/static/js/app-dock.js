@@ -13,9 +13,9 @@
 // app-processors.js and app-power.js, anchored here). Each port chip
 // carries the port's own editor folded inside it (the shared _wireTiles
 // machinery): click or Enter opens the per-port Name and Return boxes, the
-// manual backup pick and the occupancy detail in place, and drag still
-// starts on press-and-move; an occupied circuit chip opens its label
-// override the same way. Data view lays out every
+// port's Snake list, the manual backup pick and the occupancy detail in
+// place, and drag still starts on press-and-move; an occupied circuit chip
+// opens its label override the same way. Data view lays out every
 // processor's cards, their breakout boxes and their port tiles; Power view
 // lays out every distro as a section of multi sections, each multi holding
 // its six tails as circuit chips in the same register - one grammar for
@@ -337,8 +337,17 @@ class _HardwareDock {
         const t = this._dockTouched;
         if (t && Date.now() - t.at < 5000) return t.key;
         const a = document.activeElement;
-        if (!a || !a.closest) return null;
-        const host = a.closest('#hardware-dock-body [data-hwdock]');
+        if (!a || !a.closest || !a.closest('#hardware-dock-body')) return null;
+        return this._dockUnitKeyOf(a);
+    }
+
+    // The hwdock key of what `el` sits in. In an open chip's editor that is
+    // the chip, not the box around it: the box stays put while rows opening
+    // up above the chip move the field out from under the pointer.
+    _dockUnitKeyOf(el) {
+        const editor = el.closest('.lrd-tile-body');
+        const host = (editor && editor.parentElement.querySelector(
+            ':scope > .lrd-tile-face[data-hwdock]')) || el.closest('[data-hwdock]');
         return host ? host.dataset.hwdock : null;
     }
 
@@ -349,10 +358,9 @@ class _HardwareDock {
         const trayBody = document.getElementById('hardware-dock-body');
         if (trayBody) {
             trayBody.addEventListener('mousedown', (e) => {
-                const host = e.target && e.target.closest
-                    && e.target.closest('[data-hwdock]');
-                this._dockTouched = host
-                    ? { key: host.dataset.hwdock, at: Date.now() } : null;
+                const key = e.target && e.target.closest
+                    ? this._dockUnitKeyOf(e.target) : null;
+                this._dockTouched = key ? { key, at: Date.now() } : null;
             }, true);
         }
         const fold = document.getElementById('hw-dock-fold');
@@ -2850,7 +2858,11 @@ class _HardwareDock {
                 + `port ${spoken}`,
         }, `port-${card.id}-${port.number}`);
 
-        const editor = this._buildPortRow(proc, card, port, { loopEnd });
+        // A box's backups of its own outputs ride no snake of their own.
+        const ownBackup = !!(opts.loopEnd && owner && owner.kind === 'cvt'
+            && this._isOwnBackupPort(owner.rec, port.number));
+        const editor = this._buildPortRow(proc, card, port,
+            { loopEnd, snakeOwner: ownBackup ? null : owner });
         editor.classList.add('lrd-tile-body');
         tile.appendChild(editor);
 
@@ -2909,11 +2921,28 @@ class _HardwareDock {
         return cell;
     }
 
+    // The open port's Snake list, beside its Name and Return (owner,
+    // 2026-12-23): the cable sheet's own picker under a key of its own,
+    // because a port can be open while a sheet lists it.
+    _buildPortSnakeField(owner, socket) {
+        const cell = document.createElement('div');
+        cell.className = 'hw-dock-port-snake';
+        const cap = document.createElement('label');
+        cap.textContent = 'Snake';
+        cell.appendChild(cap);
+        cell.appendChild(this._dockBuildSnakePicker(owner, socket,
+            this.dataPortSnake(owner, socket),
+            () => { if (window.canvasRenderer) window.canvasRenderer.render(); }));
+        cell.querySelector('select').dataset.lrdField = `port-snake-pick-${owner.id}-${socket}`;
+        return cell;
+    }
+
     // The open chip's editor: the two name boxes on a wrapping line, then
     // the occupancy detail. Naming and reading only - putting a screen ON
     // the socket stays the chip's own drag, so no set/place control ever
     // grows here: one gesture, one set of rules.
     // `opts.loopEnd`: the chip is a loop end's socket (_dockBuildPortTile).
+    // `opts.snakeOwner`: the record whose snakes the port can ride, if any.
     _buildPortRow(proc, card, port, opts = {}) {
         const wrap = document.createElement('div');
         const row = document.createElement('div');
@@ -2974,6 +3003,9 @@ class _HardwareDock {
             },
             (val) => rename({ returnName: val },
                             'Rename Processor Port Return')));
+        if (opts.snakeOwner) {
+            names.appendChild(this._buildPortSnakeField(opts.snakeOwner, port.number));
+        }
 
         const who = document.createElement('div');
         // the one elastic cell of its line, same shape as the assignment rows

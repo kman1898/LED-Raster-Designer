@@ -5327,7 +5327,7 @@
             since: '1.8.0',
             target: function () { var o = owner(); return o ? '[data-lrd-field="data-snake-pick-' + o.id + '-' + loosePinnedSocket() + '"]' : '[data-lrd-field^="data-snake-pick-"]'; },
             place: 'top', title: 'Add a port to a snake',
-            body: 'Every port has a Snake list, like a TAC: pick a snake and the port joins it with its name and home run, or pick New snake. Right-click a port chip in the tray for the same list.',
+            body: 'Every port has a Snake list, like a TAC: pick a snake and the port joins it with its name and home run, or pick New snake. Click a port chip open in the tray, or right-click it, for the same list.',
             before: function () { switchView('data-flow'); openSheet(); },
             act: function (t) {
                 var o = owner(), s = snake(), n = loosePinnedSocket();
