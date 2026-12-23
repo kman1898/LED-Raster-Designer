@@ -915,13 +915,37 @@ def _store_ethernet_ports(card, value):
         catalog.prune_cable_store(cvt, _port_numbers(card_id, cvt.get('id')))
 
 
-def _snakes_logged(names):
-    return {'snakesGone': names} if names else {}
+def _switched_text(proc, card):
+    """'Set Card 1 to Backup.', the first words of a mode switch's note."""
+    device = catalog.get_device(card.get('deviceId')) or {}
+    mode = catalog.mode_entry(device, card.get('mode')) or {}
+    rcard = _resolved_card(card.get('id')) or card
+    return (f'Set {catalog.card_display_name(rcard, proc)} to '
+            f'{mode.get("label") or "no mode"}.')
 
 
-def _snakes_note(names):
-    """The reply's note for the snakes a mode switch left with no port."""
-    return {'note': model_swap.snakes_text(names)} if names else None
+def _follow_switch(proc, switch, what, mirrors):
+    """After a card's mode or a box's Mirror or Backup pick was written:
+    unplug what the new mode has no port for (`switch`, model_swap's
+    switch_plan), log it and return the reply's extra, None where nothing
+    moved or came off. A mirror whose source came off stops with it (`mirrors`,
+    _mirrors_before the switch); one whose source stays keeps its place, and
+    its line in the tray offers the way out."""
+    report = model_swap.apply_switch(app.current_project, proc, switch)
+    gone = _let_mirrors_go(mirrors, copies=False)
+    text = model_swap.switch_note(report, app.current_project, what, gone)
+    if not text:
+        return None
+    log_event('processor_mode_switch', {
+        'id': proc.get('id'), 'droppedPins': _pin_log(report['pins']),
+        'moved': report['boxesMoved'],
+        'fiberEnds': [list(e) for e in report['endsOff']],
+        'snakesGone': report['snakesGone']}, msg=text)
+    extra = {'note': text}
+    if report['pinsMoved']:
+        extra['portAssignments'] = app.current_project.get(
+            assignment.STATE_KEY)
+    return extra
 
 
 @processors_bp.route('/api/processors/<processor_id>/cards/<card_id>', methods=['PUT'])
@@ -941,6 +965,16 @@ def update_card(processor_id, card_id):
         # old undo snapshot) is the mode it names now - Backup.
         data['mode'] = catalog.canonical_mode(device, data.get('mode'))
         before = copy.deepcopy(_processors())
+        # The screens on ports the new mode does not have come off with it;
+        # a locked one refuses the switch, before anything is written.
+        switch = model_swap.switch_plan(
+            app.current_project, proc, card_id,
+            lambda c: c.update(mode=data['mode']))
+        why = model_swap.locked_reason(app.current_project, switch,
+                                       _locked_layers)
+        if why:
+            return jsonify({'error': why, 'locked': True}), 409
+        mirrors = _mirrors_before()
     # PER PORT, CARD ETHERNET OR BOX (plugChoice), the whole list at once -
     # the card's "all ports on this OPT" shortcut sends it.
     if 'ethernetPorts' in data:
@@ -1004,11 +1038,15 @@ def update_card(processor_id, card_id):
         # together (an enhanced H_4xfiber in Copy beside one in Backup):
         # refused, and the card is put back as it was.
         state = app.current_project.get(assignment.STATE_KEY) or {}
-        why = assignment.mix_refusal(before, state, _processors(), state)
+        why = assignment.mix_refusal(before, state, _processors(),
+                                     dict(state, pins=switch['pinsAfter']))
         if why:
             app.current_project['processors'] = before
             return jsonify({'error': why}), 409
+    extra = None
     if 'mode' in data:
+        extra = _follow_switch(proc, switch, _switched_text(proc, card),
+                               mirrors)
         # A mode can halve the card (H_4xfiber independent → copy/backup):
         # cables on sockets that no longer exist go with them, and so do
         # the boxes' - a box's span follows the card's count.
@@ -1016,12 +1054,6 @@ def update_card(processor_id, card_id):
         for cvt in card.get('cvts') or []:
             catalog.prune_cable_store(
                 cvt, _port_numbers(card_id, cvt.get('id')))
-    snakes_gone = []
-    if before is not None:
-        # The snakes stay, on the same sockets of the same boxes.
-        snakes_gone = model_swap.follow_modes(
-            app.current_project, catalog.resolve_processor(next(
-                p for p in before if p.get('id') == processor_id)), proc)
     # A blank template is the ABSENCE of one, on either side. The primary
     # falls back to the built-in {name}-#, the return to the derived return
     # (derive_return_label) - rung two of its ladder stepping aside. Deleted rather than stored empty,
@@ -1032,9 +1064,8 @@ def update_card(processor_id, card_id):
             card.pop(key, None)
     log_event('processor_card_update', {'id': card_id, 'name': card.get('name'),
                                         'changed': list(changed),
-                                        **_snakes_logged(snakes_gone),
                                         'diff': log_diff.diff(logged_before, card)})
-    return _state(extra=_snakes_note(snakes_gone))
+    return _state(extra=extra)
 
 
 @processors_bp.route('/api/processors/<processor_id>/cards/<card_id>/ports/<int:number>',
@@ -1271,6 +1302,21 @@ def _take_fiber(cvt, data):
     return None
 
 
+def _set_copy_role(cvt, role):
+    """Make a box on a copy OPT a Mirror or a Backup. The pair link follows
+    the role: a Mirror rides its primary's copy OPT as its copy (copyOf), a
+    Backup as its backup (backupOf)."""
+    mate = cvt.pop('backupOf', None) or cvt.pop('copyOf', None)
+    if role == 'mirror':
+        cvt['copyRole'] = 'mirror'
+        if mate:
+            cvt['copyOf'] = mate
+    else:
+        cvt.pop('copyRole', None)
+        if mate:
+            cvt['backupOf'] = mate
+
+
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>', methods=['PUT'])
 def update_cvt(processor_id, cvt_id):
     proc = _find_processor(processor_id)
@@ -1369,6 +1415,22 @@ def update_cvt(processor_id, cvt_id):
             return jsonify({'error': (
                 f'{rbox.get("displayTitle") or "This box"} is not on a copy '
                 f'OPT that picks Mirror or Backup per box.')}), 400
+    switch = None
+    if role is not None or 'mode' in data:
+        def switch_box(trial_card):
+            box = next(b for b in trial_card['cvts'] if b.get('id') == cvt_id)
+            if 'mode' in data:
+                box['mode'] = data.get('mode')
+            if role is not None:
+                _set_copy_role(box, role)
+
+        switch = model_swap.switch_plan(app.current_project, proc,
+                                        card.get('id'), switch_box)
+        why = model_swap.locked_reason(app.current_project, switch,
+                                       _locked_layers)
+        if why:
+            return jsonify({'error': why, 'locked': True}), 409
+        mirrors = _mirrors_before()
     # The box's snakes and port home runs, against the sockets IT delivers
     # (2026-09-06). Same door as the card's, same refusals.
     why = _take_cable_store(cvt, data, card.get('id'), cvt_id)
@@ -1412,40 +1474,33 @@ def update_cvt(processor_id, cvt_id):
         else:
             cvt['beachId'] = value
             cvt.pop('location', None)
-    switched = catalog.resolve_processor(proc) \
-        if role is not None or 'mode' in data else None
     changed = _apply(cvt, data, ('name', 'portLabelTemplate',
                                  'returnLabelTemplate', 'mode'))
     for key in ('fiberType', 'fiberFt', 'location', 'beachId'):
         if key in data:
             changed[key] = cvt.get(key)
     if role is not None:
-        # The pair link follows the role: a Mirror rides its primary's copy
-        # OPT as its copy (copyOf), a Backup as its backup (backupOf). The
-        # sockets it delivered move with it, so its port cables go.
-        mate = cvt.pop('backupOf', None) or cvt.pop('copyOf', None)
+        # The sockets it delivered move with the role, so its port cables go.
         # A box straddling a main OPT and its copy (spansCopy) keeps its
         # main sockets, and their cables, whichever its copy input carries.
         straddle = bool(rbox.get('spansCopy'))
-        if role == 'mirror':
-            cvt['copyRole'] = 'mirror'
-            if mate:
-                cvt['copyOf'] = mate
-        else:
-            cvt.pop('copyRole', None)
-            if mate:
-                cvt['backupOf'] = mate
+        _set_copy_role(cvt, role)
         if not straddle:
             cvt.pop('portCables', None)
         changed['copyRole'] = role
     for key in ('snakes', 'portCables'):
         if key in data:
             changed[key] = cvt.get(key)
+    extra = None
+    if switch:
+        title = next((b.get('displayTitle') for b in
+                      (_resolved_card(card.get('id')) or {}).get('cvts') or []
+                      if b.get('id') == cvt_id), '') or 'the box'
+        extra = _follow_switch(
+            proc, switch, f'Set {title} to {role.capitalize()}.' if role
+            else f'Changed the mode of {title}.', mirrors)
     if 'mode' in data:
         catalog.prune_cable_store(cvt, _port_numbers(card.get('id'), cvt_id))
-    # Its snakes stay, on the same sockets of the box.
-    snakes_gone = model_swap.follow_modes(
-        app.current_project, switched, proc) if switched else []
     # Same clearing rule as the card's, for the same reason: a blank hands
     # either template back to what it derives from, and stores nothing.
     for key in ('portLabelTemplate', 'returnLabelTemplate'):
@@ -1456,7 +1511,6 @@ def update_cvt(processor_id, cvt_id):
     # differs from the box's default (store_box_inputs): absent is the
     # nameplate, or an RS12's one fiber, so a box saved before the setting
     # reads as it did.
-    extra = _snakes_note(snakes_gone)
     if inputs is not None:
         mirrors = _mirrors_before()
         report = model_swap.apply(app.current_project, proc, cvt_id,
@@ -1467,7 +1521,6 @@ def update_cvt(processor_id, cvt_id):
             report, cvt_id, mirrors, 'processor_box_inputs'))
     log_event('processor_cvt_update', {'id': cvt_id, 'name': cvt.get('name'),
                                        'changed': list(changed),
-                                       **_snakes_logged(snakes_gone),
                                        'diff': log_diff.diff(logged_before, cvt)})
     return _state(extra=extra)
 
@@ -1489,22 +1542,18 @@ def delete_cvt(processor_id, cvt_id):
                 {})
     box_title = rbox.get('displayTitle') or rbox.get('name') \
         or rbox.get('deviceName') or cvt.get('deviceId') or cvt_id
+    # A locked screen on the box, or on one that would slide up into its
+    # place, refuses the removal before anything is written.
+    trial = model_swap.removal_plan(app.current_project, proc, cvt_id)
+    why = model_swap.locked_reason(app.current_project, trial, _locked_layers)
+    if why:
+        return jsonify({'error': why, 'locked': True}), 409
     mirrors = _mirrors_before()
     # The survivors keep their trunks (hold_box_trunks): on a box-fed
-    # device the box IS the trunk's sockets, so C must not slide down onto
-    # B's trunk when B goes - B's sockets are gone, C's stay 21-30, and a
-    # box added later takes the empty trunk.
-    if rcard.get('boxFed'):
-        catalog.hold_box_trunks(card, rcard)
-    card['cvts'].remove(cvt)
-    # A backup whose primary is gone is just a box again. Left pointing at a
-    # deleted id, it would jump back onto a backup trunk the moment an id was
-    # ever reused - so the link goes with the thing it named.
-    for other in card['cvts']:
-        if other.get('backupOf') == cvt_id:
-            other.pop('backupOf', None)
-        if other.get('copyOf') == cvt_id:
-            other.pop('copyOf', None)
+    # device B's sockets are gone and C's stay 21-30. On a unit with ports
+    # of its own the boxes after it slide up with everything on them. The
+    # Fiber Plan's ends on the box's outputs go with it.
+    report = model_swap.remove_box(app.current_project, proc, trial)
     # The box's links - its backup unit's included - went with its record;
     # the cables it was the last user of - TAC, MTP or opticalCON - go in
     # _state (settle_fiber).
@@ -1515,17 +1564,26 @@ def delete_cvt(processor_id, cvt_id):
     # pin that pointed into the removed span is dropped with it - those
     # screen ports are unplaced again, and the reply says which, so the
     # tray can say so too. Undo (the whole-project PUT) brings the box and
-    # its pins back together. A card that is not box-fed keeps its own
-    # ports, so nothing of its is pruned.
-    dropped = []
+    # its pins back together. A unit with ports of its own unplugs them too:
+    # nobody put those screens on the RJ45s of the same numbers.
+    dropped = list(report['pins'])
     if rcard.get('boxFed'):
-        dropped = assignment.prune_pins_off_sockets(
+        dropped += assignment.prune_pins_off_sockets(
             app.current_project, card.get('id'), _port_numbers(card.get('id')))
     gone = _let_mirrors_go(mirrors)
     log_event('processor_cvt_delete', {
-        'id': cvt_id, 'box': box_title, 'droppedPins': _pin_log(dropped)})
-    return _state(extra=_pins_released(f'Removed box {box_title}', dropped,
-                                       gone))
+        'id': cvt_id, 'box': box_title, 'droppedPins': _pin_log(dropped),
+        'moved': report['boxesMoved'],
+        'fiberEnds': [list(e) for e in report['endsOff']]})
+    what = f'Removed box {box_title}'
+    extra = _pins_released(what, dropped, gone) or {}
+    if report['said']:
+        extra['note'] = ' '.join([f'{extra.get("note") or what}.']
+                                 + report['said'])
+    if report['pinsMoved']:
+        extra['portAssignments'] = app.current_project.get(
+            assignment.STATE_KEY)
+    return _state(extra=extra or None)
 
 
 def _drop_card_pins(card_ids):
@@ -1552,19 +1610,20 @@ def _mirrors_before():
             'landed': assignment.mirror_sources_landed(_processors(), pins)}
 
 
-def _let_mirrors_go(before):
+def _let_mirrors_go(before, copies=True):
     """The mirror screens a removal unplugged go with it, in the same
     request and so the same undo step: the source's feed taken away (owner,
     2026-11-01: "If the card is unplugged from the FIRST (source) screen,
     the copy screen unplugs too") and the copy's own last socket taken away
-    ("Unplugging only the copy screen just removes the copy"). A locked
-    mirror stays. Returns [(mirror name, source name)] for the note."""
+    ("Unplugging only the copy screen just removes the copy"; `copies`
+    False where the hardware is still there). A locked mirror stays. Returns
+    [(mirror name, source name)] for the note."""
     project = app.current_project
     pins = assignment.pins_of(project)
     source_gone = assignment.mirrors_unplugged(
         project, None, before['pins'], pins, copy_cards=before['copyCards'])
     copy_gone = [l for l in assignment.mirrors_off_their_sockets(
-        project, _processors(), pins, before['landed'])
+        project, _processors(), pins, before['landed'] if copies else ())
         if not any(l is s for s in source_gone)]
     names = {str(l.get('id')): (l.get('name') or f'Screen {l.get("id")}')
              for l in project.get('layers') or [] if isinstance(l, dict)}

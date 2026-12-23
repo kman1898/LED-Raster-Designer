@@ -234,9 +234,16 @@ HARDWARE
 - FIX: When you change a processor's model, each box it keeps keeps its own
   screens. A box the new model does not take is unplugged with its screens,
   and the message lists them.
-- FIX: A fiber patched to an OPT that a box gives up comes off the Fiber
-  Plan, and the message says so. The next box added there used to pick it
-  up.
+- FIX: When a card changes mode, the screens on ports it no longer has are
+  unplugged with their cables, and the message lists them. They used to
+  stay on ports that were gone.
+- FIX: When you remove a breakout box from a processor with ports of its
+  own, its screens are unplugged and listed, and the boxes after it move up
+  with their screens and cables. The screens used to stay on their port
+  numbers and land on the next box.
+- FIX: When a box is changed to one with fewer ports, the screens on the
+  ports it loses are unplugged and listed on every processor. On one with
+  ports of its own they used to move to its own port of the same number.
 - FIX: A snake keeps its name and length when you change a model, a box's
   inputs or a card's mode, and its ports stay with their box. A snake goes
   only when none of its ports are left, and the message names it.
