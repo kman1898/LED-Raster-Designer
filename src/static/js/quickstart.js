@@ -10726,9 +10726,36 @@
                 return 'One Alt+drag down LEFTOVERS picked ports 1-3; the menu offered ' + mem.label + '.';
             }
         },
+        // The list of common sizes beside the Canvas Size boxes (1.8.0,
+        // app-canvas-ui.js pickCanvasSize): the scratch show's 5K canvas
+        // becomes a 4K one, and Match Screens after it sizes it again. In
+        // the Pixel Map guide only, for the reason given there.
+        canvasSizes: {
+            since: '1.8.0',
+            target: '#canvas-size-pick', place: 'bottom', title: 'Pick a canvas size',
+            ring: ['#toolbar-raster-width', '#toolbar-raster-height', '#canvas-size-pick'],
+            body: 'The list beside the Canvas Size boxes holds the common sizes, from 720p to 8K, wide and portrait too. Pick one and the canvas takes it, and the screens stay where they are.',
+            before: function () { closePrefs(); hideMenus(); closePopover(); switchView('pixel-map'); frameWalls(); },
+            act: function (t) {
+                t.mem.at = screens().map(function (l) { return [l.id, l.offset_x, l.offset_y]; });
+                return t.select('#canvas-size-list', '3840x2160').then(function () {
+                    return t.wait(function () { return R().rasterWidth === 3840 && R().rasterHeight === 2160; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('the canvas did not take the size');
+                    return t.pause(PACE.acted);
+                });
+            },
+            check: function (mem) {
+                if ($('#toolbar-raster-width').value !== '3840' || $('#toolbar-raster-height').value !== '2160'
+                    || $('#canvas-size-list').value !== '3840x2160') return null;
+                var still = screens().map(function (l) { return [l.id, l.offset_x, l.offset_y]; });
+                if (JSON.stringify(still) !== JSON.stringify(mem.at || [])) return null;
+                return 'The canvas is now 3840 × 2160, 4K UHD, and no screen moved.';
+            }
+        },
         // Match Screens (1.7.0, app-canvas-ui.js matchCanvasToScreens; the
         // owner, 2026-11-18): the toolbar button beside Canvas Size. The
-        // scratch show's 5K canvas comes in to the demo walls' right and
+        // scratch show's canvas comes in to the demo walls' right and
         // bottom edges, and the walls stay where they are. It plays in the
         // Pixel Map guide only, after the groups and outside every BUILD
         // run, so no other guide's demo show is built on the smaller canvas.
@@ -12673,7 +12700,7 @@
     // its steps between its intro and its outro.
     var GUIDE_DEFS = [
         { name: 'pixelMap', title: 'Pixel Map', prep: [],
-          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
+          own: BUILD.pixelWall.concat(['turnLabels', 'turnXY'], BUILD.pixelScreens, BUILD.pixelGroups, ['showLookLabels', 'showLookTurn', 'moveLabels', 'lineUpLabels', 'canvasSizes', 'matchScreens', 'turnLayer', 'helpMenu', 'checkUpdates',
                                                                               'logViewer', 'logSearch', 'logLine']),
           intro: 'This guide builds a wall on a scratch show: its cabinets, blanking and colors, Show Look, a second screen, beaches and groups. Your own project is put back when you leave.' },
         { name: 'data', title: 'Data', prep: BUILD.pixelWall,

@@ -2634,7 +2634,7 @@ class _Wiring {
     }
 
     // The toolbar Canvas Size: W x H fields, written to the active canvas,
-    // and the Match Screens button beside them.
+    // the list of common sizes and the Match Screens button beside them.
     _wireToolbarRaster() {
         const rasterWidthInput = document.getElementById('toolbar-raster-width');
         const rasterHeightInput = document.getElementById('toolbar-raster-height');
@@ -2670,6 +2670,26 @@ class _Wiring {
             });
         }
         
+        const sizeList = document.getElementById('canvas-size-list');
+        if (sizeList) {
+            sizeList.addEventListener('change', () => {
+                const [width, height] = sizeList.value.split('x').map(Number);
+                this.pickCanvasSize(width, height);
+            });
+            // On Windows and Linux an arrow key in a closed list takes the
+            // next choice at once, so the canvas would be resized, saved and
+            // given an undo step at every size passed. The arrow opens the
+            // list instead, as it does on a Mac; Enter takes one.
+            sizeList.addEventListener('keydown', (e) => {
+                if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+                if (e.altKey || typeof sizeList.showPicker !== 'function') return;
+                try {
+                    sizeList.showPicker();
+                    e.preventDefault();
+                } catch (_) { /* the browser's own way */ }
+            });
+        }
+
         // Match Screens: the canvas takes its visible screens' right and
         // bottom edges, written through the same path as the fields.
         const matchBtn = document.getElementById('btn-match-screens');

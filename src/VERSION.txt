@@ -118,6 +118,12 @@ PATCHING
   move it.
 - NEW: LC is in the list of TAC ends, next to ST and LC duplex.
 
+CANVAS SIZE
+
+- NEW: A list of common sizes beside the Canvas Size boxes: 720p, HD, 4K,
+  8K, two or three HD wide, portrait and more. Pick one and the canvas
+  takes both numbers, as one undo step.
+
 SHOW LOOK
 
 - FIX: A screen's Show Look position follows its Pixel Map position until

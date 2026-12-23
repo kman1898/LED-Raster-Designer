@@ -2402,6 +2402,7 @@ export class LEDRasterApp {
                 window.canvasRenderer.showRasterHeight = prefs.rasterHeight;
                 document.getElementById('toolbar-raster-width').value = prefs.rasterWidth;
                 document.getElementById('toolbar-raster-height').value = prefs.rasterHeight;
+                this.syncCanvasSizeList();
 
                 // Undo audit: resetApplicationState() above snapshotted the
                 // OLD project (it runs before the fetch), so the first Ctrl+Z

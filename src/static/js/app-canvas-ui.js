@@ -1538,8 +1538,9 @@ class _CanvasUi {
     }
 
     // The same write for both axes at once ({width, height}, either may be
-    // left out): one PUT, so one undo step. Match Screens writes through
-    // here; a typed W or H comes in through the one-axis call above.
+    // left out): one PUT, so one undo step. Match Screens and the list of
+    // common sizes write through here; a typed W or H comes in through the
+    // one-axis call above.
     _writeToolbarRasterSize(size, isShow) {
         if (!this.project || !Array.isArray(this.project.canvases)) return Promise.resolve(null);
         const canvasId = this.project.active_canvas_id;
@@ -1568,6 +1569,7 @@ class _CanvasUi {
         // round-trip. The server response will overwrite this with the
         // canonical state.
         Object.assign(c, patch);
+        this.syncCanvasSizeList();
         this.saveRasterSize();
         if (typeof sendClientLog === 'function') {
             ['width', 'height'].forEach(axis => {
@@ -1583,6 +1585,22 @@ class _CanvasUi {
             return this.updateCanvas(canvasId, patch);
         }
         return Promise.resolve(null);
+    }
+
+    // A size picked in the list beside the Canvas Size boxes: both numbers
+    // typed at once, on the active canvas and for the size this tab shows.
+    // A size the canvas already has writes nothing.
+    pickCanvasSize(width, height) {
+        const r = window.canvasRenderer;
+        if (!this.project || !r || !(width > 0) || !(height > 0)
+                || (width === Number(r.rasterWidth) && height === Number(r.rasterHeight))) {
+            this.syncCanvasSizeList();
+            return Promise.resolve(false);
+        }
+        const done = this._writeToolbarRasterSize({ width, height }, r.isShowLookView());
+        this.syncRasterFromProject();
+        r.render();
+        return Promise.resolve(done).then(() => true);
     }
 
     // Match Screens (owner, 2026-11-18): the toolbar button right of the
