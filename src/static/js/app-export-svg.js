@@ -681,6 +681,25 @@ class _ExportSvg {
                 return !(box.x1 >= c.x1 - EPS && box.y1 >= c.y1 - EPS && box.x2 <= c.x2 + EPS && box.y2 <= c.y2 + EPS);
             });
         };
+        // Is nothing of the op left by its clips: every rectangle of a clip
+        // misses its ink, or a hole in one (an "all but this" clip, its
+        // first rectangle the whole plane) holds it all. The renderer draws
+        // the lines that go over an image in two parts, one clip each, and
+        // each line is wanted in the file once.
+        const clippedAway = (op) => {
+            const box = opBox(op);
+            if (!box) return false;
+            const holds = (b) => box.x1 >= b.x1 && box.y1 >= b.y1 && box.x2 <= b.x2 && box.y2 <= b.y2;
+            const misses = (b) => box.x1 >= b.x2 || box.x2 <= b.x1 || box.y1 >= b.y2 || box.y2 <= b.y1;
+            return (op.clips || []).some(cid => {
+                const c = rec.clips[cid];
+                if (!c || !c.segs.length || !c.segs.every(s => s.t === 'R' && isTranslation(s.m))) return false;
+                const boxes = c.segs.map(s => bboxOf([applyMatrix(s.m, s.x, s.y), applyMatrix(s.m, s.x + s.w, s.y + s.h)]));
+                if (c.rule !== 'evenodd') return boxes.every(misses);
+                const holes = boxes.slice(1).filter(b => !misses(b));
+                return holds(boxes[0]) && holes.length === 1 && holds(holes[0]);
+            });
+        };
         const clipRef = (cid) => {
             if (clipDefs.has(cid)) return clipDefs.get(cid);
             const c = rec.clips[cid];
@@ -754,7 +773,13 @@ class _ExportSvg {
             let node = root;
             for (const name of (op.group || [])) {
                 let child = node.children.get(name);
-                if (!child) {
+                // Images and text layers stand between the screens in the
+                // order: once anything else has been drawn over the group,
+                // the next one starts a group of its own on top (a logo
+                // over the screens, with a backdrop image under them).
+                const loose = node === root && (name === 'Images' || name === 'Text');
+                const last = node.entries[node.entries.length - 1];
+                if (!child || (loose && !(last && last.node === child))) {
                     child = { name, entries: [], children: new Map() };
                     node.children.set(name, child);
                     node.entries.push({ node: child });
@@ -783,7 +808,7 @@ class _ExportSvg {
                     continue;
                 }
                 const op = e.op;
-                if (op.op === 'clear') continue;
+                if (op.op === 'clear' || clippedAway(op)) continue;
                 const chain = neededClips(op);
                 let keep = 0;
                 while (keep < open.length && keep < chain.length && open[keep] === chain[keep]) keep++;

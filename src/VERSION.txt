@@ -133,6 +133,16 @@ SELECTING
   only. Offsets, moving, locking, duplicating and deleting still take in
   everything selected.
 
+IMAGES AND TEXT
+
+- FIX: A logo with a clear background no longer cuts off what is written
+  on the screens under it: their names, sizes and corner X, Y, the
+  Cabinet IDs, and the data and power runs with their labels. All of it
+  shows through where the logo is clear, the way the panels do, and only
+  the solid part covers it. The same goes for a logo with its Opacity
+  turned down, a drop shadow, and a text layer with little or no
+  background, on every tab and in the exports and the binder.
+
 DATA SNAKES
 
 - NEW: Pick a snake for each port, the way a breakout box picks a TAC.
