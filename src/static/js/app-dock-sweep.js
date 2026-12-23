@@ -13,22 +13,38 @@ class _DockSweep {
     // · 6 channel · 100'" (snake-mock.html, "How a snake reads"). Placed by
     // measurement after layout: one bracket per contiguous run of the
     // snake's chips in grid order, split again where the grid wraps a run
-    // to the next row, the tag on the first. A grid carrying a snake (or a
-    // sweep) opens its rows up to make room. The sweep's ghost is the same
-    // bracket dashed, saying what the right-click will make.
+    // to the next row. An open chip is a full-width row of its own, so it
+    // splits the run too, and its bracket sits under the editor, never over
+    // it. EVERY bracket wears the tag: a snake whose ports are apart, with
+    // other snakes between them, is read off each piece by itself. A grid
+    // carrying a snake (or a sweep) opens its rows up to make room. The
+    // sweep's ghost is the same bracket dashed, saying what the right-click
+    // will make; a snake's piece it reaches over leaves the tag's place to
+    // it while the sweep is held.
     //
     // A snake that CROSSES devices (2026-09-09) draws a bracket in every
     // unit it reaches: each spans that unit's members, and each tag says
     // the whole snake's channels with a small "↔" - the loom is one, and the
     // count on a bracket is never the half of it you happen to be looking
     // at.
+    //
+    // Part of the tray's layout pass (app-dock.js _dockLayOut), which runs
+    // for every change that can move a chip. A grid whose brackets are
+    // already right is left alone; answers whether any was not.
     _dockPlaceSnakeBrackets(body) {
-        const host = body || document.getElementById('hardware-dock-body');
-        if (!host) return;
-        host.querySelectorAll('.hw-dock-grid[data-lrd-snake-owner]')
+        let moved = false;
+        body.querySelectorAll('.hw-dock-grid[data-lrd-snake-owner]')
             .forEach(grid => {
-                grid.querySelectorAll(':scope > .hw-dock-snake')
-                    .forEach(el => el.remove());
+                const draw = (want) => {
+                    const sig = JSON.stringify(want);
+                    if (sig === (grid._lrdBrackets || '[]')) return;
+                    grid._lrdBrackets = sig;
+                    moved = true;
+                    grid.querySelectorAll(':scope > .hw-dock-snake')
+                        .forEach(el => el.remove());
+                    want.forEach(b => grid.appendChild(this._dockSnakeBracket(
+                        grid.dataset.lrdSnakeOwner, b)));
+                };
                 const [kind, id] = grid.dataset.lrdSnakeOwner.split(':');
                 const owner = this._dataCableOwner(kind, id);
                 // The show's snakes that reach into THIS unit, each with
@@ -39,10 +55,13 @@ class _DockSweep {
                     .filter(s => s.here.length);
                 const swept = this._traySweepSocketsOn(kind, id);
                 const sweep = swept.length ? swept : null;
-                grid.classList.toggle('hw-dock-grid-snaked',
-                                      snakes.length > 0 || !!sweep);
-                if (!snakes.length && !sweep) return;
-                if (!grid.offsetParent) return;   // folded away: nothing to measure
+                const lane = snakes.length > 0 || !!sweep;
+                if (grid.classList.contains('hw-dock-grid-snaked') !== lane) {
+                    grid.classList.toggle('hw-dock-grid-snaked', lane);
+                    moved = true;
+                }
+                // folded away: nothing to measure, placed when it unfolds
+                if (!lane || !grid.offsetParent) { draw([]); return; }
                 const tiles = [...grid.querySelectorAll(':scope > .lrd-tile')];
                 const socketOf = (t) => parseInt(
                     (t.dataset.lrdTile || '').split('-').pop(), 10);
@@ -62,47 +81,97 @@ class _DockSweep {
                     });
                     return runs;
                 };
-                const place = (runs, text, snake) => {
-                    runs.forEach((run, i) => {
+                const want = [];
+                const place = (runs, texts, snake) => {
+                    runs.forEach(run => {
                         const first = run.tiles[0];
                         const last = run.tiles[run.tiles.length - 1];
-                        const el = document.createElement('div');
-                        el.className = 'hw-dock-snake'
-                            + (snake ? '' : ' hw-dock-snake-ghost');
-                        el.style.left = `${first.offsetLeft}px`;
-                        el.style.width = `${last.offsetLeft + last.offsetWidth
-                            - first.offsetLeft}px`;
-                        el.style.top = `${first.offsetTop
-                            + first.offsetHeight + 2}px`;
-                        if (snake) {
-                            el.dataset.lrdSnakeOwner = grid.dataset.lrdSnakeOwner;
-                            el.dataset.lrdSnakeId = snake.id;
-                        }
-                        if (i === 0) {
-                            const tag = document.createElement('span');
-                            tag.className = 'hw-dock-snake-tag';
-                            tag.textContent = text;
-                            tag.title = snake
-                                ? `${text}. Right-click to rename, set the `
-                                    + 'home run or unsnake it.'
-                                : 'Right-click the lit chips to snake them '
-                                    + '(Alt+Enter).';
-                            el.appendChild(tag);
-                        }
-                        grid.appendChild(el);
+                        const width = last.offsetLeft + last.offsetWidth
+                            - first.offsetLeft;
+                        want.push({
+                            snakeId: snake ? snake.id : null,
+                            left: first.offsetLeft,
+                            width,
+                            top: first.offsetTop + first.offsetHeight + 2,
+                            text: snake && sweep && run.tiles.some(
+                                t => sweep.includes(socketOf(t)))
+                                ? null : this._snakeTagFitting(texts, width),
+                            whole: texts[0],
+                        });
                     });
                 };
                 snakes.forEach(({ snake, here }) => place(
-                    runsFor(new Set(here)),
-                    this.snakeTagText(snake)
-                    + (this.snakeSpansOwners(snake) ? ' ↔' : ''), snake));
+                    runsFor(new Set(here)), this._snakeTagTexts(snake), snake));
                 if (sweep) {
                     const ways = (this._traySweep.members || []).length;
+                    const across = ways > sweep.length ? ' ↔' : '';
                     place(runsFor(new Set(sweep)),
-                          this.snakeSizeText('', ways)
-                          + (ways > sweep.length ? ' ↔' : ''), null);
+                          [`${this.snakeSizeText('', ways)}${across}`,
+                           `${this.snakeSizeText('snake', ways)}${across}`,
+                           this.snakeSizeText('snake', ways), `${ways}`], null);
                 }
+                draw(want);
             });
+        return moved;
+    }
+
+    // What a snake's tag can say, the whole of it first: the size goes
+    // where there is no room, then the length, then the mark of a snake
+    // that crosses units. The name never does.
+    _snakeTagTexts(snake) {
+        const name = snake.name || 'snake';
+        const whole = this.snakeTagText(snake);
+        const ft = whole.slice(this.snakeTagText(snake, false).length);
+        const across = this.snakeSpansOwners(snake) ? ' ↔' : '';
+        return [whole + across, name + ft + across, name + across, name];
+    }
+
+    // The fullest of `texts` a bracket this wide has room for. The last is
+    // the answer when none fits; the tag's own ellipsis cuts that one
+    // (style.css), so a tag never leaves its bracket and two never meet.
+    _snakeTagFitting(texts, width) {
+        const room = width - 4;     // inside the bracket's two side lines
+        return texts.find(t => this._snakeTagWidth(t) <= room)
+            || texts[texts.length - 1];
+    }
+
+    // How wide a tag saying `text` is drawn, measured once per text.
+    _snakeTagWidth(text) {
+        if (!this._snakeTagWidths) this._snakeTagWidths = new Map();
+        let w = this._snakeTagWidths.get(text);
+        if (w === undefined) {
+            const tag = document.createElement('span');
+            tag.className = 'hw-dock-snake-tag';
+            tag.style.cssText = 'visibility:hidden;left:0;transform:none;max-width:none';
+            tag.textContent = text;
+            document.body.appendChild(tag);
+            w = tag.getBoundingClientRect().width;
+            tag.remove();
+            this._snakeTagWidths.set(text, w);
+        }
+        return w;
+    }
+
+    // One bracket and its tag. No snake id is the sweep's ghost.
+    _dockSnakeBracket(owner, { snakeId, left, width, top, text, whole }) {
+        const el = document.createElement('div');
+        el.className = 'hw-dock-snake' + (snakeId ? '' : ' hw-dock-snake-ghost');
+        el.style.left = `${left}px`;
+        el.style.width = `${width}px`;
+        el.style.top = `${top}px`;
+        if (snakeId) {
+            el.dataset.lrdSnakeOwner = owner;
+            el.dataset.lrdSnakeId = snakeId;
+        }
+        if (text === null) return el;
+        const tag = document.createElement('span');
+        tag.className = 'hw-dock-snake-tag';
+        tag.textContent = text;
+        tag.title = snakeId
+            ? `${whole}. Right-click to rename, set the home run or unsnake it.`
+            : 'Right-click the lit chips to snake them (Alt+Enter).';
+        el.appendChild(tag);
+        return el;
     }
 
     // ── the sweep ────────────────────────────────────────────────────────
@@ -245,7 +314,7 @@ class _DockSweep {
                     });
                 });
         }
-        this._dockPlaceSnakeBrackets(body);
+        this._dockLayOut(body);
     }
 
     _traySweepClear(paint = true) {

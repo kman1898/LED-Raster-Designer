@@ -97,6 +97,7 @@ class _HardwareDock {
         // here the way the old section fold needed watching.
         this._wireDockChrome();
         this._wireDockColumnRedeal();
+        this._wireDockLayout();
         this.renderHardwareDock();
     }
 
@@ -244,9 +245,10 @@ class _HardwareDock {
     // one), and that re-sizes every cell in the same observation cycle -
     // WebKit reports that as a window error. So the callback only asks
     // for a pass on the next animation frame (one frame, coalesced), and
-    // the tray's own gestures - a rebuild, a section fold - lay out
-    // synchronously where they happen (_dockMasonryNow), so a fold still
-    // re-stacks in the frame it is painted in.
+    // the changes the app can see coming - a rebuild, a section fold, a
+    // chip's editor opening, a tray width on the move (_wireDockLayout) -
+    // lay out synchronously where they happen, so each is painted already
+    // re-stacked. What is left for the observer is the backstop.
     _dockMasonryWatch(body, cells) {
         if (typeof ResizeObserver !== 'function') return;
         if (!this._dockMasonryObs || this._dockMasonryBody !== body) {
@@ -272,17 +274,80 @@ class _HardwareDock {
         if (this._dockMasonryRaf) return;
         this._dockMasonryRaf = requestAnimationFrame(() => {
             this._dockMasonryRaf = 0;
-            this._dockMasonry(body);
+            this._dockLayOut(body);
         });
     }
 
     // A pass NOW, for a change made inside the tray outside a rebuild (a
-    // section fold): called from the gesture itself, never from an
-    // observer, so it re-stacks in the frame the change is painted in.
+    // section fold, a chip's editor): called from the gesture itself,
+    // never from an observer, so it re-stacks in the frame the change is
+    // painted in.
     _dockMasonryNow(el) {
         if (this._dockWiringFolds) return;
         const body = document.getElementById('hardware-dock-body');
-        if (body && el && body.contains(el)) this._dockMasonry(body);
+        if (body && el && body.contains(el)) this._dockLayOut(body);
+    }
+
+    // The whole layout of the tray, the one pass everything asks for: the
+    // columns stacked and every snake bracket under its ports. The two
+    // feed each other - the brackets are measured off the chips a column's
+    // width decides, a lane for them makes their unit taller, and a taller
+    // stack can bring the scrollbar and narrow the chips again - so they
+    // take turns until the brackets stand still (one turn where there is
+    // no snake, two where one moved).
+    _dockLayOut(body) {
+        for (let turn = 0; turn < 4; turn++) {
+            this._dockMasonry(body);
+            if (!this._dockPlaceSnakeBrackets(body)) break;
+        }
+        this._dockLaidWidth = body.clientWidth;
+    }
+
+    // A pass if the tray's width is not the one it was laid out at.
+    // Called wherever a width change is on its way to the screen: the
+    // canvas's own re-measure (a sidebar being dragged, a layout settling,
+    // app-core.js remeasureCanvas), the window's resize, and each frame of
+    // a panel's fold.
+    _dockFollowWidth() {
+        const body = document.getElementById('hardware-dock-body');
+        if (body && body.clientWidth
+                && body.clientWidth !== this._dockLaidWidth) this._dockLayOut(body);
+    }
+
+    // The changes that reach the tray from outside its own gestures, each
+    // met before the frame that shows it is painted. The ResizeObserver
+    // above cannot do this: it may only ask for the NEXT frame.
+    _wireDockLayout() {
+        const body = document.getElementById('hardware-dock-body');
+        if (!body || this._dockLayoutWired) return;
+        this._dockLayoutWired = true;
+        window.addEventListener('resize', () => this._dockFollowWidth());
+        // A panel folding runs its width through a transition, and the
+        // tray's width with it: followed frame by frame until it ends.
+        const follow = () => {
+            this._dockFollowWidth();
+            this._dockFollowRaf = this._panelFoldsMoving().length
+                ? requestAnimationFrame(follow) : 0;
+        };
+        document.addEventListener('transitionrun', (e) => {
+            if (this._dockFollowRaf || !this._isPanelFold(e.target, e.propertyName)) return;
+            this._dockFollowRaf = requestAnimationFrame(follow);
+        });
+        // A line that appears, goes or rewraps inside an open editor makes
+        // its chip taller, and the brackets under it move. A mutation is
+        // told of before the frame is painted, and the pass writes only
+        // outside the editors, so it never sets itself off.
+        new MutationObserver((changes) => {
+            const inEditor = changes.some(({ target }) => {
+                const el = target.nodeType === 1 ? target : target.parentElement;
+                return el && el.isConnected && el.closest(
+                    '.hw-dock-grid-snaked > .lrd-tile-open > .lrd-tile-body');
+            });
+            if (inEditor) this._dockLayOut(body);
+        }).observe(body, {
+            subtree: true, childList: true, characterData: true,
+            attributes: true, attributeFilter: ['class', 'style', 'hidden'],
+        });
     }
 
     // Re-deal the power columns when a tray RESIZE crosses a column-count
@@ -304,14 +369,6 @@ class _HardwareDock {
                 // The two-track span follows the tray's WIDTH, so it is
                 // re-decided on a resize - never on a content change.
                 this._dockStampTracks();
-                // The data side's snake brackets sit under their chips by
-                // measurement (2026-09-06): a resize that reflows a grid
-                // without a rebuild moves the chips out from under them,
-                // so the same watcher re-places them.
-                if (mode === 'data-flow') {
-                    this._dockPlaceSnakeBrackets(body);
-                    return;
-                }
                 if (mode !== 'power') return;
                 if (this._dockColPick == null) return;
                 if (this._dockPickColCount() !== this._dockColPick) {
@@ -543,24 +600,17 @@ class _HardwareDock {
                 this._dockWiringFolds = false;
             }
         }
-        // Stack the columns now, before anything below measures a cell:
-        // the anchor that keeps the clicked unit under the pointer reads
-        // its final place, and nothing is painted in a transient one.
-        this._dockMasonry(body);
+        // Stack the columns and place the snake brackets now, after the
+        // fold state above, which decides what is visible to measure, and
+        // before anything below measures a cell: the anchor that keeps the
+        // clicked unit under the pointer reads its final place, and nothing
+        // is painted in a transient one. A bracket makes its unit taller,
+        // so a stack that did not know of it left the column 30 px short
+        // for a frame: a reveal measured in that frame put the box past the
+        // tray's edge, and the anchor read it as drift and walked the
+        // scroll back 30 px a rebuild.
+        this._dockLayOut(body);
         this._fiberPickOpen = null;
-        // The snake brackets ride under their chips by measurement, so
-        // they are placed once the grids have laid out - after the fold
-        // state above, which decides what is visible to measure.
-        if (mode === 'data-flow') {
-            this._dockPlaceSnakeBrackets(body);
-            // A bracket makes its unit taller, and the stack above read the
-            // unit without it. Left to the observer's next frame, every
-            // rebuild drew the column 30 px short for a frame, a reveal
-            // measured in that frame put the box past the tray's edge, and
-            // the anchor below read the short column as drift and walked
-            // the scroll back 30 px a rebuild.
-            if (body.querySelector('.hw-dock-grid-snaked')) this._dockMasonry(body);
-        }
         // Put the scroll back the way it was, then - if a unit anchored
         // this rebuild - slide it so that unit's top sits where it sat.
         body.scrollTop = scrollTop;
