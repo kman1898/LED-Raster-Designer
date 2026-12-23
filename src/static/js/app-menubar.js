@@ -738,11 +738,14 @@ class _MenuBar {
                         : (((acts.slots || [])[Number(bp[1])] || {}).entries || [])[Number(bp[2])];
                     if (en && !en.disabled && typeof en.run === 'function') en.run();
                 }
-                // "Add to snake"'s entries (app-dock-sweep.js
-                // _prepareSnakeMenu), armed at open time: hw-snake-j<n>.
-                const sj = action && /^hw-snake-j(\d+)$/.exec(action);
-                if (sj && this._snakeMenuActions && this._snakeMenuActions.join) {
-                    const en = (this._snakeMenuActions.join.entries || [])[Number(sj[1])];
+                // "Add to snake"'s entries and a port's own Snake list
+                // (app-dock-sweep.js _prepareSnakeMenu), armed at open
+                // time: hw-snake-j<n>, hw-snake-p<n>.
+                const sj = action && /^hw-snake-([jp])(\d+)$/.exec(action);
+                const list = sj && this._snakeMenuActions
+                    && this._snakeMenuActions[sj[1] === 'j' ? 'join' : 'port'];
+                if (list) {
+                    const en = (list.entries || [])[Number(sj[2])];
                     if (en && typeof en.run === 'function') en.run();
                 }
                 if (action && action.startsWith('hw-out-')) {

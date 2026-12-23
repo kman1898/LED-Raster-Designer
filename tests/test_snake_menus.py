@@ -4,7 +4,7 @@ The owner, 2026-12-23: "When I hold option in scroll over multiple ports to
 make a snake, how do I confirm the snake. Right now it seems to be
 clearing". The ports lit, and nothing on the screen said that a right-click
 on one of them came next; a click on the dashed bracket cleared them. His
-ruling:
+rulings:
 
   - "Yes, open the snake menu when you let it go of option drag." Letting go
     opens the menu a right-click on a lit port opens, at the pointer, with
@@ -12,6 +12,9 @@ ruling:
     its tag opens it too. Esc or a click away closes the menu and clears the
     ports in one step. Alt+Enter still snakes them. Alt coming up before or
     after the button changes nothing.
+  - "I like adding it to the right click as well." Right-clicking any port,
+    primary or backup, free or in use, offers the choices of its Snake list:
+    every snake by its full label, New snake, and None when it is in one.
 
 The gestures run in Chromium and in WebKit (the Mac app's window), where
 WebKit is installed.
@@ -25,12 +28,16 @@ import sys
 
 import pytest
 
+from conftest import settled  # noqa: E402
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
+from test_quick_fill_in_use import SEED_JS as SHAPE_JS  # noqa: E402
 from test_snake_picker import (LOG_CAPTURE_JS, OPEN_FETCHES_JS, RESET_JS,  # noqa: E402
-                               SEED_JS, SHOW_JS, _chip_center, _settle)
+                               SEED_JS, SHOW_JS, _chip_center, _logs, _redo,
+                               _settle, _undo)
 from test_tour_anchors import _in_engine  # noqa: E402
 
 ENGINES = ['chromium', 'webkit']
@@ -167,6 +174,17 @@ def _right_click(pg, x, y):
 
 def _right_click_port(pg, card, n):
     return _right_click(pg, *_chip_center(pg, card, n))
+
+
+def _take_port(pg, text):
+    """Open the port's own list with a click and take the entry `text`."""
+    pg.locator('#context-menu [data-action="hw-snake-port"]').click()
+    pg.locator('#hw-snake-port-submenu .menu-option').get_by_text(text, exact=True).click()
+    _settle(pg)
+
+
+def _members(pg, snake_id):
+    return [s['members'] for s in pg.evaluate(SHOW_JS)['snakes'] if s['id'] == snake_id]
 
 
 # ── A. let go, and the menu is there ─────────────────────────────────────
@@ -334,7 +352,23 @@ def test_the_keys_and_a_new_drag_while_it_is_lit(page):
     # a right-click on a port outside them is that port's menu, and they go
     v = _right_click_port(pg, ids['cardA'], 1)
     v = _view(pg)
-    assert v['lit'] == [] and not v['sweep'] and v['open'], v
+    assert v['lit'] == [] and not v['sweep'] and v['port'], v
+    pg.keyboard.press('Escape')
+    assert errors == [], errors
+
+
+def test_one_port_pressed_with_alt_gets_that_ports_menu(page):
+    """Alt+press and release on one port, no drag: the menu a right-click on
+    that port opens, so a single lit port is no dead end either."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    _drag(pg, ids['cardA'], 1, 1)
+    v = _view(pg)
+    assert v['open'] and v['lit'] == _chips(ids['cardA'], 1) and v['editors'] == 0, v
+    pg.keyboard.press('Escape')
+    assert _view(pg)['lit'] == []
+    plain = _right_click_port(pg, ids['cardA'], 1)
+    assert plain['rows'] == v['rows'] and plain['port'] == v['port'], (v, plain)
     pg.keyboard.press('Escape')
     assert errors == [], errors
 
@@ -384,3 +418,184 @@ def test_the_dashed_tag_says_what_to_do(page):
     assert pg.locator('.hw-dock-snake-ghost .hw-dock-snake-tag').first.get_attribute('title') == (
         'Click to snake the lit ports, or press Alt+Enter.')
     pg.keyboard.press('Escape')
+
+
+# ── B. the Snake list on any port's right-click ──────────────────────────
+
+BOTH = ['SNAKE D · 2 channel · BOX A', 'SNAKE D · 2 channel · BOX B']
+
+
+def test_a_port_in_no_snake_joins_one_from_its_right_click(page):
+    """Primary and backup, in use and free: Clear first as before, then the
+    port's own list with both SNAKE Ds told apart and New snake. A pick is
+    ONE 'Add to Snake' step with the Snake list's own log line."""
+    pg, ids, errors = page
+    snk = _reset(pg, ids)
+    start = pg.evaluate(SHOW_JS)['index']
+    for card, n in ((ids['cardA'], 1), (ids['cardA'], 8), (ids['cardB'], 2), (ids['cardB'], 8)):
+        v = _right_click_port(pg, card, n)
+        title = v['rows'][0].replace('Clear ', '')
+        assert v['rows'] == [f'Clear {title}', f'Add {title} to snake'], v
+        assert v['port'] == BOTH + ['New snake'] and v['join'] is None, v
+        pg.keyboard.press('Escape')
+    _right_click_port(pg, ids['cardB'], 2)
+    _take_port(pg, BOTH[0])
+    show = pg.evaluate(SHOW_JS)
+    assert show['action'] == 'Add to Snake' and show['index'] == start + 1, show
+    assert _members(pg, snk['snakeA']) == [
+        [[ids['boxA'], 4], [ids['boxA'], 5], [ids['boxB'], 2]]], show
+    assert [d.get('_msg') for d in _logs(pg, 'data_snake_pick')] == [
+        'BOX B port 2 joined SNAKE D, 3 channel now']
+    _undo(pg)
+    assert _members(pg, snk['snakeA']) == [[[ids['boxA'], 4], [ids['boxA'], 5]]]
+    _redo(pg)
+    assert len(_members(pg, snk['snakeA'])[0]) == 3
+    # New snake starts one of this port alone
+    _right_click_port(pg, ids['cardA'], 8)
+    _take_port(pg, 'New snake')
+    show = pg.evaluate(SHOW_JS)
+    assert show['action'] == 'Snake Ports' and show['index'] == start + 2, show
+    assert [s['members'] for s in show['snakes'] if s['name'] == 'SNAKE A'] == [[[ids['boxA'], 8]]]
+    assert errors == [], errors
+
+
+def test_a_port_in_a_snake_says_which_entry_moves_what(page):
+    """In a snake: its present entries stay, the whole snake's under its
+    name; the port's own row says "only", checks the snake it rides and
+    lists None. None takes this one port out."""
+    pg, ids, errors = page
+    snk = _reset(pg, ids)
+    v = _right_click_port(pg, ids['cardA'], 4)
+    title = v['rows'][0].replace('Clear ', '')
+    assert v['rows'] == [f'Clear {title}', f'Move only {title} to snake', 'Rename SNAKE D',
+                         'Set home run of SNAKE D…', 'Unsnake SNAKE D', 'Add SNAKE D to snake'], v
+    assert v['port'] == ['* ' + BOTH[0], BOTH[1], 'New snake', 'None'], v
+    assert v['join'] == [BOTH[1]], v
+    start = pg.evaluate(SHOW_JS)['index']
+    # the one it rides: nothing to do, no step
+    _take_port(pg, BOTH[0])
+    assert pg.evaluate(SHOW_JS)['index'] == start
+    _right_click_port(pg, ids['cardA'], 4)
+    _take_port(pg, BOTH[1])
+    show = pg.evaluate(SHOW_JS)
+    assert show['action'] == 'Add to Snake' and show['index'] == start + 1, show
+    assert _members(pg, snk['snakeA']) == [[[ids['boxA'], 5]]], show
+    assert len(_members(pg, snk['snakeB'])[0]) == 3, show
+    _undo(pg)
+    _right_click_port(pg, ids['cardA'], 4)
+    _take_port(pg, 'None')
+    show = pg.evaluate(SHOW_JS)
+    assert show['action'] == 'Unsnake' and show['index'] == start + 1, show
+    assert _members(pg, snk['snakeA']) == [[[ids['boxA'], 5]]], show
+    assert errors == [], errors
+
+
+def test_a_locked_screens_port_stays_in_its_snake(page):
+    """WALL locked: the pick is refused with the Snake list's own error, and
+    nothing changes, for one port and for lit ports; no port is left lit."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    pg.evaluate("""async (id) => {
+        const wall = window.app.project.layers.find(l => l.id === id);
+        await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({locked: true})});
+        wall.locked = true;
+    }""", ids['id'])
+    _settle(pg)
+    try:
+        before = pg.evaluate(SHOW_JS)
+        _right_click_port(pg, ids['cardA'], 1)
+        _take_port(pg, BOTH[1])
+        assert pg.evaluate(SHOW_JS) == before
+        toast = settled(pg, lambda: pg.evaluate(
+            "() => [...document.querySelectorAll('#app-toast-host div')]"
+            ".map(t => t.textContent).join(' | ')"), lambda t: 'WALL is locked' in t, 3000)
+        assert 'WALL is locked. Unlock it to change it.' in toast, toast
+        assert _logs(pg, 'data_snake_pick_locked_refused')[0]['_msg'] == (
+            'Adding BOX A port 1 to SNAKE D refused: WALL is locked')
+        _drag(pg, ids['cardA'], 1, 2)
+        pg.locator('#context-menu [data-action="hw-snake-join"]').click()
+        pg.locator('#context-menu [data-action="hw-snake-j0"]').click()
+        _settle(pg)
+        v = _view(pg)
+        assert pg.evaluate(SHOW_JS) == before
+        assert (v['lit'], v['ghosts'], v['open']) == ([], 0, False), v
+    finally:
+        _reset(pg, ids)
+    assert errors == [], errors
+
+
+def test_a_long_list_stays_on_the_screen(page):
+    """Forty snakes: the port's list opens inside the window, scrolls, and
+    its last entry can be taken."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    pg.evaluate("""() => {
+        // the list's length is what is tested: forty records on the page
+        const app = window.app;
+        const at = app.getShowSnakes()[0];
+        for (let i = 0; i < 40; i++) {
+            app.project.snakes.push({ ...at, id: `many${i}`, name: `RUN ${i + 1}`, members: [] });
+        }
+        app.renderHardwareDock();
+    }""")
+    v = _right_click_port(pg, ids['cardA'], 1)
+    assert len(v['port']) > 40, v
+    pg.locator('#context-menu [data-action="hw-snake-port"]').click()
+    box = pg.evaluate("""() => { const s = document.getElementById('hw-snake-port-submenu');
+        const r = s.getBoundingClientRect();
+        return { in: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+                 scrolls: s.scrollHeight > s.clientHeight + 1 }; }""")
+    assert box == {'in': True, 'scrolls': True}, box
+    pg.locator('#hw-snake-port-submenu .menu-option').last.scroll_into_view_if_needed()
+    _take_port(pg, 'New snake')
+    assert pg.evaluate(SHOW_JS)['action'] == 'Snake Ports'
+    _reset(pg, ids)
+    assert errors == [], errors
+
+
+def test_a_backup_of_the_boxs_own_outputs_offers_no_snake(e2e_server, pw_browser):
+    """A VX1000's CVT4K-S backing up its own outputs: a snake holds the main
+    output, so the backup sockets have none of their own. Their right-click
+    is Clear alone, before and after the main is in a snake, and Alt+drag
+    across them lights nothing; the main outputs offer the list."""
+    context, pg, errors = _open(pw_browser, e2e_server)
+    try:
+        pg.evaluate(SHAPE_JS, 'straddle')
+        _settle(pg)
+        chips = """(far) => {
+            const own = document.querySelector('[data-lrd-loop-far]');
+            const all = [...document.querySelectorAll('.hw-dock-grid [data-hwdock^="port-"]')];
+            return all.filter(e => !!own && own.contains(e) === far).slice(0, 3).map(e => {
+                e.scrollIntoView({ block: 'nearest' });
+                const r = e.getBoundingClientRect();
+                return [r.left + r.width / 2, r.top + r.height / 2]; });
+        }"""
+        for snaked in (False, True):
+            if snaked:
+                pg.evaluate("""() => { const app = window.app;
+                    const [k, id] = document.querySelector('.hw-dock-grid').dataset.lrdSnakeOwner.split(':');
+                    return app.snakePorts(app.snakeMembersOf(app._dataCableOwner(k, id), [1, 2])); }""")
+                _settle(pg)
+            main = pg.evaluate(chips, False)
+            assert len(main) == 3, main
+            v = _right_click(pg, *main[0])
+            assert v['port'][-1] == ('None' if snaked else 'New snake'), v
+            pg.keyboard.press('Escape')
+            far = pg.evaluate(chips, True)
+            assert len(far) == 3, far
+            v = _right_click(pg, *far[0])
+            assert len(v['rows']) == 1 and v['rows'][0].startswith('Clear '), (snaked, v)
+            pg.keyboard.press('Escape')
+            pg.keyboard.down('Alt')
+            pg.mouse.move(*far[0])
+            pg.mouse.down()
+            pg.mouse.move(*far[2], steps=6)
+            pg.mouse.up()
+            pg.keyboard.up('Alt')
+            _beat(pg)
+            v = _view(pg)
+            assert (v['open'], v['lit'], v['sweep']) == (False, [], False), (snaked, v)
+        assert errors == [], errors
+    finally:
+        context.close()

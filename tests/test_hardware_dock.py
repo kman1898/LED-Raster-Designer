@@ -2517,15 +2517,16 @@ def test_a_dock_data_chip_menu_offers_only_that_chips_action(dock_page):
     page.evaluate(RESET_DATA_JS, ids)
     landed(page)
 
-    # a port chip: exactly the port's clear, nothing about layers or multis
+    # a port chip: the port's clear and its Snake list (2026-12-23),
+    # nothing about layers or multis
     sx, sy = dock_tile_center(page, f'port-{ids["cardId"]}-3')
     item = right_click(page, sx, sy)
     assert item['menuShown'] and item['shown'], item
     state = page.evaluate(MENU_ITEMS_JS)
-    assert state['items'] == ['hw-clear'], (
-        f'a dock port chip offers more than its own action: {state}')
+    assert state['items'] == ['hw-clear', 'hw-snake-port'], (
+        f'a dock port chip offers more than its own actions: {state}')
     assert state['dividers'] == 0, (
-        f'a lone item needs no divider above it: {state}')
+        f'one port\'s two items need no divider between them: {state}')
     assert 'port 3' in item['label'], item
     assert 'multi' not in item['label'] and 'distro' not in item['label'], (
         f'a data chip is wearing power vocabulary: {item}')

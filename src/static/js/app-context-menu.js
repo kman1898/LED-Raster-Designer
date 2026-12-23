@@ -126,8 +126,9 @@ class _ContextMenu {
             ? this._prepareOutputsMenu(x, y) : null;
         this._outputsMenuActions = outs;
         // Data snakes (2026-09-06, "B to form it"): on a lit port chip
-        // the sweep gathered, on a snake's tag, or on a chip riding a
-        // snake - "Snake these N", "Set home run…", "Unsnake", "Rename"
+        // the sweep gathered, on a snake's tag, or on any port chip -
+        // "Snake these N", "Set home run…", "Unsnake", "Rename", and the
+        // port's own Snake list
         // (app-dock.js _prepareSnakeMenu). Tray only; absent elsewhere.
         const snake = (typeof this._prepareSnakeMenu === 'function')
             ? this._prepareSnakeMenu(x, y) : null;
@@ -354,26 +355,32 @@ class _ContextMenu {
             item.classList.toggle('menu-disabled', !!en.disabled);
         });
         // "Add to snake": a row with a list of the other snakes.
-        const join = snake && snake.join;
-        const jrow = menu.querySelector('[data-action="hw-snake-join"]');
-        if (jrow && join) {
-            jrow.style.display = '';
-            jrow.title = join.title || '';
-            const lbl = jrow.querySelector('#hw-snake-join-label');
-            if (lbl) lbl.textContent = join.label;
-            const sub = jrow.querySelector('#hw-snake-join-submenu');
-            if (sub) {
-                sub.innerHTML = '';
-                join.entries.forEach((en, i) => {
-                    const item = document.createElement('div');
-                    item.className = 'menu-option';
-                    item.dataset.action = `hw-snake-j${i}`;
-                    item.textContent = en.label;
-                    item.title = en.title || '';
-                    sub.appendChild(item);
-                });
-            }
-        }
+        // And the port's own list, above the divider with its Clear.
+        const fillList = (id, key, list) => {
+            const row = menu.querySelector(`[data-action="${id}"]`);
+            const sub = row && row.querySelector('.menu-submenu');
+            if (!sub || !list) return;
+            row.style.display = '';
+            row.title = list.title || '';
+            row.querySelector('.menu-label-text').textContent = list.label;
+            sub.innerHTML = '';
+            sub.classList.toggle('menu-checks', list.entries.some(en => en.checked));
+            list.entries.forEach((en, i) => {
+                if (en.divider) {
+                    const line = document.createElement('div');
+                    line.className = 'menu-divider';
+                    sub.appendChild(line);
+                }
+                const item = document.createElement('div');
+                item.className = 'menu-option' + (en.checked ? ' menu-checked' : '');
+                item.dataset.action = `${key}${i}`;
+                item.textContent = en.label;
+                item.title = en.title || '';
+                sub.appendChild(item);
+            });
+        };
+        fillList('hw-snake-join', 'hw-snake-j', snake && snake.join);
+        fillList('hw-snake-port', 'hw-snake-p', snake && snake.port);
         const sdiv = menu.querySelector('.menu-divider.hw-snake-only');
         if (sdiv && snakeEntries.length && (clear || merge)) {
             sdiv.style.display = '';

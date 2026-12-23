@@ -946,14 +946,17 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 :is(.context-menu, #fp-ctx):has(> .menu-submenu-held) > .menu-submenu-pinned:not(.menu-submenu-held) > .menu-submenu {
     display: none;
 }
-/* A checked submenu row (the beach the whole selection stands on). Every
+/* A checked submenu row (the beach the whole selection stands on, the snake
+   a port rides). Every
    row in a submenu that can be checked keeps the check mark's column, so the names
    line up whether or not one is checked. */
-#beach-submenu .menu-option {
+#beach-submenu .menu-option,
+.menu-submenu.menu-checks > .menu-option {
     position: relative;
     padding-left: 30px;
 }
-#beach-submenu .menu-option.menu-checked::before {
+#beach-submenu .menu-option.menu-checked::before,
+.menu-submenu.menu-checks > .menu-option.menu-checked::before {
     content: '\2713';
     position: absolute;
     left: 12px;
