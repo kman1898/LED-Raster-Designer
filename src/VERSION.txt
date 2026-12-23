@@ -152,6 +152,9 @@ DATA SNAKES
   the same Snake list as on the cable sheet: every snake of the show, New
   snake, and None when the port is in one. The menu says which entry moves
   only that port and which moves the whole snake.
+- NEW: Click a port open in the Hardware tray and its Snake list is there
+  too, next to Name and Return. The port stays open and in place when you
+  pick a snake.
 
 IDM LOCATOR ON A PHONE
 

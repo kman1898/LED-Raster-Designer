@@ -1833,6 +1833,12 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     border-color: #3a3a3a;
 }
 .lrd-tile-open > .lrd-tile-body { padding: 0 5px 5px; min-width: 0; }
+/* an open port's Snake list, beside Name and Return: as wide as its longest
+   label where the line has the room, a line of its own where it has not,
+   and never wider than the port */
+.hw-dock-port-snake { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+.hw-dock-port-snake > label { display: block; font-size: 10px; }
+.hw-dock-port-snake .hw-dock-snake-select { width: 100%; min-width: 0; max-width: none; }
 /* Idle and occupied told apart at a squint: the occupied tile is the lit
    one - a background rung up the same gray ladder the text uses, not a
    badge. A clash keeps the issue boxes' red ground. */

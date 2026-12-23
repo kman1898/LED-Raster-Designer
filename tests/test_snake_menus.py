@@ -15,6 +15,8 @@ rulings:
   - "I like adding it to the right click as well." Right-clicking any port,
     primary or backup, free or in use, offers the choices of its Snake list:
     every snake by its full label, New snake, and None when it is in one.
+  - "Sure why not just in case": a port opened in the tray has the same list,
+    beside its Name and Return.
 
 The gestures run in Chromium and in WebKit (the Mac app's window), where
 WebKit is installed.
@@ -117,6 +119,8 @@ def _reset(pg, ids):
     pg.keyboard.press('Escape')
     snk = pg.evaluate(RESET_JS, ids)
     _settle(pg)
+    # an error the test before asked for stands over the tray a while
+    pg.evaluate("() => document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove())")
     return snk
 
 
@@ -554,6 +558,182 @@ def test_a_long_list_stays_on_the_screen(page):
     assert errors == [], errors
 
 
+# ── C. the Snake list in a port opened in the tray ───────────────────────
+
+# An open port: whether it is open, its Snake list as shown and where the
+# focus and the list are.
+OPEN_PORT_JS = """([card, n, owner]) => {
+    const tile = [...document.querySelectorAll(`[data-lrd-tile="port-${card}-${n}"]`)]
+        .find(t => t.classList.contains('lrd-tile-open'));
+    if (!tile) return null;
+    const key = `port-snake-pick-${owner}-${n}`;
+    const all = document.querySelectorAll(`[data-lrd-field="${key}"]`);
+    const sel = tile.querySelector(`select[data-lrd-field="${key}"]`);
+    if (!sel) return { list: null };
+    const at = sel.options[sel.selectedIndex];
+    return { list: [...sel.options].filter(o => !o.disabled).map(o => o.textContent),
+             shows: at ? at.textContent : null, copies: all.length,
+             focused: document.activeElement === sel,
+             caption: sel.closest('.hw-dock-port-snake').querySelector('label').textContent,
+             top: sel.getBoundingClientRect().top };
+}"""
+
+
+def _open_port(pg, card, n, owner):
+    pg.mouse.click(*_chip_center(pg, card, n))
+    _beat(pg)
+    return pg.evaluate(OPEN_PORT_JS, [card, n, owner])
+
+
+def _close_ports(pg):
+    pg.evaluate("""() => { window.app._openTiles = {}; window.app.renderHardwareDock(); }""")
+    _settle(pg)
+
+
+def _pick_open(pg, owner, n, label):
+    pg.select_option(f'select[data-lrd-field="port-snake-pick-{owner}-{n}"]', label=label)
+    _settle(pg)
+
+
+def test_an_open_port_has_its_snake_list(page):
+    """Name, Return and the Snake list, on a primary and a backup, in use and
+    free, in a snake and not. The list is the cable sheet's own."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    try:
+        for side, n, shows in (('A', 1, 'None'), ('A', 8, 'None'), ('A', 4, BOTH[0]),
+                               ('B', 2, 'None'), ('B', 8, 'None'), ('B', 5, BOTH[1])):
+            v = _open_port(pg, ids[f'card{side}'], n, ids[f'box{side}'])
+            assert v and v['list'] == BOTH + ['New snake', 'None'], (side, n, v)
+            assert (v['shows'], v['copies'], v['caption']) == (shows, 1, 'Snake'), (side, n, v)
+        # a port open on one box and the other box's sheet up: every list on
+        # the page has a key of its own
+        pg.locator(f'[data-lrd-field="data-cable-sheet-{ids["boxA"]}"]').click()
+        _settle(pg)
+        keys = pg.evaluate("""() => [...document.querySelectorAll('.hw-dock-snake-select')]
+            .map(s => s.dataset.lrdField)""")
+        assert len(keys) > 16 and len(set(keys)) == len(keys), keys
+        sheet = pg.evaluate("""(id) => [...document.querySelector(
+            `[data-lrd-field="data-snake-pick-${id}-5"]`).options].map(o => o.textContent)""",
+                            ids['boxA'])
+        assert [t for t in sheet if '─' not in t] == BOTH + ['New snake', 'None'], sheet
+    finally:
+        _reset(pg, ids)
+        _close_ports(pg)
+    assert errors == [], errors
+
+
+def test_a_pick_in_an_open_port_keeps_it_open_and_in_place(page):
+    """Each pick is ONE step with the list's own log line. The port stays
+    open with its snake showing, the focus stays on the list, the list stays
+    where it was under the pointer, and Shift+Tab goes on to Return."""
+    pg, ids, errors = page
+    snk = _reset(pg, ids)
+    card, box = ids['cardA'], ids['boxA']
+    try:
+        # no snake under BOX A yet: the first one opens its rows up
+        pg.evaluate("(id) => window.app._processorRequest(`/api/snakes/${id}`, 'DELETE', undefined, 'x')",
+                    snk['snakeA'])
+        _settle(pg)
+        v = _open_port(pg, card, 14, box)
+        start = pg.evaluate(SHOW_JS)['index']
+        sel = f'select[data-lrd-field="port-snake-pick-{box}-14"]'
+        pg.locator(sel).focus()
+        for label, action, shows in ((BOTH[1], 'Add to Snake', 'SNAKE D · 3 channel · BOX A, BOX B'),
+                                     ('None', 'Unsnake', 'None'),
+                                     ('New snake', 'Snake Ports', 'SNAKE A · 1 channel · BOX A')):
+            top = pg.evaluate(OPEN_PORT_JS, [card, 14, box])['top']
+            pg.locator(sel).dispatch_event('mousedown')     # the press that opens the list
+            _pick_open(pg, box, 14, label)
+            start += 1
+            show = pg.evaluate(SHOW_JS)
+            assert (show['action'], show['index']) == (action, start), (label, show)
+            v = pg.evaluate(OPEN_PORT_JS, [card, 14, box])
+            assert v and v['shows'] == shows and v['focused'], (label, v)
+            assert abs(v['top'] - top) <= 1, (label, top, v)
+        assert [d['_msg'] for d in _logs(pg, 'data_snake_pick')] == [
+            'BOX A port 14 joined SNAKE D, 3 channel now', 'BOX A port 14 left SNAKE D',
+            'BOX A port 14 is a new snake, SNAKE A']
+        pg.keyboard.press('Shift+Tab')
+        assert pg.evaluate('() => document.activeElement.dataset.lrdField') == (
+            f'processor-port-return-{card}-14')
+        _undo(pg)
+        v = pg.evaluate(OPEN_PORT_JS, [card, 14, box])
+        assert v and v['shows'] == 'None', v
+    finally:
+        _reset(pg, ids)
+        _close_ports(pg)
+    assert errors == [], errors
+
+
+def test_an_open_port_of_a_locked_screen_keeps_its_snake(page):
+    """Refused with the reason, and the list shows what is stored again."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    pg.evaluate("""async (id) => {
+        const wall = window.app.project.layers.find(l => l.id === id);
+        await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({locked: true})});
+        wall.locked = true;
+    }""", ids['id'])
+    _settle(pg)
+    try:
+        before = pg.evaluate(SHOW_JS)
+        _open_port(pg, ids['cardA'], 4, ids['boxA'])
+        _pick_open(pg, ids['boxA'], 4, 'None')
+        assert pg.evaluate(SHOW_JS) == before
+        v = settled(pg, lambda: pg.evaluate(OPEN_PORT_JS, [ids['cardA'], 4, ids['boxA']]),
+                    lambda v: v and v['shows'] == BOTH[0], 3000)
+        assert v and v['shows'] == BOTH[0], v
+        toast = pg.evaluate("() => [...document.querySelectorAll('#app-toast-host div')]"
+                            ".map(t => t.textContent).join(' | ')")
+        assert 'WALL is locked. Unlock it to change it.' in toast, toast
+    finally:
+        _reset(pg, ids)
+        _close_ports(pg)
+    assert errors == [], errors
+
+
+def test_the_open_ports_list_fits_and_says_the_whole_label(page):
+    """Inside the open port at every tray width, over nothing and under
+    nothing; with the room, the whole label is read."""
+    pg, ids, errors = page
+    _reset(pg, ids)
+    try:
+        for width in (800, 1100, 1700):
+            pg.set_viewport_size({'width': width, 'height': 950})
+            _close_ports(pg)
+            _open_port(pg, ids['cardA'], 4, ids['boxA'])
+            v = pg.evaluate("""([card, owner]) => {
+                const tile = document.querySelector(`[data-lrd-tile="port-${card}-4"]`);
+                const sel = tile.querySelector(`select[data-lrd-field="port-snake-pick-${owner}-4"]`);
+                sel.scrollIntoView({ block: 'nearest' });
+                const t = tile.getBoundingClientRect(), r = sel.getBoundingClientRect();
+                const cs = getComputedStyle(sel);
+                const ctx = document.createElement('canvas').getContext('2d');
+                ctx.font = `${cs.fontSize} ${cs.fontFamily}`;
+                const text = ctx.measureText(sel.options[sel.selectedIndex].textContent).width;
+                const over = (x) => { const e = document.elementFromPoint(x, r.top + r.height / 2);
+                    return e === sel ? '' : (e ? `${e.id}.${e.className}: ${e.textContent.slice(0, 40)}` : 'none'); };
+                const boxes = [...tile.querySelectorAll('.lrd-tile-body input')].map(i => i.getBoundingClientRect());
+                return { in: r.left >= t.left && r.right <= t.right + 0.5 && r.bottom <= t.bottom + 0.5,
+                         over: over(r.left + 3) + over(r.right - 3), width: r.width, text, tile: t.width,
+                         meets: boxes.some(b => b.left < r.right && r.left < b.right
+                             && b.top < r.bottom && r.top < b.bottom),
+                         row: r.height };
+            }""", [ids['cardA'], ids['boxA']])
+            assert v['in'] and not v['over'] and not v['meets'], (width, v)
+            # the arrow and the rim take about 26 px
+            assert v['width'] >= min(v['text'] + 26, v['tile'] - 14), (width, v)
+    finally:
+        pg.set_viewport_size({'width': 1700, 'height': 950})
+        _reset(pg, ids)
+        _close_ports(pg)
+    assert errors == [], errors
+
+
+# ── last: another show, put on the server every test here shares ───────────
+
 def test_a_backup_of_the_boxs_own_outputs_offers_no_snake(e2e_server, pw_browser):
     """A VX1000's CVT4K-S backing up its own outputs: a snake holds the main
     output, so the backup sockets have none of their own. Their right-click
@@ -596,6 +776,28 @@ def test_a_backup_of_the_boxs_own_outputs_offers_no_snake(e2e_server, pw_browser
             _beat(pg)
             v = _view(pg)
             assert (v['open'], v['lit'], v['sweep']) == (False, [], False), (snaked, v)
+        assert errors == [], errors
+    finally:
+        context.close()
+
+
+def test_an_open_backup_of_the_boxs_own_outputs_has_no_snake_list(e2e_server, pw_browser):
+    """The ports with no snake of their own (as on their right-click) keep
+    Name and Return alone; the main outputs have the list."""
+    context, pg, errors = _open(pw_browser, e2e_server)
+    try:
+        pg.evaluate(SHAPE_JS, 'straddle')
+        _settle(pg)
+        lists = pg.evaluate("""() => {
+            const own = document.querySelector('[data-lrd-loop-far]');
+            const has = (far) => [...document.querySelectorAll('.hw-dock-grid > .lrd-tile')]
+                .filter(t => own.contains(t) === far)
+                .map(t => [!!t.querySelector('[data-lrd-field^="processor-port-return-"]'),
+                           t.querySelectorAll('.hw-dock-snake-select').length]);
+            return { main: has(false), far: has(true) };
+        }""")
+        assert lists['main'] and all(x == [True, 1] for x in lists['main']), lists
+        assert lists['far'] and all(x == [True, 0] for x in lists['far']), lists
         assert errors == [], errors
     finally:
         context.close()

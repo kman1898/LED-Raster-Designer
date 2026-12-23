@@ -153,8 +153,13 @@ class _DockSweep {
         const tile = far && grid.querySelector(':scope > .lrd-tile');
         const found = tile && this._dockFindCvt(far.dataset.lrdLoopFar);
         if (!found) return false;
-        const n = parseInt((tile.dataset.lrdTile || '').split('-').pop(), 10);
-        return this.boxSheetPorts(found.cvt).some(p => p.cableKey && p.number === n);
+        return this._isOwnBackupPort(found.cvt,
+            parseInt((tile.dataset.lrdTile || '').split('-').pop(), 10));
+    }
+
+    // True for a socket of a box's backup row that backs up the box's own.
+    _isOwnBackupPort(box, n) {
+        return this.boxSheetPorts(box).some(p => p.cableKey && p.number === n);
     }
 
     // Every port chip in the tray, in the order they sit - the line a
