@@ -3,7 +3,8 @@
 The rulings:
   * "Raster" reads "Canvas Size" in every displayed string; the app's name
     and the internal ids (toolbar-raster-width, showRasterSize, ...) stay.
-  * A Match Screens button right after the Canvas Size W x H fields acts on
+  * A Match Screens button after the Canvas Size W x H fields and their
+    list of common sizes (test_canvas_size_list.py) acts on
     the active canvas: its origin stays 0,0, no screen moves, the width
     becomes the furthest right edge (x + width) and the height the furthest
     bottom edge (y + height) of the canvas's VISIBLE screens. One screen at
@@ -222,8 +223,8 @@ def test_the_toolbar_reads_canvas_size(page):
             label: label.textContent,
             width: tip('toolbar-raster-width'), height: tip('toolbar-raster-height'),
             fit: tip('btn-fit'),
-            // the button sits right after the H field
-            after: h.nextElementSibling === btn,
+            // the button sits after the H field and its list of sizes
+            after: h.nextElementSibling.nextElementSibling === btn,
             button: btn.textContent, buttonTip: tip('btn-match-screens'),
             inStrip: btn.parentElement === strip,
             sameLook: getComputedStyle(btn).backgroundColor

@@ -607,6 +607,28 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 #custom-run-readout .cr-selected { background: #f2c744; color: #111; border: 1px solid #f2c744; }
 #custom-run-readout .cr-selected[hidden] { display: none; }
 .canvas-raster-input { width: 82px; text-align: center; background: #1a1a1a; border: 1px solid #3a3a3a; color: #e0e0e0; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+/* The list of common sizes beside the boxes. The closed list is only wide
+   enough for a name ("4K UHD"): the name lies over the choice's full words
+   and stops short of the browser's own arrow. */
+#canvas-size-pick { position: relative; display: inline-flex; flex: none; width: 110px; }
+#canvas-size-list { width: 100%; box-sizing: border-box; padding: 4px 6px 4px 4px; font-size: 12px; cursor: pointer; }
+#canvas-size-pick .canvas-size-name {
+    position: absolute; left: 1px; right: 21px; top: 50%; transform: translateY(-50%);
+    padding-left: 7px; line-height: 20px;
+    display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    background: var(--ps-inset); color: var(--ps-text); font-size: 12px; pointer-events: none;
+}
+/* A window where the strip has no room to spare closes it up, so the list
+   costs no row the strip did not take before. That counts the run readout,
+   which comes in the middle of a drag, in the widest font (Linux): a row
+   more there would move the canvas under the pointer. */
+@media (max-width: 1799px) {
+    #canvas-controls { column-gap: 6px; }
+    #canvas-controls > button { padding-left: 8px; padding-right: 8px; }
+    #canvas-controls .canvas-raster-input { width: 60px; }
+    #canvas-size-pick { width: 98px; }
+    #canvas-size-pick .canvas-size-name { padding-left: 5px; font-size: 11px; }
+}
 #zoom-level { color: #888; font-size: 13px; min-width: 50px; text-align: center; }
 #canvas-wrapper { flex: 1; overflow: hidden; position: relative; background: #0a0a0a; }
 #main-canvas { position: absolute; cursor: default; }

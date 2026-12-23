@@ -4333,6 +4333,7 @@ class CanvasRenderer {
         const rh = document.getElementById('toolbar-raster-height');
         if (rw) rw.value = this.rasterWidth;
         if (rh) rh.value = this.rasterHeight;
+        if (window.app && typeof window.app.syncCanvasSizeList === 'function') window.app.syncCanvasSizeList();
         this.render();
     }
 

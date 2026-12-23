@@ -542,6 +542,7 @@ class _ProjectIo {
                 window.canvasRenderer.rasterHeight = projectData.raster_height;
                 document.getElementById('toolbar-raster-width').value = projectData.raster_width;
                 document.getElementById('toolbar-raster-height').value = projectData.raster_height;
+                this.syncCanvasSizeList();
                 this.saveRasterSize();
             }
 

@@ -1214,6 +1214,8 @@ NEW_IN_1_7 = [
     'catSnakePage']
 # And 1.8.0's.
 NEW_IN_1_8 = [
+    # Pixel Map
+    'canvasSizes',
     # Data
     'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone',
     'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',

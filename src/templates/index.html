@@ -2877,6 +2877,38 @@
                     <input type="text" id="toolbar-raster-width" value="1920" class="canvas-raster-input" data-tooltip="Canvas Width, Total canvas width in pixels. This is the output resolution width.">
                     <span class="toolbar-label">×</span>
                     <input type="text" id="toolbar-raster-height" value="1080" class="canvas-raster-input" data-tooltip="Canvas Height, Total canvas height in pixels. This is the output resolution height.">
+                    <!-- Common sizes: a pick is both boxes typed at once
+                         (app-canvas-ui.js pickCanvasSize). Closed, it reads the name of
+                         the canvas's size, or Custom (app-client-props.js
+                         syncCanvasSizeList), over the choice's full words. -->
+                    <span id="canvas-size-pick">
+                        <select id="canvas-size-list" aria-label="Common canvas sizes" data-tooltip="Canvas Sizes, Pick a common size for the canvas instead of typing it. The screens stay where they are.">
+                            <option value="" disabled hidden>Custom</option>
+                            <optgroup label="Landscape">
+                                <option value="1280x720">1280 x 720 (720p)</option>
+                                <option value="1920x1080">1920 x 1080 (HD)</option>
+                                <option value="1920x1200">1920 x 1200 (WUXGA)</option>
+                                <option value="2048x1080">2048 x 1080 (DCI 2K)</option>
+                                <option value="2560x1440">2560 x 1440 (QHD)</option>
+                                <option value="2560x1600">2560 x 1600 (WQXGA)</option>
+                                <option value="3840x2160">3840 x 2160 (4K UHD)</option>
+                                <option value="4096x2160">4096 x 2160 (DCI 4K)</option>
+                                <option value="5120x2880">5120 x 2880 (5K)</option>
+                                <option value="7680x4320">7680 x 4320 (8K UHD)</option>
+                            </optgroup>
+                            <optgroup label="Wide">
+                                <option value="3840x1080">3840 x 1080 (two HD wide)</option>
+                                <option value="5760x1080">5760 x 1080 (three HD wide)</option>
+                                <option value="7680x2160">7680 x 2160 (two 4K wide)</option>
+                            </optgroup>
+                            <optgroup label="Portrait">
+                                <option value="1080x1920">1080 x 1920 (HD)</option>
+                                <option value="1200x1920">1200 x 1920 (WUXGA)</option>
+                                <option value="2160x3840">2160 x 3840 (4K UHD)</option>
+                            </optgroup>
+                        </select>
+                        <span class="canvas-size-name" aria-hidden="true"></span>
+                    </span>
                     <!-- Match Screens (owner, 2026-11-18): the active canvas
                          takes the furthest right and bottom edges of its
                          visible screens, from 0,0 (app-canvas-ui.js

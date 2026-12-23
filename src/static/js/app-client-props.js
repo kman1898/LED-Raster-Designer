@@ -27,6 +27,7 @@ class _ClientProps {
             window.canvasRenderer.rasterHeight = prefs.rasterHeight;
             document.getElementById('toolbar-raster-width').value = prefs.rasterWidth;
             document.getElementById('toolbar-raster-height').value = prefs.rasterHeight;
+            this.syncCanvasSizeList();
             this.saveRasterSize();
         } else if (savedProps && this.shouldUseSavedClientProps()) {
             // First, apply any saved properties from localStorage
@@ -375,6 +376,7 @@ class _ClientProps {
             const rh = document.getElementById('toolbar-raster-height');
             if (rw) rw.value = prefs.rasterWidth;
             if (rh) rh.value = prefs.rasterHeight;
+            this.syncCanvasSizeList();
             this.saveRasterSize();
             // Sync raster size to server so subsequent socket project_data
             // echoes return the preference values, not the server default.
@@ -763,6 +765,22 @@ class _ClientProps {
         const rhIn = document.getElementById('toolbar-raster-height');
         if (rwIn) rwIn.value = r.rasterWidth;
         if (rhIn) rhIn.value = r.rasterHeight;
+        this.syncCanvasSizeList();
+    }
+
+    // The list of common sizes beside the Canvas Size boxes reads the size
+    // the canvas has on this tab: its name, or Custom when it is none of
+    // them. Called wherever the boxes are filled, and as a size is written.
+    syncCanvasSizeList() {
+        const list = document.getElementById('canvas-size-list');
+        const r = window.canvasRenderer;
+        if (!list || !r) return;
+        const size = `${r.rasterWidth}x${r.rasterHeight}`;
+        list.value = [...list.options].some(o => o.value === size) ? size : '';
+        const words = list.options[list.selectedIndex].textContent;
+        const name = words.match(/\((.+)\)/);
+        const face = document.querySelector('#canvas-size-pick .canvas-size-name');
+        if (face) face.textContent = name ? name[1] : words;
     }
     
     // Load raster size from localStorage (checks version first).
@@ -788,6 +806,7 @@ class _ClientProps {
             const hIn = document.getElementById('toolbar-raster-height');
             if (wIn) wIn.value = w;
             if (hIn) hIn.value = h;
+            this.syncCanvasSizeList();
         };
 
         if (savedVersion !== currentVersion) {
