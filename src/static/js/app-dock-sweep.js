@@ -412,8 +412,8 @@ class _DockSweep {
     }
 
     // Armed on a lit chip or the ghost bracket (the sweep's selection), on a
-    // snake's tag, or on a chip that rides a snake - each entry names its own
-    // deal and runs through the model's one-PUT writes. Null everywhere else.
+    // snake's tag, or on a chip - each entry names its own deal and runs
+    // through the model's one-PUT writes. Null everywhere else.
     _snakeMenuAt(x, y) {
         const el = document.elementFromPoint(x, y);
         if (!el || !el.closest || !el.closest('#hardware-dock')) return null;
@@ -502,10 +502,11 @@ class _DockSweep {
         if (!owner) return null;
         const socket = parseInt(payload.port, 10);
         // The lit range, whole - it can reach across units now, so the
-        // menu speaks for every chip in it, not for this grid's share.
+        // menu speaks for every chip in it, not for this grid's share. One
+        // lit port is a port: its menu is the one below.
         const lit = this._traySweepHas(owner, socket)
             ? (sw.members || []).slice() : null;
-        if (lit) {
+        if (lit && lit.length > 1) {
             const n = lit.length;
             const inside = lit.map(m => {
                 const at2 = this._dataCableOwner(m.kind, m.id);
@@ -550,7 +551,7 @@ class _DockSweep {
             });
             if (inside.some(Boolean)) {
                 entries.push({
-                    label: n === 1 ? 'Unsnake' : `Unsnake these ${n}`,
+                    label: `Unsnake these ${n}`,
                     title: 'Take the lit ports out of their snakes; the '
                         + 'ports stay where they are. One undo step.',
                     run: () => {
@@ -563,17 +564,55 @@ class _DockSweep {
             }
             // The lit ports join a snake as its channels: every snake but
             // the one that already holds all of them.
-            join = joinList(n === 1 ? 'Add to snake' : `Add these ${n} to snake`,
-                `The lit port${n === 1 ? '' : 's'} join${n === 1 ? 's' : ''} the snake picked, `
-                    + 'with its name and home run. One undo step.',
+            join = joinList(`Add these ${n} to snake`,
+                'The lit ports join the snake picked, with its name and home '
+                    + 'run. One undo step.',
                 this.snakeChoices(oneSnake ? inside[0].id : null),
                 (into) => this.addPortsToSnake(lit, into));
             return { entries, join, scope: 'selection' };
         }
         const snake = this.dataPortSnake(owner, socket);
-        if (!snake) return null;
-        snakeEntries(owner, snake);
-        return { entries, join };
+        if (snake) snakeEntries(owner, snake);
+        return { entries, join, scope: lit ? 'selection' : null,
+                 port: this._portSnakeList(owner, socket, payload.title, snake) };
+    }
+
+    // The port's own Snake list on its right-click (owner, 2026-12-23: "I
+    // like adding it to the right click as well"): the choices of the cable
+    // sheet's picker, through the same pick - every snake of the show, New
+    // snake, and None where it is in one. The row names the port and, in a
+    // snake, says "only", beside the rows that act on the whole snake.
+    _portSnakeList(owner, socket, title, snake) {
+        const pick = (choice) => () => {
+            this._traySweepClear();
+            this.pickPortSnake(owner, socket, choice).then(() => {
+                if (window.canvasRenderer) window.canvasRenderer.render();
+            });
+        };
+        const entries = this.snakeChoices().map(c => ({
+            label: c.text,
+            checked: !!snake && c.id === snake.id,
+            title: snake && c.id === snake.id ? `${title} rides this snake.`
+                : `${title} joins this snake, with its name and home run. One undo step.`,
+            run: pick(c.id),
+        }));
+        entries.push({
+            label: 'New snake', divider: entries.length > 0, run: pick('new'),
+            title: `Start a snake with ${title} alone. One undo step.`,
+        });
+        if (snake) {
+            entries.push({
+                label: 'None', run: pick(''),
+                title: `Take ${title} out of ${snake.name || 'its snake'}. One undo step.`,
+            });
+        }
+        return {
+            label: snake ? `Move only ${title} to snake` : `Add ${title} to snake`,
+            title: snake
+                ? `Move this one port; the rest of ${snake.name || 'its snake'} stays as it is.`
+                : 'Pick the snake this port rides, or start a new one.',
+            entries,
+        };
     }
 }
 

@@ -148,6 +148,10 @@ DATA SNAKES
   click on the bracket cleared them.
 - FIX: Ports you drag across light up in red whatever is on them. Only free
   ports did.
+- NEW: Right-click any port in the Hardware tray, primary or backup, for
+  the same Snake list as on the cable sheet: every snake of the show, New
+  snake, and None when the port is in one. The menu says which entry moves
+  only that port and which moves the whole snake.
 
 IDM LOCATOR ON A PHONE
 

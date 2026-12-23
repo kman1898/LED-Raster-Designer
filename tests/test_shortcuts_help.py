@@ -145,6 +145,7 @@ GESTURE_PHRASES = [
     'Alt+Enter',
     'Drop the lit ports',
     "Right-click a snake's tag",
+    'Right-click any port chip',
     '≡ on a card or box header',
     # Power view & the tray
     'Take that circuit over',
@@ -258,6 +259,7 @@ HANDLER_MARKERS = [
     ('_traySweepSnake', 'app-dock-sweep.js', 'Alt+Enter'),
     ('_traySweepClear', 'app-dock-sweep.js', 'Drop the lit ports'),
     ('_prepareSnakeMenu', 'app-context-menu.js', 'Snake these N'),
+    ('_portSnakeList', 'app-dock-sweep.js', 'Right-click any port chip'),
     ('_dockArmDrag', 'app-dock-drag.js', 'Esc mid-drag'),
     ('_dockReorderIndex', 'app-dock-drag.js', 'Reorder the processors'),
     ('_dockDropOnService', 'app-dock-drag.js', 'onto a Service card'),

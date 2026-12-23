@@ -374,6 +374,13 @@
                  the tray, opened as the sweep lets go; "Rename", "Set home run", "Unsnake" on a snake's
                  tag or a snaked chip. Armed by _prepareSnakeMenu
                  (app-dock.js); slots written at open time. -->
+            <!-- One port's Snake list (2026-12-23), beside its Clear: every
+                 snake, New snake and None, as on the cable sheet, acting
+                 through hw-snake-p<n>. -->
+            <div class="menu-option menu-has-submenu hw-snake-only" data-action="hw-snake-port" style="display: none;">
+                <span class="menu-label-text"></span>
+                <div id="hw-snake-port-submenu" class="menu-submenu"></div>
+            </div>
             <div class="menu-divider hw-snake-only" style="display: none;"></div>
             <div class="menu-option hw-snake-only" data-action="hw-snake-n0" style="display: none;"></div>
             <div class="menu-option hw-snake-only" data-action="hw-snake-n1" style="display: none;"></div>
@@ -4356,6 +4363,7 @@
                     <tr><td class="sc-key">Drag a port, card, box or processor onto a screen</td><td>Assign it: a port lands on a run, a card or box fills ports in order</td></tr>
                     <tr><td class="sc-key">Drag an assigned port back onto the tray</td><td>Release it</td></tr>
                     <tr><td class="sc-key">Right-click a port chip, card or box header</td><td>Clear it</td></tr>
+                    <tr><td class="sc-key">Right-click any port chip</td><td>Add to a snake, move only that port to another, start one, or None</td></tr>
                     <tr><td class="sc-key">Click a port chip (Enter / Space when focused)</td><td>Open its editor; Esc closes it</td></tr>
                     <tr><td class="sc-key">⚙ on a header</td><td>Configure the processor, card or box</td></tr>
                     <tr><td class="sc-key">Drag ⋮⋮ along the tray</td><td>Reorder the processors</td></tr>
