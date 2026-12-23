@@ -382,7 +382,9 @@ def test_units_dragged_while_ports_are_open(page):
         page.wait_for_timeout(60)
         mid.append(places(page))
 
+    page.keyboard.down('Alt')      # (a free placing: without Alt it latches to the units near it)
     drag(page, _sprite(sx), (x + 40, y + 9), hold=live)
+    page.keyboard.up('Alt')
     want = {**open_, f'proc:{sx}': [open_[f'proc:{sx}'][0] + move[0], open_[f'proc:{sx}'][1] + move[1]]}
     held(want, mid[0])
     held(want, places(page))

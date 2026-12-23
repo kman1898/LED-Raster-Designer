@@ -197,7 +197,8 @@ def test_a_run_through_barrels_onto_one_and_off_one(page):
         drag(page, dot(out), bubble(home))
     # each pair let go on the location, and on from there
     for n in (1, 3, 9):
-        drag(page, strand(home, n, 'r'), truss)
+        # (on a barrel that is there a strand swaps; the + barrel under it makes one more)
+        drag(page, strand(home, n, 'r'), '#fp-stage [data-fp-barrel-add]' if page.locator('#fp-stage [data-fp-barrel-add]').count() else truss)
     names = page.evaluate("() => [...document.querySelectorAll('#fp-stage .fp-xs-l')].map(e => e.textContent)")
     assert sorted(names) == sorted(['1 Blue', '2 Orange', '3 Green', '4 Brown', '9 Yellow', '10 Violet'])
     for bar in sorted(b['id'] for b in saved(page)['fiberPlan']['barrels']):
