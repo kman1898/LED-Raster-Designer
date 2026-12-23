@@ -1155,6 +1155,43 @@ def test_the_double_tap_guard_holds_through_a_late_redraw_and_lets_a_keyboard_by
         ctx.close()
 
 
+def test_a_redraw_leaves_the_keyboard_on_its_row(page, e2e_server, pw_browser):
+    """The answer to a save, or another device's change, draws the swap
+    list again. A keyboard or a screen reader standing on a row stays on
+    it, and a Space pressed across the redraw still counts."""
+    reset_project(page)
+    set_layout(page, 'IdmA', 2, 2)
+    order = [f'{c},0,{x},{y}' for c in range(3) for x in range(2) for y in range(2)]
+    put_marks(page, 'IdmA', 2, 2, order[1:6])
+    ctx, ph = open_phone(pw_browser, e2e_server)
+    row = lambda key: f'#ph-list .ph-row[data-ph-key="{key}"] input'  # noqa: E731
+    on = lambda: ph.evaluate("() => { const r = document.activeElement.closest('[data-ph-key]'); return r && r.dataset.phKey; }")  # noqa: E731
+    swapped = lambda: keys(swapped_phone(ph))  # noqa: E731
+    try:
+        open_swap(ph)
+        # a redraw with nothing new, and one while Space is held down
+        ph.focus(row(order[2]))
+        ph.evaluate("() => { window.idmPhone.render(); }")
+        assert on() == order[2]
+        ph.keyboard.down('Space')
+        ph.evaluate("() => { window.idmPhone.render(); }")
+        ph.keyboard.up('Space')
+        assert settled(ph, swapped, lambda v: v) == [order[2]]
+        # another device's mark puts a row above it
+        ph.focus(row(order[4]))
+        page.evaluate("""([key]) => { const app = window.app, l = app.project.layers.find(x => x.name === 'IdmA');
+            l.idm = JSON.parse(JSON.stringify(l.idm)); l.idm.marks[key] = {style: 'color', color: '#ff1a1a'};
+            app.updateLayers([l], true, 'Marks'); }""", [order[0]])
+        settled(ph, lambda: keys(phone_rows(ph)), lambda v: order[0] in v)
+        assert on() == order[4]
+        # a box that shows what the show does not hold is put right
+        ph.evaluate("(s) => { document.querySelector(s).checked = true; window.idmPhone.render(); }", row(order[5]))
+        assert not ph.is_checked(row(order[5]))
+        assert not ph._errors, ph._errors
+    finally:
+        ctx.close()
+
+
 def test_a_double_tap_on_the_swap_mode_tag_leaves_the_switch_alone(page, e2e_server, pw_browser):
     """The tag opens the options at the switch, which can come up right
     under the finger: a second quick tap there turns nothing off."""

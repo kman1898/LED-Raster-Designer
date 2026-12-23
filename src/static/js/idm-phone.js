@@ -1127,8 +1127,28 @@ function renderField() {
     });
 }
 
+// Draws a list again: `build(into)` makes its rows. A redraw that shows the
+// same keeps the rows there are, so a press across it still counts, and one
+// that differs leaves the keyboard or a screen reader on the same row.
+function relist(host, build) {
+    const next = document.createElement('div');
+    build(next);
+    const boxes = (el) => el.querySelectorAll('[data-ph-swap]');
+    if (next.innerHTML === host.innerHTML) {
+        const now = boxes(next);
+        boxes(host).forEach((b, i) => { b.checked = now[i].checked; });
+        return;
+    }
+    const at = document.activeElement;
+    const row = host.contains(at) ? at.closest('[data-ph-key]') : null;
+    host.replaceChildren(...next.childNodes);
+    if (!row) return;
+    const same = [...host.querySelectorAll('[data-ph-key]')]
+        .find(n => n.dataset.phLayer === row.dataset.phLayer && n.dataset.phKey === row.dataset.phKey);
+    if (same) same.querySelector(at.matches('[data-ph-swap]') ? '[data-ph-swap]' : '.ph-row-go').focus({ preventScroll: true });
+}
+
 function renderList() {
-    const host = $('ph-list');
     const groups = idmMarkGroups(r, app.project, { back: S.side === 'back' });
     const done = idmSwappedGroups(r, app.project, { back: S.side === 'back' });
     const h = hl();
@@ -1151,15 +1171,16 @@ function renderList() {
     $('ph-swap-open').textContent = total ? `Swap list (${total})` : 'Swap list';
     renderRowsFrom(groups.concat(done));
     const mixed = ways.size > 1;
-    host.innerHTML = '';
-    // with every row checked, "All swapped" and Clear list say it all
-    if (!groups.length && !swapped) {
-        const empty = document.createElement('div');
-        empty.className = 'ph-empty';
-        empty.textContent = 'No marks yet. Mark a bad module and it is listed here.';
-        host.appendChild(empty);
-    }
-    groups.forEach(g => listGroup(host, g, h, false, mixed));
+    relist($('ph-list'), (into) => {
+        // with every row checked, "All swapped" and Clear list say it all
+        if (!groups.length && !swapped) {
+            const empty = document.createElement('div');
+            empty.className = 'ph-empty';
+            empty.textContent = 'No marks yet. Mark a bad module and it is listed here.';
+            into.appendChild(empty);
+        }
+        groups.forEach(g => listGroup(into, g, h, false, mixed));
+    });
     // Clear list: there while the list has a row; with nothing left to
     // swap it is the next step, beside "All swapped"
     const allDone = !!swapped && !total;
@@ -1168,9 +1189,7 @@ function renderList() {
     $('ph-all-swapped').hidden = !allDone;
     $('ph-swapped').hidden = !swapped;
     $('ph-swapped-count').textContent = swapped ? `(${swapped})` : '';
-    const list = $('ph-swapped-list');
-    list.innerHTML = '';
-    done.forEach(g => listGroup(list, g, h, true, mixed));
+    relist($('ph-swapped-list'), (into) => done.forEach(g => listGroup(into, g, h, true, mixed)));
 }
 
 // Rows from in the options: one line for each screen (or joined wall) on

@@ -118,6 +118,8 @@ IDM LOCATOR ON A PHONE
   the next one too, as its row slid up under the finger.
 - FIX: The page no longer zooms in, by a pinch, a double tap or anything
   else, so the buttons stay where they are.
+- FIX: A keyboard or a screen reader stays on its row of the swap list
+  when the list updates.
 
 MENUS
 
