@@ -2299,9 +2299,12 @@
                         <h2>Fiber Plan</h2>
                     </div>
                     <div class="panel-content" id="fp-toolbar">
-                        <div class="fp-tac-row" data-tooltip="Add a fiber, A TAC on its own, on nothing yet: drag from its dots to the ports it runs between. Its ends (LC, ST, MTP...) are set when it is selected.">
+                        <div class="fp-tac-row" data-tooltip="Add a fiber, One click makes it, on nothing yet: drag from its dots to the ports it runs between. Select it to change its name, length and ends. Other fiber has every size.">
                             <div class="fp-tac-head">+ Add fiber</div>
-                            <button type="button" class="fp-tool add" data-fp-tool="tac-4">TAC 4</button><button type="button" class="fp-tool add" data-fp-tool="tac-8">TAC 8</button><button type="button" class="fp-tool add" data-fp-tool="tac-12">TAC 12</button><button type="button" class="fp-tool add" data-fp-tool="tac-24">TAC 24</button>
+                            <div class="fp-tac-line"><span>TAC</span><button type="button" class="fp-tool add" data-fp-tool="tac-4" aria-label="Add TAC 4">4</button><button type="button" class="fp-tool add" data-fp-tool="tac-8" aria-label="Add TAC 8">8</button><button type="button" class="fp-tool add" data-fp-tool="tac-12" aria-label="Add TAC 12">12</button><button type="button" class="fp-tool add" data-fp-tool="tac-24" aria-label="Add TAC 24">24</button></div>
+                            <div class="fp-tac-line"><span>MTP / MPO</span><button type="button" class="fp-tool add" data-fp-tool="mtp-8" aria-label="Add MTP 8">8</button><button type="button" class="fp-tool add" data-fp-tool="mtp-12" aria-label="Add MTP 12">12</button><button type="button" class="fp-tool add" data-fp-tool="mtp-24" aria-label="Add MTP 24">24</button></div>
+                            <div class="fp-tac-line"><span>opticalCON</span><button type="button" class="fp-tool add" data-fp-tool="opticalcon-duo" aria-label="Add opticalCON DUO">DUO</button><button type="button" class="fp-tool add" data-fp-tool="opticalcon-quad" aria-label="Add opticalCON QUAD">QUAD</button></div>
+                            <button type="button" class="fp-tool add" data-fp-tool="other-fiber" data-tooltip="Other fiber, Pick the kind, the strands, the ends, the name and the length.">Other fiber...</button>
                         </div>
                         <button type="button" class="fp-tool add" data-fp-tool="cat-snake" data-tooltip="Add a Cat snake, A Cat6A, Cat6 or Cat5e snake for the XDs, on nothing yet: drag from its channels to the ports it runs between. Each link takes one channel."><b>+</b>Cat snake</button>
                         <button type="button" class="fp-tool add" data-fp-tool="patch-screen" data-tooltip="Patch LED screen, Pick a screen and put its box inputs on a fiber in one go."><b>+</b>Patch LED screen</button>
