@@ -475,12 +475,15 @@ def test_a_whole_group_changes_fiber_from_its_heading(page):
     assert all(len(v) == 1 for v in first.values())
     rig.steps(page)
 
-    head = '#fp-stage .fp-group:text-is("{}")'
+    def head(name):
+        ids = page.evaluate("(n) => [...document.querySelectorAll('#fp-stage .fp-group')].find(h => h.textContent === n).dataset.fpGroup", name)
+        return f'#fp-stage .fp-group[data-fp-group="{ids}"]'
+
     # one screen's heading, and the whole group it is in
-    assert menu(page, head.format('FEED A')) == ['Change fiber for FEED A, 1 link', 'Change fiber for all of IMAG, 2 links']
-    assert menu(page, head.format('FEED C')) == ['Change fiber for FEED C, 1 link'], 'not in a group'
+    assert menu(page, head('FEED A')) == ['Change fiber for FEED A, 1 link', 'Change fiber for all of IMAG, 2 links']
+    assert menu(page, head('FEED C')) == ['Change fiber for FEED C, 1 link'], 'not in a group'
     n = steps(page)
-    change(page, head.format('FEED A'), 'Change fiber for all of IMAG, 2 links', 'MTP B')
+    change(page, head('FEED A'), 'Change fiber for all of IMAG, 2 links', 'MTP B')
     now = links(page)
     assert [now[first[x][0]] for x in 'AB'] == [[b, [1, 2]], [b, [3, 4]]], 'in the order of the outputs'
     assert {k: v for k, v in now.items() if k not in first['A'] + first['B']} == {k: v for k, v in was.items() if k not in first['A'] + first['B']}
