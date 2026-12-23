@@ -154,12 +154,17 @@ def mode(page, word):
 
 
 def at(page, sel):
-    """The middle of what `sel` names, on screen; a point as it is."""
+    """The middle of what `sel` names, on screen; a point as it is. Found
+    and measured in one go: the tab draws the whole plan again when its show
+    has changed (app-fiber-plan.js _fpTick, up to 600 ms after a press on
+    Duplex or BiDi), and a dot found before that is gone after it."""
     if isinstance(sel, (tuple, list)):
         return tuple(sel)
-    b = page.locator(sel).first.bounding_box()
-    assert b, sel
-    return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+    spot = page.evaluate("""(sel) => { const e = document.querySelector(sel);
+        if (!e || !e.getClientRects().length) return null;
+        const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""", sel)
+    assert spot, sel
+    return tuple(spot)
 
 
 def dot(port):
