@@ -174,6 +174,22 @@ class _DockDrag {
         el.tabIndex = 0;
         el.addEventListener('mousedown', (e) => {
             if (e.button !== 0) return;
+            // On a Mac Ctrl+press is a right-click: its menu opens, and it
+            // starts no drag and no sweep. The click some browsers still
+            // send after it would open the chip and close that menu.
+            if (this._isMacRightClick(e)) {
+                const swallow = (ce) => {
+                    if (ce.type === 'click') {
+                        ce.stopPropagation();
+                        ce.preventDefault();
+                    }
+                    document.removeEventListener('click', swallow, true);
+                    document.removeEventListener('mousedown', swallow, true);
+                };
+                document.addEventListener('click', swallow, true);
+                document.addEventListener('mousedown', swallow, true);
+                return;
+            }
             // The headers carry live controls now - the inline name field,
             // the gear, Balance - and a press on one is that control's
             // gesture, not a drag pickup: preventDefault here would eat the

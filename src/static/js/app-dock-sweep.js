@@ -85,8 +85,7 @@ class _DockSweep {
                             tag.title = snake
                                 ? `${text}. Right-click to rename, set the `
                                     + 'home run or unsnake it.'
-                                : 'Right-click the lit chips to snake them '
-                                    + '(Alt+Enter).';
+                                : this._traySweepTip();
                             el.appendChild(tag);
                         }
                         grid.appendChild(el);
@@ -108,15 +107,19 @@ class _DockSweep {
     // ── the sweep ────────────────────────────────────────────────────────
     //
     // Hold Alt and drag across the port chips: the chips light, a ghost
-    // bracket says "N channel snake", and a right-click (or Alt+Enter) forms
-    // the snake. The selection is the CONTIGUOUS range between the anchor
+    // bracket says "N channel snake", and letting go opens the snake menu at
+    // the pointer (owner, 2026-12-23: "open the snake menu when you let it
+    // go of option drag") - the one a right-click on a lit chip, or a click
+    // on the ghost bracket, opens. Alt+Enter forms the snake outright. The
+    // selection is the CONTIGUOUS range between the anchor
     // chip and the hovered one, in the order the chips sit in the TRAY -
     // the canvas sweep's rule, on the tray's own set (_traySweep, never
     // the canvas's _sweepSelection). Since 2026-09-09 that order runs
     // across units: a sweep that starts on box A and ends on box B lights
     // both, because "Any sockets, any device" - the range is the chips
-    // between the two, wherever they live. Escape, a plain click elsewhere
-    // or the snake itself clears it.
+    // between the two, wherever they live. Escape or a click elsewhere
+    // closes the menu and clears it in one step (hideContextMenu), and the
+    // snake itself clears it.
 
     _traySweepHas(owner, socket) {
         const sw = this._traySweep;
@@ -137,9 +140,21 @@ class _DockSweep {
     _traySweepOwnerOf(el) {
         const grid = el && el.closest
             ? el.closest('.hw-dock-grid[data-lrd-snake-owner]') : null;
-        if (!grid) return null;
+        if (!grid || this._trayOwnBackupGrid(grid)) return null;
         const [kind, id] = grid.dataset.lrdSnakeOwner.split(':');
         return { kind, id, grid };
+    }
+
+    // The row of a box that backs up its OWN outputs: a snake holds the main
+    // output, so these sockets ride none of their own (the cable sheet's
+    // rule, boxSheetPorts' cableKey) - no sweep and no snake entry on them.
+    _trayOwnBackupGrid(grid) {
+        const far = grid.closest('[data-lrd-loop-far]');
+        const tile = far && grid.querySelector(':scope > .lrd-tile');
+        const found = tile && this._dockFindCvt(far.dataset.lrdLoopFar);
+        if (!found) return false;
+        const n = parseInt((tile.dataset.lrdTile || '').split('-').pop(), 10);
+        return this.boxSheetPorts(found.cvt).some(p => p.cableKey && p.number === n);
     }
 
     // Every port chip in the tray, in the order they sit - the line a
@@ -151,6 +166,7 @@ class _DockSweep {
         if (!host) return out;
         host.querySelectorAll('.hw-dock-grid[data-lrd-snake-owner]')
             .forEach(grid => {
+                if (this._trayOwnBackupGrid(grid)) return;
                 const [kind, id] = grid.dataset.lrdSnakeOwner.split(':');
                 grid.querySelectorAll(':scope > .lrd-tile').forEach(t => {
                     const socket = parseInt(
@@ -171,13 +187,14 @@ class _DockSweep {
         if (!at) return;
         const anchor = { kind: at.kind, id: at.id,
                          socket: parseInt(payload.port, 10) };
+        this.hideContextMenu();
         this._traySweepClear(false);
         this._traySweep = {
             anchor, members: [anchor], order: this._traySweepOrder(),
         };
         this._traySweepPaint();
         const move = (ev) => this._traySweepExtend(ev.clientX, ev.clientY);
-        const up = () => {
+        const up = (ev) => {
             document.removeEventListener('mousemove', move);
             document.removeEventListener('mouseup', up);
             // The press that armed the sweep still synthesizes a click on
@@ -192,10 +209,48 @@ class _DockSweep {
             setTimeout(() => {
                 document.removeEventListener('click', swallow, true);
             }, 0);
+            this._traySweepExtend(ev.clientX, ev.clientY);
+            this._traySweepMenu(ev.clientX, ev.clientY);
         };
         document.addEventListener('mousemove', move);
         document.addEventListener('mouseup', up);
         this._traySweepArmKeys();
+    }
+
+    // The snake menu for the lit ports, shown at (x, y): on a lit chip or
+    // the ghost bracket as a right-click there, and anywhere else (the hand
+    // ran past the ports) read from the lit ports, so nothing under the
+    // pointer puts entries of its own on it.
+    _traySweepMenu(x, y) {
+        const body = document.getElementById('hardware-dock-body');
+        if (!this._traySweep || !body) return;
+        const lit = '.hw-dock-chip-sel [data-hwdock^="port-"], .hw-dock-snake-ghost';
+        const on = (at) => {
+            const el = document.elementFromPoint(at.x, at.y);
+            return !!(el && el.closest && el.closest(lit));
+        };
+        const middle = (el) => {
+            const r = el.getBoundingClientRect();
+            return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        };
+        if (on({ x, y })) {
+            this.showContextMenu(x, y);
+            return;
+        }
+        const at = [...body.querySelectorAll(lit)].map(middle).find(on);
+        if (at) this.showContextMenu(at.x, at.y, { x, y });
+    }
+
+    // The key that snakes the lit ports, as this computer prints it.
+    _traySweepKeyText() {
+        return typeof this.controlKeyText === 'function'
+            ? this.controlKeyText('snakePorts') : 'Alt+Enter';
+    }
+
+    _traySweepTip() {
+        const key = this._traySweepKeyText();
+        return 'Click to snake the lit ports'
+            + (key === 'no key' ? '.' : `, or press ${key}.`);
     }
 
     _traySweepExtend(clientX, clientY) {
@@ -278,17 +333,29 @@ class _DockSweep {
                 this._traySweepSnake();
             }
         };
-        // A plain press anywhere but on a lit chip or the menu drops the
-        // selection - the canvas sweep's own rule.
+        // A plain press anywhere but on the menu or the ghost bracket closes
+        // the menu and drops the selection, a lit chip's included. (On a Mac
+        // Ctrl+press is a right-click, and its menu follows.)
         this._traySweepDownHandler = (e) => {
-            if (!this._traySweep || e.button !== 0 || e.altKey) return;
+            if (!this._traySweep || e.button !== 0 || e.altKey
+                    || this._isMacRightClick(e)) return;
             const t = e.target;
-            if (t && t.closest && (t.closest('#context-menu')
-                    || t.closest('.hw-dock-chip-sel'))) return;
+            if (t && t.closest && t.closest('#context-menu, .hw-dock-snake-ghost')) return;
+            this.hideContextMenu();
             this._traySweepClear();
+        };
+        // A click on the ghost bracket or its tag is the menu again, and
+        // goes no further: the page's own click would close it.
+        this._traySweepClickHandler = (e) => {
+            if (!this._traySweep || !e.target.closest
+                    || !e.target.closest('.hw-dock-snake-ghost')) return;
+            e.preventDefault();
+            e.stopPropagation();
+            this._traySweepMenu(e.clientX, e.clientY);
         };
         document.addEventListener('keydown', this._traySweepKeyHandler, true);
         document.addEventListener('mousedown', this._traySweepDownHandler, true);
+        document.addEventListener('click', this._traySweepClickHandler, true);
     }
 
     _traySweepDisarmKeys() {
@@ -300,6 +367,10 @@ class _DockSweep {
             document.removeEventListener('mousedown', this._traySweepDownHandler, true);
             this._traySweepDownHandler = null;
         }
+        if (this._traySweepClickHandler) {
+            document.removeEventListener('click', this._traySweepClickHandler, true);
+            this._traySweepClickHandler = null;
+        }
     }
 
     // Form the snake from the parked selection: ONE 'Snake Ports' entry;
@@ -309,6 +380,7 @@ class _DockSweep {
         if (!sw || !sw.members.length) return Promise.resolve(null);
         const members = sw.members.slice();
         this._traySweepClear(false);
+        this.hideContextMenu();
         sendClientLog('data_snake_ports', {
             owners: [...new Set(members.map(m => m.id))],
             sockets: members.map(m => m.socket),
@@ -331,16 +403,28 @@ class _DockSweep {
         if (typeof el.select === 'function') el.select();
     }
 
-    // The context menu's snake entries. Armed on a lit chip (the sweep's
-    // selection), on a snake's tag, or on a chip that rides a snake -
-    // each entry names its own deal and runs through the model's one-PUT
-    // writes. Null everywhere else.
+    // The context menu's snake entries (_snakeMenuAt). A menu for anything
+    // but the lit ports lets them go: theirs is the one it takes the place of.
     _prepareSnakeMenu(x, y) {
+        const menu = this._snakeMenuAt(x, y);
+        if (this._traySweep && !(menu && menu.scope === 'selection')) this._traySweepClear();
+        return menu;
+    }
+
+    // Armed on a lit chip or the ghost bracket (the sweep's selection), on a
+    // snake's tag, or on a chip that rides a snake - each entry names its own
+    // deal and runs through the model's one-PUT writes. Null everywhere else.
+    _snakeMenuAt(x, y) {
         const el = document.elementFromPoint(x, y);
         if (!el || !el.closest || !el.closest('#hardware-dock')) return null;
         const bracket = el.closest('.hw-dock-snake[data-lrd-snake-id]');
-        const chip = el.closest('[data-hwdock^="port-"]');
         const sw = this._traySweep;
+        // The ghost bracket speaks for the lit chips.
+        const ghost = sw && el.closest('.hw-dock-snake-ghost');
+        const chip = ghost
+            ? [...document.querySelectorAll('.hw-dock-chip-sel [data-hwdock^="port-"]')]
+                .find(c => this._traySweepOwnerOf(c))
+            : el.closest('[data-hwdock^="port-"]');
         const entries = [];
         // "Add to snake" (owner, 2026-12-21: "Pick a snake per port, like
         // TAC"): a list of the show's other snakes, each as the port's
@@ -355,7 +439,7 @@ class _DockSweep {
                     label: c.text,
                     title,
                     run: () => {
-                        this._traySweepClear(false);
+                        this._traySweepClear();
                         run(c.id).then(() => {
                             if (window.canvasRenderer) window.canvasRenderer.render();
                         });
@@ -433,14 +517,14 @@ class _DockSweep {
                 && (inside[0].members || []).length === n;
             const across = new Set(lit.map(m => `${m.kind}:${m.id}`)).size > 1;
             if (!whole) {
+                const key = this._traySweepKeyText();
                 entries.push({
                     label: `Snake these ${n}`,
-                    shortcut: 'Alt+Enter',
+                    shortcut: key === 'no key' ? '' : key,
                     title: `Form one snake of the ${n} lit ports`
                         + (across ? `, across the ${this.showUnitOrBox(true).replace(' or ', ' and ')} they sit `
                             + 'on' : '')
-                        + ' - one name, one home run. Alt+Enter does the '
-                        + 'same. One undo step.',
+                        + ' - one name, one home run. One undo step.',
                     run: () => this._traySweepSnake(),
                 });
             }

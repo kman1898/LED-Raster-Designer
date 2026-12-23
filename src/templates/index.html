@@ -371,7 +371,7 @@
             <div class="menu-option hw-batch-only" data-action="hw-batch-unshare" style="display: none;"></div>
             <!-- Data snakes (2026-09-06): "Snake these N" (Alt+Enter),
                  "Set home run…", "Unsnake" on the chips an Alt-sweep lit in
-                 the tray; "Rename", "Set home run", "Unsnake" on a snake's
+                 the tray, opened as the sweep lets go; "Rename", "Set home run", "Unsnake" on a snake's
                  tag or a snaked chip. Armed by _prepareSnakeMenu
                  (app-dock.js); slots written at open time. -->
             <div class="menu-divider hw-snake-only" style="display: none;"></div>
@@ -4360,10 +4360,10 @@
                     <tr><td class="sc-key">⚙ on a header</td><td>Configure the processor, card or box</td></tr>
                     <tr><td class="sc-key">Drag ⋮⋮ along the tray</td><td>Reorder the processors</td></tr>
                     <tr><td class="sc-key">Esc mid-drag</td><td>Cancel the drag</td></tr>
-                    <tr><td class="sc-key">Alt+press a port chip, sweep across chips</td><td>Light a run of ports, across cards and boxes</td></tr>
-                    <tr><td class="sc-key">Right-click the lit ports</td><td>Snake these N, Set home run…, Unsnake</td></tr>
+                    <tr><td class="sc-key">Alt+press a port chip, sweep across chips</td><td>Light a run of ports, across cards and boxes; let go and the snake menu opens</td></tr>
+                    <tr><td class="sc-key">Right-click the lit ports, or click their dashed bracket</td><td>The same menu: Snake these N, Set home run…, Unsnake, Add these N to snake</td></tr>
                     <tr><td class="sc-key" data-sc-control="snakePorts">Alt+Enter</td><td>Snake the lit ports</td></tr>
-                    <tr><td class="sc-key">Esc / click away</td><td>Drop the lit ports</td></tr>
+                    <tr><td class="sc-key">Esc / click away</td><td>Drop the lit ports and close their menu</td></tr>
                     <tr><td class="sc-key">Right-click a snake's tag</td><td>Rename, Set home run of…, Unsnake</td></tr>
                     <tr><td class="sc-key">≡ on a card or box header</td><td>Flip its chips into the cable sheet: snakes and home runs per port</td></tr>
                 </table>

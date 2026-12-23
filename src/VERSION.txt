@@ -141,6 +141,13 @@ DATA SNAKES
   snake to start one. Ports with other ports between them, even on
   different breakout boxes, can now share one snake. To combine two
   snakes, right-click a snake's tag and pick Add to snake.
+- CHANGE: Hold Alt (Option on a Mac), drag across the ports in the
+  Hardware tray and let go: the snake menu opens right there. Pick Snake
+  these, or add them to a snake you have. A click on the dashed bracket
+  opens the menu too. Before, it took a right-click on a lit port, and a
+  click on the bracket cleared them.
+- FIX: Ports you drag across light up in red whatever is on them. Only free
+  ports did.
 
 IDM LOCATOR ON A PHONE
 
