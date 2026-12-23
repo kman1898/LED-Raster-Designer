@@ -2479,8 +2479,8 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
    auto above is the last resort - on a box too narrow for the five
    columns the sheet scrolls sideways rather than cutting a HOME RUN or
    CONNECTOR cell off its edge, so nothing on it is ever unreachable
-   (2026-09-07). The DATA sheet's table lays out at content width instead
-   (the sizing block below). */
+   (2026-09-07). How the DATA sheet's table deals its room is the sizing
+   block below. */
 .hw-dock-cablesheet table {
     border-collapse: collapse; width: 100%;
     font: 10.5px ui-monospace, Menlo, monospace; color: #dddddd;
@@ -2492,20 +2492,37 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 .hw-dock-cablesheet td {
     padding: 2px 5px; border-bottom: 1px solid #2c2c2c; white-space: nowrap;
 }
-/* the SCREEN cell never widens the sheet: a long list of screens cuts to
-   an ellipsis at ~24ch (the full text rides the cell's title), so the HOME
-   RUN and CONNECTOR cells - the inputs - stay on the sheet whatever a
-   snake's members read (2026-09-07: a backup box's snake row once pushed
-   them off the right edge; 30ch was still too wide for a 415px box on a
-   1440px window). The cap sits on a block INSIDE the cell: a
-   table column asks for its cells' min-content width, which a max-width on
-   the cell does not reduce (Chrome clips the cell and widens the table
-   anyway), while a block's max-width bounds what it asks for. */
+/* the SCREEN cell never pushes the inputs off the sheet: a long list of
+   screens cuts to an ellipsis at ~17ch where the tray is narrow (the full
+   text rides the cell's title), so the HOME RUN and SNAKE cells stay where
+   they are whatever a snake's members read (2026-09-07: a backup box's
+   snake row once pushed them off the right edge) - and it reads whole
+   where the sheet has the room (.hw-dock-fit). */
 .hw-dock-cablesheet td.hw-dock-cable-who { color: #aaaaaa; }
-.hw-dock-cablesheet td.hw-dock-cable-who .hw-dock-cable-who-text {
-    display: block; max-width: 24ch; overflow: hidden; text-overflow: ellipsis;
-    white-space: nowrap;
+/* (the px its text is given past its letters, so rounding never cuts one) */
+.hw-dock-cablesheet-data td.hw-dock-cable-who { padding-right: 4px; }
+.hw-dock-cable-who-text {
+    display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
+/* ── text that reads whole where there is room (2026-12-23: "why are text
+   boxes not scaling with size and being cut off?") ─────────────────────
+   One grid track, minmax(least, whole text), written on the box by
+   app-dock-cable-sheets.js _sheetFit. A grid asks its table column (or its
+   flex line) for `least` at the least and the whole text at the most, which
+   neither a max-width nor an ellipsis does: a max-width cuts the text in a
+   wide tray too, and a nowrap text asks for all of itself in a narrow one. */
+.hw-dock-fit { display: grid; min-width: 0; }
+.hw-dock-fit > * { min-width: 0; }
+/* a box on a fiber row whose text is longer than it: the free room of its
+   line, up to the whole text (_sheetRoomy) */
+.hw-dock-roomy { flex: 1 1 auto; max-width: var(--hw-need); }
+.hw-dock-fiber-select.hw-dock-roomy { width: 26ch; max-width: var(--hw-need); }
+.hw-dock-combo.hw-dock-roomy { flex: 1 1 auto; width: 15ch; font: 10.5px var(--font-ps, sans-serif); }
+.hw-dock-combo.hw-dock-roomy > input.hw-dock-fiber-text { width: 100%; }
+/* the same box beside its own caption: as wide as its text, and no wider
+   than the line the two stand on */
+.hw-dock-fiber-field:has(> .hw-dock-roomy) { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.hw-dock-fiber-field > .hw-dock-roomy { flex: 0 1 auto; width: var(--hw-need); min-width: 14ch; }
 .hw-dock-cablesheet tr.hw-dock-cable-free td { color: #6a6a6a; }
 /* a powered breakout box's row: set in under the circuit it is on, a box
    chained after it one step further. Its name and its "daisy chain from
@@ -2591,15 +2608,33 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
     background: rgba(90, 140, 220, 0.10); border-radius: 3px; padding: 1px 2px;
 }
 .hw-dock-fiber-select { width: auto; max-width: 26ch; }
-/* a port's Snake picker on the data sheet (its TAC pick for data): a
-   narrow face that reads the snake's name, the start of every label, so
-   the sheet keeps its width; the open list shows every snake's whole label
-   and the face's title the one picked */
-.hw-dock-snake-select { width: 12ch; min-width: 0; max-width: 12ch; }
-/* the SCREEN cell gives the Snake column its room: names cut at 17ch here,
-   not the power sheet's 24ch, so the table still fits its cell in a wide
-   monospace font (Linux); the whole name rides the cell's title */
-.hw-dock-cablesheet-data td.hw-dock-cable-who .hw-dock-cable-who-text { max-width: 17ch; }
+/* a port's Snake picker on the data sheet (its TAC pick for data). The
+   list fills its column, 12ch at the least; the open list shows every
+   snake's whole label and the title the one picked. Its own text is not
+   drawn: a browser cuts that anywhere ("SNAKE D ·"). The face over it
+   draws the picked label in whole pieces that wrap where they do not fit,
+   and shows its first line alone, so what is left of a label is always
+   whole: "SNAKE D", "SNAKE D · 3 channel", then all of it. A name longer
+   than the list ends in an ellipsis. */
+.hw-dock-snake-pick {
+    position: relative; display: block; min-width: 12ch;
+    font: 10.5px var(--font-ps, sans-serif);
+}
+.hw-dock-snake-select {
+    display: block; width: 0; min-width: 100%; max-width: 100%;
+    color: transparent !important;
+}
+.hw-dock-snake-select option { color: var(--ps-text, #eeeeee); }
+.hw-dock-snake-select option:disabled { color: var(--ps-faint, #8a8a8a); }
+.hw-dock-snake-face {
+    position: absolute; top: 2px; right: 17px; bottom: 2px; left: 5px;
+    display: flex; flex-wrap: wrap; align-content: flex-start;
+    overflow: hidden; pointer-events: none; color: var(--ps-text, #eeeeee);
+}
+.hw-dock-snake-face > span {
+    flex: 0 1 auto; max-width: 100%; white-space: pre;
+    overflow: hidden; text-overflow: ellipsis;
+}
 .hw-dock-fiber-strand {
     display: inline-flex; align-items: center; gap: 4px;
     background: #1b1b1b; color: #eeeeee; border: 1px solid #444;
@@ -2737,23 +2772,25 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 .hw-dock-cablesheet-data tr.hw-dock-cable-member td:nth-child(2) { padding-left: 18px; color: #9ab; }
 .hw-dock-cablesheet-data tr.hw-dock-cable-member td { color: #7a8a94; }
 .hw-dock-cablesheet-data .hw-dock-cable-dim { color: #666666; }
-.hw-dock-cable-snake-cap { margin-right: 6px; white-space: nowrap; }
+.hw-dock-cable-snake-id { display: flex; align-items: baseline; }
+.hw-dock-cable-snake-cap { flex: 0 0 auto; margin-right: 6px; white-space: nowrap; }
 /* The members of a snake that this sheet cannot show - they sit on
    another card or box (2026-09-09, "Any sockets, any device"). Dim and
    after the name field, so the row still reads name-first, and cut to an
-   ellipsis rather than widening the sheet the way the SCREEN cell is. */
+   ellipsis at 22ch where the tray is narrow, the way the SCREEN cell is. */
 .hw-dock-cable-snake-away {
     color: var(--ps-faint, #8a8a8a); font-size: 9.5px; margin-left: 6px;
-    display: inline-block; max-width: 22ch; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; vertical-align: middle;
 }
-/* The field's `size` (app-dock.js, max(6, name.length + 1)) sizes it to
-   its text so a longer name reads whole, BOUNDED at 20ch (2026-09-09):
-   the snake name shares its row with the ft input, and an unbounded field
-   pushed the SCREEN column - which carries its own 24ch cap - along. */
+.hw-dock-cable-snake-away > span {
+    overflow: hidden; text-overflow: ellipsis; white-space: pre;
+}
+/* The field is as wide as its name, held to 20ch where the tray is narrow
+   (2026-09-09): it shares its row with the ft input, and an unbounded
+   field pushed the columns after it along. */
+.hw-dock-cable-name-fit { font: 10.5px var(--font-ps, sans-serif); }
 .hw-dock-cable-name {
     background: #0d0d0d; color: #eeeeee; border: 1px solid #555;
-    border-radius: 3px; padding: 1px 4px; max-width: 20ch; min-width: 0;
+    border-radius: 3px; padding: 1px 4px; width: 100%; min-width: 0;
     font: 10.5px ui-monospace, Menlo, monospace;
 }
 .hw-dock-cable-name:focus { outline: none; border-color: var(--ps-accent, #ef3340); }
@@ -3025,12 +3062,30 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 
    ── the data sheet fits its cell (2026-09-09) ────────────────────────
    The 480px floor and the content-sized unit are retired with it: the
-   sheet lives inside a cell whose width the tray decides, its table lays
-   out at CONTENT width (width: auto, not the power sheet's 100%), and a
-   table wider than the cell scrolls the SHEET sideways (the
-   .hw-dock-cablesheet overflow-x: auto above) instead of widening
-   anything. The SCREEN cell is cut to an ellipsis at 17ch. */
-.hw-dock-cablesheet-data table { width: auto; }
+   sheet lives inside a cell whose width the tray decides, and a table
+   wider than the cell scrolls the SHEET sideways (the .hw-dock-cablesheet
+   overflow-x: auto above) instead of widening anything.
+
+   Its table fills the sheet (2026-12-23) and the room is dealt in order.
+   A column with a width of its own is served before the others, so the
+   Snake column takes the first of it, up to the longest label picked
+   (--hw-snake-w, _dockLineUpSheets); then the names, PORT and SCREEN, up
+   to theirs; and what is left stands between those two. The checkbox and
+   the HOME RUN columns never grow. The two heads ask for the longest text
+   on any open sheet, so the columns of every box line up. */
+.hw-dock-cablesheet-data tr > :nth-child(1):not([colspan]),
+.hw-dock-cablesheet-data tr > :nth-child(4) { width: 1px; }
+.hw-dock-cablesheet-data tr > :nth-child(5) {
+    box-sizing: content-box; width: var(--hw-snake-w, 12ch);
+}
+.hw-dock-cablesheet-data th:nth-child(2)::after,
+.hw-dock-cablesheet-data th:nth-child(3)::after {
+    content: ''; display: grid; height: 0;
+    grid-template-columns: minmax(0, var(--hw-port-w, 0px));
+}
+.hw-dock-cablesheet-data th:nth-child(3)::after {
+    grid-template-columns: minmax(0, var(--hw-screen-w, 0px));
+}
 /* ── the HOME RUN column lines up (2026-09-09: "also these columns dont
    line up") ────────────────────────────────────────────────────────────
    Every row's HOME RUN cell is the SAME three fixed slots - [word |

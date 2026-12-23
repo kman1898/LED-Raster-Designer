@@ -1890,8 +1890,8 @@ def test_a_sheet_fits_its_cell_and_never_widens_its_unit(page):
     weirdness in the data hardware screen ... when i try and open the
     cable sheet it jumps the whole screen around"). The tray is a grid of
     equal tracks now, so a unit's width is the tray's business alone: an
-    open sheet takes its cell's width, the table lays out at CONTENT width
-    inside it, and a table wider than the cell scrolls the SHEET sideways
+    open sheet takes its cell's width, the table fills it (2026-12-23,
+    test_cable_sheet_widths.py), and a table wider than the cell scrolls the SHEET sideways
     instead of growing the unit and re-packing the row. The long snake
     name still widens the field and the table - and the unit does not
     move a pixel; undo puts the name back."""

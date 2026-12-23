@@ -9,6 +9,14 @@ import { fiberStrandName, FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, COPPER_LINK_
          FIBER_EXTENSION_KINDS, FIBER_EXTENSION_CONNECTORS, CAT_SNAKE_CHANNELS } from './app-fiber.js';
 import { MTP_SEE_MAP, mtpPolarityWord } from './mtp-polarity.js';
 
+// The sheets' own font (style.css .hw-dock-cablesheet table), and what a
+// control draws beside its text, in px: a text box's rim and padding, a
+// list's with its arrow, and a Snake list's, whose text runs closer to it.
+const SHEET_MONO = '10.5px ui-monospace, Menlo, monospace';
+const SHEET_FIELD_PX = 14;
+const SHEET_LIST_PX = 30;
+const SNAKE_FACE_PX = 28;
+
 class _DockCableSheets {
     // ── the box's cable sheet ─────────────────────────────────────────────
     //
@@ -970,6 +978,63 @@ class _DockCableSheets {
         if (this._cableTicks) this._cableTicks.clear();
     }
 
+    // ── text that reads whole where the sheet has room ─────────────────
+    //
+    // "when this area is opened large why are text boxes not scaling with
+    // size and being cut off?" (owner, 2026-12-23). A cut text or a text
+    // box asks for a least width, the one it always had, and takes up to
+    // what its whole text needs as the tray widens. The browser does the
+    // sizing (style.css .hw-dock-fit, .hw-dock-roomy), so a tray dragged
+    // wider or narrower needs no rebuild; what is worked out here is only
+    // how long each text is.
+
+    // How wide `text` draws on a sheet, in px: in the text boxes' and
+    // lists' own font, or the sheet's (SHEET_MONO).
+    _sheetTextPx(text, font = null) {
+        if (!this._sheetTextCtx) {
+            this._sheetTextCtx = document.createElement('canvas').getContext('2d');
+            this._sheetFieldFont = '10.5px '
+                + (getComputedStyle(document.documentElement).getPropertyValue('--font-ps').trim()
+                    || 'sans-serif');
+        }
+        this._sheetTextCtx.font = font || this._sheetFieldFont;
+        return Math.ceil(this._sheetTextCtx.measureText(String(text == null ? '' : text)).width);
+    }
+
+    // `el` in a box that asks for `least` and grows to `most`, its whole
+    // text where `most` is left out.
+    _sheetFit(el, least, most = 'max-content') {
+        const box = document.createElement('span');
+        box.className = 'hw-dock-fit';
+        box.style.gridTemplateColumns = `minmax(${least}, ${most})`;
+        box.appendChild(el);
+        return box;
+    }
+
+    // A box on a fiber row (`el`: the list, the text box, or the span that
+    // holds it) whose `text` is longer than the `ch` it is given takes the
+    // free room of its line, up to the whole text; `extra` is what the box
+    // draws beside its text. One whose text fits keeps its width.
+    _sheetRoomy(el, text, ch, extra = SHEET_FIELD_PX) {
+        const need = this._sheetTextPx(text) + extra;
+        if (need <= this._sheetTextPx('0'.repeat(ch))) return el;
+        el.classList.add('hw-dock-roomy');
+        el.style.setProperty('--hw-need', `${need}px`);
+        return el;
+    }
+
+    // The open data sheets' columns line up down the tray, box after box:
+    // every sheet's Snake column is as wide as the longest snake picked on
+    // any of them, and its PORT and SCREEN columns ask for the longest
+    // text any of them holds (style.css reads the three).
+    _dockLineUpSheets(body) {
+        const sheets = [...body.querySelectorAll('.hw-dock-cablesheet-data')];
+        for (const col of ['port', 'screen', 'snake']) {
+            const px = Math.max(0, ...sheets.map(s => (s.lrdColumnNeed || {})[col] || 0));
+            sheets.forEach(s => s.style.setProperty(`--hw-${col}-w`, `${Math.ceil(px)}px`));
+        }
+    }
+
     // One record's sheet: checkbox · port · screen · home run - FOUR columns
     // (sheet-fit-mock.html Option A, 2026-09-07: "cat is the only option
     // we have in the app", so the plug is a fact of the port and not
@@ -986,6 +1051,10 @@ class _DockCableSheets {
         const sheet = document.createElement('div');
         sheet.className = 'hw-dock-cablesheet hw-dock-cablesheet-data';
         sheet.dataset.lrdCableSheet = `${owner.kind}:${owner.id}`;
+        // what each column needs for its text to read whole, in px
+        // (_dockLineUpSheets)
+        const need = { port: 0, screen: 0, snake: SNAKE_FACE_PX + this._sheetTextPx('None') };
+        sheet.lrdColumnNeed = need;
         const table = document.createElement('table');
         const thead = document.createElement('tr');
         ['', 'port', 'screen', 'home run', 'snake'].forEach(h => {
@@ -1076,15 +1145,16 @@ class _DockCableSheets {
         // The cell wears its full text as a title too, and a row whose
         // detail says more than its cell - a return end - carries it on
         // the row. The text sits in a block of its own inside the cell:
-        // style.css cuts it to an ellipsis at ~17ch, and a block's
-        // max-width caps what it asks of the column, where a cap on the
-        // cell itself still lets the table grow to the text's full width.
+        // it asks the column for ~17ch at least and its whole width where
+        // the sheet has the room (_sheetFit), and an ellipsis cuts it
+        // between the two.
         const who = (td, tr, text, detail) => {
             td.className = 'hw-dock-cable-who';
             const span = document.createElement('span');
             span.className = 'hw-dock-cable-who-text';
             span.textContent = text;
-            td.appendChild(span);
+            td.appendChild(this._sheetFit(span, `min(17ch, ${text.length}ch + 1px)`));
+            need.screen = Math.max(need.screen, this._sheetTextPx(text, SHEET_MONO));
             if (detail) td.title = detail;
             if (detail && detail !== text) tr.title = detail;
         };
@@ -1139,18 +1209,21 @@ class _DockCableSheets {
                         m => this._setCableTickMember(m, on))));
                 tr.appendChild(td0);
                 const td1 = document.createElement('td');
+                const line = document.createElement('div');
+                line.className = 'hw-dock-cable-snake-id';
+                td1.appendChild(line);
                 const cap = document.createElement('span');
                 cap.className = 'hw-dock-cable-snake-cap';
                 cap.textContent = this.snakeTagText(snake, false);
-                td1.appendChild(cap);
+                line.appendChild(cap);
                 const name = document.createElement('input');
                 name.type = 'text';
                 name.className = 'hw-dock-cable-name';
                 name.value = snake.name || '';
                 name.placeholder = 'name';
-                // Sized to its text, the header name fields' rule, so a
-                // longer name grows the sheet (the mock's Option B half:
-                // "if we pass a threshold then grow like option B").
+                // Sized to its text, the header name fields' rule: a
+                // longer name grows the field ("if we pass a threshold
+                // then grow like option B").
                 name.size = Math.max(6, (snake.name || '').length + 1);
                 name.dataset.lrdField = `data-snake-name-${owner.id}-${snake.id}`;
                 name.title = 'The snake’s name: what the packet and '
@@ -1160,20 +1233,32 @@ class _DockCableSheets {
                     this.setSnake(snake.id, { name: name.value },
                                   'Rename Snake').then(after);
                 });
-                td1.appendChild(name);
+                // a name of any length reads whole where there is room, and
+                // keeps to 20ch where there is none; names of one length
+                // get one width, so SNAKE A and SNAKE I leave the columns
+                // after them on one line
+                const nameNeed = Math.max(this._sheetTextPx(snake.name) + SHEET_FIELD_PX,
+                                          Math.ceil(name.size * 6.5) + 10);
+                const nameFit = this._sheetFit(name, `min(20ch, ${nameNeed}px)`, `${nameNeed}px`);
+                nameFit.classList.add('hw-dock-cable-name-fit');
+                line.appendChild(nameFit);
+                let portNeed = this._sheetTextPx(cap.textContent, SHEET_MONO) + 6 + nameNeed;
                 // The members this sheet cannot show, said plainly and dim
                 // (2026-09-09: a snake spans devices now, and the sheet it
                 // is read from must still account for every way it claims).
                 const away = this.snakeElsewhere(snake, owner);
                 if (away.length) {
-                    const also = document.createElement('span');
-                    also.className = 'hw-dock-cable-snake-away';
-                    also.textContent = ` + ${away.map(a => a.text).join('; ')}`;
+                    const rest = document.createElement('span');
+                    rest.textContent = ` + ${away.map(a => a.text).join('; ')}`;
+                    const also = this._sheetFit(rest, `min(22ch, ${rest.textContent.length}ch + 1px)`);
+                    also.classList.add('hw-dock-cable-snake-away');
+                    portNeed += 6 + this._sheetTextPx(rest.textContent, SHEET_MONO);
                     also.title = 'This snake also holds these sockets, on '
                         + `another ${this.showUnitOrBox()}. Its name and home run are `
                         + 'the same row there.';
-                    td1.appendChild(also);
+                    line.appendChild(also);
                 }
+                need.port = Math.max(need.port, portNeed);
                 tr.appendChild(td1);
                 const td2 = document.createElement('td');
                 // The SCREEN cell speaks for the whole snake, its members
@@ -1226,6 +1311,8 @@ class _DockCableSheets {
             td1.textContent = backs
                 ? `${spoken} · backs up ${port.label || backs}`
                 : (port.label ? `${spoken} · ${port.label}` : String(spoken));
+            need.port = Math.max(need.port,
+                this._sheetTextPx(td1.textContent, SHEET_MONO) + (snake ? 13 : 0));
             tr.appendChild(td1);
             const td2 = document.createElement('td');
             who(td2, tr, whoOf(owner, n) || (occupied ? '' : 'free'),
@@ -1259,7 +1346,11 @@ class _DockCableSheets {
             // 2026-12-21: "Pick a snake per port, like TAC"). A backup
             // output's own cable rides no snake, so its cell is empty.
             const pick = document.createElement('td');
-            if (!own) pick.appendChild(this._dockBuildSnakePicker(owner, n, snake, after));
+            if (!own) {
+                pick.appendChild(this._dockBuildSnakePicker(owner, n, snake, after));
+                if (snake) need.snake = Math.max(need.snake,
+                    SNAKE_FACE_PX + this._sheetTextPx(this.snakeChoiceText(snake)));
+            }
             tr.appendChild(pick);
             table.appendChild(tr);
         });
@@ -1392,6 +1483,11 @@ class _DockCableSheets {
     // snake and None. Picking a snake makes the port another channel of it,
     // under its one name and home run; New snake makes a snake of this
     // port alone; None takes it out of its snake. ONE undo step each.
+    //
+    // What the closed list shows is drawn over it in whole pieces - the
+    // name, then the size, then the units - each dropped where it does not
+    // fit, so a narrow sheet reads "SNAKE D" and a wide one the whole label
+    // (style.css .hw-dock-snake-face). Returns the list in its box.
     _dockBuildSnakePicker(owner, socket, snake, after) {
         const sel = document.createElement('select');
         sel.className = 'hw-dock-cable-connector hw-dock-snake-select';
@@ -1419,7 +1515,25 @@ class _DockCableSheets {
         gap();
         opt('', 'None');
         sel.value = snake ? snake.id : '';
+        const face = document.createElement('span');
+        face.className = 'hw-dock-snake-face';
+        face.setAttribute('aria-hidden', 'true');
+        const showPicked = () => {
+            const at = sel.options[sel.selectedIndex];
+            const hit = choices.find(c => at && c.id === at.value);
+            // the name may hold a " · " of its own: only what follows it
+            // is the size and the units
+            const name = hit ? (hit.snake.name || 'snake') : (at ? at.textContent : '');
+            const rest = hit ? hit.text.slice(name.length).split(' · ').filter(Boolean) : [];
+            face.replaceChildren(...[name, ...rest.map(t => ` · ${t}`)].map(t => {
+                const piece = document.createElement('span');
+                piece.textContent = t;
+                return piece;
+            }));
+        };
+        showPicked();
         sel.addEventListener('change', () => {
+            showPicked();
             const v = sel.value;
             this.pickPortSnake(owner, socket, v).then(() => {
                 after();
@@ -1427,7 +1541,11 @@ class _DockCableSheets {
                 this._rebuildAfterGesture(() => this.renderHardwareDock());
             });
         });
-        return sel;
+        const box = document.createElement('span');
+        box.className = 'hw-dock-snake-pick';
+        box.appendChild(sel);
+        box.appendChild(face);
+        return box;
     }
 
     // THE BOX'S FIBER SECTION - the sheet's first block, above the quick
@@ -1704,12 +1822,12 @@ class _DockCableSheets {
         // end needs to be a drop down visibly"): a caret like the kind's
         // select beside it, the connector list on a click, typing still
         // free (_dockConnectorCombo).
-        const end = (key, value, title, write, into = line) => {
+        const end = (key, value, title, write, into = line, hint = '') => {
             const { wrap, field } = this._dockConnectorCombo({
                 key, value, title, write, options: FIBER_EXTENSION_CONNECTORS,
                 className: 'hw-dock-fiber-text hw-dock-fiber-ext-end',
             });
-            into.appendChild(wrap);
+            into.appendChild(this._sheetRoomy(wrap, value || hint, 15, SHEET_FIELD_PX + 14));
             return field;
         };
         const own = this.fiberCableEndText(l.cable);
@@ -1718,7 +1836,7 @@ class _DockCableSheets {
             + (own ? ` Blank reads ${own}, the trunk’s own.` : ''),
             // the trunk's own connector, typed again, is stored as blank
             // so it keeps following the trunk
-            (v) => put({ trunkEnd: v === own ? '' : v }));
+            (v) => put({ trunkEnd: v === own ? '' : v }), line, own);
         trunk.placeholder = own || 'trunk end';
         // "to" folds with the box end, never left at the end of a line
         const toItem = document.createElement('span');
@@ -1980,7 +2098,7 @@ class _DockCableSheets {
             this.setFiberLink(box, l.key, { copper: l.copper.copper, ft: ft == null ? null : ft,
                                             name: f.value.trim() }, 'Rename Copper Link');
         });
-        return f;
+        return this._sheetRoomy(f, f.value, 11);
     }
 
     // A copper link's length, in the show's unit: blank is no length. Its
@@ -2124,7 +2242,8 @@ class _DockCableSheets {
             }
             this.setFiberLink(box, l.key, { cable: v }, 'Set Fiber Link');
         });
-        return sel;
+        const at = sel.options[sel.selectedIndex];
+        return this._sheetRoomy(sel, at ? at.textContent : '', 26, SHEET_LIST_PX);
     }
 
     // Which strand pick a rebuild must draw open: the one the person is
@@ -2433,7 +2552,8 @@ class _DockCableSheets {
             f.dataset.lrdField = key;
             return f;
         };
-        const name = field('name', input('text', `fiber-cable-name-${cable.id}`, cable.name));
+        const name = field('name', this._sheetRoomy(
+            input('text', `fiber-cable-name-${cable.id}`, cable.name), cable.name, 14));
         const snake = this.fiberCableIsSnake(cable);
         name.addEventListener('change', () => put({ name: name.value },
             snake ? 'Rename Cat Snake' : 'Rename Fiber Cable'));
@@ -2473,7 +2593,8 @@ class _DockCableSheets {
                 (v) => put({ polarity: v }, 'Set MTP Polarity')));
         }
         if (cable.kind === 'tac') {
-            const conn = field('ends', input('text', `fiber-cable-connector-${cable.id}`, cable.connector));
+            const conn = field('ends', this._sheetRoomy(
+                input('text', `fiber-cable-connector-${cable.id}`, cable.connector), cable.connector, 14));
             conn.placeholder = 'ST, LC, LC duplex …';
             conn.setAttribute('list', `hw-fiber-connectors-${box.id}`);
             conn.addEventListener('change', () => put({ connector: conn.value.trim() }, 'Set Fiber Ends'));

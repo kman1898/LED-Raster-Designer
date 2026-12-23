@@ -204,6 +204,9 @@ HARDWARE
   name.
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
+- FIX: On the Data tab, a cable sheet uses the whole width of the Hardware
+  tray. In a wide tray, long screen names, snake names and fiber cables
+  read whole instead of being cut off beside empty space.
 
 SAVING
 
