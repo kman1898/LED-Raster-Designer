@@ -1782,9 +1782,10 @@ class _Processors {
     // INPUTS, 1 OPT · 2 OPT, in the backup-processor bar's recipe - only on
     // a box whose catalog entry documents one input (the CVT4K-S). One OPT
     // carries that OPT's share, 8 of the 16 outputs; the links past it
-    // (OPT 2, OPT 4) go with the same request. Going back to 2 needs a free
-    // trunk, and with none the server says which card is full. One PUT,
-    // one 'Set Box Inputs' entry.
+    // (OPT 2, OPT 4) go with the same request, and the boxes after it close
+    // up or make room the way a model change has them (app-model-swap.js).
+    // Going back to 2 needs a free trunk, and with none the server says
+    // which card is full. One PUT, one 'Set Box Inputs' entry.
     _buildBoxInputsStrip(proc, cvt) {
         const strip = document.createElement('div');
         strip.className = 'hw-pop-red-strip hw-pop-box-inputs';

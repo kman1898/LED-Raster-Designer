@@ -258,12 +258,19 @@ def test_one_to_two_is_refused_with_no_trunk_free_and_writes_nothing(client):
                    'NovaPro UHD Jr are used. Free a trunk first.'), why
     raw = _raw_box(client, box_id)
     assert raw['inputs'] == 1 and not raw.get('name'), raw
-    # free one, and the same edit goes through - the boxes re-lay in order
-    last = _res_card(client, cid)['cvts'][-1]['id']
-    _ok(client.delete(f'/api/processors/{pid}/cvts/{last}'))
+    # OPT 4 free is no room for the box on OPT 2: OPT 3 and 4 copy 1 and 2,
+    # and a box with ports of its own never becomes a backup by itself (the
+    # boxes after a changed one, tests/test_box_order_opt.py)
+    others = [b['id'] for b in _res_card(client, cid)['cvts'][1:]]
+    _ok(client.delete(f'/api/processors/{pid}/cvts/{others.pop()}'))
+    assert _refused(_set_inputs(client, pid, box_id, 2)) \
+        == 'CVT4K-S on 2 OPT: No room to move the boxes after it'
+    # free OPT 2 itself, and the same edit goes through
+    for other in others:
+        _ok(client.delete(f'/api/processors/{pid}/cvts/{other}'))
     _ok(_set_inputs(client, pid, box_id, 2))
     card = _res_card(client, cid)
-    assert (card['trunksUsed'], card['trunksFree']) == (4, 0)
+    assert (card['trunksUsed'], card['trunksFree']) == (2, 2)
     assert card['cvts'][0]['portCount'] == 16
 
 

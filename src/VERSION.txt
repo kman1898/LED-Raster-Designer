@@ -228,8 +228,18 @@ HARDWARE
   typed stays as it is, and a switch alone on its HELIOS keeps the plain
   name.
 - CHANGE: When you change a breakout box to a model that takes fewer or
-  more OPTs, the boxes after it on that card close up or make room, with
-  their screens, cables and fiber, so the second box is on the second OPT.
+  more OPTs, or set its inputs to 1 or 2 OPT, the boxes after it on that
+  card close up or make room, with their screens, cables and fiber, so the
+  second box is on the second OPT.
+- FIX: When you change a processor's model, each box it keeps keeps its own
+  screens. A box the new model does not take is unplugged with its screens,
+  and the message lists them.
+- FIX: A fiber patched to an OPT that a box gives up comes off the Fiber
+  Plan, and the message says so. The next box added there used to pick it
+  up.
+- FIX: A snake keeps its name and length when you change a model, a box's
+  inputs or a card's mode, and its ports stay with their box. A snake goes
+  only when none of its ports are left, and the message names it.
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
 - FIX: On the Data tab, a cable sheet uses the whole width of the Hardware

@@ -301,3 +301,35 @@ def test_the_boxes_after_a_changed_one_close_up_on_the_page(page):
         .sort((a, b) => a - b)""", r['card'])
     assert stored == [17, 18, 19, 20]
     assert _ids['errors'] == []
+
+
+def test_the_input_switch_takes_the_next_box_along_on_the_page(page):
+    """The box gear's INPUTS set to 1 OPT: the same as a model change, note
+    and all, in one undo step."""
+    pg, ids = page
+    r = pg.evaluate(ORDER_SEED_JS)
+    where = [r['h9'], r['card']]
+    before = settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                     lambda v: len(v['tray']) == 4)
+    assert before['on'] == ['P1 OPT 1-2', 'P2 OPT 3-4']
+    assert before['tray'] == [17, 18, 19, 20]
+    pg.keyboard.press('Escape')
+    assert pg.evaluate(OPEN_GEAR_JS, f'box-{r["p1"]}')
+    start = pg.evaluate('() => window.app.historyIndex')
+    pg.locator(f'[data-lrd-field="processor-cvt-inputs-{r["p1"]}"] '
+               f'[data-level="1"]').click()
+    after = settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                    lambda v: v['tray'] == [9, 10, 11, 12])
+    assert after['on'] == ['P1 OPT 1', 'P2 OPT 2-3']
+    assert after['pins'] == after['tray'] == [9, 10, 11, 12]
+    assert after['cables'] == [None, {'9': {'ft': 50}}]
+    toast = settled(pg, lambda: pg.evaluate(
+        "() => [...document.querySelectorAll('#app-toast-host > div')].map(t => t.textContent)"),
+        lambda ts: any('Set P1' in t for t in ts))
+    assert 'Set P1 to 1 OPT. P2 moved to OPT 2-3 with its screen.' in toast, toast
+    assert pg.evaluate('() => window.app.historyIndex') == start + 1
+    pg.keyboard.press('Escape')
+    pg.evaluate('() => window.app.undo()')
+    assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                   lambda v: v == before) == before
+    assert ids['errors'] == []

@@ -220,7 +220,9 @@ def test_a_box_refuses_a_socket_it_does_not_deliver(client):
 
 def test_a_mode_change_prunes_what_the_card_no_longer_has(client):
     """H_4xfiber independent → copy/backup halves the card 32 → 16: a
-    snake on 20-25 goes, one on 1-3 stays, and a cable on 30 goes. The
+    cable on 30 goes. The snakes stay (owner, 2026-12-23: a snake goes with
+    its hardware "Unless hardware is converted"), the one on 20-25 on the
+    same sockets of its boxes, which are the backups of 4-9 now. The
     card's ports come out of CVTs alone (the owner, 2026-10-04: "you cannot
     show it as having 32 ... without having CVT's"), so a CVT10 on every
     OPT is what gives it 1-32 to snake, and the snake that stays is held
@@ -239,7 +241,8 @@ def test_a_mode_change_prunes_what_the_card_no_longer_has(client):
     assert r.status_code == 200
     card = _raw(client, pid)['slots'][0]['card']
     # 1-3 stays, on the box on OPT 1 that delivers those sockets
-    assert [s['ports'] for s in _snakes(client)] == [[1, 2, 3]]
+    assert [s['ports'] for s in _snakes(client)] \
+        == [[1, 2, 3], [4, 5, 6, 7, 8, 9]]
     assert [s['ports'] for s in _snakes(client, 'cvt', bid)] == [[1, 2, 3]]
     assert card['portCables'] == {'4': {'ft': 10}}
 

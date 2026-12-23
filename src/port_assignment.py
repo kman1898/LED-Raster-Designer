@@ -2327,12 +2327,15 @@ def link_cap_check(processors, screens_before, state_before,
 
 
 def link_cap_change_refusal(processors_before, processors_after, screens,
-                            state):
+                            state, state_after=None):
     """link_cap_check for a HARDWARE change (an RS12 set from 20G back to
     10G: one link now carries all twelve ports), on the same screens and
-    pins: {'error', 'toast'} or None."""
+    pins - `state_after` where the change moves pins: {'error', 'toast'}
+    or None."""
     return _link_over(link_loads(processors_before, screens, state),
-                      link_loads(processors_after, screens, state))
+                      link_loads(processors_after, screens,
+                                 state if state_after is None
+                                 else state_after))
 
 
 def _link_over(before, after):
