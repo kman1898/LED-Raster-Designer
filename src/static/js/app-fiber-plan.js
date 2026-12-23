@@ -2196,8 +2196,7 @@ class _FiberPlan {
                     if (bar.to) items.push(['del:' + bar.to, `Delete ${nameOf(bar.to)} (after the barrel)`]);
                 } else items.push(['del:' + target.cable, `Delete ${nameOf(target.cable)} (this jump)`]);
             } else {
-                if (!this.fiberCableIsSnake(this.getFiberCable(target.cable))) items.push(['phone', 'Patch on a phone']);
-                items.push(this._fpLabelsItem(target.cable), ['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
+                items.push(this._fpLabelsItem(target.cable), ['phone', 'Patch on a phone'], ['fiber', 'Unpatch fiber'], ['run', 'Unpatch entire run'], ['del:' + target.cable, `Delete ${nameOf(target.cable)}`]);
             }
             if (target.kind !== 'strand' && run.cables.size > 1) items.push(['delrun', `Delete every fiber in this run (${run.cables.size})`]);
             target.runCables = [...run.cables];
@@ -4359,7 +4358,7 @@ class _FiberPlan {
         let index = null;
         for (const b of ends.size ? m.boxes : []) for (const inp of b.inputs) {
             const e = inp.from && inp.cable && inp.link && !inp.copper ? ends.get(inp.from.out.id) : null;
-            if (!e || (this.fiberCableIsSnake && this.fiberCableIsSnake(inp.cable))) continue;
+            if (!e) continue;
             const here = inp.cable.id === e.cable;
             if (!here && !index) index = this.fiberLegIndex();
             const leg = here ? inp.link : fiberLinkLegs({ cable: inp.cable.id, strands: inp.link.strands }, index).find(l => l.cable === e.cable);
@@ -4375,10 +4374,14 @@ class _FiberPlan {
 
     // Why, in plain words: the mark's tooltip and the side panel's note.
     _fpApartWhy(x) {
-        const say = (list) => `strand${list.length > 1 ? 's' : ''} ${list.map(s => this._fpStrandShort(s, x.cable)).join(' and ')}`;
+        const cat = this._fpIsSnake(x.cable);
+        const say = (list) => (cat ? this._fpApartUnit(x, list) : `strand${list.length > 1 ? 's' : ''} ${list.map(s => this._fpStrandShort(s, x.cable)).join(' and ')}`);
         return `${x.name} goes in on ${say(x.a)} of ${x.cable.name || 'the fiber'} and ${x.box} ${x.through ? 'runs back to' : 'is on'} ${say(x.z)}. `
-            + `Put both ends on the same strand${x.a.length > 1 && x.z.length > 1 ? 's' : ''}.`;
+            + `Put both ends on the same ${cat ? 'channel' : 'strand'}${x.a.length > 1 && x.z.length > 1 ? 's' : ''}.`;
     }
+
+    // "strand 7", "strands 1 and 2", "channel 2" on a Cat snake.
+    _fpApartUnit(x, list) { return `${this._fpIsSnake(x.cable) ? 'channel' : 'strand'}${list.length > 1 ? 's' : ''} ${list.join(' and ')}`; }
 
     // The outputs to move so `x`'s goes on its box's strands: its own, and
     // each one in the way that is itself off its box's. null where one in
@@ -4409,10 +4412,10 @@ class _FiberPlan {
     _fpApartNotes(list) {
         return list.map(x => {
             const outs = this._fpApartOuts(x);
-            const to = (s) => `strand${s.length > 1 ? 's' : ''} ${s.join(' and ')}`;
+            const to = (s) => this._fpApartUnit(x, s);
             const go = (side, text) => `<button type="button" class="fp-insp-btn" data-fp-act="apart-fix" data-side="${side}" data-id="${esc(x.linkId)}">${esc(text)}</button>`;
-            return `<div class="fp-note fp-apart-note" data-fp-apart="${esc(x.linkId)}"><b>Ends on different strands</b><br>${esc(this._fpApartWhy(x))}`
-                + (outs ? go('out', outs.length > 1 ? `Move ${outs.length} outputs to their boxes' strands` : `Move ${x.name} to ${to(x.z)}`) : '')
+            return `<div class="fp-note fp-apart-note" data-fp-apart="${esc(x.linkId)}"><b>Ends on different ${this._fpIsSnake(x.cable) ? 'channels' : 'strands'}</b><br>${esc(this._fpApartWhy(x))}`
+                + (outs ? go('out', outs.length > 1 ? `Move ${outs.length} outputs to their boxes' ${this._fpIsSnake(x.cable) ? 'channels' : 'strands'}` : `Move ${x.name} to ${to(x.z)}`) : '')
                 + (this._fpApartBoxGoes(x) ? go('box', `Move ${x.box} to ${to(x.a)}`) : '') + '</div>';
         }).join('');
     }
@@ -4752,7 +4755,7 @@ class _FiberPlan {
                 + row('Fiber cables', this.getFiberCables().filter(c => !this._fpIsSnake(c)).length)
                 + this._fpCatCount(row)
                 + row('Inputs with no fiber', todo ? `<b class="fp-warn-text">${todo}</b>` : '0')
-                + (this._fpApart().length ? row('Ends on different strands', `<b class="fp-warn-text">${this._fpApart().length}</b>`) : '')
+                + (this._fpApart().length ? row(`Ends on different ${this._fpApart().every(x => this._fpIsSnake(x.cable)) ? 'channels' : 'strands'}`, `<b class="fp-warn-text">${this._fpApart().length}</b>`) : '')
                 + (todo ? `<div class="fp-insp-actions">${btn('auto-now', `Patch the ${todo} now`, true)}</div>` : '')
                 + '</div>';
         } else if (sel.kind === 'cable') {

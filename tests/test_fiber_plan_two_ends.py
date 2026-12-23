@@ -162,6 +162,39 @@ def test_an_output_moved_off_its_boxs_strand(page):
     assert red(page) == NONE and ends(page)[out] == [tac, [7]]
 
 
+def test_a_cat_snakes_two_ends_on_different_channels(page):
+    """An output on a channel of a Cat snake, and its box put on another one
+    on the Data tab: red, the reason in channels, and both fixes. (On the
+    plan itself a snake's two ends go together.)"""
+    ids = rig.build(page, {'procs': [{'name': 'MAIN', 'device': SX40}],
+                           'cables': [{'kind': 'cat-snake', 'copper': 'Cat6A', 'strands': 4, 'name': 'Cat6A A'}]})
+    cat = ids['cables'][0]
+    out, box_in = [p for p in outs(page) if p[1]][1]
+    drag(page, dot(out), strand(cat, 4))
+    assert ends(page) == {out: [cat, [4]]} and links(page) == {} and red(page) == NONE
+    page.evaluate("""([link, cable]) => { const [b, k] = link.split(':'), a = window.app;
+        return a.setFiberLink(a.fiberBoxById(b), k, { cable, strands: [2] }); }""", [box_in, cat])
+    quiet(page)
+    assert links(page) == {box_in: [cat, [2]]}
+    assert ends(page) == {out: [cat, [4]]}
+    assert red(page) == {'links': [box_in], 'ends': [out], 'marks': [box_in, box_in],
+                         'rings': sorted(f'cab:{cat}:{side}:{n}' for side in 'lr' for n in (1, 3))}
+    page.click('#fp-stage .fp-apart >> nth=0')
+    said = notes(page)
+    assert len(said) == 1 and 'goes in on channel 4 of Cat6A A' in said[0] and 'is on channel 2. ' in said[0], said
+    assert said[0].endswith('Put both ends on the same channel.'), said
+    text = page.inner_text('#fp-inspector')
+    assert 'ends on different channels' in text.lower() and 'strand' not in text.lower(), text
+    assert [f.split(' to ')[1] for f in fixes(page)] == ['channel 2', 'channel 4']
+    for side, want in (('box', 4), ('out', 2)):
+        page.evaluate("(l) => window.app._fpSelect('link', l)", box_in)
+        page.locator(f'#fp-inspector [data-fp-act="apart-fix"][data-side="{side}"]').click()
+        quiet(page)
+        assert links(page)[box_in] == [cat, [want]] and red(page) == NONE, side
+        undo(page)
+        assert red(page)['links'] == [box_in], side
+
+
 def test_two_outputs_on_each_others_strands(page):
     ids = rig.build(page, {**SHOW, 'links': [[0, 'p1', 0, [1]], [0, 'p2', 0, [2]]]})
     tac = ids['cables'][0]

@@ -334,6 +334,7 @@ class _FiberCat {
         if (!i.copper) {
             const over = this.fiberCableOverText(i.cable);
             return head('Selected link') + `<div class="fp-insp-body">${top}`
+                + this._fpApartNotes(this._fpApart().filter(x => x.linkId === linkId))
                 + row('Cat snake', `<button type="button" class="fp-link-btn" data-fp-act="select-cable" data-id="${esc(i.cable.id)}">${esc(i.cable.name || this.catSnakeWord(i.cable))}</button>`)
                 + row('Channel', esc(((i.link && i.link.strands) || []).map(n => this.fiberStrandName(n, i.cable)).join(', ')))
                 + (over ? `<div class="fp-warn-text">${esc(over)}</div>` : '')
