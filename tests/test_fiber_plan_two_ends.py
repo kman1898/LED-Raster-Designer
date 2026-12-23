@@ -177,6 +177,7 @@ def test_a_cat_snakes_two_ends_on_different_channels(page):
     quiet(page)
     assert links(page) == {box_in: [cat, [2]]}
     assert ends(page) == {out: [cat, [4]]}
+    rig.redrawn(page)                  # (a change from off the tab is drawn on its next tick)
     assert red(page) == {'links': [box_in], 'ends': [out], 'marks': [box_in, box_in],
                          'rings': sorted(f'cab:{cat}:{side}:{n}' for side in 'lr' for n in (1, 3))}
     page.click('#fp-stage .fp-apart >> nth=0')
