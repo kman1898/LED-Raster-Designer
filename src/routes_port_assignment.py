@@ -196,22 +196,29 @@ def _clear_begin():
         named.update((str(entry['cardId']), int(n)) for n in entry['ports'])
     if not catalog.show_snakes(app.current_project):
         return {'named': named, 'before': None}
-    return {'named': named,
-            'before': assignment.carrying_sockets(_processors(), _screens(),
-                                                  _state())}
+    # A locked copy screen loses its sockets when its source is cleared; the
+    # snake on them is its own and stays, as the copy's setting does.
+    locked = {str(l.get('id')) for l in app.current_project.get('layers') or []
+              if isinstance(l, dict)
+              and assignment.locked_by(app.current_project, l)}
+    read = (_processors(), _screens(), _state())
+    return {'named': named, 'before': assignment.carrying_sockets(*read),
+            'locked': assignment.carrying_sockets(*read, layer_ids=locked)
+            if locked else set()}
 
 
 def _clear_snakes(begun):
     """After the ports of a Clear came off: every snake one of them was in
     goes, name and length with it, once none of its ports is in use (owner,
-    2026-12-23). Runs before the reply is built, so the ports, their cables
-    and the snakes are one answer and one undo step. True when one went."""
+    2026-12-23). A snake a locked screen was on stays. Runs before the reply
+    is built, so the ports, their cables and the snakes are one answer and
+    one undo step. True when one went."""
     if not begun or begun['before'] is None:
         return False
     after = assignment.carrying_sockets(_processors(), _screens(), _state())
     gone = catalog.forget_cleared_snakes(
         app.current_project, (begun['before'] - after) | begun['named'],
-        after)
+        after | begun['locked'])
     if not gone:
         return False
     g.snakes_forgotten = True

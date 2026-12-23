@@ -1740,6 +1740,28 @@ def mirror_sources_landed(processors, pins):
             if int(p['port']) in copies.get(p['cardId'], {})}
 
 
+def locked_by(project, layer):
+    """The screens that hold `layer` from a change: itself when locked, the
+    locked members of a half-locked group it is in, or [] when it is free
+    (idm-core.js idmLockedBy, the designer's own rule)."""
+    if layer.get('locked'):
+        return [layer]
+    gid = layer.get('group_id')
+    if not gid:
+        return []
+    group = next((g for g in (project.get('groups') or [])
+                  if isinstance(g, dict) and g.get('id') == gid), None)
+    if not group:
+        return []
+    members = [l for l in project.get('layers') or []
+               if isinstance(l, dict) and l.get('group_id') == gid
+               and (l.get('type') or 'screen') == 'screen']
+    locked = [l for l in members if l.get('locked')]
+    if not locked or len(locked) == len(members):
+        return []
+    return locked
+
+
 def _mirror_layers(project):
     return [l for l in (project or {}).get('layers') or []
             if isinstance(l, dict)
@@ -1772,7 +1794,7 @@ def mirrors_unplugged(project, processors, before_pins, after_pins,
                    and (cards is None or p['cardId'] in cards)
                    for p in _clean_pins(pins))
 
-    return [l for l in layers if not l.get('locked')
+    return [l for l in layers if not locked_by(project, l)
             and ((on(before_pins, l['dataMirrorOf'], copy_cards)
                   and not on(after_pins, l['dataMirrorOf'], copy_cards))
                  or (on(before_pins, l['dataMirrorOf'])
@@ -1790,7 +1812,7 @@ def mirrors_off_their_sockets(project, processors, pins, landed_before):
     keeps its copy, and says what the rest are missing. A locked mirror
     stays (the locked-screen rule)."""
     landed = mirror_sources_landed(processors, pins)
-    return [l for l in _mirror_layers(project) if not l.get('locked')
+    return [l for l in _mirror_layers(project) if not locked_by(project, l)
             and str(l['dataMirrorOf']) in landed_before
             and str(l['dataMirrorOf']) not in landed]
 
@@ -2648,15 +2670,21 @@ def released_sockets(processors, pins_before, pins_after):
         - taken_by_pins(processors, pins_after)
 
 
-def carrying_sockets(processors, screens, state):
+def carrying_sockets(processors, screens, state, layer_ids=None):
     """{(cardId, socket)} with a screen port or a backup return on them:
     every pin and its return (taken_by_pins), and what the resolution draws
     on top of them - a copy output feeding a mirror screen holds no pin.
-    What a Clear asks before a snake goes (catalog.forget_cleared_snakes)."""
-    out = taken_by_pins(processors, (state or {}).get('pins'))
+    What a Clear asks before a snake goes (catalog.forget_cleared_snakes).
+    `layer_ids`, a set of ids as strings, reads those screens' alone."""
+    def ours(entry):
+        return layer_ids is None or str(entry.get('layerId')) in layer_ids
+
+    out = taken_by_pins(processors, [p for p in _clean_pins(
+        (state or {}).get('pins')) if ours(p)])
     occupancy = resolve(processors, screens, state)['occupancy']
     for card_id, sockets in occupancy.items():
-        out.update((card_id, int(n)) for n, held in sockets.items() if held)
+        out.update((card_id, int(n)) for n, held in sockets.items()
+                   if any(ours(entry) for entry in held))
     return out
 
 

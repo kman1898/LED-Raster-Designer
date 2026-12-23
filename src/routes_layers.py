@@ -482,26 +482,8 @@ def _emit_layer_echo(layer):
     socketio.emit('layer_updated', layer)
 
 
-def _locked_by(project, layer):
-    """The screens that hold `layer` from a change: itself when locked, the
-    locked members of a half-locked group it is in, or [] when it is free
-    (idm-core.js idmLockedBy, the designer's own rule)."""
-    if layer.get('locked'):
-        return [layer]
-    gid = layer.get('group_id')
-    if not gid:
-        return []
-    group = next((g for g in (project.get('groups') or [])
-                  if isinstance(g, dict) and g.get('id') == gid), None)
-    if not group:
-        return []
-    members = [l for l in project.get('layers') or []
-               if isinstance(l, dict) and l.get('group_id') == gid
-               and (l.get('type') or 'screen') == 'screen']
-    locked = [l for l in members if l.get('locked')]
-    if not locked or len(locked) == len(members):
-        return []
-    return locked
+# The one lock rule, shared with the assignment's own guards.
+_locked_by = port_assignment.locked_by
 
 
 def _locked_message(layers):
