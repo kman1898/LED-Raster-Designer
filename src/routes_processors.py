@@ -915,6 +915,15 @@ def _store_ethernet_ports(card, value):
         catalog.prune_cable_store(cvt, _port_numbers(card_id, cvt.get('id')))
 
 
+def _snakes_logged(names):
+    return {'snakesGone': names} if names else {}
+
+
+def _snakes_note(names):
+    """The reply's note for the snakes a mode switch left with no port."""
+    return {'note': model_swap.snakes_text(names)} if names else None
+
+
 @processors_bp.route('/api/processors/<processor_id>/cards/<card_id>', methods=['PUT'])
 def update_card(processor_id, card_id):
     proc = _find_processor(processor_id)
@@ -1001,12 +1010,18 @@ def update_card(processor_id, card_id):
             return jsonify({'error': why}), 409
     if 'mode' in data:
         # A mode can halve the card (H_4xfiber independent → copy/backup):
-        # snakes and cables on sockets that no longer exist go with them,
-        # and so do the boxes' - a box's span follows the card's count.
+        # cables on sockets that no longer exist go with them, and so do
+        # the boxes' - a box's span follows the card's count.
         catalog.prune_cable_store(card, _port_numbers(card_id))
         for cvt in card.get('cvts') or []:
             catalog.prune_cable_store(
                 cvt, _port_numbers(card_id, cvt.get('id')))
+    snakes_gone = []
+    if before is not None:
+        # The snakes stay, on the same sockets of the same boxes.
+        snakes_gone = model_swap.follow_modes(
+            app.current_project, catalog.resolve_processor(next(
+                p for p in before if p.get('id') == processor_id)), proc)
     # A blank template is the ABSENCE of one, on either side. The primary
     # falls back to the built-in {name}-#, the return to the derived return
     # (derive_return_label) - rung two of its ladder stepping aside. Deleted rather than stored empty,
@@ -1017,8 +1032,9 @@ def update_card(processor_id, card_id):
             card.pop(key, None)
     log_event('processor_card_update', {'id': card_id, 'name': card.get('name'),
                                         'changed': list(changed),
+                                        **_snakes_logged(snakes_gone),
                                         'diff': log_diff.diff(logged_before, card)})
-    return _state()
+    return _state(extra=_snakes_note(snakes_gone))
 
 
 @processors_bp.route('/api/processors/<processor_id>/cards/<card_id>/ports/<int:number>',
@@ -1307,23 +1323,34 @@ def update_cvt(processor_id, cvt_id):
                     f'{box_device.get("name", "This box")} on {inputs} '
                     f'{word} takes {inputs} trunks, and {have}. Free a '
                     f'trunk first.')}), 400
-    # ...and a switch set back to fewer links (an RS12 from 20G to 10G:
-    # one fiber now carries all twelve ports) is held to its link the way
-    # a placement is (port_assignment.link_cap_change_refusal), off the
-    # screens the client sends with the change. Refused, never warned.
-    if inputs is not None and isinstance(data.get('screens'), list):
-        before_procs = app.current_project.get('processors') or []
-        after_procs = copy.deepcopy(before_procs)
-        trial = next((c for p in after_procs for s in p.get('slots') or []
-                      for c in ((s.get('card') or {}).get('cvts') or [])
-                      if c.get('id') == cvt_id), None)
-        if trial is not None:
-            catalog.store_box_inputs(
-                trial, catalog.get_device(trial.get('deviceId')) or {},
-                inputs)
+        if not more:
+            inputs = None       # it runs on that many already
+    # The switch changes the box's footprint the way another model does, so
+    # the boxes after it close up or make room with everything on them, and
+    # it is refused for the same reasons (model_swap): no room for them, a
+    # locked screen it would unplug or move.
+    if inputs is not None:
+        trial, why = model_swap.inputs_plan(
+            app.current_project, proc, cvt_id, inputs, _locked_layers)
+        if why and model_swap.is_locked_reason(why):
+            return jsonify({'error': why, 'locked': True}), 409
+        if why:
+            return jsonify({'error': (
+                f'{box_device.get("name", "This box")} on '
+                f'{model_swap.inputs_text(box_device, inputs)}: {why}')}), 400
+        # And a switch set back to fewer links (an RS12 from 20G to 10G:
+        # one fiber now carries all twelve ports) is held to its link the
+        # way a placement is (port_assignment.link_cap_change_refusal), off
+        # the screens the client sends with the change. Refused, never
+        # warned.
+        if isinstance(data.get('screens'), list):
+            before_procs = app.current_project.get('processors') or []
             found = assignment.link_cap_change_refusal(
-                before_procs, after_procs, data.get('screens'),
-                app.current_project.get(assignment.STATE_KEY) or {})
+                before_procs,
+                [trial['proc'] if p is proc else p for p in before_procs],
+                data.get('screens'),
+                app.current_project.get(assignment.STATE_KEY) or {},
+                {'pins': trial['pinsAfter']})
             if found:
                 return jsonify({'error': found['error'], 'linkCap': True,
                                 'toast': found['toast']}), 409
@@ -1385,15 +1412,10 @@ def update_cvt(processor_id, cvt_id):
         else:
             cvt['beachId'] = value
             cvt.pop('location', None)
+    switched = catalog.resolve_processor(proc) \
+        if role is not None or 'mode' in data else None
     changed = _apply(cvt, data, ('name', 'portLabelTemplate',
                                  'returnLabelTemplate', 'mode'))
-    if inputs is not None:
-        # Stored only where it differs from the box's default
-        # (store_box_inputs): absent is the nameplate, or an RS12's one
-        # fiber, so a box saved before the setting reads as it did.
-        box_device = catalog.get_device(cvt.get('deviceId')) or {}
-        catalog.store_box_inputs(cvt, box_device, inputs)
-        changed['inputs'] = inputs
     for key in ('fiberType', 'fiberFt', 'location', 'beachId'):
         if key in data:
             changed[key] = cvt.get(key)
@@ -1419,19 +1441,35 @@ def update_cvt(processor_id, cvt_id):
     for key in ('snakes', 'portCables'):
         if key in data:
             changed[key] = cvt.get(key)
-    # A box on fewer inputs delivers fewer sockets (16 to 8 on a CVT4K-S):
-    # its port cables past them go, the way a mode change prunes them.
-    if 'mode' in data or inputs is not None:
+    if 'mode' in data:
         catalog.prune_cable_store(cvt, _port_numbers(card.get('id'), cvt_id))
+    # Its snakes stay, on the same sockets of the box.
+    snakes_gone = model_swap.follow_modes(
+        app.current_project, switched, proc) if switched else []
     # Same clearing rule as the card's, for the same reason: a blank hands
     # either template back to what it derives from, and stores nothing.
     for key in ('portLabelTemplate', 'returnLabelTemplate'):
         if key in data and not (cvt.get(key) or '').strip():
             cvt.pop(key, None)
+    # The input switch last, on the record as it now is: the change is one
+    # with a box's model change (model_swap.apply). Stored only where it
+    # differs from the box's default (store_box_inputs): absent is the
+    # nameplate, or an RS12's one fiber, so a box saved before the setting
+    # reads as it did.
+    extra = _snakes_note(snakes_gone)
+    if inputs is not None:
+        mirrors = _mirrors_before()
+        report = model_swap.apply(app.current_project, proc, cvt_id,
+                                  box_device, _next_seq, inputs)
+        cvt = _find_cvt(proc, cvt_id)[1]
+        changed['inputs'] = inputs
+        extra = dict(extra or {}, **_swap_reply(
+            report, cvt_id, mirrors, 'processor_box_inputs'))
     log_event('processor_cvt_update', {'id': cvt_id, 'name': cvt.get('name'),
                                        'changed': list(changed),
+                                       **_snakes_logged(snakes_gone),
                                        'diff': log_diff.diff(logged_before, cvt)})
-    return _state()
+    return _state(extra=extra)
 
 
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>', methods=['DELETE'])
@@ -2716,9 +2754,7 @@ def _swap_pick(proc, cvt_id, device_id):
                                         f'{pick["name"]}.'}), 400)
     if pick['reason']:
         # The locked-screens rule refuses with the designer's own words.
-        locked = pick['reason'].endswith('Unlock it to change it.') \
-            or pick['reason'].endswith('Unlock them to change them.')
-        if locked:
+        if model_swap.is_locked_reason(pick['reason']):
             return None, (jsonify({'error': pick['reason'],
                                    'locked': True}), 409)
         return None, (jsonify({'error': (
@@ -2741,6 +2777,27 @@ def _model_swap_check(processor_id, cvt_id):
     return jsonify({'over': over, 'to': pick['name']})
 
 
+def _swap_reply(report, record_id, mirrors, event):
+    """After model_swap.apply: drop what stood on the cards that went and
+    the mirrors that lost their feed (`mirrors`, _mirrors_before), write
+    the log line and return the reply's extra - the note, and the pins
+    where any moved or came off."""
+    project = app.current_project
+    _prune_backup_refs(report['cardsGone'])
+    extra_pins = _drop_card_pins(report['cardsGone'])
+    gone = _let_mirrors_go(mirrors)
+    log_event(event, dict(model_swap.log_details(report, extra_pins),
+                          id=record_id),
+              msg=model_swap.log_message(report, extra_pins))
+    extra = {}
+    text = model_swap.note(report, project, extra_pins, gone)
+    if text:
+        extra['note'] = text
+    if report['pins'] or report['pinsMoved'] or extra_pins:
+        extra['portAssignments'] = project.get(assignment.STATE_KEY)
+    return extra
+
+
 def _model_swap(processor_id, cvt_id):
     proc, missing = _swap_target(processor_id, cvt_id)
     if missing:
@@ -2756,17 +2813,7 @@ def _model_swap(processor_id, cvt_id):
     device = catalog.get_device(device_id)
     mirrors = _mirrors_before()
     report = model_swap.apply(project, proc, cvt_id, device, _next_seq)
-    removed = report['cardsGone']
-    _prune_backup_refs(removed)
-    extra_pins = _drop_card_pins(removed)
-    gone = _let_mirrors_go(mirrors)
-    text = model_swap.note(report, project, extra_pins, gone)
-    log_event('processor_model_swap',
-              dict(model_swap.log_details(report, extra_pins),
-                   id=cvt_id or processor_id),
-              msg=model_swap.log_message(report, extra_pins))
-    extra = {'note': text, 'swap': {'from': report['old'],
-                                    'to': report['new']}}
-    if report['pins'] or report['pinsMoved'] or extra_pins:
-        extra['portAssignments'] = project.get(assignment.STATE_KEY)
-    return _state(extra=extra)
+    return _state(extra=dict(
+        _swap_reply(report, cvt_id or processor_id, mirrors,
+                    'processor_model_swap'),
+        swap={'from': report['old'], 'to': report['new']}))

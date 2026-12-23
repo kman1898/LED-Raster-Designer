@@ -11,6 +11,12 @@ where there is some, and a box that moves takes everything on it along.
 Held where they are: a box put straight on a copy OPT and a gap a box
 delete left. Backup boxes follow their primaries, a primary waits for its
 mirror box, and a box a locked screen is on never moves.
+
+A box's input switch (2 OPT to 1, 1 to 2) is the same change (section 7).
+A processor's new model keeps every box's screens on that box, and a box
+it does not take is unplugged with its screens (section 8). A fiber end on
+an OPT a box gives up comes off with it (section 9).
+A snake outlives every one of these changes and a mode switch (section 10).
 """
 
 import copy
@@ -31,6 +37,7 @@ VX2000_CONVERTER = 'novastar-vx2000-pro-converter'       # takes 2 OPTs
 H4 = 'novastar-card-h-4xfiber'
 H4E = 'novastar-card-h-4xfiber-enhanced'
 MX40 = 'novastar-mx40-pro'
+MCTRL4K = 'novastar-mctrl4k'
 RS12, GSM = 'megapixel-rs12', 'megapixel-gsm4210p'
 
 
@@ -94,6 +101,21 @@ def _at(client, cid):
 def _swap(client, pid, box, device):
     return client.put(f'/api/processors/{pid}/cvts/{box}/model',
                       json={'deviceId': device})
+
+
+def _set_inputs(client, pid, box, n):
+    return client.put(f'/api/processors/{pid}/cvts/{box}', json={'inputs': n})
+
+
+# The two ways a CVT4K-S on OPT 1-2 comes down to OPT 1, and what the reply
+# calls each.
+SHRINK = {
+    'model': (lambda client, pid, box: _swap(client, pid, box, CVT10),
+              'Swapped {} to CVT10-S.'),
+    'inputs': (lambda client, pid, box: _set_inputs(client, pid, box, 1),
+               'Set {} to 1 OPT.'),
+}
+shrinks = pytest.mark.parametrize('how', list(SHRINK))
 
 
 def _model(client, pid, box, device):
@@ -184,6 +206,14 @@ def test_a_swap_reads_as_the_same_boxes_added_in_that_order(client, boxes, n):
 
 # ── everything on the box goes along ─────────────────────────────────────
 
+def _ends(client, pid, cid, cable, trunks):
+    """Outputs `trunks` patched onto a fiber on the Fiber Plan, each on its
+    own pair: OPT 1 on strands 1 and 2, OPT 2 on 3 and 4."""
+    _ok(client.put('/api/project/fiber-plan', json={'ends': [
+        {'out': f'{pid}:{cid}:{t}', 'cable': cable,
+         'strands': [2 * t + 1, 2 * t + 2]} for t in trunks]}))
+
+
 def _full_rig(client):
     """P1 and P2 (CVT4K-S) with a screen on each, and on P2 one of
     everything that is stored under a card-wide port number or an output."""
@@ -213,23 +243,23 @@ def _full_rig(client):
         _ok(client.put(
             f'/api/processors/{pid}/cvts/{box}/fiber-links/{key}',
             json={'cable': tac, 'strands': strands}))
-    _ok(client.put('/api/project/fiber-plan', json={'ends': [
-        {'out': f'{pid}:{cid}:{t}', 'cable': tac,
-         'strands': [2 * t + 1, 2 * t + 2]} for t in range(4)]}))
+    _ends(client, pid, cid, tac, range(4))
     return {'pid': pid, 'cid': cid, 'other': other, 'p1': p1, 'p2': p2,
             'left': left, 'right': right, 'tac': tac}
 
 
-def test_a_box_that_moves_takes_everything_on_it_along(client):
+@shrinks
+def test_a_box_that_moves_takes_everything_on_it_along(client, how):
+    change, said = SHRINK[how]
     r = _full_rig(client)
     cid = r['cid']
     links = copy.deepcopy(_raw(_project(), cid)['cvts'][1]['fiberLinks'])
     on = _faces(client, cid, r['right'])
     assert on == [('P2', n) for n in (1, 2, 3, 4)]
-    body = _ok(_swap(client, r['pid'], r['p1'], CVT10))
+    body = _ok(change(client, r['pid'], r['p1']))
     assert body['note'].startswith(
-        'Swapped P1 to CVT10-S. P2 moved to OPT 2-3 with its screen. Ports 9 '
-        'and 10 were unplugged: LEFT ports 3 and 4.'), body['note']
+        f'{said.format("P1")} P2 moved to OPT 2-3 with its screen. Ports 9 '
+        f'and 10 were unplugged: LEFT ports 3 and 4.'), body['note']
 
     # the screens: P2's on the same sockets of the box, P1's 7 and 8 kept
     assert _faces(client, cid, r['right']) == on
@@ -259,12 +289,16 @@ def test_a_box_that_moves_takes_everything_on_it_along(client):
     assert body['fiberPlan']['ends'] == [
         {'out': f'{r["pid"]}:{cid}:{t}', 'cable': r['tac'], 'strands': s}
         for t, s in ((0, [1, 2]), (1, [5, 6]), (2, [7, 8]))]
+    # P1's own second end, on the OPT it gave up, is said
+    assert 'OPT 2 was unpatched from TAC A on the Fiber Plan.' \
+        in body['note'], body['note']
 
 
-def test_undo_and_redo_put_every_store_back(client):
+@shrinks
+def test_undo_and_redo_put_every_store_back(client, how):
     r = _full_rig(client)
     before = copy.deepcopy(client.get('/api/project').get_json())
-    _ok(_swap(client, r['pid'], r['p1'], CVT10))
+    _ok(SHRINK[how][0](client, r['pid'], r['p1']))
     after = copy.deepcopy(client.get('/api/project').get_json())
     keys = ('processors', 'snakes', 'fiberPlan', assignment.STATE_KEY)
     assert all(before[k] != after[k] for k in keys)
@@ -544,3 +578,398 @@ def test_a_locked_mirror_screen_holds_its_box_too(client):
     _layer(mirror)['locked'] = True
     assert _model(client, pid, ids['C1'], CVT10)['reason'] == (
         'C2 would move. MIRROR is locked. Unlock it to change it.')
+
+
+# ── 7. a box's input switch ──────────────────────────────────────────────
+
+def test_the_input_switch_puts_the_next_box_on_the_next_opt(client):
+    """2 OPT to 1 and back: the box after it closes up and then makes room,
+    with its screen, and a third box lands on the third OPT."""
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    _add(client, pid, cid, 'B', CVT10)
+    wall = _screen(client, 'WALL')
+    _place(client, wall, 'WALL', cid, 19, 21)
+    on = _faces(client, cid, wall)
+    assert on == [('B', 3), ('B', 4), ('B', 5)]
+    body = _ok(_set_inputs(client, pid, a, 1))
+    assert body['note'] == 'Set A to 1 OPT. B moved to OPT 2 with its screen.'
+    assert body['portAssignments'] == _project()[assignment.STATE_KEY]
+    assert _at(client, cid) == {'A': 'OPT 1', 'B': 'OPT 2'}
+    assert _faces(client, cid, wall) == on
+    body = _ok(_set_inputs(client, pid, a, 2))
+    assert body['note'] == 'Set A to 2 OPT. B moved to OPT 3 with its screen.'
+    assert _at(client, cid) == {'A': 'OPT 1-2', 'B': 'OPT 3'}
+    assert _faces(client, cid, wall) == on
+    assert _ports(wall) == [19, 20, 21]
+
+
+def test_the_input_switch_never_leaves_a_screen_on_a_port_that_is_gone(
+        client):
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    wall = _screen(client, 'WALL')
+    _place(client, wall, 'WALL', cid, 7, 10)
+    body = _ok(_set_inputs(client, pid, a, 1))
+    assert body['note'] == ('Set A to 1 OPT. Ports 9 and 10 were unplugged: '
+                            'WALL ports 3 and 4. Place them again.')
+    assert _ports(wall) == [7, 8]
+
+
+def test_the_input_switch_says_nothing_where_nothing_else_changed(client):
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    for n in (1, 2, 2):
+        body = _ok(_set_inputs(client, pid, a, n))
+        assert 'note' not in body and 'portAssignments' not in body
+
+
+def test_the_input_switch_with_no_room_is_refused_and_says_why(client):
+    """OPT 5-8 are free on a card in backup mode, but they are copies."""
+    pid, (cid,) = _h9(client, (H4E, 'backup'))
+    a = _add(client, pid, cid, 'A', CVT4K, inputs=1)
+    for name in 'BCD':
+        _add(client, pid, cid, name, CVT10)
+    before = copy.deepcopy(_project())
+    resp = client.put(f'/api/processors/{pid}/cvts/{a}',
+                      json={'inputs': 2, 'name': 'SHOULD NOT LAND'})
+    assert resp.status_code == 400
+    assert resp.get_json()['error'] \
+        == 'CVT4K-S on 2 OPT: No room to move the boxes after it'
+    assert _project() == before
+
+
+def test_a_locked_screen_refuses_the_input_switch(client):
+    """One the switch would unplug, and one on a box that would move."""
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    _add(client, pid, cid, 'B', CVT10)
+    sl, sr = _screen(client, 'SL'), _screen(client, 'SR')
+    _place(client, sl, 'SL', cid, 17, 18)
+    _place(client, sr, 'SR', cid, 9, 9)
+    for lid, message in (
+            (sl, 'B would move. SL is locked. Unlock it to change it.'),
+            (sr, 'SR is locked. Unlock it to change it.')):
+        _layer(lid)['locked'] = True
+        before = copy.deepcopy(_project())
+        resp = _set_inputs(client, pid, a, 1)
+        assert resp.status_code == 409
+        assert resp.get_json() == {'error': message, 'locked': True}
+        assert _project() == before
+        _layer(lid)['locked'] = False
+    _ok(_set_inputs(client, pid, a, 1))
+
+
+def test_a_20g_switch_set_to_10g_takes_the_next_one_along(client):
+    """A HELIOS numbers its ports switch after switch, so the ports stay;
+    the switch after it goes to the next output, with its fiber."""
+    pid, cid = _unit(client, 'megapixel-helios-8k')
+    for box in _card(client, cid)['cvts']:
+        _ok(client.delete(f'/api/processors/{pid}/cvts/{box["id"]}'))
+    a = _add(client, pid, cid, 'A', RS12, inputs=2)
+    _add(client, pid, cid, 'B', RS12)
+    wall = _screen(client, 'WALL')
+    _place(client, wall, 'WALL', cid, 13, 15)
+    on = _faces(client, cid, wall)
+    tac = _ok(client.post('/api/fiber-cables', json={
+        'kind': 'tac', 'strands': 12}))['fiberCables'][-1]['id']
+    _ends(client, pid, cid, tac, range(3))
+    body = _ok(_set_inputs(client, pid, a, 1))
+    assert _at(client, cid) == {'A': 'trunk A', 'B': 'trunk B'}
+    assert _faces(client, cid, wall) == on and _ports(wall) == [13, 14, 15]
+    assert [(e['out'].rpartition(':')[2], e['strands'])
+            for e in body['fiberPlan']['ends']] == [('0', [1, 2]),
+                                                    ('1', [5, 6])]
+
+
+def test_the_input_switch_writes_the_log_line(client, monkeypatch):
+    import routes_processors
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    _add(client, pid, cid, 'B', CVT10)
+    seen = []
+    monkeypatch.setattr(routes_processors, 'log_event',
+                        lambda action, details=None, **kw:
+                        seen.append((action, details, kw)))
+    _ok(_set_inputs(client, pid, a, 1))
+    _action, details, kw = next(s for s in seen
+                                if s[0] == 'processor_box_inputs')
+    assert details['moved'] == [{'box': 'B', 'to': 'OPT 2', 'screens': 0}]
+    assert kw['msg'] == ('Box inputs: A 2 OPT to 1 OPT; moved B to OPT 2; '
+                         'nothing unplugged')
+
+
+# ── 8. a processor's new model ───────────────────────────────────────────
+
+def _mx40_with_a_box_the_mctrl4k_refuses(client):
+    """An MX40 Pro with a converter on OPT 1-2, which a MCTRL4K does not
+    take, and two CVT10-S after it, a screen on each of the three."""
+    pid, cid = _unit(client, MX40, '40-port')
+    ids = {'X': _add(client, pid, cid, 'X', VX2000_CONVERTER),
+           'B': _add(client, pid, cid, 'B', CVT10),
+           'C': _add(client, pid, cid, 'C', CVT10)}
+    lids = {}
+    for name, first, last in (('ONX', 3, 4), ('ONB', 28, 29), ('ONC', 33, 34)):
+        lids[name] = _screen(client, name)
+        _place(client, lids[name], name, cid, first, last)
+    assert _at(client, cid) == {'X': 'OPT 1-2', 'B': 'OPT 3', 'C': 'OPT 4'}
+    return pid, cid, ids, lids
+
+
+def test_a_kept_box_keeps_its_screens_and_a_dropped_ones_are_listed(client):
+    pid, cid, ids, lids = _mx40_with_a_box_the_mctrl4k_refuses(client)
+    _ok(client.put(f'/api/processors/{pid}/cvts/{ids["B"]}', json={
+        'portCables': {'21': {'ft': 50}, '30': {'ft': 75}}}))
+    _ok(client.post('/api/snakes', json={'name': 'RED', 'ft': 100, 'members': [
+        {'kind': 'cvt', 'id': ids['C'], 'socket': n} for n in (33, 34)]}))
+    port = f'/api/processors/{pid}/cards/{cid}/ports'
+    _ok(client.put(f'{port}/22', json={'name': 'SPARE'}))
+    _ok(client.put(f'{port}/5', json={'name': 'ON X'}))
+    tac = _ok(client.post('/api/fiber-cables', json={
+        'kind': 'tac', 'strands': 12}))['fiberCables'][-1]['id']
+    _ends(client, pid, cid, tac, range(4))
+    assert _faces(client, cid, lids['ONB']) == [('B', 8), ('B', 9)]
+    assert _faces(client, cid, lids['ONC']) == [('C', 3), ('C', 4)]
+    before = copy.deepcopy(client.get('/api/project').get_json())
+
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': MCTRL4K}))
+    assert _at(client, cid) == {'B': 'OPT 1', 'C': 'OPT 2'}
+    # 8 ports an OPT now: B's ninth is gone and said, the rest is where it
+    # was, and nothing of X's is on B
+    assert _faces(client, cid, lids['ONB']) == [('B', 8)]
+    assert _faces(client, cid, lids['ONC']) == [('C', 3), ('C', 4)]
+    assert _ports(lids['ONX']) == []
+    assert body['note'].startswith(
+        'Swapped MX40 Pro to MCTRL4K. B moved to OPT 1 with its screen. C '
+        'moved to OPT 2 with its screen. Box X was unplugged. Ports 3, 4 '
+        'and 29 were unplugged: ONX ports 1 and 2 and ONB port 2.'), \
+        body['note']
+    assert body['note'].endswith('Place them again.')
+    assert body['portAssignments'] == _project()[assignment.STATE_KEY]
+    raw = _raw(_project(), cid)
+    assert raw['cvts'][0]['portCables'] == {'1': {'ft': 50}}
+    assert [m['socket'] for m in _project()['snakes'][0]['members']] \
+        == [11, 12]
+    assert raw['portNames'] == {'2': 'SPARE'}
+    assert body['fiberPlan']['ends'] == [
+        {'out': f'{pid}:{cid}:0', 'cable': tac, 'strands': [5, 6]},
+        {'out': f'{pid}:{cid}:1', 'cable': tac, 'strands': [7, 8]}]
+    assert 'OPT 1 and OPT 2 were unpatched from TAC A on the Fiber Plan.' \
+        in body['note']
+
+    _ok(client.put('/api/project', json=copy.deepcopy(before)))
+    now = client.get('/api/project').get_json()
+    for key in ('processors', 'snakes', 'fiberPlan', assignment.STATE_KEY):
+        assert now[key] == before[key], key
+
+
+def test_a_locked_screen_on_a_box_a_new_model_moves_refuses_it(client):
+    pid, cid, _ids, lids = _mx40_with_a_box_the_mctrl4k_refuses(client)
+    _layer(lids['ONC'])['locked'] = True
+    message = 'C would move. ONC is locked. Unlock it to change it.'
+    models = _ok(client.get(f'/api/processors/{pid}/model'))['models']
+    assert next(m for m in models if m['id'] == MCTRL4K)['reason'] == message
+    before = copy.deepcopy(_project())
+    resp = client.put(f'/api/processors/{pid}/model',
+                      json={'deviceId': MCTRL4K})
+    assert resp.status_code == 409
+    assert resp.get_json() == {'error': message, 'locked': True}
+    assert _project() == before
+
+
+def test_a_primary_that_only_backs_up_now_gives_its_screens_up(client):
+    """An MX40 Pro's OPT 3 carries ports of its own in 40-port mode; a
+    MCTRL4K's copies OPT 1. The box stays, its screen comes off and is
+    listed: it never lands on the box it backs up."""
+    pid, cid = _unit(client, MX40, '40-port')
+    for name in 'ABC':
+        _add(client, pid, cid, name, CVT10)
+    a, c = _screen(client, 'ONA'), _screen(client, 'ONC')
+    _place(client, a, 'ONA', cid, 1, 2)
+    _place(client, c, 'ONC', cid, 23, 24)
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': MCTRL4K}))
+    assert _at(client, cid) == {'A': 'OPT 1', 'B': 'OPT 2', 'C': 'OPT 3'}
+    assert _faces(client, cid, a) == [('A', 1), ('A', 2)]
+    assert _ports(c) == []
+    assert 'Ports 23 and 24 were unplugged: ONC ports 1 and 2.' \
+        in body['note'], body['note']
+
+
+def test_a_model_with_no_boxes_keeps_the_screens_its_own_ports_have(client):
+    """An SX40 made an S8: the S8 takes no boxes, and the screens on ports
+    1 to 8 stay on its ports 1 to 8, as an S8 made an SX40 keeps them."""
+    pid, cid = _unit(client, 'brompton-sx40')
+    wall = _screen(client, 'WALL')
+    _layer(wall)['processorType'] = 'brompton'
+    _place(client, wall, 'WALL', cid, 7, 11)
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': 'brompton-s8'}))
+    assert _ports(wall) == [7, 8]
+    assert 'Ports 9-11 were unplugged: WALL ports 3-5.' in body['note']
+
+
+# ── 9. a fiber end on an OPT a box gives up ──────────────────────────────
+
+@shrinks
+def test_the_next_box_never_picks_up_the_last_boxs_fiber_end(client, how):
+    change, said = SHRINK[how]
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    tac = _ok(client.post('/api/fiber-cables', json={
+        'kind': 'tac', 'strands': 12}))['fiberCables'][-1]['id']
+    _ends(client, pid, cid, tac, (0, 1, 3))
+    # its backup unit's output is patched too
+    _project()['fiberPlan']['ends'].append(
+        {'out': f'{pid}:{cid}:1:b', 'cable': tac, 'strands': [9, 10]})
+    before = copy.deepcopy(client.get('/api/project').get_json())
+    body = _ok(change(client, pid, a))
+    assert body['note'] == (
+        f'{said.format("A")} OPT 2 and OPT 2 of the backup unit were '
+        f'unpatched from TAC A on the Fiber Plan.')
+    # OPT 4's end was never this box's
+    kept = [f'{pid}:{cid}:0', f'{pid}:{cid}:3']
+    assert [e['out'] for e in body['fiberPlan']['ends']] == kept
+    _add(client, pid, cid, 'NEXT', CVT10)
+    assert _at(client, cid)['NEXT'] == 'OPT 2'
+    assert [e['out'] for e in _project()['fiberPlan']['ends']] == kept
+    _ok(client.put('/api/project', json=copy.deepcopy(before)))
+    assert client.get('/api/project').get_json()['fiberPlan'] \
+        == before['fiberPlan']
+
+
+# ── 10. a snake outlives the change ──────────────────────────────────────
+#
+# The owner (2026-12-23): snakes go when hardware is removed, "Unless
+# hardware is converted".
+
+def _snake(client, name, ft, *ports):
+    """A snake on `ports`, (box id, card-wide number) pairs."""
+    _ok(client.post('/api/snakes', json={'name': name, 'ft': ft, 'members': [
+        {'kind': 'cvt', 'id': box, 'socket': n} for box, n in ports]}))
+
+
+def _snakes():
+    """{name: (length, [(box id, card-wide number)])} as stored."""
+    return {s['name']: (s['ft'], [(m['id'], m['socket'])
+                                  for m in s['members']])
+            for s in _project().get('snakes') or []}
+
+
+@shrinks
+def test_a_snake_stays_and_only_an_empty_one_goes_by_name(client, how):
+    change, said = SHRINK[how]
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    b = _add(client, pid, cid, 'B', CVT10)
+    # no screen anywhere: a snake is the loom's, not the screen's
+    _snake(client, 'RED', 100, (a, 7), (a, 8), (a, 9), (b, 17))
+    _snake(client, 'BLUE', 50, (a, 15), (b, 18), (b, 19))
+    _snake(client, 'GONE', 25, (a, 11), (a, 12))
+    before = copy.deepcopy(client.get('/api/project').get_json())
+    body = _ok(change(client, pid, a))
+    assert _snakes() == {'RED': (100, [(a, 7), (a, 8), (b, 9)]),
+                         'BLUE': (50, [(b, 10), (b, 11)])}
+    assert [s['name'] for s in body['snakes']] == ['RED', 'BLUE']
+    assert body['note'] == (
+        f'{said.format("A")} B moved to OPT 2. Snake GONE was removed: it '
+        f'has no port left.')
+    _ok(client.put('/api/project', json=copy.deepcopy(before)))
+    assert client.get('/api/project').get_json()['snakes'] \
+        == before['snakes']
+
+
+def test_two_snakes_that_go_are_both_named(client):
+    """A name that says snake already does not say it twice."""
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a = _add(client, pid, cid, 'A', CVT4K)
+    _snake(client, '', 25, (a, 11))
+    _snake(client, 'GONE', 25, (a, 12))
+    assert list(_snakes()) == ['SNAKE A', 'GONE']
+    body = _ok(_set_inputs(client, pid, a, 1))
+    assert body['note'] == ('Set A to 1 OPT. SNAKE A and snake GONE were '
+                            'removed: they have no port left.')
+
+
+def test_a_new_processor_model_keeps_the_snakes(client):
+    """A port of the box it drops leaves its snake; a snake of nothing else
+    goes by name; the kept boxes' own follow them."""
+    pid, cid, ids, _lids = _mx40_with_a_box_the_mctrl4k_refuses(client)
+    x, b, c = ids['X'], ids['B'], ids['C']
+    _snake(client, 'RED', 100, (x, 3), (b, 22), (c, 33))
+    _snake(client, 'GONE', 50, (x, 5), (x, 6))
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': MCTRL4K}))
+    assert _snakes() == {'RED': (100, [(b, 2), (c, 11)])}
+    assert 'Snake GONE was removed: it has no port left.' in body['note']
+    assert 'RED' not in body['note']
+
+
+def test_a_port_keeps_its_place_though_its_screen_comes_off(client):
+    """The MCTRL4K's OPT 3 copies OPT 1: C's screen comes off (section 8),
+    and its sockets, the backups of 1 to 8 now, stay in their snake."""
+    pid, cid = _unit(client, MX40, '40-port')
+    c = [_add(client, pid, cid, name, CVT10) for name in 'ABC'][-1]
+    wall = _screen(client, 'ONC')
+    _place(client, wall, 'ONC', cid, 23, 24)
+    _snake(client, 'RED', 100, (c, 23), (c, 24))
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': MCTRL4K}))
+    assert _ports(wall) == []
+    assert _snakes() == {'RED': (100, [(c, 3), (c, 4)])}
+    assert 'nake' not in body['note']
+
+
+def test_a_mode_switch_keeps_the_snakes_there_and_back(client):
+    """An H_4xfiber's OPT 3 gives ports 17 to 24 in Independent and the
+    backups of 1 to 8 in Backup, out of the same sockets."""
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    a, _b, c = [_add(client, pid, cid, name, CVT10) for name in 'ABC']
+    _snake(client, 'RED', 100, (a, 8), (c, 17), (c, 18))
+    _snake(client, 'BLUE', 50, (c, 24))
+    was = _snakes()
+    card = f'/api/processors/{pid}/cards/{cid}'
+    body = _ok(client.put(card, json={'mode': 'backup'}))
+    assert _snakes() == {'RED': (100, [(a, 8), (c, 1), (c, 2)]),
+                         'BLUE': (50, [(c, 8)])}
+    assert 'note' not in body
+    _ok(client.put(card, json={'mode': 'independent'}))
+    assert _snakes() == was
+
+
+def test_mirror_or_backup_keeps_the_boxs_snakes(client):
+    pid, cid = _unit(client, MX40, '20-port')
+    c = [_add(client, pid, cid, name, CVT10) for name in 'ABC'][-1]
+    _snake(client, 'RED', 100, (c, 3), (c, 4))
+    for role, ports in (('mirror', [23, 24]), ('backup', [3, 4])):
+        _ok(client.put(f'/api/processors/{pid}/cvts/{c}',
+                       json={'copyRole': role}))
+        assert _snakes() == {'RED': (100, [(c, n) for n in ports])}
+
+
+def test_a_mode_switch_names_the_snake_it_empties(client):
+    """A GSM4210P's port 9 is its copper SFP, there in that mode only."""
+    pid, cid = _unit(client, GSM, 'copper-sfp')
+    for box in _card(client, cid)['cvts']:
+        _ok(client.delete(f'/api/processors/{pid}/cvts/{box["id"]}'))
+    _ok(client.post('/api/snakes', json={'name': 'RED', 'members': [
+        {'kind': 'card', 'id': cid, 'socket': 9}]}))
+    body = _ok(client.put(f'/api/processors/{pid}/cards/{cid}',
+                          json={'mode': 'base'}))
+    assert _snakes() == {}
+    assert body['note'] == 'Snake RED was removed: it has no port left.'
+
+
+def test_a_backup_output_never_takes_a_port_from_another_snake(client):
+    """A CVT4K-S on an MCTRL R5 has ports 1 to 8 and their backups. The
+    second half's snake cannot stand on ports 1 to 8 beside the first
+    half's, so it leaves, whichever is first in the list."""
+    pid, cid = _unit(client, MCTRL4K)
+    a = _add(client, pid, cid, 'A', CVT4K)
+    _snake(client, 'LATE', 50, (a, 11), (a, 12))
+    _snake(client, 'FIRST', 100, (a, 3), (a, 4))
+    body = _ok(client.put(f'/api/processors/{pid}/model',
+                          json={'deviceId': 'novastar-mctrl-r5'}))
+    assert _snakes() == {'FIRST': (100, [(a, 3), (a, 4)])}
+    assert 'Snake LATE was removed: it has no port left.' in body['note']
