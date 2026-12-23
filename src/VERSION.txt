@@ -202,6 +202,9 @@ HARDWARE
   letter is the output the switch is on, "A-B" for one on 20G. A name you
   typed stays as it is, and a switch alone on its HELIOS keeps the plain
   name.
+- CHANGE: When you change a breakout box to a model that takes fewer or
+  more OPTs, the boxes after it on that card close up or make room, with
+  their screens, cables and fiber, so the second box is on the second OPT.
 - FIX: The binder names the HELIOS outputs each switch is on, and an
   output that feeds a switch no longer reads "not used".
 

@@ -22,6 +22,16 @@ input it lacks, a backup pairing whose port counts no longer match. One
 undo puts the old model and everything unplugged back (the client's
 whole-project snapshot, like every processor edit).
 
+A BOX'S PLACE IN ITS CARD'S LIST DECIDES ITS OPT (owner, 2026-12-23: "They
+should go in the place they are. cvt 10 in position 2 would be opt 2 by
+default in this example"). Behind a box that takes fewer OPTs than it did
+the boxes after it close up; for one that takes more they move along where
+there is room; and each takes everything on it along - its screens, cables,
+snakes, port names, backup picks and fiber (_move_along). What holds still:
+a box put straight on a copy OPT, a gap a box delete left (delete_cvt), and
+a primary whose mirror box has no room to go with it. The reply says which
+boxes moved and where to.
+
 WHAT IS NEVER OFFERED, because an existing rule refuses it, never warns:
 - a processor model one of the screens on it may not map to (the platform
   wall, port_assignment.platform_allows, the check a port drop meets);
@@ -29,9 +39,10 @@ WHAT IS NEVER OFFERED, because an existing rule refuses it, never warns:
   a chassis a chassis (its cards stay in the slots it still has);
 - a box the box picker's rules refuse behind its sender
   (processor_catalog.can_add_cvt: vendor, trunk rate, room on the trunks,
-  and any rule added there later), or one that would push the boxes beside
-  it onto other trunks;
-- a swap that would unplug a locked screen (the locked-screens rule).
+  and any rule added there later), or one the boxes after it cannot make
+  room for;
+- a swap that would unplug a locked screen, or move the box a locked screen
+  is on (the locked-screens rule).
 Each comes back grayed with its reason in a few words.
 
 WHAT IS WARNED, FIRST (owner, 2026-12-02: "warn first then have to click
@@ -150,12 +161,13 @@ def and_list(items):
 
 # ── Applying a model to a copy of the record ────────────────────────────
 
-def _retarget_box(card, cvt, device, rcard):
+def _retarget_box(proc, card, cvt, device, rcard):
     """Make `cvt` (on `card`) a `device`, keeping its footprint where the
     new box can run on the trunks it holds (a CVT4K-S takes one OPT in a
-    CVT10's place). Where the footprint does change, every box on the card
-    holds the trunk it is on (hold_box_trunks), so the boxes beside it
-    stay where they are and the check below sees any that could not."""
+    CVT10's place). Where the footprint does change, the boxes after it
+    close up or make room (_Layout). Returns (why, stays): why it cannot,
+    '' or plan's `moved` word, and the boxes that could not go along with
+    their pair."""
     old_takes = catalog.box_trunks_in(cvt)
     full = catalog.trunks_in(device)
     one = bool(catalog.single_input(device)) and old_takes == 1 and full > 1
@@ -165,8 +177,233 @@ def _retarget_box(card, cvt, device, rcard):
         cvt['inputs'] = 1
     else:
         cvt.pop('inputs', None)
-    if (1 if one else full) != old_takes and len(card.get('cvts') or []) > 1:
-        catalog.hold_box_trunks(card, rcard)
+    takes = catalog.box_trunks_in(cvt)
+    if takes == old_takes or len(card.get('cvts') or []) < 2:
+        return '', []
+    lay = _Layout(card, rcard, cvt.get('id'), old_takes, takes)
+    if not lay.on_trunks:
+        return '', []
+    why = lay.close_up() if takes < old_takes else lay.make_room()
+    if not why:
+        _settle_trunks(proc, card, lay)
+    return why, lay.stays
+
+
+class _Layout:
+    """Where the boxes on one card go when box `box_id` starts taking
+    `takes` trunks rather than `was`: `at` {box id: first trunk}, and
+    `stays` [(box id, its pair's box id, 'backup' or 'mirror')] for a box
+    that stayed because the two could not go together.
+
+    The boxes after the changed one move as one run, by the trunks it gave
+    up or took, so the card reads as if the same boxes had been added in
+    that order (resolve_card's lowest free trunks). On a mode with copy
+    trunks the primaries and the copies are two runs: a primary never
+    slides onto a copy trunk nor a copy onto a primary one. A backup box
+    follows its primary where there is room and else waits for the box in
+    its way to change; a mirror box copies the same ports before and after,
+    so its primary waits with it."""
+
+    def __init__(self, card, rcard, box_id, was, takes):
+        raw = {b.get('id'): b for b in card.get('cvts') or []}
+        device = catalog.get_device(card.get('deviceId')) or {}
+        self.trunks = device.get('trunks') or 0
+        split = catalog.first_copy_trunk(card)
+        self.split = self.trunks if split is None else split
+        self.box, self.was = box_id, was
+        self.at, self.takes, self.stays = {}, {}, []
+        self.fixed, self.mirrors, self.linked = set(), set(), {}
+        for box in (rcard or {}).get('cvts') or []:
+            bid, start = box.get('id'), box.get('trunkIndex')
+            if (box.get('beyondTrunks') and not box.get('onOutputs')) \
+                    or not isinstance(start, int) or bid not in raw:
+                continue
+            self.at[bid] = start
+            self.takes[bid] = takes if bid == box_id \
+                else (box.get('trunksIn') or 1)
+            if start < self.split:
+                continue
+            if box.get('copyRole') == 'mirror':
+                self.mirrors.add(bid)
+            mate = raw[bid].get('backupOf') or raw[bid].get('copyOf')
+            if mate:
+                self.linked[bid] = mate
+            elif not catalog.is_box_fed(device) \
+                    and catalog.held_trunk(raw[bid]) is not None:
+                # put straight on this copy OPT (add_cvt's `trunk`)
+                self.fixed.add(bid)
+        self.on_trunks = box_id in self.at
+
+    def is_copy(self, bid):
+        return self.at[bid] >= self.split
+
+    def after(self):
+        """The boxes past the changed one on its side of the split, in
+        trunk order."""
+        side = self.is_copy(self.box)
+        return sorted((b for b in self.at
+                       if self.at[b] > self.at[self.box]
+                       and self.is_copy(b) == side), key=self.at.get)
+
+    def sources(self, at):
+        """What each mirror box copies in layout `at`: {mirror: [(primary,
+        its input) or None]}, one for each trunk the mirror box takes."""
+        on = {t: (b, t - start) for b, start in at.items()
+              if start < self.split
+              for t in range(start, start + self.takes[b])}
+        return {m: [on.get(t % self.split)
+                    for t in range(at[m], at[m] + self.takes[m])]
+                for m in self.mirrors}
+
+    def fits(self, at):
+        """Whether layout `at` holds: every box on trunks of its own and on
+        its own side of the split, no primary pushed across it, every
+        mirror box copying what it copied."""
+        held = set()
+        for b, start in at.items():
+            run = set(range(start, start + self.takes[b]))
+            if start < 0 or start + self.takes[b] > self.trunks \
+                    or run & held or (start >= self.split) != self.is_copy(b):
+                return False
+            if start > self.at[b] and start < self.split < start + len(run):
+                return False
+            held |= run
+        return self.sources(at) == self.sources(self.at)
+
+    def primary_of(self, at, copy):
+        """The box a backup box backs up in layout `at`: the one it was
+        paired with, else the one whose first trunk its own first copies."""
+        if self.linked.get(copy) in at:
+            return self.linked[copy]
+        want = at[copy] - self.split
+        return next((b for b, start in at.items()
+                     if start == want and start < self.split), None)
+
+    def backups(self):
+        """The backup boxes that may move, in trunk order."""
+        return [c for c in sorted(self.at, key=self.at.get)
+                if self.is_copy(c) and c not in self.mirrors
+                and c not in self.fixed]
+
+    def behind(self, at):
+        """How many backup boxes sit behind their primary in `at`."""
+        return sum(1 for c in self.backups()
+                   if at.get(self.primary_of(at, c)) == at[c] - self.split)
+
+    def with_mirrors(self, boxes):
+        """`boxes` and every mirror box or primary that must go along."""
+        out, more = set(), set(boxes)
+        while more - out:
+            out |= more
+            for m, copied in self.sources(self.at).items():
+                pair = {s[0] for s in copied if s} | {m}
+                if pair & out:
+                    more |= pair
+        return out
+
+    def close_up(self):
+        """The run right behind the changed box moves back by the trunks it
+        gave up. A box past a gap stays where it is."""
+        freed = self.was - self.takes[self.box]
+        run, end = [], self.at[self.box] + self.was
+        for b in self.after():
+            if self.at[b] != end or b in self.fixed:
+                break
+            run.append(b)
+            end += self.takes[b]
+        copies = self.is_copy(self.box)
+        best, score = None, self.behind(self.at)
+        for n in range(len(run), 0, -1):
+            going = self.with_mirrors(run[:n])
+            if self.box in going or going & self.fixed:
+                continue
+            at = {b: start - freed if b in going else start
+                  for b, start in self.at.items()}
+            if not self.fits(at):
+                continue
+            if not copies:
+                best = at
+                break
+            # Copies close up only where that puts more of them where they
+            # belong than staying does.
+            here = self.behind(at) + len(going & self.mirrors)
+            if here > score:
+                best, score = at, here
+        if best is None:
+            if run and not copies:
+                self.stays += [
+                    (run[0], m, 'mirror') for m in
+                    sorted(self.with_mirrors(run[:1]) & self.mirrors,
+                           key=self.at.get)][:1]
+            return ''
+        self.at = self.backups_follow(best)
+        return ''
+
+    def backups_follow(self, at):
+        """Layout `at` with the backup box of each primary that moved put
+        behind it again, where those trunks are free."""
+        pairs = [(c, self.primary_of(self.at, c)) for c in self.backups()]
+        for c, p in pairs:
+            if p is None or at[p] == self.at[p]:
+                continue
+            want = at[p] + self.split
+            trial = dict(at, **{c: want})
+            if self.fits(trial):
+                at = trial
+            elif at[c] != want:
+                self.stays.append((c, p, 'backup'))
+        return at
+
+    def make_room(self):
+        """The boxes after the changed one move along by what it takes
+        more, as far as the first gap that takes it up, each with its copy
+        box. Returns '' or why they cannot."""
+        end = self.at[self.box] + self.takes[self.box]
+        at, by = dict(self.at), {}
+        for b in self.after():
+            if at[b] >= end:
+                break
+            if b in self.fixed:
+                return 'others'
+            at[b], by[b] = end, end - at[b]
+            end += self.takes[b]
+        for m, copied in self.sources(self.at).items():
+            for b in {s[0] for s in copied if s} & set(by):
+                if m not in self.fixed:
+                    at[m] = self.at[m] + by[b]
+        for c in self.backups():
+            p = self.primary_of(self.at, c)
+            if p in by:
+                at[c] = at[p] + self.split
+        if not self.fits(at) or self.behind(at) < self.behind(self.at):
+            return 'others' if by else 'room'
+        self.at = at
+        return ''
+
+
+def _settle_trunks(proc, card, lay):
+    """Put the boxes where `lay` says, on the records: plain list order (no
+    `trunk` at all) wherever resolve_card lays them out the same, so the
+    next box added or changed goes by the list too; else the ones that
+    would land elsewhere (past a gap a delete left) hold their trunk."""
+    boxes = [b for b in card.get('cvts') or []
+             if b.get('id') in lay.at and b.get('id') not in lay.fixed]
+
+    def as_laid_out():
+        now = {b['id']: b.get('trunkIndex')
+               for b in catalog.resolve_card(card, proc).get('cvts') or []}
+        return all(now.get(b) == start for b, start in lay.at.items())
+
+    for box in boxes:
+        box.pop('trunk', None)
+    if as_laid_out():
+        return
+    for box in boxes:
+        box['trunk'] = lay.at[box['id']]
+    for box in boxes:
+        box.pop('trunk')
+        if not as_laid_out():
+            box['trunk'] = lay.at[box['id']]
 
 
 def _box_inputs(cvt, device):
@@ -265,50 +502,267 @@ def _retarget_processor(proc, device, next_seq):
 def plan(project, proc, cvt_id, device, next_seq=None):
     """What swapping `proc` (or its box `cvt_id`) to `device` would do,
     worked out on a COPY of the processor: {'proc' (the copy), 'before',
-    'after' (resolved), 'lost' {cardId: sockets gone}, 'pins' (those
-    sockets' pins and the pins on cards that go), 'gone', 'moved'}.
+    'after' (resolved), 'lost' {cardId: sockets gone}, 'pins' (the pins
+    that come off: on those sockets, on cards that go), 'pinsAfter' (every
+    pin as it would be), 'gone', 'moved', 'shift' (what goes along with the
+    boxes a box swap moves, _shift; None for a processor), 'stays'
+    (_Layout)}.
 
-    `moved` is '' or why a box swap would not stay put: 'room' where the
-    box cannot keep its own trunk, 'others' where a box beside it would
-    move. A processor swap leaves `moved` ''."""
+    `moved` is '' or why a box swap has no room: 'room' where the box
+    cannot keep its own trunk, 'others' where the boxes after it cannot
+    make the room it needs. A processor swap leaves `moved` ''."""
     before = catalog.resolve_processor(proc)
     sim = copy.deepcopy(proc)
     gone = {'cards': [], 'boxes': [], 'redundancyOff': False,
             'loops': False, 'mixed': False}
+    moved, stays, shift = '', [], None
     if cvt_id:
         card, cvt = _box_of(sim, cvt_id)
-        rcard = _resolved_cards(before).get(card.get('id'))
-        _retarget_box(card, cvt, device, rcard)
+        cid = card.get('id')
+        moved, stays = _retarget_box(sim, card, cvt, device,
+                                     _resolved_cards(before).get(cid))
     else:
         gone = _retarget_processor(sim, device, next_seq or _sim_seq())
     after = catalog.resolve_processor(sim)
     old, new = _socket_map(before), _socket_map(after)
-    lost = {cid: set(ports) - set(new.get(cid) or {})
-            for cid, ports in old.items()}
-    pins = [p for p in _pins(project)
-            if p['cardId'] in gone['cards']
-            or p['port'] in lost.get(p['cardId'], ())]
-    moved = ''
+    lost = {cid_: set(ports) - set(new.get(cid_) or {})
+            for cid_, ports in old.items()}
+    every = _pins(project)
     if cvt_id:
-        card, _cvt = _box_of(sim, cvt_id)
-        was = {b['id']: b for b in (_resolved_cards(before)
-                                    .get(card['id']) or {}).get('cvts') or []}
-        now = {b['id']: b for b in (_resolved_cards(after)
-                                    .get(card['id']) or {}).get('cvts') or []}
-        for bid, b in was.items():
-            a = now.get(bid) or {}
-            if bid == cvt_id:
-                # past its trunks: no room (a HELIOS's switch is never -
-                # it sits on the unit's outputs, onOutputs)
-                if (a.get('beyondTrunks') and not a.get('onOutputs')) \
-                        or a.get('trunkIndex') != b.get('trunkIndex'):
-                    moved = moved or 'room'
-            elif a.get('trunkIndex') != b.get('trunkIndex') \
-                    or [p['number'] for p in a.get('ports') or []] \
-                    != [p['number'] for p in b.get('ports') or []]:
-                moved = 'others'
+        rcard = _resolved_cards(before).get(cid) or {}
+        now_card = _resolved_cards(after).get(cid) or {}
+        moved = moved or _off_its_trunks(rcard, now_card, cvt_id)
+        shift = _shift(rcard, now_card, cvt_id)
+        pins, pins_after = _shift_pins(every, cid, shift)
+    else:
+        pins = [p for p in every
+                if p['cardId'] in gone['cards']
+                or p['port'] in lost.get(p['cardId'], ())]
+        pins_after = [p for p in every if p not in pins]
     return {'proc': sim, 'before': before, 'after': after, 'lost': lost,
-            'pins': pins, 'gone': gone, 'moved': moved}
+            'pins': pins, 'pinsAfter': pins_after, 'gone': gone,
+            'moved': moved, 'shift': shift, 'stays': stays}
+
+
+def _off_its_trunks(rcard, now_card, cvt_id):
+    """plan's `moved` read off the resolved card: 'room' where the changed
+    box is not on its own trunk any more, 'others' where a box beside it
+    was left without one, else ''."""
+    def beyond(box):
+        # a HELIOS's switch is never: it sits on the unit's outputs
+        return bool(box.get('beyondTrunks') and not box.get('onOutputs'))
+
+    now = {b['id']: b for b in now_card.get('cvts') or []}
+    why = ''
+    for box in rcard.get('cvts') or []:
+        a = now.get(box['id']) or {}
+        if box['id'] == cvt_id:
+            if beyond(a) or a.get('trunkIndex') != box.get('trunkIndex'):
+                return 'room'
+        elif beyond(a) and not beyond(box):
+            why = 'others'
+    return why
+
+
+# ── What a moved box takes along ────────────────────────────────────────
+#
+# A card numbers its ports trunk by trunk, so a box on another trunk gives
+# other card-wide numbers out of the same sockets. Everything stored under
+# such a number goes to the number the same socket has now:
+# - the screens (port_assignments.pins);
+# - the card's typed port names (portNames, returnPortNames);
+# - hand-picked backup ports (backupPorts: a main by its key, and the port
+#   that backs it, on any card of the show);
+# - the box's port cables (portCables, 'r12' for the backup output of 12);
+# - its sockets in the show's snakes (snakes[].members[].socket);
+# and what is stored under the output it hangs on:
+# - the Fiber Plan's ends (fiberPlan.ends[].out, 'proc:card:trunk').
+# Its links, name, beach and power are on the box or under its id and need
+# nothing. ethernetPorts are the card's own RJ45s and stay. A pull-sheet
+# edit is stored under its row's type and length, or its snake's id, so it
+# stays with its cable.
+
+def _faces(rbox):
+    """A resolved box's sockets as the stores name them: {number on its
+    face: its key}, '12' for a port, 'r12' for the backup output of 12."""
+    faces = {face: str(n) for face, n in zip(rbox.get('socketNumbers') or [],
+                                             rbox.get('portNumbers') or [])}
+    for face, n in zip(rbox.get('backSockets') or [],
+                       rbox.get('backNumbers') or []):
+        faces.setdefault(face, f'r{n}')
+    return faces
+
+
+def _shift(rcard, now_card, cvt_id):
+    """What moves on a card where box `cvt_id` changed and the boxes after
+    it moved: {'ports' {card-wide number: its new one}, 'gone' (numbers
+    whose socket is not there any more), 'keys' {box id: {store key: its
+    new key, or None}}, 'trunks' {old trunk: new}, 'taken' (trunks a moved
+    box is on now), 'boxes' (ids of the boxes on other trunks, in trunk
+    order)}."""
+    was = {b['id']: b for b in rcard.get('cvts') or []}
+    now = {b['id']: b for b in now_card.get('cvts') or []}
+    out = {'ports': {}, 'gone': set(), 'keys': {}, 'trunks': {},
+           'taken': set(), 'boxes': []}
+    for bid, b in was.items():
+        a = now.get(bid) or {}
+        if bid == cvt_id:
+            continue
+        before, after = _faces(b), _faces(a)
+        if before != after:
+            out['keys'][bid] = {key: after.get(face)
+                                for face, key in before.items()}
+        if a.get('trunkIndex') != b.get('trunkIndex'):
+            out['boxes'].append(bid)
+            for i in range(b.get('trunksIn') or 1):
+                out['trunks'][b['trunkIndex'] + i] = a['trunkIndex'] + i
+                out['taken'].add(a['trunkIndex'] + i)
+    out['boxes'].sort(key=lambda bid: now[bid]['trunkIndex'])
+    holds = {p['number']: p.get('cvtId') for p in now_card.get('ports') or []}
+    for port in rcard.get('ports') or []:
+        n, bid = port['number'], port.get('cvtId')
+        if bid in out['keys']:
+            key = out['keys'][bid].get(str(n))
+            if key is None or not key.isdigit():
+                out['gone'].add(n)
+            elif int(key) != n:
+                out['ports'][n] = int(key)
+        elif n not in holds or (bid == cvt_id and holds[n] in out['keys']):
+            out['gone'].add(n)
+    return out
+
+
+def _shift_pins(pins, card_id, shift):
+    """The show's pins with the moved boxes' screens on their new numbers:
+    (the pins that come off, all the others). A pin already on a number a
+    moved box's screen lands on - at the card's own RJ45 - comes off too:
+    one port is never in two places."""
+    lands = {shift['ports'][p['port']] for p in pins
+             if p['cardId'] == card_id and p['port'] in shift['ports']}
+    off, stay = [], []
+    for p in pins:
+        if p['cardId'] != card_id:
+            stay.append(p)
+        elif p['port'] in shift['ports']:
+            stay.append(dict(p, port=shift['ports'][p['port']]))
+        elif p['port'] in shift['gone'] or p['port'] in lands:
+            off.append(p)
+        else:
+            stay.append(p)
+    return off, stay
+
+
+def _shift_store(store, shift, held=()):
+    """A card's {port number: value} store with the moved numbers under
+    their new keys. `held`: numbers plugged in at the card's own RJ45,
+    where a value already there is kept."""
+    out, moved = {}, {}
+    for key, value in store.items():
+        n = int(key) if str(key).isdigit() else None
+        if n in shift['ports']:
+            moved[shift['ports'][n]] = value
+        elif n not in shift['gone']:
+            out[key] = value
+    for n, value in moved.items():
+        if not (n in held and str(n) in out):
+            out[str(n)] = value
+    return out
+
+
+def _put(node, key, store):
+    """Store a record that is not empty; an empty one leaves no key."""
+    if store:
+        node[key] = store
+    else:
+        node.pop(key, None)
+
+
+def _move_along(project, proc, card, shift, pins, pins_after):
+    """Write a box swap's moved numbers into every store that names them
+    (the list above), `pins` the show's pins before it. Returns how many
+    hand-picked backup ports went with the sockets the changed box no
+    longer has."""
+    state = project.get(assignment.STATE_KEY)
+    if isinstance(state, dict) and pins_after != pins:
+        state['pins'] = pins_after
+    if not shift['keys']:
+        return 0
+    cid = card.get('id')
+    # An RJ45 of the card's own that a moved screen lands on is that box's
+    # port from here on.
+    landed = {shift['ports'][p['port']] for p in pins
+              if p['cardId'] == cid and p['port'] in shift['ports']}
+    ethernet = [n for n in card.get('ethernetPorts') or []
+                if n not in landed]
+    _put(card, 'ethernetPorts', ethernet)
+    for key in ('portNames', 'returnPortNames'):
+        _put(card, key, _shift_store(card.get(key) or {}, shift, ethernet))
+
+    picks = card.get('backupPorts') or {}
+    cleared = sum(1 for k in picks
+                  if str(k).isdigit() and int(k) in shift['gone'])
+    _put(card, 'backupPorts', _shift_store(picks, shift))
+    for other in [c for p in project.get('processors') or []
+                  for c in _cards(p)]:
+        kept = {}
+        for key, rec in (other.get('backupPorts') or {}).items():
+            port = (rec or {}).get('port')
+            if (rec or {}).get('cardId', other.get('id')) == cid:
+                if port in shift['gone']:
+                    cleared += 1
+                    continue
+                if port in shift['ports']:
+                    rec = dict(rec, port=shift['ports'][port])
+            kept[key] = rec
+        _put(other, 'backupPorts', kept)
+
+    for cvt in card.get('cvts') or []:
+        keys = shift['keys'].get(cvt.get('id'))
+        if keys:
+            _put(cvt, 'portCables', {
+                keys.get(str(k), str(k)): rec
+                for k, rec in (cvt.get('portCables') or {}).items()
+                if keys.get(str(k), str(k)) is not None})
+    for snake in project.get('snakes') or []:
+        members = []
+        for m in snake.get('members') or []:
+            keys = shift['keys'].get(m.get('id')) \
+                if m.get('kind') == 'cvt' else None
+            if keys:
+                n = str(m.get('socket'))
+                new = keys.get(n) or keys.get(f'r{n}')
+                if not new:
+                    continue
+                m = dict(m, socket=int(new.lstrip('r')))
+            members.append(m)
+        snake['members'] = members
+    _move_fiber_ends(project, f'{proc.get("id")}:{cid}:', shift)
+    return cleared
+
+
+def _move_fiber_ends(project, card_outs, shift):
+    """The Fiber Plan's ends on the outputs a moved box was on go to the
+    outputs it is on now, its backup unit's (':b') with them. An end left
+    on an output that is a moved box's now comes off."""
+    record = project.get(catalog.FIBER_PLAN_KEY)
+    if not isinstance(record, dict) or not isinstance(record.get('ends'),
+                                                      list):
+        return
+    ends = []
+    for end in record['ends']:
+        out = end.get('out') if isinstance(end, dict) else None
+        trunk, unit = '', ''
+        if isinstance(out, str) and out.startswith(card_outs):
+            trunk, colon, unit = out[len(card_outs):].partition(':')
+            unit = colon + unit
+        if trunk.isdigit():
+            if int(trunk) in shift['trunks']:
+                end = dict(end, out=(
+                    f'{card_outs}{shift["trunks"][int(trunk)]}{unit}'))
+            elif int(trunk) in shift['taken']:
+                continue
+        ends.append(end)
+    record['ends'] = ends
 
 
 def _sim_seq():
@@ -377,6 +831,49 @@ def _locked_reason(project, pins, locked_layers):
     return locked_layers([layers[i] for i in ids if i in layers])
 
 
+def _box_titles(rproc):
+    """{box id: what the tray calls it} on a resolved processor."""
+    return {b['id']: b.get('displayTitle') or b.get('deviceName') or b['id']
+            for c in _resolved_cards(rproc).values()
+            for b in c.get('cvts') or []}
+
+
+def _screens_moved(project, pins, trial, card_id):
+    """{box id: the screens (layer ids) on it} for the boxes whose ports a
+    box swap moves on card `card_id`, `pins` the show's pins before it. A
+    mirror box carries the mirrors of the screens on the ports it copies."""
+    on, mirrors = {}, {}
+    for p in pins:
+        if p['cardId'] == card_id:
+            on.setdefault(p['port'], []).append(p['layerId'])
+    for lid, layer in _layers(project).items():
+        if layer.get('dataMirrorOf') not in (None, ''):
+            mirrors.setdefault(str(layer['dataMirrorOf']), []).append(lid)
+    out = {}
+    for n, port in (_socket_map(trial['before']).get(card_id) or {}).items():
+        if n not in trial['shift']['ports']:
+            continue
+        lids = out.setdefault(port.get('cvtId'), [])
+        lids += on.get(n, [])
+        for source in on.get(port.get('mirrorOf'), []):
+            lids += mirrors.get(source, [])
+    return {bid: list(dict.fromkeys(lids)) for bid, lids in out.items()}
+
+
+def _locked_on_moved(project, card_id, trial, locked_layers):
+    """Why a locked screen holds a box swap that unplugs nothing of it: a
+    box after the changed one carries it and would move ("P2 would move.
+    SL is locked. Unlock it to change it."), or ''."""
+    titles = _box_titles(trial['before'])
+    for bid, lids in _screens_moved(project, _pins(project), trial,
+                                    card_id).items():
+        why = _locked_reason(project, [{'layerId': i} for i in lids],
+                             locked_layers)
+        if why:
+            return f'{titles.get(bid) or bid} would move. {why}'
+    return ''
+
+
 def _platform_reason(project, proc, device):
     """'NovaStar (Legacy) screens on it' where a screen pinned to this
     processor may not map to `device`, else ''."""
@@ -429,9 +926,11 @@ def candidates(project, proc, cvt_id=None, locked_layers=None):
                     if trial['moved'] == 'room':
                         reason = 'No room for it on its OPT'
                     elif trial['moved']:
-                        reason = 'Would move the boxes after it'
+                        reason = 'No room to move the boxes after it'
                     else:
                         reason = _locked_reason(project, trial['pins'],
+                                                locked_layers) \
+                            or _locked_on_moved(project, card['id'], trial,
                                                 locked_layers)
             out.append(_entry(device, current, reason, detail))
         return out
@@ -541,7 +1040,8 @@ def over_limits(project, proc, cvt_id, device, screens):
     without them adds nothing, so with none sent nothing is ever over.
 
     Measured on the swap's own plan (plan): the screen ports the new model
-    keeps, on the record as it would be. A processor swap is held to the
+    keeps and the ones that move with the boxes after it, on the record as
+    it would be. A processor swap is held to the
     new model's limits as they stand (the limit itself changed); anything
     else only where the swap made it worse, the way a placement is."""
     if not screens:
@@ -552,10 +1052,8 @@ def over_limits(project, proc, cvt_id, device, screens):
     after_procs = [trial['proc'] if p.get('id') == proc.get('id') else p
                    for p in processors]
     pins = _pins(project)
-    lost = {(p['layerId'], p['index']) for p in trial['pins']}
     state_before = {'pins': pins}
-    state_after = {'pins': [p for p in pins
-                            if (p['layerId'], p['index']) not in lost]}
+    state_after = {'pins': trial['pinsAfter']}
     swapped = not cvt_id
     lines = []
 
@@ -659,8 +1157,9 @@ def _link_keys(proc):
 
 def apply(project, proc, cvt_id, device, next_seq):
     """Swap `proc` (or its box `cvt_id`) to `device`, in place, and say
-    what it unplugged. The caller has already checked the swap is offered
-    (candidates). Returns {'title', 'old', 'new', 'pins', 'faces',
+    what it unplugged and which boxes moved with it. The caller has already
+    checked the swap is offered (candidates). Returns {'title', 'old',
+    'new', 'pins', 'pinsMoved', 'faces', 'boxesMoved', 'boxesStay',
     'cardsGone', 'boxesGone', 'links', 'pairings', 'redundancyOff',
     'loops', 'mixed', 'cables'}; the cards that went are for the caller
     to drop (their pins and backup links, routes_processors)."""
@@ -681,8 +1180,7 @@ def apply(project, proc, cvt_id, device, next_seq):
         old = old_device.get('name', proc.get('deviceId'))
     # Box titles and link names as they read BEFORE the swap: a box that
     # goes is named the way the tray named it.
-    box_titles = {b['id']: (b.get('displayTitle') or b.get('deviceName'))
-                  for c in rcards.values() for b in c.get('cvts') or []}
+    box_titles = _box_titles(before)
     card_titles = {cid: catalog.card_display_name(c, proc)
                    for cid, c in rcards.items()}
     links_before = _link_keys(proc)
@@ -692,6 +1190,7 @@ def apply(project, proc, cvt_id, device, next_seq):
         for cvt in card.get('cvts') or []:
             cables_before[cvt.get('id')] = len(cvt.get('portCables') or {})
 
+    pins_before = _pins(project)
     trial = plan(project, proc, cvt_id, device, next_seq)
     # The processor record keeps its identity: the same dict, in the same
     # place in the list, now holding the swapped copy.
@@ -702,9 +1201,22 @@ def apply(project, proc, cvt_id, device, next_seq):
 
     # The pins on sockets the new model does not have come off; a pin
     # that already named no socket stays as it was (it is not this swap's).
-    dropped = []
+    # A box swap's come off with the moved boxes' screens put on their new
+    # numbers, everything else on those boxes along with them.
+    dropped, shift = [], trial['shift']
+    if cvt_id:
+        card, _cvt = _box_of(proc, cvt_id)
+        cleared = _move_along(project, proc, card, shift, pins_before,
+                              trial['pinsAfter'])
+        dropped = trial['pins']
+        if cleared:
+            pairings.append(
+                f'{cleared} hand-picked backup '
+                f'{_word_plural("port", cleared)} on it '
+                f'{"was" if cleared == 1 else "were"} cleared.')
+        card_id = card.get('id')
     for cid, lost in trial['lost'].items():
-        if not lost:
+        if not lost or cvt_id:
             continue
         mine = [p for p in _pins(project) if p['cardId'] == cid]
         alive = set(_socket_map(trial['after']).get(cid) or {}) | {
@@ -764,8 +1276,23 @@ def apply(project, proc, cvt_id, device, next_seq):
     for p in dropped:
         port = (sockets_before.get(p['cardId']) or {}).get(p['port'])
         local = (port or {}).get('localNumber')
-        faces[(p['cardId'], p['port'])] = local if (cvt_id and local)             else p['port']
+        faces[(p['cardId'], p['port'])] = local if (cvt_id and local) \
+            else p['port']
+    # The boxes that moved, each with the trunk it is on now and how many
+    # screens went along, and the ones that could not go with their pair.
+    trunk_of = {b['id']: b.get('trunkTitle') or ''
+                for c in after_cards.values() for b in c.get('cvts') or []}
+    carried = _screens_moved(project, pins_before, trial, card_id) \
+        if cvt_id else {}
+    boxes_moved = [{'title': box_titles[bid], 'to': trunk_of[bid],
+                    'screens': len(carried.get(bid) or [])}
+                   for bid in (shift or {}).get('boxes') or []]
     return {
+        'boxesMoved': boxes_moved,
+        'boxesStay': [{'title': box_titles[bid], 'pair': box_titles[pair],
+                       'on': trunk_of[bid], 'why': why}
+                      for bid, pair, why in trial['stays']],
+        'pinsMoved': trial['pinsAfter'] != pins_before,
         'title': title, 'old': old, 'new': device.get('name', device['id']),
         'box': bool(cvt_id),
         # Whether the new model has trunks to hang a box off at all: where
@@ -787,7 +1314,8 @@ def apply(project, proc, cvt_id, device, next_seq):
 
 
 def note(report, project, extra_pins=(), mirrors=()):
-    """The reply's message: what was swapped and, in plain words, what was
+    """The reply's message: what was swapped and, in plain words, which
+    boxes moved ("P2 moved to OPT 2 with its screens.") and what was
     unplugged - "Swapped SRO A to XD. Ports 11 and 12 were unplugged: SL
     OUTBOARD ports 8 and 9. Place them again." `extra_pins` are the pins
     that came off with the cards that went; `mirrors` the (mirror, source)
@@ -796,6 +1324,17 @@ def note(report, project, extra_pins=(), mirrors=()):
              for lid, l in _layers(project).items()}
     parts = [f'Swapped {report["title"]} to {report["new"]}.']
     replace = False
+    for box in report['boxesMoved']:
+        along = {0: '', 1: ' with its screen'}.get(box['screens'],
+                                                   ' with its screens')
+        parts.append(f'{box["title"]} moved to {box["to"]}{along}.')
+    for box in report['boxesStay']:
+        parts.append(
+            f'{box["title"]}, the backup of {box["pair"]}, stays on '
+            f'{box["on"]} until it has room to follow.'
+            if box['why'] == 'backup' else
+            f'{box["title"]} stays on {box["on"]} until its mirror box '
+            f'{box["pair"]} has room to move with it.')
     boxes = list(report['boxesGone'])
     if boxes and not report.get('takesBoxes', True):
         # A model with no trunks takes no boxes: they are not waiting to
@@ -857,11 +1396,13 @@ def note(report, project, extra_pins=(), mirrors=()):
 
 
 def log_details(report, extra_pins=()):
-    """The swap's log line: the item, the old and new model, and what was
-    unplugged."""
+    """The swap's log line: the item, the old and new model, the boxes that
+    moved and what was unplugged."""
     pins = list(report['pins']) + list(extra_pins)
     return {
         'item': report['title'], 'from': report['old'], 'to': report['new'],
+        'moved': [{'box': b['title'], 'to': b['to'], 'screens': b['screens']}
+                  for b in report['boxesMoved']],
         'unplugged': {
             'pins': [{'layerId': p['layerId'], 'index': p['index'],
                       'cardId': p['cardId'], 'port': p['port']} for p in pins],
@@ -877,7 +1418,8 @@ def log_details(report, extra_pins=()):
 
 def log_message(report, extra_pins=()):
     """One plain line for the log: 'Model swap: SRO A XD-S to XD; unplugged
-    2 screen ports, box C'."""
+    2 screen ports, box C', and before that '; moved P2 to OPT 2' where
+    boxes moved."""
     bits = []
     pins = len(report['pins']) + len(list(extra_pins))
     if pins:
@@ -892,5 +1434,8 @@ def log_message(report, extra_pins=()):
     if report['redundancyOff']:
         bits.append('redundancy')
     text = f'Model swap: {report["title"]} {report["old"]} to {report["new"]}'
+    if report['boxesMoved']:
+        text += '; moved ' + ', '.join(
+            f'{b["title"]} to {b["to"]}' for b in report['boxesMoved'])
     return text + (f'; unplugged {", ".join(bits)}' if bits else
                    '; nothing unplugged')
