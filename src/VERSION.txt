@@ -155,6 +155,9 @@ DATA SNAKES
 - NEW: Click a port open in the Hardware tray and its Snake list is there
   too, next to Name and Return. The port stays open and in place when you
   pick a snake.
+- FIX: A locked screen's ports keep their snakes. Snaking or unsnaking
+  them, or changing the name or home run of a snake they are in, says the
+  screen is locked and changes nothing.
 
 IDM LOCATOR ON A PHONE
 

@@ -2690,7 +2690,7 @@ class _Processors {
     // entry, whatever it crossed. Resolves to the new snake's id.
     snakePorts(members, ft = null) {
         const list = (members || []).filter(Boolean);
-        if (!list.length) return Promise.resolve(null);
+        if (!list.length || this._snakeMakeRefused(list)) return Promise.resolve(null);
         const body = { members: list };
         // No length asked for: the Snake home run preference, when one is
         // set (blank as shipped - a new snake starts with no length, as
@@ -2769,6 +2769,7 @@ class _Processors {
     // somebody typed is not thrown away, and the sheet shows it where it
     // can be changed. ONE 'Unsnake' entry, even across devices.
     loosenPorts(members, snakeId = null) {
+        if (this._snakeLoosenRefused(members, snakeId)) return Promise.resolve();
         if (snakeId) {
             return this._processorRequest(`/api/snakes/${snakeId}`, 'DELETE',
                                           undefined, 'Unsnake');
@@ -2835,8 +2836,8 @@ class _Processors {
         return [...held.values()];
     }
 
-    // True, with the locked error said and logged, where a pick would move
-    // a port that feeds a locked screen: a locked screen never changes
+    // True, with the locked error said and logged, where a change would
+    // reach a port that feeds a locked screen: a locked screen never changes
     // (owner, 2026-10-16), and that holds for the cable its ports ride.
     _snakePickRefused(members, what) {
         const held = this._snakeMembersLockedBy(members);
@@ -2848,6 +2849,35 @@ class _Processors {
         }, { area: 'data', level: 'warn',
              msg: `${what} refused: ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} locked` });
         return true;
+    }
+
+    _snakePortsWords(members) {
+        return members.length === 1 ? this._snakeMemberWords(members[0]) : `${members.length} ports`;
+    }
+
+    // _snakePickRefused for a new snake of these ports.
+    _snakeMakeRefused(members) {
+        return this._snakePickRefused(members, `A new snake ${members.length === 1 ? 'for' : 'of'} `
+            + this._snakePortsWords(members));
+    }
+
+    // _snakePickRefused for taking these ports, or the whole of snake
+    // `snakeId`, out of their snakes. A port in none has nothing to lose.
+    _snakeLoosenRefused(members, snakeId = null) {
+        if (snakeId) {
+            const snake = this.getShowSnake(snakeId);
+            return !!snake && this._snakePickRefused(snake.members,
+                `Unsnaking ${snake.name || 'the snake'}`);
+        }
+        const from = new Set();
+        const riding = (members || []).filter(m => {
+            const at = m && this._dataCableOwner(m.kind, m.id);
+            const snake = at && this.dataPortSnake(at, m.socket);
+            if (snake) from.add(snake.name || 'its snake');
+            return !!snake;
+        });
+        return riding.length > 0 && this._snakePickRefused(riding,
+            `Taking ${this._snakePortsWords(riding)} out of ${[...from].join(', ')}`);
     }
 
     // These members join `snakeId` as channels of it: each leaves any snake
@@ -3002,17 +3032,26 @@ class _Processors {
     // Rename / re-length / re-plug one snake. `patch` carries any of
     // name, ft, connector; `action` names the entry ('Rename Snake',
     // 'Set Snake Home Run'). One snake, wherever it is edited from - the
-    // same row on every sheet that holds a member of it.
+    // same row on every sheet that holds a member of it. A snake that
+    // feeds a locked screen keeps its name and home run, as a multi does
+    // (setSocaName, setSocaLength).
     setSnake(snakeId, patch, action) {
         const snake = this.getShowSnake(snakeId);
         if (!snake) return Promise.resolve();
+        const held = this._snakeMembersLockedBy(snake.members).length > 0;
+        let bad = false;
         const body = {};
         if ('name' in patch) body.name = (patch.name || '').trim();
         if ('ft' in patch) {
             // read the way every typed length is (readTypedLength,
             // 2026-10-22): "30m" in a feet show converted and said, text
             // that is no length refused and said, the length kept
-            if (typeof patch.ft === 'string') {
+            if (typeof patch.ft === 'string' && held) {
+                // refused below: a conversion is not said as if it stood
+                const read = this.parseTypedCableLength(patch.ft);
+                bad = read.bad;
+                body.ft = read.n;
+            } else if (typeof patch.ft === 'string') {
                 const read = this.readTypedLength(patch.ft, 'snake');
                 if (!read.ok) return Promise.resolve();
                 body.ft = read.n;
@@ -3030,7 +3069,15 @@ class _Processors {
             const now = body[k] === '' ? null : body[k];
             return String(was == null ? '' : was) === String(now == null ? '' : now);
         });
-        if (same) return Promise.resolve();
+        if (same && !bad) return Promise.resolve();
+        if (held) {
+            const name = snake.name || 'the snake';
+            this._snakePickRefused(snake.members,
+                'name' in patch ? `Renaming ${name}` : `The home run of ${name}`);
+            // the field shows what is stored again
+            this._rebuildAfterGesture(() => this.renderHardwareDock());
+            return Promise.resolve();
+        }
         return this._processorRequest(`/api/snakes/${snakeId}`, 'PUT', body,
                                       action);
     }

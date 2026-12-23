@@ -124,6 +124,17 @@ def _reset(pg, ids):
     return snk
 
 
+def _lock(pg, ids):
+    """WALL locked; it is on ports 1-6 of both boxes."""
+    pg.evaluate("""async (id) => {
+        const wall = window.app.project.layers.find(l => l.id === id);
+        await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({locked: true})});
+        wall.locked = true;
+    }""", ids['id'])
+    _settle(pg)
+
+
 def _view(pg):
     return pg.evaluate(VIEW_JS)
 
@@ -248,7 +259,27 @@ def test_letting_go_opens_the_menu(e2e_server, pw_browser, browser_name, engine)
             v = _view(pg)
             assert (v['open'], v['lit'], v['sweep']) == (False, [], False), v
             assert pg.evaluate(SHOW_JS) == start
-            # (that click opened the port, as a click on a port does)
+            # that press only closed the menu: no port opened, and a press on
+            # a port that is not lit is no different
+            assert v['editors'] == 0, v
+            _drag(pg, card, 1, 3)
+            pg.mouse.click(*_chip_center(pg, ids['cardB'], 2))
+            v = _view(pg)
+            assert (v['open'], v['lit'], v['sweep'], v['editors']) == (False, [], False, 0), v
+            _drag(pg, card, 1, 3)
+            x, y = _chip_center(pg, card, 1)
+            pg.mouse.move(x, y)
+            pg.mouse.down()
+            pg.mouse.move(x + 30, y - 60, steps=6)
+            assert pg.evaluate("() => !window.app._dockDrag"), 'the press dragged the port'
+            pg.mouse.up()
+            _beat(pg)
+            v = _view(pg)
+            assert (v['open'], v['lit'], v['sweep'], v['editors']) == (False, [], False, 0), v
+            assert pg.evaluate(SHOW_JS) == start
+            # and the next click is a click again
+            pg.mouse.click(*_chip_center(pg, card, 1))
+            assert _view(pg)['editors'] == 1
             pg.mouse.click(*_chip_center(pg, card, 1))
             assert _view(pg)['editors'] == 0
             # Alt+Enter with the menu open
@@ -499,13 +530,7 @@ def test_a_locked_screens_port_stays_in_its_snake(page):
     nothing changes, for one port and for lit ports; no port is left lit."""
     pg, ids, errors = page
     _reset(pg, ids)
-    pg.evaluate("""async (id) => {
-        const wall = window.app.project.layers.find(l => l.id === id);
-        await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({locked: true})});
-        wall.locked = true;
-    }""", ids['id'])
-    _settle(pg)
+    _lock(pg, ids)
     try:
         before = pg.evaluate(SHOW_JS)
         _right_click_port(pg, ids['cardA'], 1)
@@ -527,6 +552,157 @@ def test_a_locked_screens_port_stays_in_its_snake(page):
     finally:
         _reset(pg, ids)
     assert errors == [], errors
+
+
+# ── a locked screen's ports keep their snakes, whatever the way in ───────
+
+# Everything a snake gesture could change: the snakes, the ports' own
+# lengths, and where history stands.
+HELD_JS = """async () => {
+    const app = window.app;
+    const at = await (await fetch('/api/processors')).json();
+    return JSON.stringify([app.getShowSnakes(), at.snakes, at.processors.map(p => p.slots.map(
+        s => s.card && [s.card.portCables, (s.card.cvts || []).map(c => c.portCables)])),
+        app.historyIndex, app.history.length]);
+}"""
+
+
+def _refused(pg, before, gesture, what):
+    """`gesture` changes nothing, says WALL is locked once, and is logged."""
+    pg.evaluate("""() => { window.__lrdLogs = [];
+        document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove()); }""")
+    gesture()
+    _settle(pg)
+    toasts = settled(pg, lambda: pg.evaluate(
+        "() => [...document.querySelectorAll('#app-toast-host > *')].map(t => t.textContent)"),
+        lambda t: bool(t), 3000)
+    assert pg.evaluate(HELD_JS) == before, what
+    assert len(toasts) == 1 and 'WALL is locked. Unlock it to change it.' in toasts[0], (what, toasts)
+    assert [d['_msg'] for d in _logs(pg, 'data_snake_pick_locked_refused')] == [
+        f'{what} refused: WALL is locked'], what
+    assert _logs(pg, 'data_snake_ports') == [] and _logs(pg, 'data_loosen_snake') == [], what
+    v = _view(pg)
+    assert (v['open'], v['lit'], v['ghosts'], v['sweep']) == (False, [], 0, False), (what, v)
+
+
+def _take(pg, text):
+    pg.locator('#context-menu > .menu-option', has_text=text).first.click()
+
+
+@pytest.fixture()
+def locked(page):
+    pg, ids, errors = page
+    _reset(pg, ids)
+    # a length of its own on port 1, which a new snake would forget
+    pg.evaluate("""(id) => window.app.setPortCable(
+        window.app._dataCableOwner('cvt', id), 1, {ft: 50})""", ids['boxA'])
+    _settle(pg)
+    _lock(pg, ids)
+    pg.evaluate("() => window.app.resetHistory('Locked')")
+    yield pg, ids, pg.evaluate(HELD_JS)
+    _reset(pg, ids)
+    assert errors == [], errors
+
+
+def test_lit_ports_of_a_locked_screen_are_not_snaked(locked):
+    """Snake these N, Alt+Enter and Set home run on lit ports, all of them
+    the locked screen's or only some."""
+    pg, ids, before = locked
+    for a, b in ((1, 3), (6, 8)):
+        for way in ('Snake these 3', 'Set home run', 'key'):
+            def go():
+                _drag(pg, ids['cardA'], a, b)
+                if way == 'key':
+                    pg.keyboard.press('Alt+Enter')
+                else:
+                    _take(pg, way)
+            _refused(pg, before, go, 'A new snake of 3 ports')
+            assert pg.locator('.hw-dock-cablesheet-data').count() == 0, way
+
+
+def test_a_locked_screens_snakes_are_not_undone(locked):
+    """Unsnake these N, with a loose port among them or not, and Unsnake
+    SNAKE D from its tag."""
+    pg, ids, before = locked
+    for a, n in ((4, 2), (3, 3)):
+        def go():
+            _drag(pg, ids['cardA'], a, 5)
+            _take(pg, f'Unsnake these {n}')
+        _refused(pg, before, go, 'Taking 2 ports out of SNAKE D')
+
+    def tag():
+        pg.locator(f'.hw-dock-grid[data-lrd-snake-owner="cvt:{ids["boxB"]}"] '
+                   '.hw-dock-snake-tag').click(button='right', force=True)
+        _take(pg, 'Unsnake SNAKE D')
+    _refused(pg, before, tag, 'Unsnaking SNAKE D')
+
+    def new():
+        _right_click_port(pg, ids['cardA'], 2)
+        _take_port(pg, 'New snake')
+    _refused(pg, before, new, 'A new snake for BOX A port 2')
+
+
+def test_the_sheets_buttons_and_fields_keep_a_locked_screens_snake(locked):
+    """The sheet's Snake and Unsnake leave the checks as they were, so the
+    locked port can be unchecked. A snake's name and home run are refused as
+    a multi's are, the field shows what is stored, and the value it has
+    already says nothing."""
+    pg, ids, before = locked
+    box = ids['boxA']
+    pg.locator(f'[data-lrd-field="data-cable-sheet-{box}"]').click()
+    _settle(pg)
+    tick = f'[data-lrd-field="data-snake-tick-{box}-%d"]'
+    try:
+        for ports, button, what in (((2, 8), 'snake', 'A new snake of 2 ports'),
+                                    ((4, 8), 'loosen', 'Taking BOX A port 4 out of SNAKE D')):
+            for n in ports:
+                pg.locator(tick % n).check()
+            _refused(pg, before, lambda: pg.locator(
+                f'[data-lrd-field="data-cable-{button}-{box}"]').click(), what)
+            for n in ports:
+                assert pg.locator(tick % n).is_checked(), (button, n)
+                pg.locator(tick % n).uncheck()
+        snake = pg.evaluate(SHOW_JS)['snakes'][0]['id']
+        for key, typed, stored, what in (
+                ('name', 'MAIN', 'SNAKE D', 'Renaming SNAKE D'),
+                ('ft', '200', '150', 'The home run of SNAKE D'),
+                ('ft', '30m', '150', 'The home run of SNAKE D'),
+                ('ft', '', '150', 'The home run of SNAKE D')):
+            field = pg.locator(f'[data-lrd-field="data-snake-{key}-{box}-{snake}"]')
+
+            def go():
+                field.fill(typed)
+                field.press('Enter')
+            _refused(pg, before, go, what)
+            assert settled(pg, field.input_value, lambda v: v == stored, 3000) == stored, (key, typed)
+        pg.evaluate("""() => { window.__lrdLogs = [];
+            document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove()); }""")
+        field.fill('150 ')
+        field.press('Enter')
+        _settle(pg)
+        assert pg.evaluate("() => document.querySelectorAll('#app-toast-host > *').length") == 0
+        assert pg.evaluate(HELD_JS) == before
+    finally:
+        pg.evaluate("() => { window.app._cableTicks = new Set(); }")
+
+
+def test_free_ports_still_snake_beside_a_locked_screen(locked):
+    """The lock holds its own screen's ports, no others: free ports snake,
+    take a name and a home run, and come out again."""
+    pg, ids, before = locked
+    _drag(pg, ids['cardA'], 8, 10)
+    _take(pg, 'Snake these 3')
+    _settle(pg)
+    made = [s for s in pg.evaluate(SHOW_JS)['snakes'] if s['name'] == 'SNAKE A']
+    assert len(made) == 1 and len(made[0]['members']) == 3, made
+    pg.evaluate("(id) => window.app.setSnake(id, {name: 'FREE', ft: 75}, 'Rename Snake')", made[0]['id'])
+    _settle(pg)
+    now = [s for s in pg.evaluate(SHOW_JS)['snakes'] if s['id'] == made[0]['id']][0]
+    assert (now['name'], now['ft']) == ('FREE', 75), now
+    _drag(pg, ids['cardA'], 7, 10)
+    _take(pg, 'Unsnake these 4')
+    _settle(pg)
+    assert [s['name'] for s in pg.evaluate(SHOW_JS)['snakes']] == ['SNAKE D', 'SNAKE D']
 
 
 def test_a_long_list_stays_on_the_screen(page):
@@ -670,13 +846,7 @@ def test_an_open_port_of_a_locked_screen_keeps_its_snake(page):
     """Refused with the reason, and the list shows what is stored again."""
     pg, ids, errors = page
     _reset(pg, ids)
-    pg.evaluate("""async (id) => {
-        const wall = window.app.project.layers.find(l => l.id === id);
-        await fetch(`/api/layer/${id}`, {method: 'PUT', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({locked: true})});
-        wall.locked = true;
-    }""", ids['id'])
-    _settle(pg)
+    _lock(pg, ids)
     try:
         before = pg.evaluate(SHOW_JS)
         _open_port(pg, ids['cardA'], 4, ids['boxA'])
