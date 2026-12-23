@@ -26,14 +26,49 @@ const MENU_SHORTCUT_ACTIONS = {
     exportPng: 'export-png',
     exportPsd: 'export-psd',
 };
+
+// How long a list stays open after the pointer leaves its row.
+const SUBMENU_HOLD_MS = 300;
+
 class _MenuBar {
+    // A row's list stays open a moment after the pointer leaves the row, in
+    // every menu (owner, 2026-12-22): on the way to an entry further down,
+    // the pointer crosses the rows below, and that closed the list before
+    // it got there. Another row with a list of its own takes over at once,
+    // so two never show together.
+    _bindSubmenuHold() {
+        if (this._submenuHoldBound) return;
+        this._submenuHoldBound = true;
+        let held = null, timer = null;
+        const drop = () => {
+            clearTimeout(timer);
+            if (held) held.classList.remove('menu-submenu-held');
+            held = null;
+        };
+        this._dropSubmenuHold = drop;      // (a menu that closes lets go of its list)
+        document.addEventListener('mouseout', (e) => {
+            const row = e.target.closest && e.target.closest('.menu-has-submenu');
+            if (!row || (e.relatedTarget && row.contains(e.relatedTarget))) return;
+            drop();
+            if (!row.getClientRects().length) return;    // its menu just closed
+            held = row;
+            row.classList.add('menu-submenu-held');
+            timer = setTimeout(drop, SUBMENU_HOLD_MS);
+        });
+        document.addEventListener('mouseover', (e) => {
+            if (held && e.target.closest && e.target.closest('.menu-has-submenu')) drop();
+        });
+    }
+
     setupMenuBar() {
         const menuItems = document.querySelectorAll('#menu-bar .menu-item');
         const menus = document.querySelectorAll('.menu-dropdown');
         const hideMenus = () => {
             menus.forEach(menu => menu.style.display = 'none');
             menuItems.forEach(item => item.classList.remove('active'));
+            this._dropSubmenuHold();
         };
+        this._bindSubmenuHold();
         // Esc closes an open File / Edit / View / Help menu too
         // (_escapeClosesDialog).
         this._hideMenuBarMenus = hideMenus;

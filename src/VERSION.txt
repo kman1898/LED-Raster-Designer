@@ -118,6 +118,12 @@ IDM LOCATOR ON A PHONE
 - FIX: The page no longer zooms in, by a pinch, a double tap or anything
   else, so the buttons stay where they are.
 
+MENUS
+
+- FIX: A menu's side list, like File > Recent Files, stays open while you
+  move to it. It used to close in the small gap beside the menu, or when
+  the pointer crossed the next row on its way to an entry further down.
+
 WORDING
 
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:

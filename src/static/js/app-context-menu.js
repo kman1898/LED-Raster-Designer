@@ -503,6 +503,7 @@ class _ContextMenu {
     hideContextMenu() {
         const menu = document.getElementById('context-menu');
         if (menu) menu.style.display = 'none';
+        if (this._dropSubmenuHold) this._dropSubmenuHold();
         this._closePinnedSubmenus();
     }
 

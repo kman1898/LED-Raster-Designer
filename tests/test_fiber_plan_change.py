@@ -413,3 +413,33 @@ def test_a_locked_screen_and_a_copper_link(page):
     change(page, dot(ports[0][0]), 'Change fiber', 'TAC B')
     assert 'FEED SX is locked. Unlock it to change it.' in toast(page)
     assert links(page) == was and steps(page) == 0 and page.errors == []
+
+
+@pytest.mark.parametrize('side', ['right', 'left'])
+def test_the_pointer_can_stop_between_change_fiber_and_its_list(page, side):
+    """The list touches its row on either side it opens (owner, 2026-12-22,
+    on Recent Files): nowhere between them closes it."""
+    rig.build(page, TWO_CARDS)
+    out, box_in = outs(page)[0]
+    if side == 'left':              # a box near the tab's right edge: no room on the right
+        page.set_viewport_size({'width': 1100, 'height': 900})
+        page.wait_for_timeout(300)
+        page.evaluate('() => window.app._fpFit()')
+        page.wait_for_timeout(200)
+    menu(page, dot(out if side == 'right' else box_in))
+    row = page.locator('#fp-ctx [data-fp-change]').first
+    row.hover()
+    sub = row.locator(':scope > .menu-submenu')
+    a, b = row.bounding_box(), sub.bounding_box()
+    y = a['y'] + a['height'] / 2
+    if side == 'right':
+        assert b['x'] > a['x']
+        x, end, step = a['x'] + a['width'] - 6, b['x'] + 8, 0.5
+    else:
+        assert b['x'] < a['x']
+        x, end, step = a['x'] + 6, b['x'] + b['width'] - 8, -0.5
+    while (end - x) * step >= 0:
+        page.mouse.move(x, y)
+        assert sub.is_visible(), f'closed at x {x}: the row {a}, the list {b}'
+        x += step
+    page.keyboard.press('Escape')

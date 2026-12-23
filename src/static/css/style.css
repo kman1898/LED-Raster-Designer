@@ -902,7 +902,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .menu-submenu {
     display: none;
     position: absolute;
-    left: calc(100% + 2px);
+    left: 100%;   /* touching its row: the pointer never crosses a gap that closes it */
     top: -6px;
     background: #1f1f1f;
     border: 1px solid #3a3a3a;
@@ -913,12 +913,15 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     z-index: 2001;
 }
 .menu-has-submenu:hover > .menu-submenu,
+.menu-submenu-held > .menu-submenu,
 .menu-submenu-pinned > .menu-submenu {
     display: block;
 }
-/* The right-click menu: a list a click holds open gives way while another
-   row's is open under the pointer, so two never lie on each other. */
-.context-menu:has(> .menu-has-submenu:hover) > .menu-submenu-pinned:not(:hover) > .menu-submenu {
+/* The right-click menus: a list a click holds open gives way while another
+   row's is open under the pointer, or on the way to it, so two never lie on
+   each other. */
+:is(.context-menu, #fp-ctx):has(> .menu-has-submenu:hover) > .menu-submenu-pinned:not(:hover) > .menu-submenu,
+:is(.context-menu, #fp-ctx):has(> .menu-submenu-held) > .menu-submenu-pinned:not(.menu-submenu-held) > .menu-submenu {
     display: none;
 }
 /* A checked submenu row (the beach the whole selection stands on). Every

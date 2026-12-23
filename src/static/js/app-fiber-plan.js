@@ -2245,7 +2245,7 @@ class _FiberPlan {
             s.style.display = 'block';
             const b = s.getBoundingClientRect();
             s.style.display = '';
-            if (b.right > r.right - 6) { s.style.left = 'auto'; s.style.right = 'calc(100% + 2px)'; }
+            if (b.right > r.right - 6) { s.style.left = 'auto'; s.style.right = '100%'; }
             if (b.bottom > r.bottom - 6) s.style.top = `${r.bottom - 12 - b.bottom}px`;
         });
         if (!this._fpCtxEsc) {

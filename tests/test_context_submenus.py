@@ -138,8 +138,10 @@ def test_every_list_of_the_menu_opens_by_a_click_inside_the_window(page):
             other = order[(k + 1) % len(order)]
             pg.mouse.move(*middle(have[other]['row']), steps=3)
             assert [a for a in order if rows(pg)[a]['open']] == [other], (action, other)
-            # (off every row: the one the click holds)
+            # (off every row a moment: the one the click holds, never both)
             pg.mouse.move(5, 5)
+            assert len([a for a in order if rows(pg)[a]['open']]) == 1, action
+            pg.wait_for_timeout(400)
             assert [a for a in order if rows(pg)[a]['open']] == [action], action
         pg.keyboard.press('Escape')
         assert not is_open(pg)
@@ -198,4 +200,69 @@ def test_the_menu_bars_own_lists_still_open(page):
         assert pin == 0
         pg.mouse.click(800, 400)
         assert not sub.is_visible(), action
+    assert not errors
+
+
+def test_the_pointer_can_stop_anywhere_between_a_row_and_its_list(page):
+    """Recent Files, Layouts and Guides (owner, 2026-12-22): there was a gap
+    between the menu and the list, and a pointer in it closed the list. Half
+    a pixel at a time from the row into the list, stopping at each."""
+    pg, errors = page
+    for menu, action in (('file', 'recent-files'), ('view', 'layouts'), ('help', 'guides')):
+        pg.locator(f'[data-menu="{menu}"]').first.click()
+        row = pg.locator(f'#menu-{menu} [data-action="{action}"]')
+        row.hover()
+        sub = row.locator(':scope > .menu-submenu')
+        at, to = row.bounding_box(), sub.bounding_box()
+        y = at['y'] + at['height'] / 2
+        x, end = at['x'] + at['width'] - 6, to['x'] + 8
+        assert end > x, action
+        while x <= end:
+            pg.mouse.move(x, y)
+            assert sub.is_visible(), f'{action}: closed at x {x}, the row ends at {at["x"] + at["width"]}, the list starts at {to["x"]}'
+            x += 0.5
+        pg.mouse.click(800, 400)
+        assert not sub.is_visible(), action
+    assert not errors
+
+
+def test_the_pointer_can_go_straight_to_an_entry_further_down(page):
+    """On the way from the row to an entry lower in its list the pointer
+    crosses the rows below, and that closed the list (owner, 2026-12-22).
+    It stays a moment, closes when the pointer stays off it, and gives way
+    at once to another row's list."""
+    pg, errors = page
+    pg.locator('[data-menu="help"]').first.click()
+    row = pg.locator('#menu-help [data-action="guides"]')
+    row.hover()
+    sub = row.locator(':scope > .menu-submenu')
+    last = sub.locator('.menu-option').last
+    a, b = row.bounding_box(), last.bounding_box()
+    x0, y0 = a['x'] + a['width'] - 30, a['y'] + a['height'] / 2
+    x1, y1 = b['x'] + 40, b['y'] + b['height'] / 2
+    crossed = False
+    for i in range(1, 11):
+        pg.mouse.move(x0 + (x1 - x0) * i / 10, y0 + (y1 - y0) * i / 10)
+        crossed = crossed or not row.evaluate('(r) => r.matches(":hover")')
+        assert sub.is_visible(), i
+    assert crossed and last.evaluate('(r) => r.matches(":hover")')
+    pg.wait_for_timeout(500)
+    assert sub.is_visible()                    # it is the pointer's now, no clock on it
+    # off it and staying off it: it closes
+    pg.locator('#menu-help > .menu-option:not(.menu-has-submenu)').first.hover()
+    pg.wait_for_timeout(500)
+    assert not sub.is_visible()
+    # two rows with a list each, one right after the other: one list at a time
+    pg.evaluate("""() => { const r = document.querySelector('#menu-help [data-action="guides"]'), c = r.cloneNode(true);
+        c.id = 'zz-row'; c.querySelectorAll('[id]').forEach(e => e.removeAttribute('id')); r.after(c); }""")
+    try:
+        pg.mouse.move(x0, y0)
+        assert pg.locator('#menu-help [data-action="guides"] > .menu-submenu').first.is_visible()
+        pg.locator('#zz-row').hover(position={'x': 20, 'y': 8})
+        shown = pg.evaluate("""() => [...document.querySelectorAll('#menu-help .menu-submenu')]
+            .map(e => getComputedStyle(e).display !== 'none')""")
+        assert shown == [False, True]
+    finally:
+        pg.evaluate("() => document.getElementById('zz-row').remove()")
+    pg.mouse.click(800, 400)
     assert not errors
