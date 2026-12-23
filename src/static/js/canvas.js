@@ -122,6 +122,11 @@ class CanvasRenderer {
         // else about the render changes. The names are the layer names a
         // Photoshop user reads, see RENDER_STAGES.
         this.renderStages = null;
+        // True for a render that paints writing alone, to be laid over a
+        // picture that has the images and text layers on it already (the
+        // binder's name plates, app-binder.js _bPlatePass): what lies over
+        // the writing is cut out of it, in its own shape and strength.
+        this.knockOutOverlays = false;
         // The PNG of one screen (app-screen-png.js): { layer, turn, peers,
         // offs, corners }, set for that one render and null outside it. The
         // pass still plans every screen, so the ports, circuits and tags are
@@ -1034,10 +1039,12 @@ class CanvasRenderer {
     }
 
     // The label pass draws a screen's writing after every screen, so a
-    // screen, image or text layer drawn LATER that lies over this one must
-    // still cover it there, as it did when the writing was drawn in the
-    // screen's own pass. Clips away, in the canvas's frame (render()'s
-    // _withLayerWs), where each later layer overlaps this screen. Writing
+    // screen drawn LATER that lies over this one must still cover it there,
+    // as it did when the writing was drawn in the screen's own pass. Clips
+    // away, in the canvas's frame (render()'s _withLayerWs), where each of
+    // `later` overlaps this layer. An image or text layer is no such cover:
+    // it is see-through in part, so it is painted over the writing instead
+    // (_planOverlays); only its own pixel grid is clipped with it. Writing
     // that hangs OUTSIDE the screen (a bracket under it, a tag) is never
     // clipped: on a stacked wall it sits over its neighbor's cabinets.
     // `off` is the render offset of the frame the clip is made in, when
@@ -1088,9 +1095,9 @@ class CanvasRenderer {
         });
     }
 
-    // The screens, images and text layers the label pass saw drawn after
-    // `layer` on its canvas, leaving out `skip` (a group's own members).
-    // Empty outside the label pass.
+    // The screens the label pass saw drawn after `layer` on its canvas,
+    // leaving out `skip` (a group's own members). Empty outside the label
+    // pass.
     _layersDrawnAfter(layer, skip = []) {
         // (one screen's own picture: nothing else is in it to cover it)
         if (this.soloScreen) return [];
@@ -1098,15 +1105,151 @@ class CanvasRenderer {
         const at = drawn.findIndex(d => d.layer === layer);
         if (at < 0) return [];
         return drawn.slice(at + 1)
-            .filter(d => d.canvasId === drawn[at].canvasId && !skip.includes(d.layer))
+            .filter(d => d.canvasId === drawn[at].canvasId && this._isScreen(d.layer) && !skip.includes(d.layer))
             .map(d => d.layer);
     }
 
+    _isScreen(layer) {
+        return (layer.type || 'screen') === 'screen';
+    }
+
+    // IMAGES AND TEXT LAYERS OVER THE WRITING. The writing is drawn after
+    // every cabinet, so an image painted at its turn in the layer loop
+    // would end up under the writing of the screens it lies over. It waits
+    // instead and is painted in the label pass, once, after the writing of
+    // the screens under it: a clear part of it shows them, a solid part
+    // covers them, at its own opacity and with its own shadow, as it does
+    // the cabinets.
+    //
+    // Two things drawn before the label pass must not end up under it:
+    //   - a later screen lying over it. Inside that screen's footprint (and
+    //     inside a later canvas's raster) the image is painted at its own
+    //     turn in the loop, so that screen's cabinets, blank ones and
+    //     see-through ones fall over it as they are; only the rest (`free`)
+    //     waits. The writing of the screens below never shows in there
+    //     (_clipOutLaterLayers).
+    //   - the canvas outline, the selection boxes and the Header/Footer
+    //     bars: inside `free` they go down after the image (render()'s
+    //     _overImages).
+    // `free` is whole canvas pixels, so the two parts meet with no seam.
+    //
+    // An image clear of every screen below it waits only while no later
+    // screen stands near: what that one hangs outside itself (a tag, a
+    // bracket) is over the image. `near` has the label pass draw that
+    // screen's writing after the image (_labelPasses).
+    //
+    // Called in the canvas's frame with its layers in draw order; `covers`:
+    // the later canvases' rasters, in canvas pixels. Gives a Map, layer ->
+    // { layer, free, whole, near }.
+    _planOverlays(layers, covers) {
+        const plan = new Map();
+        const m = this.ctx.getTransform();
+        const boxOf = (pts) => {
+            const xs = pts.map(p => m.a * p.x + m.c * p.y + m.e);
+            const ys = pts.map(p => m.b * p.x + m.d * p.y + m.f);
+            return { x1: Math.floor(Math.min(...xs)), y1: Math.floor(Math.min(...ys)),
+                     x2: Math.ceil(Math.max(...xs)), y2: Math.ceil(Math.max(...ys)) };
+        };
+        const meets = (a, b) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
+        const footprint = (l, grow) => {
+            const b = this.getLayerFootprintInActiveView(l);
+            return boxOf([{ x: b.x - grow, y: b.y - grow }, { x: b.x + b.width + grow, y: b.y + b.height + grow }]);
+        };
+        const under = [];
+        layers.forEach((layer, at) => {
+            if (this._isScreen(layer)) { under.push(footprint(layer, 0)); return; }
+            if (!under.length) return;
+            const image = layer.type === 'image';
+            if (!this.knockOutOverlays && !this._stageOn(image ? 'Image' : 'Text')) return;
+            const b = this.getLayerBoundsInActiveView(layer);
+            if (!(b.width > 0 && b.height > 0)) return;     // (an image saved with no size)
+            // past the box: a drop shadow, or the half of a text layer's
+            // border that stands outside it
+            const shadow = image ? this._imageDropShadowParams(layer) : null;
+            const reach = shadow ? shadow.size + shadow.distance + 2 : 1;
+            const box = boxOf(this._layerTurnCorners(layer,
+                { x: b.x - reach, y: b.y - reach, width: b.width + 2 * reach, height: b.height + 2 * reach }));
+            const later = layers.slice(at + 1).filter(l => this._isScreen(l));
+            // (writing hangs out about two cabinets at most)
+            const near = later.some(l => meets(box,
+                footprint(l, 2 * Math.max(Number(l.cabinet_width) || 0, Number(l.cabinet_height) || 0))));
+            if (near && !under.some(u => meets(u, box))) return;
+            const cuts = later.map(l => footprint(l, 0)).concat(covers).filter(c => meets(box, c));
+            let free = [box];
+            cuts.forEach(c => {
+                free = free.flatMap(f => (!meets(f, c) ? [f] : [
+                    { x1: f.x1, y1: f.y1, x2: f.x2, y2: Math.max(f.y1, c.y1) },
+                    { x1: f.x1, y1: Math.min(f.y2, c.y2), x2: f.x2, y2: f.y2 },
+                    { x1: f.x1, y1: Math.max(f.y1, c.y1), x2: Math.max(f.x1, c.x1), y2: Math.min(f.y2, c.y2) },
+                    { x1: Math.min(f.x2, c.x2), y1: Math.max(f.y1, c.y1), x2: f.x2, y2: Math.min(f.y2, c.y2) },
+                ].filter(r => r.x2 > r.x1 && r.y2 > r.y1)));
+            });
+            if (!free.length) return;
+            under.push(box);        // an image over this one waits with it
+            plan.set(layer, { layer, free, whole: !cuts.length, near });
+        });
+        return plan;
+    }
+
+    // Clip to `boxes` (canvas pixels, _planOverlays), or to all but them.
+    _clipToBoxes(boxes, inside) {
+        const ctx = this.ctx;
+        const m = ctx.getTransform();
+        const BIG = 1e7;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.beginPath();
+        if (!inside) ctx.rect(-BIG, -BIG, 2 * BIG, 2 * BIG);
+        boxes.forEach(b => ctx.rect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1));
+        ctx.clip(inside ? 'nonzero' : 'evenodd');
+        ctx.setTransform(m);
+    }
+
+    // The label pass in turns, [{ layers, overlays }]: the writing of
+    // `layers`, then the images and text layers over it. One turn, unless
+    // an image has a screen standing near that is drawn after it (`near`):
+    // that screen's writing takes the next turn. A group's writing is one
+    // piece of work (runs cross its members, one label spans them), so its
+    // members share the first one's turn.
+    _labelPasses(labelLayers, plan) {
+        if (!plan.size) return [{ layers: labelLayers, overlays: [] }];
+        const passes = [{ layers: [], overlays: [] }];
+        const turnOf = new Map();
+        let next = false;
+        (this._labelPassDrawn || []).forEach(({ layer }) => {
+            const o = plan.get(layer);
+            if (o) {
+                passes[passes.length - 1].overlays.push(o);
+                next = next || o.near;
+                return;
+            }
+            if (!this._isScreen(layer)) return;
+            if (next) passes.push({ layers: [], overlays: [] });
+            next = false;
+            const peers = (passes.length > 1 && window.app.groupMembersOf(layer)) || [];
+            const peer = peers.find(p => turnOf.has(p));
+            const turn = peer ? turnOf.get(peer) : passes[passes.length - 1];
+            turn.layers.push(layer);
+            turnOf.set(layer, turn);
+        });
+        return passes;
+    }
+
+    // One image or text layer of the plan, painted in the label pass (in
+    // its own frame): what of it waited.
+    _paintOverlay({ layer, free, whole }) {
+        const image = layer.type === 'image';
+        this._svgGroup(image ? 'Images' : 'Text', layer);
+        if (!whole) this._clipToBoxes(free, true);
+        if (this.knockOutOverlays) this.ctx.globalCompositeOperation = 'destination-out';
+        if (image) this.renderImageLayer(layer);
+        else this.renderTextLayer(layer);
+    }
+
     // A group's own writing (its label, its corner readouts) belongs to the
-    // wall, so it goes under whatever covers the wall: wherever a screen,
-    // image or text layer that is not a member was drawn after a member and
-    // lies over it, that member's part of the writing is clipped away, the
-    // same as its cabinets. Members never cover their own group's writing.
+    // wall, so it goes under whatever covers the wall: wherever a screen
+    // that is not a member was drawn after a member and lies over it, that
+    // member's part of the writing is clipped away, the same as its
+    // cabinets. Members never cover their own group's writing.
     // Called in the host's frame (renderLayerLabels, renderLayerOffsets).
     _clipOutGroupCovers(plan, host) {
         const off = this.getLayerRenderOffset(host);
@@ -3182,6 +3325,22 @@ class CanvasRenderer {
             }
         };
 
+        // The images and text layers waiting for the label pass
+        // (_planOverlays), and what is drawn before that pass but goes over
+        // them: `fn` runs now everywhere else, and again after them inside
+        // the pixels they waited with. With none waiting it just runs.
+        const _overlays = new Map();
+        const _again = [];
+        const _overImages = (fn) => {
+            if (!_overlays.size) { fn(); return; }
+            const free = [..._overlays.values()].map(o => o.free);
+            _again.push({ fn, boxes: free.flat(), m: this.ctx.getTransform() });
+            this.ctx.save();
+            free.forEach(boxes => this._clipToBoxes(boxes, false));
+            fn();
+            this.ctx.restore();
+        };
+
         if (window.app && window.app.project && window.app.project.layers) {
             // Per-canvas loop (Slice 3): translate to each canvas's
             // workspace position, render that canvas's layers (existing
@@ -3201,7 +3360,7 @@ class CanvasRenderer {
                     color: '#ff0000',
                     visible: true,
                 }];
-            canvasesToRender.forEach(canvas => {
+            canvasesToRender.forEach((canvas, canvasAt) => {
                 if (canvas.visible === false) return;
                 const layersInCanvas = window.app.project.layers.filter(l => {
                     if (!l.visible) return false;
@@ -3223,6 +3382,19 @@ class CanvasRenderer {
                 const wx = _ws.wx;
                 const wy = _ws.wy;
                 const needsCanvasShift = (wx !== 0 || wy !== 0);
+                const hasOverlays = !this._idmPass && !this.soloScreen && layersInCanvas.some(l => !this._isScreen(l));
+                // the rasters of the canvases drawn after this one, in
+                // canvas pixels
+                const _covers = !hasOverlays ? [] : canvasesToRender.slice(canvasAt + 1)
+                    .filter(c => c.visible !== false).map(c => {
+                        const m = this.ctx.getTransform();
+                        const p = this._canvasWorkspace(c);
+                        const show = this.isShowLookView();
+                        const x1 = m.a * p.wx + m.e, y1 = m.d * p.wy + m.f;
+                        return { x1: Math.floor(x1), y1: Math.floor(y1),
+                                 x2: Math.ceil(x1 + m.a * ((show && c.show_raster_width) || c.raster_width || 0)),
+                                 y2: Math.ceil(y1 + m.d * ((show && c.show_raster_height) || c.raster_height || 0)) };
+                    });
                 if (needsCanvasShift) {
                     this.ctx.save();
                     this.ctx.translate(wx, wy);
@@ -3251,6 +3423,7 @@ class CanvasRenderer {
                     this.ctx.scale(-1, 1);
                     this._mirror = true;
                 }
+                if (hasOverlays) this._planOverlays(layersInCanvas, _covers).forEach((o, l) => _overlays.set(l, o));
                 // First pass: render all panels and mode-specific content (except labels)
                 layersInCanvas.forEach(layer => {
                 if (layer.visible) {
@@ -3276,8 +3449,24 @@ class CanvasRenderer {
                     }
                     // Drawn in this order on this canvas: the label pass
                     // keeps a screen's writing under whatever comes later
-                    // and covers it (_clipOutLaterLayers).
+                    // and covers it (_clipOutLaterLayers, _labelPasses).
                     this._labelPassDrawn.push({ layer, canvasId: canvas.id || null });
+                    // An image or text layer over a screen's writing waits
+                    // for the label pass, all but what a later screen lies
+                    // over (_planOverlays).
+                    const _waits = _overlays.get(layer);
+                    if (_waits) {
+                        if (!_waits.whole && !this.knockOutOverlays) {
+                            this.ctx.save();
+                            this._clipToBoxes(_waits.free, false);
+                            this._svgGroup(layer.type === 'image' ? 'Images' : 'Text', layer);
+                            if (layer.type === 'image') this.renderImageLayer(layer);
+                            else this.renderTextLayer(layer);
+                            this.ctx.restore();
+                        }
+                        if (needsShift) this.ctx.restore();
+                        return;
+                    }
                     if ((layer.type || 'screen') === 'image') {
                         this._svgGroup('Images', layer);
                         if (this._stageOn('Image')) this.renderImageLayer(layer);
@@ -3393,7 +3582,7 @@ class CanvasRenderer {
                 if (this.renderStages
                         ? this.renderStages.has('Canvas outline')
                         : !this.exportMode) {
-                    this._drawCanvasOutline(canvas, canvas.id === _activeCanvasId);
+                    _overImages(() => this._drawCanvasOutline(canvas, canvas.id === _activeCanvasId));
                 }
                 if (needsCanvasShift) this.ctx.restore();
             });
@@ -3417,12 +3606,12 @@ class CanvasRenderer {
                 this._riggingTags = [];     // ... and the angles at the seams that bend
                 this._riggingWalls = [];    // ... and the walls Add bend picks a seam on
                 this._riggingBent = null;   // (the bent walls, worked out once a frame)
-                window.app.project.layers.forEach(layer => {
+                _overImages(() => window.app.project.layers.forEach(layer => {
                     if (layer.visible && !this._soloMuted(layer)) {
                         this._svgGroup('Rigging', layer);
                         _withLayerWs(layer, () => this.renderRiggingBars(layer));
                     }
-                });
+                }));
             }
 
             // The interaction chrome: the selected screens' outlines, the
@@ -3572,13 +3761,13 @@ class CanvasRenderer {
                     }
                 }
             };
-            if (!_gridOn) _drawChrome();
+            if (!_gridOn) _overImages(_drawChrome);
 
             // The Pixel Map's cabinet selection: a tint and an outline on
             // each picked cabinet, under the writing (its count badge is
             // drawn after it).
             if (!this.exportMode && this.viewMode === 'pixel-map' && !this._idmPass) {
-                this.renderPixelMapSelectionOverlay();
+                _overImages(() => this.renderPixelMapSelectionOverlay());
             }
 
             // ── The label pass ──────────────────────────────────────────
@@ -3589,10 +3778,11 @@ class CanvasRenderer {
             // to be overtop of borders etc."). Each screen is put back in
             // the frame its own pass used: its canvas's workspace and Front/Back mirror
             // (_withLayerWs), its Show Look offset and its rotation with
-            // the raster clip that goes with it. A screen, image or text
-            // layer drawn LATER over this one still covers its writing
-            // where the two overlap (_clipOutLaterLayers): only lines went
-            // under, never another screen.
+            // the raster clip that goes with it. A screen drawn LATER over
+            // this one still covers its writing where the two overlap
+            // (_clipOutLaterLayers): only lines went under, never another
+            // screen. An image or text layer over it is painted after it
+            // (_planOverlays), so it covers the writing where it is solid.
             //
             // _inLayerFrame(layer, later, rotated, upright): `rotated`
             // runs turned with the screen, `upright` after the turn is
@@ -3673,56 +3863,78 @@ class CanvasRenderer {
                 this._planGroupTags(_labelLayers);
             }
             const _boxPower = this.viewMode === 'power' && this._stageOn('Power');
-            const _boxPowerPass = (pass) => _labelLayers.forEach(layer => {
+            const _boxPowerPass = (pass, layers) => layers.forEach(layer => {
                 if (!layer || !layer.visible) return;
                 this._svgGroup('Power', layer);
                 this.renderBoxPower(layer, pass);
             });
             if (_boxPower) {
                 this._planBoxPower(_labelLayers, _inLayerFrame);
-                _boxPowerPass('feeds');
+                _boxPowerPass('feeds', _labelLayers);
             }
-            _labelLayers.forEach(layer => {
-                if (!layer || !layer.visible || this._soloApart(layer)) return;
-                _inLayerFrame(layer, this._layersDrawnAfter(layer),
-                    (rotating) => this._renderLayerWriting(layer, rotating),
-                    () => {
-                        // The corner X,Y readouts (Pixel Map and Show Look), on the
-                        // page: level, or turned by their own checkbox
-                        // (canvas-labels.js _cornerReadoutTurn).
-                        this._svgGroup('Screen name', layer);
-                        if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
-                    });
-            });
-            // v0.11.0 screen groups: the manual paths that cross from one member
-            // to the next, drawn now that every member's cabinets are down.
-            // Deliberately NOT gated on exportMode - a wall wired across two
-            // members has to appear on the printed map too, and drawing it here
-            // is also the only way it survives being covered by a peer that
-            // renders after its owner.
-            if ((this.viewMode === 'data-flow' && this._stageOn('Data'))
-                    || (this.viewMode === 'power' && this._stageOn('Power'))) {
-                this._renderCrossMemberPaths(this.viewMode === 'power' ? 'power' : 'data');
-            }
-            // (over the crossing runs too: a box at the end of a run has its
-            // tag on the run's last panel)
-            if (_boxPower) _boxPowerPass('boxes');
-
-            // Group members' name plates, held back from the loop above so
-            // they sit on top of the crossing runs the overlay just drew,
-            // each in the frame its own pass used. Still under any screen,
-            // image or text layer drawn over the member later, other than
-            // its own group's members.
-            const _deferredLabels = this._deferredMemberLabels || [];
-            this._deferredMemberLabels = [];
-            _deferredLabels.forEach(layer => {
-                if (!layer || !layer.visible) return;
-                const peers = (window.app && window.app.groupMembersOf(layer)) || [];
-                _inLayerFrame(layer, this._layersDrawnAfter(layer, peers), () => {
-                    this._svgGroup('Screen name', layer);
-                    this.renderLayerLabels(layer);
+            this._labelPasses(_labelLayers, _overlays).forEach(turn => {
+                turn.layers.forEach(layer => {
+                    if (!layer || !layer.visible || this._soloApart(layer)) return;
+                    _inLayerFrame(layer, this._layersDrawnAfter(layer),
+                        (rotating) => this._renderLayerWriting(layer, rotating),
+                        () => {
+                            // The corner X,Y readouts (Pixel Map and Show Look), on the
+                            // page: level, or turned by their own checkbox
+                            // (canvas-labels.js _cornerReadoutTurn).
+                            this._svgGroup('Screen name', layer);
+                            if (!this._idmPass && this._stageOn('Screen name')) this.renderLayerOffsets(layer);
+                        });
                 });
+                // v0.11.0 screen groups: the manual paths that cross from one member
+                // to the next, drawn now that every member's cabinets are down.
+                // Deliberately NOT gated on exportMode - a wall wired across two
+                // members has to appear on the printed map too, and drawing it here
+                // is also the only way it survives being covered by a peer that
+                // renders after its owner.
+                if ((this.viewMode === 'data-flow' && this._stageOn('Data'))
+                        || (this.viewMode === 'power' && this._stageOn('Power'))) {
+                    this._renderCrossMemberPaths(this.viewMode === 'power' ? 'power' : 'data');
+                }
+                // (over the crossing runs too: a box at the end of a run has its
+                // tag on the run's last panel)
+                if (_boxPower) _boxPowerPass('boxes', turn.layers);
+
+                // Group members' name plates, held back from the loop above so
+                // they sit on top of the crossing runs the overlay just drew,
+                // each in the frame its own pass used. Still under any screen
+                // drawn over the member later, other than its own group's
+                // members.
+                const _deferredLabels = this._deferredMemberLabels || [];
+                this._deferredMemberLabels = [];
+                _deferredLabels.forEach(layer => {
+                    if (!layer || !layer.visible) return;
+                    const peers = (window.app && window.app.groupMembersOf(layer)) || [];
+                    _inLayerFrame(layer, this._layersDrawnAfter(layer, peers), () => {
+                        this._svgGroup('Screen name', layer);
+                        this.renderLayerLabels(layer);
+                    });
+                });
+
+                // The images and text layers over what was just written.
+                turn.overlays.forEach(o => _inLayerFrame(o.layer, null, () => this._paintOverlay(o)));
             });
+
+            // The lines that go over those, inside the pixels they waited
+            // with (_overImages). What a drawing leaves for the mouse and
+            // the label registry was left the first time.
+            if (_again.length) {
+                const left = ['_riggingHits', '_riggingEdges', '_riggingZones', '_riggingTags', '_riggingWalls', 'labelProbe']
+                    .map(k => [k, this[k]]);
+                left.forEach(([k]) => { this[k] = k === 'labelProbe' ? null : []; });
+                _again.forEach(({ fn, boxes, m }) => {
+                    this.ctx.save();
+                    this._clipToBoxes(boxes, true);
+                    this.ctx.setTransform(m);
+                    fn();
+                    this.ctx.restore();
+                });
+                left.forEach(([k, v]) => { this[k] = v; });
+            }
 
             // The cabinets picked for a custom data or power run: a dark
             // tint on each, over the writing and, like the Pixel Map's
@@ -3788,14 +4000,20 @@ class CanvasRenderer {
             // the grid"). Each screen's grid is drawn in the frame its
             // cabinets were: its canvas's workspace and Front/Back mirror,
             // its Show Look offset, its rotation and its own canvas's
-            // raster. A screen, image or text layer drawn later over this
-            // one covers its grid there, as it covers its cabinets
-            // (_clipOutLaterLayers): only the upper layer's grid shows.
+            // raster. A screen drawn later over this one covers its grid
+            // there, as it covers its cabinets (_clipOutLaterLayers): only
+            // the upper screen's grid shows. The pixels are the screens',
+            // so a screen's grid runs on under an image or text layer, seen
+            // through its clear parts and over its solid ones, and such a
+            // layer has a grid of its own only where no screen stands.
             if (_gridOn) {
-                (this._labelPassDrawn || []).forEach(({ layer }) => {
+                const drawn = this._labelPassDrawn || [];
+                drawn.forEach((d, at) => {
+                    const layer = d.layer;
                     if (!layer || !layer.visible) return;
-                    _inLayerFrame(layer, this._layersDrawnAfter(layer),
-                        () => this.renderPixelGrid(layer));
+                    const over = this._isScreen(layer) ? this._layersDrawnAfter(layer)
+                        : drawn.filter((o, i) => o.canvasId === d.canvasId && (i > at || this._isScreen(o.layer))).map(o => o.layer);
+                    _inLayerFrame(layer, over, () => this.renderPixelGrid(layer));
                 });
             }
             this._labelPassDrawn = [];

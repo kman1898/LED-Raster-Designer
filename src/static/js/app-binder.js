@@ -6278,7 +6278,10 @@ class _Binder {
         c.height = off.height;
         const cx = c.getContext('2d', { alpha: true });
         const out = { canvas: c, ink: null, whole: false };
+        // (an image or text layer over the plate is cut out of it: no ink)
+        const cutting = () => cx.globalCompositeOperation === 'destination-out';
         const grow = (x, y, w, h) => {
+            if (cutting()) return;
             const m = cx.getTransform();
             for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
                 const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f;
@@ -6294,13 +6297,16 @@ class _Binder {
             const left = mt.actualBoundingBoxLeft || 0, right = mt.actualBoundingBoxRight || mt.width;
             const up = mt.actualBoundingBoxAscent || 0, down = mt.actualBoundingBoxDescent || 0;
             grow(x - left, y - up, left + right, up + down);
-            if (book.log && book.log.mapTexts) book.log.mapTexts.push(String(t));
+            if (book.log && book.log.mapTexts && !cutting()) book.log.mapTexts.push(String(t));
             return w === undefined ? fillText(t, x, y) : fillText(t, x, y, w);
         };
         // anything else put down: the canvas is laid whole
         for (const k of ['fill', 'stroke', 'strokeRect', 'strokeText', 'drawImage']) {
             const real = cx[k].bind(cx);
-            cx[k] = (...a) => { out.whole = true; out.ink = [0, 0, c.width, c.height]; return real(...a); };
+            cx[k] = (...a) => {
+                if (!cutting()) { out.whole = true; out.ink = [0, 0, c.width, c.height]; }
+                return real(...a);
+            };
         }
         const saved = { canvas: r.canvas, ctx: r.ctx, stages: r.renderStages,
                         probe: r.labelProbe, radii: r._labelProbeRadii };
@@ -6310,8 +6316,10 @@ class _Binder {
             r.canvas = c;
             r.ctx = cx;
             r.renderStages = new Set(['Screen name']);
+            r.knockOutOverlays = true;
             r.render();
         } finally {
+            r.knockOutOverlays = false;
             r.canvas = saved.canvas;
             r.ctx = saved.ctx;
             r.renderStages = mapStages;
