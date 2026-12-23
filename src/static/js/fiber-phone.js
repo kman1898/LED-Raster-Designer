@@ -35,6 +35,13 @@
 // The place, a fiber and an end, is in the page's address, so a reload, or
 // a phone that let the page go while it was in a pocket, comes back to it.
 //
+// A CODE ON PAPER (app-fiber-codes.js) names the show it was printed for as
+// well, by the show's own code: a cable's id is another cable in another
+// show. Paper from another show, or for a fiber this one has no more, opens
+// no cable: the page says so over the list of this show's fibers, until one
+// is picked, or the computer opens another show, which is held to the paper
+// again. The place keeps the code, so a reload is held to the same show.
+//
 // Undo takes back this phone's own last change, and only while the plug
 // still is as this phone left it, as the IDM Locator's page does.
 import { badStrandMove, fiberBadStrands, fiberPlugIsDuplex } from './fiber-strands.js';
@@ -80,7 +87,10 @@ const S = {
     lost: false,          // out of reach long enough to say so
     guide: false,
     view: null,           // the server's answer (fiber_cards), with the show it is of
-    place: null,          // {cable, end, name, show, showName}; end null: the picker, that cable first
+    place: null,          // {cable, end, name, show, showName, code}; end null: the picker, that cable first;
+                          // code: the show's own, off a code on paper
+    paper: null,          // {why, place, show}: a code on paper that opened no cable of this show,
+                          // until a fiber is picked
     pending: new Map(),   // a check this phone made, by link and end, until an answer holds it:
                           // {value, seq, settled}
     seq: 0,
@@ -268,7 +278,8 @@ function noteMoves(was, view) {
 
 function placeUrl(place) {
     if (!place) return window.location.pathname;
-    return `${window.location.pathname}?cable=${encodeURIComponent(place.cable)}${place.end ? `&end=${place.end}` : ''}`;
+    return `${window.location.pathname}?cable=${encodeURIComponent(place.cable)}${place.end ? `&end=${place.end}` : ''}`
+        + (place.code ? `&show=${encodeURIComponent(place.code)}` : '');
 }
 
 // A step of the phone's history holds the place, whether this page made the
@@ -282,39 +293,58 @@ function placeFrom(state) {
     if (state && 'fp' in state) return state.fp;
     const q = new URLSearchParams(window.location.search);
     const cable = q.get('cable');
-    return cable ? { cable, end: ENDS[q.get('end')] ? q.get('end') : null } : null;
+    if (!cable) return null;
+    const code = q.get('show');
+    return { cable, end: ENDS[q.get('end')] ? q.get('end') : null, ...(code ? { code } : {}) };
 }
 
 // The place held against the show: a fiber that went, or another show,
 // sends the page back to the list of fibers with a word on why. The same
 // show opened again, after the app was restarted, keeps it.
 function settlePlace() {
+    if (S.paper && S.view && S.view.open && S.view.show !== S.paper.show) {
+        S.place = S.paper.place;
+        S.paper = null;
+    }
     const place = S.place;
     if (!place || !S.view || !S.view.open) return;
     const cable = cableById(place.cable);
-    const other = !!place.show && place.show !== S.view.show
-        && !(place.showName === S.view.name && cable && cable.name === place.name);
+    const other = place.code ? place.code !== S.view.code
+        : !!place.show && place.show !== S.view.show
+            && !(place.showName === S.view.name && cable && cable.name === place.name);
     if (cable && !other) {
         if (place.name !== cable.name || place.show !== S.view.show || place.showName !== S.view.name) {
-            S.place = { cable: cable.id, end: place.end, name: cable.name, show: S.view.show, showName: S.view.name };
+            S.place = placeAt(cable, place.end, place.code);
             setHistory('replaceState', S.place, history.state || {});
         }
         return;
     }
-    const why = other ? 'The computer opened another show. Pick the fiber again.'
+    // straight off the paper: this page never was at that cable
+    const scanned = !!place.code && !place.show;
+    const why = scanned ? (other ? 'This code was printed for another show, not the one open on the computer now.'
+        : 'The fiber this code was printed for is no longer used in this show.')
+        : other ? 'The computer opened another show. Pick the fiber again.'
         : `${place.name || 'That fiber'} is no longer used in this show. Pick another.`;
-    plog('fiber_phone_place_lost', { cable: place.cable, name: place.name || '', other },
+    plog('fiber_phone_place_lost', { cable: place.cable, name: place.name || '', other, scanned },
         { msg: `Phone went back to the list of fibers: ${why}` });
     S.place = null;
     S.sheet = null;
     S.bad = null;
     setHistory('replaceState', null);
     window.scrollTo(0, 0);
-    toast(why, LONG_TOAST_MS);
+    if (scanned) S.paper = { why, place, show: S.view.show };
+    else toast(why, LONG_TOAST_MS);
+}
+
+// A place on `cable` as the show stands, with the show's own code where a
+// code on paper opened the page.
+function placeAt(cable, end, code) {
+    return { cable: cable.id, end, name: cable.name, show: S.view.show, showName: S.view.name, ...(code ? { code } : {}) };
 }
 
 function goTo(cable, end) {
-    S.place = { cable: cable.id, end, name: cable.name, show: S.view.show, showName: S.view.name };
+    S.place = placeAt(cable, end, S.place && S.place.code);
+    S.paper = null;
     setHistory('pushState', S.place, { inside: true });
     plog('fiber_phone_end', { cable: cable.id, name: cable.name, end },
         { msg: `Phone is at the ${endWords(cable, end)} of ${cable.name}` });
@@ -875,7 +905,7 @@ function renderPick() {
     const host = $('fp-pick');
     const first = S.place ? cableById(S.place.cable) : null;
     const rest = cables().filter(c => c !== first);
-    redraw(host, [first && first.id, cables().map(c => [c.id, c.name, c.about, c.ends, c.rows.length,
+    redraw(host, [S.paper && S.paper.why, first && first.id, cables().map(c => [c.id, c.name, c.about, c.ends, c.rows.length,
         countDone(c, 'processor'), countDone(c, 'breakout'), checkable(c, 'processor').length,
         checkable(c, 'breakout').length])], () => {
         const group = (lead, list) => {
@@ -884,6 +914,11 @@ function renderPick() {
             list.forEach(c => grid.appendChild(cableCard(c)));
             host.appendChild(grid);
         };
+        if (S.paper) {
+            const said = el('div', 'ph-message fp-paper', S.paper.why);
+            said.setAttribute('role', 'status');
+            host.appendChild(said);
+        }
         if (first) group('Pick the end you are at', [first]);
         if (rest.length) group(first ? 'Other fibers' : 'Pick the fiber and the end you are at', rest);
     });
@@ -936,7 +971,7 @@ function renderSheet() {
 function messageNow() {
     const wait = phoneMessage({ connected: !S.lost, guide: S.guide, loaded: !!S.view, showOpen: !!(S.view && S.view.open) });
     if (wait) return wait;
-    return cables().length ? '' : 'No fiber to patch yet. On the computer, put a breakout box on a TAC, an MTP or an opticalCON.';
+    return cables().length ? '' : `${S.paper ? `${S.paper.why} ` : ''}No fiber to patch yet. On the computer, put a breakout box on a TAC, an MTP or an opticalCON.`;
 }
 
 function render() {

@@ -5,6 +5,10 @@ plug on a phone as it goes in, and marks a strand bad.
   GET  /fiber-phone               the page (templates/fiber_phone.html,
                                   static/js/fiber-phone.js); ?cable=<id>
                                   opens it at one cable
+  GET  /f/<show>/<cable>          the short address a QR code on the binder's
+                                  Fiber sheets carries (app-fiber-codes.js):
+                                  the page at that cable, with the show the
+                                  paper is from (routes_project show_code)
   GET  /api/fiber-phone/address   the addresses a phone can open it at, for
                                   the QR code (app-fiber-phone.js)
   GET  /api/fiber-phone/cables    the whole page's data: every fiber cable
@@ -21,7 +25,9 @@ strands go through the routes the computer uses (routes_processors.py). Page,
 addresses and "is a show open" are the IDM Locator phone page's own
 (routes_idm_phone.py).
 """
-from flask import Blueprint, g, jsonify, request
+from urllib.parse import urlencode
+
+from flask import Blueprint, g, jsonify, redirect, request
 
 import app as _app
 import processor_catalog as catalog
@@ -37,6 +43,15 @@ FIBER_PHONE_PATH = '/fiber-phone'
 @fiber_phone_bp.route(FIBER_PHONE_PATH)
 def fiber_phone_page():
     return serve_phone_page('fiber_phone.html', 'fiber_phone_page')
+
+
+@fiber_phone_bp.route('/f/<show>/<cable>')
+def fiber_phone_from_paper(show, cable):
+    """The page at the cable a printed code names. `-` names no show."""
+    asked = {'cable': cable} if show == '-' else {'cable': cable, 'show': show}
+    response = redirect(f'{FIBER_PHONE_PATH}?{urlencode(asked)}')
+    response.headers['Cache-Control'] = 'no-store'
+    return response
 
 
 @fiber_phone_bp.route('/api/fiber-phone/address')
@@ -344,7 +359,8 @@ def fiber_phone_cables():
     # misplaced
     show = routes_project.show_token()
     project = _app.current_project if isinstance(_app.current_project, dict) else {}
-    return jsonify({'show': show, 'open': show_is_open(), 'name': project.get('name') or '',
+    return jsonify({'show': show, 'code': routes_project.show_code(),
+                    'open': show_is_open(), 'name': project.get('name') or '',
                     'cables': fiber_cards(project)})
 
 

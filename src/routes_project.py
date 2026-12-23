@@ -9,6 +9,7 @@ project, so this blueprint sets it through the app module attribute
 """
 import json
 import re
+import secrets
 import threading
 import time
 
@@ -423,6 +424,34 @@ _show = {'n': 0}
 def show_token():
     """The open show, as the phone's saves name it."""
     return f"{app.SERVER_SESSION_ID}.{_show['n']}"
+
+
+# A show's own code (app-fiber-codes.js): what the QR codes on its paper carry
+# beside a cable's id, which repeats from show to show. Made the first time
+# codes print and saved with the show (`showCode`), so it outlives a new name,
+# a save and a restart; a show that never printed one has none. No letter or
+# digit that reads as another, since it can be typed off the paper.
+_CODE_LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789'
+
+
+def show_code():
+    """The open show's code, '' where it has none."""
+    project = app.current_project if isinstance(app.current_project, dict) else {}
+    code = project.get('showCode')
+    return code if isinstance(code, str) else ''
+
+
+@project_bp.route('/api/project/show-code', methods=['POST'])
+def make_show_code():
+    with _rev_lock:
+        made = not show_code()
+        if made:
+            app.current_project['showCode'] = ''.join(secrets.choice(_CODE_LETTERS) for _ in range(5))
+        code = show_code()
+    if made:
+        log_event('show_code_made', {'name': app.current_project.get('name'), 'code': code})
+        emit_project_edited()
+    return jsonify({'showCode': code})
 
 
 def other_show_refusal(event, details):

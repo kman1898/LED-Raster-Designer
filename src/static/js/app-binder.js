@@ -551,6 +551,9 @@ class _Binder {
         }
         const revNote = document.getElementById('export-binder-revision-note');
         if (revNote) revNote.addEventListener('change', () => { this.noteBinderRevision(revNote.value); });
+        // The QR codes on the Fiber sheets and their address
+        // (app-fiber-codes.js).
+        this._initFiberCodeControls();
         // The logo: the show's, read from a PNG / JPEG file.
         const logo = document.getElementById('export-binder-logo');
         if (logo) {
@@ -672,6 +675,7 @@ class _Binder {
                 }
             }
         }
+        this._syncFiberCodeControls();
         const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
         set('export-binder-sheet', this.getBinderSheet());
         const block = document.getElementById('export-binder-title-block');
@@ -711,6 +715,7 @@ class _Binder {
         for (const m of BINDER_MAPS) tick(`export-binder-side-${m}`, c.maps === m);
         for (const k of BINDER_TICKS) tick(`export-binder-${k}`, c[k]);
         this._syncBinderModeControls();
+        this._seedFiberCodeControls(c);
         return c;
     }
 
@@ -775,7 +780,7 @@ class _Binder {
         // ...and before the Maps checkbox: what its Simple set printed, the
         // wiring drawings alone or the maps alone
         if (typeof raw.simpleMaps !== 'boolean') out.simpleMaps = !out.wiring;
-        return out;
+        return this._binderCodeChoices(out, raw);
     }
 
     // The choices an export printed, as project.binder.sheets keeps them.
@@ -788,6 +793,17 @@ class _Binder {
         };
         for (const k of BINDER_TICKS) out[k] = opts[k] !== false;
         if (opts.simpleMaps == null) out.simpleMaps = !out.wiring;
+        return this._binderCodeChoices(out, opts);
+    }
+
+    // The QR codes on the Fiber sheets (app-fiber-codes.js) are off unless
+    // the show has them on, so unlike the checkboxes a set names them only
+    // then; their address only where one was typed.
+    _binderCodeChoices(out, from) {
+        if (from.fiberCodes === true) out.fiberCodes = true;
+        if (typeof from.fiberCodeIp === 'string' && !this.fiberCodeIpProblem(from.fiberCodeIp)) {
+            out.fiberCodeIp = from.fiberCodeIp.trim();
+        }
         return out;
     }
 
@@ -928,6 +944,8 @@ class _Binder {
             // the Fiber pages (app-binder-fiber.js): a show's, printed only
             // where the show uses fiber
             fiber: on('export-binder-fiber', scope.kind === 'show'),
+            // ...with a QR code for each cable, and the address they open
+            ...this.readFiberCodeOptions(),
             // the Network page (app-network.js): a show's, printed only
             // where a processor has an IP
             network: on('export-binder-network', scope.kind === 'show'),
@@ -1510,6 +1528,9 @@ class _Binder {
         if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
             try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
         }
+        // The address and the show's code its QR codes carry
+        // (app-fiber-codes.js); without a good address, no export.
+        const coded = this.fiberCodesPrint(opts) && await this.prepareFiberCodes(opts);
         // The choices are staged on the show first, so the revision logged
         // below takes them into its one undo entry and its one POST; with
         // no revision to log they take an entry of their own.
@@ -1519,9 +1540,11 @@ class _Binder {
         const noteEl = document.getElementById('export-binder-revision-note');
         const logged = this.logBinderRevision(this.getPullSheetSettings().rev, noteEl ? noteEl.value : '');
         if (logged && noteEl) noteEl.value = '';
-        if (remembered && !logged) {
+        // (a code the show just took is on the paper now, so the show has
+        // a change to save)
+        if ((remembered || coded) && !logged) {
             this.saveState('Remember Binder Sheets');
-            this._persistBinderInfo();
+            if (remembered) this._persistBinderInfo();
         }
         // The sheets as display lists - no bitmaps of the sheets themselves
         // (encoding seventeen 6800-px PNGs nobody reads is seconds of
@@ -1556,6 +1579,7 @@ class _Binder {
         sendClientLog('export_binder_start', {
             pages: pages.length, palette: opts.palette, scope: opts.scope.kind, sheet: opts.sheet,
             view: this.getBinderInfo().view, mode: opts.mode === 'simple' ? 'simple' : 'full',
+            ...(this.fiberCodesPrint(opts) ? { codes: (this._bfCodeBase(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
         });
         const response = await fetch('/api/export/pdf-from-pages', {

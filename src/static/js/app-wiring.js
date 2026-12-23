@@ -2813,6 +2813,9 @@ class _Wiring {
             // renderer's own maps, bound into one PDF (app-binder.js). Saved
             // through the same picker path every export takes.
             if (format === 'binder') {
+                // QR codes with no good address: the dialog stays up and
+                // says so beside the box (app-fiber-codes.js)
+                if (this.fiberCodesPrint(this.readBinderOptions()) && !(await this.fiberCodesReady())) return;
                 document.getElementById('export-modal').style.display = 'none';
                 document.getElementById('status-message').textContent = 'Exporting binder...';
                 try {

@@ -23,6 +23,11 @@
 //                "spare"; one in the cable's `badStrands` is struck out
 //                and reads BAD. Small cables share a page.
 //
+// With QR codes on (app-fiber-codes.js) every fiber cable has one, under its
+// bubble, in the middle that no wire crosses; a cable drawn on the run sheets
+// has it at the foot of its strand map. The type stays the size it is
+// without them.
+//
 // A cable that does not fit one page runs onto the next in whole links (or
 // 24 strands), each page saying which part it is.
 //
@@ -116,6 +121,13 @@ const PULL_CAP = 1.6;
 const BAD_INK = '#b8202f';
 const BAD_ROW = '#f3d6d6';
 const PAIR_ROW = '#f4f4f4';
+// A QR code's white margin stands clear of the bubble's outline over it.
+const F_CODE_LIFT = 3;
+// A QR code at a page's foot: the room for its cable's name over it, and the
+// gap to the next one.
+const F_CODE_NAME = 28;
+const F_CODE_GAP = 30;
+const CODE_NOTE = "Scan a cable's code with a phone to check off its patch.";
 
 // ---- the Cat snake page -----------------------------------------------------
 
@@ -647,12 +659,20 @@ class _BinderFiber {
 
     // The columns and the frame they stand in (_bfdFrame), with long names
     // wrapped tighter where that is what it takes to keep the type up:
-    // `columns(k)` at each F_SQUEEZE.
-    _bfdFrames(book, columns, body, heads) {
+    // `columns(k)` at each F_SQUEEZE. `codeW`: the page px the cable's column
+    // is never printed narrower than, for the QR codes under the bubbles.
+    _bfdFrames(book, columns, body, heads, codeW = 0) {
         let out = null;
         for (const k of F_SQUEEZE) {
             const cols = columns(k);
-            const F = this._bfdFrame(book, cols.total, body, heads);
+            let F = this._bfdFrame(book, cols.total, body, heads);
+            const more = codeW ? codeW / F.scale - cols.w.cable : 0;
+            if (more > 0) {
+                cols.w.cable += more;
+                cols.more.cable = Math.max(0, cols.more.cable - more);
+                cols.total += more;
+                F = this._bfdFrame(book, cols.total, body, heads);
+            }
             if (!out || F.scale > out.F.scale) out = { cols, F };
             if (F.scale >= F_FULL) break;
         }
@@ -715,7 +735,8 @@ class _BinderFiber {
         items.forEach((item, g) => {
             const from = rows.length;
             item.rows.forEach((row, i) => rows.push({ row, gap: g && !i ? 1 : 0, need: this._bfdRowNeed(book, cols, row) }));
-            bubbles.push({ item, from, to: rows.length - 1, ...this._bfdBubble(book, cols, item, item.rows.length === 1) });
+            bubbles.push({ item, from, to: rows.length - 1, ...this._bfdBubble(book, cols, item, item.rows.length === 1),
+                           code: book.codes && item.cable ? this._bfCode(book, item.cable, cols.scale, cols.w.cable) : null });
         });
         // a run of rows as tall as `need`, the rows it spans grown alike
         const raise = (from, to, need) => {
@@ -762,7 +783,7 @@ class _BinderFiber {
             if (pair && prev && prev.length === 1 && last !== box && [pair.near, pair.far].includes(last)) prev.push(seg);
             else boxes.push([seg]);
         }
-        bubbles.forEach(b => raise(b.from, b.to, b.h + 18));
+        bubbles.forEach(b => raise(b.from, b.to, b.h + 18 + (b.code ? b.code.h + F_CODE_LIFT : 0)));
         const gaps = rows.filter(r => r.gap).length;
         rows.forEach(r => { r.full = Math.max(F_ROW, r.need); });
         return { rows, units, boxes, bubbles,
@@ -845,14 +866,18 @@ class _BinderFiber {
         const procs = this._bfProcessors(false);
         if (!procs.length) return;
         const { cables, groups } = this._bfdRuns(procs);
+        // the QR codes' address, or null with none (app-fiber-codes.js)
+        book.codes = this._bfCodeBase(book.opts);
         if (cables.length) {
             const { cols: least, F } = this._bfdFrames(book, k => this._bfdColumns(book, cables, k),
-                                                       F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP);
-            const cols = this._bfdPlaces(least, F.w);
+                                                       F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP,
+                                                       book.codes ? this._bfCodeLeast(book, cables.map(c => c.cable)) : 0);
+            const cols = { ...this._bfdPlaces(least, F.w), scale: F.scale };
             for (const items of this._bfdPages(book, cols, cables, F.h)) this._bfdSheet(book, cols, F, items);
         }
         if (typeof this._bFiberRunSheet === 'function') this._bFiberRunSheet(book);
-        this._bfsSheets(book, this._bfsSpecs([...cables, ...groups.flatMap(g => this._bfbCableItems(g))]));
+        const joined = groups.flatMap(g => this._bfbCableItems(g));
+        this._bfsSheets(book, this._bfsSpecs([...cables, ...joined]), new Set(joined.filter(c => c.cable).map(c => c.cable.id)));
         this._bfPullSheet(book);
     }
 
@@ -860,11 +885,12 @@ class _BinderFiber {
     // of that line, `body(x, y, w)` under it returning its foot, and the view
     // bubble with its note. `height` is what the body takes: one link whose
     // words alone are more than a page (a box feeding fifty screens) is
-    // drawn smaller, never off the foot of the sheet.
-    _bfdPage(book, frame, { title, sheetTitle = title, right = '', note, names, info, height }, body) {
+    // drawn smaller, never off the foot of the sheet. `codes`: the QR codes
+    // at the foot, right of the bubble, each under its cable's name.
+    _bfdPage(book, frame, { title, sheetTitle = title, right = '', note, names, info, height, codes = [] }, body) {
         const da = book.geo.da;
         const view = ++book.views;
-        const tall = GROUP_H + height + 16 + BUBBLE_H;
+        const tall = GROUP_H + height + 16 + BUBBLE_H + this._bfCodesFoot(codes);
         const F = { ...frame, scale: Math.min(frame.scale, Math.floor(da.h / tall * 1000) / 1000) };
         this._bPage(book, {
             kind: 'fiber', title, sheetTitle, subject: 'Fiber', layout: 'fiber', cols: 1,
@@ -876,9 +902,27 @@ class _BinderFiber {
             book.ctx.fillStyle = INK;
             book.ctx.fillRect(da.x, da.y + GROUP_H - 10, F.w, 4);
             const foot = body(da.x, da.y + GROUP_H, F.w);
-            this._bViewBubble(book, view, title, da.x + 20, foot + 16, note, F.w - 20);
+            this._bViewBubble(book, view, title, da.x + 20, foot + 16, note, F.w - 20 - this._bfCodesWidth(codes));
+            let x = da.x + F.w;
+            for (const { code, name } of [...codes].reverse()) {
+                const xc = x - code.total / 2;
+                this._bText(book, name, xc, foot + 16 + FZ.note,
+                            { size: FZ.note, weight: 700, align: 'center', maxWidth: code.total, shrink: true });
+                this._bfCodeDraw(book, code, xc, foot + 16 + F_CODE_NAME);
+                x -= code.total + F_CODE_GAP;
+            }
             if (book.log && book.page && book.page.painting) book.log.fiber = { ...info, scale: F.scale };
         }));
+    }
+
+    // What the QR codes at a page's foot take: the height past its bubble's
+    // own, and the width.
+    _bfCodesFoot(codes) {
+        return Math.max(0, ...codes.map(({ code }) => F_CODE_NAME + code.h - BUBBLE_H));
+    }
+
+    _bfCodesWidth(codes) {
+        return codes.reduce((s, { code }) => s + code.total + F_CODE_GAP, 0);
     }
 
     // One drawing.
@@ -895,11 +939,13 @@ class _BinderFiber {
         }
         const rows = lay.rows.map(r => r.row);
         const extHead = this._bfdExtHead(rows);
-        const note = this._bfdNote(rows, extHead);
+        const codes = lay.bubbles.map(b => b.code).filter(Boolean);
+        const note = [this._bfdNote(rows, extHead), codes.length ? CODE_NOTE : ''].filter(Boolean).join(' ');
         const units = lay.units.map(u => rows[u.from].unit.name);
         const info = { page: 'drawing', w: F.w, rowH: Math.round(Math.min(...lay.rows.map(r => r.h))), units,
                        cables: items.map(i => ({ id: i.cable ? i.cable.id : null, name: i.words.name, part: i.part, parts: i.parts,
-                                                 links: i.rows.map(r => ({ unit: r.unit.name, output: r.output, box: r.boxName, input: r.input })) })) };
+                                                 links: i.rows.map(r => ({ unit: r.unit.name, output: r.output, box: r.boxName, input: r.input })) })),
+                       ...(codes.length ? { codes: codes.map(c => ({ id: c.id, url: c.url })) } : {}) };
         const title = this._bfdTitle(items.map(i => i.words.name + (i.parts > 1 ? ` (${i.part} of ${i.parts})` : '')));
         this._bfdPage(book, F, {
             title: `Fiber · ${title}`, note: note || null, height: F_HEADS + F_HEAD_GAP + y, info,
@@ -978,7 +1024,9 @@ class _BinderFiber {
             }), F_PEN.wire);
         };
         for (const b of lay.bubbles) {
-            const yc = y0 + (lay.rows[b.from].y + lay.rows[b.to].y + lay.rows[b.to].h) / 2;
+            // on its links' middle, or as far over it as its QR code needs
+            const foot = y0 + lay.rows[b.to].y + lay.rows[b.to].h;
+            const yc = Math.min((y0 + lay.rows[b.from].y + foot) / 2, b.code ? foot - 4 - F_CODE_LIFT - b.code.h - b.h / 2 : Infinity);
             for (let i = b.from; i <= b.to; i++) {
                 wire(nb, mid(lay.rows[i]), ca, yc);
                 wire(fa, mid(lay.rows[i]), cb, yc);
@@ -986,6 +1034,7 @@ class _BinderFiber {
             b.yc = yc;
             this._bwRound(ctx, ca, yc - b.h / 2, cb - ca, b.h, 34, '#ffffff', INK, F_PEN.block);
             this._bfdStack(book, b.lines, (ca + cb) / 2, yc, 'center');
+            if (b.code) this._bfCodeDraw(book, b.code, (ca + cb) / 2, yc + b.h / 2 + F_CODE_LIFT);
         }
         for (const r of lay.rows) {
             const { row } = r;
@@ -1223,20 +1272,25 @@ class _BinderFiber {
     // The strand maps' pages: a cable to a page, small ones together while
     // every strand of them fits; a cable past a page in parts of 24 strands
     // (fewer where its words need the room), never a pair cut in two.
-    _bfsSheets(book, specs) {
+    // `joined`: the cables no drawing has, whose QR code is here.
+    _bfsSheets(book, specs, joined = new Set()) {
         if (!specs.length) return;
         const { cols, F } = this._bfdFrames(book, k => this._bfsColumns(book, specs, k), S_PAGE * S_ROW[1], S_HEADS);
         const height = (list) => list.reduce((s, x) => s + x.need, 0);
+        const codesOf = (list) => list.filter(s => book.codes && joined.has(s.cable.id))
+            .map(s => ({ code: this._bfCode(book, s.cable, F.scale), name: s.words.name })).filter(c => c.code);
+        // the height the rows have over the codes at the foot
+        const room = (list) => F.h - this._bfCodesFoot(codesOf(list));
         const pages = [];
         for (const spec of specs) {
             // laid out a part at a time: a link's words never run off the
             // part they start on
             const parts = [];
-            if (height(this._bfsWords(book, cols, spec.rows)) <= F.h) parts.push(spec.rows);
+            if (height(this._bfsWords(book, cols, spec.rows)) <= room([spec])) parts.push(spec.rows);
             else {
                 for (let at = 0; at < spec.rows.length;) {
                     let to = Math.min(spec.rows.length, at + S_PAGE);
-                    while (to - at > 2 && height(this._bfsWords(book, cols, spec.rows.slice(at, to))) > F.h) to -= (to - at) % 2 || 2;
+                    while (to - at > 2 && height(this._bfsWords(book, cols, spec.rows.slice(at, to))) > room([spec])) to -= (to - at) % 2 || 2;
                     parts.push(spec.rows.slice(at, to));
                     at = to;
                 }
@@ -1246,26 +1300,30 @@ class _BinderFiber {
                                range: parts.length > 1 ? `strands ${part[0].n} to ${part[part.length - 1].n}` : '' };
                 const page = pages[pages.length - 1];
                 const all = page ? [...page, item] : [];
-                if (page && all.reduce((s, x) => s + height(x.rows) + S_SECTION, 0) + (all.length - 1) * S_SECTION_GAP <= F.h) page.push(item);
+                const both = all.map(i => i.spec);
+                if (page && all.reduce((s, x) => s + height(x.rows) + S_SECTION, 0) + (all.length - 1) * S_SECTION_GAP <= room(both)
+                    && this._bfCodesWidth(codesOf(both)) <= F.w * 0.6) page.push(item);
                 else pages.push([item]);
             }
         }
         // (the strand an MTP comes out on has a column only where one is)
         const plain = { ...cols, farW: 0, total: cols.total - (cols.farW ? cols.farW + cols.gap : 0) };
-        for (const items of pages) this._bfsSheet(book, items.some(i => i.spec.cable.kind === 'mtp') ? cols : plain, F, items);
+        for (const items of pages) {
+            this._bfsSheet(book, items.some(i => i.spec.cable.kind === 'mtp') ? cols : plain, F, items, codesOf(items.map(i => i.spec)));
+        }
     }
 
     // One strand map page. A cable on its own is named in the page's title,
     // its kind and length at the end of that line; where several share the
     // page each has a line of its own over its strands.
-    _bfsSheet(book, cols, F, items) {
+    _bfsSheet(book, cols, F, items, codes = []) {
         const X = this._bfsPlaces(cols, F.w);
         const many = items.length > 1;
         const heads = many ? items.length * S_SECTION + (items.length - 1) * S_SECTION_GAP : 0;
         const need = items.reduce((s, x) => s + x.rows.reduce((a, r) => a + r.need, 0), 0);
         const count = items.reduce((s, x) => s + x.rows.length, 0);
         // what the sheet has left opens the rows up, to their most
-        const add = Math.max(0, Math.min(S_ROW[1] - S_ROW[0], (F.h - heads - need) / count));
+        const add = Math.max(0, Math.min(S_ROW[1] - S_ROW[0], (F.h - this._bfCodesFoot(codes) - heads - need) / count));
         const kindOf = (s) => [s.words.kind, s.words.length].filter(Boolean).join(' · ');
         const nameOf = (i) => i.spec.words.name + (i.range ? ` · ${i.range}` : '');
         const specs = items.map(i => i.spec).filter((s, i, a) => a.indexOf(s) === i);
@@ -1273,12 +1331,14 @@ class _BinderFiber {
         const note = [`${this._bfsCount(specs)}.`, 'The arrow is the way the light travels.',
                       rows.some(r => r.sends === 'both') ? 'TX/RX: one strand carries both ways.' : '',
                       specs.some(s => s.cable.kind.startsWith('opticalcon')) ? 'An opticalCON crosses inside.' : '',
-                      rows.some(r => r.far && !r.far.muted) ? 'An MTP strand comes out at the breakout on the one shown there.' : '']
+                      rows.some(r => r.far && !r.far.muted) ? 'An MTP strand comes out at the breakout on the one shown there.' : '',
+                      codes.length ? CODE_NOTE : '']
             .filter(Boolean).join(' ');
         const info = { page: 'strands', w: F.w, rowH: Math.round(S_ROW[0] + add),
-                       cables: items.map(i => ({ id: i.spec.cable.id, name: i.spec.words.name, strands: i.rows.map(x => x.r.n) })) };
+                       cables: items.map(i => ({ id: i.spec.cable.id, name: i.spec.words.name, strands: i.rows.map(x => x.r.n) })),
+                       ...(codes.length ? { codes: codes.map(({ code }) => ({ id: code.id, url: code.url })) } : {}) };
         this._bfdPage(book, F, {
-            title: `Fiber strands · ${this._bfdTitle(items.map(nameOf))}`, right: many ? '' : kindOf(specs[0]), note, info,
+            title: `Fiber strands · ${this._bfdTitle(items.map(nameOf))}`, right: many ? '' : kindOf(specs[0]), note, info, codes,
             height: S_HEADS + heads + need + add * count,
             names: rows.map(r => r.link && r.link.unit.name).filter((n, i, a) => n && a.indexOf(n) === i),
         }, (x0, top, width) => {

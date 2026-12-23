@@ -3374,6 +3374,22 @@
                         <label id="export-binder-network-label" style="display: flex; align-items: center; gap: 5px; cursor: pointer; flex: none; white-space: nowrap; line-height: 20px;" data-tooltip="Network page, one table of every processor and backup unit with its IP, subnet, gateway and note, after the processor sheets. Offered once a processor has an IP."><input type="checkbox" id="export-binder-network" checked> Network</label>
                         </div>
                     </div>
+                    <!-- A QR code for each fiber cable on the Fiber sheets, and
+                         the address they open (owner, 2026-12-22): off until
+                         checked, only with Fiber on, only in a show that uses
+                         fiber (app-fiber-codes.js). Saved with the show, like
+                         the checkboxes (project.binder.sheets.fiberCodes). -->
+                    <div id="export-binder-codes-row" style="display: none; gap: 14px; align-items: flex-start; font-size: 12px; color: #aaa;">
+                        <span style="flex: none; width: 92px; line-height: 20px;">QR codes</span>
+                        <div style="flex: 1; min-width: 0;">
+                            <label id="export-binder-fiberCodes-label" class="binder-codes-label" data-tooltip="Patch each fiber cable by phone, Prints a small QR code with each fiber cable on the Fiber sheets. Scan it to open that cable's patch list on the phone and check off each plug. Works with Fiber checked. Saved with the project."><input type="checkbox" id="export-binder-fiberCodes"> Patch each fiber cable by phone</label>
+                            <div id="export-binder-codes-address" class="binder-codes-address" hidden>
+                                <label for="export-binder-fiberCodeIp">IP address</label>
+                                <input type="text" id="export-binder-fiberCodeIp" autocomplete="off" spellcheck="false" aria-describedby="export-binder-codes-note" data-tooltip="IP address, The address the codes open: this computer's, as it is now. If it will have a fixed one on site, type that. A typed address is saved with the project.">
+                                <div id="export-binder-codes-note" class="binder-codes-note" role="status"></div>
+                            </div>
+                        </div>
+                    </div>
                     <!-- The border, the title block column and the rev line, or
                          none of them: off, the drawing takes the whole sheet and
                          only the view bubble and its heading name it, at the foot. -->

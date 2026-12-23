@@ -3312,6 +3312,17 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 /* the tab's labels are capitals; the checkbox's word is not */
 .idm-row .idm-swap { text-transform: none; letter-spacing: 0; }
 .idm-phone-open { width: 100%; margin: 0 0 4px; }
+/* The binder's QR codes (app-fiber-codes.js): the checkbox, then the address
+   they open and what there is to say about it. */
+.binder-codes-label { display: inline-flex; align-items: center; gap: 5px; line-height: 20px; cursor: pointer; }
+.binder-codes-label.off { opacity: 0.45; cursor: default; }
+.binder-codes-address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 6px; }
+.binder-codes-address[hidden] { display: none; }
+.binder-codes-address input { flex: none; width: 130px; padding: 4px 6px; background: #1a1a1a; border: 1px solid #3a3a3a; color: #fff; border-radius: 3px; }
+.binder-codes-address input[aria-invalid="true"] { border-color: #ff6b6b !important; }
+.binder-codes-note { flex: 1 1 100%; font-size: 11px; line-height: 1.6; color: var(--ps-faint, #969696); }
+.binder-codes-note.bad { color: #ff8a8a; }
+.btn.binder-codes-use { padding: 1px 8px; font-size: 11px; }
 /* The phone dialog (app-idm-phone.js): centered in the window in the app's
    dialog style (the title bar from theme.css), the QR code on white, so any
    phone reads it in either theme. */
