@@ -1359,6 +1359,8 @@ SIDE_OFF_JS = """async ([ids, sideId]) => {
     Object.entries(keep).forEach(([k, v]) => {
         raw[k] = v.connector ? { ft: v.ft, connector: v.connector } : { ft: v.ft };
     });
+    // off its ports first, as a move takes them: a delete would take SNAKE A
+    await send('/api/port-assignments/unpin', 'POST', { layerId: String(sideId) });
     await send(`/api/layer/${sideId}`, 'DELETE');
     await send(`/api/processors/${ids.procId}/cards/${ids.cardId}`, 'PUT',
                { portCables: raw });

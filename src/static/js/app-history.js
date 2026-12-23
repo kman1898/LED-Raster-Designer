@@ -1184,7 +1184,7 @@ class _History {
             const id = ids.shift();
             sendClientLog('delete_layer', { id: id, name: (this.project.layers.find(l => l.id === id) || {}).name });
             
-            fetch(`/api/layer/${id}`, { method: 'DELETE' })
+            fetch(`/api/layer/${id}`, this._deleteInit())
                 .then(res => res.json())
                 .then(project => {
                     // refused: the screen stays, and so does the show

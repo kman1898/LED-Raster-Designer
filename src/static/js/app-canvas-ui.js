@@ -949,7 +949,7 @@ class _CanvasUi {
         // snapshot so undo brings the edits back.
         const pullBefore = onCanvas.length && typeof this._pullLiveRowKeys === 'function'
             ? this._pullLiveRowKeys() : null;
-        return fetch(`/api/canvas/${canvasId}`, { method: 'DELETE' })
+        return fetch(`/api/canvas/${canvasId}`, this._deleteInit())
             .then(r => r.json().then(body => ({ ok: r.ok, body })))
             .then(({ ok, body }) => {
                 if (!ok) {

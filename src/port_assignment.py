@@ -2670,21 +2670,65 @@ def released_sockets(processors, pins_before, pins_after):
         - taken_by_pins(processors, pins_after)
 
 
-def carrying_sockets(processors, screens, state, layer_ids=None):
-    """{(cardId, socket)} with a screen port or a backup return on them:
-    every pin and its return (taken_by_pins), and what the resolution draws
-    on top of them - a copy output feeding a mirror screen holds no pin.
-    What a Clear asks before a snake goes (catalog.forget_cleared_snakes).
-    `layer_ids`, a set of ids as strings, reads those screens' alone."""
-    def ours(entry):
-        return layer_ids is None or str(entry.get('layerId')) in layer_ids
-
-    out = taken_by_pins(processors, [p for p in _clean_pins(
-        (state or {}).get('pins')) if ours(p)])
-    occupancy = resolve(processors, screens, state)['occupancy']
+def socket_holders(processors, screens, pins):
+    """{(cardId, socket): {layerId, ...}} for every socket with a screen port
+    or a backup return on it: each pin and its return (taken_by_pins), and
+    what the resolution draws on top of them - a copy output feeding a mirror
+    screen holds no pin. What decides whether a snake is in use
+    (catalog.forget_cleared_snakes)."""
+    pins = _clean_pins(pins)
+    out = {}
+    for pin in pins:
+        out.setdefault((pin['cardId'], pin['port']), set()).add(pin['layerId'])
+    mains = dict(out)
+    for card in cards_in(processors or []):
+        for number, role in (card.get('backupRoles') or {}).items():
+            try:
+                main = (str(role.get('cardId')), int(role.get('port')))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            if main in mains:
+                out.setdefault((card['cardId'], int(number)), set()).update(mains[main])
+    occupancy = resolve(processors, screens, {'pins': pins})['occupancy']
     for card_id, sockets in occupancy.items():
-        out.update((card_id, int(n)) for n, held in sockets.items()
-                   if any(ours(entry) for entry in held))
+        for number, held in sockets.items():
+            if held:
+                out.setdefault((card_id, int(number)), set()).update(
+                    str(h['layerId']) for h in held)
+    return out
+
+
+def drawn_pins(screens, pins, keep=()):
+    """The pins on a port with a cabinet on it. A port past its screen's
+    last, or one of its `emptyPorts` (its run cleared by hand), keeps its
+    place on the card and drives nothing. A screen `screens` does not list
+    cannot be asked, and one in `keep` (ids as strings) is not: their pins
+    all stay."""
+    by_id = {s['layerId']: s for s in _clean_screens(screens)}
+    out = []
+    for pin in _clean_pins(pins):
+        scr = by_id.get(pin['layerId'])
+        if scr is None or pin['layerId'] in keep or (
+                pin['index'] < scr['ports'] and pin['index'] not in scr['emptyPorts']):
+            out.append(pin)
+    return out
+
+
+def screens_of(project):
+    """The screens as the pins alone tell them, for a request that did not
+    send the page's own list: each with ports up to its last pinned one, a
+    copy with its source's."""
+    counts = {}
+    for pin in _clean_pins(pins_of(project)):
+        counts[pin['layerId']] = max(counts.get(pin['layerId'], 0), pin['index'] + 1)
+    out = []
+    for layer in (project or {}).get('layers') or []:
+        if not isinstance(layer, dict) or (layer.get('type') or 'screen') != 'screen':
+            continue
+        ports = counts.get(str(layer.get('dataMirrorOf') or layer.get('id')), 0)
+        if ports:
+            out.append({'layerId': str(layer.get('id')), 'name': layer.get('name'),
+                        'ports': ports})
     return out
 
 
@@ -2706,8 +2750,8 @@ def forget_released_port_cables(project, pins_before):
     they held forget their port cables exactly as a released port does
     (owner, 2026-10-17): a socket another screen still claims keeps its
     cable, the return a released main carried goes with it
-    (released_sockets), and the snakes stay: only a Clear on the Data tab
-    takes a snake (catalog.forget_cleared_snakes).
+    (released_sockets). The snakes left with nothing on them go beside this
+    (routes_port_assignment.forget_unused_snakes).
     The delete routes call this AFTER their prune; the restore funnel only
     on the group delete's request marker, so undo, redo and a file load
     change nothing. Returns the released sockets whose cable went.

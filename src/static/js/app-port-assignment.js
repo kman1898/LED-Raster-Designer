@@ -351,7 +351,7 @@ class _PortAssignment {
         // rows as they print now, read before the request. A card's Clear
         // sends all its pins in this one request (_dockReleasePins), so the
         // one read and the one snapshot hold them all.
-        const pullBefore = (/\/unpin$/.test(url)
+        const pullBefore = (/\/(unpin|clear-snakes)$/.test(url)
                 && typeof this._pullLiveRowKeys === 'function')
             ? this._pullLiveRowKeys() : null;
         return fetch(url, {

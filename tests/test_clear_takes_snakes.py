@@ -399,6 +399,9 @@ def _page(e2e_server, pw_browser):
 @pytest.fixture
 def page(_page):
     ids = _page.evaluate(SEED_JS)
+    # an earlier test's messages stay five seconds, over the tray's chips
+    _page.evaluate("""() => { const host = document.getElementById('app-toast-host');
+                              if (host) host.replaceChildren(); }""")
     landed(_page)
     assert ids['on'] == [[1, 2, 3, 4, 5, 6], [7]], ids
     return _page, ids
@@ -538,12 +541,14 @@ def test_moving_ports_keeps_every_snake_all_the_way_through(page):
 
 
 def test_a_box_with_nothing_on_it_but_old_snakes_can_be_cleared(page):
-    """The screens deleted: their snakes stay, unused, and the box's Clear
-    is offered for them. Then there is nothing left and it is not."""
+    """The screens taken off by something that is no Clear: their snakes
+    stay, unused, and the box's Clear is offered for them. Then there is
+    nothing left and it is not."""
     pg, ids = page
-    pg.evaluate("async (ids) => { for (const id of ids) await window.app.deleteLayer(id); }",
-                [ids['v'], ids['w']])
-    pg.wait_for_function("() => window.app.project.layers.length === 0")
+    pg.evaluate("""async (ids) => {
+        for (const id of ids) await window.app._assignmentRequest(
+            '/api/port-assignments/unpin', 'POST', { layerId: String(id) }, null, 'Seed');
+    }""", [ids['v'], ids['w']])
     before = state(pg)
     assert before['names'] == ['FOH', 'SPAN', 'MIX', 'OLD'] and before['page']['pins'] == []
     # an unused snake is drawn in the tray and is not on the pull sheet

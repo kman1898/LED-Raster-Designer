@@ -139,7 +139,9 @@ def delete_canvas(canvas_id):
         elif show_id == canvas_id:
             l['show_canvas_id'] = None
     # Remove all layers still belonging to this canvas.
+    from routes_port_assignment import forget_unused_snakes, snakes_before
     pins_before = port_assignment.pins_of(app.current_project)
+    snakes = snakes_before()
     layers_before = len(app.current_project.get('layers', []))
     app.current_project['layers'] = [
         l for l in app.current_project.get('layers', [])
@@ -171,13 +173,15 @@ def delete_canvas(canvas_id):
     # in the response, the client's project and the saved file (2026-09-23).
     app._enforce_group_integrity(app.current_project)
     # The sockets the deleted screens held forget their port cables, as a
-    # released port does (owner, 2026-10-17) - routes_layers.delete_layer.
+    # released port does (owner, 2026-10-17), and a snake left with no port
+    # in use goes - routes_layers.delete_layer.
     released = port_assignment.forget_released_port_cables(
         app.current_project, pins_before)
     if released:
         log_event('port_cables_forgotten', {
             'at': 'canvas_delete', 'canvasId': canvas_id,
             'sockets': [f'{c}:{n}' for c, n in sorted(released)]})
+    forget_unused_snakes(snakes)
     # Reassign active_canvas_id to the next remaining canvas.
     if app.current_project.get('active_canvas_id') == canvas_id:
         app.current_project['active_canvas_id'] = app.current_project['canvases'][0]['id']

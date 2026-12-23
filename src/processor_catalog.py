@@ -1626,14 +1626,16 @@ def sync_next_processor_seq(project):
 # the socket, not to the screen plugged into it. What happens to it when a
 # port lets go of its socket depends on why:
 #
-# - MOVED, renumbered, or its screen deleted: the snake stays. The port
-#   cable is the run from the socket to the screen, so that one goes
-#   (owner, 2026-10-17: "same goes for data tab" - forget_port_cables).
-# - CLEARED on the Data tab: the port cable goes, and so does the snake
-#   once none of its ports carries a screen or a return any more (owner,
-#   2026-12-23: "snakes are not clearing when i clear the ports on data" -
+# - MOVED or renumbered: the snake stays. The port cable is the run from the
+#   socket to the screen, so that one goes (owner, 2026-10-17: "same goes
+#   for data tab" - forget_port_cables).
+# - CLEARED on the Data tab, its screen deleted, or the hardware it is on
+#   removed: the port cable goes, and so does the snake once none of its
+#   ports carries a screen or a return any more (owner, 2026-12-23: "snake
+#   goes away when clear screen or ports or delete screen or hardware" -
 #   forget_cleared_snakes). While one of them is in use the snake stays
-#   whole, with its name and length.
+#   whole, with its name and length. Hardware CONVERTED to another model is
+#   not removed: its snakes stay, in use or not.
 #
 #   node['portCables'] = {str(socket): {ft?, connector?}}
 #
@@ -1951,8 +1953,8 @@ def forget_port_cables(processors, sockets):
     lengths for the cable and extensions. same goes for data tab" (owner,
     2026-10-17): a port's own cable runs from its socket to the screen on
     it, so a socket let go of forgets it, however it was let go of. The
-    snake it may ride is not touched here: only a Clear takes a snake
-    (forget_cleared_snakes). `sockets` is an iterable of (cardId, card-wide
+    snake it may ride is not touched here: a Clear, a deleted screen or
+    removed hardware takes it, a move does not (forget_cleared_snakes). `sockets` is an iterable of (cardId, card-wide
     socket); each is read off the device that DELIVERS it (the first box
     carrying it, else the card - snake_device_index), which is where the
     sheet typed it. A store left empty loses its key. Returns the number
@@ -1988,31 +1990,44 @@ def forget_port_cables(processors, sockets):
     return dropped
 
 
-def forget_cleared_snakes(project, cleared, in_use):
-    """Drop every snake a Clear emptied, name and length with it. In place.
+def snake_sockets(project):
+    """{snake id: [(cardId, card-wide socket), ...]}, one for each member."""
+    snakes = show_snakes(project)
+    if not snakes:
+        return {}
+    devices, _delivers = snake_device_index(project.get('processors') or [])
+    out = {}
+    for snake in snakes:
+        members = [m for m in map(_member, snake.get('members') or [])
+                   if m and (m['kind'], m['id']) in devices]
+        out[snake.get('id')] = [(devices[(m['kind'], m['id'])]['cardId'],
+                                 m['socket']) for m in members]
+    return out
+
+
+def forget_cleared_snakes(project, cleared, in_use, before=None):
+    """Drop every snake a Clear, a deleted screen or removed hardware
+    emptied, name and length with it. In place.
 
     "snakes are not clearing when i clear the ports on data" (owner,
     2026-12-23). `cleared` and `in_use` are sets of (cardId, card-wide
-    socket): the sockets the Clear was about, and the ones that still carry
+    socket): the sockets the edit was about, and the ones that still carry
     a screen port or a backup return after it. A snake goes when one of its
     ports was cleared and none of them is in use; with one still in use it
-    stays whole. A snake no cleared port was in stays, used or not. The
+    stays whole. A snake no cleared port was in stays, used or not.
+    `before`, snake_sockets ahead of the edit, tells the ports a snake had:
+    one that lost a port with its hardware was in the edit too. The
     fiber cables, Cat snakes included, are another store and are not read.
     Returns the snakes that went, as they were stored.
     """
     snakes = show_snakes(project)
-    if not snakes or not cleared:
-        return []
-    devices, _delivers = snake_device_index(project.get('processors') or [])
+    now = snake_sockets(project)
     kept, gone = [], []
     for snake in snakes:
-        sockets = set()
-        for raw in snake.get('members') or []:
-            member = _member(raw)
-            device = member and devices.get((member['kind'], member['id']))
-            if device:
-                sockets.add((device['cardId'], member['socket']))
-        if sockets & cleared and not sockets & in_use:
+        sockets = now[snake.get('id')]
+        had = (before or {}).get(snake.get('id'), sockets)
+        if (cleared.intersection(had) or len(sockets) < len(had)) \
+                and not in_use.intersection(sockets):
             gone.append(snake)
         else:
             kept.append(snake)
@@ -2334,6 +2349,21 @@ def prune_show_snakes(project, processors=None):
     else:
         project.pop('snakes', None)
     return json.dumps(out, sort_keys=True) != before
+
+
+def move_snakes_to_card(project, card, card_id):
+    """A card replaced in its slot is converted, not removed (owner,
+    2026-12-23), so its snakes stay: every member on the outgoing `card`
+    (as stored) or one of its boxes names the new card `card_id` instead,
+    same port number. In place. A port number the new card does not have
+    leaves its snake the way a smaller model's does (prune_show_snakes)."""
+    devices = {('card', card.get('id'))} | {
+        ('cvt', box.get('id')) for box in card.get('cvts') or []}
+    for snake in show_snakes(project):
+        snake['members'] = [
+            dict(m, kind='card', id=card_id)
+            if (m.get('kind'), m.get('id')) in devices else m
+            for m in snake.get('members') or []]
 
 
 def migrate_device_snakes(project):
