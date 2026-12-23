@@ -142,6 +142,11 @@ IMAGES AND TEXT
   the solid part covers it. The same goes for a logo with its Opacity
   turned down, a drop shadow, and a text layer with little or no
   background, on every tab and in the exports and the binder.
+- FIX: The number on a slider and its colored bar always match the
+  slider. After you picked another logo, typed a scale or undid a change,
+  they kept showing the old value until you dragged the slider. The Scale
+  and Opacity of a logo, the gradient settings and every other slider had
+  this.
 
 DATA SNAKES
 

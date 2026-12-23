@@ -58,6 +58,16 @@
     }
     r.addEventListener('input', paint);
     r.addEventListener('change', paint);
+    /* The app sets a slider too: another layer picked, a number typed in the
+       field beside it, an undo. That fires no event (nor should it, it is no
+       edit), so the input's own value setter paints. */
+    var native = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    Object.defineProperty(r, 'value', {
+      configurable: true,
+      enumerable: native.enumerable,
+      get: function () { return native.get.call(r); },
+      set: function (v) { native.set.call(r, v); paint(); }
+    });
     paint();
   }
 
