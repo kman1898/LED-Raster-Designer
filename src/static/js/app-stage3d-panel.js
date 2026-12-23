@@ -692,7 +692,12 @@ class _Stage3DPanel {
     // Header/Footer tab's; a corner's seam takes no curve angle, so it is
     // left out.
     _s3dCurveText(layer, p) {
-        if (!s3dCurveOn(layer)) return 'No curve. The Curve on the Header/Footer tab bends the column joints.';
+        if (!s3dCurveOn(layer)) {
+            // (bends set by hand at picked seams, app-bends.js)
+            const wall = typeof this.riggingBentWall === 'function' ? this.riggingBentWall(layer) : null;
+            if (wall) return `Bent by hand on the Header/Footer tab. ${this.riggingCrewLine(wall)}.`;
+            return 'No curve. The Curve on the Header/Footer tab bends the column joints.';
+        }
         const cannot = typeof this._curveCannot === 'function' ? this._curveCannot(layer) : '';
         if (cannot) return `The Curve is on but cannot be laid: ${cannot}.`;
         // The calculator's answer for the screen as it stands: one it

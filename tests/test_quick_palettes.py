@@ -1218,6 +1218,8 @@ NEW_IN_1_8 = [
     'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone',
     'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',
     'fiberPlanChange', 'fiberPlanCat',
+    # Header/Footer and Curves
+    'riggingBend',
     # Binder and Exports
     'fiberPage', 'showPaperwork']
 

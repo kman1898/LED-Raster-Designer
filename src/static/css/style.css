@@ -3223,6 +3223,21 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 #s3d-corner-pop { position: absolute; z-index: 6; padding: 6px; border-radius: 5px; max-width: calc(100% - 12px); box-sizing: border-box;
     background: var(--ps-panel, #2e2e2e); border: 1px solid var(--ps-dark, #131313); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55); }
 #s3d-corner-pop[hidden] { display: none; }
+/* The angles to pick from beside a seam on the Header/Footer drawing. */
+#rigging-bend-pop { position: fixed; z-index: 900; padding: 8px; border-radius: 5px; width: 212px; box-sizing: border-box;
+    background: var(--ps-panel, #2e2e2e); border: 1px solid var(--ps-dark, #131313); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55); }
+#rigging-bend-pop[hidden] { display: none; }
+.rigging-bend-q { font-size: 11px; color: var(--ps-text, #f0f0f0); margin: 7px 0 3px; }
+.rigging-bend-angles { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.rigging-bend-q + .rigging-bend-angles { margin-top: 0; }
+.rigging-bend-angles .btn { min-width: 44px; padding: 3px 8px !important; font-size: 12px !important; }
+#rigging-bend-list { max-height: 190px; overflow-y: auto; }
+.rigging-bend-row { display: flex; gap: 4px; margin-bottom: 3px; }
+.rigging-bend-row .rigging-bend-pick { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: 6px;
+    padding: 3px 7px !important; font-size: 11px !important; text-align: left; }
+.rigging-bend-row .rigging-bend-off { flex: none; padding: 2px 7px !important; font-size: 12px !important; }
+.rigging-bend-what { color: #4fc3f7; }
+.rigging-bend-head { font-weight: 600; font-size: 12px; color: #fff; line-height: 1.35; margin-top: 4px; }
 .s3d-pop-title { font-size: 11px; color: var(--ps-dim, #c0c0c0); margin: 0 0 5px; white-space: nowrap; }
 .s3d-pop-seg { display: flex; }
 .s3d-pop-seg .btn { padding: 3px 9px; font-size: 12px; border-radius: 0; white-space: nowrap; }

@@ -182,6 +182,9 @@
             <div class="menu-option" data-action="about" data-label="About LED Raster Designer"></div>
         </div>
 
+        <!-- The angles to pick from for a seam of a wall, beside a click on
+             it on the Header/Footer drawing (app-bends.js). -->
+        <div id="rigging-bend-pop" role="dialog" aria-label="Bend" hidden></div>
         <div id="context-menu" class="context-menu">
             <!-- Reset position (2026-11-27): on a screen's name, its
                  group's headline, the lines under the name or the Pixel
@@ -2127,6 +2130,21 @@
                                     </div>
                                 </details>
                             </div>
+                        </div>
+                        <!-- Bends: one seam between two columns bent to one
+                             of the panel's lock positions, on a wall with no
+                             Curve (app-bends.js). Add bend waits for a click
+                             on the seam on the drawing; the angles open
+                             beside it (#rigging-bend-pop). -->
+                        <div id="rigging-bends" style="margin-bottom: 10px; font-size: 12px;">
+                            <div style="display: flex; align-items: center; gap: 6px;">
+                                <span style="flex: 1; color: #ccc;" data-tooltip="Bends, bend the wall a few degrees at the seams you pick, each at an angle this panel locks at. The rest stays flat. Two bars always meet at a bend, and the drawing, the binder, the 3D tab and Export OBJ all show it.">Bends</span>
+                                <button type="button" id="rigging-bend-add" class="btn btn-secondary" style="padding: 2px 8px; font-size: 11px;" data-tooltip="Add bend, then click the seam on the wall where it bends and pick the angle. The bars move so two meet there.">Add bend</button>
+                            </div>
+                            <div id="rigging-bend-note" class="rigging-curve-note" style="display: none;"></div>
+                            <div id="rigging-bend-list" style="margin-top: 4px;"></div>
+                            <div id="rigging-bend-head" class="rigging-bend-head" style="display: none;" data-tooltip="How to set the locks: the angle to lock each joint to and how many joints get it."></div>
+                            <div id="rigging-bend-plan" style="display: none; margin-top: 4px;" data-tooltip="Plan, the wall from above with the audience at the bottom, as built. Blue dots are the bends, red dots the corners."></div>
                         </div>
                         <!-- Corners: 90 degree bends between two columns or
                              down the middle of a panel, Interior or

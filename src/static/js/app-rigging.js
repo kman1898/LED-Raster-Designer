@@ -145,6 +145,8 @@ class _Rigging {
         if (typeof this._wireRiggingCurve === 'function') this._wireRiggingCurve();
         // The Corners under it (app-corners.js).
         if (typeof this._wireRiggingCorners === 'function') this._wireRiggingCorners();
+        // The Bends between them (app-bends.js).
+        if (typeof this._wireRiggingBends === 'function') this._wireRiggingBends();
     }
 
     _setRiggingColor(field, val, isFinal, action) {
@@ -517,13 +519,16 @@ class _Rigging {
         });
         spots.sort((a, b) => a.start - b.start);
         const pieces = spots.filter(sp => sp.bar);
+        // The seams along it that bend (app-bends.js): no bar crosses one.
+        const bends = typeof this.riggingBendsAlong === 'function'
+            ? this.riggingBendsAlong({ layers: run.layers, offsets: run.offsets, panels: run.panels, segs, spots }) : [];
         const ins = inside.length ? `|${inside.map(m => m.id).join(',')}` : '';
         return {
             key: `${k}:${run.ids.join(',')}${ins}`, kind: k, layers: run.layers, ids: run.ids,
             offsets: run.offsets, panels: run.panels, width: run.width, placed, custom, spots, pieces,
-            inside, insideOffsets, members, edge, segs, overlap: !!run.overlap,
+            inside, insideOffsets, members, edge, segs, overlap: !!run.overlap, bends,
             problem: RiggingMath.rowProblem(placed, run.width, spans, custom, pieces,
-                { segs, edge, overlap: !!run.overlap }),
+                { segs, edge, overlap: !!run.overlap }, bends.map(b => b.j)),
         };
     }
 
@@ -796,9 +801,10 @@ class _Rigging {
     // edge (row.segs): a group's members standing over one another take
     // bars where their columns are the wall's outer edge, and each
     // stretch of that edge (a step or a gap breaks it) is fitted on its
-    // own; a member whose edge is inside the wall keeps none.
+    // own; a member whose edge is inside the wall keeps none. Each side of
+    // a bend is fitted on its own too, so two bars meet there.
     _riggingFitRow(row, sizes) {
-        const placed = RiggingMath.fitAround(row.width, sizes, row.spots || [], row.segs || null);
+        const placed = RiggingMath.fitAround(row.width, sizes, row.spots || [], this._riggingRunSegs(row));
         if (!placed) return false;
         this._riggingWriteRow(row, placed);
         this._riggingRowScreens(row).forEach(m => {
@@ -807,6 +813,13 @@ class _Rigging {
             if (ats.length) this._riggingSetCornerBars(m, ats, true);
         });
         return true;
+    }
+
+    // The stretches of a row a bar may run along: its edge's (row.segs), cut
+    // at every seam that bends (row.bends).
+    _riggingRunSegs(row) {
+        const bends = (row && row.bends) || [];
+        return bends.length ? RiggingMath.cutSegs(row.width, row.segs, bends.map(b => b.j)) : (row.segs || null);
     }
 
     applyAutoRigging() {
@@ -1026,7 +1039,7 @@ class _Rigging {
     // corners it covers (RiggingMath.layAround). { adds, spots }.
     riggingCustomLay(row, from, to, size) {
         const spots = row.spots || [];
-        const lay = RiggingMath.layAround(from, to, size, row.width, spots, row.segs || null);
+        const lay = RiggingMath.layAround(from, to, size, row.width, spots, this._riggingRunSegs(row));
         return { adds: lay.adds, spots: lay.corners.map(i => spots[i]) };
     }
 
@@ -1063,7 +1076,7 @@ class _Rigging {
     // (gaps allowed) along into the empty panels beside it.
     riggingPreviewMove(d, panels) {
         const row = d.rowObj;
-        const room = row.custom ? { width: row.width, spots: row.spots || [], segs: row.segs || null } : null;
+        const room = row.custom ? { width: row.width, spots: row.spots || [], segs: this._riggingRunSegs(row) } : null;
         const moved = RiggingMath.moveInBlock(d.original, d.index, panels, room);
         d.placed = moved.placed;
         d.current = moved.index;
@@ -1090,12 +1103,15 @@ class _Rigging {
         if (keep && !changed && d.kind === 'place' && d.refused) {
             this._logRigging('rigging_bar_refused', { size: d.size, row: d.row, why: 'no room between the corner and the next corner or edge' },
                 `${word} bar of ${d.size} panels not laid on ${this._riggingRowName(d.rowObj)}: it does not fit between the corner and the next corner or edge`, 'warn');
-            this._toast(`A ${RiggingMath.sizeWord(d.size).toLowerCase()} does not fit between this corner and the next corner or edge. Pick a smaller size.`, true, 5000);
+            const where = (d.rowObj.bends || []).length ? 'the corners, bends and edges here' : 'this corner and the next corner or edge';
+            this._toast(`A ${RiggingMath.sizeWord(d.size).toLowerCase()} does not fit between ${where}. Pick a smaller size.`, true, 5000);
         }
         // On a curved row, a bar across a joint set by hand to bend is
         // refused and the row put back (app-curve.js).
-        const covers = keep && changed && typeof this.riggingCurveHandCovers === 'function'
-            && this.riggingCurveHandCovers(d.rowObj.layers[0], d.placed);
+        const covers = keep && changed && ((typeof this.riggingCurveHandCovers === 'function'
+            && this.riggingCurveHandCovers(d.rowObj.layers[0], d.placed))
+            // ...and on a wall with bends, one across a bend (app-bends.js)
+            || (typeof this.riggingBendCovers === 'function' && this.riggingBendCovers(d.rowObj, d.placed)));
         if (keep && changed && !covers) {
             const n = (d.adds || []).length + (cornersMoved ? 1 : 0);
             const action = d.kind === 'place' ? `Add ${word} Bar${n > 1 ? 's' : ''}`
@@ -1107,8 +1123,8 @@ class _Rigging {
             this._logRigging('rigging_bar_laid', { action, row: this._riggingRowLogText(d.rowObj), curved: !!curved },
                 `${action}: ${this._riggingRowLogText(d.rowObj)}${curved ? ', the Curve fits its angles to them' : ''}`);
         } else if (keep && changed && covers) {
-            this._logRigging('rigging_bar_refused', { row: d.row, why: 'it would cross a joint set by hand to bend' },
-                `${word} bar on ${this._riggingRowName(d.rowObj)} put back: it would cross a joint set by hand to bend`, 'warn');
+            this._logRigging('rigging_bar_refused', { row: d.row, why: 'it would cross a seam set by hand to bend' },
+                `${word} bar on ${this._riggingRowName(d.rowObj)} put back: it would cross a seam set by hand to bend`, 'warn');
             this._riggingPutBack(d.kept);
         } else {
             this._riggingPutBack(d.kept);
@@ -1250,6 +1266,7 @@ class _Rigging {
             || this.riggingCornerPiecesOf(l).length);
         if (typeof this.refreshRiggingCurve === 'function') this.refreshRiggingCurve();
         if (typeof this.refreshRiggingCorners === 'function') this.refreshRiggingCorners();
+        if (typeof this.refreshRiggingBends === 'function') this.refreshRiggingBends();
 
         const status = document.getElementById('rigging-status');
         if (!status) return;
@@ -1448,6 +1465,8 @@ class _Rigging {
             said = `${m.word} bars sit inside the wall, off its ${m.kind === 'footer' ? 'bottom' : 'top'} edge.`;
         } else if (p.corner) {
             said = `${m.word} bars cross a corner, where the corner bar goes.`;
+        } else if (p.bend) {
+            said = `${m.word} bars cross a bend, where two bars have to meet.`;
         } else if (p.custom) {
             said = p.past ? `${m.word} bars run ${p.past} panel${p.past === 1 ? '' : 's'} past the wall's edge.`
                 : `${m.word} bars overlap.`;
@@ -1701,8 +1720,13 @@ class _Rigging {
             out[BAR_FIELD[kind]] = bars;
             out[START_FIELD[kind]] = starts;
         }
-        // nor the corner on the seam with the screen beside it: the copy
-        // has nothing beside it to fold onto
+        // nor the bend on it (app-bends.js), nor the corner: the copy has
+        // nothing beside it to fold onto
+        const bends = typeof this.riggingBendsAlone === 'function' ? this.riggingBendsAlone(layer) : null;
+        if (bends) {
+            out = out || {};
+            out.riggingBends = bends;
+        }
         const seam = this.riggingSeamCornerOf(layer);
         if (seam) {
             out = out || {};

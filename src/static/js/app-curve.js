@@ -1196,6 +1196,12 @@ class _Curve {
             || this._curveSeamTurns(row).some(t => t);
     }
 
+    // Does a row fold or bend with no Curve: a corner along it, or a seam
+    // bent by hand (app-bends.js).
+    _curveRowFolds(row) {
+        return this._curveRowHasCorner(row) || this.riggingBendList(row).some(a => a);
+    }
+
     // The joints of a stacked wall's other screens (row.below), each the
     // wall's joints over its own columns: [[...] per screen].
     _curveBelowJoints(row, list) {
@@ -1239,7 +1245,7 @@ class _Curve {
     riggingWallMiddle(layer) {
         const row = this._curveRow(layer);
         if (!this._curveRowChains(row)) return null;
-        if (!this._curveRowSettings(row).on && !this._curveRowHasCorner(row)) return null;
+        if (!this._curveRowSettings(row).on && !this._curveRowFolds(row)) return null;
         const now = this._curveRowNow(row);
         if (now.some(n => !n.edge)) return null;
         const inv = quatInv(now[0].q);
@@ -1368,9 +1374,10 @@ class _Curve {
         return layers.map(m => (before.has(m.id) ? this._s3dFooterMm(m) - before.get(m.id) : 0));
     }
 
-    // Curve off on `layers` and the rest of their rows: every joint flat,
-    // and a grouped row (a stacked wall's every row) stands in one straight
-    // line again, its Build from point where it stood. A stacked wall that
+    // Curve off on `layers` and the rest of their rows: every joint flat
+    // but the ones bent by hand before the Curve (app-bends.js), and a
+    // grouped row (a stacked wall's every row) stands in one line again,
+    // its Build from point where it stood. A stacked wall that
     // cannot take one Curve goes flat screen by screen. Returns every
     // screen it changed.
     riggingCurveOff(layers) {
@@ -1384,9 +1391,11 @@ class _Curve {
             if (!all.some(m => this.riggingCurveOf(m).on)) continue;
             const chain = this._curveMulti(row) && !row.why;
             if (chain) {
-                // flat, but a seam corner between two members still folds
-                const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-                this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true });
+                // flat, but a seam corner between two members still folds,
+                // and a seam bent by hand still bends
+                const list = this.riggingBendList(row, true);
+                const { joints, seams } = this._curveSplit(row, list);
+                this._curveRowPlace(row, joints, seams, { off: true }, this._curveBelowJoints(row, list));
             }
             all.forEach(m => {
                 const s = this.riggingCurveOf(m);
@@ -1411,8 +1420,9 @@ class _Curve {
     // here); a row that cannot stand as
     // one wall (_curveRowChains) or that has a locked screen is left as it
     // is. Run by a Corners edit (app-corners.js _cornerCommit) once the
-    // corners changed. Returns the screens it placed.
-    riggingCornerChain(layers) {
+    // corners changed, and by a Bends edit (app-bends.js), which bends the
+    // same wall at its picked seams. Returns the screens it placed.
+    riggingCornerChain(layers, word = 'Corner') {
         const out = [];
         const seen = new Set();
         const entry = Array.isArray(this.history) ? this.history[this.historyIndex] : null;
@@ -1434,15 +1444,17 @@ class _Curve {
                 continue;
             }
             // the seams between them flat, but a corner on one (app-rigging.js
-            // riggingSeamCornerOf, owner 2026-12-04) turns its 90 there
-            const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-            this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true, middle: true, before });
+            // riggingSeamCornerOf, owner 2026-12-04) turns its 90 there, and
+            // one bent by hand its own angle
+            const list = this.riggingBendList(row);
+            const { joints, seams } = this._curveSplit(row, list);
+            this._curveRowPlace(row, joints, seams, { off: true, middle: true, before }, this._curveBelowJoints(row, list));
             all.forEach(m => { if (!out.includes(m)) out.push(m); });
         }
         if (out.length) {
             sendClientLog('corner_group_follow', { screens: out.map(m => m.name) }, {
                 area: 'rigging',
-                msg: `Corner: ${listWords(out.map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
+                msg: `${word}: ${listWords(out.map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
             });
         }
         return out;
@@ -1492,8 +1504,8 @@ class _Curve {
     // `layers`: `apply` puts each back at its Show Look place, then each
     // curved grouped row among them is chained again from there, still
     // curved, its Build from point where it stands on the flat wall.
-    // A grouped row with no Curve and a corner along it stands joined round
-    // the fold again (owner, 2026-12-03: a reset keeps a cornered group one
+    // A grouped row with no Curve and a corner (or a bend) along it stands
+    // joined round the fold again (owner, 2026-12-03: a reset keeps a cornered group one
     // wall), as a corner edit stands it (riggingCornerChain): its screens
     // chained flat at the seams, the middle of the whole wall where the
     // middle of the flat wall stands on Show Look. Only `layers` move: a
@@ -1516,7 +1528,7 @@ class _Curve {
             seen.add(row.key);
             if (!this._curveRowSettings(row).on) {
                 const all = this._curveAll(row);
-                if (this._curveRowChains(row) && all.length && this._curveRowHasCorner(row)) fold.push(row);
+                if (this._curveRowChains(row) && all.length && this._curveRowFolds(row)) fold.push(row);
                 continue;
             }
             if (!(layers || []).includes(l)) continue;
@@ -1531,12 +1543,13 @@ class _Curve {
         const placed = keep.flatMap(k => this._curveAll(k.row));
         // where the middle of the flat wall stands: every screen of it at
         // its Show Look place, straight
-        const flatWall = (list) => list.map(m => ({ ...m, stage3d: null, riggingCorners: [] }));
+        const flatWall = (list) => list.map(m => ({ ...m, stage3d: null, riggingCorners: [], riggingBends: null }));
         for (const row of fold) {
             const all = this._curveAll(row);
             const kept = new Map(all.filter(m => !moves.includes(m)).map(m => [m, m.stage3d]));
-            const flat = row.layers.map((m, i) => new Array(Math.max(0, row.panels[i] - 1)).fill(0));
-            this._curveRowPlace(row, flat, this._curveSeamTurns(row), { off: true, middle: true, before: flatWall });
+            const list = this.riggingBendList(row);
+            const { joints, seams } = this._curveSplit(row, list);
+            this._curveRowPlace(row, joints, seams, { off: true, middle: true, before: flatWall }, this._curveBelowJoints(row, list));
             kept.forEach((was, m) => { if (was === undefined) delete m.stage3d; else m.stage3d = was; });
             all.forEach(m => { if (moves.includes(m) && !placed.includes(m)) placed.push(m); });
         }
@@ -1789,6 +1802,9 @@ class _Curve {
                 delete fresh.handJoints;
                 // a wall laid by hand: its bars are kept for Curve off
                 this._curveKeepHand(this._curveAll(row));
+                // its bends wait while the Curve rules its joints
+                // (app-bends.js), and it curves from a flat wall
+                this.riggingBendsWait(row);
                 this._curveAll(row).forEach(m => { m.riggingCurve = { ...fresh }; m.riggingCustom = false; });
                 this._curveSyncSizes(row, primary);
             } else {
@@ -2053,18 +2069,14 @@ class _Curve {
     }
 
     // Why joint `j` (0-based, in the row's joints) cannot be set by hand to
-    // bend `a`, or '' when it can: a bar runs across it, or a corner's seam.
+    // bend `a`, or '' when it can: a corner's seam, or an angle its panel
+    // does not lock at. A bar across it makes way (setRiggingCurveJoint).
     _curveJointRefusal(row, j, a) {
-        const bars = [...(row.placed || []), ...(row.pieces || [])];
         const corner = (row.spots || []).find(sp => sp.start <= j && j + 1 < sp.start + sp.size);
         if (corner) return `The joint after panel ${j + 1} is a corner's, and a corner takes no curve angle.`;
         if (!a) return '';
         if (!this._curveJointChoices(row).some(x => Math.abs(x - a) < 1e-6)) {
             return `This panel does not lock at ${formatLock(a)} for a ${this._curveRowSettings(row).bend} curve. Pick one of its lock positions.`;
-        }
-        const over = bars.find(b => b.start <= j && j + 1 < b.start + b.size);
-        if (over) {
-            return `The bar over panels ${over.start + 1} to ${over.start + over.size} runs across the joint after panel ${j + 1} and holds it straight. Move the bar with Custom to bend it there.`;
         }
         return '';
     }
@@ -2072,7 +2084,10 @@ class _Curve {
     // Joint `j` (0-based, across the row) of the screen the tab shows set
     // by hand to `angle` (signed degrees, 0 flat), or back to the Curve's
     // own pick (null). The row is laid by hand from then on: its bars stay
-    // as they are and the Curve fits the other joints. One undo step.
+    // as they are and the Curve fits the other joints. A bar running across
+    // a joint set to bend makes way for bars of the lit sizes on each side
+    // of it, two meeting there (owner, 2026-12-22); refused, nothing
+    // changed, when those sizes cannot. One undo step.
     setRiggingCurveJoint(j, angle) {
         const primary = this._riggingPrimary(this._riggingScreens());
         const row = primary ? this._curveRow(primary) : null;
@@ -2084,13 +2099,20 @@ class _Curve {
         if (!Number.isInteger(j) || j < 0 || j > width - 2) return false;
         const s = this._curveRowSettings(row);
         const hand = { ...(s.handJoints || {}) };
+        let bars = null;
         if (angle === null) {
             if (!(String(j) in hand)) return false;
             delete hand[String(j)];
         } else {
             const a = Number(angle);
             if (!Number.isFinite(a)) return false;
-            const why = this._curveJointRefusal(row, j, a);
+            let why = this._curveJointRefusal(row, j, a);
+            if (!why && a) {
+                const sizes = this._riggingSizesOf(primary);
+                const opened = RiggingMath.openJoint(row.placed, j, sizes);
+                if (!opened.placed) why = this.riggingBendShort(sizes, opened.short);
+                else if (opened.moved) bars = opened.placed;
+            }
             if (why) {
                 sendClientLog('curve_joint_refused', { joint: j + 1, angle: a, why },
                     { area: 'rigging', level: 'warn', msg: `Curve joint after panel ${j + 1} to ${a} deg refused: ${why}` });
@@ -2102,11 +2124,13 @@ class _Curve {
         }
         const next = cleanCurve({ ...s, handJoints: hand });
         all.forEach(m => { m.riggingCurve = { ...next }; });
+        if (bars) this._riggingWriteRow(row, bars);
         row.layers.forEach(m => { m.riggingCustom = true; });
         const action = angle === null ? 'Curve Joint Auto' : 'Curve Joint';
         sendClientLog('curve_joint_set', { joint: j + 1, angle, screens: all.map(l => l.name) }, {
-            area: 'rigging', msg: `Curve joint after panel ${j + 1} ${angle === null ? 'back to Auto' : `set by hand to ${angle} deg`}`,
+            area: 'rigging', msg: `Curve joint after panel ${j + 1} ${angle === null ? 'back to Auto' : `set by hand to ${angle} deg`}${bars ? ', the bars moved so two meet there' : ''}`,
         });
+        if (bars) this.riggingBendMoved(j);
         if (!this.riggingCurveRelayLater(all, action, all)) this.updateLayers(all, true, action);
         this.refreshRiggingPanel();
         if (window.canvasRenderer) window.canvasRenderer.render();
