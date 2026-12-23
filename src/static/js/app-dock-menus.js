@@ -853,12 +853,8 @@ class _DockMenus {
                                               snakes: names,
                                               picks: picks.length });
                 const action = `Clear ${names.length === 1 ? 'Snake' : 'Snakes'}`;
-                const release = this._dockReleasePins(
-                    [], picks.length ? null : action, sockets);
-                return picks.length
-                    ? release.then(() => this._dockClearPortPicks(
-                        found, picks, action))
-                    : release;
+                return this._dockClearPinsAndPicks(found, [], picks, sockets,
+                                                   action, action);
             },
         };
     }
@@ -887,8 +883,8 @@ class _DockMenus {
                 run: () => {
                     sendClientLog('dock_clear',
                                   { kind: 'port-pick', payload });
-                    return this._dockClearPortPicks(
-                        found, [payload.port], 'Clear Port');
+                    return this._dockClearPinsAndPicks(
+                        found, [], [payload.port], undefined, null, 'Clear Port');
                 },
             });
             if (!occupants.length) {
@@ -945,17 +941,12 @@ class _DockMenus {
                     + 'puts it all back.',
                 run: () => {
                     sendClientLog('dock_clear', { kind: 'port', payload });
-                    const release = this._dockReleasePins(
+                    return this._dockClearPinsAndPicks(
+                        found,
                         occupants.map(o => ({ layerId: o.layerId,
                                               index: o.number - 1 })),
-                        pick ? null : 'Release Port');
-                    // The pick clear rides the same gesture: the snapshot
-                    // moves to the LAST request, so the whole clear stays
-                    // one history entry.
-                    return pick
-                        ? release.then(() => this._dockClearPortPicks(
-                            found, [payload.port], 'Clear Port'))
-                        : release;
+                        pick ? [payload.port] : [], undefined,
+                        'Release Port', 'Clear Port');
                 },
             };
         }
@@ -1023,18 +1014,10 @@ class _DockMenus {
                                   { kind: payload.type, payload,
                                     count: pins.length,
                                     picks: picks.length });
-                    const release = pins.length
-                        ? this._dockReleasePins(
-                            pins, picks.length ? null : 'Release Ports',
-                            sockets)
-                        : Promise.resolve();
-                    // The picks ride the same gesture; the snapshot moves
-                    // to the last request so one Ctrl+Z restores pins and
-                    // picks together.
-                    return picks.length
-                        ? release.then(() => this._dockClearPortPicks(
-                            found, picks, `Clear ${this.unitWordTitle(this.unitWordForCard(payload.cardId))}`))
-                        : release;
+                    return this._dockClearPinsAndPicks(
+                        found, pins, picks, pins.length ? sockets : undefined,
+                        'Release Ports',
+                        `Clear ${this.unitWordTitle(this.unitWordForCard(payload.cardId))}`);
                 },
             };
         }

@@ -5370,11 +5370,52 @@ class _HardwareDock {
         return null;
     }
 
+    // The Clear of a port, box or card: its screen ports (`pins`, `sockets`,
+    // as _dockReleasePins takes them) and its hand-picked backups (`picks`,
+    // port numbers), one undo step. The step is taken by the last request
+    // that goes out: `pickAction` names it where a backup goes, else
+    // `action`.
+    //
+    // A locked screen never changes, so the backup of a port it is on stays,
+    // also where an unlocked screen shares that port. _dockReleasePins names
+    // the locked screens among the pins; one met only through a backup is
+    // named here.
+    _dockClearPinsAndPicks(found, pins, picks, sockets, action, pickAction) {
+        const going = [];
+        const met = [];
+        (picks || []).forEach(port => {
+            const holders = this._lockedOnSocket(found.card.id, port);
+            if (!holders.length) going.push(port);
+            holders.forEach(l => { if (!met.includes(l)) met.push(l); });
+        });
+        this._showLockedError(met.filter(l => !pins.some(
+            p => String(p.layerId) === String(l.id))));
+        const release = this._dockReleasePins(
+            pins, going.length ? null : action, sockets);
+        return going.length
+            ? release.then(() => this._dockClearPortPicks(found, going, pickAction))
+            : release;
+    }
+
+    // The locked screens with a port on this socket: drawn there, or holding
+    // it by a pin they no longer draw. A mirrored return is not a port of
+    // the socket's own.
+    _lockedOnSocket(cardId, port) {
+        const pins = (this.project && this.project.port_assignments
+            && this.project.port_assignments.pins) || [];
+        const ids = new Set([
+            ...this._portOccupants(cardId, port).filter(o => o.role !== 'return'),
+            ...pins.filter(p => p && p.cardId === cardId && Number(p.port) === port),
+        ].map(o => String(o.layerId)));
+        return ((this.project && this.project.layers) || [])
+            .filter(l => ids.has(String(l.id)) && this._layerLocked(l));
+    }
+
     // Clear the hand-picked backup on each named port of one card, all in
     // ONE request (the card's `clearBackups`, each the port route's
     // `backup: null`). Its snapshot is the gesture's one history entry: a
     // Clear that released pins first named no action there
-    // (_clearMenuForDock), so Ctrl+Z puts pins and picks back together.
+    // (_dockClearPinsAndPicks), so Ctrl+Z puts pins and picks back together.
     _dockClearPortPicks(found, ports, action) {
         if (!found || !ports || !ports.length) return Promise.resolve();
         return this._processorRequest(

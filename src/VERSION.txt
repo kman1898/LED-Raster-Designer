@@ -201,6 +201,9 @@ DATA SNAKES
   first piece had a name, and under a single port the name was cut short.
   A short bracket now leaves out the channel count, then the length, and
   keeps the name; hover over it for the rest.
+- FIX: Clearing a port, a breakout box or a processor leaves a locked
+  screen's backup ports alone. It kept the screen's ports but dropped the
+  backups you had picked for them.
 
 IDM LOCATOR ON A PHONE
 
