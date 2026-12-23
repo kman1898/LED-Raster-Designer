@@ -2640,8 +2640,10 @@ def delete_fiber_signal(signal_id):
 # GET lists the models the record may become (model_swap.candidates: the
 # current one, the rest offered or grayed with why); PUT {deviceId} swaps
 # it. The swap always goes through: what the new model cannot hold is
-# unplugged and the reply's note says what, so it can be placed again. One
-# request, so one undo step puts all of it back.
+# unplugged and the reply's note says what, so it can be placed again. The
+# boxes after a changed one close up or make room, with everything on them,
+# and the note says where to. One request, so one undo step puts all of it
+# back.
 
 
 def _locked_layers(layers):
@@ -2765,6 +2767,6 @@ def _model_swap(processor_id, cvt_id):
               msg=model_swap.log_message(report, extra_pins))
     extra = {'note': text, 'swap': {'from': report['old'],
                                     'to': report['new']}}
-    if report['pins'] or extra_pins:
+    if report['pins'] or report['pinsMoved'] or extra_pins:
         extra['portAssignments'] = project.get(assignment.STATE_KEY)
     return _state(extra=extra)

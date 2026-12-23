@@ -1089,9 +1089,11 @@ def box_trunks_in(cvt, cvt_device=None):
 
 def held_trunk(cvt):
     """The trunk a box record holds, 0-based, or None where it holds none.
-    Stamped by hold_box_trunks (a box delete on a box-fed device) and
-    honored by resolve_card's pre-pass; never typed, never settable over
-    the box PUT."""
+    Stamped by hold_box_trunks (a box delete on a box-fed device), by a box
+    put straight on a copy OPT (add_cvt's `trunk`) and by a box model
+    change where the boxes after it could not simply close up in list order
+    (model_swap._settle_trunks); honored by resolve_card's pre-pass, never
+    typed, never settable over the box PUT."""
     t = (cvt or {}).get('trunk')
     if isinstance(t, bool) or not isinstance(t, int) or t < 0:
         return None
@@ -1111,6 +1113,25 @@ def hold_box_trunks(card, resolved_card):
                 or not isinstance(box.get('trunkIndex'), int):
             continue
         cvt['trunk'] = box['trunkIndex']
+
+
+def trunk_blocks(device, ceiling):
+    """How many different blocks of ports a card's trunks carry, or 0 where
+    they do not divide its ports up (resolve_card: trunk N carries block N
+    mod this many, so the trunks from this one on are copies)."""
+    per_trunk = (device or {}).get('portsPerTrunk')
+    if not ceiling or not per_trunk or ceiling < per_trunk:
+        return 0
+    return (ceiling + per_trunk - 1) // per_trunk
+
+
+def first_copy_trunk(card):
+    """The first of a card's copy trunks in the mode it is in, 0-based, or
+    None where every trunk carries ports of its own."""
+    device = get_device((card or {}).get('deviceId')) or {}
+    blocks = trunk_blocks(device, port_capacity(
+        card.get('deviceId'), card.get('mode'))['count'])
+    return blocks if 0 < blocks < (device.get('trunks') or 0) else None
 
 
 def trunks_used(card):
@@ -7175,8 +7196,7 @@ def resolve_card(card, proc):
     # of that shape keep the behavior they had before this model existed.
     per_trunk = device.get('portsPerTrunk')
     trunks = device.get('trunks') or 0
-    block_count = (((ceiling + per_trunk - 1) // per_trunk)
-                   if (ceiling and per_trunk and ceiling >= per_trunk) else 0)
+    block_count = trunk_blocks(device, ceiling)
     # That HELIOS count is its OUTPUTS, though: 8 fiber outs, each an RS12 of
     # 12 ports. Read as a port ceiling it stopped an 8K at 8 ports however
     # many RS12s hung off it. The ceiling is what the unit drives

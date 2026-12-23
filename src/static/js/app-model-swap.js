@@ -12,6 +12,10 @@
 // with why in a few words ("NovaStar (Legacy) screens on it", "40G box,
 // this card is 10G", "SL is locked. Unlock it to change it.").
 //
+// The boxes after a changed one follow it: they close up behind a box that
+// takes fewer OPTs and make room for one that takes more, with everything
+// on them, and the note says so ("P2 moved to OPT 2 with its screens.").
+//
 // A pick is one PUT and one undo step. The swap always goes through: the
 // record keeps its id, name, screens, links, cables, pairings and IP, and
 // what the new model cannot hold is unplugged - the reply's note says what
@@ -39,7 +43,8 @@ class _ModelSwap {
         cap.textContent = 'MODEL';
         cap.title = cvt
             ? 'Change this box to another model. Its name, ports, links and '
-              + 'cables stay; what the new model cannot take is unplugged.'
+              + 'cables stay; what the new model cannot take is unplugged. '
+              + 'The boxes after it close up or make room.'
             : 'Change this processor to another model. Its name, screens, '
               + 'boxes, links and IP stay; what the new model cannot take '
               + 'is unplugged.';

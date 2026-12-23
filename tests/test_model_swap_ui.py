@@ -213,3 +213,91 @@ def test_the_pull_list_and_the_binder_read_the_new_model(page):
     assert pg.evaluate(PINS_JS, ids['fohCard']) == [1, 2, 3, 4]
     pg.keyboard.press('Escape')
     assert ids['errors'] == []
+
+
+ORDER_SEED_JS = """async () => {
+    const j = (method, url, body) => fetch(url, {method,
+        headers: {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
+    const usc = await j('POST', '/api/layer/add', {name: 'USC', columns: 8, rows: 4,
+        cabinet_width: 256, cabinet_height: 256, offset_y: 5000});
+    let st = await j('POST', '/api/processors', {deviceId: 'novastar-h9', name: 'H9'});
+    const h9 = st.processors[st.processors.length - 1].id;
+    const card = () => st.processors.find(p => p.id === h9).slots[0].card;
+    st = await j('PUT', `/api/processors/${h9}/slots/0`, {deviceId: 'novastar-card-h-4xfiber'});
+    st = await j('PUT', `/api/processors/${h9}/cards/${card().id}`, {mode: 'independent'});
+    for (const name of ['P1', 'P2']) {
+        st = await j('POST', `/api/processors/${h9}/cards/${card().id}/cvts`,
+                     {deviceId: 'novastar-cvt4k-s', name, pair: false});
+    }
+    const [p1, p2] = card().cvts.map(b => b.id);
+    await j('PUT', `/api/processors/${h9}/cvts/${p2}`, {portCables: {17: {ft: 50}}});
+    await j('POST', '/api/snakes', {name: 'RED', ft: 100, members:
+        [18, 19].map(socket => ({kind: 'cvt', id: p2, socket}))});
+    await j('POST', '/api/port-assignments/place-overflow', {layerId: String(usc.id),
+        cardId: card().id, firstPort: 17, lastPort: 20,
+        screens: [{layerId: String(usc.id), name: 'USC', ports: 4}]});
+    const app = window.app;
+    app.project = await j('GET', '/api/project');
+    await app.refreshProcessors();
+    app.renderHardwareDock();
+    app.resetHistory('Box Order Seed');
+    return {h9, card: card().id, p1, p2};
+}"""
+
+ORDER_JS = """([procId, cardId]) => {
+    const app = window.app;
+    const card = app._processorsResolved.find(p => p.id === procId).slots[0].card;
+    const raw = app.project.processors.find(p => p.id === procId).slots[0].card;
+    return {
+        on: card.cvts.map(b => `${b.name} ${b.trunkTitle}`),
+        pins: app.project.port_assignments.pins.filter(p => p.cardId === cardId)
+            .map(p => p.port).sort((a, b) => a - b),
+        cables: raw.cvts.map(b => b.portCables || null),
+        snake: app.project.snakes.flatMap(s => s.members.map(m => m.socket)),
+        tray: [...document.querySelectorAll(
+            `#hardware-dock-body [data-lrd-tile^="port-${cardId}-"]`)]
+            .filter(t => t.classList.contains('lrd-tile-occupied')
+                && t.textContent.includes('USC'))
+            .map(t => Number(t.dataset.lrdTile.split('-').pop())),
+    };
+}"""
+
+
+def test_the_boxes_after_a_changed_one_close_up_on_the_page(page):
+    """Two CVT4K-S, a screen, a cable and a snake on the second: the first
+    made a CVT10-S brings the second to OPT 2-3 with all of it, in the page
+    without a reload, and one undo and one redo go back and forth."""
+    pg, _ids = page
+    r = pg.evaluate(ORDER_SEED_JS)
+    where = [r['h9'], r['card']]
+    before = {'on': ['P1 OPT 1-2', 'P2 OPT 3-4'], 'pins': [17, 18, 19, 20],
+              'cables': [None, {'17': {'ft': 50}}], 'snake': [18, 19],
+              'tray': [17, 18, 19, 20]}
+    assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                   lambda v: v == before) == before
+    field = f'processor-cvt-model-{r["p1"]}'
+    assert _open(pg, f'box-{r["p1"]}', field)['value'] == 'novastar-cvt4k-s'
+    start = pg.evaluate('() => window.app.historyIndex')
+    pg.locator(f'[data-lrd-field="{field}"]').select_option('novastar-cvt10')
+    after = {'on': ['P1 OPT 1', 'P2 OPT 2-3'], 'pins': [9, 10, 11, 12],
+             'cables': [None, {'9': {'ft': 50}}], 'snake': [10, 11],
+             'tray': [9, 10, 11, 12]}
+    assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                   lambda v: v == after) == after
+    toast = settled(pg, lambda: pg.evaluate(
+        "() => [...document.querySelectorAll('#app-toast-host > div')].map(t => t.textContent)"),
+        lambda ts: any('P2 moved' in t for t in ts))
+    assert 'Swapped P1 to CVT10-S. P2 moved to OPT 2-3 with its screen.' \
+        in toast, toast
+    assert pg.evaluate('() => window.app.historyIndex') == start + 1
+    pg.keyboard.press('Escape')
+    for step, want in (('undo', before), ('redo', after), ('undo', before)):
+        pg.evaluate(f'() => window.app.{step}()')
+        assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                       lambda v: v == want) == want, step
+    stored = pg.evaluate("""async (id) => (await (await fetch('/api/project')).json())
+        .port_assignments.pins.filter(p => p.cardId === id).map(p => p.port)
+        .sort((a, b) => a - b)""", r['card'])
+    assert stored == [17, 18, 19, 20]
+    assert _ids['errors'] == []
