@@ -1517,9 +1517,7 @@ class _ScreenInfo {
             ? this._pullLiveRowKeys() : null;
         
         const sent = this._showAsSent();
-        fetch(`/api/layer/${layerId}`, {
-            method: 'DELETE'
-        })
+        fetch(`/api/layer/${layerId}`, this._deleteInit())
         .then(res => res.json())
         .then(project => {
             // Restore client-side properties to remaining layers, as they

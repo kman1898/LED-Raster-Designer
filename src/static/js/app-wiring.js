@@ -1497,9 +1497,11 @@ class _Wiring {
                 // same number that lands here - see clearCustomRun.
                 const { touched, skipped } = this.clearCustomRun(this.currentLayer, 'data', portNum);
                 if (touched.length) {
+                    const snakes = this._clearSnakesOffRuns(touched, portNum);
                     this.saveState('Custom Clear Port');
                     this.saveClientSideProperties();
                     this.updateLayers(this._persistWith(touched));
+                    snakes();
                 }
                 this._showLockedError(skipped);
                 this.updateCustomFlowUI();
@@ -1519,9 +1521,11 @@ class _Wiring {
                 const { touched, skipped } = this.clearAllCustomRuns(this.currentLayer, 'data');
                 this.customSelection.clear();
                 if (touched.length) {
+                    const snakes = this._clearSnakesOffRuns(touched);
                     this.saveState('Custom Clear All');
                     this.saveClientSideProperties();
                     this.updateLayers(this._persistWith(touched));
+                    snakes();
                 }
                 this._showLockedError(skipped);
                 this.updateCustomFlowUI();

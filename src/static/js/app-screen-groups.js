@@ -675,7 +675,8 @@ class _ScreenGroups {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(out.release
-                    ? { ...this.project, release_screens_ports: true } : this.project),
+                    ? { ...this.project, release_screens_ports: true,
+                        port_screens: this._snakeScreens() || undefined } : this.project),
             });
             repaired = await res.json();
             // A hand on a drag, or a name open for typing in the list, keeps

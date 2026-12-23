@@ -160,7 +160,7 @@ def _store(state):
     # another socket, the return a released main carried - forgets the
     # port cable typed on it (owner, 2026-10-17: the lengths go with the
     # feed they belong to). Its snake is not touched here, where a move and
-    # a release look alike: only a Clear takes one (_clear_snakes).
+    # a release look alike (forget_unused_snakes).
     before = (app.current_project.get(assignment.STATE_KEY) or {}).get('pins')
     released = assignment.released_sockets(_processors(), before,
                                            state.get('pins'))
@@ -179,6 +179,81 @@ def _store(state):
     return state
 
 
+def snakes_before(screens=None):
+    """What the show's snakes are on, read before a Clear, a delete or a
+    removal, for forget_unused_snakes; None where the show has none.
+    `screens` is the page's list where the body holds it under another name
+    than `screens`."""
+    project = app.current_project
+    sockets = catalog.snake_sockets(project)
+    if not sockets:
+        return None
+    return {'sockets': sockets,
+            'names': {s.get('id'): s.get('name') for s in project['snakes']},
+            'screens': screens,
+            'locked': {str(l.get('id')) for l in project.get('layers') or []
+                       if isinstance(l, dict) and assignment.locked_by(project, l)},
+            'holders': assignment.socket_holders(
+                _processors(), _snake_screens(screens), _state().get('pins'))}
+
+
+def _snake_screens(sent=None):
+    """The screens of the show as it is now, off the page's list, or read
+    from the pins where the request sent none. An empty port counts as one
+    on a screen drawn by hand only: on an automatic screen it is open for
+    redrawing, and goes back to automatic when that ends."""
+    if sent is None:
+        body = request.get_json(silent=True)
+        sent = body.get('screens') if isinstance(body, dict) else None
+    if not isinstance(sent, list):
+        sent = assignment.screens_of(app.current_project)
+    layers = {str(l.get('id')): l for l in app.current_project.get('layers') or []
+              if isinstance(l, dict)}
+    out = []
+    for scr in sent:
+        layer = isinstance(scr, dict) and layers.get(str(scr.get('layerId', scr.get('id'))))
+        if layer:
+            out.append(scr if layer.get('flowPattern') == 'custom'
+                       else {k: v for k, v in scr.items() if k != 'emptyPorts'})
+    return _screens(out)
+
+
+def forget_unused_snakes(begun, named=()):
+    """After the ports came off: every snake one of them was in goes, name
+    and length with it, once none of its ports is in use (owner, 2026-12-23:
+    "snake goes away when clear screen or ports or delete screen or
+    hardware"). Runs before the reply is built, so it is one answer and one
+    undo step. `begun` is snakes_before's; `named` holds sockets the edit was
+    about that carried nothing.
+
+    A port with no cabinet on it is not in use (assignment.drawn_pins). What
+    a locked screen was on stays: a locked copy screen loses its sockets
+    when its source is cleared, and the snake on them is its own. Moving a
+    port and converting hardware never come here. True when one went."""
+    if not begun:
+        return False
+    project = app.current_project
+    screens = _snake_screens(begun['screens'])
+    pins = _state().get('pins')
+    locked = begun['locked'] & {str(l.get('id')) for l in project.get('layers') or []
+                                if isinstance(l, dict)}
+    held = set(assignment.socket_holders(_processors(), screens, pins))
+    drawn = assignment.drawn_pins(screens, pins, keep=locked)
+    in_use = set(assignment.socket_holders(_processors(), screens, drawn)) | {
+        at for at, layers in begun['holders'].items() if layers & locked}
+    catalog.forget_cleared_snakes(
+        project, (set(begun['holders']) - held) | set(named), in_use, begun['sockets'])
+    left = {s.get('id') for s in catalog.show_snakes(project)}
+    gone = [i for i in begun['sockets'] if i not in left]
+    if not gone:
+        return False
+    g.snakes_forgotten = True
+    log_event('snakes_forgotten', {
+        'snakes': [begun['names'][i] or i for i in gone], 'ids': gone,
+        'at': request.path})
+    return True
+
+
 def _clear_begin():
     """What a Clear holds before its ports come off, for _clear_snakes, or
     None where the request is no Clear.
@@ -195,38 +270,12 @@ def _clear_begin():
     named = set()
     for entry in data.get('sockets') or []:
         named.update((str(entry['cardId']), int(n)) for n in entry['ports'])
-    if not catalog.show_snakes(app.current_project):
-        return {'named': named, 'before': None}
-    # A locked copy screen loses its sockets when its source is cleared; the
-    # snake on them is its own and stays, as the copy's setting does.
-    locked = {str(l.get('id')) for l in app.current_project.get('layers') or []
-              if isinstance(l, dict)
-              and assignment.locked_by(app.current_project, l)}
-    read = (_processors(), _screens(), _state())
-    return {'named': named, 'before': assignment.carrying_sockets(*read),
-            'locked': assignment.carrying_sockets(*read, layer_ids=locked)
-            if locked else set()}
+    return snakes_before(), named
 
 
 def _clear_snakes(begun):
-    """After the ports of a Clear came off: every snake one of them was in
-    goes, name and length with it, once none of its ports is in use (owner,
-    2026-12-23). A snake a locked screen was on stays. Runs before the reply
-    is built, so the ports, their cables and the snakes are one answer and
-    one undo step. True when one went."""
-    if not begun or begun['before'] is None:
-        return False
-    after = assignment.carrying_sockets(_processors(), _screens(), _state())
-    gone = catalog.forget_cleared_snakes(
-        app.current_project, (begun['before'] - after) | begun['named'],
-        after | begun['locked'])
-    if not gone:
-        return False
-    g.snakes_forgotten = True
-    log_event('snakes_forgotten', {
-        'snakes': [s.get('name') or s.get('id') for s in gone],
-        'ids': [s.get('id') for s in gone]})
-    return True
+    """forget_unused_snakes for a Clear begun with _clear_begin."""
+    return bool(begun) and forget_unused_snakes(*begun)
 
 
 def clear_mirror(layer, why):
@@ -245,13 +294,14 @@ def _processors():
     return app.current_project.get('processors') or []
 
 
-def _screens():
-    """The screens the client sent, each carrying the screen it mirrors
+def _screens(sent=None):
+    """The screens the client sent (or `sent`), each carrying the screen it mirrors
     (mirror a screen, 2026-10-30): the payload's `mirrorOf` where it sent
     one, else the layer's stored dataMirrorOf - the project is where the
     setting lives, so a payload that leaves it out still resolves the
     mirror the way the drawing shows it."""
-    screens = (request.json or {}).get('screens') or []
+    screens = sent if sent is not None \
+        else (request.json or {}).get('screens') or []
     layers = {str(l.get('id')): l
               for l in app.current_project.get('layers') or []
               if isinstance(l, dict)}
@@ -645,6 +695,24 @@ def unpin_port():
     log_event('port_assignment_unpin', {'layer': layer_id, 'index': index})
     _store(state)
     _clear_snakes(begun)
+    return _saved(_state())
+
+
+@port_assignment_bp.route('/api/port-assignments/clear-snakes', methods=['POST'])
+def clear_run_snakes():
+    """The sidebar's Clear Port and Clear All erased the runs of the ports
+    `pins` names ({layerId, index, cardId, port}, as they were stored). The
+    ports keep their place on the card for when they are drawn again; the
+    snakes that leaves with no port in use go (forget_unused_snakes)."""
+    pins = (request.json or {}).get('pins')
+    if not isinstance(pins, list) or not pins \
+            or len(assignment._clean_pins(pins)) != len(pins):
+        return jsonify({'error': 'pins must be a list of '
+                                 '{layerId, index, cardId, port}'}), 400
+    begun = snakes_before()
+    if not begun or not forget_unused_snakes(
+            begun, assignment.taken_by_pins(_processors(), pins)):
+        return jsonify(_payload())
     return _saved(_state())
 
 

@@ -212,6 +212,13 @@ class _Processors {
         const steps = !!action && typeof this._historyWriteOut === 'function';
         if (steps) this._historyWriteOut();
         const landed = () => { if (steps) this._historyWriteLanded(); };
+        // A processor, card or box removed takes the snakes it leaves with
+        // no port in use: the screens go along (_snakeScreens).
+        if (/^\/api\/processors\/[^/]+(\/cvts\/[^/]+|\/slots\/\d+)?$/.test(url)
+                && (method === 'DELETE' || (removes && !(body && body.deviceId)))) {
+            const screens = this._snakeScreens();
+            if (screens) body = { ...(body || {}), screens };
+        }
         // An edit made on the Fiber Plan tab leaves a fiber it empties on the
         // plan (routes_processors _note_fiber_in_use).
         const keeps = !!(this._fp && this._fp.gesture);
@@ -2257,18 +2264,73 @@ class _Processors {
                  socket: parseInt(socket, 10) };
     }
 
+    // The screens as the server reads which ports still have a cabinet, for
+    // a delete or a removal: a snake goes once none of its ports is in use
+    // (routes_port_assignment.forget_unused_snakes). Null in a show with no
+    // snake, so nothing more is sent.
+    _snakeScreens() {
+        return this.getShowSnakes().length && typeof this._assignmentScreens === 'function'
+            ? this._assignmentScreens() : null;
+    }
+
+    // What a DELETE of a screen or a canvas sends fetch.
+    _deleteInit() {
+        const screens = this._snakeScreens();
+        return screens ? { method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ screens }) } : { method: 'DELETE' };
+    }
+
+    // The sidebar's Clear Port (`num`) or Clear All, on the screens it wrote
+    // (`layers`). The runs are erased and the ports keep their place on the
+    // card, so nothing else tells the server; a snake this leaves with no
+    // port in use goes, in the Clear's own undo step. Call it before the
+    // step is taken, and the function it returns after the screens are saved.
+    // A port cleared on an automatic screen is open for redrawing and goes
+    // back to automatic when that ends, so Clear Port leaves its snake.
+    _clearSnakesOffRuns(layers, num = null) {
+        const ids = new Set((layers || [])
+            .filter(l => num === null || this.isCustomFlow(l)).map(l => String(l.id)));
+        const pins = ((this.project && this.project.port_assignments
+            && this.project.port_assignments.pins) || [])
+            .filter(p => p && ids.has(String(p.layerId))
+                && (num === null || Number(p.index) === Number(num) - 1))
+            .map(p => ({ layerId: p.layerId, index: p.index, cardId: p.cardId, port: p.port }));
+        if (!pins.length) return () => {};
+        const steps = new Set(this.history || []);
+        const keys = ['snakes', 'pullSheetEdits', 'port_assignments'];
+        const text = (project, key) => JSON.stringify(project[key] || null, this._snapshotReplacer);
+        const was = keys.map(key => text(this.project, key));
+        return () => {
+            // Undo pressed before the answer waits for it (_holdHistoryKey).
+            this._historyWriteOut();
+            this._queuePinFollow(() => (this.getShowSnakes().length
+                ? this._assignmentRequest('/api/port-assignments/clear-snakes', 'POST',
+                    { pins }, null, null) : Promise.resolve()).then(() => {
+                // Into the Clear's own step, with the place on the card of a
+                // port that is gone (updateLayers, _releasePinsOffPorts).
+                keys.forEach((key, i) => {
+                    const now = text(this.project, key);
+                    if (now === was[i]) return;
+                    this.history.forEach(step => {
+                        if (steps.has(step) || !step.project || text(step.project, key) !== was[i]) return;
+                        if (this.project[key] === undefined) delete step.project[key];
+                        else step.project[key] = JSON.parse(now);
+                    });
+                });
+            })).finally(() => this._historyWriteLanded());
+        };
+    }
+
     // The snakes with a port among `sockets` (card-wide numbers) of a card
     // that no screen and no return is on, on any of their ports: what a
     // Clear of that port, box or card takes when nothing is attached there.
-    // A pin the screen no longer draws still holds its socket, on the
-    // server too (port_assignment.carrying_sockets).
+    // A port with no cabinet left on it is not in use, on the server too
+    // (port_assignment.drawn_pins); a locked screen's holds its socket.
     unusedSnakesOn(cardId, sockets) {
         const wanted = new Set(sockets);
-        const pins = (this.project && this.project.port_assignments
-            && this.project.port_assignments.pins) || [];
         const held = (at) => this._portOccupants(at.cardId, at.socket).length > 0
-            || pins.some(p => p && p.cardId === at.cardId
-                && Number(p.port) === at.socket);
+            || this._lockedOnSocket(at.cardId, at.socket).length > 0;
         return this.getShowSnakes().filter(s => {
             const at = (s.members || []).map(m => {
                 const owner = this._dataCableOwner(m.kind, m.id);

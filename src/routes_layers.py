@@ -954,7 +954,9 @@ def _delete_layer(layer_id):
         if l['id'] == layer_id:
             deleted_name = l.get('name', '?')
             break
+    from routes_port_assignment import forget_unused_snakes, snakes_before
     pins_before = port_assignment.pins_of(app.current_project)
+    snakes = snakes_before()
     app.current_project['layers'] = [l for l in app.current_project['layers'] if l['id'] != layer_id]
     # v0.11.0: deleting a member is a group-integrity event - the group would
     # otherwise keep listing a layer that is gone, and a two-member group would
@@ -971,14 +973,16 @@ def _delete_layer(layer_id):
         log_event('box_power_dropped', {'why': 'screen deleted', 'layerId': layer_id, 'boxIds': dropped})
     # ...and the sockets those pins held forget their port cables, exactly
     # as a released port does (owner, 2026-10-17): a socket another screen
-    # still claims keeps its cable, the snakes stay. The response carries
-    # the tree, so the client's snapshot - and its undo - holds both sides.
+    # still claims keeps its cable. A snake left with no port in use goes
+    # too (owner, 2026-12-23). The response carries the tree, so the
+    # client's snapshot - and its undo - holds both sides.
     released = port_assignment.forget_released_port_cables(
         app.current_project, pins_before)
     if released:
         log_event('port_cables_forgotten', {
             'at': 'delete_layer', 'layerId': layer_id,
             'sockets': [f'{c}:{n}' for c, n in sorted(released)]})
+    forget_unused_snakes(snakes)
     # `keep_pristine`: the start page's X and the startup picker's Cancel
     # take the launch's untouched startup screen out (app-presets.js
     # _dropStartupScreen). The project left behind is still the one the

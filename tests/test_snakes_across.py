@@ -199,15 +199,27 @@ def test_a_socket_rides_one_snake(client):
 
 def test_deleting_a_box_drops_its_members_and_an_empty_snake_goes(client):
     """A member goes with the device it names. A snake that also reached
-    another box keeps that half; one that held only the deleted box's
-    sockets goes with them."""
+    another box keeps that half while a screen is on it; one that held only
+    the deleted box's sockets goes with them, and so does one left with no
+    port in use (owner, 2026-12-23)."""
     ids = _two_cards_with_boxes(client)
+    layer = client.post('/api/layer/add', json={
+        'name': 'W', 'columns': 1, 'rows': 1, 'cabinet_width': 200,
+        'cabinet_height': 200}).get_json()
+    r = client.post('/api/port-assignments/place', json={
+        'layerId': layer['id'], 'index': 0, 'cardId': ids['cardA'], 'port': 5,
+        'screens': [{'layerId': str(layer['id']), 'name': 'W', 'ports': 1}]})
+    assert r.status_code == 200, r.get_data(as_text=True)
     across = client.post('/api/snakes', json={'members': [
         _member('cvt', ids['boxA'], 5), _member('cvt', ids['boxB'], 5)],
         'name': 'ACROSS'}).get_json()['snakes'][-1]
     only_b = client.post('/api/snakes', json={'members': [
         _member('cvt', ids['boxB'], 7)], 'name': 'B ONLY'}).get_json()
     assert len(only_b['snakes']) == 2
+    unused = client.post('/api/snakes', json={'members': [
+        _member('cvt', ids['boxA'], 6), _member('cvt', ids['boxB'], 6)],
+        'name': 'UNUSED'}).get_json()
+    assert len(unused['snakes']) == 3
     r = client.delete(f'/api/processors/{ids["pid"]}/cvts/{ids["boxB"]}')
     assert r.status_code == 200, r.get_data(as_text=True)
     snakes = _served_snakes(client)

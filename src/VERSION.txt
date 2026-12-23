@@ -189,10 +189,12 @@ DATA SNAKES
   the screen is locked. Quick fill and Fill skip those ports and fill the
   rest.
 - FIX: Clearing ports on the Data tab clears their snakes too. Clear a
-  port, a breakout box or a processor, and a snake with no port left in
-  use goes, with its name and length. A snake with a port still in use
-  stays whole, and undo puts it all back. Clear also works on a box that
-  holds nothing but an old snake.
+  port, a screen, a breakout box or a processor, delete a screen, or
+  remove a breakout box, a card or a processor, and a snake with no port
+  left in use goes, with its name and length. A snake with a port still
+  in use stays whole, and undo puts it all back. Changing hardware to
+  another model keeps its snakes. Clear also works on a box that holds
+  nothing but an old snake.
 - FIX: A snake's bracket stays under its ports when you open one. It was
   drawn across the open port's Name and Return boxes, and the snake's
   other ports had no bracket. It also follows as you fold a unit or

@@ -28,7 +28,7 @@ import model_swap
 import processor_catalog as catalog
 import port_assignment as assignment
 from app import log_event, socketio
-from routes_port_assignment import clear_mirror
+from routes_port_assignment import clear_mirror, forget_unused_snakes, snakes_before
 
 processors_bp = Blueprint('processors', __name__)
 
@@ -219,6 +219,15 @@ def _migrate_snakes():
     mutating route (in _state), so a card that just lost its slot, a box
     that just went, or a legacy PUT all leave one consistent list."""
     catalog.migrate_device_snakes(app.current_project)
+
+
+def _snakes_off_removed(begun):
+    """After a box, a card or a processor was removed: its ports leave their
+    snakes, and a snake then left with no port in use goes, wherever its
+    other ports are (owner, 2026-12-23). A removal's step only: hardware
+    converted to another model keeps its snakes."""
+    _migrate_snakes()
+    forget_unused_snakes(begun)
 
 
 def _snake_devices():
@@ -790,6 +799,7 @@ def delete_processor(processor_id):
         return jsonify({'error': 'Processor not found'}), 404
     removed = [card.get('id') for _slot, card in _cards_of(proc)]
     mirrors = _mirrors_before()
+    snakes = snakes_before()
     _processors_mut().remove(proc)
     _prune_backup_refs(removed)
     # Every port pinned to the machine's cards comes off with it: those
@@ -797,6 +807,7 @@ def delete_processor(processor_id):
     # of each one waiting on a "Release pin" (owner, beta.3: 48 of them).
     dropped = _drop_card_pins(removed)
     gone = _let_mirrors_go(mirrors)
+    _snakes_off_removed(snakes)
     log_event('processor_delete', {'id': processor_id,
                                    'droppedPins': _pin_log(dropped)})
     return _state(extra=_pins_released(
@@ -836,11 +847,13 @@ def set_slot_card(processor_id, index):
         if outgoing else ''
     mirrors = _mirrors_before()
     if not device_id:
+        snakes = snakes_before()
         slot['card'] = None
         _prune_backup_refs([outgoing] if outgoing else [])
         # The card's pins go with it, as a removed processor's do.
         dropped = _drop_card_pins([outgoing] if outgoing else [])
         gone = _let_mirrors_go(mirrors)
+        _snakes_off_removed(snakes)
         log_event('processor_slot_clear', {'id': processor_id, 'slot': index,
                                            'droppedPins': _pin_log(dropped)})
         return _state(extra=_pins_released(
@@ -861,6 +874,9 @@ def set_slot_card(processor_id, index):
     card = catalog.new_card(device_id, _next_seq(), data.get('name', ''))
     if not card:
         return jsonify({'error': f'Unknown device: {device_id}'}), 400
+    if outgoing:
+        # A card replaced is converted: its snakes are the new card's.
+        catalog.move_snakes_to_card(app.current_project, slot['card'], card['id'])
     slot['card'] = card
     # The outgoing card's redundancy links go with it - the new card in the
     # slot is different metal with a different id and (maybe) another count.
@@ -1550,6 +1566,7 @@ def delete_cvt(processor_id, cvt_id):
     if why:
         return jsonify({'error': why, 'locked': True}), 409
     mirrors = _mirrors_before()
+    snakes = snakes_before()
     # The survivors keep their trunks (hold_box_trunks): on a box-fed
     # device B's sockets are gone and C's stay 21-30. On a unit with ports
     # of its own the boxes after it slide up with everything on them. The
@@ -1573,6 +1590,7 @@ def delete_cvt(processor_id, cvt_id):
         dropped += assignment.prune_pins_off_sockets(
             app.current_project, card.get('id'), _port_numbers(card.get('id')))
     gone = _let_mirrors_go(mirrors)
+    _snakes_off_removed(snakes)
     log_event('processor_cvt_delete', {
         'id': cvt_id, 'box': box_title, 'droppedPins': _pin_log(dropped),
         'moved': report['boxesMoved'],

@@ -18,13 +18,14 @@ Data
   while another of its ports is in use, and goes with the last one (owner,
   2026-12-23 - tests/test_clear_takes_snakes.py). A port moved forgets the
   cable and never the snake.
-- Remove a card or processor: every port cable on it, and the snakes that
-  lived only on it.
+- Remove a card or processor: every port cable on it, and the snakes left
+  with no port in use.
 - Remove a breakout box: its port cables and its fiber / copper runs.
 - Delete a screen (alone, with a selection, with its group or with its
   canvas): the port cables on the sockets it held, as a release does - a
-  socket another screen still claims keeps its cable, the snakes stay
-  (owner, 2026-10-17). A pull-sheet edit on a row that went with the
+  socket another screen still claims keeps its cable (owner, 2026-10-17).
+  A snake goes with the last of its ports in use (owner, 2026-12-23 -
+  tests/test_snakes_go_with_hardware_and_screens.py). A pull-sheet edit on a row that went with the
   screen goes too; one on a row another screen still prints stays, and
   free rows are untouched.
 
@@ -893,8 +894,9 @@ def _top_action(pg, action):
 
 
 def _assert_kept_after_delete(card, srv, expect):
+    """V is still on socket 2, so the snake on 1-2 is whole."""
     assert _cables(card, srv) == expect, _cables(card, srv)
-    assert [s['ft'] for s in srv.get('snakes') or []] == [150], 'the snake is the socket\'s loom'
+    assert [s['ft'] for s in srv.get('snakes') or []] == [150]
     assert sorted(m['socket'] for m in srv['snakes'][0]['members']) == [1, 2]
 
 
@@ -935,7 +937,8 @@ def test_deleting_a_screen_forgets_the_port_cables_on_its_sockets(page):
 def test_a_socket_another_screen_still_claims_keeps_its_cable(page):
     """Socket 2 is W's and V's (V placed on top of W). Deleting W (the
     menu's Delete) leaves V on it, so its 50' stays; deleting V after it
-    lets socket 2 go, and the 50' goes then."""
+    lets socket 2 go, and the 50' goes then, with the snake on 1-2: none
+    of its ports is in use any more."""
     pg = page
     ids = _shared(pg)
     card = ids['cardId']
@@ -948,7 +951,7 @@ def test_a_socket_another_screen_still_claims_keeps_its_cable(page):
     pg.evaluate("(id) => window.app.deleteLayer(id)", ids['V'])
     pg.wait_for_function("(n) => window.app.historyIndex > n", arg=steps)
     srv = _wait_server(pg, lambda p: _srv_layer('V', p) is None and 2 not in _cables(card, p))
-    _assert_kept_after_delete(card, srv, [5, 9])
+    assert _cables(card, srv) == [5, 9] and not srv.get('snakes')
     assert _client_cables(pg, card) == [5, 9]
 
 

@@ -762,13 +762,18 @@ def restore_project():
     # 2026-10-17). The pins the body still names for those screens are read
     # here, before the integrity pass below prunes them, and compared after
     # it. A request marker, never stored: undo, redo and a file load never
-    # send it, so they restore exactly what they carry.
+    # send it, so they restore exactly what they carry. `port_screens`, the
+    # page's list of screens, comes with it: which ports still have a cabinet
+    # decides whether a snake is left with nothing (forget_unused_snakes).
     release_ports = (isinstance(data, dict)
                      and str(data.pop('release_screens_ports', False)).lower() in ('1', 'true', 'yes'))
     pins_before = port_assignment.pins_of(data) if release_ports else None
+    port_screens = data.pop('port_screens', None) if isinstance(data, dict) else None
     sizes_before = app.canvas_sizes_of(app.current_project)
     _note_show_replaced(_replace_marker('restore')['reason'])
     app.current_project = data
+    from routes_port_assignment import forget_unused_snakes, snakes_before
+    snakes = snakes_before(port_screens) if release_ports else None
     app.current_project['is_pristine'] = bool(keep_pristine and data.get('is_pristine') is True)
     # Backfill showOffsetX/Y on layers from older projects that pre-date the
     # Show Look feature, default them to the layer's processor offset so
@@ -958,6 +963,7 @@ def restore_project():
             log_event('port_cables_forgotten', {
                 'at': 'delete_group',
                 'sockets': [f'{c}:{n}' for c, n in sorted(released)]})
+        forget_unused_snakes(snakes)
     log_event('restore_project', {
         'name': app.current_project.get('name', '?'),
         'layers': len(app.current_project.get('layers', [])),
