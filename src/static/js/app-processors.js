@@ -2092,9 +2092,11 @@ class _Processors {
     //     project.snakes = [{ id, name, ft, connector,
     //                         members: [{ kind, id, socket }…] }]
     // A snake's home run belongs to the socket, not the screen: a port
-    // cleared from its screen KEEPS its snake. Its own port cable runs to
-    // the screen, so the release forgets it (owner, 2026-10-17 - the
-    // server's /unpin, processor_catalog.forget_port_cables).
+    // moved, renumbered or left by a deleted screen KEEPS its snake. Its
+    // own port cable runs to the screen, so any release forgets it (owner,
+    // 2026-10-17 - processor_catalog.forget_port_cables). A CLEAR on this
+    // tab takes the snake too, once none of its ports is in use (owner,
+    // 2026-12-23 - the `clear` flag on /unpin, forget_cleared_snakes).
     // The server validates and normalizes (processor_catalog's cable
     // stores and its show-snake section); this side only reads what comes
     // back resolved and writes through one request per gesture - a device
@@ -2213,6 +2215,28 @@ class _Processors {
     snakeMember(owner, socket) {
         return { kind: owner.kind, id: owner.id,
                  socket: parseInt(socket, 10) };
+    }
+
+    // The snakes with a port among `sockets` (card-wide numbers) of a card
+    // that no screen and no return is on, on any of their ports: what a
+    // Clear of that port, box or card takes when nothing is attached there.
+    // A pin the screen no longer draws still holds its socket, on the
+    // server too (port_assignment.carrying_sockets).
+    unusedSnakesOn(cardId, sockets) {
+        const wanted = new Set(sockets);
+        const pins = (this.project && this.project.port_assignments
+            && this.project.port_assignments.pins) || [];
+        const held = (at) => this._portOccupants(at.cardId, at.socket).length > 0
+            || pins.some(p => p && p.cardId === at.cardId
+                && Number(p.port) === at.socket);
+        return this.getShowSnakes().filter(s => {
+            const at = (s.members || []).map(m => {
+                const owner = this._dataCableOwner(m.kind, m.id);
+                return owner && { cardId: owner.cardId, socket: m.socket };
+            }).filter(Boolean);
+            return at.some(a => a.cardId === cardId && wanted.has(a.socket))
+                && !at.some(held);
+        });
     }
 
     // The members of `snake` that sit on one device, in socket order.

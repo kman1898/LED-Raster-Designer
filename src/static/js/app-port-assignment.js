@@ -701,7 +701,8 @@ class _PortAssignment {
                 + 'this screen comes with it, wherever it sits now.';
         } else if (offer.action === 'release') {
             btn.title = `Take these ports off their ${this.showUnitWord()}. They stay `
-                + 'unattached until you place them again.';
+                + 'unattached until you place them again. A snake with no '
+                + 'port left in use goes too.';
         }
         btn.addEventListener('click', () => this._takeOffer(offer));
         return btn;
@@ -753,7 +754,7 @@ class _PortAssignment {
         } else if (offer.action === 'release') {
             return this._assignmentRequest(
                 '/api/port-assignments/unpin', 'POST',
-                { layerId: offer.layerId, index: offer.index },
+                { layerId: offer.layerId, index: offer.index, clear: true },
                 null, 'Release Ports');
         }
     }

@@ -242,8 +242,9 @@ class _MergeRuns {
         const clear = on.length ? {
             label: clearLabel,
             title: 'Take these ports off their sockets; they stay unattached until '
-                + 'you place them again. Names and templates are untouched, '
-                + 'and undo puts them back.',
+                + 'you place them again. A snake with no port left in use goes '
+                + 'too. Port names and templates are untouched, and undo puts '
+                + 'it all back.',
             run: () => {
                 sendClientLog('dock_clear', { kind: 'runs', layerId: scr.layerId,
                     indices: on.map(q => q.index) });

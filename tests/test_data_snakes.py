@@ -30,9 +30,9 @@ difference: the stores live on the HARDWARE record, not the screen -
     show's list), validated (range, no port in two snakes, ft a
     non-negative number, connector in the list or null) and refusing with
     the reason. Snakes are formed and edited through /api/snakes.
-  - A port released from a screen KEEPS its snake and cable: the loom hangs
-    off the socket whatever the wall does. (Power's per-screen cable is
-    programming and a clear forgets it.)
+  - A port moved keeps its snake: the snake hangs off the socket. A port
+    cleared forgets its cable, and its snake goes with the last of its
+    ports in use (owner, 2026-12-23 - tests/test_clear_takes_snakes.py).
   - layer.showDataCableTags (default FALSE), "Show Cable Tags" under Show
     Port Load %; on, a blue tag beside the port's label on screen and in
     exportMode alike: the snake's name, or a loose cable's length, "50'".
@@ -1066,19 +1066,19 @@ def test_rename_and_home_run_commit_one_entry_each(page):
     assert [b['tag'] for b in tray['brackets']] == ["FOH · 6 channel snake · 100'"], tray
 
 
-def test_a_port_cleared_from_its_screen_keeps_its_snake(page):
+def test_a_port_cleared_leaves_a_snake_whose_other_ports_are_in_use(page):
     """Release WALL's port 1 from socket 1 (the right-click clear): the
-    socket is free on the tray, and FOH still holds 1-6 - the loom is
-    hardware, not the screen's programming. Undo puts the port back."""
+    socket is free on the tray, and FOH still holds 1-6, its other ports in
+    use. Undo puts the port back."""
     pg, ids = page
     pg.evaluate("""(ids) => window.app._assignmentRequest(
         '/api/port-assignments/unpin', 'POST',
-        {layerId: String(ids.id), index: 0}, null, 'Release Port')""", ids)
+        {layerId: String(ids.id), index: 0, clear: true}, null, 'Release Port')""", ids)
     _settle(pg)
     st = pg.evaluate(STATE_JS, ids)
     assert st['action'] == 'Release Port', st
     assert st['box']['snakes'][0]['ports'] == [1, 2, 3, 4, 5, 6], (
-        f'a released port keeps its snake: {st}')
+        f'a snake with ports in use stays whole: {st}')
     who = pg.evaluate("""(ids) => window.app._portOccupants(ids.cardId, 1)""",
                       ids)
     assert who == [], 'socket 1 must be free'

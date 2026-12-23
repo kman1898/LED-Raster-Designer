@@ -81,6 +81,10 @@ def _m_reasons(d):
     return f'Ports: {text}'
 
 
+def _m_snakes_forgotten(d):
+    return f"Snakes cleared with their ports: {', '.join(d.get('snakes') or [])}"
+
+
 def _m_refused(d):
     return f"Port placement refused ({d.get('route')}): {log_diff.short(d.get('why'), 240)}"
 
@@ -90,6 +94,7 @@ for _event, _fmt in (('port_assignment_overflow', _m_overflow),
                      ('port_assignment_pin', _m_pin),
                      ('port_assignment_move_block', _m_move_block),
                      ('port_assignment_reasons', _m_reasons),
+                     ('snakes_forgotten', _m_snakes_forgotten),
                      ('port_assignment_refused', _m_refused)):
     log_diff.register(_event, _fmt)
 
@@ -153,7 +158,8 @@ def _store(state):
     # A socket the edit lets go of - a released port, a pin moved to
     # another socket, the return a released main carried - forgets the
     # port cable typed on it (owner, 2026-10-17: the lengths go with the
-    # feed they belong to). Its snake stays: that is the socket's loom.
+    # feed they belong to). Its snake is not touched here, where a move and
+    # a release look alike: only a Clear takes one (_clear_snakes).
     before = (app.current_project.get(assignment.STATE_KEY) or {}).get('pins')
     released = assignment.released_sockets(_processors(), before,
                                            state.get('pins'))
@@ -170,6 +176,49 @@ def _store(state):
         clear_mirror(layer, 'source_unplugged')
     app.current_project[assignment.STATE_KEY] = state
     return state
+
+
+def _clear_begin():
+    """What a Clear holds before its ports come off, for _clear_snakes, or
+    None where the request is no Clear.
+
+    `clear: true` in the body is what makes it one: the Data tab's Clear
+    items, a chip dragged back to the tray and the panel's release buttons
+    send it, and nothing that moves or renumbers a port does. `sockets`,
+    [{cardId, ports: [...]}], names the sockets of the port, box or card
+    being cleared, so a snake left there with nothing on its ports goes
+    too."""
+    data = request.json or {}
+    if data.get('clear') is not True:
+        return None
+    named = set()
+    for entry in data.get('sockets') or []:
+        named.update((str(entry['cardId']), int(n)) for n in entry['ports'])
+    if not catalog.show_snakes(app.current_project):
+        return {'named': named, 'before': None}
+    return {'named': named,
+            'before': assignment.carrying_sockets(_processors(), _screens(),
+                                                  _state())}
+
+
+def _clear_snakes(begun):
+    """After the ports of a Clear came off: every snake one of them was in
+    goes, name and length with it, once none of its ports is in use (owner,
+    2026-12-23). Runs before the reply is built, so the ports, their cables
+    and the snakes are one answer and one undo step. True when one went."""
+    if not begun or begun['before'] is None:
+        return False
+    after = assignment.carrying_sockets(_processors(), _screens(), _state())
+    gone = catalog.forget_cleared_snakes(
+        app.current_project, (begun['before'] - after) | begun['named'],
+        after)
+    if not gone:
+        return False
+    g.snakes_forgotten = True
+    log_event('snakes_forgotten', {
+        'snakes': [s.get('name') or s.get('id') for s in gone],
+        'ids': [s.get('id') for s in gone]})
+    return True
 
 
 def clear_mirror(layer, why):
@@ -355,10 +404,11 @@ def _saved(state, status=200, extra=None):
     import routes_project
     routes_project.emit_project_edited()
     body = _payload()
-    if g.get('port_cables_forgotten'):
-        # The tree changed with the pins (a released socket's cable went),
-        # so it rides the reply the way the processor routes send it: the
-        # client folds it in before its snapshot, and undo holds both.
+    if g.get('port_cables_forgotten') or g.get('snakes_forgotten'):
+        # The tree changed with the pins (a released socket's cable went, or
+        # a cleared port's snake), so it rides the reply the way the
+        # processor routes send it: the client folds it in before its
+        # snapshot, and undo holds both.
         body.update({
             'stateStamp': app.processor_state_stamp(),
             'processors': _processors(),
@@ -550,8 +600,14 @@ def unpin_port():
     every port. A mirror holds no pins, so nothing else changes.
 
     `pins`, a list of {layerId, index}, releases them all in ONE edit (a
-    card's or a box's Clear): see _unpin_many."""
+    card's or a box's Clear): see _unpin_many.
+
+    `clear: true` says this is a Clear, not the first half of a move: the
+    snakes it empties go with the ports (_clear_begin, _clear_snakes)."""
     data = request.json or {}
+    if not _sockets_ok(data.get('sockets')):
+        return jsonify({'error': 'sockets must be a list of '
+                                 '{cardId, ports}'}), 400
     if 'pins' in data:
         return _unpin_many(data.get('pins'))
     layer_id = data.get('layerId')
@@ -566,16 +622,35 @@ def unpin_port():
     if layer is not None and (layer.get('dataMirrorOf') not in (None, '')
                               or (sent and sent.get('mirrorOf')
                                   not in (None, ''))):
+        begun = _clear_begin()
         clear_mirror(layer, 'copy_unplugged')
+        _clear_snakes(begun)
         return _saved(_state())
     _retire()
+    begun = _clear_begin()
     if not (app.current_project.get(assignment.STATE_KEY) or {}).get('pins'):
-        return jsonify(_payload())  # nothing pinned; releasing changes nothing
+        # nothing pinned: only a snake left on the named sockets can go
+        return _saved(_state()) if _clear_snakes(begun) else jsonify(_payload())
     index = data.get('index')
     state = assignment.clear_pin(_working(), layer_id,
                                  None if index is None else int(index))
     log_event('port_assignment_unpin', {'layer': layer_id, 'index': index})
-    return _saved(_store(state))
+    _store(state)
+    _clear_snakes(begun)
+    return _saved(_state())
+
+
+def _sockets_ok(sockets):
+    """Is a body's `sockets` a list of {cardId, ports: [numbers]}, or not
+    there at all?"""
+    if sockets is None:
+        return True
+    return isinstance(sockets, list) and all(
+        isinstance(entry, dict) and entry.get('cardId')
+        and isinstance(entry.get('ports'), list)
+        and all(isinstance(n, int) and not isinstance(n, bool)
+                for n in entry['ports'])
+        for entry in sockets)
 
 
 def _unpin_many(pins):
@@ -592,8 +667,13 @@ def _unpin_many(pins):
     every other pin comes off its card. One _store means one look at the
     sockets let go of and the sources unplugged, against the pins as they
     were before the first release; pins only ever come OFF here, so that
-    is the same set the per-port chain arrived at step by step."""
-    if not isinstance(pins, list) or not pins:
+    is the same set the per-port chain arrived at step by step.
+
+    A Clear on a unit with nothing attached but a snake left on it sends no
+    pins, only the unit's `sockets` (_clear_begin)."""
+    data = request.json or {}
+    bare = data.get('clear') is True and bool(data.get('sockets'))
+    if not isinstance(pins, list) or not (pins or bare):
         return jsonify({'error': 'pins must be a list of {layerId, index}'}), 400
     wanted = []
     for pin in pins:
@@ -611,6 +691,7 @@ def _unpin_many(pins):
     sent = {str(s.get('layerId', s.get('id'))): s
             for s in (request.json or {}).get('screens') or []
             if isinstance(s, dict)}
+    begun = _clear_begin()
     unplugged = set()
     released = []
     for layer_id, index in wanted:
@@ -624,16 +705,22 @@ def _unpin_many(pins):
             continue
         released.append((layer_id, index))
     _retire()
-    if not (app.current_project.get(assignment.STATE_KEY) or {}).get('pins'):
-        # nothing pinned: only the copies unplugged above changed anything
-        return _saved(_state()) if unplugged else jsonify(_payload())
+    if not wanted or not (app.current_project.get(assignment.STATE_KEY)
+                          or {}).get('pins'):
+        # no pin to take off: only the copies unplugged above, or a snake
+        # left on the named sockets, changed anything
+        snakes = _clear_snakes(begun)
+        return _saved(_state()) if unplugged or snakes \
+            else jsonify(_payload())
     state = _working()
     for layer_id, index in released:
         state = assignment.clear_pin(state, layer_id, index)
     log_event('port_assignment_unpin', {
         'pins': [[layer_id, index] for layer_id, index in released],
         'mirrors': sorted(unplugged)})
-    return _saved(_store(state))
+    _store(state)
+    _clear_snakes(begun)
+    return _saved(_state())
 
 
 @port_assignment_bp.route('/api/port-assignments/merge', methods=['POST'])

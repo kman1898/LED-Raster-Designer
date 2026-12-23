@@ -141,6 +141,11 @@ DATA SNAKES
   snake to start one. Ports with other ports between them, even on
   different breakout boxes, can now share one snake. To combine two
   snakes, right-click a snake's tag and pick Add to snake.
+- FIX: Clearing ports on the Data tab clears their snakes too. Clear a
+  port, a breakout box or a processor, and a snake with no port left in
+  use goes, with its name and length. A snake with a port still in use
+  stays whole, and undo puts it all back. Clear also works on a box that
+  holds nothing but an old snake.
 
 IDM LOCATOR ON A PHONE
 

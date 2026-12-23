@@ -4990,7 +4990,14 @@ class _HardwareDock {
     // anything, so a locked pin last in the chain used to take the step with
     // it). The request is one action for the locked error
     // (_beginLockedAction).
-    _dockReleasePins(pins, action) {
+    //
+    // This is a CLEAR and the request says so (`clear`), so a snake with no
+    // port left in use goes with the ports (owner, 2026-12-23); a move never
+    // comes through here. `sockets`, [{cardId, ports}], names what was
+    // cleared, so a snake left there with nothing on it goes too, with no
+    // pins to release if need be. Where every port is held by a locked
+    // screen the whole Clear is refused, snakes included.
+    _dockReleasePins(pins, action, sockets) {
         const layers = (this.project && this.project.layers) || [];
         const layerOf = (p) => layers.find(l => String(l.id) === String(p.layerId));
         const lockedMet = [];
@@ -5003,13 +5010,17 @@ class _HardwareDock {
             return true;
         });
         this._showLockedError(lockedMet);
-        if (going.length === 0) return Promise.resolve();
+        if (going.length === 0 && (lockedMet.length || !sockets)) {
+            return Promise.resolve();
+        }
         const end = this._beginLockedAction();
         // One pin keeps the single release's own form.
         const body = going.length === 1
             ? { layerId: going[0].layerId, index: going[0].index }
             : { pins: going.map(p => ({ layerId: p.layerId,
                                          index: p.index })) };
+        body.clear = true;
+        if (sockets) body.sockets = sockets;
         return this._assignmentRequest('/api/port-assignments/unpin', 'POST',
                                        body, null, action)
             .finally(end);
