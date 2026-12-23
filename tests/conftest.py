@@ -200,6 +200,22 @@ SOCKET_JOINED_JS = """() => window.app._socketConnects >= 1
 # preset applied to distro d1 landed after the new show and put its d1
 # back over the new one (test_distro_rulings_1018, 2026-12-01).
 
+# A page kept busy for long (a whole binder drawn, on a slow runner) can
+# lose its socket. The copy of the show its reconnect brings has the page
+# read the show again, over whatever a test set on the page by hand since
+# (CI, 2026-12-23), so a reset waits for the socket and for that read. A
+# page whose socket a test took down on purpose (io disconnected by hand
+# never comes back by itself: socket.active is false) is not waited for.
+SOCKET_BACK_JS = """async (a) => {
+    const s = a.socket;
+    if (!s || !a._socketConnects) return;
+    for (let i = 0; i < 200; i++) {
+        if (!(s.active && !s.connected) && !a._resyncWanted && !a._liveReread) return;
+        await new Promise(r => setTimeout(r, 50));
+    }
+}"""
+
+
 def replaces_show(js):
     """JS, a function given to page.evaluate that puts a whole show in
     place, made to wait for the page's saves and note the replace first.
@@ -208,6 +224,7 @@ def replaces_show(js):
     return ("async (arg) => {\n"
             "    const a = window.app;\n"
             "    if (a && typeof a._layerSavesSettled === 'function') {\n"
+            "        await (" + SOCKET_BACK_JS + ")(a);\n"
             "        await a._layerSavesSettled();\n"
             "        await a._distroPushQueue;\n"
             "        a._noteShowReplaced();\n"

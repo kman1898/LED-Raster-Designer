@@ -544,6 +544,79 @@ def test_a_change_elsewhere_waits_for_this_page_s_own_save(e2e_server, pw_browse
         ctx_b.close()
 
 
+def test_a_reconnect_s_copy_made_before_this_page_s_change_does_not_undo_it(e2e_server, pw_browser):
+    """The server copies the show as a page's socket reconnects, and the copy
+    can reach the page after a change the page made meanwhile was stored and
+    answered (they travel apart). Taken in, that older copy took the new
+    screen off the page while the server kept it (CI, 2026-12-23). The page
+    reads the show again instead."""
+    _seed_show(e2e_server)
+    ctx = _context(pw_browser)
+    pg, problems = _open(ctx, e2e_server)
+    try:
+        old = _server_project(e2e_server)
+        pg.evaluate("() => window.app.socket.disconnect()")
+        pg.evaluate("() => window.app.addLayer()")
+        _settled(e2e_server, lambda p: len(p['layers']) == 4)
+        _wait(pg, "() => window.app.project.layers.length === 4")
+        _quiet(pg, ms=300)
+        steps = _history(pg)
+        # the reconnect's copy, as the server made it before the add
+        shown = pg.evaluate("""async (old) => {
+            const app = window.app;
+            app.socket.listeners('project_data').forEach(f => f(old));
+            const now = app.project.layers.length;
+            for (let i = 0; i < 100 && (app._resyncWanted || app._liveReread); i++) await new Promise(r => setTimeout(r, 50));
+            return [now, app.project.layers.length];
+        }""", old)
+        assert shown == [4, 4]
+        assert _log(pg, 'socket_project_data_older_than_own'), 'the copy was never told apart'
+        # and with the real reconnect's own copy, no step is added to undo
+        pg.evaluate("() => window.app.socket.connect()")
+        _wait(pg, "() => window.app.socket.connected")
+        _quiet(pg)
+        assert _names(pg) == _server_names(e2e_server) and len(_names(pg)) == 4
+        assert _history(pg) == steps
+        assert problems == []
+    finally:
+        ctx.close()
+
+
+def test_a_read_of_the_show_that_a_change_overtook_is_read_again(e2e_server, pw_browser):
+    """The page reads the show again (another page's change waited for its
+    own save) and makes a change of its own that is stored and answered
+    before the read comes back: the read does not hold it, and is not taken
+    in."""
+    _seed_show(e2e_server)
+    ctx = _context(pw_browser)
+    pg, problems = _open(ctx, e2e_server)
+    try:
+        pg.evaluate("""() => {
+            const real = window.fetch;
+            window.__held = null;
+            window.fetch = async function (url, init) {
+                const res = await real.call(this, url, init);
+                if (url !== '/api/project' || (init && init.method) || window.__held) return res;
+                const body = await res.clone().text();   // the show before the change
+                await new Promise(go => { window.__held = go; });
+                return new Response(body, { status: res.status, headers: res.headers });
+            };
+            window.app._resyncWanted = true;
+            window.app._liveWritesSettled();
+        }""")
+        _wait(pg, "() => !!window.__held")
+        pg.evaluate("() => window.app.addLayer()")
+        _settled(e2e_server, lambda p: len(p['layers']) == 4)
+        _wait(pg, "() => window.app.project.layers.length === 4")
+        _quiet(pg, ms=300)
+        pg.evaluate("() => window.__held()")
+        _quiet(pg)
+        assert _names(pg) == _server_names(e2e_server) and len(_names(pg)) == 4
+        assert problems == []
+    finally:
+        ctx.close()
+
+
 def _open_show(pg, name, names):
     pg.evaluate("""async ([name, names]) => {
         const app = window.app;

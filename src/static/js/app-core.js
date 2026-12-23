@@ -25,11 +25,12 @@ setClientLogPage(PAGE_CLIENT_ID);
 // change yet, and the change's echo is this page's own, so nothing would
 // bring it back. Once they have landed the page reads the show again. The
 // same routes as the server's (routes_project is_show_write); a read-only
-// POST is not a write.
+// POST is not a write. `landed` counts the ones answered: a copy of the show
+// made before one of them does not hold it (_ownWritesSince).
 const SHOW_WRITE = /^\/api\/(project|layer|canvas|processors|port-assignments|beaches)(\/|$)/;
 const NOT_SHOW_WRITES = new Set(['/api/project/unsaved', '/api/project/stage3d',
     '/api/port-assignments/resolve', '/api/port-assignments/link-check']);
-export const LIVE_WRITES = { out: 0, onSettled: null, onGuideRefused: null };
+export const LIVE_WRITES = { out: 0, landed: 0, onSettled: null, onGuideRefused: null };
 
 // ONLY THE PAGE THAT MAKES A CHANGE WRITES IT (owner, 2026-11-10). The
 // running app is a live service and other tabs and devices follow along.
@@ -156,6 +157,7 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
         LIVE_WRITES.out += 1;
         const landed = () => {
             LIVE_WRITES.out = Math.max(0, LIVE_WRITES.out - 1);
+            LIVE_WRITES.landed += 1;
             // after the caller's own handling of its answer
             if (LIVE_WRITES.out === 0) {
                 setTimeout(() => {
@@ -971,6 +973,7 @@ export class LEDRasterApp {
         });
         this.socket.on('disconnect', () => {
             document.getElementById('status-message').textContent = 'Disconnected';
+            this._landedAtDrop = LIVE_WRITES.landed;
             sendClientLog('socket_disconnect');
         });
         // A reconnect's copy of the show is taken in and shown; nothing
@@ -1017,6 +1020,18 @@ export class LEDRasterApp {
             if (this._initialLoadComplete && (LIVE_WRITES.out > 0 || this._restorePutPending)) {
                 this._resyncWanted = true;
                 sendClientLog('socket_project_data_waits_for_own', { out: LIVE_WRITES.out });
+                return;
+            }
+            // Or one that landed since the socket dropped. The server made
+            // this copy as the socket came back, and it can get here after
+            // the answer to a change stored later: taken in, it took that
+            // change off the page while the server kept it (CI,
+            // 2026-12-23: the screen just added was gone).
+            if (this._initialLoadComplete && this._landedAtDrop !== undefined
+                    && this._ownWritesSince(this._landedAtDrop)) {
+                sendClientLog('socket_project_data_older_than_own',
+                              { landed: LIVE_WRITES.landed - this._landedAtDrop });
+                this._readShowAgain(true);
                 return;
             }
             sendClientLog('socket_project_data', { layers: data.layers ? data.layers.length : 0 });
@@ -1582,6 +1597,20 @@ export class LEDRasterApp {
         LIVE_WRITES.onGuideRefused = (path) => this._guideRefused(path);
     }
 
+    // Whether a write of this page's is out, or landed since LANDED (what
+    // LIVE_WRITES.landed read then): a copy of the show made in between may
+    // not hold it.
+    _ownWritesSince(landed) {
+        return LIVE_WRITES.out > 0 || LIVE_WRITES.landed !== landed;
+    }
+
+    // The show read again once this page's writes have landed: now, with
+    // none out. RESYNC: the server's own word, no step in the undo history.
+    _readShowAgain(resync) {
+        if (resync) this._resyncWanted = true; else this._editWaiting = true;
+        if (LIVE_WRITES.out === 0) setTimeout(() => this._liveWritesSettled(), 0);
+    }
+
     // Every write of this page's own has landed: the show is read again
     // when another page's change waited for them, or a change of this
     // page's was refused (the server's show goes back on the page).
@@ -1595,11 +1624,13 @@ export class LEDRasterApp {
         // echoes are older than what it brings (_noteShowReplaced)
         let seqs = null;
         let replaces = 0;
+        let landed = 0;
         this._liveReread = Promise.resolve(typeof this._layerSavesSettled === 'function'
             ? this._layerSavesSettled() : null)
             .then(() => {
                 seqs = this._layerSeqsNow();
                 replaces = this._showReplaceMark();
+                landed = LIVE_WRITES.landed;
                 return fetch('/api/project');
             })
             .then(res => {
@@ -1617,9 +1648,10 @@ export class LEDRasterApp {
                 }
                 const mark = { reason: resync ? 'resync' : 'edit', client: '', token: null, unsaved, seqs };
                 if (Number.isFinite(rev)) mark.rev = rev;
-                // something new went out meanwhile: read again after it
-                if (LIVE_WRITES.out > 0) {
-                    if (resync) this._resyncWanted = true; else this._editWaiting = true;
+                // something new went out meanwhile, landed or not: read
+                // again after it
+                if (this._ownWritesSince(landed)) {
+                    this._readShowAgain(resync);
                     return;
                 }
                 this._onProjectReplaced(p, mark);
@@ -1641,11 +1673,13 @@ export class LEDRasterApp {
         if (this._firstConnectCatchUp) return;
         let seqs = null;
         let replaces = 0;
+        let landed = 0;
         const read = () => Promise.resolve(typeof this._layerSavesSettled === 'function'
             ? this._layerSavesSettled() : null)
             .then(() => {
                 seqs = this._layerSeqsNow();
                 replaces = this._showReplaceMark();
+                landed = LIVE_WRITES.landed;
                 return fetch('/api/project');
             })
             .then(res => {
@@ -1663,8 +1697,9 @@ export class LEDRasterApp {
                     sendClientLog('first_connect_reread_after_own_replace', { layers: (p.layers || []).length, rev });
                     return;
                 }
-                // a write of this page's went out meanwhile: read after it
-                if (LIVE_WRITES.out > 0) return read();
+                // a write of this page's went out meanwhile, landed or
+                // not: read after it
+                if (this._ownWritesSince(landed)) return read();
                 sendClientLog('first_connect_reread', { layers: (p.layers || []).length, rev });
                 this._onProjectReplaced(p, { reason: 'edit', client: '', token: null, unsaved, seqs });
                 if (Number.isFinite(rev)) this._syncRev = Math.max(this._syncRev || 0, rev);
@@ -1706,8 +1741,7 @@ export class LEDRasterApp {
     _guideRefused(path) {
         sendClientLog('guide_elsewhere_server_refused', { path: path || null });
         this._sayGuideElsewhere();
-        this._resyncWanted = true;
-        if (LIVE_WRITES.out === 0) setTimeout(() => this._liveWritesSettled(), 0);
+        this._readShowAgain(true);
     }
 
     // CHANGES FROM ANOTHER PAGE, AS ONE UNDO STEP (2026-11-10). Every page
