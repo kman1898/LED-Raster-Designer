@@ -117,6 +117,8 @@ class _Paperwork {
             // the Fiber Plan's gear drawings, for its run sheets
             if (typeof this._fpPreloadSprites === 'function') { try { await this._fpPreloadSprites(); } catch (_) {} }
             const opts = { ...this.readBinderOptions(), scope: { kind: 'show' }, fiber: true };
+            // the address its QR code carries (app-fiber-code.js)
+            if (this.fiberCodePrints(opts)) await this._loadFiberCodeInfo();
             const plan = this.planBinder(opts);
             for (let i = 0; i < plan.length; i++) {
                 if (!this._paperworkWants(plan[i], tab)) continue;

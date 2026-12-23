@@ -616,14 +616,17 @@ class _History {
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
+            // And the show's code, on paper by now (app-fiber-code.js).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
+            const showCode = this.project ? this.project.showCode : undefined;
             const autoPatch = this._autoPatchNow();
             const undone = this._historyStepDiff(this.project, state.project);
             this.project = JSON.parse(JSON.stringify(state.project));
             this._shareBinderLogo(this.project, state.project);
             if (idmField !== undefined) this.project.idmField = JSON.parse(JSON.stringify(idmField));
             if (idmHighlight !== undefined) this.project.idmHighlight = JSON.parse(JSON.stringify(idmHighlight));
+            if (showCode) this.project.showCode = showCode;
             this._keepAutoPatch(autoPatch);
             this.dedupeProjectLayers('undo_restore');
             // The restored entry's numbers are the ones in force now.
@@ -972,14 +975,17 @@ class _History {
             // state, never an undo step (app-idm-locator.js): the restored
             // project keeps the ones on screen now, whatever the snapshot
             // held. So does the Fiber Plan's Auto patch (_keepAutoPatch).
+            // And the show's code, on paper by now (app-fiber-code.js).
             const idmField = this.project ? this.project.idmField : undefined;
             const idmHighlight = this.project ? this.project.idmHighlight : undefined;
+            const showCode = this.project ? this.project.showCode : undefined;
             const autoPatch = this._autoPatchNow();
             const redone = this._historyStepDiff(this.project, state.project);
             this.project = JSON.parse(JSON.stringify(state.project));
             this._shareBinderLogo(this.project, state.project);
             if (idmField !== undefined) this.project.idmField = JSON.parse(JSON.stringify(idmField));
             if (idmHighlight !== undefined) this.project.idmHighlight = JSON.parse(JSON.stringify(idmHighlight));
+            if (showCode) this.project.showCode = showCode;
             this._keepAutoPatch(autoPatch);
             this.dedupeProjectLayers('redo_restore');
             if (typeof this._resetMultiBaseline === 'function') this._resetMultiBaseline();

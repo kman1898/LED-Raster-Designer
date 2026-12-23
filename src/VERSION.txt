@@ -49,6 +49,11 @@ FIBER IN THE BINDER
   goes through a barrel, end to end from the processor's output to the
   breakout box. Each drawing fills its page, and a run's sheet prints
   its words as large as the binder's other fiber pages.
+- NEW: A QR code on the fiber pages. In the binder's export options, check
+  Patch fiber by phone, and every fiber page prints the same small code.
+  Scan it and the show's fibers open on the phone: tap the cable and check
+  off its plugs. The code uses this computer's IP address, or type the one
+  it will have on site. The phone says so when the paper is another show's.
 - CHANGE: The run sheets lay themselves out, so what you move on the Fiber
   Plan tab stays on the tab and nothing on a sheet sits on anything else.
   Every column is centered on one middle line, and a location with barrels

@@ -9446,7 +9446,7 @@
             since: '1.8.0',
             window: 'export:binder',
             target: '#export-binder-fiber-label', place: 'left', title: 'The Fiber pages',
-            body: 'A show with fiber gets Fiber pages right after the screens: a drawing of each cable, with every strand pair from processor to breakout box. A strand map per cable follows, a row per strand with TX and RX at both ends.',
+            body: 'A show with fiber gets a drawing of each cable, every strand pair from processor to breakout box, then a map of its strands. With Patch fiber by phone checked, the sheets carry a QR code to check plugs off on a phone.',
             before: openExport,
             act: function (t) {
                 var box = $('#export-binder-fiber');

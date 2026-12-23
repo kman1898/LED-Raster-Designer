@@ -839,21 +839,42 @@ class _BinderFiber {
     // app-fiber-plan.js _bFiberRunSheet, owner 2026-12-21); the strand maps
     // (a cable a barrel joins after the rest); then where the show has a
     // barrel, its PULL LIST of fiber, barrels and breakouts. Nothing where
-    // the show uses no fiber.
+    // the show uses no fiber. Every one but the pull list has the show's QR
+    // code where the set prints it (app-fiber-code.js): it is on the page's
+    // frame while `book.fiberCode` is set.
     _bFiberSheets(book) {
         if (!this.binderUsesFiber()) return;
         const procs = this._bfProcessors(false);
         if (!procs.length) return;
         const { cables, groups } = this._bfdRuns(procs);
+        // (Cat cables alone leave a phone nothing to check off)
+        book.fiberCode = cables.some(c => c.cable) || groups.length ? this._bfCode(book.opts) : null;
         if (cables.length) {
             const { cols: least, F } = this._bfdFrames(book, k => this._bfdColumns(book, cables, k),
                                                        F_PAGE_ROWS * F_ROW + F_GAP[1], F_HEADS + F_HEAD_GAP);
             const cols = this._bfdPlaces(least, F.w);
-            for (const items of this._bfdPages(book, cols, cables, F.h)) this._bfdSheet(book, cols, F, items);
+            for (const items of this._bfdPages(book, cols, cables, F.h)) this._bfdSheet(book, cols, F, items, least);
         }
         if (typeof this._bFiberRunSheet === 'function') this._bFiberRunSheet(book);
         this._bfsSheets(book, this._bfsSpecs([...cables, ...groups.flatMap(g => this._bfbCableItems(g))]));
+        book.fiberCode = null;
         this._bfPullSheet(book);
+    }
+
+    // The height a page's rows have under `heads`: the frame's, less what a
+    // QR code in the sheet's corner needs of it (none in the title block).
+    _bfdRoom(book, F, heads) {
+        const code = this._bfCodeFoot(book).h;
+        return code ? Math.min(F.h, (book.geo.da.h - code) / F.scale - GROUP_H - heads - 0.5) : F.h;
+    }
+
+    // `F` for rows of `need` under `heads`. Rows too many to stand over a QR
+    // code in the sheet's corner even at their closest go a little smaller,
+    // still the sheet's full width.
+    _bfdOver(book, F, heads, need) {
+        const { da } = book.geo, code = this._bfCodeFoot(book).h;
+        const scale = code ? Math.floor((da.h - code) / (GROUP_H + heads + need) * 1000) / 1000 : F.scale;
+        return scale < F.scale ? { ...F, scale, w: da.w / scale - 0.5 } : F;
     }
 
     // One Fiber page: its title over the sheet's width, `right` at the end
@@ -865,7 +886,12 @@ class _BinderFiber {
         const da = book.geo.da;
         const view = ++book.views;
         const tall = GROUP_H + height + 16 + BUBBLE_H;
-        const F = { ...frame, scale: Math.min(frame.scale, Math.floor(da.h / tall * 1000) / 1000) };
+        // a QR code in the sheet's corner: the drawing stops over it, and
+        // the note short of it where they stand side by side
+        const code = this._bfCodeFoot(book);
+        const over = code.h ? (da.h - code.h) / (GROUP_H + height) : Infinity;
+        const F = { ...frame, scale: Math.min(frame.scale, Math.floor(da.h / tall * 1000) / 1000, Math.floor(over * 1000) / 1000) };
+        const wide = tall * F.scale > da.h - code.h ? Math.min(F.w, (da.w - code.w) / F.scale) : F.w;
         this._bPage(book, {
             kind: 'fiber', title, sheetTitle, subject: 'Fiber', layout: 'fiber', cols: 1,
             scale: F.scale, extent: { w: F.w, h: tall }, names, view, fiber: info,
@@ -876,16 +902,22 @@ class _BinderFiber {
             book.ctx.fillStyle = INK;
             book.ctx.fillRect(da.x, da.y + GROUP_H - 10, F.w, 4);
             const foot = body(da.x, da.y + GROUP_H, F.w);
-            this._bViewBubble(book, view, title, da.x + 20, foot + 16, note, F.w - 20);
+            this._bViewBubble(book, view, title, da.x + 20, foot + 16, note, wide - 20);
             if (book.log && book.page && book.page.painting) book.log.fiber = { ...info, scale: F.scale };
         }));
     }
 
     // One drawing.
-    _bfdSheet(book, cols, F, items) {
-        const lay = this._bfdLay(book, cols, items);
+    _bfdSheet(book, cols, F, items, least) {
+        let lay = this._bfdLay(book, cols, items);
+        const over = this._bfdOver(book, F, F_HEADS + F_HEAD_GAP, lay.min);
+        if (over !== F) {
+            F = over;
+            cols = this._bfdPlaces(least, F.w);
+            lay = this._bfdLay(book, cols, items);
+        }
         // the rows between their least height and their full one
-        const t = lay.full > lay.min ? Math.max(0, Math.min(1, (F.h - lay.min) / (lay.full - lay.min))) : 1;
+        const t = lay.full > lay.min ? Math.max(0, Math.min(1, (this._bfdRoom(book, F, F_HEADS + F_HEAD_GAP) - lay.min) / (lay.full - lay.min))) : 1;
         let y = 0;
         for (const r of lay.rows) {
             y += r.gap * (F_GAP[0] + (F_GAP[1] - F_GAP[0]) * t);
@@ -1259,13 +1291,14 @@ class _BinderFiber {
     // its kind and length at the end of that line; where several share the
     // page each has a line of its own over its strands.
     _bfsSheet(book, cols, F, items) {
-        const X = this._bfsPlaces(cols, F.w);
         const many = items.length > 1;
         const heads = many ? items.length * S_SECTION + (items.length - 1) * S_SECTION_GAP : 0;
         const need = items.reduce((s, x) => s + x.rows.reduce((a, r) => a + r.need, 0), 0);
         const count = items.reduce((s, x) => s + x.rows.length, 0);
+        F = this._bfdOver(book, F, S_HEADS, heads + need);
+        const X = this._bfsPlaces(cols, F.w);
         // what the sheet has left opens the rows up, to their most
-        const add = Math.max(0, Math.min(S_ROW[1] - S_ROW[0], (F.h - heads - need) / count));
+        const add = Math.max(0, Math.min(S_ROW[1] - S_ROW[0], (this._bfdRoom(book, F, S_HEADS) - heads - need) / count));
         const kindOf = (s) => [s.words.kind, s.words.length].filter(Boolean).join(' · ');
         const nameOf = (i) => i.spec.words.name + (i.range ? ` · ${i.range}` : '');
         const specs = items.map(i => i.spec).filter((s, i, a) => a.indexOf(s) === i);
