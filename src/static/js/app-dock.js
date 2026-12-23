@@ -543,6 +543,8 @@ class _HardwareDock {
                 this._dockWiringFolds = false;
             }
         }
+        // the cable sheets' columns line up box after box
+        if (mode === 'data-flow') this._dockLineUpSheets(body);
         // Stack the columns now, before anything below measures a cell:
         // the anchor that keeps the clicked unit under the pointer reads
         // its final place, and nothing is painted in a transient one.
