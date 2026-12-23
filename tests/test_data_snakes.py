@@ -796,8 +796,8 @@ def test_the_sweep_crosses_to_another_card_and_escape_clears(page):
     cross). The range is still contiguous, taken along the order the
     chips sit in the tray: from the box's 7 to the second card's 1 is
     the box's 7 and 8 and then that card's 1. Each unit draws its own
-    dashed ghost, and the tag says the WHOLE range with a "↔" - the loom
-    is one. Escape drops it, and a plain click elsewhere would too."""
+    dashed ghost, and the tag says the WHOLE range, with a "↔" where the
+    bracket has room - the loom is one. Escape drops it, and a plain click elsewhere would too."""
     pg, ids = page
     was = pg.evaluate("""() => {
         const d = document.getElementById('hardware-dock');
@@ -833,7 +833,9 @@ def test_the_sweep_crosses_to_another_card_and_escape_clears(page):
         assert other['lit'] == [1], other
         ghosts = [b['tag'] for b in tray['brackets'] if b['ghost']] \
             + [b['tag'] for b in other['brackets'] if b['ghost']]
-        assert ghosts == ['3 channel snake ↔', '3 channel snake ↔'], (
+        # the second card's one chip has room for the size alone, or in a
+        # wide font the count
+        assert ghosts[0] == '3 channel snake ↔' and ghosts[1:] in (['3 channel'], ['3']), (
             tray['brackets'], other['brackets'])
         pg.keyboard.press('Escape')
         tray = pg.evaluate(TRAY_JS, ['cvt', ids['boxId']])

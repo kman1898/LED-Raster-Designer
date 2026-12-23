@@ -240,8 +240,9 @@ TRAY_JS = """([kind, id]) => {
     const grid = document.querySelector(
         `.hw-dock-grid[data-lrd-snake-owner="${kind}:${id}"]`);
     if (!grid) return null;
+    // the whole of each tag: a short bracket shows only part of it
     return [...grid.querySelectorAll('.hw-dock-snake')].map(b =>
-        (b.querySelector('.hw-dock-snake-tag') || {}).textContent || null);
+        ((b.querySelector('.hw-dock-snake-tag') || {}).title || '').split('. Right-click')[0]);
 }"""
 
 PULL_JS = """() => {

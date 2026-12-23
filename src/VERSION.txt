@@ -193,6 +193,14 @@ DATA SNAKES
   use goes, with its name and length. A snake with a port still in use
   stays whole, and undo puts it all back. Clear also works on a box that
   holds nothing but an old snake.
+- FIX: A snake's bracket stays under its ports when you open one. It was
+  drawn across the open port's Name and Return boxes, and the snake's
+  other ports had no bracket. It also follows as you fold a unit or
+  resize the tray, and the port you click stays under the pointer.
+- FIX: Every piece of a snake's bracket says which snake it is. Only the
+  first piece had a name, and under a single port the name was cut short.
+  A short bracket now leaves out the channel count, then the length, and
+  keeps the name; hover over it for the rest.
 
 IDM LOCATOR ON A PHONE
 

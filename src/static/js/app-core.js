@@ -698,6 +698,9 @@ export class LEDRasterApp {
         const boxId = tile.dataset.lrdTileBox || '';
         const id = tile.dataset.lrdTile || '';
         if (!this._openTiles) this._openTiles = {};
+        // Where the clicked face is on the screen, to hold it there.
+        const tray = focusFace && tile.closest('#hardware-dock-body');
+        const heldAt = tray ? tile.getBoundingClientRect().top : 0;
         if (open) {
             const prev = this._openTiles[boxId];
             if (prev && prev !== id) {
@@ -715,6 +718,16 @@ export class LEDRasterApp {
             delete this._openTiles[boxId];
         }
         tile.classList.toggle('lrd-tile-open', open);
+        // The tray lays itself out around the new size in this frame, the
+        // way a fold does: the columns under it and the snake brackets,
+        // which otherwise stayed where the closed chips had been, drawn
+        // across the editor. The editor that closed may have been above
+        // this one, so the tray scrolls to keep the clicked face where it
+        // was clicked, as a rebuild does (renderHardwareDock).
+        if (typeof this._dockMasonryNow === 'function') {
+            this._dockMasonryNow(tile);
+        }
+        if (tray) tray.scrollTop += tile.getBoundingClientRect().top - heldAt;
         // Opening grows the tile, and in a scrolling host (the dock's body
         // caps its height) the editor can land partly outside the visible
         // area - open half-off-screen, with the face no longer clickable
@@ -792,6 +805,9 @@ export class LEDRasterApp {
         (this._sidebarPositioners || []).forEach(fn => {
             try { fn(); } catch (_) { /* a panel may not be in the DOM */ }
         });
+        // The tray's columns and snake brackets follow its width, on every
+        // frame of a drag and at each settle (app-dock.js).
+        if (typeof this._dockFollowWidth === 'function') this._dockFollowWidth();
         const renderer = window.canvasRenderer;
         if (!renderer) return;
         const onlyIfResized = !!(opts && opts.ifResized === true);
@@ -805,12 +821,7 @@ export class LEDRasterApp {
     // way): the canvas is measured again once every such move has ended,
     // canceled or finished (one wait, however many settles ask).
     _waitForPanelFolds() {
-        if (typeof document.getAnimations !== 'function' || typeof CSSTransition !== 'function') return false;
-        const moving = document.getAnimations().filter(a => a instanceof CSSTransition
-            && (a.transitionProperty === 'width' || a.transitionProperty === 'height')
-            && a.playState === 'running'
-            && a.effect && a.effect.target && a.effect.target.matches
-            && a.effect.target.matches('.lrd-panel, #left-sidebar, #right-sidebar'));
+        const moving = this._panelFoldsMoving();
         if (!moving.length) return false;
         if (!this._panelFoldWait) {
             this._panelFoldWait = Promise.allSettled(moving.map(a => a.finished)).then(() => {
@@ -819,6 +830,21 @@ export class LEDRasterApp {
             });
         }
         return true;
+    }
+
+    // A panel's size on its way through a transition.
+    _isPanelFold(el, property) {
+        return (property === 'width' || property === 'height')
+            && !!(el && el.matches)
+            && el.matches('.lrd-panel, #left-sidebar, #right-sidebar');
+    }
+
+    // The panel folds running right now.
+    _panelFoldsMoving() {
+        if (typeof document.getAnimations !== 'function' || typeof CSSTransition !== 'function') return [];
+        return document.getAnimations().filter(a => a instanceof CSSTransition
+            && a.playState === 'running'
+            && a.effect && this._isPanelFold(a.effect.target, a.transitionProperty));
     }
 
     /**

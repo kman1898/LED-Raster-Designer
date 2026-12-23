@@ -499,6 +499,7 @@ TRAY_JS = """([kind, id]) => {
     return [...grid.querySelectorAll('.hw-dock-snake')].map(b => ({
         ghost: b.classList.contains('hw-dock-snake-ghost'),
         tag: (b.querySelector('.hw-dock-snake-tag') || {}).textContent || null,
+        whole: ((b.querySelector('.hw-dock-snake-tag') || {}).title || '').split('. Right-click')[0],
     }));
 }"""
 
@@ -605,13 +606,14 @@ def test_five_and_six_at_both_ends_are_one_four_way(page):
         cell.press('Tab')
         pg.wait_for_timeout(900)
     # The brackets: one per unit, the whole snake's channels, and the "↔".
+    # Two chips have no room for the size, so it is in the tag's title.
     _sheet_open(pg, 'cvt', ids['boxA'], False)
     _sheet_open(pg, 'cvt', ids['boxB'], False)
     pg.wait_for_timeout(500)
-    tags_a = [b['tag'] for b in pg.evaluate(TRAY_JS, ['cvt', ids['boxA']])]
-    tags_b = [b['tag'] for b in pg.evaluate(TRAY_JS, ['cvt', ids['boxB']])]
-    assert tags_a == ["5-6 PAIR · 4 channel snake · 150' ↔"], tags_a
-    assert tags_b == ["5-6 PAIR · 4 channel snake · 150' ↔"], tags_b
+    for box in ('boxA', 'boxB'):
+        tray = pg.evaluate(TRAY_JS, ['cvt', ids[box]])
+        assert [b['whole'] for b in tray] == ["5-6 PAIR · 4 channel snake · 150' ↔"], tray
+        assert [b['tag'] for b in tray] == ["5-6 PAIR · 150' ↔"], tray
     # The pull list: the snake said ONCE, two extensions, two barrels - in
     # etherCON, the CVT4K-S's own output (2026-10-21).
     pull = pg.evaluate(PULL_JS)
