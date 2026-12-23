@@ -47,8 +47,8 @@ def _collected(shard=None):
             if re.match(r'tests/\S+\.py::', line)}
 
 
-def test_the_real_suite_splits_into_four_shards_that_cover_it_once():
-    shards = [_collected(f'{k}/4') for k in (1, 2, 3, 4)]
+def test_the_real_suite_splits_into_five_shards_that_cover_it_once():
+    shards = [_collected(f'{k}/5') for k in (1, 2, 3, 4, 5)]
     every = _collected()
     union = set().union(*shards)
     assert sum(len(s) for s in shards) == len(union), 'a module ran in two shards'
