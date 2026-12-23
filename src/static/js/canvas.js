@@ -103,6 +103,11 @@ class CanvasRenderer {
         // a binder wiring sheet's map: its cable tags noted, not painted - the
         // sheet paints them after its runs (app-binder-wiring.js _bwPaintMap)
         this.binderTagsLater = false;
+        // How far past a wall its cable tags may reach on a binder's map
+        // sheet, a rect in the canvas's own frame: { x1, y1, x2, y2 }
+        // (app-binder.js _bTagRoom, canvas-power.js _tagRoomOf). Null in
+        // every other drawing.
+        this.tagRoom = null;
         this.showGrid = true;
         this.viewMode = 'pixel-map'; // Default view mode
         this.exportMode = false; // When true, hides grid and raster boundary for clean export

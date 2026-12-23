@@ -64,7 +64,10 @@ HAIR = 1.0
 INK = ('disc', 'tag', 'gang', 'band', 'rulerTick', 'rulerLabel', 'load')
 PILLS = ('band', 'gang', 'tag')
 # What is held clear of the wall's own edge lines: every pill, and the
-# ruler's L labels.
+# ruler's L labels. A cable tag centered over or under a port on the wall's
+# end column may stand across a SIDE edge (owner, 2026-12-23: "we have non
+# centered cable tags") - the outline breaks for it - and one that is off
+# its port may not (_on_its_port).
 OFF_THE_EDGE = PILLS + ('rulerLabel',)
 
 # Every sheet that draws a screen's map: its Power and Data sheets, and its
@@ -110,6 +113,15 @@ def _straddles(box, edge):
                 and box['y'] < edge['y'] + edge['h'] and edge['y'] < box['y'] + box['h'])
     return (box['y'] + HAIR < edge['y'] < box['y'] + box['h'] - HAIR
             and box['x'] < edge['x'] + edge['w'] and edge['x'] < box['x'] + box['w'])
+
+
+def _on_its_port(tag, edge, boxes):
+    """A cable tag across a side edge, centered on a disc near it."""
+    if tag['kind'] != 'tag' or edge['w'] != 0:
+        return False
+    return any(abs(tag['x'] + tag['w'] / 2 - d['x'] - d['w'] / 2) <= HAIR
+               and -2 * d['h'] < _overlap(tag, d)[1] <= HAIR
+               for d in boxes if d['kind'] == 'disc')
 
 
 def _ink(boxes):
@@ -178,7 +190,7 @@ def _check_map(name, boxes):
     #    same fault one strip further down the gutter.
     for e in _edges(boxes):
         for b in [x for x in boxes if x['kind'] in OFF_THE_EDGE]:
-            if _straddles(b, e):
+            if _straddles(b, e) and not _on_its_port(b, e, boxes):
                 bad.append('%s: %s sits on the wall\'s %s edge'
                            % (name, _name(b), e['text']))
 
