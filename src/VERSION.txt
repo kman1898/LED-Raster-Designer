@@ -258,11 +258,6 @@ MENUS
   move to it. It used to close in the small gap beside the menu, or when
   the pointer crossed the next row on its way to an entry further down.
 
-GUIDES
-
-- FIX: The Go to box in a guide goes to a step when you press Enter, and
-  only then. One click on its small arrows used to take you back to step 1.
-
 WORDING
 
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:
@@ -279,6 +274,8 @@ GUIDES
 
 - FIX: In the Data guide, Redraw several ports as one and Pick ports with
   Alt show their screen. It stood below the canvas, where it is not drawn.
+- FIX: The Go to box in a guide goes to a step when you press Enter, and
+  only then. One click on its small arrows used to take you back to step 1.
 
 HARDWARE
 
