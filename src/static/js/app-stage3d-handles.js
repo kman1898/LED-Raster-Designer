@@ -781,9 +781,10 @@ class _Stage3DHandles {
         const start = d.starts.get(layer.id);
         const p = d.frame ? this._s3dLiveFrame(d) : this._s3dShownOf(layer, d.next && d.next.has(layer.id) ? d.next.get(layer.id)
             : { ...start, x: start.x + d.delta[0], y: start.y + d.delta[1], z: start.z + d.delta[2] });
+        // (a field blank for several differing screens stays blank)
         const set = (id, value) => {
             const el = document.getElementById(id);
-            if (el && document.activeElement !== el && el.value !== value) {
+            if (el && document.activeElement !== el && !el.dataset.mixed && el.value !== value) {
                 el.value = value;
                 this._s3dFitFigure(el);
             }

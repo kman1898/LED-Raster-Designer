@@ -1592,7 +1592,10 @@ class _Stage3D {
             return;
         }
         const p = this._s3dPlacementOf(layer);
-        const shown = this._s3dPanelShown(layer);
+        // Several screens picked: the figures they share, blank where they
+        // differ (app-stage3d-panel.js _s3dMultiUnits).
+        const multi = this._s3dMultiUnits();
+        const shown = multi ? this._s3dMultiShown(multi) : this._s3dPanelShown(layer);
         const peers = this._s3dGroupPeers(layer);
         const group = peers.length ? (this.project.groups || []).find(g => g && g.id === layer.group_id) : null;
         // Group | This screen, for a grouped screen only: the pick the
@@ -1609,7 +1612,13 @@ class _Stage3D {
             el.setAttribute('aria-pressed', lit ? 'true' : 'false');
         });
         const name = byId('s3d-screen-name');
-        if (name) name.textContent = group && !one ? (group.name || 'Group') : (layer.name || 'Screen');
+        // (the screens drawn on the stage that move: a hidden one is not counted)
+        const moving = multi ? multi.reduce((n, u) => n + u.shown, 0) : 0;
+        if (name) {
+            const lone = multi && multi.length === 1 && multi[0].all.length === 1 ? multi[0].layer : null;
+            name.textContent = multi ? (lone ? (lone.name || 'Screen') : `${moving} screens`)
+                : (group && !one ? (group.name || 'Group') : (layer.name || 'Screen'));
+        }
         const note = byId('s3d-group-note');
         if (note) {
             // A screen picked alone: the words Pixel Map and Show Look show
@@ -1618,12 +1627,16 @@ class _Stage3D {
             const curved = group ? this._s3dCurvedPick(layer) : null;
             const alone = group && !curved && this._s3dMovesAlone(layer);
             let text = '';
-            if (curved) text = this._s3dCurvedWords(layer, curved);
+            if (multi) {
+                text = multi.some(u => u.all.length > 1)
+                    ? 'Each one takes the figures. A group moves whole, from the middle of its bottom edge.'
+                    : 'Each one takes the figures.';
+            } else if (curved) text = this._s3dCurvedWords(layer, curved);
             else if (alone) text = `${this._groupMoveOneWords(layer)}.`;
             else if (group) text = 'Moves the whole group, from the middle of its bottom edge.';
             note.hidden = !text;
             note.textContent = text;
-            note.dataset.groupMove = curved ? 'held' : (alone ? 'one' : (group ? 'group' : ''));
+            note.dataset.groupMove = multi ? 'several' : (curved ? 'held' : (alone ? 'one' : (group ? 'group' : '')));
         }
         this._s3dPanelFigures(shown, force);
         this._s3dPanelReadouts(layer, p);

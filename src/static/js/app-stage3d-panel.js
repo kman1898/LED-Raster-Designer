@@ -229,18 +229,152 @@ class _Stage3DPanel {
         return this._s3dPanelShown(layer)[key];
     }
 
+    // ── several screens picked ────────────────────────────────────────────
+    //
+    // ALL TAKE THE FIGURE (the owner, 2026-12-24). With several screens
+    // picked, a figure typed in the panel goes to every one of them: three
+    // towers all at Z 35.85, all at pitch 9. A field shows its figure when
+    // they all have it and is blank ("Mixed") when they differ. The < >
+    // arrows, Up and Down, a drag on a field, the right-click items and the
+    // reset icons step or set each one the same way, each from its own
+    // figure (Reset puts each back to its own Show Look place).
+    //
+    // What moves is what the handles move (app-stage3d.js _s3dMoveSet): a
+    // picked screen of a group carries its whole group, its figures the
+    // group's own (_s3dGroupFrame), and two picked screens of one group are
+    // that group once. A locked one stays put and is named in the locked
+    // error, the rest still take the figure, as with the handles. The whole
+    // edit is one undo step and one stage3d edit log line. A hidden picked
+    // screen takes nothing, as the handles only carry screens drawn on the
+    // stage: it is not counted, and it never makes a field read Mixed.
+
+    // The picked screens as the units that take a figure, each { layer,
+    // all, shown }: `layer` the picked screen whose figures the unit shows,
+    // `all` every screen that moves with it, `shown` how many of those are
+    // drawn on the stage. A unit with none drawn (a hidden screen picked on
+    // its own) is left out. Null for a pick of one unit, or when nothing
+    // picked is drawn: the panel then works on the current screen alone,
+    // as it always has.
+    _s3dMultiUnits() {
+        const sel = this._s3dSelectedIds();
+        if (sel.size < 2) return null;
+        const layers = (this.project && this.project.layers) || [];
+        const onStage = new Set(this._s3dLayout().items.map(i => i.layer.id));
+        const cur = this._s3dCurrentScreen();
+        // the current screen first, so its group is shown through it
+        const ids = cur && sel.has(cur.id) ? [cur.id, ...[...sel].filter(id => id !== cur.id)] : [...sel];
+        const units = [];
+        const taken = new Set();
+        let picked = 0;
+        for (const id of ids) {
+            const layer = layers.find(l => l.id === id);
+            if (!this._s3dIsScreen(layer) || taken.has(layer.id)) continue;
+            const all = [layer, ...this._s3dMovesWith(layer)];
+            all.forEach(l => taken.add(l.id));
+            picked++;
+            const shown = all.filter(l => onStage.has(l.id)).length;
+            if (shown) units.push({ layer, all, shown });
+        }
+        // Two units picked, one hidden: the one drawn still takes the
+        // figure, never the hidden one even when it is the current screen.
+        return picked > 1 && units.length ? units : null;
+    }
+
+    // The units a change may move: the locked ones left out and named in
+    // the locked error (`say`), the way the handles do it.
+    _s3dMultiWritable(units, say = true) {
+        const held = [];
+        const free = units.filter(u => {
+            const stuck = u.all.filter(l => this._s3dHeld(l));
+            held.push(...stuck);
+            return !stuck.length;
+        });
+        if (held.length && say) this._s3dShowHeld(held);
+        return free;
+    }
+
+    // What the six fields show for several units: a figure they all share
+    // (as the field writes it), null where they differ.
+    _s3dMultiShown(units) {
+        const all = units.map(u => this._s3dPanelShown(u.layer));
+        const out = {};
+        for (const key of KEYS) {
+            const texts = new Set(all.map(s => this._s3dFieldText(key, s[key])));
+            out[key] = texts.size === 1 ? all[0][key] : null;
+        }
+        return out;
+    }
+
+    // The text a field shows for figures by unit: the one they share, or
+    // blank when they differ.
+    _s3dMultiText(key, values) {
+        const texts = new Set([...values].map(v => this._s3dFieldText(key, v)));
+        return texts.size === 1 ? [...texts][0] : '';
+    }
+
+    // Figures saved to several units together: `valuesOf(unit, shown)`
+    // gives each one's figures in the panel's terms (null for none). Every
+    // edit is planned before any is written, so each starts from where it
+    // stands; one updateLayers call, one undo step, one log line. A locked
+    // unit the edit would change stays put and is named in the locked
+    // error; the rest still take it.
+    _s3dCommitUnits(units, valuesOf, action = null) {
+        const keys = new Set();
+        const plans = [];
+        const held = [];
+        for (const u of units) {
+            const shown = this._s3dPanelShown(u.layer);
+            const values = valuesOf(u, shown) || {};
+            const changed = Object.keys(values).filter(k => Number.isFinite(values[k])
+                && Math.abs((Number(shown[k]) || 0) - values[k]) >= 1e-9);
+            if (!changed.length) continue;
+            const stuck = u.all.filter(l => this._s3dHeld(l));
+            if (stuck.length) {
+                held.push(...stuck);
+                continue;
+            }
+            const next = { ...shown };
+            changed.forEach(k => { next[k] = values[k]; keys.add(k); });
+            plans.push(this._s3dPlanShown(u.layer, next));
+        }
+        if (held.length) this._s3dShowHeld(held);
+        if (!plans.length) {
+            this._s3dRefreshPanel(true);
+            return;
+        }
+        const all = new Map();
+        plans.forEach(plan => plan.forEach((v, id) => all.set(id, v)));
+        const changed = [];
+        for (const { layer: l, placed } of all.values()) {
+            l.stage3d = placed;
+            changed.push(l);
+        }
+        const list = [...keys];
+        const act = action || (list.every(isLength) ? 'Move Screen (3D)'
+            : (list.some(isLength) ? 'Place Screen (3D)' : 'Rotate Screen (3D)'));
+        sendClientLog('stage3d_edit', { action: act, ids: changed.map(l => l.id), keys: list });
+        this.updateLayers(changed, true, act);
+        this._s3dSchedule();
+        this._s3dRefreshPanel();
+    }
+
     // The six figures written into their fields: the one being typed in or
-    // dragged keeps its own (`force` rewrites it too).
+    // dragged keeps its own (`force` rewrites it too). A figure that is
+    // null (several screens picked, differing) leaves its field blank.
     _s3dPanelFigures(shown, force = false) {
         const st = this._s3dState();
         const dragging = st.field && st.field.moved ? st.field.keys : [];
         for (const key of KEYS) {
             const el = document.getElementById(`s3d-${key}`);
             if (!el) continue;
-            const text = this._s3dFieldText(key, shown[key]);
+            const mixed = shown[key] === null;
+            const text = mixed ? '' : this._s3dFieldText(key, shown[key]);
             if (!force && (document.activeElement === el || dragging.includes(key))) continue;
             if (el.value !== text) el.value = text;
             el.dataset.text = text;
+            el.placeholder = mixed ? 'Mixed' : '';
+            if (mixed) el.dataset.mixed = '1';
+            else delete el.dataset.mixed;
             delete el.dataset.pending;
             this._s3dFitFigure(el);
         }
@@ -271,6 +405,8 @@ class _Stage3DPanel {
             key, keys: [key], input, field, layerId: layer.id, pointerId: ev.pointerId,
             x0: ev.clientX, y0: ev.clientY, lastX: ev.clientX, moved: false, gather: false, refused: false,
             starts: { [key]: this._s3dFieldModel(layer, key) }, raw: 0, values: null,
+            // several picked: each unit steps from its own figures
+            units: this._s3dMultiUnits(), unitStarts: null, unitValues: null,
         };
         try { field.setPointerCapture(ev.pointerId); } catch (e) { /* a dispatched press */ }
     }
@@ -315,7 +451,8 @@ class _Stage3DPanel {
                 return;
             }
             const layer = this._s3dFieldLayer(f);
-            if (!layer || this._s3dRefused(layer)) {
+            if (f.units && layer) f.units = this._s3dMultiWritable(f.units);
+            if (!layer || (f.units ? !f.units.length : this._s3dRefused(layer))) {
                 f.refused = true;
                 this._s3dGatherShow(null);
                 return;
@@ -323,6 +460,12 @@ class _Stage3DPanel {
             f.moved = true;
             f.lastX = f.x0;
             f.keys.forEach(k => { f.starts[k] = this._s3dFieldModel(layer, k); });
+            if (f.units) {
+                f.unitStarts = new Map(f.units.map(u => {
+                    const shown = this._s3dPanelShown(u.layer);
+                    return [u.layer.id, Object.fromEntries(f.keys.map(k => [k, shown[k]]))];
+                }));
+            }
             document.body.classList.add('s3d-scrubbing');
             f.esc = (e) => {
                 if (e.key !== 'Escape') return;
@@ -337,6 +480,24 @@ class _Stage3DPanel {
         f.raw += (ev.clientX - f.lastX) * PX_STEP[unit] * fine;
         f.lastX = ev.clientX;
         const snap = ev.ctrlKey || ev.metaKey;
+        const step = (v) => (snap ? Math.round(v / SNAP[unit]) * SNAP[unit] : v);
+        if (f.units) {
+            // every unit carried the same way from its own figures
+            f.unitValues = new Map();
+            for (const [id, starts] of f.unitStarts) {
+                f.unitValues.set(id, Object.fromEntries(f.keys.map(k => [k, step(starts[k] + f.raw)])));
+            }
+            f.values = f.unitValues.get(f.layerId) || null;
+            for (const k of f.keys) {
+                const el = document.getElementById(`s3d-${k}`);
+                if (el) {
+                    el.value = this._s3dMultiText(k, [...f.unitValues.values()].map(v => v[k]));
+                    this._s3dFitFigure(el);
+                }
+            }
+            this._s3dFieldPreviewUnits(f.units, f.unitValues);
+            return;
+        }
         f.values = {};
         for (const k of f.keys) {
             const v = f.starts[k] + f.raw;
@@ -370,8 +531,13 @@ class _Stage3DPanel {
         }
         const layer = this._s3dFieldLayer(f);
         this._s3dFieldEndPreview(cancelled || !layer);
-        if (cancelled || !layer || !f.values) {
+        if (cancelled || !layer || !(f.units ? f.unitValues : f.values)) {
             this._s3dRefreshPanel(true);
+            return;
+        }
+        if (f.units) {
+            sendClientLog('stage3d_field_drag', { keys: f.keys, ids: f.units.map(u => u.layer.id), by: f.raw });
+            this._s3dCommitUnits(f.units, (u) => f.unitValues.get(u.layer.id));
             return;
         }
         sendClientLog('stage3d_field_drag', { keys: f.keys, from: f.starts, to: f.values });
@@ -440,6 +606,34 @@ class _Stage3DPanel {
         this._s3dRequestRender();
     }
 
+    // The same for several units: `values` by the id of each unit's picked
+    // screen. Each unit's group is held as it stood when the preview began.
+    _s3dFieldPreviewUnits(units, values) {
+        const st = this._s3dState();
+        let held = st.drag && st.drag.kind === 'field' && st.drag.frames ? st.drag : null;
+        if (!held) {
+            if (st.drag && st.drag.kind === 'field') this._s3dFieldEndPreview(true);
+            const layout = this._s3dLayout();
+            const frames = new Map(units.map(u => [u.layer.id, this._s3dGroupFrame(u.layer)]));
+            const starts = new Map();
+            units.forEach(u => u.all.forEach(l => starts.set(l.id, this._s3dPlacementOf(l, layout))));
+            held = st.drag = { kind: 'field', active: true, frame: null, frames, starts };
+        }
+        for (const u of units) {
+            const id = u.layer.id;
+            if (!held.frames.has(id) || !values.has(id)) continue;
+            const frame = held.frames.get(id);
+            const shown = { ...(frame || this._s3dShownOf(u.layer, this._s3dPlacementOf(u.layer))), ...values.get(id) };
+            for (const [lid, { placed }] of this._s3dPlanShown(u.layer, shown, frame)) {
+                const e = st.entries.get(lid);
+                if (!e) continue;
+                e.obj.position.set(placed.x, placed.y, placed.z);
+                e.obj.rotation.set(placed.pitch * DEG, placed.yaw * DEG, placed.roll * DEG, 'YXZ');
+            }
+        }
+        this._s3dRequestRender();
+    }
+
     _s3dFieldEndPreview(revert) {
         const st = this._s3dState();
         const d = st.drag;
@@ -455,8 +649,10 @@ class _Stage3DPanel {
         if (ev.key === 'Escape') {
             ev.preventDefault();
             ev.stopPropagation();
-            input.value = input.dataset.text || input.value;
+            // (a blank field of several differing screens goes back to blank)
+            input.value = input.dataset.text || (input.dataset.mixed ? '' : input.value);
             delete input.dataset.pending;
+            this._s3dState().fieldPending = null;
             this._s3dFitFigure(input);
             this._s3dFieldEndPreview(true);
             input.blur();
@@ -478,6 +674,11 @@ class _Stage3DPanel {
         ev.stopPropagation();
         const layer = this._s3dCurrentScreen();
         if (!layer) return;
+        const units = this._s3dMultiUnits();
+        if (units) {
+            this._s3dFieldKeyUnits(input, key, ev, units);
+            return;
+        }
         if (this._s3dRefused(layer)) {
             this._s3dRefreshPanel(true);
             return;
@@ -509,6 +710,11 @@ class _Stage3DPanel {
     _s3dFieldFinish(input) {
         const key = input.dataset.s3dKey;
         const layer = this._s3dCurrentScreen();
+        const units = layer ? this._s3dMultiUnits() : null;
+        if (units) {
+            this._s3dFieldFinishUnits(input, key, units);
+            return;
+        }
         const text = String(input.value || '').trim();
         let value = null;
         if (input.dataset.pending !== undefined && input.value === input.dataset.pendingText) {
@@ -540,8 +746,90 @@ class _Stage3DPanel {
         const layer = this._s3dCurrentScreen();
         if (!layer || !(dir === 1 || dir === -1)) return;
         const unit = this._s3dFieldUnit(key);
+        const by = dir * NUDGE[unit] * (fine ? FINE : 1);
+        const units = this._s3dMultiUnits();
+        if (units) {
+            // each picked screen (or group) the same step from its own figure
+            this._s3dCommitUnits(units, (u, shown) => ({ [key]: shown[key] + by }));
+            return;
+        }
         const now = this._s3dFieldModel(layer, key);
-        this._s3dFieldCommitValues(layer, { [key]: now + dir * NUDGE[unit] * (fine ? FINE : 1) });
+        this._s3dFieldCommitValues(layer, { [key]: now + by });
+    }
+
+    // Up or Down in a field with several screens picked: each one stepped
+    // from its own figure (or from a figure typed first, which they all
+    // take), shown live and saved when the field lets go, as one undo step.
+    _s3dFieldKeyUnits(input, key, ev, units) {
+        const st = this._s3dState();
+        const live = this._s3dMultiWritable(units, false);
+        if (!live.length) {
+            this._s3dMultiWritable(units);
+            this._s3dRefreshPanel(true);
+            return;
+        }
+        const unit = this._s3dFieldUnit(key);
+        const dir = ev.key === 'ArrowUp' ? 1 : -1;
+        const p = st.fieldPending && st.fieldPending.key === key && input.value === st.fieldPending.text
+            ? st.fieldPending : null;
+        const typed = !p && input.value !== (input.dataset.text || '') ? input.value : null;
+        const values = new Map();
+        for (const u of live) {
+            const model = this._s3dFieldModel(u.layer, key);
+            let base = p && p.values.has(u.layer.id) ? p.values.get(u.layer.id) : model;
+            const t = typed !== null ? this._s3dFieldParse(key, typed, model) : null;
+            if (t !== null) base = t;
+            values.set(u.layer.id, ev.ctrlKey || ev.metaKey
+                ? (Math.round(base / SNAP[unit]) + dir) * SNAP[unit]
+                : base + dir * NUDGE[unit] * (ev.shiftKey ? FINE : 1));
+        }
+        input.value = this._s3dMultiText(key, values.values());
+        this._s3dFitFigure(input);
+        st.fieldPending = { key, text: input.value, values };
+        this._s3dFieldPreviewUnits(live, new Map([...values].map(([id, v]) => [id, { [key]: v }])));
+    }
+
+    // A field lets go with several screens picked: Up and Down's figures,
+    // or the typed one, which every one takes (a leading * or / scales each
+    // one's own). Unchanged text saves nothing; text that is no figure
+    // puts the field back, with a note.
+    _s3dFieldFinishUnits(input, key, units) {
+        const st = this._s3dState();
+        const text = String(input.value || '').trim();
+        const p = st.fieldPending && st.fieldPending.key === key && input.value === st.fieldPending.text
+            ? st.fieldPending : null;
+        st.fieldPending = null;
+        delete input.dataset.pending;
+        let values = null;
+        if (p) {
+            values = p.values;
+        } else if (text !== (input.dataset.text || '')) {
+            values = new Map();
+            for (const u of units) {
+                const v = this._s3dFieldParse(key, text, this._s3dFieldModel(u.layer, key));
+                if (v === null) {
+                    values = null;
+                    break;
+                }
+                values.set(u.layer.id, v);
+            }
+            if (!values) {
+                this._s3dFieldEndPreview(true);
+                const was = input.dataset.text || '';
+                this._s3dRefreshPanel(true);
+                const name = input.getAttribute('aria-label') || key;
+                this._s3dFieldNote(key, was ? `"${text}" is not a figure; ${name} is back to ${was}.`
+                    : `"${text}" is not a figure; ${name} is unchanged.`);
+                return;
+            }
+        }
+        if (!values) {
+            this._s3dFieldEndPreview(true);
+            return;
+        }
+        this._s3dFieldEndPreview(false);
+        input.dataset.text = input.value;
+        this._s3dCommitUnits(units, (u) => (values.has(u.layer.id) ? { [key]: values.get(u.layer.id) } : null));
     }
 
     // Figures saved together: one undo step, the group following.
@@ -565,6 +853,13 @@ class _Stage3DPanel {
     _s3dResetPosition() {
         const layer = this._s3dCurrentScreen();
         if (!layer) return;
+        const units = this._s3dMultiUnits();
+        if (units) {
+            // each picked screen (or group) back to its own Show Look place
+            this._s3dCommitUnits(units, (u) => Object.fromEntries(LENGTH_KEYS.map(k => [k, this._s3dFieldHome(u.layer, k)])),
+                'Reset Position (3D)');
+            return;
+        }
         const frame = this._s3dGroupFrame(layer);
         if (frame) {
             // the whole wall's point back where Show Look has it
@@ -583,6 +878,11 @@ class _Stage3DPanel {
     _s3dResetRotation() {
         const layer = this._s3dCurrentScreen();
         if (!layer) return;
+        const units = this._s3dMultiUnits();
+        if (units) {
+            this._s3dCommitUnits(units, () => ({ pitch: 0, yaw: 0, roll: 0 }), 'Reset Rotation (3D)');
+            return;
+        }
         const shown = this._s3dPanelShown(layer);
         if (!shown.pitch && !shown.yaw && !shown.roll) return;
         this._s3dCommitShown(layer, { ...shown, pitch: 0, yaw: 0, roll: 0 }, 'Reset Rotation (3D)');
@@ -625,23 +925,38 @@ class _Stage3DPanel {
         };
         const clip = st.clip && st.clip.kind === kind ? st.clip : null;
         const live = () => this._s3dCurrentScreen();
+        // Each item's figures, for every picked screen (or group) when
+        // several are picked, else for the one: `valuesOf(unit, shown)`.
+        const apply = (valuesOf) => {
+            const units = this._s3dMultiUnits();
+            if (units) {
+                this._s3dCommitUnits(units, valuesOf);
+                return;
+            }
+            const l = live();
+            if (l) this._s3dFieldCommitValues(l, valuesOf({ layer: l, all: [l] }, this._s3dPanelShown(l)) || {});
+        };
+        // Several picked whose figures differ have no one figure to copy.
+        const multi = this._s3dMultiUnits();
+        const mixed = multi ? this._s3dMultiShown(multi) : null;
+        const isMixed = (k) => !!mixed && mixed[k] === null;
         const items = [
-            ['reset', 'Reset', () => this._s3dFieldCommitValues(live(), { [key]: this._s3dFieldHome(live(), key) })],
-            ['copy', 'Copy value', () => this._s3dCopy(kind, [textOf(key)])],
+            ['reset', 'Reset', () => apply((u) => ({ [key]: this._s3dFieldHome(u.layer, key) }))],
+            ['copy', 'Copy value', () => this._s3dCopy(kind, [textOf(key)]), isMixed(key)],
             ['paste', 'Paste value', () => {
                 const v = this._s3dFieldParse(key, clip.texts[0]);
-                if (v !== null) this._s3dFieldCommitValues(live(), { [key]: v });
+                if (v !== null) apply(() => ({ [key]: v }));
             }, !clip],
-            ['copy-all', 'Copy all three', () => this._s3dCopy(kind, row.map(textOf))],
+            ['copy-all', 'Copy all three', () => this._s3dCopy(kind, row.map(textOf)), row.some(isMixed)],
             ['paste-all', 'Paste all three', () => {
                 const values = {};
                 row.forEach((k, i) => { const v = this._s3dFieldParse(k, clip.texts[i]); if (v !== null) values[k] = v; });
-                this._s3dFieldCommitValues(live(), values);
+                apply(() => values);
             }, !clip || clip.texts.length !== 3],
         ];
         if (!isLength(key)) {
-            items.push(['+90', '+90°', () => this._s3dFieldCommitValues(live(), { [key]: wrap180(this._s3dFieldModel(live(), key) + 90) })]);
-            items.push(['-90', '-90°', () => this._s3dFieldCommitValues(live(), { [key]: wrap180(this._s3dFieldModel(live(), key) - 90) })]);
+            items.push(['+90', '+90°', () => apply((u, shown) => ({ [key]: wrap180(shown[key] + 90) }))]);
+            items.push(['-90', '-90°', () => apply((u, shown) => ({ [key]: wrap180(shown[key] - 90) }))]);
         }
         const menu = document.createElement('div');
         menu.id = 's3d-field-menu';
