@@ -93,7 +93,7 @@ class _FiberPlan {
         if (!this._fp) {
             this._fp = { active: false, wired: false, sig: '', model: null, selected: null, drag: null,
                          zoom: 1, panX: 0, panY: 0, live: true, show: { strands: true, screens: true },
-                         manifest: null, timer: null, seen: null, expanded: new Set(), multi: new Set(), picks: new Set(), space: false };
+                         manifest: null, timer: null, seen: null, expanded: new Set(), kept: new Set(), bare: null, multi: new Set(), picks: new Set(), space: false };
         }
         return this._fp;
     }
@@ -1520,7 +1520,8 @@ class _FiberPlan {
         const extra = this._fpPrint ? 0 : this._fpNameExtra(cable, this.fiberCableIsPlain(cable) ? w + 12 - 2 * this._fpLanePad(cable) : w, model);
         const high = (list) => Math.max(least, list.length * 10 + 14) + extra;
         const shown = this._fpShownStrands(model, cable);
-        const h0 = high(this._fpShownStrands(model, cable, true));
+        const kept = !this._fpPrint && this._fpState().kept.has(`cab:${cable.id}`);
+        const h0 = high(kept ? fiberPositionsFor(cable.kind, this._fpSlots(cable)) : this._fpShownStrands(model, cable, true));
         // (`room`: what a new unit keeps clear of, for its spares opened or
         // its last link unpatched, up to 24 strands')
         const room = Math.max(h0, high(Array(Math.min(24, this._fpSlots(cable)))));
@@ -1574,6 +1575,7 @@ class _FiberPlan {
         if (!stage) return;
         st.sig = this._fpSignature();
         const model = this._fpModel();
+        this._fpKeepOpen(model);
         const L = this._fpLayout(model);
         st.model = model;
         st.layout = L;
@@ -2163,7 +2165,7 @@ class _FiberPlan {
         if (more) {
             e.preventDefault();
             const key = more.getAttribute('data-fp-more');
-            if (st.expanded.has(key)) st.expanded.delete(key); else st.expanded.add(key);
+            if (st.expanded.has(key)) { st.expanded.delete(key); st.kept.delete(key); } else st.expanded.add(key);
             this._fpRender();
             return;
         }
@@ -4729,6 +4731,29 @@ class _FiberPlan {
         if (!route || route === cable.name) return '';
         const [a, b] = route.split(' ↔ ');
         return `<em class="fp-rline">${esc(a)}<i class="fp-ud" role="img" aria-label="to"></i>${esc(b)}</em>`;
+    }
+
+    // A fiber with nothing on it shows every strand, and its first link does
+    // not fold it (owner, 2026-12-23: "the act of patching was causing some
+    // fibers to close"): it is an opened one from then on, till its arrow
+    // folds it. It is as tall as it was (`kept`, _fpCableSize), so nothing
+    // under it moves. One made and patched in one gesture never stood open.
+    _fpKeepOpen(model) {
+        const st = this._fpState();
+        if (st.bare && st.bare.show !== this._projectEpoch) {
+            for (const key of st.kept) st.expanded.delete(key);
+            st.kept.clear();
+            st.bare = null;
+        }
+        const was = st.bare ? st.bare.ids : new Set();
+        const ids = new Set();
+        for (const c of model.cables) {
+            const key = `cab:${c.id}`;
+            const bare = !this._fpUsedStrands(model, c).size;
+            if (bare) { if (!st.gesture || was.has(c.id)) ids.add(c.id); }
+            else if (was.has(c.id)) { st.expanded.add(key); st.kept.add(key); }
+        }
+        st.bare = { show: this._projectEpoch, ids };
     }
 
     _fpShownStrands(model, cable, folded = false) {
