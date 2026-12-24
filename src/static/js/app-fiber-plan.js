@@ -5826,7 +5826,7 @@ class _FiberPlan {
             const b = m.byBox.get(boxId);
             const i = b && b.inputs.find(x => x.key === key);
             if (!i) { st.selected = null; return this._fpRenderInspector(); }
-            html = this._fpLinkCat(i) ? this._fpCatPanel(b, i, sel.id, { head, row, btn }) : head('Selected link') + `<div class="fp-insp-body"><div class="fp-big">${esc(i.from ? `${i.from.proc.name} · ${i.from.out.title}` : '')}</div>`
+            html = this._fpLinkCat(i) ? this._fpCatPanel(b, i, sel.id, { head, row, btn }) : head('Selected link') + `<div class="fp-insp-body"><div class="fp-big">${esc(!i.from ? '' : this._fpOutputOn(i) ? `${i.from.proc.name} · ${i.from.out.title}` : 'No output on it')}</div>`
                 + `<div class="fp-muted">to ${esc(b.title)} ${esc(i.title)}</div>`
                 + this._fpApartNotes(this._fpApart().filter(x => x.linkId === sel.id))
                 + row('Fiber', i.cable ? esc(i.cable.name) : 'none')
@@ -6842,10 +6842,11 @@ class _FiberPlan {
             });
             for (const run of this._fpBarrelRuns(model)) {
                 const sub = this._fpPrinting(run.sel, () => this._fpRunModel(model, run));
-                if (!sub.procs.length || !sub.boxes.length) continue;
+                // (a run whose output was taken off it has no processor)
+                if (!sub.boxes.length) continue;
                 this._bFiberRunPage(book, sub, run.sel, {
                     title: `Fiber run · ${run.name}`, page: 'barrel-run',
-                    note: 'This run end to end: output, first fiber, barrel at its location, next fiber, breakout box. Each leg in its strand color.',
+                    note: `${sub.procs.length ? 'This run end to end: output, first fiber' : 'No output is on this run: first fiber'}, barrel at its location, next fiber, breakout box. Each leg in its strand color.`,
                 });
             }
         });
@@ -6907,8 +6908,10 @@ class _FiberPlan {
         const boxes = model.boxes.filter(b => b.inputs.some(i => i.cable && cables.has(i.cable.id)));
         const boxIds = new Set(boxes.map(b => b.id));
         const ends = this.fiberPlanEnds().filter(e => cables.has(e.cable)).map(e => e.out);
-        const procs = model.procs.filter(p => p.outputs.some(o => ends.includes(o.id)
-            || (o.input && o.input.cable && cables.has(o.input.cable.id))));
+        // (an output lifted off its run, or let go on another fiber, is not
+        // on this one: its processor is not drawn on the sheet or named)
+        const onIt = (i) => i && i.cable && cables.has(i.cable.id) && this._fpOutputOn(i) && !this._fpOutApart(i);
+        const procs = model.procs.filter(p => p.outputs.some(o => ends.includes(o.id) || onIt(o.input)));
         // an output that feeds a box outside this run is another run's
         for (let i = 0; i < procs.length; i++) {
             procs[i] = { ...procs[i], outputs: procs[i].outputs.filter(o => !o.boxId || boxIds.has(o.boxId)) };

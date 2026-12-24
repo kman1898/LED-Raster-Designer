@@ -174,12 +174,22 @@ def test_the_strands_window_and_the_binder_read_a_run_with_its_output_off(page, 
                 assert (n.pop('processor'), n.pop('output')) == ('', '')
             assert s == n
         assert a == b
-    # the same cables and barrels to pull, and the same run sheets
+    # the same cables and barrels to pull
     assert now['pull'] == was['pull']
+    # the run's sheet names what is still on the run: no processor is
     after = _words(page)
-    assert list(after) == list(paper)
+    named, bare = 'Fiber run · SX A to XD A', 'Fiber run · XD A'
+    assert named in paper and list(after) == [bare if k == named else k for k in paper]
+    # (its screen is called FEED SX A)
+    assert 'SX A' in paper[named] and not [w for w in after[bare] if w.replace('FEED SX A', '').count('SX')]
+    assert any('XD A' in w for w in after[bare]) and any('HOME' in w for w in after[bare])
+    assert any(w.startswith('No output is on this run') for w in after[bare])
     maps = next(k for k in paper if k.startswith('Fiber strands'))
-    assert {k: v for k, v in after.items() if k != maps} == {k: v for k, v in paper.items() if k != maps}
+    assert {k: v for k, v in after.items() if k not in (maps, bare)} == {k: v for k, v in paper.items() if k not in (maps, named)}
+    # and so does the plan's own panel for that link
+    page.evaluate("(id) => { window.app._fpState().selected = {kind: 'link', id}; window.app._fpRender(); }", ids['in_a'])
+    panel = page.locator('.fp-insp-body').inner_text()
+    assert 'No output on it' in panel and 'SX A' not in panel
     assert _links(page)[ids['procs'][0]['box']]['p1'] == {'cable': ids['runA'], 'strands': [1, 2]}
 
 
@@ -218,3 +228,33 @@ def test_the_output_dropped_back_on_is_on_it_again(page, show):
     _patched(page, before)
     assert _page_plan(page)['ends'] == [{'out': ids['out_a'], 'cable': ids['home'], 'strands': [1, 2]}]
     assert _outputs(page) == {ids['out_a']: [ids['home'], [1, 2]]}
+
+
+def _run_names(page):
+    return [t for t in _words(page) if t.startswith('Fiber run ·')]
+
+
+def test_a_run_sheet_is_named_by_what_is_wired(page, show):
+    """Leg by leg: the output lifted, dropped back on, let go on another
+    fiber, and the box taken off. No sheet names a processor or a box that
+    is not on its run, and none has a dash or a blank for a name."""
+    ids = show
+    assert _run_names(page) == ['Fiber run · SX A to XD A']
+    _cut(page, ids)
+    assert _run_names(page) == ['Fiber run · XD A']
+    before = _steps(page)
+    _drag(page, _dot(page, ids['out_a']), _dot(page, f"cab:{ids['home']}:l:0"))
+    _patched(page, before)
+    assert _run_names(page) == ['Fiber run · SX A to XD A']
+    # its output on RUN B, which is on no run: the box's run is without it
+    page.evaluate("""async ([o, c]) => { await window.app._fpSaveEnds([{out: o, cable: c, strands: [1, 2]}], 'Patch Output to Fiber'); window.app._fpRender(); }""", [ids['out_a'], ids['runB']])
+    _quiet(page)
+    assert _run_names(page) == ['Fiber run · XD A']
+    _undo(page)
+    _quiet(page)
+    assert _run_names(page) == ['Fiber run · SX A to XD A']
+    # the box off it: no run to a box, so no sheet
+    before = _steps(page)
+    _menu(page, *_on_wire(page, 'box', ids['runA'], 1), 'Just this jump')
+    _patched(page, before)
+    assert _run_names(page) == []
