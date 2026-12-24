@@ -183,13 +183,16 @@ def _barrel_words(name):
     return f'Barrel at {name}' if name else 'Barrel'
 
 
-def _link_leg_words(row, legs, i, places):
+def _link_leg_words(row, legs, i, places, off=False):
     """What a box link's leg `i` reads at each of its ends: the processor's
     output and the box's input where the leg plugs into them, the run and
-    its barrel where it plugs into one."""
+    its barrel where it plugs into one. `off`: its output was taken off the
+    run (Fiber Plan), so nothing goes in at the first leg's processor end."""
     run = f'{row["title"]} · {row["input"]}'
     last = len(legs) - 1
-    if i == 0:
+    if i == 0 and off:
+        near = {'title': run, 'to': 'No output on it'}
+    elif i == 0:
         near = {'title': ' · '.join(t for t in (row['unit'], catalog._cap(row['output'])) if t),
                 'to': f'To {run}' + (f' through {places[1]}' if last and places[1] else '')}
     else:
@@ -271,7 +274,8 @@ def fiber_cards(project):
     the cable's own ends (`ends`, named by their places once a barrel or a
     signal is on it) are the row's turned round. `checks` says which of the
     row's ends can be checked off: a signal is checked only where it plugs
-    in, never at a barrel."""
+    in, never at a barrel, and a run whose output was taken off it is not
+    at its processor end."""
     resolved = catalog.resolve_all(project.get('processors') or [])
     unit = _app.cable_unit(project)
     boxes = catalog.fiber_box_index(project.get('processors') or [], resolved,
@@ -297,6 +301,7 @@ def fiber_cards(project):
     for link, row in _plugs(resolved):
         legs = catalog.fiber_link_legs(link, boxes.legs)
         start, end = catalog.fiber_run_ends(project, boxes, row['box'], row['key'])
+        off = catalog.fiber_run_output_off(legs, boxes.legs)
         for i, leg in enumerate(legs):
             card = cards.get(leg['cable'])
             if card is None:
@@ -307,9 +312,9 @@ def fiber_cards(project):
             out = dict(row, kind='link', leg=i, legs=len(legs),
                        strands=list(leg.get('strands') or []),
                        patched=catalog.fiber_link_patched(leg),
-                       checks={'processor': True, 'breakout': True},
+                       checks={'processor': not (off and i == 0), 'breakout': True},
                        extension=extension_text(link, card, unit) if last else '',
-                       at=_link_leg_words(row, legs, i, names), _places=places)
+                       at=_link_leg_words(row, legs, i, names, off), _places=places)
             if not last:
                 # a run takes each cable once: its id on this cable is its own
                 out['id'] = f'{row["id"]}@{leg["cable"]}'

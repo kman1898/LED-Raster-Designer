@@ -939,7 +939,10 @@ def _move_fiber_ends(project, card_outs, shift, titles):
              catalog.show_fiber_cables(project) if isinstance(c, dict)}
     ends, off = [], []
     for end in record['ends']:
-        out = end.get('out') if isinstance(end, dict) else None
+        # (an output taken off its run goes with its box the same way; there
+        # is nothing to say of one that comes off, no fiber was on it)
+        out = catalog.fiber_end_output(end)
+        lifted = catalog.FIBER_LIFTED if catalog.fiber_end_lifted(end) else ''
         trunk, unit = '', ''
         if isinstance(out, str) and out.startswith(card_outs):
             trunk, colon, unit = out[len(card_outs):].partition(':')
@@ -947,9 +950,12 @@ def _move_fiber_ends(project, card_outs, shift, titles):
         if trunk.isdigit():
             n = int(trunk)
             if n in shift['trunks']:
-                end = dict(end, out=f'{card_outs}{shift["trunks"][n]}{unit}')
+                end = dict(end, out=f'{lifted}{card_outs}'
+                                    f'{shift["trunks"][n]}{unit}')
             elif n in shift['taken'] or n in shift['free'] \
                     or n >= shift['count']:
+                if lifted:
+                    continue
                 where = titles[n] if n < len(titles) else f'output {n + 1}'
                 off.append((f'{where} of the backup unit' if unit else where,
                             names.get(end.get('cable')) or 'its fiber'))

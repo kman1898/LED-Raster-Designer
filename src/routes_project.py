@@ -1041,8 +1041,10 @@ def put_rigging_tool():
 def _settle_bidi_ends():
     """A BiDi output saved on two strands (1.8.0-beta.1's mistake) is on one
     from here: repaired on every load, like the rest of the fiber store,
-    said once in the log in plain words. Idempotent."""
+    said once in the log in plain words; and a record of an output taken off
+    a run the show does not hold goes. Idempotent."""
     moves = processor_catalog.settle_bidi_ends(app.current_project)
+    processor_catalog.settle_lifted_ends(app.current_project)
     if moves:
         log_event('fiber_bidi_ends_trimmed', {'ends': moves}, area='data',
                   msg=processor_catalog.bidi_ends_words(app.current_project,
@@ -1184,7 +1186,9 @@ def put_fiber_plan():
         plan['barrels'] = kept
     # A processor output patched to one end of a fiber, nothing past it
     # yet (owner, 2026-12-20: "OPT to one end of fiber"): {out, cable,
-    # strands}. The run on from there is patched hop by hop.
+    # strands}. The run on from there is patched hop by hop. An output taken
+    # off a run that still reaches its box is `open:<output>`, on the
+    # strands it came off (processor_catalog FIBER_LIFTED).
     # The tab's arrangement (owner, 2026-12-21: saved with the show, so every
     # computer draws and prints the same): {unitKey: {x, y}}, where each unit
     # stands, whole pixels, so nothing patched later moves it (a location's
@@ -1246,6 +1250,7 @@ def put_fiber_plan():
         plan['ends'] = kept
     app.current_project['fiberPlan'] = plan
     processor_catalog.settle_leg_checks(app.current_project)
+    processor_catalog.settle_lifted_ends(app.current_project)
     plan = app.current_project['fiberPlan']
     log_event('fiber_plan_settings', {'fiberPlan': plan})
     return jsonify({'fiberPlan': plan})

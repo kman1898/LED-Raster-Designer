@@ -12951,7 +12951,7 @@ class _Binder {
         // way: `link` (fiberBoxLinks' entry) and, on a fiber cable, `fiber`
         // - the strands at either end as the cells have them, whether the
         // cable crosses inside, and the extension's parts.
-        const linkRow = (output, l) => {
+        const linkRow = (output, l, off = false) => {
             linked++;
             const input = `${l.title} on ${this._bBoxTitle(l.box)}`;
             if (l.copper) {
@@ -12992,7 +12992,7 @@ class _Binder {
                     ? ` via barrel at ${this._bfPlaceName(leg.at) || 'its location'}` : '')).join(' to ')
                 : nameOf(cable);
             const set = legs.length > 1 ? legs[0].strands : strands(l.link);
-            const atProcessor = swatched(set, legs.length > 1 ? legs[0].cable : cable);
+            const atProcessor = off ? [] : swatched(set, legs.length > 1 ? legs[0].cable : cable);
             // only an opticalCON still says it crosses inside: an MTP
             // prints the legs it delivers (_bStrandPiecesAtBox)
             const crosses = cable.kind === 'opticalcon-duo' || cable.kind === 'opticalcon-quad';
@@ -13024,8 +13024,15 @@ class _Binder {
             for (const k of ks) {
                 // (`unit`, `output`, `backup`: the processor, its output
                 // and whether it is the backup one, apart, for the Fiber pages)
-                const push = (l, unit, backup) => rows.push({ ...linkRow(named(unit, outputOf(l)), l),
-                                                              unit, output: outputOf(l), backup });
+                // An output taken off its run on the Fiber Plan tab is not
+                // used, and the run it left reads from its fiber on: no
+                // output, no strand at the processor.
+                const push = (l, unit, backup) => {
+                    const off = !!l.cable && this.fiberOutputOff(l.link);
+                    if (off) rows.push(unused(named(unit, outputOf(l))));
+                    rows.push({ ...linkRow(off ? '' : named(unit, outputOf(l)), l, off),
+                                unit, output: off ? '' : outputOf(l), backup, ...(off ? { off } : {}) });
+                };
                 links.filter(l => l.key === `p${k}`).forEach(l => push(l, main, false));
                 if (bu) links.filter(l => l.key === `b${k}`).forEach(l => push(l, bu, true));
             }

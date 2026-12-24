@@ -514,7 +514,7 @@ class _BinderFiber {
             ext: ext ? { text: has ? this.pullLengthText(ft) : 'no length', warn: !has,
                          kind: ext.kind === 'fanout' ? '' : this.fiberExtensionKindWord(ext.kind) } : null,
             input: r.link.title, boxName: this._bBoxTitle(r.link.box), boxNote: this._bfBoxNote(r.link.box),
-            legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc,
+            legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc, off: !!r.off,
         };
     }
 
@@ -1022,12 +1022,15 @@ class _BinderFiber {
         for (const r of lay.rows) {
             const { row } = r;
             const yc = mid(r);
-            line([[ub, yc], [oa, yc]], F_PEN.tab);
-            line([[ob, yc], [na, yc]], F_PEN.tab);
+            // (a run whose output was taken off starts at its fiber)
+            if (!row.off) {
+                line([[ub, yc], [oa, yc]], F_PEN.tab);
+                line([[ob, yc], [na, yc]], F_PEN.tab);
+            }
             line([[ib, yc], [ba, yc]], F_PEN.tab);
             // (a signal's end with no port named is a plain line)
             if (row.signal && !row.output) line([[oa, yc], [ob, yc]], F_PEN.tab);
-            else this._bfdTab(book, oa, ob, yc, row.output);
+            else if (!row.off) this._bfdTab(book, oa, ob, yc, row.output);
             if (row.signal && !row.input) line([[ia, yc], [ib, yc]], F_PEN.tab);
             else this._bfdTab(book, ia, ib, yc, row.input);
             this._bfdPlugDraw(book, na, nb, yc, r.h, row.near);
@@ -1635,7 +1638,8 @@ class _BinderFiber {
     // barrel names its location and the strand it joins on the other
     // cable, and what the run goes on to.
     _bfsEnds(link, k, i) {
-        const ends = { unit: link.unit.name, output: link.output, boxName: link.boxName, input: link.input, boxNote: link.boxNote };
+        // (`off`: its output was taken off it, so nothing is on that end)
+        const ends = { unit: link.off ? '' : link.unit.name, output: link.output, boxName: link.boxName, input: link.input, boxNote: link.boxNote };
         const legs = link.legs || [];
         const strand = (leg) => [leg.cable.name || this.fiberKindWord(leg.cable.kind),
                                  leg.strands[i] === undefined ? '' : this._bStrandPiece(leg.strands[i], leg.cable).text]

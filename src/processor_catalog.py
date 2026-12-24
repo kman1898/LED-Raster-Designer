@@ -3259,10 +3259,47 @@ def fiber_plan_strands_on(project, cable_id):
     return out
 
 
+# An output taken off a run that still reaches its box (Just this jump on
+# the Fiber Plan tab) is a record among the plan's `ends`, under this and
+# the output's name: a box's link alone says "this output, through to this
+# box". Nothing is plugged into those strands' processor end. The page's
+# twin is fiber-strands.js FIBER_LIFTED.
+FIBER_LIFTED = 'open:'
+
+
+def fiber_end_lifted(end):
+    """Whether one of the plan's `ends` says its output is off its run."""
+    return isinstance(end, dict) and isinstance(end.get('out'), str) \
+        and end['out'].startswith(FIBER_LIFTED)
+
+
+def fiber_end_output(end):
+    """The output one of the plan's `ends` is about."""
+    out = end.get('out') if isinstance(end, dict) else None
+    return out[len(FIBER_LIFTED):] if fiber_end_lifted(end) else out
+
+
+def fiber_lifted_ends(project):
+    """The plan's records of outputs taken off their runs."""
+    return [e for e in (fiber_plan_record(project) or {}).get('ends') or []
+            if fiber_end_lifted(e) and isinstance(e.get('cable'), str)
+            and isinstance(e.get('strands'), list)]
+
+
+def fiber_run_output_off(legs, index):
+    """Whether a run's output is off it: `legs` from fiber_link_legs,
+    `index` the FiberLegIndex they were read through. The page's twin is
+    fiberRunOutputOff."""
+    return bool(legs) and index is not None and any(
+        (legs[0].get('cable'), s) in index.lifted
+        for s in legs[0].get('strands') or [])
+
+
 class FiberLegIndex:
     """What every run reads its legs through: the barrels by the fiber they
-    run into, and the checks on legs before a barrel. Built from the show
-    as it is; build another after a barrel changes."""
+    run into, the checks on legs before a barrel, and the strands an output
+    was taken off (`lifted`). Built from the show as it is; build another
+    after a barrel changes."""
 
     def __init__(self, project=None):
         self.project = project if isinstance(project, dict) else None
@@ -3270,6 +3307,8 @@ class FiberLegIndex:
                        if isinstance(c, dict) and c.get('id')}
         self.barrels = []
         self.into = {}
+        self.lifted = {(e['cable'], s) for e in fiber_lifted_ends(project)
+                       for s in e['strands']}
         for bar in fiber_plan_barrels(project):
             if bar['from'] not in self.cables:
                 continue
@@ -3526,6 +3565,7 @@ def follow_fiber_ends(project, in_step):
         held = {(e['cable'], s)
                 for e in (fiber_plan_record(project) or {}).get('ends') or []
                 if isinstance(e, dict) and e.get('out') not in going
+                and not fiber_end_lifted(e)      # settle_lifted_ends moves it
                 for s in e.get('strands') or []}
         stay = [m for m in moves
                 if any((m[0]['cable'], s) in held for s in m[1])]
@@ -3535,6 +3575,49 @@ def follow_fiber_ends(project, in_step):
     for e, strands in moves:
         e['strands'] = strands
     return [e['out'] for e, _ in moves]
+
+
+def settle_lifted_ends(project):
+    """Hold the records of outputs taken off their runs to those runs. Each
+    is on the strands its run starts on, wherever they were moved to, and
+    goes once its box is unpatched, its output is on a fiber again or another
+    output is on those strands. The processor end of such a run is not
+    checked off: nothing is plugged in there. Returns True where anything
+    changed."""
+    plan = fiber_plan_record(project)
+    lifted = fiber_lifted_ends(project)
+    if not lifted:
+        return False
+    boxes = fiber_box_index((project or {}).get('processors') or [],
+                            project=project)
+    feeds, legs = fiber_output_links(boxes), _legs_of(boxes)
+    on = [e for e in plan['ends']
+          if isinstance(e, dict) and not fiber_end_lifted(e)]
+    outs = {e.get('out') for e in on}
+    held = {(e.get('cable'), s) for e in on for s in e.get('strands') or []}
+    gone, changed = [], False
+    for e in lifted:
+        out = fiber_end_output(e)
+        bid, key = feeds.get(out) or (None, None)
+        raw = resolved_fiber_links(boxes[bid]['raw']).get(key) if bid else None
+        run = fiber_link_legs(raw, legs) if raw else []
+        first = run[0] if run else {}
+        strands = list(first.get('strands') or [])
+        if out in outs or not strands \
+                or any((first['cable'], s) in held for s in strands):
+            gone.append(e)
+            continue
+        if (e['cable'], e['strands']) != (first['cable'], strands):
+            e['cable'], e['strands'] = first['cable'], strands
+            changed = True
+        patched = fiber_link_patched(first)
+        if patched['processor']:
+            set_run_leg_patched(boxes, boxes[bid]['raw'], key, 0,
+                                dict(patched, processor=False))
+            changed = True
+    if gone:
+        plan['ends'] = [e for e in plan['ends'] if e not in gone]
+    return bool(gone) or changed
 
 
 def settle_bidi_ends(project, boxes=None):
@@ -3996,7 +4079,9 @@ def fiber_cables_in_use(project):
                 if isinstance(b.get(k), str):
                     used.add(b[k])
         for e in plan.get('ends') or []:
-            if isinstance(e, dict) and isinstance(e.get('cable'), str):
+            # (one an output was taken off is held by its run, below)
+            if isinstance(e, dict) and isinstance(e.get('cable'), str) \
+                    and not fiber_end_lifted(e):
                 used.add(e['cable'])
     legs = FiberLegIndex(project)
     for rec in _link_records((project or {}).get('processors') or []):

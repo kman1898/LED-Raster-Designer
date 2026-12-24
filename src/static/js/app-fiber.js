@@ -43,7 +43,7 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 import { MTP_POLARITIES, mtpPolarity, mtpPolarityWord, fiberFarStrand, fiberStrandsAtBox,
          fiberStrandPositions } from './mtp-polarity.js';
-import { fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberLegIndex, fiberBarrelMap } from './fiber-strands.js';
+import { fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberLegIndex, fiberBarrelMap, fiberRunOutputOff } from './fiber-strands.js';
 
 // TIA-598-D, in order, with the swatch the app paints for each. The
 // server's twin is processor_catalog.FIBER_COLORS.
@@ -330,6 +330,13 @@ class _Fiber {
     // back to through the Fiber Plan's barrels, then the link itself.
     fiberRunLegs(link, index = null) {
         return fiberLinkLegs(link, index || this.fiberLegIndex());
+    }
+
+    // Whether a box link's run has no output on it: taken off on the Fiber
+    // Plan tab, the rest of the run still patched to its box.
+    fiberOutputOff(link, index = null) {
+        const at = index || this.fiberLegIndex();
+        return fiberRunOutputOff(fiberLinkLegs(link, at), at);
     }
 
     // The first other box on `cable` whose stated mode is not `box`'s:
