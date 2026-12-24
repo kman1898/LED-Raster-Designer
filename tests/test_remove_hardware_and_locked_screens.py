@@ -156,7 +156,7 @@ def test_a_box_that_would_slide_under_a_locked_screen_stays(client):
     _ok(pin(client, screens, w, 0, cid, second[2][0]))
     _ok(client.put(f'/api/layer/{w}', json={'locked': True}))
     url = f'/api/processors/{pid}/cvts/{first[0]}'
-    refused(client, W_LOCKED, 'DELETE', url)
+    refused(client, 'CVT10-S B would move. ' + W_LOCKED, 'DELETE', url)
     _ok(client.put(f'/api/layer/{w}', json={'locked': False}))
     _ok(client.delete(url))
     after = boxes_on(client, cid)
@@ -283,5 +283,5 @@ def test_a_refusal_only_the_server_makes_leaves_no_step(page):
                 [ids['pid'], box])
     landed(pg)
     after = state(pg)
-    assert after['toasts'][-1:] == [V_LOCKED]
+    assert after['toasts'][-1:] == ['CVT10-S B would move. ' + V_LOCKED]
     assert after['page'] == before['page'] and after['history'] == before['history']
