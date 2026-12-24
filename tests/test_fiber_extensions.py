@@ -1,4 +1,4 @@
-"""Fiber extensions at the box end of a TAC or MTP link.
+"""Fiber extensions at the box end of a TAC link.
 
 The owner, 2026-11-02: "MTP cant run direct to X1 for example it would need
 an extension beyond that so being able to add a fiber extension off of it
@@ -16,8 +16,14 @@ would be nice same goes for Tac cable". His answers:
     (at the breakout end) and strand map; no map cable tag;
   - it is optional, and a link without one behaves exactly as before.
 
-Synthetic shows only: an SX40 whose XD A and XD B share one MTP 12, only
-XD A's X1 extended; a NovaStar H9 with a CVT10 on a TAC with an extension.
+An MTP has its own rule since 2026-12-24 ("MTP by itself cannot patch
+directly into processing. It needs extensions on every end"): an MTP
+breakout and a patch cable at each end, always (tests/test_mtp_breakouts.py);
+here an MTP's extension is only that patch cable's record.
+
+Synthetic shows only: an SX40 whose XD A and XD B share one TAC 12, TRUNK
+A, only XD A's X1 extended; a NovaStar H9 with a CVT10 on a TAC with an
+extension.
 
 Run locally (each session takes its own free port):
     python -m pytest tests/test_fiber_extensions.py -v --browser chromium
@@ -97,44 +103,52 @@ def _links(client, box_id):
     return (_raw_box(client, box_id) or {}).get('fiberLinks')
 
 
-def _shared_mtp(client):
-    """The SX40 show: MTP A (12, 300') on XD A's X1 (1-2) and XD B's X1
-    (3-4); only XD A's X1 has an extension - a fan-out to LC duplex, 10'
-    (picked: an MTP's own first pick is a duplex patch to LC duplex)."""
+def _shared_tac(client):
+    """The SX40 show: TRUNK A (TAC 12, LC duplex, 300') on XD A's X1 (1-2)
+    and XD B's X1 (3-4); only XD A's X1 has an extension - a fan-out to LC
+    duplex, 10'."""
     pid, xds = _sx40(client)
-    mtp = _new_cable(client, 'mtp', strands=12, ft=300, link={'boxId': xds[0], 'key': 'p1'})
-    _ok(_link(client, pid, xds[1], 'p1', {'cable': mtp['id']}))
+    tac = _new_cable(client, 'tac', strands=12, ft=300, connector='LC duplex', name='TRUNK A',
+                     link={'boxId': xds[0], 'key': 'p1'})
+    _ok(_link(client, pid, xds[1], 'p1', {'cable': tac['id']}))
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {}}))
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {'kind': 'fanout', 'boxEnd': 'LC duplex',
                                                         'ft': 10}}))
-    return pid, xds, mtp
+    return pid, xds, tac
 
 
 # ── the store, through the Flask client ──────────────────────────────────
 
-def test_an_extension_is_per_link_off_a_shared_mtp(client):
-    """+ Extension on XD A's X1 starts as a duplex patch to LC duplex (an
-    MTP's first pick, owner 2026-11-02: "for mtp patch should default";
-    2026-11-18: "lets make LC duplex the default for MTP extensions") with
-    its trunk end left to follow the MTP; the keys sent change it. XD B's
-    X1, on the same MTP, stores nothing new at all."""
+def test_an_extension_is_per_link_off_a_shared_tac(client):
+    """+ Extension on XD A's X1 starts as a fan-out to LC duplex (a TAC's
+    first pick) with its trunk end left to follow the TAC; the keys sent
+    change it. XD B's X1, on the same TAC, stores nothing new at all. On an
+    MTP the extension is its patch cable off the MTP breakout: a length,
+    nothing else (owner, 2026-12-24)."""
     pid, xds = _sx40(client)
-    mtp = _new_cable(client, 'mtp', strands=12, ft=300, link={'boxId': xds[0], 'key': 'p1'})
+    mtp = _new_cable(client, 'tac', strands=12, ft=300, connector='LC duplex',
+                     link={'boxId': xds[0], 'key': 'p1'})
     _ok(_link(client, pid, xds[1], 'p1', {'cable': mtp['id']}))
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {}}))
     assert _links(client, xds[0]) == {'p1': {'cable': mtp['id'], 'strands': [1, 2],
-                                             'extension': {'kind': 'patch', 'boxEnd': 'LC duplex'}}}
+                                             'extension': {'kind': 'fanout', 'boxEnd': 'LC duplex'}}}
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {'boxEnd': ' LC duplex ', 'ft': 10}}))
-    _ok(_link(client, pid, xds[0], 'p1', {'extension': {'trunkEnd': 'MTP / MPO'}}))
+    _ok(_link(client, pid, xds[0], 'p1', {'extension': {'trunkEnd': 'ST'}}))
     assert _links(client, xds[0])['p1']['extension'] == {
-        'kind': 'patch', 'trunkEnd': 'MTP / MPO', 'boxEnd': 'LC duplex', 'ft': 10}
+        'kind': 'fanout', 'trunkEnd': 'ST', 'boxEnd': 'LC duplex', 'ft': 10}
     # a blank end goes back to following the trunk; a blank length is none
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {'trunkEnd': '', 'ft': ''}}))
-    assert _links(client, xds[0])['p1']['extension'] == {'kind': 'patch', 'boxEnd': 'LC duplex'}
-    _ok(_link(client, pid, xds[0], 'p1', {'extension': {'kind': 'fanout', 'ft': 12.5}}))
-    assert _links(client, xds[0])['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex', 'ft': 12.5}
-    # the other box's link off the same MTP is exactly as before
+    assert _links(client, xds[0])['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex'}
+    _ok(_link(client, pid, xds[0], 'p1', {'extension': {'kind': 'patch', 'ft': 12.5}}))
+    assert _links(client, xds[0])['p1']['extension'] == {'kind': 'patch', 'boxEnd': 'LC duplex', 'ft': 12.5}
+    _ok(_link(client, pid, xds[0], 'p1', {'extension': {'kind': 'fanout'}}))
+    # the other box's link off the same TAC is exactly as before
     assert _links(client, xds[1]) == {'p1': {'cable': mtp['id'], 'strands': [3, 4]}}
+    # on an MTP: the patch cable's length, its ends' words never stored
+    real = _new_cable(client, 'mtp', strands=12, link={'boxId': xds[2], 'key': 'p1'})
+    _ok(_link(client, pid, xds[2], 'p1', {'extension': {'boxEnd': 'ST', 'ft': 8}}))
+    assert _links(client, xds[2])['p1'] == {'cable': real['id'], 'strands': [1, 2],
+                                            'extension': {'kind': 'patch', 'ft': 8}}
     # the resolved boxes carry it for every reader
     st = client.get('/api/processors').get_json()
     res = next(b for p in st['resolved'] if p['id'] == pid
@@ -162,19 +176,19 @@ def test_a_tac_starts_as_a_fan_out_to_lc_duplex_and_a_backup_link_has_its_own(cl
                link={'boxId': lc_cvt, 'key': 'p1'})
     _ok(_link(client, lc_pid, lc_cvt, 'p1', {'extension': {}}))
     assert _links(client, lc_cvt)['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex'}
-    sx, xds, mtp = _shared_mtp(client)
+    sx, xds, mtp = _shared_tac(client)
     _ok(client.put(f'/api/processors/{sx}', json={'backupUnit': {'name': 'SX BU'}}))
     _ok(_link(client, sx, xds[0], 'b1', {'cable': mtp['id']}))
     assert 'extension' not in _links(client, xds[0])['b1']
     _ok(_link(client, sx, xds[0], 'b1', {'extension': {'kind': 'patch', 'ft': 6}}))
     links = _links(client, xds[0])
-    # a new one off the MTP: a duplex patch to LC duplex (owner, 2026-11-18)
+    # its kind as sent, its box end the first pick's LC duplex
     assert links['b1']['extension'] == {'kind': 'patch', 'boxEnd': 'LC duplex', 'ft': 6}
     assert links['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex', 'ft': 10}
 
 
 def test_the_refusals_say_why_and_store_nothing(client):
-    pid, xds, mtp = _shared_mtp(client)
+    pid, xds, mtp = _shared_tac(client)
     before = copy.deepcopy(_links(client, xds[0]))
     assert 'kind must be fanout or patch' in _refused(
         _link(client, pid, xds[0], 'p1', {'extension': {'kind': 'harness'}}))
@@ -196,7 +210,7 @@ def test_the_refusals_say_why_and_store_nothing(client):
 
 
 def test_remove_is_one_request_and_the_link_stays(client):
-    pid, xds, mtp = _shared_mtp(client)
+    pid, xds, mtp = _shared_tac(client)
     _ok(_link(client, pid, xds[0], 'p1', {'extension': None}))
     assert _links(client, xds[0]) == {'p1': {'cable': mtp['id'], 'strands': [1, 2]}}
     # removing one that is not there is harmless
@@ -206,8 +220,8 @@ def test_remove_is_one_request_and_the_link_stays(client):
 
 def test_moving_strands_or_trunk_keeps_it_and_opticalcon_or_copper_drops_it(client):
     """The extension is the link's patch at the box: new strands or another
-    TAC/MTP keep it; an opticalCON or copper on the link drops it."""
-    pid, xds, mtp = _shared_mtp(client)
+    TAC keep it; an opticalCON or copper on the link drops it."""
+    pid, xds, mtp = _shared_tac(client)
     ext = _links(client, xds[0])['p1']['extension']
     _ok(_link(client, pid, xds[0], 'p1', {'cable': mtp['id'], 'strands': [7, 8]}))
     assert _links(client, xds[0])['p1'] == {'cable': mtp['id'], 'strands': [7, 8], 'extension': ext}
@@ -226,12 +240,12 @@ def test_moving_strands_or_trunk_keeps_it_and_opticalcon_or_copper_drops_it(clie
 
 
 def test_the_delete_cascade(client):
-    """Clearing the link, deleting the box, or the MTP going with its last
+    """Clearing the link, deleting the box, or the TAC going with its last
     link each takes the extension with it."""
-    pid, xds, mtp = _shared_mtp(client)
+    pid, xds, mtp = _shared_tac(client)
     _ok(_link(client, pid, xds[0], 'p1', {'cable': None}))
     assert _links(client, xds[0]) is None
-    # the MTP's last link goes: the MTP goes, nothing of it is left
+    # the TAC's last link goes: the TAC goes, nothing of it is left
     _ok(_link(client, pid, xds[0], 'p1', {'cable': mtp['id']}))
     assert 'extension' not in _links(client, xds[0])['p1']
     _ok(_link(client, pid, xds[0], 'p1', {'extension': {'ft': 10}}))
@@ -239,7 +253,7 @@ def test_the_delete_cascade(client):
     _ok(_link(client, pid, xds[0], 'p1', {'cable': None}))
     assert 'fiberCables' not in client.get('/api/project').get_json()
     # the box goes: its links and their extensions with it
-    pid, xds, mtp = _shared_mtp(client)
+    pid, xds, mtp = _shared_tac(client)
     _ok(client.delete(f'/api/processors/{pid}/cvts/{xds[0]}'))
     assert _raw_box(client, xds[0]) is None
     proj = client.get('/api/project').get_json()
@@ -249,7 +263,7 @@ def test_the_delete_cascade(client):
 def test_save_load_and_undo_keep_it(client):
     """The undo snapshot is the whole project PUT back, and a saved file is
     the same project POSTed to the load funnel: the extension rides both."""
-    pid, xds, mtp = _shared_mtp(client)
+    pid, xds, mtp = _shared_tac(client)
     want = copy.deepcopy(_links(client, xds[0]))
     snapshot = copy.deepcopy(client.get('/api/project').get_json())
     _ok(_link(client, pid, xds[0], 'p1', {'extension': None}))
@@ -301,12 +315,13 @@ def test_the_shape_reader():
     assert catalog._fiber_extension({'kind': 'patch', 'ft': '25'}) == {'kind': 'patch', 'ft': 25}
     assert catalog._fiber_extension({'ft': 10}) is None
     assert catalog._fiber_extension('fanout') is None
-    # a new one: a duplex patch to LC duplex off an MTP (owner, 2026-11-18),
-    # a fan-out to LC duplex off a TAC
-    assert catalog.merge_fiber_extension(None, {}, {'kind': 'mtp'}) == {
-        'kind': 'patch', 'boxEnd': 'LC duplex'}
+    # a new one: a fan-out to LC duplex off a TAC; off an MTP the patch
+    # cable off its MTP breakout, a length only (owner, 2026-12-24)
+    assert catalog.merge_fiber_extension(None, {}, {'kind': 'mtp'}) == {'kind': 'patch'}
     # one already stored keeps what it has: an old blank box end stays
     # blank for the user to pick
+    assert catalog.merge_fiber_extension({'kind': 'patch'}, {'ft': 5}, {'kind': 'tac'}) == {
+        'kind': 'patch', 'ft': 5}
     assert catalog.merge_fiber_extension({'kind': 'patch'}, {'ft': 5}, {'kind': 'mtp'}) == {
         'kind': 'patch', 'ft': 5}
     assert catalog.merge_fiber_extension(None, {}, {'kind': 'tac'}) == {
@@ -323,9 +338,9 @@ def test_the_shape_reader():
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 # WALL: one screen, so the pull sheet has a position.
-# SX: an SX40 - MTP A (12, 300') on XD A's X1 (1-2, a duplex patch to LC
-# duplex, 10') and XD B's X1 (3-4, no extension); an opticalCON DUO on XD
-# C's X1.
+# SX: an SX40 - TRUNK A (TAC 12, LC duplex, 300') on XD A's X1 (1-2, a
+# fan-out to LC duplex, 10') and XD B's X1 (3-4, no extension); an
+# opticalCON DUO on XD C's X1.
 # NOVA: an H9 with an H_4xfiber - a CVT10 on TAC A (12, 500', ST), its
 # OPT 1 extended with a fan-out to LC duplex, 10'.
 # Each kind is sent, not left to the first pick, so these tests read the
@@ -346,12 +361,12 @@ SEED_JS = replaces_show("""async () => {
     let st = await j('POST', '/api/processors', {deviceId: 'brompton-sx40', name: 'SX'});
     const sx = last(st).id;
     const xds = last(st).slots[0].card.cvts.map(b => b.id);
-    st = await j('POST', '/api/fiber-cables', {kind: 'mtp', strands: 12, ft: 300,
-                                               link: {boxId: xds[0], key: 'p1'}});
+    st = await j('POST', '/api/fiber-cables', {kind: 'tac', strands: 12, ft: 300, connector: 'LC duplex',
+                                               name: 'TRUNK A', link: {boxId: xds[0], key: 'p1'}});
     const mtp = cable(st);
     await j('PUT', `/api/processors/${sx}/cvts/${xds[1]}/fiber-links/p1`, {cable: mtp.id});
     await j('PUT', `/api/processors/${sx}/cvts/${xds[0]}/fiber-links/p1`,
-            {extension: {kind: 'patch', boxEnd: 'LC duplex', ft: 10}});
+            {extension: {kind: 'fanout', boxEnd: 'LC duplex', ft: 10}});
     await j('POST', '/api/fiber-cables', {kind: 'opticalcon-duo', link: {boxId: xds[2], key: 'p1'}});
     st = await j('POST', '/api/processors', {deviceId: 'novastar-h9', name: 'NOVA'});
     const nova = last(st).id;
@@ -477,18 +492,19 @@ def _history(pg):
 
 
 def test_the_box_sheet_shows_the_extension_under_its_link(page):
-    """XD A's ≡ sheet: its X1 row (on MTP A) is followed by the extension
-    line - "X1 extension", Duplex patch, the trunk end following the MTP
-    (MTP / MPO), LC duplex, 10, Remove - each end with its dropdown caret. No + Extension on a link that has one; XD C's opticalCON link
-    offers none."""
+    """XD A's ≡ sheet: its X1 row (on TRUNK A) is followed by the extension
+    line - "X1 extension", Fan-out, the trunk end following the TAC (LC
+    duplex), LC duplex, 10, Remove - each end with its dropdown caret. No
+    + Extension on a link that has one; XD C's opticalCON link offers
+    none."""
     pg, ids = page
     sec = _section(pg, ids['xds'][0])
     assert sec['rows'][0]['link'] == f"{ids['xds'][0]}:p1"
     assert '+ Extension' not in sec['rows'][0]['buttons'], sec
     assert sec['rows'][0]['nextIsExt'], sec
     assert sec['exts'] == [{
-        'link': f"{ids['xds'][0]}:p1", 'cap': 'X1 extension', 'kind': 'patch',
-        'kinds': ['Fan-out', 'Duplex patch'], 'ends': ['MTP / MPO', 'LC duplex'],
+        'link': f"{ids['xds'][0]}:p1", 'cap': 'X1 extension', 'kind': 'fanout',
+        'kinds': ['Fan-out', 'Duplex patch'], 'ends': ['LC duplex', 'LC duplex'],
         'carets': 2,
         'ft': '10', 'buttons': ['Remove']}], sec
     sec = _section(pg, ids['xds'][2])
@@ -501,9 +517,9 @@ def test_the_box_sheet_shows_the_extension_under_its_link(page):
 
 
 def test_plus_extension_edits_and_remove_are_one_step_each(page):
-    """XD B's X1 shares MTP A with no extension: + Extension adds one -
-    a duplex patch to LC duplex, an MTP's first pick, reading "MTP / MPO to
-    LC duplex" - in ONE history entry; its length is typed; Remove takes it
+    """XD B's X1 shares TRUNK A with no extension: + Extension adds one -
+    a fan-out to LC duplex, a TAC's first pick, reading "LC duplex to LC
+    duplex" - in ONE history entry; its length is typed; Remove takes it
     off in one click and one entry; undo brings it back. It is left as XD
     A's twin for the pull sheet test."""
     pg, ids = page
@@ -515,7 +531,7 @@ def test_plus_extension_edits_and_remove_are_one_step_each(page):
     pg.locator(f'[data-lrd-field="fiber-ext-add-{b}-p1"]').click()
     links = _wait_links(pg, b, lambda v: v and 'extension' in v['p1'])
     assert links['p1'] == {'cable': ids['mtp']['id'], 'strands': [3, 4],
-                           'extension': {'kind': 'patch', 'boxEnd': 'LC duplex'}}
+                           'extension': {'kind': 'fanout', 'boxEnd': 'LC duplex'}}
     assert settled(pg, lambda: _history(pg), lambda h: h[0] == index + 1) == [index + 1, 'Add Fiber Extension']
     box_end = pg.locator(f'[data-lrd-field="fiber-ext-box-{b}-p1"]')
     box_end.wait_for()
@@ -525,16 +541,16 @@ def test_plus_extension_edits_and_remove_are_one_step_each(page):
         const l = app.fiberBoxLinks(app._dockFindCvt(box).cvt).find(x => x.key === 'p1');
         return app.fiberExtensionText(l.link.extension, l.cable);
     }""", b)
-    assert path == 'Duplex patch · MTP / MPO to LC duplex · no length', path
+    assert path == 'Fan-out · LC duplex to LC duplex · no length', path
     ft = pg.locator(f'[data-lrd-field="fiber-ext-ft-{b}-p1"]')
     ft.fill('10')
     ft.press('Enter')
     links = _wait_links(pg, b, lambda v: v and v['p1'].get('extension', {}).get('ft') == 10)
-    assert links['p1']['extension'] == {'kind': 'patch', 'boxEnd': 'LC duplex', 'ft': 10}
+    assert links['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex', 'ft': 10}
     assert settled(pg, lambda: _history(pg), lambda h: h[0] == index + 2) == [index + 2, 'Set Fiber Extension']
-    # typing the trunk's own connector stores nothing: it follows the MTP
+    # typing the trunk's own connector stores nothing: it follows the TAC
     trunk = pg.locator(f'[data-lrd-field="fiber-ext-trunk-{b}-p1"]')
-    assert trunk.input_value() == 'MTP / MPO'
+    assert trunk.input_value() == 'LC duplex'
     # Remove: one click, one entry, the link as it was
     pg.locator(f'[data-lrd-field="fiber-ext-remove-{b}-p1"]').click()
     links = _wait_links(pg, b, lambda v: v and 'extension' not in v['p1'])
@@ -542,61 +558,58 @@ def test_plus_extension_edits_and_remove_are_one_step_each(page):
     assert settled(pg, lambda: _history(pg), lambda h: h[0] == index + 3) == [index + 3, 'Remove Fiber Extension']
     pg.evaluate('() => window.app.undo()')
     links = _wait_links(pg, b, lambda v: v and 'extension' in v['p1'])
-    assert links['p1']['extension'] == {'kind': 'patch', 'boxEnd': 'LC duplex', 'ft': 10}
+    assert links['p1']['extension'] == {'kind': 'fanout', 'boxEnd': 'LC duplex', 'ft': 10}
     pg.evaluate('() => window.app.refreshProcessors()')
     pg.wait_for_timeout(300)
     assert ids['errors'] == []
 
 
 def test_the_pull_sheet_groups_identical_extensions(page):
-    """XD A's and XD B's extensions - a duplex patch, MTP / MPO to LC
-    duplex, 10' - are ONE row of 2; MTP A is still one row. Made 15' on XD
-    B, they are two rows; with XD B's removed, XD A's alone is a row of 1.
+    """XD A's and XD B's extensions - a fan-out, LC duplex to LC duplex,
+    10' - are ONE row of 2; TRUNK A is still one row. Made 15' on XD B,
+    they are two rows; with XD B's removed, XD A's alone is a row of 1.
     The NOVA CVT10's fan-out is its own row on NOVA's list."""
     pg, ids = page
+    PAT = 'Fan-out · LC duplex to LC duplex'
     out = pg.evaluate(LIST_JS)
-    pat = [r for r in out['totals'] if r[0].startswith('Duplex patch')]
-    assert [r[:3] for r in pat] == [['Duplex patch · MTP / MPO to LC duplex', "10'", 2]], out['totals']
-    assert 'ext · MTP A' in pat[0][4], pat
-    assert [r[:3] for r in out['totals'] if r[0].startswith('MTP')] == [['MTP 12 Type A', "300'", 1]], out['totals']
-    fan = [r for r in out['totals'] if r[0].startswith('Fan-out')]
+    pat = [r for r in out['totals'] if r[0] == PAT]
+    assert [r[:3] for r in pat] == [[PAT, "10'", 2]], out['totals']
+    assert 'ext · TRUNK A' in pat[0][4], pat
+    assert [r[:3] for r in out['totals'] if r[3] == 'TRUNK A'] == [['TAC 12 · LC duplex', "300'", 1]], out['totals']
+    fan = [r for r in out['totals'] if r[0].startswith('Fan-out · ST')]
     assert fan == [['Fan-out · ST to LC duplex · Single mode', "10'", 1, 'CVT10-S A (OPT 1)',
                     'ext · TAC A']], out['totals']
     nova = dict(out['hardware'])[ids['nova']]
     assert ['Fan-out · ST to LC duplex · Single mode', "10'", 1, 'CVT10-S A (OPT 1)',
             'ext · TAC A'] in nova, nova
     sx = dict(out['hardware'])[ids['sx']]
-    assert [r[:3] for r in sx if r[0].startswith('Duplex patch')] == [
-        ['Duplex patch · MTP / MPO to LC duplex', "10'", 2]], sx
+    assert [r[:3] for r in sx if r[0] == PAT] == [[PAT, "10'", 2]], sx
     b = ids['xds'][1]
     pg.evaluate(PUT_JS, [f"/api/processors/{ids['sx']}/cvts/{b}/fiber-links/p1", {'extension': {'ft': 15}}])
     out = pg.evaluate(LIST_JS)
-    pat = sorted(r[:3] for r in out['totals'] if r[0].startswith('Duplex patch'))
-    assert pat == [['Duplex patch · MTP / MPO to LC duplex', "10'", 1],
-                   ['Duplex patch · MTP / MPO to LC duplex', "15'", 1]], out['totals']
+    pat = sorted(r[:3] for r in out['totals'] if r[0] == PAT)
+    assert pat == [[PAT, "10'", 1], [PAT, "15'", 1]], out['totals']
     pg.evaluate(PUT_JS, [f"/api/processors/{ids['sx']}/cvts/{b}/fiber-links/p1", {'extension': None}])
     out = pg.evaluate(LIST_JS)
-    pat = [r for r in out['totals'] if r[0].startswith('Duplex patch')]
-    assert [r[:4] for r in pat] == [['Duplex patch · MTP / MPO to LC duplex', "10'", 1, 'XD A (X1)']], out['totals']
+    pat = [r for r in out['totals'] if r[0] == PAT]
+    assert [r[:4] for r in pat] == [[PAT, "10'", 1, 'XD A (X1)']], out['totals']
     assert ids['errors'] == []
 
 
 def test_the_binder_fiber_connections_shows_it_at_the_breakout(page):
-    """SX: trunk A's row ends AT THE BREAKOUT with "ext Duplex patch 10'" and
-    "MTP / MPO to LC duplex" after the MTP's legs at the breakout (an MTP
-    12 Type A: legs as the strands, the pair flipped there, owner
-    2026-11-18); trunk B's row, on the same MTP with no extension, reads
-    its legs alone. NOVA's OPT 1 ends the same way after the TAC's flipped
-    pair."""
+    """SX: trunk A's row ends AT THE BREAKOUT with "ext Fan-out 10'" and
+    "LC duplex to LC duplex" after the TAC's pair, flipped there; trunk B's
+    row, on the same TAC with no extension, reads its pair alone. NOVA's
+    OPT 1 ends the same way after its TAC's flipped pair."""
     pg, ids = page
     rows = pg.evaluate("""(pid) => {
         const app = window.app;
         const proc = app._processorsResolved.find(p => p.id === pid);
         return app._bFiberConnectionRows(proc).map(r => r.cells);
     }""", ids['sx'])
-    assert rows[0] == ['trunk A', 'MTP A (MTP 12 Type A)', '1 Blue · 2 Orange', 'X1 on XD A',
-                       "2 Orange · 1 Blue · ext Duplex patch 10' · MTP / MPO to LC duplex"], rows
-    assert rows[1] == ['trunk B', 'MTP A', '3 Green · 4 Brown', 'X1 on XD B',
+    assert rows[0] == ['trunk A', 'TRUNK A (TAC 12 · LC duplex)', '1 Blue · 2 Orange', 'X1 on XD A',
+                       "2 Orange · 1 Blue · ext Fan-out 10' · LC duplex to LC duplex"], rows
+    assert rows[1] == ['trunk B', 'TRUNK A', '3 Green · 4 Brown', 'X1 on XD B',
                        '4 Brown · 3 Green'], rows
     rows = pg.evaluate("""(pid) => {
         const app = window.app;
@@ -615,13 +628,10 @@ def test_the_strand_map_notes_it_beside_the_link(page):
         const proc = app._processorsResolved.find(p => p.id === pid);
         return app._bStrandMaps(proc).map(m => ({title: m.title, rows: m.rows.map(r => r.cells)}));
     }""", ids['sx'])
-    mtp = next(m for m in maps if m['title'].startswith('Strand map · MTP A'))
-    # an MTP's map has its legs AT THE BREAKOUT beside the strand (an MTP
-    # 12 Type A: leg n for strand n), then the link
-    assert [r[1] for r in mtp['rows'][:5]] == ['1 Blue', '2 Orange', '3 Green', '4 Brown', '5 Slate'], mtp
-    assert [r[2] for r in mtp['rows'][:5]] == [
-        "XD A · X1 · ext Duplex patch 10'", "XD A · X1 · ext Duplex patch 10'", 'XD B · X1', 'XD B · X1',
-        'spare'], mtp
+    tac = next(m for m in maps if m['title'].startswith('Strand map · TRUNK A'))
+    assert [r[1] for r in tac['rows'][:5]] == [
+        "XD A · X1 · ext Fan-out 10'", "XD A · X1 · ext Fan-out 10'", 'XD B · X1', 'XD B · X1',
+        'spare'], tac
     maps = pg.evaluate("""(pid) => {
         const app = window.app;
         const proc = app._processorsResolved.find(p => p.id === pid);
@@ -635,15 +645,15 @@ def test_the_text_helpers(page):
     """No length reads "no length"; an end left blank on a TAC with no ends
     names only the other; the one-line text the guide's note uses. A new
     extension's first pick reads LC duplex at both ends off an LC duplex
-    TAC, ST to LC duplex off an ST one, and MTP / MPO to LC duplex off an
-    MTP."""
+    TAC and ST to LC duplex off an ST one; an MTP's is the patch cable off
+    its MTP breakout, "Patch cable · LC duplex"."""
     pg, _ids = page
     out = pg.evaluate("""() => {
         const app = window.app;
         const tac = {kind: 'tac', strands: 12}, st = {kind: 'tac', strands: 12, connector: 'ST'};
         const mtp = {kind: 'mtp', strands: 12};
         const lc = {kind: 'tac', strands: 12, connector: 'LC duplex'};
-        const tacFirst = {kind: 'fanout', boxEnd: 'LC duplex'}, mtpFirst = {kind: 'patch', boxEnd: 'LC duplex'};
+        const tacFirst = {kind: 'fanout', boxEnd: 'LC duplex'}, mtpFirst = {kind: 'patch', mtp: 'box'};
         return [
             app.fiberExtensionText({kind: 'patch'}, tac),
             app.fiberExtensionText({kind: 'patch', boxEnd: 'LC duplex', ft: 10}, tac),
@@ -660,7 +670,7 @@ def test_the_text_helpers(page):
                    'Fan-out · MTP / MPO to LC duplex',
                    'Fan-out · LC duplex to LC duplex · no length',
                    'Fan-out · ST to LC duplex · no length',
-                   'Duplex patch · MTP / MPO to LC duplex · no length']
+                   'Patch cable · LC duplex · no length']
 
 
 # ── the ends read as dropdowns (owner, 2026-11-18) ───────────────────────
@@ -822,9 +832,9 @@ def test_a_typed_connector_of_ones_own_still_commits(page):
     pg.wait_for_timeout(400)
     assert len(_puts(pg)) == 1, _puts(pg)
     assert _focused(pg) != key
-    # the trunk end: pick LC duplex, then the MTP's own back (stored blank)
+    # the trunk end: pick ST, then the TAC's own back (stored blank)
     trunk = f'fiber-ext-trunk-{b}-p1'
-    for pick, stored in (('LC duplex', 'LC duplex'), ('MTP / MPO', None)):
+    for pick, stored in (('ST', 'ST'), ('LC duplex', None)):
         pg.locator(f'[data-lrd-combo-caret="{trunk}"]').click()
         _menu(pg, trunk).get_by_role('option', name=pick, exact=True).click()
         links = _wait_links(pg, b, lambda v, s=stored: v and v['p1']['extension'].get('trunkEnd') == s)

@@ -871,6 +871,70 @@ class _PullList {
                 `ext · ${l.cable.name || this.fiberCableTypeText(l.cable)}` + (has ? '' : ' · no length')];
     }
 
+    // One of an MTP end's patch cables (owner, 2026-12-24; fiberMtpEnds'
+    // `patches`) as a pull row's cells: "Patch cable · opticalCON QUAD",
+    // its length (the longest of the links it carries), one, where it
+    // plugs in - "XD A (X1)", "XD A (X1, X2)" for one QUAD cable to both,
+    // the processor at the processor end, a signal by its name - and the
+    // MTP it comes off in Notes ("MTP A processor end", "no length" where
+    // none is typed). Rows merge by type and length.
+    _pullFiberMtpPatchCells(e, g) {
+        const ft = g.ft;
+        const has = Number.isFinite(ft) && ft > 0;
+        const boxes = new Map();
+        const who = [];
+        for (const l of g.items) {
+            if (l.signal) { who.push(l.signal.name || 'Signal'); continue; }
+            if (e.end === 'processor') { who.push((l.proc && (l.proc.name || l.proc.deviceName)) || ''); continue; }
+            const t = this.pullBoxTitle(l.box);
+            if (!boxes.has(t)) boxes.set(t, []);
+            boxes.get(t).push(l.title);
+        }
+        for (const [t, ports] of boxes) who.push(`${t} (${ports.join(', ')})`);
+        return [this.fiberExtensionType({ kind: 'patch', mtp: e.end, cable: e.cable }, e.cable), has ? this.pullLengthText(ft) : '', 1,
+                [...new Set(who.filter(Boolean))].join(', '),
+                `${e.cable.name || this.fiberCableTypeText(e.cable)} ${e.end} end` + (has ? '' : ' · no length')];
+    }
+
+    // Each MTP end (fiberMtpEnds) by the box links it serves: Map "box:key"
+    // -> [{ e, g, i }], `g` the patch cable (its `i`th) that link rides.
+    _pullMtpEndsByLink() {
+        const out = new Map();
+        if (typeof this.fiberMtpEnds !== 'function') return out;
+        for (const e of this.fiberMtpEnds()) {
+            e.patches.forEach((g, i) => {
+                for (const l of g.items) {
+                    if (!l.box) continue;
+                    const k = `${l.box.id}:${l.key}`;
+                    if (!out.has(k)) out.set(k, []);
+                    out.get(k).push({ e, g, i });
+                }
+            });
+        }
+        return out;
+    }
+
+    // The rows a link brings for its MTP ends: each breakout it plugs into
+    // and the patch cable it rides there, each said once however many
+    // links share it - [{ key, cells }]. An MTP's patch cable at the box is
+    // said here, never as the link's extension row.
+    _pullMtpCellsFor(l, ends) {
+        const out = [];
+        for (const { e, g, i } of (ends && l && l.box ? ends.get(`${l.box.id}:${l.key}`) : null) || []) {
+            out.push({ key: `mtp:${e.key}`, cells: this._pullFiberMtpBreakoutCells(e) });
+            out.push({ key: `mtpg:${e.key}:${i}`, cells: this._pullFiberMtpPatchCells(e, g) });
+        }
+        return out;
+    }
+
+    // An MTP breakout as a pull row's cells: "MTP breakout · MTP to LC
+    // duplex", no length, one, the MTP's name, and which end in Notes.
+    _pullFiberMtpBreakoutCells(e) {
+        const boxes = e.end === 'box' ? [...new Set(e.links.map(l => (l.box ? this.pullBoxTitle(l.box) : l.title)))] : [];
+        return [this.fiberMtpBreakoutType(e.cable, e.end), '', 1, e.cable.name || '',
+                `${e.end} end${boxes.length ? ` · ${boxes.join(', ')}` : ''}`];
+    }
+
     pullPowerConnectorName(appName) {
         const name = String(appName || '').trim();
         return POWER_CONNECTOR_SHEET_NAMES[name] || name;
@@ -1453,6 +1517,8 @@ class _PullList {
         // skips them (_pullScreenList).
         const noLength = [];
         const fiberSeen = new Set();      // a box's fiber trunk, said once
+        // each MTP end's breakout and patch cables, by the links they serve
+        const mtpEnds = this._pullMtpEndsByLink();
         // Where a device's gear row falls back to when the device has no
         // location: the first screen a distro feeds, the first screen
         // whose port a box delivers.
@@ -1524,7 +1590,7 @@ class _PullList {
         for (const base of bases) {
             for (const layer of base.layers) {
                 const scr = this._pullScreenList(layer, {
-                    settings, distroById, boxesSeen, directSeen, breakoutsSeen, twofersSeen, snakesSeen, fiberSeen, hw, saidOnce,
+                    settings, distroById, boxesSeen, directSeen, breakoutsSeen, twofersSeen, snakesSeen, fiberSeen, hw, saidOnce, mtpEnds,
                     distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength,
                 });
                 byScreen[layer.id] = scr;
@@ -1688,9 +1754,16 @@ class _PullList {
                 for (const l of this.fiberBoxLinks(box)) {
                     // the link's own extension at the box end, once per link
                     const extKey = `ext:${l.box.id}:${l.key}`;
-                    if (!l.copper && this.fiberLinkExtension(l) && !fiberSeen.has(extKey)) {
+                    if (!l.copper && this.fiberLinkExtension(l) && !(l.cable && l.cable.kind === 'mtp') && !fiberSeen.has(extKey)) {
                         fiberSeen.add(extKey);
                         const [type, length, qty, label, notes] = this._pullFiberExtensionCells(l);
+                        place({ type, length, qty, label, notes, side: 'data' });
+                    }
+                    // an MTP's breakouts and its patch cable at the processor
+                    for (const { key: mk, cells } of this._pullMtpCellsFor(l, mtpEnds)) {
+                        if (fiberSeen.has(mk)) continue;
+                        fiberSeen.add(mk);
+                        const [type, length, qty, label, notes] = cells;
                         place({ type, length, qty, label, notes, side: 'data' });
                     }
                     const key = l.copper ? `cu:${l.box.id}:${l.key}` : (l.cable ? `fib:${l.cable.id}` : null);
@@ -1735,6 +1808,24 @@ class _PullList {
             }
             for (const b of pick.barrels) {
                 at({ type: b.type, length: 'EA', qty: b.qty, label: b.label, notes: '', side: 'data' }, b.where);
+            }
+        }
+        // ...and every MTP breakout and patch cable no box run said: a
+        // signal's (owner, 2026-12-24: an MTP never plugs straight into
+        // anything), where its end is
+        if (typeof this.fiberMtpEnds === 'function') {
+            const where = (e) => (typeof this._bfPlaceName === 'function' ? this._bfPlaceName(e.at) : null) || null;
+            const say = (key, cells, e) => {
+                if (fiberSeen.has(key)) return;
+                fiberSeen.add(key);
+                const [type, length, qty, label, notes] = cells;
+                if (!gearAt({ type, length, qty, label, notes, side: 'data' }, where(e), null) && bases.length) {
+                    land(bases[0].key, { type, length, qty, label, notes, side: 'data' }, null);
+                }
+            };
+            for (const e of this.fiberMtpEnds()) {
+                say(`mtp:${e.key}`, this._pullFiberMtpBreakoutCells(e), e);
+                e.patches.forEach((g, i) => say(`mtpg:${e.key}:${i}`, this._pullFiberMtpPatchCells(e, g), e));
             }
         }
         const boxesOn = new Map();            // String(distroId) -> boxes in use
@@ -2291,7 +2382,7 @@ class _PullList {
                     // the link's own extension at the box end, said once
                     // per link, where its box sits
                     const extKey = `ext:${l.box.id}:${l.key}`;
-                    if (!l.copper && this.fiberLinkExtension(l)) {
+                    if (!l.copper && this.fiberLinkExtension(l) && !(l.cable && l.cable.kind === 'mtp')) {
                         if (fiberSeen.has(extKey)) tagOnce(extKey);
                         else {
                             fiberSeen.add(extKey);
@@ -2299,6 +2390,15 @@ class _PullList {
                             saidOnce.set(extKey, er);
                             push(er);
                         }
+                    }
+                    // an MTP's breakouts (owner, 2026-12-24) and its patch
+                    // cable at the processor, each said once
+                    for (const { key: mk, cells } of this._pullMtpCellsFor(l, ctx.mtpEnds)) {
+                        if (fiberSeen.has(mk)) { tagOnce(mk); continue; }
+                        fiberSeen.add(mk);
+                        const mr = row(...cells, at);
+                        saidOnce.set(mk, mr);
+                        push(mr);
                     }
                     const key = l.copper ? `cu:${l.box.id}:${l.key}` : `fib:${l.cable.id}`;
                     if (fiberSeen.has(key)) { tagOnce(key); continue; }

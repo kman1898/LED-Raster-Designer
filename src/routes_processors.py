@@ -548,6 +548,10 @@ def _state(status=200, extra=None):
     # and a cable the request left with no link goes.
     catalog.settle_fiber(app.current_project,
                          g.get('fiber_used_before'))
+    # ...and every MTP end at ports has its MTP breakout and patch cables
+    # (owner, 2026-12-24), added in this same request: one undo step with
+    # the patch that called for them.
+    _settle_mtp_breakouts()
     # ...and an output whose link was just switched to BiDi is on one
     # strand, its box input's.
     catalog.settle_bidi_ends(app.current_project)
@@ -852,6 +856,43 @@ def _removal_locked(take, what):
         return None
     log_event('hardware_removal_refused', {'what': what, 'reason': said})
     return jsonify({'error': said, 'locked': True}), 409
+
+
+def _settle_mtp_breakouts():
+    """Give every MTP end at ports its breakout and patch cables
+    (processor_catalog settle_mtp_breakouts) and log what was added."""
+    report = catalog.settle_mtp_breakouts(app.current_project)
+    for added in report['added']:
+        log_event('mtp_breakouts_added', added, area='data', msg=(
+            f'{added.get("name") or "An MTP"} got '
+            f'{catalog.mtp_ends_words(added["breakouts"], added["patches"])}'
+            f', MTP to LC duplex: an MTP cannot plug straight into a '
+            f'processor or a box.'))
+    for conv in report['converted']:
+        log_event('mtp_fanout_to_patch', conv, area='data', msg=(
+            f'The fan-out on {conv["box"]} {conv["key"]} is that link\u2019s '
+            f'patch cable now, off its MTP breakout, the length kept.'))
+    return report
+
+
+def _box_locked(boxes, box_id):
+    """The designer's locked message for the locked screens one box
+    feeds, '' where none is (the Fiber Plan's rule for a box's links,
+    app-fiber-plan.js _fpRefuseLocked)."""
+    project = app.current_project
+    locked = {str(l.get('id')): l for l in project.get('layers') or []
+              if isinstance(l, dict) and assignment.locked_by(project, l)}
+    if not locked or box_id not in boxes:
+        return ''
+    procs = _processors()
+    under = _under_screens(procs, _sockets_and_boxes(procs),
+                           assignment.pins_of(project) or [])
+    held = [layer for layer_id, layer in locked.items()
+            if any(on and on[0] == box_id
+                   for carried in (under.get(layer_id)
+                                   or under.get(layer.get('id')) or {}).values()
+                   for on in carried or [])]
+    return _locked_layers(held)
 
 
 def _fiber_locked(boxes, cable_id):
@@ -2096,6 +2137,10 @@ def _set_fiber_link(raw, key, cable_id, strands):
     cable = _find_fiber_cable(cable_id) or {}
     if old.get('extension') and cable.get('kind') in catalog.FIBER_STRANDED_KINDS:
         link['extension'] = old['extension']
+    # the processor end's patch cable length stays with the run while it
+    # starts on an MTP (settle_mtp_breakouts lets it go otherwise)
+    if old.get(catalog.PROCESSOR_EXTENSION):
+        link[catalog.PROCESSOR_EXTENSION] = old[catalog.PROCESSOR_EXTENSION]
     if old.get('patched') and old.get('cable') == cable_id \
             and old.get('strands') == link['strands']:
         link['patched'] = old['patched']
@@ -2113,6 +2158,22 @@ def _set_fiber_extension(entry, key, data):
     port = catalog.fiber_link_title(key, device)
     link = catalog.resolved_fiber_links(raw).get(key)
     body = data.get('extension')
+    on = _find_fiber_cable((link or {}).get('cable')) or {}
+    if on.get('kind') == 'mtp':
+        # an MTP's patch cable at the box is always there (owner,
+        # 2026-12-24): its length changes, nothing else
+        said = _box_locked(_fiber_boxes(), res.get('id'))
+        if said:
+            return jsonify({'error': said, 'locked': True}), 409
+        if body is None:
+            return jsonify({'error': (
+                f'{title} {port} is on an MTP, which always has an MTP '
+                f'breakout and a patch cable at the box. Clear its length '
+                f'instead.')}), 400
+        if isinstance(body, dict) and body.get('kind') not in (None, 'patch'):
+            return jsonify({'error': (
+                f'{title} {port} is on an MTP: what runs from its MTP '
+                f'breakout to the box is a patch cable, never a fan-out.')}), 400
     if body is None:
         if link and link.get('extension'):
             raw['fiberLinks'][key].pop('extension', None)
@@ -2139,6 +2200,41 @@ def _set_fiber_extension(entry, key, data):
     stored['extension'] = ext
     log_event('fiber_extension_set', {'box': res.get('id'), 'key': key,
                                       'extension': ext})
+    return _state()
+
+
+def _set_processor_patch(entry, key, data):
+    """The processor end's patch cable of a run that starts on an MTP:
+    {processorExtension: {ft}} sets its length, {processorExtension: null}
+    clears it (the patch cable itself is always there)."""
+    res, raw = entry['res'], entry['raw']
+    title = catalog.fiber_box_title(entry)
+    port = catalog.fiber_link_title(key, catalog.get_device(res.get('deviceId')))
+    boxes = _fiber_boxes()
+    starts = {(bid, k) for e in catalog.mtp_breakout_ends(app.current_project, boxes)
+              if e['end'] == 'processor' for bid, k in e['links']}
+    if (res.get('id'), key) not in starts:
+        return jsonify({'error': (
+            f'The run to {title} {port} does not start on an MTP at the '
+            f'processor, so it has no patch cable there.')}), 400
+    said = _box_locked(boxes, res.get('id'))
+    if said:
+        return jsonify({'error': said, 'locked': True}), 409
+    body = data.get(catalog.PROCESSOR_EXTENSION)
+    stored = raw['fiberLinks'][key]
+    if body is None:
+        stored.pop(catalog.PROCESSOR_EXTENSION, None)
+    else:
+        if not isinstance(body, dict) or any(k not in ('ft', 'kind') for k in body) \
+                or body.get('kind') not in (None, 'patch'):
+            return jsonify({'error': 'processorExtension must be {ft}, or null.'}), 400
+        why = catalog.check_fiber_extension({'ft': body.get('ft')}, unit=app.cable_unit())
+        if why:
+            return jsonify({'error': why}), 400
+        stored[catalog.PROCESSOR_EXTENSION] = catalog.mtp_patch_record(body)
+    log_event('mtp_processor_patch_set', {
+        'box': res.get('id'), 'key': key,
+        'patch': stored.get(catalog.PROCESSOR_EXTENSION)})
     return _state()
 
 
@@ -2273,6 +2369,42 @@ def update_fiber_cable(cable_id):
     why = _check_trunk_places(data, cable)
     if why:
         return jsonify({'error': why}), 400
+    if isinstance(data, dict) and 'breakouts' in data:
+        # what an MTP's breakout at either end turns it into (owner,
+        # 2026-12-24): LC duplex, ST, opticalCON DUO or opticalCON QUAD
+        why = catalog.check_mtp_breakouts(
+            data['breakouts'], {'kind': data['kind'] if retype else cable.get('kind')})
+        if why:
+            return jsonify({'error': why}), 400
+        said = _fiber_locked(boxes, cable_id)
+        if said:
+            log_event('mtp_breakout_refused', {'id': cable_id, 'reason': said})
+            return jsonify({'error': said, 'locked': True}), 409
+    patch_links = patch_signals = None
+    if isinstance(data, dict) and 'mtpPatch' in data:
+        # one length for every patch cable at one end of an MTP (at one
+        # location with `at`): {end, at?, ft} - ft null clears them
+        body = data['mtpPatch']
+        if cable.get('kind') != 'mtp' or retype:
+            return jsonify({'error': 'Only an MTP has patch cables off its MTP breakouts.'}), 400
+        if not isinstance(body, dict) or body.get('end') not in catalog.MTP_ENDS:
+            return jsonify({'error': 'mtpPatch must be {end: processor or box, at, ft}.'}), 400
+        why = catalog.check_fiber_extension({'ft': body.get('ft')}, unit=app.cable_unit())
+        if why:
+            return jsonify({'error': why}), 400
+        mine = [e for e in catalog.mtp_breakout_ends(app.current_project, boxes)
+                if e['cable'] == cable_id and e['end'] == body['end']
+                and ('at' not in body or e['at'] == (body.get('at') or None))]
+        patch_links = [ref for e in mine for ref in e['links']]
+        patch_signals = [ref for e in mine for ref in e['signals']]
+        if not patch_links and not patch_signals:
+            return jsonify({'error': (
+                f'{cable.get("name") or "This MTP"} has no patch cables at '
+                f'that end: it plugs into no '
+                f'{"processor" if body["end"] == "processor" else "box"} there.')}), 400
+        said = _fiber_locked(boxes, cable_id)
+        if said:
+            return jsonify({'error': said, 'locked': True}), 409
     if retype:
         # The fiber that feeds a locked screen's boxes stays as it is
         # (the Fiber Plan's rule, app-fiber-plan.js _fpRefuseLocked).
@@ -2285,6 +2417,32 @@ def update_fiber_cable(cable_id):
                                              boxes)
     catalog.store_fiber_cable(app.current_project, data, _next_seq, cable)
     _store_trunk_places(data, cable)
+    if isinstance(data, dict) and 'breakouts' in data:
+        catalog.store_mtp_breakouts(cable, data['breakouts'])
+        log_event('mtp_breakout_set', {'id': cable_id, 'name': cable.get('name'),
+                                       'breakouts': cable['breakouts']})
+    if patch_links is not None:
+        end, ft = data['mtpPatch']['end'], data['mtpPatch'].get('ft')
+        for sid, side in patch_signals:
+            spot = (_find_signal(sid) or {}).get(side)
+            if not isinstance(spot, dict):
+                continue
+            if catalog._cable_ft(ft) is None:
+                spot.pop(catalog.MTP_SIGNAL_PATCH, None)
+            else:
+                spot[catalog.MTP_SIGNAL_PATCH] = catalog._cable_ft(ft)
+        for bid, key in patch_links:
+            link = boxes[bid]['raw']['fiberLinks'][key]
+            if end == 'box':
+                link['extension'] = catalog.mtp_patch_record({'ft': ft})
+            elif catalog._cable_ft(ft) is None:
+                link.pop(catalog.PROCESSOR_EXTENSION, None)
+            else:
+                link[catalog.PROCESSOR_EXTENSION] = catalog.mtp_patch_record({'ft': ft})
+        log_event('mtp_patch_lengths_set', {'id': cable_id, 'name': cable.get('name'),
+                                            'end': end, 'ft': ft,
+                                            'links': [f'{b}:{k}' for b, k in patch_links],
+                                            'signals': [f'{i}:{s}' for i, s in patch_signals]})
     note = None
     if retype:
         # what went with the old type is said, never dropped silently
@@ -2463,6 +2621,8 @@ def set_fiber_link(processor_id, cvt_id, key):
         return _set_copper_link(entry, key, data)
     if 'extension' in data and 'cable' not in data:
         return _set_fiber_extension(entry, key, data)
+    if catalog.PROCESSOR_EXTENSION in data and 'cable' not in data:
+        return _set_processor_patch(entry, key, data)
     if 'cable' in data and not data.get('cable'):
         links = cvt.get('fiberLinks') or {}
         if key in links:
@@ -2925,6 +3085,32 @@ def update_fiber_signal(signal_id):
     fields, why = _signal_fields(data, old)
     if why:
         return jsonify({'error': why}), 400
+    # an end edited keeps its patch cable length off an MTP breakout unless
+    # the body says one; {patches: {from?, to?}} sets them (null clears)
+    for end in catalog.FIBER_SIGNAL_ENDS:
+        if end in fields and catalog.MTP_SIGNAL_PATCH not in (data.get(end) or {}) \
+                and catalog.MTP_SIGNAL_PATCH in old[end]:
+            fields[end][catalog.MTP_SIGNAL_PATCH] = old[end][catalog.MTP_SIGNAL_PATCH]
+    if 'patches' in data:
+        ask = data['patches']
+        if not isinstance(ask, dict) or any(k not in catalog.FIBER_SIGNAL_ENDS for k in ask):
+            return jsonify({'error': 'patches must be {from?, to?}, each a length or null.'}), 400
+        meets = {side for e in catalog.mtp_breakout_ends(app.current_project, _fiber_boxes())
+                 for sid, side in e['signals'] if sid == signal_id}
+        for end, ft in ask.items():
+            if end not in meets:
+                return jsonify({'error': (
+                    f'{catalog._cap(catalog.fiber_signal_words(old))} does not meet an MTP '
+                    f'at its {"start" if end == "from" else "finish"}, so it has no patch '
+                    f'cable there.')}), 400
+            why = catalog.check_fiber_extension({'ft': ft}, unit=app.cable_unit())
+            if why:
+                return jsonify({'error': why}), 400
+            spot = dict(fields.get(end) or old[end])
+            spot.pop(catalog.MTP_SIGNAL_PATCH, None)
+            if catalog._cable_ft(ft) is not None:
+                spot[catalog.MTP_SIGNAL_PATCH] = catalog._cable_ft(ft)
+            fields[end] = spot
     merged = dict(old, **fields)
     if merged.get('count') is None:
         merged.pop('count', None)

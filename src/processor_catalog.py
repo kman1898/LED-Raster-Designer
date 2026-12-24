@@ -3087,7 +3087,314 @@ def merge_fiber_extension(old, body, cable):
                 ext.pop('ft', None)
             else:
                 ext['ft'] = ft
+    if (cable or {}).get('kind') == 'mtp':
+        # an MTP's is the patch cable off its MTP breakout: its length only
+        return mtp_patch_record(ext)
     return _fiber_extension(ext)
+
+
+# MTP BREAKOUTS (owner, 2026-12-24: "MTP by itself cannot patch directly
+# into processing. It needs extensions on every end. And will be typically
+# patched through some sort of breakout box that will convert the MTP into
+# either LC fiber, ST fiber, opticalCON DUO, opticalCON QUAD"). For an MTP
+# this replaces the box-end-only extension above; a TAC keeps it as it is.
+#
+# Where an MTP's end meets ports - a processor's outputs, or boxes' inputs
+# - it plugs into ONE MTP breakout there, and a patch cable runs from the
+# breakout to each output or input. The breakouts and the patch cables are
+# never stored as things of their own: they are read off the runs
+# (mtp_breakout_ends), so they come the moment an MTP is patched, go with
+# its last run, and follow a change of type, every time. What is stored is
+# what the person sets:
+#   cable['breakouts'] = {'processor': 'LC duplex', 'box': 'LC duplex'}
+#       what each end's breakout turns the MTP into (MTP_BREAKOUT_CONNECTORS,
+#       LC duplex first), written when the MTP first has an end at ports
+#       (settle_mtp_breakouts; an older show's MTPs get it on open, said);
+#   link['extension'] = {kind: 'patch', ft?}
+#       the box end's patch cable length, per link (the extension record a
+#       TAC uses, so every reader of it reads this one too);
+#   link['processorExtension'] = {kind: 'patch', ft?}
+#       the processor end's, per link, where its run starts on an MTP.
+# An END: the processor end is one breakout per MTP and processor location
+# (one MTP whose strands come from several outputs, of one processor or
+# several at one place, plugs into one breakout there); the box end one per
+# MTP and box location - a breakout sits where its boxes are, so one MTP
+# whose box legs go to two locations needs one at each. Where an MTP meets
+# another fiber at a barrel there is no breakout: two MTPs meet on a coupler,
+# and an MTP meeting a TAC or an opticalCON meets it on the hybrid barrel
+# the barrel record already counts (fiber_barrel_join), which is the piece
+# that turns the MTP into the other fiber's plugs there.
+MTP_BREAKOUT_CONNECTORS = ('LC duplex', 'ST', 'opticalCON DUO',
+                           'opticalCON QUAD')
+MTP_BREAKOUT_DEFAULT = MTP_BREAKOUT_CONNECTORS[0]
+MTP_ENDS = ('processor', 'box')
+PROCESSOR_EXTENSION = 'processorExtension'
+# A signal end's patch cable length off an MTP breakout, on that end's
+# record: signal['from'] = {place, device?, port?, patchFt?}.
+MTP_SIGNAL_PATCH = 'patchFt'
+
+
+def mtp_patch_record(raw):
+    """An MTP patch cable's stored record: {kind: 'patch', ft?}."""
+    rec = {'kind': 'patch'}
+    ft = _cable_ft((raw or {}).get('ft')) if isinstance(raw, dict) else None
+    if ft is not None:
+        rec['ft'] = ft
+    return rec
+
+
+def mtp_breakout_to(cable, end):
+    """What one end's MTP breakout turns the MTP into: 'LC duplex' unless
+    another was picked."""
+    picked = ((cable or {}).get('breakouts') or {}).get(end) \
+        if isinstance((cable or {}).get('breakouts'), dict) else None
+    return picked if picked in MTP_BREAKOUT_CONNECTORS else MTP_BREAKOUT_DEFAULT
+
+
+def check_mtp_breakouts(body, cable):
+    """Why a {processor?, box?} pick of breakout connectors cannot be
+    stored on `cable`, or None."""
+    if (cable or {}).get('kind') != 'mtp':
+        return 'Only an MTP has MTP breakouts.'
+    if not isinstance(body, dict) or not body \
+            or any(k not in MTP_ENDS for k in body):
+        return 'breakouts must be {processor, box}.'
+    for end, value in body.items():
+        if value not in MTP_BREAKOUT_CONNECTORS:
+            return (f'An MTP breakout turns the MTP into '
+                    f'{", ".join(MTP_BREAKOUT_CONNECTORS[:-1])} or '
+                    f'{MTP_BREAKOUT_CONNECTORS[-1]}.')
+    return None
+
+
+def store_mtp_breakouts(cable, body):
+    """Write a checked pick onto the MTP: both ends always stored."""
+    cable['breakouts'] = {end: body.get(end, mtp_breakout_to(cable, end))
+                          for end in MTP_ENDS}
+
+
+def mtp_breakout_ends(project, boxes=None):
+    """Every MTP breakout of the show, read off its runs (the rules above),
+    in tree order: [{cable, end, at, connector, links: [(box id, key)],
+    signals: [(signal id, 'from' | 'to')], patches: [[item, ...]]}].
+    `at` is the location (a processor's beachId at the processor end, a
+    box's at the box end, a signal's place at its own end), None where none
+    is set; `links` are the box runs whose patch cable plugs in there, and
+    `signals` the signals' ends (owner, 2026-12-24: an MTP can never plug
+    straight into anything, so a signal riding one gets the same: its start
+    meets the MTP's processor end breakout at the same place, its finish
+    the box end one, else each has one of its own). `patches` are the
+    patch cables, each the items ('link', box id, key) or ('signal', id,
+    side) it carries (mtp_patch_groups). A run whose output was taken off
+    it (Fiber Plan) has nothing at its processor end. The page's twin is
+    app-fiber.js fiberMtpEnds."""
+    if not isinstance(project, dict):
+        return []
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict) and c.get('kind') == 'mtp'}
+    if not cables:
+        return []
+    if boxes is None:
+        boxes = fiber_box_index(project.get('processors') or [],
+                                project=project)
+    procs = {p.get('id'): p for p in project.get('processors') or []
+             if isinstance(p, dict)}
+    index = _legs_of(boxes)
+    groups = {}
+
+    def put(cable_id, end, at, item):
+        k = (cable_id, end, at)
+        if k not in groups:
+            groups[k] = {'cable': cable_id, 'end': end, 'at': at,
+                         'connector': mtp_breakout_to(cables[cable_id], end),
+                         'links': [], 'signals': [], '_items': []}
+        g = groups[k]
+        if item['ref'][0] == 'link':
+            g['links'].append(item['ref'][1:])
+        else:
+            g['signals'].append(item['ref'][1:])
+        g['_items'].append(item)
+
+    for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
+        links = resolved_fiber_links(entry['raw'])
+        for key in entry['res'].get('fiberLinkKeys') or list(links):
+            link = links.get(key)
+            if not link or not link.get('cable'):
+                continue
+            legs = fiber_link_legs(link, index)
+            if not legs:
+                continue
+            ref = ('link', bid, key)
+            if legs[0]['cable'] in cables \
+                    and not fiber_run_output_off(legs, index):
+                at = (procs.get(entry['procId']) or {}).get('beachId') or None
+                put(legs[0]['cable'], 'processor', at,
+                    {'ref': ref, 'dev': f'proc:{entry["procId"]}',
+                     'strands': list(legs[0]['strands'])})
+            if link['cable'] in cables:
+                put(link['cable'], 'box', entry['raw'].get('beachId') or None,
+                    {'ref': ref, 'dev': f'box:{bid}',
+                     'strands': list(link['strands'])})
+    for signal in resolved_fiber_signals(project):
+        legs = signal['legs']
+        if not legs:
+            continue
+        for side, end, leg in (('from', 'processor', legs[0]),
+                               ('to', 'box', legs[-1])):
+            if leg['cable'] not in cables:
+                continue
+            spot = signal[side]
+            dev = spot.get('device') or spot.get('place') or signal['id']
+            put(leg['cable'], end, spot.get('place') or None,
+                {'ref': ('signal', signal['id'], side), 'dev': f'sig:{dev}',
+                 'strands': list(leg['strands'])})
+    out = []
+    for g in groups.values():
+        g['patches'] = [[i['ref'] for i in grp] for grp in
+                        mtp_patch_groups(g.pop('_items'), g['connector'])]
+        out.append(g)
+    return out
+
+
+# THE PATCH CABLES of one MTP end (owner's go, 2026-12-24: "one QUAD carries
+# two links"): a patch cable for every link or signal end, except off an
+# opticalCON QUAD breakout, where one QUAD patch cable carries four strands
+# - two duplex links, or up to four BiDi ones - to ONE device: the links
+# going to the same box (the box end) or from the same processor (the
+# processor end), or a signal's ends at the same gear, are paired in the
+# order of their strands on the MTP, each onto the first QUAD cable of
+# theirs with room for it. An opticalCON DUO, LC duplex or ST breakout
+# takes one patch cable per link.
+MTP_QUAD_STRANDS = 4
+
+
+def mtp_patch_groups(items, connector):
+    """The patch cables for `items` ({dev, strands}) off a breakout to
+    `connector`: [[item, ...]], in the order of their first strands."""
+    order = sorted(items, key=lambda i: min(i['strands'] or [0]))
+    if connector != 'opticalCON QUAD':
+        return [[i] for i in order]
+    out = []
+    for item in order:
+        need = max(1, len(item['strands']))
+        spot = next((grp for grp in out if grp[0]['dev'] == item['dev']
+                     and sum(max(1, len(i['strands'])) for i in grp) + need
+                     <= MTP_QUAD_STRANDS), None)
+        if spot is None:
+            out.append([item])
+        else:
+            spot.append(item)
+    return out
+
+
+def mtp_ends_count(ends, cable_id=None):
+    """(breakouts, patch cables) among `ends`, of one MTP or all."""
+    mine = [e for e in ends if cable_id is None or e['cable'] == cable_id]
+    return len(mine), sum(len(e['patches']) for e in mine)
+
+
+def mtp_ends_words(breakouts, patches):
+    """"2 MTP breakouts and 6 patch cables"."""
+    return (f'{breakouts} MTP breakout{"" if breakouts == 1 else "s"} and '
+            f'{patches} patch cable{"" if patches == 1 else "s"}')
+
+
+def settle_mtp_breakouts(project, boxes=None):
+    """Hold the MTP ends to the rules above, on every change and every open:
+    - an MTP with an end at ports and no `breakouts` gets them, each end
+      MTP to LC duplex (the owner's default); its box-end fan-out or patch
+      from before stays as that link's patch cable, its length kept: a
+      fan-out off an MTP was the one piece between the MTP and the box,
+      which is now the breakout and the patch cable, and the length typed
+      for it is the run to the box, the patch cable's (its ends' connector
+      words go: the breakout's connector is the MTP's own setting now);
+    - every MTP box leg's extension is a patch cable, {kind: 'patch', ft?};
+    - a processor end length stays only on a run that starts on an MTP;
+    - a cable that is not an MTP keeps no `breakouts`.
+    Returns what it added: {'added': [{cable, name, breakouts, patches}],
+    'converted': [{box, key, cable}]} - empty lists where nothing changed.
+    Idempotent."""
+    out = {'added': [], 'converted': []}
+    if not isinstance(project, dict):
+        return out
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict)}
+    if not cables:
+        return out
+    if boxes is None:
+        boxes = fiber_box_index(project.get('processors') or [],
+                                project=project)
+    ends = mtp_breakout_ends(project, boxes)
+    with_ends = {e['cable'] for e in ends}
+    starts = {(bid, key) for e in ends if e['end'] == 'processor'
+              for bid, key in e['links']}
+    signal_ends = {ref for e in ends for ref in e['signals']}
+    fresh = set()
+    for cid, cable in cables.items():
+        if cable.get('kind') != 'mtp':
+            cable.pop('breakouts', None)
+            continue
+        if 'breakouts' in cable:
+            store_mtp_breakouts(cable, {})
+        elif cid in with_ends:
+            cable['breakouts'] = {end: MTP_BREAKOUT_DEFAULT for end in MTP_ENDS}
+            fresh.add(cid)
+    for bid, entry in sorted(boxes.items(), key=lambda kv: kv[1]['order']):
+        links = entry['raw'].get('fiberLinks')
+        if not isinstance(links, dict):
+            continue
+        for key, link in links.items():
+            if not isinstance(link, dict) or not link.get('cable'):
+                continue
+            if PROCESSOR_EXTENSION in link and (bid, key) not in starts:
+                link.pop(PROCESSOR_EXTENSION)
+            cable = cables.get(link['cable']) or {}
+            if cable.get('kind') != 'mtp' or 'extension' not in link:
+                continue
+            old = link['extension'] if isinstance(link['extension'],
+                                                  dict) else {}
+            if old.get('kind') == 'fanout':
+                out['converted'].append({'box': bid, 'key': key,
+                                         'cable': link['cable']})
+            rec = mtp_patch_record(old)
+            if rec != link['extension']:
+                link['extension'] = rec
+    # a signal end's patch cable length stays only where it meets an MTP
+    for signal in project.get('fiberSignals') or []:
+        for side in FIBER_SIGNAL_ENDS:
+            spot = signal.get(side) if isinstance(signal, dict) else None
+            if isinstance(spot, dict) and MTP_SIGNAL_PATCH in spot \
+                    and (signal.get('id'), side) not in signal_ends:
+                spot.pop(MTP_SIGNAL_PATCH)
+    for cid in fresh:
+        n, patches = mtp_ends_count(ends, cid)
+        out['added'].append({'cable': cid, 'name': cables[cid].get('name'),
+                             'breakouts': n, 'patches': patches})
+    return out
+
+
+def mtp_breakouts_note(report):
+    """What an open says of the MTP ends it added (settle_mtp_breakouts),
+    '' where it added none."""
+    added = report.get('added') or []
+    if not added:
+        return ''
+    n = sum(a['breakouts'] for a in added)
+    patches = sum(a['patches'] for a in added)
+    names = [a['name'] for a in added if a.get('name')]
+    which = f' ({", ".join(names)})' if names else ''
+    text = (f'An MTP cannot plug straight into a processor or a box, so '
+            f'{mtp_ends_words(n, patches)} were added to '
+            f'{"this MTP" if len(added) == 1 else f"these {len(added)} MTPs"}'
+            f'{which}, each breakout MTP to LC duplex. Change the connector '
+            f'or the lengths on the fiber.')
+    conv = report.get('converted') or []
+    if conv:
+        text += (f' {len(conv)} fan-out{"" if len(conv) == 1 else "s"} at '
+                 f'the box {"is" if len(conv) == 1 else "are"} now '
+                 f'{"its link’s patch cable" if len(conv) == 1 else "their links’ patch cables"}, '
+                 f'the length kept.')
+    return text
 
 
 def _fiber_link(raw):
@@ -3121,6 +3428,8 @@ def _fiber_link(raw):
     ext = _fiber_extension(raw.get('extension'))
     if ext:
         link['extension'] = ext
+    if isinstance(raw.get(PROCESSOR_EXTENSION), dict):
+        link[PROCESSOR_EXTENSION] = mtp_patch_record(raw[PROCESSOR_EXTENSION])
     patched = fiber_link_patched(raw)
     if any(patched.values()):
         link['patched'] = patched
@@ -5159,6 +5468,9 @@ def store_fiber_retype(project, rec, cable, boxes=None):
            'name': cable.get('name'), 'polarity': cable.get('polarity')}
     joins = _fiber_barrel_joins(project, cable['id'])
     bad_was = fiber_bad_strands(cable)
+    # an MTP's breakouts and patch cables, as its runs read before
+    ends_was = mtp_breakout_ends(project, boxes) \
+        if old_kind == 'mtp' and new != 'mtp' and boxes is not None else []
     count = fiber_retype_count(rec, cable)
     cable['kind'] = new
     cable['strands'] = count
@@ -5174,12 +5486,55 @@ def store_fiber_retype(project, rec, cable, boxes=None):
         'polarity': was['polarity'] if old_kind == 'mtp' and new != 'mtp'
         and was['polarity'] in ('B', 'C') else None,
         'extensions': [],
+        'mtpEnds': None,
+        'toPatch': [],
     }
     if new != 'tac':
         cable.pop('connector', None)
         cable.pop('duplex', None)
     if new != 'mtp':
         cable.pop('polarity', None)
+    if old_kind == 'mtp' and new != 'mtp':
+        # its MTP breakouts and every patch cable off them go, and are said
+        # (a TAC's own fan-out or patch at the box is the person's to add)
+        n, patches = mtp_ends_count(ends_was, cable['id'])
+        if n:
+            dropped['mtpEnds'] = {'breakouts': n, 'patches': patches}
+        cable.pop('breakouts', None)
+        starts = {(bid, key) for e in ends_was if e['cable'] == cable['id']
+                  and e['end'] == 'processor' for bid, key in e['links']}
+        for bid, entry in (boxes or {}).items():
+            links = entry['raw'].get('fiberLinks')
+            for key, link in (links.items() if isinstance(links, dict)
+                              else ()):
+                if not isinstance(link, dict):
+                    continue
+                if (bid, key) in starts:
+                    link.pop(PROCESSOR_EXTENSION, None)
+                if link.get('cable') == cable['id']:
+                    link.pop('extension', None)
+        # ...and a signal end's patch cable length off it
+        mine = {ref for e in ends_was if e['cable'] == cable['id']
+                for ref in e['signals']}
+        for signal in project.get('fiberSignals') or []:
+            for side in FIBER_SIGNAL_ENDS:
+                if isinstance(signal, dict) and (signal.get('id'), side) in mine \
+                        and isinstance(signal.get(side), dict):
+                    signal[side].pop(MTP_SIGNAL_PATCH, None)
+    if new == 'mtp' and old_kind != 'mtp':
+        # a fan-out at the box stays as the link's patch cable, its length
+        # kept (settle_mtp_breakouts, which also gives it its breakouts)
+        for bid, entry in sorted((boxes or {}).items(),
+                                 key=lambda kv: kv[1]['order']):
+            links = entry['raw'].get('fiberLinks')
+            for key, link in (links.items() if isinstance(links, dict)
+                              else ()):
+                if isinstance(link, dict) and link.get('cable') == cable['id'] \
+                        and isinstance(link.get('extension'), dict):
+                    kind = link['extension'].get('kind')
+                    link['extension'] = mtp_patch_record(link['extension'])
+                    dropped['toPatch'].append({'box': bid, 'key': key,
+                                               'kind': kind})
     if new not in FIBER_STRANDED_KINDS:
         # an extension rides a TAC or an MTP only (settle_fiber holds the
         # same): each one on this cable's links goes, and is said
@@ -5198,6 +5553,12 @@ def store_fiber_retype(project, rec, cable, boxes=None):
     if not typed and (not old_name
                       or fiber_name_is_default(old_name, old_kind)):
         cable['name'] = fiber_default_name(project, new)
+    if new == 'mtp' and old_kind != 'mtp' and boxes is not None:
+        # its breakouts and patch cables come with it, and are said
+        n, patches = mtp_ends_count(mtp_breakout_ends(project, boxes),
+                                    cable['id'])
+        if n:
+            dropped['mtpEndsNow'] = [n, patches]
     # every barrel joins the strands it joined
     pinned = []
     after = _fiber_barrel_joins(project, cable['id'])
@@ -5245,6 +5606,28 @@ def fiber_retype_note(was, cable, dropped):
                 .get(thing, 'fan-outs and duplex patches')
             out.append(f'The {plural} on its {n} links are gone, since '
                        f'{kind_word} has none.')
+    gone = dropped.get('mtpEnds')
+    if gone:
+        out.append(f'Its {mtp_ends_words(gone["breakouts"], gone["patches"])}'
+                   f' are gone, since {kind_word} plugs in without them.')
+    if kind == 'mtp' and dropped.get('mtpEndsNow'):
+        n, patches = dropped['mtpEndsNow']
+        out.append(f'An MTP cannot plug straight into a processor or a box, '
+                   f'so it has {mtp_ends_words(n, patches)} now, each '
+                   f'breakout MTP to LC duplex.')
+    moved = dropped.get('toPatch') or []
+    if moved:
+        kinds = {m.get('kind') for m in moved}
+        thing = 'fan-out' if kinds == {'fanout'} else 'duplex patch' \
+            if kinds == {'patch'} else 'fan-out or duplex patch'
+        if len(moved) == 1:
+            out.append(f'The {thing} at the box is its patch cable now, the '
+                       f'length kept.')
+        else:
+            plural = {'duplex patch': 'duplex patches', 'fan-out': 'fan-outs'}\
+                .get(thing, 'fan-outs and duplex patches')
+            out.append(f'The {plural} at its {len(moved)} boxes are their '
+                       f'patch cables now, the lengths kept.')
     if dropped.get('polarity'):
         out.append(f'Its Type {dropped["polarity"]} polarity is gone, since '
                    f'{kind_word} has none.')
@@ -5470,6 +5853,11 @@ def resolved_fiber_cables(project):
             # none stored (an older show) reads Type A
             rec['polarity'] = cable.get('polarity') \
                 if cable.get('polarity') in MTP_POLARITIES else 'A'
+            # what its MTP breakouts turn it into, once it has an end at
+            # ports (settle_mtp_breakouts)
+            if isinstance(cable.get('breakouts'), dict):
+                rec['breakouts'] = {end: mtp_breakout_to(cable, end)
+                                    for end in MTP_ENDS}
         # the mode a fiber plan brought in said (migrate_fiber_plan), only
         # where it said one
         if cable.get('mode') in FIBER_MODES:
@@ -5609,6 +5997,10 @@ def _fiber_place(raw):
         text = raw.get(key)
         if isinstance(text, str) and text.strip():
             out[key] = text.strip()[:FIBER_PLACE_TEXT_MAX]
+    # the patch cable's length where this end meets an MTP breakout
+    ft = _cable_ft(raw.get(MTP_SIGNAL_PATCH))
+    if ft is not None:
+        out[MTP_SIGNAL_PATCH] = ft
     return out
 
 

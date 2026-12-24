@@ -487,9 +487,13 @@ def test_renamed_and_sub_unit_strands_and_an_extension_that_is_not_a_fan_out(pag
     assert 'EXTENSION' in first['texts'] and 'Duplex patch' in first['texts'], first['texts']
     assert first['texts'].count('no length') == 3, first['texts']
     assert first['bubble']['note'].startswith('Dashed: the extension at the breakout box.'), first['bubble']
-    # a page with none on it has no such column
+    # a page whose only extensions are an MTP's patch cables (owner,
+    # 2026-12-24) heads the column for them, and says the MTP breakouts
     other = next(p for p in _pages(pg) if p['title'].startswith('Fiber · TAC B'))
-    assert 'EXTENSION' not in other['texts'] and 'Dashed' not in (other['bubble']['note'] or ''), other['texts']
+    assert 'EXTENSION' not in other['texts'] and 'PATCH CABLE' in other['texts'], other['texts']
+    assert other['bubble']['note'].startswith(
+        'Dashed: the patch cable at the breakout box. An MTP plugs into an MTP breakout at each end, '
+        'and a patch cable runs on to each port.'), other['bubble']
 
 
 def test_a_link_with_no_cable_and_an_old_typed_note_are_no_links_to_draw(page):

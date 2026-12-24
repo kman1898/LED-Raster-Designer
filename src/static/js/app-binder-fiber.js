@@ -511,8 +511,8 @@ class _BinderFiber {
             unit: { key: `${p.proc.id}:${r.backup ? 'b' : 'p'}`, name: r.unit, model: p.model, notes: this._bfdUnitNotes(p, r.backup) },
             output: `${output.slice(0, 1).toUpperCase()}${output.slice(1)}`,
             near: this._bfdPlug(r, 'p'), far: this._bfdPlug(r, 'b'),
-            ext: ext ? { text: has ? this.pullLengthText(ft) : 'no length', warn: !has,
-                         kind: ext.kind === 'fanout' ? '' : this.fiberExtensionKindWord(ext.kind) } : null,
+            ext: ext ? { text: has ? this.pullLengthText(ft) : 'no length', warn: !has, mtp: !!ext.mtp,
+                         kind: ext.kind === 'fanout' ? '' : this.fiberExtensionWord(ext) } : null,
             input: r.link.title, boxName: this._bBoxTitle(r.link.box), boxNote: this._bfBoxNote(r.link.box),
             legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc, off: !!r.off,
         };
@@ -602,6 +602,7 @@ class _BinderFiber {
     // extensions on it, by what they all are; nothing with none.
     _bfdExtHead(rows) {
         const exts = rows.map(r => r.ext).filter(Boolean);
+        if (exts.length && exts.every(e => e.mtp)) return 'patch cable';
         return !exts.length ? '' : exts.some(e => e.kind) ? 'extension' : 'fan-out';
     }
 
@@ -948,6 +949,8 @@ class _BinderFiber {
     _bfdNote(rows, extHead) {
         const strands = (r) => ((r.r.link.cable && (r.r.link.link || {}).strands) || []).length;
         return [extHead ? `Dashed: the ${extHead} at the breakout box.` : '',
+                rows.some(r => (r.r.link.cable && r.r.link.cable.kind === 'mtp') || this.fiberLinkProcessorPatch(r.r.link))
+                    ? 'An MTP plugs into an MTP breakout at each end, and a patch cable runs on to each port.' : '',
                 rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? 'A TAC pair flips between its ends.' : '',
                 rows.some(r => strands(r) === 1 && !r.signal) ? 'A link on one strand is BiDi: it sends and receives on it.' : '']
             .filter(Boolean).join(' ');
@@ -1835,6 +1838,7 @@ class _BinderFiber {
         const exts = new Map();
         for (const run of pull ? [] : runs) {
             if (!run.l || !this.fiberLinkExtension(run.l) || (cableId && run.l.cable.id !== cableId)) continue;
+            if (run.l.cable && run.l.cable.kind === 'mtp') continue;   // (an MTP's patch cables are below, as the cables are)
             const [type, length] = this._pullFiberExtensionCells(run.l);
             const text = [type, length].filter(Boolean).join(' · ');
             if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });
@@ -1846,11 +1850,36 @@ class _BinderFiber {
             const box = this._bBoxTitle(run.box);
             if (!e.by.get(where).includes(box)) e.by.get(where).push(box);
         }
-        const breakouts = [...exts.values()].map(e => ({
+        // AN MTP'S ENDS (owner, 2026-12-24): one MTP breakout at each end
+        // it plugs in at - a box run's or a signal's - and its patch cables
+        // as the cables are (two links share an opticalCON QUAD), where the
+        // end is
+        const mtpRows = [];
+        const whoOf = (e, l) => (l.signal ? (l.signal.name || 'Signal') : e.end === 'box' ? this._bBoxTitle(l.box)
+            : (l.proc && (l.proc.name || l.proc.deviceName)) || '');
+        for (const e of pull ? [] : this.fiberMtpEnds(cableId)) {
+            const where = this._bfPlaceName(e.at);
+            const boxes = [...new Set(e.links.map(l => whoOf(e, l)).filter(Boolean))];
+            mtpRows.push({ qty: 1, type: this.fiberMtpBreakoutType(e.cable, e.end), where,
+                           for: `${name(e.cable)} ${e.end} end${e.end === 'box' ? `: ${boxes.join(', ')}` : ''}` });
+            for (const g of e.patches) {
+                const [type, length] = this._pullFiberMtpPatchCells(e, g);
+                const text = [type, length].filter(Boolean).join(' · ');
+                if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });
+                const x = exts.get(text);
+                x.qty++;
+                if (!x.by.has(where)) x.by.set(where, []);
+                for (const l of g.items) {
+                    const who = whoOf(e, l);
+                    if (who && !x.by.get(where).includes(who)) x.by.get(where).push(who);
+                }
+            }
+        }
+        const breakouts = mtpRows.concat([...exts.values()].map(e => ({
             qty: e.qty, type: e.type, where: [...e.by.keys()].filter(Boolean).join(', '),
             for: e.by.size > 1 ? [...e.by].map(([w, boxes]) => `${boxes.join(', ')}${w ? ` (${w})` : ''}`).join(' · ')
                 : [...e.by.values()][0].join(', '),
-        }));
+        })));
         const sum = (list) => list.reduce((s, r) => s + r.qty, 0);
         return { cables, barrels, breakouts, counts: { cables: sum(cables), barrels: sum(barrels), breakouts: sum(breakouts) } };
     }

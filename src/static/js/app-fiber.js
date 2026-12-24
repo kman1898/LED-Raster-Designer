@@ -85,6 +85,17 @@ export const TAC_CONNECTORS = ['ST', 'LC', 'LC duplex'];
 // other may be typed; a trunk end left blank reads the trunk's own.
 export const FIBER_EXTENSION_KINDS = [['fanout', 'Fan-out'], ['patch', 'Duplex patch']];
 export const FIBER_EXTENSION_CONNECTORS = ['ST', 'LC', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO'];
+// MTP BREAKOUTS (owner, 2026-12-24: "MTP by itself cannot patch directly
+// into processing. It needs extensions on every end"): where an MTP's end
+// meets ports it plugs into one MTP breakout, and a patch cable runs from
+// it to each output or input. Read off the runs, never stored as things of
+// their own (processor_catalog's MTP BREAKOUTS section has the rules); the
+// MTP stores what each end's breakout turns it into (cable.breakouts =
+// { processor, box }, LC duplex first), a link its patch cables' lengths:
+// link.extension (the box end, the record a TAC's extension uses) and
+// link.processorExtension (the processor end).
+export const MTP_BREAKOUT_CONNECTORS = ['LC duplex', 'ST', 'opticalCON DUO', 'opticalCON QUAD'];
+export const MTP_END_WORDS = { processor: 'Processor end', box: 'Box end' };
 
 // Copper on an XD link, each kind with its 10G maximum in feet: Cat6A 60 m
 // and Cat5e 30 m are Brompton's, Cat6 100 ft the owner's. The meter
@@ -526,10 +537,149 @@ class _Fiber {
         return hit ? hit[1] : 'Extension';
     }
 
-    // A link's extension, or null: one rides a TAC or an MTP only.
+    // A link's extension, or null: one rides a TAC or an MTP only. An
+    // MTP's is always there: the patch cable off its MTP breakout at the
+    // box, { kind: 'patch', ft?, mtp: 'box' }.
     fiberLinkExtension(l) {
         const ext = l && l.link && l.link.extension;
+        if (l && l.cable && l.cable.kind === 'mtp' && l.link) {
+            return { kind: 'patch', ...(ext && ext.ft != null ? { ft: ext.ft } : {}), mtp: 'box' };
+        }
         return ext && l.cable && this.fiberCableIsStranded(l.cable) ? ext : null;
+    }
+
+    // ---- MTP breakouts and their patch cables -------------------------------
+
+    // What one end's MTP breakout turns the MTP into: LC duplex unless
+    // another was picked (processor_catalog mtp_breakout_to).
+    fiberMtpBreakoutTo(cable, end) {
+        const v = cable && cable.breakouts && cable.breakouts[end];
+        return MTP_BREAKOUT_CONNECTORS.includes(v) ? v : MTP_BREAKOUT_CONNECTORS[0];
+    }
+
+    // "MTP breakout · MTP to LC duplex", and the mode of its fiber where its
+    // boxes state one, as a pull row's type.
+    fiberMtpBreakoutType(cable, end) {
+        return ['MTP breakout', `MTP to ${this.fiberMtpBreakoutTo(cable, end)}`,
+                this.fiberModeWord(this.fiberCableMode(cable))].filter(Boolean).join(' · ');
+    }
+
+    // Every MTP breakout of the show (of one MTP with `cableId`), read off
+    // the runs as processor_catalog mtp_breakout_ends reads them, in tray
+    // order: [{ key, cable, end, at, connector, links: [l], patches }] -
+    // `at` the location (the processor's at the processor end, the box's at
+    // the box end, a signal's place at its own end), `links` what plugs in
+    // there: each box run a fiberBoxLinks row with its `proc` and `patch`
+    // ({ kind, ft?, mtp }), each signal end { signal, side, title, patch }
+    // (an MTP never plugs straight into anything, a signal's gear neither).
+    // `patches` are the patch cables, [{ items, ft }] (mtpPatchGroups): one
+    // per link, two duplex links to one device sharing an opticalCON QUAD.
+    fiberMtpEnds(cableId = null) {
+        const index = this.fiberLegIndex();
+        const groups = new Map();
+        const put = (cable, end, at, l) => {
+            const key = `${cable.id}|${end}|${at || ''}`;
+            if (!groups.has(key)) {
+                groups.set(key, { key, cable, end, at: at || null, connector: this.fiberMtpBreakoutTo(cable, end), links: [] });
+            }
+            groups.get(key).links.push(l);
+        };
+        const nums = (list) => (list || []).map(Number);
+        for (const { box, proc } of this._fiberAllBoxes()) {
+            for (const l of this.fiberBoxLinks(box)) {
+                if (!l.link || l.copper || !l.link.cable) continue;
+                const legs = fiberLinkLegs(l.link, index);
+                if (!legs.length) continue;
+                const first = this.getFiberCable(legs[0].cable);
+                if (first && first.kind === 'mtp' && (!cableId || first.id === cableId) && !fiberRunOutputOff(legs, index)) {
+                    put(first, 'processor', proc && proc.beachId, { ...l, proc, patch: this.fiberLinkProcessorPatch(l, index),
+                                                                    dev: `proc:${proc && proc.id}`, strands: nums(legs[0].strands) });
+                }
+                if (l.cable && l.cable.kind === 'mtp' && (!cableId || l.cable.id === cableId)) {
+                    put(l.cable, 'box', box.beachId, { ...l, proc, patch: this.fiberLinkExtension(l),
+                                                       dev: `box:${box.id}`, strands: nums(l.link.strands) });
+                }
+            }
+        }
+        const signals = (this.project && Array.isArray(this.project.fiberSignals)) ? this.project.fiberSignals : [];
+        for (const signal of signals) {
+            const legs = signal && Array.isArray(signal.legs) ? signal.legs : [];
+            if (!legs.length) continue;
+            [['from', 'processor', legs[0]], ['to', 'box', legs[legs.length - 1]]].forEach(([side, end, leg]) => {
+                const cable = this.getFiberCable(leg.cable);
+                if (!cable || cable.kind !== 'mtp' || (cableId && cable.id !== cableId)) return;
+                const spot = signal[side] || {};
+                const ft = spot.patchFt;
+                put(cable, end, spot.place || null, {
+                    signal, side, key: null, box: null, proc: null,
+                    title: `${signal.name || 'Signal'} ${side === 'from' ? 'start' : 'finish'}`,
+                    patch: { kind: 'patch', ...(ft != null ? { ft } : {}), mtp: end, cable },
+                    dev: `sig:${spot.device || spot.place || signal.id}`, strands: nums(leg.strands) });
+            });
+        }
+        const out = [...groups.values()];
+        for (const e of out) e.patches = this.mtpPatchGroups(e.links, e.connector);
+        return out;
+    }
+
+    // An MTP end's patch cables (processor_catalog mtp_patch_groups): one
+    // per link or signal end, except off an opticalCON QUAD breakout, where
+    // one QUAD patch cable carries four strands - two duplex links, up to
+    // four BiDi ones - to one device, paired in the order of their strands
+    // on the MTP. Each [{ items, ft }], `ft` the longest of theirs (one
+    // cable shared by two links reaches both).
+    mtpPatchGroups(items, connector) {
+        const order = [...items].sort((a, b) => Math.min(...(a.strands.length ? a.strands : [0])) - Math.min(...(b.strands.length ? b.strands : [0])));
+        const need = (i) => Math.max(1, i.strands.length);
+        const out = [];
+        for (const item of order) {
+            const spot = connector === 'opticalCON QUAD'
+                ? out.find(g => g.items[0].dev === item.dev && g.items.reduce((t, i) => t + need(i), 0) + need(item) <= 4) : null;
+            if (spot) spot.items.push(item); else out.push({ items: [item] });
+        }
+        for (const g of out) {
+            const fts = g.items.map(i => this.parseCableLength(i.patch && i.patch.ft)).filter(n => Number.isFinite(n) && n > 0);
+            g.ft = fts.length ? Math.max(...fts) : null;
+        }
+        return out;
+    }
+
+    // One patch cable as fiberExtensionText reads it: "Patch cable ·
+    // opticalCON QUAD · 10'".
+    fiberMtpPatchText(e, g) {
+        return this.fiberExtensionText({ kind: 'patch', ...(g.ft != null ? { ft: g.ft } : {}), mtp: e.end, cable: e.cable }, e.cable);
+    }
+
+    // The processor end's patch cable of a run that starts on an MTP, as
+    // fiberLinkExtension reads the box end's: { kind: 'patch', ft?, mtp:
+    // 'processor', cable } - the MTP it comes off - else null.
+    fiberLinkProcessorPatch(l, index = null) {
+        if (!l || !l.link || l.copper || !l.link.cable) return null;
+        const at = index || this.fiberLegIndex();
+        const legs = fiberLinkLegs(l.link, at);
+        const first = legs.length ? this.getFiberCable(legs[0].cable) : null;
+        if (!first || first.kind !== 'mtp' || fiberRunOutputOff(legs, at)) return null;
+        const own = l.link.processorExtension;
+        return { kind: 'patch', ...(own && own.ft != null ? { ft: own.ft } : {}), mtp: 'processor', cable: first };
+    }
+
+    // The word for an extension: "Fan-out", "Duplex patch", or an MTP's
+    // "Patch cable".
+    fiberExtensionWord(ext) {
+        return ext && ext.mtp ? 'Patch cable' : this.fiberExtensionKindWord(ext && ext.kind);
+    }
+
+    // Set one end's breakout connector of an MTP: one request, one step.
+    setMtpBreakout(cable, end, value, action = 'Change MTP Breakout') {
+        sendClientLog('mtp_breakout_pick', { cable: cable.name || cable.id, end, to: value }, { area: 'fiber' });
+        return this.setFiberCable(cable.id, { breakouts: { [end]: value } }, action);
+    }
+
+    // Set the length of one run's MTP patch cable at `end` ('' clears it).
+    setMtpPatchLength(box, key, end, ft, action = 'Set Patch Cable Length') {
+        const body = ft === '' || ft == null ? null : { ft };
+        if (end === 'processor') return this.setFiberLink(box, key, { processorExtension: body }, action);
+        return this.setFiberExtension(box, key, body ? { ...body, kind: 'patch' } : { ft: '' }, action);
     }
 
     // Its two ends as they read: the trunk end typed, else the trunk's own.
@@ -539,8 +689,10 @@ class _Fiber {
                  box: String((ext && ext.boxEnd) || '').trim() };
     }
 
-    // "MTP / MPO to LC duplex" - '' where neither end is named.
+    // "MTP / MPO to LC duplex" - '' where neither end is named. An MTP's
+    // patch cable comes off its breakout: "MTP breakout to LC duplex".
     fiberExtensionPathText(ext, cable) {
+        if (ext && ext.mtp) return `MTP breakout to ${this.fiberMtpBreakoutTo(ext.cable || cable, ext.mtp)}`;
         const { trunk, box } = this.fiberExtensionEnds(ext, cable);
         if (trunk && box) return `${trunk} to ${box}`;
         if (trunk) return `from ${trunk}`;
@@ -553,6 +705,12 @@ class _Fiber {
     // extensions of one kind, ends, mode and length are one row, counted;
     // a single mode piece and a multimode piece never are.
     fiberExtensionType(ext, cable) {
+        if (ext && ext.mtp) {
+            // "Patch cable · LC duplex": what its breakout turns the MTP into
+            const mtp = ext.cable || cable;
+            return ['Patch cable', this.fiberMtpBreakoutTo(mtp, ext.mtp), this.fiberModeWord(this.fiberCableMode(mtp))]
+                .filter(Boolean).join(' · ');
+        }
         return [this.fiberExtensionKindWord(ext && ext.kind),
                 this.fiberExtensionPathText(ext, cable),
                 this.fiberModeWord(this.fiberCableMode(cable))]

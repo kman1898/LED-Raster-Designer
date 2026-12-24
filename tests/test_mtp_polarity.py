@@ -340,8 +340,12 @@ READ_JS = """([sx, xdA, xdB, id]) => {
     const proc = app._processorsResolved.find(p => p.id === sx);
     const rows = app._bFiberConnectionRows(proc).filter(r => r.link && r.link.cable && r.link.cable.id === id);
     const at = (box) => rows.find(r => r.link.box.id === box);
-    const conn = (r) => ({p: r.cells[2], b: r.cells[4],
-                          bParts: (r.parts[4] || []).map(x => ({text: x.text, swatch: !!x.swatch}))});
+    // the strands at either end; the cells go on with the MTP breakout and
+    // patch cable at each end (owner, 2026-12-24), read whole as pAll / bAll
+    const words = (parts) => parts.map(x => x.text).join(' · ');
+    const conn = (r) => ({p: words(r.fiber.atProcessor), b: words(r.fiber.atBreakout),
+                          pAll: r.cells[2], bAll: r.cells[4],
+                          bParts: (r.fiber.atBreakout || []).map(x => ({text: x.text, swatch: !!x.swatch}))});
     const map = app._bStrandMaps(proc).find(m => m.title.startsWith('Strand map · MTP A'));
     const page = app.binderFiberPage();
     const links = page.procs.flatMap(p => p.links).filter(x => x.cableId === id);
@@ -443,6 +447,9 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     out = _read(pg, ids)
     assert out['a']['p'] == '1 · 2' and out['a']['b'] == ' · '.join(leg_a), out['a']
     assert out['b']['p'] == '3 · 4' and out['b']['b'] == ' · '.join(leg_b), out['b']
+    # each end then says its MTP breakout and patch cable
+    assert out['a']['pAll'] == '1 · 2 · Patch cable · no length · MTP breakout to LC duplex', out['a']
+    assert out['a']['bAll'] == ' · '.join(leg_a) + ' · ext Patch cable · no length · MTP breakout to LC duplex', out['a']
     # a cable labeled by number has no swatches, at either end
     assert [x['swatch'] for x in out['a']['bParts']] == [False, False], out['a']
     m = out['map']
@@ -450,7 +457,9 @@ def test_the_binder_prints_the_legs_the_mtp_delivers(page, count, polarity, leg_
     assert m['cols'] == ['strand', 'at the breakout', 'link', 'box ports'], m
     assert [r[0] for r in m['rows']] == ['1', '2', '3', '4'], m
     assert [r[1] for r in m['rows']] == legs, m
-    assert [r[2] for r in m['rows']] == ['XD A · X1', 'XD A · X1', 'XD B · X1', 'XD B · X1'], m
+    # each link with its patch cable off the MTP breakout at the box
+    assert [r[2] for r in m['rows']] == ['XD A · X1 · ext Patch cable · no length'] * 2 \
+        + ['XD B · X1 · ext Patch cable · no length'] * 2, m
     assert m['note'] == '', m
     assert out['page'] == [{'box': 'XD A', 'p': ['1', '2'], 'b': leg_a},
                            {'box': 'XD B', 'p': ['3', '4'], 'b': leg_b}], out['page']
@@ -641,7 +650,9 @@ def test_the_painted_sheets_carry_the_legs(page):
     assert proc, [p['texts'][:40] for p in pages]
     assert 'AT THE BREAKOUT' in proc['texts'], proc['texts']
     # Fiber connections' AT THE BREAKOUT: a strand to a line, logged whole
-    assert '14 13' in proc['texts'] and '16 15' in proc['texts'], proc['texts']
+    # (the MTP breakout and patch cable after them)
+    assert any(t.startswith('14 13') for t in proc['texts']) and any(t.startswith('16 15') for t in proc['texts']), \
+        [t for t in proc['texts'] if t[:1].isdigit()]
     assert ids['errors'] == []
 
 
@@ -735,7 +746,7 @@ def test_the_pull_sheet_says_the_polarity_and_splits_by_it(page):
         await window.app.refreshProcessors();
         return st.fiberCables[st.fiberCables.length - 1].id;
     }""", [xds[2]])
-    rows = """() => window.app.buildPullSheet().totals.filter(r => r.type.startsWith('MTP'))
+    rows = """() => window.app.buildPullSheet().totals.filter(r => /^MTP \\d/.test(r.type))
         .map(r => [r.type, r.length, r.qty])"""
     try:
         assert sorted(pg.evaluate(rows)) == [['MTP 24 Type A', "300'", 1], ['MTP 24 Type B', "300'", 1]]

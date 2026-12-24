@@ -12807,13 +12807,25 @@ class _Binder {
         const ext = typeof this.fiberLinkExtension === 'function' ? this.fiberLinkExtension(l) : null;
         if (!ext) return [];
         const ft = this.parseCableLength(ext.ft);
-        const out = [{ text: `ext ${this.fiberExtensionKindWord(ext.kind)} `
+        const out = [{ text: `ext ${this.fiberExtensionWord(ext)} `
             + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : '· no length'), brk: true }];
         const path = this.fiberExtensionPathText(ext, l.cable);
         if (path) out.push({ text: path, brk: true });
         const mode = this.fiberModeWord(this.fiberCableMode(l.cable));
         if (mode) out.push({ text: mode, brk: true, mode: true });
         return out;
+    }
+
+    // A run's MTP end AT THE PROCESSOR (owner, 2026-12-24): its patch
+    // cable and the breakout it comes off, a line each, the way the box
+    // end's extension reads ("Patch cable 10'", "MTP breakout to LC
+    // duplex"). [] for a run that does not start on an MTP.
+    _bMtpProcessorParts(l) {
+        const patch = l && !l.copper && typeof this.fiberLinkProcessorPatch === 'function' ? this.fiberLinkProcessorPatch(l) : null;
+        if (!patch) return [];
+        const ft = this.parseCableLength(patch.ft);
+        return [{ text: `Patch cable ${Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : '· no length'}`, brk: true },
+                { text: this.fiberExtensionPathText(patch, patch.cable), brk: true }];
     }
 
     // A link's strands in the order they plug in AT THE BOX
@@ -13004,8 +13016,11 @@ class _Binder {
             // the breakout: "ext Fan-out 10'" then its two ends
             const ext = this._bFiberExtensionParts(l);
             atInput.push(...ext);
-            return { cells: [output, name, joined(atProcessor), input, joined(atInput)],
-                     parts: { 2: atProcessor, 4: atInput }, link: l,
+            // ...and a run that starts on an MTP says its breakout and
+            // patch cable at the processor the same way, after its strands
+            const atOutput = off ? atProcessor : atProcessor.concat(this._bMtpProcessorParts(l));
+            return { cells: [output, name, joined(atOutput), input, joined(atInput)],
+                     parts: { 2: atOutput, 4: atInput }, link: l,
                      fiber: { atProcessor, atBreakout: atBox, crosses, ext } };
         };
         // output by output (Matt's option 1): the main's output, then the
