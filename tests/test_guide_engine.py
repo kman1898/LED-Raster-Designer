@@ -162,9 +162,12 @@ def _settle_with_noise(page, index, rng, timeout=120):
         if q['running']:
             x, y = rng.uniform(40, VIEWPORT['width'] - 40), rng.uniform(60, VIEWPORT['height'] - 30)
             # A click on the callout's Skip ends the guide by design (the
-            # person meant it), so the stray hand keeps off the callout.
+            # person meant it), so the stray hand keeps off the callout, and
+            # off where it grows to as the step settles: its result line
+            # adds up to 80 px at the bottom, between the look here and the
+            # click.
             box = page.evaluate(CALLOUT_BOX_JS)
-            if box and any(box[0] - 8 <= px <= box[2] + 8 and box[1] - 8 <= py <= box[3] + 8
+            if box and any(box[0] - 8 <= px <= box[2] + 8 and box[1] - 8 <= py <= box[3] + 120
                            for px, py in ((x, y), (x + 60, y + 30))):
                 continue
             page.mouse.move(x, y, steps=4)
@@ -715,6 +718,29 @@ NOISY_RUNS = [
     ['addService', 'serviceRating', 'serviceDistro'],
     ['powerZPattern', 'circuitNumbers'],
 ]
+
+
+def test_a_click_on_the_go_to_arrows_goes_nowhere(page):
+    """The Go to box jumps on Enter, as it says. One click on its little up
+    arrow put 1 in the empty box and that alone took the guide back to step
+    1 (CI, 2026-12-24: a click landing there as the box grew for a step's
+    result, and the Next after it went to step 2)."""
+    guide, i = _index(page, 'projectName')
+    _open_guide(page, guide, 3)
+    _go_to(page, i)
+    _wait_step(page, i)
+    box = page.locator('#qs-jump')
+    b = box.bounding_box()
+    page.mouse.move(b['x'] + b['width'] - 9, b['y'] + 6)
+    page.mouse.click(b['x'] + b['width'] - 9, b['y'] + 6)
+    page.wait_for_timeout(600)
+    st = page.evaluate("window.QuickStart.state()")
+    assert st['index'] == i and not st['running'], st
+    assert box.input_value() == '1', 'the arrow was clicked'
+    # Enter there goes
+    page.keyboard.press('Enter')
+    page.wait_for_function("() => window.QuickStart.state().index === 0", timeout=10000)
+    _wait_step(page, 0)
 
 
 def test_guide_steps_take_under_matt_prefs_with_a_hand_on_the_mouse(page, matt_prefs):
