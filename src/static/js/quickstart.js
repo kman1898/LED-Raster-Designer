@@ -2811,6 +2811,37 @@
         r.render();
     }
     function frameWalls() { frameLayers([wall(), wall2()]); }
+    // Where a practice screen of `width` x `height` pixels stands: whole on
+    // the canvas, clear of every screen there is, wherever each of them
+    // stands on Pixel Map and in Show Look. The Data tab draws nothing past
+    // the canvas's edge. The highest free spot, or with `low` the lowest,
+    // leftmost first. The guides' canvas has room for each of
+    // them; on one that has none the screen goes under the others.
+    function canvasSpot(width, height, low) {
+        var r = R(), gap = 40, taken = [];
+        screens().forEach(function (l) {
+            var w = (Number(l.columns) || 0) * (Number(l.cabinet_width) || 0);
+            var h = (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0);
+            var x = Number(l.offset_x) || 0, y = Number(l.offset_y) || 0;
+            taken.push({ l: x, t: y, r: x + w, b: y + h });
+            var s = r.getLayerBoundsInActiveView(l);
+            taken.push({ l: s.x, t: s.y, r: s.x + s.width, b: s.y + s.height });
+        });
+        var up = function (a, b) { return a - b; };
+        var xs = [0].concat(taken.map(function (q) { return Math.ceil(q.r) + gap; })).sort(up);
+        var ys = [0, r.rasterHeight - height - gap].concat(taken.map(function (q) { return Math.ceil(q.b) + gap; })).sort(up);
+        if (low) ys.reverse();
+        for (var i = 0; i < ys.length; i++) {
+            for (var k = 0; k < xs.length; k++) {
+                var x = xs[k], y = ys[i];
+                if (y >= 0 && x + width <= r.rasterWidth && y + height <= r.rasterHeight
+                    && taken.every(function (q) {
+                        return x >= q.r + gap || x + width + gap <= q.l || y >= q.b + gap || y + height + gap <= q.t;
+                    })) return { x: x, y: y };
+            }
+        }
+        return { x: 0, y: taken.reduce(function (m, q) { return Math.max(m, Math.ceil(q.b)); }, 0) + 200 };
+    }
     // The text label the Rotation step puts on the demo wall (turnLayer).
     function turnLabel() {
         var a = A();
@@ -4966,17 +4997,17 @@
             body: 'A row too long for one port is cut into ports of whole cabinets. Across first numbers them along each row; Down first numbers down one section, so port 2 sits under port 1, then starts the next section.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
-                var a = A(), w = wall();
-                var bottom = screens().reduce(function (m, l) {
-                    return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-                }, 0);
+                var a = A();
+                // low on the canvas: LEFTOVERS (redrawAsOne) stands between
+                // it and the demo wall
+                var spot = canvasSpot(8 * 512, 2 * 256, true);
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
                 return j('POST', '/api/layer/add', {
                     name: 'LONG ROWS', columns: 8, rows: 2,
                     cabinet_width: 512, cabinet_height: 256,
-                    offset_x: (w && Number(w.offset_x)) || 0, offset_y: bottom + 200
+                    offset_x: spot.x, offset_y: spot.y
                 }).then(function (layer) {
                     practiceScreen(layer);
                     layer.processorType = 'novastar-armor';
@@ -10577,10 +10608,7 @@
             body: 'Shift+click runs, or Shift+drag a box across them, to pick their ports. Right-click and pick Redraw ports as one, then click the cabinets in order: the new port keeps the first number and the ports after it close up.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
-                var a = A(), w = wall();
-                var bottom = screens().reduce(function (m, l) {
-                    return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-                }, 0);
+                var a = A(), spot = canvasSpot(6 * 512, 4 * 256);
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
@@ -10592,7 +10620,7 @@
                 return j('POST', '/api/layer/add', {
                     name: 'LEFTOVERS', columns: 6, rows: 4,
                     cabinet_width: 512, cabinet_height: 256,
-                    offset_x: (w && Number(w.offset_x)) || 0, offset_y: bottom + 200
+                    offset_x: spot.x, offset_y: spot.y
                 }).then(function (layer) {
                     practiceScreen(layer);
                     layer.processorType = 'novastar-armor';
@@ -10675,26 +10703,22 @@
         },
         // Copy cable pattern from <screen> (1.8.0, app-cable-copy.js): two
         // screens alike, SIDE L drawn by hand as two ports and SIDE R
-        // on its automatic pattern; the menu on SIDE R gives it LEFT
-        // IMAG's ports.
+        // on its automatic pattern; the menu on SIDE R gives it SIDE L's
+        // ports.
         copyPattern: {
             since: '1.8.0',
             target: '#main-canvas', place: 'top', title: 'Copy cabling from a screen just like it',
             body: 'Right-click a screen and pick Copy cable pattern from, and it is cabled like the other one. It shows only when the show has another screen of the same size and layout, and works on the Power tab too.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
             act: function (t) {
-                var a = A(), w = wall();
-                // beside the demo wall, on the canvas: a screen past its
-                // edge is not drawn on this tab
-                var box = R().getLayerBoundsInActiveView(w);
-                var left = Math.round(box.x + box.width) + 100, top = Math.round(box.y);
+                var a = A(), spot = canvasSpot(2 * 4 * 256 + 150, 3 * 256);
                 var find = function (id) {
                     return (a.project.layers || []).find(function (x) { return x.id === id; }) || null;
                 };
                 var add = function (name, x, wired) {
                     return j('POST', '/api/layer/add', {
                         name: name, columns: 4, rows: 3, cabinet_width: 256, cabinet_height: 256,
-                        offset_x: x, offset_y: top
+                        offset_x: x, offset_y: spot.y
                     }).then(function (layer) {
                         practiceScreen(layer);
                         layer.processorType = 'novastar-armor';
@@ -10713,9 +10737,9 @@
                         return layer.id;
                     });
                 };
-                return add('SIDE L', left, true).then(function (id) {
+                return add('SIDE L', spot.x, true).then(function (id) {
                     t.mem.from = id;
-                    return add('SIDE R', left + 4 * 256 + 150, false);
+                    return add('SIDE R', spot.x + 4 * 256 + 150, false);
                 }).then(function (id) {
                     t.mem.to = id;
                     a.selectLayer(find(id));

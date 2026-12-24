@@ -261,6 +261,11 @@ WORDING
   section, so circuit 2 sits under circuit 1, then starts the next
   section. Only the names changed: every show keeps its numbers.
 
+GUIDES
+
+- FIX: In the Data guide, Redraw several ports as one and Pick ports with
+  Alt show their screen. It stood below the canvas, where it is not drawn.
+
 HARDWARE
 
 - NEW: An RS12 behind a HELIOS can run on 20G (two fibers): it takes two
