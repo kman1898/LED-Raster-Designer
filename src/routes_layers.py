@@ -149,6 +149,10 @@ def add_layer():
         # powerCustomPaths above. Must be listed or a duplicate/paste drops
         # the redraw on the floor.
         'customPortOverrides', 'powerCustomOverrides',
+        # What a Clear Circuits / Clear Ports left unwired on an automatic
+        # screen ({nums, cells}, app-clear-runs.js): the numbers held and
+        # the cabinets not drawn yet. Rides with the overrides.
+        'customPortCleared', 'powerCleared',
         'randomDataColors',
         'showOffsetX', 'showOffsetY',
         # Whether that Show Look place was set on its own (app.show_look_own);
@@ -704,6 +708,9 @@ def update_layer(layer_id):
                 # or every per-layer PUT drops the redraw the way processorType
                 # used to be dropped.
                 'customPortOverrides', 'powerCustomOverrides',
+                # What a Clear Circuits / Clear Ports left unwired
+                # (app-clear-runs.js): numbers held, cabinets not drawn yet.
+                'customPortCleared', 'powerCleared',
                 'screenNameSize',
                 # Show Look position (separate from offset_x/y), and
                 # whether it was set on its own (app.settle_show_look).

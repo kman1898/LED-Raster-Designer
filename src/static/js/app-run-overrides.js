@@ -105,6 +105,11 @@ class _RunOverrides {
                 });
             });
         });
+        // The cabinets a Clear Circuits / Clear Ports left unwired
+        // (app-clear-runs.js) stay out of the walk until they are drawn.
+        if (typeof this._clearedClaimPanels === 'function') {
+            this._clearedClaimPanels(scope, kind).forEach(p => claimed.add(p));
+        }
         // Several ports being redrawn as one (app-merge-runs.js): the
         // cabinets they freed stay out of the walk until the redraw ends.
         if (kind !== 'power' && typeof this._mergeHeldPanels === 'function') {
@@ -353,7 +358,9 @@ class _RunOverrides {
         const drawn = new Set();
         this.getOverrideNums(owner, 'power').forEach(n => ((owner.powerCustomPaths || {})[n] || [])
             .forEach(e => { if (e) drawn.add(this.getScopedPanelKey(this.getPathEntryLayerId(owner, e), e)); }));
-        const left = [...h.keys].filter(k => !drawn.has(k));
+        // (a cleared cabinet left undrawn stays cleared, not the walk's)
+        const cleared = this._clearedKeySet(owner, 'power');
+        const left = [...h.keys].filter(k => !drawn.has(k) && !cleared.has(k));
         // A circuit let go whole (_dropUnchangedRedraw) says so itself.
         if (!left.length || this.isCustomPower(owner)
                 || !this.isRunOverridden(owner, 'power', h.num)) return;
@@ -481,7 +488,9 @@ class _RunOverrides {
         const owner = (this.project && this.project.layers || []).find(l => l.id === h.layerId);
         if (!owner) return;
         const drawn = this._overridePathKeys(owner);
-        const left = [...h.keys].filter(k => !drawn.has(k));
+        // (a cleared cabinet left undrawn stays cleared, not the walk's)
+        const cleared = this._clearedKeySet(owner, 'data');
+        const left = [...h.keys].filter(k => !drawn.has(k) && !cleared.has(k));
         // A number the redraw left with nothing on it goes back to the walk
         // (no phantom ports, _repairEmptyOverrides).
         const repaired = typeof this._repairEmptyOverrides === 'function'
@@ -624,7 +633,10 @@ class _RunOverrides {
             this.finishMergeRedraw();
         }
         const run = this.runAtPoint(worldX, worldY);
-        if (!run) return false;
+        // A cleared panel (app-clear-runs.js) is on no run: Alt+click on one
+        // starts the next cleared number with it.
+        if (!run) return typeof this.clearedRunAltClick === 'function'
+            && this.clearedRunAltClick(worldX, worldY);
         const { kind, layer: owner, num } = run;
         // A mirror screen's map is its source's (app-mirror-screens.js):
         // refused out loud, as every other edit of it is.
@@ -861,6 +873,10 @@ class _RunOverrides {
             this.updateCustomFlowUI();
         }
         this._notePowerRedraw();
+        // Panels a Clear left unwired: drawn at last, the cleared numbers
+        // not used close up; still to draw, the toast says how many and
+        // how to go on (app-clear-runs.js).
+        if (typeof this._clearedRedrawEnded === 'function') this._clearedRedrawEnded(ended);
         if (window.canvasRenderer) window.canvasRenderer.render();
     }
 
@@ -950,6 +966,10 @@ class _RunOverrides {
         if (!ended || ended.kind !== 'power' || !this.project) return null;
         const owner = (this.project.layers || []).find(l => l && l.id === ended.layerId);
         if (!owner || this._layerLocked(owner) || this.isCustomPower(owner)) return null;
+        // A cleared number (app-clear-runs.js) stays held, drawn or not:
+        // the walk never takes it back.
+        if (typeof this.isClearedRunNum === 'function'
+                && this.isClearedRunNum(owner, 'power', ended.num)) return null;
         const own = hold && hold.layerId === owner.id && hold.num === ended.num ? hold : null;
         const empty = this._powerOverrideIsEmpty(owner, ended.num);
         const asSeeded = !!(own && own.seed)
@@ -1022,6 +1042,8 @@ class _RunOverrides {
             const labelOf = new Map(this.getOverrideNums(owner, 'power')
                 .map(n => [n, this.getPowerCircuitLabel(owner, n)]));
             this.getOverrideNums(owner, 'power').forEach(num => {
+                // A cleared number stays held until its panels are drawn.
+                if (this.isClearedRunNum(owner, 'power', num)) return;
                 // A circuit taken over with nothing drawn on it (no phantom
                 // circuits, _dropUnchangedRedraw) goes back too.
                 if (this._powerOverrideIsEmpty(owner, num)) {

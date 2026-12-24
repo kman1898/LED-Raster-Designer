@@ -1372,15 +1372,29 @@ class _Power {
     // split point; `userEnd` marks a part whose END is a stored point -
     // the boundary the "Merge back into …" gesture removes.
     _socaSegments(layer, count) {
+        // The places a Clear Circuits holds for circuits not drawn yet
+        // (app-clear-runs.js): every other circuit keeps its multi and tail.
+        const held = typeof this._clearedHeldOrdinals === 'function'
+            ? this._clearedHeldOrdinals(layer) : null;
+        return held ? this._clearedSocaSegments(layer, count, held)
+            : this._socaSegmentsBase(layer, count);
+    }
+
+    // The segmentation itself. `splits`, when given, are the boundaries to
+    // read in place of the stored ones, and `ranges` the source runs in
+    // place of socaGridRanges (app-clear-runs.js).
+    _socaSegmentsBase(layer, count, splits = null, ranges = undefined) {
         const n = Math.max(0, Number(count) || 0);
         if (!n) return [];
-        const stored = new Set(this._socaSplitPoints(layer, n));
+        const stored = splits || new Set(this._socaSplitPoints(layer, n));
         // A screen fed from several kinds of source: each source's run of
         // circuits is boxed on its own grid, from its own first circuit, at
         // its own box size (app-power-sources.js). Every other screen is
         // the one grid it always was.
-        const ranges = typeof this.socaGridRanges === 'function'
-            ? this.socaGridRanges(layer, n) : null;
+        if (ranges === undefined) {
+            ranges = typeof this.socaGridRanges === 'function'
+                ? this.socaGridRanges(layer, n) : null;
+        }
         if (ranges) {
             const segs = [];
             for (const r of ranges) {
@@ -1412,6 +1426,10 @@ class _Power {
     // no split needed to put one there (the grid line, or a source's last
     // circuit on a screen fed from several kinds of source).
     _socaGridBoundary(layer, i, count) {
+        // (counting the places a Clear Circuits holds, app-clear-runs.js)
+        const held = typeof this._clearedGridBoundary === 'function'
+            ? this._clearedGridBoundary(layer, i, count) : null;
+        if (held !== null) return held;
         const ranges = typeof this.socaGridRanges === 'function'
             ? this.socaGridRanges(layer, count) : null;
         if (!ranges) return i % this.socaBoxSize(layer) === 0;
@@ -1423,6 +1441,9 @@ class _Power {
     // cell's size: the box grid from circuit 1, or from the first circuit
     // of `o`'s source on a screen fed from several kinds.
     _socaGridCell(layer, o, count) {
+        const held = typeof this._clearedGridCell === 'function'
+            ? this._clearedGridCell(layer, o, count) : null;
+        if (held) return held;
         const ranges = typeof this.socaGridRanges === 'function'
             ? this.socaGridRanges(layer, count) : null;
         if (!ranges) {
@@ -8017,9 +8038,10 @@ class _Power {
     // the story - same as the ports side - and the result passes through.
     _mergeOverrideCircuits(layer, result) {
         if (result.error) return result;
+        // (and the numbers a Clear Circuits holds, app-clear-runs.js)
         const reserved = (typeof this.getOverrideNums === 'function'
             && !this.isCustomPower(layer))
-            ? this.getOverrideNums(layer, 'power') : [];
+            ? this._reservedRunNums(layer, 'power') : [];
         if (reserved.length === 0) return result;
         const overrides = this._ownOverrideRuns(layer, 'power');
         const rows = [];

@@ -905,7 +905,9 @@ class _PowerSources {
     // Whether a screen is fed from more than one kind of source now.
     isMixedPower(layer) {
         if (!layer || !this._powerSourceRecords(layer).length) return false;
-        return !!this.powerSourceRanges(layer, this.screenCircuits(layer).length);
+        const held = typeof this._clearedHeldOrdinals === 'function' ? this._clearedHeldOrdinals(layer) : null;
+        return !!this.powerSourceRanges(layer, this.screenCircuits(layer).length
+            + (held ? held.held.length : 0));
     }
 
     // The source of one multi (its stable index) - the screen's own on a
@@ -919,7 +921,16 @@ class _PowerSources {
 
     // The source of the circuit at `ordinal` (1-based).
     powerSpecAt(layer, ordinal, count = null) {
-        const n = count == null ? this._sourceCircuitCount(layer) : count;
+        let n = count == null ? this._sourceCircuitCount(layer) : count;
+        // A source's first circuit counts the places a Clear Circuits
+        // holds (app-clear-runs.js): the real circuit `ordinal` is read at
+        // its place among them.
+        const held = typeof this._clearedHeldOrdinals === 'function' ? this._clearedHeldOrdinals(layer) : null;
+        if (held && n === held.real) {
+            const m = this._clearedMaps(n, held);
+            ordinal = m.fullOf[ordinal] || (m.full + ordinal - n);
+            n = m.full;
+        }
         const ranges = this.powerSourceRanges(layer, n);
         if (!ranges) return this.ownPowerSpec(layer);
         const r = ranges.find(x => x.start <= ordinal && ordinal <= x.end);
@@ -994,7 +1005,7 @@ class _PowerSources {
         // does (circuitCapacity, every limit it knows)
         let res = pass(this.circuitCapacityWatts(layer), null);
         const reserved = (typeof this.getOverrideNums === 'function' && !this.isCustomPower(layer))
-            ? this.getOverrideNums(layer, 'power') : [];
+            ? this._reservedRunNums(layer, 'power') : [];
         // A gap closed by Reset (resetPowerHole) holds its own cabinets
         // (`cells`), so the run after it starts where it always did; when
         // the gap now makes fewer circuits than the next run's number says,

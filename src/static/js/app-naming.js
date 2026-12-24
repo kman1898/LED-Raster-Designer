@@ -290,6 +290,11 @@ class _Naming {
         if (typeof this.isRunOverridden !== 'function' || !this.isRunOverridden(layer, 'power', num)) {
             return circuits;
         }
+        // A number a Clear Circuits left (app-clear-runs.js) gave its place
+        // up when it was cleared: it takes one again with its first cabinet.
+        if (typeof this.isClearedRunNum === 'function' && this.isClearedRunNum(layer, 'power', num)) {
+            return circuits;
+        }
         const at = circuits.findIndex(c => Number(c.num) > num);
         const held = { num, panels: [], layers: [], held: true };
         return at < 0 ? circuits.concat([held])
@@ -1191,6 +1196,11 @@ class _Naming {
         // prints the circuit's number - a shared custom circuit counted once
         // (powerCircuitDisplayNum), the number auto prints for the same wall.
         if (!tpl.ok) return tpl.raw.replace('#', this.powerCircuitDisplayNum(layer, circuitNum));
+        // A cleared circuit not drawn yet (app-clear-runs.js) is named by the
+        // place it holds: the multi and the tail it had.
+        const held = typeof this._clearedHeldLabel === 'function'
+            ? this._clearedHeldLabel(layer, circuitNum, nm, tpl) : null;
+        if (held) return held;
         // A circuit the plan does not hold: the number the custom badge is
         // drawing under before its first cabinet lands, an editor row past
         // the drawn circuits. It is named by WHERE IT WILL LAND - the multi

@@ -170,8 +170,23 @@ def setup(pg, *distros):
 
 
 def click_arrow(pg):
-    pg.evaluate("(s) => document.querySelector(s).scrollIntoView({block: 'center'})", ARROW)
-    box = pg.locator(ARROW).first.bounding_box()
+    """Click the fold arrow at its middle, found and measured in ONE read
+    in the page (the way test_distro_outputs.py chip_center reads a chip).
+    The tray draws itself again (innerHTML) on a timer after a change: a
+    setup's naming and distro rebuilds run a moment later
+    (app-naming.js _rebuildAfterGesture). Found by one call and measured
+    by the next, an arrow a rebuild replaced in between is detached, and
+    Playwright's bounding_box() answers None for an arrow that is on
+    screen (CI 2026-12-25, run 51710029990; forced here by
+    test_the_fold_arrow_still_clicks_through_a_tray_rebuild). A rebuild
+    puts the new arrow where the old one stood, so the point holds."""
+    box = pg.evaluate("""(s) => {
+        const el = document.querySelector(s);
+        if (!el) return null;
+        el.scrollIntoView({ block: 'center' });
+        const r = el.getBoundingClientRect();
+        return r.width && r.height ? { x: r.x, y: r.y, width: r.width, height: r.height } : null;
+    }""", ARROW)
     assert box, 'no fold arrow on the distro card'
     pg.mouse.click(box['x'] + box['width'] / 2, box['y'] + box['height'] / 2)
     pg.wait_for_timeout(250)
@@ -217,6 +232,29 @@ def test_a_folded_distro_card_hides_its_output_chips(page):
     assert [p['key'] for p in back['plugs']] == keys
     assert all(p['shown'] and p['reachable'] for p in back['plugs']), back
     assert back['tabbablePlugs'] == 3, back
+    assert not errors, errors
+
+
+@pytest.mark.parametrize('lag', [1, 2, 3, 4, 6])
+def test_the_fold_arrow_still_clicks_through_a_tray_rebuild(page, lag):
+    """A tray rebuild landing a few milliseconds into the click, as the
+    rebuilds a change asks for land on a busy machine: measured apart from
+    finding it, the arrow read as no arrow at all (most tries at a 1 to 6
+    ms lag). Found and measured in one read, the click folds the card, the
+    fold survives the rebuild, and a second click opens it again."""
+    pg, errors = page
+    setup(pg, VX)
+    assert not pg.evaluate(CARD_JS)['folded']
+    pg.evaluate("(k) => setTimeout(() => window.app.renderHardwareDock(), k)", lag)
+    click_arrow(pg)
+    pg.wait_for_timeout(50)
+    folded = pg.evaluate(CARD_JS)
+    assert folded['folded'] and not folded['outputsShown'], folded
+    pg.evaluate("(k) => setTimeout(() => window.app.renderHardwareDock(), k)", lag)
+    click_arrow(pg)
+    pg.wait_for_timeout(50)
+    back = pg.evaluate(CARD_JS)
+    assert not back['folded'] and back['outputsShown'], back
     assert not errors, errors
 
 

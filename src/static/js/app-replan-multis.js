@@ -65,7 +65,8 @@ import { sendClientLog } from './helpers.js';
 const SOCA_STORES = ['powerSocaDistro', 'powerSocaNumber', 'powerSocaPhasePos',
                      'powerSocaPhaseOffset', 'powerSocaNames', 'powerSocaLengths'];
 // what a hand-drawn circuit is stored in
-const HAND_FIELDS = ['powerCustomPaths', 'powerCustomOverrides', 'powerCustomIndex'];
+// (and what a Clear Circuits left to draw by hand, app-clear-runs.js)
+const HAND_FIELDS = ['powerCustomPaths', 'powerCustomOverrides', 'powerCustomIndex', 'powerCleared'];
 // what a clear writes, sent with the clear
 const CLEAR_FIELDS = SOCA_STORES.concat(['powerSocaSplits', 'powerLabelOverrides',
                                          'powerCircuitCables']);

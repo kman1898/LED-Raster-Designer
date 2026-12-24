@@ -309,6 +309,10 @@
             <div class="menu-divider ovr-merge-div" style="display: none;"></div>
             <div class="menu-option ovr-merge-only" data-action="ovr-merge" style="display: none;"></div>
             <div class="menu-option ovr-auto-only" data-action="ovr-auto" style="display: none;"></div>
+            <!-- Clear circuits / Clear panels of ports on an automatic screen:
+                 the run's panels left unwired to draw again by hand, armed by
+                 _prepareClearRunsMenu (app-clear-runs.js). -->
+            <div class="menu-option ovr-clear-only" data-action="ovr-clear" style="display: none;"></div>
             <div class="menu-divider hw-clear-only" style="display: none;"></div>
             <div class="menu-option hw-clear-only" data-action="hw-clear" style="display: none;"></div>
             <!-- Merge-back: the reverse of the drop-implied multi split.
@@ -4406,6 +4410,9 @@
                     <tr><td class="sc-key">Shift+drag a box from a run</td><td>Pick every port the box touches</td></tr>
                     <tr><td class="sc-key">Alt+drag across runs</td><td>Pick every port the drag crosses</td></tr>
                     <tr><td class="sc-key">Right-click the picked ports</td><td>Redraw ports N-M as one: draw one new port, Enter keeps it, Esc puts the ports back</td></tr>
+                    <tr><td class="sc-key">Right-click a port or the picked ports</td><td>Clear panels of ports N-M: leave the panels unwired, then click them to draw the ports again</td></tr>
+                    <tr><td class="sc-key">Enter while drawing a cleared port</td><td>End it and open the next cleared port</td></tr>
+                    <tr><td class="sc-key">Alt+click a cleared panel</td><td>Start the next cleared port there</td></tr>
                     <tr><td class="sc-key">Drag a port, card, box or processor onto a screen</td><td>Assign it: a port lands on a run, a card or box fills ports in order</td></tr>
                     <tr><td class="sc-key">Drag an assigned port back onto the tray</td><td>Release it</td></tr>
                     <tr><td class="sc-key">Right-click a port chip, card or box header</td><td>Clear it</td></tr>
@@ -4432,6 +4439,9 @@
                     <tr><td class="sc-key">Shift+click a circuit</td><td>Pick that circuit (Shift+click again to drop it)</td></tr>
                     <tr><td class="sc-key">Shift+drag a box from a circuit</td><td>Pick every circuit the box touches</td></tr>
                     <tr><td class="sc-key">Right-click the picked or swept circuits</td><td>Redraw circuits N-M as one: draw one new circuit, Enter keeps it, Esc puts the circuits back</td></tr>
+                    <tr><td class="sc-key">Right-click a circuit or the picked circuits</td><td>Clear circuits N-M: leave the panels unwired, then click them to draw the circuits again</td></tr>
+                    <tr><td class="sc-key">Enter while drawing a cleared circuit</td><td>End it and open the next cleared circuit</td></tr>
+                    <tr><td class="sc-key">Alt+click a cleared panel</td><td>Start the next cleared circuit there</td></tr>
                     <tr><td class="sc-key">Right-click a circuit</td><td>Share with next run via 2fer or 3fer, Remove 3fer; 2fer / 3fer this screen; Remove 3fers from this screen</td></tr>
                     <tr><td class="sc-key">Right-click a run or its chip</td><td>Unplug multi N, Unplug circuit N, Merge back into a multi, Add &lt;type&gt; from… a distro</td></tr>
                     <tr><td class="sc-key">Right-click a run</td><td>Redraw circuit N, Circuit N back to auto</td></tr>

@@ -1436,6 +1436,7 @@ def mirror_mismatch(source, mirror, shapes=None):
 MIRROR_DATA_FIELDS = (
     'flowPattern', 'lastFlowPattern', 'portMappingMode', 'portNumberOrder',
     'customPortPaths', 'customPortIndex', 'customPortOverrides',
+    'customPortCleared',
     'processorType', 'bitDepth', 'frameRate', 'lowLatency',
 )
 

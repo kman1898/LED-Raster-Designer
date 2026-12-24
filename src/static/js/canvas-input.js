@@ -2370,6 +2370,15 @@ Object.assign(CanvasRenderer.prototype, {
             return;
         }
 
+        // Enter on a number a Clear left (app-clear-runs.js): that circuit or
+        // port ends and the next cleared number opens for drawing.
+        if ((e.code === 'Enter' || e.code === 'NumpadEnter') && !isTyping && !menuOpen
+                && window.app && window.app._overrideEditing
+                && typeof window.app.clearedRunEnter === 'function' && window.app.clearedRunEnter()) {
+            e.preventDefault();
+            return;
+        }
+
         // Esc closes an open per-run override edit (the override and its path
         // stay - only the editing session ends). Checked ahead of everything
         // else so a stray Esc cannot fall through to some other consumer while

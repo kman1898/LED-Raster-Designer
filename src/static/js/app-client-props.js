@@ -61,6 +61,7 @@ class _ClientProps {
                         if (layerProps.customPortPaths !== undefined) layer.customPortPaths = layerProps.customPortPaths;
                         if (layerProps.customPortIndex !== undefined) layer.customPortIndex = layerProps.customPortIndex;
                         if (layerProps.customPortOverrides !== undefined) layer.customPortOverrides = layerProps.customPortOverrides;
+                        if (layerProps.customPortCleared !== undefined) layer.customPortCleared = layerProps.customPortCleared;
                         if (layerProps.powerVoltage !== undefined) this.setScreenVoltage(layer, layerProps.powerVoltage);
                         if (layerProps.powerVoltageCustom !== undefined) layer.powerVoltageCustom = layerProps.powerVoltageCustom;
                         if (layerProps.powerAmperage !== undefined) layer.powerAmperage = layerProps.powerAmperage;
@@ -91,6 +92,7 @@ class _ClientProps {
                         if (layerProps.powerCustomPaths !== undefined) layer.powerCustomPaths = layerProps.powerCustomPaths;
                         if (layerProps.powerCustomIndex !== undefined) layer.powerCustomIndex = layerProps.powerCustomIndex;
                         if (layerProps.powerCustomOverrides !== undefined) layer.powerCustomOverrides = layerProps.powerCustomOverrides;
+                        if (layerProps.powerCleared !== undefined) layer.powerCleared = layerProps.powerCleared;
                         if (layerProps.powerSplitters !== undefined) layer.powerSplitters = layerProps.powerSplitters;
                         if (layerProps.border_color_pixel !== undefined) layer.border_color_pixel = layerProps.border_color_pixel;
                         if (layerProps.border_color_cabinet !== undefined) layer.border_color_cabinet = layerProps.border_color_cabinet;
@@ -529,6 +531,7 @@ class _ClientProps {
                 customPortPaths: layer.customPortPaths,
                 customPortIndex: layer.customPortIndex,
                 customPortOverrides: layer.customPortOverrides,
+                customPortCleared: layer.customPortCleared,
                 screenNameSizeCabinet: layer.screenNameSizeCabinet,
                 screenNameSizeDataFlow: layer.screenNameSizeDataFlow,
                 screenNameSizePower: layer.screenNameSizePower,
@@ -631,6 +634,7 @@ class _ClientProps {
                 powerCustomPaths: layer.powerCustomPaths,
                 powerCustomIndex: layer.powerCustomIndex,
                 powerCustomOverrides: layer.powerCustomOverrides,
+                powerCleared: layer.powerCleared,
                 powerSplitters: layer.powerSplitters,
                 border_color_pixel: layer.border_color_pixel,
                 border_color_cabinet: layer.border_color_cabinet,
