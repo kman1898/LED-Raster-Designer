@@ -27,7 +27,8 @@ import model_swap
 import processor_catalog as catalog
 import port_assignment as assignment
 from app import log_event, socketio
-from routes_port_assignment import clear_mirror, forget_unused_snakes, snakes_before
+from routes_port_assignment import (
+    clear_mirror, forget_unused_snakes, snake_screens, snakes_before)
 
 processors_bp = Blueprint('processors', __name__)
 
@@ -791,11 +792,75 @@ def update_processor(processor_id):
     return _state()
 
 
+def _sockets_and_boxes(processors):
+    """{(cardId, socket): [(boxId, trunk, box port), ...]}: every socket of
+    these processors and the boxes that carry it."""
+    sockets = {}
+    for proc in catalog.resolve_all(processors):
+        for slot in proc.get('slots') or []:
+            card = (slot or {}).get('card')
+            if not card:
+                continue
+            for port in card.get('ports') or []:
+                sockets[(card['id'], port['number'])] = []
+            for box in card.get('cvts') or []:
+                for i, port in enumerate(box.get('ports') or []):
+                    sockets.setdefault((card['id'], port['number']), []).append(
+                        (box.get('id'), box.get('trunkIndex'), i))
+    return sockets
+
+
+def _under_screens(processors, sockets, pins):
+    """{layerId: {(cardId, socket): the boxes carrying it}} for every socket
+    a port or a return of a screen is on."""
+    out = {}
+    for at, layers in assignment.socket_holders(
+            processors, snake_screens(), pins).items():
+        for layer_id in layers:
+            out.setdefault(layer_id, {})[at] = sockets.get(at)
+    return out
+
+
+def _removal_locked(take, what):
+    """The refusal of a removal that would change what a locked screen's
+    port, main or backup, is on, or None. `take` does the removal on a copy
+    of the processors, so a box that would slide onto another trunk under
+    one counts too. The words name the locked screens, like the refusal of
+    removing a distro one is fed from (app-distros.js removeDistro)."""
+    project = app.current_project
+    locked = {str(l.get('id')): l for l in project.get('layers') or []
+              if isinstance(l, dict) and assignment.locked_by(project, l)}
+    if not locked:
+        return None
+    after = copy.deepcopy(_processors())
+    take(after)
+    had, has = _sockets_and_boxes(_processors()), _sockets_and_boxes(after)
+    cards = {at[0] for at in has}
+    pins = assignment.pins_of(project) or []
+    # A pin goes with its card, or with the box its socket was on.
+    left = [p for p in pins if p.get('cardId') in cards
+            and ((p['cardId'], p.get('port')) in has
+                 or (p['cardId'], p.get('port')) not in had)]
+    was = _under_screens(_processors(), had, pins)
+    now = _under_screens(after, has, left)
+    said = _locked_layers([layer for layer_id, layer in locked.items()
+                           if was.get(layer_id) != now.get(layer_id)])
+    if not said:
+        return None
+    log_event('hardware_removal_refused', {'what': what, 'reason': said})
+    return jsonify({'error': said, 'locked': True}), 409
+
+
 @processors_bp.route('/api/processors/<processor_id>', methods=['DELETE'])
 def delete_processor(processor_id):
     proc = _find_processor(processor_id)
     if not proc:
         return jsonify({'error': 'Processor not found'}), 404
+    refusal = _removal_locked(
+        lambda procs: procs.remove(
+            next(p for p in procs if p.get('id') == processor_id)), 'processor')
+    if refusal:
+        return refusal
     removed = [card.get('id') for _slot, card in _cards_of(proc)]
     mirrors = _mirrors_before()
     snakes = snakes_before()
@@ -841,6 +906,15 @@ def set_slot_card(processor_id, index):
     data = request.json or {}
     device_id = data.get('deviceId')
     outgoing = (slot.get('card') or {}).get('id')
+    if outgoing:
+        # A card put in its place has another id, so it unplugs every port
+        # the way an emptied slot does.
+        def empty_slot(procs):
+            next(s for p in procs if p.get('id') == processor_id
+                 for s in p['slots'] if s.get('index') == index)['card'] = None
+        refusal = _removal_locked(empty_slot, 'card')
+        if refusal:
+            return refusal
     # What the outgoing card is called, read while it is still in its slot.
     outgoing_title = catalog.card_display_name(slot['card'], proc) \
         if outgoing else ''
@@ -1450,6 +1524,26 @@ def update_cvt(processor_id, cvt_id):
     return _state()
 
 
+def _take_box_off(card, cvt, rcard):
+    """Take this box's record off its card; `rcard` is the card resolved
+    before it went. In place."""
+    # The survivors keep their trunks (hold_box_trunks): on a box-fed
+    # device the box IS the trunk's sockets, so C must not slide down onto
+    # B's trunk when B goes - B's sockets are gone, C's stay 21-30, and a
+    # box added later takes the empty trunk.
+    if rcard.get('boxFed'):
+        catalog.hold_box_trunks(card, rcard)
+    card['cvts'].remove(cvt)
+    # A backup whose primary is gone is just a box again. Left pointing at a
+    # deleted id, it would jump back onto a backup trunk the moment an id was
+    # ever reused - so the link goes with the thing it named.
+    for other in card['cvts']:
+        if other.get('backupOf') == cvt.get('id'):
+            other.pop('backupOf', None)
+        if other.get('copyOf') == cvt.get('id'):
+            other.pop('copyOf', None)
+
+
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>', methods=['DELETE'])
 def delete_cvt(processor_id, cvt_id):
     proc = _find_processor(processor_id)
@@ -1467,23 +1561,15 @@ def delete_cvt(processor_id, cvt_id):
                 {})
     box_title = rbox.get('displayTitle') or rbox.get('name') \
         or rbox.get('deviceName') or cvt.get('deviceId') or cvt_id
+    refusal = _removal_locked(
+        lambda procs: _take_box_off(
+            *_find_cvt(next(p for p in procs if p.get('id') == processor_id),
+                       cvt_id), rcard), 'box')
+    if refusal:
+        return refusal
     mirrors = _mirrors_before()
     snakes = snakes_before()
-    # The survivors keep their trunks (hold_box_trunks): on a box-fed
-    # device the box IS the trunk's sockets, so C must not slide down onto
-    # B's trunk when B goes - B's sockets are gone, C's stay 21-30, and a
-    # box added later takes the empty trunk.
-    if rcard.get('boxFed'):
-        catalog.hold_box_trunks(card, rcard)
-    card['cvts'].remove(cvt)
-    # A backup whose primary is gone is just a box again. Left pointing at a
-    # deleted id, it would jump back onto a backup trunk the moment an id was
-    # ever reused - so the link goes with the thing it named.
-    for other in card['cvts']:
-        if other.get('backupOf') == cvt_id:
-            other.pop('backupOf', None)
-        if other.get('copyOf') == cvt_id:
-            other.pop('copyOf', None)
+    _take_box_off(card, cvt, rcard)
     # The box's links - its backup unit's included - went with its record;
     # the cables it was the last user of - TAC, MTP or opticalCON - go in
     # _state (settle_fiber).

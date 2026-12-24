@@ -124,10 +124,23 @@ def test_a_source_left_on_a_second_card_keeps_its_mirror(client):
         == [(other, 17), (None, None), (None, None)]
 
 
+def _refused(client, url):
+    """The locked copy is on this hardware, so it is not removed."""
+    before = client.get('/api/project').get_json()
+    resp = client.delete(url)
+    assert resp.status_code == 409, resp.get_data(as_text=True)
+    assert resp.get_json()['error'] == 'SR is locked. Unlock it to change it.'
+    assert client.get('/api/project').get_json() == before
+
+
 def test_a_locked_mirror_stays_and_its_line_is_the_way_out(client):
     pid, cid, a, b, screens = mirror_rig(client)
     set_mirror(client, b, a)
     _ok(client.put(f'/api/layer/{b}', json={'locked': True}))
+    _refused(client, f'/api/processors/{pid}')
+    # its source unplugged by itself leaves it on nothing, so then it goes
+    _ok(client.post('/api/port-assignments/unpin', json={
+        'screens': screens, 'layerId': str(a)}))
     _kept(client, _ok(client.delete(f'/api/processors/{pid}')), b, a)
     sent = [dict(s, mirrorOf=str(a)) if s['layerId'] == str(b) else s
             for s in screens]
@@ -185,12 +198,16 @@ def test_a_copy_with_a_socket_left_keeps_it_and_says_what_is_missing(client):
     assert [o['label'] for o in issue['offers']] == ['Stop mirroring']
 
 
-def test_a_locked_mirror_keeps_its_place_when_its_box_goes(client):
+def test_a_locked_mirror_keeps_its_box_and_its_sources(client):
     pid, cid, a, b, screens = mirror_rig(client)
     set_mirror(client, b, a)
     _ok(client.put(f'/api/layer/{b}', json={'locked': True}))
-    box = card_of(client, cid)['cvts'][2]['id']
-    _kept(client, _ok(client.delete(f'/api/processors/{pid}/cvts/{box}')), b, a)
+    boxes = card_of(client, cid)['cvts']
+    _refused(client, f'/api/processors/{pid}/cvts/{boxes[2]["id"]}')
+    # the source's box: the copy would have nothing left to follow
+    _refused(client, f'/api/processors/{pid}/cvts/{boxes[0]["id"]}')
+    _kept(client, _ok(client.delete(
+        f'/api/processors/{pid}/cvts/{boxes[3]["id"]}')), b, a)
 
 
 def test_a_box_nothing_rides_going_changes_no_mirror(client):
@@ -520,9 +537,10 @@ def test_the_box_set_back_to_mirror_brings_the_copy_back(page):
 
 
 def test_a_locked_copy_stays_then_stops_mirroring_once_unlocked(page, tmp_path):
-    """Remove processor with Screen2 locked: Screen2 is left as it was. With
-    no processor left the tray still carries its line, and unlocked the
-    button frees it. Locked, it says so."""
+    """Remove processor with Screen2 locked is refused. Its source
+    unplugged, Screen2 is on nothing and is left as it was. With no
+    processor left the tray still carries its line, and unlocked the button
+    frees it. Locked, it says so."""
     pg, errors = page
     ids, boxes = _mirrored(pg)
 
@@ -537,10 +555,15 @@ def test_a_locked_copy_stays_then_stops_mirroring_once_unlocked(page, tmp_path):
 
     lock(True)
     _gear_remove(pg, f"proc-{ids['pid']}")
+    assert [t['msg'] for t in pg.evaluate(TOASTS_JS)] == [
+        'Screen2 is locked. Unlock it to change it.']
+    assert pg.evaluate("() => window.app.project.processors.length") == 1
+    pg.evaluate("""(id) => window.app._assignmentRequest('/api/port-assignments/unpin',
+        'POST', { layerId: String(id) }, null, 'Unplug')""", ids['s1'])
+    _gear_remove(pg, f"proc-{ids['pid']}")
+    assert pg.evaluate("() => window.app.project.processors.length") == 0
     st = pg.evaluate(STATE_JS, ids)
     assert st['mirrorOf'] == ids['s1'] and st['serverMirrorOf'] == ids['s1'], st
-    assert [t['msg'] for t in pg.evaluate(TOASTS_JS)] == [
-        'Removed NovaPro UHD Jr: 2 ports of Screen1 are unplaced again']
     pg.evaluate("() => window.app.renderPortAssignmentPanel()")
     rows = [r for r in pg.evaluate(ISSUES_JS) if 'Screen2 mirrors' in r['text']]
     assert rows == [{'text': 'Screen2 mirrors Screen1, but Screen1 is not on a '

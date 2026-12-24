@@ -193,6 +193,13 @@ class _Processors {
     // edit. Reads pass no action; a refused edit changed nothing and gets
     // no entry, or Ctrl+Z would grow no-op steps.
     _processorRequest(url, method, body, action) {
+        // Hardware a locked screen is on stays, the way a distro it is fed
+        // from does (removeDistro): refused whole, before anything is sent.
+        const held = this._lockedOnRemoved(url, method);
+        if (held.length && this._lockedRefused(held)) {
+            this.renderProcessorPanel();
+            return Promise.resolve();
+        }
         // Removing a processor, a card (a slot cleared or re-carded) or a
         // box takes the lengths typed on it (owner, 2026-10-17), and a
         // pull-sheet edit on a row only those cables printed goes with
@@ -283,6 +290,33 @@ class _Processors {
             .catch(err => sendClientLog('processor_request_failed',
                                         { url, method, error: String(err) }))
             .finally(landed));
+    }
+
+    // The locked screens with a port, main or backup, on the processor, card
+    // or box this request removes; a card put in a taken slot unplugs what
+    // was there, so it counts as one. [] for any other request. A box that
+    // would only slide under a locked screen is the server's to find
+    // (routes_processors _removal_locked), and it refuses all of these too.
+    _lockedOnRemoved(url, method) {
+        const at = /^\/api\/processors\/([^/]+)(?:\/(cvts|slots)\/([^/]+))?$/.exec(url);
+        if (!at || method !== (at[2] === 'slots' ? 'PUT' : 'DELETE')) return [];
+        const proc = (this._processorsResolved || []).find(p => p.id === at[1]);
+        const cards = ((proc && proc.slots) || []).filter(s => s.card
+            && (at[2] !== 'slots' || String(s.index) === at[3])).map(s => s.card);
+        const pins = (this.project && this.project.port_assignments
+            && this.project.port_assignments.pins) || [];
+        const ids = new Set();
+        cards.forEach(card => {
+            const box = at[2] === 'cvts' && (card.cvts || []).find(b => b.id === at[3]);
+            if (at[2] === 'cvts' && !box) return;
+            const ports = new Set(((box || card).ports || []).map(p => Number(p.number)));
+            ports.forEach(n => this._portOccupants(card.id, n)
+                .forEach(o => ids.add(String(o.layerId))));
+            pins.filter(p => p && p.cardId === card.id && (!box || ports.has(Number(p.port))))
+                .forEach(p => ids.add(String(p.layerId)));
+        });
+        return ((this.project && this.project.layers) || [])
+            .filter(l => ids.has(String(l.id)) && this._layerLocked(l));
     }
 
     // The panel is rebuilt wholesale on every change, so any field the user is
