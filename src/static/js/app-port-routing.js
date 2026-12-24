@@ -835,9 +835,10 @@ class _PortRouting {
         // 1, 2, 3... skipping every overridden number, so a port whose
         // cabinets the walk never touched keeps the number it always had and
         // nothing reshuffles beyond the cabinets the user actually took.
+        // (and the numbers a Clear Ports holds, app-clear-runs.js)
         const reserved = (!solo && typeof this.getOverrideNums === 'function'
             && !this.isCustomFlow(layer))
-            ? this.getOverrideNums(layer, 'data') : [];
+            ? this._reservedRunNums(layer, 'data') : [];
         let nextPortNum = 1;
         const takePortNum = () => {
             while (reserved.includes(nextPortNum)) nextPortNum++;
@@ -1112,7 +1113,7 @@ class _PortRouting {
         // too - ports.length would report one port short across the gap.
         const reserves = (typeof this.getOverrideNums === 'function'
             && !this.isCustomFlow(layer))
-            ? this.getOverrideNums(layer, 'data') : [];
+            ? this._reservedRunNums(layer, 'data') : [];
         if (reserves.length === 0) return assignments;
         const overrides = this._ownOverrideRuns(layer, 'data');
         overrides.forEach(o => {

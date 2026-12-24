@@ -664,6 +664,12 @@ class _CustomRuns {
         // (_seatNewCustomCircuit): a tail a Clear Circuit freed stays free.
         const seatBefore = owner.powerCustomPaths[circuitNum].length === 0
             ? this._customSeatSnapshot(owner) : null;
+        // The first cabinet on a place a Clear Circuits held makes the
+        // circuit there, on that multi and socket (app-clear-runs.js).
+        if (owner.powerCustomPaths[circuitNum].length === 0
+                && typeof this._clearedPlaceTaken === 'function') {
+            this._clearedPlaceTaken(owner, circuitNum);
+        }
         owner.powerCustomPaths[circuitNum].push(this.makePathEntry(owner, source, panel));
         const seated = seatBefore ? this._seatNewCustomCircuit(owner, circuitNum, seatBefore) : [];
         if (shared()) return;

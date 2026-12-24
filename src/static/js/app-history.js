@@ -243,6 +243,17 @@ class _History {
         // would later snapshot a state that already includes this action).
         this._flushPendingSaveState();
 
+        // A cleared circuit drawn or emptied again by any path takes or
+        // gives back its held place on its multi (app-clear-runs.js), in
+        // this same entry.
+        if (typeof this._clearedNormalize === 'function') {
+            try {
+                this._clearedNormalize();
+            } catch (e) {
+                sendClientLog('cleared_normalize_failed', { action, error: String(e && e.message || e) });
+            }
+        }
+
         // A change that re-planned a screen's circuits unplugs its multis
         // (owner, 2026-12-01), before their numbers are committed, so the
         // clear is in this same entry (app-replan-multis.js).

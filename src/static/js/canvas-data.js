@@ -513,7 +513,10 @@ Object.assign(CanvasRenderer.prototype, {
         if (!this.exportMode && !this._crossMemberPass && window.app
                 && typeof window.app.mergeFreedPanels === 'function') {
             const freed = window.app.mergeFreedPanels(layer);
-            if (freed.length) this._drawMergeFreedRings(freed);
+            // and the panels a Clear Ports left unwired (app-clear-runs.js)
+            const cleared = typeof window.app.clearedRingPanels === 'function'
+                ? window.app.clearedRingPanels(layer, 'data') : [];
+            if (freed.length || cleared.length) this._drawMergeFreedRings(freed.concat(cleared));
         }
 
         this.ctx.lineCap = 'round';

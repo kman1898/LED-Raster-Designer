@@ -1062,7 +1062,10 @@ class _MergeRuns {
     _emptyOverrideNums(owner) {
         if (!owner || this.isCustomFlow(owner)) return [];
         const runs = new Set(this._ownOverrideRuns(owner, 'data').map(o => o.num));
-        return this.getOverrideNums(owner, 'data').filter(n => !runs.has(n));
+        // a cleared number stays held until its panels are drawn
+        // (app-clear-runs.js)
+        const cleared = this.clearedRunNums(owner, 'data');
+        return this.getOverrideNums(owner, 'data').filter(n => !runs.has(n) && !cleared.includes(n));
     }
 
     // Is a port of `owner` open for redrawing (a single redraw, its hold,
@@ -1106,7 +1109,8 @@ class _MergeRuns {
         const mid = this._portCabinetKeys(owner);
         const top = Math.max(0, ...mid.keys());
         const holes = [];
-        for (let n = 1; n < top; n++) if (!mid.has(n)) holes.push(n);
+        const held = this.clearedRunNums(owner, 'data');
+        for (let n = 1; n < top; n++) if (!mid.has(n) && !held.includes(n)) holes.push(n);
         if (holes.length) this._closeUpPorts(owner, holes);
         // The names follow the cabinets, not the close-up's shift.
         Object.assign(owner, labels);
@@ -1224,8 +1228,12 @@ class _MergeRuns {
             // fill). While one is open the empty number is the redraw's.
             const emptied = gone.length;
             if (opening || !this._portRedrawOpenOn(owner)) {
+                // (a cleared number stays held until its panels are drawn,
+                // app-clear-runs.js)
+                const held = this.clearedRunNums(owner, 'data');
                 ovr.forEach(n => {
                     const path = trimmed[n] || old[n];
+                    if (held.includes(n)) return;
                     if (!gone.includes(n) && !(Array.isArray(path) && path.length)) gone.push(n);
                 });
             }

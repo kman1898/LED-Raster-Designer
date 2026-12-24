@@ -10285,6 +10285,11 @@ class _Binder {
                 for (const [k, text] of this._bPowerNotes(book, it.subject)) note(`${k}: ${text}`);
                 for (const text of this._bFactsWallNotes(book, it.subject)) note(text, true);
             }
+            // panels a Clear Ports left unwired, not drawn yet
+            // (app-clear-runs.js)
+            if (book.opts.sides && book.opts.sides.data && typeof this.clearedRunsNotes === 'function') {
+                for (const text of this.clearedRunsNotes(it.layers, 'data')) note(`Unwired: ${text}`);
+            }
         }
         // The breakout boxes fed straight off a distro (app-box-power.js):
         // on no screen, so a row of their own, in the totals at their
@@ -10554,6 +10559,12 @@ class _Binder {
         out.push(...(typeof this.boxPowerLost === 'function' ? this.boxPowerLost() : [])
             .filter(x => x.layer && sheetLayers.has(String(x.layer.id)))
             .map(x => ['Breakout box', x.text]));
+        // panels a Clear Circuits left unwired, not drawn yet
+        // (app-clear-runs.js)
+        if (typeof this.clearedRunsNotes === 'function') {
+            const mine = (this.project.layers || []).filter(l => l && sheetLayers.has(String(l.id)));
+            out.push(...this.clearedRunsNotes(mine, 'power').map(text => ['Unwired', text]));
+        }
         return out;
     }
 

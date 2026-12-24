@@ -1837,6 +1837,11 @@ class _PhaseBalance {
     // the occupied tails off+1..off+L, already ascending - then to the
     // natural 1..L.
     socaCircuitPositions(layer, socaNum, legsUsed) {
+        // A multi holding the place of a cleared circuit not drawn yet
+        // (app-clear-runs.js): its circuits keep the tails they had.
+        const kept = typeof this._clearedSocaTails === 'function'
+            ? this._clearedSocaTails(layer, socaNum, legsUsed) : null;
+        if (kept) return kept;
         const size = this.socaBoxSize(layer, socaNum);
         const L = Math.max(0, Math.min(size, Number(legsUsed) || 0));
         const saved = ((layer && layer.powerSocaPhasePos) || {})[socaNum];

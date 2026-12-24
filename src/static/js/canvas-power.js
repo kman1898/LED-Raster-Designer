@@ -240,6 +240,14 @@ Object.assign(CanvasRenderer.prototype, {
 
         this.ctx.save();
         this._clipToActiveRaster();
+        // The panels a Clear Circuits left unwired (app-clear-runs.js) wear
+        // the dashed ring a redraw's freed cabinets wear: what is left to
+        // draw is on the wall.
+        if (!this.exportMode && !this._crossMemberPass && window.app
+                && typeof window.app.clearedRingPanels === 'function') {
+            const cleared = window.app.clearedRingPanels(layer, 'power');
+            if (cleared.length) this._drawMergeFreedRings(cleared);
+        }
         this.ctx.lineCap = 'round';
         this.ctx.lineJoin = 'round';
 

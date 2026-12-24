@@ -756,9 +756,15 @@ def calculate_port_assignments(layer, canvas_height=0, warnings=None, stats=None
     # the walk below exactly what it always was. Only this layer's own cables
     # are read - an override drawn onto a group peer is the crossing gap
     # crossing_groups() already names.
-    reserved = override_port_numbers(layer)
+    # The ports a Clear Ports left (app-clear-runs.js): their numbers held
+    # and their cabinets unwired, out of the walk until they are drawn.
+    held_nums, held_cells = cleared_ports(layer)
+    reserved = sorted(set(override_port_numbers(layer)) | set(held_nums))
     override_runs = _override_runs(layer) if reserved else []
     claimed = {id(item['panel']) for _, items in override_runs for item in items}
+    if held_cells:
+        claimed |= {id(p) for p in layer.get('panels') or []
+                    if isinstance(p, dict) and (_num(p.get('row')), _num(p.get('col'))) in held_cells}
 
     def unclaimed(panels):
         return [p for p in panels if id(p) not in claimed] if claimed else panels
@@ -1250,6 +1256,35 @@ def override_port_numbers(layer):
         if n >= 1 and n not in out:
             out.append(n)
     return sorted(out)
+
+
+def cleared_ports(layer):
+    """app-clear-runs.js getClearedRuns, data side: the port numbers a
+    Clear Ports holds and the cells of this screen's own cabinets it left
+    unwired, as (numbers, {(row, col)}). None of either on whole-screen
+    custom or where nothing is cleared."""
+    if layer.get('flowPattern') == 'custom':
+        return [], set()
+    raw = layer.get('customPortCleared')
+    if not isinstance(raw, dict):
+        return [], set()
+    nums = []
+    for value in raw.get('nums') or []:
+        m = re.match(r'\s*([+-]?\d+)', str(value))
+        if m and int(m.group(1)) >= 1 and int(m.group(1)) not in nums:
+            nums.append(int(m.group(1)))
+    if not nums:
+        return [], set()
+    own = str(layer.get('id'))
+    cells = set()
+    for cell in raw.get('cells') or []:
+        if not isinstance(cell, dict):
+            continue
+        peer = cell.get('layerId')
+        if peer not in (None, '') and str(peer) != own:
+            continue
+        cells.add((_num(cell.get('row')), _num(cell.get('col'))))
+    return sorted(nums), cells
 
 
 def _override_runs(layer):

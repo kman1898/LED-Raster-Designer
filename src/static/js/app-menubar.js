@@ -636,6 +636,12 @@ class _MenuBar {
                     this._mergeRunsMenuAction.run();
                 }
                 break;
+            case 'ovr-clear':
+                if (this._clearRunsMenuAction
+                        && typeof this._clearRunsMenuAction.run === 'function') {
+                    this._clearRunsMenuAction.run();
+                }
+                break;
             case 'ovr-auto':
                 if (this._overrideMenuActions && this._overrideMenuActions.backToAuto
                         && typeof this._overrideMenuActions.backToAuto.run === 'function') {

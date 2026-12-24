@@ -219,6 +219,9 @@ class _Clipboard {
             // nothing in them names a peer.
             clone.customPortOverrides = (source.customPortOverrides || []).slice();
             clone.powerCustomOverrides = (source.powerCustomOverrides || []).slice();
+            // What a Clear left to draw rides with them (app-clear-runs.js).
+            clone.customPortCleared = this._copyClearedRuns(source.customPortCleared, source.id, idMap);
+            clone.powerCleared = this._copyClearedRuns(source.powerCleared, source.id, idMap);
         });
         return list.length;
     }
@@ -430,6 +433,7 @@ class _Clipboard {
             // Per-run overrides travel with their paths. Plain number
             // arrays - nothing in them names a peer, so no idMap pass.
             customPortOverrides: (layer.customPortOverrides || []).slice(),
+            customPortCleared: this._copyClearedRuns(layer.customPortCleared, layer.id, null),
             // Power tab: the voltage, the breakout that rides with it
             // (without it a 208 V powerCON screen's copy read True1), the
             // circuits, their colors, labels and hand-drawn runs. NOT the
@@ -472,6 +476,7 @@ class _Clipboard {
             powerCustomPaths: this.copyPathsForNewOwner(layer.powerCustomPaths, layer.id, null),
             powerCustomIndex: layer.powerCustomIndex,
             powerCustomOverrides: (layer.powerCustomOverrides || []).slice(),
+            powerCleared: this._copyClearedRuns(layer.powerCleared, layer.id, null),
             showPowerCircuitInfo: !!layer.showPowerCircuitInfo,
             showPowerNferTags: layer.showPowerNferTags !== false,
             showPowerCircuitAmps: layer.showPowerCircuitAmps === true,

@@ -72,6 +72,7 @@ import { sendClientLog, escapeCovered } from './helpers.js';
 export const MIRROR_DATA_FIELDS = [
     'flowPattern', 'lastFlowPattern', 'portMappingMode', 'portNumberOrder',
     'customPortPaths', 'customPortIndex', 'customPortOverrides',
+    'customPortCleared',
     'processorType', 'bitDepth', 'frameRate', 'lowLatency',
 ];
 

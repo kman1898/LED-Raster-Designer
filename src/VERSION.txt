@@ -218,6 +218,15 @@ CABLING
   the way a new pattern does it. Where the other screen's voltage or
   processor makes the runs come out another way, a message says so. One
   undo puts it back. Thanks to kcikcreative33 for this one.
+- NEW: Right-click a circuit on the Power tab and pick Clear circuit to
+  take its panels off it and leave them unwired. To clear several at once,
+  pick them first with Alt and drag, or Shift and click. Then click the
+  cleared panels in order to draw the circuit again in your own shape, and
+  press Enter for the next one. The new circuits take the cleared numbers
+  in order, and every other circuit keeps its name while you draw. The
+  circuits after them follow on automatically, and a number you do not use
+  closes up when you are done. On the Data tab, Clear panels of port does
+  the same for ports. One undo puts it back.
 
 DATA SNAKES
 

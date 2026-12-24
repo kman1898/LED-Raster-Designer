@@ -117,6 +117,13 @@ class _ContextMenu {
         }
         this._overrideMenuActions = ovr;
         this._mergeRunsMenuAction = mergeRuns;
+        // Clear circuits (Power) / Clear panels of ports (Data) on an
+        // automatic screen (app-clear-runs.js): beside the Redraw items, on
+        // the picks or the run under the cursor. Never on whole-screen
+        // custom, which has its own Clear Circuit.
+        const clearRuns = (!inDock && typeof this._prepareClearRunsMenu === 'function')
+            ? this._prepareClearRunsMenu(x, y) : null;
+        this._clearRunsMenuAction = clearRuns;
         // Distro outputs, the click path (2026-08-31): on a screen in the
         // power view - its cabinets, or its circuit chips in the tray -
         // "Add <type> from…" opens a submenu of every distro, the ones
@@ -420,6 +427,7 @@ class _ContextMenu {
          ['ovr-redraw-only', 'ovr-redraw', ovr && ovr.redraw],
          ['ovr-merge-only', 'ovr-merge', mergeRuns],
          ['ovr-auto-only', 'ovr-auto', ovr && ovr.backToAuto],
+         ['ovr-clear-only', 'ovr-clear', clearRuns],
         ].forEach(([cls, action, armed]) => {
             menu.querySelectorAll(`.${cls}`).forEach(el => {
                 el.style.display = armed ? '' : 'none';

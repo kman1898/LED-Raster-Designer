@@ -51,6 +51,8 @@ import './app-cross-layer-paths.js';
 import './app-run-overrides.js';
 import './app-merge-runs.js';
 import './app-merge-circuits.js';
+// Clear circuits / Clear panels of ports on an automatic screen.
+import './app-clear-runs.js';
 import './app-custom-runs.js';
 import './app-layers-panel.js';
 import './app-pull-list.js';
