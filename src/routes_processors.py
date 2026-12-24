@@ -1565,8 +1565,9 @@ def delete_cvt(processor_id, cvt_id):
     # pin that pointed into the removed span is dropped with it - those
     # screen ports are unplaced again, and the reply says which, so the
     # tray can say so too. Undo (the whole-project PUT) brings the box and
-    # its pins back together. A unit with ports of its own unplugs them too:
-    # nobody put those screens on the RJ45s of the same numbers.
+    # its pins back together. A unit with ports of its own keeps them, on
+    # its RJ45s of the same numbers, and the reply says so; only where a box
+    # that slid up gives that number now does a screen come off.
     dropped = list(report['pins'])
     if rcard.get('boxFed'):
         dropped += assignment.prune_pins_off_sockets(

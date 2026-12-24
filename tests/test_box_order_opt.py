@@ -1162,6 +1162,44 @@ def test_a_box_that_moves_up_never_takes_a_screen_off_an_rj45(client):
     assert '1 port of WALL is unplaced again' in body['note'], body['note']
 
 
+def test_a_removed_boxs_screens_go_to_the_units_own_ports_and_it_says_so(
+        client):
+    """C is the last box, so nothing takes its numbers: a card's OPTs carry
+    its own RJ45s, and the screens are on those from here on."""
+    pid, (cid,) = _h9(client, ('novastar-card-h-16xrj45-2xfiber', None))
+    box = _add(client, pid, cid, 'A', CVT4K)
+    sl, sr = _screen(client, 'SL'), _screen(client, 'SR')
+    _place(client, sl, 'SL', cid, 1, 4)
+    _place(client, sr, 'SR', cid, 5, 5)
+    before = copy.deepcopy(_project()[assignment.STATE_KEY])
+    _layer(sr)['locked'] = True
+    resp = _remove(client, pid, box)
+    assert (resp.status_code, resp.get_json()) == (409, {
+        'error': 'SR is locked. Unlock it to change it.', 'locked': True})
+    _layer(sr)['locked'] = False
+    body = _ok(_remove(client, pid, box))
+    assert body['note'] == (
+        "Removed box A. SL ports 1-4 and SR port 1 are on the card's own "
+        "ports 1-5 now.")
+    assert _project()[assignment.STATE_KEY] == before
+
+
+def test_a_smaller_box_that_moves_up_leaves_the_rest_on_the_rj45s(client):
+    """B gives fewer ports than A did: a screen on one B gives now comes
+    off, one on a number it does not give is on the unit's own."""
+    pid, cid = _unit(client, MX40, '40-port')
+    a = _add(client, pid, cid, 'A', CVT10)
+    _add(client, pid, cid, 'B', 'novastar-vx600-pro-converter')
+    wall = _screen(client, 'WALL')
+    _place(client, wall, 'WALL', cid, 1, 10)
+    body = _ok(_remove(client, pid, a))
+    own = [p['number'] for p in _card(client, cid)['ports']
+           if p['number'] <= 10 and not p.get('cvtId')]
+    assert own and _ports(wall) == own
+    assert f'{10 - len(own)} ports of WALL are unplaced again' in body['note']
+    assert "on the processor's own port" in body['note']
+
+
 def test_a_gap_stays_a_gap_and_its_fiber_end_goes(client):
     """An H_4xfiber's ports are all in its boxes: C stays on OPT 3."""
     pid, (cid,) = _h9(client, (H4, 'independent'))

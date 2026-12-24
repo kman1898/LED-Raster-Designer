@@ -306,9 +306,9 @@ def test_the_helios_8k_the_same(client):
 def test_an_unflagged_unit_keeps_its_loose_ports_after_a_box_delete(client):
     """The MX40 Pro's own twenty are on its face (21-40 only through boxes
     on OPT 3/4, owner 2026-09-30); a CVT10 on OPT 1 is another place to
-    plug into 1-10. Delete the box and the ports and the labels stand. The
-    screens on the box come off and are named: nobody put them on the RJ45s
-    of the same numbers."""
+    plug into 1-10. Delete the box and the ports, the labels, the summary
+    and the pins stand exactly as they were, and the note says that the
+    screen is on the unit's own ports now."""
     wall = add_layer(client, 'WALL')
     state = add_processor(client, MX40)
     proc, card, boxes = unit(state)
@@ -326,20 +326,21 @@ def test_an_unflagged_unit_keeps_its_loose_ports_after_a_box_delete(client):
     resp = client.delete(f'/api/processors/{pid}/cvts/{boxes[0]["id"]}')
     assert resp.status_code == 200, resp.get_data(as_text=True)
     body = resp.get_json()
-    assert body['note'].endswith(': 4 ports of WALL are unplaced again')
-    assert body['portAssignments']['pins'] == []
+    assert body['note'].endswith(
+        ". WALL ports 1-4 are on the processor's own ports 1-4 now.")
+    assert 'portAssignments' not in body
     after = body['resolved'][0]['slots'][0]['card']
     assert socket_numbers(after) == list(range(1, 21))
     assert after['cvts'] == []
     res = resolve(client, sc)
-    # The card's capacity stands; the box's own count goes with it.
-    now = summary(res, cid)
-    assert now['capacity'] == before['capacity']
-    assert (before['used'], now['used']) == (4, 0)
+    # The card's figures stand; only the deleted box's own per-box count
+    # (the summary's `boxes`, the box header's n/N) goes with the box.
+    card_only = lambda s: {k: v for k, v in s.items() if k != 'boxes'}
+    assert card_only(summary(res, cid)) == card_only(before)
     assert before['boxes'] == {boxes[0]['id']: {'taken': 4, 'sockets': 10}}
-    assert now['boxes'] == {}
-    assert ports_of(res, wall) == ([None] * 4, [0, 1, 2, 3])
-    assert pins(client) == []
+    assert summary(res, cid)['boxes'] == {}
+    assert ports_of(res, wall) == ([1, 2, 3, 4], [])
+    assert pins(client) == [(wall, i, i + 1) for i in range(4)]
     raw = client.get('/api/project').get_json()['processors'][0]
     assert 'trunk' not in str(raw['slots'][0]['card']), (
         'an unflagged unit was stamped with trunk holds')
