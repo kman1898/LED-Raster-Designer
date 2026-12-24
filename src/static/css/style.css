@@ -124,6 +124,11 @@ body { font-family: Arial, sans-serif; background: #1a1a1a; color: #e0e0e0; over
    future change to sidebar width. */
 .sidebar-toggle[data-lrd-edge="left"] { border-left: none; border-radius: 0 4px 4px 0; }
 .sidebar-toggle[data-lrd-edge="right"] { border-right: none; border-radius: 4px 0 0 4px; }
+/* The bar sizes behind the +: four to a line, then the sizes typed in and
+   the box they are typed into, which takes the rest of its line. */
+.rigging-size-extra { flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.rigging-size-extra .rigging-size-btn { flex: 0 0 calc(25% - 3px); padding: 4px 2px; font-size: 11px; }
+#rigging-size-other { flex: 1 1 calc(50% - 2px); min-width: 0; min-height: 28px; box-sizing: border-box; padding: 3px 6px; font-size: 11px; text-align: center; }
 /* Collapsed: shrink the sidebar to nothing but keep it in the DOM so
    layout/interactions stay intact. */
 #app .lrd-panel[data-lrd-edge="left"].collapsed,

@@ -197,16 +197,17 @@ const RiggingMath = (() => {
     // Dragging the edge between bars[boundary] and bars[boundary + 1] by
     // `deltaPanels` (positive = to the right): the bar the edge belongs to
     // grows and the one beside it shrinks by the same whole number of
-    // panels, so the wall stays covered. Neither bar goes under 1 panel or
-    // over maxSize; the move stops at the limit.
-    function resizeBoundary(bars, boundary, deltaPanels, maxSize = 4) {
+    // panels, so the wall stays covered. Both bars stay one of `sizes`, the
+    // ones on the show's list: the move stops at the last panel that leaves
+    // two of them.
+    function resizeBoundary(bars, boundary, deltaPanels, sizes = BASE_SIZES) {
         if (!Array.isArray(bars) || !Number.isInteger(boundary) || boundary < 0 || boundary >= bars.length - 1) return bars;
         const a = bars[boundary];
         const b = bars[boundary + 1];
-        const lo = Math.max(1 - a, b - maxSize);
-        const hi = Math.min(maxSize - a, b - 1);
-        if (lo > hi) return bars;
-        const d = Math.max(lo, Math.min(hi, Math.round(deltaPanels)));
+        const want = Math.max(1 - a, Math.min(b - 1, Math.round(deltaPanels) || 0));
+        const step = Math.sign(want);
+        let d = want;
+        while (d && !(sizes.includes(a + d) && sizes.includes(b - d))) d -= step;
         if (!d) return bars;
         const out = bars.slice();
         out[boundary] = a + d;
@@ -214,12 +215,47 @@ const RiggingMath = (() => {
         return out;
     }
 
+    // ---- the sizes on the list -------------------------------------------
+    //
+    // ANY SIZE (owner, 2026-12-23: "we need to be able to add whatever sized
+    // header bars that we want. Some companies use 123456"): 1 to 6 are on
+    // every show's list, and any other whole number of panels joins it.
+    const BASE_SIZES = [1, 2, 3, 4, 5, 6];
+
+    // The list a show offers: 1 to 6 and every size in `lists` (the sizes
+    // lit and the bars laid anywhere in it), smallest first.
+    function sizeList(...lists) {
+        return cleanSizes([...BASE_SIZES, ...lists.flatMap(l => (Array.isArray(l) ? l : []))]);
+    }
+
+    // A size as typed: { size }, or { why } saying why it is not one.
+    // `most` is the widest wall there can be: no bar is wider than that.
+    function readSize(text, most) {
+        const said = String(text == null ? '' : text).trim();
+        const n = /^\d+$/.test(said) ? Number(said) : NaN;
+        if (!(n >= 1)) return { why: 'Type a whole number of panels, 1 or more, like 8.' };
+        if (n > most) return { why: `A wall is up to ${most} panels across, so a bar cannot be wider. Type a smaller number.` };
+        return { size: n };
+    }
+
     // What a bar of this many panels is called: single, double, triple,
-    // quad. A wider one, saved before the picker stopped at 4, reads 5-way.
+    // quad, and from 5 up its panels, "5 wide".
     // CORNER is the corner piece (below), the owner's own name for it.
     function sizeWord(size) {
         if (size === CORNER) return 'Corner';
-        return { 1: 'Single', 2: 'Double', 3: 'Triple', 4: 'Quad' }[size] || `${size}-way`;
+        return { 1: 'Single', 2: 'Double', 3: 'Triple', 4: 'Quad' }[size] || `${size} wide`;
+    }
+
+    // The same inside a sentence: "double", "6 wide bar".
+    function sizeNoun(size) {
+        const word = sizeWord(size).toLowerCase();
+        return /^\d/.test(word) ? `${word} bar` : word;
+    }
+
+    // "A" or "An" before a size's word: a double, a 6 wide, an 8 wide, an
+    // 11 wide, an 18 wide, an 80 wide.
+    function sizeArticle(size) {
+        return size > 4 && /^(8|11$|18$)/.test(String(size)) ? 'An' : 'A';
     }
 
     // The bar's name wherever it is listed: the pull list, the binder.
@@ -532,16 +568,16 @@ const RiggingMath = (() => {
     // The edge between bar i and bar i + 1 dragged by `deltaPanels`: the
     // same trade as resizeBoundary, for two bars that touch. Bars with a
     // gap between them have no shared edge and stay as they are.
-    function resizeEdgeAt(placed, i, deltaPanels, maxSize = 4) {
+    function resizeEdgeAt(placed, i, deltaPanels, sizes = BASE_SIZES) {
         const list = placed || [];
         if (!Number.isInteger(i) || i < 0 || i >= list.length - 1) return list;
         const a = list[i], b = list[i + 1];
         if (a.start + a.size !== b.start) return list;
-        const sizes = resizeBoundary([a.size, b.size], 0, deltaPanels, maxSize);
-        if (sizes[0] === a.size) return list;
+        const pair = resizeBoundary([a.size, b.size], 0, deltaPanels, sizes);
+        if (pair[0] === a.size) return list;
         const out = list.map(x => ({ start: x.start, size: x.size }));
-        out[i].size = sizes[0];
-        out[i + 1] = { start: a.start + sizes[0], size: sizes[1] };
+        out[i].size = pair[0];
+        out[i + 1] = { start: a.start + pair[0], size: pair[1] };
         return out;
     }
 
@@ -864,7 +900,7 @@ const RiggingMath = (() => {
         return { have, wall, past, overlap, gap, corner, inside, custom: !!custom, ...(bend ? { bend } : {}) };
     }
 
-    return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, barName,
+    return { cleanSizes, arrangeSymmetric, isSymmetric, fitBars, moveBar, moveBarWithSlot, resizeBoundary, tally, sizeWord, sizeNoun, sizeArticle, sizeList, readSize, barName,
              cornerWord, cornerName, wallPanels, barPanels, barsFit,
              CORNER, cornerSlots, cornerPieces, cornersClash, freeRuns, edgeRuns, fitAround, layAround,
              cutSegs, barOverJoint, openJoint, shortRun,

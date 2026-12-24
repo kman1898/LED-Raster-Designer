@@ -1,8 +1,8 @@
 // app-rigging: the Header/Footer tab's left column. A Header | Footer choice
 // (which side of the selected screens carries bars), an Auto | Custom
-// choice, a row of bar sizes (1-4 panels wide, single to quad; 3 and up sit
-// behind a + button), and in Auto an Auto button that fits bars of the lit
-// sizes across every selected screen's width; in Custom one size is picked
+// choice, a row of bar sizes (1 to 6 panels wide and any other size typed; 3
+// and up sit behind a + button), and in Auto an Auto button that fits bars of
+// the lit sizes across every selected screen's width; in Custom one size is picked
 // and the person clicks or drags in the bar strip outside the wall on the
 // canvas (canvas-input.js) to lay bars of it. The sizes and the bars ride on each
 // screen; the bars draw in this view (canvas-rigging.js), and
@@ -82,10 +82,8 @@
 import { LEDRasterApp } from './app-core.js';
 import { setupColorPickerWithHex, sendClientLog } from './helpers.js';
 import { s3dCleanCorners, s3dCornersOn } from './app-stage3d.js';
-import { formatSmall } from './curve-math.js';
+import { formatSmall, MAX_PANELS } from './curve-math.js';
 
-// Bars come single, double, triple and quad, 1 to 4 panels wide.
-const RIGGING_SIZES = [1, 2, 3, 4];
 const DEFAULT_SIZES = [1, 2];
 const DEFAULT_CUSTOM_SIZE = 2;
 const DEFAULT_BAR_COLOR = '#000000';
@@ -112,9 +110,12 @@ class _Rigging {
         document.querySelectorAll('#rigging-tool-picker .rigging-tool-btn').forEach(btn => {
             btn.addEventListener('click', () => this.pickRiggingTool(btn.dataset.tool === 'custom' ? 'custom' : 'auto'));
         });
-        picker.querySelectorAll('.rigging-size-btn[data-size]').forEach(btn => {
-            btn.addEventListener('click', () => this.toggleRiggingSize(parseInt(btn.dataset.size, 10)));
+        // (a size typed in is a button made later, so the picker listens)
+        picker.addEventListener('click', (e) => {
+            const btn = e.target && e.target.closest ? e.target.closest('.rigging-size-btn[data-size]') : null;
+            if (btn) this.toggleRiggingSize(parseInt(btn.dataset.size, 10));
         });
+        this._wireRiggingSizeBox();
         // 3 and up stay behind the + until it is pressed.
         const more = document.getElementById('rigging-size-more');
         if (more) more.addEventListener('click', () => {
@@ -335,13 +336,27 @@ class _Rigging {
 
     // The sizes the Auto picker shows: the current screen's. A screen nobody
     // has picked for starts on 1 and 2; a screen whose picks were all
-    // switched off keeps its empty list. A size past a quad, lit before the
-    // picker stopped at 4, is left out, so Auto never fits a bar nobody
-    // stocks.
+    // switched off keeps its empty list.
     _riggingSizesOf(layer) {
         if (!layer) return [];
-        return Array.isArray(layer.riggingSizes)
-            ? layer.riggingSizes.filter(s => RIGGING_SIZES.includes(s)) : [...DEFAULT_SIZES];
+        return Array.isArray(layer.riggingSizes) ? RiggingMath.cleanSizes(layer.riggingSizes) : [...DEFAULT_SIZES];
+    }
+
+    // The sizes the picker lists, the same on every screen: 1 to 6, and any
+    // other lit or laid somewhere in the show (RiggingMath.sizeList). Read
+    // off the show, never stored: a typed size switched off and laid nowhere
+    // is gone from the list. One typed in Custom, where nothing is lit until
+    // a bar is laid, stays while the show is open (_riggingTypedSizes).
+    riggingSizeList() {
+        const lists = [];
+        for (const l of this._riggingScreensInShow()) lists.push(l.riggingSizes, l.riggingBars, l.riggingFooterBars);
+        return RiggingMath.sizeList(...lists, [...this._riggingTypedSizes()]);
+    }
+
+    _riggingTypedSizes() {
+        const epoch = this._projectEpoch || 0;
+        if (!this._riggingTyped || this._riggingTyped.epoch !== epoch) this._riggingTyped = { epoch, sizes: new Set() };
+        return this._riggingTyped.sizes;
     }
 
     // Auto (fit the lit sizes) or Custom (click or drag one size in the
@@ -357,7 +372,7 @@ class _Rigging {
     }
 
     riggingCustomSize() {
-        return RIGGING_SIZES.includes(this._riggingCustomSize) ? this._riggingCustomSize : DEFAULT_CUSTOM_SIZE;
+        return this.riggingSizeList().includes(this._riggingCustomSize) ? this._riggingCustomSize : DEFAULT_CUSTOM_SIZE;
     }
 
     // ---- rows of bars, across a group's seams ---------------------------
@@ -587,8 +602,55 @@ class _Rigging {
 
     // ---- the panel's buttons --------------------------------------------
 
+    // The box at the end of the sizes: any other size, typed. Enter (or
+    // leaving the box) adds it; one refused stays in the box to be fixed.
+    _wireRiggingSizeBox() {
+        const box = document.getElementById('rigging-size-other');
+        if (!box) return;
+        let refused = null;
+        const add = () => {
+            if (!box.value.trim()) { box.value = ''; return true; }
+            const ok = this.addRiggingSize(box.value);
+            refused = ok ? null : box.value;
+            if (ok) box.value = '';
+            return ok;
+        };
+        box.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            if (add()) box.blur(); else box.select();
+        });
+        box.addEventListener('change', () => {
+            // (said once already: leaving the box lets it go)
+            if (refused !== null && box.value === refused) { refused = null; box.value = ''; return; }
+            if (!add()) { refused = null; box.value = ''; }
+        });
+    }
+
+    // A size typed into the box: on the list and lit, in Auto and in Custom
+    // alike. False when refused, said why.
+    addRiggingSize(text) {
+        const widest = Math.max(MAX_PANELS, ...this._riggingScreensInShow().map(l => this.riggingWallPanels(l)));
+        const refuse = (why) => {
+            this._logRigging('rigging_size_refused', { typed: String(text).slice(0, 40), why }, `Bar size "${String(text).slice(0, 40)}" not added: ${why}`, 'warn');
+            this._toast(why, true, 5000);
+            return false;
+        };
+        const { size, why } = RiggingMath.readSize(text, widest);
+        if (why) return refuse(why);
+        const custom = this._riggingToolNow() === 'custom';
+        const screens = this._riggingScreens();
+        if (!custom && !screens.length) return refuse('Select a screen first, then add the size.');
+        if (size > 2) this._riggingMoreOpen = true;
+        if (custom) this._riggingTypedSizes().add(size);
+        // (one already lit stays lit)
+        if (!custom && this._riggingSizesOf(this._riggingPrimary(screens)).includes(size)) this.refreshRiggingPanel();
+        else this.toggleRiggingSize(size);
+        return true;
+    }
+
     toggleRiggingSize(size) {
-        if (!RIGGING_SIZES.includes(size)) return;
+        if (!Number.isInteger(size) || size < 1) return;
         // Custom: the one size the next click or drag lays.
         if (this._riggingToolNow() === 'custom') {
             this._riggingCustomSize = size;
@@ -600,7 +662,7 @@ class _Rigging {
         const selected = this._riggingScreens();
         if (selected.length === 0) return;
         const next = new Set(this._riggingSizesOf(this._riggingPrimary(selected)));
-        if (next.has(size)) next.delete(size); else next.add(size);
+        if (next.has(size)) { next.delete(size); this._riggingTypedSizes().delete(size); } else next.add(size);
         const sizes = [...next].sort((a, b) => a - b);
         // A curved group's row has one stock: a size picked on one of its
         // screens is picked for all of them (app-curve.js).
@@ -691,7 +753,7 @@ class _Rigging {
                 body: JSON.stringify({ tool: next }),
             }).catch(() => {});
         }
-        if (next === 'custom' && !RIGGING_SIZES.includes(this._riggingCustomSize)) {
+        if (next === 'custom' && !this.riggingSizeList().includes(this._riggingCustomSize)) {
             // Start on a size the person already lit, the largest.
             const lit = this._riggingSizesOf(this._riggingPrimary());
             this._riggingCustomSize = lit.length ? lit[lit.length - 1] : DEFAULT_CUSTOM_SIZE;
@@ -1068,7 +1130,8 @@ class _Rigging {
     }
 
     riggingPreviewEdge(d, panels) {
-        d.placed = RiggingMath.resizeEdgeAt(d.original, d.boundary, panels);
+        d.sizes = d.sizes || this.riggingSizeList();
+        d.placed = RiggingMath.resizeEdgeAt(d.original, d.boundary, panels, d.sizes);
         this._riggingWriteRow(d.rowObj, d.placed);
     }
 
@@ -1104,7 +1167,7 @@ class _Rigging {
             this._logRigging('rigging_bar_refused', { size: d.size, row: d.row, why: 'no room between the corner and the next corner or edge' },
                 `${word} bar of ${d.size} panels not laid on ${this._riggingRowName(d.rowObj)}: it does not fit between the corner and the next corner or edge`, 'warn');
             const where = (d.rowObj.bends || []).length ? 'the corners, bends and edges here' : 'this corner and the next corner or edge';
-            this._toast(`A ${RiggingMath.sizeWord(d.size).toLowerCase()} does not fit between ${where}. Pick a smaller size.`, true, 5000);
+            this._toast(`${RiggingMath.sizeArticle(d.size)} ${RiggingMath.sizeNoun(d.size)} does not fit between ${where}. Pick a smaller size.`, true, 5000);
         }
         // On a curved row, a bar across a joint set by hand to bend is
         // refused and the row put back (app-curve.js).
@@ -1208,6 +1271,28 @@ class _Rigging {
 
     // ---- the panel --------------------------------------------------------
 
+    // The buttons of the sizes past 6, before the box they are typed in.
+    _drawRiggingAddedSizes() {
+        const box = document.getElementById('rigging-size-other');
+        const host = document.getElementById('rigging-size-extra');
+        if (!box || !host) return;
+        const added = this.riggingSizeList().filter(s => s > 6);
+        const sig = added.join(',');
+        if (host.dataset.added === sig) return;
+        host.dataset.added = sig;
+        host.querySelectorAll('[data-added]').forEach(b => b.remove());
+        added.forEach(size => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'btn btn-secondary rigging-size-btn';
+            b.dataset.size = String(size);
+            b.dataset.added = '1';
+            b.textContent = String(size);
+            b.setAttribute('data-tooltip', `${size} wide, a size you added. Switched off and on no wall, it leaves the list.`);
+            host.insertBefore(b, box);
+        });
+    }
+
     // Redraws the panel from the current screen. `misses` names rows the
     // last Auto could not fit with the lit sizes.
     refreshRiggingPanel(misses) {
@@ -1227,12 +1312,13 @@ class _Rigging {
         document.querySelectorAll('#rigging-tool-picker .rigging-tool-btn').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.tool === tool);
         });
+        this._drawRiggingAddedSizes();
         picker.querySelectorAll('.rigging-size-btn[data-size]').forEach(btn => {
             btn.classList.toggle('active', lit.includes(parseInt(btn.dataset.size, 10)));
         });
         const sizeLabel = document.getElementById('rigging-size-label');
         if (sizeLabel) sizeLabel.textContent = tool === 'custom' ? 'Size to lay' : 'Sizes Auto uses';
-        // 3 and 4 show once the + is open, or at once when one of them is lit
+        // 3 and up show once the + is open, or at once when one of them is lit
         // (a lit size is never hidden).
         const extra = document.getElementById('rigging-size-extra');
         const more = document.getElementById('rigging-size-more');
@@ -1260,7 +1346,7 @@ class _Rigging {
         if (hint) {
             hint.style.display = tool === 'custom' ? '' : 'none';
             const where = side === 'footer' ? 'below' : 'above';
-            hint.textContent = `Click in the bar strip ${where} a wall to drop a ${RiggingMath.sizeWord(this.riggingCustomSize()).toLowerCase()}, or drag along it to lay a row. Click a bar and press Delete to take it off.`;
+            hint.textContent = `Click in the bar strip ${where} a wall to drop ${RiggingMath.sizeArticle(this.riggingCustomSize()).toLowerCase()} ${RiggingMath.sizeNoun(this.riggingCustomSize())}, or drag along it to lay a row. Click a bar and press Delete to take it off.`;
         }
         if (clear) clear.disabled = !this._riggingWithGroups(screens).some(l => KINDS.some(k => this.riggingBarsOf(l, k).length)
             || this.riggingCornerPiecesOf(l).length);
@@ -1390,7 +1476,7 @@ class _Rigging {
 
     // "SL: the footer double at the right end hangs 250 mm past the wall."
     riggingOverhangLine(layer, o) {
-        const what = o.corner ? 'corner bar' : RiggingMath.sizeWord(o.size).toLowerCase();
+        const what = o.corner ? 'corner bar' : RiggingMath.sizeNoun(o.size);
         const metric = typeof this.cableUnit === 'function' && this.cableUnit() === 'm';
         const len = formatSmall(o.mm / 1000, metric ? 'metric' : 'imperial');
         const name = (layer && layer.name) || `Screen ${layer && layer.id}`;
@@ -1411,6 +1497,9 @@ class _Rigging {
             const side = this.riggingSideOf(l);
             if (side === 'both' || l.riggingCustom === true) continue;
             if (typeof this.riggingCurveOn === 'function' && this.riggingCurveOn(l)) continue;
+            // a size past a quad lit in an older show was never used: the
+            // bars stay as saved until Auto is pressed (the box offers it)
+            if (this._riggingSizesOf(l).some(s => s > 4)) continue;
             const row = this.riggingRow(l, side);
             if (!row.problem || !row.placed.length) continue;
             if (this._riggingFitRow(row, this._riggingSizesOf(l))) names.push(l.name || `Screen ${l.id}`);

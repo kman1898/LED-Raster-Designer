@@ -82,6 +82,11 @@ DATA MAP
 
 HEADER/FOOTER
 
+- NEW: Header and footer bars come in any size. Press the + on the
+  Header/Footer tab for 3 to 6 panels wide, or type another size in the box
+  beside them, like 8, and press Enter. It works in Auto, Custom and on a
+  curved wall, and is on the list for every screen of the show. A bar over
+  four panels reads "Header Bar, 6 wide" on the pull sheet and in the binder.
 - NEW: Bend a wall at the seams you pick. On the Header/Footer tab, press
   Add bend, click the seam and pick the angle, toward the audience or away
   from it, out of the angles the panel locks at. Each bend has its own

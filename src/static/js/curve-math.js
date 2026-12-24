@@ -1392,7 +1392,13 @@ export function searchLayouts(input) {
   for (let r = 1; r <= n; r++) fills[r] = inPanels.some((k) => r - k >= 0 && fills[r - k]);
   const exact = fills[n];
 
-  let live = [{ placed: 0, x: 0, y: 0, h: 0, dev: 0, run: [], joints: [] }];
+  // A partial build is a link to the one it grew from: `up`, the bar laid
+  // last (`w` wide over `panels` panels) and the angle `a` of the joint
+  // after it. The bars and joints are read back only for the builds kept, so
+  // the work grows with the sizes lit and not with every bar tried.
+  const rad1 = angles.map((a) => (a * Math.PI) / 180);
+  const beam = Math.max(1, beamWidth);
+  let live = [{ up: null, w: 0, panels: 0, a: 0, placed: 0, x: 0, y: 0, h: 0, dev: 0 }];
   const done = [];
 
   while (live.length) {
@@ -1409,49 +1415,49 @@ export function searchLayouts(input) {
       const fits = piece ? [piece] : inPanels.filter((k) => k <= remaining && (!exactHere || fills[remaining - k]));
       const usable = fits.length ? fits : [inPanels.find((k) => k >= remaining) ?? inPanels[inPanels.length - 1]];
 
+      // Panels under one footer are a straight run: walk them, scoring each
+      // corner. The sizes go up, so each one walks on from the one before.
+      let { x, y, dev } = s;
+      const dx = Math.cos(s.h);
+      const dy = Math.sin(s.h);
+      let walked = 0;
       for (const k of usable) {
         const panels = Math.min(k, remaining);
-        // Panels under one footer are a straight run: walk them, scoring each corner.
-        let { x, y, dev } = s;
-        const h = s.h;
-        for (let j = 0; j < panels; j++) {
-          x += Math.cos(h);
-          y += Math.sin(h);
-          const t = track[s.placed + j + 1];
+        for (; walked < panels; walked++) {
+          x += dx;
+          y += dy;
+          const t = track[s.placed + walked + 1];
           dev = Math.max(dev, Math.hypot(x - t.x, y - t.y));
         }
         const placed = s.placed + panels;
-        const run = [...s.run, piece ? piece * panelWidthM : bySize.get(k)];
-        const joints = [...s.joints, ...new Array(panels - 1).fill(0)];
-
-        if (placed >= n) {
-          done.push({ ...s, placed, x, y, dev, run, joints });
-          continue;
-        }
-        // The joint after this footer is the one that can bend.
-        for (const a of angles) {
-          next.push({
-            placed,
-            x,
-            y,
-            h: h + (a * Math.PI) / 180,
-            dev,
-            run,
-            joints: [...joints, a],
-          });
-        }
+        const laid = { up: s, w: piece ? piece * panelWidthM : bySize.get(k), panels, placed, x, y, dev };
+        if (placed >= n) done.push(laid);
+        else next.push(laid);
       }
     }
+    // The joint after this footer is the one that can bend: every angle
+    // there scores the same so far, so the best bars are picked first and the
+    // angles opened on those alone.
     next.sort((a, b) => a.dev - b.dev);
-    live = next.slice(0, Math.max(1, beamWidth));
+    live = [];
+    for (const s of next) {
+      for (let i = 0; i < angles.length && live.length < beam; i++) {
+        live.push({ ...s, h: s.up.h + rad1[i], a: angles[i] });
+      }
+      if (live.length >= beam) break;
+    }
   }
 
   done.sort((a, b) => a.dev - b.dev);
-  return done.slice(0, Math.max(1, keep)).map((s) => ({
-    run_m: s.run,
-    joints: s.joints.slice(0, n - 1),
-    rough_dev: s.dev,
-  }));
+  return done.slice(0, Math.max(1, keep)).map((last) => {
+    const chain = [];
+    for (let s = last; s.up; s = s.up) chain.unshift(s);
+    return {
+      run_m: chain.map((s) => s.w),
+      joints: chain.flatMap((s, i) => [...new Array(s.panels - 1).fill(0), ...(i < chain.length - 1 ? [s.a] : [])]).slice(0, n - 1),
+      rough_dev: last.dev,
+    };
+  });
 }
 
 // ---- Ways to build it, and which one to use --------------------------------

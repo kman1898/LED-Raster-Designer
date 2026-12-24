@@ -7314,7 +7314,7 @@
         riggingSizes: {
             since: '1.7.0',
             target: '#rigging-size-picker', place: 'right', title: 'Pick the bar sizes',
-            body: 'Light the bar sizes you have; the + opens the triple and the quad. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.',
+            body: 'Light the bar sizes you have; the + opens 3 to 6 and a box for any other size. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.',
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7361,7 +7361,7 @@
             since: '1.7.0',
             target: '#main-canvas', place: 'top', title: 'Drag a header bar',
             avoid: [function () { return barPoint(0); }, function () { return barPoint(1); }],
-            body: 'Drag the edge between two header bars and one takes a panel from the other, up to a quad. Drag a bar&rsquo;s middle to move it past its neighbor, and undo steps either back.',
+            body: 'Drag the edge between two header bars and one takes a panel from the other. Drag a bar&rsquo;s middle to move it past its neighbor, and undo steps either back.',
             before: function () { switchView('rigging'); },
             act: function (t) {
                 var from = barEdgePoint(0);
@@ -7478,7 +7478,7 @@
         riggingTotals: {
             since: '1.7.0',
             target: '#rigging-total-count', place: 'right', title: 'Total header bars',
-            body: 'The box at the foot of the panel counts the header bars on every shown screen by size: single, double, triple and quad. The same counts go to the pull sheet.',
+            body: 'The box at the foot of the panel counts the header bars on every shown screen by size. The same counts go to the pull sheet.',
             before: function () { switchView('rigging'); },
             act: function (t) {
                 var box = $('#rigging-total-count');
