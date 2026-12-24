@@ -22,6 +22,7 @@ import threading
 from flask import Blueprint, g, request, jsonify
 
 import app
+import box_order
 import log_diff
 import model_swap
 import processor_catalog as catalog
@@ -553,7 +554,7 @@ def _state(status=200, extra=None):
         # first, before the tree is read (app.processor_state_stamp)
         'stateStamp': app.processor_state_stamp(),
         'processors': _processors(),
-        'resolved': catalog.resolve_all(_processors()),
+        'resolved': box_order.resolved_tree(_processors()),
         'next_processor_seq': app.current_project.get('next_processor_seq'),
         'dataCableConnectors': catalog.data_cable_connectors(),
         # The show's snakes ride the processor state: they hold sockets
@@ -630,7 +631,7 @@ def get_processors():
         # first, before the tree is read (app.processor_state_stamp)
         'stateStamp': app.processor_state_stamp(),
         'processors': _processors(),
-        'resolved': catalog.resolve_all(_processors()),
+        'resolved': box_order.resolved_tree(_processors()),
         # The connectors a data cable can be typed as (catalog
         # DATA_CABLE_CONNECTORS) - served, so the sheet's select and the
         # server's refusals name the same list.
@@ -1584,6 +1585,32 @@ def delete_cvt(processor_id, cvt_id):
         extra['portAssignments'] = app.current_project.get(
             assignment.STATE_KEY)
     return _state(extra=extra or None)
+
+
+@processors_bp.route(
+    '/api/processors/<processor_id>/cards/<card_id>/box-order',
+    methods=['POST'])
+def put_boxes_in_order(processor_id, card_id):
+    """The gear's "Put boxes in list order" (box_order)."""
+    proc = _find_processor(processor_id)
+    if not proc:
+        return jsonify({'error': 'Processor not found'}), 404
+    if not _find_card(proc, card_id):
+        return jsonify({'error': 'Card not found'}), 404
+    report, why, locked = box_order.put_in_order(app.current_project, card_id,
+                                                 _locked_layers)
+    if why:
+        return jsonify(dict({'error': why},
+                            **({'locked': True} if locked else {}))), 409
+    log_event('processor_box_order', {
+        'id': card_id, 'moved': report['boxes'],
+        'fiberEnds': [list(e) for e in report['endsOff']]},
+        msg=report['note'])
+    extra = {'note': report['note']}
+    if report['pinsMoved']:
+        extra['portAssignments'] = app.current_project.get(
+            assignment.STATE_KEY)
+    return _state(extra=extra)
 
 
 def _drop_card_pins(card_ids):

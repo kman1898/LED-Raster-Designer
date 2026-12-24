@@ -1758,6 +1758,8 @@ class _Processors {
                 line.textContent = gap.message;
                 wrap.appendChild(line);
             });
+            const order = this._buildBoxOrderEntry(proc, card);
+            if (order) wrap.appendChild(order);
         }
 
         // A slotted card is removed by emptying its slot - the same PUT the
@@ -1776,6 +1778,43 @@ class _Processors {
                     { deviceId: null }, `Change Slot ${Word}`)));
         }
         return wrap;
+    }
+
+    // "Put boxes in list order" (owner, 2026-12-23), only where the server
+    // says the card's boxes are out of order or past a gap (box_order.py's
+    // boxOrder); grayed with its reason where they cannot be moved.
+    _buildBoxOrderEntry(proc, card) {
+        const offer = card.boxOrder;
+        if (!offer) return null;
+        const row = document.createElement('div');
+        row.className = 'hw-pop-box-order';
+        row.style.marginTop = '8px';
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        btn.style.width = '100%';
+        btn.textContent = 'Put boxes in list order';
+        btn.dataset.lrdField = `processor-card-box-order-${card.id}`;
+        btn.disabled = !!offer.why;
+        const word = card.trunkWord || 'output';
+        btn.title = offer.why || `Move the boxes to ${word} 1, 2, 3 and on, `
+            + 'in the order they are listed, with no gaps. Each box keeps '
+            + 'its screens, cables, snakes, names, backups and fiber.'
+            + (offer.pair ? ` The boxes on ${offer.pair} move to match.` : '')
+            + ' Undo puts them back.';
+        btn.addEventListener('click', () => this._processorRequest(
+            `/api/processors/${proc.id}/cards/${card.id}/box-order`, 'POST',
+            {}, 'Put Boxes in List Order'));
+        row.appendChild(btn);
+        if (offer.why) {
+            const why = document.createElement('div');
+            why.style.fontSize = '11px';
+            why.style.color = 'var(--ps-dim, #c0c0c0)';
+            why.style.marginTop = '2px';
+            why.style.lineHeight = '1.4';
+            why.textContent = offer.why;
+            row.appendChild(why);
+        }
+        return row;
     }
 
     // THE BOX'S INPUT SWITCH (owner, 2026-09-26: "A switch on the box"):

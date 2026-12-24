@@ -333,3 +333,95 @@ def test_the_input_switch_takes_the_next_box_along_on_the_page(page):
     assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
                    lambda v: v == before) == before
     assert ids['errors'] == []
+
+
+BOX_ORDER_SEED_JS = """async () => {
+    const j = (method, url, body) => fetch(url, {method,
+        headers: {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
+    const proj = await j('GET', '/api/project');
+    delete proj.snakes;
+    await j('PUT', '/api/project', proj);
+    const usc = await j('POST', '/api/layer/add', {name: 'USC', columns: 8, rows: 4,
+        cabinet_width: 256, cabinet_height: 256, offset_y: 9000});
+    let st = await j('POST', '/api/processors', {deviceId: 'novastar-h9', name: 'H9'});
+    const h9 = st.processors[st.processors.length - 1].id;
+    const card = () => st.processors.find(p => p.id === h9).slots[0].card;
+    st = await j('PUT', `/api/processors/${h9}/slots/0`, {deviceId: 'novastar-card-h-4xfiber'});
+    st = await j('PUT', `/api/processors/${h9}/cards/${card().id}`, {mode: 'independent'});
+    const add = async (name) => { st = await j('POST',
+        `/api/processors/${h9}/cards/${card().id}/cvts`,
+        {deviceId: 'novastar-cvt10', name, pair: false}); };
+    for (const name of ['P1', 'GONE', 'P2']) await add(name);
+    st = await j('DELETE', `/api/processors/${h9}/cvts/${card().cvts[1].id}`);
+    await add('P3');
+    const p2 = card().cvts[1].id;
+    await j('PUT', `/api/processors/${h9}/cvts/${p2}`, {portCables: {17: {ft: 50}}});
+    await j('POST', '/api/snakes', {name: 'RED', ft: 100, members:
+        [18, 19].map(socket => ({kind: 'cvt', id: p2, socket}))});
+    await j('POST', '/api/port-assignments/place-overflow', {layerId: String(usc.id),
+        cardId: card().id, firstPort: 17, lastPort: 20,
+        screens: [{layerId: String(usc.id), name: 'USC', ports: 4}]});
+    const app = window.app;
+    app.project = await j('GET', '/api/project');
+    await app.refreshProcessors();
+    app.renderHardwareDock();
+    app.resetHistory('Box Order Seed');
+    return {h9, card: card().id};
+}"""
+
+
+def test_put_boxes_in_list_order_on_the_page(page):
+    """The card gear's entry: there while the boxes are out of order, one
+    click, one undo step, and gone once they are in order."""
+    pg, ids = page
+    r = pg.evaluate(BOX_ORDER_SEED_JS)
+    where = [r['h9'], r['card']]
+    before = {'on': ['P1 OPT 1', 'P2 OPT 3', 'P3 OPT 2'],
+              'pins': [17, 18, 19, 20], 'cables': [None, {'17': {'ft': 50}}, None],
+              'snake': [18, 19], 'tray': [17, 18, 19, 20]}
+    after = {'on': ['P1 OPT 1', 'P2 OPT 2', 'P3 OPT 3'],
+             'pins': [9, 10, 11, 12], 'cables': [None, {'9': {'ft': 50}}, None],
+             'snake': [10, 11], 'tray': [9, 10, 11, 12]}
+    assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                   lambda v: v == before) == before
+    pg.keyboard.press('Escape')
+    assert pg.evaluate(OPEN_GEAR_JS, f'card-{r["card"]}')
+    entry = pg.locator(f'[data-lrd-field="processor-card-box-order-{r["card"]}"]')
+    assert entry.count() == 1
+    assert entry.inner_text() == 'Put boxes in list order' and entry.is_enabled()
+    assert entry.get_attribute('title') == (
+        'Move the boxes to OPT 1, 2, 3 and on, in the order they are listed, '
+        'with no gaps. Each box keeps its screens, cables, snakes, names, '
+        'backups and fiber. Undo puts them back.')
+    start = pg.evaluate('() => window.app.historyIndex')
+    entry.click()
+    assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                   lambda v: v == after) == after
+    toast = settled(pg, lambda: pg.evaluate(
+        "() => [...document.querySelectorAll('#app-toast-host > div')].map(t => t.textContent)"),
+        lambda ts: any('P3 moved' in t for t in ts))
+    assert 'P2 moved to OPT 2 with its screen. P3 moved to OPT 3.' in toast, toast
+    assert pg.evaluate('() => window.app.historyIndex') == start + 1
+    assert settled(pg, entry.count, lambda n: n == 0) == 0
+    pg.keyboard.press('Escape')
+    for step, want in (('undo', before), ('redo', after), ('undo', before)):
+        pg.evaluate(f'() => window.app.{step}()')
+        assert settled(pg, lambda: pg.evaluate(ORDER_JS, where),
+                       lambda v: v == want) == want, step
+    # a locked screen: the click says why and nothing moves
+    pg.evaluate("""async () => {
+        const l = window.app.project.layers.find(x => x.name === 'USC' && x.offset_y === 9000);
+        await fetch(`/api/layer/${l.id}`, {method: 'PUT',
+            headers: {'Content-Type': 'application/json'}, body: JSON.stringify({locked: true})});
+    }""")
+    assert pg.evaluate(OPEN_GEAR_JS, f'card-{r["card"]}')
+    entry.click()
+    why = 'P2 would move. USC is locked. Unlock it to change it.'
+    toast = settled(pg, lambda: pg.evaluate(
+        "() => [...document.querySelectorAll('#app-toast-host > div')].map(t => t.textContent)"),
+        lambda ts: why in ts)
+    assert why in toast, toast
+    assert pg.evaluate(ORDER_JS, where) == before
+    pg.keyboard.press('Escape')
+    assert ids['errors'] == []
