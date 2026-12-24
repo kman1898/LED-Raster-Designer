@@ -500,9 +500,9 @@ def test_a_sidebar_dragged_wider_and_folded(page):
 
 @pytest.mark.parametrize('spacing', [0, 0.6])
 def test_the_sweeps_dashed_bracket_follows_too(page, spacing):
-    """Alt-drag across ports 4 to 6, then click a lit chip: it opens with
-    the sweep still held, and the dashed bracket goes with the ports. Again
-    with the letters set wider, as another computer's font is."""
+    """Alt-drag across ports 4 to 6 with port 5 open between them: the
+    dashed bracket goes with the ports, in three pieces. Again with the
+    letters set wider, as another computer's font is."""
     pg, ids = page
     pg.evaluate("""(px) => {
         document.getElementById('wide-type')?.remove();
@@ -513,9 +513,13 @@ def test_the_sweeps_dashed_bracket_follows_too(page, spacing):
         window.app._snakeTagWidths = null;
         window.app.renderHardwareDock();
     }""", spacing)
-    face(pg, ids, 6).evaluate("el => el.scrollIntoView({block: 'nearest'})")
-    a, b = (face(pg, ids, n).bounding_box() for n in (4, 6))
+    tray_height(pg, 560)     # all three ports in view with the middle one open
     with Painted(pg):
+        click_port(pg, ids, 5)
+        assert open_ports(pg) == [5]
+        face(pg, ids, 4).evaluate("el => el.scrollIntoView({block: 'nearest'})")
+        landed(pg)
+        a, b = (face(pg, ids, n).bounding_box() for n in (4, 6))
         pg.keyboard.down('Alt')
         pg.mouse.move(a['x'] + 12, a['y'] + 12)
         pg.mouse.down()
@@ -523,7 +527,6 @@ def test_the_sweeps_dashed_bracket_follows_too(page, spacing):
         pg.mouse.up()
         pg.keyboard.up('Alt')
         landed(pg)
-        click_port(pg, ids, 5)
         assert open_ports(pg) == [5]
         assert brackets(pg)['sweep'] == [[4], [5], [6]]
         one, row, last = pg.locator('.hw-dock-snake-ghost').all_text_contents()
@@ -534,11 +537,14 @@ def test_the_sweeps_dashed_bracket_follows_too(page, spacing):
         pg.set_viewport_size({'width': 1500, 'height': 950})
         landed(pg)
         pg.keyboard.press('Escape')
+        click_port(pg, ids, 5)
+        assert open_ports(pg) == []
     pg.evaluate("""() => {
         window.app._traySweepClear();
         document.getElementById('wide-type').remove();
         window.app._snakeTagWidths = null;
     }""")
+    tray_height(pg, None)
 
 
 # ── a real show ───────────────────────────────────────────────────────────
