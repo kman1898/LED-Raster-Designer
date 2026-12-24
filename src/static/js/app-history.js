@@ -697,6 +697,8 @@ class _History {
             // back for adoption. See _syncRestoredProject.
             this._syncRestoredProject(state, 'Undo', { dockAt });
             if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState();
+            // Show Paperwork, open over the app, shows the page order put back
+            if (typeof this._paperworkAfterHistory === 'function') this._paperworkAfterHistory();
         } else {
         }
     }
@@ -1039,6 +1041,8 @@ class _History {
             // Same sequenced sync-and-adopt as undo - see _syncRestoredProject.
             this._syncRestoredProject(state, 'Redo', { dockAt });
             if (typeof this._noteUnsavedState === 'function') this._noteUnsavedState();
+            // Show Paperwork, open over the app, shows the page order put back
+            if (typeof this._paperworkAfterHistory === 'function') this._paperworkAfterHistory();
         } else {
         }
     }

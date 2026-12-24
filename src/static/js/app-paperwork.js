@@ -2,16 +2,35 @@
 // button, in the view ... with what all the paperwork looks like ... so I
 // can see everything at once").
 //
-// The binder's pages for the tab that is open, painted as they will
-// export, as a scrollable grid of page pictures in a panel over the app.
+// The binder's pages, painted as they will export, as a scrollable grid of
+// page pictures in a panel over the app: the pages of the tab that is open
+// ("This tab"), or every page of the binder in its order ("Whole binder").
 // Click a page for it large; Refresh paints them again from the show as it
-// stands. Nothing is exported, saved or printed, and no browser window or
-// tab is opened (exports save files directly, and the app never opens a
-// window you have to close): it is a look.
+// stands. Nothing is exported or printed, and no browser window or tab is
+// opened (exports save files directly, and the app never opens a window
+// you have to close).
+//
+// THE PAGE ORDER (owner, 2026-12-24: "a way to edit the binder before it is
+// exported ... rearrange pages ... or remove pages that I think are not
+// needed"): drag a page to another place, or its X to take it out of the
+// binder; a page taken out waits under Removed pages for Put back, and
+// Reset page order puts every page back in its normal place. In This tab a
+// page moves among that tab's pages; in Whole binder anywhere. The show
+// keeps the order (app-binder.js getBinderPageEdits), every export follows
+// it, and each change is one undo step. A page and the "(cont.)" pages that
+// run on from it move and come out together. A drop changes no picture but
+// those whose number it changed (and the CONTENTS'), painted again a moment
+// later: the panel never paints every page on a drag.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// pages painted in one pass of the set (paintBinderThumbs)
+const BATCH = 6;
+// a page not painted yet: white, at the page's own shape
+const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+// the sheets that list the others, painted again when the order changes
+const LISTS = new Set(['overview', 'contents']);
 
 class _Paperwork {
     showPaperwork() {
@@ -27,6 +46,9 @@ class _Paperwork {
         if (modal) modal.style.display = 'none';
         this._paperworkOpen = false;
         clearTimeout(this._paperworkTimer);
+        clearTimeout(this._paperworkFixTimer);
+        // (a paint under way stops at its next page)
+        this._paperworkSeq = (this._paperworkSeq || 0) + 1;
     }
 
     _paperworkDialog() {
@@ -41,11 +63,21 @@ class _Paperwork {
                 <header class="paperwork-head">
                     <b id="paperwork-title">Paperwork</b>
                     <span id="paperwork-count"></span>
+                    <span class="paperwork-views" role="group" aria-label="Pages shown">
+                        <button type="button" class="btn" id="paperwork-view-tab" aria-pressed="true" data-tooltip="This tab, The binder's pages for the tab you are on.">This tab</button>
+                        <button type="button" class="btn" id="paperwork-view-all" aria-pressed="false" data-tooltip="Whole binder, Every page of the binder, in the order it exports.">Whole binder</button>
+                    </span>
                     <label class="paperwork-size">Size <input id="paperwork-size" type="range" min="160" max="640" value="300"></label>
+                    <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, and every removed page back in.">Reset page order</button>
                     <button type="button" class="btn" id="paperwork-refresh" data-tooltip="Refresh, Paint the pages again from the show as it is now.">Refresh</button>
                     <button type="button" class="btn" id="paperwork-close">Close</button>
                 </header>
+                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back.</p>
                 <main id="paperwork-grid" class="paperwork-grid"></main>
+                <section id="paperwork-removed" class="paperwork-removed" hidden>
+                    <b>Removed pages</b>
+                    <div id="paperwork-removed-list" class="paperwork-removed-list"></div>
+                </section>
                 <div id="paperwork-big" class="paperwork-big" hidden><img alt=""></div>
             </div>`;
         document.body.appendChild(modal);
@@ -54,13 +86,33 @@ class _Paperwork {
         modal.addEventListener('click', (e) => { if (e.target === modal) this.closePaperwork(); });
         modal.querySelector('#paperwork-close').addEventListener('click', () => this.closePaperwork());
         modal.querySelector('#paperwork-refresh').addEventListener('click', () => this._paperworkPaint());
+        modal.querySelector('#paperwork-reset').addEventListener('click', () => {
+            if (this.resetBinderPageOrder()) this._paperworkEdited();
+        });
+        for (const view of ['tab', 'all']) {
+            modal.querySelector(`#paperwork-view-${view}`).addEventListener('click', () => this._paperworkView(view));
+        }
         modal.querySelector('#paperwork-size').addEventListener('input', (e) => grid.style.setProperty('--pw', `${e.target.value}px`));
         grid.addEventListener('click', (e) => {
+            const x = e.target.closest('.paperwork-remove');
+            if (x) {
+                const unit = x.closest('.paperwork-unit');
+                if (unit && this.removeBinderPage(unit.dataset.unit, this._pw && this._pw.all)) this._paperworkEdited();
+                return;
+            }
             const f = e.target.closest('figure');
             if (!f) return;
-            big.querySelector('img').src = f.querySelector('img').src;
+            const src = f.querySelector('img').src;
+            if (src === BLANK) return;
+            big.querySelector('img').src = src;
             big.hidden = false;
         });
+        modal.querySelector('#paperwork-removed-list').addEventListener('click', (e) => {
+            const b = e.target.closest('.paperwork-putback');
+            const item = b && b.closest('[data-unit]');
+            if (item && this.putBackBinderPage(item.dataset.unit, this._pw && this._pw.all)) this._paperworkEdited();
+        });
+        this._paperworkDrags(grid);
         big.addEventListener('click', () => { big.hidden = true; });
         modal.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
@@ -68,6 +120,62 @@ class _Paperwork {
             if (!big.hidden) big.hidden = true; else this.closePaperwork();
         });
         return modal;
+    }
+
+    // A page dragged onto another lands before it or after it, by the half
+    // of it the pointer is over; past the last page, at the end.
+    _paperworkDrags(grid) {
+        const clear = () => grid.querySelectorAll('.paperwork-drop-before, .paperwork-drop-after')
+            .forEach(el => el.classList.remove('paperwork-drop-before', 'paperwork-drop-after'));
+        const target = (e) => {
+            const drag = this._paperworkDrag;
+            const units = [...grid.querySelectorAll('.paperwork-unit')];
+            let el = e.target.closest && e.target.closest('.paperwork-unit');
+            if (!el) {
+                const last = units[units.length - 1];
+                if (!last) return null;
+                const r = last.getBoundingClientRect();
+                if (e.clientY < r.top || (e.clientY <= r.bottom && e.clientX < r.left)) return null;
+                el = last;
+                return el.dataset.unit === drag ? null : { el, unit: el.dataset.unit, after: true };
+            }
+            if (el.dataset.unit === drag) return null;
+            const r = el.getBoundingClientRect();
+            return { el, unit: el.dataset.unit, after: e.clientX > r.left + r.width / 2 };
+        };
+        grid.addEventListener('dragstart', (e) => {
+            const el = e.target.closest && e.target.closest('.paperwork-unit');
+            if (!el) return;
+            this._paperworkDrag = el.dataset.unit;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', el.dataset.unit);
+            el.classList.add('paperwork-dragging');
+        });
+        grid.addEventListener('dragend', () => {
+            clear();
+            grid.querySelectorAll('.paperwork-dragging').forEach(el => el.classList.remove('paperwork-dragging'));
+            this._paperworkDrag = null;
+        });
+        grid.addEventListener('dragover', (e) => {
+            if (!this._paperworkDrag) return;
+            e.preventDefault();
+            e.dataTransfer.dropEffect = 'move';
+            const t = target(e);
+            clear();
+            if (t) t.el.classList.add(t.after ? 'paperwork-drop-after' : 'paperwork-drop-before');
+        });
+        grid.addEventListener('dragleave', (e) => { if (!grid.contains(e.relatedTarget)) clear(); });
+        grid.addEventListener('drop', (e) => {
+            const drag = this._paperworkDrag;
+            if (!drag) return;
+            e.preventDefault();
+            const t = target(e);
+            clear();
+            this._paperworkDrag = null;
+            if (t && this.moveBinderPage(drag, t.after ? { after: t.unit } : { before: t.unit }, this._pw && this._pw.all)) {
+                this._paperworkEdited();
+            }
+        });
     }
 
     // Which sheets belong to the tab that is open: the paperwork follows the
@@ -89,60 +197,236 @@ class _Paperwork {
         }
     }
 
-    // A tab switch while the panel is open paints the new tab's pages.
+    // This tab or Whole binder: the pages already painted are kept.
+    _paperworkView(view) {
+        if (view !== 'tab' && view !== 'all') return;
+        this._paperworkShows = view;
+        sendClientLog('paperwork_view', { view });
+        this._paperworkShowAgain();
+    }
+
+    // The grid again from the pages the panel has (a view or tab switch):
+    // with an order change still to plan, that first.
+    _paperworkShowAgain() {
+        if (!this._pw) {
+            // (a paint planning the set right now lays it out as it is)
+            const modal = document.getElementById('paperwork-modal');
+            if (!modal || modal.dataset.busy !== '1') this._paperworkPaint();
+            return;
+        }
+        if (this._pwStale) { this._paperworkEdited(); return; }
+        this._paperworkPaintMore(this._paperworkSeq = (this._paperworkSeq || 0) + 1);
+    }
+
+    // A tab switch while the panel is open shows the new tab's pages.
     _paperworkOnTab() {
         const modal = document.getElementById('paperwork-modal');
         // (closed by the app's own Esc too, which only hides it)
         if (!this._paperworkOpen || !modal || modal.style.display === 'none') { this._paperworkOpen = false; return; }
+        if (this._paperworkShows === 'all' && this._pw) return;
         clearTimeout(this._paperworkTimer);
-        this._paperworkTimer = setTimeout(() => this._paperworkPaint(), 400);
+        // (the pages already painted are kept: the show has not changed)
+        this._paperworkTimer = setTimeout(() => this._paperworkShowAgain(), 400);
     }
 
+    // An undo or redo while the panel is open: the order as it is now.
+    _paperworkAfterHistory() {
+        const modal = document.getElementById('paperwork-modal');
+        if (!this._paperworkOpen || !modal || modal.style.display === 'none' || !this._pw) return;
+        this._paperworkEdited();
+    }
+
+    // The order as the show keeps it, worked on the pages the panel has
+    // (_bPageEdit): every unit in its place, the ones taken out, and each
+    // page's number.
+    _paperworkOrder() {
+        const pages = this._pw.all.map(p => ({ unitKey: p.unit, pageKey: p.key, kind: p.kind, view: p.view }));
+        return this._bPageEdit(pages, this.getBinderPageEdits(), true);
+    }
+
+    // Everything painted again from the show as it stands (open, Refresh,
+    // a tab switch).
     async _paperworkPaint() {
         const modal = document.getElementById('paperwork-modal');
         if (!modal || !this._paperworkOpen) return;
-        const grid = modal.querySelector('#paperwork-grid');
         const name = (this.project && this.project.name) || 'Show';
-        const tab = this._paperworkTab();
-        const tabName = ((document.querySelector(`.view-tab[data-mode="${tab}"]`) || {}).textContent || tab).trim();
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
         modal.querySelector('#paperwork-title').textContent = `Paperwork · ${name}`;
-        modal.querySelector('#paperwork-count').textContent = `${tabName}: painting the pages...`;
-        grid.innerHTML = '';
+        modal.querySelector('#paperwork-count').textContent = `${this._paperworkLabel()}: painting the pages...`;
+        modal.querySelector('#paperwork-grid').innerHTML = '';
+        modal.querySelector('#paperwork-removed').hidden = true;
+        modal.dataset.busy = '1';
+        this._pw = null;
+        this._pwStale = false;
+        this._pwPics = new Map();
         await new Promise(r => setTimeout(r, 30));
-        const pages = [];
         try {
             if (typeof this.refreshPortAssignment === 'function') { try { await this.refreshPortAssignment(); } catch (_) {} }
             if (typeof this._ensureBinderLogo === 'function') await this._ensureBinderLogo();
             // the Fiber Plan's gear drawings, for its run sheets
             if (typeof this._fpPreloadSprites === 'function') { try { await this._fpPreloadSprites(); } catch (_) {} }
-            const opts = { ...this.readBinderOptions(), scope: { kind: 'show' }, fiber: true };
+            const opts = this.binderPageOptions();
             // the address its QR code carries (app-fiber-code.js)
             if (this.fiberCodePrints(opts)) await this._loadFiberCodeInfo();
-            const plan = this.planBinder(opts);
-            for (let i = 0; i < plan.length; i++) {
-                if (!this._paperworkWants(plan[i], tab)) continue;
-                const r = this.renderBinderPage(opts, i, { bitmaps: true });
-                const src = r.canvas;
-                const w = Math.min(1700, src.width), h = Math.round(src.height * w / src.width);
-                const c = document.createElement('canvas');
-                c.width = w; c.height = h;
-                const cx = c.getContext('2d');
-                cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
-                cx.drawImage(src, 0, 0, w, h);
-                pages.push({ src: c.toDataURL('image/jpeg', 0.88), name: plan[i].title || plan[i].sheetTitle || plan[i].kind, no: i + 1 });
-            }
+            if (seq !== this._paperworkSeq) return;
+            const { all, dry } = this.planBinderPages(opts);
+            this._pw = { opts, all, dry };
         } catch (err) {
-            sendClientLog('paperwork_failed', { error: String(err) });
-            if (seq === this._paperworkSeq) modal.querySelector('#paperwork-count').textContent = `The pages could not be painted: ${err && err.message ? err.message : err}`;
+            this._paperworkFailed(seq, err);
             return;
         }
-        // a later paint (Refresh, a tab switch) has the panel now
+        await this._paperworkPaintMore(seq);
+    }
+
+    // The tab's name, or Whole binder.
+    _paperworkLabel() {
+        if (this._paperworkShows === 'all') return 'Whole binder';
+        const tab = this._paperworkTab();
+        return ((document.querySelector(`.view-tab[data-mode="${tab}"]`) || {}).textContent || tab).trim();
+    }
+
+    _paperworkFailed(seq, err) {
+        sendClientLog('paperwork_failed', { error: String(err) });
+        const modal = document.getElementById('paperwork-modal');
+        if (modal && seq === this._paperworkSeq) {
+            modal.querySelector('#paperwork-count').textContent = `The pages could not be painted: ${err && err.message ? err.message : err}`;
+            modal.dataset.busy = '0';
+        }
+    }
+
+    // The grid laid out from the pages the panel has, then every page it
+    // shows painted that has no picture yet, or one with another number.
+    async _paperworkPaintMore(seq, updating = false) {
+        const modal = document.getElementById('paperwork-modal');
+        if (!modal || !this._pw || seq !== this._paperworkSeq) return;
+        const label = this._paperworkLabel();
+        const count = modal.querySelector('#paperwork-count');
+        const shown = this._paperworkLayout();
+        const want = this._paperworkStale(shown);
+        modal.dataset.busy = '1';
+        if (want.length) count.textContent = updating ? `${shown.words}, updating the page pictures...` : `${label}: painting the pages...`;
+        try {
+            for (let i = 0; i < want.length; i += BATCH) {
+                const part = want.slice(i, i + BATCH);
+                const pics = this.paintBinderThumbs(this._pw.opts, this._pw.dry, part.map(p => p.gen));
+                if (seq !== this._paperworkSeq) return;
+                for (const p of part) {
+                    const pic = pics.get(p.gen);
+                    if (!pic) continue;
+                    this._pwPics.set(p.key, { src: pic.src, number: pic.number, view: pic.view, order: shown.sig });
+                    for (const img of modal.querySelectorAll(`img[data-key="${CSS.escape(p.key)}"]`)) {
+                        img.src = pic.src;
+                        img.style.aspectRatio = '';
+                    }
+                }
+                await new Promise(r => setTimeout(r, 0));
+                if (seq !== this._paperworkSeq) return;
+            }
+        } catch (err) {
+            this._paperworkFailed(seq, err);
+            return;
+        }
         if (seq !== this._paperworkSeq || !this._paperworkOpen) return;
-        modal.querySelector('#paperwork-count').textContent = `${tabName}: ${pages.length} page${pages.length === 1 ? '' : 's'}`;
-        grid.innerHTML = pages.map(p => `<figure><img src="${p.src}" alt="${esc(p.name)}"><figcaption>${p.no}. ${esc(p.name)}</figcaption></figure>`).join('')
-            || '<p class="paperwork-none">This tab has no pages of its own in the binder.</p>';
-        sendClientLog('paperwork_shown', { tab, pages: pages.length });
+        count.textContent = shown.words;
+        modal.dataset.busy = '0';
+        sendClientLog('paperwork_shown', { tab: this._paperworkTab(), view: this._paperworkShows === 'all' ? 'all' : 'tab',
+                                           pages: shown.pages, removed: shown.removed, painted: want.length });
+    }
+
+    // The pages shown, in their places: a unit (a page and the pages that
+    // run on from it) a block of its own, dragged and taken out as one;
+    // the units taken out under Removed pages. { pages, removed, words,
+    // sig, list: every page entry shown, with its number now }.
+    _paperworkLayout() {
+        const modal = document.getElementById('paperwork-modal');
+        const grid = modal.querySelector('#paperwork-grid');
+        const all = this._paperworkShows === 'all';
+        const tab = this._paperworkTab();
+        const label = this._paperworkLabel();
+        modal.querySelector('#paperwork-view-tab').setAttribute('aria-pressed', String(!all));
+        modal.querySelector('#paperwork-view-all').setAttribute('aria-pressed', String(all));
+        const E = this._paperworkOrder();
+        const units = new Map();
+        for (const p of this._pw.all) {
+            if (!units.has(p.unit)) units.set(p.unit, []);
+            units.get(p.unit).push(p);
+        }
+        const order = E.order.filter(k => all || this._paperworkWants(units.get(k)[0], tab));
+        const numbered = (p) => ({ ...p, number: (E.pages.get(p.key) || {}).number || '' });
+        const shown = order.filter(k => !E.removed.has(k)).map(k => units.get(k).map(numbered));
+        const gone = order.filter(k => E.removed.has(k)).map(k => units.get(k).map(numbered));
+        const pic = (p) => this._pwPics.get(p.key);
+        const img = (p, cls = '') => {
+            const have = pic(p);
+            return `<img${cls ? ` class="${cls}"` : ''} data-key="${esc(p.key)}" alt="${esc(p.title || p.sheetTitle || p.kind)}"`
+                + ` src="${have ? have.src : BLANK}"${have ? '' : ` style="aspect-ratio: ${p.w} / ${p.h}"`}>`;
+        };
+        grid.innerHTML = shown.map(pages => {
+            const many = pages.length > 1;
+            const x = many ? `Remove these ${pages.length} pages from the binder. They run on from each other, so they come out together.`
+                : 'Remove this page from the binder. Removed pages can be put back.';
+            return `<div class="paperwork-unit${many ? ' paperwork-unit-many' : ''}" draggable="true" data-unit="${esc(pages[0].unit)}">`
+                + pages.map(p => `<figure data-key="${esc(p.key)}"><div class="paperwork-sheet">${img(p)}`
+                    + `<button type="button" class="paperwork-remove" aria-label="Remove page" data-tooltip="${esc(x)}">&times;</button></div>`
+                    + `<figcaption title="${esc(p.title || p.sheetTitle || p.kind)}"><b>${esc(p.number)}</b> ${esc(p.title || p.sheetTitle || p.kind)}</figcaption></figure>`).join('')
+                + '</div>';
+        }).join('') || (all ? '<p class="paperwork-none">Every page is removed. Put pages back below, or Reset page order.</p>'
+            : gone.length ? '<p class="paperwork-none">Every page of this tab is removed. Put pages back below.</p>'
+                : '<p class="paperwork-none">This tab has no pages of its own in the binder.</p>');
+        const box = modal.querySelector('#paperwork-removed');
+        box.hidden = !gone.length;
+        modal.querySelector('#paperwork-removed-list').innerHTML = gone.map(pages => {
+            const p = pages[0];
+            const name = p.title || p.sheetTitle || p.kind;
+            return `<div class="paperwork-gone" data-unit="${esc(p.unit)}">${img(p, 'paperwork-gone-pic')}`
+                + `<span title="${esc(name)}">${esc(name)}${pages.length > 1 ? ` (${pages.length} pages)` : ''}</span>`
+                + '<button type="button" class="btn paperwork-putback">Put back</button></div>';
+        }).join('');
+        const edits = this.getBinderPageEdits();
+        modal.querySelector('#paperwork-reset').disabled = !edits.moves.length && !edits.removed.length;
+        const n = shown.reduce((s, u) => s + u.length, 0);
+        const r = gone.reduce((s, u) => s + u.length, 0);
+        const words = `${label}: ${n} page${n === 1 ? '' : 's'}${r ? `, ${r} removed` : ''}`;
+        return { pages: n, removed: r, words, sig: JSON.stringify(edits), list: [...shown.flat(), ...gone.map(u => u[0])] };
+    }
+
+    // The pages shown with no picture, or one painted under another number
+    // than the set planned now gives it, sheet or view (or, for the sheets
+    // that list the others, under another order).
+    _paperworkStale(shown) {
+        const now = new Map(this._pw.all.map(p => [p.key, p]));
+        return shown.list.filter(p => {
+            const have = this._pwPics.get(p.key);
+            const d = now.get(p.key) || p;
+            return !have || have.number !== d.number || have.view !== d.viewNo
+                || (LISTS.has(p.kind) && have.order !== shown.sig);
+        });
+    }
+
+    // After a move, a page taken out or put back, a reset or an undo: the
+    // grid in the new order at once, and in a moment the set planned again
+    // (a longer CONTENTS can take a sheet more) and the pictures whose
+    // number changed painted again.
+    _paperworkEdited() {
+        if (!this._pw) return;
+        const modal = document.getElementById('paperwork-modal');
+        if (modal) modal.querySelector('#paperwork-count').textContent = this._paperworkLayout().words;
+        this._pwStale = true;
+        const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
+        clearTimeout(this._paperworkFixTimer);
+        if (modal) modal.dataset.busy = '1';
+        this._paperworkFixTimer = setTimeout(() => {
+            if (seq !== this._paperworkSeq || !this._paperworkOpen) return;
+            try {
+                const { all, dry } = this.planBinderPages(this._pw.opts);
+                this._pw = { ...this._pw, all, dry };
+                this._pwStale = false;
+            } catch (err) {
+                this._paperworkFailed(seq, err);
+                return;
+            }
+            this._paperworkPaintMore(seq, true);
+        }, 600);
     }
 }
 

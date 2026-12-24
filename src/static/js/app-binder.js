@@ -709,6 +709,33 @@ class _Binder {
         // the Revision note is this export's and stays as typed
         this._renderBinderRevisionRows();
         this._renderBinderGroupRows();
+        this._syncBinderPageOrderNote();
+    }
+
+    // The note over the dialog's Binder options where the show has a page
+    // order of its own (Show Paperwork): what it changes, only the parts
+    // that apply, and where to change it. Nothing without one.
+    binderPageOrderNote() {
+        const saved = this.getBinderPageEdits();
+        if (!saved.moves.length && !saved.removed.length) return '';
+        const { all, dry } = this.planBinderPages(this.binderPageOptions());
+        const own = all.map(p => p.unit).filter((k, i, a) => a.indexOf(k) === i);
+        const moved = !!dry.edit && dry.edit.order.join('\n') !== own.join('\n');
+        const removed = all.filter(p => p.removed).length;
+        const gone = `${removed} page${removed === 1 ? '' : 's'} removed`;
+        const what = moved && removed ? `This binder uses your page order, with ${gone}.`
+            : moved ? 'This binder uses your page order.'
+                : removed ? `This binder has ${gone}.` : '';
+        return what ? `${what} Change it in View > Show Paperwork.` : '';
+    }
+
+    _syncBinderPageOrderNote() {
+        const el = document.getElementById('export-binder-page-order-note');
+        if (!el) return;
+        let text = '';
+        try { text = this.binderPageOrderNote(); } catch (_) { text = ''; }
+        el.textContent = text;
+        el.style.display = text ? '' : 'none';
     }
 
     // The dialog's palette, maps and sheet checkboxes set to the show's choices
@@ -1546,8 +1573,15 @@ class _Binder {
         // The sheets as display lists - no bitmaps of the sheets themselves
         // (encoding seventeen 6800-px PNGs nobody reads is seconds of
         // work); the maps ride along as images inside each record.
+        // In the show's page order (Show Paperwork): the pages it leaves
+        // out are not in the file, the rest in their places, numbered so.
         const pages = this.renderBinderPages(opts, { bitmaps: false });
-        if (!pages.length) throw new Error('Nothing to bind: no screen has circuits or ports');
+        const pageEdits = this.getBinderPageEdits();
+        if (!pages.length) {
+            throw new Error(pageEdits.removed.length
+                ? 'Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.'
+                : 'Nothing to bind: no screen has circuits or ports');
+        }
         // a screen that cannot fit a circuit prints its power sheet with a
         // note; the export says which and why (owner, 2026-10-22)
         const cannotFit = this.binderCannotFitWarning(opts);
@@ -1578,6 +1612,9 @@ class _Binder {
             view: this.getBinderInfo().view, mode: opts.mode === 'simple' ? 'simple' : 'full',
             ...(this.fiberCodePrints(opts) ? { fiberCode: (this._bfCodeLines(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
+            // the show's own page order, where it has one
+            ...(pageEdits.moves.length || pageEdits.removed.length
+                ? { pageOrder: { moves: pageEdits.moves.length, removed: pageEdits.removed.length } } : {}),
         });
         const response = await fetch('/api/export/pdf-from-pages', {
             method: 'POST',
@@ -1649,10 +1686,290 @@ class _Binder {
     // w, h }] - w, h the sheet in page pixels, `scale` the fill scale the
     // drawing area is painted at, `extent` the content's base extent
     // (page units before the scale), `names` the subjects a column sheet
-    // carries.
+    // carries. In the show's page order (Show Paperwork, _bPageEdit): the
+    // pages it leaves out are not in it, and the numbers are the ones the
+    // sheets print.
     planBinder(opts) {
         const book = this._binderDryBook(opts || this.readBinderOptions());
-        return book.pages.map(p => this._bPlanEntry(book, p));
+        return this._bPlanOf(book);
+    }
+
+    // Every page the set has, left out or not (Show Paperwork):
+    // { plan, all, dry } - `plan` as planBinder gives it, `all` every page
+    // in the set's own order with `removed` on the ones left out, `dry`
+    // the settled plan for paintBinderThumbs.
+    planBinderPages(opts) {
+        const book = this._binderDryBook(opts || this.readBinderOptions());
+        return { plan: this._bPlanOf(book), all: book.pages.map(p => this._bPlanEntry(book, p)), dry: book };
+    }
+
+    // ---- the page order (Show Paperwork) ------------------------------------
+
+    // THE SHOW'S PAGE ORDER (owner, 2026-12-24: "a way to edit the binder
+    // before it is exported ... rearrange pages ... or remove pages that I
+    // think are not needed"). Show Paperwork drags a page to another place
+    // and takes pages out; the show keeps it, project.binder.pages:
+    //   { moves: [{ key, after } | { key, before }], removed: [key, ...] }
+    // `key` a UNIT's: a page, or the pages that run on from it and move as
+    // one (_bKeyPage). Each move is the drop as it was made, played in turn
+    // over the set's own order (_bApplyMoves), so a page the show gains
+    // later stands where it would among its neighbors, a page the show
+    // loses takes its moves with it, and the pages nobody moved keep
+    // following the Screen order. A page taken out stays out while it
+    // exists. Absent (every show before it) is every page in, as it was.
+    getBinderPageEdits(project = this.project) {
+        const raw = this._binderStored(project).pages;
+        const ok = (k) => typeof k === 'string' && k.length > 0 && k.length <= 400;
+        const moves = raw && Array.isArray(raw.moves)
+            ? raw.moves.filter(m => m && ok(m.key) && (ok(m.after) || ok(m.before)))
+                .map(m => (ok(m.after) ? { key: m.key, after: m.after } : { key: m.key, before: m.before }))
+            : [];
+        const removed = raw && Array.isArray(raw.removed) ? raw.removed.filter(ok) : [];
+        return { moves, removed: removed.filter((k, i) => removed.indexOf(k) === i) };
+    }
+
+    // A PAGE'S UNIT: what it is a page OF, the same from one export to the
+    // next, whatever its number or its place. A screen's sheet is its kind
+    // and its screen (or its group where the group prints as one): its
+    // map, its wiring, its Header/Footer, the same in Full and in Simple.
+    // A sheet of tables laid side by side (the pull sheets, the hardware)
+    // is the first subject on it; a Fiber page its first cable, or the
+    // pull list or run sheet it is. The overview, the CONTENTS, the FACTS,
+    // the Cat snake page and the Network page are one each. The "(cont.)"
+    // pages that run on from a sheet are of its unit (_bKeyPage), so they
+    // move and come out with it.
+    _bUnitOf(spec) {
+        if (spec.unit != null) return String(spec.unit);
+        const plain = (t) => String(t || '').replace(/\s*\(cont\.\)/gi, '').trim();
+        const who = () => (spec.groupId != null && Array.isArray(spec.layerIds) && spec.layerIds.length > 1
+            ? `g${spec.groupId}` : `s${spec.layerId}`);
+        switch (spec.kind) {
+            case 'overview': case 'contents': case 'facts': case 'catsnake': case 'network': case 'totals':
+                return spec.kind;
+            case 'power': case 'data': case 'rigging':
+                return `${spec.kind}:${who()}`;
+            case 'wiring':
+                return `${spec.sides && spec.sides.data && !spec.sides.power ? 'data' : 'power'}-wiring:${who()}`;
+            case 'fiber': {
+                const f = spec.fiber || {};
+                const c = Array.isArray(f.cables) ? f.cables[0] : null;
+                if (f.page === 'pull') return 'fiber-pull';
+                if (f.page === 'run-sheet') return 'fiber-run-sheet';
+                if ((f.page === 'drawing' || f.page === 'strands') && c) return `fiber-${f.page}:${c.id != null ? c.id : c.name}`;
+                return `fiber:${plain(spec.sheetTitle || spec.title)}`;
+            }
+            default:
+                return `${spec.kind}:${plain(spec.sheetTitle || spec.title)}`;
+        }
+    }
+
+    // The page's unit, its part of it and its key (`unit#part`): a page of
+    // the same unit as the page before it runs on from it; the same unit
+    // again further on (two subjects of one name) is told apart, "~2".
+    // Then what the show's page order says of it (book.edit): its number,
+    // its place, or that it is left out.
+    _bKeyPage(book, page, spec) {
+        const base = this._bUnitOf(spec);
+        const prev = book.pages[book.pages.length - 1];
+        const seen = book.unitSeen || (book.unitSeen = {});
+        if (prev && prev.unitBase === base) {
+            page.unitKey = prev.unitKey;
+            page.unitPart = prev.unitPart + 1;
+        } else {
+            const n = seen[base] = (seen[base] || 0) + 1;
+            page.unitKey = n > 1 ? `${base}~${n}` : base;
+            page.unitPart = 1;
+        }
+        page.unitBase = base;
+        page.pageKey = `${page.unitKey}#${page.unitPart}`;
+        const e = book.edit ? book.edit.pages.get(page.pageKey) : null;
+        page.removed = !!(e && e.removed);
+        page.at = e && !e.removed ? e.at : page.index;
+        if (e) page.number = e.removed ? '' : e.number;
+        page.viewNumber = e && e.view != null ? e.view : null;
+    }
+
+    // Whether a book painting some of its sheets (run.only: an index or a
+    // Set of them) paints sheet `index`.
+    _bOnly(book, index) {
+        const only = book.only;
+        return only == null || (only instanceof Set ? only.has(index) : only === index);
+    }
+
+    // The units in the order the moves leave them: each move takes its unit
+    // out and puts it right after (or before) its neighbor, in turn, where
+    // both are in the set; a move whose unit or neighbor is not is passed.
+    _bApplyMoves(keys, moves) {
+        const list = keys.slice();
+        const has = new Set(list);
+        for (const m of moves || []) {
+            const anchor = m.after != null ? m.after : m.before;
+            if (!has.has(m.key) || !has.has(anchor) || anchor === m.key) continue;
+            list.splice(list.indexOf(m.key), 1);
+            const at = list.indexOf(anchor);
+            list.splice(m.after != null ? at + 1 : at, 0, m.key);
+        }
+        return list;
+    }
+
+    // What the show's page order (`saved`, getBinderPageEdits) makes of a
+    // set's pages in their own order (`pages`: unitKey, pageKey, kind,
+    // view): { order: every unit in its place, removed: the units left
+    // out, pages: pageKey -> { number, at, removed, view: the number its
+    // view bubble prints }, sections: true where a
+    //   series stands ahead of one it normally follows }. Null where the
+    // show has none: the set prints as it always did.
+    // THE NUMBERS FOLLOW THE ORDER: each series numbers its pages as they
+    // stand, the pages left out taking none. Where every series still
+    // starts in its own turn, the series keep their numbers as always (the
+    // overview 1, the screens 2, the rest the next one on as they start:
+    // _bPage, SUBJECT); where a page is moved ahead of a series it
+    // normally follows, the series number 1, 2, 3 as they start.
+    // `force`: worked out even where the show has none (Show Paperwork).
+    _bPageEdit(pages, saved, force = false) {
+        if (!force && (!saved || (!saved.moves.length && !saved.removed.length))) return null;
+        saved = saved || { moves: [], removed: [] };
+        const units = new Map();
+        for (const p of pages) {
+            if (!units.has(p.unitKey)) units.set(p.unitKey, []);
+            units.get(p.unitKey).push(p);
+        }
+        const order = this._bApplyMoves([...units.keys()], saved.moves);
+        const removed = new Set(saved.removed.filter(k => units.has(k)));
+        const seq = order.filter(k => !removed.has(k)).flatMap(k => units.get(k));
+        const subject = (p) => SUBJECT[p.kind] || p.kind;
+        const starts = (list) => list.map(subject).filter((s, i, a) => a.indexOf(s) === i);
+        const own = starts(pages.filter(p => !removed.has(p.unitKey)));
+        const now = starts(seq);
+        const kept = own.join('|') === now.join('|');
+        const series = {};
+        now.forEach((s, i) => {
+            series[s] = !kept ? i + 1 : SERIES[s] || Math.max(SERIES.screens, ...Object.values(series)) + 1;
+        });
+        const count = {};
+        const out = new Map();
+        let views = 0;
+        seq.forEach((p, at) => {
+            const n = series[subject(p)];
+            count[n] = (count[n] || 0) + 1;
+            // (its view, where it draws one, numbered in the same order)
+            const view = p.view != null ? ++views : null;
+            out.set(p.pageKey, { number: `${n}.${count[n]}`, at, removed: false, view });
+        });
+        for (const p of pages) if (removed.has(p.unitKey)) out.set(p.pageKey, { number: '', at: null, removed: true });
+        return { order, removed, pages: out, sections: !kept };
+    }
+
+    // The plan in the show's page order: the pages in, in their places,
+    // with the numbers they print.
+    _bPlanOf(book) {
+        const all = book.pages.map(p => this._bPlanEntry(book, p));
+        return book.edit ? all.filter(e => !e.removed).sort((a, b) => a.at - b.at) : all;
+    }
+
+    // The options the page order is worked on with (Show Paperwork): the
+    // export's, for the whole show, with its Fiber pages.
+    binderPageOptions() {
+        return { ...this.readBinderOptions(), scope: { kind: 'show' }, fiber: true };
+    }
+
+    // The set's units, in its own order: Map key -> { key, title, kind,
+    // pages }. `all`: planBinderPages().all, else planned here.
+    _binderPageUnits(all = null) {
+        const pages = all || this.planBinderPages(this.binderPageOptions()).all;
+        const units = new Map();
+        for (const p of pages) {
+            const u = units.get(p.unit);
+            if (u) { u.pages++; continue; }
+            units.set(p.unit, { key: p.unit, title: p.sheetTitle || p.title || p.kind, kind: p.kind, pages: 1 });
+        }
+        return units;
+    }
+
+    // A unit as the log names it: its title, and how many pages it is.
+    _binderPageWords(u) {
+        return u.pages > 1 ? `${u.title} (${u.pages} pages)` : u.title;
+    }
+
+    // One change to the show's page order: one undo entry (`action`), one
+    // POST, one line in the log. A set back in its own order with every
+    // page in leaves nothing on the show.
+    _setBinderPageEdits(edits, action, event, data, msg) {
+        if (!this.project) return false;
+        const b = this.project.binder;
+        if (!b || typeof b !== 'object' || Array.isArray(b)) this.project.binder = {};
+        if (edits.moves.length || edits.removed.length) {
+            this.project.binder.pages = { moves: edits.moves, removed: edits.removed };
+        } else {
+            delete this.project.binder.pages;
+        }
+        this.saveState(action);
+        this._persistBinderInfo();
+        sendClientLog(event, data, { area: 'binder', msg });
+        return true;
+    }
+
+    // MOVE A PAGE (Show Paperwork's drag): unit `key` put right after
+    // (`where.after`) or before (`where.before`) another, the "(cont.)"
+    // pages with it. Earlier moves of the same unit that nothing has
+    // been placed against since are dropped (the last one decides where
+    // it stands), and a set back in its own order keeps no moves at all.
+    // `all`: the set's pages, where the caller has them. True when it moved.
+    moveBinderPage(key, where = {}, all = null) {
+        const units = this._binderPageUnits(all);
+        const after = where.after != null;
+        const anchor = after ? where.after : where.before;
+        const u = units.get(key), a = units.get(anchor);
+        if (!u || !a || key === anchor) return false;
+        const saved = this.getBinderPageEdits();
+        const keys = [...units.keys()];
+        const shown = (order) => order.filter(k => !saved.removed.includes(k));
+        const before = shown(this._bApplyMoves(keys, saved.moves));
+        const last = saved.moves.reduce((n, m, i) => (m.after === key || m.before === key ? i : n), -1);
+        let moves = saved.moves.filter((m, i) => m.key !== key || i < last);
+        moves.push(after ? { key, after: anchor } : { key, before: anchor });
+        const order = this._bApplyMoves(keys, moves);
+        const now = shown(order);
+        if (now.join('\n') === before.join('\n')) return false;
+        if (order.join('\n') === keys.join('\n')) moves = [];
+        return this._setBinderPageEdits({ moves, removed: saved.removed }, 'Move Binder Page', 'binder_page_moved',
+            { page: key, [after ? 'after' : 'before']: anchor, from: before.indexOf(key) + 1, to: now.indexOf(key) + 1,
+              pages: u.pages, moves: moves.length },
+            `Binder page moved: ${this._binderPageWords(u)} ${after ? 'after' : 'before'} ${a.title}`);
+    }
+
+    // REMOVE A PAGE: unit `key` left out of the binder while it exists;
+    // it keeps its place, for Put back.
+    removeBinderPage(key, all = null) {
+        const u = this._binderPageUnits(all).get(key);
+        const saved = this.getBinderPageEdits();
+        if (!u || saved.removed.includes(key)) return false;
+        const removed = [...saved.removed, key];
+        return this._setBinderPageEdits({ moves: saved.moves, removed }, 'Remove Binder Page', 'binder_page_removed',
+            { page: key, pages: u.pages, removed: removed.length },
+            `Binder page removed: ${this._binderPageWords(u)}`);
+    }
+
+    // PUT BACK a page taken out: in its place again.
+    putBackBinderPage(key, all = null) {
+        const saved = this.getBinderPageEdits();
+        if (!saved.removed.includes(key)) return false;
+        const u = this._binderPageUnits(all).get(key) || { key, title: key, pages: 1 };
+        const removed = saved.removed.filter(k => k !== key);
+        return this._setBinderPageEdits({ moves: saved.moves, removed }, 'Put Back Binder Page', 'binder_page_put_back',
+            { page: key, pages: u.pages, removed: removed.length },
+            `Binder page put back: ${this._binderPageWords(u)}`);
+    }
+
+    // RESET PAGE ORDER: the set's own order, every page in. One undo
+    // entry; nothing to do where the show has no page order of its own.
+    resetBinderPageOrder() {
+        const saved = this.getBinderPageEdits();
+        if (!saved.moves.length && !saved.removed.length) return false;
+        return this._setBinderPageEdits({ moves: [], removed: [] }, 'Reset Binder Page Order', 'binder_page_order_reset',
+            { moves: saved.moves.length, removed: saved.removed.length },
+            `Binder page order reset: ${saved.moves.length} move${saved.moves.length === 1 ? '' : 's'} undone,`
+                + ` ${saved.removed.length} removed page${saved.removed.length === 1 ? '' : 's'} back in`);
     }
 
     // The plan, settled. The overview's CONTENTS lists every sheet, and the
@@ -1669,14 +1986,21 @@ class _Binder {
         // - and how far each map's lettering reaches past its wall, a
         // render of its own to find: _bMemberOverhang, _bBoxPowerReach)
         const memo = new Map([['overhang', new Map()], ['boxReach', new Map()]]);
+        // (the show's page order, worked out on each pass: the CONTENTS
+        // list the pages in, in their places, and every pass after the
+        // first numbers its sheets so)
+        const saved = this.getBinderPageEdits();
         let book = this._binderBook(opts, { dry: true, memo });
+        book.edit = this._bPageEdit(book.pages, saved);
         for (let i = 0; i < 4 && book.overviewProbe; i++) {
-            const plan = book.pages.map(p => this._bPlanEntry(book, p));
+            const plan = this._bPlanOf(book);
             if (i === 0 && !this._bContentsMove(book, book.overviewProbe, this._bContentsRows(plan))) break;
-            const next = this._binderBook(opts, { dry: true, plan, memo });
+            const next = this._binderBook(opts, { dry: true, plan, memo, edit: book.edit });
+            next.edit = this._bPageEdit(next.pages, saved);
             next.overviewProbe = book.overviewProbe;
-            const same = next.pages.length === plan.length
-                && next.pages.every((p, j) => p.number === plan[j].number && p.sheetTitle === plan[j].sheetTitle);
+            const now = this._bPlanOf(next);
+            const same = now.length === plan.length
+                && now.every((p, j) => p.number === plan[j].number && p.sheetTitle === plan[j].sheetTitle);
             book = next;
             if (same) break;
         }
@@ -1684,7 +2008,16 @@ class _Binder {
     }
 
     _bPlanEntry(book, p) {
-        return { kind: p.kind, number: p.number, title: p.title, sheetTitle: p.sheetTitle,
+        // (its number, place and whether it is in, as the book's own page
+        // order says: a pass numbers its sheets from the pass before)
+        const e = book.edit ? book.edit.pages.get(p.pageKey) : null;
+        return { kind: p.kind, number: e ? e.number : p.number, title: p.title, sheetTitle: p.sheetTitle,
+                 // its unit, the key the show's page order knows it by,
+                 // its place in the set as built and in the binder
+                 unit: p.unitKey, key: p.pageKey, part: p.unitPart, gen: p.index,
+                 at: e ? e.at : p.index, removed: !!(e && e.removed),
+                 // the number its view bubble prints
+                 viewNo: e && e.view != null ? e.view : p.view || null,
                  view: p.view || null, layerId: p.layerId || null, subject: p.subject || null,
                  layout: p.layout, cols: p.cols || 0, scale: p.scale || 1,
                  extent: p.extent ? { w: p.extent.w, h: p.extent.h } : null,
@@ -1705,13 +2038,20 @@ class _Binder {
     // ops, images } (see _bClosePage), plus `dataUrl` - the painted sheet
     // as a PNG - when `run.bitmaps` is on (the default; the export turns
     // it off, having no use for it).
+    // In the show's page order: the pages it leaves out are never painted.
     renderBinderPages(opts, run) {
         const o = opts || this.readBinderOptions();
         const dry = this._binderDryBook(o);
-        const plan = dry.pages.map(p => this._bPlanEntry(dry, p));
+        const plan = this._bPlanOf(dry);
         const bitmaps = !run || run.bitmaps !== false;
         const mapLog = [];
-        const book = this._binderBook(o, { dry: false, total: plan.length, plan, bitmaps, mapLog, memo: dry.memo });
+        const book = this._binderBook(o, { dry: false, total: plan.length, plan, bitmaps, mapLog, memo: dry.memo,
+                                           edit: dry.edit });
+        // (painted as the set builds them, put in the binder's order)
+        if (dry.edit) {
+            const recs = book.records.map((r, i) => [book.recordAt[i], r]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+            book.records.splice(0, book.records.length, ...recs);
+        }
         // (each sheet's kind, in order, its plan and its map's bitmap, for
         // the export's log)
         book.records.kinds = plan.map(p => p.kind);
@@ -1723,13 +2063,19 @@ class _Binder {
     // One sheet painted for a look (tests, previews): the sheet's canvas,
     // its record (the display list), plus every text the sheet and its map
     // drew, every dash the map set, the map's place and the view bubble.
+    // `index` is the sheet's place in the plan (planBinder: the pages in);
+    // `run.gen` a sheet's place in the set as built instead (any page, one
+    // left out too), and `run.dry` a plan already settled with these opts.
     renderBinderPage(opts, index, run) {
         const o = opts || this.readBinderOptions();
-        const dry = this._binderDryBook(o);
-        const plan = dry.pages.map(p => this._bPlanEntry(dry, p));
+        const dry = (run && run.dry) || this._binderDryBook(o);
+        const plan = this._bPlanOf(dry);
+        const byGen = !!run && Number.isInteger(run.gen);
+        const gen = byGen ? run.gen : plan[index] ? plan[index].gen : index;
         const log = { texts: [], textInfo: [], mapTexts: [], dashes: [] };
         const bitmaps = !!(run && run.bitmaps);
-        const book = this._binderBook(o, { dry: false, total: plan.length, plan, only: index, log, bitmaps, memo: dry.memo });
+        const book = this._binderBook(o, { dry: false, total: plan.length, plan, only: gen, log, bitmaps, memo: dry.memo,
+                                           edit: dry.edit });
         this._binderLastCanvas = book.canvas;
         return { canvas: book.canvas, record: book.records[0] || null,
                  texts: log.texts, textInfo: log.textInfo, mapTexts: log.mapTexts,
@@ -1746,7 +2092,32 @@ class _Binder {
                  // what the sheet's map drew, as its log line says it
                  // (app-binder-overlays.js)
                  overlays: (book.overlayLog && book.overlayLog[0]) || null,
-                 page: plan[index] || null, pages: plan.length, sheet: book.sheet };
+                 page: (byGen ? (dry.pages[gen] ? this._bPlanEntry(dry, dry.pages[gen]) : null) : plan[index]) || null,
+                 pages: plan.length, sheet: book.sheet };
+    }
+
+    // Pictures of some of the set's sheets, painted in one pass (Show
+    // Paperwork): `gens` their places in the set as built (a page left out
+    // too), `dry` the settled plan (planBinderPages). Map gen ->
+    // { src: a JPEG at most `width` wide, number, view: the numbers it
+    // printed }.
+    paintBinderThumbs(opts, dry, gens, width = 1700) {
+        const out = new Map();
+        if (!gens || !gens.length) return out;
+        const plan = this._bPlanOf(dry);
+        const thumb = (page, src) => {
+            const w = Math.min(width, src.width), h = Math.round(src.height * w / src.width);
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const cx = c.getContext('2d');
+            cx.fillStyle = '#fff'; cx.fillRect(0, 0, w, h);
+            cx.drawImage(src, 0, 0, w, h);
+            out.set(page.index, { src: c.toDataURL('image/jpeg', 0.88), number: page.number,
+                                  view: page.viewNumber != null ? page.viewNumber : page.view || null });
+        };
+        this._binderBook(opts, { dry: false, total: plan.length, plan, only: new Set(gens), memo: dry.memo,
+                                 edit: dry.edit, thumb });
+        return out;
     }
 
     // ---- the book -----------------------------------------------------------
@@ -1788,6 +2159,10 @@ class _Binder {
             series: {}, seriesOf: {}, views: 0, memo: run.memo || new Map(),
             ...(run.memo ? { memberOverhang: run.memo.get('overhang'), boxPowerReach: run.memo.get('boxReach') } : {}),
             pages: [], records: [], canvas, realCtx, measureCtx, ctx: null, page: null,
+            // the show's page order as the plan worked it out (_bPageEdit;
+            // null without one: every page in, in its own order), each
+            // page's unit so far (_bKeyPage), each record's place
+            edit: run.edit || null, unitSeen: {}, recordAt: [],
         };
         book.groups = this._bGroupPlans(opts);
         const scopeLayer = opts.scope && opts.scope.kind === 'screen'
@@ -2907,9 +3282,14 @@ class _Binder {
         const page = { index, number: `${series}.${book.series[series]}`, painting: false,
                        w: book.geo.W, h: book.geo.H, ...spec,
                        sheetTitle: this._bCaps(spec.sheetTitle || spec.title || '') };
+        // its place in the binder as the show's page order has it (Show
+        // Paperwork): its key, its number and whether it is left out
+        this._bKeyPage(book, page, spec);
         book.pages.push(page);
         book.page = page;
-        const painting = !book.dry && book.realCtx && (book.only == null || book.only === index);
+        // (a page left out of the binder is painted only when asked for by
+        // itself: Show Paperwork's Removed pages)
+        const painting = !book.dry && book.realCtx && (book.only == null ? !page.removed : this._bOnly(book, index));
         if (painting) {
             page.painting = true;
             book.canvas.width = book.geo.W * book.scale;
@@ -3063,6 +3443,11 @@ class _Binder {
             };
             if (book.bitmaps) rec.dataUrl = book.canvas.toDataURL('image/png');
             book.records.push(rec);
+            // where the record stands in the binder (renderBinderPages puts
+            // the records in the show's page order), and a picture of the
+            // sheet for whoever asked for one (Show Paperwork)
+            (book.recordAt || (book.recordAt = [])).push(Number.isFinite(page.at) ? page.at : page.index);
+            if (book.run && typeof book.run.thumb === 'function') book.run.thumb(page, book.canvas);
             this._bAstray(book, page, rec.ops);
         }
         book.page = null;
@@ -5924,6 +6309,10 @@ class _Binder {
     // or, where the name leaves it too little, with the note under it
     // (_bSimpleProcLine); wrapped onto both where neither holds it whole.
     _bViewBubble(book, number, name, x, y, note = null, room = null, right = null) {
+        // (the views number in the binder's order too: the show's page
+        // order gives the sheet's view its number, _bKeyPage)
+        const page = book.page;
+        if (page && page.viewNumber != null && page.view === number) number = page.viewNumber;
         const ctx = book.ctx;
         const r = 34;
         const cx = x + r, cy = y + r + 4;
@@ -6187,7 +6576,10 @@ class _Binder {
             }
             // the export's log: this sheet's map (sizes only)
             if (book.run && Array.isArray(book.run.mapLog)) {
-                book.run.mapLog.push({ page: book.records.length + 1, w: off.width, h: off.height,
+                // (its page in the binder: the show's page order puts the
+                // sheets in their places once they are painted)
+                const at = book.edit && book.page && Number.isFinite(book.page.at) ? book.page.at : book.records.length;
+                book.run.mapLog.push({ page: at + 1, w: off.width, h: off.height,
                     enc: split ? 'jpeg+png' : 'png', kb: Math.round((split ? pairLen : single.length) * 3 / 4 / 1024) });
             }
             if (split) {
@@ -10391,7 +10783,7 @@ class _Binder {
         for (const { key, side, lay } of drawings) {
             const from = book.pages.length;
             const known = book.memo.get(`sheet|${key}`);
-            if (known && (book.dry || (book.only != null && book.only !== from))) {
+            if (known && (book.dry || (book.only != null && !this._bOnly(book, from)))) {
                 for (const p of known) {
                     this._bPage(book, p, () => {});
                     book.views++;
@@ -10405,7 +10797,9 @@ class _Binder {
                 try { sheet.print(); } finally { book.geo = frame; }
             }
             if (book.dry) {
-                book.memo.set(`sheet|${key}`, book.pages.slice(from).map(({ index, number, painting, ...p }) => p));
+                // (its key, place and number it takes again: _bKeyPage)
+                book.memo.set(`sheet|${key}`, book.pages.slice(from).map(({ index, number, painting, unitKey, unitPart,
+                                                                             unitBase, pageKey, removed, at, ...p }) => p));
             }
         }
     }
@@ -11363,8 +11757,9 @@ class _Binder {
         const groups = positions.map(({ pos, members }) =>
             ({ kind: 'pull', name: pos.name, blocks: this._bPullBlocks(book, pos, members) }));
         const label = (gs) => gs.map(g => g.name + (g.cont ? ' (cont.)' : '')).join(', ');
+        // (a sheet's unit in the show's page order: its first position, _bUnitOf)
         const page = (gs) => ({ kind: 'pull', title: `Pull - ${label(gs)}`, sheetTitle: `PULL · ${label(gs)}`,
-                                subject: label(gs) });
+                                subject: label(gs), unit: `pull:${gs[0].name}` });
         const da = book.geo.da;
         const colH = da.h - GROUP_H;
         const queue = groups.map(g => ({ ...g, cont: false,
@@ -11788,6 +12183,9 @@ class _Binder {
                          subject: 'All positions' };
             },
         };
+        // (a sheet's unit in the show's page order: its first subject, _bUnitOf)
+        const titled = spec.page;
+        spec.page = (gs) => ({ ...titled(gs), unit: `${gs[0].kind}:${gs[0].id != null ? gs[0].id : gs[0].name}` });
         this._bColumnSheets(book, spec, groups.filter(g => g.kind === 'service'));
         this._bColumnSheets(book, spec, groups.filter(g => g.kind === 'distro'));
         this._bColumnSheets(book, spec, groups.filter(g => g.kind !== 'distro' && g.kind !== 'service'));
@@ -11852,7 +12250,7 @@ class _Binder {
             if (load.legs) pairs.push(['Imbalance', `${this._bNum(load.imbalancePct, 1)}%`]);
         }
         blocks.push({ lines: this._bKvLines(book, 'Service', pairs) });
-        return { kind: 'service', name: s.name || s.id, blocks };
+        return { kind: 'service', id: s.id, name: s.name || s.id, blocks };
     }
 
     // A distro's column: its units, SERVICE, its pull list; null where it
@@ -11982,7 +12380,7 @@ class _Binder {
         // distro fed thru it, no feeder set (_bDistroPrints).
         if (!boxes.length && !this._bDistroPrints(d)) return null;
         if (!boxes.length && !load) return null;
-        return { kind: 'distro', name: this.distroLabel(d), blocks: this._bDistroBlocks(book, d, load, boxes, counts, allCircuits) };
+        return { kind: 'distro', id: d.id, name: this.distroLabel(d), blocks: this._bDistroBlocks(book, d, load, boxes, counts, allCircuits) };
     }
 
     // A screen the binder prints: a visible screen layer (_pullScreens).
@@ -12246,7 +12644,7 @@ class _Binder {
         const cards = (proc.slots || []).filter(s => s && s.card).map(s => ({ slot: s.index, card: s.card }));
         if (!cards.length) return null;
         const procTitle = this._bProcessorTitle(proc);
-        return { kind: 'processor', name: procTitle, blocks: this._bProcessorBlocks(book, proc, cards, procTitle) };
+        return { kind: 'processor', id: proc.id, name: procTitle, blocks: this._bProcessorBlocks(book, proc, cards, procTitle) };
     }
 
     // A PROCESSOR WITH NO SCREEN THAT PRINTS is off the binder (owner,
@@ -12346,7 +12744,7 @@ class _Binder {
             ['Redundancy', `${text} (the main's)`],
             ['Backs up', mainTitle],
         ]) });
-        return { kind: 'processor', name: `${unit.name} · backup of ${mainTitle}`, blocks };
+        return { kind: 'processor', id: `${proc.id}~backup`, name: `${unit.name} · backup of ${mainTitle}`, blocks };
     }
 
     // THE PROCESSOR PAGE'S FIRST TABLE (owner, 2026-10-17: "CARD" becomes

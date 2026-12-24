@@ -740,7 +740,9 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .notes-checklist-remove:hover { color: var(--ps-text, #fff); }
 
 /* Show Paperwork (app-paperwork.js builds it): the binder's pages for the
-   open tab, a grid of page pictures in a panel over the app. */
+   open tab or the whole binder, page pictures in a panel over the app, each
+   page (and the pages that run on from it) a block that drags to another
+   place; the pages taken out in a strip under them. */
 #paperwork-modal { position: fixed; inset: 0; z-index: 10000; align-items: stretch; justify-content: stretch; }
 #paperwork-modal .paperwork-dialog {
     position: relative; display: flex; flex-direction: column; width: auto; max-width: none;
@@ -753,13 +755,42 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 #paperwork-modal .paperwork-head b { font-size: 15px; }
 #paperwork-modal .paperwork-head #paperwork-count { flex: 1; color: var(--ps-dim, #ccc); }
 #paperwork-modal .paperwork-size input { width: 140px; vertical-align: middle; }
+#paperwork-modal .paperwork-views { display: inline-flex; }
+#paperwork-modal .paperwork-views .btn { border-radius: 0; }
+#paperwork-modal .paperwork-views .btn:first-child { border-radius: 4px 0 0 4px; }
+#paperwork-modal .paperwork-views .btn:last-child { border-radius: 0 4px 4px 0; }
+#paperwork-modal .paperwork-views .btn[aria-pressed="true"] { background: var(--ps-accent, #2f6fd6); color: #fff; }
+#paperwork-modal #paperwork-reset:disabled { opacity: 0.45; cursor: default; }
+#paperwork-modal .paperwork-hint { margin: 0; padding: 6px 16px 0; color: var(--ps-dim, #bbb); font-size: 12px; }
 #paperwork-modal .paperwork-grid {
-    flex: 1; overflow: auto; display: grid; gap: 18px; padding: 18px; align-content: start;
-    grid-template-columns: repeat(auto-fill, minmax(var(--pw, 300px), 1fr));
+    flex: 1; overflow: auto; display: flex; flex-wrap: wrap; gap: 18px; padding: 18px; align-content: flex-start;
 }
-#paperwork-modal figure { margin: 0; cursor: zoom-in; }
+#paperwork-modal .paperwork-unit {
+    display: flex; gap: 10px; padding: 6px; border-radius: 4px; cursor: grab;
+    border: 1px solid transparent;
+}
+#paperwork-modal .paperwork-unit-many { border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.04); }
+#paperwork-modal .paperwork-unit.paperwork-dragging { opacity: 0.4; }
+#paperwork-modal .paperwork-unit.paperwork-drop-before { box-shadow: -5px 0 0 0 var(--ps-accent, #4da3ff); }
+#paperwork-modal .paperwork-unit.paperwork-drop-after { box-shadow: 5px 0 0 0 var(--ps-accent, #4da3ff); }
+#paperwork-modal figure { margin: 0; cursor: zoom-in; width: var(--pw, 300px); }
+#paperwork-modal .paperwork-sheet { position: relative; }
 #paperwork-modal figure img { display: block; width: 100%; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
+#paperwork-modal .paperwork-remove {
+    position: absolute; top: 6px; right: 6px; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%;
+    background: rgba(0, 0, 0, 0.7); color: #fff; font-size: 18px; line-height: 26px; cursor: pointer;
+}
+#paperwork-modal .paperwork-remove:hover { background: #c62828; }
 #paperwork-modal figcaption { margin-top: 6px; color: var(--ps-dim, #bbb); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#paperwork-modal figcaption b { color: var(--ps-text, #fff); margin-right: 4px; }
+#paperwork-modal .paperwork-removed {
+    flex: none; max-height: 34%; overflow: auto; padding: 10px 16px; border-top: 1px solid rgba(0, 0, 0, 0.5);
+}
+#paperwork-modal .paperwork-removed[hidden] { display: none; }
+#paperwork-modal .paperwork-removed-list { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; }
+#paperwork-modal .paperwork-gone { display: flex; flex-direction: column; gap: 6px; width: 150px; }
+#paperwork-modal .paperwork-gone-pic { display: block; width: 100%; background: #fff; opacity: 0.6; }
+#paperwork-modal .paperwork-gone span { color: var(--ps-dim, #bbb); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #paperwork-modal .paperwork-big {
     position: absolute; inset: 0; z-index: 2; overflow: auto; cursor: zoom-out; background: rgba(0, 0, 0, 0.92);
 }

@@ -9726,13 +9726,15 @@
         },
         // View > Show Paperwork (1.8.0, app-paperwork.js): the binder's
         // pages for the tab that is open, painted as they export, in a
-        // panel over the app. Opened on the Pixel Map tab, whose overview
-        // and facts sheets every show has, then closed; nothing is saved.
+        // panel over the app, where a page drags to another place or comes
+        // out of the binder (the show keeps the order). Opened on the Pixel
+        // Map tab, whose overview and facts sheets every show has, then
+        // closed; the step moves no page, so nothing is saved.
         showPaperwork: {
             since: '1.8.0',
             target: '[data-menu="view"]', place: 'bottom', title: 'See all the paperwork',
             avoid: ['#menu-view [data-action="show-paperwork"]', '#paperwork-close'],
-            body: 'View &rsaquo; Show Paperwork lays out the binder&rsquo;s pages for the tab you are on, as they will export. Nothing is saved, and Close puts it away.',
+            body: 'View &rsaquo; Show Paperwork lays out the binder&rsquo;s pages as they will export. Drag a page to move it or click its X to leave it out, and the show keeps the order.',
             before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
             act: function (t) {
                 return t.click('[data-menu="view"]').then(function () {
