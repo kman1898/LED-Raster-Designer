@@ -1,6 +1,6 @@
 // app-rigging: the Header/Footer tab's left column. A Header | Footer choice
 // (which side of the selected screens carries bars), an Auto | Custom
-// choice, a row of bar sizes (1-4 panels wide, single to quad; 3 and up sit
+// choice, a row of bar sizes (1-6 panels wide, single to 6-way; 3 and up sit
 // behind a + button), and in Auto an Auto button that fits bars of the lit
 // sizes across every selected screen's width; in Custom one size is picked
 // and the person clicks or drags in the bar strip outside the wall on the
@@ -84,8 +84,10 @@ import { setupColorPickerWithHex, sendClientLog } from './helpers.js';
 import { s3dCleanCorners, s3dCornersOn } from './app-stage3d.js';
 import { formatSmall } from './curve-math.js';
 
-// Bars come single, double, triple and quad, 1 to 4 panels wide.
-const RIGGING_SIZES = [1, 2, 3, 4];
+// Bars come single, double, triple, quad, 5-way and 6-way, 1 to 6 panels
+// wide (Jared, 2026-12-24: "add my 6 way headers back").
+const RIGGING_SIZES = [1, 2, 3, 4, 5, 6];
+const RIGGING_MAX_SIZE = RIGGING_SIZES[RIGGING_SIZES.length - 1];
 const DEFAULT_SIZES = [1, 2];
 const DEFAULT_CUSTOM_SIZE = 2;
 const DEFAULT_BAR_COLOR = '#000000';
@@ -335,9 +337,8 @@ class _Rigging {
 
     // The sizes the Auto picker shows: the current screen's. A screen nobody
     // has picked for starts on 1 and 2; a screen whose picks were all
-    // switched off keeps its empty list. A size past a quad, lit before the
-    // picker stopped at 4, is left out, so Auto never fits a bar nobody
-    // stocks.
+    // switched off keeps its empty list. A size the picker does not offer
+    // is left out, so Auto never fits a bar nobody stocks.
     _riggingSizesOf(layer) {
         if (!layer) return [];
         return Array.isArray(layer.riggingSizes)
@@ -1068,7 +1069,7 @@ class _Rigging {
     }
 
     riggingPreviewEdge(d, panels) {
-        d.placed = RiggingMath.resizeEdgeAt(d.original, d.boundary, panels);
+        d.placed = RiggingMath.resizeEdgeAt(d.original, d.boundary, panels, RIGGING_MAX_SIZE);
         this._riggingWriteRow(d.rowObj, d.placed);
     }
 
@@ -1232,7 +1233,7 @@ class _Rigging {
         });
         const sizeLabel = document.getElementById('rigging-size-label');
         if (sizeLabel) sizeLabel.textContent = tool === 'custom' ? 'Size to lay' : 'Sizes Auto uses';
-        // 3 and 4 show once the + is open, or at once when one of them is lit
+        // 3 to 6 show once the + is open, or at once when one of them is lit
         // (a lit size is never hidden).
         const extra = document.getElementById('rigging-size-extra');
         const more = document.getElementById('rigging-size-more');
