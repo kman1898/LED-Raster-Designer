@@ -3272,6 +3272,8 @@ body.lrd-panel-dragging, body.lrd-panel-dragging * { cursor: grabbing !important
     margin: 0; padding: 0 3px 0 2px; border: 0; border-radius: 0; background: transparent; color: var(--ps-text, #f0f0f0);
     font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; outline: none; cursor: ew-resize; }
 .tab-panel[data-tab="3d"] .s3d-field input.s3d-num:focus { cursor: text; background: #111; user-select: text; -webkit-user-select: text; }
+/* Several screens picked whose figures differ: the field is blank and says so. */
+.tab-panel[data-tab="3d"] .s3d-field input.s3d-num::placeholder { color: var(--ps-dim, #aaa); opacity: 1; }
 body.s3d-scrubbing, body.s3d-scrubbing * { cursor: ew-resize !important; }
 /* The < > step arrows at each end of a field, shown while the pointer is
    over it. They never sit over the figure: they have their own room at the

@@ -159,6 +159,13 @@ SELECTING
   means the screens themselves differ, and a change goes to the screens
   only. Offsets, moving, locking, duplicating and deleting still take in
   everything selected.
+- FIX: With several screens picked on the 3D tab, a figure typed in the 3D
+  Placement panel goes to all of them. Type Z 35.85 or Pitch 9 and every
+  picked screen takes it, the way the move and turn handles already moved
+  them all. Only one of them used to change, in 1.7.7 too. A field is
+  blank when the picked screens differ, the < > arrows, the right-click
+  items and the reset icons work on each one, a picked screen of a group
+  moves its whole group, and it is all one undo step.
 
 IMAGES AND TEXT
 
