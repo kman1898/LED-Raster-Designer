@@ -6,7 +6,8 @@
 import { LEDRasterApp } from './app-core.js';
 import { escapeCovered } from './helpers.js';
 import { fiberStrandName, FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, COPPER_LINK_KINDS,
-         FIBER_EXTENSION_KINDS, FIBER_EXTENSION_CONNECTORS, CAT_SNAKE_CHANNELS } from './app-fiber.js';
+         FIBER_EXTENSION_KINDS, FIBER_EXTENSION_CONNECTORS, CAT_SNAKE_CHANNELS,
+         MTP_BREAKOUT_CONNECTORS, MTP_END_WORDS } from './app-fiber.js';
 import { MTP_SEE_MAP, mtpPolarityWord } from './mtp-polarity.js';
 
 // The sheets' own font (style.css .hw-dock-cablesheet table), and what a
@@ -1773,7 +1774,12 @@ class _DockCableSheets {
                             () => this.setFiberExtension(m, l.key, {}, 'Add Fiber Extension'), row);
                     }
                 }
-                if (this.fiberLinkExtension(l)) sec.appendChild(this._dockBuildFiberExtension(m, l));
+                // an MTP's breakout and patch cable at each end it plugs in
+                // at (owner, 2026-12-24), else a TAC's own extension
+                const procPatch = !l.copper && l.link ? this.fiberLinkProcessorPatch(l) : null;
+                if (procPatch) sec.appendChild(this._dockBuildMtpEnd(m, l, 'processor', procPatch));
+                if (l.cable && l.cable.kind === 'mtp') sec.appendChild(this._dockBuildMtpEnd(m, l, 'box', this.fiberLinkExtension(l)));
+                else if (this.fiberLinkExtension(l)) sec.appendChild(this._dockBuildFiberExtension(m, l));
                 const wz = this._fiberWizard;
                 if (wz && wz.boxId === m.id && wz.key === l.key) {
                     sec.appendChild(this._dockBuildFiberWizard(m, l));
@@ -1785,6 +1791,65 @@ class _DockCableSheets {
             }
         });
         return sec;
+    }
+
+    // An MTP's END on a link's own line (owner, 2026-12-24: "MTP by itself
+    // cannot patch directly into processing"): "X1 box end · MTP breakout
+    // to [LC duplex] · patch cable [10] ft". The breakout's connector is
+    // the MTP's own for that end - one breakout serves every link there -
+    // so picking it changes it for each of them; the patch cable's length
+    // is this link's. Nothing to add or remove: an MTP always has them.
+    _dockBuildMtpEnd(box, l, end, patch) {
+        const mtp = patch.cable || l.cable;
+        const base = `${box.id}-${l.key}-${end}`;
+        const line = document.createElement('div');
+        line.className = 'hw-dock-fiber-ext hw-dock-fiber-mtp-end' + (l.backup ? ' hw-dock-fiber-link-backup' : '');
+        line.dataset.lrdMtpEnd = `${box.id}:${l.key}:${end}`;
+        const cap = document.createElement('span');
+        cap.className = 'hw-dock-fiber-dim hw-dock-fiber-ext-cap';
+        cap.textContent = `${l.title} ${MTP_END_WORDS[end].toLowerCase()} · MTP breakout to`;
+        line.appendChild(cap);
+        const pick = document.createElement('select');
+        pick.className = 'hw-dock-cable-connector hw-dock-fiber-select';
+        pick.dataset.lrdField = `fiber-mtp-to-${base}`;
+        pick.title = `What the MTP breakout at ${mtp.name}’s ${end} end turns it into. `
+            + 'One breakout serves every link there, so this changes it for all of them. One undo step.';
+        MTP_BREAKOUT_CONNECTORS.forEach(v => {
+            const o = document.createElement('option');
+            o.value = v;
+            o.textContent = v;
+            pick.appendChild(o);
+        });
+        pick.value = this.fiberMtpBreakoutTo(mtp, end);
+        pick.addEventListener('change', () => this.setMtpBreakout(mtp, end, pick.value));
+        line.appendChild(pick);
+        const lenItem = document.createElement('span');
+        lenItem.className = 'hw-dock-fiber-field hw-dock-fiber-ext-len';
+        lenItem.appendChild(document.createTextNode('patch cable '));
+        const ft = document.createElement('input');
+        ft.type = 'text';
+        ft.inputMode = 'decimal';
+        ft.className = 'hw-dock-cable-ft';
+        ft.placeholder = this.cableUnitAbbr();
+        ft.dataset.lrdField = `fiber-mtp-ft-${base}`;
+        const len = this.parseCableLength(patch.ft);
+        ft.value = len !== null ? String(len) : '';
+        ft.title = `The patch cable's length from the MTP breakout to `
+            + `${end === 'box' ? l.title : 'the processor output'}, in ${this.cableUnitWord()}.`;
+        ft.addEventListener('change', () => {
+            const typed = ft.value.trim();
+            if (!typed) { this.setMtpPatchLength(box, l.key, end, ''); return; }
+            const read = this.readTypedLength(typed, 'patch cable');
+            if (!read.ok) return;
+            this.setMtpPatchLength(box, l.key, end, read.n);
+        });
+        lenItem.appendChild(ft);
+        const unit = document.createElement('span');
+        unit.className = 'hw-dock-fiber-ext-unit';
+        unit.textContent = this.cableUnitAbbr();
+        lenItem.appendChild(unit);
+        line.appendChild(lenItem);
+        return line;
     }
 
     // A link's EXTENSION, on its own line right under the link's row

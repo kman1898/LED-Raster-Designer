@@ -564,6 +564,7 @@ class _ScreenGroups {
         }
         delete repaired._migration_notice;   // transient, response-only
         delete repaired._fiber_plan_notice;  // the same
+        delete repaired._mtp_breakouts_notice;  // the same
         const currentId = this.currentLayer ? this.currentLayer.id : null;
         this.project = repaired;
         if (typeof this.dedupeProjectLayers === 'function') {

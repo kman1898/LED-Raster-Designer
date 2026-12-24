@@ -302,7 +302,8 @@ COMPARE_JS = """() => {
             .filter(r => r.link && (r.link.cable || r.link.copper))
             .map(r => ({cells: r.cells,
                         p: ((r.parts || {})[2] || []).map(x => x.text),
-                        b: ((r.parts || {})[4] || []).map(x => x.text)}))};
+                        // (an extension's mode line is its own, the drawing's label)
+                        b: ((r.parts || {})[4] || []).filter(x => !x.mode).map(x => x.text)}))};
     }).filter(p => p.rows.length);
     // the processor pages' strand maps: strand -> "box · link", and spares
     // (by the LINK column: an MTP's map has its legs at the breakout first)
@@ -336,13 +337,16 @@ def test_every_link_is_a_row_of_the_processor_pages_table(page):
                 kind = row['cells'][2]
                 assert link['atProcessor'] == [kind] and link['atBreakout'] == [kind], link
                 continue
-            assert link['atProcessor'] == row['p'], (link, row)
+            # the processor end is the table's, without an MTP's breakout
+            # and patch cable lines after its strands
+            mtp = [t for t in row['p'] if t.startswith('Patch cable') or t.startswith('MTP breakout')]
+            assert link['atProcessor'] == [t for t in row['p'] if t not in mtp], (link, row)
             # the breakout end is the table's, without the extension's
             # lines (the drawing gives the extension its own column)
             ext = [t for t in row['b'] if t.startswith('ext ') or ' to ' in t]
             assert link['atBreakout'] == [t for t in row['b'] if t not in ext], (link, row)
             if ext:
-                assert ext[0].replace('ext ', '', 1) == link['extension'], (link, row)
+                assert link['extension'].startswith(ext[0].replace('ext ', '', 1)), (link, row)
     # the WALL SR rows: the backup listed with its main, output by output,
     # the TAC pair flipped, the DUO crossing inside, XD A's fan-out
     sr = page_procs[0]
@@ -415,8 +419,9 @@ def test_the_sheets_draw_every_link_whole_and_strike_nothing(page):
             for head in ('PROCESSOR', 'OUTPUT', 'AT THE PROCESSOR', 'CABLE', 'AT THE BREAKOUT', 'BREAKOUT BOX'):
                 assert head in sheet['texts'], (head, sheet['texts'][:40])
         texts = [t for p in pages for t in p['texts']]
-        # XD A's fan-out, its length over the dashed line
-        assert 'FAN-OUT' in drawings[0]['texts'] and "10'" in drawings[0]['texts'], drawings[0]['texts']
+        # XD A's fan-out, its length over the dashed line, beside MTP A's
+        # patch cables: the column is headed for both
+        assert 'EXTENSION' in drawings[0]['texts'] and "10'" in drawings[0]['texts'], drawings[0]['texts']
         assert 'TAC 12 · ST' in texts and "500'" in texts, texts
         # one strand on its own carries both ways
         assert texts.count('TX/RX') == 2, texts

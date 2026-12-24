@@ -75,12 +75,14 @@ def page(e2e_server, pw_browser):
         await app.refreshPortAssignment();
         window.LRD_LAYOUT.move('hardware', 'right');
         for (const id of [ids.boxA, ids.boxB]) app._setDataCableSheetOpen({kind: 'cvt', id}, true);
-        await app.createFiberCable({kind: 'mtp', strands: 24, ft: 1000,
-                                    link: {boxId: ids.boxA, key: 'p1'}}, 'New MTP');
+        // (a TAC: an MTP's patch cable at the box names no connector of
+        // its own, owner 2026-12-24)
+        await app.createFiberCable({kind: 'tac', strands: 24, ft: 1000, connector: 'LC duplex',
+                                    link: {boxId: ids.boxA, key: 'p1'}}, 'New TAC');
         await app.setFiberCable(app.getFiberCables()[0].id, {name: cable}, 'Rename Fiber Cable');
         const box = app._dockFindCvt(ids.boxA).cvt;
         await app.setFiberExtension(box, 'p1',
-            {trunkEnd: 'MTP / MPO', boxEnd: 'opticalCON QUAD'}, 'Add Fiber Extension');
+            {trunkEnd: 'ST', boxEnd: 'opticalCON QUAD'}, 'Add Fiber Extension');
         app.renderHardwareDock();
     }""", [ids, SCREEN, SNAKE, CABLE])
     _settle(pg)

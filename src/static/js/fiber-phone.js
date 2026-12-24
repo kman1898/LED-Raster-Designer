@@ -797,7 +797,7 @@ function drawRow(node, cable, row, at) {
     const order = strandsAt(cable, row.strands, end);
     const title = titleAt(row, end);
     const crosses = end === 'breakout' && row.strands.length === 2 && cable.kind.startsWith('opticalcon');
-    const note = [end === 'breakout' ? row.extension : '', crosses ? 'Crosses inside' : '',
+    const note = [end === 'breakout' ? row.extension : row.processorExtension || '', crosses ? 'Crosses inside' : '',
         mapped(cable, end) ? '' : `Processor legs · ${MTP_SEE_MAP}`,
         farCan ? `${endName(cable, otherEnd(at))} ${far ? 'patched' : 'open'}` : ''].filter(Boolean).join(' · ');
     const to = toAt(row, end);

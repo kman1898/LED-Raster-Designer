@@ -179,14 +179,17 @@ def test_what_goes_with_the_old_type_is_said_never_dropped_silently(client):
                           'since an opticalCON has none.')
     assert not any('extension' in _links(client, pid, box)['p1'] for box in (a, b))
     assert _links(client, pid, b)['p1']['strands'] == [3, 4]
-    # nothing went: the note says the new type alone
+    # nothing went: the note says the new type, and the MTP breakouts and
+    # patch cables it comes with (owner, 2026-12-24; test_mtp_breakouts.py)
     st = _ok(client.put(url, json={'kind': 'mtp', 'strands': 12}))
-    assert st['note'] == 'TAC H5 is an MTP 12 now.'
+    assert st['note'] == ('TAC H5 is an MTP 12 now. An MTP cannot plug straight into a processor or a box, '
+                          'so it has 2 MTP breakouts and 4 patch cables now, each breakout MTP to LC duplex.')
     # a polarity set, names and bad marks past the new count
     _ok(client.put(url, json={'polarity': 'B', 'strandName': {'strand': 11, 'name': 'spare'}}))
     _ok(client.put(f'{url}/strands/12', json={'bad': True}))
     st = _ok(client.put(url, json={'kind': 'tac', 'strands': 8, 'connector': 'LC duplex'}))
-    assert st['note'] == ('TAC H5 is a TAC 8 now. Its Type B polarity is gone, since a TAC has none. '
+    assert st['note'] == ('TAC H5 is a TAC 8 now. Its 2 MTP breakouts and 4 patch cables are gone, '
+                          'since a TAC plugs in without them. Its Type B polarity is gone, since a TAC has none. '
                           'The name on strand 11 is gone, since it has no strand 11 now. '
                           'Strand 12 was marked bad, and it has no strand 12 now.')
     # an app name: the note gives the new one

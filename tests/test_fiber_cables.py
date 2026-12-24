@@ -953,7 +953,11 @@ def test_the_pull_sheet_counts_a_shared_tac_once_and_the_loops_far_box_as_a_box(
     assert _box_links(st, b)['p1'] == {'cable': mtp['id'], 'strands': [1, 2]}
     assert _box_links(st, c)['p1'] == {'cable': mtp['id'], 'strands': [5, 6]}
     out = pg.evaluate(LIST_JS)
-    assert [r for r in out['totals'] if r[0].startswith('MTP')] == [['MTP 12 Type A · Single mode', "300'", 1, 'MTP A', '']], out['totals']
+    assert [r for r in out['totals'] if r[0].startswith('MTP 12')] == [['MTP 12 Type A · Single mode', "300'", 1, 'MTP A', '']], out['totals']
+    # its MTP breakout at each end and a patch cable to each port there
+    # (owner, 2026-12-24; tests/test_mtp_breakouts.py)
+    assert sum(r[2] for r in out['totals'] if r[0] == 'MTP breakout · MTP to LC duplex · Single mode') == 2, out['totals']
+    assert sum(r[2] for r in out['totals'] if r[0] == 'Patch cable · LC duplex · Single mode') == 4, out['totals']
     assert [r for r in out['totals'] if r[0].startswith('TAC 24')] == [['TAC 24 · ST · Single mode', "1000'", 1, 'TAC A', '']]
     assert ids['errors'] == []
 

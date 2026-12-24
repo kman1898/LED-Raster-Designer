@@ -139,6 +139,24 @@ ALL_JS = """(opts) => { const a = window.app; return a.planBinder(opts).map((p, 
     ops: a.renderBinderPage(opts, i).record.ops })); }"""
 
 
+# The title block prints today's date. The two paints a test compares are
+# made seconds apart, and a run that crosses midnight (UTC on the CI
+# runners) printed "Dec 24, 2026" on one and "Dec 25, 2026" on the other, so
+# the sheets differed by nothing but the day (CI, 2026-12-25). Every date is
+# masked before two paints are compared: the date is not what these tests
+# are about, and it can never differ between them now.
+DATE_RE = re.compile(r'^(?:(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}'
+                     r'|\d{1,2}/\d{1,2}/\d{2,4})$')
+
+
+def _undated(pages):
+    """The pages with every date drawn on them read 'DATE'."""
+    for p in pages:
+        p['ops'] = [dict(o, text='DATE') if o.get('op') == 'text' and DATE_RE.match(str(o.get('text', '')))
+                    else o for o in p['ops']]
+    return pages
+
+
 def _left(o):
     if o['op'] == 'line':
         return min(p[0] for p in o['points'])
@@ -164,7 +182,7 @@ def test_one_code_on_every_fiber_sheet_and_the_drawing_as_it_was(page, frame, sh
     for spec, build in shows:
         _on(pg, spec, build)
         kw = {'sheet': sheet, 'titleBlock': frame, 'cover': True, 'pull': True, 'hardware': True, 'wiring': True}
-        on, off = pg.evaluate(ALL_JS, _coded(**kw)), pg.evaluate(ALL_JS, _opts(**kw))
+        on, off = _undated(pg.evaluate(ALL_JS, _coded(**kw))), _undated(pg.evaluate(ALL_JS, _opts(**kw)))
         assert [p['title'] for p in on] == [p['title'] for p in off]
         assert not any(_code(p['ops']) for p in off)
         spots = set()
@@ -255,13 +273,15 @@ def test_off_every_page_is_as_it_was(page):
     with no such option: the same pages to the last mark, and no new word in
     what a page says of itself."""
     pg = page
-    all_js = """(opts) => window.app.planBinder(opts).map((p, i) => JSON.stringify([p.title, p.scale, p.fiber || null,
-        window.app.renderBinderPage(opts, i).record.ops]))"""
+    all_js = """(opts) => window.app.planBinder(opts).map((p, i) => ({title: p.title, scale: p.scale, fiber: p.fiber || null,
+        ops: window.app.renderBinderPage(opts, i).record.ops}))"""
+    # (each paint's dates masked: two paints can straddle midnight, _undated)
+    paint = lambda opts: [json.dumps(p, sort_keys=True) for p in _undated(pg.evaluate(all_js, opts))]
     for spec, build in ((APPROVED, _show), (BIG, _show), (MOCK, _layout)):
         _on(pg, spec, build)
-        plain = pg.evaluate(all_js, _opts(titleBlock=True))
-        assert pg.evaluate(all_js, _coded(titleBlock=True, fiberCode=False)) == plain
-        assert pg.evaluate(all_js, _coded(fiber=False)) == pg.evaluate(all_js, _opts(fiber=False))
+        plain = paint(_opts(titleBlock=True))
+        assert paint(_coded(titleBlock=True, fiberCode=False)) == plain
+        assert paint(_coded(fiber=False)) == paint(_opts(fiber=False))
 
 
 # ── the dialog ───────────────────────────────────────────────────────────

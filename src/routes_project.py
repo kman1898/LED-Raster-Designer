@@ -674,6 +674,9 @@ def save_project():
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
     processor_catalog.settle_fiber(app.current_project)
+    # Every MTP end at ports has its MTP breakout and patch cables (owner,
+    # 2026-12-24). Idempotent; logged where it added any.
+    _settle_mtp_breakouts()
     _settle_bidi_ends()
     # Same funnel duty for port attachment: see restore_project below.
     if port_assignment.retire_auto(app.current_project):
@@ -918,6 +921,11 @@ def restore_project():
     # hold, a 1.4.0 opticalCON's ownerBoxId) - never a cable pruned for
     # being unused here: a restore is what it restores.
     processor_catalog.settle_fiber(app.current_project)
+    # An MTP saved before it needed them (owner, 2026-12-24: "MTP by itself
+    # cannot patch directly into processing") gets its MTP breakout and
+    # patch cables at each end, said once on the answer and in the log. An
+    # undo or a redo restores a snapshot that already has them: nothing.
+    mtp_note = processor_catalog.mtp_breakouts_note(_settle_mtp_breakouts())
     _settle_bidi_ends()
     # Auto-numbering retired (user ruling, 2026-09-03): a file saved before
     # it carries no `autoRetired` mark, and its auto-drawn ports have to be
@@ -984,6 +992,9 @@ def restore_project():
     # the same way (app-project-io.js toasts it once).
     if fiber_plan_note:
         response['_fiber_plan_notice'] = fiber_plan_note
+    # The MTP breakouts an older show was given, the same way.
+    if mtp_note:
+        response['_mtp_breakouts_notice'] = mtp_note
     return jsonify(response)
 
 
@@ -1073,6 +1084,17 @@ def _cat_snakes():
     return {c.get('id'): c.get('name') or 'That cable'
             for c in processor_catalog.show_fiber_cables(app.current_project)
             if isinstance(c, dict) and c.get('kind') == processor_catalog.CAT_SNAKE}
+
+
+def _settle_mtp_breakouts():
+    """The load funnels' MTP ends (processor_catalog settle_mtp_breakouts),
+    each addition in the log."""
+    report = processor_catalog.settle_mtp_breakouts(app.current_project)
+    if report['added'] or report['converted']:
+        log_event('mtp_breakouts_added_on_open', report, area='data',
+                  msg=processor_catalog.mtp_breakouts_note(report)
+                  or 'MTP fan-outs at the box are patch cables now.')
+    return report
 
 
 @project_bp.route('/api/project/fiber-plan', methods=['PUT'])

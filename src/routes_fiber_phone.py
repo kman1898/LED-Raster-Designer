@@ -99,10 +99,24 @@ def strand_parts(n, cable):
     return out
 
 
+def mtp_patch_text(patch, cable, end, unit):
+    """What an MTP's end plugs into on the way to the port (owner,
+    2026-12-24): "Through the MTP breakout, 10' LC duplex patch cable",
+    the length left out where none is typed. One check covers it: the
+    patch cable is what goes into the port, and the MTP into its breakout
+    is one plug for the whole cable, no strand's own."""
+    length = length_text((patch or {}).get('ft'), unit)
+    conn = catalog.mtp_breakout_to(cable, end)
+    return f'Through the MTP breakout, {f"{length} " if length else ""}{conn} patch cable'
+
+
 def extension_text(link, cable, unit):
     """What sits between the trunk's end and the box: "50' fan-out",
-    "Duplex patch" with no length; '' for nothing."""
+    "Duplex patch" with no length; '' for nothing. An MTP's is always its
+    breakout and patch cable (mtp_patch_text)."""
     ext = link.get('extension')
+    if cable.get('kind') == 'mtp':
+        return mtp_patch_text(ext, cable, 'box', unit)
     if not ext or cable.get('kind') not in catalog.FIBER_STRANDED_KINDS:
         return ''
     word = 'fan-out' if ext.get('kind') == 'fanout' else 'duplex patch'
@@ -287,7 +301,7 @@ def fiber_cards(project):
         mode = catalog.fiber_cable_mode(boxes, cable['id'])
         length = length_text(cable.get('ft'), unit)
         cards[cable['id']] = {
-            'id': cable['id'],
+            'id': cable['id'], 'breakouts': cable.get('breakouts') or {},
             'name': cable['name'] or catalog.fiber_cable_type_text(cable),
             'about': ' · '.join(t for t in (catalog.fiber_cable_type_text(cable, mode), length) if t),
             # what the page's plug rules read (fiber-strands.js)
@@ -314,6 +328,10 @@ def fiber_cards(project):
                        patched=catalog.fiber_link_patched(leg),
                        checks={'processor': not (off and i == 0), 'breakout': True},
                        extension=extension_text(link, card, unit) if last else '',
+                       # an MTP's processor end: its breakout and patch cable
+                       processorExtension=mtp_patch_text(
+                           link.get(catalog.PROCESSOR_EXTENSION), card, 'processor', unit)
+                       if i == 0 and not off and card['kind'] == 'mtp' else '',
                        at=_link_leg_words(row, legs, i, names, off), _places=places)
             if not last:
                 # a run takes each cable once: its id on this cable is its own
@@ -341,7 +359,13 @@ def fiber_cards(project):
                 'strands': list(leg['strands']),
                 'patched': {'processor': first and patched['from'], 'breakout': last and patched['to']},
                 'checks': {'processor': first, 'breakout': last},
-                'extension': '', 'at': _signal_leg_words(signal, kind, i, names, project),
+                # where an end meets an MTP: its breakout and patch cable
+                'extension': mtp_patch_text({'ft': signal['to'].get(catalog.MTP_SIGNAL_PATCH)},
+                                            card, 'box', unit) if last and card['kind'] == 'mtp' else '',
+                'processorExtension': mtp_patch_text(
+                    {'ft': signal['from'].get(catalog.MTP_SIGNAL_PATCH)}, card, 'processor', unit)
+                if first and card['kind'] == 'mtp' else '',
+                'at': _signal_leg_words(signal, kind, i, names, project),
                 '_places': places,
             })
     out = []

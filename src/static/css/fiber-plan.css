@@ -67,6 +67,8 @@
 .fp-dot-hint { box-shadow: 0 0 0 4px rgba(255,255,255,0.35), 0 0 14px #fff; border-color: #fff; }
 .fp-ext-label { position: absolute; font-size: 11px; font-weight: 700; color: #c0c0c0; pointer-events: none; }
 .fp-ext-dot { position: absolute; width: 6px; height: 6px; border-radius: 50%; pointer-events: none; }
+/* an MTP breakout where an MTP's end meets ports: its patch cables start here */
+.fp-mtp-bo { position: absolute; width: 8px; min-height: 14px; box-sizing: border-box; border-radius: 2px; background: #3a3a3a; border: 1.5px solid #d0d0d0; }
 .fp-bubble { position: absolute; box-sizing: border-box; border-radius: 14px; background: #fff; border: 2px solid #111; color: #111; font: inherit;
     display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; padding: 2px 6px; cursor: pointer; }
 .fp-bubble b { font-size: 15px; }

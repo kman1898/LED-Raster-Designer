@@ -43,6 +43,15 @@ FIBER
   name the app gave it follows the new type, so TAC A becomes MTP A, and
   a name you typed stays. Anything you set that the new type cannot keep,
   like a fan-out on an opticalCON, goes, and the app says what went.
+- NEW: An MTP never plugs straight into a processor, a box or a signal's
+  gear. Each end that does now gets an MTP breakout, MTP to LC duplex,
+  with a patch cable to every output or input, the moment the MTP is
+  patched. Pick ST, opticalCON DUO or opticalCON QUAD for either end and
+  give the patch cables their lengths on the fiber's panel or in the Data
+  tab's hardware tray. One opticalCON QUAD patch cable carries two links
+  to the same box or processor. The Fiber Plan draws them, and the binder
+  and the pull list count them. A show saved before gets them as it
+  opens, and says how many.
 
 EXPORTS
 

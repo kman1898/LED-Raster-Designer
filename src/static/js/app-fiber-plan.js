@@ -36,7 +36,7 @@
 // wrong box says which box that output feeds.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
-import { FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, FIBER_EXTENSION_KINDS, PLAIN_COLOR } from './app-fiber.js';
+import { FIBER_STRAND_SUGGESTIONS, TAC_CONNECTORS, FIBER_EXTENSION_KINDS, PLAIN_COLOR, MTP_BREAKOUT_CONNECTORS, MTP_END_WORDS } from './app-fiber.js';
 import { FIBER_LIFTED, fiberBarrelLands, fiberBarrelMap, fiberBarrelShares, fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberNextGoodPair, fiberPlugIsDuplex } from './fiber-strands.js';
 import { fiberPositionsFor } from './mtp-polarity.js';
 import { BINDER_STYLE } from './app-binder.js';
@@ -1681,6 +1681,18 @@ class _FiberPlan {
         const legAt = (leg, cable, strand, { bar = null, out = null } = {}) => ` data-fp-leg="${leg}" data-fp-cab="${esc(cable.id)}" data-fp-s="${strand}"`
             + (bar ? ` data-fp-bar="${esc(bar.id)}"` : '') + (leg === 'out' && out ? ` data-fp-out="${esc(out)}"` : '');
         const apartMark = (x, left, top) => H.push(`<span class="fp-apart" data-fp-link="${esc(x.linkId)}" title="${esc(this._fpApartWhy(x))}" style="left:${left - 7}px;top:${top - 7}px">!</span>`);
+        // AN MTP'S ENDS (owner, 2026-12-24): where an MTP plugs in at a
+        // processor or a box, its MTP breakout - a small block where its
+        // patch cables start, one block for the ports of one end that stand
+        // in one column - and each patch cable, dashed, to its port. Drawn
+        // over the wires, so nothing placed on the tab moves.
+        const legIdx = this.fiberLegIndex();
+        const mtpSpots = new Map();
+        const mtpSpot = (cable, end, at, x, y, color) => {
+            const k = `${cable.id}|${end}|${at || ''}`;
+            if (!mtpSpots.has(k)) mtpSpots.set(k, { cable, end, pts: [] });
+            mtpSpots.get(k).pts.push({ x, y, color });
+        };
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
@@ -1713,6 +1725,10 @@ class _FiberPlan {
                 const off = ((idx % 7) - 3) * 2;
                 const ext = this.fiberLinkExtension ? this.fiberLinkExtension(inp) : null;
                 const endX = ext ? z.x - 34 : z.x;
+                // a run that starts on an MTP leaves its output on a patch
+                // cable to the MTP breakout first
+                const procPatch = !a.fake && !broken && inp.cable && !inp.copper ? this.fiberLinkProcessorPatch(inp, legIdx) : null;
+                const ax = procPatch ? a.x + 34 : a.x;
                 const s0 = strands[0] || 1;
                 const cat = this._fpIsSnake(inp.cable);
                 // A duplex link is two strands, TX and RX, drawn side by
@@ -1736,7 +1752,7 @@ class _FiberPlan {
                     if (hops.length) {
                         const h0 = hops[0];
                         cu = this._fpStrandColor(h0.up, h0.k.up.cable);
-                        if (!a.fake && !broken) seg(bez(a.x, a.y + oo, h0.k.up.x, this._fpSlotY(h0.k.up, h0.up)), cu, h0.up, 'out', h0.k.up.cable);
+                        if (!a.fake && !broken) seg(bez(ax, a.y + oo, h0.k.up.x, this._fpSlotY(h0.k.up, h0.up)), cu, h0.up, 'out', h0.k.up.cable);
                         hops.forEach((h, hi) => {
                             const hc = this._fpStrandColor(h.up, h.k.up.cable);
                             const ry = this._fpBarrelRowY(h.k, this._fpBarrelLands(h.k.bar).indexOf(h.s) + 1);
@@ -1746,7 +1762,7 @@ class _FiberPlan {
                             seg(bez(h.k.node.x + h.k.node.w, ry, next.x, this._fpSlotY(next, h.s)), nc, h.s, 'down', next.cable, h.k.bar);
                         });
                     } else if (!a.fake && !broken) {
-                        seg(bez(a.x, a.y + oo, bub.x, this._fpSlotY(bub, s)), c, s, 'out', bub.cable);
+                        seg(bez(ax, a.y + oo, bub.x, this._fpSlotY(bub, s)), c, s, 'out', bub.cable);
                     }
                     if (pair.length > 1) {
                         seg(bez(bub.x + bub.w, this._fpSlotY(bub, s), flipX, z.y + o), c, s, 'box', bub.cable);
@@ -1782,7 +1798,17 @@ class _FiberPlan {
                     if (Number.isFinite(ft) && ft > 0) {
                         H.push(`<span class="fp-ext-label" style="left:${endX - 6}px;top:${z.y - 16}px">${esc(this.pullLengthText ? this.pullLengthText(ft) : ft + "'")}</span>`);
                     }
-                    H.push(`<span class="fp-ext-dot" style="left:${endX - 3}px;top:${z.y - 3}px;background:${color}"></span>`);
+                    if (ext.mtp) mtpSpot(inp.cable, 'box', b.beachId, endX, z.y, color);
+                    else H.push(`<span class="fp-ext-dot" style="left:${endX - 3}px;top:${z.y - 3}px;background:${color}"></span>`);
+                }
+                if (procPatch) {
+                    const pc = (a.colors && a.colors[0]) || color;
+                    wires.push(`<path d="M${a.x} ${a.y} L${ax} ${a.y}" class="fp-wire fp-ext" stroke="${pc}"/>`);
+                    const pft = this.parseCableLength ? this.parseCableLength(procPatch.ft) : NaN;
+                    if (Number.isFinite(pft) && pft > 0) {
+                        H.push(`<span class="fp-ext-label" style="left:${a.x + 4}px;top:${a.y - 16}px">${esc(this.pullLengthText ? this.pullLengthText(pft) : pft + "'")}</span>`);
+                    }
+                    mtpSpot(procPatch.cable, 'processor', a.proc && a.proc.beachId, ax, a.y, pc);
                 }
                 used.add(linkId);
                 z.color = color;
@@ -1790,6 +1816,22 @@ class _FiberPlan {
                 used.add(a.out.id);
                 // (the strand on the port itself, not the last fiber's)
                 a.color = a.color || (a.colors && a.colors[0]) || color;
+            }
+        }
+        // each MTP breakout: one block over the patch cables of one end where
+        // they start in one column, else a block at each
+        for (const { cable, end, pts } of mtpSpots.values()) {
+            const title = esc(`${cable.name || 'MTP'} · ${this.fiberMtpBreakoutType(cable, end)} · ${end === 'box' ? 'box' : 'processor'} end`);
+            const cols = new Map();
+            for (const p of pts) {
+                const k = Math.round(p.x);
+                if (!cols.has(k)) cols.set(k, []);
+                cols.get(k).push(p);
+            }
+            for (const [x, list] of cols) {
+                const ys = list.map(p => p.y);
+                const top = Math.min(...ys) - 7, h = Math.max(...ys) - Math.min(...ys) + 14;
+                H.push(`<span class="fp-mtp-bo" data-fp-mtp-bo="${esc(cable.id)}:${end}" title="${title}" style="left:${x - 4}px;top:${top}px;height:${h}px"></span>`);
             }
         }
         // an output on one end of a fiber, nothing past it yet: the pair
@@ -5855,6 +5897,7 @@ class _FiberPlan {
                 + `<div class="fp-muted">${esc(this.fiberCableTypeText ? this.fiberCableTypeText(cable) : cable.kind)}</div>`
                 + this._fpApartNotes(this._fpApart().filter(x => x.cable.id === cable.id || users.some(u => `${u.b.id}:${u.i.key}` === x.linkId)))
                 + this._fpCableEditor(cable)
+                + this._fpMtpEndsPanel(cable)
                 + row('Length', Number.isFinite(ft) && ft > 0 ? esc(this.pullLengthText(ft)) : '<b class="fp-warn-text">no length</b>')
                 + (snake ? this._fpSnakeRows(cable, users, row) : row('Links', users.length))
                 + this._fpStrandGrid(cable, users)
@@ -5959,6 +6002,93 @@ class _FiberPlan {
         host.querySelectorAll('select[data-fp-beach]').forEach(sel2 => sel2.addEventListener('change', () => this._fpSetBeach(sel2)));
         host.querySelectorAll('[data-fp-cfield]').forEach(el => el.addEventListener('change', () => this._fpCableField(el)));
         host.querySelectorAll('[data-fp-catfield]').forEach(el => el.addEventListener('change', () => this._fpCatField(el)));
+        host.querySelectorAll('[data-fp-mtpto], [data-fp-mtpft]').forEach(el => el.addEventListener('change', () => this._fpMtpField(el)));
+    }
+
+    // AN MTP'S ENDS on its panel (owner, 2026-12-24: "MTP by itself cannot
+    // patch directly into processing"): each end it plugs in at - the
+    // processor end, the box end at each location - with what its MTP
+    // breakout turns it into (one pick per end, LC duplex first) and its
+    // patch cables' length: one field while they are all the same, a field
+    // per link where they differ. Each change is one request, one step.
+    _fpMtpEndsPanel(cable) {
+        if (!cable || cable.kind !== 'mtp') return '';
+        const ends = this.fiberMtpEnds(cable.id);
+        const id = esc(cable.id);
+        const unit = esc(this.cableUnitWord ? this.cableUnitWord() : 'ft');
+        const head = `<div class="fp-h">MTP breakouts</div>`;
+        if (!ends.length) {
+            return head + `<p class="fp-muted fp-mtp-none">None yet. Each end of an MTP that plugs into a processor or a box gets an MTP breakout and a patch cable to each port. Where it meets another fiber at a barrel, the barrel joins them.</p>`;
+        }
+        const lenOf = (patch) => { const n = this.parseCableLength(patch && patch.ft); return Number.isFinite(n) && n > 0 ? String(n) : ''; };
+        let html = head + `<p class="fp-muted">An MTP cannot plug straight into a processor or a box: each end plugs into an MTP breakout, and a patch cable runs from it to each port.</p>`;
+        for (const end of ['processor', 'box']) {
+            const mine = ends.filter(e => e.end === end);
+            if (!mine.length) continue;
+            const to = this.fiberMtpBreakoutTo(cable, end);
+            html += `<div class="fp-ced fp-mtp-end" data-fp-mtp-end="${end}"><label class="fp-ced-wide">${esc(MTP_END_WORDS[end])} · MTP breakout to`
+                + `<select data-fp-mtpto="${end}" data-id="${id}">${MTP_BREAKOUT_CONNECTORS.map(c => `<option${c === to ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
+            for (const g of mine) {
+                const where = mine.length > 1 || g.at ? `${g.at ? this._fpPlaceWords(g.at) : 'No location'} · ` : '';
+                const fts = g.links.map(l => lenOf(l.patch));
+                // the cables as they are: two links share an opticalCON QUAD
+                const n = g.patches.length;
+                const shared = n < g.links.length ? `, ${g.links.length} links` : '';
+                if (fts.every(v => v === fts[0])) {
+                    html += `<label class="fp-ced-wide">${esc(where)}${n} patch cable${n === 1 ? '' : 's'}${esc(shared)} (${unit})<input type="text" inputmode="decimal" data-fp-mtpft="${end}" data-at="${esc(g.at || '')}" data-id="${id}" value="${esc(fts[0])}" placeholder="length"></label>`;
+                } else {
+                    g.links.forEach((l, i) => {
+                        const who = l.signal ? l.title : end === 'box' ? `${this._fpBoxTitle(l.box)} ${l.title}` : `${l.proc && l.proc.name ? `${l.proc.name} to ` : ''}${this._fpBoxTitle(l.box)} ${l.title}`;
+                        const ref = l.signal ? `data-signal="${esc(l.signal.id)}" data-side="${l.side}"` : `data-box="${esc(l.box.id)}" data-key="${esc(l.key)}"`;
+                        html += `<label>${esc(where)}${esc(who)} (${unit})<input type="text" inputmode="decimal" data-fp-mtpft="${end}" ${ref} data-id="${id}" value="${esc(fts[i])}" placeholder="length"></label>`;
+                    });
+                }
+            }
+            html += `</div>`;
+        }
+        return html;
+    }
+
+    // A location, or a screen a signal ends at, by its name.
+    _fpPlaceWords(at) {
+        if (String(at).startsWith('screen:')) {
+            const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === String(at).slice(7));
+            return layer ? String(layer.name || '') : 'A screen';
+        }
+        return this._fpBeachName(at) || 'No location';
+    }
+
+    // A pick or a length on the MTP's panel, sent as one request.
+    _fpMtpField(el) {
+        const cable = this.getFiberCable(el.getAttribute('data-id'));
+        if (!cable) return;
+        const boxIds = [...new Set(this.fiberMtpEnds(cable.id).flatMap(e => e.links.filter(l => l.box).map(l => l.box.id)))];
+        if (this._fpRefuseLocked(boxIds)) { this._fpRender(); return; }
+        const v = String(el.value || '').trim();
+        const to = el.getAttribute('data-fp-mtpto');
+        if (to) {
+            if (v === this.fiberMtpBreakoutTo(cable, to)) return;
+            this._fpGesture(null, () => this.setMtpBreakout(cable, to, v, this._fpAct('Change MTP Breakout')));
+            return;
+        }
+        const end = el.getAttribute('data-fp-mtpft');
+        const read = v ? this.readTypedLength(v, 'patch cable') : { ok: true, n: '' };
+        if (!read.ok) { this._fpRender(); return; }
+        const boxId = el.getAttribute('data-box');
+        const signalId = el.getAttribute('data-signal');
+        sendClientLog('fiber_plan_mtp_patch_length', { cable: cable.name || cable.id, end, box: boxId || null, signal: signalId || null, ft: read.n }, { area: 'fiber' });
+        if (signalId) {
+            const body = { patches: { [el.getAttribute('data-side')]: read.n === '' ? null : read.n } };
+            this._fpGesture(null, () => this._processorRequest(`/api/fiber-signals/${encodeURIComponent(signalId)}`, 'PUT', body, this._fpAct('Set Patch Cable Length')));
+            return;
+        }
+        if (boxId) {
+            const box = this.fiberBoxById(boxId);
+            if (box) this._fpGesture(null, () => this.setMtpPatchLength(box, el.getAttribute('data-key'), end, read.n, this._fpAct('Set Patch Cable Length')));
+            return;
+        }
+        const at = el.getAttribute('data-at') || null;
+        this._fpGesture(null, () => this.setFiberCable(cable.id, { mtpPatch: { end, at, ft: read.n === '' ? null : read.n } }, this._fpAct('Set Patch Cable Length')));
     }
 
     _fpBeachSelect(kind, id, beachId) {
@@ -5987,18 +6117,28 @@ class _FiberPlan {
         return `<div class="fp-strands">${cells.join('')}</div>`;
     }
 
-    // What the cable puts on the show pull list: the cable, and the
-    // extensions at its boxes, counted by kind and length.
+    // What the cable puts on the show pull list: the cable, the
+    // extensions at its boxes, counted by kind and length, and an MTP's
+    // breakouts with the patch cables at its processor end.
     _fpCablePull(cable, users) {
         const ft = this.parseCableLength ? this.parseCableLength(cable.ft) : NaN;
         const kind = this.fiberCableTypeText ? this.fiberCableTypeText(cable) : cable.kind;
         const out = [`1 × ${kind}${Number.isFinite(ft) && ft > 0 ? ` · ${this.pullLengthText(ft)}` : ''}`];
         const ext = new Map();
+        const count = (t) => ext.set(t, (ext.get(t) || 0) + 1);
+        if (cable.kind === 'mtp') {
+            // its breakouts, and every patch cable at both ends as the
+            // cables are (two links share an opticalCON QUAD)
+            for (const e of this.fiberMtpEnds(cable.id)) {
+                count(`${this.fiberMtpBreakoutType(cable, e.end)} · ${e.end} end`);
+                for (const g of e.patches) count(this.fiberMtpPatchText(e, g));
+            }
+        }
         for (const u of users) {
+            if (cable.kind === 'mtp') break;
             const e = this.fiberLinkExtension ? this.fiberLinkExtension(u.i) : null;
             if (!e) continue;
-            const t = this.fiberExtensionText ? this.fiberExtensionText(e, cable) : 'extension';
-            ext.set(t, (ext.get(t) || 0) + 1);
+            count(this.fiberExtensionText ? this.fiberExtensionText(e, cable) : 'extension');
         }
         for (const [t, n] of ext) out.push(`${n} × ${t}`);
         return out;
@@ -6168,7 +6308,8 @@ class _FiberPlan {
             + `<div class="fp-new"${pick === 'new' ? '' : ' hidden'}>`
             + this._fpNewFiberForm(12) + `</div>` + (cat ? this._fpCatForm() : '')
             + `<div class="fp-h fp-for-fiber">Fan-out at the box</div><div class="fp-qks fp-for-fiber">${this._fpQk('ext', 'none', 'None', !ext)}${FIBER_EXTENSION_KINDS.map(([v, t]) => this._fpQk('ext', v, t, !!ext && ext.kind === v)).join('')}`
-            + `<input id="fp-ext-ft" type="text" class="fp-input fp-input-sm" placeholder="length" value="${esc(ext && ext.ft != null ? ext.ft : '')}" aria-label="Fan-out length"></div>`;
+            + `<input id="fp-ext-ft" type="text" class="fp-input fp-input-sm" placeholder="length" value="${esc(ext && ext.ft != null ? ext.ft : '')}" aria-label="Fan-out length"></div>`
+            + `<p class="fp-muted fp-for-fiber">An MTP always gets an MTP breakout at each end, with a patch cable to each port: a length here is its patch cable's at the box.</p>`;
         const had = inp.cable || inp.copper;
         const modal = this._fpModal(cat ? (had ? 'Change cable' : 'Add fiber or Cat') : inp.cable ? 'Change fiber' : 'Add fiber', body, had ? 'Save' : cat ? 'Add cable' : 'Add fiber', (m) => {
             return this._fpCommitAddFiber(m, b, inp, current);
@@ -6258,6 +6399,11 @@ class _FiberPlan {
         const afterExt = () => {
             // (Cat plugs straight into the box: no fan-out)
             if (cableId === 'cat-now' || this._fpIsSnake(this.getFiberCable(cableId))) return Promise.resolve();
+            // (an MTP's patch cable at the box is always there: its length only)
+            const now = this.fiberBoxLinks(this.fiberBoxById(b.box.id) || b.box).find(l => l.key === inp.key);
+            if (now && now.cable && now.cable.kind === 'mtp') {
+                return extFt ? this.setFiberExtension(b.box, inp.key, { kind: 'patch', ft: extFt }, this._fpAct('Set Patch Cable Length')) : Promise.resolve();
+            }
             const had = this.fiberLinkExtension ? this.fiberLinkExtension(inp) : null;
             if (extKind === 'none') return had ? this.setFiberExtension(b.box, inp.key, null, this._fpAct('Remove Fan-out')) : Promise.resolve();
             const body = { kind: extKind };
@@ -7319,6 +7465,15 @@ class _FiberPlan {
         const part = (j, n) => (n > 1 ? (j === 0 ? -2 : 2) : 0);
         const bubbleOf = new Map(L.cables.map(c => [c.cable.id, c]));
         const fed = new Set();
+        // an MTP's breakouts, as on the tab: a block where its patch cables
+        // start, one for the ports of one end in one column
+        const legIdx = this.fiberLegIndex();
+        const mtpSpots = new Map();
+        const mtpSpot = (cable, end, at, x, y) => {
+            const k = `${cable.id}|${end}|${at || ''}|${Math.round(x)}`;
+            if (!mtpSpots.has(k)) mtpSpots.set(k, { x, ys: [] });
+            mtpSpots.get(k).ys.push(y);
+        };
         for (const b of model.boxes) {
             for (const inp of b.inputs) {
                 const z = L.dots.get(`${b.id}:${inp.key}`);
@@ -7337,6 +7492,8 @@ class _FiberPlan {
                 if (a) fed.add(inp.from.out.id);
                 const ext = this.fiberLinkExtension(inp);
                 const endX = ext ? z.x - (L.stub || 34) : z.x;
+                const procPatch = a ? this.fiberLinkProcessorPatch(inp, legIdx) : null;
+                const ax = procPatch ? a.x + 34 : (a ? a.x : 0);
                 const pair = ((inp.link && inp.link.strands) || []).map(Number).filter(n => n > 0).slice(0, 2);
                 if (!pair.length) pair.push(1);
                 pair.forEach((s, j) => {
@@ -7346,7 +7503,9 @@ class _FiberPlan {
                     // through each barrel are the barrel's own, below)
                     const hops = this._fpHops(L, inp.cable.id, s);
                     const first = hops.length ? { bub: hops[0].k.up, s: hops[0].up } : { bub, s };
-                    if (a) wire(bend(a.x, a.y + o, first.bub.x, slot(first.bub, first.s)), color(first.s, first.bub.cable));
+                    const fc = color(first.s, first.bub.cable);
+                    if (a) wire(bend(ax, a.y + o, first.bub.x, slot(first.bub, first.s)), fc);
+                    if (procPatch) wire([[a.x, a.y + o], [ax, a.y + o]], fc, [4, 3]);
                     // the last fiber onto the box, its fan-out dashed; where
                     // fan-outs' lengths stand by the inputs, every wire bends
                     // in short of them and runs level into its own input, so
@@ -7359,7 +7518,21 @@ class _FiberPlan {
                 if (ext) {
                     const ft = this.parseCableLength(ext.ft);
                     if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), (endX + z.x) / 2, z.y - 6 * u - 2, 10, 700, INK, 'center');
+                    if (ext.mtp) mtpSpot(inp.cable, 'box', b.beachId, endX, z.y);
                 }
+                if (procPatch) {
+                    const ft = this.parseCableLength(procPatch.ft);
+                    if (Number.isFinite(ft) && ft > 0) text(this.pullLengthText(ft), (a.x + ax) / 2, a.y - 6 * u - 2, 10, 700, INK, 'center');
+                    mtpSpot(procPatch.cable, 'processor', a.proc && a.proc.beachId, ax, a.y);
+                }
+            }
+        }
+        if (!measuring) {
+            for (const { x, ys } of mtpSpots.values()) {
+                const top = Math.min(...ys) - 6 * u, h = Math.max(...ys) - Math.min(...ys) + 12 * u;
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(x - 4 * u, top, 8 * u, h);
+                box(x - 4 * u, top, 8 * u, h, 1.5);
             }
         }
         // an output on one end of a fiber with nothing past it yet: its

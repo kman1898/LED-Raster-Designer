@@ -590,6 +590,9 @@ class _ProjectIo {
                     // could carry it.
                     const fiberNote = data._fiber_plan_notice;
                     delete this.project._fiber_plan_notice;
+                    // ...and so is the note of the MTP breakouts it was given
+                    const mtpNote = data._mtp_breakouts_notice;
+                    delete this.project._mtp_breakouts_notice;
                     this.dedupeProjectLayers(recent ? 'load_recent_file' : 'load_project_file');
                     if (this.project.layers) {
                         this.project.layers.forEach(layer => {
@@ -723,6 +726,14 @@ class _ProjectIo {
                         if (typeof this._toast === 'function') {
                             this._toast(text, false, problems.length ? 20000 : 10000);
                         }
+                    }
+                    // An MTP saved before it needed them got its MTP breakout
+                    // and patch cables at each end as it opened (owner,
+                    // 2026-12-24; processor_catalog settle_mtp_breakouts):
+                    // said once, how many (the server logged it too).
+                    if (typeof mtpNote === 'string' && mtpNote) {
+                        sendClientLog('mtp_breakouts_notice_shown', { name: this.project.name, source });
+                        if (typeof this._toast === 'function') this._toast(mtpNote, false, 12000);
                     }
                     // Recent Files last, and it never throws: the open
                     // never depends on it. (A full localStorage threw
