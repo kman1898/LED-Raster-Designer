@@ -275,15 +275,17 @@ class _Strands {
         }
         const ends = this._strandsEnds(who.box, who.key);
         const runLegs = this.fiberRunLegs(who.box.fiberLinks[who.key]);
-        const source = [ends.processor, ends.output].filter(Boolean).join(' ');
+        // (its output taken off it on the Fiber Plan tab)
+        const off = this.fiberOutputOff(who.box.fiberLinks[who.key]);
+        const source = off ? '' : [ends.processor, ends.output].filter(Boolean).join(' ');
         return {
-            near: first ? [ends.processor, ends.output]
+            near: first ? (off ? ['', 'no output on it'] : [ends.processor, ends.output])
                 : [this._strandsBarrel('From', runLegs[leg - 1] && runLegs[leg - 1].at), source],
             far: last ? [ends.box, ends.note]
                 : [this._strandsBarrel('To', runLegs[leg] && runLegs[leg].at), `then ${ends.box}`],
             input: ends.input,
             who: `${ends.box} ${ends.input}`,
-            swap: source,
+            swap: source || `${ends.box} ${ends.input}`,
             plain: legs === 1,
         };
     }

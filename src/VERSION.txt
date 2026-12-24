@@ -26,6 +26,15 @@ FIBER
   coupler where an MTP or opticalCON meets another. Things stay where
   you put them on the tab, and that is saved with the show, so every
   computer draws it the same way.
+- NEW: On the Fiber Plan tab, patch a whole run in one drag: from an
+  output over each fiber and location on its way to its box. Hold still
+  on a strand to pick that one. Each location has one + barrel: drag a
+  strand's far end onto it for a new barrel there, or onto a barrel to
+  swap the strand on it. Right-click a wire and pick Just this jump to
+  take off that part of the run and leave the rest. Patching never moves
+  what is on the plan. What you drag lines up with what is near it; hold
+  Alt (Option on a Mac) to place it freely. Thanks to kcikcreative33 for
+  this one.
 
 EXPORTS
 

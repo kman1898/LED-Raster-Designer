@@ -131,10 +131,17 @@ export function fiberBarrelLands(bar, toCable, fromCable = null) {
     return barrelRows(bar, toCable).slice(0, fiberBarrelMap(bar, toCable, fromCable).length);
 }
 
+// An output taken off a run that still reaches its box (Just this jump on
+// the Fiber Plan tab) is a record among the plan's `ends`, under this and
+// the output's name: nothing is plugged into those strands' processor end.
+// The server's twin is processor_catalog FIBER_LIFTED.
+export const FIBER_LIFTED = 'open:';
+
 // What every run reads its legs through, built once per read of the show:
 // the barrels by the fiber they run into, and the checks on legs before a
 // barrel (project.fiberPlan.patched = { cableId: { processor: [strands],
-// breakout: [strands] } }).
+// breakout: [strands] } }), and the strands an output was taken off
+// (`lifted`, `cable#strand`).
 export function fiberLegIndex(project) {
     const cables = new Map();
     for (const c of (project && project.fiberCables) || []) if (c && c.id) cables.set(c.id, c);
@@ -149,7 +156,19 @@ export function fiberLegIndex(project) {
         into.get(bar.to).push({ bar, map: fiberBarrelMap(bar, to, from), lands: fiberBarrelLands(bar, to, from) });
     }
     const patched = plan.patched && typeof plan.patched === 'object' ? plan.patched : {};
-    return { into, cables, patched, order };
+    const lifted = new Set();
+    for (const e of Array.isArray(plan.ends) ? plan.ends : []) {
+        if (e && String(e.out || '').startsWith(FIBER_LIFTED)) for (const s of e.strands || []) lifted.add(`${e.cable}#${Number(s)}`);
+    }
+    return { into, cables, patched, order, lifted };
+}
+
+
+// Whether a run's output is off it: `legs` from fiberLinkLegs, `index` the
+// one they were read through.
+export function fiberRunOutputOff(legs, index) {
+    const leg = legs && legs[0];
+    return !!(leg && leg.cable && index && index.lifted && (leg.strands || []).some(s => index.lifted.has(`${leg.cable}#${Number(s)}`)));
 }
 
 // The leg before strands `strands` of fiber `cableId`: { cable, strands, at,

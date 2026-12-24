@@ -179,7 +179,7 @@
    arrow, easier connecting, moving things to a location */
 .fp-mid { border-color: #b07d00; background: rgba(242,193,78,0.05); }
 .fp-mid .fp-zone-name { color: #f2c14e; }
-.fp-mid-hint { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 12px; color: #8a7a50; }
+.fp-mid-hint { position: absolute; left: 0; right: 0; top: 62px; text-align: center; font-size: 12px; color: #8a7a50; }
 .fp-zone.fp-drop-on, .fp-add-loc.fp-drop-on { border: 2px solid #f2c14e; background: rgba(242,193,78,0.14); }
 .fp-add-loc { position: absolute; box-sizing: border-box; border: 1px dashed #5a5a5a; border-radius: 10px; background: transparent; color: #969696; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .fp-add-loc:hover { color: #f0f0f0; border-color: #969696; }
@@ -203,6 +203,8 @@
 .fp-cdot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 .fp-cdot-on { border-color: #f0f0f0; }
 .fp-cdot:hover { transform: scale(1.5); }
+/* (grown, it takes no more of the pointer than before: the strand next to it is 10px away) */
+.fp-cdot:hover::after, .fp-cdot.fp-dot-pick::after { inset: -2.5px; }
 .fp-zone .fp-zone-grab { pointer-events: auto; cursor: grab; }
 .fp-zone.fp-zone-sel { border: 2px solid #4aa3ff; }
 #fp-marquee { position: absolute; z-index: 30; border: 1px solid #4aa3ff; background: rgba(74,163,255,0.12); pointer-events: none; }
@@ -252,6 +254,8 @@
 .fp-cdot.fp-barrel-out { border-color: #f5c84c; background: #1b1b1b; cursor: crosshair; }
 /* a fiber or location the held drag has passed over (drag-through) */
 .fp-via { outline: 2px solid #3fdc5a; outline-offset: 2px; box-shadow: 0 0 10px rgba(63,220,90,.55); }
+/* the strand a drag passed over: the one it will be patched on */
+.fp-cdot.fp-dot-pick { border-color: #3fdc5a; box-shadow: 0 0 0 3px #3fdc5a, 0 0 12px 4px rgba(63,220,90,.7); transform: scale(1.35); z-index: 4; }
 
 /* the grab hand, like the Pixel Map: a hand over what moves, a closed hand
    while it is held; Space shows the hand over the canvas too */
@@ -260,6 +264,10 @@
 /* a fiber box: its name, then its route small and stacked beneath */
 .fp-bubble b { margin-bottom: 3px; }
 .fp-bubble .fp-rline { display: block; font-style: normal; font-size: 11px; font-weight: 700; line-height: 1.2; color: #333; text-align: center; margin: 3px 0 4px; overflow-wrap: anywhere; }
+/* on one line, in a small fiber's box with no room to grow */
+.fp-bubble .fp-rline.fp-rflat { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; margin: 0; }
+.fp-bubble .fp-1line { font-size: 11px; line-height: 1.2; }
+.fp-bubble .fp-1line .fp-len { font-size: inherit; }
 .fp-bubble .fp-rline .fp-ud { display: block; width: 9px; height: 11px; margin: 2px auto; background: #111; clip-path: polygon(50% 0, 100% 40%, 66% 40%, 66% 60%, 100% 60%, 50% 100%, 0 60%, 34% 60%, 34% 40%, 0 40%); }
 /* the side panel folds away; its tab hugs the panel's left edge */
 #fp-inspector { transition: width .18s ease; }
@@ -313,3 +321,8 @@
 .fp-cat-tag.fp-warn { color: #ff8a80; }
 .fp-cat-tag.fp-sel { border-color: var(--ps-accent, #e22330); box-shadow: 0 0 0 calc(3px * var(--fp-inv, 1)) rgba(226,35,48,0.35); }
 .fp-wire-sel.fp-copper { stroke-width: calc(6.5px * var(--fp-inv, 1)); }
+
+/* "+ barrel" under a barrel: let a strand go on it for a new barrel there */
+.fp-barrel-add { position: absolute; box-sizing: border-box; height: 18px; line-height: 14px; padding: 0 6px; font: inherit; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: #c0c0c0; background: transparent; border: 1px dashed #6a6a6a; border-radius: 9px; cursor: pointer; z-index: 3; white-space: nowrap; }
+.fp-barrel-add:hover { color: #fff; border-color: #f2c14e; background: rgba(242,193,78,0.14); }
+.fp-guide { position: absolute; z-index: 29; background: #f2c14e; opacity: .85; pointer-events: none; }

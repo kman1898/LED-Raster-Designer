@@ -445,7 +445,8 @@ function press(id) {
     if (!row) return;
     const end = rowEnd(row, S.place.end);
     if (!canCheck(row, end)) {
-        toast(`${titleAt(row, end)} is checked off where it plugs in, not at a barrel.`);
+        toast(row.kind === 'link' ? 'No output is on it, so there is nothing to check at this end.'
+            : `${titleAt(row, end)} is checked off where it plugs in, not at a barrel.`);
         return;
     }
     const before = isPatched(row, end);

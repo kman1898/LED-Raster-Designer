@@ -557,6 +557,8 @@ def _state(status=200, extra=None):
                                       g.get('fiber_ends_in_step'))
     if moved:
         log_event('fiber_ends_followed', {'outputs': moved})
+    # ...and the record of an output taken off a run goes with that run.
+    catalog.settle_lifted_ends(app.current_project)
     app.current_project['is_pristine'] = False
     import routes_project
     routes_project.emit_project_edited()

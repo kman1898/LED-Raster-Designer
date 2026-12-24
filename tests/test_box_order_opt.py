@@ -302,6 +302,26 @@ def test_a_box_that_moves_takes_everything_on_it_along(client, how):
 
 
 @shrinks
+def test_an_output_taken_off_its_run_goes_with_its_box(client, how):
+    """The Fiber Plan's record of an output off a run (`open:<output>`):
+    P2's moves with it to its new OPT; the one of the OPT P1 gives up goes,
+    and as no fiber was on that output nothing says it was unpatched."""
+    change, _said = SHRINK[how]
+    r = _full_rig(client)
+    pid, cid = r['pid'], r['cid']
+    plan = _project()['fiberPlan']
+    for e in plan['ends']:
+        if e['out'] in (f'{pid}:{cid}:1', f'{pid}:{cid}:2'):
+            e['out'] = f'open:{e["out"]}'
+    body = _ok(change(client, pid, r['p1']))
+    assert body['fiberPlan']['ends'] == [
+        {'out': f'{pid}:{cid}:0', 'cable': r['tac'], 'strands': [1, 2]},
+        {'out': f'open:{pid}:{cid}:1', 'cable': r['tac'], 'strands': [5, 6]},
+        {'out': f'{pid}:{cid}:2', 'cable': r['tac'], 'strands': [7, 8]}]
+    assert 'on the Fiber Plan' not in body['note'], body['note']
+
+
+@shrinks
 def test_undo_and_redo_put_every_store_back(client, how):
     r = _full_rig(client)
     before = copy.deepcopy(client.get('/api/project').get_json())
