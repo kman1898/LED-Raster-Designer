@@ -234,6 +234,57 @@ class _Fiber {
                  'opticalcon-quad': 'opticalCON QUAD', 'cat-snake': 'Cat snake' }[kind] || 'Fiber';
     }
 
+    // ---- a fiber's type (owner, 2026-12-24: "I have TAC [6] here but want
+    // it to be mtp 24") ------------------------------------------------------
+    //
+    // The Type list wherever a fiber's length and strands are edited, and
+    // the Fiber Plan's right-click Change type: the types the Add fiber
+    // window offers (TAC and MTP at its suggested counts, the fiber's own
+    // count too, opticalCON DUO and QUAD). The server keeps every patch on
+    // its strand numbers, refuses a type without room for them, and names
+    // the fiber anew only where the app named it (processor_catalog
+    // store_fiber_retype). A Cat snake has no Type: it never becomes a
+    // fiber, nor a fiber one.
+
+    // [{ value: 'mtp:24', text: 'MTP 24' }], [] for a Cat snake.
+    fiberTypeChoices(cable) {
+        if (!cable || this.fiberCableIsSnake(cable)) return [];
+        const out = [];
+        for (const kind of ['tac', 'mtp']) {
+            const counts = new Set(FIBER_STRAND_SUGGESTIONS);
+            if (cable.kind === kind && Number(cable.strands) > 0) counts.add(Number(cable.strands));
+            [...counts].sort((a, b) => a - b).forEach(n => out.push({ value: `${kind}:${n}`, text: `${this.fiberKindWord(kind)} ${n}` }));
+        }
+        for (const kind of ['opticalcon-duo', 'opticalcon-quad']) out.push({ value: kind, text: this.fiberKindWord(kind) });
+        return out;
+    }
+
+    // The fiber's own entry in that list.
+    fiberTypeValue(cable) {
+        if (!cable) return '';
+        return this.fiberCableIsStranded(cable) ? `${cable.kind}:${Number(cable.strands) || 0}` : cable.kind;
+    }
+
+    // What picking `value` sends, null where it is the type the fiber has.
+    // A fiber made a TAC gets the ends a new one starts with.
+    fiberTypeBody(cable, value) {
+        if (!cable || !value || value === this.fiberTypeValue(cable)) return null;
+        const [kind, n] = String(value).split(':');
+        const body = kind === cable.kind ? {} : { kind };
+        if (kind === 'tac' || kind === 'mtp') body.strands = Number(n);
+        if (kind === 'tac' && cable.kind !== 'tac') body.connector = 'LC duplex';
+        return body;
+    }
+
+    // Change a fiber's type: one request, one undo step.
+    changeFiberType(cable, value, action = 'Change Fiber Type') {
+        const body = this.fiberTypeBody(cable, value);
+        if (!body) return Promise.resolve();
+        sendClientLog('fiber_type_change', { cable: cable.id, name: cable.name, from: this.fiberTypeValue(cable), to: value },
+            { area: 'fiber', msg: `Fiber ${cable.name || cable.id} changed from ${this.fiberTypeValue(cable)} to ${value}` });
+        return this.setFiberCable(cable.id, body, action);
+    }
+
     // ---- a Cat snake (owner, 2026-11-18) ------------------------------------
 
     fiberCableIsSnake(cable) {

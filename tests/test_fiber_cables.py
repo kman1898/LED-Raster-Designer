@@ -435,7 +435,7 @@ def test_cable_edits_rename_recount_and_name_strands(client):
     c = _ok(client.put(url, json={'ft': None, 'connector': '', 'name': ''}))['fiberCables'][0]
     assert 'ft' not in c or c['ft'] is None
     assert 'connector' not in c and c['name'] == 'SR TRUNK'
-    assert 'kind cannot change' in _refused(client.put(url, json={'kind': 'mtp'}))
+    assert 'Cat snake' in _refused(client.put(url, json={'kind': 'cat-snake'}))
     assert client.put('/api/fiber-cables/fib999', json={'name': 'x'}).status_code == 404
 
 

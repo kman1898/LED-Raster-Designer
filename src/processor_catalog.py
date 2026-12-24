@@ -3905,6 +3905,18 @@ def fiber_default_name(project, kind, skip=()):
     return _snake_letter_name(taken, prefix)
 
 
+def fiber_name_is_default(name, kind):
+    """Whether `name` is a name fiber_default_name gives a `kind` fiber
+    ("TAC B", "MTP AA", "DUO 3"). Nothing records whether a name was
+    typed, so a name of exactly that shape reads as the app's own; "TAC
+    H5" or "SR TRUNK" were typed."""
+    prefix = _FIBER_NAME_PREFIX.get(kind)
+    if not prefix or not isinstance(name, str):
+        return False
+    tail = r'\d+' if kind in FIBER_KIND_FIBERS else r'[A-Z]+'
+    return bool(re.fullmatch(rf'{re.escape(prefix)}{tail}', name.strip()))
+
+
 def _link_records(processors):
     """Every raw record that can carry fiber links, in tree order: each
     link-host card (a QD-S - is_link_host), then each box."""
@@ -4930,8 +4942,12 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
     if cable is None and kind not in FIBER_KINDS:
         return ('kind must be one of tac, mtp, opticalcon-duo, '
                 'opticalcon-quad or cat-snake.')
-    if cable is not None and 'kind' in rec and rec['kind'] != kind:
-        return 'A cable’s kind cannot change. Make a new cable instead.'
+    retype = cable is not None and 'kind' in rec and rec['kind'] != kind
+    if retype:
+        why = _check_fiber_retype(rec, cable, used_strands)
+        if why:
+            return why
+        kind = rec['kind']
     snake = kind == CAT_SNAKE
     if snake and ('copper' in rec or cable is None) \
             and copper_link_max_ft(rec.get('copper')) is None:
@@ -4943,7 +4959,9 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
         for key in ('labels', 'subunits', 'strandName'):
             if key in rec:
                 return 'A Cat snake’s channels are numbered, never colored or renamed.'
-    if 'strands' in rec or (cable is None and kind in FIBER_COUNTED_KINDS):
+    # (a change of type checked its count above)
+    if not retype and ('strands' in rec
+                       or (cable is None and kind in FIBER_COUNTED_KINDS)):
         value = rec.get('strands')
         if kind in FIBER_KIND_FIBERS:
             if value not in (None, FIBER_KIND_FIBERS[kind]):
@@ -5014,7 +5032,8 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
         if not isinstance(spec, dict):
             return 'strandName must be {strand, name}.'
         n = spec.get('strand')
-        positions = fiber_positions_for(kind, rec['strands']) \
+        positions = fiber_positions_for(kind, fiber_retype_count(rec, cable)) \
+            if retype else fiber_positions_for(kind, rec['strands']) \
             if isinstance(rec.get('strands'), int) \
             else fiber_cable_positions(cable or rec)
         if isinstance(n, bool) or not isinstance(n, int) \
@@ -5024,6 +5043,222 @@ def check_fiber_cable(rec, cable=None, used_strands=0, unit='ft'):
                 and not isinstance(spec.get('name'), str):
             return 'A strand’s name must be text.'
     return None
+
+
+# A FIBER'S TYPE CHANGES (owner, 2026-12-24: "I have TAC [6] here but want
+# it to be mtp 24"): a PUT with another `kind` (and, for a TAC or an MTP,
+# its `strands`) turns the cable into that type in place, one request:
+#   - every patch stays on its strand numbers, at both ends and through
+#     every barrel, so a type with no strand for one of them is refused
+#     with the strand (fiber_plan_strands_held adds the Fiber Plan's own);
+#   - only this cable changes ("Anything connected through a barrel will
+#     not change"): a barrel that read its strands off the two sizes gets
+#     them written down (fromStrands), so it joins the same strands as
+#     before, and may now join two types (fiberBarrelShares counts it);
+#   - a name the app gave ("TAC A", fiber_name_is_default) becomes the new
+#     type's next free one ("MTP A"); a typed name stays;
+#   - strand names and bad strands stay by number where the strand is;
+#   - what belongs to the old type goes the way a new cable of the new
+#     type starts without it: a TAC's ends and duplex plugs, an MTP's
+#     polarity (none stored reads Type A). A TAC takes the ends the body
+#     sends. A link's fan-out or duplex patch goes where the new type is
+#     an opticalCON, which takes none;
+#   - nothing goes silently: the reply's note says the new type and every
+#     setting that went (fiber_retype_note), and the log keeps it.
+# A Cat snake is another thing: it never becomes a fiber, nor a fiber one.
+# Locked screens are the route's (update_fiber_cable).
+FIBER_TYPE_WORDS = {'tac': 'a TAC', 'mtp': 'an MTP',
+                    'opticalcon-duo': 'an opticalCON DUO',
+                    'opticalcon-quad': 'an opticalCON QUAD'}
+
+
+def fiber_retype_count(rec, cable):
+    """The strands a cable changed to `rec['kind']` will have: the
+    connector's for an opticalCON, else the count sent, else the count it
+    has."""
+    kind = (rec or {}).get('kind')
+    if kind in FIBER_KIND_FIBERS:
+        return FIBER_KIND_FIBERS[kind]
+    if 'strands' in (rec or {}):
+        return rec['strands']
+    return fiber_cable_strand_count(cable)
+
+
+def _check_fiber_retype(rec, cable, used_strands):
+    """Why `cable` cannot become the kind `rec` names, or None."""
+    old, new = cable.get('kind'), rec.get('kind')
+    if old == CAT_SNAKE or new == CAT_SNAKE:
+        return ('A Cat snake cannot become a fiber, or a fiber a Cat snake. '
+                'Make a new cable instead.')
+    if new not in FIBER_KIND_FIBERS and new not in FIBER_STRANDED_KINDS:
+        return 'kind must be one of tac, mtp, opticalcon-duo or opticalcon-quad.'
+    count = fiber_retype_count(rec, cable)
+    if new in FIBER_KIND_FIBERS:
+        if rec.get('strands') not in (None, count):
+            return (f'An opticalCON {"DUO" if new.endswith("duo") else "QUAD"}'
+                    f' has {count} fibers.')
+        what = FIBER_TYPE_WORDS[new]
+    elif isinstance(count, bool) or not isinstance(count, int) or count < 1:
+        return 'The strand count must be a whole number, 1 or more.'
+    else:
+        what = f'{FIBER_TYPE_WORDS[new]} {count}'
+    used = set(used_strands) \
+        if isinstance(used_strands, (set, list, tuple)) \
+        else ({used_strands} if used_strands else set())
+    have = fiber_positions_for(new, count)
+    lost = sorted(s for s in used if s not in have)
+    if not lost:
+        return None
+    n = lost[0]
+    base8 = ': its strands are 1-4 and 9-12' if new == 'mtp' and count == 8 \
+        else ''
+    return (f'Strand {n} is patched, and {what} has no strand {n}{base8}. '
+            f'Move or unpatch it first.')
+
+
+def fiber_plan_strands_held(project, cable_id):
+    """Every strand of a fiber the Fiber Plan itself holds: its outputs'
+    ends, the strands its barrels join on it (the box side's, from where
+    each lands) and of it (the processor side's)."""
+    out = set(fiber_plan_strands_on(project, cable_id))
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict)}
+    for bar in fiber_plan_barrels(project):
+        to, frm = cables.get(bar.get('to')), cables.get(bar['from'])
+        if bar['from'] == cable_id:
+            out.update(fiber_barrel_map(bar, to, frm))
+        if bar.get('to') == cable_id and to is not None:
+            out.update(fiber_barrel_lands(bar, to, frm))
+    return out
+
+
+def _fiber_barrel_joins(project, cable_id):
+    """{barrel id: (the strands of `from` it joins, the strands of `to`
+    they meet)} for every barrel on this fiber."""
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict)}
+    out = {}
+    for bar in fiber_plan_barrels(project):
+        if cable_id not in (bar['from'], bar.get('to')):
+            continue
+        to, frm = cables.get(bar.get('to')), cables.get(bar['from'])
+        out[bar['id']] = (fiber_barrel_map(bar, to, frm),
+                          fiber_barrel_lands(bar, to, frm) if to else [])
+    return out
+
+
+def store_fiber_retype(project, rec, cable, boxes=None):
+    """Turn `cable` into the checked kind `rec` names (the rules above),
+    before store_fiber_cable writes the rest of the body. `boxes`
+    (fiber_box_index) are the boxes whose links' extensions go where the
+    new type takes none. Returns what the log says of it, with what went
+    (`dropped`, worded by fiber_retype_note)."""
+    old_kind, new = cable.get('kind'), rec['kind']
+    old_name = (cable.get('name') or '').strip()
+    was = {'kind': old_kind, 'strands': fiber_cable_strand_count(cable),
+           'name': cable.get('name'), 'polarity': cable.get('polarity')}
+    joins = _fiber_barrel_joins(project, cable['id'])
+    bad_was = fiber_bad_strands(cable)
+    count = fiber_retype_count(rec, cable)
+    cable['kind'] = new
+    cable['strands'] = count
+    keep = fiber_positions_for(new, count)
+    names = cable.get('strandNames') or {}
+    cable['strandNames'] = {k: v for k, v in names.items()
+                            if str(k).isdigit() and int(k) in keep}
+    _set_bad_strands(cable, fiber_bad_strands(cable))
+    dropped = {
+        'names': sorted(int(k) for k in names
+                        if str(k).isdigit() and int(k) not in keep),
+        'bad': [s for s in bad_was if s not in keep],
+        'polarity': was['polarity'] if old_kind == 'mtp' and new != 'mtp'
+        and was['polarity'] in ('B', 'C') else None,
+        'extensions': [],
+    }
+    if new != 'tac':
+        cable.pop('connector', None)
+        cable.pop('duplex', None)
+    if new != 'mtp':
+        cable.pop('polarity', None)
+    if new not in FIBER_STRANDED_KINDS:
+        # an extension rides a TAC or an MTP only (settle_fiber holds the
+        # same): each one on this cable's links goes, and is said
+        for bid, entry in sorted((boxes or {}).items(),
+                                 key=lambda kv: kv[1]['order']):
+            links = entry['raw'].get('fiberLinks')
+            for key, link in (links.items() if isinstance(links, dict)
+                              else ()):
+                if isinstance(link, dict) and link.get('cable') == cable['id'] \
+                        and 'extension' in link:
+                    ext = _fiber_extension(link.pop('extension'))
+                    dropped['extensions'].append(
+                        {'box': bid, 'key': key,
+                         'kind': (ext or {}).get('kind', 'fanout')})
+    typed = (rec.get('name') or '').strip() if 'name' in rec else ''
+    if not typed and (not old_name
+                      or fiber_name_is_default(old_name, old_kind)):
+        cable['name'] = fiber_default_name(project, new)
+    # every barrel joins the strands it joined
+    pinned = []
+    after = _fiber_barrel_joins(project, cable['id'])
+    for bar in fiber_plan_barrels(project):
+        bid = bar['id']
+        if bid in joins and after.get(bid) != joins[bid] and bar.get('to') \
+                and 'fromStrands' not in bar:
+            bar['fromStrands'] = list(joins[bid][0])
+            pinned.append(bid)
+    return {'was': was, 'barrelsKept': pinned, 'dropped': dropped}
+
+
+def _strand_list_words(strands):
+    """"strand 5", "strands 5 and 6", "strands 5, 6 and 7"."""
+    xs = [str(n) for n in strands]
+    if len(xs) == 1:
+        return f'strand {xs[0]}'
+    return f'strands {", ".join(xs[:-1])} and {xs[-1]}'
+
+
+def fiber_retype_note(was, cable, dropped):
+    """What a change of type says after it: the fiber's new type (and its
+    new name where the app named it anew), then everything the person had
+    set that went with it, plainly - never dropped silently. `was` and
+    `dropped` are store_fiber_retype's."""
+    kind, count = cable.get('kind'), fiber_cable_strand_count(cable)
+    what = FIBER_TYPE_WORDS.get(kind, 'a fiber')
+    if kind in FIBER_STRANDED_KINDS:
+        what = f'{what} {count}'
+    old, now = (was.get('name') or '').strip(), (cable.get('name') or '').strip()
+    out = [f'{old} is now {now}, {what}.' if old and now and old != now
+           else f'{now or old or "The fiber"} is {what} now.']
+    kind_word = {'tac': 'a TAC', 'mtp': 'an MTP'}.get(kind, 'an opticalCON')
+    exts = dropped.get('extensions') or []
+    if exts:
+        kinds = {e.get('kind') for e in exts}
+        n = len(exts)
+        thing = 'duplex patch' if kinds == {'patch'} else 'fan-out' \
+            if kinds == {'fanout'} else 'fan-out or duplex patch'
+        if n == 1:
+            out.append(f'The {thing} on its link is gone, since {kind_word} '
+                       f'has none.')
+        else:
+            plural = {'duplex patch': 'duplex patches', 'fan-out': 'fan-outs'}\
+                .get(thing, 'fan-outs and duplex patches')
+            out.append(f'The {plural} on its {n} links are gone, since '
+                       f'{kind_word} has none.')
+    if dropped.get('polarity'):
+        out.append(f'Its Type {dropped["polarity"]} polarity is gone, since '
+                   f'{kind_word} has none.')
+    if dropped.get('names'):
+        ns = dropped['names']
+        out.append(f'The name{"s" if len(ns) > 1 else ""} on '
+                   f'{_strand_list_words(ns)} {"are" if len(ns) > 1 else "is"} '
+                   f'gone, since it has no {_strand_list_words(ns)} now.')
+    if dropped.get('bad'):
+        ns = dropped['bad']
+        out.append(f'{_strand_list_words(ns).capitalize()} '
+                   f'{"were" if len(ns) > 1 else "was"} marked bad, and it has '
+                   f'no {_strand_list_words(ns)} now.')
+    return ' '.join(out)
 
 
 def store_fiber_cable(project, rec, next_seq, cable=None):

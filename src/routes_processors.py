@@ -854,6 +854,31 @@ def _removal_locked(take, what):
     return jsonify({'error': said, 'locked': True}), 409
 
 
+def _fiber_locked(boxes, cable_id):
+    """The designer's locked message for the locked screens whose boxes a
+    run on this fiber reaches (any leg of it, before or after a barrel),
+    '' where none is: the fiber that feeds a locked screen stays as it is,
+    the Fiber Plan's rule (app-fiber-plan.js _fpLockedFor)."""
+    project = app.current_project
+    locked = {str(l.get('id')): l for l in project.get('layers') or []
+              if isinstance(l, dict) and assignment.locked_by(project, l)}
+    if not locked:
+        return ''
+    fed = {owner for (cid, _s), (owner, _key, _leg) in _taken(boxes).items()
+           if cid == cable_id and owner in boxes}
+    if not fed:
+        return ''
+    procs = _processors()
+    under = _under_screens(procs, _sockets_and_boxes(procs),
+                           assignment.pins_of(project) or [])
+    held = [layer for layer_id, layer in locked.items()
+            if any(on and on[0] in fed
+                   for carried in (under.get(layer_id)
+                                   or under.get(layer.get('id')) or {}).values()
+                   for on in carried or [])]
+    return _locked_layers(held)
+
+
 @processors_bp.route('/api/processors/<processor_id>', methods=['DELETE'])
 def delete_processor(processor_id):
     proc = _find_processor(processor_id)
@@ -2232,18 +2257,45 @@ def update_fiber_cable(cable_id):
     data = request.json or {}
     boxes = _fiber_boxes()
     used = {s for (cid, s) in _taken(boxes) if cid == cable_id}
+    retype = isinstance(data, dict) and 'kind' in data \
+        and data['kind'] != cable.get('kind')
     if cable.get('kind') == 'mtp' and data.get('strands') == 8:
         # the Fiber Plan's outputs and barrels on 5-8, which an 8 fiber MTP
         # does not have
         used |= catalog.fiber_plan_strands_on(app.current_project, cable_id)
+    if retype:
+        # a new type keeps every strand the Fiber Plan holds too: its
+        # outputs, and every strand its barrels join
+        used |= catalog.fiber_plan_strands_held(app.current_project, cable_id)
     why = catalog.check_fiber_cable(data, cable, used, unit=app.cable_unit())
     if why:
         return jsonify({'error': why}), 400
     why = _check_trunk_places(data, cable)
     if why:
         return jsonify({'error': why}), 400
+    if retype:
+        # The fiber that feeds a locked screen's boxes stays as it is
+        # (the Fiber Plan's rule, app-fiber-plan.js _fpRefuseLocked).
+        said = _fiber_locked(boxes, cable_id)
+        if said:
+            log_event('fiber_cable_type_refused', {'id': cable_id,
+                                                   'reason': said})
+            return jsonify({'error': said, 'locked': True}), 409
+        changed = catalog.store_fiber_retype(app.current_project, data, cable,
+                                             boxes)
     catalog.store_fiber_cable(app.current_project, data, _next_seq, cable)
     _store_trunk_places(data, cable)
+    note = None
+    if retype:
+        # what went with the old type is said, never dropped silently
+        note = catalog.fiber_retype_note(changed['was'], cable,
+                                         changed['dropped'])
+        log_event('fiber_cable_type_change', {
+            'id': cable_id, 'from': changed['was'],
+            'to': {'kind': cable.get('kind'), 'strands': cable.get('strands'),
+                   'name': cable.get('name')},
+            'barrelsKept': changed['barrelsKept'],
+            'dropped': changed['dropped'], 'note': note})
     # the values now stored for each field the edit changed (a snake's
     # count logged as its channels)
     channels = cable.get('kind') == catalog.CAT_SNAKE
@@ -2251,7 +2303,7 @@ def update_fiber_cable(cable_id):
         'id': cable_id, 'changed': list(data),
         'values': {('channels' if k == 'strands' and channels else k):
                    cable.get(k) for k in data if k in cable}})
-    return _state()
+    return _state(extra={'note': note} if note else None)
 
 
 @processors_bp.route('/api/fiber-cables/<cable_id>', methods=['DELETE'])

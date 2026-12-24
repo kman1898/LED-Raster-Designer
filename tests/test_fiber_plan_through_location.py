@@ -280,6 +280,10 @@ def test_an_open_barrel_over_a_strand_to_a_box_goes_on_that_strand(page, show):
     page.evaluate(PUT_B_JS, ids)
     page.evaluate("async () => { const a = window.app; await a._fpMakeFiber('tac-12', 'FAR'); }")
     _quiet(page)
+    # the tab draws the new show on its timer: drawn now, before anything on
+    # it is measured (RUN B's end moves once FAR is in)
+    page.evaluate("() => { window.app._fpRender(); window.app._fpFit(); }")
+    page.wait_for_timeout(300)
     _drag(page, _dot(page, f"cab:{ids['runB']}:r:0"), _loc(page, ids['truss']))
     plan = settled(page, lambda: _plan(page), lambda p: any(b['from'] == ids['runB'] for b in p['barrels']), 8000)
     _quiet(page)
