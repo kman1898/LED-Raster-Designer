@@ -162,6 +162,16 @@ MENUS
   move to it. It used to close in the small gap beside the menu, or when
   the pointer crossed the next row on its way to an entry further down.
 
+CABLING
+
+- NEW: Right-click a screen on the Data or Power tab and pick Copy cable
+  pattern from, then the screen to copy from. It shows only when another
+  screen in the project is exactly the same size and layout (the same
+  columns and rows, cabinet size and half, hidden or blank cabinets). Data
+  copies the port pattern, the runs drawn by hand and the port numbering;
+  Power copies the circuit pattern, drawn circuits and numbering. Nothing
+  else on the screen changes, and one undo takes it back.
+
 WORDING
 
 - CHANGE: A breakout box that backs up another reads "backup" everywhere:

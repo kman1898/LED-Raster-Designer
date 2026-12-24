@@ -215,7 +215,7 @@ const RiggingMath = (() => {
     }
 
     // What a bar of this many panels is called: single, double, triple,
-    // quad. A wider one, saved before the picker stopped at 4, reads 5-way.
+    // quad; a wider one reads 5-way or 6-way.
     // CORNER is the corner piece (below), the owner's own name for it.
     function sizeWord(size) {
         if (size === CORNER) return 'Corner';

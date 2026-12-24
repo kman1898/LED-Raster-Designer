@@ -262,6 +262,18 @@
                  the current state and is written at open time. -->
             <div class="menu-divider custom-mode-only" style="display: none;"></div>
             <div class="menu-option custom-mode-only" data-action="custom-mode-toggle" style="display: none;"></div>
+            <!-- Copy cable pattern from <screen> (app-cable-copy.js): on the
+                 Data and Power tabs, only on a screen another screen in the
+                 project is identical to. One twin is a plain row naming it;
+                 several are a list under one row. Armed by
+                 _prepareCableCopyMenu and written at open time by
+                 _fillCableCopyMenu; the entries act through cable-copy-<n>. -->
+            <div class="menu-divider cable-copy-divider" style="display: none;"></div>
+            <div class="menu-option cable-copy-one" data-action="cable-copy-0" style="display: none;"></div>
+            <div class="menu-option menu-has-submenu cable-copy-many" data-action="cable-copy-menu" style="display: none;">
+                <span class="menu-label-text">Copy cable pattern from</span>
+                <div id="cable-copy-submenu" class="menu-submenu"></div>
+            </div>
             <!-- A header or footer bar on the Header/Footer tab: take it off
                  (app-rigging.js _prepareRiggingBarMenu picks it first). -->
             <div class="menu-divider rigging-bar-only" style="display: none;"></div>
@@ -2029,11 +2041,18 @@
                             <div style="display: flex; gap: 4px;">
                                 <button type="button" class="btn btn-secondary rigging-size-btn" data-size="1" style="flex: 1; padding: 4px 6px; font-size: 11px;">1</button>
                                 <button type="button" class="btn btn-secondary rigging-size-btn" data-size="2" style="flex: 1; padding: 4px 6px; font-size: 11px;">2</button>
-                                <button type="button" id="rigging-size-more" class="btn btn-secondary rigging-size-btn" style="flex: 1; padding: 4px 6px; font-size: 11px;" data-tooltip="More sizes, the triple and the quad" aria-expanded="false">+</button>
+                                <button type="button" id="rigging-size-more" class="btn btn-secondary rigging-size-btn" style="flex: 1; padding: 4px 6px; font-size: 11px;" data-tooltip="More sizes, the triple, the quad, the 5-way and the 6-way" aria-expanded="false">+</button>
                             </div>
-                            <div id="rigging-size-extra" style="display: none; gap: 4px; margin-top: 4px;">
-                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="3" style="flex: 1; padding: 4px 6px; font-size: 11px;">3</button>
-                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="4" style="flex: 1; padding: 4px 6px; font-size: 11px;">4</button>
+                            <!-- The + opens 3 and 4, with 5 and 6 on a row under them. -->
+                            <div id="rigging-size-extra" style="display: none; flex-direction: column; gap: 4px; margin-top: 4px;">
+                                <div style="display: flex; gap: 4px;">
+                                    <button type="button" class="btn btn-secondary rigging-size-btn" data-size="3" style="flex: 1; padding: 4px 6px; font-size: 11px;">3</button>
+                                    <button type="button" class="btn btn-secondary rigging-size-btn" data-size="4" style="flex: 1; padding: 4px 6px; font-size: 11px;">4</button>
+                                </div>
+                                <div style="display: flex; gap: 4px;">
+                                    <button type="button" class="btn btn-secondary rigging-size-btn" data-size="5" style="flex: 1; padding: 4px 6px; font-size: 11px;">5</button>
+                                    <button type="button" class="btn btn-secondary rigging-size-btn" data-size="6" style="flex: 1; padding: 4px 6px; font-size: 11px;">6</button>
+                                </div>
                             </div>
                         </div>
                         <!-- Curve: the curve calculator on the selected

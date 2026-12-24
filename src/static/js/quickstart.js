@@ -7310,7 +7310,7 @@
         riggingSizes: {
             since: '1.7.0',
             target: '#rigging-size-picker', place: 'right', title: 'Pick the bar sizes',
-            body: 'Light the bar sizes you have; the + opens the triple and the quad. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.',
+            body: 'Light the bar sizes you have; the + opens the triple, the quad, the 5 and the 6. Say the truck holds only doubles and triples: switch the single off, open the + and light the 3.',
             before: function () {
                 switchView('rigging');
                 var w = wall();
