@@ -252,6 +252,47 @@ def test_the_active_canvas_is_the_one_sized(page):
     assert errors == []
 
 
+# The answers to two requests the page sends, held back in the page and let
+# go in the order the test asks for.
+HOLD_JS = """() => {
+    const real = window.fetch, held = window.__held = {};
+    window.__unhold = () => { window.fetch = real; };
+    window.fetch = (url, opts) => {
+        const what = opts && opts.method === 'PUT' && /^\\/api\\/canvas\\/[^/]+(\\/active)?$/.exec(String(url));
+        const answer = real(url, opts);
+        if (!what) return answer;
+        return answer.then(r => new Promise(go => { held[what[1] ? 'pick' : 'size'] = () => go(r); }));
+    };
+}"""
+
+
+@pytest.mark.parametrize('order', [('size', 'pick'), ('pick', 'size')])
+def test_a_canvas_picked_while_a_size_is_saved_keeps_its_own(page, order):
+    """A size's answer names the canvas that was active when it was sent.
+    Coming in after another canvas was picked, it put that one back: the
+    boxes and the list read the other canvas's size (CI, 2026-12-24)."""
+    pg, errors = page
+    _seed(pg)
+    pg.evaluate("() => window.app.setActiveCanvas('c2')")
+    settled(pg, lambda: _state(pg), lambda v: v['active'] == 'c2')
+    pg.evaluate(HOLD_JS)
+    try:
+        _pick(pg, '1080x1920')
+        pg.wait_for_function("() => window.__held.size")
+        pg.evaluate("() => { window.app.setActiveCanvas('c1'); }")
+        pg.wait_for_function("() => window.__held.pick")
+        for which in order:
+            pg.evaluate("(w) => window.__held[w]()", which)
+            pg.wait_for_timeout(300)
+    finally:
+        pg.evaluate("() => window.__unhold()")
+    s = _state(pg)
+    assert s['active'] == 'c1' and s['fields'] == ['3840', '2160'], s
+    _reads(pg, '4K UHD', '3840 x 2160 (4K UHD)')
+    assert pg.evaluate("() => window.app.project.canvases.find(c => c.id === 'c2').raster_width") == 1080
+    assert errors == []
+
+
 # ── it tells the truth ───────────────────────────────────────────────────
 
 def test_it_follows_a_typed_size_and_match_screens(page):

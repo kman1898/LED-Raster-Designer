@@ -528,11 +528,18 @@ class _CanvasUi {
         else if (keys.includes('raster_width') || keys.includes('raster_height')
             || keys.includes('show_raster_width') || keys.includes('show_raster_height')) label = 'Resize Canvas';
         else if (keys.includes('data_flow_perspective') || keys.includes('power_perspective')) label = 'Change Perspective';
+        const picks = this._canvasPicks || 0;
         return fetch(`/api/canvas/${canvasId}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(patch || {})
         }).then(r => r.json()).then(data => {
+            // Another canvas picked while this was being saved stays the
+            // active one: the answer still names the one before it, and the
+            // Canvas Size boxes and list then read that one's size.
+            const now = this.project && this.project.active_canvas_id;
+            if (picks !== (this._canvasPicks || 0) && data && Array.isArray(data.canvases)
+                    && data.canvases.some(c => c.id === now)) data.active_canvas_id = now;
             this._applyProjectUpdate(data);
             // skipHistory lets a continuous edit (e.g. dragging the native
             // canvas color picker) persist every frame while a single coalesced
@@ -980,6 +987,7 @@ class _CanvasUi {
             return Promise.resolve();
         }
         this.project.active_canvas_id = canvasId;
+        const pick = this._canvasPicks = (this._canvasPicks || 0) + 1;
         // Slice 5: active canvas constrains selection. Drop any selected
         // layer ids that don't belong to the new active canvas, and clear
         // currentLayer if it's now in a different canvas. Layers without a
@@ -1069,9 +1077,18 @@ class _CanvasUi {
                 // project. _applyProjectUpdate-style merges aren't needed
                 // because we already optimistically updated this.project
                 // before the fetch.
-                if (data && data.active_canvas_id) {
-                    this.project.active_canvas_id = data.active_canvas_id;
+                // Only the last pick's answer counts, and where another
+                // answer put the canvas before it back meanwhile, all that
+                // reads the active canvas is filled again.
+                if (!data || !data.active_canvas_id || pick !== this._canvasPicks) return;
+                if (this.project.active_canvas_id === data.active_canvas_id) return;
+                this.project.active_canvas_id = data.active_canvas_id;
+                try { this.syncRasterFromProject(); } catch (_) {}
+                if (typeof this.refreshPerspectiveButtons === 'function') {
+                    try { this.refreshPerspectiveButtons(); } catch (_) {}
                 }
+                this.renderLayers();
+                if (window.canvasRenderer) window.canvasRenderer.render();
             });
     }
 

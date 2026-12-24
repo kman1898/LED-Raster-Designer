@@ -137,6 +137,9 @@ CANVAS SIZE
 - NEW: A list of common sizes beside the Canvas Size boxes: 720p, HD, 4K,
   8K, two or three HD wide, portrait and more. Pick one and the canvas
   takes both numbers, as one undo step.
+- FIX: Click another canvas right after a size change and the Canvas Size
+  boxes show that canvas's size. They could keep the size of the canvas
+  before it.
 
 SHOW LOOK
 
