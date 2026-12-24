@@ -2583,12 +2583,19 @@ class _FiberPlan {
         // processor or its box, each with the fibers to pick from
         const rows = change.map((c, i) => `<div class="menu-option menu-has-submenu" data-fp-change="${i}" tabindex="0"><span class="menu-label-text">${esc(c.label)}</span><div class="menu-submenu">`
             + this._fpChangeChoices(c.ts).map(x => `<div class="menu-option${x.why ? ' menu-disabled' : ''}" data-fp-to="${esc(x.id)}"${x.why ? ` title="${esc(x.why)}" aria-disabled="true"` : ''}>${esc(x.text)}</div>`).join('')
-            + `<div class="menu-divider"></div><div class="menu-option" data-fp-to="new">New fiber...</div>${this._fpCatChangeNew(c.ts)}</div></div>`).join('');
+            + `<div class="menu-divider"></div><div class="menu-option" data-fp-to="new">New fiber...</div>${this._fpCatChangeNew(c.ts)}</div></div>`).join('')
+            + this._fpTypeMenuRow(target);
         m.innerHTML = `<div class="fp-ctx-h">${esc(target ? target.label : change.length ? change[0].title : screen.name)}</div>` + rows + (rows && items.length ? '<div class="menu-divider"></div>' : '')
             + items.map(([k, l, tip]) => `<button type="button" data-m="${esc(k)}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(l)}</button>`).join('');
         m.addEventListener('pointerdown', (ev) => ev.stopPropagation());
         m.addEventListener('contextmenu', (ev) => { ev.preventDefault(); ev.stopPropagation(); });
         m.addEventListener('click', (ev) => {
+            const type = ev.target.closest('[data-fp-type]');
+            if (type) {
+                this._fpCloseUnpatchMenu();
+                if (!type.classList.contains('menu-checked')) this._fpChangeType(target.cable, type.getAttribute('data-fp-type'));
+                return;
+            }
             const to = ev.target.closest('[data-fp-to]');
             if (to) {
                 if (to.classList.contains('menu-disabled')) return;
@@ -2600,7 +2607,7 @@ class _FiberPlan {
                 return;
             }
             // a click on the row itself holds its list open
-            const row = ev.target.closest('[data-fp-change]');
+            const row = ev.target.closest('[data-fp-change], [data-fp-typerow]');
             if (row) { m.querySelectorAll('.menu-submenu-pinned').forEach(n => { if (n !== row) n.classList.remove('menu-submenu-pinned'); }); row.classList.toggle('menu-submenu-pinned'); return; }
             const b = ev.target.closest('[data-m]');
             if (!b) return;
@@ -6284,9 +6291,38 @@ class _FiberPlan {
             ends = `<label>Ends<select data-fp-cfield="connector" data-id="${id}">${list.map(c => `<option${(cable.connector || 'LC duplex') === c ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select></label>`;
         }
         if (this._fpIsSnake(cable)) return this._fpSnakeEditor(cable, f, unit);
-        return `<div class="fp-ced">${f('name', 'Name', cable.name || '', true)}${f('ft', `Length (${unit})`, cable.ft)}`
+        return `<div class="fp-ced">${f('name', 'Name', cable.name || '', true)}${this._fpTypeSelect(cable)}`
             + (cable.kind === 'tac' || cable.kind === 'mtp' ? f('strands', 'Strands', cable.strands) : '')
+            + f('ft', `Length (${unit})`, cable.ft)
             + ends + `</div>` + this._fpLabelsRow(cable);
+    }
+
+    // A fiber's Type (owner, 2026-12-24): TAC 6 to MTP 24 in place, its
+    // patches kept on their strands (app-fiber.js fiberTypeChoices).
+    _fpTypeSelect(cable) {
+        const now = this.fiberTypeValue(cable);
+        return `<label>Type<select data-fp-cfield="type" data-id="${esc(cable.id)}">${this.fiberTypeChoices(cable).map(c => `<option value="${esc(c.value)}"${c.value === now ? ' selected' : ''}>${esc(c.text)}</option>`).join('')}</select></label>`;
+    }
+
+    // Change type on a fiber's right-click menu, its type checked: '' for
+    // anything but a fiber (a Cat snake has none).
+    _fpTypeMenuRow(target) {
+        const cable = target && target.kind === 'cable' && !target.cat ? this.getFiberCable(target.cable) : null;
+        const list = cable ? this.fiberTypeChoices(cable) : [];
+        if (!list.length) return '';
+        const now = this.fiberTypeValue(cable);
+        return `<div class="menu-option menu-has-submenu" data-fp-typerow="1" tabindex="0"><span class="menu-label-text">Change type</span><div class="menu-submenu menu-checks">`
+            + list.map(c => `<div class="menu-option${c.value === now ? ' menu-checked' : ''}" data-fp-type="${esc(c.value)}">${esc(c.text)}</div>`).join('') + `</div></div>`;
+    }
+
+    // Change a fiber's type from the panel, the edit window or the
+    // right-click menu: one undo step, refused where the fiber feeds a
+    // locked screen, nothing on the tab moved.
+    _fpChangeType(cableId, value) {
+        const cable = this.getFiberCable(cableId);
+        if (!cable || !this.fiberTypeBody(cable, value)) return Promise.resolve();
+        if (this._fpRefuseLocked(this._fpBoxesOfRun(cable.id, this._fpPositions(cable)))) { this._fpRender(); return Promise.resolve(); }
+        return this._fpGesture(null, () => this.changeFiberType(cable, value, this._fpAct('Change Fiber Type'))).then(() => this._fpRender());
     }
 
     _fpCableField(el) {
@@ -6294,6 +6330,7 @@ class _FiberPlan {
         if (!cable) return;
         let key = el.getAttribute('data-fp-cfield');
         const v = String(el.value || '').trim();
+        if (key === 'type') { this._fpChangeType(cable.id, v); return; }
         const snake = this._fpIsSnake(cable);
         const out = snake ? this._fpSnakeField(cable, key, v) : {};
         if (!out) { this._fpRender(); return; }
@@ -6319,22 +6356,43 @@ class _FiberPlan {
     _fpOpenCableWindow(id) {
         const cable = this.getFiberCable(id);
         if (!cable) return;
+        const stranded = cable.kind === 'tac' || cable.kind === 'mtp';
+        const now = this.fiberTypeValue(cable);
         const body = `<div class="fp-grid3"><div><label class="fp-label" for="fp-c-name">Name</label><input id="fp-c-name" type="text" class="fp-input" value="${esc(cable.name || '')}"></div>`
+            + `<div><label class="fp-label" for="fp-c-type">Type</label><select id="fp-c-type" class="fp-input">${this.fiberTypeChoices(cable).map(c => `<option value="${esc(c.value)}"${c.value === now ? ' selected' : ''}>${esc(c.text)}</option>`).join('')}</select></div>`
+            + `<div class="fp-c-strands"${stranded ? '' : ' hidden'}><label class="fp-label" for="fp-c-strands">Strands</label><input id="fp-c-strands" type="text" class="fp-input" value="${esc(stranded ? cable.strands : '')}"></div>`
             + `<div><label class="fp-label" for="fp-c-ft">Length (${esc(this.cableUnitWord ? this.cableUnitWord() : 'ft')})</label><input id="fp-c-ft" type="text" class="fp-input" value="${esc(cable.ft == null ? '' : cable.ft)}"></div>`
-            + (cable.kind === 'tac' || cable.kind === 'mtp'
-                ? `<div><label class="fp-label" for="fp-c-strands">Strands</label><input id="fp-c-strands" type="text" class="fp-input" value="${esc(cable.strands)}"></div>` : '<div></div>')
-            + `</div>` + (cable.kind === 'tac' ? `<div class="fp-h">Ends</div><div class="fp-qks">${TAC_CONNECTORS.map(c => this._fpQk('ends', c, c, (cable.connector || '') === c)).join('')}</div>` : '');
-        this._fpModal(`Edit ${cable.name || 'fiber'}`, body, 'Save', (m) => {
-            const out = {};
+            + `</div>` + (cable.kind === 'tac' ? `<div class="fp-h fp-c-ends">Ends</div><div class="fp-qks fp-c-ends">${TAC_CONNECTORS.map(c => this._fpQk('ends', c, c, (cable.connector || '') === c)).join('')}</div>` : '');
+        const modal = this._fpModal(`Edit ${cable.name || 'fiber'}`, body, 'Save', (m) => {
+            const type = m.querySelector('#fp-c-type').value;
+            const out = this.fiberTypeBody(cable, type) || {};
+            const kind = out.kind || cable.kind;
             const name = m.querySelector('#fp-c-name').value.trim();
             const ft = m.querySelector('#fp-c-ft').value.trim();
             if (name && name !== cable.name) out.name = name;
             if (ft !== String(cable.ft == null ? '' : cable.ft)) out.ft = ft || null;
             const s = m.querySelector('#fp-c-strands');
-            if (s && Number(s.value) && Number(s.value) !== cable.strands) out.strands = Number(s.value);
-            const ends = this._fpPick(m, 'ends');
+            if (kind === 'tac' || kind === 'mtp') {
+                const n = Number(s.value);
+                if (n && (out.kind || n !== cable.strands)) out.strands = n;
+                else if (!out.kind) delete out.strands;
+            }
+            const ends = kind === 'tac' && cable.kind === 'tac' ? this._fpPick(m, 'ends') : null;
             if (ends && ends !== cable.connector) out.connector = ends;
-            if (Object.keys(out).length) return this.setFiberCable(cable.id, out, this._fpAct('Edit Fiber Cable'));
+            if (!Object.keys(out).length) return undefined;
+            if (out.kind) {
+                if (this._fpRefuseLocked(this._fpBoxesOfRun(cable.id, this._fpPositions(cable)))) return true;
+                sendClientLog('fiber_type_change', { cable: cable.id, name: cable.name, from: now, to: type }, { area: 'fiber' });
+            }
+            return this.setFiberCable(cable.id, out, this._fpAct(out.kind ? 'Change Fiber Type' : 'Edit Fiber Cable'));
+        });
+        // the Strands box follows the type picked; the Ends are a TAC's own
+        modal.querySelector('#fp-c-type').addEventListener('change', (e) => {
+            const [kind, n] = String(e.target.value).split(':');
+            const box = modal.querySelector('.fp-c-strands');
+            box.hidden = !(kind === 'tac' || kind === 'mtp');
+            if (!box.hidden) modal.querySelector('#fp-c-strands').value = n;
+            modal.querySelectorAll('.fp-c-ends').forEach(el => { el.hidden = kind !== 'tac'; });
         });
     }
 

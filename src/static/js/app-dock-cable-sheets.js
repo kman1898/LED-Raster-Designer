@@ -2564,6 +2564,20 @@ class _DockCableSheets {
             this._dockBuildSnakeEditor(cable, ed, field, input, put);
             return ed;
         }
+        // its type (owner, 2026-12-24: TAC 6 to MTP 24 in place), the
+        // patches kept on their strands (app-fiber.js fiberTypeChoices)
+        const type = document.createElement('select');
+        type.className = 'hw-dock-cable-connector hw-dock-fiber-select';
+        type.dataset.lrdField = `fiber-cable-type-${cable.id}`;
+        type.title = 'What this fiber is. Its patches stay on the same strands.';
+        this.fiberTypeChoices(cable).forEach(c => type.appendChild(new Option(c.text, c.value)));
+        type.value = this.fiberTypeValue(cable);
+        field('type', type).addEventListener('change', () => {
+            // a refusal leaves the list on the type the fiber still has
+            this.changeFiberType(cable, type.value).then(() => {
+                type.value = this.fiberTypeValue(this.getFiberCable(cable.id) || cable);
+            });
+        });
         if (this.fiberCableIsStranded(cable)) {
             const n = field('strands', input('number', `fiber-cable-strands-${cable.id}`, cable.strands));
             n.min = '1';

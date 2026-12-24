@@ -35,6 +35,14 @@ FIBER
   what is on the plan. What you drag lines up with what is near it; hold
   Alt (Option on a Mac) to place it freely. Thanks to kcikcreative33 for
   this one.
+- NEW: Change a fiber's type, say a TAC 6 to an MTP 24. Pick it from Type
+  beside the fiber's name, length and strands, on the Fiber Plan or in
+  the Data tab's hardware tray, or right-click the fiber on the Fiber Plan
+  and pick Change type. Every patch stays on the same strands, and only
+  that fiber changes: what joins it through a barrel stays as it is. A
+  name the app gave it follows the new type, so TAC A becomes MTP A, and
+  a name you typed stays. Anything you set that the new type cannot keep,
+  like a fan-out on an opticalCON, goes, and the app says what went.
 
 EXPORTS
 
