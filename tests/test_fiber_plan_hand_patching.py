@@ -567,6 +567,111 @@ def test_a_bidi_port_takes_one_strand_with_the_spares_folded_too(page, bidi):
     assert _colors(page) == []
 
 
+# ---- an output alone on a fiber, its signal switched ------------------------
+
+def _alone(page, ids, ends):
+    """The box's two inputs off their fibers, its OPTs on HOME by
+    themselves: `ends` the strands of each."""
+    page.evaluate("""async ([box, ends, home]) => { const a = window.app;
+        const j = (m, u, b) => fetch(u, {method: m, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+        const pid = a.project.processors[0].id;
+        await j('PUT', '/api/project/fiber-plan', {barrels: [], ends: ends.map(([out, strands]) => ({out, cable: home, strands}))});
+        for (const k of ['p1', 'p2']) await fetch(`/api/processors/${pid}/cvts/${box}/fiber-links/${k}`, {method: 'PUT', headers: {'Content-Type': 'application/json', 'X-LRD-Keep-Fiber': '1'}, body: JSON.stringify({cable: null})});
+        a.project = await fetch('/api/project').then(r => r.json());
+        await a.refreshProcessors(); a.resetHistory('Fiber Plan test'); a._fpRender(); }""", [ids['box'], [[o, s] for o, s in zip(ids['outs'], ends)], ids['home']])
+    _quiet(page)
+    assert not _links(page).get(ids['box'])
+
+
+def _ends(page):
+    return {e['out']: e['strands'] for e in (_plan(page).get('ends') or [])}
+
+
+def _switch(page, ids, key, to):
+    """The OPT's own Duplex | BiDi in the processor's panel, clicked."""
+    page.evaluate("() => { const a = window.app; a._fpState().selected = {kind: 'proc', id: a._fp.model.procs[0].key}; a._fpRender(); }")
+    page.click(f'[data-fp-act="link-mode"][data-id="{ids["box"]}:{key}"][data-mode="{to}"]')
+    _quiet(page)
+    page.wait_for_timeout(200)
+
+
+def _modes(page, ids):
+    return page.evaluate("(b) => { const x = window.app.fiberBoxById(b); return ['p1', 'p2'].map(k => window.app._fpLinkBidi(x, k) ? 'bidi' : 'duplex'); }", ids['box'])
+
+
+def _said(page):
+    return page.evaluate("() => (document.getElementById('app-toast-host') || {textContent: ''}).textContent")
+
+
+@pytest.mark.parametrize('strands, pair', [([3], [3, 4]), ([12], [11, 12])], ids=['the-next-one', 'the-one-before'])
+def test_an_output_alone_switched_to_duplex_takes_two_strands(page, bidi, strands, pair):
+    """As a fresh drag of it onto that strand as Duplex does. Back to BiDi
+    frees the second one, and each is one undo step."""
+    ids = bidi
+    one, two = ids['outs']
+    _alone(page, ids, [strands, [7]])
+    at0, before = _at(page), _steps(page)
+    _switch(page, ids, 'p1', 'duplex')
+    assert _ends(page) == {one: pair, two: [7]} and _modes(page, ids) == ['duplex', 'bidi']
+    assert _steps(page) == before + 1 and _moved(at0, _at(page)) == {}
+    assert _colors(page) == []
+    _undo(page)
+    _quiet(page)
+    assert _ends(page) == {one: strands, two: [7]} and _modes(page, ids) == ['bidi', 'bidi']
+    _redo(page)
+    _quiet(page)
+    assert _ends(page) == {one: pair, two: [7]}
+    _switch(page, ids, 'p1', 'bidi')
+    assert _ends(page) == {one: pair[:1], two: [7]} and _modes(page, ids) == ['bidi', 'bidi']
+
+
+def test_no_second_strand_free_keeps_the_output_as_it_was_and_says_why(page, bidi):
+    ids = bidi
+    one, two = ids['outs']
+    _alone(page, ids, [[1], [2]])
+    before = _steps(page)
+    _switch(page, ids, 'p1', 'duplex')
+    assert _ends(page) == {one: [1], two: [2]} and _modes(page, ids) == ['bidi', 'bidi']
+    assert _steps(page) == before, 'nothing changed, so no undo step'
+    assert 'stays BiDi: no strand beside 1 Blue on HOME is free for its output, and a Duplex link takes two.' in _said(page)
+    # the whole box: the one with room switches, the other stays, said
+    page.evaluate("() => { const a = window.app; a._fpState().selected = {kind: 'proc', id: a._fp.model.procs[0].key}; a._fpRender(); }")
+    page.click('[data-fp-act="fiber-mode"][data-mode="duplex"]')
+    _quiet(page)
+    page.wait_for_timeout(200)
+    assert _ends(page) == {one: [1], two: [2, 3]} and _modes(page, ids) == ['bidi', 'duplex']
+    assert 'stays BiDi' in _said(page)
+    assert _steps(page) == before + 1
+
+
+def test_a_box_input_dragged_as_duplex_takes_its_output_along_to_a_pair(page, bidi):
+    """The toolbar's Duplex is a switch too: the output that stays on HOME
+    is on two strands there, and one with no room keeps the drag out."""
+    ids = bidi
+    one, two = ids['outs']
+    _alone(page, ids, [[3], [4]])
+    page.evaluate("(b) => { window.app._fp.expanded.add(b); window.app._fpRender(); }", f"cab:{ids['runB']}")
+    page.click('[data-fp-tool="mode-duplex"]')
+    _quiet(page)
+    before = _steps(page)
+    _drag(page, _dot(page, f"{ids['box']}:p1"), _cab(page, ids['runB']))
+    _patched(page, before)
+    assert _links(page)[ids['box']]['p1'] == {'cable': ids['runB'], 'strands': [1, 2]}
+    assert _ends(page) == {one: [2, 3], two: [4]}
+
+
+def test_a_show_with_a_duplex_output_on_one_strand_opens_unchanged(page, bidi):
+    ids = bidi
+    one, two = ids['outs']
+    _alone(page, ids, [[3], [7]])
+    page.evaluate("""async (b) => { const a = window.app, p = JSON.parse(JSON.stringify(await fetch('/api/project').then(r => r.json())));
+        delete p.processors[0].slots[0].card.cvts.find(x => x.id === b).bidi;
+        await fetch('/api/project', {method: 'PUT', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(p)});
+        a.project = await fetch('/api/project').then(r => r.json()); await a.refreshProcessors(); a._fpRender(); }""", ids['box'])
+    _quiet(page)
+    assert _modes(page, ids) == ['duplex', 'duplex'] and _ends(page) == {one: [3], two: [7]}
+
+
 # ---- the fiber Add fiber starts on -----------------------------------------
 
 def test_add_fiber_starts_on_the_fiber_the_output_is_on(page, show):

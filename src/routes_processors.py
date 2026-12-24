@@ -2562,6 +2562,43 @@ def _set_copper_link(entry, key, data):
     return _state()
 
 
+def _links_to_duplex(boxes, box_id, keys, moving=()):
+    """Links of a box switched from BiDi to Duplex: each takes a pair, and
+    so does its output where that is on a fiber (catalog.widen_fiber_ends),
+    but for the outputs of `moving`, which the page puts on their strands
+    next. Returns {key: why} for the links whose output has no second
+    strand to take: those are left as they were, link and output."""
+    raw, project = boxes[box_id]['raw'], app.current_project
+    plan = catalog.fiber_plan_record(project) or {}
+    links, ends = copy.deepcopy((raw.get('fiberLinks'), plan.get('ends')))
+    stay = {}
+    while True:
+        go = [k for k in keys if k not in stay]
+        catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), box_id, False,
+                                 _fiber_signals(), keys=set(go))
+        stuck = catalog.widen_fiber_ends(
+            project, boxes, box_id, [k for k in go if k not in moving],
+            _fiber_signals())
+        if not stuck:
+            return stay
+        # as it was, and again without them: what they hold stays held
+        stay.update(stuck)
+        for rec, name, was in ((raw, 'fiberLinks', links),
+                               (plan, 'ends', ends)):
+            if was is None:
+                rec.pop(name, None)
+            else:
+                rec[name] = copy.deepcopy(was)
+
+
+def _stays_bidi_words(res, title, stay):
+    """"OPT 1 on CVT4K-S A stays BiDi: no strand beside 12 Aqua on HOME is
+    free for its output, and a Duplex link takes two." """
+    names = res.get('linkTitles') or {}
+    return ' '.join(f'{names.get(k) or k} on {title} stays BiDi: {why}.'
+                    for k, why in stay.items())
+
+
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>/fiber',
                      methods=['PUT'])
 @processors_bp.route('/api/processors/<processor_id>/cards/<cvt_id>/fiber',
@@ -2570,7 +2607,9 @@ def update_box_fiber(processor_id, cvt_id):
     """A box's fiber switch: `bidi` (NovaStar and Megapixel boxes only;
     re-fits its links). Nothing is bound here any more (2026-09-25): a
     loop's far box is its own box, and a backup unit feeds a box on its
-    backup input."""
+    backup input. Switched to Duplex, an output on one strand takes two; a
+    link whose output cannot stays BiDi, the reason said. `outputsMoving`
+    names the links whose output the page is putting elsewhere itself."""
     proc = _find_processor(processor_id)
     if not proc:
         return jsonify({'error': 'Processor not found'}), 404
@@ -2599,22 +2638,33 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 f'{res.get("deviceName") or title} is a {vendor} box. BiDi '
                 f'is offered on NovaStar and Megapixel boxes only.')}), 400
+    keys = set(res.get('linkTitles') or {}) | set(
+        res.get('fiberLinkKeys') or [])
+    moving = data.get('outputsMoving')
+    moving = moving if isinstance(moving, list) else []
+    stay = {}
     if 'bidi' in data and (bool(cvt.get('bidi')) != data['bidi']
                            or cvt.get('linkBidi')):
         # the whole box: every OPT follows, its own switches cleared
-        cvt.pop('linkBidi', None)
         if data['bidi']:
+            cvt.pop('linkBidi', None)
             cvt['bidi'] = True
+            catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
+                                     True, _fiber_signals())
         else:
+            go = [k for k in sorted(keys) if catalog.fiber_link_bidi(cvt, k)]
+            stay = _links_to_duplex(boxes, cvt_id, go, moving)
+            if go and len(stay) == len(go):
+                return jsonify(
+                    {'error': _stays_bidi_words(res, title, stay)}), 400
+            cvt.pop('linkBidi', None)
             cvt.pop('bidi', None)
-        catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
-                                 data['bidi'], _fiber_signals())
+            if stay:
+                cvt['linkBidi'] = {k: True for k in stay}
     # One OPT's own switch (owner, 2026-12-20: "need BiDi per OPT
     # interface"): {linkBidi: {key: bool}} re-fits that link only.
     if 'linkBidi' in data:
         modes = data['linkBidi']
-        keys = set(res.get('linkTitles') or {}) | set(
-            res.get('fiberLinkKeys') or [])
         if not isinstance(modes, dict) or any(
                 not isinstance(v, bool) or k not in keys
                 for k, v in modes.items()):
@@ -2624,20 +2674,27 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 f'{res.get("deviceName") or title} runs duplex only, so its '
                 f'links have no BiDi.')}), 400
-        cables = _fiber_cables_by_id()
+        off = [k for k, v in modes.items()
+               if not v and catalog.fiber_link_bidi(cvt, k)]
+        stay = _links_to_duplex(boxes, cvt_id, off, moving)
+        if stay and len(stay) == len(modes):
+            return jsonify(
+                {'error': _stays_bidi_words(res, title, stay)}), 400
+        on = {k for k, v in modes.items()
+              if v and not catalog.fiber_link_bidi(cvt, k)}
         for k, v in modes.items():
-            was = catalog.fiber_link_bidi(cvt, k)
-            store = cvt.setdefault('linkBidi', {})
-            store[k] = v
-            if was != v:
-                catalog.refit_fiber_bidi(boxes, cables, cvt_id, v,
-                                         _fiber_signals(), keys={k})
+            cvt.setdefault('linkBidi', {})[k] = v or k in stay
+        if on:
+            catalog.refit_fiber_bidi(boxes, _fiber_cables_by_id(), cvt_id,
+                                     True, _fiber_signals(), keys=on)
         if cvt.get('linkBidi') and all(
                 bool(v) == bool(cvt.get('bidi'))
                 for v in cvt['linkBidi'].values()):
             cvt.pop('linkBidi', None)
-    log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data)})
-    return _state()
+    log_event('box_fiber_update', {'id': cvt_id, 'changed': list(data),
+                                   **({'staysBidi': stay} if stay else {})})
+    return _state(extra={'note': _stays_bidi_words(res, title, stay)}
+                  if stay else None)
 
 
 # ── Layout View: runs over barrels, barrels cut in, signals ──────────────

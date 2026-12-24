@@ -3673,6 +3673,64 @@ def settle_bidi_ends(project, boxes=None):
     return out
 
 
+def widen_fiber_ends(project, boxes, box_id, keys, signals=None):
+    """The outputs feeding the links `keys` of a box just switched from BiDi
+    to Duplex, each still on one strand of its own fiber, take their pair,
+    in place. An output on its link's own run takes that run's strands. One
+    alone on a fiber takes the strand beside its own, the next one or the
+    one before, as a fresh drag onto that strand does (app-fiber-plan.js
+    _fpStrandsFor): good, on nothing else, and no other link or output
+    moves. Returns {key: why} for those with no such strand, unchanged.
+    """
+    ends = [e for e in (fiber_plan_record(project) or {}).get('ends') or []
+            if isinstance(e, dict) and isinstance(e.get('strands'), list)
+            and not fiber_end_lifted(e)]
+    cables = {c.get('id'): c for c in show_fiber_cables(project)
+              if isinstance(c, dict)}
+    outs = {key: out for out, (bid, key) in fiber_output_links(boxes).items()
+            if bid == box_id}
+    links, legs = resolved_fiber_links(boxes[box_id]['raw']), _legs_of(boxes)
+    runs = fiber_strands_taken(boxes, signals=signals)
+    joined = {b['id'] for b in fiber_plan_barrels(project) if b.get('to')}
+    stuck = {}
+    for key in keys:
+        e = next((x for x in ends if x.get('out') == outs.get(key)), None)
+        cable = cables.get((e or {}).get('cable'))
+        if cable is None or cable.get('kind') == CAT_SNAKE \
+                or len(e['strands']) != 1:
+            continue
+        at, bad = e['strands'][0], fiber_bad_strands(cable)
+        others = {s for x in ends if x is not e
+                  and x.get('cable') == e['cable'] for s in x['strands']}
+        first = (fiber_link_legs(links.get(key), legs) or [{}])[0]
+        own = list(first.get('strands') or []) \
+            if first.get('cable') == e['cable'] else []
+        if at in own and len(own) == 2 and not others & set(own):
+            e['strands'] = own
+            continue
+        # a barrel joins the far ends of the strands it takes, so an output
+        # can be on one no run is on yet; an open barrel's are its own
+        held = others | {s for (cid, s), who in runs.items()
+                         if cid == e['cable'] and s != at
+                         and not (who[1] == FIBER_BARREL_HOLDER
+                                  and who[0] in joined)}
+        row = fiber_cable_positions(cable)
+        i = row.index(at) if at in row else -1
+        near = (row[i + 1:i + 2] + (row[i - 1:i] if i > 0 else [])) \
+            if i >= 0 else []
+        other = next((s for s in near if s not in held and s not in bad), None)
+        if at in bad:
+            stuck[key] = f'strand {fiber_strand_name(at, cable)} on ' \
+                f'{cable.get("name") or "its fiber"} is bad'
+        elif other is None:
+            stuck[key] = f'no strand beside {fiber_strand_name(at, cable)} ' \
+                f'on {cable.get("name") or "its fiber"} is free for its ' \
+                'output, and a Duplex link takes two'
+        else:
+            e['strands'] = sorted((at, other), key=row.index)
+    return stuck
+
+
 def bidi_ends_words(project, moves):
     """settle_bidi_ends' repairs in plain words, for the log."""
     names = {c.get('id'): c.get('name') for c in show_fiber_cables(project)
