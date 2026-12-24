@@ -10688,6 +10688,73 @@
                     + n + ' ports instead of ' + mem.before + '.';
             }
         },
+        // Copy cable pattern from <screen> (1.8.0, app-cable-copy.js): two
+        // screens alike, SIDE L drawn by hand as two ports and SIDE R
+        // on its automatic pattern; the menu on SIDE R gives it LEFT
+        // IMAG's ports.
+        copyPattern: {
+            since: '1.8.0',
+            target: '#main-canvas', place: 'top', title: 'Copy cabling from a screen just like it',
+            body: 'Right-click a screen and pick Copy cable pattern from, and it is cabled like the other one. It shows only when the show has another screen of the same size and layout, and works on the Power tab too.',
+            before: function () { closePrefs(); hideMenus(); closePopover(); switchView('data-flow'); },
+            act: function (t) {
+                var a = A(), w = wall();
+                // beside the demo wall, on the canvas: a screen past its
+                // edge is not drawn on this tab
+                var box = R().getLayerBoundsInActiveView(w);
+                var left = Math.round(box.x + box.width) + 100, top = Math.round(box.y);
+                var find = function (id) {
+                    return (a.project.layers || []).find(function (x) { return x.id === id; }) || null;
+                };
+                var add = function (name, x, wired) {
+                    return j('POST', '/api/layer/add', {
+                        name: name, columns: 4, rows: 3, cabinet_width: 256, cabinet_height: 256,
+                        offset_x: x, offset_y: top
+                    }).then(function (layer) {
+                        practiceScreen(layer);
+                        layer.processorType = 'novastar-armor';
+                        layer.flowPattern = 'tl-h';
+                        if (wired) {
+                            layer.lastFlowPattern = 'tl-h';
+                            layer.flowPattern = 'custom';
+                            layer.customPortPaths = {
+                                1: [[0, 0], [1, 0], [2, 0], [2, 1], [1, 1], [0, 1]].map(function (q) { return { row: q[0], col: q[1] }; }),
+                                2: [[0, 3], [1, 3], [2, 3], [2, 2], [1, 2], [0, 2]].map(function (q) { return { row: q[0], col: q[1] }; })
+                            };
+                            layer.customPortIndex = 3;
+                        }
+                        a.upsertProjectLayer(layer);
+                        a.updateLayers([layer]);
+                        return layer.id;
+                    });
+                };
+                return add('SIDE L', left, true).then(function (id) {
+                    t.mem.from = id;
+                    return add('SIDE R', left + 4 * 256 + 150, false);
+                }).then(function (id) {
+                    t.mem.to = id;
+                    a.selectLayer(find(id));
+                    frameLayers([find(t.mem.from), find(id)]);
+                    a.saveState('Add Layer');
+                    a.updatePortCapacityDisplay();
+                    return t.pause(PACE.rest);
+                }).then(function () {
+                    return t.rightClick(t.cabinetPoint(find(t.mem.to), { index: 5 }));
+                }).then(function () {
+                    return t.pickMenu('cable-copy-one');
+                }).then(function () {
+                    return t.wait(function () { return find(t.mem.to).flowPattern === 'custom'; });
+                });
+            },
+            check: function (mem) {
+                var a = A();
+                var of = function (id) { return (a.project.layers || []).find(function (x) { return x.id === id; }); };
+                var from = of(mem.from), to = of(mem.to);
+                if (!from || !to || to.flowPattern !== 'custom'
+                    || JSON.stringify(to.customPortPaths) !== JSON.stringify(from.customPortPaths)) return null;
+                return 'SIDE R now runs the same ' + a.getLayerPortsRequired(to) + ' ports as SIDE L. One undo puts it back.';
+            }
+        },
         // Alt+drag picks ports in Data the way it picks circuits in Power
         // (1.6.0, canvas-input.js's armed Alt+press, app-merge-runs.js
         // sweepPortPicks; the owner, 2026-11-02: "Data should match
@@ -12813,7 +12880,7 @@
     // close their guide, after its runs, so nothing they add reaches a
     // later run or another guide's demo show. The Fiber Plan steps come
     // last, on every processor and box the others put in.
-    var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts',
+    var DATA_PRACTICE = ['fiberPhone', 'mirrorScreen', 'portPlug', 'portNumbers', 'portsMinimum', 'redrawAsOne', 'sweepPorts', 'copyPattern',
                          'mtpPolarity', 'catSnake', 'boxModel',
                          'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanChain',
                          'fiberPlanAddBarrel', 'fiberPlanAuto', 'fiberPlanChange',

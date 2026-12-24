@@ -757,6 +757,10 @@ class _MenuBar {
                         en.run();
                     }
                 }
+                // "Copy cable pattern from" (app-cable-copy.js): the one
+                // match's own row, or a row of the list, armed at open time.
+                const cc = action && /^cable-copy-(one|\d+)$/.exec(action);
+                if (cc) this.runCableCopyMenu(cc[1]);
                 // "Put on beach" submenu (app-beaches.js): beach-new makes
                 // one and puts the selection on it; beach-<n> is the n-th
                 // beach armed at open time. 'beach-menu' itself is the

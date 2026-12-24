@@ -951,6 +951,13 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 :is(.context-menu, #fp-ctx):has(> .menu-submenu-held) > .menu-submenu-pinned:not(.menu-submenu-held) > .menu-submenu {
     display: none;
 }
+/* A long screen name ends in dots; the whole of it is in the row's title. */
+.cable-copy-one,
+#cable-copy-submenu > .menu-option {
+    max-width: 420px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
 /* A checked submenu row (the beach the whole selection stands on, the snake
    a port rides). Every
    row in a submenu that can be checked keeps the check mark's column, so the names
