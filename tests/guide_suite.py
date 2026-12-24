@@ -10,10 +10,12 @@ alone, and each has a test module of its own that proves, for that guide:
   - it STARTS on its own demo show, in one restore of the shipped file,
     holding what its subject builds on and nothing past it;
   - every step TAKES by Next, first time: its anchor resolves and is seen
-    in the step's view, its check returns a note, and the callout holds
+    in the step's view, its check returns a note, the ring is round the
+    control itself, in sight with nothing over it, and the callout holds
     still (placed once, moved at most once more);
   - Go to EVERY step lands on that step's shipped entry snapshot within
-    three seconds, with no shade, and the step then takes;
+    three seconds, with no shade, and the step then takes, ringed the
+    same way;
   - every screen it puts in stands whole on its canvas, on no other screen.
 
 Guides never fail (owner, 2026-11-03): a step that fails here at random is
@@ -28,7 +30,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
 
-from test_tour_anchors import STATE_JS, CHECK_TARGET_JS, _wait_step, _end   # noqa: E402
+from test_tour_anchors import STATE_JS, CHECK_TARGET_JS, ring_faults, _wait_step, _end   # noqa: E402
 
 # The snapshot builder's viewport, so the steps play on the walls the
 # shipped snapshots frame.
@@ -143,6 +145,7 @@ def drive_whole_guide(page, guide):
             problems.append(f"{where}: selector {res['target']!r} matches nothing")
         elif res['found'] and not res['visible']:
             problems.append(f"{where}: {res['target']!r} is 0x0 in this step's view")
+        problems += [f'{where}: the ring: {line}' for line in ring_faults(page, st['qs']['steps'][i])]
         if st['state'] == 'failed' or st['fail']:
             problems.append(f"{where}: check() returned null - {st['note']!r}")
         elif st['state'] == 'done' and not st['note'].strip():
@@ -204,6 +207,8 @@ def go_to_step(page, guide, i, within=3.0):
     assert st['state'] in ('done', 'idle') and not st['fail'], f"{where}: {st['state']} - {st['note']!r}"
     if st['state'] == 'done':
         assert st['note'].strip(), f'{where}: done, but no result note'
+    ring = ring_faults(page, st['qs']['steps'][i])
+    assert not ring, f'{where}: the ring: {ring}'
     _end(page)
 
 

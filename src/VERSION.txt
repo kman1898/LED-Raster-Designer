@@ -282,6 +282,8 @@ GUIDES
   one and Edison outlets played on an empty map.
 - FIX: The Go to box in a guide goes to a step when you press Enter, and
   only then. One click on its small arrows used to take you back to step 1.
+- FIX: The guide's ring and hand land on the control itself. In steps like
+  Edison outlets they sat on the Settings title bar over it.
 
 HARDWARE
 
