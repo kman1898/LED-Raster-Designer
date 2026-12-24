@@ -2594,7 +2594,8 @@ class _DockCableSheets {
     // each box is its own PUT, the last one the entry. The checkboxes are the
     // gesture and the fill consumes them, as Snake does; nothing checked
     // says so and writes nothing. A checked row is written whether or not
-    // a screen is on it: the check is the pick.
+    // a screen is on it: the check is the pick. A locked screen's row keeps
+    // its cable and its check, and the screen is named once.
     fillTickedPortCables(owner, ft, ports) {
         // a self-backing box's backup output row has no checkbox of its own
         const list = (ports || owner.rec.ports || [])
@@ -2604,7 +2605,9 @@ class _DockCableSheets {
             return Promise.resolve();
         }
         const touched = new Map();
+        const held = [];
         let snaked = 0;
+        let wrote = 0;
         list.forEach(p => {
             const at = p.sheetOwner || owner;
             const k = `${at.kind}:${at.id}`;
@@ -2615,16 +2618,20 @@ class _DockCableSheets {
             }
             const cables = touched.get(k).stores.portCables;
             const key = String(p.number);
+            if (this._portHeldFrom(at, p.number, held, (cables[key] || {}).ft === ft)) return;
+            wrote += 1;
             const next = { ft };
             if (cables[key] && cables[key].connector) next.connector = cables[key].connector;
             cables[key] = next;
             if (this.dataPortSnake(at, p.number)) snaked += 1;
         });
+        if (held.length) this._portsHeldSaid(held, 'A fill of');
         const changed = [...touched.values()]
             .filter(t => JSON.stringify(t.stores.portCables) !== t.before);
         if (!changed.length) return Promise.resolve();
-        list.forEach(p => this._setCableTick(p.sheetOwner || owner, p.number, false));
-        const action = snaked === list.length ? 'Set Port Extension' : 'Set Port Cable';
+        const kept = (p) => held.some(m => m.socket === p.number && m.id === (p.sheetOwner || owner).id);
+        list.forEach(p => { if (!kept(p)) this._setCableTick(p.sheetOwner || owner, p.number, false); });
+        const action = snaked === wrote ? 'Set Port Extension' : 'Set Port Cable';
         let chain = Promise.resolve();
         changed.forEach((t, i) => {
             chain = chain.then(() => this._dataCablePut(t.owner, t.stores,

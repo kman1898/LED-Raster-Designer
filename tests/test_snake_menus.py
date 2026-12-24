@@ -556,18 +556,20 @@ def test_a_locked_screens_port_stays_in_its_snake(page):
 
 # ── a locked screen's ports keep their snakes, whatever the way in ───────
 
-# Everything a snake gesture could change: the snakes, the ports' own
-# lengths, and where history stands.
+# Everything an edit of a port could change: the snakes, each port's own
+# length, names, backup and place to plug in, what is on it, and where
+# history stands.
 HELD_JS = """async () => {
     const app = window.app;
     const at = await (await fetch('/api/processors')).json();
     return JSON.stringify([app.getShowSnakes(), at.snakes, at.processors.map(p => p.slots.map(
-        s => s.card && [s.card.portCables, (s.card.cvts || []).map(c => c.portCables)])),
-        app.historyIndex, app.history.length]);
+        s => s.card && [s.card.portCables, (s.card.cvts || []).map(c => c.portCables),
+            s.card.portNames, s.card.returnPortNames, s.card.backupPorts, s.card.ethernetPorts])),
+        (app.project.port_assignments || {}).pins, app.historyIndex, app.history.length]);
 }"""
 
 
-def _refused(pg, before, gesture, what):
+def _refused(pg, before, gesture, what, event='data_snake_pick_locked_refused'):
     """`gesture` changes nothing, says WALL is locked once, and is logged."""
     pg.evaluate("""() => { window.__lrdLogs = [];
         document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove()); }""")
@@ -578,8 +580,7 @@ def _refused(pg, before, gesture, what):
         lambda t: bool(t), 3000)
     assert pg.evaluate(HELD_JS) == before, what
     assert len(toasts) == 1 and 'WALL is locked. Unlock it to change it.' in toasts[0], (what, toasts)
-    assert [d['_msg'] for d in _logs(pg, 'data_snake_pick_locked_refused')] == [
-        f'{what} refused: WALL is locked'], what
+    assert [d['_msg'] for d in _logs(pg, event)] == [f'{what} refused: WALL is locked'], what
     assert _logs(pg, 'data_snake_ports') == [] and _logs(pg, 'data_loosen_snake') == [], what
     v = _view(pg)
     assert (v['open'], v['lit'], v['ghosts'], v['sweep']) == (False, [], 0, False), (what, v)
@@ -703,6 +704,169 @@ def test_free_ports_still_snake_beside_a_locked_screen(locked):
     _take(pg, 'Unsnake these 4')
     _settle(pg)
     assert [s['name'] for s in pg.evaluate(SHOW_JS)['snakes']] == ['SNAKE D', 'SNAKE D']
+
+
+# ── and their cables, names, backups and plugs ───────────────────────────
+
+PORT_LOG = 'data_port_locked_refused'
+
+
+def _quiet(pg, before, gesture):
+    """`gesture` changes nothing and says nothing."""
+    pg.evaluate("""() => { window.__lrdLogs = [];
+        document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove()); }""")
+    gesture()
+    _settle(pg)
+    assert pg.evaluate("() => [...document.querySelectorAll('#app-toast-host > *')]"
+                       ".map(t => t.textContent)") == []
+    assert _logs(pg, PORT_LOG) == []
+    assert pg.evaluate(HELD_JS) == before
+
+
+def _type(pg, key, text):
+    field = pg.locator(f'[data-lrd-field="{key}"]')
+
+    def go():
+        field.fill(text)
+        field.press('Enter')
+        field.press('Tab')
+    return field, go
+
+
+def _open_sheet(pg, box):
+    pg.locator(f'[data-lrd-field="data-cable-sheet-{box}"]').click()
+    _settle(pg)
+
+
+def _name_ports(pg, ids, name):
+    """BOX A port 3 and its backup, called `name` by hand."""
+    pg.evaluate("""async ([proc, cards, name]) => {
+        for (const c of cards) await fetch(`/api/processors/${proc}/cards/${c}/ports/3`, {
+            method: 'PUT', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ name, returnName: name && `${name} R` })});
+        await window.app.refreshProcessors();
+        window.app.renderHardwareDock();
+    }""", [ids['procId'], [ids['cardA'], ids['cardB']], name])
+    _settle(pg)
+
+
+def test_a_locked_screens_ports_keep_their_names(locked):
+    """Name and Return of an open port, a primary and a backup, named by hand
+    or not: refused, and the box shows what is stored. The name it has
+    already says nothing."""
+    pg, ids, _ = locked
+    try:
+        _name_ports(pg, ids, 'KEEP')
+        before = pg.evaluate(HELD_JS)
+        for side, n, had in (('A', 1, ''), ('A', 3, 'KEEP'), ('B', 2, ''), ('B', 3, 'KEEP')):
+            card, at = ids[f'card{side}'], f'BOX {side} port {n}'
+            _open_port(pg, card, n, ids[f'box{side}'])
+            for key, stored, what in (
+                    ('name', had, f'Naming {at}'),
+                    ('return', had and f'{had} R', f'Naming the return of {at}')):
+                for typed in ('OTHER', '') if had else ('OTHER',):
+                    field, go = _type(pg, f'processor-port-{key}-{card}-{n}', typed)
+                    _refused(pg, before, go, what, PORT_LOG)
+                    assert settled(pg, field.input_value, lambda v: v == stored, 3000) == stored, (at, key)
+            if had:
+                _quiet(pg, before, _type(pg, f'processor-port-name-{card}-{n}', f'{had} ')[1])
+            _close_ports(pg)
+        # a free port beside them takes a name
+        _open_port(pg, ids['cardA'], 10, ids['boxA'])
+        _type(pg, f'processor-port-name-{ids["cardA"]}-10', 'SPARE')[1]()
+        _settle(pg)
+        assert pg.evaluate(SHOW_JS)['action'] == 'Rename Processor Port'
+        _undo(pg)
+    finally:
+        _name_ports(pg, ids, '')
+        _close_ports(pg)
+
+
+def test_a_locked_screens_ports_keep_their_cables(locked):
+    """The sheet's own length field, on a loose port and on one in a snake, a
+    primary and a backup, and the connector stored with it."""
+    pg, ids, before = locked
+    for side, n, stored, texts, what in (
+            ('A', 1, '50', ('80', '30m', 'abc', ''), 'The cable of BOX A port 1'),
+            ('A', 4, '', ('10',), 'The extension of BOX A port 4'),
+            ('B', 1, '', ('80',), 'The cable of BOX B port 1'),
+            ('B', 5, '', ('10',), 'The extension of BOX B port 5')):
+        box = ids[f'box{side}']
+        key = f'data-cable-ft-{box}-{n}'
+        if not pg.locator(f'[data-lrd-field="{key}"]').count():
+            _open_sheet(pg, box)
+        for typed in texts:
+            field, go = _type(pg, key, typed)
+            _refused(pg, before, go, what, PORT_LOG)
+            assert settled(pg, field.input_value, lambda v: v == stored, 3000) == stored, (what, typed)
+    _quiet(pg, before, _type(pg, f'data-cable-ft-{ids["boxA"]}-1', '50 ')[1])
+    _refused(pg, before, lambda: pg.evaluate("""(id) => window.app.setPortCable(
+        window.app._dataCableOwner('cvt', id), 1, {ft: 50, connector: 'cat'})""", ids['boxA']),
+             'The cable of BOX A port 1', PORT_LOG)
+
+
+def test_a_fill_of_locked_ports_alone_changes_nothing(locked):
+    """All 100', the typed length, none and Fill with only a locked screen's
+    ports to write: one error, no undo step, and the checks stay."""
+    pg, ids, before = locked
+    box = ids['boxA']
+    _open_sheet(pg, box)
+    field = '[data-lrd-field="%s"]'
+    # ports 4 and 5 ride a snake, so four of the six are the fill's
+    _refused(pg, before, lambda: pg.locator(field % f'data-cable-fill-{box}-100').click(),
+             'A fill of 4 ports', PORT_LOG)
+    pg.locator(field % f'data-cable-fill-any-{box}').fill('60')
+    _refused(pg, before, lambda: pg.locator(field % f'data-cable-fill-any-{box}-btn').click(),
+             'A fill of 4 ports', PORT_LOG)
+    # none, where the one length there is is port 1's
+    _refused(pg, before, lambda: pg.locator(field % f'data-cable-fill-{box}-none').click(),
+             'A fill of BOX A port 1', PORT_LOG)
+    try:
+        for n in (1, 4):
+            pg.locator(field % f'data-snake-tick-{box}-{n}').check()
+        pg.locator(field % f'data-cable-ticked-fill-{box}').fill('60')
+        go = pg.locator(field % f'data-cable-ticked-fill-{box}-btn').click
+        _refused(pg, before, go, 'A fill of 2 ports', PORT_LOG)
+        assert all(pg.locator(field % f'data-snake-tick-{box}-{n}').is_checked() for n in (1, 4))
+        # the length port 1 has already
+        pg.locator(field % f'data-snake-tick-{box}-4').uncheck()
+        pg.locator(field % f'data-cable-ticked-fill-{box}').fill('50')
+        _quiet(pg, before, go)
+        assert pg.locator(field % f'data-snake-tick-{box}-1').is_checked()
+        _quiet(pg, before, lambda: pg.evaluate("""(id) => {
+            const at = window.app._dataCableOwner('cvt', id);
+            return window.app.fillPortCables(at, 50, [{ number: 1 }]); }""", box))
+    finally:
+        pg.evaluate("() => { window.app._cableTicks = new Set(); }")
+
+
+def test_a_locked_screens_port_stays_where_it_plugs_in(locked):
+    """The open port's Plugs in at, and the card gear's row for a whole box."""
+    pg, ids, before = locked
+    card = ids['cardA']
+    try:
+        _open_port(pg, card, 1, ids['boxA'])
+        strip = pg.locator(f'[data-lrd-field="processor-port-plug-{card}-1"]')
+        _refused(pg, before, lambda: strip.locator('[data-level="card"]').click(),
+                 'Moving BOX A port 1', PORT_LOG)
+        assert strip.locator('[data-level="box"]').get_attribute('aria-checked') == 'true'
+    finally:
+        _close_ports(pg)
+
+
+def test_a_locked_screens_ports_are_not_released(locked):
+    """A chip dragged back to the tray and the Port Numbering panel's release
+    button keep the port, as they did."""
+    pg, ids, before = locked
+    for go in ("""(ids) => window.app._dockPerformDrop(
+                    { type: 'port', cardId: ids.cardA, port: 1 }, { kind: 'dock' })""",
+               """(ids) => window.app._takeOffer({ action: 'release', layerId: String(ids.id) })"""):
+        pg.evaluate("() => document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove())")
+        pg.evaluate(go, ids)
+        _settle(pg)
+        assert pg.evaluate(HELD_JS) == before, go
+        assert pg.evaluate("() => [...document.querySelectorAll('#app-toast-host > *')]"
+                           ".map(t => t.textContent)") == ['WALL is locked. Unlock it to change it.'], go
 
 
 def test_a_long_list_stays_on_the_screen(page):
@@ -903,6 +1067,156 @@ def test_the_open_ports_list_fits_and_says_the_whole_label(page):
 
 
 # ── last: another show, put on the server every test here shares ───────────
+
+PORTS_JS = """(ids) => {
+    const app = window.app;
+    const cables = (id) => Object.fromEntries(Object.entries(
+        app._dataCableOwner('cvt', id).rec.portCables || {}).map(([k, c]) => [k, c.ft]));
+    const card = app._dockFindCard(ids.cardA).card;
+    return { a: cables(ids.boxA), b: cables(ids.boxB), plugs: (card.ethernetPorts || []).slice(),
+             action: app.history[app.historyIndex].action, index: app.historyIndex,
+             toasts: [...document.querySelectorAll('#app-toast-host > *')].map(t => t.textContent) };
+}"""
+
+# A second wall, SIDE, on BOX A's 7 and 8 and backed up on BOX B's.
+SIDE_JS = """async (ids) => {
+    const app = window.app;
+    const send = (method, url, body) => fetch(url, {method,
+        headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}).then(r => r.json());
+    await send('POST', '/api/layer/add', {name: 'SIDE', columns: 8, rows: 4,
+                                          cabinet_width: 200, cabinet_height: 200});
+    const p = await (await fetch('/api/project')).json();
+    const side = p.layers.find(l => l.name === 'SIDE');
+    await send('PUT', `/api/layer/${side.id}`, {processorType: 'novastar-armor'});
+    app.project = await (await fetch('/api/project')).json();
+    await app.refreshProcessors();
+    await app._assignmentRequest('/api/port-assignments/place-overflow', 'POST',
+                                 {layerId: String(side.id), cardId: ids.cardA});
+    app.renderLayers();
+    app.renderHardwareDock();
+    const on = app._assignment.screens.find(s => s.layerId === String(side.id));
+    return { id: side.id, ports: on.ports.map(pt => pt.port) };
+}"""
+
+
+def test_a_fill_skips_the_locked_ports_and_fills_the_rest(e2e_server, pw_browser):
+    """WALL locked on 1-6, SIDE unlocked on 7-8: each fill writes SIDE's ports
+    in one undo step, WALL's keep theirs and the error names it once. The
+    card gear's plug row moves SIDE's ports alone. With SIDE locked too, one
+    error names both and nothing is written."""
+    context, pg, ids, errors = _seeded(pw_browser, e2e_server)
+    clear = "() => document.querySelectorAll('#app-toast-host > *').forEach(t => t.remove())"
+    locked_error = 'WALL is locked. Unlock it to change it.'
+    try:
+        _reset(pg, ids)
+        side = pg.evaluate(SIDE_JS, ids)
+        _settle(pg)
+        assert side['ports'] == [7, 8], side
+        box = ids['boxA']
+        pg.evaluate("""(id) => window.app.setPortCable(
+            window.app._dataCableOwner('cvt', id), 1, {ft: 50})""", box)
+        _settle(pg)
+        _lock(pg, ids)
+        pg.evaluate("() => window.app.resetHistory('Locked')")
+        _open_sheet(pg, box)
+        field = '[data-lrd-field="%s"]'
+        mine = {'1': 50}
+
+        def fill(go, want, index, toasts=(locked_error,)):
+            pg.evaluate(clear)
+            go()
+            _settle(pg)
+            now = pg.evaluate(PORTS_JS, ids)
+            assert now['a'] == want and now['b'] == {}, now
+            assert now['index'] == index and now['toasts'] == list(toasts), now
+            return now
+
+        def typed(key, text):
+            pg.locator(field % key).fill(text)
+            pg.locator(field % f'{key}-btn').click()
+        now = fill(lambda: pg.locator(field % f'data-cable-fill-{box}-100').click(),
+                   {**mine, '7': 100, '8': 100}, 1)
+        assert now['action'] == 'Set Port Cable', now
+        fill(lambda: typed(f'data-cable-fill-any-{box}', '60'), {**mine, '7': 60, '8': 60}, 2)
+        fill(lambda: pg.locator(field % f'data-cable-fill-{box}-none').click(), mine, 3)
+        for n in (2, 7):
+            pg.locator(field % f'data-snake-tick-{box}-{n}').check()
+        fill(lambda: typed(f'data-cable-ticked-fill-{box}', '70'), {**mine, '7': 70}, 4)
+        # the locked port's check stays, the filled one's is used up
+        assert [pg.locator(field % f'data-snake-tick-{box}-{n}').is_checked()
+                for n in (2, 7)] == [True, False]
+        pg.locator(field % f'data-snake-tick-{box}-2').uncheck()
+        _undo(pg)
+        assert pg.evaluate(PORTS_JS, ids)['a'] == mine
+        _redo(pg)
+        # both locked: one error with both names, and no undo step
+        pg.evaluate("""() => { const l = window.app.project.layers.find(x => x.name === 'SIDE');
+            l.locked = true; }""")
+        fill(lambda: pg.locator(field % f'data-cable-fill-{box}-100').click(), {**mine, '7': 70}, 4,
+             ['WALL and SIDE are locked. Unlock them to change them.'])
+        pg.evaluate("""() => { const l = window.app.project.layers.find(x => x.name === 'SIDE');
+            l.locked = false; }""")
+        # the card gear's row: all of BOX A's ports at once, less WALL's
+        fill(lambda: pg.evaluate("""(ids) => {
+            const { proc, card } = window.app._dockFindCard(ids.cardA);
+            const rows = window.app._buildCardPlugRows(proc, card);
+            rows.querySelector(`[data-lrd-field="processor-card-plug-${ids.cardA}-${ids.boxA}"]`
+                + ' [data-level="card"]').click();
+        }""", ids), mine, 5)    # (a port that moves to the RJ45 leaves its cable)
+        plugs = pg.evaluate(PORTS_JS, ids)
+        assert plugs['plugs'] == list(range(7, 17)) and plugs['action'] == 'Set Port Plugs', plugs
+        assert errors == [], errors
+    finally:
+        context.close()
+
+
+def test_a_locked_screens_ports_keep_their_picked_backup(e2e_server, pw_browser):
+    """Backups picked port by port: a locked screen's port keeps the backup it
+    has, and no other port can pick one of the locked screen's sockets as
+    its backup. The rest pick as before."""
+    context, pg, ids, errors = _seeded(pw_browser, e2e_server)
+    card = ids['cardA']
+    try:
+        _reset(pg, ids)
+        pg.evaluate("""async (ids) => {
+            const put = (url, body) => fetch(url, {method: 'PUT',
+                headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+            const at = `/api/processors/${ids.procId}/cards/${ids.cardA}`;
+            await put(at, {backupCardId: null, redundancyMode: 'manual'});
+            await put(`${at}/ports/1`, {backup: {cardId: ids.cardB, port: 1}});
+            await window.app.refreshProcessors();
+            window.app.renderHardwareDock();
+        }""", ids)
+        _settle(pg)
+        _lock(pg, ids)
+        pg.evaluate("() => window.app.resetHistory('Locked')")
+        before = pg.evaluate(HELD_JS)
+        port_box = f'processor-port-backup-port-{card}-%d'
+        for n, typed, stored, what in (
+                (1, '9', '1', 'The backup of BOX A port 1'), (1, '', '1', 'The backup of BOX A port 1'),
+                (2, '2', '', 'The backup of BOX A port 2'),
+                # port 10 is free, and socket 3 on its own card feeds WALL
+                (10, '3', '', 'The backup of BOX A port 10')):
+            _open_port(pg, card, n, ids['boxA'])
+            field, go = _type(pg, port_box % n, typed)
+            _refused(pg, before, go, what, PORT_LOG)
+            assert settled(pg, field.input_value, lambda v: v == stored, 3000) == stored, (n, typed)
+            _close_ports(pg)
+        _open_port(pg, card, 1, ids['boxA'])
+        sel = pg.locator(f'[data-lrd-field="processor-port-backup-card-{card}-1"]')
+        _refused(pg, before, lambda: sel.select_option(card), 'The backup of BOX A port 1', PORT_LOG)
+        assert settled(pg, sel.input_value, lambda v: v == ids['cardB'], 3000) == ids['cardB']
+        _close_ports(pg)
+        _open_port(pg, card, 10, ids['boxA'])
+        _type(pg, port_box % 10, '11')[1]()
+        _settle(pg)
+        assert pg.evaluate(SHOW_JS)['action'] == 'Change Port Backup'
+        assert pg.evaluate("(ids) => window.app._dockFindCard(ids.cardA).card.backupPorts", ids) == {
+            '1': {'cardId': ids['cardB'], 'port': 1}, '10': {'cardId': card, 'port': 11}}
+        assert errors == [], errors
+    finally:
+        context.close()
+
 
 def test_a_backup_of_the_boxs_own_outputs_offers_no_snake(e2e_server, pw_browser):
     """A VX1000's CVT4K-S backing up its own outputs: a snake holds the main

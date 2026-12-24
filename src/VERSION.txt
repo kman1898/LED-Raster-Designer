@@ -158,6 +158,11 @@ DATA SNAKES
 - FIX: A locked screen's ports keep their snakes. Snaking or unsnaking
   them, or changing the name or home run of a snake they are in, says the
   screen is locked and changes nothing.
+- FIX: A locked screen's ports keep everything else that is theirs too,
+  primary and backup: the cable length, the name and return name, the
+  backup you picked and where the port plugs in. Trying to change one says
+  the screen is locked. Quick fill and Fill skip those ports and fill the
+  rest.
 
 IDM LOCATOR ON A PHONE
 

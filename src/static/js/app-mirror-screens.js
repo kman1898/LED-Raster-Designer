@@ -1294,19 +1294,23 @@ class _MirrorScreens {
         return strip;
     }
 
-    // One port's strip, for the chip's editor.
+    // One port's strip, for the chip's editor. A locked screen's port stays
+    // where it plugs in (_portEditRefused).
     _buildPortPlugStrip(proc, card, port) {
         if (!port || !port.plug) return null;
+        const me = this.snakeMember(port.cvtId ? { kind: 'cvt', id: port.cvtId }
+            : { kind: 'card', id: card.id }, port.number);
         return this._buildPlugSeg(
             `processor-port-plug-${card.id}-${port.number}`, port.plug,
             this._plugCardWord(proc, card),
-            (plug) => this._processorRequest(
-                `/api/processors/${proc.id}/cards/${card.id}/ports/${port.number}`,
-                'PUT', { plug }, 'Set Port Plug'));
+            (plug) => (this._portEditRefused([me], `Moving ${this._snakeMemberWords(me)}`)
+                ? null : this._processorRequest(
+                    `/api/processors/${proc.id}/cards/${card.id}/ports/${port.number}`,
+                    'PUT', { plug }, 'Set Port Plug')));
     }
 
     // The card gear's per-OPT shortcut: each primary box whose ports have
-    // the choice, all of its ports at once.
+    // the choice, all of its ports at once but those of a locked screen.
     _buildCardPlugRows(proc, card) {
         const limit = card.plugChoicePorts;
         if (!limit) return null;
@@ -1338,7 +1342,13 @@ class _MirrorScreens {
                 this._plugCardWord(proc, card),
                 (plug) => {
                     const set = new Set(card.ethernetPorts || []);
-                    numbers.forEach(n => (plug === 'card' ? set.add(n) : set.delete(n)));
+                    const at = { kind: 'cvt', id: cvt.id };
+                    const held = [];
+                    const going = numbers.filter(n => byNumber.get(n).plug !== plug
+                        && !this._portHeldFrom(at, n, held));
+                    if (held.length) this._portsHeldSaid(held, 'Moving');
+                    if (!going.length) return null;
+                    going.forEach(n => (plug === 'card' ? set.add(n) : set.delete(n)));
                     return this._processorRequest(
                         `/api/processors/${proc.id}/cards/${card.id}`, 'PUT',
                         { ethernetPorts: [...set].sort((a, b) => a - b) },
