@@ -163,6 +163,19 @@ IMAGES AND TEXT
   and Opacity of a logo, the gradient settings and every other slider had
   this.
 
+CABLING
+
+- NEW: Right-click a screen on the Data or Power tab and pick Copy cable
+  pattern from to cable it like another screen of the show. It appears only
+  when there is one of the same size and layout, turned the same way, and
+  a group copies whole from a group like it. The Data tab copies the
+  pattern, the port order and the ports you drew; the Power tab the
+  circuits, with their 2fers and 3fers. Processors, distros, names and
+  cable lengths are not copied, and circuits that change are unplugged,
+  the way a new pattern does it. Where the other screen's voltage or
+  processor makes the runs come out another way, a message says so. One
+  undo puts it back. Thanks to kcikcreative33 for this one.
+
 DATA SNAKES
 
 - NEW: Pick a snake for each port, the way a breakout box picks a TAC.

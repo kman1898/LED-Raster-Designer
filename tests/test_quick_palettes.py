@@ -1217,7 +1217,7 @@ NEW_IN_1_8 = [
     # Pixel Map
     'canvasSizes',
     # Data
-    'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone',
+    'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone', 'copyPattern',
     'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',
     'fiberPlanChange', 'fiberPlanCat',
     # Header/Footer and Curves

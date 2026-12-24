@@ -102,9 +102,26 @@ class _ReplanMultis {
         if (!Array.isArray(this.history) || this.historyIndex < 0) return;
         const tip = this.history[this.historyIndex];
         if (!tip || !this.project) return;
+        tip.replan = this._replanRead();
+        // the show it was taken on: a record is compared only with that
+        // show, never one an open, a reload or another page put in its place
+        tip.replanProject = this.project;
+        // taken with a circuit redraw open: the plan it holds sets the
+        // redraw's cabinets aside, and the change that ends the redraw is
+        // drawing by hand, never a re-plan
+        tip.replanRedraw = !!this._overrideEditing;
+    }
+
+    // The record itself, read off the show as it is now. `all`: every
+    // screen, plugged in or not and drawn by hand too, each circuit known by
+    // its cabinets alone - what a copied cable pattern compares with
+    // (app-cable-copy.js), which replaces a circuit drawn by hand like any
+    // other.
+    _replanRead(all = false) {
         const out = new Map();
         for (const l of (this.project.layers || [])) {
-            if (!this._replanPlugged(l) || this.isCustomPower(l)) continue;
+            if (all ? (!l || (l.type || 'screen') !== 'screen')
+                : (!this._replanPlugged(l) || this.isCustomPower(l))) continue;
             const { list, sig } = this._replanCircuits(l);
             const multis = {};
             const seat = new Map();
@@ -122,19 +139,12 @@ class _ReplanMultis {
             const circuits = list.map(c => ({
                 key: c.key, num: c.num,
                 label: this.getPowerCircuitLabel(l, c.num),
-                hand: this.isRunOverridden(l, 'power', c.num),
+                hand: !all && this.isRunOverridden(l, 'power', c.num),
                 ...(seat.get(c.num) || { multi: null, tail: null }),
             }));
             out.set(l.id, { sig, circuits, multis });
         }
-        tip.replan = out;
-        // the show it was taken on: a record is compared only with that
-        // show, never one an open, a reload or another page put in its place
-        tip.replanProject = this.project;
-        // taken with a circuit redraw open: the plan it holds sets the
-        // redraw's cabinets aside, and the change that ends the redraw is
-        // drawing by hand, never a re-plan
-        tip.replanRedraw = !!this._overrideEditing;
+        return out;
     }
 
     // Undo and redo put the entry's own show back as a new object: its
@@ -173,6 +183,8 @@ class _ReplanMultis {
     // entry is taken: unplug the circuits the change re-planned, on every
     // screen it re-planned. Returns the screens written.
     _replanClearMultis(action) {
+        // a copied cable pattern has done this itself (app-cable-copy.js)
+        if (this._replanDone) return [];
         // the screens the last change cleared (_cableCarrySay reads them)
         this._replanCleared = [];
         if (!Array.isArray(this.history) || this.historyIndex < 0 || !this.project) return [];

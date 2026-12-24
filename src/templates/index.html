@@ -262,6 +262,17 @@
                  the current state and is written at open time. -->
             <div class="menu-divider custom-mode-only" style="display: none;"></div>
             <div class="menu-option custom-mode-only" data-action="custom-mode-toggle" style="display: none;"></div>
+            <!-- Copy cable pattern from <screen> (app-cable-copy.js): with
+                 the custom mode item above, on a screen of the Data or Power
+                 tab that another screen or group of the show matches. One
+                 match is a plain row naming it; several are a list. Written
+                 at open time by _fillCableCopyMenu; the one row acts as
+                 cable-copy-one, the list's entries as cable-copy-<n>. -->
+            <div class="menu-option cable-copy-row cable-copy-one" data-action="cable-copy-one" style="display: none;"></div>
+            <div class="menu-option cable-copy-row menu-has-submenu cable-copy-many" data-action="cable-copy-menu" style="display: none;">
+                <span class="menu-label-text">Copy cable pattern from</span>
+                <div id="cable-copy-submenu" class="menu-submenu"></div>
+            </div>
             <!-- A header or footer bar on the Header/Footer tab: take it off
                  (app-rigging.js _prepareRiggingBarMenu picks it first). -->
             <div class="menu-divider rigging-bar-only" style="display: none;"></div>
