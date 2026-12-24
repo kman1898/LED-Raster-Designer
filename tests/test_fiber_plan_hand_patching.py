@@ -588,6 +588,70 @@ def test_the_log_says_what_a_drag_passed_over(page, show):
         assert any(w.startswith(unit) for w in run['saw']), run
 
 
+def _message_over(page, *points):
+    """The app's own messages, still up, piled over these points of the
+    window: at the foot of a smaller one the pile is over the plan."""
+    page.evaluate("""(pts) => {
+        for (let i = 0; i < 6; i++) window.app._toast(`A message that is still up, and long enough to be a wide one, number ${i}`, false, 60000);
+        const h = document.getElementById('app-toast-host'), r = h.getBoundingClientRect();
+        const x = pts.reduce((n, p) => n + p[0], 0) / pts.length, y = pts.reduce((n, p) => n + p[1], 0) / pts.length;
+        h.style.left = `${x}px`; h.style.bottom = `${window.innerHeight - y - r.height / 2}px`; }""", [list(p) for p in points])
+    box = page.locator('#app-toast-host').bounding_box()
+    for x, y in points:
+        assert box['x'] < x < box['x'] + box['width'] and box['y'] < y < box['y'] + box['height'], (x, y, box)
+
+
+@pytest.mark.parametrize('over', ['the output', 'the first fiber', 'the last fiber', 'the box'])
+def test_a_message_on_screen_hides_nothing_from_a_drag(page, show, over):
+    """The messages at the foot of the window lie over whatever is there: a
+    drag starts, passes and ends under them as if they were not."""
+    ids, runs = show, _runs(page)
+    out, home, last, box = _dot(page, ids['out_b']), _cab(page, ids['home']), _cab(page, ids['runB']), _dot(page, ids['in_b'])
+    _message_over(page, {'the output': out, 'the first fiber': home, 'the last fiber': last, 'the box': box}[over])
+    before = _steps(page)
+    _drag(page, out, home, _loc(page, ids['truss']), last, box)
+    _patched(page, before)
+    (run,) = runs()
+    assert run['via'] == [f"cable:{ids['home']}", f"loc:{ids['truss']}", f"cable:{ids['runB']}"], run
+
+
+def _across(page, cable):
+    """Two points either side of a fiber's box, level with its middle."""
+    b = page.locator(f'.fp-bubble[data-fp-id="{cable}"]').bounding_box()
+    return (b['x'] - 12, b['y'] + b['height'] / 2), (b['x'] + b['width'] + 12, b['y'] + b['height'] / 2)
+
+
+def test_a_fast_drag_picks_up_the_fibers_it_goes_over(page, show):
+    """A quick hand, or a busy computer: the mouse is read before each
+    fiber's box and after it, never on it."""
+    ids, runs = show, _runs(page)
+    before = _steps(page)
+    page.mouse.move(*_dot(page, ids['out_b']))
+    page.mouse.down()
+    for at in (*_across(page, ids['home']), _loc(page, ids['truss']), *_across(page, ids['runB']), _dot(page, ids['in_b'])):
+        page.mouse.move(*at)
+    page.mouse.up()
+    _patched(page, before)
+    (run,) = runs()
+    assert run['via'] == [f"cable:{ids['home']}", f"loc:{ids['truss']}", f"cable:{ids['runB']}"], run
+
+
+def test_a_fast_drag_over_a_wire_does_not_pick_up_its_fiber(page, show):
+    ids = show
+    _drag(page, _dot(page, ids['out_a']), _cab(page, ids['home']), _loc(page, ids['truss']), _cab(page, ids['runB']), _dot(page, ids['in_a']))
+    settled(page, lambda: page.locator(f'#fp-stage path.fp-wire[data-fp-cab="{ids["home"]}"]').count(), lambda n: n > 0, 8000)
+    _quiet(page)
+    x, y = _on_wire(page, 'out', ids['home'], 1)
+    page.mouse.move(*_dot(page, ids['out_b']))
+    page.mouse.down()
+    page.mouse.move(x, y - 14)
+    page.mouse.move(x, y + 14)
+    page.mouse.move(x, y - 14)
+    assert page.evaluate("() => window.app._fp.drag.via") == []
+    page.keyboard.press('Escape')
+    page.mouse.up()
+
+
 # ---- an output alone on a fiber, its signal switched ------------------------
 
 def _alone(page, ids, ends):

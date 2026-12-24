@@ -150,7 +150,7 @@ class _FiberCat {
         if (snakeOf(drag.from)) { drag.width = 1; return; }
         if (drag.from.startsWith('cab:') || !this.getFiberCables().some(c => this._fpIsSnake(c))) return;
         if (drag.own == null) drag.own = drag.width;
-        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const under = this._fpUnder(e);
         const bub = under && under.closest('[data-fp-kind="cable"]');
         const dot = under && under.closest('[data-fp-dot]');
         const over = bub ? this._fpIsSnake(this.getFiberCable(bub.getAttribute('data-fp-id'))) : !!dot && snakeOf(dot.getAttribute('data-fp-dot'));

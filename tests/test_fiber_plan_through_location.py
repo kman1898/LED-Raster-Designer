@@ -260,7 +260,11 @@ def test_a_strand_in_use_is_left_alone_and_said(page, show):
     ends = [e for e in _plan(page)['ends'] if e['cable'] == ids['home']]
     a = _link(page, ids, 0)
     n = _steps(page)
-    _drag_over(page, _dot(page, ids['out_b']), _dot(page, f"cab:{ids['home']}:l:0"), _dot(page, ids['in_b']))
+    # (on to the box by way of the ground above the location: across it, the
+    # run goes through it)
+    pair, box = _dot(page, f"cab:{ids['home']}:l:0"), _dot(page, ids['in_b'])
+    above = page.locator(f'[data-fp-mid="{ids["truss"]}"]').bounding_box()['y'] - 12
+    _drag_over(page, _dot(page, ids['out_b']), pair, (pair[0], above), (box[0] - 40, above), box)
     page.mouse.up()
     settled(page, lambda: _steps(page), lambda k: k > n, 8000)
     said = page.evaluate("() => document.body.innerText")

@@ -920,11 +920,14 @@ class _Presets {
         if (isError && typeof sendClientLog === 'function') {
             sendClientLog('toast_error', { message: String(msg).slice(0, 500) });
         }
+        // Read, never pressed: the pile lies over the foot of the window,
+        // and what is under it still takes the pointer (a fiber dragged over
+        // there was missed, 2026-12-24).
         let host = document.getElementById('app-toast-host');
         if (!host) {
             host = document.createElement('div');
             host.id = 'app-toast-host';
-            host.style.cssText = 'position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:11000; display:flex; flex-direction:column; gap:6px; align-items:center;';
+            host.style.cssText = 'position:fixed; bottom:20px; left:50%; transform:translateX(-50%); z-index:11000; display:flex; flex-direction:column; gap:6px; align-items:center; pointer-events:none;';
             document.body.appendChild(host);
         }
         const t = document.createElement('div');

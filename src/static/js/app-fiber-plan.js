@@ -2235,7 +2235,7 @@ class _FiberPlan {
             }
             const group = st.picks.has(id) && st.picks.size > 1 ? [...st.picks] : null;
             if (!group && st.picks.size) { st.picks.clear(); dot.classList.remove('fp-port-pick'); }
-            st.drag = { kind: 'link', from: id, group, start: { x: d.x, y: d.y }, partner: group ? null : this._fpPartner(id), snap: false, width: this._fpDragWidth(id) };
+            st.drag = { kind: 'link', from: id, group, start: { x: d.x, y: d.y }, px: e.clientX, py: e.clientY, partner: group ? null : this._fpPartner(id), snap: false, width: this._fpDragWidth(id) };
             this._fpShowDragHints(id);
             return;
         }
@@ -2944,6 +2944,32 @@ class _FiberPlan {
             || (L.drops || []).find(r => r.kind === 'column' && inside(r)) || null;
     }
 
+    // What of the plan is under the pointer: the fiber, dot, box, processor
+    // or barrel there, whatever lies over it (a wire, a label, a window of
+    // the app); else what is on top there, a wire or the plan's own ground.
+    _fpUnder(e) {
+        const on = document.elementsFromPoint(e.clientX, e.clientY).filter(el => el.closest('#fp-stage'));
+        return on.find(el => el.closest('.fp-bubble, .fp-dev, [data-fp-dot], [data-fp-kind="barrel"], [data-fp-barrel-add]'))
+            || on[0] || document.elementFromPoint(e.clientX, e.clientY);
+    }
+
+    // The way of a drag since the pointer was last read, as points close
+    // enough together (4 px) that no fiber's box fits between two: a quick
+    // hand, or a busy computer, steps right over one. The last is `e`.
+    _fpWay(drag, e) {
+        const way = [];
+        let from = { clientX: drag.px, clientY: drag.py };
+        for (const to of [...(e.getCoalescedEvents ? e.getCoalescedEvents() : []), e]) {
+            const dx = to.clientX - from.clientX, dy = to.clientY - from.clientY;
+            const n = Math.ceil(Math.hypot(dx, dy) / 4);
+            for (let i = 1; i < n; i++) way.push({ clientX: from.clientX + dx * i / n, clientY: from.clientY + dy * i / n });
+            if (to !== e && n) way.push({ clientX: to.clientX, clientY: to.clientY });
+            from = to;
+        }
+        way.push(e);
+        return way;
+    }
+
     _fpPointerMove(e) {
         const st = this._fpState();
         const drag = st.drag;
@@ -3004,7 +3030,7 @@ class _FiberPlan {
         let end = p;
         drag.snap = false;
         document.querySelectorAll('.fp-drop-on').forEach(n => n.classList.remove('fp-drop-on'));
-        this._fpTrackVia(drag, e, p);
+        this._fpTrackVia(drag, e);
         const partner = drag.partner ? st.layout.dots.get(drag.partner) : null;
         if (partner) {
             const near = Math.hypot(p.x - partner.x, p.y - partner.y) < 46;
@@ -3022,7 +3048,7 @@ class _FiberPlan {
         }
         // a fiber's strand dragged to a port: as many as that port takes
         if (typeof drag.from === 'string' && drag.from.startsWith('cab:')) {
-            const under = document.elementFromPoint(e.clientX, e.clientY);
+            const under = this._fpUnder(e);
             const dot = under && under.closest('[data-fp-dot]');
             const id = dot && dot.getAttribute('data-fp-dot');
             const over = id && st.layout.dots.has(id) ? id : drag.from;
@@ -3078,35 +3104,47 @@ class _FiberPlan {
     // Drag-through (owner, 2026-12-20): an output's drag, held down, picks
     // up each fiber and each location it passes over, in order; let go on
     // a box input and the whole chain is patched at once.
-    _fpTrackVia(drag, e, p) {
+    _fpTrackVia(drag, e) {
         const st = this._fpState();
         const d0 = st.layout.dots.get(drag.from);
         if (drag.group) return;
+        const way = this._fpWay(drag, e);
         drag.px = e.clientX; drag.py = e.clientY;
         // a fiber's far end dragged on is its output's drag through that
         // fiber: over a location it puts a barrel there, and on to a box
         // input it patches the rest
         if (drag.thru === undefined) drag.thru = this._fpThruOf(drag.from);
-        // an open barrel dragged on: the fiber it passes over, and the strand
-        if (typeof drag.from === 'string' && drag.from.startsWith('barr:')) {
-            const under = document.elementFromPoint(e.clientX, e.clientY);
-            const c = this._fpStrandAt(under), bub = this._fpBubbleOf(under);
-            const id = c ? c.cable.id : bub ? bub.getAttribute('data-fp-id') : null;
-            if (!id) { drag.hover = null; return; }
-            if (drag.onto && drag.onto.id !== id && drag.onto.strand != null) {
-                const next = { kind: 'cable', id };
-                this._fpHoverStrand(drag, c, next, () => { drag.onto = next; });
-                return;
-            }
-            if (!drag.onto || drag.onto.id !== id) drag.onto = { kind: 'cable', id };
-            this._fpHoverStrand(drag, c, drag.onto);
-            this._fpMarkVia([drag.onto]);
+        const barrel = typeof drag.from === 'string' && drag.from.startsWith('barr:');
+        if (!barrel && !(d0 && d0.out) && !drag.thru) return;
+        if (!barrel) drag.via = drag.via || (drag.thru ? [{ kind: 'cable', id: drag.thru.cable, seed: true }] : []);
+        // (a strand is picked by the pointer resting on it: never on the way)
+        for (const at of way) {
+            const under = this._fpUnder(at);
+            this._fpSaw(drag, under, at);
+            if (barrel) this._fpPassBarrel(drag, under, at === e);
+            else this._fpPass(drag, under, at, at === e);
+        }
+        const lit = barrel ? drag.onto && [drag.onto] : drag.via;
+        if (lit && lit.length) this._fpMarkVia(lit);
+    }
+
+    // An open barrel dragged on: the fiber it passes over, and the strand.
+    _fpPassBarrel(drag, under, rest) {
+        const c = this._fpStrandAt(under), bub = this._fpBubbleOf(under);
+        const id = c ? c.cable.id : bub ? bub.getAttribute('data-fp-id') : null;
+        if (!id) { drag.hover = null; return; }
+        const next = { kind: 'cable', id };
+        if (drag.onto && drag.onto.id !== id && drag.onto.strand != null) {
+            this._fpHoverStrand(drag, rest ? c : null, next, () => { drag.onto = next; });
             return;
         }
-        if (!(d0 && d0.out) && !drag.thru) return;
-        drag.via = drag.via || (drag.thru ? [{ kind: 'cable', id: drag.thru.cable, seed: true }] : []);
-        const under = document.elementFromPoint(e.clientX, e.clientY);
-        this._fpSaw(drag, under, e);
+        if (!drag.onto || drag.onto.id !== id) drag.onto = next;
+        this._fpHoverStrand(drag, rest ? c : null, drag.onto);
+    }
+
+    // One point of an output's drag: the fiber or the location there joins
+    // the path.
+    _fpPass(drag, under, at, rest) {
         let wp = null;
         // (a fiber's box, never its wires: a wire crossed on the way is not
         // a fiber passed through)
@@ -3115,10 +3153,11 @@ class _FiberPlan {
         if (c) wp = { kind: 'cable', id: c.cable.id };
         else if (bub) wp = { kind: 'cable', id: bub.getAttribute('data-fp-id') };
         else {
-            const drop = this._fpDropAt(p);
+            const drop = this._fpDropAt(this._fpStagePoint(at));
             if (drop && drop.kind === 'mid') wp = { kind: 'loc', id: drop.beachId || '' };
         }
-        if (!c) drag.hover = null;
+        const held = rest ? c : null;
+        if (!held) drag.hover = null;
         if (!wp) return;
         const last = drag.via[drag.via.length - 1];
         if (!(last && last.kind === wp.kind && last.id === wp.id)) {
@@ -3126,14 +3165,13 @@ class _FiberPlan {
             // a fiber after a fiber, or a location after a location, replaces it
             // (the fiber the drag began on stays)
             if (last && last.kind === wp.kind && last.strand != null) {
-                this._fpHoverStrand(drag, c, wp, () => { drag.via.pop(); drag.via.push(wp); });
+                this._fpHoverStrand(drag, held, wp, () => { drag.via.pop(); drag.via.push(wp); });
                 return;
             }
             if (last && last.kind === wp.kind && !last.seed) { drag.via.pop(); }
             drag.via.push(wp);
         }
-        this._fpHoverStrand(drag, c, drag.via[drag.via.length - 1]);
-        this._fpMarkVia(drag.via);
+        this._fpHoverStrand(drag, held, drag.via[drag.via.length - 1]);
     }
 
     // What lay under the pointer on the way of a drag, for the log: each
@@ -3492,7 +3530,7 @@ class _FiberPlan {
             const from = drag.thru ? drag.thru.out : drag.from;
             // let go on a box input after passing over fibers and
             // locations: the whole chain
-            const under0 = document.elementFromPoint(e.clientX, e.clientY);
+            const under0 = this._fpUnder(e);
             const dot0 = under0 && under0.closest('[data-fp-dot]');
             let inId = dot0 && st.layout.dots.get(dot0.getAttribute('data-fp-dot')) && st.layout.dots.get(dot0.getAttribute('data-fp-dot')).input ? dot0.getAttribute('data-fp-dot') : null;
             // just off the port, the line already snapped to it: that port
@@ -3531,7 +3569,7 @@ class _FiberPlan {
         // strand on that row; on a "+ barrel": a new barrel at its location
         if (typeof drag.from === 'string' && drag.from.startsWith('cab:') && drag.from.includes(':r:')) {
             const k = st.layout.cdots.get(drag.from);
-            const on = document.elementFromPoint(e.clientX, e.clientY);
+            const on = this._fpUnder(e);
             if (k && k.cable && !this._fpIsSnake(k.cable) && on && !on.closest('[data-fp-dot]')) {
                 const add = on.closest('[data-fp-barrel-add]');
                 if (add) return this._fpOpenBarrelAt(k.cable, k.slot, add.getAttribute('data-fp-beach') || null);
@@ -3539,7 +3577,7 @@ class _FiberPlan {
                 if (hit && on.closest('[data-fp-kind="barrel"]')) return this._fpStrandOntoBarrel(hit.bar, hit.row, k.cable, k.slot + 1);
             }
         }
-        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const under = this._fpUnder(e);
         const dot = under && under.closest('[data-fp-dot]');
         let to = dot ? dot.getAttribute('data-fp-dot') : null;
         if (!to) {
@@ -3700,7 +3738,7 @@ class _FiberPlan {
         const m = st.model;
         const picks = drag.group;
         st.picks.clear();
-        const under = document.elementFromPoint(e.clientX, e.clientY);
+        const under = this._fpUnder(e);
         const dotEl = under && under.closest('[data-fp-dot]');
         const toDot = dotEl ? dotEl.getAttribute('data-fp-dot') : null;
         const over = this._fpDeviceAt(this._fpStagePoint(e));
