@@ -194,10 +194,10 @@ def snakes_before(screens=None):
             'locked': {str(l.get('id')) for l in project.get('layers') or []
                        if isinstance(l, dict) and assignment.locked_by(project, l)},
             'holders': assignment.socket_holders(
-                _processors(), _snake_screens(screens), _state().get('pins'))}
+                _processors(), snake_screens(screens), _state().get('pins'))}
 
 
-def _snake_screens(sent=None):
+def snake_screens(sent=None):
     """The screens of the show as it is now, off the page's list, or read
     from the pins where the request sent none. An empty port counts as one
     on a screen drawn by hand only: on an automatic screen it is open for
@@ -233,7 +233,7 @@ def forget_unused_snakes(begun, named=()):
     if not begun:
         return False
     project = app.current_project
-    screens = _snake_screens(begun['screens'])
+    screens = snake_screens(begun['screens'])
     pins = _state().get('pins')
     locked = begun['locked'] & {str(l.get('id')) for l in project.get('layers') or []
                                 if isinstance(l, dict)}

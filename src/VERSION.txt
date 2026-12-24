@@ -206,6 +206,10 @@ DATA SNAKES
 - FIX: Clearing a port, a breakout box or a processor leaves a locked
   screen's backup ports alone. It kept the screen's ports but dropped the
   backups you had picked for them.
+- FIX: A breakout box, a card or a processor a locked screen is on cannot
+  be removed, and its card cannot be replaced. The error names the screen,
+  whether it is the main port or the backup that is there. A box is held
+  too when removing it would move the box a locked screen is on.
 
 IDM LOCATOR ON A PHONE
 
