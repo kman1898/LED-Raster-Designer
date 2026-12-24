@@ -144,7 +144,7 @@
             <div class="menu-option" data-action="toggle-snap" data-label="Toggle Snap" data-shortcut-mac="Cmd+Shift+'" data-shortcut-win="Ctrl+Shift+'"></div>
             <div class="menu-divider"></div>
             <div class="menu-option" data-action="output-to-display" data-label="Output to Display…"></div>
-            <div class="menu-option" data-action="show-paperwork" data-label="Show Paperwork…" data-tooltip="Show Paperwork, the binder's pages for the tab you are on, as they will export, side by side in a panel over the app. Nothing is saved."></div>
+            <div class="menu-option" data-action="show-paperwork" data-label="Show Paperwork…" data-tooltip="Show Paperwork, the binder's pages as they will export, side by side in a panel over the app. Drag a page to move it or remove the ones you don't need."></div>
             <div class="menu-divider"></div>
             <!-- Named panel layouts, shared by every screen (layout-dock.js
                  fills this each time the menu opens), and Reset Layout. -->
@@ -3356,6 +3356,9 @@
                  hidden by syncBinderControls in app-binder.js. -->
             <div id="export-binder-section" style="margin-bottom: 18px; display: none;">
                 <label style="display: block; margin-bottom: 8px; color: #ccc; font-size: 13px;" data-tooltip="A drawing set: numbered sheets with a title block, the maps as numbered views, the tables beside them.">Binder:</label>
+                <!-- The show's own page order (View > Show Paperwork), said only
+                     where it has one: syncBinderControls, _syncBinderPageOrderNote. -->
+                <p id="export-binder-page-order-note" style="display: none; margin: 0 0 8px; font-size: 12px; color: #e0c36a;"></p>
                 <div class="export-views" style="display: flex; flex-direction: column; gap: 8px;">
                     <div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #aaa;">
                         <span style="flex: none; width: 92px;">Scope</span>

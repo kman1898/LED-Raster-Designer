@@ -68,7 +68,14 @@ PAPERWORK
 
 - NEW: View > Show Paperwork shows the binder's pages for the tab you are
   on, as they will export, side by side in a panel over the app. Click a
-  page to see it large. Nothing is saved.
+  page to see it large.
+- NEW: Edit the binder before you export it. In Show Paperwork, drag a
+  page to put it somewhere else, or click its X to leave it out. Removed
+  pages wait under Removed pages until you put them back. Whole binder
+  shows every page in order, so the fiber pages can go before the power
+  pages. The page numbers and the contents follow the new order, the show
+  keeps it, and every export uses it, a single screen's binder too. Reset
+  page order puts every page back.
 
 FIBER IN THE BINDER
 
