@@ -752,6 +752,13 @@ class _MenuBar {
                 // one and puts the selection on it; beach-<n> is the n-th
                 // beach armed at open time. 'beach-menu' itself is the
                 // submenu's parent and never reaches here.
+                // "Copy cable pattern from <screen>" (app-cable-copy.js):
+                // cable-copy-<n> is the n-th identical screen armed at open
+                // time; 'cable-copy-menu' is the list's parent row.
+                const cc = action && /^cable-copy-(\d+)$/.exec(action);
+                if (cc && typeof this.runCableCopyMenu === 'function') {
+                    this.runCableCopyMenu(Number(cc[1]));
+                }
                 if (action === 'beach-new') {
                     const nb = this._beachMenuActions
                         && this._beachMenuActions.newBeach;

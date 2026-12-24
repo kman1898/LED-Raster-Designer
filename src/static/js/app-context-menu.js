@@ -154,6 +154,11 @@ class _ContextMenu {
         // one; never on the dock or another tab.
         const customMode = !inDock ? this._prepareCustomModeMenu(x, y) : null;
         this._customModeMenuAction = customMode;
+        // "Copy cable pattern from <screen>" (app-cable-copy.js): Data and
+        // Power, only on a screen another one is identical to.
+        const cableCopy = !inDock && typeof this._prepareCableCopyMenu === 'function'
+            ? this._prepareCableCopyMenu(x, y) : null;
+        this._cableCopyMenuAction = cableCopy;
         // "Remove Bar": on a header or footer bar on the Header/Footer tab
         // (app-rigging.js _prepareRiggingBarMenu, which picks the bar).
         const rigBar = !inDock && typeof this._prepareRiggingBarMenu === 'function'
@@ -270,6 +275,9 @@ class _ContextMenu {
             if (customItem && customMode) {
                 customItem.textContent = customMode.label;
                 customItem.title = customMode.title;
+            }
+            if (typeof this._fillCableCopyMenu === 'function') {
+                this._fillCableCopyMenu(menu, cableCopy);
             }
             if (typeof this._fillBeachSubmenu === 'function') {
                 this._fillBeachSubmenu(menu.querySelector('#beach-submenu'), beach);
