@@ -64,6 +64,24 @@ def test_a_drag_through_two_fibers_leaves_both_open(page):
     assert [shown(page, c) for c in (home, run)] == [12, 12]
 
 
+def test_one_left_open_covers_nothing_under_it(page):
+    """A TAC of 4 grows by its ends' names: the fibers under it make way
+    for as much as it and its arrow take, and nothing else moves."""
+    ids = rig.build(page, {**SHOW, 'cables': [{'kind': 'tac', 'strands': 4, 'name': n} for n in ('ONE', 'TWO', 'THREE')]})
+    one, two, three = ids['cables']
+    was = stands(page)
+    out, box_in = [p for p in outs(page) if p[1]][0]
+    for port in (out, box_in):
+        drag(page, dot(port), bubble(one))
+    assert [shown(page, c) for c in (one, two, three)] == [4, 4, 4]
+    rects = page.evaluate("""() => Object.fromEntries([...document.querySelectorAll('#fp-stage .fp-bubble, #fp-stage .fp-cab-more')].map(e => {
+        const r = e.getBoundingClientRect(); return [e.getAttribute('data-fp-id') || 'arrow', [r.top, r.bottom]]; }))""")
+    assert rects[one][1] <= rects['arrow'][0] and rects['arrow'][1] <= rects[two][0] and rects[two][1] <= rects[three][0], rects
+    now = stands(page)
+    assert {k for k in was if was[k] != now[k]} <= {two, three}, (was, now)
+    assert now[two][1] - was[two][1] == now[three][1] - was[three][1]
+
+
 def test_a_folded_fiber_stays_folded(page):
     ids = rig.build(page, {**SHOW, 'links': [[0, 'p1', 0, [1]]]})
     home, run, _ = ids['cables']

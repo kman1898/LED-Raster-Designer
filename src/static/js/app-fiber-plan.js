@@ -1352,7 +1352,8 @@ class _FiberPlan {
                 const bub = { cable, x: lx, y: ly, ...this._fpCableSize(model, cable, paper ? bubW : null), loose: true };
                 L.cables.push(bub);
                 L.loose.push(bub);
-                ly += (asWas ? bub.h : bub.room) + 14;
+                // (room for the arrow under one its first link leaves open)
+                ly += asWas ? bub.h + 14 : bub.room + 24;
             }
         }
         // a fiber's box where it stands, or was dragged to, like every other
@@ -1520,8 +1521,13 @@ class _FiberPlan {
         const extra = this._fpPrint ? 0 : this._fpNameExtra(cable, this.fiberCableIsPlain(cable) ? w + 12 - 2 * this._fpLanePad(cable) : w, model);
         const high = (list) => Math.max(least, list.length * 10 + 14) + extra;
         const shown = this._fpShownStrands(model, cable);
-        const kept = !this._fpPrint && this._fpState().kept.has(`cab:${cable.id}`);
-        const h0 = high(kept ? fiberPositionsFor(cable.kind, this._fpSlots(cable)) : this._fpShownStrands(model, cable, true));
+        // one left open by its first link is as tall as it was, its ends'
+        // names beside its strands where they fit (_fpKeepOpen)
+        if (this._fpKeptOpen(cable.id)) {
+            const tall = shown.length * 10 + 14, h0 = Math.max(least, tall);
+            return { shown, w, h: Math.max(least + extra, tall), h0, room: h0 };
+        }
+        const h0 = high(this._fpShownStrands(model, cable, true));
         // (`room`: what a new unit keeps clear of, for its spares opened or
         // its last link unpatched, up to 24 strands')
         const room = Math.max(h0, high(Array(Math.min(24, this._fpSlots(cable)))));
@@ -4307,7 +4313,18 @@ class _FiberPlan {
         for (const k of L.procs) if (k.h > k.h0) L.grown.set(`proc:${k.p.key}`, k.h - k.h0);
         for (const k of L.boxes) if (k.b && k.h > k.h0) L.grown.set(`box:${k.b.id}`, k.h - k.h0);
         // an opened fiber (its spare strands shown) takes more room too
-        for (const c of L.cables) if (c.h > c.h0) L.grown.set(`cab:${c.cable.id}`, c.h - c.h0);
+        // (one its first link left open: only what it and its arrow would
+        // cover)
+        const all = L.cables.some(c => this._fpKeptOpen(c.cable.id)) ? this._fpRoomUnits(L).map(u => ({ key: u.key, r: this._fpUnitRect(u.kind, u.blk) })) : [];
+        for (const c of L.cables) {
+            const key = `cab:${c.cable.id}`;
+            let more = c.h - c.h0;
+            if (this._fpKeptOpen(c.cable.id)) {
+                const under = all.filter(({ key: k, r }) => k !== key && r.y >= c.y + c.h0 - 2 && r.x < c.x + c.w && c.x < r.x + r.w).map(({ r }) => r.y);
+                more = under.length ? Math.ceil(c.y + c.h + 24 - Math.min(...under)) : 0;
+            }
+            if (more > 0) L.grown.set(key, more);
+        }
         if (!L.grown.size) return 0;
         const lm = this._fpState().liveMove;
         L.room = lm && lm.room ? lm.room : this._fpRoomFor(L, L.grown);
@@ -4737,7 +4754,13 @@ class _FiberPlan {
     // not fold it (owner, 2026-12-23: "the act of patching was causing some
     // fibers to close"): it is an opened one from then on, till its arrow
     // folds it. It is as tall as it was (`kept`, _fpCableSize), so nothing
-    // under it moves. One made and patched in one gesture never stood open.
+    // under it moves but what its names or its arrow would cover
+    // (_fpMakeRoom). One made and patched in one gesture never stood open.
+    _fpKeptOpen(id) {
+        const st = this._fpState(), key = `cab:${id}`;
+        return !this._fpPrint && st.kept.has(key) && st.expanded.has(key);
+    }
+
     _fpKeepOpen(model) {
         const st = this._fpState();
         if (st.bare && st.bare.show !== this._projectEpoch) {

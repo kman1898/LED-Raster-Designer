@@ -128,12 +128,15 @@ def test_its_strands_are_drawn_named_and_taken_by_their_positions(page):
     redo(page)
     redo(page)
     assert links(page)[ports[2][1]] == [mtp, [9, 10]]
-    # the third pair let go: three pairs drawn, and two spare said
+    # the third pair let go: patching left the fiber open, so its strands
+    # are still drawn; folded, three pairs are, and two spare said
     page.mouse.click(*at(page, strand(mtp, 9)), button='right')
     assert page.inner_text('#fp-ctx .fp-ctx-h') == 'MTP A \u00b7 strand 9 Yellow'
     page.click('#fp-ctx [data-m="strand"]')
     quiet(page)
     assert ports[2][1] not in links(page) and ports[2][0] not in ends(page)
+    assert [n for n, *_ in drawn(page, mtp)] == HAVE
+    page.click(f'[data-fp-more="cab:{mtp}"]')
     assert [n for n, *_ in drawn(page, mtp)] == [1, 2, 3, 4, 11, 12]
     assert page.inner_text(f'[data-fp-more="cab:{mtp}"]').strip().endswith('2 spare')
     undo(page)
