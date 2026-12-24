@@ -263,8 +263,9 @@ WORDING
 
 GUIDES
 
-- FIX: In the Data guide, Redraw several ports as one and Pick ports with
-  Alt show their screen. It stood below the canvas, where it is not drawn.
+- FIX: Every screen a guide adds is drawn. In the Data guide and the Power
+  guide some stood below the canvas, so steps like Redraw several ports as
+  one and Edison outlets played on an empty map.
 
 HARDWARE
 
