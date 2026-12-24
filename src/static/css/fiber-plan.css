@@ -203,6 +203,8 @@
 .fp-cdot::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
 .fp-cdot-on { border-color: #f0f0f0; }
 .fp-cdot:hover { transform: scale(1.5); }
+/* (grown, it takes no more of the pointer than before: the strand next to it is 10px away) */
+.fp-cdot:hover::after, .fp-cdot.fp-dot-pick::after { inset: -2.5px; }
 .fp-zone .fp-zone-grab { pointer-events: auto; cursor: grab; }
 .fp-zone.fp-zone-sel { border: 2px solid #4aa3ff; }
 #fp-marquee { position: absolute; z-index: 30; border: 1px solid #4aa3ff; background: rgba(74,163,255,0.12); pointer-events: none; }

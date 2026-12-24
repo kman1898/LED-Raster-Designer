@@ -4772,6 +4772,8 @@ class _FiberPlan {
         const ids = new Set();
         for (const c of model.cables) {
             const key = `cab:${c.id}`;
+            // (a snake that never folds has no arrow to leave open)
+            if (this._fpIsSnake(c) && this._fpSlots(c) <= 6) continue;
             const bare = !this._fpUsedStrands(model, c).size;
             if (bare) { if (!st.gesture || was.has(c.id)) ids.add(c.id); }
             else if (was.has(c.id)) { st.expanded.add(key); st.kept.add(key); }
