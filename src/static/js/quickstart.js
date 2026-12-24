@@ -171,18 +171,15 @@
         }).then(letGo, function (e) { letGo(); throw e; });
     }
 
-    // A practice wall of the Power guide's own, under every screen there
-    // is, set by `setup` (voltage, breaker, breakout...), selected with the
-    // Power tab's fields showing it and framed. Resolves the live layer.
-    function practiceWall(name, cols, rows, setup) {
-        var a = A(), w = wall();
-        var bottom = screens().reduce(function (m, l) {
-            return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-        }, 0);
+    // A practice wall of the Power guide's own, of cabinets `px` pixels
+    // square, in a free spot of the canvas (canvasSpot), set by `setup`
+    // (voltage, breaker, breakout...), selected with the Power tab's fields
+    // showing it and framed. Resolves the live layer.
+    function practiceWall(name, cols, rows, px, setup) {
+        var a = A(), spot = canvasSpot(cols * px, rows * px);
         return j('POST', '/api/layer/add', {
-            name: name, columns: cols, rows: rows,
-            cabinet_width: w.cabinet_width, cabinet_height: w.cabinet_height,
-            offset_x: (Number(w.offset_x) || 0), offset_y: bottom + 200
+            name: name, columns: cols, rows: rows, cabinet_width: px, cabinet_height: px,
+            offset_x: spot.x, offset_y: spot.y
         }).then(function (layer) {
             practiceScreen(layer);
             setup(layer);
@@ -2828,9 +2825,9 @@
     function frameWalls() { frameLayers([wall(), wall2()]); }
     // Where a practice screen of `width` x `height` pixels stands: whole on
     // the canvas, clear of every screen there is, wherever each of them
-    // stands on Pixel Map and in Show Look. The Data tab draws nothing past
-    // the canvas's edge. The highest free spot, or with `low` the lowest,
-    // leftmost first. The guides' canvas has room for each of
+    // stands on Pixel Map and in Show Look. The Data and Power tabs draw
+    // nothing past the canvas's edge. The highest free spot, or with `low`
+    // the lowest, leftmost first. The guides' canvas has room for each of
     // them; on one that has none the screen goes under the others.
     function canvasSpot(width, height, low) {
         var r = R(), gap = 40, taken = [];
@@ -4912,16 +4909,21 @@
                     var w = wall();
                     t.mem.x = Number(w.showOffsetX != null ? w.showOffsetX : w.offset_x) || 0;
                     var pt = t.cabinetPoint(w, { index: 0 });
+                    // 150 px of the canvas at any zoom: past 200 the wall
+                    // stands on the second screen, which goes 200 px beside
+                    // it on Pixel Map (addScreen)
+                    var c = R().canvas, scale = R().zoom * c.getBoundingClientRect().width / c.width;
+                    var dx = Math.max(24, Math.round(150 * scale));
                     return t.hover(pt, { badge: 'Shift' }).then(function () {
                         press(true);
                         t.canvasDown(pt, { shiftKey: true });
                         return t.pause(PACE.dragPress);
                     }).then(function () {
-                        return t.canvasGlide({ x: pt.x + 60, y: pt.y }, { shiftKey: true });
+                        return t.canvasGlide({ x: pt.x + dx, y: pt.y }, { shiftKey: true });
                     }).then(function () {
                         return t.pause(PACE.dragHover);
                     }).then(function () {
-                        t.canvasUp({ x: pt.x + 60, y: pt.y }, { shiftKey: true });
+                        t.canvasUp({ x: pt.x + dx, y: pt.y }, { shiftKey: true });
                         press(false);
                         return t.wait(function () { var l = wall(); return l && Number(l.showOffsetX) !== t.mem.x; });
                     }).then(function () { return t.pause(PACE.dragRest); });
@@ -9983,17 +9985,17 @@
             body: 'The bottom row of Flow Pattern holds the Z patterns. Each row starts again from the same side as the first instead of running back, with a diagonal return between rows.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
-                var a = A(), w = wall();
-                var bottom = screens().reduce(function (m, l) {
-                    return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-                }, 0);
+                var a = A();
+                // low on the canvas: the practice walls after it stand
+                // between it and the demo wall
+                var spot = canvasSpot(24 * 200, 4 * 200, true);
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
                 return j('POST', '/api/layer/add', {
                     name: 'WIDE WALL', columns: 24, rows: 4,
-                    cabinet_width: w.cabinet_width, cabinet_height: w.cabinet_height,
-                    offset_x: (Number(w.offset_x) || 0), offset_y: bottom + 200
+                    cabinet_width: 200, cabinet_height: 200,
+                    offset_x: spot.x, offset_y: spot.y
                 }).then(function (layer) {
                     practiceScreen(layer);
                     a.setScreenVoltage(layer, 208);
@@ -10041,6 +10043,7 @@
                 if (!l) throw new Error('WIDE WALL is missing');
                 t.mem.layer = l.id;
                 a.selectLayer(l);
+                frameLayers([l]);  // a Go to lands framed on the demo wall
                 l.panelWatts = 200;
                 a.updateLayers([l]);
                 a.saveState('Change Panel Watts');
@@ -10084,17 +10087,15 @@
             body: 'Drag the L21-30 Edison output onto TWO SOURCES, a 208V TRUE1 wall on a Socapex: the circuits from there on ride the box at 120V, laid again at 12 A each, and the ones before stay put.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
-                var a = A(), w = wall();
-                var bottom = screens().reduce(function (m, l) {
-                    return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-                }, 0);
+                var a = A();
+                var spot = canvasSpot(12 * 200, 6 * 200);
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
                 return j('POST', '/api/layer/add', {
                     name: 'TWO SOURCES', columns: 12, rows: 6,
-                    cabinet_width: w.cabinet_width, cabinet_height: w.cabinet_height,
-                    offset_x: (Number(w.offset_x) || 0), offset_y: bottom + 200
+                    cabinet_width: 200, cabinet_height: 200,
+                    offset_x: spot.x, offset_y: spot.y
                 }).then(function (layer) {
                     practiceScreen(layer);
                     a.setScreenVoltage(layer, 208);
@@ -10223,7 +10224,7 @@
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
-                return practiceWall('EDISON WALL', 6, 3, function (layer) {
+                return practiceWall('EDISON WALL', 6, 3, 200, function (layer) {
                     a.setScreenVoltage(layer, 120);
                     layer.powerAmperage = 15;
                     layer.powerAmperageCustom = 15;
@@ -10256,7 +10257,8 @@
         // 12 A, 2,496 W, 6 cabinets a circuit, 4 circuits. Dragged onto a
         // free Socapex of the distro (20 A breakers): 16 A, 3,328 W, 8
         // cabinets, 3 circuits, and the line under the Amperage names the
-        // output.
+        // output. Its cabinets are 128 px: at 200 it is too tall for the
+        // room between the demo wall and WIDE WALL.
         pluggedBreaker: {
             since: '1.7.0',
             target: function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
@@ -10272,7 +10274,7 @@
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
-                return practiceWall('PLUGGED WALL', 6, 4, function (layer) {
+                return practiceWall('PLUGGED WALL', 6, 4, 128, function (layer) {
                     a.setScreenVoltage(layer, 208);
                     layer.powerAmperage = 15;
                     layer.powerAmperageCustom = 15;
@@ -10353,7 +10355,7 @@
                 if (!d || !n) throw new Error('the distro has no two-fer');
                 var leg = a.twoferLegBNumber(n);
                 t.mem.leg = leg;
-                return practiceWall('TWO-FER WALL', 6, 2, function (layer) {
+                return practiceWall('TWO-FER WALL', 6, 2, 200, function (layer) {
                     a.setScreenVoltage(layer, 208);
                     layer.powerAmperage = 20;
                     layer.powerAmperageCustom = 20;
@@ -10494,12 +10496,12 @@
         },
         // Redraw several circuits as one (1.7.0, app-merge-circuits.js; the
         // owner, 2026-11-12: "Redraw should work just like data"). CUT
-        // COLUMNS is 4 x 5 of the wall's cabinets at 900 W on 208V / 20A,
-        // cabled down the columns, Organized, numbered Across: a column
-        // (4,500 W) is past one circuit (4,160 W, the full 20 A on no
-        // distro), so each is cut into its
-        // top four cabinets and a one-cabinet leftover, circuits 1-4 the
-        // tops and 5-8 the leftovers. An Alt+drag along the bottom row
+        // COLUMNS is 4 x 5 cabinets of 128 px (at the wall's 200 it is too
+        // tall for the room under it) at 900 W on 208V / 20A, cabled down
+        // the columns, Organized, numbered Across: a column (4,500 W) is
+        // past one circuit (4,160 W, the full 20 A on no distro), so each is
+        // cut into its top four cabinets and a one-cabinet leftover,
+        // circuits 1-4 the tops and 5-8 the leftovers. An Alt+drag along the bottom row
         // picks 5-7, the menu redraws them as one, and three clicks draw
         // it: 8 circuits become 6.
         redrawCircuits: {
@@ -10508,10 +10510,8 @@
             body: (IS_MAC ? 'Option' : 'Alt') + '+drag across circuits, or Shift+click them, to pick them. Right-click and pick Redraw circuits as one, then click the cabinets in order: the new circuit keeps the first number and the circuits after it close up.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); },
             act: function (t) {
-                var a = A(), w = wall();
-                var bottom = screens().reduce(function (m, l) {
-                    return Math.max(m, (Number(l.offset_y) || 0) + (Number(l.rows) || 0) * (Number(l.cabinet_height) || 0));
-                }, 0);
+                var a = A();
+                var spot = canvasSpot(4 * 128, 5 * 128);
                 var find = function () {
                     return (a.project.layers || []).find(function (x) { return x.id === t.mem.layer; }) || null;
                 };
@@ -10522,8 +10522,8 @@
                 };
                 return j('POST', '/api/layer/add', {
                     name: 'CUT COLUMNS', columns: 4, rows: 5,
-                    cabinet_width: w.cabinet_width, cabinet_height: w.cabinet_height,
-                    offset_x: (Number(w.offset_x) || 0), offset_y: bottom + 200
+                    cabinet_width: 128, cabinet_height: 128,
+                    offset_x: spot.x, offset_y: spot.y
                 }).then(function (layer) {
                     practiceScreen(layer);
                     a.setScreenVoltage(layer, 208);

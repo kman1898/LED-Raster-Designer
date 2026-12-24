@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from guide_suite import (page, _restore_server_project, _guide_closed,  # noqa: E402,F401
-                         check_start, drive_whole_guide, go_to_step, step_count)
+                         check_screens_stand, check_start, drive_whole_guide, go_to_step, step_count)
 from test_tour_anchors import _wait_step  # noqa: E402
 
 GUIDE = 'binder'
@@ -164,3 +164,7 @@ def test_a_late_answer_for_the_scratch_show_keeps_the_demo_shows_ports(page):
         page.unroute('**/api/port-assignments/resolve', hold)
         page.unroute('**/api/layer/*', hold)
         page.evaluate("() => { if (window.__scratchMarked) window.__scratchMarked.armed = false; }")
+
+
+def test_every_screen_stands_whole_on_its_canvas(page):
+    check_screens_stand(page, GUIDE, adds=('XD WALL',))

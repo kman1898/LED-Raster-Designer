@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from guide_suite import (page, _restore_server_project, _guide_closed,  # noqa: E402,F401
-                         check_start, drive_whole_guide, go_to_step, step_count)
+                         check_screens_stand, check_start, drive_whole_guide, go_to_step, step_count)
 
 GUIDE = 'headerFooter'
 # The guide's steps, its intro and outro among them. A step added or taken
@@ -43,3 +43,7 @@ def test_every_step_takes_by_next(page):
 @pytest.mark.parametrize('i', range(1, STEPS))
 def test_go_to_every_step_lands_on_the_snapshot(page, i):
     go_to_step(page, GUIDE, i)
+
+
+def test_every_screen_stands_whole_on_its_canvas(page):
+    check_screens_stand(page, GUIDE, adds=('CURVE LEFT', 'CURVE MIDDLE', 'CURVE RIGHT'))

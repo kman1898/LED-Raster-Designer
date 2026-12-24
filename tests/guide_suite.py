@@ -13,7 +13,8 @@ alone, and each has a test module of its own that proves, for that guide:
     in the step's view, its check returns a note, and the callout holds
     still (placed once, moved at most once more);
   - Go to EVERY step lands on that step's shipped entry snapshot within
-    three seconds, with no shade, and the step then takes.
+    three seconds, with no shade, and the step then takes;
+  - every screen it puts in stands whole on its canvas, on no other screen.
 
 Guides never fail (owner, 2026-11-03): a step that fails here at random is
 a race in the app or the step, never a test to retry.
@@ -204,3 +205,56 @@ def go_to_step(page, guide, i, within=3.0):
     if st['state'] == 'done':
         assert st['note'].strip(), f'{where}: done, but no result note'
     _end(page)
+
+
+def _overlap(a, b):
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def check_screens_stand(page, guide, adds=(), but=()):
+    """Data, Power and Show Look draw nothing past the canvas's edge: a
+    practice screen put there played its step on an empty canvas, and the
+    step still took. From the guide's demo show its steps are applied one
+    after another, never restored from the shipped file (which is only as
+    new as its last build), and the show each step finds is read: every screen is whole on its
+    canvas, on Pixel Map and where Show Look, Data and Power have it, and
+    stands on no other. `adds`: screens the guide is known to put in. `but`:
+    steps that begin with a screen past the edge because that is what they
+    teach."""
+    start(page, guide)
+    keys = page.evaluate("window.QuickStart.state().steps")
+    last = len(keys) - 1
+    page.evaluate("(n) => { window.QuickStart.jumpTo(n, {apply: true}); }", last + 1)
+    page.wait_for_function(
+        "(i) => window.QuickStart.state().index === i || document.querySelector("
+        "'#qs-callout').getAttribute('data-qs-state') === 'failed'", arg=last, timeout=600000)
+    st = _wait_step(page, last)
+    assert st and st['qs']['index'] == last and st['qs']['jumpedVia'] == 'apply', st
+    shows = page.evaluate("() => window.QuickStart.snaps().map(s => typeof s === 'string' ? JSON.parse(s) : s)")
+    _end(page)
+    assert len(shows) == last + 1, len(shows)
+    problems, seen = [], set()
+    for key, show in zip(keys, shows):
+        canvases = {c['id']: c for c in show['canvases']}
+        for tab in ('Pixel Map', 'Show Look'):
+            stood = []
+            for l in show['layers']:
+                if (l.get('type') or 'screen') != 'screen':
+                    continue
+                seen.add(l['name'])
+                c = canvases[l['canvas_id']]
+                x, y, w, h = l['offset_x'], l['offset_y'], c['raster_width'], c['raster_height']
+                if tab == 'Show Look':
+                    x, y = l['showOffsetX'], l['showOffsetY']
+                    w, h = c['show_raster_width'], c['show_raster_height']
+                box = (x, y, l['columns'] * l['cabinet_width'], l['rows'] * l['cabinet_height'])
+                if key not in but and (x < 0 or y < 0 or x + box[2] > w or y + box[3] > h):
+                    problems.append(f"{l['name']} is off its {w} x {h} canvas on {tab}: {box}, first at {key}")
+                problems += [f'{l["name"]} stands on {name} on {tab}: {box}, {other}, first at {key}'
+                             for name, canvas, other in stood if canvas == c['id'] and _overlap(box, other)]
+                stood.append((l['name'], c['id'], box))
+    first = {}
+    for line in problems:
+        first.setdefault(line.split(', first at ')[0], line)
+    assert not first, '\n'.join(first.values())
+    assert set(adds) <= seen, (adds, sorted(seen))
