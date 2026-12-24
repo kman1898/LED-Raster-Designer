@@ -179,7 +179,7 @@
    arrow, easier connecting, moving things to a location */
 .fp-mid { border-color: #b07d00; background: rgba(242,193,78,0.05); }
 .fp-mid .fp-zone-name { color: #f2c14e; }
-.fp-mid-hint { position: absolute; left: 0; right: 0; top: 40px; text-align: center; font-size: 12px; color: #8a7a50; }
+.fp-mid-hint { position: absolute; left: 0; right: 0; top: 62px; text-align: center; font-size: 12px; color: #8a7a50; }
 .fp-zone.fp-drop-on, .fp-add-loc.fp-drop-on { border: 2px solid #f2c14e; background: rgba(242,193,78,0.14); }
 .fp-add-loc { position: absolute; box-sizing: border-box; border: 1px dashed #5a5a5a; border-radius: 10px; background: transparent; color: #969696; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .fp-add-loc:hover { color: #f0f0f0; border-color: #969696; }
@@ -252,6 +252,8 @@
 .fp-cdot.fp-barrel-out { border-color: #f5c84c; background: #1b1b1b; cursor: crosshair; }
 /* a fiber or location the held drag has passed over (drag-through) */
 .fp-via { outline: 2px solid #3fdc5a; outline-offset: 2px; box-shadow: 0 0 10px rgba(63,220,90,.55); }
+/* the strand a drag passed over: the one it will be patched on */
+.fp-cdot.fp-dot-pick { border-color: #3fdc5a; box-shadow: 0 0 0 3px #3fdc5a, 0 0 12px 4px rgba(63,220,90,.7); transform: scale(1.35); z-index: 4; }
 
 /* the grab hand, like the Pixel Map: a hand over what moves, a closed hand
    while it is held; Space shows the hand over the canvas too */

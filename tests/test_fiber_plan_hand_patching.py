@@ -411,7 +411,6 @@ def _open_barrel(page, ids, strands):
     _quiet(page)
 
 
-@pytest.mark.skip(reason='a drag that starts on an open barrel is not ported yet')
 def test_a_drag_from_a_barrel_through_a_fiber_goes_on_that_fiber(page, show):
     ids = show
     _place(page, {f"cab:{ids['runB']}": (520, 120)})
