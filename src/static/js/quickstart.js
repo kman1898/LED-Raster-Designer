@@ -1207,7 +1207,7 @@
                     a._setTileOpen(tile, true);
                 }
             }
-            try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+            intoView(el);
             r = el.getBoundingClientRect();
             if (r.width === 0 && r.height === 0) throw new Error(name + ' has no size in the tray');
             var dr = d.getBoundingClientRect();
@@ -1306,6 +1306,24 @@
             else n.classList.remove('lrd-sec-collapsed');
         }
     }
+    // `el` scrolled into sight in every panel it stands in. The browser
+    // calls an element in sight once it is inside the panel's edges, and a
+    // header that stays put as the panel scrolls (the Settings title bar)
+    // lies over the top of that: a control scrolled up to the edge stood
+    // under it, and the ring and the cursor sat on the header. So the panel
+    // then goes back far enough to clear the header.
+    var CLEAR_OF_HEAD = 8;
+    function intoView(el) {
+        try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) { return; }
+        for (var p = el.parentElement; p; p = p.parentElement) {
+            if (p.scrollHeight <= p.clientHeight || !p.scrollTop) continue;
+            for (var h = p.firstElementChild; h; h = h.nextElementSibling) {
+                if (h.contains(el) || getComputedStyle(h).position !== 'sticky') continue;
+                var hr = h.getBoundingClientRect(), r = el.getBoundingClientRect();
+                if (r.top < hr.bottom + CLEAR_OF_HEAD && r.bottom > hr.top) p.scrollTop -= hr.bottom + CLEAR_OF_HEAD - r.top;
+            }
+        }
+    }
     // Before any gesture on, or ring around, an element in a sidebar: the
     // sidebar open, every fold that hides the element undone, the element
     // scrolled into its panel's view. Synchronous - both toggles are.
@@ -1314,7 +1332,7 @@
         if (!side) return false;
         if (sidebarCollapsed(side)) setSidebarCollapsed(side, false);
         unfoldAbove(el);
-        try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+        intoView(el);
         return true;
     }
     // Everything a step shows: its target, every control it rings, every
@@ -1740,11 +1758,29 @@
         if (!el) return null;
         var r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) return null;
-        return r;
+        return inSight(el, r);
+    }
+    // The part of `el`'s rectangle its panels show: a cable sheet longer
+    // than the tray was ringed down past the foot of the window. One that
+    // is scrolled right out of sight keeps its whole rectangle.
+    function inSight(el, r) {
+        var x0 = Math.max(r.left, 0), y0 = Math.max(r.top, 0);
+        var x1 = Math.min(r.right, window.innerWidth), y1 = Math.min(r.bottom, window.innerHeight);
+        for (var n = el; n && n !== document.body; n = n.parentElement) {
+            var cs = getComputedStyle(n);
+            if (n !== el && cs.overflowY !== 'visible') {
+                var b = n.getBoundingClientRect();
+                x0 = Math.max(x0, b.left); y0 = Math.max(y0, b.top);
+                x1 = Math.min(x1, b.right); y1 = Math.min(y1, b.bottom);
+            }
+            if (cs.position === 'fixed') break;   // no panel above clips it
+        }
+        if (x1 <= x0 || y1 <= y0) return r;
+        return { left: x0, top: y0, right: x1, bottom: y1, width: x1 - x0, height: y1 - y0 };
     }
     function rectOf(el) {
         if (!el) return null;
-        try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+        intoView(el);
         return rectNow(el);
     }
     function stepTargetEl(step) {
@@ -1753,6 +1789,20 @@
         if (!sel) return null;
         try { return $(sel); } catch (e) { return null; }
     }
+    function ringList(step) {
+        return (step.ring || []).map(function (q) {
+            if (typeof q === 'function') { try { q = q(); } catch (e) { q = null; } }
+            return typeof q === 'string' ? $(q) : q;
+        }).filter(Boolean);
+    }
+    // The elements the ring is round right now, as settle() picks them.
+    function ringed() {
+        var step = S.list[S.idx];
+        if (!step || step.center) return [];
+        if (S.spotEl && S.spotEl.isConnected && rectNow(S.spotEl)) return [S.spotEl];
+        var list = ringList(step), el = stepTargetEl(step);
+        return list.length ? list : (el ? [el] : []);
+    }
     // The ring for a step: its target's rectangle, or - when the step names
     // several controls in `ring` (the two fields of a size, the columns and
     // the rows) - the one rectangle that holds them all. `measure` is how
@@ -1760,10 +1810,7 @@
     function stepRect(step, el, measure) {
         if (!step) return null;
         var read = measure || rectOf;
-        var list = (step.ring || []).map(function (q) {
-            if (typeof q === 'function') { try { q = q(); } catch (e) { q = null; } }
-            return typeof q === 'string' ? $(q) : q;
-        }).filter(Boolean);
+        var list = ringList(step);
         if (!list.length) return read(el);
         var u = null;
         list.forEach(function (e) {
@@ -2265,7 +2312,7 @@
         if (typeof target === 'string') target = $(target);
         if (!target) return null;
         if (target.nodeType === 1) {
-            try { target.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {}
+            intoView(target);
             // The element's own center, or nothing: an element with no
             // size (folded away, hidden) is reported by moveTo, never
             // stood in for by an ancestor that happens to have one - a
@@ -5460,6 +5507,8 @@
                 var p = proc();
                 return openGear(t, 'proc-' + p.id).then(function (pop) {
                     if (!pop) throw new Error('the gear popover did not open');
+                    return t.spot(pop);
+                }).then(function () {
                     var seg = $('[data-lrd-field="processor-backup-' + p.id + '"] [data-level="on"]');
                     if (!seg) throw new Error('no backup processor switch on this unit');
                     return t.click(seg, { hover: 400, rest: 1200 });
@@ -5489,6 +5538,8 @@
                 var p = proc();
                 return openGear(t, 'proc-' + p.id).then(function (pop) {
                     if (!pop) throw new Error('the gear popover did not open');
+                    return t.spot(pop);
+                }).then(function () {
                     return t.type('[data-lrd-field="processor-net-ip-' + p.id + '"]', '10.0.0.10', { enter: true });
                 }).then(function () {
                     return t.wait(function () { var q = proc(); return q && q.network && q.network.ip === '10.0.0.10'; });
@@ -5512,6 +5563,14 @@
         mixedRedundancy: {
             since: '1.6.0',
             target: function () { var h = chassis(); return h ? '[data-hwpop="proc-' + h.id + '"]' : '#hw-dock-data-controls'; },
+            // the bar and the third card's own row, once its window is up:
+            // ringed whole, the window left the guide's box nowhere to
+            // stand but over these rows
+            ring: [function () { var h = chassis(); return h ? '#hw-gear-popover [data-lrd-field="processor-redundancy-' + h.id + '"]' : null; },
+                   function () {
+                       var c = ((chassis() || {}).slots || []).filter(function (s) { return s.card; })[2];
+                       return c ? '#hw-gear-popover [data-lrd-field="processor-card-shape-' + c.card.id + '"]' : null;
+                   }],
             place: 'top', title: 'Mixed redundancy on a chassis',
             avoid: ['#processor-add-btn'],
             body: 'On a chassis like an H9 the bar adds Mixed, and each card picks its own. Here card 1 is backed up 1:1 by card 2, and card 3 splits its own ports.',
@@ -6110,6 +6169,8 @@
                 var sel = '[data-lrd-field="processor-cvt-model-' + b.id + '"]';
                 return openGear(t, 'box-' + b.id).then(function (pop) {
                     if (!pop) throw new Error('the box gear popover did not open');
+                    return t.spot(pop);
+                }).then(function () {
                     return t.wait(function () { var s = $(sel); return s && s.dataset.loaded === '1' ? s : null; }, 6000);
                 }).then(function (s) {
                     if (!s) throw new Error('the model list did not load');
@@ -7784,7 +7845,7 @@
         },
         riggingCornerSide: {
             since: '1.7.0',
-            target: '#rigging-corner-list', place: 'right', title: 'Interior or Exterior',
+            target: '#rigging-corners', place: 'right', title: 'Interior or Exterior',
             body: 'Interior folds the two sides 90&deg; toward the audience, Exterior away from them. The &times; takes the corner off and the screen is one wall again.',
             before: function () {
                 switchView('rigging');
@@ -9939,6 +10000,8 @@
                     return t.wait(function () { return popover() && $(seg); });
                 }).then(function (el) {
                     if (!el) throw new Error('the card has no RJ45 or box choice for ' + t.mem.box);
+                    return t.spot(popover());
+                }).then(function () {
                     return t.click(seg, { hover: 400, rest: 1200 });
                 }).then(function () {
                     return t.wait(function () {
@@ -12881,6 +12944,8 @@
         jumpTo: jumpTo,
         // The entry snapshots taken so far this run, by step index.
         snaps: function () { return S.snaps; },
+        // The elements the ring is round now (tests).
+        ringed: ringed,
         // The tour's signature, as the shipped snapshot file carries it.
         signature: signature,
         state: function () {

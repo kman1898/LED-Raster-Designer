@@ -138,6 +138,64 @@ CHECK_TARGET_JS = """([n, i]) => {
     return {found: true, visible: !(r.width === 0 && r.height === 0), target: t};
 }"""
 
+# What the ring is round, seen at its center: the element itself, with only
+# the guide's own overlay over it, in the visible part of every panel it
+# scrolls in, and the ring drawn there, inside those panels. A control
+# scrolled under a panel's title bar has a size, so the check above passes
+# it, while the ring and the cursor sit on the title bar. An element longer
+# than its panel is read at the center of the part the panel shows. Of
+# several controls in one ring, one the step has put away (no size) is not
+# ringed; one alone is a fault. The ring slides for 0.22 s: it is read when
+# it has stopped. One line per fault.
+RING_JS = """async () => {
+    const name = e => !e ? 'nothing' : e.id ? '#' + e.id : e.dataset && e.dataset.hwdock ? '[data-hwdock=' + e.dataset.hwdock + ']'
+        : e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className ? '.' + e.className.trim().split(/\\s+/).join('.') : '');
+    const ring = document.getElementById('qs-spot');
+    await Promise.all(ring.getAnimations().map(a => a.finished.catch(() => null)));
+    const spot = ring.getBoundingClientRect();
+    const out = [];
+    const all = window.QuickStart.ringed();
+    const sized = all.filter(e => { const r = e.getBoundingClientRect(); return r.width || r.height; });
+    if (all.length && !sized.length) out.push(`${all.map(name).join(', ')} has no size`);
+    for (const el of sized) {
+        const r = el.getBoundingClientRect();
+        let x0 = r.left, x1 = r.right, y0 = r.top, y1 = r.bottom;
+        const panels = [[{left: 0, top: 0, right: innerWidth, bottom: innerHeight}, 'the window']];
+        for (let p = el; p && p !== document.body; p = p.parentElement) {
+            const cs = getComputedStyle(p);
+            if (p !== el && cs.overflowY !== 'visible') panels.push([p.getBoundingClientRect(), name(p), p]);
+            if (cs.position === 'fixed') break;
+        }
+        for (const [b] of panels) {
+            if (r.width > b.right - b.left) { x0 = Math.max(x0, b.left); x1 = Math.min(x1, b.right); }
+            if (r.height > b.bottom - b.top) { y0 = Math.max(y0, b.top); y1 = Math.min(y1, b.bottom); }
+        }
+        const x = (x0 + x1) / 2, y = (y0 + y1) / 2;
+        const at = `${name(el)} at ${Math.round(x)},${Math.round(y)}`;
+        const outOf = panels.find(([b]) => x < b.left || x > b.right || y < b.top || y > b.bottom);
+        if (outOf) { out.push(`${at} is scrolled out of ${outOf[1]}`); continue; }
+        if (x < spot.left || x > spot.right || y < spot.top || y > spot.bottom) out.push(`${at} is outside the ring`);
+        // the ring stands 6 px clear of what it is round, in the panels
+        // that hold all of it
+        const past = panels.find(([b, , p]) => (!p || sized.every(e => p.contains(e))) && (spot.left < b.left - 7 || spot.right > b.right + 7 || spot.top < b.top - 7 || spot.bottom > b.bottom + 7));
+        if (past) out.push(`the ring round ${name(el)} runs past ${past[1]}`);
+        const top = document.elementsFromPoint(x, y).find(e => !e.closest('[id^="qs-"]'));
+        if (top !== el && !el.contains(top)) out.push(`${at} is under ${name(top)}`);
+    }
+    return out;
+}"""
+# Steps that ring something with other things drawn over its middle, on
+# purpose: a location of the Fiber Plan is a zone, and its fibers and
+# barrels are drawn on it, each an element of its own beside the zone.
+RINGS_COVERED = ('fiberPlanLocation', 'fiberPlanBarrel')
+
+
+def ring_faults(page, key):
+    """The faults of the ring round step `key`, on screen now (RING_JS)."""
+    return [line for line in page.evaluate(RING_JS)
+            if not (key in RINGS_COVERED and ' is under ' in line)]
+
+
 # The user's world, canonical: the project (order-insensitive, underscore
 # caches dropped), history, view, the cable-sheet flags and what is open.
 WORLD_JS = """() => {
@@ -626,6 +684,8 @@ def test_every_step_acts_and_checks(page):
                 problems.append(f"{where}: selector {res['target']!r} matches nothing")
             elif res['found'] and not res['visible']:
                 problems.append(f"{where}: {res['target']!r} is 0x0 in this step's view")
+            problems += [f'{where}: the ring: {line}'
+                         for line in ring_faults(page, st['qs']['steps'][i])]
             if st['state'] == 'failed' or st['fail']:
                 problems.append(f"{where}: check() returned null - {st['note']!r}")
             elif st['state'] == 'done' and not st['note'].strip():
