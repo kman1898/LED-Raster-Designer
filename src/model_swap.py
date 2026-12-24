@@ -264,6 +264,18 @@ class _Layout:
     def is_copy(self, bid):
         return self.at[bid] >= self.split
 
+    def fits_apart(self, at):
+        """Whether every box in `at` is on trunks of its own that the card
+        has, on its own side of the split."""
+        held = set()
+        for b, start in at.items():
+            run = set(range(start, start + self.takes[b]))
+            if start < 0 or max(run) >= self.trunks or run & held \
+                    or (start >= self.split) != self.is_copy(b):
+                return False
+            held |= run
+        return True
+
     def after(self):
         """The boxes past the changed one on its side of the split, in
         trunk order."""
@@ -286,15 +298,10 @@ class _Layout:
         """Whether layout `at` holds: every box on trunks of its own and on
         its own side of the split, no primary pushed across it, every
         mirror box copying what it copied."""
-        held = set()
-        for b, start in at.items():
-            run = set(range(start, start + self.takes[b]))
-            if start < 0 or start + self.takes[b] > self.trunks \
-                    or run & held or (start >= self.split) != self.is_copy(b):
-                return False
-            if start > self.at[b] and start < self.split < start + len(run):
-                return False
-            held |= run
+        if not self.fits_apart(at) or any(
+                self.at[b] < start < self.split < start + self.takes[b]
+                for b, start in at.items()):
+            return False
         return self.sources(at) == self.sources(self.at)
 
     def primary_of(self, at, copy):

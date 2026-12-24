@@ -35,6 +35,7 @@ import uuid
 from flask import Blueprint, g, request, jsonify
 
 import app
+import box_order
 import log_diff
 import port_assignment as assignment
 import processor_catalog as catalog
@@ -362,7 +363,7 @@ def _saved(state, status=200, extra=None):
         body.update({
             'stateStamp': app.processor_state_stamp(),
             'processors': _processors(),
-            'resolved': catalog.resolve_all(_processors()),
+            'resolved': box_order.resolved_tree(_processors()),
             'next_processor_seq':
                 app.current_project.get('next_processor_seq'),
             'dataCableConnectors': catalog.data_cable_connectors(),

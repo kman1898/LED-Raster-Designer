@@ -21,6 +21,9 @@ A snake outlives every one of these changes and a mode switch (section 10).
 No screen is left on a port that is gone, or on one it was not put on,
 without the reply saying so: a mode switch (section 11), a box removed
 (section 12) and a box changed on a unit with RJ45s of its own (section 13).
+
+"Put boxes in list order" (src/box_order.py), in the card's gear, closes the
+gaps that hold on purpose, when asked (section 14).
 """
 
 import copy
@@ -1219,3 +1222,208 @@ def test_a_lost_port_never_lands_on_the_units_own(client, how):
     assert body['note'] == (f'{said.format("A")} Ports 9-11 were unplugged: '
                             f'WALL ports 3-5. Place them again.')
     assert body['portAssignments'] == _project()[assignment.STATE_KEY]
+
+
+# ── 14. "Put boxes in list order" ────────────────────────────────────────
+
+def _offer(client, cid):
+    """The gear's entry: None where it is left out."""
+    return _card(client, cid).get('boxOrder')
+
+
+def _put_in_order(client, pid, cid):
+    return client.post(f'/api/processors/{pid}/cards/{cid}/box-order')
+
+
+def _out_of_order(client, pid, cid, letter):
+    """The owner's card: 1 on OPT 1, 2 on OPT 3, and 3 added later on OPT 2.
+    Returns the box ids in the order they are listed."""
+    one, two, three = [_add(client, pid, cid, f'{letter}{n}', CVT10)
+                       for n in (1, 0, 2)]
+    _ok(_remove(client, pid, two))
+    new = _add(client, pid, cid, f'{letter}3', CVT10)
+    assert _at(client, cid) == {f'{letter}1': 'OPT 1', f'{letter}2': 'OPT 3',
+                                f'{letter}3': 'OPT 2'}
+    return one, three, new
+
+
+def _pair(client, *names):
+    """Card 1 backed up port for port by Card 2, both out of order."""
+    pid, cids = _h9(client, (H4, 'independent'), (H4, 'independent'))
+    boxes = [_out_of_order(client, pid, cid, letter)
+             for cid, letter in zip(cids, 'PB')]
+    _ok(client.put(f'/api/processors/{pid}', json={'redundancy': True}))
+    _ok(client.put(f'/api/processors/{pid}/cards/{cids[0]}',
+                   json={'backupCardId': cids[1]}))
+    return pid, cids, boxes
+
+
+def _backs(client, cid):
+    """{(box, its port): (backup box, its port)} for a card's ports."""
+    names = {b['id']: b['name'] for p in _project()['processors']
+             for s in p['slots'] if s.get('card') for b in s['card']['cvts']}
+    return {(names[p['cvtId']], p['localNumber']):
+            (names[p['backedBy']['cvtId']], p['backedBy']['localPort'])
+            for p in _card(client, cid)['ports'] if p.get('backedBy')}
+
+
+@pytest.mark.parametrize('asked', [0, 1], ids=['on-the-main', 'on-the-backup'])
+def test_one_click_puts_both_cards_in_order(client, monkeypatch, asked):
+    pid, (main, back), ((_p1, p2, p3), (_b1, b2, b3)) = _pair(client)
+    sl, sr = _screen(client, 'SL'), _screen(client, 'SR')
+    _place(client, sl, 'SL', main, 17, 19)      # P2 1 to 3
+    _place(client, sr, 'SR', main, 9, 10)       # P3 1 and 2
+    _set_cables(client, pid, p2, p17=50)
+    _set_cables(client, pid, b2, p18=75)
+    _snake(client, 'RED', 100, (p2, 17), (p3, 9), (b2, 17), (b3, 10))
+    _ok(client.put(f'/api/processors/{pid}/cards/{main}/ports/18',
+                   json={'name': 'KEEP'}))
+    tac = _ok(client.post('/api/fiber-cables', json={
+        'kind': 'tac', 'strands': 12}))['fiberCables'][-1]['id']
+    _ends(client, pid, main, tac, range(3))
+    on, backs = [_faces(client, main, i) for i in (sl, sr)], \
+        _backs(client, main)
+    assert backs[('P2', 1)] == ('B2', 1) and backs[('P3', 8)] == ('B3', 8)
+    assert _offer(client, main) == {'why': '', 'pair': 'Card 2'}
+    assert _offer(client, back) == {'why': '', 'pair': 'Card 1'}
+    before = copy.deepcopy(client.get('/api/project').get_json())
+    said = []
+    import routes_processors
+    monkeypatch.setattr(routes_processors, 'log_event',
+                        lambda action, details=None, **kw:
+                        said.append((action, kw.get('msg'))))
+
+    body = _ok(_put_in_order(client, pid, (main, back)[asked]))
+    assert _at(client, main) == {'P1': 'OPT 1', 'P2': 'OPT 2', 'P3': 'OPT 3'}
+    assert _at(client, back) == {'B1': 'OPT 1', 'B2': 'OPT 2', 'B3': 'OPT 3'}
+    assert body['note'] == (
+        'P2 moved to OPT 2, P3 moved to OPT 3, with their screens. Card 2 '
+        'backs up Card 1, so its boxes moved to match: B2 to OPT 2 and B3 to '
+        'OPT 3.')
+    assert said == [('processor_box_order', body['note'])]
+    assert [_faces(client, main, i) for i in (sl, sr)] == on
+    assert (_ports(sl), _ports(sr)) == ([9, 10, 11], [17, 18])
+    assert body['portAssignments'] == _project()[assignment.STATE_KEY]
+    assert _backs(client, main) == backs
+    assert _cables(p2) == {'9': {'ft': 50}}
+    assert _cables(b2) == {'10': {'ft': 75}}
+    assert _snakes() == {'RED': (100, [(p2, 9), (p3, 17), (b2, 9), (b3, 18)])}
+    assert _raw(_project(), main)['portNames'] == {'10': 'KEEP'}
+    assert {e['out']: e['strands'] for e in body['fiberPlan']['ends']} == {
+        f'{pid}:{main}:0': [1, 2], f'{pid}:{main}:2': [3, 4],
+        f'{pid}:{main}:1': [5, 6]}
+    # nothing holds an OPT any more, and there is nothing left to offer
+    assert all('trunk' not in b for c in (main, back)
+               for b in _raw(_project(), c)['cvts'])
+    assert _offer(client, main) is None and _offer(client, back) is None
+
+    _ok(client.put('/api/project', json=copy.deepcopy(before)))
+    now = client.get('/api/project').get_json()
+    for key in ('processors', 'snakes', 'fiberPlan', assignment.STATE_KEY):
+        assert now[key] == before[key], key
+
+
+def test_hand_picked_backups_go_along(client):
+    pid, (cid, other) = _h9(client, (H4, 'independent'), (H4, 'independent'))
+    _out_of_order(client, pid, cid, 'P')
+    for name in 'XYZ':
+        _add(client, pid, other, name, CVT10)
+    _ok(client.put(f'/api/processors/{pid}', json={'redundancy': True}))
+    _ok(client.put(f'/api/processors/{pid}/cards/{cid}',
+                   json={'redundancyMode': 'manual'}))
+    for n, to in ((17, 9), (9, 3)):                 # P2 1 on Y 1, P3 1 on X 3
+        _ok(client.put(f'/api/processors/{pid}/cards/{cid}/ports/{n}',
+                       json={'backup': {'cardId': other, 'port': to}}))
+    picks = _backs(client, cid)
+    assert picks == {('P2', 1): ('Y', 1), ('P3', 1): ('X', 3)}
+    _ok(_put_in_order(client, pid, cid))
+    assert _backs(client, cid) == picks
+
+
+def test_boxes_that_do_not_match_the_backup_cards_move_alone(client):
+    pid, (main, back) = _h9(client, (H4, 'independent'), (H4, 'independent'))
+    _out_of_order(client, pid, main, 'P')
+    _add(client, pid, back, 'B1', CVT4K)
+    _ok(client.put(f'/api/processors/{pid}', json={'redundancy': True}))
+    _ok(client.put(f'/api/processors/{pid}/cards/{main}',
+                   json={'backupCardId': back}))
+    assert _offer(client, main) == {'why': '', 'pair': ''}
+    body = _ok(_put_in_order(client, pid, main))
+    assert _at(client, main) == {'P1': 'OPT 1', 'P2': 'OPT 2', 'P3': 'OPT 3'}
+    assert _at(client, back) == {'B1': 'OPT 1-2'}
+    assert body['note'] == (
+        'P2 moved to OPT 2. P3 moved to OPT 3. Card 2 backs up Card 1, but '
+        'their boxes do not match, so the boxes on Card 2 stayed where they '
+        'are.')
+
+
+def test_a_gap_closes_and_boxes_in_order_offer_nothing(client):
+    pid, (cid,) = _h9(client, (H4, 'independent'))
+    _a, b, _c = [_add(client, pid, cid, name, CVT10) for name in 'ABC']
+    assert _offer(client, cid) is None
+    resp = _put_in_order(client, pid, cid)
+    assert (resp.status_code, resp.get_json()) == (
+        409, {'error': 'The boxes are in list order already.'})
+    _ok(_remove(client, pid, b))
+    wall = _screen(client, 'WALL')
+    _place(client, wall, 'WALL', cid, 17, 18)
+    assert _offer(client, cid) == {'why': '', 'pair': ''}
+    body = _ok(_put_in_order(client, pid, cid))
+    assert body['note'] == 'C moved to OPT 2 with its screen.'
+    assert _ports(wall) == [9, 10]
+    assert _card(client, cid)['gaps'] == []
+
+
+@pytest.mark.parametrize('mode', ['backup', 'copy'])
+def test_a_box_on_a_copy_opt_stays_on_one_with_its_main(client, mode):
+    """An enhanced H_4xfiber: OPT 5 to 8 copy OPT 1 to 4. A2 goes with A."""
+    pid, (cid,) = _h9(client, (H4E, mode))
+    a = _add(client, pid, cid, 'A0', CVT10)
+    b = _add(client, pid, cid, 'A', CVT10)
+    raw = _raw(_project(), cid)['cvts']
+    _add(client, pid, cid, 'A2', CVT10, backupOf=b)
+    raw[2]['trunk'] = 5
+    _ok(_remove(client, pid, a))
+    assert _at(client, cid) == {'A': 'OPT 2', 'A2': 'OPT 6'}
+    _ok(_put_in_order(client, pid, cid))
+    assert _at(client, cid) == {'A': 'OPT 1', 'A2': 'OPT 5'}
+    assert _offer(client, cid) is None
+
+
+def test_boxes_the_unit_pairs_by_output_are_grayed_with_the_reason(client):
+    """An SX40 backs A up with B and C with D: XD 3 on C, put on B, would
+    become the backup of XD 1."""
+    pid, cid = _unit(client, 'brompton-sx40')
+    _ok(client.put(f'/api/processors/{pid}', json={'redundancy': True}))
+    have = _card(client, cid)['cvts']
+    for b in have:
+        _ok(_remove(client, pid, b['id']))
+    ids = [_add(client, pid, cid, f'XD {n}', 'brompton-xd') for n in range(3)]
+    _ok(_remove(client, pid, ids[1]))
+    why = _offer(client, cid)['why']
+    assert why.startswith('The boxes back each other up by ')
+    before = copy.deepcopy(_project())
+    resp = _put_in_order(client, pid, cid)
+    assert (resp.status_code, resp.get_json()) == (409, {'error': why})
+    assert _project() == before
+
+
+def test_a_locked_screen_on_a_box_that_would_move_refuses(client):
+    pid, (main, _back), _boxes = _pair(client)
+    sl = _screen(client, 'SL')
+    _place(client, sl, 'SL', main, 17, 19)
+    _layer(sl)['locked'] = True
+    before = copy.deepcopy(_project())
+    resp = _put_in_order(client, pid, main)
+    assert resp.status_code == 409
+    assert resp.get_json() == {
+        'error': 'P2 would move. SL is locked. Unlock it to change it.',
+        'locked': True}
+    assert _project() == before
+    # one on a box that stays holds nothing up
+    _layer(sl)['locked'] = False
+    kept = _screen(client, 'KEPT')
+    _place(client, kept, 'KEPT', main, 1, 2)
+    _layer(kept)['locked'] = True
+    _ok(_put_in_order(client, pid, main))
+    assert _ports(kept) == [1, 2]

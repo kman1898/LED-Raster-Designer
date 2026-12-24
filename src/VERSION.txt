@@ -221,6 +221,11 @@ HARDWARE
   dropped on the switch in the Hardware tray lands, and an RS12 can
   become a GSM4210P. A switch keeps its outputs when the one before it
   goes.
+- NEW: Put boxes in list order, in a card's gear menu, when its breakout
+  boxes are out of order or have a gap between them. One click puts them on
+  OPT 1, 2, 3 in the order they are listed, with their screens, cables,
+  snakes and names. If another card backs that card up, its boxes move to
+  match.
 - CHANGE: Two or more switches of one model on the same HELIOS get a
   letter each, "RS12 / MSM4214X A" and "RS12 / MSM4214X B", so they can
   be told apart everywhere the app and its paperwork name them. The
