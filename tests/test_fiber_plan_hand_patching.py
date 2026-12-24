@@ -567,6 +567,27 @@ def test_a_bidi_port_takes_one_strand_with_the_spares_folded_too(page, bidi):
     assert _colors(page) == []
 
 
+# ---- what a drag passes over ------------------------------------------------
+
+def _runs(page):
+    """What each run patched by a drag from here on logged, once it is in:
+    a function that reads them. (The page logs with sendBeacon.)"""
+    page.evaluate("""() => { window.__runs = [];
+        if (window.__beacon) return; window.__beacon = navigator.sendBeacon.bind(navigator);
+        navigator.sendBeacon = (u, b) => { try { b.text().then(t => { const j = JSON.parse(t); if (j.action === 'fiber_plan_drag_through') window.__runs.push(j.details); }); } catch (e) {} return window.__beacon(u, b); }; }""")
+    return lambda: page.evaluate("() => window.__runs")
+
+
+def test_the_log_says_what_a_drag_passed_over(page, show):
+    ids, runs = show, _runs(page)
+    before = _steps(page)
+    _drag(page, _dot(page, ids['out_b']), _cab(page, ids['home']), _loc(page, ids['truss']), _cab(page, ids['runB']), _dot(page, ids['in_b']))
+    _patched(page, before)
+    (run,) = runs()
+    for unit in (f"cable:{ids['home']} @", f"cable:{ids['runB']} @", f"{ids['in_b']} @"):
+        assert any(w.startswith(unit) for w in run['saw']), run
+
+
 # ---- an output alone on a fiber, its signal switched ------------------------
 
 def _alone(page, ids, ends):

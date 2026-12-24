@@ -3106,6 +3106,7 @@ class _FiberPlan {
         if (!(d0 && d0.out) && !drag.thru) return;
         drag.via = drag.via || (drag.thru ? [{ kind: 'cable', id: drag.thru.cable, seed: true }] : []);
         const under = document.elementFromPoint(e.clientX, e.clientY);
+        this._fpSaw(drag, under, e);
         let wp = null;
         // (a fiber's box, never its wires: a wire crossed on the way is not
         // a fiber passed through)
@@ -3133,6 +3134,18 @@ class _FiberPlan {
         }
         this._fpHoverStrand(drag, c, drag.via[drag.via.length - 1]);
         this._fpMarkVia(drag.via);
+    }
+
+    // What lay under the pointer on the way of a drag, for the log: each
+    // thing once as the pointer comes onto it, and where, the last 24. A
+    // drag that missed a fiber says what was in the way.
+    _fpSaw(drag, el, e) {
+        const unit = el && el.closest('[data-fp-kind], [data-fp-dot], [id]');
+        const name = !unit ? 'nothing' : unit.dataset.fpDot || (unit.dataset.fpKind ? `${unit.dataset.fpKind}:${unit.dataset.fpId || ''}` : `#${unit.id}`);
+        const saw = drag.saw = drag.saw || [];
+        if (saw.length && saw[saw.length - 1].startsWith(`${name} @`)) return;
+        saw.push(`${name} @${Math.round(e.clientX)},${Math.round(e.clientY)}`);
+        if (saw.length > 24) saw.shift();
     }
 
     // A strand the drag is held on for a moment (STRAND_HOLD) is the one
@@ -3256,12 +3269,12 @@ class _FiberPlan {
     // With no box input (null) it goes as far as the last fiber or location
     // it passed: let go there, that hop is the end, and every fiber the drag
     // crossed is in the path.
-    _fpDragThrough(outId, via, inId) {
+    _fpDragThrough(outId, via, inId, saw = []) {
         if (inId && this._fpRefuseLocked([inId.split(':')[0]])) return Promise.resolve();
-        return this._fpGesture('Patch Fiber Run', () => this._fpDragThroughNow(outId, via, inId));
+        return this._fpGesture('Patch Fiber Run', () => this._fpDragThroughNow(outId, via, inId, saw));
     }
 
-    async _fpDragThroughNow(outId, via, inId) {
+    async _fpDragThroughNow(outId, via, inId, saw = []) {
         const st = this._fpState();
         const [boxId, key] = inId ? inId.split(':') : [null, null];
         const bx = boxId ? st.model.byBox.get(boxId) : null;
@@ -3279,7 +3292,7 @@ class _FiberPlan {
         if (inId && via.some(v => v.kind === 'cable' && this._fpIsSnake(this.getFiberCable(v.id)))) return this._fpThroughSnake(outId, via, inId);
         const why = bx && via[0].kind === 'cable' && via.length === 1 ? this.fiberLinkModeRefusal(bx.box, this.getFiberCable(via[0].id) || {}) : '';
         if (why) { this._toast(why, true, 6000); return; }
-        sendClientLog('fiber_plan_drag_through', { out: outId, via: via.map(v => `${v.kind}:${v.id}`), box: bx ? bx.title : null, key }, { area: 'fiber' });
+        sendClientLog('fiber_plan_drag_through', { out: outId, via: via.map(v => `${v.kind}:${v.id}`), box: bx ? bx.title : null, key, saw }, { area: 'fiber' });
         let i = 0, fiber = null;
         const madeIds = [];
         if (via[0].kind === 'cable') { fiber = this.getFiberCable(via[0].id); i = 1; }
@@ -3491,7 +3504,7 @@ class _FiberPlan {
                     inId = keys.find(k => k === drag.partner) || keys.find(k => !st.layout.dots.get(k).input.cable) || keys[0] || null;
                 }
             }
-            if (inId) return this._fpDragThrough(from, drag.via, inId);
+            if (inId) return this._fpDragThrough(from, drag.via, inId, drag.saw);
             // let go on the fiber or at the location it passed last, with
             // hops before it: the chain as far as there
             let last = drag.via[drag.via.length - 1];
@@ -3510,7 +3523,7 @@ class _FiberPlan {
             // strand of a fiber on its way: then it is a chain, to there)
             const hops = drag.via.some(v => v.kind === 'loc') && (!cab0 || !!drag.thru || drag.via.some(v => v !== last && v.strand != null));
             if (there && cab0 && hops) last.strand = st.layout.cdots.get(dot0.getAttribute('data-fp-dot')).slot + 1;
-            if (there && (hops || (!cab0 && !drag.thru)) && drag.via.length > 1 && drag.via[0].kind === 'cable') return this._fpDragThrough(from, drag.via, null);
+            if (there && (hops || (!cab0 && !drag.thru)) && drag.via.length > 1 && drag.via[0].kind === 'cable') return this._fpDragThrough(from, drag.via, null, drag.saw);
         }
         if (drag.snap && drag.partner) return this._fpConnect(drag.from, drag.partner);
         if (drag.group) return this._fpGroupDrop(drag, e);
