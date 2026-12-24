@@ -134,7 +134,11 @@ def reset(page, specs=(WALL,), locks=LOCKS):
 
 
 def layer(page, layer_id):
-    return page.evaluate("(id) => JSON.parse(JSON.stringify(window.app.project.layers.find(l => l.id === id)))", layer_id)
+    """The page's copy of a screen, without the boxes a draw notes on it
+    (where its name stands): a read before the draw an undo asks for has
+    none, and compared unequal to one after it (CI)."""
+    return page.evaluate("""(id) => JSON.parse(JSON.stringify(window.app.project.layers.find(l => l.id === id),
+        (k, v) => /^_\\w+HitRect$/.test(k) ? undefined : v))""", layer_id)
 
 
 def served(page, layer_id):

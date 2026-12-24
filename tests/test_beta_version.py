@@ -171,6 +171,8 @@ def test_the_page_names_a_beta_build(e2e_server, pw_browser):
         pg.wait_for_function("() => document.getElementById('app-version-label').textContent === 'v1.5.3-beta.1'")
         assert 'v1.5.3-beta.1' in pg.title()
         assert pg.evaluate("() => window.app.appVersion()") == '1.5.3-beta.1'
+        # the version can answer before the page's first show is in
+        pg.wait_for_function("() => window.app._initialLoadComplete === true")
         stamped = pg.evaluate("() => JSON.parse(window.app.serializeProjectForFile()).app_version")
         assert stamped == '1.5.3-beta.1'
     finally:
