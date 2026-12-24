@@ -2962,6 +2962,16 @@ class _HardwareDock {
         const rename = (body, action) => this._processorRequest(
             `/api/processors/${proc.id}/cards/${card.id}/ports/${port.number}`,
             'PUT', body, action);
+        // The port of a locked screen keeps its names and its backup
+        // (_portEditRefused); the name it has already is no attempt.
+        const me = this.snakeMember(opts.snakeOwner || { kind: 'card', id: card.id }, port.number);
+        const renameEnd = (val, stored, what, body, action) => {
+            if (!this._snakeMembersLockedBy([me]).length) {
+                rename(body, action);
+            } else if (val !== ((stored || {})[String(port.number)] || '')) {
+                this._portEditRefused([me], `${what} ${this._snakeMemberWords(me)}`);
+            }
+        };
 
         // Two ends of one socket, named side by side. The fields share a
         // wrapping line of their own: two 70px boxes fit abreast in a chip
@@ -2987,7 +2997,8 @@ class _HardwareDock {
                 unnamed: `Name this port. It beats the ${this.unitWordFor(proc, card)}’s template for `
                     + 'this port only.',
             },
-            (val) => rename({ name: val }, 'Rename Processor Port')));
+            (val) => renameEnd(val, card.portNames, 'Naming',
+                               { name: val }, 'Rename Processor Port')));
         names.appendChild(this._buildPortNameField(
             'Return',
             `processor-port-return-${card.id}-${port.number}`,
@@ -3001,8 +3012,8 @@ class _HardwareDock {
                     + 'derived from the primary: its leading P becomes R '
                     + '(R1-1 for P1-1), any other name takes an R after it.',
             },
-            (val) => rename({ returnName: val },
-                            'Rename Processor Port Return')));
+            (val) => renameEnd(val, card.returnPortNames, 'Naming the return of',
+                               { returnName: val }, 'Rename Processor Port Return')));
         if (opts.snakeOwner) {
             names.appendChild(this._buildPortSnakeField(opts.snakeOwner, port.number));
         }
@@ -3142,6 +3153,11 @@ class _HardwareDock {
                 const body = portBox.value.trim() === '' || !(value >= 1)
                     ? { backup: null }
                     : { backup: { cardId: cardSel.value, port: value } };
+                // a locked screen's port keeps its backup, and its socket
+                // is not taken as the backup of another
+                const both = body.backup
+                    ? [me, this.snakeMember({ kind: 'card', id: cardSel.value }, value)] : [me];
+                if (this._portEditRefused(both, `The backup of ${this._snakeMemberWords(me)}`)) return;
                 rename(body, 'Change Port Backup');
             };
             cardSel.addEventListener('change', commit);

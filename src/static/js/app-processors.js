@@ -2879,16 +2879,32 @@ class _Processors {
     // True, with the locked error said and logged, where a change would
     // reach a port that feeds a locked screen: a locked screen never changes
     // (owner, 2026-10-16), and that holds for the cable its ports ride.
-    _snakePickRefused(members, what) {
+    _snakePickRefused(members, what, event = 'data_snake_pick_locked_refused') {
         const held = this._snakeMembersLockedBy(members);
         if (!held.length) return false;
         const names = held.map(l => l.name || `Screen ${l.id}`);
         if (typeof this._showLockedError === 'function') this._showLockedError(held);
-        sendClientLog('data_snake_pick_locked_refused', {
+        sendClientLog(event, {
             ports: (members || []).map(m => this._snakeMemberWords(m)), screens: names,
         }, { area: 'data', level: 'warn',
              msg: `${what} refused: ${names.join(', ')} ${names.length === 1 ? 'is' : 'are'} locked` });
         return true;
+    }
+
+    // The same for what a port has of its own, primary or backup: its cable,
+    // its names, its picked backup, where it plugs in. The field typed in
+    // shows what is stored again.
+    _portEditRefused(members, what) {
+        if (!this._snakePickRefused(members, what, 'data_port_locked_refused')) return false;
+        this._rebuildAfterGesture(() => this.renderHardwareDock());
+        return true;
+    }
+
+    // An edit of many ports leaves the ones a locked screen is on as they
+    // are and names the screens once. `held` are those it would have changed.
+    _portsHeldSaid(held, what) {
+        this._snakePickRefused(held, `${what} ${this._snakePortsWords(held)}`,
+                               'data_port_locked_refused');
     }
 
     _snakePortsWords(members) {
@@ -3127,7 +3143,7 @@ class _Processors {
     // 'Set Port Cable'); on a socket in a snake it is the EXTENSION from
     // the snake's fan-out to the panel (ONE 'Set Port Extension') - the
     // same store, the same PUT, read apart by whether the socket is
-    // snaked (_dataPortCableOn).
+    // snaked (_dataPortCableOn). The port of a locked screen keeps its own.
     setPortCable(owner, socket, cable, action = null) {
         if (!action) {
             action = this.dataPortSnake(owner, socket)
@@ -3137,11 +3153,24 @@ class _Processors {
         // a self-backing box's backup output: its own 'r' key
         // (backupCableKey)
         const key = /^r\d+$/.test(String(socket)) ? String(socket) : String(parseInt(socket, 10));
+        const was = stores.portCables[key] || {};
         const before = JSON.stringify(stores.portCables[key] || null);
+        const port = this.snakeMember(owner, key.replace('r', ''));
+        const held = this._snakeMembersLockedBy([port]).length > 0;
+        const refuse = () => {
+            this._portEditRefused([port], `The ${this.dataPortSnake(owner, socket) ? 'extension' : 'cable'} of `
+                + this._snakeMemberWords(port));
+            return Promise.resolve();
+        };
         // a length typed as text reads the way every typed length does
         // (readTypedLength): converted and said, or refused and kept
         let ft = cable ? this.parseCableLength(cable.ft) : null;
-        if (cable && typeof cable.ft === 'string') {
+        if (cable && typeof cable.ft === 'string' && held) {
+            // refused below: a conversion is not said as if it stood
+            const read = this.parseTypedCableLength(cable.ft);
+            if (read.bad) return refuse();
+            ft = read.n;
+        } else if (cable && typeof cable.ft === 'string') {
             const read = this.readTypedLength(cable.ft, 'cable');
             if (!read.ok) return Promise.resolve();
             ft = read.n;
@@ -3155,6 +3184,12 @@ class _Processors {
             stores.portCables[key] = {};
             if (Number.isFinite(ft) && ft > 0) stores.portCables[key].ft = ft;
             if (connector) stores.portCables[key].connector = connector;
+        }
+        if (held) {
+            // (the resolved tree carries an unset connector as null)
+            const now = stores.portCables[key] || {};
+            return (now.ft || null) === (was.ft || null)
+                && (now.connector || null) === (was.connector || null) ? Promise.resolve() : refuse();
         }
         if (JSON.stringify(stores.portCables[key] || null) === before) {
             return Promise.resolve();
@@ -3172,6 +3207,7 @@ class _Processors {
     // (owner, 2026-11-16: the backups of looped XDs were left out on a
     // minimized processor). Snaked sockets are left alone - their run is
     // the snake's, and an extension is typed per member, never filled.
+    // A locked screen's sockets keep what they have, said once.
     //
     // "Carries something" is the assignment's answer (_portOccupants): a
     // screen's port on the socket, or the return of a used port on a
@@ -3183,6 +3219,7 @@ class _Processors {
     // takes the whole fill back (_clearForSnake's pattern).
     fillPortCables(owner, ft, ports) {
         const touched = new Map();
+        const held = [];
         const storeOf = (at) => {
             const k = `${at.kind}:${at.id}`;
             if (!touched.has(k)) {
@@ -3204,14 +3241,17 @@ class _Processors {
             const key = p.cableKey || String(p.number);
             const cables = at.stores.portCables;
             if (ft == null) {
+                if (this._portHeldFrom(at.owner, p.number, held, !cables[key])) return;
                 delete cables[key];
                 return;
             }
             if (!this._portOccupants(at.owner.cardId, p.number).length) return;
+            if (this._portHeldFrom(at.owner, p.number, held, (cables[key] || {}).ft === ft)) return;
             const next = { ft };
             if (cables[key] && cables[key].connector) next.connector = cables[key].connector;
             cables[key] = next;
         });
+        if (held.length) this._portsHeldSaid(held, 'A fill of');
         const changed = [...touched.values()]
             .filter(t => JSON.stringify(t.stores.portCables) !== t.before);
         let chain = Promise.resolve();
@@ -3220,6 +3260,16 @@ class _Processors {
                 i === changed.length - 1 ? 'Set Port Cable' : null));
         });
         return chain;
+    }
+
+    // Does a locked screen keep this socket from an edit of many ports? One
+    // it would have changed goes on the edit's `held` list (_portsHeldSaid);
+    // `same`, one that has the value already, is no attempt to change it.
+    _portHeldFrom(owner, socket, held, same = false) {
+        const m = this.snakeMember(owner, socket);
+        if (!this._snakeMembersLockedBy([m]).length) return false;
+        if (!same) held.push(m);
+        return true;
     }
 
     // Who is sitting on one card port, as the assignment last resolved it.
