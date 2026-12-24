@@ -113,6 +113,9 @@ RESOLVE_CASES = [
     # the old name is the bar's row now
     ('Header Bar - Double|EA', ['Header Bar, Double|EA'], 'Header Bar, Double|EA'),
     ('Footer Bar - Corner (1 panel)|EA', [], 'Footer Bar, Corner (1 panel)|EA'),
+    # a bar past a quad read "5-way", and is "5 wide" now
+    ('Header Bar, 5-way|EA', ['Header Bar, 5 wide|EA'], 'Header Bar, 5 wide|EA'),
+    ('Footer Bar - 6-way|EA', ['Footer Bar, 6 wide|EA'], 'Footer Bar, 6 wide|EA'),
     # a distro with no Type was "Distro", and is its rating now (owner,
     # 2026-12-15): the one such row, not either of two; a row that still
     # reads "Distro" is itself, and a typed Type never takes it

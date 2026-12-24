@@ -2029,11 +2029,14 @@
                             <div style="display: flex; gap: 4px;">
                                 <button type="button" class="btn btn-secondary rigging-size-btn" data-size="1" style="flex: 1; padding: 4px 6px; font-size: 11px;">1</button>
                                 <button type="button" class="btn btn-secondary rigging-size-btn" data-size="2" style="flex: 1; padding: 4px 6px; font-size: 11px;">2</button>
-                                <button type="button" id="rigging-size-more" class="btn btn-secondary rigging-size-btn" style="flex: 1; padding: 4px 6px; font-size: 11px;" data-tooltip="More sizes, the triple and the quad" aria-expanded="false">+</button>
+                                <button type="button" id="rigging-size-more" class="btn btn-secondary rigging-size-btn" style="flex: 1; padding: 4px 6px; font-size: 11px;" data-tooltip="More sizes, 3 to 6 panels wide and any other you type" aria-expanded="false">+</button>
                             </div>
-                            <div id="rigging-size-extra" style="display: none; gap: 4px; margin-top: 4px;">
-                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="3" style="flex: 1; padding: 4px 6px; font-size: 11px;">3</button>
-                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="4" style="flex: 1; padding: 4px 6px; font-size: 11px;">4</button>
+                            <div id="rigging-size-extra" class="rigging-size-extra" style="display: none;">
+                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="3">3</button>
+                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="4">4</button>
+                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="5">5</button>
+                                <button type="button" class="btn btn-secondary rigging-size-btn" data-size="6">6</button>
+                                <input type="text" id="rigging-size-other" inputmode="numeric" autocomplete="off" placeholder="Type another size" aria-label="Other size, in panels" data-tooltip="Other size, type how many panels wide the bar is and press Enter. It joins the sizes on every screen.">
                             </div>
                         </div>
                         <!-- Curve: the curve calculator on the selected

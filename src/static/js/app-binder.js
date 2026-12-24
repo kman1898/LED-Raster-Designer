@@ -8600,7 +8600,7 @@ class _Binder {
             ? this.riggingSharedBarsOf(layers[0]) : [];
         if (shared.length) {
             const name = (l) => l.name || `Screen ${l.id}`;
-            notes.push({ title: 'Bars across screens', rows: shared.map(s => `A ${RiggingMath.sizeWord(s.size).toLowerCase()} ${s.kind} bar runs from ${name(s.from)} onto ${name(s.to)}. It is counted on ${name(s.owner)}.`) });
+            notes.push({ title: 'Bars across screens', rows: shared.map(s => `${RiggingMath.sizeArticle(s.size)} ${RiggingMath.sizeWord(s.size).toLowerCase()} ${s.kind} bar runs from ${name(s.from)} onto ${name(s.to)}. It is counted on ${name(s.owner)}.`) });
         }
         return notes;
     }

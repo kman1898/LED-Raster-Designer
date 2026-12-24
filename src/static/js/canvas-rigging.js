@@ -355,7 +355,7 @@ Object.assign(CanvasRenderer.prototype, {
         // any zoom; an exported picture never shows it.
         const fillOf = (on) => (on ? '#4A90E2' : style.fill);
         const label = (span, x, w) => {
-            const fontPx = Math.max(style.minFont || 10, Math.min(barH * 0.6, w * 0.5));
+            const fontPx = this._riggingSizeFont(span, w, barH, style);
             ctx.fillStyle = style.textColor;
             ctx.font = `bold ${fontPx}px sans-serif`;
             ctx.textAlign = 'center';
@@ -694,6 +694,20 @@ Object.assign(CanvasRenderer.prototype, {
         ctx.restore();
     },
 
+    // How big a bar's number is lettered on a bar (or the part of one shown)
+    // `w` wide. One of two digits or more never runs past the bar's ends.
+    _riggingSizeFont(span, w, barH, style) {
+        const fontPx = Math.max(style.minFont || 10, Math.min(barH * 0.6, w * 0.5));
+        const text = String(span);
+        if (text.length < 2) return fontPx;
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.font = 'bold 100px sans-serif';
+        const wide = ctx.measureText(text).width / 100;
+        ctx.restore();
+        return Math.min(fontPx, (w * 0.85) / wide);
+    },
+
     // The size "Corner" is lettered at on a piece `w` wide: as big as fits.
     _riggingCornerLabelSize(w, barH, style) {
         const ctx = this.ctx;
@@ -752,7 +766,7 @@ Object.assign(CanvasRenderer.prototype, {
             ctx.restore();
             return;
         }
-        const fontPx = Math.max(style.minFont || 10, Math.min(barH * 0.6, w * 0.5));
+        const fontPx = this._riggingSizeFont(g.size, w, barH, style);
         ctx.fillStyle = '#4A90E2';
         ctx.font = `bold ${fontPx}px sans-serif`;
         ctx.textAlign = 'center';

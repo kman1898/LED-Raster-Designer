@@ -217,8 +217,10 @@ const PULL_LEGACY_EDISON = /^Edison(?=$| Breakout$| → )/;
 // A header or footer bar printed as "Header Bar - Double" / "Footer Bar -
 // Corner (1 panel)" in the 1.7.0 betas; the owner named them with a comma
 // on 2026-12-03 ("Header Bar, Double", rigging-math.js barName), and an
-// edit keyed on the old row answers to the new one (pullEditKey).
+// edit keyed on the old row answers to the new one (pullEditKey). A bar
+// wider than a quad read "5-way" until 2026-12-23; it is "5 wide" now.
 const PULL_LEGACY_BAR = /^(Header|Footer) Bar - (?=Single|Double|Triple|Quad|Corner|\d+-way)/;
+const PULL_LEGACY_BAR_WAY = /^((?:Header|Footer) Bar(?:,| -)) (\d+)-way(?=\||$)/;
 
 // A distro with no Type typed printed as "Distro" to 1.7.3; its row says
 // its rating now, "400 A Distro" (pullDistroType), and an edit keyed on the
@@ -2514,12 +2516,14 @@ class _PullList {
     // old "Power in|50'" / "Feed|50'" / "L21-30 feeder|50'" / "L21-30
     // feed|50'" as its "Feeder|50'" / "L21-30 power in|50'" (unless that
     // type is a distro Type somebody typed), and a bar's old "Header Bar -
-    // Double|EA" as "Header Bar, Double|EA". Every
+    // Double|EA" as "Header Bar, Double|EA" ("5-way" as "5 wide"). Every
     // other key is itself. Nothing is rewritten on open - the stored key
     // takes the new spelling the next time somebody edits that row.
     pullEditKey(key) {
         const text = String(key == null ? '' : key);
-        if (PULL_LEGACY_BAR.test(text)) return text.replace(PULL_LEGACY_BAR, '$1 Bar, ');
+        if (PULL_LEGACY_BAR.test(text) || PULL_LEGACY_BAR_WAY.test(text)) {
+            return text.replace(PULL_LEGACY_BAR, '$1 Bar, ').replace(PULL_LEGACY_BAR_WAY, '$1 $2 wide');
+        }
         if (PULL_LEGACY_ADAPTER.test(text)) return text.replace(PULL_LEGACY_ADAPTER, '$1 cable');
         {
             const cut = text.indexOf('|');

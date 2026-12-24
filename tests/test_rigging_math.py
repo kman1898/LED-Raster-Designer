@@ -91,11 +91,12 @@ def test_move_bar_reorders_without_resizing(bars, index, delta, expected):
     ([3, 3], 0, -1, [2, 4]),                 # drag the same edge left: the right bar grows
     ([3, 3], 0, 1.4, [4, 2]),                # whole panels only
     ([3, 3], 0, 0.4, [3, 3]),                # a nudge changes nothing
-    ([2, 4], 0, 9, [4, 2]),                  # stops at a quad on the growing bar
+    ([2, 4], 0, 9, [5, 1]),                  # stops with a panel left on the shrinking bar
     ([2, 2], 0, 5, [3, 1]),                  # the shrinking bar never goes under 1
     ([4, 2, 4], 1, 1, [4, 3, 3]),            # only the two bars at that edge change
-    ([4, 2, 4], 1, -9, [4, 2, 4]),           # the right bar is a quad already: it can take no more
-    ([4, 4], 0, 1, [4, 4]),                  # both at the limit: nothing to give
+    ([4, 2, 4], 1, -9, [4, 1, 5]),           # the right bar takes what there is, past a quad
+    ([6, 4], 0, 1, [6, 4]),                  # a 7 is not on the list: nothing moves
+    ([6, 6], 0, 9, [6, 6]),                  # nor from 6 + 6, whichever way
     ([8], 0, 1, [8]),                        # one bar has no edge to drag
 ])
 def test_resize_boundary_trades_panels_between_neighbors(bars, boundary, delta, expected):
@@ -113,6 +114,37 @@ def _node(expr):
 
 
 @needs_node
+def test_an_edge_trades_only_sizes_on_the_shows_list():
+    listed = '[1, 2, 3, 4, 5, 6, 8]'
+    assert _node(f'R.resizeBoundary([6, 4], 0, 2, {listed})') == [8, 2]      # past the 7 nobody listed
+    assert _node(f'R.resizeBoundary([6, 4], 0, 1, {listed})') == [6, 4]
+    assert _node(f'R.resizeBoundary([6, 4], 0, 3, {listed})') == [8, 2]      # back to the last pair there is
+
+
+@needs_node
+def test_the_list_is_one_to_six_and_every_size_the_show_uses():
+    assert _node('R.sizeList()') == [1, 2, 3, 4, 5, 6]
+    assert _node('R.sizeList([2, 12], null, undefined, [8, 8], ["x", 0, 2.5, -1])') == [1, 2, 3, 4, 5, 6, 8, 12]
+
+
+@needs_node
+@pytest.mark.parametrize('typed, size', [('8', 8), (' 12 ', 12), ('1', 1), ('500', 500),
+                                         ('0', None), ('', None), ('2.5', None), ('-2', None), ('8 wide', None), ('501', None)])
+def test_a_typed_size_is_a_whole_number_a_wall_can_hold(typed, size):
+    out = _node(f'R.readSize({json.dumps(typed)}, 500)')
+    assert out.get('size') == size and bool(out.get('why')) is (size is None), out
+
+
+@needs_node
+def test_auto_mixes_wide_bars_and_the_old_sizes_answer_as_before():
+    assert _node('R.fitBars(12, [1, 2, 6])') == [6, 6]
+    assert _node('R.fitBars(16, [1, 2, 3, 4, 5, 6])') == [6, 4, 6]
+    assert _node('R.fitBars(20, [2, 8])') == [2, 8, 8, 2]
+    assert _node('R.fitBars(12, [1, 2, 20])') == [2] * 6        # one wider than the wall is passed over
+    assert _node('R.fitBars(12, [1, 2])') == [2] * 6
+
+
+@needs_node
 def test_tally_counts_bars_across_screens():
     assert _node('R.tally([[4, 4], [6, 2, 2], null, [4]])') == {'total': 6, 'bySize': {'4': 3, '6': 1, '2': 2}}
     assert _node('R.tally([])') == {'total': 0, 'bySize': {}}
@@ -121,13 +153,22 @@ def test_tally_counts_bars_across_screens():
 
 @needs_node
 def test_bar_names_use_single_double_triple_quad():
-    assert [_node(f'R.sizeWord({n})') for n in range(1, 7)] == ['Single', 'Double', 'Triple', 'Quad', '5-way', '6-way']
+    assert [_node(f'R.sizeWord({n})') for n in range(1, 7)] == ['Single', 'Double', 'Triple', 'Quad', '5 wide', '6 wide']
 
 
 @needs_node
 def test_bar_name_is_the_pull_list_type():
     assert _node('R.barName(4)') == 'Header Bar, Quad'
     assert _node("R.barName(2, 'footer')") == 'Footer Bar, Double'
+    assert _node('R.barName(5)') == 'Header Bar, 5 wide'
+    assert _node("R.barName(12, 'footer')") == 'Footer Bar, 12 wide'
+
+
+@needs_node
+def test_a_size_reads_right_inside_a_sentence():
+    said = '[2, 5, 8, 11, 12, 18, 80].map(n => `${R.sizeArticle(n)} ${R.sizeNoun(n)}`)'
+    assert _node(said) == ['A double', 'A 5 wide bar', 'An 8 wide bar', 'An 11 wide bar', 'A 12 wide bar',
+                           'An 18 wide bar', 'An 80 wide bar']
 
 
 @needs_node

@@ -760,6 +760,12 @@ def _number(field, current):
         else f'{target:g}'
 
 
+# A text box that takes only a number and starts empty, so neither its value
+# nor its placeholder says so: what to type in it. The Header/Footer tab's
+# size box refuses anything but a whole number of panels (app-rigging.js).
+_TYPED = {'rigging-size-other': '8'}
+
+
 def _plan(field, probe):
     """(mode, value) - what to put in the field and how to put it there."""
     if probe['tag'] == 'select':
@@ -779,6 +785,8 @@ def _plan(field, probe):
     if probe['type'] == 'range':
         # Same reason: a slider drag ends in input+change on the element.
         return 'fire', _number(field, probe['value'])
+    if field.key in _TYPED:
+        return 'type', _TYPED[field.key]
     current = probe['value'] or ''
     hint = current or (field.attrs.get('placeholder') or '')
     if _HEX.match(hint):
