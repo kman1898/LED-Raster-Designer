@@ -2952,8 +2952,8 @@
         var full = els.callout.querySelector('#qs-full');
         // The Quick Start's last step leads on to the first subject guide.
         if (full) full.onclick = function () { end().then(function () { show(GUIDES[0]); }); };
-        var jump = els.callout.querySelector('#qs-jump');
-        if (jump) jump.onchange = function () { jumpTo(Number(jump.value)); };
+        // (Go to jumps on Enter alone, onKey: a click on the box's own
+        // arrows changes its number, and in an empty box that is step 1)
         // Drawn while the step is still being entered: its buttons stay
         // grayed until it settles (go, runAct).
         setState(S.running ? 'running' : step.act ? 'pending' : 'idle');
