@@ -187,7 +187,7 @@ RING_JS = """async () => {
 # Steps that ring something with other things drawn over its middle, on
 # purpose: a location of the Fiber Plan is a zone, and its fibers and
 # barrels are drawn on it, each an element of its own beside the zone.
-RINGS_COVERED = ('fiberPlanLocation', 'fiberPlanBarrel')
+RINGS_COVERED = ('fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanChain', 'fiberPlanAddBarrel')
 
 
 def ring_faults(page, key):
