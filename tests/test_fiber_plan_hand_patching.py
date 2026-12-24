@@ -754,3 +754,26 @@ def test_strands_lock_level_when_a_fiber_is_moved_near(page, show):
     }""", ids['runB'])
     assert abs(res['got'] - res['want']) < 0.01, res
     assert res['free'] == res['raw'], 'Alt leaves it where it is'
+
+
+def test_undoing_a_patch_leaves_no_glow_on_the_dotted_line_it_left(page, show):
+    """Owner's screen recording, 2026-12-23: a wire selected, the patch then
+    undone: its glow stayed on the dotted line a bare link leaves, as a thick
+    grey wire left behind, until something else was clicked."""
+    ids = show
+    before = _steps(page)
+    _drag(page, _dot(page, ids['out_b']), _cab(page, ids['runB']), _dot(page, ids['in_b']))
+    _patched(page, before)
+    assert _links(page)[ids['procs'][1]['box']]['p1']['cable'] == ids['runB']
+    x, y = _on_wire(page, 'box', ids['runB'], 1)
+    page.mouse.click(x, y)
+    page.wait_for_function("() => { const s = window.app._fp.selected; return !!s && s.kind === 'link'; }")
+    assert page.locator('#fp-stage .fp-wire-sel').count() > 0
+    _undo(page)
+    settled(page, lambda: page.evaluate("() => document.querySelectorAll('#fp-stage .fp-wire-sel').length"), lambda n: n == 0, 4000)
+    assert page.evaluate("() => window.app._fp.selected") is None
+    assert page.locator('#fp-stage .fp-wire-sel').count() == 0, 'no glow on what is left'
+    # redo puts the fiber back, and what was clicked is not selected again
+    _redo(page)
+    settled(page, lambda: _links(page).get(ids['procs'][1]['box'], {}).get('p1'), lambda v: bool(v), 4000)
+    assert page.locator('#fp-stage .fp-wire-sel').count() == 0

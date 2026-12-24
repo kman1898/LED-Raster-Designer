@@ -609,8 +609,28 @@ class _FiberPlan {
     _fpTick() {
         const st = this._fpState();
         if (!st.active || st.drag) return;
-        if (this._fpSignature() !== st.sig) this._fpRender();
+        if (this._fpSignature() !== st.sig) { this._fpDropVanished(); this._fpRender(); }
         this._fpAutoPatchNew();
+    }
+
+    // A link that was selected with a fiber on it, and has none now (an undo
+    // took the fiber off, or another window did), is no longer selected: its
+    // glow stayed on the dotted line a bare link leaves, which read as a wire
+    // left behind (owner's screen recording, 2026-12-23: "ok fix this one").
+    // A link he unpatched himself, from the inspector, stays selected: that
+    // panel is where he gives it its next fiber.
+    _fpDropVanished() {
+        const st = this._fpState();
+        const s = st.selected;
+        const was = st.model;
+        if (!s || s.kind !== 'link' || !was || !was.byBox) return;
+        const [boxId, key] = String(s.id).split(':');
+        const onFiber = (m) => {
+            const b = m && m.byBox && m.byBox.get(boxId);
+            const inp = b && b.inputs.find(x => x.key === key);
+            return !!(inp && inp.cable);
+        };
+        if (onFiber(was) && !onFiber(this._fpModel())) st.selected = null;
     }
 
     // ---- the model ---------------------------------------------------------
