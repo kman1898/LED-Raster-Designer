@@ -257,6 +257,8 @@ MENUS
 - FIX: A menu's side list, like File > Recent Files, stays open while you
   move to it. It used to close in the small gap beside the menu, or when
   the pointer crossed the next row on its way to an entry further down.
+- FIX: The messages at the foot of the window no longer block the mouse.
+  What is under one can be clicked and dragged while it shows.
 
 WORDING
 
