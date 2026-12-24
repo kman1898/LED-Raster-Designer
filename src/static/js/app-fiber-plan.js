@@ -3343,8 +3343,8 @@ class _FiberPlan {
             : this._fpStrandsFor(fiber, width, busy, { prefer: this._fpOwnStrands(fiber, tt, 'end') });
         if (strands && pick0 != null && !strands.includes(pick0)) missed.push({ cable: fiber, pick: pick0, got: strands });
         if (!strands) { this._fpSayNoRoom(fiber, width, { free: this._fpFreeCount(fiber, [tt], true) }); return; }
-        if (t && tOut.linkId !== t.linkId) await this._fpSetModes([tOut]);
-        await this._fpSetModes([tt]);
+        if (t && tOut.linkId !== t.linkId) await this._fpSetModes([tOut], [tOut]);
+        await this._fpSetModes([tt], [tt]);
         await this._fpSaveEnds([...this.fiberPlanEnds().filter(e => e.out !== outId), { out: outId, cable: fiber.id, strands }], 'Patch Output to Fiber');
         for (; i < via.length; i++) {
             const v = via[i];
@@ -5460,7 +5460,10 @@ class _FiberPlan {
 
     // The links' own switches, before their strands change: only the ones
     // being patched - the whole box where that leaves it all one way.
-    async _fpSetModes(ts) {
+    // `moving` the ones whose output this gesture puts on its strands
+    // itself; any other output alone on a fiber takes its pair where it is
+    // (processor_catalog widen_fiber_ends).
+    async _fpSetModes(ts, moving = []) {
         const byBox = new Map();
         for (const t of ts) if (t.b && t.set) { if (!byBox.has(t.b.id)) byBox.set(t.b.id, []); byBox.get(t.b.id).push(t); }
         for (const list of byBox.values()) for (const want of [true, false]) {
@@ -5471,7 +5474,8 @@ class _FiberPlan {
             const whole = b.inputs.every(i => keys.has(i.key) || (i.cable
                 ? this._fpLinkBidi(b.box, i.key) === want && ((i.link && i.link.strands) || []).length === (want ? 1 : 2)
                 : !i.from));
-            await this.setBoxFiber(b.box, whole ? { bidi: want } : { linkBidi: Object.fromEntries([...keys].map(k => [k, want])) },
+            const free = moving.filter(t => t.b && t.b.id === b.id).map(t => t.key);
+            await this.setBoxFiber(b.box, { ...(whole ? { bidi: want } : { linkBidi: Object.fromEntries([...keys].map(k => [k, want])) }), ...(free.length ? { outputsMoving: free } : {}) },
                 this._fpAct(want ? 'Set BiDi' : 'Set Duplex'));
         }
     }
@@ -5509,7 +5513,11 @@ class _FiberPlan {
             if (s != null && this._fpIsSnake(cable)) { this._fpSayChannelTaken(cable, s); return false; }
             if (s != null) { this._toast(`${cable.name || 'That fiber'} strand ${this._fpStrandShort(s, cable)} is in use already, and a strand carries one link.`, true, 5000); return false; }
         }
-        await this._fpSetModes(ts);
+        await this._fpSetModes(ts, jobs.filter(j => j.end).map(j => j.t));
+        // (one that could not be switched stays where it was: the switch
+        // said why)
+        jobs = jobs.filter(({ t }) => !t.set || !t.b || this._fpLinkBidi(this.fiberBoxById(t.b.id) || t.b.box, t.key) === t.bidi);
+        if (!jobs.length) return false;
         // (a link turned Duplex where the strand beside its own is taken
         // comes off its fiber: said, never silent)
         for (const { t, link } of jobs) {
@@ -5682,7 +5690,10 @@ class _FiberPlan {
             return chain;
         }).then(() => {
             sendClientLog('fiber_plan_fiber_mode', { bidi: want, boxes: n }, { area: 'fiber' });
-            this._toast(`${n} box${n === 1 ? '' : 'es'} set to ${want ? 'BiDi (1 strand a link)' : 'duplex (2 strands a link)'}.`, false, 3000);
+            // (a link that stays BiDi, its output with no second strand to
+            // take, is said by the switch itself)
+            const all = go.every(b => { const x = this.fiberBoxById(b.id) || b.box; return b.inputs.every(i => this._fpLinkCat(i) || this._fpLinkBidi(x, i.key) === want); });
+            if (all) this._toast(`${n} box${n === 1 ? '' : 'es'} set to ${want ? 'BiDi (1 strand a link)' : 'duplex (2 strands a link)'}.`, false, 3000);
             this._fpRender();
         });
     }

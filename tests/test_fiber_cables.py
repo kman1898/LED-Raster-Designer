@@ -273,6 +273,69 @@ def test_bidi_is_offered_on_novastar_and_megapixel_boxes_only_and_refits_the_lin
     _ok(_box_fiber(client, hel['id'], rs, {'bidi': True}))
 
 
+def _two_opts(client):
+    """A CVT4K-S on an H9 with both its OPTs BiDi, a TAC 12, and the names
+    of its two outputs: a function that puts them alone on the TAC."""
+    pid, cid = _h9(client, card='novastar-card-h-16xrj45-2xfiber')
+    box = _add_box(client, pid, cid, device='novastar-cvt4k-s')[0]
+    _ok(_box_fiber(client, pid, box, {'bidi': True}))
+    tac = _new_tac(client, 12)['id']
+    outs = [f'{pid}:{cid}:0', f'{pid}:{cid}:1']
+
+    def ends(*strands):
+        body = [{'out': o, 'cable': tac, 'strands': s} for o, s in zip(outs, strands) if s]
+        _ok(client.put('/api/project/fiber-plan', json={'ends': body}))
+
+    def now():
+        plan = client.get('/api/project').get_json().get('fiberPlan') or {}
+        return [next((e['strands'] for e in plan.get('ends') or [] if e['out'] == o), None) for o in outs]
+    return pid, box, tac, ends, now
+
+
+def test_an_output_alone_takes_a_pair_with_its_link_switched_to_duplex(client):
+    pid, box, tac, ends, now = _two_opts(client)
+    # one OPT's own switch, and back
+    ends([5], [9])
+    _ok(_box_fiber(client, pid, box, {'linkBidi': {'p1': False}}))
+    assert now() == [[5, 6], [9]]
+    _ok(_box_fiber(client, pid, box, {'linkBidi': {'p1': True}}))
+    assert now() == [[5], [9]]
+    # past a bad strand
+    _ok(client.put(f'/api/fiber-cables/{tac}/strands/6', json={'bad': True}))
+    _ok(_box_fiber(client, pid, box, {'bidi': False}))
+    assert now() == [[4, 5], [9, 10]]
+    _ok(_box_fiber(client, pid, box, {'bidi': True}))
+    assert now() == [[4], [9]]
+    # side by side with no room for one: it stays as it was, link and
+    # output, and nothing else moves; a refusal changes nothing at all
+    ends([1], [2])
+    why = _refused(_box_fiber(client, pid, box, {'linkBidi': {'p1': False}}))
+    assert why.startswith('OPT1 on ') and 'stays BiDi: no strand beside 1 Blue on' in why, why
+    assert now() == [[1], [2]] and _raw_box(client, box)['bidi'] is True and 'linkBidi' not in _raw_box(client, box)
+    # the page is putting that output elsewhere itself: not in the way
+    _ok(_box_fiber(client, pid, box, {'linkBidi': {'p1': False}, 'outputsMoving': ['p1']}))
+    assert now() == [[1], [2]] and _raw_box(client, box)['linkBidi'] == {'p1': False}
+
+
+def test_an_output_on_its_links_run_takes_the_runs_two_strands(client):
+    pid, box, tac, ends, now = _two_opts(client)
+    _ok(_link(client, pid, box, 'p1', {'cable': tac, 'strands': [5]}))
+    ends([5], None)
+    _ok(_box_fiber(client, pid, box, {'linkBidi': {'p1': False}}))
+    assert _links(client, box)['p1']['strands'] == [5, 6] and now() == [[5, 6], None]
+
+
+def test_the_whole_box_to_duplex_keeps_a_link_that_is_duplex_already(client):
+    """One OPT Duplex by its own switch, then the box: the other one grows,
+    and this one stays on the pair it has."""
+    pid, box, tac, ends, now = _two_opts(client)
+    _ok(_box_fiber(client, pid, box, {'linkBidi': {'p1': False}}))
+    _ok(_link(client, pid, box, 'p1', {'cable': tac, 'strands': [1, 2]}))
+    _ok(_link(client, pid, box, 'p2', {'cable': tac, 'strands': [5]}))
+    _ok(_box_fiber(client, pid, box, {'bidi': False}))
+    assert {k: v['strands'] for k, v in _links(client, box).items()} == {'p1': [1, 2], 'p2': [5, 6]}
+
+
 def test_a_cable_goes_with_its_last_link_an_opticalcon_the_same(client):
     pid, cid = _h9(client)
     a, b = _add_box(client, pid, cid)[0], _add_box(client, pid, cid)[-1]
