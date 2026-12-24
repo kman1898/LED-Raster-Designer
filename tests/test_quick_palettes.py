@@ -1218,7 +1218,8 @@ NEW_IN_1_8 = [
     'canvasSizes',
     # Data
     'pickSnake', 'strandsMove', 'strandBad', 'fiberPhone',
-    'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanAuto',
+    'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanChain',
+    'fiberPlanAddBarrel', 'fiberPlanAuto',
     'fiberPlanChange', 'fiberPlanCat',
     # Header/Footer and Curves
     'riggingBend',
