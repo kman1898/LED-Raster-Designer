@@ -70,8 +70,9 @@ def test_it_shows_the_open_tabs_pages_in_the_app_and_follows_the_tab(page):
     shown = pg.locator('#paperwork-grid figure').count()
     assert words == f"Pixel Map: {shown} page{'' if shown == 1 else 's'}"
     assert shown >= 1
-    # a page clicked shows large, and a click puts it back
-    pg.click('#paperwork-grid figure >> nth=0')
+    # a page double-clicked shows large (a click picks it, for Combine),
+    # and a click puts it back
+    pg.dblclick('#paperwork-grid figure >> nth=0')
     assert pg.is_visible('#paperwork-big')
     pg.click('#paperwork-big')
     assert not pg.is_visible('#paperwork-big')

@@ -21,6 +21,13 @@
 // run on from it move and come out together. A drop changes no picture but
 // those whose number it changed (and the CONTENTS'), painted again a moment
 // later: the panel never paints every page on a drag.
+//
+// COMBINED PAGES (owner, 2026-12-25: several sheets on one page): a click
+// picks a page, Shift or Ctrl-click picks several, and Combine puts them on
+// one page (app-binder-combine.js binderCombinePages) - or says they do not
+// fit at their normal size and offers Shrink to fit or Cancel. Split puts a
+// combined page back to its pages. A combined page shows as one page with
+// its sheets listed under it. A double-click shows a page large.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
@@ -31,12 +38,19 @@ const BATCH = 6;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
 // the sheets that list the others, painted again when the order changes
 const LISTS = new Set(['overview', 'contents']);
+// the key that adds a page to the pick: ⌘ on a Mac, Ctrl elsewhere (index.html
+// stamps the server's platform; the browser's own is the fallback)
+const IS_MAC = /^darwin/i.test(String(window.LRD_PLATFORM || '')) || (!window.LRD_PLATFORM && /Mac/i.test(navigator.platform || ''));
+const MOD_KEY = IS_MAC ? '\u2318' : 'Ctrl';
 
 class _Paperwork {
     showPaperwork() {
         const modal = this._paperworkDialog();
         modal.style.display = 'flex';
         this._paperworkOpen = true;
+        this._paperworkPicked = new Set();
+        this._paperworkAnchor = null;
+        this._paperworkSay('');
         this._paperworkPaint();
         return modal;
     }
@@ -68,11 +82,19 @@ class _Paperwork {
                         <button type="button" class="btn" id="paperwork-view-all" aria-pressed="false" data-tooltip="Whole binder, Every page of the binder, in the order it exports.">Whole binder</button>
                     </span>
                     <label class="paperwork-size">Size <input id="paperwork-size" type="range" min="160" max="640" value="300"></label>
-                    <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, and every removed page back in.">Reset page order</button>
+                    <button type="button" class="btn" id="paperwork-combine" disabled data-tooltip="Combine, Put the pages you picked on one page. Shift or ${MOD_KEY}-click pages to pick several.">Combine</button>
+                    <button type="button" class="btn" id="paperwork-split" disabled data-tooltip="Split, Put a combined page back to its separate pages.">Split</button>
+                    <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, every removed page back in, and every combined page split.">Reset page order</button>
                     <button type="button" class="btn" id="paperwork-refresh" data-tooltip="Refresh, Paint the pages again from the show as it is now.">Refresh</button>
                     <button type="button" class="btn" id="paperwork-close">Close</button>
                 </header>
-                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back.</p>
+                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back. Shift or ${MOD_KEY}-click pages, then Combine to put them on one page. Double-click a page to see it large.</p>
+                <div id="paperwork-ask" class="paperwork-ask" hidden>
+                    <span id="paperwork-ask-text"></span>
+                    <button type="button" class="btn" id="paperwork-shrink">Shrink to fit</button>
+                    <button type="button" class="btn" id="paperwork-ask-cancel">Cancel</button>
+                </div>
+                <p id="paperwork-note" class="paperwork-note" hidden></p>
                 <main id="paperwork-grid" class="paperwork-grid"></main>
                 <section id="paperwork-removed" class="paperwork-removed" hidden>
                     <b>Removed pages</b>
@@ -87,7 +109,9 @@ class _Paperwork {
         modal.querySelector('#paperwork-close').addEventListener('click', () => this.closePaperwork());
         modal.querySelector('#paperwork-refresh').addEventListener('click', () => this._paperworkPaint());
         modal.querySelector('#paperwork-reset').addEventListener('click', () => {
-            if (this.resetBinderPageOrder()) this._paperworkEdited();
+            if (!this.resetBinderPageOrder()) return;
+            this._paperworkSay('');
+            this._paperworkEdited();
         });
         for (const view of ['tab', 'all']) {
             modal.querySelector(`#paperwork-view-${view}`).addEventListener('click', () => this._paperworkView(view));
@@ -97,16 +121,27 @@ class _Paperwork {
             const x = e.target.closest('.paperwork-remove');
             if (x) {
                 const unit = x.closest('.paperwork-unit');
-                if (unit && this.removeBinderPage(unit.dataset.unit, this._pw && this._pw.all)) this._paperworkEdited();
+                if (unit && this.removeBinderPage(unit.dataset.unit, this._pw && this._pw.all)) {
+                    this._paperworkPicked.delete(unit.dataset.unit);
+                    this._paperworkEdited();
+                }
                 return;
             }
+            const unit = e.target.closest('.paperwork-unit');
+            if (unit) this._paperworkPick(unit.dataset.unit, e);
+        });
+        grid.addEventListener('dblclick', (e) => {
             const f = e.target.closest('figure');
-            if (!f) return;
+            if (!f || e.target.closest('.paperwork-remove')) return;
             const src = f.querySelector('img').src;
             if (src === BLANK) return;
             big.querySelector('img').src = src;
             big.hidden = false;
         });
+        modal.querySelector('#paperwork-combine').addEventListener('click', () => this._paperworkCombine(false));
+        modal.querySelector('#paperwork-shrink').addEventListener('click', () => this._paperworkCombine(true));
+        modal.querySelector('#paperwork-ask-cancel').addEventListener('click', () => this._paperworkSay(''));
+        modal.querySelector('#paperwork-split').addEventListener('click', () => this._paperworkSplit());
         modal.querySelector('#paperwork-removed-list').addEventListener('click', (e) => {
             const b = e.target.closest('.paperwork-putback');
             const item = b && b.closest('[data-unit]');
@@ -187,6 +222,8 @@ class _Paperwork {
     }
 
     _paperworkWants(plan, tab) {
+        // (a combined page is the tab's where any of its sheets is)
+        if (plan.kind === 'combined' && plan.combined) return plan.combined.members.some(m => this._paperworkWants(m, tab));
         const text = `${plan.title || ''} ${plan.sheetTitle || ''}`.toLowerCase();
         switch (tab) {
             case 'fiber-plan': return plan.kind === 'fiber';
@@ -240,8 +277,98 @@ class _Paperwork {
     // (_bPageEdit): every unit in its place, the ones taken out, and each
     // page's number.
     _paperworkOrder() {
-        const pages = this._pw.all.map(p => ({ unitKey: p.unit, pageKey: p.key, kind: p.kind, view: p.view }));
-        return this._bPageEdit(pages, this.getBinderPageEdits(), true);
+        return this._bPageEdit(this._bEditPages(this._pw.all), this.getBinderPageEdits(), true);
+    }
+
+    // The show's combined pages as the panel's pages were planned with them
+    // (a combine, a split, a reset or an undo of one changes the pages).
+    _paperworkCombineSig() {
+        return JSON.stringify(this.getBinderPageEdits().combined || []);
+    }
+
+    // PICKING (Combine, Split): a click picks the page alone, Ctrl (or Cmd)
+    // adds it or takes it out, Shift picks every page from the last one
+    // clicked to it.
+    _paperworkPick(unit, e) {
+        const grid = document.querySelector('#paperwork-grid');
+        const order = [...grid.querySelectorAll('.paperwork-unit')].map(el => el.dataset.unit);
+        const picked = this._paperworkPicked;
+        if (e && e.shiftKey && this._paperworkAnchor && order.includes(this._paperworkAnchor)) {
+            const a = order.indexOf(this._paperworkAnchor), b = order.indexOf(unit);
+            if (!(e.ctrlKey || e.metaKey)) picked.clear();
+            for (let i = Math.min(a, b); i <= Math.max(a, b); i++) picked.add(order[i]);
+        } else if (e && (e.ctrlKey || e.metaKey)) {
+            if (picked.has(unit)) picked.delete(unit); else picked.add(unit);
+            this._paperworkAnchor = unit;
+        } else {
+            const only = picked.size === 1 && picked.has(unit);
+            picked.clear();
+            if (!only) picked.add(unit);
+            this._paperworkAnchor = unit;
+        }
+        this._paperworkMarkPicked();
+    }
+
+    // The picked pages marked, and Combine and Split ready where they apply.
+    _paperworkMarkPicked() {
+        const modal = document.getElementById('paperwork-modal');
+        if (!modal) return;
+        const shown = new Set();
+        for (const el of modal.querySelectorAll('#paperwork-grid .paperwork-unit')) {
+            shown.add(el.dataset.unit);
+            el.classList.toggle('paperwork-picked', this._paperworkPicked.has(el.dataset.unit));
+        }
+        for (const k of [...this._paperworkPicked]) if (!shown.has(k)) this._paperworkPicked.delete(k);
+        const picked = [...this._paperworkPicked];
+        modal.querySelector('#paperwork-combine').disabled = picked.length < 2;
+        modal.querySelector('#paperwork-split').disabled = !picked.some(k => k.startsWith('combined:'));
+    }
+
+    // A line over the pages: what a Combine left out, or why it could not
+    // (`offer`: with Shrink to fit and Cancel). '' takes it away.
+    _paperworkSay(text, offer = false) {
+        const modal = document.getElementById('paperwork-modal');
+        if (!modal) return;
+        const ask = modal.querySelector('#paperwork-ask');
+        const note = modal.querySelector('#paperwork-note');
+        modal.querySelector('#paperwork-ask-text').textContent = offer ? text : '';
+        ask.hidden = !offer;
+        note.textContent = offer ? '' : text || '';
+        note.hidden = offer || !text;
+    }
+
+    // COMBINE the picked pages; `shrink`: Shrink to fit, after the offer.
+    _paperworkCombine(shrink) {
+        if (!this._pw) return;
+        const keys = [...this._paperworkPicked];
+        if (keys.length < 2) return;
+        let r;
+        try {
+            r = this.binderCombinePages(keys, { shrink }, this._pw.all);
+        } catch (err) {
+            this._paperworkSay(`The pages could not be combined: ${err && err.message ? err.message : err}`);
+            return;
+        }
+        if (!r.ok) {
+            this._paperworkSay(r.message, !!r.shrinkOffer);
+            return;
+        }
+        this._paperworkSay(r.message || '');
+        this._paperworkPicked.clear();
+        this._paperworkPicked.add(r.key);
+        this._paperworkAnchor = r.key;
+        this._paperworkEdited({ all: r.all, dry: r.dry });
+    }
+
+    // SPLIT the picked combined pages.
+    _paperworkSplit() {
+        if (!this._pw) return;
+        const keys = [...this._paperworkPicked].filter(k => k.startsWith('combined:'));
+        const r = keys.length ? this.splitBinderPages(keys, this._pw.all) : { ok: false };
+        if (!r.ok) return;
+        this._paperworkSay('');
+        this._paperworkPicked.clear();
+        this._paperworkEdited({ all: r.all, dry: r.dry });
     }
 
     // Everything painted again from the show as it stands (open, Refresh,
@@ -251,7 +378,7 @@ class _Paperwork {
         if (!modal || !this._paperworkOpen) return;
         const name = (this.project && this.project.name) || 'Show';
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
-        modal.querySelector('#paperwork-title').textContent = `Paperwork · ${name}`;
+        modal.querySelector('#paperwork-title').textContent = `Paperwork Â· ${name}`;
         modal.querySelector('#paperwork-count').textContent = `${this._paperworkLabel()}: painting the pages...`;
         modal.querySelector('#paperwork-grid').innerHTML = '';
         modal.querySelector('#paperwork-removed').hidden = true;
@@ -269,8 +396,9 @@ class _Paperwork {
             // the address its QR code carries (app-fiber-code.js)
             if (this.fiberCodePrints(opts)) await this._loadFiberCodeInfo();
             if (seq !== this._paperworkSeq) return;
+            const combinedSig = this._paperworkCombineSig();
             const { all, dry } = this.planBinderPages(opts);
-            this._pw = { opts, all, dry };
+            this._pw = { opts, all, dry, combinedSig };
         } catch (err) {
             this._paperworkFailed(seq, err);
             return;
@@ -361,14 +489,21 @@ class _Paperwork {
             return `<img${cls ? ` class="${cls}"` : ''} data-key="${esc(p.key)}" alt="${esc(p.title || p.sheetTitle || p.kind)}"`
                 + ` src="${have ? have.src : BLANK}"${have ? '' : ` style="aspect-ratio: ${p.w} / ${p.h}"`}>`;
         };
+        // (a combined page lists its sheets under its caption)
+        const sheets = (p) => (p.kind === 'combined' && p.combined
+            ? `<ol class="paperwork-sheets">${p.combined.members.map(m => `<li>${esc(m.title || m.sheetTitle || m.kind)}</li>`).join('')}</ol>`
+            : '');
         grid.innerHTML = shown.map(pages => {
             const many = pages.length > 1;
+            const joined = pages[0].kind === 'combined';
             const x = many ? `Remove these ${pages.length} pages from the binder. They run on from each other, so they come out together.`
                 : 'Remove this page from the binder. Removed pages can be put back.';
-            return `<div class="paperwork-unit${many ? ' paperwork-unit-many' : ''}" draggable="true" data-unit="${esc(pages[0].unit)}">`
+            return `<div class="paperwork-unit${many ? ' paperwork-unit-many' : ''}${joined ? ' paperwork-unit-combined' : ''}"`
+                + ` draggable="true" data-unit="${esc(pages[0].unit)}">`
                 + pages.map(p => `<figure data-key="${esc(p.key)}"><div class="paperwork-sheet">${img(p)}`
                     + `<button type="button" class="paperwork-remove" aria-label="Remove page" data-tooltip="${esc(x)}">&times;</button></div>`
-                    + `<figcaption title="${esc(p.title || p.sheetTitle || p.kind)}"><b>${esc(p.number)}</b> ${esc(p.title || p.sheetTitle || p.kind)}</figcaption></figure>`).join('')
+                    + `<figcaption title="${esc(p.title || p.sheetTitle || p.kind)}"><b>${esc(p.number)}</b> ${esc(p.title || p.sheetTitle || p.kind)}</figcaption>`
+                    + `${sheets(p)}</figure>`).join('')
                 + '</div>';
         }).join('') || (all ? '<p class="paperwork-none">Every page is removed. Put pages back below, or Reset page order.</p>'
             : gone.length ? '<p class="paperwork-none">Every page of this tab is removed. Put pages back below.</p>'
@@ -383,7 +518,9 @@ class _Paperwork {
                 + '<button type="button" class="btn paperwork-putback">Put back</button></div>';
         }).join('');
         const edits = this.getBinderPageEdits();
-        modal.querySelector('#paperwork-reset').disabled = !edits.moves.length && !edits.removed.length;
+        modal.querySelector('#paperwork-reset').disabled = !this._binderHasPageEdits(edits);
+        if (!this._paperworkPicked) this._paperworkPicked = new Set();
+        this._paperworkMarkPicked();
         const n = shown.reduce((s, u) => s + u.length, 0);
         const r = gone.reduce((s, u) => s + u.length, 0);
         const words = `${label}: ${n} page${n === 1 ? '' : 's'}${r ? `, ${r} removed` : ''}`;
@@ -407,8 +544,21 @@ class _Paperwork {
     // grid in the new order at once, and in a moment the set planned again
     // (a longer CONTENTS can take a sheet more) and the pictures whose
     // number changed painted again.
-    _paperworkEdited() {
+    // A Combine, a Split, a reset or an undo that changes the combined pages
+    // changes the pages themselves: the set is planned again first (`fresh`:
+    // as the change planned it, where it did).
+    _paperworkEdited(fresh = null) {
         if (!this._pw) return;
+        const sig = this._paperworkCombineSig();
+        if (fresh || sig !== this._pw.combinedSig) {
+            try {
+                const { all, dry } = fresh || this.planBinderPages(this._pw.opts);
+                this._pw = { ...this._pw, all, dry, combinedSig: sig };
+            } catch (err) {
+                this._paperworkFailed(this._paperworkSeq, err);
+                return;
+            }
+        }
         const modal = document.getElementById('paperwork-modal');
         if (modal) modal.querySelector('#paperwork-count').textContent = this._paperworkLayout().words;
         this._pwStale = true;
@@ -418,8 +568,9 @@ class _Paperwork {
         this._paperworkFixTimer = setTimeout(() => {
             if (seq !== this._paperworkSeq || !this._paperworkOpen) return;
             try {
+                const combinedSig = this._paperworkCombineSig();
                 const { all, dry } = this.planBinderPages(this._pw.opts);
-                this._pw = { ...this._pw, all, dry };
+                this._pw = { ...this._pw, all, dry, combinedSig };
                 this._pwStale = false;
             } catch (err) {
                 this._paperworkFailed(seq, err);

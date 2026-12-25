@@ -1226,7 +1226,7 @@ NEW_IN_1_8 = [
     # Header/Footer and Curves
     'riggingBend',
     # Binder and Exports
-    'fiberPage', 'screenPng', 'showPaperwork']
+    'fiberPage', 'screenPng', 'showPaperwork', 'combinePages']
 
 
 def test_the_guide_step_shows_the_palettes(page):
