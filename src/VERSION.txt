@@ -67,8 +67,8 @@ EXPORTS
 PAPERWORK
 
 - NEW: View > Show Paperwork shows the binder's pages for the tab you are
-  on, as they will export, side by side in a panel over the app. Click a
-  page to see it large.
+  on, as they will export, side by side in a panel over the app.
+  Double-click a page to see it large.
 - NEW: Edit the binder before you export it. In Show Paperwork, drag a
   page to put it somewhere else, or click its X to leave it out. Removed
   pages wait under Removed pages until you put them back. Whole binder
@@ -76,6 +76,15 @@ PAPERWORK
   pages. The page numbers and the contents follow the new order, the show
   keeps it, and every export uses it, a single screen's binder too. Reset
   page order puts every page back.
+- NEW: Put several sheets on one page. In Show Paperwork, click a page
+  and Shift or Ctrl-click more, then click Combine. Each drawing keeps
+  its own name, tables and heading, screens of the same size draw the
+  same size, and the title block names every screen and sheet on it.
+  Pages too big for one page at their normal size are never shrunk on
+  their own: you are asked, and Shrink to fit puts them on one page.
+  Power, Data, Wiring and Header/Footer sheets combine; table pages like
+  the pull sheets already fill their own pages. Split, or Reset page
+  order, puts them back on pages of their own.
 
 FIBER IN THE BINDER
 

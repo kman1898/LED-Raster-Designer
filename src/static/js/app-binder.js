@@ -459,7 +459,10 @@ const BINDER_MODES = ['full', 'simple'];
 // after them takes the next number as its first sheet prints - the Fiber
 // page, the pull sheets, the hardware: 3, 4, 5 with all three, pull 3 and
 // hardware 4 without the Fiber page - so the numbers never leave a hole.
+// (a page of combined screen drawings, app-binder-combine.js, numbers with
+// the screens)
 const SUBJECT = { overview: 'overview', contents: 'overview', facts: 'overview', power: 'screens', data: 'screens', wiring: 'screens', rigging: 'screens',
+                  combined: 'screens',
                   fiber: 'fiber', catsnake: 'fiber', pull: 'pull',
                   service: 'hardware', distro: 'hardware', processor: 'hardware', totals: 'hardware',
                   network: 'hardware' };
@@ -717,16 +720,27 @@ class _Binder {
     // that apply, and where to change it. Nothing without one.
     binderPageOrderNote() {
         const saved = this.getBinderPageEdits();
-        if (!saved.moves.length && !saved.removed.length) return '';
+        if (!this._binderHasPageEdits(saved)) return '';
         const { all, dry } = this.planBinderPages(this.binderPageOptions());
         const own = all.map(p => p.unit).filter((k, i, a) => a.indexOf(k) === i);
         const moved = !!dry.edit && dry.edit.order.join('\n') !== own.join('\n');
         const removed = all.filter(p => p.removed).length;
-        const gone = `${removed} page${removed === 1 ? '' : 's'} removed`;
-        const what = moved && removed ? `This binder uses your page order, with ${gone}.`
+        // the pages on combined pages (app-binder-combine.js), and the
+        // combined pages that print apart as they no longer fit
+        const joined = all.filter(p => p.kind === 'combined' && p.combined && !p.removed);
+        const sheets = joined.reduce((s, p) => s + p.combined.members.length, 0);
+        const parts = [];
+        if (removed) parts.push(`${removed} page${removed === 1 ? '' : 's'} removed`);
+        if (joined.length) parts.push(`${sheets} pages combined into ${joined.length}`);
+        const list = parts.join(' and ');
+        const what = moved && list ? `This binder uses your page order, with ${list}.`
             : moved ? 'This binder uses your page order.'
-                : removed ? `This binder has ${gone}.` : '';
-        return what ? `${what} Change it in View > Show Paperwork.` : '';
+                : list ? `This binder has ${list}.` : '';
+        const apart = this.binderCombinedApart(dry);
+        const loose = !apart ? '' : apart === 1 ? 'One combined page no longer fits on one page, so its pages print apart.'
+            : `${apart} combined pages no longer fit on one page, so their pages print apart.`;
+        const words = [what, loose].filter(Boolean).join(' ');
+        return words ? `${words} Change it in View > Show Paperwork.` : '';
     }
 
     _syncBinderPageOrderNote() {
@@ -1577,6 +1591,7 @@ class _Binder {
         // out are not in the file, the rest in their places, numbered so.
         const pages = this.renderBinderPages(opts, { bitmaps: false });
         const pageEdits = this.getBinderPageEdits();
+        const combined = (pageEdits.combined || []).length;
         if (!pages.length) {
             throw new Error(pageEdits.removed.length
                 ? 'Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.'
@@ -1613,8 +1628,9 @@ class _Binder {
             ...(this.fiberCodePrints(opts) ? { fiberCode: (this._bfCodeLines(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
             // the show's own page order, where it has one
-            ...(pageEdits.moves.length || pageEdits.removed.length
-                ? { pageOrder: { moves: pageEdits.moves.length, removed: pageEdits.removed.length } } : {}),
+            ...(this._binderHasPageEdits(pageEdits)
+                ? { pageOrder: { moves: pageEdits.moves.length, removed: pageEdits.removed.length,
+                                 ...(combined ? { combined } : {}) } } : {}),
         });
         const response = await fetch('/api/export/pdf-from-pages', {
             method: 'POST',
@@ -1725,7 +1741,27 @@ class _Binder {
                 .map(m => (ok(m.after) ? { key: m.key, after: m.after } : { key: m.key, before: m.before }))
             : [];
         const removed = raw && Array.isArray(raw.removed) ? raw.removed.filter(ok) : [];
-        return { moves, removed: removed.filter((k, i) => removed.indexOf(k) === i) };
+        // the pages put on one page (app-binder-combine.js): each sheet in
+        // one combined page at most, two or more to a page
+        const combined = [];
+        const taken = new Set();
+        for (const c of (raw && Array.isArray(raw.combined) ? raw.combined : [])) {
+            if (!c || !ok(c.id) || !Array.isArray(c.units) || combined.some(x => x.id === c.id)) continue;
+            const units = c.units.filter(k => ok(k) && !k.startsWith('combined:'))
+                .filter((k, i, a) => a.indexOf(k) === i && !taken.has(k));
+            if (units.length < 2) continue;
+            units.forEach(k => taken.add(k));
+            combined.push({ id: c.id, units, shrink: c.shrink === true });
+        }
+        return { moves, removed: removed.filter((k, i) => removed.indexOf(k) === i),
+                 ...(combined.length ? { combined } : {}) };
+    }
+
+    // Whether the show has a page order of its own: a move, a page taken
+    // out or pages combined.
+    _binderHasPageEdits(saved) {
+        return !!saved && (saved.moves.length > 0 || saved.removed.length > 0
+            || (Array.isArray(saved.combined) && saved.combined.length > 0));
     }
 
     // A PAGE'S UNIT: what it is a page OF, the same from one export to the
@@ -1827,7 +1863,7 @@ class _Binder {
     // normally follows, the series number 1, 2, 3 as they start.
     // `force`: worked out even where the show has none (Show Paperwork).
     _bPageEdit(pages, saved, force = false) {
-        if (!force && (!saved || (!saved.moves.length && !saved.removed.length))) return null;
+        if (!force && !this._binderHasPageEdits(saved)) return null;
         saved = saved || { moves: [], removed: [] };
         const units = new Map();
         for (const p of pages) {
@@ -1852,8 +1888,10 @@ class _Binder {
         seq.forEach((p, at) => {
             const n = series[subject(p)];
             count[n] = (count[n] || 0) + 1;
-            // (its view, where it draws one, numbered in the same order)
-            const view = p.view != null ? ++views : null;
+            // (its view, where it draws one, numbered in the same order; a
+            // combined page's drawings number on from its first, viewCount)
+            const view = p.view != null ? views + 1 : null;
+            if (p.view != null) views += Math.max(1, p.viewCount || 1);
             out.set(p.pageKey, { number: `${n}.${count[n]}`, at, removed: false, view });
         });
         for (const p of pages) if (removed.has(p.unitKey)) out.set(p.pageKey, { number: '', at: null, removed: true });
@@ -1898,8 +1936,9 @@ class _Binder {
         if (!this.project) return false;
         const b = this.project.binder;
         if (!b || typeof b !== 'object' || Array.isArray(b)) this.project.binder = {};
-        if (edits.moves.length || edits.removed.length) {
-            this.project.binder.pages = { moves: edits.moves, removed: edits.removed };
+        if (this._binderHasPageEdits(edits)) {
+            this.project.binder.pages = { moves: edits.moves, removed: edits.removed,
+                                          ...(edits.combined && edits.combined.length ? { combined: edits.combined } : {}) };
         } else {
             delete this.project.binder.pages;
         }
@@ -1932,7 +1971,7 @@ class _Binder {
         const now = shown(order);
         if (now.join('\n') === before.join('\n')) return false;
         if (order.join('\n') === keys.join('\n')) moves = [];
-        return this._setBinderPageEdits({ moves, removed: saved.removed }, 'Move Binder Page', 'binder_page_moved',
+        return this._setBinderPageEdits({ ...saved, moves }, 'Move Binder Page', 'binder_page_moved',
             { page: key, [after ? 'after' : 'before']: anchor, from: before.indexOf(key) + 1, to: now.indexOf(key) + 1,
               pages: u.pages, moves: moves.length },
             `Binder page moved: ${this._binderPageWords(u)} ${after ? 'after' : 'before'} ${a.title}`);
@@ -1945,7 +1984,7 @@ class _Binder {
         const saved = this.getBinderPageEdits();
         if (!u || saved.removed.includes(key)) return false;
         const removed = [...saved.removed, key];
-        return this._setBinderPageEdits({ moves: saved.moves, removed }, 'Remove Binder Page', 'binder_page_removed',
+        return this._setBinderPageEdits({ ...saved, removed }, 'Remove Binder Page', 'binder_page_removed',
             { page: key, pages: u.pages, removed: removed.length },
             `Binder page removed: ${this._binderPageWords(u)}`);
     }
@@ -1956,20 +1995,23 @@ class _Binder {
         if (!saved.removed.includes(key)) return false;
         const u = this._binderPageUnits(all).get(key) || { key, title: key, pages: 1 };
         const removed = saved.removed.filter(k => k !== key);
-        return this._setBinderPageEdits({ moves: saved.moves, removed }, 'Put Back Binder Page', 'binder_page_put_back',
+        return this._setBinderPageEdits({ ...saved, removed }, 'Put Back Binder Page', 'binder_page_put_back',
             { page: key, pages: u.pages, removed: removed.length },
             `Binder page put back: ${this._binderPageWords(u)}`);
     }
 
-    // RESET PAGE ORDER: the set's own order, every page in. One undo
-    // entry; nothing to do where the show has no page order of its own.
+    // RESET PAGE ORDER: the set's own order, every page in, every combined
+    // page split. One undo entry; nothing to do where the show has no page
+    // order of its own.
     resetBinderPageOrder() {
         const saved = this.getBinderPageEdits();
-        if (!saved.moves.length && !saved.removed.length) return false;
+        if (!this._binderHasPageEdits(saved)) return false;
+        const combined = (saved.combined || []).length;
         return this._setBinderPageEdits({ moves: [], removed: [] }, 'Reset Binder Page Order', 'binder_page_order_reset',
-            { moves: saved.moves.length, removed: saved.removed.length },
+            { moves: saved.moves.length, removed: saved.removed.length, ...(combined ? { combined } : {}) },
             `Binder page order reset: ${saved.moves.length} move${saved.moves.length === 1 ? '' : 's'} undone,`
-                + ` ${saved.removed.length} removed page${saved.removed.length === 1 ? '' : 's'} back in`);
+                + ` ${saved.removed.length} removed page${saved.removed.length === 1 ? '' : 's'} back in`
+                + (combined ? `, ${combined} combined page${combined === 1 ? '' : 's'} split` : ''));
     }
 
     // The plan, settled. The overview's CONTENTS lists every sheet, and the
@@ -1991,6 +2033,10 @@ class _Binder {
         // first numbers its sheets so)
         const saved = this.getBinderPageEdits();
         let book = this._binderBook(opts, { dry: true, memo });
+        // (COMBINED PAGES, app-binder-combine.js: the first pass builds
+        // every sheet on its own and works out how each combined page lays
+        // its sheets out, kept in the memo; the set is then built with them)
+        if (book.combineAgain) book = this._binderBook(opts, { dry: true, memo });
         book.edit = this._bPageEdit(book.pages, saved);
         for (let i = 0; i < 4 && book.overviewProbe; i++) {
             const plan = this._bPlanOf(book);
@@ -2019,6 +2065,8 @@ class _Binder {
                  // the number its view bubble prints
                  viewNo: e && e.view != null ? e.view : p.view || null,
                  view: p.view || null, layerId: p.layerId || null, subject: p.subject || null,
+                 // a combined page: how many views it draws, and its sheets
+                 ...(p.combined ? { viewCount: p.viewCount || 1, combined: p.combined } : {}),
                  layout: p.layout, cols: p.cols || 0, scale: p.scale || 1,
                  extent: p.extent ? { w: p.extent.w, h: p.extent.h } : null,
                  coverage: Number.isFinite(p.coverage) ? Math.round(p.coverage * 1000) / 1000 : null,
@@ -2076,8 +2124,10 @@ class _Binder {
         const bitmaps = !!(run && run.bitmaps);
         const book = this._binderBook(o, { dry: false, total: plan.length, plan, only: gen, log, bitmaps, memo: dry.memo,
                                            edit: dry.edit });
-        this._binderLastCanvas = book.canvas;
-        return { canvas: book.canvas, record: book.records[0] || null,
+        // (a combined page is painted on a canvas of its own: _bCombineClose)
+        const canvas = book.lastCanvas || book.canvas;
+        this._binderLastCanvas = canvas;
+        return { canvas, record: book.records[0] || null,
                  texts: log.texts, textInfo: log.textInfo, mapTexts: log.mapTexts,
                  dashes: log.dashes, map: log.map || null, brackets: log.brackets || [],
                  bracketKey: log.bracketKey || null,
@@ -2164,6 +2214,8 @@ class _Binder {
             // page's unit so far (_bKeyPage), each record's place
             edit: run.edit || null, unitSeen: {}, recordAt: [],
         };
+        // the show's combined pages, worked out or laid (app-binder-combine.js)
+        book.combine = this._bCombineStart(book);
         book.groups = this._bGroupPlans(opts);
         const scopeLayer = opts.scope && opts.scope.kind === 'screen'
             ? layers.get(String(opts.scope.layerId)) || null : null;
@@ -2220,14 +2272,19 @@ class _Binder {
         const emit = (subject, pos, side) => {
             // SIMPLE: a side's map, its wiring drawing or both (_bSimpleDrawings)
             if (simple) { drawings.push(...this._bSimpleDrawings(book, subject, pos, side, opts)); return; }
-            this._bScreenPage(book, subject, pos, side);
+            // (each sheet through _bSheet: on a page of its own, or on the
+            // combined page it is part of, app-binder-combine.js)
+            this._bSheet(book, side, subject, null, () => this._bScreenPage(book, subject, pos, side));
             // a group's or a member's sheet is wired where any screen of
             // the wall carries circuits (the carrier holds them all)
             const s = subject && this._bSubject(subject);
             const wall = !s ? [] : s.kind === 'layer' ? [s.layers[0]] : (s.carriers || s.layers);
             const unwired = side === 'power' && !!wall.length
                 && !wall.some(l => this._bHasPower(l, (book.list.byScreen || {})[l.id] || {}));
-            if (wiring && !unwired) this._bWiringPage(book, subject, pos, { power: side === 'power', data: side === 'data' });
+            if (wiring && !unwired) {
+                const sides = { power: side === 'power', data: side === 'data' };
+                this._bSheet(book, 'wiring', subject, sides, () => this._bWiringPage(book, subject, pos, sides));
+            }
         };
         // A GROUP ROUTED AS ONE SCREEN prints by its tab's Names switch,
         // side by side (2026-10-01, _bGroupUnits): one sheet for the group
@@ -2261,7 +2318,7 @@ class _Binder {
             const rp = screen && screen.group_id != null ? rigPlans.get(String(screen.group_id)) : null;
             const page = (s) => {
                 if (simple) drawings.push(...this._bSimpleDrawings(book, s, pos, 'rigging'));
-                else this._bRiggingPage(book, s, pos);
+                else this._bSheet(book, 'rigging', s, null, () => this._bRiggingPage(book, s, pos));
             };
             if (rp && rp.mode === 'group') {
                 if (rigLast.get(screen) === rp) page(this._bRigGroupSubject(rp));
@@ -2341,6 +2398,9 @@ class _Binder {
 
     _binderFinish(book) {
         this._bClosePage(book);
+        // (a combined page still open, its last sheet gone, closed; on a
+        // first dry pass, the combined pages worked out: app-binder-combine.js)
+        this._bCombineFinish(book);
         return book;
     }
 
@@ -3268,6 +3328,32 @@ class _Binder {
     // before, is the same on every sheet. The plan (dry) and the sheets
     // not being painted only take their number.
     _bPage(book, spec, body) {
+        // (a sheet drawn in its place on a combined page: app-binder-combine.js)
+        if (book.combineCur) return this._bCombinePage(book, spec, body);
+        const page = this._bNewPage(book, spec);
+        const index = page.index;
+        // (a page left out of the binder is painted only when asked for by
+        // itself: Show Paperwork's Removed pages)
+        const painting = !book.dry && book.realCtx && (book.only == null ? !page.removed : this._bOnly(book, index));
+        if (painting) {
+            page.painting = true;
+            book.canvas.width = book.geo.W * book.scale;
+            book.canvas.height = book.geo.H * book.scale;
+            page.ops = [];
+            page.images = {};
+            book.ctx = this._bRecCtx(book, page);
+            this._bPageFrame(book, page);
+            body(page, this._bScaled(book, page));
+        } else {
+            book.ctx = this._bDryCtx(book.measureCtx);
+        }
+        this._bClosePage(book);
+        return page;
+    }
+
+    // A new page of the set, open (book.page): its number in its series,
+    // its unit and its place in the binder.
+    _bNewPage(book, spec) {
         this._bClosePage(book);
         const index = book.pages.length;
         // the series: the overview's and the screens' fixed, every later
@@ -3287,36 +3373,26 @@ class _Binder {
         this._bKeyPage(book, page, spec);
         book.pages.push(page);
         book.page = page;
-        // (a page left out of the binder is painted only when asked for by
-        // itself: Show Paperwork's Removed pages)
-        const painting = !book.dry && book.realCtx && (book.only == null ? !page.removed : this._bOnly(book, index));
-        if (painting) {
-            page.painting = true;
-            book.canvas.width = book.geo.W * book.scale;
-            book.canvas.height = book.geo.H * book.scale;
-            page.ops = [];
-            page.images = {};
-            book.ctx = this._bRecCtx(book, page);
-            this._bPageFrame(book, page);
-            const s = page.scale || 1;
-            const scaled = (fn) => {
-                // (under 1 only on a sheet too narrow for a Fiber page or the
-                // Cat snake page, app-binder-fiber.js; every other is 1 or more)
-                if (!(s > 0) || s === 1) { fn(); return; }
-                const da = book.geo.da;
-                book.fill = { s, x: da.x, y: da.y, e: da.x - s * da.x, f: da.y - s * da.y };
-                book.ctx.save();
-                book.ctx.translate(da.x, da.y);
-                book.ctx.scale(s, s);
-                book.ctx.translate(-da.x, -da.y);
-                try { fn(); } finally { book.ctx.restore(); book.fill = null; }
-            };
-            body(page, scaled);
-        } else {
-            book.ctx = this._bDryCtx(book.measureCtx);
-        }
-        this._bClosePage(book);
         return page;
+    }
+
+    // The `scaled(fn)` a sheet's body draws its base-size part through
+    // (_bPage): fn painted at the page's fill scale about the drawing
+    // area's corner, a plain call at 1.
+    _bScaled(book, page) {
+        const s = page.scale || 1;
+        return (fn) => {
+            // (under 1 only on a sheet too narrow for a Fiber page or the
+            // Cat snake page, app-binder-fiber.js; every other is 1 or more)
+            if (!(s > 0) || s === 1) { fn(); return; }
+            const da = book.geo.da;
+            book.fill = { s, x: da.x, y: da.y, e: da.x - s * da.x, f: da.y - s * da.y };
+            book.ctx.save();
+            book.ctx.translate(da.x, da.y);
+            book.ctx.scale(s, s);
+            book.ctx.translate(-da.x, -da.y);
+            try { fn(); } finally { book.ctx.restore(); book.fill = null; }
+        };
     }
 
     // The sheet's white, its border, the title block, the rev in the
@@ -3447,6 +3523,7 @@ class _Binder {
             // the records in the show's page order), and a picture of the
             // sheet for whoever asked for one (Show Paperwork)
             (book.recordAt || (book.recordAt = [])).push(Number.isFinite(page.at) ? page.at : page.index);
+            book.lastCanvas = book.canvas;
             if (book.run && typeof book.run.thumb === 'function') book.run.thumb(page, book.canvas);
             this._bAstray(book, page, rec.ops);
         }
@@ -5793,6 +5870,15 @@ class _Binder {
         return Math.max(1, Math.floor(v * 1000) / 1000);
     }
 
+    // The largest zoom a sheet's map paints at: MAP_ZOOM_CAP, or less on a
+    // combined page, where screens of one size draw at one size
+    // (book.zoomCap, app-binder-combine.js) - the paint's alone: the
+    // sheet's layout is the one the page was weighed with, and the smaller
+    // wall stands in the room it planned.
+    _bZoomCap(book) {
+        return book && book.zoomCap > 0 ? Math.min(MAP_ZOOM_CAP, book.zoomCap) : MAP_ZOOM_CAP;
+    }
+
     // The map's geometry in `area`, at base, without painting: the sheet
     // being planned or painted is untouched (the dry context measures,
     // nothing logs).
@@ -6279,8 +6365,14 @@ class _Binder {
             if (i === 2 && shortOf(L)) L = { ...L0, mapArea: { ...L0.mapArea, lastResort: true } };
         }
         const view = ++book.views;
+        // (in a combined page's cell, app-binder-combine.js: `zoom`, the
+        // wall's as it paints in its room, and `crowded`, a sheet whose
+        // tables would not sit beside or under its map at their own size -
+        // what the page weighs)
+        const cell = book.geo.cell ? { zoom: (this._bMeasureMap(book, spec, L.mapArea) || {}).zoom || 0,
+                                       crowded: !!L.tonsOfInfo } : {};
         this._bPage(book, { ...spec, view, layout: L.kind, cols: L.cols, scale: L.scale, extent: L.extent,
-                            coverage: L.coverage }, (page, scaled) => {
+                            coverage: L.coverage, ...cell }, (page, scaled) => {
             const used = spec.draw(L.mapArea) || L.mapArea;
             this._bStageLine(book, side, used.geo ? used.geo.wall : used, L.mapArea, used.y + used.h);
             scaled(() => {
@@ -6969,7 +7061,7 @@ class _Binder {
                 }
                 // One zoom for both axes - the wall is never scaled
                 // non-uniformly: it fits the area, and never past the cap.
-                zoom = Math.min(inner.w / fw, inner.h / fh, MAP_ZOOM_CAP);
+                zoom = Math.min(inner.w / fw, inner.h / fh, this._bZoomCap(book));
             };
             // THE RULERS BY THE WALL (owner, 2026-12-16: "the hash numbering
             // of the panels should be under the XD marking not above it at
@@ -7958,7 +8050,7 @@ class _Binder {
         // (the wall framed with what stands astride its edges, _bPaintMap)
         const fw = ww + over.left + over.right, fh = wh + over.top + over.bottom;
         const z0 = Math.max(0, Math.min((area.w - G.left - G.right) / fw,
-                                        (areaH - G.top - G.bottom - (area.keyH || 0)) / fh, MAP_ZOOM_CAP));
+                                        (areaH - G.top - G.bottom - (area.keyH || 0)) / fh, this._bZoomCap(book)));
         const hCap = Number.isFinite(area.hMax) ? Math.min(area.hMax, areaH)
             : Number.isFinite(areaH) ? Math.round(fh * z0 + G.top + G.bottom) : Infinity;
         // the layout at gutter `g`, and how far each side is short of room
@@ -7968,7 +8060,7 @@ class _Binder {
             const innerW = area.w - g.left - g.right;
             let innerH = areaH - g.top - g.bottom;
             if (kB) innerH = Math.min(innerH, hCap - g.top - g.bottom);
-            const z = Math.min(innerW / fw, innerH / fh, MAP_ZOOM_CAP);
+            const z = Math.min(innerW / fw, innerH / fh, this._bZoomCap(book));
             const slack = Math.max(0, (innerW - fw * z) / 2);
             const oy = area.y + g.top + over.top * z;
             const items = spans.map(sp => ({ box: sp.box, side: (sp.x1 + sp.x2) / 2 >= wall.w / 2 ? 'R' : 'L',

@@ -9806,6 +9806,60 @@
             },
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
+        // Show Paperwork's Combine (1.8.0, app-binder-combine.js): pages
+        // picked with a click and a Ctrl-click (Cmd on a Mac) go on one page.
+        // Opened on Whole binder, two drawings picked, the hand rests on
+        // Combine, then the panel closes: nothing is combined or saved.
+        combinePages: {
+            since: '1.8.0',
+            target: '[data-menu="view"]', place: 'bottom', title: 'Put several sheets on one page',
+            avoid: ['#paperwork-combine', '#paperwork-close'],
+            body: 'In Show Paperwork, click a page and ' + MOD_KEY + '-click more, then Combine puts them on one page. Pages too big for one page at their normal size can be shrunk to fit, and Split puts them back.',
+            before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
+            act: function (t) {
+                var painted = function () {
+                    var m = $('#paperwork-modal'), c = $('#paperwork-count');
+                    return paperworkOpen() && m && m.dataset.busy === '0' && c && !/painting/.test(c.textContent) ? c : null;
+                };
+                var drawings = function () {
+                    return $$('#paperwork-grid .paperwork-unit').filter(function (el) {
+                        return /^(power|data|rigging|power-wiring|data-wiring):/.test(el.dataset.unit || '');
+                    });
+                };
+                return t.click('[data-menu="view"]').then(function () {
+                    return t.wait(function () { var m = $('#menu-view'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the View menu did not open');
+                    return t.click('#menu-view [data-action="show-paperwork"]');
+                }).then(function () {
+                    return t.wait(painted, 30000);
+                }).then(function (c) {
+                    if (!c) throw new Error('the paperwork was not painted');
+                    return t.click('#paperwork-view-all');
+                }).then(function () {
+                    return t.wait(function () { return painted() && drawings().length >= 2 ? drawings() : null; }, 30000);
+                }).then(function (units) {
+                    if (!units) throw new Error('the binder has fewer than two drawings to pick');
+                    t.mem.pages = [units[0].dataset.unit, units[1].dataset.unit];
+                    return t.click(units[0].querySelector('figcaption')).then(function () {
+                        return t.click(units[1].querySelector('figcaption'), { init: MOD_INIT });
+                    });
+                }).then(function () {
+                    t.mem.picked = $$('#paperwork-grid .paperwork-picked').length;
+                    t.mem.ready = !!$('#paperwork-combine') && !$('#paperwork-combine').disabled;
+                    return t.hover('#paperwork-combine', { hover: PACE.opened });
+                }).then(function () {
+                    return t.click('#paperwork-close');
+                }).then(function () {
+                    return t.wait(function () { return !paperworkOpen(); });
+                });
+            },
+            check: function (mem) {
+                if (mem.picked !== 2 || !mem.ready || paperworkOpen()) return null;
+                return 'Two pages picked, and Combine is ready. Close put the panel away and nothing was combined.';
+            },
+            after: function () { hideMenus(); closePaperworkPanel(); }
+        },
         preferences: {
             // Preferences stays up into the next step, Controls.
             window: 'prefs',
@@ -13003,7 +13057,7 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'screenPng', 'showPaperwork', 'preferences',
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'screenPng', 'showPaperwork', 'combinePages', 'preferences',
                  'controls', 'fileQuit']
     };
     // Steps that put in practice hardware or screens of their own: they

@@ -773,7 +773,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 #paperwork-modal .paperwork-unit.paperwork-dragging { opacity: 0.4; }
 #paperwork-modal .paperwork-unit.paperwork-drop-before { box-shadow: -5px 0 0 0 var(--ps-accent, #4da3ff); }
 #paperwork-modal .paperwork-unit.paperwork-drop-after { box-shadow: 5px 0 0 0 var(--ps-accent, #4da3ff); }
-#paperwork-modal figure { margin: 0; cursor: zoom-in; width: var(--pw, 300px); }
+#paperwork-modal figure { margin: 0; cursor: pointer; width: var(--pw, 300px); }
 #paperwork-modal .paperwork-sheet { position: relative; }
 #paperwork-modal figure img { display: block; width: 100%; background: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.6); }
 #paperwork-modal .paperwork-remove {
@@ -796,6 +796,20 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 }
 #paperwork-modal .paperwork-big[hidden] { display: none; }
 #paperwork-modal .paperwork-big img { display: block; margin: 20px auto; max-width: calc(100% - 40px); background: #fff; }
+/* Picking pages to Combine (app-binder-combine.js), a combined page's sheets
+   listed under it, and the line that says what a Combine did or offers. */
+#paperwork-modal #paperwork-combine:disabled, #paperwork-modal #paperwork-split:disabled { opacity: 0.45; cursor: default; }
+#paperwork-modal .paperwork-unit.paperwork-picked { border-color: var(--ps-accent, #4da3ff); background: rgba(77, 163, 255, 0.14); }
+#paperwork-modal .paperwork-sheets { margin: 4px 0 0; padding-left: 18px; color: var(--ps-dim, #bbb); font-size: 12px; }
+#paperwork-modal .paperwork-sheets li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#paperwork-modal .paperwork-note { margin: 0; padding: 6px 16px 0; color: #e0c36a; font-size: 12px; }
+#paperwork-modal .paperwork-note[hidden] { display: none; }
+#paperwork-modal .paperwork-ask {
+    display: flex; gap: 10px; align-items: center; margin: 8px 16px 0; padding: 8px 12px;
+    border-radius: 4px; background: rgba(224, 195, 106, 0.14); color: #e0c36a; font-size: 13px;
+}
+#paperwork-modal .paperwork-ask[hidden] { display: none; }
+#paperwork-modal .paperwork-ask span { flex: 1; }
 
 /* Output to Display dialog (app-output-display.js builds it). */
 #output-display-modal .output-display-dialog {

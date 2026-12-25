@@ -272,7 +272,9 @@ class _BinderWiring {
         const frame = book.geo;
         book.geo = this._bViewBandGeo(frame, band);
         const area = this._bwArea(book);
-        const room = this._bLessStageLine(area.half);
+        // (on a combined page, screens of one size wire at one size: the
+        // smallest of theirs, book.wiringK, app-binder-combine.js)
+        const room = { ...this._bLessStageLine(area.half), ...(book.wiringK > 0 ? { K: book.wiringK } : {}) };
         const plan = this._bwPlanHalf(book, subject, scr, side, room);
         const view = ++book.views;
         this._bPage(book, {

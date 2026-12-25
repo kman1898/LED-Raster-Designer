@@ -467,7 +467,12 @@ def test_the_panel_moves_removes_puts_back_and_resets(page):
     pg.wait_for_selector('#paperwork-modal', state='visible')
     _busy_done(pg)
     assert pg.is_visible('.paperwork-hint')
-    assert pg.text_content('.paperwork-hint') == 'Drag pages to reorder. Removed pages can be put back.'
+    # (the key that adds a page to the pick: Cmd on a Mac, Ctrl elsewhere)
+    mod = pg.evaluate("() => (/^darwin/i.test(String(window.LRD_PLATFORM || ''))"
+                      " || (!window.LRD_PLATFORM && /Mac/i.test(navigator.platform || ''))) ? '\\u2318' : 'Ctrl'")
+    assert pg.text_content('.paperwork-hint') == ('Drag pages to reorder. Removed pages can be put back.'
+                                                  f' Shift or {mod}-click pages, then Combine to put them on one page.'
+                                                  ' Double-click a page to see it large.')
     assert pg.is_disabled('#paperwork-reset')
     # This tab: the Power tab's maps and wiring sheets
     units = pg.eval_on_selector_all('#paperwork-grid .paperwork-unit', 'els => els.map(e => e.dataset.unit)')
