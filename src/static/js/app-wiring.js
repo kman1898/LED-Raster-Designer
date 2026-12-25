@@ -1848,6 +1848,81 @@ class _Wiring {
             });
         }
 
+        // Brightness (owner, 2026-12-25, #133): the screen's brightness,
+        // whole percent 0 to 100. It lowers the power planned
+        // (brightnessWatts), so an automatic screen repacks on it the way
+        // it does on its watts; a hand-drawn one keeps its circuits. A
+        // figure every picked screen already has commits nothing; blank,
+        // text or past 0 to 100 puts back the figure in force. Locked
+        // screens are held by the funnel and named in its error.
+        const powerBrightnessInput = document.getElementById('power-brightness');
+        if (powerBrightnessInput) {
+            powerBrightnessInput.addEventListener('change', () => {
+                const raw = String(powerBrightnessInput.value || '').trim().replace(/%$/, '').trim();
+                const n = raw === '' ? NaN : Number(raw);
+                const ok = Number.isFinite(n) && n >= 0 && n <= 100;
+                powerBrightnessInput.classList.toggle('invalid', !ok && raw !== '');
+                const picked = this.getSettingsLayers()
+                    .filter(l => l && (l.type || 'screen') === 'screen');
+                if (!ok) {
+                    const first = picked.length ? this.screenBrightnessPct(picked[0]) : 100;
+                    const same = picked.every(l => this.screenBrightnessPct(l) === first);
+                    powerBrightnessInput.value = same ? String(first) : '';
+                    return;
+                }
+                const val = Math.round(n);
+                powerBrightnessInput.value = String(val);
+                if (!picked.some(l => this.screenBrightnessPct(l) !== val)) return;
+                const carry = this._cableCarryBegin(this.getSettingsLayers());
+                this.applyToSelectedLayers(layer => {
+                    if ((layer.type || 'screen') !== 'screen') return;
+                    layer.powerBrightness = val;
+                });
+                this._cableCarryApply(carry);
+                this.saveClientSideProperties();
+                this.updatePowerCapacityDisplay();
+                this.updateLayers([...new Set([...this.getSettingsLayers(), ...carry.changed])],
+                    true, 'Change Brightness');
+                this._cableCarrySay(carry);
+                window.canvasRenderer.render();
+            });
+        }
+
+        // Idle power per panel (owner, 2026-12-25): the panel's draw lit at
+        // 0%, in watts, blank by default and never guessed. It is the
+        // PANEL's, so a figure typed here goes to every screen hanging the
+        // same panel (samePanelScreens), the picked ones and the rest; an
+        // emptied box or 0 makes it blank again. Locked screens among them
+        // are held and named in the one error, as for Watts per Panel.
+        const powerPanelWattsIdleInput = document.getElementById('power-panel-watts-idle');
+        if (powerPanelWattsIdleInput) {
+            powerPanelWattsIdleInput.addEventListener('change', () => {
+                const parsed = this.evaluateNumericExpression(powerPanelWattsIdleInput.value);
+                const emptied = String(powerPanelWattsIdleInput.value || '').trim() === '';
+                const none = emptied || (parsed !== null && !(parsed > 0));
+                powerPanelWattsIdleInput.classList.toggle('invalid', parsed === null && !emptied);
+                if (parsed === null && !emptied) return;
+                const val = none ? null : parsed;
+                powerPanelWattsIdleInput.value = none ? '' : this._formatEvaluatedNumber(parsed);
+                const picked = this.getSettingsLayers()
+                    .filter(l => l && (l.type || 'screen') === 'screen');
+                const targets = [...new Set(picked.flatMap(l => this.samePanelScreens(l)))];
+                const idleOf = (l) => (parseFloat(l.panelWattsIdle) > 0 ? parseFloat(l.panelWattsIdle) : null);
+                if (!targets.some(l => idleOf(l) !== val)) return;
+                const carry = this._cableCarryBegin(targets);
+                this.applyToSelectedLayers(layer => {
+                    layer.panelWattsIdle = val;
+                }, { layers: targets });
+                this._cableCarryApply(carry);
+                this.saveClientSideProperties();
+                this.updatePowerCapacityDisplay();
+                this.updateLayers([...new Set([...targets, ...carry.changed])],
+                    true, 'Change Idle Power');
+                this._cableCarrySay(carry);
+                window.canvasRenderer.render();
+            });
+        }
+
         // Plan circuits by average power (owner, 2026-12-01): per screen,
         // off by default. The automatic circuits repack at the panels'
         // average, and read at it (circuitReadsAverage).

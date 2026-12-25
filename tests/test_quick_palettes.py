@@ -1221,6 +1221,8 @@ NEW_IN_1_8 = [
     'fiberPlanTab', 'fiberPlanPatch', 'fiberPlanLocation', 'fiberPlanBarrel', 'fiberPlanChain',
     'fiberPlanAddBarrel', 'fiberPlanAuto',
     'fiberPlanChange', 'fiberPlanCat',
+    # Power
+    'brightness',
     # Header/Footer and Curves
     'riggingBend',
     # Binder and Exports

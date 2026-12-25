@@ -1179,6 +1179,9 @@ class _Presets {
         // and its average, or none (owner, 2026-12-01)
         data.panelWattsAvg = data.panelWatts != null && this.panelWattsAvgOf(src) > 0
             ? this.panelWattsAvgOf(src) : null;
+        // and its idle watts, typed for that panel, or none (owner, 2026-12-25)
+        data.panelWattsIdle = data.panelWatts != null && parseFloat(src.panelWattsIdle) > 0
+            ? parseFloat(src.panelWattsIdle) : null;
         // Its weight the same way: none where it has none (owner,
         // 2026-11-16: "no weight means no weight"), never the server's
         // 20 kg or the screen beside it.
@@ -1583,6 +1586,10 @@ class _Presets {
                 if (!Object.prototype.hasOwnProperty.call(data, 'panelWatts')) data.panelWatts = null;
                 // nor an average one (owner, 2026-12-01)
                 if (!Object.prototype.hasOwnProperty.call(data, 'panelWattsAvg')) data.panelWattsAvg = null;
+                // nor an idle one, unless the show holds one for the same panel
+                if (!(Number(data.panelWattsIdle) > 0)) {
+                    data.panelWattsIdle = Number(data.panelWatts) > 0 ? this._showIdleWattsFor(data) : null;
+                }
                 data._presetName = sel.key;
                 deliver(data);
             }).catch(err => {
@@ -1604,7 +1611,7 @@ class _Presets {
     _cabinetFieldsFrom(data) {
         const out = {};
         ['cabinet_width', 'cabinet_height', 'panel_width_mm', 'panel_height_mm',
-         'panel_weight', 'panelWatts', 'panelWattsAvg'].forEach(k => {
+         'panel_weight', 'panelWatts', 'panelWattsAvg', 'panelWattsIdle'].forEach(k => {
             if (data[k] == null || data[k] === '') return;
             const n = Number(data[k]);
             if (Number.isFinite(n)) out[k] = n;
@@ -1620,6 +1627,11 @@ class _Presets {
         // The average watts the same way (owner, 2026-12-01): a pick with
         // none, or with no power at all, leaves none.
         if (!(Number(data.panelWattsAvg) > 0) || out.panelWatts === null) out.panelWattsAvg = null;
+        // Idle power per panel (owner, 2026-12-25): the pick's own figure, else
+        // the one this show already holds for the same panel (it is the
+        // panel's), else none - never a guess.
+        if (!(Number(data.panelWattsIdle) > 0)) out.panelWattsIdle = this._showIdleWattsFor(data);
+        if (out.panelWatts === null) out.panelWattsIdle = null;
         // The weight the same way (owner, 2026-11-16: "no weight means no
         // weight"): a pick that says its panel has none leaves none, never
         // the old cabinet's.
@@ -1780,6 +1792,9 @@ class _Presets {
         // it (owner, 2026-12-01).
         data.panelWattsAvg = data.panelWatts != null && Number(panel.watts_ave) > 0
             ? Number(panel.watts_ave) : null;
+        // No library sheet gives idle watts, so a pick has none, unless this
+        // show already holds one typed for the same panel (owner, 2026-12-25).
+        data.panelWattsIdle = data.panelWatts != null ? this._showIdleWattsFor(data) : null;
         return data;
     }
 
@@ -2501,6 +2516,23 @@ class _Presets {
         return !!layer && parseFloat(layer.panelWatts) > 0;
     }
 
+    // The Idle power per panel this show already holds for the panel `data`
+    // names (its library model, else its panel name), or null: it is the
+    // panel's figure, typed once for every screen hanging it (owner,
+    // 2026-12-25). Never a guess: a panel nobody typed one for has none.
+    _showIdleWattsFor(data) {
+        if (!data || !this.project || !Array.isArray(this.project.layers)) return null;
+        const id = String(data.panelModelId || '').trim();
+        const name = String(data.panelModelName || '').trim().toLowerCase();
+        if (!id && !name) return null;
+        const same = this.project.layers.find(l => l && (l.type || 'screen') === 'screen'
+            && parseFloat(l.panelWattsIdle) > 0
+            && (id ? String(l.panelModelId || '').trim() === id
+                : (!String(l.panelModelId || '').trim()
+                    && String(l.panelModelName || '').trim().toLowerCase() === name)));
+        return same ? parseFloat(same.panelWattsIdle) : null;
+    }
+
     // Is the screen's panel a library model the library lists with no
     // power? Then its note can say "No published power"; a panel of the
     // user's own, or one the library has power for, says "No power figure".
@@ -2540,7 +2572,7 @@ class _Presets {
             circuits: 0, totalWatts: 0, singlePhaseAmps: 0, threePhaseAmps: 0,
             voltage: 0, voltages: [], voltageMismatch: false, byVoltage: [],
             wattsUnset: [], totalWattsAvg: 0, singlePhaseAmpsAvg: 0, threePhaseAmpsAvg: 0,
-            avgUnset: [], avgScreens: 0,
+            avgUnset: [], avgScreens: 0, lowered: [],
         };
         if (!this.project || !this.project.layers) return empty;
         let totalCircuits = 0;
@@ -2556,6 +2588,7 @@ class _Presets {
         const voltages = [];
         const byVoltage = new Map();
         const wattsUnset = [];
+        const lowered = [];
         const hiddenCanvasIds = this._hiddenCanvasIdSet();
         // v0.8.6.3: same Show-Look-aware grouping as getPortCounts.
         const isShowView = !!(window.canvasRenderer && window.canvasRenderer.isShowLookView
@@ -2576,14 +2609,17 @@ class _Presets {
             const equivalentPanels = activePanels.reduce((sum, p) => sum + this.getPanelLoadFactor(layer, p), 0);
             // and the breakout boxes its circuits power (app-box-power.js)
             const boxWatts = typeof this.boxPowerScreenWatts === 'function' ? this.boxPowerScreenWatts(layer) : 0;
-            const layerWatts = panelWatts * equivalentPanels + boxWatts;
+            // each panel at the screen's brightness (panelDrawWatts, owner
+            // 2026-12-25), named in `lowered` when below 100%
+            if (typeof this.brightnessLowered === 'function' && this.brightnessLowered(layer)) lowered.push(layer.id);
+            const layerWatts = (typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : panelWatts) * equivalentPanels + boxWatts;
             totalWattsAll += layerWatts;
             // at average: the panel's average figure, the boxes at their own
             const avgWatts = typeof this.panelWattsAvgOf === 'function' ? this.panelWattsAvgOf(layer) : 0;
             const hasAvg = panelWatts > 0 && avgWatts > 0;
             if (panelWatts > 0 && !hasAvg) avgUnset.push(layer.id);
             if (hasAvg) avgScreens += 1;
-            const layerWattsAvg = hasAvg ? avgWatts * equivalentPanels + boxWatts : 0;
+            const layerWattsAvg = hasAvg ? (typeof this.panelDrawWattsAvg === 'function' ? this.panelDrawWattsAvg(layer) : avgWatts) * equivalentPanels + boxWatts : 0;
             totalWattsAvg += layerWattsAvg;
             // The circuits the app DRAWS, not a bulk division. Worked example:
             // 3 columns x 6 rows, 200 W a cabinet, 110 V x 20 A = 2200 W a
@@ -2675,6 +2711,9 @@ class _Presets {
             singlePhaseAmpsAvg,
             threePhaseAmpsAvg,
             avgUnset,
+            // The screens counted below 100% brightness (owner, 2026-12-25):
+            // their figures are an estimate, and the totals say so.
+            lowered,
         };
     }
 

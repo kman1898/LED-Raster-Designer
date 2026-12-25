@@ -326,6 +326,10 @@ class _PowerSources {
             // planned by average power (owner, 2026-12-01), only when on,
             // so a show saved before the switch keeps its mark
             ...(layer.powerPlanAverage ? [['avg', num(layer.panelWattsAvg)]] : []),
+            // planned below 100% brightness (owner, 2026-12-25), only then,
+            // so a show saved before the field keeps its mark
+            ...(typeof this.screenBrightnessPct === 'function' && this.screenBrightnessPct(layer) < 100
+                ? [['bright', this.screenBrightnessPct(layer), num(layer.panelWattsIdle)]] : []),
         ];
         const wall = screens.map(s => [String(s.id), plugs(s),
             Array.isArray(s.powerSources) ? s.powerSources : []]);

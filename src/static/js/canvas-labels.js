@@ -991,6 +991,11 @@ Object.assign(CanvasRenderer.prototype, {
                 // The wall's circuit line, from the roll-up (_groupCenterInfoLine).
                 const line = this._groupCenterInfoLine(gplan, groupTotals);
                 if (line) centerLines.push(line);
+                // the wall below 100% brightness: its figures are an
+                // estimate (owner, 2026-12-25)
+                const bright = line && window.app && typeof window.app.brightnessNoteForAll === 'function'
+                    && gplan && Array.isArray(gplan.members) ? window.app.brightnessNoteForAll(gplan.members, true) : '';
+                if (bright) centerLines.push(bright);
             } else if (cfg.showPowerCircuitInfo && window.app) {
                 // Ungrouped: recompute from current layer state rather than
                 // trusting `_powerCircuitsRequired` (only refreshed for the
@@ -1019,7 +1024,10 @@ Object.assign(CanvasRenderer.prototype, {
                     : 0;
                 // (with the breakout boxes its circuits power, as every other
                 // figure of the screen has them, app-box-power.js)
-                const totalWatts = panelWatts * equivalentPanels
+                // each panel at the screen's brightness (panelDrawWatts)
+                const drawWatts = typeof window.app.panelDrawWatts === 'function'
+                    ? window.app.panelDrawWatts(layer) : panelWatts;
+                const totalWatts = drawWatts * equivalentPanels
                     + (typeof window.app.boxPowerScreenWatts === 'function' ? window.app.boxPowerScreenWatts(layer) : 0);
                 let amps1 = voltage > 0 ? (totalWatts / voltage) : 0;
                 // the service's line-to-line voltage (1.5, bug fix 3), each
@@ -1070,6 +1078,11 @@ Object.assign(CanvasRenderer.prototype, {
                     // Both figures, whatever distro the screen is on (owner,
                     // 2026-12-15: "Show both everywhere").
                     centerLines.push(`${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ`);
+                    // below 100% brightness the amps are an estimate, and
+                    // the map (and its export) says so (owner, 2026-12-25)
+                    const bright = typeof window.app.brightnessNoteFor === 'function'
+                        ? window.app.brightnessNoteFor(layer, true) : '';
+                    if (bright) centerLines.push(bright);
                 }
             } else {
                 // With the circuit figures switched off, a screen with no

@@ -102,6 +102,8 @@ def add_layer():
         # a panel's average watts and the screen's Plan circuits by
         # average power switch (2026-12-01)
         'panelWattsAvg', 'powerPlanAverage',
+        # the panel's idle watts and the screen's brightness (2026-12-25)
+        'panelWattsIdle', 'powerBrightness',
         'powerMaximize', 'powerOrganized', 'powerNumberOrder', 'powerCustomPath', 'powerFlowPattern',
         'powerLineWidth', 'powerLineColor', 'powerArrowColor', 'powerRandomColors',
         'powerLabelSize', 'powerLabelBgColor', 'powerLabelTextColor', 'powerLabelTemplate', 'powerLabelOverrides',
@@ -531,6 +533,58 @@ def _phone_save_refusal(layer_id, data, project, layer):
     return None
 
 
+def _brightness_pct(value):
+    """A screen's Brightness as the page reads it (app-power.js
+    screenBrightnessPct): whole percent 0 to 100, and 100 where none is
+    saved (a show from before the field plans as it always did)."""
+    if value is None or value == '':
+        return 100
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return 100
+    if n != n:
+        return 100
+    return int(min(100, max(0, round(n))))
+
+
+def _idle_watts(value):
+    """A panel's Idle power per panel in watts, or None where it is blank
+    (0 or less reads blank, as the page's box does)."""
+    try:
+        n = float(value)
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+# Brightness and Idle power per panel on a LOCKED screen (owner,
+# 2026-12-25, #133): a locked screen never changes, so a PUT that would
+# change either on one is refused before anything is written, 409 `locked`
+# with the designer's message. The page holds locked screens back itself
+# (applyToSelectedLayers); this is the server's own word for any other
+# caller. A PUT carrying the figure the screen already has changes nothing
+# and passes, as does one that unlocks the screen in the same breath. A
+# typed brightness is stored as whole percent 0 to 100.
+def _brightness_refusal(layer_id, data, layer):
+    if 'powerBrightness' in data and data['powerBrightness'] is not None:
+        data['powerBrightness'] = _brightness_pct(data['powerBrightness'])
+    if not layer.get('locked') or data.get('locked') is False:
+        return None
+    changed = []
+    if 'powerBrightness' in data \
+            and _brightness_pct(data['powerBrightness']) != _brightness_pct(layer.get('powerBrightness')):
+        changed.append('powerBrightness')
+    if 'panelWattsIdle' in data \
+            and _idle_watts(data['panelWattsIdle']) != _idle_watts(layer.get('panelWattsIdle')):
+        changed.append('panelWattsIdle')
+    if not changed:
+        return None
+    log_event('update_layer_locked_refused', {'id': layer_id, 'name': layer.get('name', '?'),
+                                              'fields': changed})
+    return jsonify({'error': _locked_message([layer]), 'locked': True}), 409
+
+
 @layers_bp.route('/api/layer/<int:layer_id>', methods=['PUT'])
 def update_layer(layer_id):
     data = dict(request.json or {})
@@ -558,6 +612,10 @@ def update_layer(layer_id):
 
     if not layer:
         return jsonify({'error': 'Layer not found'}), 404
+
+    refused = _brightness_refusal(layer_id, data, layer)
+    if refused:
+        return refused
 
     # The log says what this PUT CHANGED (log_diff), not the whole screen
     # it carries: the page sends every field on every save, about 10 KB a
@@ -633,6 +691,8 @@ def update_layer(layer_id):
                 'showLabelSizePxShowLook', 'showOffsetTLShowLook',
                 'powerVoltage', 'powerVoltageCustom', 'powerAmperage', 'powerAmperageCustom', 'panelWatts',
                 'panelWattsAvg', 'powerPlanAverage',
+                # the panel's idle watts and the screen's brightness (2026-12-25)
+                'panelWattsIdle', 'powerBrightness',
                 'powerMaximize', 'powerOrganized', 'powerNumberOrder', 'powerCustomPath', 'powerFlowPattern', 'powerLineWidth',
                 'powerLineColor', 'powerArrowColor', 'powerRandomColors', 'powerColorCodedView', 'powerCircuitColors', 'riggingSizes', 'riggingBars', 'riggingFooterBars', 'riggingColor', 'riggingTextColor',
                 'riggingBarStarts', 'riggingFooterBarStarts', 'riggingSide', 'riggingCustom',
