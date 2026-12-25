@@ -617,7 +617,8 @@ class _ScreenInfo {
             if (!(panelWatts > 0)) totals.wattsUnset.push(layer.id);
             // and the breakout boxes its circuits power (app-box-power.js), as
             // the settings box and the Totals count them
-            const watts = panelWatts * equivalentPanels
+            // (each cabinet at the member's brightness, panelDrawWatts)
+            const watts = (typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : panelWatts) * equivalentPanels
                 + (typeof this.boxPowerScreenWatts === 'function' ? this.boxPowerScreenWatts(layer) : 0);
             // each cabinet its own weight - a half tile the library's half
             // where it has one (getPanelWeightKg)
@@ -830,6 +831,12 @@ class _ScreenInfo {
             // and, planned by average power (app-power.js packPanelWatts),
             // the same average: the walk packs at the first member's
             if (scope.some(l => l.powerPlanAverage) && typeof this.packPanelWatts === 'function') {
+                const pack = this.packPanelWatts(scope[0]);
+                if (!scope.every(l => this.packPanelWatts(l) === pack)) return null;
+            }
+            // and the same draw at its brightness (owner, 2026-12-25): one
+            // idle figure apart, the walk would pack at the first member's
+            if (typeof this.packPanelWatts === 'function') {
                 const pack = this.packPanelWatts(scope[0]);
                 if (!scope.every(l => this.packPanelWatts(l) === pack)) return null;
             }
@@ -1886,6 +1893,8 @@ class _ScreenInfo {
                     powerAmperageCustom: this.currentLayer.powerAmperageCustom,
                     panelWatts: this.currentLayer.panelWatts,
                     panelWattsAvg: this.currentLayer.panelWattsAvg,
+                    panelWattsIdle: this.currentLayer.panelWattsIdle,
+                    powerBrightness: this.currentLayer.powerBrightness,
                     powerPlanAverage: this.currentLayer.powerPlanAverage,
                     powerMaximize: this.currentLayer.powerMaximize,
                     powerOrganized: this.currentLayer.powerOrganized,
@@ -2161,7 +2170,7 @@ class _ScreenInfo {
                 'bitDepth', 'frameRate', 'portMappingMode', 'portNumberOrder',
                 'leftoverFollowDue',
                 'powerVoltage', 'powerVoltageCustom', 'powerAmperage',
-                'powerAmperageCustom', 'panelWatts', 'panelWattsAvg',
+                'powerAmperageCustom', 'panelWatts', 'panelWattsAvg', 'panelWattsIdle', 'powerBrightness',
                 'powerPlanAverage', 'powerMaximize',
                 'powerOrganized', 'powerNumberOrder', 'powerCustomPath',
                 'powerFlowPattern', 'powerLineWidth',
@@ -3361,6 +3370,21 @@ class _ScreenInfo {
         // none, an older show's screens among them.
         if (document.getElementById('power-panel-watts-avg')) {
             setTextInput('power-panel-watts-avg', getCommon(l => (parseFloat(l.panelWattsAvg) > 0 ? l.panelWattsAvg : '')));
+        }
+        // Brightness (owner, 2026-12-25): 100 on a screen with none saved;
+        // blank where the screens picked differ. Idle power per panel:
+        // blank until typed.
+        if (document.getElementById('power-brightness')) {
+            setTextInput('power-brightness', getCommon(l => String(this.screenBrightnessPct(l))));
+        }
+        if (document.getElementById('power-panel-watts-idle')) {
+            const idleCommon = getCommon(l => (parseFloat(l.panelWattsIdle) > 0 ? l.panelWattsIdle : ''));
+            setTextInput('power-panel-watts-idle', idleCommon);
+            // blank, it says what the estimate uses: 16% of max, never
+            // stored (owner, 2026-12-25)
+            if (!idleCommon.mixed && idleCommon.value === '') {
+                document.getElementById('power-panel-watts-idle').placeholder = '16% of max';
+            }
         }
         const powerPlanAverageCheckbox = document.getElementById('power-plan-average');
         if (powerPlanAverageCheckbox) {

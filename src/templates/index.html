@@ -1572,6 +1572,23 @@
                             <label>Average Watts</label>
                             <input type="text" inputmode="decimal" id="power-panel-watts-avg" autocomplete="off" style="width: 64px;">
                         </div>
+                        <!-- Brightness (owner, 2026-12-25, #133): the screen's
+                             brightness lowers the power planned (app-power.js
+                             brightnessWatts), an estimate the note says is
+                             not verified; Idle power per panel makes it
+                             closer and is the panel's, for every screen
+                             hanging it. -->
+                        <div class="info-row" id="power-brightness-row" data-tooltip="Brightness, How bright this screen runs, 0 to 100%. Below 100% the app plans its power lower and fits more panels on each circuit. An estimate, not verified.">
+                            <label>Brightness (%)</label>
+                            <input type="number" id="power-brightness" min="0" max="100" step="1" autocomplete="off" style="width: 64px;">
+                            <div id="power-brightness-note" style="display: none; color: var(--ps-dim, #c0c0c0); font-size: 11px; margin-top: 2px;"></div>
+                            <div id="power-brightness-hint" style="display: none; color: var(--ps-dim, #c0c0c0); font-size: 11px; margin-top: 2px;"></div>
+                        </div>
+                        <div class="info-row" id="power-panel-watts-idle-row" data-tooltip="Idle power per panel, What one panel draws when lit at 0%, in watts, from its sheet or your own reading. Left blank, the estimate takes 16% of the panel's max power, the figure measured on real walls. It goes with the panel, so it applies to every screen using this panel, and it makes the brightness estimate closer.">
+                            <label>Idle power per panel (W)</label>
+                            <input type="text" inputmode="decimal" id="power-panel-watts-idle" autocomplete="off" style="width: 84px;">
+                            <div style="color: var(--ps-dim, #c0c0c0); font-size: 11px; margin-top: 2px;">Applies to every screen using this panel.</div>
+                        </div>
                         <!-- LED supply harmonics (2026-11-11, app-neutral.js): how
                              much third-harmonic current the panels' power
                              supplies draw, which adds up on a three-phase
@@ -1994,6 +2011,7 @@
                             </div>
                             <div>Circuits: <span id="power-totals-project-circuits">0</span></div>
                             <div id="power-totals-project-avg-unset" style="display: none; color: #f5a623;"></div>
+                            <div id="power-totals-project-brightness" style="display: none; color: var(--ps-dim, #c0c0c0);"></div>
                             <div id="power-totals-project-unset" style="display: none; color: #f5a623;"></div>
                         </div>
                     </div>

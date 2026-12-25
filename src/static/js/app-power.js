@@ -952,11 +952,13 @@ class _Power {
             if (sourceEl) { sourceEl.textContent = ''; sourceEl.style.display = 'none'; }
             const noteEl = document.getElementById('power-panel-watts-note');
             if (noteEl) { noteEl.textContent = ''; noteEl.style.display = 'none'; }
+            this._syncBrightnessNotes([]);
             return;
         }
         const layer = this.currentLayer;
         const voltage = parseFloat(layer.powerVoltage) || 0;
-        const panelWatts = parseFloat(layer.panelWatts) || 0;
+        // at the screen's brightness (panelDrawWatts)
+        const panelWatts = this.panelDrawWatts(layer);
         // 80% of the breaker on a US screen (circuitCapacity).
         const capacity = this.circuitCapacity(layer);
         const wattsPerCircuit = capacity.watts;
@@ -1050,7 +1052,8 @@ class _Power {
         if (panelsEl) {
             panelsEl.textContent = panelsPerCircuit > 0 ? panelsPerCircuit.toLocaleString('en-US') : '0';
             panelsEl.title = wattsPerCircuit > 0 && packWatts > 0
-                ? `How many ${packWatts} W panels${byAverage ? ' (average power)' : ''} fit on one circuit: its `
+                ? `How many ${+packWatts.toFixed(1)} W panels${byAverage ? ' (average power)' : ''}`
+                    + `${this.screenBrightnessPct(layer) < 100 ? ` at ${this.screenBrightnessPct(layer)}% brightness` : ''} fit on one circuit: its `
                     + `${+capacity.amps.toFixed(2)} A usable of the ${+capacity.breakerA.toFixed(2)} A breaker, `
                     + `${wattsShown} W.`
                 : '';
@@ -1066,6 +1069,7 @@ class _Power {
             String(l[key] ?? dflt) !== String(picked[0][key] ?? dflt));
         if (differ('powerVoltage', 120) || differ('powerAmperage', 15)
                 || differ('panelWatts', '')
+                || picked.some(l => this.panelDrawWatts(l) !== this.panelDrawWatts(picked[0]))
                 || (picked.some(l => l.powerPlanAverage)
                     && picked.some(l => this.packPanelWatts(l) !== this.packPanelWatts(picked[0])))) {
             if (usableEl) { usableEl.textContent = ''; usableEl.title = ''; }
@@ -1127,6 +1131,7 @@ class _Power {
                     : 'No power figure for this panel. Type its watts.');
             noteEl.style.display = noneHave ? '' : 'none';
         }
+        this._syncBrightnessNotes(scope);
         if (isScreen(layer) && !this.hasPanelPower(layer)) {
             if (panelsEl) { panelsEl.textContent = '-'; panelsEl.title = ''; }
             if (circuitsEl && !mixed && !(shown.circuits > 0)) circuitsEl.textContent = '-';
@@ -1152,6 +1157,41 @@ class _Power {
         });
     }
 
+    // The lines under Brightness in Screen Info (owner, 2026-12-25): the
+    // estimate note where the screens shown run below 100%, and a small
+    // hint where their panel has no idle power, that typing it makes the
+    // estimate closer. Neither is an error.
+    _syncBrightnessNotes(scope) {
+        const screens = (scope || []).filter(l => l && (l.type || 'screen') === 'screen');
+        const noteEl = document.getElementById('power-brightness-note');
+        const hintEl = document.getElementById('power-brightness-hint');
+        const note = this.brightnessNoteForAll(screens);
+        if (noteEl) {
+            noteEl.textContent = note;
+            noteEl.style.display = note ? '' : 'none';
+        }
+        if (hintEl) {
+            const hint = note && screens.some(l => this.brightnessLowered(l) && !(this.panelIdleWattsOf(l) > 0))
+                ? 'This assumes the panel idles at 16% of its max power. Type its real idle power to make it closer.' : '';
+            hintEl.textContent = hint;
+            hintEl.style.display = hint ? '' : 'none';
+        }
+        // A blank Idle power box says what the estimate uses in its place
+        // (owner, 2026-12-25): 16% of max, never stored. Mixed keeps "-".
+        const idleEl = document.getElementById('power-panel-watts-idle');
+        if (idleEl && idleEl.value === '' && idleEl.placeholder !== '-') {
+            const one = screens.length ? screens[0] : null;
+            const full = one ? (this.plansByAverage(one) ? this.panelWattsAvgOf(one) : (parseFloat(one.panelWatts) || 0)) : 0;
+            const idle = one ? Math.min(this.brightnessIdleWatts(one, full), full > 0 ? full : Infinity) : 0;
+            idleEl.placeholder = '16% of max';
+            idleEl.title = idle > 0
+                ? `Blank: the estimate takes 16% of the panel's max power, ${+idle.toFixed(1)} W a panel. Type the panel's real idle power to replace it.`
+                : 'Blank: the estimate takes 16% of the panel\'s max power. Type the panel\'s real idle power to replace it.';
+        } else if (idleEl) {
+            idleEl.title = '';
+        }
+    }
+
     // What the Power settings box reads for `layer`: { circuits, amps1,
     // amps3, title }. The screen that carries a wall's circuits reads the
     // WALL's load beside the wall's circuit count - the figure its
@@ -1167,7 +1207,7 @@ class _Power {
         if (amps1 == null || amps3 == null) {
             const v = parseFloat(layer.powerVoltage) || 0;
             const panels = (layer.panels || []).filter(p => !p.blank && !p.hidden);
-            const watts = (parseFloat(layer.panelWatts) || 0)
+            const watts = this.panelDrawWatts(layer)
                 * panels.reduce((sum, p) => sum + this.getPanelLoadFactor(layer, p), 0)
                 + this.boxPowerScreenWatts(layer);
             amps1 = v > 0 ? watts / v : 0;
@@ -2140,17 +2180,147 @@ class _Power {
     // entries take the owner's figure), derated by the half-tile load
     // factor. The one load sum behind the soca plan's leg amps, the chip's
     // fill and the share rule below - so they can never disagree.
+    // (Each at its screen's brightness, panelDrawWatts.)
     _circuitWatts(layer, panels, srcLayers) {
-        const panelWatts = parseFloat(layer.panelWatts) || 0;
+        const panelWatts = this.panelDrawWatts(layer);
         const src = srcLayers || [];
         return (panels || []).reduce((s, p, pi) => {
             // a blank cabinet (on a hand-drawn path) draws nothing
             if (!p || p.blank) return s;
             const from = src[pi];
             const w = (from && from !== layer)
-                ? (parseFloat(from.panelWatts) || 0) : panelWatts;
+                ? this.panelDrawWatts(from) : panelWatts;
             return s + w * this.getPanelLoadFactor(from || layer, p);
         }, 0);
+    }
+
+    // ── Brightness (owner, 2026-12-25, #133) ──
+    //
+    // A screen's Brightness (powerBrightness, whole percent 0 to 100) lowers
+    // the power the app plans with. 100 on a new screen and on every show
+    // saved before it (no field reads 100), so those plan exactly as before.
+    // One panel at brightness b draws
+    //     idle + b x (full - idle)
+    // where `full` is the figure the app already plans with (Watts per
+    // Panel, or Average Watts where the screen plans by average) and `idle`
+    // the panel's Idle power per panel (panelWattsIdle, watts, blank by
+    // default). Left blank, idle is taken as 16% of the panel's max watts
+    // (owner, 2026-12-25: the figure measured on real walls), never stored: the
+    // field stays blank and says what it uses. A typed figure replaces it.
+    // So 0% is never 0 W, and 100% is exactly the typed
+    // figure. This is the
+    // ONE place the page works it out (the server does no power math); every
+    // circuit, total, load and sheet reads it through panelDrawWatts /
+    // panelDrawWattsAvg. An estimate, not verified: brightnessNote says so
+    // wherever a lowered figure shows.
+    screenBrightnessPct(layer) {
+        const raw = layer ? layer.powerBrightness : undefined;
+        if (raw === undefined || raw === null || raw === '') return 100;
+        const n = Math.round(Number(raw));
+        if (!Number.isFinite(n)) return 100;
+        return Math.min(100, Math.max(0, n));
+    }
+
+    // The panel's idle watts, or 0 where none is typed.
+    panelIdleWattsOf(layer) {
+        const n = parseFloat(layer && layer.panelWattsIdle);
+        return Number.isFinite(n) && n > 0 ? n : 0;
+    }
+
+    // The share of full power a panel with no idle figure is taken to draw
+    // at 0% (owner, 2026-12-25).
+    get BRIGHTNESS_IDLE_SHARE() { return 0.16; }
+
+    // One panel's idle watts as the estimate uses them: the typed figure,
+    // else 16% of the panel's MAX watts (owner, 2026-12-25: idle is a
+    // physical figure, measured against full white, the same whether the
+    // screen plans by max or by average), else, with no max figure, 16% of
+    // `full`. 0 with nothing to go on.
+    brightnessIdleWatts(layer, full = 0) {
+        const typed = this.panelIdleWattsOf(layer);
+        if (typed > 0) return typed;
+        const max = parseFloat(layer && layer.panelWatts);
+        const base = Number.isFinite(max) && max > 0 ? max : (Number(full) || 0);
+        return this.BRIGHTNESS_IDLE_SHARE * base;
+    }
+
+    // `full` watts (one panel's max or average) at `layer`'s brightness,
+    // over brightnessIdleWatts. An idle figure over the full one is held to
+    // it (an average below 16% of max, say): a panel never draws more
+    // dimmed than at full, and 100% is always exactly `full`.
+    brightnessWatts(full, layer) {
+        const f = Number(full) || 0;
+        const pct = this.screenBrightnessPct(layer);
+        if (pct >= 100 || !(f > 0)) return f;
+        const idle = Math.min(this.brightnessIdleWatts(layer, f), f);
+        return idle + (pct / 100) * (f - idle);
+    }
+
+    // One panel's max draw at the screen's brightness.
+    panelDrawWatts(layer) {
+        return this.brightnessWatts(parseFloat(layer && layer.panelWatts) || 0, layer);
+    }
+
+    // One panel's average draw at the screen's brightness, 0 with no
+    // average figure.
+    panelDrawWattsAvg(layer) {
+        const avg = this.panelWattsAvgOf(layer);
+        return avg > 0 ? this.brightnessWatts(avg, layer) : 0;
+    }
+
+    // Is `layer` planned below 100% brightness (a screen with power)?
+    brightnessLowered(layer) {
+        return !!layer && (layer.type || 'screen') === 'screen'
+            && this.screenBrightnessPct(layer) < 100 && parseFloat(layer.panelWatts) > 0;
+    }
+
+    // The plain note beside a lowered figure: "At 60% brightness: an
+    // estimate, not verified. Worked out from the panel's idle and full
+    // power." `idle` says whether an idle figure went into it; `short`
+    // leaves the second sentence off (the map's label). '' at 100%.
+    brightnessNote(pct, idle, short = false) {
+        if (!(pct < 100)) return '';
+        const first = `At ${pct}% brightness: an estimate, not verified.`;
+        return short ? first : `${first} Worked out from the panel's `
+            + `${idle ? 'idle and full power' : 'full power, with 16% of its max at idle'}.`;
+    }
+
+    // The note for one screen, '' where it runs at 100%.
+    brightnessNoteFor(layer, short = false) {
+        return this.brightnessLowered(layer)
+            ? this.brightnessNote(this.screenBrightnessPct(layer), this.panelIdleWattsOf(layer) > 0, short) : '';
+    }
+
+    // The note for several screens (a group, a sheet, the show): one
+    // screen's own note where they all share one brightness, else a line
+    // naming each lowered one. '' where none is lowered.
+    brightnessNoteForAll(layers, short = false) {
+        const low = (layers || []).filter(l => this.brightnessLowered(l));
+        if (!low.length) return '';
+        const pcts = [...new Set(low.map(l => this.screenBrightnessPct(l)))];
+        const idle = low.every(l => this.panelIdleWattsOf(l) > 0);
+        if (pcts.length === 1) return this.brightnessNote(pcts[0], idle, short);
+        if (short) return 'Below 100% brightness: an estimate, not verified.';
+        return `Below 100% brightness: ${low.map(l => `${l.name || 'a screen'} ${this.screenBrightnessPct(l)}%`).join(', ')}. `
+            + 'An estimate, not verified.';
+    }
+
+    // The screens that hang the same panel as `layer`: its library model
+    // (panelModelId), else its panel name; a screen whose panel has
+    // neither is its own. Idle power per panel is the panel's, so a figure
+    // typed on one screen goes to every screen of that panel.
+    samePanelScreens(layer) {
+        if (!layer || !this.project || !Array.isArray(this.project.layers)) return layer ? [layer] : [];
+        const keyOf = (l) => {
+            const id = String((l && l.panelModelId) || '').trim();
+            if (id) return `id:${id}`;
+            const name = String((l && l.panelModelName) || '').trim().toLowerCase();
+            return name ? `name:${name}` : null;
+        };
+        const key = keyOf(layer);
+        if (!key) return [layer];
+        return this.project.layers.filter(l => l && (l.type || 'screen') === 'screen'
+            && (l === layer || keyOf(l) === key));
     }
 
     // ── Average power (owner, 2026-12-01; 2026-12-14) ──
@@ -2176,8 +2346,9 @@ class _Power {
             if (!p || p.blank) continue;
             const from = (src[pi] && src[pi] !== layer) ? src[pi] : layer;
             if (!(parseFloat(from.panelWatts) > 0)) continue;
-            const w = this.panelWattsAvgOf(from);
-            if (!(w > 0)) return null;
+            if (!(this.panelWattsAvgOf(from) > 0)) return null;
+            // at the screen's brightness (panelDrawWattsAvg)
+            const w = this.panelDrawWattsAvg(from);
             sum += w * this.getPanelLoadFactor(from, p);
         }
         return sum;
@@ -2190,10 +2361,11 @@ class _Power {
         return !!(layer && layer.powerPlanAverage) && this.panelWattsAvgOf(layer) > 0;
     }
 
-    // The watts per cabinet the automatic packer lays circuits by.
+    // The watts per cabinet the automatic packer lays circuits by, at the
+    // screen's brightness (owner, 2026-12-25: a lower brightness fits more
+    // panels on each circuit).
     packPanelWatts(layer) {
-        return this.plansByAverage(layer) ? this.panelWattsAvgOf(layer)
-            : (parseFloat(layer && layer.panelWatts) || 0);
+        return this.plansByAverage(layer) ? this.panelDrawWattsAvg(layer) : this.panelDrawWatts(layer);
     }
 
     // The amps a circuit is judged and shown by (owner, 2026-12-14):
@@ -4092,7 +4264,7 @@ class _Power {
         const circuit = `a circuit at ${cap.voltage} V / ${cap.breakerA} A carries ${fmt(cap.watts)}${held}`;
         // PANEL WATTS EXCEED CIRCUIT CAPACITY: one cabinet alone is over,
         // so no pattern can help.
-        return `one panel is ${fmt(parseFloat(layer.panelWatts) || 0)} and ${circuit}. `
+        return `one panel is ${fmt(this.panelDrawWatts(layer))} and ${circuit}. `
             + `Fix in Power Settings: higher voltage or amperage.`;
     }
 

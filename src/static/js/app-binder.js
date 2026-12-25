@@ -2381,7 +2381,7 @@ class _Binder {
         const fmt = (w) => `${Math.round(Number(w) || 0).toLocaleString('en-US')} W`;
         // One panel over a circuit is the only power error: Organized cuts
         // a row or column too big for one circuit into several (1.6.0).
-        const what = `${fmt(parseFloat(layer.panelWatts))} panels`;
+        const what = `${fmt(typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : parseFloat(layer.panelWatts))} panels`;
         const usable = `${+cap.amps.toFixed(2)} A usable${cap.pct < 1 ? ` at ${Math.round(cap.pct * 100)}%` : ''}`;
         return { note: `Cannot fit a circuit: ${what}, ${cap.voltage} V / ${+cap.breakerA.toFixed(2)} A breaker, ${usable}`,
                  panel: true };
@@ -9102,7 +9102,8 @@ class _Binder {
             : { width: 0, height: 0 };
         // the breakout boxes its circuits power too (app-box-power.js), so
         // the sheet's Load, the wall's and the show's agree
-        const watts = (parseFloat(layer.panelWatts) || 0) * equivalent
+        // each panel at the screen's brightness (panelDrawWatts)
+        const watts = (typeof this.panelDrawWatts === 'function' ? this.panelDrawWatts(layer) : (parseFloat(layer.panelWatts) || 0)) * equivalent
             + (typeof this.boxPowerScreenWatts === 'function' && layer.visible !== false
                 ? this.boxPowerScreenWatts(layer) : 0);
         const voltage = parseFloat(layer.powerVoltage) || 0;
@@ -9208,6 +9209,16 @@ class _Binder {
                           { title: 'panels', w: 0.8, align: 'right' }, { title: 'amps', w: 0.8, align: 'right' },
                           { title: 'cable', w: 1.4 }];
             blocks.push({ lines: this._bTableLines(book, { title: 'Circuits', bandsLead: true, cols, rows }) });
+        }
+        // Below 100% brightness (owner, 2026-12-25, #133): the amps above
+        // are an estimate, not verified, and one line says so.
+        const bright = this._bBrightnessNote(s);
+        if (bright) {
+            blocks.push({ lines: this._bTableLines(book, {
+                title: 'Brightness',
+                cols: [{ title: 'note', w: 1, list: 6, words: true }],
+                rows: [{ cells: [bright] }],
+            }) });
         }
         // The breakout boxes its circuits power (app-box-power.js): each
         // box, where it is fed, its watts and its cable; a chain link says
@@ -10046,6 +10057,10 @@ class _Binder {
             ['Circuits', String(circuits)],
             ['Ports', String(ports)],
             ...loads,
+            // screens below 100% brightness: the Load is an estimate
+            // (owner, 2026-12-25)
+            ...(typeof this.brightnessNoteForAll === 'function' && this.brightnessNoteForAll(screens)
+                ? [['Brightness', this.brightnessNoteForAll(screens)]] : []),
             ...(noPower.length || (typeof this.boxPowerUnfigured === 'function' && this.boxPowerUnfigured().length)
                 ? [['No power figure', [...noPower, ...(typeof this.boxPowerUnfigured === 'function'
                     ? this.boxPowerUnfigured().map(n => `breakout box ${n}`) : [])].join(', ')]] : []),
@@ -10515,6 +10530,14 @@ class _Binder {
         return out;
     }
 
+    // The brightness note of a sheet subject (_bSubject): its screens and
+    // the screens whose circuits carry it, '' where all run at 100%.
+    _bBrightnessNote(s) {
+        if (!s || typeof this.brightnessNoteForAll !== 'function') return '';
+        return this.brightnessNoteForAll([...new Set([...(s.layers || []), ...(s.members || []),
+                                                      ...(s.carriers || [])].filter(Boolean))]);
+    }
+
     // The warnings a screen's FACTS carried (now the FACTS sheet's NOTES):
     // [[label, text]] for the subject's circuits past their limit (each
     // judged on its own carrier's figure, _bCircuitOver: "22 circuits over
@@ -10565,6 +10588,10 @@ class _Binder {
             const mine = (this.project.layers || []).filter(l => l && sheetLayers.has(String(l.id)));
             out.push(...this.clearedRunsNotes(mine, 'power').map(text => ['Unwired', text]));
         }
+        // below 100% brightness, the figures are an estimate (owner,
+        // 2026-12-25)
+        const bright = this._bBrightnessNote(s);
+        if (bright) out.push(['Brightness', bright]);
         return out;
     }
 

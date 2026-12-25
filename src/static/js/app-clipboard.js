@@ -451,6 +451,10 @@ class _Clipboard {
             // its average watts and its Plan circuits by average power
             panelWattsAvg: layer.panelWattsAvg ?? null,
             powerPlanAverage: !!layer.powerPlanAverage,
+            // its brightness and the panel's idle watts (2026-12-25)
+            ...(parseFloat(layer.panelWattsIdle) > 0 ? { panelWattsIdle: layer.panelWattsIdle } : {}),
+            ...(layer.powerBrightness !== undefined && layer.powerBrightness !== null
+                ? { powerBrightness: layer.powerBrightness } : {}),
             powerMaximize: !!layer.powerMaximize,
             powerOrganized: !!layer.powerOrganized,
             powerNumberOrder: layer.powerNumberOrder,

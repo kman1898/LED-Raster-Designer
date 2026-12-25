@@ -206,6 +206,19 @@ IMAGES AND TEXT
   and Opacity of a logo, the gradient settings and every other slider had
   this.
 
+POWER
+
+- NEW: A screen's Brightness now lowers the power the app plans with. Set
+  it in the screen's power settings, say 60%, and its amps, the totals,
+  the distro loads and the binder go down with it. Each circuit fits more
+  panels, so a screen with automatic circuits needs fewer of them; circuits
+  you drew yourself stay as they are. A panel is taken to draw 16% of its
+  max power lit at 0%, the figure measured on real walls; type the panel's
+  own Idle power per panel to make the figure closer. It goes with the
+  panel, for every screen using it. It is an estimate, not verified, and
+  it says so wherever it shows. Shows saved before run at 100%, exactly as
+  they were.
+
 CABLING
 
 - NEW: Right-click a screen on the Data or Power tab and pick Copy cable

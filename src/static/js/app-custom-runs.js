@@ -65,7 +65,8 @@ class _CustomRuns {
             // on no distro, 80% on a standard US distro), the figure the
             // automatic packer and the distro's check use.
             const c = this.circuitCapacity(layer);
-            const unit = parseFloat(layer.panelWatts) || 0;
+            // one panel at the screen's brightness (panelDrawWatts, 2026-12-25)
+            const unit = this.panelDrawWatts(layer);
             const limit = c.watts;
             if (!(limit > 0 && unit > 0)) return none;
             const count = Math.floor(limit / unit);
@@ -107,7 +108,7 @@ class _CustomRuns {
             // a blank cabinet (the old `blank` flag on a drawn path) draws
             // nothing, as every other load figure leaves it out
             if (panel.blank) return 0;
-            return (parseFloat(hitLayer && hitLayer.panelWatts) || 0)
+            return (hitLayer ? this.panelDrawWatts(hitLayer) : 0)
                 * this.getPanelLoadFactor(hitLayer, panel);
         }
         return this.getPanelPixelArea(panel);
@@ -231,7 +232,7 @@ class _CustomRuns {
         const units = new Map();
         (layers || []).forEach(l => {
             if (!l) return;
-            const unit = isPower ? (parseFloat(l.panelWatts) || 0) : this.getFullPanelPixels(l);
+            const unit = isPower ? this.panelDrawWatts(l) : this.getFullPanelPixels(l);
             const key = isPower
                 ? `${unit}`
                 : `${Number(l.cabinet_width) || 0}x${Number(l.cabinet_height) || 0}`;

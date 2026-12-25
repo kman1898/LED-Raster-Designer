@@ -6501,6 +6501,46 @@
                     + ' read their average amps. Off again, the circuits pack at max.';
             }
         },
+        // Brightness (owner, 2026-12-25, #133). The demo wall goes to 60%:
+        // its power is planned lower and its automatic circuits fit more
+        // panels each, with a note that it is an estimate. Back to 100%
+        // after, so the wall is as it was.
+        brightness: {
+            since: '1.8.0',
+            target: '#power-brightness',
+            place: 'right', title: 'Brightness',
+            avoid: ['#power-brightness-row', '#power-panel-watts-idle-row'],
+            body: 'Type a screen&rsquo;s Brightness and the app plans its power lower, with more panels on each circuit. It is an estimate, not verified: Idle power per panel makes it closer.',
+            before: function () { switchView('power'); },
+            act: function (t) {
+                var w = wall();
+                if (!w) throw new Error('there is no screen');
+                if (!(parseFloat(w.panelWatts) > 0)) throw new Error('the screen has no Watts per Panel');
+                var pct = function () { var q = wall(); return q ? A().screenBrightnessPct(q) : null; };
+                var count = function () { var q = wall(); return q ? A().screenCircuits(q).length : 0; };
+                t.mem.before = count();
+                return t.type('#power-brightness', '60', { enter: true }).then(function () {
+                    return t.wait(function () { return pct() === 60; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Brightness did not take 60%');
+                    t.mem.after = count();
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.type('#power-brightness', '100', { enter: true });
+                }).then(function () {
+                    return t.wait(function () { return pct() === 100; });
+                }).then(function (ok) {
+                    if (!ok) throw new Error('Brightness did not go back to 100%');
+                    return t.pause(PACE.rest);
+                });
+            },
+            check: function (mem) {
+                var w = wall();
+                if (!w || A().screenBrightnessPct(w) !== 100 || !(mem.after <= mem.before)) return null;
+                return 'At 60% the wall took ' + mem.after + ' circuit' + (mem.after === 1 ? '' : 's')
+                    + ', and ' + mem.before + ' at 100%.';
+            }
+        },
         addDistro: {
             target: '#power-distro-add', place: 'top', title: 'Add a distro',
             body: 'Add distro puts a power source in the tray. Its multis appear below it, ready to drag onto circuits.',
@@ -12940,7 +12980,7 @@
                'allProcLists'],
         // Power: the distro, its multis, jumpers, cable stock, custom
         // circuits, balance and the service
-        power: ['panelWatts', 'panelInput', 'breakoutType', 'breakerOver', 'avgCircuits', 'addDistro', 'nameDistro',
+        power: ['panelWatts', 'panelInput', 'breakoutType', 'breakerOver', 'avgCircuits', 'brightness', 'addDistro', 'nameDistro',
                 'distroPhase', 'distroRating', 'distroMain', 'distroPreset', 'distroRows', 'edisonType',
                 'dropMulti', 'clearCircuit', 'clearMultiByMenu', 'dropMultiAgain', 'distroNeutral',
                 'multiCableSheet', 'distroCableList', 'powerJumpers', 'jumperNames', 'pullPanels', 'cableUnit', 'cableStock', 'cableStockPerKind',

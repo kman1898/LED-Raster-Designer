@@ -420,7 +420,9 @@ class _CableCopy {
                 const usable = Math.round(cap.amps * 10) / 10;
                 return [`${cap.voltage}V`,
                     `${cap.breakerA}A${usable < cap.breakerA ? ` (${usable}A usable)` : ''}`,
-                    `${this.packPanelWatts(m)}W a cabinet${this.plansByAverage(m) ? ' on average' : ''}`];
+                    `${+this.packPanelWatts(m).toFixed(1)}W a cabinet${this.plansByAverage(m) ? ' on average' : ''}`
+                        + (typeof this.screenBrightnessPct === 'function' && this.screenBrightnessPct(m) < 100
+                            ? ` at ${this.screenBrightnessPct(m)}% brightness` : '')];
             }
             return [optionText('processor-type', m.processorType || 'novastar-armor'),
                 `${m.bitDepth || 8}-bit`, `${m.frameRate || 60} Hz`,

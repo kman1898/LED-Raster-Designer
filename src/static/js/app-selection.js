@@ -132,9 +132,12 @@ class _Selection {
 
     // `fn` over the layers the settings write (getSettingsLayers): the
     // selected screens, when there are any. `everyType` runs it over every
-    // selected layer, for what text and image layers have too.
-    applyToSelectedLayers(fn, { everyType = false } = {}) {
-        const layers = everyType ? this.getSelectedLayers() : this.getSettingsLayers();
+    // selected layer, for what text and image layers have too. `layers`
+    // names the screens outright, for an edit that reaches past the
+    // selection (Idle power per panel goes to every screen of the panel).
+    applyToSelectedLayers(fn, { everyType = false, layers: only = null } = {}) {
+        const layers = Array.isArray(only) ? only
+            : (everyType ? this.getSelectedLayers() : this.getSettingsLayers());
         // v0.11.0: a screen group is ONE screen, so an edit to a member is an
         // edit to the wall. Rather than teach ~70 control handlers about
         // groups, snapshot the shareable fields here, let `fn` do its existing

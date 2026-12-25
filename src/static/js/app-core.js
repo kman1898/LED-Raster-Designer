@@ -1926,6 +1926,8 @@ export class LEDRasterApp {
             powerAmperageCustom: layer.powerAmperageCustom,
             panelWatts: layer.panelWatts,
             panelWattsAvg: layer.panelWattsAvg,
+            panelWattsIdle: layer.panelWattsIdle,
+            powerBrightness: layer.powerBrightness,
             powerPlanAverage: layer.powerPlanAverage,
             powerMaximize: layer.powerMaximize,
             powerOrganized: layer.powerOrganized,
@@ -3682,6 +3684,16 @@ export class LEDRasterApp {
             avgUnsetEl.textContent = said;
             avgUnsetEl.style.display = said ? '' : 'none';
         }
+        // Screens counted below 100% brightness (owner, 2026-12-25): the
+        // totals are an estimate, not verified, and say so.
+        const brightEl = document.getElementById('power-totals-project-brightness');
+        if (brightEl) {
+            const ids = new Set((pwrProject.lowered || []).map(String));
+            const said = ids.size && typeof this.brightnessNoteForAll === 'function'
+                ? this.brightnessNoteForAll((this.project.layers || []).filter(l => ids.has(String(l.id)))) : '';
+            brightEl.textContent = said;
+            brightEl.style.display = said ? '' : 'none';
+        }
         // The screens these totals leave out: their panel has no power
         // figure (owner, 2026-11-16), so they are named, never counted as 0.
         const unsetEl = document.getElementById('power-totals-project-unset');
@@ -4209,6 +4221,9 @@ export class LEDRasterApp {
             // Where the screen stands in the 3D view is placement, like the
             // offsets - never a setting a preset hands another screen.
             'stage3d',
+            // A screen's Brightness is how this show runs it, not the panel's:
+            // a new screen starts at 100% (owner, 2026-12-25).
+            'powerBrightness',
             // v0.11.0: group membership is identity, not a setting. A preset
             // is a bag of hardware/appearance values reused across projects,
             // and a group id only means anything inside the one project that
