@@ -46,7 +46,7 @@ Object.assign(CanvasRenderer.prototype, {
         if (this.viewMode === 'rigging' && e.button === 0 && !this.spacePressed
                 && !e.altKey && !e.shiftKey && !e.metaKey && !e.ctrlKey) {
             const app = window.app;
-            // Add bend is waiting for its seam: this press picks it, or
+            // Add angle is waiting for its seam: this press picks it, or
             // calls it off away from the walls. A press on the angle at a
             // seam changes it (app-bends.js openRiggingBend).
             const seam = app && app._bendArm ? this.riggingSeamAt(mouseX, mouseY) : this.riggingTagAt(mouseX, mouseY);
@@ -1288,7 +1288,7 @@ Object.assign(CanvasRenderer.prototype, {
             // (a canvas edge does not move on this tab).
             this.canvas.style.cursor = window.app._idmCursorAt(worldX, worldY);
         } else if (this.viewMode === 'rigging' && !this.isDragging && window.app && window.app._bendArm) {
-            // Add bend: the seam a click would pick, marked down the wall.
+            // Add angle: the seam a click would pick, marked down the wall.
             window.app.riggingBendHover(this.riggingSeamAt(mouseX, mouseY));
             this.canvas.style.cursor = window.app._bendHover ? 'pointer' : 'default';
         } else if (this.isDraggingLabelBlock) {

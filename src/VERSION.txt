@@ -121,8 +121,8 @@ HEADER/FOOTER
   curved wall, and is on the list for every screen of the show. A bar over
   four panels reads "Header Bar, 6 wide" on the pull sheet and in the binder.
 - NEW: Bend a wall at the seams you pick. On the Header/Footer tab, press
-  Add bend, click the seam and pick the angle, toward the audience or away
-  from it, out of the angles the panel locks at. Each bend has its own
+  Add angle, click the seam and pick the angle the panel locks at: -5 turns
+  the pixels closer together, +5 farther apart. Each bend has its own
   angle, and the rest of the wall stays flat. If a bar runs across that
   seam, the bars move so two meet there, and bars you laid by hand on the
   rest of the wall stay where they are. The 3D tab and Export OBJ build the

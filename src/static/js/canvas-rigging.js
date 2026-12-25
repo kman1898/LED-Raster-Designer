@@ -93,7 +93,7 @@ Object.assign(CanvasRenderer.prototype, {
         return null;
     },
 
-    // While Add bend waits for its click: the seam nearest a point on a wall
+    // While Add angle waits for its click: the seam nearest a point on a wall
     // or its bar strip (app-bends.js riggingBendAt), or null off the walls.
     riggingSeamAt(mouseX, mouseY) {
         const app = window.app;
@@ -638,7 +638,7 @@ Object.assign(CanvasRenderer.prototype, {
         return fits(min, 3) || lay(min, o.lift ? 2 : 3, true);
     },
 
-    // The seam Add bend would pick, or the one its angles are open for: a
+    // The seam Add angle would pick, or the one its angles are open for: a
     // dashed line down the whole wall and across its bar strip.
     _drawRiggingSeam(layer, o) {
         const app = window.app;

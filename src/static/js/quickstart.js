@@ -418,7 +418,7 @@
         var box = r.canvas.getBoundingClientRect();
         return { x: box.left + z.x0 + z.dir * (n + 0.5) * z.unitPx, y: box.top + (z.kind === 'footer' ? z.y1 - 4 : z.y0 + 4) };
     }
-    // Add bend on the Header/Footer tab: the client point on the seam after
+    // Add angle on the Header/Footer tab: the client point on the seam after
     // the wall's panel n, just inside the wall, from the renderer's zone
     // list, or null when none is drawn.
     function bendSeamPoint(n) {
@@ -7676,7 +7676,7 @@
                         function (c) { return c.textContent; }).join(', ') + ', set by you.' : null;
             }
         },
-        // A bend on one seam (1.8.0, app-bends.js): Add bend, a click on the
+        // A bend on one seam (1.8.0, app-bends.js): Add angle, a click on the
         // seam after panel 6, where two of the wall's bars already meet, and
         // an angle from the lock positions the step before set. Taken off
         // again, so the Curve step finds the wall flat.
@@ -7684,7 +7684,7 @@
             since: '1.8.0',
             target: '#rigging-bends', place: 'right', title: 'Bend one seam',
             avoid: [function () { return bendSeamPoint(6); }],
-            body: 'Press Add bend, click a seam on the wall and pick a lock position. The bars move so two meet there, and the angle shows on the drawing and in the binder.',
+            body: 'Press Add angle, click a seam on the wall and pick a lock position. The bars move so two meet there, and the angle shows on the drawing and in the binder.',
             before: function () {
                 switchView('rigging');
                 var w = wall();
@@ -7808,7 +7808,7 @@
         riggingCorner: {
             since: '1.7.0',
             target: '#rigging-corners', place: 'right', title: 'Bend a corner',
-            body: 'Add corner folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in 3D. Every corner is 90&deg;, so use Add bend or the Curve for a gentler one.',
+            body: 'Add corner folds the screen 90 degrees, on a seam or down a panel&rsquo;s middle, and the side where the build starts stays put in 3D. Every corner is 90&deg;, so use Add angle or the Curve for a gentler one.',
             before: function () {
                 switchView('rigging');
                 var w = wall();
