@@ -313,24 +313,38 @@ def pytest_runtest_makereport(item, call):
 
 def pytest_collection_modifyitems(config, items):
     """LRD_CI_SHARD="k/n" keeps only the modules of shard k (ci_shard.py);
-    CI's browser job runs the shards as parallel jobs. Unset, nothing is
-    dropped."""
+    CI's browser job runs the shards as parallel jobs. The kept modules
+    run heaviest first. Unset, nothing is dropped or moved.
+    LRD_CI_SHARD_PLAN=path also writes the whole split there as JSON."""
     spec = os.environ.get('LRD_CI_SHARD')
     if not spec:
         return
-    from ci_shard import parse_shard, item_weight, assign_shards
+    from ci_shard import (parse_shard, is_browser_test, load_timings,
+                          module_seconds, assign_shards)
     k, n = parse_shard(spec)
-    weights = {}
+    counts = {}
     for item in items:
         module = item.nodeid.split('::', 1)[0]
-        weights[module] = weights.get(module, 0) + item_weight(item.fixturenames)
+        tests, browser = counts.get(module, (0, 0))
+        counts[module] = (tests + 1, browser + is_browser_test(item.fixturenames))
+    timings = load_timings()
+    weights = {m: module_seconds(m, t, b, timings) for m, (t, b) in counts.items()}
     shards = assign_shards(weights, n)
+    plan_path = os.environ.get('LRD_CI_SHARD_PLAN')
+    if plan_path:
+        with open(plan_path, 'w', encoding='utf-8') as f:
+            json.dump({'modules': {m: {'shard': shards[m], 'seconds': weights[m],
+                                       'recorded': m in timings} for m in weights},
+                       'stale': sorted(set(timings) - set(weights))}, f)
     keep, drop = [], []
     for item in items:
         (keep if shards[item.nodeid.split('::', 1)[0]] == k else drop).append(item)
+    order = {m: i for i, m in enumerate(
+        sorted(weights, key=lambda m: (-weights[m], m)))}
+    keep.sort(key=lambda item: order[item.nodeid.split('::', 1)[0]])
     if drop:
         config.hook.pytest_deselected(items=drop)
-        items[:] = keep
+    items[:] = keep
 
 
 def pytest_addoption(parser):
