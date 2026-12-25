@@ -43,12 +43,16 @@ const CORNER_WORDS = 'That seam is a corner\'s, and a corner takes no bend.';
 const listWords = (names) => (names.length <= 1 ? (names[0] || '')
     : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
 
-// The way a bend goes, in a word, and in full.
-const bendWay = (a) => (a > 0 ? 'toward' : 'away');
-const bendWayWords = (a) => (a > 0 ? 'toward the audience' : 'away from the audience');
+// A bend's angle as the crew reads it (owner, 2026-12-25): "-5°" turns the
+// pixels closer together (the two sides come toward the audience, a stored
+// positive angle), "+5°" turns them farther apart (the seam comes toward
+// the audience, a stored negative one). Always signed; only the shown sign
+// is flipped, the stored angles and the 3D are as they were.
+const bendSigned = (a) => (a > 0 ? '-' : '+') + formatAngle(Math.abs(a));
+const BEND_KEY = '- turns the pixels closer together; + turns them farther apart.';
 
-// "5°", or "5° toward" on a wall that bends both ways.
-const bendTag = (a, both) => formatAngle(Math.abs(a)) + (both ? ` ${bendWay(a)}` : '');
+// "-5°" or "+5°": the sign always shows.
+const bendTag = (a) => bendSigned(a);
 
 const bendsBothWays = (angles) => angles.some(a => a > FLAT) && angles.some(a => a < -FLAT);
 
@@ -64,7 +68,7 @@ function bendCrewLine(bends, { where = false, both = bendsBothWays(bends.map(b =
     if (!bent.length) return '';
     const groups = new Map();
     for (const b of bent) {
-        const key = `${Math.round(Math.abs(b.a) * 100)}${both && b.a < 0 ? 'a' : ''}`;
+        const key = `${Math.round(Math.abs(b.a) * 100)}${b.a < 0 ? 'a' : ''}`;
         if (!groups.has(key)) groups.set(key, []);
         groups.get(key).push(b);
     }
@@ -76,11 +80,10 @@ function bendCrewLine(bends, { where = false, both = bendsBothWays(bends.map(b =
             const at = g.map(b => b.p).sort((x, y) => x - y).filter(p => p > 0);
             const say = [...(at.length < g.length ? ['before panel 1'] : []),
                          ...(at.length ? [`after panel${at.length === 1 ? '' : 's'} ${listWords(at.map(String))}`] : [])];
-            return `${g.length}${i ? '' : ` joint${g.length === 1 ? '' : 's'}`} at ${formatAngle(Math.abs(g[0].a))}`
-                + (both ? ` ${bendWayWords(g[0].a)}` : '')
+            return `${g.length}${i ? '' : ` joint${g.length === 1 ? '' : 's'}`} at ${bendSigned(g[0].a)}`
                 + (spots ? ` (${listWords(say)})` : '');
         });
-    return `Lock ${listWords(parts)}`;
+    return `Lock ${listWords(parts)}. ${BEND_KEY}`;
 }
 
 // A wall walked left to right from above, in mm: `widths` of its columns,
@@ -217,7 +220,7 @@ class _Bends {
     riggingBendCovers(row, placed) {
         const hit = (row.bends || []).find(b => RiggingMath.barOverJoint(placed, b.j));
         if (!hit) return false;
-        this._toast(`That bar would run across the ${formatAngle(Math.abs(hit.angle))} bend after panel ${hit.j + 1}. Two bars have to meet there.`, true, 6000);
+        this._toast(`That bar would run across the ${bendSigned(hit.angle)} bend after panel ${hit.j + 1}. Two bars have to meet there.`, true, 6000);
         return true;
     }
 
@@ -304,7 +307,7 @@ class _Bends {
             if (cannot) return refuse(`${this._curveWho(layer)} cannot bend: ${cannot}.`);
             const { toward, away } = this._bendChoices(row);
             if (![...toward, ...away].some(x => Math.abs(x - a) < 1e-6)) {
-                return refuse(`This panel does not lock at ${formatAngle(Math.abs(a))} ${bendWayWords(a)}. Pick one of its lock positions.`);
+                return refuse(`This panel does not lock at ${bendSigned(a)}. Pick one of its lock positions.`);
             }
         }
         list[j] = a;
@@ -315,13 +318,13 @@ class _Bends {
             : this._bendLayBars(row, j, list.map((x, k) => ({ j: k, angle: x })).filter(b => b.angle), !!a, sizes);
         if (!laid.ok) return refuse(laid.why);
         this._bendWrite(row, list);
-        const action = !a ? 'Remove Bend' : was ? 'Change Bend' : 'Add Bend';
+        const action = !a ? 'Remove Bend' : was ? 'Change Bend' : 'Add Angle';
         // a group bends as one wall: its screens stand round the bend in 3D
         const stood = this.riggingCornerChain([layer], 'Bend');
         this.updateLayers([...new Set([...all, ...stood])], true, action);
         sendClientLog('bend_set', { seam: j + 1, angle: a, moved: laid.moved, screens: all.map(l => l.name) }, {
             area: 'rigging',
-            msg: `${action} ${said}${a ? `: ${Math.abs(a)} deg ${bendWayWords(a)}` : ''}${laid.moved ? ', the bars moved so two meet there' : ''}`,
+            msg: `${action} ${said}${a ? `: ${a > 0 ? '-' : '+'}${Math.abs(a)} deg (pixels ${a > 0 ? 'closer' : 'farther apart'})` : ''}${laid.moved ? ', the bars moved so two meet there' : ''}`,
         });
         if (laid.moved) this.riggingBendMoved(j);
         this.refreshRiggingPanel();
@@ -457,7 +460,7 @@ class _Bends {
         });
     }
 
-    // Add bend: the next click on the drawing picks the seam. A wall that can
+    // Add angle: the next click on the drawing picks the seam. A wall that can
     // take none says why at once.
     addRiggingBend() {
         const primary = this._riggingPrimary(this._riggingScreens());
@@ -531,7 +534,7 @@ class _Bends {
         return { layerId: layer.id, key: row.key, j: Math.max(1, Math.min(row.width - 1, p)) - 1 };
     }
 
-    // The seam under the mouse while Add bend waits (canvas-input.js), or
+    // The seam under the mouse while Add angle waits (canvas-input.js), or
     // none: marked on the wall, and named beside the button.
     riggingBendHover(seam) {
         const was = this._bendHover;
@@ -614,7 +617,7 @@ class _Bends {
             b.setAttribute('data-tooltip', tip);
             return b;
         };
-        const angle = (a, tip) => button(String(a), a ? formatAngle(Math.abs(a)) : 'Flat', !auto && Math.abs(now - a) < 1e-6, tip);
+        const angle = (a, tip, signed) => button(String(a), a ? (signed ? bendSigned(a) : formatAngle(Math.abs(a))) : 'Flat', !auto && Math.abs(now - a) < 1e-6, tip);
         const group = (label, buttons) => {
             if (label) {
                 const q = document.createElement('div');
@@ -635,9 +638,9 @@ class _Bends {
             return;
         }
         const { toward, away } = this._bendChoices(row);
-        const tip = (a) => `${formatAngle(Math.abs(a))}, ${a > 0 ? 'the two sides come forward, toward the audience' : 'the two sides go back, away from the audience'}. A bar in the way is replaced so two bars meet here.`;
-        if (toward.length) group('Toward the audience', toward.map(a => angle(a, tip(a))));
-        if (away.length) group('Away from the audience', away.map(a => angle(a, tip(a))));
+        const tip = (a) => `${bendSigned(a)}, ${a > 0 ? 'the pixels turn closer together' : 'the pixels turn farther apart'}. A bar in the way is replaced so two bars meet here.`;
+        if (toward.length) group('- Pixels closer together', toward.map(a => angle(a, tip(a), true)));
+        if (away.length) group('+ Pixels farther apart', away.map(a => angle(a, tip(a), true)));
         group('', [angle(0, 'Flat, no bend at this seam.')]);
     }
 
@@ -663,7 +666,7 @@ class _Bends {
         const add = document.getElementById('rigging-bend-add');
         if (add) {
             add.style.display = curved ? 'none' : '';
-            const words = this._bendArm ? 'Cancel' : 'Add bend';
+            const words = this._bendArm ? 'Cancel' : 'Add angle';
             if (add.textContent !== words) add.textContent = words;
         }
         show('rigging-bend-note', curved
@@ -691,7 +694,7 @@ class _Bends {
                 where.textContent = `Panels ${j + 1} and ${j + 2}`;
                 const what = document.createElement('span');
                 what.className = 'rigging-bend-what';
-                what.textContent = `${formatAngle(Math.abs(a))} ${bendWay(a)}${ok ? '' : ', not a lock position'}`;
+                what.textContent = `${bendSigned(a)}${ok ? '' : ', not a lock position'}`;
                 pick.append(where, what);
                 const off = document.createElement('button');
                 off.type = 'button';

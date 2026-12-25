@@ -3609,7 +3609,7 @@ class CanvasRenderer {
                 this._riggingEdges = [];    // ... and the edges between bars
                 this._riggingZones = [];    // ... and where a Custom click or drag lays bars
                 this._riggingTags = [];     // ... and the angles at the seams that bend
-                this._riggingWalls = [];    // ... and the walls Add bend picks a seam on
+                this._riggingWalls = [];    // ... and the walls Add angle picks a seam on
                 this._riggingBent = null;   // (the bent walls, worked out once a frame)
                 _overImages(() => window.app.project.layers.forEach(layer => {
                     if (layer.visible && !this._soloMuted(layer)) {

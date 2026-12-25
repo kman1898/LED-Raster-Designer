@@ -4,8 +4,8 @@ panel in specific spots ... and have it represented on the header/footer.
 same with when i do a curved wall. so the binder is accurate").
 
 What is held here:
-- A bend is one seam set to one of the panel's lock positions, toward the
-  audience or away from it (app-bends.js). One undo step each; saved, back
+- A bend is one seam set to one of the panel's lock positions, - turns the
+  pixels closer together, + farther apart (app-bends.js). One undo step each; saved, back
   after a reload; copies keep them; a group edge to edge bends as one wall.
 - A bar never crosses a bend. Set under a bar, the bars move: Auto's are
   laid again on each side, and of bars laid by hand only the one in the way
@@ -145,7 +145,7 @@ def test_add_bend_a_seam_and_an_angle_bends_the_wall_in_one_step(page):
     ids = start(page)
     auto(page)
     n = history_len(page)
-    assert page.inner_text('#rigging-bend-add') == 'Add bend'
+    assert page.inner_text('#rigging-bend-add') == 'Add angle'
     page.click('#rigging-bend-add')
     assert 'Click the seam' in page.inner_text('#rigging-bend-note')
     spot = page.evaluate("""() => { const r = window.canvasRenderer, l = window.app.project.layers[0];
@@ -164,7 +164,7 @@ def test_add_bend_a_seam_and_an_angle_bends_the_wall_in_one_step(page):
     assert bends(page, ids[0]) == {'2': 5}
     assert history_len(page) == n + 1
     assert page.is_hidden('#rigging-bend-pop')
-    assert page.inner_text('#rigging-bend-head') == 'Lock 1 joint at 5°'
+    assert page.inner_text('#rigging-bend-head') == 'Lock 1 joint at -5°. - turns the pixels closer together; + turns them farther apart.'
     assert page.locator('#rigging-bend-plan svg [data-bend-dot]').count() == 1
     # its row changes it, the × takes it off, one step each
     page.click('#rigging-bend-list [data-bend="2"]')
@@ -188,7 +188,7 @@ def test_esc_calls_off_the_pick_and_a_click_on_an_angle_changes_it(page):
     auto(page)
     page.click('#rigging-bend-add')
     page.keyboard.press('Escape')
-    assert page.inner_text('#rigging-bend-add') == 'Add bend'
+    assert page.inner_text('#rigging-bend-add') == 'Add angle'
     bend(page, ids[0], 5, 5)
     t = tags(page)['tags'][0]
     at = page.evaluate("""([x0, y0, x1, y1]) => { const c = window.canvasRenderer.canvas.getBoundingClientRect();
@@ -225,13 +225,13 @@ def test_a_bend_refuses_a_lock_an_angle_off_the_list_a_corner_and_a_curve(page):
     n = history_len(page)
     # an angle the panel does not lock at
     assert bend(page, ids[0], 2, 6) is False
-    assert toast_says(page, 'does not lock at 6° toward the audience')
+    assert toast_says(page, 'does not lock at -6°')
     # a locked screen
     page.evaluate("(id) => { window.app.project.layers.find(l => l.id === id).locked = true; }", ids[0])
     was = layer(page, ids[0])
     assert bend(page, ids[0], 2, 5) is False
     page.click('#rigging-bend-add')
-    assert page.inner_text('#rigging-bend-add') == 'Add bend'
+    assert page.inner_text('#rigging-bend-add') == 'Add angle'
     assert toast_says(page, 'locked')
     assert layer(page, ids[0]) == was and history_len(page) == n
     page.evaluate("(id) => { window.app.project.layers.find(l => l.id === id).locked = false; }", ids[0])
@@ -257,7 +257,7 @@ def test_a_panel_with_no_lock_positions_says_so_and_opens_their_list(page):
     ids = start(page)
     page.evaluate("() => { const a = window.app; a.project.panelCurveLocks = {}; a.refreshRiggingPanel(); }")
     page.click('#rigging-bend-add')
-    assert page.inner_text('#rigging-bend-add') == 'Add bend'
+    assert page.inner_text('#rigging-bend-add') == 'Add angle'
     assert toast_says(page, 'lock positions')
     assert page.is_visible('#rigging-curve-lock-input')
     assert bends(page, ids[0]) == {}
@@ -302,7 +302,7 @@ def test_only_the_hand_laid_bar_in_the_way_is_replaced(page):
     was = layer(page, ids[0])
     assert page.evaluate("""(id) => { const a = window.app; const l = a.project.layers.find(x => x.id === id);
         const row = a.riggingRow(l, 'header'); return a.riggingBendCovers(row, [{ start: 6, size: 2 }]); }""", ids[0]) is True
-    assert toast_says(page, 'would run across the 5° bend after panel 7')
+    assert toast_says(page, 'would run across the -5° bend after panel 7')
     assert layer(page, ids[0]) == was
     assert page.errors == []
 
@@ -330,8 +330,8 @@ def test_a_group_edge_to_edge_bends_as_one_wall_its_seam_too(page):
     row = page.evaluate("""(id) => { const a = window.app; const w = a.riggingBentWall(a.project.layers.find(l => l.id === id));
         return { angles: w.angles, line: a.riggingCrewLine(w), right: a.riggingCrewLine(w, a.project.layers[1]) }; }""", ids[0])
     assert row['angles'] == [0, 0, 0, 0, 0, 5, 0, 0, -5, 0, 0]
-    assert row['line'] == ('Lock 1 joint at 5° toward the audience (after panel 6) '
-                           'and 1 at 5° away from the audience (after panel 9)')
+    assert row['line'] == ('Lock 1 joint at -5° (after panel 6) '
+                           'and 1 at +5° (after panel 9). - turns the pixels closer together; + turns them farther apart.')
     assert '(before panel 1)' in row['right'] and '(after panel 3)' in row['right']
     assert sorted(t['j'] for t in tags(page)['tags']) == [5, 8]
     # a copy of the left screen alone has no seam beside it to bend
@@ -389,8 +389,8 @@ def test_a_wall_with_no_bars_still_shows_its_angles(page):
     shown = tags(page)
     assert [t['j'] for t in shown['tags']] == [5] and shown['bars'] == []
     out = sheets(page)
-    assert len(out) == 1 and out[0]['map'].count('5°') == 1
-    assert crew(out[0]).startswith('Lock 1 joint at 5° (after panel 6).')
+    assert len(out) == 1 and out[0]['map'].count('-5°') == 1
+    assert crew(out[0]).startswith('Lock 1 joint at -5° (after panel 6).')
     assert page.errors == []
 
 
@@ -421,8 +421,8 @@ def test_the_sheet_prints_the_angles_a_view_from_above_and_the_crew_line(page, k
         assert bend(page, ids[0], j, a)
     out = sheets(page, **kw)
     assert len(out) == 1
-    assert sorted(w for w in out[0]['map'] if '°' in w) == ['2.5°', '5°', '5°', '5°']
-    assert crew(out[0]).startswith('Lock 3 joints at 5° (after panels 3, 6 and 9) and 1 at 2.5° (after panel 11).')
+    assert sorted(w for w in out[0]['map'] if '°' in w) == ['-2.5°', '-5°', '-5°', '-5°']
+    assert crew(out[0]).startswith('Lock 3 joints at -5° (after panels 3, 6 and 9) and 1 at -2.5° (after panel 11).')
     assert 'Audience' in out[0]['texts']
     assert page.errors == []
 
@@ -431,12 +431,12 @@ def test_the_crew_line_in_words(page):
     say = lambda bends, opts=None: page.evaluate(
         "([b, o]) => window.riggingBendMath.bendCrewLine(b.map(([a, p]) => ({ a, p })), o)", [bends, opts or {}])
     assert say([]) == ''
-    assert say([[5, 3], [5, 6], [5, 9]]) == 'Lock 3 joints at 5°'
-    assert say([[5, 3], [2.5, 6], [5, 9]], {'where': True}) == 'Lock 2 joints at 5° (after panels 3 and 9) and 1 at 2.5° (after panel 6)'
-    assert say([[-5, 3]]) == 'Lock 1 joint at 5°'
-    assert say([[5, 1], [-5, 2]]) == 'Lock 1 joint at 5° toward the audience and 1 at 5° away from the audience'
+    assert say([[5, 3], [5, 6], [5, 9]]) == 'Lock 3 joints at -5°. - turns the pixels closer together; + turns them farther apart.'
+    assert say([[5, 3], [2.5, 6], [5, 9]], {'where': True}) == 'Lock 2 joints at -5° (after panels 3 and 9) and 1 at -2.5° (after panel 6). - turns the pixels closer together; + turns them farther apart.'
+    assert say([[-5, 3]]) == 'Lock 1 joint at +5°. - turns the pixels closer together; + turns them farther apart.'
+    assert say([[5, 1], [-5, 2]]) == 'Lock 1 joint at -5° and 1 at +5°. - turns the pixels closer together; + turns them farther apart.'
     # too many to name
-    assert say([[5, p] for p in range(1, 12)], {'where': True}) == 'Lock 11 joints at 5°'
+    assert say([[5, p] for p in range(1, 12)], {'where': True}) == 'Lock 11 joints at -5°. - turns the pixels closer together; + turns them farther apart.'
 
 
 # ── 3D and the OBJ ───────────────────────────────────────────────────────
