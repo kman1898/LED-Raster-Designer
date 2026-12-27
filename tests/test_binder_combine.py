@@ -670,7 +670,7 @@ LIVE_LOAD_JS = replaces_show("""async (project) => {
 }""")
 
 # The export as the owner had it: Simple, rear view, both sides, no cover,
-# FACTS on, no pull sheets, Header/Footer on; the sheet given.
+# FACTS on, no pull sheets, Header/Footer and Wiring on; the sheet given.
 LIVE_OPTS_JS = """(sheet) => {
     const app = window.app;
     const tick = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
@@ -679,7 +679,7 @@ LIVE_OPTS_JS = """(sheet) => {
     tick('export-binder-mode-simple', true); tick('export-binder-mode-full', false);
     tick('export-binder-side-power', false); tick('export-binder-side-data', false); tick('export-binder-side-both', true);
     tick('export-binder-cover', false); tick('export-binder-facts', true); tick('export-binder-pull', false);
-    tick('export-binder-rigging', true);
+    tick('export-binder-rigging', true); tick('export-binder-wiring', true);
     app.setBinderSheet(sheet);
     app.setBinderField('view', 'rear');
     const towers = app.project.layers.filter(l => (l.type || 'screen') === 'screen' && l.columns === 3 && l.rows === 2)
@@ -864,6 +864,7 @@ def test_a_real_show_combines_through_the_panel(page):
     # every drawing of the last two towers: Shrink to fit where they need it
     rest = [p['unit'] for p in before if any(p['unit'].endswith(f':s{i}') for i in t[4:])
             and p['kind'] in ('power', 'data', 'wiring')]
+    assert any('wiring' in u for u in rest), rest
     pick(rest)
     pg.click('#paperwork-combine')
     facts['offered'] = pg.is_visible('#paperwork-ask')
