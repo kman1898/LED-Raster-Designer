@@ -674,6 +674,8 @@ LIVE_LOAD_JS = replaces_show("""async (project) => {
 LIVE_OPTS_JS = """(sheet) => {
     const app = window.app;
     const tick = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
+    // (as the Export window does when it opens, before anything is changed in it)
+    app.seedBinderChoicesIfNew();
     tick('export-binder-mode-simple', true); tick('export-binder-mode-full', false);
     tick('export-binder-side-power', false); tick('export-binder-side-data', false); tick('export-binder-side-both', true);
     tick('export-binder-cover', false); tick('export-binder-facts', true); tick('export-binder-pull', false);
