@@ -17,8 +17,14 @@
 // sheets, the hardware sheets, the Fiber pages, the Cat snake page and the
 // Network page are tables that already lay out their own pages: Combine
 // leaves them out and says why, and so a sheet that runs on to a "(cont.)"
-// page. A Simple binder lays its drawings out its own way and prints them
-// apart.
+// page. Full and Simple alike (owner, 2026-12-26: "simple needs to support
+// combine since it is most useful with it"): a Simple drawing is laid out
+// in its cell by its own code too (app-binder.js _bSimplePrint), never
+// turned to portrait there, its lines (notes, fiber, bar totals) with it.
+// A sheet's unit is the same in Full and in Simple, so a show's combined
+// pages carry over a switch: the sheets the other mode prints combine
+// there, one it does not print drops out (and a page left with one sheet
+// prints as a normal page), and nothing saved changes.
 //
 // HOW IT LAYS OUT: the drawing area in an even grid of cells under one view
 // band, the cells as large as the page allows with an even gap between
@@ -35,7 +41,12 @@
 // page, the tables sit beside or under the map at their own type size or
 // larger (never the "tons of info" layout), and a wiring drawing's type is
 // no smaller than a Full sheet prints it on Letter (or than on its own
-// page). Where no grid holds every sheet so, the pages are not combined:
+// page). A SIMPLE drawing has no tables: it fits where its drawing and its
+// lines are laid out whole in the cell (nothing left out or cut off), its
+// lines at the set's own type size, and its wall at a zoom of at least 1
+// (the map's labels then print at least at the binder's smallest type, 14
+// units) or, for a wall already drawn smaller on a page of its own, no
+// smaller than there (SIMPLE_LEAST_ZOOM). Where no grid holds every sheet so, the pages are not combined:
 // Combine says so and offers to shrink them to fit (each cell laid out
 // that much larger and drawn smaller), never shrinking on its own. A page
 // saved shrunk stays shrunk; one saved at its normal size that no longer
@@ -55,6 +66,9 @@ const GAP = 60;
 // a wiring drawing's least type scale at its normal size: a Full wiring
 // sheet's on Letter, its drawing area 1600 units across (app-binder-wiring.js K)
 const WIRING_LEAST_K = 1.6;
+// a Simple drawing's least wall zoom at its normal size: the map's labels
+// (14 units on the wall at zoom 1) no smaller than the binder's smallest type
+const SIMPLE_LEAST_ZOOM = 1;
 // the scales Shrink to fit tries, largest first
 const SHRINK = [0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35, 0.3, 0.25, 0.2];
 // two grids whose smallest drawings are this close are as good as each other
@@ -73,13 +87,13 @@ class _BinderCombine {
     // ---- the build ----------------------------------------------------------
 
     // The book's combined pages (_binderBook): null where the show has none
-    // (or the set is Simple). Where the memo already holds how each is laid
+    // (Full or Simple alike). Where the memo already holds how each is laid
     // (a later pass, a painting), { apply, decisions, byUnit: unit ->
     // { d, i }, open }; else { probe, combos, byUnit: unit -> combo, found:
     // unit -> the sheet as built on its own, with the call that builds it }.
     _bCombineStart(book) {
         const saved = this.getBinderPageEdits();
-        const combos = book.opts.mode === 'simple' ? [] : (saved.combined || []);
+        const combos = saved.combined || [];
         if (!combos.length) return null;
         const known = book.run && book.run.memo ? book.run.memo.get('combine') : null;
         const byUnit = new Map();
@@ -220,6 +234,9 @@ class _BinderCombine {
         if (p && p.kind === 'wiring') {
             const K = p.scale || 0;
             out = { fits: K >= Math.min(WIRING_LEAST_K, member.ownK || WIRING_LEAST_K) - 1e-6, size: K };
+        } else if (p && p.layout === 'simple') {
+            const least = Math.min(SIMPLE_LEAST_ZOOM, member.ownZoom > 0 ? member.ownZoom : SIMPLE_LEAST_ZOOM);
+            out = { fits: p.zoom > 0 && p.zoom >= least * 0.999, size: p.zoom || 0 };
         } else if (p) {
             out = { fits: !p.crowded && p.zoom > 0, size: p.zoom || 0 };
         }
@@ -238,7 +255,7 @@ class _BinderCombine {
             return { ...f, title: p.title, sheetTitle: p.sheetTitle, subject: p.subject || null,
                      layerId: p.layerId != null ? p.layerId : null,
                      word: wiring ? (p.sides && p.sides.data && !p.sides.power ? 'data-wiring' : 'power-wiring') : p.kind,
-                     ownK: wiring ? p.scale || 0 : 0 };
+                     ownK: wiring ? p.scale || 0 : 0, ownZoom: p.zoom || 0 };
         });
         const base = { id: c.id, shrink: !!c.shrink, members: members.map(m => ({ unit: m.unit })) };
         if (members.length < 2) return { ...base, combine: false, why: 'few' };
@@ -490,9 +507,6 @@ class _BinderCombine {
     // shrinkOffer }.
     binderCombinePages(keys, o = {}, all = null) {
         const opts = this.binderPageOptions();
-        if (opts.mode === 'simple') {
-            return { ok: false, message: 'Pages combine in a Full binder. This binder is set to Simple.' };
-        }
         const pages = all || this.planBinderPages(opts).all;
         const saved = this.getBinderPageEdits();
         const E = this._bPageEdit(this._bEditPages(pages), saved, true);

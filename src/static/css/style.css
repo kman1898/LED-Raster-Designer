@@ -800,6 +800,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
    listed under it, and the line that says what a Combine did or offers. */
 #paperwork-modal #paperwork-combine:disabled, #paperwork-modal #paperwork-split:disabled { opacity: 0.45; cursor: default; }
 #paperwork-modal .paperwork-unit.paperwork-picked { border-color: var(--ps-accent, #4da3ff); background: rgba(77, 163, 255, 0.14); }
+#paperwork-modal .paperwork-combined-note { margin-top: 4px; color: #4da3ff; font-size: 12px; font-weight: 600; }
 #paperwork-modal .paperwork-sheets { margin: 4px 0 0; padding-left: 18px; color: var(--ps-dim, #bbb); font-size: 12px; }
 #paperwork-modal .paperwork-sheets li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #paperwork-modal .paperwork-note { margin: 0; padding: 6px 16px 0; color: #e0c36a; font-size: 12px; }

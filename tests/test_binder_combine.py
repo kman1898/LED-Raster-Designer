@@ -41,7 +41,7 @@ sys.path.insert(0, os.path.join(HERE, '..', 'src'))
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
-from conftest import open_app, replaces_show  # noqa: E402
+from conftest import open_app, private_fixture, private_fixture_missing, replaces_show  # noqa: E402
 from test_binder import _contents_listed  # noqa: E402
 
 
@@ -531,3 +531,194 @@ def test_a_deleted_screen_drops_out_of_its_combined_page(page):
     pages = pg.evaluate("() => { const a = window.app; return a.renderBinderPages(a.binderPageOptions(), { bitmaps: false }).map(p => p.name); }")
     assert pages == [p['title'] for p in plan]
     assert pg.errors == [], pg.errors
+
+
+SIMPLE_JS = """(on) => {
+    const tick = (id, v) => { const el = document.getElementById(id); if (el) el.checked = v; };
+    tick('export-binder-mode-simple', on); tick('export-binder-mode-full', !on);
+    return window.app.binderPageOptions().mode;
+}"""
+
+
+def test_a_simple_binder_combines_too(page):
+    """Simple binders combine the same way (owner, 2026-12-26: "simple needs
+    to support combine since it is most useful with it"): the towers' Power
+    maps on one page, never turned, each drawing whole in its cell; the
+    export one page; Split puts them back; the pages survive a switch to
+    Full and back."""
+    pg, ids, _ = page
+    _reset(pg)
+    T1, T2, T3 = ids['T1'], ids['T2'], ids['T3']
+    assert pg.evaluate(SIMPLE_JS, True) == 'simple'
+    try:
+        before = _plan(pg)
+        r = _combine(pg, [f'power:s{T1}', f'power:s{T2}', f'power:s{T3}'])
+        assert r['ok'] and not r['shrunk'], r
+        plan = _plan(pg)
+        joined = next(p for p in plan if p['kind'] == 'combined')
+        assert joined['members'] == [f'power:s{T1}', f'power:s{T2}', f'power:s{T3}']
+        assert joined['sheetTitle'] == 'TOWER 1, TOWER 2, TOWER 3 · POWER · FRONT VIEW'
+        assert len(plan) == len(before) - 2
+        out = pg.evaluate(WALLS_JS, plan.index(joined))
+        assert len(out['walls']) == 3 and len({(round(w[1], 1), round(w[2], 1)) for w in out['walls']}) == 1, out['walls']
+        # a landscape page, as the set's sheet is
+        assert out['size'][0] > out['size'][1], out['size']
+        names = pg.evaluate("() => { const a = window.app; return a.renderBinderPages(a.binderPageOptions(), { bitmaps: false }).map(p => p.name); }")
+        assert names == [p['title'] for p in plan]
+        # a switch to Full keeps the page, and back
+        pg.evaluate(SIMPLE_JS, False)
+        assert any(p['kind'] == 'combined' for p in _plan(pg))
+        pg.evaluate(SIMPLE_JS, True)
+        assert _plan(pg) == plan
+        assert pg.evaluate("(k) => window.app.splitBinderPages([k]).ok", r['key'])
+        assert sorted(_units(_plan(pg))) == sorted(_units(before))
+        assert pg.errors == [], pg.errors
+    finally:
+        pg.evaluate(SIMPLE_JS, False)
+        _reset(pg)
+
+
+# ---- a real show (git-ignored; skipped where it is not there) ----------------
+
+LIVE_SHOW = private_fixture('live-show-n.json', 'LRD_LIVE_SHOW_N_JSON')
+SHOTS = os.environ.get('LRD_COMBINE_SHOTS')
+
+LIVE_LOAD_JS = replaces_show("""async (project) => {
+    const app = window.app;
+    const j = (method, url, body) => fetch(url, {method,
+        headers: {'Content-Type': 'application/json'},
+        body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
+    await j('PUT', '/api/project', project);
+    app.project = await j('GET', '/api/project');
+    app.dedupeProjectLayers('binder_combine_live');
+    await app.refreshProcessors();
+    await app.refreshPortAssignment();
+    app.renderLayers();
+    if (app.project.binder) delete app.project.binder.pages;
+    app.resetHistory('Binder Combine Live');
+}""")
+
+# The export as the owner had it: Simple, rear view, both sides, no cover,
+# FACTS on, no pull sheets, Header/Footer on; the sheet given.
+LIVE_OPTS_JS = """(sheet) => {
+    const app = window.app;
+    const tick = (id, on) => { const el = document.getElementById(id); if (el) el.checked = on; };
+    tick('export-binder-mode-simple', true); tick('export-binder-mode-full', false);
+    tick('export-binder-side-power', false); tick('export-binder-side-data', false); tick('export-binder-side-both', true);
+    tick('export-binder-cover', false); tick('export-binder-facts', true); tick('export-binder-pull', false);
+    tick('export-binder-rigging', true);
+    app.setBinderSheet(sheet);
+    app.setBinderField('view', 'rear');
+    const towers = app.project.layers.filter(l => (l.type || 'screen') === 'screen' && l.columns === 3 && l.rows === 2)
+        .sort((a, b) => a.offset_x - b.offset_x).map(l => l.id);
+    return { mode: app.binderPageOptions().mode, towers };
+}"""
+
+SHOT_JS = """(key) => {
+    const app = window.app;
+    const opts = app.binderPageOptions();
+    const plan = app.planBinder(opts);
+    const i = plan.findIndex(p => p.unit === key);
+    const out = app.renderBinderPage(opts, i);
+    const c = out.canvas, w = Math.min(1700, c.width);
+    const small = document.createElement('canvas');
+    small.width = w; small.height = Math.round(c.height * w / c.width);
+    small.getContext('2d').drawImage(c, 0, 0, small.width, small.height);
+    return { png: small.toDataURL('image/png'), title: plan[i].sheetTitle, k: plan[i].combined.k,
+             cols: plan[i].combined.cols, rows: plan[i].combined.rows, n: plan.length };
+}"""
+
+PDF_JS = """async () => {
+    const app = window.app;
+    const opts = app.binderPageOptions();
+    const pages = app.renderBinderPages(opts, { bitmaps: false });
+    const r = await fetch('/api/export/pdf-from-pages', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ project_name: 'combine', pages: pages.map(p => ({ name: p.name, width: p.width, height: p.height,
+            page_size: p.page_size, ops: p.ops, images: p.images })) }) });
+    const b = new Uint8Array(await (await r.blob()).arrayBuffer());
+    let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+    return { ok: r.ok, names: pages.map(p => p.name), pdf: btoa(s) };
+}"""
+
+
+@pytest.mark.parametrize('sheet', ['letter', 'tabloid'])
+def test_a_real_show_combines_in_a_simple_binder(page, sheet):
+    """The owner's show, Simple, rear view: the three left towers' Power
+    on one page, all twelve tower maps (shrunk where they must be), the PDF
+    page count, and Split."""
+    if private_fixture_missing(LIVE_SHOW):
+        pytest.skip(private_fixture_missing(LIVE_SHOW))
+    import base64
+    import io
+    import json
+    pg, _, _ = page
+    pg.evaluate(LIVE_LOAD_JS, json.load(open(LIVE_SHOW, encoding='utf-8')))
+    info = pg.evaluate(LIVE_OPTS_JS, sheet)
+    assert info['mode'] == 'simple' and len(info['towers']) == 6, info
+    t = info['towers']
+    before = _plan(pg)
+    shots = {}
+
+    def shot(name, key):
+        out = pg.evaluate(SHOT_JS, key)
+        if SHOTS:
+            os.makedirs(SHOTS, exist_ok=True)
+            with open(os.path.join(SHOTS, f'{sheet}-{name}.png'), 'wb') as f:
+                f.write(base64.b64decode(out.pop('png').split(',', 1)[1]))
+        else:
+            out.pop('png')
+        shots[name] = out
+        return out
+
+    r = _combine(pg, [f'power:s{i}' for i in t[:3]])
+    assert r['ok'] and not r['shrunk'], r
+    shot('three-left-towers-power', r['key'])
+    plan = _plan(pg)
+    assert len(plan) == len(before) - 2
+    _contiguous(plan)
+    # the PDF: one page per plan page, the combined one once
+    out = pg.evaluate(PDF_JS)
+    assert out['ok'] and out['names'] == [p['title'] for p in plan], out['names']
+    from pypdf import PdfReader
+    assert len(PdfReader(io.BytesIO(base64.b64decode(out['pdf']))).pages) == len(plan)
+    # Split: its pages back on pages of their own, together where it stood
+    assert pg.evaluate("(k) => window.app.splitBinderPages([k]).ok", r['key'])
+    split = _units(_plan(pg))
+    assert sorted(split) == sorted(_units(before)), split
+    at = sorted(split.index(f'power:s{i}') for i in t[:3])
+    assert at[2] - at[0] == 2, split
+    pg.evaluate("() => window.app.undo()")
+    pg.evaluate("() => window.app.undo()")
+    assert _plan(pg) == before
+    # all six towers' Power, one tower's Power and Data, a mix with a
+    # Header/Footer sheet
+    r = _combine(pg, [f'power:s{i}' for i in t])
+    if not r['ok']:
+        r = _combine(pg, [f'power:s{i}' for i in t], shrink=True)
+    assert r['ok'], r
+    shot('six-towers-power', r['key'])
+    pg.evaluate("() => window.app.undo()")
+    r = _combine(pg, [f'power:s{t[0]}', f'data:s{t[0]}'])
+    assert r['ok'], r
+    shot('one-tower-power-data', r['key'])
+    pg.evaluate("() => window.app.undo()")
+    rig = next(p['unit'] for p in before if p['kind'] == 'rigging')
+    r = _combine(pg, [rig, f'power:s{t[3]}', f'data:s{t[3]}'])
+    if not r['ok']:
+        r = _combine(pg, [rig, f'power:s{t[3]}', f'data:s{t[3]}'], shrink=True)
+    assert r['ok'], r
+    shot('header-footer-mix', r['key'])
+    pg.evaluate("() => window.app.undo()")
+    # all twelve tower maps
+    keys = [f'{k}:s{i}' for i in t for k in ('power', 'data')]
+    r = _combine(pg, keys)
+    if not r['ok']:
+        assert r['offer'], r
+        r = _combine(pg, keys, shrink=True)
+    assert r['ok'], r
+    shot('twelve-tower-sheets', r['key'])
+    out = pg.evaluate(PDF_JS)
+    assert len(PdfReader(io.BytesIO(base64.b64decode(out['pdf']))).pages) == len(_plan(pg))
+    print(json.dumps(shots))
+    assert pg.errors == [], pg.errors
+    _reset(pg)

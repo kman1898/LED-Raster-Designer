@@ -341,16 +341,25 @@ class _Paperwork {
     _paperworkCombine(shrink) {
         if (!this._pw) return;
         const keys = [...this._paperworkPicked];
-        if (keys.length < 2) return;
+        // (never a silent no: what stops it is said and logged)
+        const refuse = (message, offer = false) => {
+            sendClientLog('paperwork_combine_refused', { pages: keys, shrink: !!shrink, message },
+                          { area: 'binder', level: 'warn', msg: `Show Paperwork: not combined: ${message}` });
+            this._paperworkSay(message, offer);
+            if (typeof this._toast === 'function') {
+                this._toast(offer ? `${message} Shrink to fit, at the top of the panel, puts them on one page smaller.` : message, true, 8000);
+            }
+        };
+        if (keys.length < 2) { refuse('Pick two or more pages to combine: click a page, then Shift or Ctrl-click more.'); return; }
         let r;
         try {
             r = this.binderCombinePages(keys, { shrink }, this._pw.all);
         } catch (err) {
-            this._paperworkSay(`The pages could not be combined: ${err && err.message ? err.message : err}`);
+            refuse(`The pages could not be combined: ${err && err.message ? err.message : err}`);
             return;
         }
         if (!r.ok) {
-            this._paperworkSay(r.message, !!r.shrinkOffer);
+            refuse(r.message, !!r.shrinkOffer);
             return;
         }
         this._paperworkSay(r.message || '');
@@ -358,6 +367,26 @@ class _Paperwork {
         this._paperworkPicked.add(r.key);
         this._paperworkAnchor = r.key;
         this._paperworkEdited({ all: r.all, dry: r.dry });
+        this._paperworkShowNow(r.key);
+    }
+
+    // The combined page as it will export, at once: its picture painted
+    // now (not after the panel's pause), and the page scrolled into view.
+    _paperworkShowNow(unit) {
+        const modal = document.getElementById('paperwork-modal');
+        const p = this._pw && this._pw.all.find(x => x.unit === unit);
+        if (!modal || !p) return;
+        try {
+            const pic = this.paintBinderThumbs(this._pw.opts, this._pw.dry, [p.gen]).get(p.gen);
+            if (pic) {
+                this._pwPics.set(p.key, { src: pic.src, number: pic.number, view: pic.view, order: JSON.stringify(this.getBinderPageEdits()) });
+                for (const img of modal.querySelectorAll(`img[data-key="${CSS.escape(p.key)}"]`)) { img.src = pic.src; img.style.aspectRatio = ''; }
+            }
+        } catch (err) {
+            sendClientLog('paperwork_failed', { error: String(err) });
+        }
+        const el = modal.querySelector(`.paperwork-unit[data-unit="${CSS.escape(unit)}"]`);
+        if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ block: 'nearest' });
     }
 
     // SPLIT the picked combined pages.
@@ -491,7 +520,7 @@ class _Paperwork {
         };
         // (a combined page lists its sheets under its caption)
         const sheets = (p) => (p.kind === 'combined' && p.combined
-            ? `<ol class="paperwork-sheets">${p.combined.members.map(m => `<li>${esc(m.title || m.sheetTitle || m.kind)}</li>`).join('')}</ol>`
+            ? `<div class="paperwork-combined-note">Combined: ${p.combined.members.length} pages${p.combined.shrunk ? ', shrunk to fit' : ''}</div><ol class="paperwork-sheets">${p.combined.members.map(m => `<li>${esc(m.title || m.sheetTitle || m.kind)}</li>`).join('')}</ol>`
             : '');
         grid.innerHTML = shown.map(pages => {
             const many = pages.length > 1;

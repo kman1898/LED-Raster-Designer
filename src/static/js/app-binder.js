@@ -10897,7 +10897,11 @@ class _Binder {
             : ['map', 'wiring'].filter(k => (k === 'map' ? draws.maps : draws.wiring));
         return kinds.map(kind => {
             const key = `${side}|${kind}|${s.kind}|${s.id}`;
-            return { key, side, kind, lay: (k) => (kind === 'rigging' ? this._bSimpleRigging(book, key, s, pos, k)
+            // (its unit as the Full set's sheet of it has it, for a combined
+            // page: app-binder-combine.js _bSheet)
+            const unit = kind === 'wiring' ? { kind: 'wiring', sides: { power: side === 'power', data: side === 'data' } }
+                : { kind: kind === 'rigging' ? 'rigging' : side, sides: null };
+            return { key, side, kind, subject: s, unit, lay: (k) => (kind === 'rigging' ? this._bSimpleRigging(book, key, s, pos, k)
                 : kind === 'map' ? this._bSimpleMap(book, key, s, pos, side, k)
                     : this._bSimpleWiring(book, key, s, pos, side)) };
         });
@@ -10907,30 +10911,44 @@ class _Binder {
     // first pass over the set (book.memo): a later pass that does not paint
     // it - the plan settling its CONTENTS, a look at another sheet
     // (renderBinderPage) - only has it take its number again.
+    // A drawing on a COMBINED PAGE (app-binder-combine.js) goes through
+    // _bSheet like a Full sheet: laid out in its cell (book.geo.cell) as its
+    // drawing area, never turned, and never from or into the memo of what
+    // it printed on a page of its own - a cell's choice is not a page's.
+    // The type sizes of the set's lines (`sizes`) are the set's, in a cell
+    // too.
     _bSimplePrint(book, drawings) {
         const sizes = book.memo.get('sizes') || this._bStripSizes(drawings);
         book.memo.set('sizes', sizes);
-        for (const { key, side, lay } of drawings) {
-            const from = book.pages.length;
-            const known = book.memo.get(`sheet|${key}`);
-            if (known && (book.dry || (book.only != null && !this._bOnly(book, from)))) {
-                for (const p of known) {
-                    this._bPage(book, p, () => {});
-                    book.views++;
-                }
-                continue;
+        for (const d of drawings) {
+            const one = () => this._bSimpleSheet(book, d, sizes);
+            if (d.subject && d.unit) this._bSheet(book, d.unit.kind, d.subject, d.unit.sides, one);
+            else one();
+        }
+    }
+
+    // One simple drawing's sheet (_bSimplePrint).
+    _bSimpleSheet(book, { key, side, lay }, sizes) {
+        const from = book.pages.length;
+        const cell = !!(book.geo && book.geo.cell);
+        const known = cell ? null : book.memo.get(`sheet|${key}`);
+        if (known && (book.dry || (book.only != null && !this._bOnly(book, from)))) {
+            for (const p of known) {
+                this._bPage(book, p, () => {});
+                book.views++;
             }
-            const sheet = lay(sizes[side]);
-            if (sheet) {
-                const frame = book.geo;
-                book.geo = sheet.at.geo;
-                try { sheet.print(); } finally { book.geo = frame; }
-            }
-            if (book.dry) {
-                // (its key, place and number it takes again: _bKeyPage)
-                book.memo.set(`sheet|${key}`, book.pages.slice(from).map(({ index, number, painting, unitKey, unitPart,
-                                                                             unitBase, pageKey, removed, at, ...p }) => p));
-            }
+            return;
+        }
+        const sheet = lay(sizes[side]);
+        if (sheet) {
+            const frame = book.geo;
+            book.geo = sheet.at.geo;
+            try { sheet.print(); } finally { book.geo = frame; }
+        }
+        if (book.dry && !cell) {
+            // (its key, place and number it takes again: _bKeyPage)
+            book.memo.set(`sheet|${key}`, book.pages.slice(from).map(({ index, number, painting, unitKey, unitPart,
+                                                                         unitBase, pageKey, removed, at, ...p }) => p));
         }
     }
 
@@ -10978,9 +10996,13 @@ class _Binder {
         // (a data sheet's bubble has its port cables or its processors
         // under the name)
         const bubble = name.startsWith('data') ? BUBBLE_H : BUBBLE_BARE;
-        const key = `${name}|${k}`;
         const frame = book.geo, side = this._bBandSide(book);
-        const pages = { flat: this._bViewBandGeo(frame, side), up: this._bViewBandGeo(this._bTurnedGeo(book), side) };
+        // (in a combined page's cell, app-binder-combine.js: the cell as it
+        // lies, never turned, and what is picked kept for that cell alone)
+        const cell = frame && frame.cell;
+        const key = `${name}|${k}${cell ? `|cell ${Math.round(cell.w)}x${Math.round(cell.h)}@${cell.k}` : ''}`;
+        const pages = cell ? { flat: frame }
+            : { flat: this._bViewBandGeo(frame, side), up: this._bViewBandGeo(this._bTurnedGeo(book), side) };
         const widths = blocks.length ? this._bStripWidths(book, blocks).map(w => Math.ceil(w * k)) : [];
         // `way`: 'alone', 'under', or a width of the lines beside the drawing
         const lie = (page, way) => {
@@ -11017,7 +11039,7 @@ class _Binder {
             }
             return pick;
         };
-        const flat = best('flat'), up = best('up');
+        const flat = best('flat'), up = pages.up ? best('up') : null;
         const pick = up && (!flat || wallW(up) >= wallW(flat) * SIMPLE_TURN) ? up : flat;
         if (!pick) return null;
         book.memo.set(key, { page: pick.page, way: pick.way, tried });
@@ -11161,14 +11183,14 @@ class _Binder {
                 area = { ...room, lastResort: true };
                 g = this._bMeasureMap(book, spec, area);
             }
-            return g ? { area, wall: g.wall } : null;
+            return g ? { area, wall: g.wall, zoom: g.zoom || 0 } : null;
         }, power ? 1 : k);
         if (!at) return null;
         const print = () => {
             const { da } = book.geo;
             const no = ++book.views;
             this._bPage(book, this._bSimpleSpec(s, pos, at, side, title, sheetTitle, no,
-                                                { sides: { power, data: !power } }), () => {
+                                                { sides: { power, data: !power }, zoom: at.plan.zoom || 0 }), () => {
                 const geo = this._bScreenMap(book, s, side, at.plan.area);
                 const used = geo ? geo.area : at.plan.area;
                 // (a data sheet's bubble with its port cables line, as on
@@ -11220,13 +11242,14 @@ class _Binder {
             const area = this._bLessStageLine({ x: x + SIMPLE_RULER.left, y: y + SIMPLE_RULER.top,
                                                 w: w - SIMPLE_RULER.left, h: h - SIMPLE_RULER.top });
             const g = this._bMeasureMap(book, { measure: (m) => this._bMap(book, layer, 'rigging', m, gutter) }, area);
-            return g ? { area, wall: g.wall } : null;
+            return g ? { area, wall: g.wall, zoom: g.zoom || 0 } : null;
         }, k);
         if (!at) return null;
         const print = () => {
             const { da } = book.geo;
             const no = ++book.views;
-            this._bPage(book, this._bSimpleSpec(s, pos, at, 'rigging', title, sheetTitle, no), () => {
+            this._bPage(book, this._bSimpleSpec(s, pos, at, 'rigging', title, sheetTitle, no,
+                                                { zoom: at.plan.zoom || 0 }), () => {
                 const geo = this._bMap(book, layer, 'rigging', at.plan.area, gutter);
                 // (the column ruler over the bars drawn above the wall, never
                 // through them: the map's own ink starts at its area's head)
