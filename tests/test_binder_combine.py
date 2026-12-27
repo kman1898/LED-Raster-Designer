@@ -909,3 +909,69 @@ def test_a_real_show_combines_through_the_panel(page):
     print('PANEL FACTS', json.dumps(facts))
     assert pg.errors == [], pg.errors
     _reset(pg)
+
+
+# The socket notes a page's wiring drawings print, each drawing's blocks
+# with their notes' boxes, while the plan's page at `index` is painted.
+NOTES_JS = """(i) => {
+    const app = window.app;
+    const drawn = [];
+    app._bwDrawHalf = function (book, target, P) {
+        const out = Object.getPrototypeOf(this)._bwDrawHalf.call(this, book, target, P);
+        const halves = (book.log && book.log.wiring && book.log.wiring.halves) || [];
+        const h = halves[halves.length - 1];
+        if (h) drawn.push({ sheet: book.page && book.page.sheetTitle, blocks: (h.blocks || []).map(b => ({
+            title: b.title, notes: (b.sockets || []).filter(s => s.noteBox).map(s => ({ n: s.n, note: s.note, box: s.noteBox })) })) });
+        return out;
+    };
+    try { app.renderBinderPage(app.binderPageOptions(), i); return drawn; }
+    finally { delete app._bwDrawHalf; }
+}"""
+
+
+def _notes_overlap(drawn):
+    """Every pair of socket notes in one block whose boxes overlap."""
+    bad = []
+    for d in drawn:
+        for b in d['blocks']:
+            ns = b['notes']
+            for i in range(len(ns)):
+                for j in range(i + 1, len(ns)):
+                    a, c = ns[i]['box'], ns[j]['box']
+                    if (min(a['x'] + a['w'], c['x'] + c['w']) - max(a['x'], c['x']) > 0.5
+                            and min(a['y'] + a['h'], c['y'] + c['h']) - max(a['y'], c['y']) > 0.5):
+                        bad.append((d['sheet'], b['title'], ns[i]['n'], ns[i]['note'], ns[j]['n'], ns[j]['note']))
+    return bad
+
+
+def test_a_wiring_drawings_socket_notes_never_overlap(page):
+    """The owner's show on Letter, Simple, rear view: the gray names over
+    a breakout box's sockets (the screen each socket feeds) never print on
+    top of each other - on each tower's wiring page of its own, and with
+    every drawing of the last two towers on one page, shrunk to fit."""
+    if private_fixture_missing(LIVE_SHOW):
+        pytest.skip(private_fixture_missing(LIVE_SHOW))
+    import json
+    pg, _, _ = page
+    pg.evaluate(LIVE_LOAD_JS, json.load(open(LIVE_SHOW, encoding='utf-8')))
+    t = pg.evaluate(LIVE_OPTS_JS, 'letter')['towers']
+    plan = _plan(pg)
+    wiring = [n for n, p in enumerate(plan) if p['kind'] == 'wiring' and any(p['unit'].endswith(f':s{i}') for i in t)]
+    assert wiring, [p['unit'] for p in plan]
+    bad, notes = [], 0
+    for n in wiring:
+        drawn = pg.evaluate(NOTES_JS, n)
+        notes += sum(len(b['notes']) for d in drawn for b in d['blocks'])
+        bad += _notes_overlap(drawn)
+    assert notes, 'no socket notes were drawn'
+    assert not bad, bad
+    rest = [p['unit'] for p in plan if any(p['unit'].endswith(f':s{i}') for i in t[4:])
+            and p['kind'] in ('power', 'data', 'wiring')]
+    r = _combine(pg, rest, shrink=True)
+    assert r['ok'], r
+    plan = _plan(pg)
+    drawn = pg.evaluate(NOTES_JS, next(n for n, p in enumerate(plan) if p['unit'] == r['key']))
+    assert len(drawn) == 4 and sum(len(b['notes']) for d in drawn for b in d['blocks']), drawn
+    assert not _notes_overlap(drawn), _notes_overlap(drawn)
+    assert pg.errors == [], pg.errors
+    _reset(pg)
