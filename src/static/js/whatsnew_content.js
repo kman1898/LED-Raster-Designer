@@ -26,7 +26,7 @@ window.WHATS_NEW_CONTENT = {
             { h: 'See all the paperwork',
               d: 'View > Show Paperwork lays out the binder\'s pages for the tab you are on, or the whole binder, as they will export. Drag a page to move it or remove the ones you don\'t need, and the show keeps the order for every export.' },
             { h: 'Several sheets on one page',
-              d: 'In Show Paperwork, click a page and Shift or Ctrl-click more, then Combine puts them on one page, each drawing with its own heading. Pages too big for one page at their normal size can be shrunk to fit, and Split puts them back.' },
+              d: 'In Show Paperwork, click a page and Shift or Ctrl-click more, then right-click and pick Combine to put them on one page, in a Full or a Simple binder, each drawing with its own heading. Right-click a page to see it large, remove it or Split it, and the red Export Binder button saves the binder as you see it.' },
             { h: 'A drawing and a strand map for every fiber cable',
               d: 'The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths. Each cable also gets a strand map: a row per strand with both ends, the spares, and any bad strand in red.' },
             { h: 'Brightness lowers the power',

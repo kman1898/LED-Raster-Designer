@@ -9807,14 +9807,16 @@
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
         // Show Paperwork's Combine (1.8.0, app-binder-combine.js): pages
-        // picked with a click and a Ctrl-click (Cmd on a Mac) go on one page.
-        // Opened on Whole binder, two drawings picked, the hand rests on
-        // Combine, then the panel closes: nothing is combined or saved.
+        // picked with a click and a Ctrl-click (Cmd on a Mac) go on one page,
+        // in a Full or a Simple binder, from the right-click menu. Opened on
+        // Whole binder, two drawings picked, the menu opened on the second
+        // and the hand rested on Combine, then the menu and the panel close:
+        // nothing is combined or saved.
         combinePages: {
             since: '1.8.0',
             target: '[data-menu="view"]', place: 'bottom', title: 'Put several sheets on one page',
-            avoid: ['#paperwork-combine', '#paperwork-close'],
-            body: 'In Show Paperwork, click a page and ' + MOD_KEY + '-click more, then Combine puts them on one page. Pages too big for one page at their normal size can be shrunk to fit, and Split puts them back.',
+            avoid: ['#paperwork-ctx', '#paperwork-combine', '#paperwork-close'],
+            body: 'In Show Paperwork, click a page and ' + MOD_KEY + '-click more, then right-click and pick Combine to put them on one page, in a Full or Simple binder. The red Export Binder button saves the binder as you see it.',
             before: function () { closeExport(); hideMenus(); closePaperworkPanel(); switchView('pixel-map'); },
             act: function (t) {
                 var painted = function () {
@@ -9846,9 +9848,22 @@
                     });
                 }).then(function () {
                     t.mem.picked = $$('#paperwork-grid .paperwork-picked').length;
-                    t.mem.ready = !!$('#paperwork-combine') && !$('#paperwork-combine').disabled;
-                    return t.hover('#paperwork-combine', { hover: PACE.opened });
+                    // the right-click on the second page: its menu (app-paperwork.js _paperworkMenu)
+                    var cap = $('#paperwork-grid .paperwork-unit[data-unit="' + CSS.escape(t.mem.pages[1]) + '"] figcaption');
+                    return t.hover(cap, { badge: 'Right-click' }).then(function (p) {
+                        ripple(p.x, p.y);
+                        cap.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: p.x, clientY: p.y }));
+                        badge('');
+                        return t.wait(function () { return $('#paperwork-ctx [data-pw-act="combine"]'); }, 4000);
+                    });
+                }).then(function (row) {
+                    if (!row) throw new Error('the right-click menu did not open');
+                    t.mem.row = row.firstChild ? row.firstChild.textContent : '';
+                    t.mem.ready = !row.classList.contains('menu-disabled');
+                    return t.hover(row, { hover: PACE.opened });
                 }).then(function () {
+                    var a = A();
+                    if (a && a._paperworkMenuClose) a._paperworkMenuClose();
                     return t.click('#paperwork-close');
                 }).then(function () {
                     return t.wait(function () { return !paperworkOpen(); });
@@ -9856,7 +9871,7 @@
             },
             check: function (mem) {
                 if (mem.picked !== 2 || !mem.ready || paperworkOpen()) return null;
-                return 'Two pages picked, and Combine is ready. Close put the panel away and nothing was combined.';
+                return 'Two pages picked, and the right-click menu offered "' + mem.row + '". Close put the panel away and nothing was combined.';
             },
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
