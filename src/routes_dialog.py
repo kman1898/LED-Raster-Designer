@@ -330,7 +330,7 @@ def _is_user_cancel(cmd, result):
         return (result.returncode == 1
                 and not stderr
                 and not (result.stdout or '').strip())
-    # Windows: the PowerShell scripts below only Write-Output on
+    # Windows: the PowerShell scripts below only answer on
     # DialogResult::OK, so a Cancel exits 0 with nothing on stdout and is
     # already caught as a cancel further down. Nothing reaches here except a
     # script that actually threw - there is no catch, so the exception escapes
@@ -353,7 +353,11 @@ def _run_dialog_command(cmd, what='dialog'):
     went to Downloads" with nothing anywhere saying why.
     """
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False,
+        # The path comes back as UTF-8 on every system (_ps_answer sees to it
+        # on Windows). Read in the system's own code page, a file named "Año"
+        # was saved under another name.
+        result = subprocess.run(cmd, capture_output=True, check=False,
+                                encoding='utf-8', errors='replace',
                                 creationflags=no_window_flags())
     except FileNotFoundError:
         # The helper itself is missing - powershell/osascript/zenity not on PATH.
@@ -414,11 +418,21 @@ def _ps_quote(value):
 
     A project called Wall "A" or a path with a $ in it would otherwise break
     the script, or - worse - be interpreted. Backtick is PowerShell's escape.
+    PowerShell takes the curly and low double quotes for a plain one, so they
+    are escaped too.
     """
-    return (str(value)
-            .replace('`', '``')
-            .replace('"', '`"')
-            .replace('$', '`$'))
+    return re.sub('([`"$\u201c\u201d\u201e])', r'`\1', str(value))
+
+
+def _ps_answer(path):
+    """PowerShell that answers `path` (an expression) as UTF-8 bytes.
+
+    Write-Output goes through the console's code page, which has no room for
+    most letters: "Año" came back as another name, and Japanese as "???".
+    """
+    return (f'$b=[System.Text.Encoding]::UTF8.GetBytes({path});'
+            '$o=[Console]::OpenStandardOutput();'
+            '$o.Write($b,0,$b.Length);$o.Flush()')
 
 
 def _native_choose_save_file(suggested_name):
@@ -432,7 +446,7 @@ def _native_choose_save_file(suggested_name):
             + '$d=New-Object System.Windows.Forms.SaveFileDialog;'
             + f'$d.FileName="{_ps_quote(suggested_name)}";'
             + 'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
-              '{Write-Output $d.FileName}}finally{$owner.Close()}'
+              '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'save_file')
     # Linux fallback (if zenity is installed)
@@ -458,7 +472,7 @@ def _native_choose_open_file():
               '$d.Title="Open Project";'
               '$d.Filter="Project files (*.json)|*.json|All files (*.*)|*.*";'
               'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
-              '{Write-Output $d.FileName}}finally{$owner.Close()}'
+              '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'open_file')
     return _run_dialog_command(
@@ -481,7 +495,7 @@ def _native_choose_directory():
               '$d.Description="Select Export Folder";'
               '$d.UseDescriptionForTitle=$true;'
               'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
-              '{Write-Output $d.SelectedPath}}finally{$owner.Close()}'
+              '{' + _ps_answer('$d.SelectedPath') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'choose_directory')
     return _run_dialog_command(
