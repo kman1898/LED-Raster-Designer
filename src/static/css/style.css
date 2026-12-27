@@ -798,7 +798,11 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 #paperwork-modal .paperwork-big img { display: block; margin: 20px auto; max-width: calc(100% - 40px); background: #fff; }
 /* Picking pages to Combine (app-binder-combine.js), a combined page's sheets
    listed under it, and the line that says what a Combine did or offers. */
-#paperwork-modal #paperwork-combine:disabled, #paperwork-modal #paperwork-split:disabled { opacity: 0.45; cursor: default; }
+#paperwork-modal #paperwork-combine.paperwork-idle, #paperwork-modal #paperwork-split.paperwork-idle { opacity: 0.55; }
+/* The right-click menu over the pages (the app's .context-menu look): a row
+   that does not apply says why under its name. */
+#paperwork-modal #paperwork-ctx { position: fixed; z-index: 20; }
+#paperwork-modal #paperwork-ctx .paperwork-ctx-why { font-size: 11px; color: #888; white-space: normal; max-width: 260px; margin-top: 2px; }
 #paperwork-modal .paperwork-unit.paperwork-picked { border-color: var(--ps-accent, #4da3ff); background: rgba(77, 163, 255, 0.14); }
 #paperwork-modal .paperwork-combined-note { margin-top: 4px; color: #4da3ff; font-size: 12px; font-weight: 600; }
 #paperwork-modal .paperwork-sheets { margin: 4px 0 0; padding-left: 18px; color: var(--ps-dim, #bbb); font-size: 12px; }

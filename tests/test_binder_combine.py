@@ -443,14 +443,14 @@ def test_the_panel_picks_combines_offers_to_shrink_and_splits(page):
     _busy_done(pg)
     pg.click('#paperwork-view-all')
     _busy_done(pg)
-    assert pg.is_disabled('#paperwork-combine') and pg.is_disabled('#paperwork-split')
+    assert pg.evaluate(IDLE, '#paperwork-combine') and pg.evaluate(IDLE, '#paperwork-split')
     unit = lambda u: f'#paperwork-grid .paperwork-unit[data-unit="{u}"]'
     # a click picks one page; Ctrl-click adds one; Shift-click a run
     pg.click(unit(f'power:s{T1}') + ' figcaption')
     assert pg.eval_on_selector_all('.paperwork-picked', 'els => els.map(e => e.dataset.unit)') == [f'power:s{T1}']
-    assert pg.is_disabled('#paperwork-combine')
+    assert pg.evaluate(IDLE, '#paperwork-combine')
     pg.click(unit(f'power:s{T3}') + ' figcaption', modifiers=[MOD])
-    assert pg.is_enabled('#paperwork-combine')
+    assert not pg.evaluate(IDLE, '#paperwork-combine')
     pg.click(unit(f'power:s{T2}') + ' figcaption', modifiers=[MOD])
     picked = pg.eval_on_selector_all('.paperwork-picked', 'els => els.map(e => e.dataset.unit)')
     assert sorted(picked) == sorted([f'power:s{T1}', f'power:s{T2}', f'power:s{T3}']), picked
@@ -462,7 +462,7 @@ def test_the_panel_picks_combines_offers_to_shrink_and_splits(page):
     assert pg.locator(f'{unit(key)} .paperwork-sheets li').all_text_contents() == [
         f'TOWER {n} - Power - Front View' for n in (1, 2, 3)]
     assert pg.text_content(f'{unit(key)} figcaption b') == '2.1'
-    assert pg.is_enabled('#paperwork-split')
+    assert not pg.evaluate(IDLE, '#paperwork-split')
     _busy_done(pg)
     # a double-click shows it large
     pg.dblclick(unit(key) + ' img')
@@ -503,34 +503,76 @@ def test_the_panel_picks_combines_offers_to_shrink_and_splits(page):
     _reset(pg)
 
 
-def test_a_deleted_screen_drops_out_of_its_combined_page(page):
-    """Last: it deletes screens."""
+IDLE = "(id) => document.querySelector(id).classList.contains('paperwork-idle')"
+BLANK_SRC = 'data:image/gif;base64,'
+
+
+def test_the_right_click_menu_combines_and_splits(page):
+    """A right-click in Show Paperwork: Combine with the count and Split, a
+    page not picked picked first, a row that does not apply disabled with
+    its reason; Esc or a click away closes only the menu. A combined page
+    shows its picture at once, with "Combined: 3 pages" on its tile. A top
+    button that does not apply says why when clicked."""
     pg, ids, _ = page
     _reset(pg)
     T1, T2, T3 = ids['T1'], ids['T2'], ids['T3']
-    r = _combine(pg, [f'power:s{T1}', f'power:s{T2}', f'power:s{T3}'])
-    assert r['ok'], r
-    delete = replaces_show("""async (id) => {
-        const app = window.app;
-        await fetch(`/api/layer/${id}`, {method: 'DELETE'});
-        app.project = await fetch('/api/project').then(r => r.json());
-        app.dedupeProjectLayers('binder_combine_gone');
-        await app.refreshPortAssignment();
-    }""")
-    pg.evaluate(delete, T3)
-    plan = _plan(pg)
-    joined = next(p for p in plan if p['kind'] == 'combined')
-    assert joined['members'] == [f'power:s{T1}', f'power:s{T2}']
-    assert joined['sheetTitle'] == 'TOWER 1, TOWER 2 · POWER · FRONT VIEW'
-    _contiguous(plan)
-    pg.evaluate(delete, T2)
-    plan = _plan(pg)
-    assert not [p for p in plan if p['kind'] == 'combined']
-    assert f'power:s{T1}' in _units(plan)
-    _contiguous(plan)
-    pages = pg.evaluate("() => { const a = window.app; return a.renderBinderPages(a.binderPageOptions(), { bitmaps: false }).map(p => p.name); }")
-    assert pages == [p['title'] for p in plan]
+    unit = lambda u: f'#paperwork-grid .paperwork-unit[data-unit="{u}"]'
+    rows = "() => [...document.querySelectorAll('#paperwork-ctx [data-pw-act]')].map(r => [r.dataset.pwAct, r.firstChild.textContent, r.classList.contains('menu-disabled'), (r.querySelector('.paperwork-ctx-why') || {}).textContent || ''])"
+    pg.evaluate("() => window.app.handleMenuAction('show-paperwork')")
+    pg.wait_for_selector('#paperwork-modal', state='visible')
+    _busy_done(pg)
+    pg.click('#paperwork-view-all')
+    _busy_done(pg)
+    # a top button that does not apply says why, and nothing changes
+    assert pg.evaluate(IDLE, '#paperwork-combine') and pg.evaluate(IDLE, '#paperwork-split')
+    n = pg.evaluate("() => window.app.historyIndex")
+    pg.click('#paperwork-combine')
+    assert pg.text_content('#paperwork-note').startswith('Pick two or more pages to combine'), pg.text_content('#paperwork-note')
+    pg.click('#paperwork-split')
+    assert pg.text_content('#paperwork-note') == 'Pick a combined page to split it.'
+    assert pg.evaluate("() => window.app.historyIndex") == n
+    # a right-click on a page not picked picks it: Combine wants two
+    pg.click(unit(f'power:s{T1}') + ' figcaption', button='right')
+    assert pg.eval_on_selector_all('.paperwork-picked', 'els => els.map(e => e.dataset.unit)') == [f'power:s{T1}']
+    got = pg.evaluate(rows)
+    assert got[0][:3] == ['combine', 'Combine', True] and got[0][3].startswith('Pick two or more pages'), got
+    assert got[1] == ['split', 'Split', True, 'Pick a combined page to split it.'], got
+    # a pick on a disabled row does nothing; Esc closes the menu, not the panel
+    pg.click('#paperwork-ctx [data-pw-act="combine"]')
+    assert pg.is_visible('#paperwork-ctx')
+    pg.keyboard.press('Escape')
+    assert pg.locator('#paperwork-ctx').count() == 0 and pg.is_visible('#paperwork-modal')
+    # two more picked; a right-click on one of them keeps the pick
+    pg.click(unit(f'power:s{T2}') + ' figcaption', modifiers=[MOD])
+    pg.click(unit(f'power:s{T3}') + ' figcaption', modifiers=[MOD])
+    pg.click(unit(f'power:s{T2}') + ' figcaption', button='right')
+    assert len(pg.eval_on_selector_all('.paperwork-picked', 'els => els')) == 3
+    assert pg.evaluate(rows)[0][:3] == ['combine', 'Combine 3 pages', False]
+    # a click away closes the menu and picks nothing
+    pg.mouse.click(5, 5)
+    assert pg.locator('#paperwork-ctx').count() == 0 and pg.is_visible('#paperwork-modal')
+    assert len(pg.eval_on_selector_all('.paperwork-picked', 'els => els')) == 3
+    pg.click(unit(f'power:s{T2}') + ' figcaption', button='right')
+    pg.click('#paperwork-ctx [data-pw-act="combine"]')
+    assert _last_action(pg) == 'Combine Binder Pages'
+    key = pg.evaluate("() => 'combined:' + window.app.getBinderPageEdits().combined[0].id")
+    # its picture at once, its note, its old pages gone
+    src = pg.get_attribute(unit(key) + ' img', 'src')
+    assert src and not src.startswith(BLANK_SRC), src[:40]
+    assert pg.text_content(unit(key) + ' .paperwork-combined-note') == 'Combined: 3 pages'
+    assert pg.locator(unit(f'power:s{T2}')).count() == 0
+    # its own right-click: Split
+    pg.click(unit(key) + ' figcaption', button='right')
+    got = pg.evaluate(rows)
+    assert got[1][:3] == ['split', 'Split', False], got
+    pg.click('#paperwork-ctx [data-pw-act="split"]')
+    assert _last_action(pg) == 'Split Binder Page'
+    assert pg.locator(unit(key)).count() == 0
+    _busy_done(pg)
+    pg.click('#paperwork-close')
     assert pg.errors == [], pg.errors
+    _reset(pg)
+
 
 
 SIMPLE_JS = """(on) => {
@@ -577,6 +619,35 @@ def test_a_simple_binder_combines_too(page):
         pg.evaluate(SIMPLE_JS, False)
         _reset(pg)
 
+
+def test_a_deleted_screen_drops_out_of_its_combined_page(page):
+    """Last: it deletes screens."""
+    pg, ids, _ = page
+    _reset(pg)
+    T1, T2, T3 = ids['T1'], ids['T2'], ids['T3']
+    r = _combine(pg, [f'power:s{T1}', f'power:s{T2}', f'power:s{T3}'])
+    assert r['ok'], r
+    delete = replaces_show("""async (id) => {
+        const app = window.app;
+        await fetch(`/api/layer/${id}`, {method: 'DELETE'});
+        app.project = await fetch('/api/project').then(r => r.json());
+        app.dedupeProjectLayers('binder_combine_gone');
+        await app.refreshPortAssignment();
+    }""")
+    pg.evaluate(delete, T3)
+    plan = _plan(pg)
+    joined = next(p for p in plan if p['kind'] == 'combined')
+    assert joined['members'] == [f'power:s{T1}', f'power:s{T2}']
+    assert joined['sheetTitle'] == 'TOWER 1, TOWER 2 · POWER · FRONT VIEW'
+    _contiguous(plan)
+    pg.evaluate(delete, T2)
+    plan = _plan(pg)
+    assert not [p for p in plan if p['kind'] == 'combined']
+    assert f'power:s{T1}' in _units(plan)
+    _contiguous(plan)
+    pages = pg.evaluate("() => { const a = window.app; return a.renderBinderPages(a.binderPageOptions(), { bitmaps: false }).map(p => p.name); }")
+    assert pages == [p['title'] for p in plan]
+    assert pg.errors == [], pg.errors
 
 # ---- a real show (git-ignored; skipped where it is not there) ----------------
 

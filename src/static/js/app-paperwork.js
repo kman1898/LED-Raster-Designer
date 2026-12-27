@@ -61,6 +61,7 @@ class _Paperwork {
         this._paperworkOpen = false;
         clearTimeout(this._paperworkTimer);
         clearTimeout(this._paperworkFixTimer);
+        this._paperworkMenuClose();
         // (a paint under way stops at its next page)
         this._paperworkSeq = (this._paperworkSeq || 0) + 1;
     }
@@ -82,8 +83,8 @@ class _Paperwork {
                         <button type="button" class="btn" id="paperwork-view-all" aria-pressed="false" data-tooltip="Whole binder, Every page of the binder, in the order it exports.">Whole binder</button>
                     </span>
                     <label class="paperwork-size">Size <input id="paperwork-size" type="range" min="160" max="640" value="300"></label>
-                    <button type="button" class="btn" id="paperwork-combine" disabled data-tooltip="Combine, Put the pages you picked on one page. Shift or ${MOD_KEY}-click pages to pick several.">Combine</button>
-                    <button type="button" class="btn" id="paperwork-split" disabled data-tooltip="Split, Put a combined page back to its separate pages.">Split</button>
+                    <button type="button" class="btn" id="paperwork-combine" data-tooltip="Combine, Put the pages you picked on one page. Shift or ${MOD_KEY}-click pages to pick several.">Combine</button>
+                    <button type="button" class="btn" id="paperwork-split" data-tooltip="Split, Put a combined page back to its separate pages.">Split</button>
                     <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, every removed page back in, and every combined page split.">Reset page order</button>
                     <button type="button" class="btn" id="paperwork-refresh" data-tooltip="Refresh, Paint the pages again from the show as it is now.">Refresh</button>
                     <button type="button" class="btn" id="paperwork-close">Close</button>
@@ -138,6 +139,28 @@ class _Paperwork {
             big.querySelector('img').src = src;
             big.hidden = false;
         });
+        // THE RIGHT-CLICK MENU: Combine (with the count) and Split. A page
+        // not picked is picked first; one of several picked keeps the pick.
+        grid.addEventListener('contextmenu', (e) => {
+            const unit = e.target.closest('.paperwork-unit');
+            if (!unit) return;
+            e.preventDefault();
+            if (!this._paperworkPicked.has(unit.dataset.unit)) this._paperworkPick(unit.dataset.unit, null);
+            this._paperworkMenu(e.clientX, e.clientY);
+        });
+        // (a click away closes the menu alone: that click does nothing else)
+        modal.addEventListener('pointerdown', (e) => {
+            const m = document.getElementById('paperwork-ctx');
+            if (!m || m.contains(e.target)) return;
+            this._paperworkMenuClose();
+            this._paperworkSwallow = true;
+        }, true);
+        modal.addEventListener('click', (e) => {
+            if (!this._paperworkSwallow) return;
+            this._paperworkSwallow = false;
+            e.stopPropagation();
+            e.preventDefault();
+        }, true);
         modal.querySelector('#paperwork-combine').addEventListener('click', () => this._paperworkCombine(false));
         modal.querySelector('#paperwork-shrink').addEventListener('click', () => this._paperworkCombine(true));
         modal.querySelector('#paperwork-ask-cancel').addEventListener('click', () => this._paperworkSay(''));
@@ -152,7 +175,9 @@ class _Paperwork {
         modal.addEventListener('keydown', (e) => {
             if (e.key !== 'Escape') return;
             e.stopPropagation();
-            if (!big.hidden) big.hidden = true; else this.closePaperwork();
+            // (Esc on the open menu closes the menu, not the panel)
+            if (document.getElementById('paperwork-ctx')) this._paperworkMenuClose();
+            else if (!big.hidden) big.hidden = true; else this.closePaperwork();
         });
         return modal;
     }
@@ -319,9 +344,85 @@ class _Paperwork {
             el.classList.toggle('paperwork-picked', this._paperworkPicked.has(el.dataset.unit));
         }
         for (const k of [...this._paperworkPicked]) if (!shown.has(k)) this._paperworkPicked.delete(k);
-        const picked = [...this._paperworkPicked];
-        modal.querySelector('#paperwork-combine').disabled = picked.length < 2;
-        modal.querySelector('#paperwork-split').disabled = !picked.some(k => k.startsWith('combined:'));
+        // (never dead: a click where one does not apply says why)
+        const why = this._paperworkWhyNot();
+        for (const [id, w] of [['#paperwork-combine', why.combine], ['#paperwork-split', why.split]]) {
+            const b = modal.querySelector(id);
+            b.classList.toggle('paperwork-idle', !!w);
+            if (w) b.title = w; else b.removeAttribute('title');
+        }
+    }
+
+    // Why Combine and Split cannot act on the pages picked now: { combine,
+    // split }, each a sentence, or '' where it can.
+    _paperworkWhyNot() {
+        const picked = [...(this._paperworkPicked || [])];
+        return {
+            combine: picked.length < 2 ? 'Pick two or more pages to combine: click a page, then Shift or ' + MOD_KEY + '-click more.' : '',
+            split: !picked.some(k => k.startsWith('combined:')) ? 'Pick a combined page to split it.' : '',
+        };
+    }
+
+    // A Combine or Split that does nothing: said where he is looking and
+    // logged with why and the pages picked.
+    _paperworkRefuse(what, message, offer = false, extra = {}) {
+        sendClientLog(`paperwork_${what}_refused`, { pages: [...(this._paperworkPicked || [])], message, ...extra },
+                      { area: 'binder', level: 'warn', msg: `Show Paperwork: ${what === 'split' ? 'not split' : 'not combined'}: ${message}` });
+        this._paperworkSay(message, offer);
+        if (typeof this._toast === 'function') {
+            this._toast(offer ? `${message} Shrink to fit, at the top of the panel, puts them on one page smaller.` : message, true, 8000);
+        }
+    }
+
+    // The right-click menu at (x, y), in the app's context menu look:
+    // Combine N pages and Split, each disabled with its reason where it
+    // does not apply.
+    _paperworkMenu(x, y) {
+        this._paperworkMenuClose();
+        const modal = document.getElementById('paperwork-modal');
+        if (!modal) return;
+        const n = this._paperworkPicked.size;
+        const why = this._paperworkWhyNot();
+        const row = (act, label, w) => `<div class="menu-option${w ? ' menu-disabled' : ''}" data-pw-act="${act}"`
+            + `${w ? ` aria-disabled="true" title="${esc(w)}"` : ''}>${esc(label)}${w ? `<div class="paperwork-ctx-why">${esc(w)}</div>` : ''}</div>`;
+        const m = document.createElement('div');
+        m.id = 'paperwork-ctx';
+        m.className = 'context-menu';
+        m.innerHTML = row('combine', n >= 2 ? `Combine ${n} pages` : 'Combine', why.combine) + row('split', 'Split', why.split);
+        m.addEventListener('contextmenu', (e) => e.preventDefault());
+        m.addEventListener('click', (e) => {
+            const r = e.target.closest('[data-pw-act]');
+            if (!r) return;
+            const act = r.dataset.pwAct;
+            if (r.classList.contains('menu-disabled')) {
+                sendClientLog(`paperwork_${act}_refused`, { pages: [...this._paperworkPicked], message: why[act], from: 'menu' },
+                              { area: 'binder', level: 'warn', msg: `Show Paperwork menu: ${act} not available: ${why[act]}` });
+                return;
+            }
+            this._paperworkMenuClose();
+            if (act === 'combine') this._paperworkCombine(false); else this._paperworkSplit();
+        });
+        modal.appendChild(m);
+        m.style.display = 'block';
+        const w = m.offsetWidth, h = m.offsetHeight;
+        m.style.left = `${Math.max(4, Math.min(x, window.innerWidth - w - 4))}px`;
+        m.style.top = `${Math.max(4, Math.min(y, window.innerHeight - h - 4))}px`;
+        // (Esc wherever the focus is closes the menu alone)
+        this._paperworkMenuKey = (e) => {
+            if (e.key !== 'Escape') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            this._paperworkMenuClose();
+        };
+        document.addEventListener('keydown', this._paperworkMenuKey, true);
+        sendClientLog('paperwork_menu', { pages: [...this._paperworkPicked], combine: !why.combine, split: !why.split });
+    }
+
+    _paperworkMenuClose() {
+        const m = document.getElementById('paperwork-ctx');
+        if (m) m.remove();
+        if (this._paperworkMenuKey) document.removeEventListener('keydown', this._paperworkMenuKey, true);
+        this._paperworkMenuKey = null;
     }
 
     // A line over the pages: what a Combine left out, or why it could not
@@ -342,15 +443,8 @@ class _Paperwork {
         if (!this._pw) return;
         const keys = [...this._paperworkPicked];
         // (never a silent no: what stops it is said and logged)
-        const refuse = (message, offer = false) => {
-            sendClientLog('paperwork_combine_refused', { pages: keys, shrink: !!shrink, message },
-                          { area: 'binder', level: 'warn', msg: `Show Paperwork: not combined: ${message}` });
-            this._paperworkSay(message, offer);
-            if (typeof this._toast === 'function') {
-                this._toast(offer ? `${message} Shrink to fit, at the top of the panel, puts them on one page smaller.` : message, true, 8000);
-            }
-        };
-        if (keys.length < 2) { refuse('Pick two or more pages to combine: click a page, then Shift or Ctrl-click more.'); return; }
+        const refuse = (message, offer = false) => this._paperworkRefuse('combine', message, offer, { shrink: !!shrink });
+        if (keys.length < 2) { refuse(this._paperworkWhyNot().combine); return; }
         let r;
         try {
             r = this.binderCombinePages(keys, { shrink }, this._pw.all);
@@ -393,8 +487,9 @@ class _Paperwork {
     _paperworkSplit() {
         if (!this._pw) return;
         const keys = [...this._paperworkPicked].filter(k => k.startsWith('combined:'));
-        const r = keys.length ? this.splitBinderPages(keys, this._pw.all) : { ok: false };
-        if (!r.ok) return;
+        if (!keys.length) { this._paperworkRefuse('split', this._paperworkWhyNot().split); return; }
+        const r = this.splitBinderPages(keys, this._pw.all);
+        if (!r.ok) { this._paperworkRefuse('split', 'That page is not a combined page any more. Refresh to see the pages as they are.'); return; }
         this._paperworkSay('');
         this._paperworkPicked.clear();
         this._paperworkEdited({ all: r.all, dry: r.dry });
