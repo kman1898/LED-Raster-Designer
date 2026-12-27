@@ -1010,7 +1010,7 @@ class _Stage3DPanel {
         if (!s3dCurveOn(layer)) {
             // (bends set by hand at picked seams, app-bends.js)
             const wall = typeof this.riggingBentWall === 'function' ? this.riggingBentWall(layer) : null;
-            if (wall) return `Bent by hand on the Header/Footer tab. ${this.riggingCrewLine(wall)}.`;
+            if (wall) return `Bent by hand on the Header/Footer tab. ${this.riggingCrewLine(wall)}`;
             return 'No curve. The Curve on the Header/Footer tab bends the column joints.';
         }
         const cannot = typeof this._curveCannot === 'function' ? this._curveCannot(layer) : '';

@@ -8866,7 +8866,7 @@ class _Binder {
             const layer = layers.length === 1 ? l : null;
             // (never broken between "panel" and its number)
             const line = this.riggingCrewLine(wall, layer).replace(/(panels?) (?=\d)/g, '$1\u00a0');
-            if (line) out.set(wall.row.key, { wall, layer, line: `${line}.` });
+            if (line) out.set(wall.row.key, { wall, layer, line });
         }
         const list = [...out.values()];
         // (a group standing as two walls: each says which it is)

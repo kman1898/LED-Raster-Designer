@@ -390,7 +390,8 @@ def test_a_wall_with_no_bars_still_shows_its_angles(page):
     assert [t['j'] for t in shown['tags']] == [5] and shown['bars'] == []
     out = sheets(page)
     assert len(out) == 1 and out[0]['map'].count('-5°') == 1
-    assert crew(out[0]).startswith('Lock 1 joint at -5° (after panel 6).')
+    assert crew(out[0]).startswith('Lock 1 joint at -5° (after panel 6). - turns the pixels closer together; + turns them farther apart.')
+    assert '..' not in crew(out[0])
     assert page.errors == []
 
 
@@ -422,7 +423,8 @@ def test_the_sheet_prints_the_angles_a_view_from_above_and_the_crew_line(page, k
     out = sheets(page, **kw)
     assert len(out) == 1
     assert sorted(w for w in out[0]['map'] if '°' in w) == ['-2.5°', '-5°', '-5°', '-5°']
-    assert crew(out[0]).startswith('Lock 3 joints at -5° (after panels 3, 6 and 9) and 1 at -2.5° (after panel 11).')
+    assert crew(out[0]).startswith('Lock 3 joints at -5° (after panels 3, 6 and 9) and 1 at -2.5° (after panel 11). - turns the pixels closer together; + turns them farther apart.')
+    assert '..' not in crew(out[0])
     assert 'Audience' in out[0]['texts']
     assert page.errors == []
 
