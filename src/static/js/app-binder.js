@@ -10898,6 +10898,10 @@ class _Binder {
     // and the page itself turns to portrait where that draws a tall wall
     // SIMPLE_TURN wider (_bSimpleChoose).
     //
+    // ON A COMBINED PAGE (app-binder-combine.js) a simple drawing is laid out
+    // the same way in its cell, as its drawing area: never turned, its
+    // lines with it (_bSimplePrint).
+    //
     // A side's drawings, in order: [{ key, side, kind ('map' | 'wiring' |
     // 'rigging'), lay }]: `lay(k)` lays its sheet out with its lines at type
     // scale `k` and returns { at, print }, or null.

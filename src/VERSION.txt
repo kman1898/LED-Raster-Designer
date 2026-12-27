@@ -86,10 +86,11 @@ PAPERWORK
   pages. The page numbers and the contents follow the new order, the show
   keeps it, and every export uses it, a single screen's binder too. Reset
   page order puts every page back.
-- NEW: Put several sheets on one page. In Show Paperwork, click a page
-  and Shift or Ctrl-click more, then click Combine. Each drawing keeps
-  its own name, tables and heading, screens of the same size draw the
-  same size, and the title block names every screen and sheet on it.
+- NEW: Put several sheets on one page, in a Full or a Simple binder. In
+  Show Paperwork, click a page and Shift or Ctrl-click more, then click
+  Combine. Each drawing keeps its own name, tables and heading, screens
+  of the same size draw the same size, and the title block names every
+  screen and sheet on it.
   Pages too big for one page at their normal size are never shrunk on
   their own: you are asked, and Shrink to fit puts them on one page.
   Power, Data, Wiring and Header/Footer sheets combine; table pages like
