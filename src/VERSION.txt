@@ -74,7 +74,11 @@ PAPERWORK
 
 - NEW: View > Show Paperwork shows the binder's pages for the tab you are
   on, as they will export, side by side in a panel over the app.
-  Double-click a page to see it large.
+  Double-click a page to see it large. Export Binder, right there, saves
+  the whole binder as you see it.
+- NEW: Right-click a page in Show Paperwork to combine the pages you
+  picked, split a combined page, see it large, or take it out of the
+  binder. Right-click a removed page to put it back.
 - NEW: Edit the binder before you export it. In Show Paperwork, drag a
   page to put it somewhere else, or click its X to leave it out. Removed
   pages wait under Removed pages until you put them back. Whole binder

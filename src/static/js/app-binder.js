@@ -765,7 +765,16 @@ class _Binder {
         for (const k of BINDER_TICKS) tick(`export-binder-${k}`, c[k]);
         this._syncBinderModeControls();
         this._seedFiberCodeControls(c);
+        this._binderSeededFrom = JSON.stringify(c);
         return c;
+    }
+
+    // For a reader of the dialog's controls that may come before the dialog
+    // has ever opened on this show (Show Paperwork): the show's choices, where
+    // the controls do not hold them yet. What was changed in the dialog since
+    // is left as it is.
+    seedBinderChoicesIfNew() {
+        if (this._binderSeededFrom !== JSON.stringify(this.binderChoices())) this.seedBinderChoicesForScope();
     }
 
     // The same, then a single screen's show sheets unchecked when that is
@@ -1553,11 +1562,12 @@ class _Binder {
     // same picker path every export takes - no window, no print dialog.
     // `run.remember` (the Export dialog's own export): a whole-show export
     // keeps its palette, maps and sheet checkboxes on the show (BINDER
-    // CHOICES); any other caller prints and writes nothing.
+    // CHOICES); any other caller prints and writes nothing. `run.opts` (Show
+    // Paperwork's Export Binder): these options, not the dialog's.
     async exportBinder(projectName, run = {}) {
         const binderT0 = performance.now();
         const name = projectName || (this.project && this.project.name) || 'Project';
-        const opts = this.readBinderOptions();
+        const opts = (run && run.opts) || this.readBinderOptions();
         if (typeof this.refreshPortAssignment === 'function') {
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
@@ -1655,7 +1665,7 @@ class _Binder {
         const blob = await response.blob();
         const saved = await this.saveBlobWithPicker(blob, this.binderFileName(name), 'application/pdf');
         this._binderLogDone(pages, blob, saved, { t0: binderT0, cannotFit, over, misfit, bitmaps });
-        return { pages: pages.length, cannotFit, over };
+        return { pages: pages.length, cannotFit, over, saved: saved || null };
     }
 
     // What the binder printed, in the log (export_binder_done): its pages,
@@ -1980,13 +1990,20 @@ class _Binder {
     // REMOVE A PAGE: unit `key` left out of the binder while it exists;
     // it keeps its place, for Put back.
     removeBinderPage(key, all = null) {
-        const u = this._binderPageUnits(all).get(key);
+        return this.removeBinderPages([key], all);
+    }
+
+    // Several at once, one undo step.
+    removeBinderPages(keys, all = null) {
+        const units = this._binderPageUnits(all);
         const saved = this.getBinderPageEdits();
-        if (!u || saved.removed.includes(key)) return false;
-        const removed = [...saved.removed, key];
-        return this._setBinderPageEdits({ ...saved, removed }, 'Remove Binder Page', 'binder_page_removed',
-            { page: key, pages: u.pages, removed: removed.length },
-            `Binder page removed: ${this._binderPageWords(u)}`);
+        const out = [...new Set(keys)].filter(k => units.has(k) && !saved.removed.includes(k));
+        if (!out.length) return false;
+        const removed = [...saved.removed, ...out];
+        const one = out.length === 1;
+        return this._setBinderPageEdits({ ...saved, removed }, one ? 'Remove Binder Page' : 'Remove Binder Pages', 'binder_page_removed',
+            { page: one ? out[0] : out, pages: out.reduce((n, k) => n + units.get(k).pages, 0), removed: removed.length },
+            `Binder page${one ? '' : 's'} removed: ${out.map(k => this._binderPageWords(units.get(k))).join(', ')}`);
     }
 
     // PUT BACK a page taken out: in its place again.

@@ -6,7 +6,8 @@
 // page pictures in a panel over the app: the pages of the tab that is open
 // ("This tab"), or every page of the binder in its order ("Whole binder").
 // Click a page for it large; Refresh paints them again from the show as it
-// stands. Nothing is exported or printed, and no browser window or tab is
+// stands. Export Binder saves the whole binder from here, the pages as the
+// panel shows them; nothing is printed, and no browser window or tab is
 // opened (exports save files directly, and the app never opens a window
 // you have to close).
 //
@@ -51,6 +52,7 @@ class _Paperwork {
         this._paperworkPicked = new Set();
         this._paperworkAnchor = null;
         this._paperworkSay('');
+        this.seedBinderChoicesIfNew();
         this._paperworkPaint();
         return modal;
     }
@@ -87,9 +89,10 @@ class _Paperwork {
                     <button type="button" class="btn" id="paperwork-split" data-tooltip="Split, Put a combined page back to its separate pages.">Split</button>
                     <button type="button" class="btn" id="paperwork-reset" data-tooltip="Reset page order, Every page back in its normal place, every removed page back in, and every combined page split.">Reset page order</button>
                     <button type="button" class="btn" id="paperwork-refresh" data-tooltip="Refresh, Paint the pages again from the show as it is now.">Refresh</button>
+                    <button type="button" class="btn btn-primary" id="paperwork-export" data-tooltip="Export Binder, Save the whole binder as a PDF: every page, in this order, with your combined and removed pages.">Export Binder</button>
                     <button type="button" class="btn" id="paperwork-close">Close</button>
                 </header>
-                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back. Shift or ${MOD_KEY}-click pages, then Combine to put them on one page. Double-click a page to see it large.</p>
+                <p class="paperwork-hint">Drag pages to reorder. Removed pages can be put back. Shift or ${MOD_KEY}-click pages, then Combine to put them on one page. Right-click a page for more. Double-click a page to see it large.</p>
                 <div id="paperwork-ask" class="paperwork-ask" hidden>
                     <span id="paperwork-ask-text"></span>
                     <button type="button" class="btn" id="paperwork-shrink">Shrink to fit</button>
@@ -109,6 +112,7 @@ class _Paperwork {
         modal.addEventListener('click', (e) => { if (e.target === modal) this.closePaperwork(); });
         modal.querySelector('#paperwork-close').addEventListener('click', () => this.closePaperwork());
         modal.querySelector('#paperwork-refresh').addEventListener('click', () => this._paperworkPaint());
+        modal.querySelector('#paperwork-export').addEventListener('click', () => this._paperworkExport());
         modal.querySelector('#paperwork-reset').addEventListener('click', () => {
             if (!this.resetBinderPageOrder()) return;
             this._paperworkSay('');
@@ -133,20 +137,23 @@ class _Paperwork {
         });
         grid.addEventListener('dblclick', (e) => {
             const f = e.target.closest('figure');
-            if (!f || e.target.closest('.paperwork-remove')) return;
-            const src = f.querySelector('img').src;
-            if (src === BLANK) return;
-            big.querySelector('img').src = src;
-            big.hidden = false;
+            if (f && !e.target.closest('.paperwork-remove')) this._paperworkLarge(f);
         });
-        // THE RIGHT-CLICK MENU: Combine (with the count) and Split. A page
-        // not picked is picked first; one of several picked keeps the pick.
-        grid.addEventListener('contextmenu', (e) => {
-            const unit = e.target.closest('.paperwork-unit');
-            if (!unit) return;
+        // THE RIGHT-CLICK MENU, anywhere in the panel. On a page: Combine
+        // (with the count), Split, See it large, Remove. A page not picked
+        // is picked first; one of several picked keeps the pick. On a
+        // removed page: Put back. Export Binder is on all of them.
+        modal.addEventListener('contextmenu', (e) => {
+            if (e.target === modal || e.target.closest('input, #paperwork-ctx')) return;
             e.preventDefault();
-            if (!this._paperworkPicked.has(unit.dataset.unit)) this._paperworkPick(unit.dataset.unit, null);
-            this._paperworkMenu(e.clientX, e.clientY);
+            if (!big.hidden) return;
+            const unit = e.target.closest('#paperwork-grid .paperwork-unit');
+            const gone = e.target.closest('.paperwork-gone');
+            if (unit && !this._paperworkPicked.has(unit.dataset.unit)) this._paperworkPick(unit.dataset.unit, null);
+            this._paperworkMenu(e.clientX, e.clientY, {
+                figure: unit && (e.target.closest('figure') || unit.querySelector('figure')),
+                gone: gone && gone.dataset.unit,
+            });
         });
         // (a click away closes the menu alone: that click does nothing else)
         modal.addEventListener('pointerdown', (e) => {
@@ -168,7 +175,7 @@ class _Paperwork {
         modal.querySelector('#paperwork-removed-list').addEventListener('click', (e) => {
             const b = e.target.closest('.paperwork-putback');
             const item = b && b.closest('[data-unit]');
-            if (item && this.putBackBinderPage(item.dataset.unit, this._pw && this._pw.all)) this._paperworkEdited();
+            if (item) this._paperworkPutBack(item.dataset.unit);
         });
         this._paperworkDrags(grid);
         big.addEventListener('click', () => { big.hidden = true; });
@@ -374,10 +381,63 @@ class _Paperwork {
         }
     }
 
-    // The right-click menu at (x, y), in the app's context menu look:
-    // Combine N pages and Split, each disabled with its reason where it
-    // does not apply.
-    _paperworkMenu(x, y) {
+    // A page's picture over the panel, large.
+    _paperworkLarge(figure) {
+        const src = figure.querySelector('img').src;
+        if (src === BLANK) return;
+        const big = document.getElementById('paperwork-big');
+        big.querySelector('img').src = src;
+        big.hidden = false;
+    }
+
+    _paperworkPutBack(unit) {
+        if (this.putBackBinderPage(unit, this._pw && this._pw.all)) this._paperworkEdited();
+    }
+
+    // The picked pages out of the binder, one undo step.
+    _paperworkRemovePicked() {
+        if (!this.removeBinderPages([...this._paperworkPicked], this._pw && this._pw.all)) return;
+        this._paperworkPicked.clear();
+        this._paperworkEdited();
+    }
+
+    // EXPORT BINDER (owner, 2026-12-26: "make sure that I can export the
+    // binder directly from that screen"): the whole binder as the panel
+    // paints it, saved through the same Save box as every export. The panel
+    // stays up, and says how it went.
+    async _paperworkExport() {
+        const b = document.getElementById('paperwork-export');
+        if (!this._pw) { this._paperworkSay('The pages are still being painted. Try again in a moment.'); return; }
+        if (b.disabled || (typeof this._standInHoldsFiles === 'function' && this._standInHoldsFiles('export'))) return;
+        const status = document.getElementById('status-message');
+        const say = (panel, foot = panel) => { this._paperworkSay(panel); if (status) status.textContent = foot; };
+        b.disabled = true;
+        say('Exporting the binder...');
+        // (the words are painted before the sheets take the page)
+        await new Promise(r => setTimeout(r, 30));
+        try {
+            const r = await this.exportBinder((this.project && this.project.name) || 'Project', { opts: this._pw.opts });
+            const s = r.saved;
+            if (s && s.cancelled) say('', 'Ready');
+            else if (s && !s.saved) throw new Error('The binder could not be saved. Try again, or pick another folder.');
+            else {
+                say(`Binder exported: ${r.pages} page${r.pages === 1 ? '' : 's'}${s && s.path ? `, ${s.path}` : ''}`, 'Export complete!');
+                if (status) setTimeout(() => { status.textContent = 'Ready'; }, 3000);
+            }
+        } catch (error) {
+            console.error('Binder export error:', error);
+            sendClientLog('export_failed', { message: error.message, format: 'binder', from: 'show-paperwork' });
+            say(error.message, 'Export failed!');
+            if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
+        } finally {
+            b.disabled = false;
+        }
+    }
+
+    // The right-click menu at (x, y), in the app's context menu look.
+    // `figure`: the page it is on, with Combine N pages and Split disabled
+    // with the reason where they do not apply; `gone`: a removed page.
+    _paperworkMenu(x, y, { figure = null, gone = null } = {}) {
         this._paperworkMenuClose();
         const modal = document.getElementById('paperwork-modal');
         if (!modal) return;
@@ -388,7 +448,11 @@ class _Paperwork {
         const m = document.createElement('div');
         m.id = 'paperwork-ctx';
         m.className = 'context-menu';
-        m.innerHTML = row('combine', n >= 2 ? `Combine ${n} pages` : 'Combine', why.combine) + row('split', 'Split', why.split);
+        const line = '<div class="menu-divider"></div>';
+        m.innerHTML = (figure ? row('combine', n >= 2 ? `Combine ${n} pages` : 'Combine', why.combine) + row('split', 'Split', why.split)
+            + line + row('large', 'See it large') + row('remove', n >= 2 ? `Remove ${n} pages from the binder` : 'Remove from the binder') + line
+            : gone ? row('putback', 'Put back') + line : '')
+            + row('export', 'Export Binder');
         m.addEventListener('contextmenu', (e) => e.preventDefault());
         m.addEventListener('click', (e) => {
             const r = e.target.closest('[data-pw-act]');
@@ -400,7 +464,12 @@ class _Paperwork {
                 return;
             }
             this._paperworkMenuClose();
-            if (act === 'combine') this._paperworkCombine(false); else this._paperworkSplit();
+            if (act === 'combine') this._paperworkCombine(false);
+            else if (act === 'split') this._paperworkSplit();
+            else if (act === 'large') this._paperworkLarge(figure);
+            else if (act === 'remove') this._paperworkRemovePicked();
+            else if (act === 'putback') this._paperworkPutBack(gone);
+            else this._paperworkExport();
         });
         modal.appendChild(m);
         m.style.display = 'block';
@@ -415,7 +484,8 @@ class _Paperwork {
             this._paperworkMenuClose();
         };
         document.addEventListener('keydown', this._paperworkMenuKey, true);
-        sendClientLog('paperwork_menu', { pages: [...this._paperworkPicked], combine: !why.combine, split: !why.split });
+        sendClientLog('paperwork_menu', { pages: [...this._paperworkPicked], combine: !why.combine, split: !why.split,
+                                         on: figure ? 'page' : gone ? 'removed page' : 'panel' });
     }
 
     _paperworkMenuClose() {
@@ -502,7 +572,7 @@ class _Paperwork {
         if (!modal || !this._paperworkOpen) return;
         const name = (this.project && this.project.name) || 'Show';
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
-        modal.querySelector('#paperwork-title').textContent = `Paperwork Â· ${name}`;
+        modal.querySelector('#paperwork-title').textContent = `Paperwork \u00b7 ${name}`;
         modal.querySelector('#paperwork-count').textContent = `${this._paperworkLabel()}: painting the pages...`;
         modal.querySelector('#paperwork-grid').innerHTML = '';
         modal.querySelector('#paperwork-removed').hidden = true;

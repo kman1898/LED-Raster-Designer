@@ -749,7 +749,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     margin: 32px; padding: 0; border-radius: 4px; flex: 1; overflow: hidden;
 }
 #paperwork-modal .paperwork-head {
-    display: flex; gap: 14px; align-items: center; padding: 10px 16px;
+    display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 10px 16px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.5);
 }
 #paperwork-modal .paperwork-head b { font-size: 15px; }
@@ -759,7 +759,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 #paperwork-modal .paperwork-views .btn { border-radius: 0; }
 #paperwork-modal .paperwork-views .btn:first-child { border-radius: 4px 0 0 4px; }
 #paperwork-modal .paperwork-views .btn:last-child { border-radius: 0 4px 4px 0; }
-#paperwork-modal .paperwork-views .btn[aria-pressed="true"] { background: var(--ps-accent, #2f6fd6); color: #fff; }
+#paperwork-modal .paperwork-views .btn[aria-pressed="true"] { background: var(--ps-accent, #2f6fd6) !important; color: #fff !important; }
+#paperwork-modal .paperwork-head .btn, #paperwork-modal .paperwork-head #paperwork-count { white-space: nowrap; }
 #paperwork-modal #paperwork-reset:disabled { opacity: 0.45; cursor: default; }
 #paperwork-modal .paperwork-hint { margin: 0; padding: 6px 16px 0; color: var(--ps-dim, #bbb); font-size: 12px; }
 #paperwork-modal .paperwork-grid {
