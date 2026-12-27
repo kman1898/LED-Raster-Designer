@@ -3635,19 +3635,27 @@ class _BinderWiring {
                     const prev = b.sockets[i - 1], next = b.sockets[i + 1];
                     const style = { size: NOTE_SZ * K, weight: 400, shrink: true };
                     let x = sk.x, align = 'center', room = b.pitch * 2.4;
+                    // NO NOTE OVER ANOTHER (2026-12-26: "SR TOW..SR TOW.." over
+                    // sockets 4 and 5 of one box): where the socket beside
+                    // it has a note too, a note keeps to its own socket's
+                    // room, up to halfway to that socket, a hair short.
+                    const hair = K;
+                    const lo = prev && prev.note ? (prev.x + sk.x) / 2 + hair : -Infinity;
+                    const hi = next && next.note ? (sk.x + next.x) / 2 - hair : Infinity;
                     if (sk.on) {
                         const end = lineAt(next) != null ? next.x - clear
                             : next ? next.x - next.r : b.x + b.w - PAD * K / 2;
                         x = sk.x + clear;
                         align = 'left';
-                        room = Math.max(0, end - x);
+                        room = Math.max(0, Math.min(end, hi) - x);
                     } else {
-                        const left = lineAt(prev) != null ? sk.x - prev.x - clear : room / 2;
-                        const right = lineAt(next) != null ? next.x - sk.x - clear : room / 2;
+                        const left = Math.min(lineAt(prev) != null ? sk.x - prev.x - clear : room / 2, sk.x - lo);
+                        const right = Math.min(lineAt(next) != null ? next.x - sk.x - clear : room / 2, hi - sk.x);
                         room = Math.max(0, 2 * Math.min(room / 2, left, right));
                     }
-                    // (no room at all beside it: no note rather than one under a line)
-                    if (room >= 1) {
+                    // (no room beside it for a letter and its dots: no note
+                    // rather than one under a line or over another note)
+                    if (room >= NOTE_SZ * K * 1.5) {
                         const nw = Math.min(room, this._bTextWidth(book, sk.note, { ...style, maxWidth: room }));
                         this._bText(book, sk.note, x, ny,
                                     { ...style, align, color: sk.on ? MUTED : GREY_INK, maxWidth: room });
