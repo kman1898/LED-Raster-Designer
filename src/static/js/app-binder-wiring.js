@@ -1539,10 +1539,12 @@ class _BinderWiring {
         };
         const lay = (way, prior = null) => {
             const P = ways[way](prior);
-            return P && P.geo && P.geo.wall.w > 0 && !(this._bwOver(P, A).by > 0.5)
+            // (in a combined page's cell, app-binder-combine.js: inside the
+            // cell's sides too, or the drawing is not laid there at all)
+            return P && P.geo && P.geo.wall.w > 0 && !(this._bwOver(P, A).by > 0.5) && !(A0.cell && this._bwPast(P, A0))
                 ? Object.assign(P, { way, how: way.split('|')[0], finish: finish(way, clear) }) : null;
         };
-        const memo = `${key}|${Math.round(A.w)}x${Math.round(A.h)}`;
+        const memo = `${key}|${Math.round(A.w)}x${Math.round(A.h)}${A0.cell ? '|cell' : ''}`;
         const known = book.memo && book.memo.get(memo);
         const CLEAR = '#clear';
         if (known) {
@@ -1558,14 +1560,15 @@ class _BinderWiring {
         const named = Object.keys(ways).filter(way => way !== 'over and under' || top >= LEAST_K - 0.01);
         // (the first look, kept for the set: the simple sheet weighs its
         // page's ways again, clearing, in the very rooms it weighed them in)
-        const looked = `ways|${key.replace(/\|clear$/, '')}|${Math.round(A.w)}x${Math.round(A.h)}`;
+        const looked = `ways|${key.replace(/\|clear$/, '')}|${Math.round(A.w)}x${Math.round(A.h)}${A0.cell ? '|cell' : ''}`;
         let first = book.memo && book.memo.get(looked);
         if (!first) {
             first = new Map(named.map(way => [way, lay(way)]));
             if (book.memo) book.memo.set(looked, first);
         }
         const pick = this._bwPick([...first.values()].filter(Boolean));
-        if (!pick) return Object.assign(ways['over and under'](), { finish: finish('over and under', false) });
+        // (in a cell, no way that fits is no drawing: the cell is too small)
+        if (!pick) return A0.cell ? null : Object.assign(ways['over and under'](), { finish: finish('over and under', false) });
         // (weighed as it will be drawn, its runs nudged apart: a sketch can
         // touch a box the drawing then keeps clear of)
         const through = clearing && this._bwThrough(this._bwAsDrawn(pick)).length

@@ -793,3 +793,119 @@ def test_a_real_show_combines_in_a_simple_binder(page, sheet):
     print(json.dumps(shots))
     assert pg.errors == [], pg.errors
     _reset(pg)
+
+
+def test_a_real_show_combines_through_the_panel(page):
+    """The owner's show on Letter, Simple, rear view, by real clicks in
+    Show Paperwork's Whole binder: the button, the right-click menu, a
+    refusal, Shrink to fit, Split, save and reopen, Full and back to
+    Simple, and the exported PDF."""
+    if private_fixture_missing(LIVE_SHOW):
+        pytest.skip(private_fixture_missing(LIVE_SHOW))
+    import base64
+    import io
+    import json
+    from pypdf import PdfReader
+    pg, _, server = page
+    pg.evaluate(LIVE_LOAD_JS, json.load(open(LIVE_SHOW, encoding='utf-8')))
+    t = pg.evaluate(LIVE_OPTS_JS, 'letter')['towers']
+    before = _plan(pg)
+    unit = lambda u: f'#paperwork-grid .paperwork-unit[data-unit="{u}"]'
+    picked = lambda: pg.eval_on_selector_all('.paperwork-picked', 'els => els.map(e => e.dataset.unit)')
+    facts = {}
+
+    def open_panel():
+        pg.evaluate("() => window.app.handleMenuAction('show-paperwork')")
+        pg.wait_for_selector('#paperwork-modal', state='visible')
+        _busy_done(pg)
+        pg.click('#paperwork-view-all')
+        _busy_done(pg)
+
+    def pick(units):
+        pg.click(unit(units[0]) + ' figcaption')
+        for u in units[1:]:
+            pg.click(unit(u) + ' figcaption', modifiers=[MOD])
+        assert sorted(picked()) == sorted(units), picked()
+
+    def combined_key():
+        return pg.evaluate("() => { const c = window.app.getBinderPageEdits().combined || []; return c.length ? 'combined:' + c[c.length - 1].id : null; }")
+
+    open_panel()
+    # the button: the three left towers' Power
+    pick([f'power:s{i}' for i in t[:3]])
+    pg.click('#paperwork-combine')
+    assert _last_action(pg) == 'Combine Binder Pages'
+    key = combined_key()
+    assert pg.text_content(unit(key) + ' .paperwork-combined-note') == 'Combined: 3 pages'
+    src = pg.get_attribute(unit(key) + ' img', 'src')
+    assert src and not src.startswith(BLANK_SRC)
+    for i in t[:3]:
+        assert pg.locator(unit(f'power:s{i}')).count() == 0
+    _busy_done(pg)
+    # the menu: one tower's Power and Data
+    pick([f'power:s{t[3]}', f'data:s{t[3]}'])
+    pg.click(unit(f'data:s{t[3]}') + ' figcaption', button='right')
+    assert pg.text_content('#paperwork-ctx [data-pw-act="combine"]') == 'Combine 2 pages'
+    pg.click('#paperwork-ctx [data-pw-act="combine"]')
+    key2 = combined_key()
+    assert key2 != key and pg.text_content(unit(key2) + ' .paperwork-combined-note') == 'Combined: 2 pages'
+    _busy_done(pg)
+    # a refusal: a table page and one drawing - said where he looks
+    table = next(p['unit'] for p in before if p['kind'] not in ('power', 'data', 'wiring', 'rigging'))
+    facts['table'] = table.split(':')[0]
+    pick([table, f'power:s{t[4]}'])
+    n = pg.evaluate("() => window.app.historyIndex")
+    pg.click('#paperwork-combine')
+    note = pg.text_content('#paperwork-note')
+    assert note.startswith('Left out') and note.endswith('Pick two or more drawings to combine.'), note
+    assert pg.evaluate("() => window.app.historyIndex") == n
+    # every drawing of the last two towers: Shrink to fit where they need it
+    rest = [p['unit'] for p in before if any(p['unit'].endswith(f':s{i}') for i in t[4:])
+            and p['kind'] in ('power', 'data', 'wiring')]
+    pick(rest)
+    pg.click('#paperwork-combine')
+    facts['offered'] = pg.is_visible('#paperwork-ask')
+    if facts['offered']:
+        assert pg.text_content('#paperwork-ask-text').endswith('do not fit on one page at their normal size.')
+        pg.click('#paperwork-shrink')
+    key3 = combined_key()
+    assert key3 not in (key, key2), key3
+    facts['rest'] = pg.text_content(unit(key3) + ' .paperwork-combined-note')
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+        png = pg.evaluate(SHOT_JS, key3)['png']
+        with open(os.path.join(SHOTS, 'letter-two-towers-every-drawing-shrunk.png'), 'wb') as f:
+            f.write(base64.b64decode(png.split(',', 1)[1]))
+    _busy_done(pg)
+    combined = _plan(pg)
+    # the PDF: a page for each page planned
+    out = pg.evaluate(PDF_JS)
+    pages = PdfReader(io.BytesIO(base64.b64decode(out['pdf']))).pages
+    assert len(pages) == len(combined) == len(before) - 2 - 1 - (len(rest) - 1), (len(pages), len(combined), len(before))
+    assert out['names'] == [p['title'] for p in combined]
+    facts['pdf'] = len(pages)
+    # Split by the menu
+    pg.click(unit(key2) + ' figcaption', button='right')
+    pg.click('#paperwork-ctx [data-pw-act="split"]')
+    assert _last_action(pg) == 'Split Binder Page'
+    assert pg.locator(unit(key2)).count() == 0 and pg.locator(unit(f'data:s{t[3]}')).count() == 1
+    _busy_done(pg)
+    pg.click('#paperwork-close')
+    kept = _plan(pg)
+    # saved with the show and reopened
+    pg.evaluate("() => window.app._binderPushQueue")
+    open_app(pg)
+    pg.evaluate("() => window.app.refreshPortAssignment()")
+    pg.evaluate(LIVE_OPTS_JS, 'letter')
+    assert _plan(pg) == kept
+    # Full and back to Simple: nothing saved changes
+    stored = pg.evaluate("() => window.app.getBinderPageEdits()")
+    pg.evaluate(SIMPLE_JS, False)
+    full = _plan(pg)
+    facts['full'] = [p['sheetTitle'] for p in full if p['kind'] == 'combined']
+    assert pg.evaluate("() => window.app.getBinderPageEdits()") == stored
+    pg.evaluate(SIMPLE_JS, True)
+    assert _plan(pg) == kept
+    print('PANEL FACTS', json.dumps(facts))
+    assert pg.errors == [], pg.errors
+    _reset(pg)

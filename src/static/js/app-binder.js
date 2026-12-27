@@ -11110,7 +11110,9 @@ class _Binder {
             const name = clearing ? `${key}|clear` : key;
             return this._bSimpleChoose(book, name, notes, (w, h) => {
                 const { x, y } = book.geo.da;
-                const A = { ...this._bLessStageLine({ x, y, w, h }), band: rulers };
+                const A = { ...this._bLessStageLine({ x, y, w, h }), band: rulers,
+                            // (in a combined page's cell: kept inside its sides, app-binder-wiring.js _bwBest)
+                            ...(book.geo.cell ? { cell: true } : {}) };
                 const P = this._bwBest(book, s, scr, power ? 'power' : 'signal', A, name, clearing);
                 return P && P.geo ? { P, wall: P.geo.wall, how: P.how } : null;
             });
