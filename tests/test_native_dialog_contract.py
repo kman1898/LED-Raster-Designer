@@ -91,7 +91,7 @@ def test_a_chosen_path_comes_back_ok():
 # The signature per helper, which is what these tests pin:
 #   osascript   exit 1, AppleScript error -128 on stderr
 #   zenity      exit 1, nothing said on either stream
-#   powershell  exit 0, nothing on stdout (the scripts only Write-Output on
+#   powershell  exit 0, nothing on stdout (the scripts only answer on
 #               DialogResult::OK) - the older branch, still covered above
 
 def _finished(returncode=0, stdout='', stderr=''):
@@ -187,7 +187,7 @@ def test_a_zenity_crash_is_unavailable(monkeypatch):
 
 
 def test_a_windows_cancel_arrives_as_a_clean_exit_with_no_path(monkeypatch):
-    """The PowerShell scripts only Write-Output on DialogResult::OK, so a
+    """The PowerShell scripts only answer on DialogResult::OK, so a
     Cancel is exit 0 and an empty stdout. Asserted so the platform that
     already worked keeps working."""
     path, status = _run_with(monkeypatch, ['powershell', '-NoProfile', '-STA',
@@ -317,6 +317,8 @@ def _windows_command(monkeypatch, which):
     monkeypatch.setattr(rd, '_run_dialog_command', fake_run)
     if which == 'directory':
         rd._native_choose_directory()
+    elif which == 'open':
+        rd._native_choose_open_file()
     else:
         rd._native_choose_save_file('Show.psd')
     return captured['cmd']
@@ -409,6 +411,36 @@ def test_ps_quote_handles_every_special_character():
 
 
 # ── the guard that keeps this host-only ───────────────────────────────────
+
+# Accents, German quotes, other alphabets, and what PowerShell reads as code.
+_NAMES = ['Año é 1.pdf', 'Bühne „Süd“ ß.json', '舞台 メイン 무대.json',
+          'A “curly” $(1+1) `n $env:TEMP.pdf']
+
+
+def test_a_name_in_any_language_comes_back_as_it_was_typed():
+    for name in _NAMES:
+        code = f'import sys; sys.stdout.buffer.write({name!a}.encode("utf-8"))'
+        assert rd._run_dialog_command(_helper(code), 'probe') == (name, 'ok')
+
+
+@pytest.mark.skipif(sys.platform != 'win32', reason='needs Windows PowerShell')
+def test_powershell_takes_and_answers_a_name_in_any_language(monkeypatch):
+    """The real PowerShell, both ways: the suggested name in, the picked
+    path out. Only the box between them is left out, so the guard that
+    keeps a box from opening in a test (conftest) lets it run."""
+    real = subprocess.run
+    monkeypatch.setattr(rd.subprocess, 'run', lambda *a, **k: real(*a, **k))
+    script = '$n=@(' + ','.join(f'"{rd._ps_quote(n)}"' for n in _NAMES) + ');'
+    script += rd._ps_answer('($n -join "|")')
+    assert 'ShowDialog' not in script
+    assert rd._run_dialog_command(rd._WIN_PS + [script], 'probe') == ('|'.join(_NAMES), 'ok')
+
+
+@pytest.mark.parametrize('which', ['save', 'open', 'directory'])
+def test_every_windows_box_answers_in_utf8(monkeypatch, which):
+    script = _windows_command(monkeypatch, which)[-1]
+    assert 'UTF8.GetBytes($d.' in script and 'Write-Output' not in script
+
 
 def test_a_remote_client_still_cannot_open_a_dialog_on_the_host(client, monkeypatch):
     """These routes open dialogs on, and write files to, the HOST. A LAN peer
