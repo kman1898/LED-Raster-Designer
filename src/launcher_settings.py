@@ -25,6 +25,18 @@ DEFAULTS = {
     'start_minimized': False,
 }
 
+
+def no_window_flags():
+    """creationflags for a helper program (PowerShell, OpenSSL) the app starts.
+
+    The installed app has no console, so Windows opens a terminal window for
+    every console program it starts unless told not to: exporting a binder put
+    a PowerShell window over the app until the Save dialog was answered.
+    A dialog the helper shows is not hidden by this. 0 on other systems.
+    """
+    return 0x08000000 if sys.platform == 'win32' else 0   # CREATE_NO_WINDOW
+
+
 APP_NAME = 'LED Raster Designer'
 BUNDLE_ID = 'com.ledrasterdesigner.app'
 
@@ -145,7 +157,8 @@ def generate_ssl_certs():
             '-days', '3650', '-nodes',
             '-subj', '/CN=LED Raster Designer',
             '-addext', f'subjectAltName={san_string}',
-        ], capture_output=True, text=True, timeout=30)
+        ], capture_output=True, text=True, timeout=30,
+            creationflags=no_window_flags())
 
         if result.returncode != 0:
             raise RuntimeError(f'OpenSSL failed: {result.stderr.strip()}')
@@ -214,7 +227,8 @@ def _find_openssl():
         try:
             result = subprocess.run(
                 [candidate, 'version'],
-                capture_output=True, text=True, timeout=5
+                capture_output=True, text=True, timeout=5,
+                creationflags=no_window_flags()
             )
             if result.returncode == 0:
                 return candidate

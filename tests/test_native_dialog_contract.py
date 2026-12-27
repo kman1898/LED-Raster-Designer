@@ -23,9 +23,11 @@ The Windows branch cannot be executed here, so it is asserted structurally -
 the flags and calls that make it work have to be present in the command.
 """
 
-import sys
+import ast
 import os
+import pathlib
 import subprocess
+import sys
 
 import pytest
 
@@ -336,6 +338,52 @@ def test_the_windows_dialog_is_given_a_topmost_owner(monkeypatch, which):
     assert 'TopMost=$true' in script, script
     assert 'ShowDialog($owner)' in script, script
     assert '$owner.Close()' in script, 'the hidden owner form is never disposed'
+
+
+def test_a_dialog_helper_opens_no_terminal_window(monkeypatch):
+    """The installed app has no console, so Windows gave PowerShell a window
+    of its own beside every Save dialog (seen on a binder export)."""
+    import launcher_settings
+    seen = {}
+
+    def fake(cmd, **kwargs):
+        seen.update(kwargs)
+        return _finished(stdout='C:/x.pdf')
+
+    monkeypatch.setattr(rd.subprocess, 'run', fake)
+    monkeypatch.setattr(launcher_settings.sys, 'platform', 'win32')
+    assert rd._run_dialog_command(['powershell', '-Command', 'x']) == ('C:/x.pdf', 'ok')
+    assert seen['creationflags'] == 0x08000000   # CREATE_NO_WINDOW
+    # Any other value is refused outright on a Mac and on Linux.
+    monkeypatch.setattr(launcher_settings.sys, 'platform', 'darwin')
+    rd._run_dialog_command(['osascript', '-e', 'x'])
+    assert seen['creationflags'] == 0
+
+
+# Programs with windows of their own, or that only run on a Mac or Linux.
+_NO_CONSOLE = {"['open', '-a', target, url]", '[target, url]',
+               "['open', LOG_DIR_PATH]", "['xdg-open', LOG_DIR_PATH]"}
+
+
+def test_every_program_the_app_starts_says_what_window_it_gets():
+    """A new subprocess call without creationflags brings the terminal
+    window back on Windows, and no other test would see it."""
+    missing, found = [], 0
+    for path in sorted(pathlib.Path(rd.__file__).parent.glob('*.py')):
+        for node in ast.walk(ast.parse(path.read_text(encoding='utf-8'))):
+            if not (isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Attribute)
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == 'subprocess'
+                    and node.func.attr in ('run', 'Popen', 'call', 'check_call',
+                                           'check_output')):
+                continue
+            found += 1
+            if (ast.unparse(node.args[0]) not in _NO_CONSOLE
+                    and 'creationflags' not in {k.arg for k in node.keywords}):
+                missing.append(f'{path.name}:{node.lineno}')
+    assert found >= 9, 'the scan no longer sees the calls it is here for'
+    assert missing == []
 
 
 def test_the_windows_save_dialog_escapes_the_suggested_name(monkeypatch):

@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from flask import Blueprint, request, jsonify
 
 from app import log_event
+from launcher_settings import no_window_flags
 
 dialog_bp = Blueprint('dialog', __name__)
 
@@ -352,7 +353,8 @@ def _run_dialog_command(cmd, what='dialog'):
     went to Downloads" with nothing anywhere saying why.
     """
     try:
-        result = subprocess.run(cmd, capture_output=True, text=True, check=False)
+        result = subprocess.run(cmd, capture_output=True, text=True, check=False,
+                                creationflags=no_window_flags())
     except FileNotFoundError:
         # The helper itself is missing - powershell/osascript/zenity not on PATH.
         log_event('native_dialog_helper_missing', {'what': what, 'cmd': cmd[0]})

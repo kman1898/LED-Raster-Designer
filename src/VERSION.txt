@@ -55,6 +55,9 @@ FIBER
 
 EXPORTS
 
+- FIX: On Windows, saving an export, opening a show or picking a folder
+  opens only the Save or Open box. A blank terminal window came up with
+  it and stayed over the app until you answered.
 - NEW: Right-click a screen on any tab and pick Export PNG of this screen
   to save a picture of that screen alone. A 1152 x 1536 screen is a file of
   1152 x 1536 pixels, wherever the screen stands, drawn as the tab you are

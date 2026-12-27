@@ -44,6 +44,7 @@ import threading
 import time
 from collections import OrderedDict
 
+from launcher_settings import no_window_flags
 from native_pad_reader import (
     ASK_INPUT_MONITORING_ENV, BATTERY_WORDS, EXIT_UNAVAILABLE, STANDARD_BUTTONS,
 )
@@ -81,11 +82,6 @@ def pygame_present():
         return importlib.util.find_spec('pygame') is not None
     except (ImportError, ValueError):
         return False
-
-
-def _no_window_flags():
-    # From source, the reader would open a console window of its own.
-    return 0x08000000 if sys.platform == 'win32' else 0   # CREATE_NO_WINDOW
 
 
 class PadReaderSupervisor:
@@ -201,7 +197,7 @@ class PadReaderSupervisor:
         self._err_tail = b''
         proc = subprocess.Popen(self.command, env=env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                creationflags=_no_window_flags())
+                                creationflags=no_window_flags())
         threading.Thread(target=self._drain, args=(proc.stderr,), name='lrd-pad-reader-err',
                          daemon=True).start()
         self.starts += 1
