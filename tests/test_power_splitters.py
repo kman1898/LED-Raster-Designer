@@ -1167,7 +1167,7 @@ def test_auto_mode_refuses_a_share_past_the_amps(page, panel):
     2026-10-19), finds no two runs that fit and stays disabled naming the
     first pair; and the model writes nothing for either - the store stays
     empty."""
-    panel({'powerAmperage': 10,
+    panel({'powerAmperage': 8,
            'powerSplitters': {'enabled': True, 'maxWays': 3,
                               'manual': {'merge': [], 'split': []}}})
     assert page.evaluate(DOCK_INSTALL_JS) == 3, 'fixture: three circuit chips'
@@ -1212,7 +1212,7 @@ def test_auto_mode_shares_runs_that_fit(page, panel):
     """Automatic mode, a 12 A circuit, the runs pinned apart: two 5 A runs
     fit, so Share is live with the figure in its title and a click shares
     them; the batch deal is live too."""
-    panel({'powerAmperage': 15,
+    panel({'powerAmperage': 12,
            'powerSplitters': {'enabled': True, 'maxWays': 3,
                               'manual': {'merge': [], 'split': [1, 2, 3]}}})
     assert page.evaluate(DOCK_INSTALL_JS) == 3
@@ -1237,7 +1237,7 @@ def test_custom_mode_honors_a_share_past_the_amps_and_flags_over(page, panel):
     wears the over fill. The swept "2fer them" is the exception: it never
     deals a group past the amps, custom mode included (the owner's
     ruling, 2026-10-19), so over these runs it stays disabled."""
-    panel(dict(CUSTOM3, powerAmperage=3.75))
+    panel(dict(CUSTOM3, powerAmperage=3))
     assert page.evaluate(DOCK_INSTALL_JS) == 3
     share = page.evaluate(SHARE_FULL_PROBE_JS, 1)
     assert share['found'] and not share['disabled'] and share['runnable'], (

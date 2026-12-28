@@ -516,7 +516,7 @@ def test_max_capacity_replans_only_the_circuits_it_touches(page):
     pg = page
     cab = {'ft': 10, 'connector': None}
     _open(pg, {'layers': {'CENTER': {
-        'columns': 6, 'rows': 4, 'panelWatts': 208, 'powerAmperage': 6.25,
+        'columns': 6, 'rows': 4, 'panelWatts': 208, 'powerAmperage': 5,
         'powerCircuitCables': {'1': cab, '2': cab, '5': cab, '6': cab}}}})
     before = _circuits(pg, 'CENTER')
     assert len(before) == 6 and [c['num'] for c in before if c['cable']] == [1, 2, 5, 6], before

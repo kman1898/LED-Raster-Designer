@@ -447,7 +447,7 @@ def test_a_box_at_its_beach_pulls_its_ports_rows_and_two_boxes_list_once(page):
     ]
     # CENTER's Edison breakout reaches its TRUE1 panels through a cable per
     # circuit, and its splitter is on the panels' side (2026-10-21); its
-    # 18.75 A Amperage picks a 5-15 outlet, named on the cable (2026-11-12)
+    # 15 A Amperage picks a 5-15 outlet, named on the cable (2026-11-12)
     tails = pg.evaluate(f"""() => {{
         const app = window.app, c = app.project.layers.find(l => l.id === {json.dumps(ids['c'])});
         return app.screenCircuits(c).map(x => app.getPowerCircuitLabel(c, x.num)).join(', ');
@@ -657,8 +657,8 @@ def test_a_distro_is_named_by_its_type_never_its_holes(page):
             headers: {'Content-Type': 'application/json'},
             body: body === undefined ? undefined : JSON.stringify(body)}).then(r => r.json());
         await j('POST', '/api/layer/add', {name: 'TALL', columns: 54, rows: 1, cabinet_width: 100, cabinet_height: 100,
-                                           // A US circuit packs to 80 percent of its breaker (2026-10-22): the amps here are x 1.25, so a circuit carries what this wall was laid out for.
-                                           powerVoltage: 208, powerAmperage: 12.5, panelWatts: 2000,
+                                           // The Amperage is what a circuit carries, on a distro too (2026-12-27).
+                                           powerVoltage: 208, powerAmperage: 10, panelWatts: 2000,
                                            powerFlowPattern: 'tl-v', powerOrganized: true, flowPattern: 'tl-h',
                                            processorType: 'novastar-armor', offset_x: 3000});
         app.project = await j('GET', '/api/project');
