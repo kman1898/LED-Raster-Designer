@@ -10437,7 +10437,7 @@
             target: function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
             place: 'top', title: 'Plugged in',
             avoid: [function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : null; }],
-            body: 'Plug a screen into a distro and its circuits stay at the Amperage you set. A smaller breaker on the output holds them lower. The line under the Amperage says which output they are on and what holds them.',
+            body: 'Plug a screen into a distro and its circuits stay at the Amperage you set, or lower on a smaller breaker. The line under the Amperage names the output and what holds them.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); pluggedOut = freeSoca(false); },
             act: function (t) {
                 var a = A(), d = distro();

@@ -637,10 +637,10 @@ def test_a_connector_change_a_preset_and_a_removed_row_all_ask(seeded):
 
 def test_a_pin_onto_a_direct_output_is_refused(seeded):
     pg, _ = seeded
-    # WALL B of 550 W cabinets keeps its three circuits: plugged into PD's
-    # 20 A Socapex it packs to that breaker (owner, 2026-11-12), 208 x 20 x
-    # 80% = 3,328 W, six cabinets (3,300 W) a circuit, 18 cabinets make 3.
-    setup(pg, distros=[FACE], walls=dict(WALLS, b=dict(WALLS['b'], panelWatts=550)))
+    # WALL B of 550 W cabinets at 16 A, what PD's 20 A Socapex carries:
+    # 208 x 16 = 3,328 W, six cabinets (3,300 W) a circuit, 18 make 3.
+    setup(pg, distros=[FACE], walls=dict(WALLS, b=dict(WALLS['b'], panelWatts=550,
+                                                       powerAmperage=16)))
     out = ev(pg, """
         const n = app.historyIndex;
         const touched = app.setSocaNumber(A, 1, 2);
