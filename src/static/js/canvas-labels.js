@@ -688,6 +688,502 @@ Object.assign(CanvasRenderer.prototype, {
         return null;
     },
 
+    // ---- NAMES KEEP OFF THE CIRCUITS' OWN WRITING ----------------------------
+    //
+    // On Data and Power a screen's name stands in the middle of the wall
+    // unless it was dragged, and the middle of the wall is where circuits
+    // run: the name's plate hid the cable tag a tech needs to read. A name at
+    // its automatic place steps the least distance to where it covers no
+    // bubble, no cable tag, no 2fer or 3fer pill, no port load and no multi
+    // band. A name somebody dragged is never moved: whatever it covers is
+    // drawn over it (_marksOverNames). The step is worked out as the map is
+    // drawn and never stored, so opening a show changes nothing in it.
+    //
+    // A `mark` is one of those pieces as it was painted this frame:
+    //   kind, text, owner (its screen), cross (a run over a group's members)
+    //   x, y, w, h   its box on the page, the pan and zoom taken off
+    //   m            the transform it is painted under, the same way
+    //   paint        paints it again
+    // this._marks holds a frame's, { list, cuts, at, rec, frozen }: `rec` while
+    // the label pass is painting them, `cuts` how many were down when a
+    // screen's name was drawn, `frozen` for a list already whole (a pass that
+    // only moves the view keeps the last one's; _dryNameMarks makes one).
+
+    _newMarks(rec) {
+        return { list: [], cuts: new Map(), at: new Map(), rec, frozen: false, owner: null };
+    },
+
+    // A frame starts, at the pan (x, y): on Data and Power its marks are taken
+    // down as the runs are painted, or are the last frame's where only the
+    // view moved. Where the runs are not in this pass there are none yet.
+    _startNameMarks(x, y) {
+        this._marks = null;
+        this._dryMarks = null;
+        this._namesPlaced = [];
+        this._markBase = { z: this.zoom || 1, x, y };
+        const runs = this.viewMode === 'data-flow' ? 'Data' : this.viewMode === 'power' ? 'Power' : null;
+        const kept = this._marksKept;
+        if (!runs || this._idmPass) return;
+        if (this._planReuse && !this.exportMode && !this.renderStages && kept
+                && kept.view === this.viewMode && kept.epoch === this._planEpoch) {
+            this._marks = kept.marks;
+        } else if (this._stageOn(runs)) {
+            this._marks = this._newMarks(false);
+        }
+    },
+
+    // The label pass is over: its marks serve the frames that only move the
+    // view, and nothing more is taken down.
+    _keepNameMarks() {
+        const marks = this._marks;
+        this._dryMarks = null;
+        if (!marks) return;
+        marks.rec = false;
+        marks.frozen = true;
+        marks.owner = null;
+        if (!this.exportMode && !this.renderStages) {
+            this._marksKept = { marks, view: this.viewMode, epoch: this._planEpoch };
+        }
+    },
+
+    // The transform in force, for a mark about to be painted; null when
+    // nobody is taking them down.
+    _markMatrix() {
+        return this._marks && this._marks.rec ? this.ctx.getTransform() : null;
+    },
+
+    // `layer`'s runs are drawn next, in the frame in force: the marks taken
+    // down from here are its own.
+    _marksOf(layer) {
+        const m = this._markMatrix();
+        if (!m) return;
+        this._marks.owner = layer;
+        this._marks.at.set(layer, this._markRelative(m));
+    },
+
+    // A transform with the pan and zoom taken off.
+    _markRelative(m) {
+        const b = this._markBase;
+        return [m.a / b.z, m.b / b.z, m.c / b.z, m.d / b.z, (m.e - b.x) / b.z, (m.f - b.y) / b.z];
+    },
+
+    // Take a mark down: its box (x, y, w, h) in the transform `boxM`, and
+    // `paint` under `m` (both from _markMatrix; `m` alone where the two are
+    // the same).
+    _nameMark(kind, text, x, y, w, h, m, paint, boxM = m) {
+        const marks = this._marks;
+        if (!marks || !marks.rec || !m) return;
+        const b = this._markBase;
+        const at = (px, py) => [(boxM.a * px + boxM.c * py + boxM.e - b.x) / b.z,
+                                (boxM.b * px + boxM.d * py + boxM.f - b.y) / b.z];
+        const [ax, ay] = at(x, y), [bx, by] = at(x + w, y + h);
+        if (![ax, ay, bx, by].every(Number.isFinite)) return;
+        marks.list.push({
+            kind, text, owner: marks.owner || null, cross: !!this._crossMemberPass,
+            x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay),
+            m: this._markRelative(m),
+            mirror: this._mirror, upright: this._keepTextUpright, turn: this._activeRotationRad, paint,
+        });
+    },
+
+    // A circuit's or port's bubble: { x, y, r, lines, size, font, fill, ink,
+    // rim } (`rim` the printer page's line width, 0 for none), painted and
+    // taken down as a mark.
+    _drawLabelDisc(d) {
+        this._nameMark('disc', d.lines.join(' '), d.x - d.r, d.y - d.r, d.r * 2, d.r * 2,
+            this._markMatrix(), () => this._paintLabelDisc(d));
+        this._paintLabelDisc(d);
+    },
+
+    _paintLabelDisc(d) {
+        this.ctx.fillStyle = d.fill;
+        this.ctx.beginPath();
+        this.ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+        this.ctx.fill();
+        if (d.rim) {
+            this.ctx.save();
+            this.ctx.setLineDash([]);
+            this.ctx.lineWidth = d.rim;
+            this.ctx.strokeStyle = PRINTER_INK;
+            this.ctx.stroke();
+            this.ctx.restore();
+        }
+        this.ctx.fillStyle = d.ink;
+        this.ctx.font = d.font;
+        this.ctx.textAlign = 'center';
+        this.ctx.textBaseline = 'middle';
+        this._fillWrappedLabel(d.lines, d.x, d.y, d.size);
+    },
+
+    // This frame's marks, as far as a name can ask for them: the ones the
+    // label pass has painted, or - where the runs are not painted before the
+    // name is (a stage drawn alone, the breakout boxes laying out round the
+    // names) - the ones it would paint.
+    _nameMarks() {
+        const marks = this._marks;
+        if (marks && (marks.rec || marks.frozen)) return marks;
+        this._marks = this._dryMarks ? this._dryMarks() : null;
+        return this._marks;
+    },
+
+    // The frame's runs drawn onto a scratch canvas, in the label pass's own
+    // order and frames, for the marks alone. `turns`: _labelPasses' own;
+    // `inFrame`: the pass's _inLayerFrame.
+    _dryNameMarks(turns, inFrame) {
+        const c = document.createElement('canvas');
+        c.width = 1;
+        c.height = 1;
+        const marks = this._newMarks(true);
+        const app = window.app;
+        const power = this.viewMode === 'power';
+        // (asked for from inside a screen's own frame too, which the pass
+        // below leaves as it enters others: all of it is put back)
+        const held = ['ctx', 'labelProbe', '_labelProbeRadii', '_rlFrame', '_crossMemberOwners', '_crossMemberPass',
+                      '_tagSideMemo', '_marks', '_markBase', '_activeRenderCanvas', '_mirror', '_renderDx', '_renderDy',
+                      '_layerRotating', '_keepTextUpright', '_activeRotationRad', '_inPageFrame', '_labelTurn',
+                     ].map(k => [k, this[k]]);
+        const quiet = app ? app._binderQuietPass : undefined;
+        try {
+            Object.assign(this, { ctx: c.getContext('2d'), labelProbe: null, _labelProbeRadii: null, _rlFrame: null,
+                                  _crossMemberOwners: [], _crossMemberPass: false, _tagSideMemo: new Map(),
+                                  _marks: marks, _markBase: { z: 1, x: 0, y: 0 }, _activeRenderCanvas: null,
+                                  _mirror: false, _renderDx: 0, _renderDy: 0, _layerRotating: false,
+                                  _keepTextUpright: false, _activeRotationRad: 0, _inPageFrame: false, _labelTurn: 0 });
+            // (a binder wiring sheet watching for bubbles looks away)
+            if (app) app._binderQuietPass = true;
+            turns.forEach(turn => {
+                const drawn = turn.layers.filter(l => l && l.visible && !this._soloApart(l));
+                drawn.forEach(layer => inFrame(layer, null, () => {
+                    this._marksOf(layer);
+                    if (power) {
+                        this.renderPowerArrows(layer);
+                        if (layer.showSocaBrackets === true) this.renderSocaBrackets(layer);
+                    } else {
+                        this.renderDataFlowArrows(layer);
+                    }
+                    marks.cuts.set(layer.id, marks.list.length);
+                }));
+                this._renderCrossMemberPaths(power ? 'power' : 'data');
+                drawn.forEach(l => { if (this._memberLabelsDeferred(l)) marks.cuts.set(l.id, marks.list.length); });
+            });
+        } finally {
+            held.forEach(([k, v]) => { this[k] = v; });
+            if (app) app._binderQuietPass = quiet;
+        }
+        marks.rec = false;
+        marks.frozen = true;
+        marks.owner = null;
+        return marks;
+    },
+
+    // The frame a name is laid out in, against the marks' own: { to(box) a
+    // page box in the name's frame, from(box) the other way }.
+    _nameFrame() {
+        const t = this.ctx.getTransform(), b = this._markBase;
+        const a = t.a / b.z, bb = t.b / b.z, c = t.c / b.z, d = t.d / b.z;
+        const e = (t.e - b.x) / b.z, f = (t.f - b.y) / b.z;
+        const det = a * d - bb * c;
+        if (!det) return null;
+        const hull = (p, q) => ({ x1: Math.min(p[0], q[0]), y1: Math.min(p[1], q[1]),
+                                  x2: Math.max(p[0], q[0]), y2: Math.max(p[1], q[1]) });
+        const inv = (x, y) => [(d * (x - e) - c * (y - f)) / det, (a * (y - f) - bb * (x - e)) / det];
+        const fwd = (x, y) => [a * x + c * y + e, bb * x + d * y + f];
+        return { to: (r) => hull(inv(r.x1, r.y1), inv(r.x2, r.y2)),
+                 from: (r) => hull(fwd(r.x1, r.y1), fwd(r.x2, r.y2)) };
+    },
+
+    // The marks a name of `layer` could meet inside `area` (a box in the
+    // name's frame), as { box, mark }. Its own screen's and its group's; of
+    // another screen's only what hangs off that screen (a multi's band under
+    // the wall above), since the rest lies under this one.
+    _marksNear(layer, frame, area) {
+        const marks = this._nameMarks();
+        if (!marks || !frame) return [];
+        const cut = marks.cuts.has(layer.id) ? marks.cuts.get(layer.id) : marks.list.length;
+        const page = frame.from(area);
+        const ours = new Set([layer, ...((window.app && window.app.groupMembersOf(layer)) || [])]);
+        const walls = new Map();
+        const hangsOff = (k) => {
+            const t = marks.at.get(k.owner);
+            if (!t) return true;
+            if (!walls.has(k.owner)) {
+                const w = this.getLayerBounds(k.owner);
+                const at = (x, y) => [t[0] * x + t[2] * y + t[4], t[1] * x + t[3] * y + t[5]];
+                walls.set(k.owner, [at(w.x, w.y), at(w.x + w.width, w.y + w.height)]);
+            }
+            const [p, q] = walls.get(k.owner), x = k.x + k.w / 2, y = k.y + k.h / 2;
+            return x < Math.min(p[0], q[0]) || x > Math.max(p[0], q[0]) || y < Math.min(p[1], q[1]) || y > Math.max(p[1], q[1]);
+        };
+        const out = [];
+        for (let i = 0; i < cut; i++) {
+            const k = marks.list[i];
+            if (k.x >= page.x2 || k.x + k.w <= page.x1 || k.y >= page.y2 || k.y + k.h <= page.y1) continue;
+            if (!ours.has(k.owner) && !hangsOff(k)) continue;
+            out.push({ box: frame.to({ x1: k.x, y1: k.y, x2: k.x + k.w, y2: k.y + k.h }), mark: k });
+        }
+        return out;
+    },
+
+    // The cabinets a name of `layer` lies over, as boxes in its frame: its
+    // own, or every member's of the group it is the name of.
+    _nameCabinets(layer, gplan) {
+        const upright = !!gplan || this._inPageFrame;
+        const host = this.getLayerRenderOffset(layer);
+        const out = [];
+        (gplan ? gplan.members : [layer]).forEach(m => {
+            const fr = upright ? this._layerDrawFrame(m) : null;
+            (m.panels || []).forEach(p => {
+                if (p.hidden) return;
+                let a = { x: p.x, y: p.y }, b = { x: p.x + p.width, y: p.y + p.height };
+                if (fr) {
+                    a = this._drawnPoint(fr, a.x, a.y);
+                    b = this._drawnPoint(fr, b.x, b.y);
+                }
+                const dx = fr ? fr.off.dx - host.dx : 0, dy = fr ? fr.off.dy - host.dy : 0;
+                out.push({ x1: Math.min(a.x, b.x) + dx, y1: Math.min(a.y, b.y) + dy,
+                           x2: Math.max(a.x, b.x) + dx, y2: Math.max(a.y, b.y) + dy });
+            });
+        });
+        return out;
+    },
+
+    // The nearest place to (hx, hy) for the middle of a w by h box inside
+    // `lim` where it lies over none of `obs`, `gap` off each: { x, y, cost },
+    // or null. Near a tie a seam between two rows of cabinets (`wall.seams`)
+    // wins over a place across a row, where the runs are, and a place on the
+    // cabinets over one off them. Exact: going across at any height, the
+    // nearest clear place is where it stands or beside an obstacle; going up
+    // and down only the heights where one starts or ends can be nearest.
+    _nearestClearSpot(w, h, hx, hy, lim, obs, gap, wall) {
+        const lo = (a, b, s) => (b - a < s ? (a + b) / 2 : a + s / 2);
+        const hi = (a, b, s) => (b - a < s ? (a + b) / 2 : b - s / 2);
+        const x1 = lo(lim.x1, lim.x2, w), x2 = hi(lim.x1, lim.x2, w);
+        const y1 = lo(lim.y1, lim.y2, h), y2 = hi(lim.y1, lim.y2, h);
+        const seams = new Set((wall.seams || []).filter(y => y >= y1 && y <= y2));
+        const ys = new Set([Math.min(Math.max(hy, y1), y2), y1, y2, ...seams]);
+        for (const o of obs) {
+            for (const y of [o.y1 - gap - h / 2, o.y2 + gap + h / 2]) if (y >= y1 && y <= y2) ys.add(y);
+        }
+        const onSeam = (y) => [...seams].some(s => Math.abs(s - y) < 1);
+        const step = wall.step || h;
+        const off = (x, y) => {
+            if (!wall.cabinets.length) return 0;
+            let on = 0;
+            for (const c of wall.cabinets) {
+                on += Math.max(0, Math.min(c.x2, x + w / 2) - Math.max(c.x1, x - w / 2))
+                    * Math.max(0, Math.min(c.y2, y + h / 2) - Math.max(c.y1, y - h / 2));
+            }
+            return Math.max(0, 1 - on / (w * h));
+        };
+        let best = null;
+        for (const y of [...ys].sort((a, b) => Math.abs(a - hy) - Math.abs(b - hy) || a - b)) {
+            if (best && Math.abs(y - hy) >= best.cost) break;
+            const shut = obs.filter(o => o.y1 - gap - h / 2 < y - 1e-6 && o.y2 + gap + h / 2 > y + 1e-6)
+                .map(o => [o.x1 - gap - w / 2, o.x2 + gap + w / 2]).sort((a, b) => a[0] - b[0]);
+            const blocked = (x) => shut.some(([a, b]) => x > a + 1e-6 && x < b - 1e-6);
+            const at = [Math.min(Math.max(hx, x1), x2)];
+            for (const [a, b] of shut) at.push(a, b);
+            for (const x of at) {
+                if (x < x1 || x > x2 || blocked(x)) continue;
+                const d = Math.hypot(x - hx, y - hy);
+                let cost = d + (d > 0.5 && !onSeam(y) ? step * 0.15 : 0);
+                if (best && cost >= best.cost - 0.25) continue;
+                cost += off(x, y) * step * 0.5;
+                if (!best || cost < best.cost - 0.25) best = { x, y, cost };
+            }
+        }
+        return best;
+    },
+
+    // Nowhere is clear: the place for the box that covers the least of `obs`,
+    // the nearest one of those.
+    _leastCoveringSpot(w, h, hx, hy, lim, obs) {
+        const span = (a, b, s, home, edges) => {
+            if (b - a <= s) return [(a + b) / 2];
+            const lo = a + s / 2, hi = b - s / 2;
+            const out = new Set([Math.min(Math.max(home, lo), hi), lo, hi]);
+            for (let i = 1; i < 24; i++) out.add(lo + (hi - lo) * i / 24);
+            edges.forEach(v => { if (v >= lo && v <= hi) out.add(v); });
+            return [...out];
+        };
+        const near = obs.slice(0, 40);
+        const xs = span(lim.x1, lim.x2, w, hx, near.flatMap(o => [o.x1 - w / 2, o.x2 + w / 2]));
+        const ys = span(lim.y1, lim.y2, h, hy, near.flatMap(o => [o.y1 - h / 2, o.y2 + h / 2]));
+        let best = null;
+        for (const y of ys) {
+            for (const x of xs) {
+                let over = 0;
+                for (const o of obs) {
+                    over += Math.max(0, Math.min(o.x2, x + w / 2) - Math.max(o.x1, x - w / 2))
+                        * Math.max(0, Math.min(o.y2, y + h / 2) - Math.max(o.y1, y - h / 2));
+                }
+                const d = Math.hypot(x - hx, y - hy);
+                if (!best || over < best.over - 1 || (over <= best.over + 1 && d < best.d - 0.25)) best = { x, y, over, d };
+            }
+        }
+        return best;
+    },
+
+    // How far the name and the lines under it step off the circuits' marks:
+    // { name: { dx, dy, k }, lines: { dx, dy } } in the label's own frame,
+    // `k` the size the name is drawn at (1, less only where it is clear
+    // nowhere at its own size). `o`: { layer, cfg, gplan, headline, lim (the
+    // box both are kept in), name, lines (their boxes as laid out; null
+    // where there is none, or where it is not this pass's to move), avoid
+    // (more boxes to stay off) }.
+    // Name and lines move as one; where they fit nowhere together, or only
+    // much further off, each finds its own place.
+    // The place is kept (_nameSpots) while what it was worked out from holds
+    // still to within half a pixel, so a name does not flicker between two
+    // equal places, and paper, picture and screen show the same one.
+    _nameStep(o) {
+        const { layer, cfg, gplan, headline, lim, name, lines } = o;
+        const still = { name: { dx: 0, dy: 0, k: 1 }, lines: { dx: 0, dy: 0 } };
+        if (!name && !lines) return still;
+        const spots = this._nameSpots || (this._nameSpots = new Map());
+        const key = `${(headline ? (gplan.group && gplan.group.id) : layer.id)}|${headline ? 1 : 0}|${gplan ? 1 : 0}|${this.viewMode}`
+            + `|${this._mirror ? 1 : 0}|${this._inPageFrame ? 1 : 0}|${name ? 1 : 0}`;
+        const had = spots.get(key);
+        // a line block being dragged off the name leaves the name where it is
+        if (had && this.isDraggingLabelBlock && this._labelDrag && this._labelDrag.owner === cfg) return had.step;
+        const frame = this._nameFrame();
+        const marks = this._marksNear(layer, frame, lim).map(k => k.box);
+        const avoid = (o.avoid || []).filter(Boolean);
+        const sig = [lim.x2 - lim.x1, lim.y2 - lim.y1];
+        [name, lines, ...marks, ...avoid].forEach(b => {
+            if (b) sig.push(b.x1 - lim.x1, b.y1 - lim.y1, b.x2 - lim.x1, b.y2 - lim.y1);
+        });
+        if (had && had.sig.length === sig.length && had.both === !!(name && lines)
+                && sig.every((v, i) => Math.abs(v - had.sig[i]) <= 0.5)) return had.step;
+        const step = this._workOutNameStep({ layer, gplan, lim, name, lines, marks, avoid }) || still;
+        if (spots.size > 4000) spots.clear();
+        spots.set(key, { sig, both: !!(name && lines), step });
+        return step;
+    },
+
+    _workOutNameStep({ layer, gplan, lim, name, lines, marks, avoid }) {
+        const obs = [...marks, ...avoid];
+        const size = (b) => ({ w: b.x2 - b.x1, h: b.y2 - b.y1, x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2 });
+        const clear = (b) => !obs.some(o => Math.min(b.x2, o.x2) - Math.max(b.x1, o.x1) > 0.5
+            && Math.min(b.y2, o.y2) - Math.max(b.y1, o.y1) > 0.5);
+        const parts = [name, lines].filter(Boolean);
+        if (!parts.length || parts.every(clear)) return null;
+        const cabinets = this._nameCabinets(layer, gplan);
+        const edges = new Map();
+        cabinets.forEach(c => [c.y1, c.y2].forEach(y => { const r = Math.round(y); if (!edges.has(r)) edges.set(r, y); }));
+        const seams = [...edges.values()].sort((a, b) => a - b).slice(1, -1);
+        const tall = cabinets.length ? Math.min(...cabinets.map(c => c.y2 - c.y1)) : 0;
+        const wall = { cabinets, seams, step: tall || size(parts[0]).h };
+        const find = (s, more = []) => {
+            const all = more.length ? obs.concat(more) : obs;
+            const gap = Math.max(2, Math.min(8, wall.step * 0.04));
+            return this._nearestClearSpot(s.w, s.h, s.x, s.y, lim, all, gap, wall)
+                || this._nearestClearSpot(s.w, s.h, s.x, s.y, lim, all, 0, wall);
+        };
+        const boxAt = (p, w, h) => ({ x1: p.x - w / 2, y1: p.y - h / 2, x2: p.x + w / 2, y2: p.y + h / 2 });
+        // the lines on their own: under the name (at `at`), or as near that
+        // as they can be
+        const linesBy = (at) => {
+            if (!lines) return { dx: 0, dy: 0, cost: 0 };
+            const s = size(lines);
+            const home = at ? { ...s, x: s.x + at.dx, y: at.box.y2 + (lines.y1 - name.y2) + s.h / 2 } : s;
+            const taken = at ? [at.box] : [];
+            const p = find(home, taken) || this._leastCoveringSpot(s.w, s.h, home.x, home.y, lim, obs.concat(taken));
+            return { dx: p.x - s.x, dy: p.y - s.y, cost: Math.hypot(p.x - home.x, p.y - home.y) + (p.over ? 1e6 : 0) };
+        };
+        if (!name) {
+            const l = linesBy(null);
+            return { name: { dx: 0, dy: 0, k: 1 }, lines: { dx: l.dx, dy: l.dy } };
+        }
+        const n = size(name);
+        const apart = (p, k) => {
+            const at = { dx: p.x - n.x, dy: p.y - n.y, box: boxAt(p, n.w * k, n.h * k) };
+            const l = linesBy(lines ? at : null);
+            return { cost: p.cost + l.cost, step: { name: { dx: at.dx, dy: at.dy, k }, lines: { dx: l.dx, dy: l.dy } } };
+        };
+        const alone = find(n);
+        const own = alone ? apart(alone, 1) : null;
+        if (lines) {
+            const both = size({ x1: Math.min(name.x1, lines.x1), y1: Math.min(name.y1, lines.y1),
+                                x2: Math.max(name.x2, lines.x2), y2: Math.max(name.y2, lines.y2) });
+            const p = find(both);
+            if (p && (!own || p.cost <= own.cost + n.h)) {
+                const dx = p.x - both.x, dy = p.y - both.y;
+                return { name: { dx, dy, k: 1 }, lines: { dx, dy } };
+            }
+        }
+        if (own) return own.step;
+        // Clear nowhere at its size: a little smaller, down to 60%, and past
+        // that its own size where it covers the least.
+        for (const k of [0.9, 0.8, 0.7, 0.6]) {
+            const p = find({ ...n, w: n.w * k, h: n.h * k });
+            if (p) return apart(p, k).step;
+        }
+        const p = this._leastCoveringSpot(n.w, n.h, n.x, n.y, lim, obs);
+        return apart({ ...p, cost: p.d }, 1).step;
+    },
+
+    // What a drawn plate (`box`, the label's frame) covers is drawn over it
+    // again once the names are down (_marksOverNames).
+    _noteOverName(layer, box) {
+        if (!this._overNames) return;
+        const frame = this._nameFrame();
+        const marks = this._marksNear(layer, frame, box).map(k => k.mark);
+        if (marks.length) this._overNames.push({ box, m: this.ctx.getTransform(), marks });
+    },
+
+    // The names of one screen (renderLayerLabels), then every bubble, tag
+    // and pill they cover once more over them, inside the plate and a hair
+    // past it: a name where somebody put it never hides one.
+    _namesWithMarks(layer) {
+        this._overNames = (this.viewMode === 'data-flow' || this.viewMode === 'power') ? [] : null;
+        this.renderLayerLabels(layer);
+        const over = this._overNames;
+        this._overNames = null;
+        if (over && over.length) this._marksOverNames(over);
+    },
+
+    _marksOverNames(over) {
+        const b = this._markBase, app = window.app;
+        const held = ['labelProbe', '_labelProbeRadii', '_rlFrame', '_marks', '_mirror', '_keepTextUpright',
+                      '_activeRotationRad', 'binderTagsLater'].map(k => [k, this[k]]);
+        const quiet = app ? app._binderQuietPass : undefined;
+        // a wiring sheet paints the tags itself, last (_bwTagsOnTop)
+        const sheet = this.binderTagsLater;
+        this.ctx.save();
+        this._clipToActiveRaster();
+        try {
+            Object.assign(this, { labelProbe: null, _labelProbeRadii: null, _rlFrame: null, _marks: null,
+                                  binderTagsLater: false, _markReplay: true });
+            if (app) app._binderQuietPass = true;
+            over.forEach(({ box, m, marks }) => {
+                const hair = 1 / Math.max(1e-6, Math.hypot(m.a, m.b));
+                marks.forEach(k => {
+                    if (sheet && (k.kind === 'tag' || k.kind === 'gang' || k.kind === 'jump')) return;
+                    if (k.owner && !k.cross && this._soloMuted(k.owner)) return;
+                    this.ctx.save();
+                    this.ctx.setTransform(m);
+                    this.ctx.beginPath();
+                    this.ctx.rect(box.x1 - hair, box.y1 - hair, box.x2 - box.x1 + 2 * hair, box.y2 - box.y1 + 2 * hair);
+                    this.ctx.clip();
+                    this._mirror = k.mirror;
+                    this._keepTextUpright = k.upright;
+                    this._activeRotationRad = k.turn;
+                    const t = k.m;
+                    this.ctx.setTransform(t[0] * b.z, t[1] * b.z, t[2] * b.z, t[3] * b.z,
+                                          t[4] * b.z + b.x, t[5] * b.z + b.y);
+                    k.paint();
+                    this.ctx.restore();
+                });
+            });
+        } finally {
+            held.forEach(([k, v]) => { this[k] = v; });
+            this._markReplay = false;
+            if (app) app._binderQuietPass = quiet;
+            this.ctx.restore();
+        }
+    },
+
     renderLayerLabels(layer, groupLabelPass = false) {
         // v0.11.0: screen groups draw ONE label for the whole group. The host
         // member draws it (see _groupLabelPlan) and every peer bows out right
@@ -1235,6 +1731,8 @@ Object.assign(CanvasRenderer.prototype, {
         // slide as one: its box and its drawing, set in the name block.
         let nameBox = null;
         let drawName = null;
+        // ('both') where the group's headline stands over this screen's name
+        let _headBox = null;
         
 
         
@@ -1309,6 +1807,7 @@ Object.assign(CanvasRenderer.prototype, {
                     && !(this.isDraggingScreenName && window.app && window.app.currentLayer
                         && window.app.currentLayer.id === layer.id)) {
                 const gBox = this._bothModeGroupNameBox(plan, layer);
+                _headBox = gBox;
                 if (gBox
                         && screenNameX + nameWidth / 2 > gBox.x1
                         && screenNameX - nameWidth / 2 < gBox.x2
@@ -1331,12 +1830,19 @@ Object.assign(CanvasRenderer.prototype, {
             // rect lines up with where the label is actually drawn on
             // screen across multi-canvas / Show Look views.
             nameBox = { x1: nameX, y1: nameY, x2: nameX + nameWidth, y2: nameY + nameHeight };
-            // (sx, sy): the stack's slide onto the canvas, 0, 0 unless the
-            // screen hangs past its edge.
-            drawName = (sx, sy) => {
+            // (sx, sy): the stack's slide onto the canvas where the screen
+            // hangs past its edge, and the name's step off the circuits'
+            // writing (`step`, _nameStep: drawn `step.k` its size); 0, 0 on
+            // any other.
+            drawName = (sx, sy, step) => {
                 const plateX = nameX + sx;
                 const plateY = nameY + sy;
                 const textX = screenNameX + sx;
+                const k = step ? step.k : 1;
+                const midX = plateX + nameWidth / 2;
+                const midY = plateY + nameHeight / 2;
+                const drawn = { x1: midX - nameWidth * k / 2, y1: midY - nameHeight * k / 2,
+                                x2: midX + nameWidth * k / 2, y2: midY + nameHeight * k / 2 };
                 if (!this.exportMode) {
                     // v0.11.0: cached on `cfg`, so a group's single label has a
                     // single owner for the plain-click drag hit-test. The 'both'
@@ -1344,7 +1850,10 @@ Object.assign(CanvasRenderer.prototype, {
                     // key belongs to that member's own name in that display.
                     // In workspace coordinates, round the plate as drawn
                     // (canvas.js _labelWorkspaceRect).
-                    const _nameRect = this._labelWorkspaceRect(layer, plateX, plateY, nameWidth, nameHeight);
+                    const _nameRect = this._labelWorkspaceRect(layer, drawn.x1, drawn.y1, nameWidth * k, nameHeight * k);
+                    // the step it was drawn with, as an offset: a drag starts
+                    // from there (canvas-input.js _nameDragFrom)
+                    if (step && (step.dx || step.dy)) _nameRect.step = this._labelOffsetToStored(step.dx, step.dy);
                     if (groupLabelPass) cfg._groupNameHitRect = _nameRect;
                     else cfg._screenNameHitRect = _nameRect;
                 }
@@ -1361,6 +1870,11 @@ Object.assign(CanvasRenderer.prototype, {
                     this.ctx.beginPath();
                     this.ctx.rect(bounds.x, bounds.y, layerWidth, layerHeight);
                     this.ctx.clip();
+                }
+                if (k !== 1) {
+                    this.ctx.translate(midX, midY);
+                    this.ctx.scale(k, k);
+                    this.ctx.translate(-midX, -midY);
                 }
 
                 // Draw WHITE background
@@ -1382,6 +1896,8 @@ Object.assign(CanvasRenderer.prototype, {
 
                 this.ctx.restore();
                 this.ctx.font = `bold ${fontSize}px ${projectFontFamily()}`;
+                this._noteOverName(layer, drawn);
+                return drawn;
             };
             
             // Reset font for other labels
@@ -1509,7 +2025,41 @@ Object.assign(CanvasRenderer.prototype, {
                 _linesDy = shift.dy;
             }
         }
-        if (drawName) drawName(_stackDx, _stackDy);
+        // On Data and Power a name nobody dragged, and the lines under it,
+        // step off the bubbles and tags (_nameStep). As drawn, never healed
+        // into the stored place; not while that name is on the pointer.
+        let _step = null;
+        if ((this.viewMode === 'data-flow' || this.viewMode === 'power') && (nameBox || linesBox)) {
+            const dragged = this._nameDragMoved && (groupLabelPass
+                ? this.isDraggingGroupName
+                : (this.isDraggingScreenName && window.app && window.app.currentLayer
+                    && window.app.currentLayer.id === cfg.id));
+            const auto = !dragged && !screenNameOffsetX && !screenNameOffsetY;
+            const at = (b, dx, dy) => ({ x1: b.x1 + dx, y1: b.y1 + dy, x2: b.x2 + dx, y2: b.y2 + dy });
+            const ownLines = !!(linesBox && linesBox.own);
+            const both = nameMode === 'both' && !!plan;
+            const placed = both && this._namesPlaced ? this._namesPlaced.filter(p => p.group === plan.group) : [];
+            const frame = both ? this._nameFrame() : null;
+            _step = this._nameStep({
+                layer, cfg, gplan, headline: groupLabelPass,
+                lim: _hang ? _hang.v : { x1: bounds.x, y1: bounds.y, x2: bounds.x + layerWidth, y2: bounds.y + layerHeight },
+                name: nameBox && auto ? at(nameBox, _stackDx, _stackDy) : null,
+                lines: linesBox && !ownLines && (auto || !nameBox) ? at(linesBox, _linesDx, _linesDy) : null,
+                avoid: [ownLines && nameBox ? at(linesBox, _linesDx, _linesDy) : null, _headBox,
+                        ...(frame ? placed.map(p => frame.to(p.box)) : [])],
+            });
+            _stackDx += _step.name.dx;
+            _stackDy += _step.name.dy;
+            _linesDx += _step.lines.dx;
+            _linesDy += _step.lines.dy;
+        }
+        if (drawName) {
+            const drawn = drawName(_stackDx, _stackDy, _step && _step.name);
+            if (_step && plan && nameMode === 'both' && this._namesPlaced) {
+                const frame = this._nameFrame();
+                if (frame) this._namesPlaced.push({ group: plan.group, box: frame.from(drawn) });
+            }
+        }
 
         if (linesBox) {
             const bgX = linesBox.x1 + _linesDx;
@@ -1545,6 +2095,7 @@ Object.assign(CanvasRenderer.prototype, {
             });
 
             this.ctx.restore();
+            this._noteOverName(layer, { x1: bgX, y1: bgY, x2: bgX + bgWidth, y2: bgY + bgHeight });
         }
         
         // Render Info label at bottom with background.

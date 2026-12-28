@@ -1005,10 +1005,13 @@ class CanvasRenderer {
         // labels (P1/R1, port/circuit info) stay upright.
         if (this.viewMode === 'data-flow' && this._stageOn('Data')) {
             this._svgGroup('Data', layer);
+            this._marksOf(layer);
             this.renderDataFlowArrows(layer);
+            if (this._marks && this._marks.rec) this._marks.cuts.set(layer.id, this._marks.list.length);
         }
         if (this.viewMode === 'power' && this._stageOn('Power')) {
             this._svgGroup('Power', layer);
+            this._marksOf(layer);
             this.renderPowerArrows(layer);
             // No line under a ganged circuit's feet: the gray Nfer
             // bracket (2026-08-30) lost its "2fer" pill to the label
@@ -1026,6 +1029,7 @@ class CanvasRenderer {
             // and with no drag on, an unchecked screen draws no
             // bracket at all (the multiselect suite pins it).
             else if (this._pendingPlugFor(layer)) this.renderSocaBrackets(layer, true);
+            if (this._marks && this._marks.rec) this._marks.cuts.set(layer.id, this._marks.list.length);
         }
 
         // The screen name stands upright on a turned screen, laid out on
@@ -1039,7 +1043,7 @@ class CanvasRenderer {
         this._svgGroup('Screen name', layer);
         if (!this._idmPass && this._stageOn('Screen name')) {
             if (this._memberLabelsDeferred(layer)) this._deferredMemberLabels.push(layer);
-            else this.renderLayerLabels(layer);
+            else this._namesWithMarks(layer);
         }
     }
 
@@ -2726,6 +2730,7 @@ class CanvasRenderer {
                 try {
                     this._withCrossMemberCanvasTransform(layer, () => {
                         this._svgGroup(kind === 'power' ? 'Power' : 'Data', layer);
+                        if (this._marks && this._marks.rec) this._marks.owner = layer;
                         if (kind === 'power') this.renderPowerArrows(layer);
                         else this.renderDataFlowArrows(layer);
                     });
@@ -3233,6 +3238,7 @@ class CanvasRenderer {
         // cross-member overlay pass, not in the member's own pass (see
         // _memberLabelsDeferred). Cleared here for the same reason as above.
         this._deferredMemberLabels = [];
+        this._startNameMarks(_snap(this.panX), _snap(this.panY));
         // The label pass (Matt, 2026-11-09: "screen labels and stuff to be
         // overtop of borders"): every screen the loop below draws is queued
         // here, and its writing - name plate, sizes, corner readouts,
@@ -3853,6 +3859,8 @@ class CanvasRenderer {
             // pixel grid below (_layersDrawnAfter) and emptied after them.
             const _labelLayers = this._labelPassLayers || [];
             this._labelPassLayers = [];
+            const _turns = this._labelPasses(_labelLayers, _overlays);
+            this._dryMarks = () => this._dryNameMarks(_turns, _inLayerFrame);
             // The powered breakout boxes (app-box-power.js), in exports too:
             // every tag of the frame laid out together first, then drawn on
             // the page, outside any screen's own frame - the feed lines
@@ -3877,7 +3885,10 @@ class CanvasRenderer {
                 this._planBoxPower(_labelLayers, _inLayerFrame);
                 _boxPowerPass('feeds', _labelLayers);
             }
-            this._labelPasses(_labelLayers, _overlays).forEach(turn => {
+            // the bubbles and tags are taken down as they are painted, for
+            // the names (canvas-labels.js, `mark`)
+            if (this._marks && !this._marks.frozen) this._marks.rec = true;
+            _turns.forEach(turn => {
                 turn.layers.forEach(layer => {
                     if (!layer || !layer.visible || this._soloApart(layer)) return;
                     _inLayerFrame(layer, this._layersDrawnAfter(layer),
@@ -3911,18 +3922,22 @@ class CanvasRenderer {
                 // members.
                 const _deferredLabels = this._deferredMemberLabels || [];
                 this._deferredMemberLabels = [];
+                if (this._marks && this._marks.rec) {
+                    _deferredLabels.forEach(l => l && this._marks.cuts.set(l.id, this._marks.list.length));
+                }
                 _deferredLabels.forEach(layer => {
                     if (!layer || !layer.visible) return;
                     const peers = (window.app && window.app.groupMembersOf(layer)) || [];
                     _inLayerFrame(layer, this._layersDrawnAfter(layer, peers), () => {
                         this._svgGroup('Screen name', layer);
-                        this.renderLayerLabels(layer);
+                        this._namesWithMarks(layer);
                     });
                 });
 
                 // The images and text layers over what was just written.
                 turn.overlays.forEach(o => _inLayerFrame(o.layer, null, () => this._paintOverlay(o)));
             });
+            this._keepNameMarks();
 
             // The lines that go over those, inside the pixels they waited
             // with (_overImages). What a drawing leaves for the mouse and

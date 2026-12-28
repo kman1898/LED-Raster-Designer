@@ -231,7 +231,8 @@ PLATE_JS = """([opts, title, name, set]) => {
         return { k, op: o.op, x: o.x, y: o.y, w: o.w, h: o.h, stroke: o.stroke || null, width: o.width || 0 };
     });
     return { found: true, marks, plates, laid: res.plates, names: h ? (h.names || []) : null,
-             runs: h ? h.runs : null, map: h ? h.map : res.map, ops, mapTexts: res.mapTexts };
+             runs: h ? h.runs : null, map: h ? h.map : res.map, ops, mapTexts: res.mapTexts,
+             discs: h ? h.discs : null, tagsOnTop: h ? h.tagsOnTop : null };
 }"""
 
 # The plate as the app itself draws it on that tab (its canvas, not an
@@ -297,9 +298,10 @@ def _px_meets(a, b, pad=1.0):
 
 
 def _nothing_over(out):
-    """On a wiring sheet: the plate is laid once, as the sheet's last image,
-    and no op after it puts ink on it (the stage line and the rulers stand
-    outside the wall). The ops drawn after it that touch it."""
+    """On a wiring sheet: the plate is laid once and nothing after it puts
+    ink on it but a circuit's own marks it lies on - a bubble's ring, a cable
+    tag (2026-12-28: a name never hides one). The other ops drawn after it
+    that touch it."""
     laid = out['laid']
     assert len(laid) == 1, laid
     p = laid[0]
@@ -307,7 +309,13 @@ def _nothing_over(out):
             and abs(o['x'] - p['x']) < 0.05 and abs(o['y'] - p['y']) < 0.05 and abs(o['w'] - p['w']) < 0.05]
     assert len(imgs) == 1, (p, [o for o in out['ops'] if o['op'] == 'image'])
     k = imgs[0]['k']
-    return [o for o in out['ops'][k + 1:] if any(_meets(b, p, HAIR) for b in _ink(o))]
+    own = [{'x': d['x'] - d['r'], 'y': d['y'] - d['r'], 'w': 2 * d['r'], 'h': 2 * d['r']} for d in out['discs']]
+    own += [t for t in out['tagsOnTop'] if t.get('overName')]
+
+    def in_a_mark(b, pad=6.0):
+        return any(b['x'] >= m['x'] - pad and b['y'] >= m['y'] - pad and b['x'] + b['w'] <= m['x'] + m['w'] + pad
+                   and b['y'] + b['h'] <= m['y'] + m['h'] + pad for m in own)
+    return [o for o in out['ops'][k + 1:] if any(_meets(b, p, HAIR) and not in_a_mark(b) for b in _ink(o))]
 
 
 def _ink(op):
@@ -342,10 +350,10 @@ def test_the_name_plate_prints_where_its_tab_has_it_on_top(walls, view, title, m
     in the app." The plate in its own spot, and dragged onto the first
     circuit's (or port's) disc, prints right where the app draws it on
     that tab, on every Power, Data, wiring and simple sheet, front and
-    rear: still over the disc - never moved off it - and drawn after the
-    disc, the tags and the badges. On a wiring sheet it is drawn apart
-    from the map and laid after the runs and the tags, nothing after it
-    putting ink on it."""
+    rear: still on the disc - never moved off it - and drawn after the
+    map's lettering. On a wiring sheet it is drawn apart from the map and
+    laid after the runs. Only the bubbles and tags it lies on are drawn
+    again over it (tests/test_names_off_tags.py reads their pixels)."""
     pg, errors = walls
     name = 'UPSTAGE CENTER WIDE BACKDROP WALL'
     opts = _opts(sheet='tabloid', mode='simple' if mode.startswith('simple') else 'full',
@@ -385,8 +393,8 @@ def test_a_plate_on_a_run_prints_there_and_the_runs_stay(walls, mode):
     """The plate dragged onto a run's way across the wall (its middle on the
     middle of a run's first stretch inside the wall) prints right there,
     over the run: the runs are laid exactly as with the plate in its own
-    spot - none goes round it - and the plate is laid after them, nothing
-    drawn on it after."""
+    spot - none goes round it - and the plate is laid after them, only the
+    bubbles and tags it lies on drawn over it."""
     pg, errors = walls
     name = 'STAGE LEFT VERTICAL IMAG TOWER'
     title = name + ' - Power Wiring'

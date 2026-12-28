@@ -370,6 +370,7 @@ Object.assign(CanvasRenderer.prototype, {
     drawPortLoadBadge(layer, badge, rect, F) {
         let cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
         const turned = !!(F && F.active);
+        const under = this._markMatrix();
         this.ctx.save();
         if (turned) {
             const pivot = F.fromU(cx, cy);
@@ -386,6 +387,8 @@ Object.assign(CanvasRenderer.prototype, {
             ? { x: cx - rect.w / 2, y: cy - rect.h / 2, width: rect.w, height: rect.h }
             : this.snapRect(cx - rect.w / 2, cy - rect.h / 2, rect.w, rect.h);
         this._noteLabelBox('load', badge.text, plate.x, plate.y, plate.width, plate.height);
+        this._nameMark('load', badge.text, plate.x, plate.y, plate.width, plate.height, under,
+            () => this.drawPortLoadBadge(layer, badge, rect, F), turned ? this._markMatrix() : under);
         this.ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
         this.ctx.fillRect(plate.x, plate.y, plate.width, plate.height);
 
@@ -470,19 +473,14 @@ Object.assign(CanvasRenderer.prototype, {
         const lineColor = this._ink(layer.dataFlowColor || '#FFFFFF');
         const arrowColor = this._ink(layer.arrowColor || '#0042AA');
         const useRandomColors = (layer.randomDataColors || false) && !printer;
-        // The disc's rim on the printer page - a white disc on a gray
-        // cabinet has no edge without one.
-        const rimDisc = (x, y, radius) => {
-            if (!printer) return;
-            this.ctx.save();
-            this.ctx.setLineDash([]);
-            this.ctx.lineWidth = Math.max(1, labelSize * 0.1);
-            this.ctx.strokeStyle = PRINTER_INK;
-            this.ctx.beginPath();
-            this.ctx.arc(x, y, radius, 0, Math.PI * 2);
-            this.ctx.stroke();
-            this.ctx.restore();
-        };
+        // One marker (canvas-labels.js _drawLabelDisc), with a black rim on
+        // the printer page - a white disc on a gray cabinet has no edge
+        // without one.
+        const drawDisc = (x, y, fit, fill, ink) => this._drawLabelDisc({
+            x, y, r: fit.radius, lines: fit.lines, size: fit.size, fill, ink,
+            font: `bold ${fit.size}px ${projectFontFamily()}`,
+            rim: printer ? Math.max(1, labelSize * 0.1) : 0,
+        });
         // v0.11.0: per-port load percentage, off by default so no existing
         // export changes. Drawn beside the port marker by drawPortLoadBadge.
         const showPortLoad = !!layer.showDataFlowPortLoad;
@@ -778,42 +776,9 @@ Object.assign(CanvasRenderer.prototype, {
             const rx = returnPos.px, ry = returnPos.py;
 
             // If the port has only one panel, draw backup first so primary is on top.
-            if (portPanels.length === 1) {
-                this.ctx.fillStyle = backupColor;
-                this.ctx.beginPath();
-                this.ctx.arc(rx, ry, returnFit.radius, 0, Math.PI * 2);
-                this.ctx.fill();
-                rimDisc(rx, ry, returnFit.radius);
-                this.ctx.fillStyle = backupTextColor;
-                this.ctx.font = `bold ${returnFit.size}px ${projectFontFamily()}`;
-                this.ctx.textAlign = 'center';
-                this.ctx.textBaseline = 'middle';
-                this._fillWrappedLabel(returnFit.lines, rx, ry, returnFit.size);
-            }
-
-            this.ctx.fillStyle = primaryColor;
-            this.ctx.beginPath();
-            this.ctx.arc(px, py, primaryFit.radius, 0, Math.PI * 2);
-            this.ctx.fill();
-            rimDisc(px, py, primaryFit.radius);
-
-            this.ctx.fillStyle = primaryTextColor;
-            this.ctx.font = `bold ${primaryFit.size}px ${projectFontFamily()}`;
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this._fillWrappedLabel(primaryFit.lines, px, py, primaryFit.size);
-
-            if (portPanels.length > 1) {
-                this.ctx.fillStyle = backupColor;
-                this.ctx.beginPath();
-                this.ctx.arc(rx, ry, returnFit.radius, 0, Math.PI * 2);
-                this.ctx.fill();
-                rimDisc(rx, ry, returnFit.radius);
-
-                this.ctx.fillStyle = backupTextColor;
-                this.ctx.font = `bold ${returnFit.size}px ${projectFontFamily()}`;
-                this._fillWrappedLabel(returnFit.lines, rx, ry, returnFit.size);
-            }
+            if (portPanels.length === 1) drawDisc(rx, ry, returnFit, backupColor, backupTextColor);
+            drawDisc(px, py, primaryFit, primaryColor, primaryTextColor);
+            if (portPanels.length > 1) drawDisc(rx, ry, returnFit, backupColor, backupTextColor);
 
             // The port's home run, as a small blue tag beside its label -
             // the snake it rides ("SNAKE A") or its own cable's length ("50'"):

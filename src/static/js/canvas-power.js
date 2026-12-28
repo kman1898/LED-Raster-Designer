@@ -463,23 +463,9 @@ Object.assign(CanvasRenderer.prototype, {
             pendingTags.length = 0;
         };
         const drawLabelBubble = (layout, px, py, circuitNum, step) => {
-            this.ctx.fillStyle = powerLabelBgColor;
-            this.ctx.beginPath();
-            this.ctx.arc(px, py, layout.radius, 0, Math.PI * 2);
-            this.ctx.fill();
-            if (printer) {
-                this.ctx.save();
-                this.ctx.setLineDash([]);
-                this.ctx.lineWidth = Math.max(1, labelSize * 0.1);
-                this.ctx.strokeStyle = PRINTER_INK;
-                this.ctx.stroke();
-                this.ctx.restore();
-            }
-
-            this.ctx.fillStyle = powerLabelTextColor;
-            this.ctx.textAlign = 'center';
-            this.ctx.textBaseline = 'middle';
-            this._fillWrappedLabel(layout.lines, px, py, labelSize);
+            this._drawLabelDisc({ x: px, y: py, r: layout.radius, lines: layout.lines, size: labelSize,
+                                  font: this.ctx.font, fill: powerLabelBgColor, ink: powerLabelTextColor,
+                                  rim: printer ? Math.max(1, labelSize * 0.1) : 0 });
             const disc = { x: px, y: py, r: layout.radius };
             labelDiscs.push(disc);
             // The circuit's cable, as a small gold tag beside the label -
@@ -1082,8 +1068,17 @@ Object.assign(CanvasRenderer.prototype, {
             // see baseGap above. On a turned screen it is drawn upright
             // about its middle, resting on the line by its turned side.
             // (px0, pillY): the pill's top-left; yText: its middle.
+            const pillFont = this.ctx.font;
             const paint = (px0, pillY, yText) => {
                 this._noteLabelBox('band', label, px0, pillY, pillW, pillH);
+                // (the dashed pill of a plug being dragged is gone when it
+                // is let go: no name steps off it)
+                if (!dashed) this._nameMark('band', label, px0, pillY, pillW, pillH, this._markMatrix(), () => {
+                    this.ctx.font = pillFont;
+                    this.ctx.textAlign = 'center';
+                    this.ctx.textBaseline = 'middle';
+                    paint(px0, pillY, yText);
+                });
                 this.ctx.fillStyle = dashed ? 'rgba(0, 0, 0, 0.6)' : (this.printerMode ? '#ffffff' : orange);
                 this.ctx.beginPath();
                 if (this.ctx.roundRect) this.ctx.roundRect(px0, pillY, pillW, pillH, pillH / 2);
@@ -2492,7 +2487,7 @@ Object.assign(CanvasRenderer.prototype, {
         const canvas = canvases.find(x => x && x.id === cid) || null;
         const mirror = !!(canvas && this._isCanvasMirrored(canvas));
         Object.assign(dry, { canvas: c, ctx: c.getContext('2d'), labelProbe: null, _labelProbeRadii: null, _rlFrame: null,
-                             _tagSideMemo: new Map(), _crossMemberOwners: [], _crossMemberPass: false, _tagJobs: jobs,
+                             _tagSideMemo: new Map(), _crossMemberOwners: [], _crossMemberPass: false, _tagJobs: jobs, _marks: null,
                              _activeRenderCanvas: canvas, _mirror: mirror });
         // `frame`: a member's own (its turn, its Show Look offset); none in
         // the pass over the members, whose points carry both already
@@ -2756,6 +2751,7 @@ Object.assign(CanvasRenderer.prototype, {
         const rc = this.cableTagRect(text, x, y, labelSize, opts);
         const tag = rc.layout;
         const { size, padX, lineHeight } = tag;
+        const under = this._markMatrix();
         this.ctx.save();
         this.ctx.font = `bold ${size}px ${projectFontFamily()}`;
         const pillW = rc.w;
@@ -2791,6 +2787,10 @@ Object.assign(CanvasRenderer.prototype, {
             if (this._mirror) this.ctx.scale(-1, 1);
             this.ctx.translate(-x, -anchorY);
         }
+        // (its rim is half outside the box)
+        const rimOut = this._tagRim(tag) / 2;
+        this._nameMark(kind || 'tag', text, left - rimOut, y - pillH / 2 - rimOut, pillW + 2 * rimOut, pillH + 2 * rimOut, under,
+            () => this.drawCableTag(text, x, anchorY, labelSize, colors, opts, kind), turned ? this._markMatrix() : under);
         // `pill`: how it is painted, in this frame's units against its own
         // height, so a binder wiring sheet can paint the very pill itself,
         // on top of the runs it draws over the map (app-binder-wiring.js
