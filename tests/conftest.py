@@ -783,6 +783,23 @@ def flask_project_guard():
     _restore_project(snapshot)
 
 
+def wait_live(seconds):
+    """Wait while the open pages keep running. For a test that polls the
+    SERVER: a page with a route() on it sends every request through the
+    Playwright driver, and the driver stops once nothing reads its messages,
+    so in a plain time.sleep() loop every page's requests can hang until the
+    test next talks to a browser (2026-12-27: a page's Open that never left
+    it, for the whole ten seconds the test watched the server for it)."""
+    import time
+    for browser in _PW_BROWSERS:
+        for context in browser.contexts:
+            for pg in context.pages:
+                if not pg.is_closed():
+                    pg.wait_for_timeout(seconds * 1000)
+                    return
+    time.sleep(seconds)
+
+
 @pytest.fixture(scope="session")
 def pw_browser(browser_name):
     """One Playwright driver + browser for the whole session."""

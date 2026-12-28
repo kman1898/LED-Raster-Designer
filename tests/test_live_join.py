@@ -36,7 +36,7 @@ import urllib.request
 import pytest
 
 import routes_project
-from conftest import new_server_run
+from conftest import new_server_run, wait_live
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -884,7 +884,7 @@ def _wait_server(url, want, timeout=20.0, pg=None):
         if pg is not None:
             pg.wait_for_timeout(200)
         else:
-            time.sleep(0.2)
+            wait_live(0.2)
     raise AssertionError(f'the server project never got there: {names}')
 
 
@@ -902,7 +902,7 @@ def _start_guide(pg, url):
                      layers: window.app.project.layers.map(l => l.name) }; }""")
         if st['visible'] and st['stash'] and 'DEMO WALL' in st['layers']:
             break
-        time.sleep(0.25)
+        wait_live(0.25)
     else:
         raise AssertionError(f'the guide did not come up: {st}')
     _wait_server(url, lambda n: 'DEMO WALL' in n and 'MY WALL' not in n)

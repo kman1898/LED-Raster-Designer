@@ -22,7 +22,6 @@ Run locally:
 import os
 import re
 import sys
-import time
 
 import pytest
 
@@ -33,7 +32,7 @@ pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
 from test_curve_obj import act, open_rigging, reset, singles_only  # noqa: E402
 from test_tour_anchors import STATE_JS, _end, _wait_step  # noqa: E402
-from conftest import open_app  # noqa: E402
+from conftest import open_app, wait_live  # noqa: E402
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -238,7 +237,7 @@ def test_a_dialog_and_a_controller_press_are_one_line_each(page):
         app._idmPadLog({ type: 'release', button: 0 }, false);
         app._idmPadLog({ type: 'press', button: 1 }, false);
     }""")
-    time.sleep(0.5)
+    wait_live(0.5)
     pads = lines(page, 'pad_button')
     assert [(p['button'], p['action']) for p in pads] == [('A', 'mark'), ('D-pad', 'move')], pads
     assert page.errors == []

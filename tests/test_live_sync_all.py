@@ -36,7 +36,7 @@ import pytest
 
 import app as app_module
 import routes_project
-from conftest import open_app
+from conftest import open_app, wait_live
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -317,7 +317,7 @@ def _settled(url, want, timeout=10.0):
         got = _server_project(url)
         if want(got):
             return got
-        time.sleep(0.2)
+        wait_live(0.2)
     raise AssertionError(f'the server never got there: {[l["name"] for l in got["layers"]]}')
 
 
@@ -330,7 +330,7 @@ def _eventually(pg, js, want, timeout=10.0):
         got = pg.evaluate(js)
         if got == want:
             return
-        time.sleep(0.1)
+        wait_live(0.1)
     raise AssertionError(f'{js} reads {got!r}, not {want!r}')
 
 
@@ -672,7 +672,7 @@ def _start_guide(pg, url):
                      layers: window.app.project.layers.map(l => l.name) }; }""")
         if st['visible'] and 'DEMO WALL' in st['layers']:
             break
-        time.sleep(0.25)
+        wait_live(0.25)
     else:
         raise AssertionError(f'the guide did not come up: {st}')
     _settled(url, lambda p: 'DEMO WALL' in [l['name'] for l in p['layers']], timeout=20)
@@ -717,7 +717,7 @@ def test_another_page_cannot_change_the_show_while_a_guide_runs(e2e_server, pw_b
         guide.close()
         deadline = time.time() + 5
         while time.time() < deadline and _get(e2e_server, '/api/guide')['page'] is not None:
-            time.sleep(0.1)
+            wait_live(0.1)
         assert _get(e2e_server, '/api/guide') == {'page': None}
         _wait(other, "() => !window.app._guideRunningElsewhere()")
         _open_show(other, 'Opened Show', ['UPSTAGE'])
@@ -727,3 +727,25 @@ def test_another_page_cannot_change_the_show_while_a_guide_runs(e2e_server, pw_b
     finally:
         ctx_guide.close()
         ctx_other.close()
+
+
+def test_the_pages_keep_running_while_a_test_waits_on_the_server(e2e_server, pw_browser):
+    """conftest wait_live: a page with a route on it goes on making requests
+    while the test only watches the server. In a plain time.sleep() loop
+    the pages stopped after about ten."""
+    _seed_show(e2e_server)
+    ctx = _context(pw_browser)
+    try:
+        pg, problems = _open(ctx, e2e_server)
+        pg.evaluate("""() => { window.__done = 0;
+            const go = () => { if (window.__done < 300) fetch('/api/version').then(r => r.text())
+                .then(() => { window.__done += 1; go(); }); };
+            for (let i = 0; i < 4; i++) go(); }""")
+        started = time.time()
+        while time.time() - started < 4:
+            wait_live(0.2)
+        # read at once: what was done during the wait, not after it
+        assert pg.evaluate("() => window.__done") >= 100
+        assert problems == [], problems
+    finally:
+        ctx.close()

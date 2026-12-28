@@ -23,7 +23,7 @@ import urllib.request
 from urllib.parse import urlparse
 
 import pytest
-from conftest import open_app, replaces_show
+from conftest import open_app, replaces_show, wait_live
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -152,7 +152,7 @@ def _settled(url, want, timeout=10.0):
         got = _server(url)
         if want(got):
             return got
-        time.sleep(0.2)
+        wait_live(0.2)
     raise AssertionError('the server never got there')
 
 

@@ -36,7 +36,7 @@ import pytest
 
 import app as app_module
 import port_assignment
-from conftest import open_app
+from conftest import open_app, wait_live
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -233,7 +233,7 @@ def _settled(url, want, timeout=10.0):
         got = _server(url)
         if want(got):
             return got
-        time.sleep(0.2)
+        wait_live(0.2)
     raise AssertionError('the server never got there')
 
 
@@ -336,7 +336,7 @@ def _follows(pg, url, layer_id, keys, timeout=10.0):
         got = _held(pg, layer_id, keys)
         if got == want:
             return want
-        time.sleep(0.2)
+        wait_live(0.2)
     raise AssertionError(f'the page kept its own values: {got} != the server\'s {want}')
 
 

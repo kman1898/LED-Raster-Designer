@@ -32,7 +32,7 @@ import urllib.request
 import pytest
 
 import app as app_module
-from conftest import open_app
+from conftest import open_app, wait_live
 
 pytest.importorskip("playwright.sync_api", reason="playwright not installed")
 
@@ -205,7 +205,7 @@ def _wait_list(pg, want, timeout=5.0):
         got = _list_names(pg)
         if got == want:
             return
-        time.sleep(0.1)
+        wait_live(0.1)
     raise AssertionError(f'the Screens list reads {got}, not {want}')
 
 
@@ -247,7 +247,7 @@ def _settled(url, want, timeout=10.0):
         got = _server_project(url)
         if want(got):
             return got
-        time.sleep(0.2)
+        wait_live(0.2)
     raise AssertionError(f'the server never got there: {[l["name"] for l in got["layers"]]}')
 
 
@@ -508,7 +508,7 @@ def _start_guide(pg, url):
                      layers: window.app.project.layers.map(l => l.name) }; }""")
         if st['visible'] and st['stash'] and 'DEMO WALL' in st['layers']:
             break
-        time.sleep(0.25)
+        wait_live(0.25)
     else:
         raise AssertionError(f'the guide did not come up: {st}')
     _settled(url, lambda p: 'DEMO WALL' in [l['name'] for l in p['layers']], timeout=20)
