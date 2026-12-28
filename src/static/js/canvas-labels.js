@@ -593,11 +593,14 @@ Object.assign(CanvasRenderer.prototype, {
             { sep: ', ', keep: ',', join: ' ' },
             { sep: ' · ', keep: '', join: ' · ' },
             { sep: ' ', keep: '', join: ' ' },
+            // a language written without spaces: where a line may end
+            // (i18n.js pieces; any other word is one piece)
+            { parts: lrdI18n.pieces, keep: '', join: '' },
         ];
         const wrap = (t, level) => {
             if (fits(t) || level >= LEVELS.length) return [t];
-            const { sep, keep, join } = LEVELS[level];
-            const raw = t.split(sep);
+            const { sep, keep, join, parts } = LEVELS[level];
+            const raw = parts ? parts(t) : t.split(sep);
             if (raw.length < 2) return wrap(t, level + 1);
             const pieces = raw.map((p, i) => (i < raw.length - 1 ? p + keep : p));
             const out = [];
@@ -640,7 +643,7 @@ Object.assign(CanvasRenderer.prototype, {
             const mains = groupTotals.portsPrimary;
             const backups = groupTotals.portsBackup;
             if (!(mains > 0)) return null;
-            return `${mains} Mains, ${backups} Backups | ${mains + backups} Ports`;
+            return _t('{mains} Mains, {backups} Backups | {ports} Ports', { mains, backups, ports: mains + backups });
         }
         if (this.viewMode === 'power') {
             if (!cfg.showPowerCircuitInfo) return null;
@@ -658,9 +661,9 @@ Object.assign(CanvasRenderer.prototype, {
             // "(+1 on another canvas)". With none counted, it says only
             // that.
             const unset = (groupTotals.wattsUnset || []).length;
-            if (unset > 0 && unset >= (Number(groupTotals.memberCount) || 0)) return 'No power figure';
+            if (unset > 0 && unset >= (Number(groupTotals.memberCount) || 0)) return _t('No power figure');
             const tail = unset > 0
-                ? ` (+${unset} ${unset === 1 ? 'screen' : 'screens'} with no power figure)` : '';
+                ? ` ${_tn('(+{n} screen with no power figure)', '(+{n} screens with no power figure)', unset)}` : '';
             // Counted by box across the members (infoMultiCount): the
             // parts of a multi left on one box are one multi, a box two
             // members share is one, a direct output is none, and a part
@@ -678,12 +681,13 @@ Object.assign(CanvasRenderer.prototype, {
             }
             if (groupTotals.voltageMismatch) {
                 const volts = groupTotals.voltages.filter(v => v > 0).join(' / ');
-                return `${multis} Multi, ${circuits} Circuits | Mixed voltage: ${volts} V${tail}`;
+                return _t('{multis} Multi, {circuits} Circuits | Mixed voltage: {volts} V', { multis, circuits, volts }) + tail;
             }
             const amps1 = groupTotals.amps1ph || 0;
             const amps3 = groupTotals.amps3ph || 0;
             // both figures, as a screen's own label reads (owner, 2026-12-15)
-            return `${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ${tail}`;
+            return _t('{multis} Multi, {circuits} Circuits | {single}A 1φ / {three}A 3φ',
+                { multis, circuits, single: amps1.toFixed(2), three: amps3.toFixed(2) }) + tail;
         }
         return null;
     },
@@ -860,12 +864,12 @@ Object.assign(CanvasRenderer.prototype, {
         const weighedNone = noWeightIds.length > 0
             && (!groupTotals || noWeightIds.length >= (Number(groupTotals.memberCount) || 0));
         const noWeightNamed = noWeightIds.length && window.app && typeof window.app.noWeightText === 'function'
-            ? window.app.noWeightText(noWeightIds) : 'No weight figure';
+            ? window.app.noWeightText(noWeightIds) : _t('No weight figure');
         const weightFigure = `${weightText(totalWeightKg)} kg / ${weightText(totalWeightLb)} lb`;
         const leftOut = noWeightIds.length && !weighedNone ? ` (${noWeightNamed})` : '';
         // the screen itself: "No weight figure"; a group with none weighed
         // names its screens
-        const noneLine = groupTotals ? noWeightNamed : 'No weight figure';
+        const noneLine = groupTotals ? noWeightNamed : _t('No weight figure');
 
         // Build labels - Screen Name is separate with white background
         // Per-tab showLabelName: each view mode has its own property, falling back to global → true
@@ -908,10 +912,10 @@ Object.assign(CanvasRenderer.prototype, {
             // no center lines
         } else if (this.viewMode === 'pixel-map') {
             if (cfg.showLabelSizePx) {
-                centerLines.push(`W ${figWidth} X H ${figHeight}`);
+                centerLines.push(_t('W {width} X H {height}', { width: figWidth, height: figHeight }));
             }
             if (cfg.showLabelSizeM) {
-                centerLines.push(`W ${widthM.toFixed(2)}(m) X H ${heightM.toFixed(2)}(m)`);
+                centerLines.push(_t('W {width} X H {height}', { width: `${widthM.toFixed(2)}(m)`, height: `${heightM.toFixed(2)}(m)` }));
             }
             if (cfg.showLabelSizeFt) {
                 const useFractional = cfg.useFractionalInches || false;
@@ -936,7 +940,7 @@ Object.assign(CanvasRenderer.prototype, {
                         const fracText = frac === 0 ? '' : (FRACTIONS[frac] || ` ${frac}/16`);
                         return `${feet}' ${inches}${fracText}"`;
                     };
-                    centerLines.push(`W ${feetInches(widthMM)} X H ${feetInches(heightMM)}`);
+                    centerLines.push(_t('W {width} X H {height}', { width: feetInches(widthMM), height: feetInches(heightMM) }));
                 } else {
                     // DECIMAL MODE, to the 0.1": e.g., 2' 2.5"
                     const feetInches = (mm) => {
@@ -945,11 +949,11 @@ Object.assign(CanvasRenderer.prototype, {
                         const inches = (tenths - feet * 120) / 10;
                         return `${feet}' ${inches.toFixed(1)}"`;
                     };
-                    centerLines.push(`W ${feetInches(widthMM)} X H ${feetInches(heightMM)}`);
+                    centerLines.push(_t('W {width} X H {height}', { width: feetInches(widthMM), height: feetInches(heightMM) }));
                 }
             }
             if (cfg.showLabelWeight) {
-                centerLines.push(weighedNone ? noneLine : `Weight ${weightFigure}${leftOut}`);
+                centerLines.push(weighedNone ? noneLine : _t('Weight {weight}', { weight: weightFigure }) + leftOut);
             }
         } else if (this.viewMode === 'show-look') {
             // Show Look's Screen Size (#124): the Pixel Map's size line on
@@ -957,7 +961,7 @@ Object.assign(CanvasRenderer.prototype, {
             // as a content template. A group's label reads the whole
             // wall's size, the way it does on Pixel Map.
             if (cfg.showLabelSizePxShowLook) {
-                const text = `W ${figWidth} X H ${figHeight}`;
+                const text = _t('W {width} X H {height}', { width: figWidth, height: figHeight });
                 centerLines.push(text);
                 if (this.showLookLabelsDrawn) this.showLookLabelsDrawn.push({ layerId: cfg.id, kind: 'size', text });
             }
@@ -983,7 +987,7 @@ Object.assign(CanvasRenderer.prototype, {
                 if (portsRequired > 0) {
                     const mains = portsRequired;
                     const backups = portsRequired;
-                    centerLines.push(`${mains} Mains, ${backups} Backups | ${mains + backups} Ports`);
+                    centerLines.push(_t('{mains} Mains, {backups} Backups | {ports} Ports', { mains, backups, ports: mains + backups }));
                 }
             }
         } else if (this.viewMode === 'power') {
@@ -1073,11 +1077,12 @@ Object.assign(CanvasRenderer.prototype, {
                     // "panels with no power have no power"): no circuits
                     // or amps are made up for it, and the screen says so
                     // until watts are typed.
-                    centerLines.push('No power figure');
+                    centerLines.push(_t('No power figure'));
                 } else if (!peerServed) {
                     // Both figures, whatever distro the screen is on (owner,
                     // 2026-12-15: "Show both everywhere").
-                    centerLines.push(`${multis} Multi, ${circuits} Circuits | ${amps1.toFixed(2)}A 1φ / ${amps3.toFixed(2)}A 3φ`);
+                    centerLines.push(_t('{multis} Multi, {circuits} Circuits | {single}A 1φ / {three}A 3φ',
+                        { multis, circuits, single: amps1.toFixed(2), three: amps3.toFixed(2) }));
                     // below 100% brightness the amps are an estimate, and
                     // the map (and its export) says so (owner, 2026-12-25)
                     const bright = typeof window.app.brightnessNoteFor === 'function'
@@ -1090,7 +1095,7 @@ Object.assign(CanvasRenderer.prototype, {
                 // and nothing else on the tab tells why. (A group's own
                 // label keeps to the switch: its line is measured ahead by
                 // _groupCenterInfoLine.)
-                if (!groupTotals && !(parseFloat(layer.panelWatts) > 0)) centerLines.push('No power figure');
+                if (!groupTotals && !(parseFloat(layer.panelWatts) > 0)) centerLines.push(_t('No power figure'));
             }
         }
         
@@ -1107,14 +1112,14 @@ Object.assign(CanvasRenderer.prototype, {
             // reason it is more than one layer - so it reports how many screens
             // it is built from instead of quoting one member's grid.
             if (groupTotals) {
-                infoParts.push(`${groupTotals.memberCount} Screens`);
+                infoParts.push(_tn('{n} Screens', '{n} Screens', groupTotals.memberCount));
             } else {
-                infoParts.push(`${layer.columns} Columns X ${layer.rows} Rows`);
+                infoParts.push(_t('{columns} Columns X {rows} Rows', { columns: layer.columns, rows: layer.rows }));
             }
-            infoParts.push(`${activePanels} Cabinets Total`);
-            infoParts.push(`Resolution: ${figWidth} X ${figHeight}`);
-            infoParts.push(`Aspect Ratio: ${aspectRatioStr}`);
-            infoParts.push(weighedNone ? noneLine : `Weight: ${weightFigure}${leftOut}`);
+            infoParts.push(_tn('{n} Cabinets Total', '{n} Cabinets Total', activePanels));
+            infoParts.push(_t('Resolution: {width} X {height}', { width: figWidth, height: figHeight }));
+            infoParts.push(_t('Aspect Ratio: {ratio}', { ratio: aspectRatioStr }));
+            infoParts.push(weighedNone ? noneLine : _t('Weight: {weight}', { weight: weightFigure }) + leftOut);
         }
         
         // Use absolute pixel sizes - no scaling with zoom

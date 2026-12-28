@@ -31,6 +31,8 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
 const FIELDS = ['qty', 'label', 'notes'];
+// an edit the show no longer has a row for, field by field ('qty "3"')
+const FIELD_TEXT = { qty: _tk('qty {value}'), label: _tk('label {value}'), notes: _tk('notes {value}') };
 
 function esc(s) {
     return String(s == null ? '' : s)
@@ -180,7 +182,7 @@ class _PullSheetEditor {
         const edits = this.getPullSheetEdits();
         const stale = this.pullSheetStaleEdits(engine);
         const show = document.getElementById('pull-sheet-show');
-        if (show) show.textContent = this.project.name || 'Untitled Project';
+        if (show) show.textContent = this.project.name || _t('Untitled Project');
         const layers = new Map((this.project.layers || []).map(l => [String(l.id), l]));
 
         const html = [];
@@ -200,8 +202,8 @@ class _PullSheetEditor {
             html.push(`<div class="pull-pos" data-pos="${esc(key)}">`);
             html.push(`<div class="pull-pos-head"><div class="pull-pos-name">${esc(pos.name)}</div>`
                 + `<div class="pull-pos-screens">${esc(screensText)}</div></div>`);
-            html.push('<table class="pull-table"><thead><tr><th>Gear</th><th>Length</th>'
-                + '<th class="pull-th-qty">Qty</th><th>Label</th><th>Notes</th><th></th></tr></thead><tbody>');
+            html.push(`<table class="pull-table"><thead><tr><th>${_h('Gear')}</th><th>${_h('Length')}</th>`
+                + `<th class="pull-th-qty">${_h('Qty')}</th><th>${_h('Label')}</th><th>${_h('Notes')}</th><th></th></tr></thead><tbody>`);
             const hidden = [];
             for (const r of pos.rows) {
                 const rk = this.pullRowKey(r);
@@ -213,17 +215,17 @@ class _PullSheetEditor {
                 html.push(this._pullSheetAddedRowHtml(a, idx, vocab));
             });
             if (!pos.rows.length && !(pe.added || []).length) {
-                html.push('<tr class="pull-empty"><td colspan="6">No gear on this position.</td></tr>');
+                html.push(`<tr class="pull-empty"><td colspan="6">${_h('No gear on this position.')}</td></tr>`);
             }
             html.push('</tbody></table>');
-            html.push(`<div class="pull-pos-foot"><button type="button" class="btn pull-add" tabindex="-1">+ Add row</button>`
-                + `<span class="pull-pos-count">${edited ? edited.rows.length : 0} rows</span></div>`);
+            html.push(`<div class="pull-pos-foot"><button type="button" class="btn pull-add" tabindex="-1">${_h('+ Add row')}</button>`
+                + `<span class="pull-pos-count">${esc(_tn('{n} rows', '{n} rows', edited ? edited.rows.length : 0))}</span></div>`);
             if (hidden.length) {
-                html.push(`<details class="pull-hidden"><summary>Hidden rows (${hidden.length})</summary>`);
+                html.push(`<details class="pull-hidden"><summary>${_h('Hidden rows ({n})', { n: hidden.length })}</summary>`);
                 for (const r of hidden) {
                     html.push(`<div class="pull-hidden-row" data-key="${esc(this.pullRowKey(r))}">`
                         + `<span class="pull-hidden-text">${esc(r.type)} · ${esc(r.length || 'EA')} · ${esc(r.qty)}</span>`
-                        + '<button type="button" class="btn pull-restore" tabindex="-1">Restore</button></div>');
+                        + `<button type="button" class="btn pull-restore" tabindex="-1">${_h('Restore')}</button></div>`);
                 }
                 html.push('</details>');
             }
@@ -233,11 +235,11 @@ class _PullSheetEditor {
                 const liveKeys = pos.rows.map(r => this.pullRowKey(r));
                 for (const s of mine) {
                     const [t, l] = this._pullStaleKeyText(s.key, liveKeys);
-                    const what = s.edit.removed ? 'hidden' : FIELDS.filter(f => s.edit[f] !== undefined)
-                        .map(f => `${f} ${JSON.stringify(String(s.edit[f]))}`).join(', ');
-                    html.push(`<div class="pull-stale" data-key="${esc(s.key)}" title="The show no longer produces this row; the edit is kept but not exported.">`
-                        + `<span class="pull-stale-tag">STALE</span><span class="pull-stale-text">${esc(t)} ${esc(l)} · ${esc(what)}</span>`
-                        + '<button type="button" class="btn pull-forget" tabindex="-1">Forget</button></div>');
+                    const what = s.edit.removed ? _tc('hidden', 'a row') : FIELDS.filter(f => s.edit[f] !== undefined)
+                        .map(f => _t(FIELD_TEXT[f], { value: JSON.stringify(String(s.edit[f])) })).join(', ');
+                    html.push(`<div class="pull-stale" data-key="${esc(s.key)}" title="${_h('The show no longer produces this row; the edit is kept but not exported.')}">`
+                        + `<span class="pull-stale-tag">${_h('STALE')}</span><span class="pull-stale-text">${esc(t)} ${esc(l)} · ${esc(what)}</span>`
+                        + `<button type="button" class="btn pull-forget" tabindex="-1">${_h('Forget')}</button></div>`);
                 }
                 html.push('</div>');
             }
@@ -248,12 +250,12 @@ class _PullSheetEditor {
         const orphan = stale.filter(s => !engine.positions.some(p => this.pullPositionKey(p) === s.positionKey));
         if (orphan.length) {
             html.push('<div class="pull-pos pull-pos-orphan" data-pos="">'
-                + '<div class="pull-pos-head"><div class="pull-pos-name">Positions no longer in the show</div></div><div class="pull-stale-list">');
+                + `<div class="pull-pos-head"><div class="pull-pos-name">${_h('Positions no longer in the show')}</div></div><div class="pull-stale-list">`);
             for (const s of orphan) {
                 const [t, l] = this._pullStaleKeyText(s.key, []);
                 html.push(`<div class="pull-stale" data-pos="${esc(s.positionKey)}" data-key="${esc(s.key)}">`
-                    + `<span class="pull-stale-tag">STALE</span><span class="pull-stale-text">${esc(t)} ${esc(l)}</span>`
-                    + '<button type="button" class="btn pull-forget" tabindex="-1">Forget</button></div>');
+                    + `<span class="pull-stale-tag">${_h('STALE')}</span><span class="pull-stale-text">${esc(t)} ${esc(l)}</span>`
+                    + `<button type="button" class="btn pull-forget" tabindex="-1">${_h('Forget')}</button></div>`);
             }
             html.push('</div></div>');
         }
@@ -287,7 +289,7 @@ class _PullSheetEditor {
             return `<td class="${has(f) ? 'pull-edited' : ''}">`
                 + `<input type="text" class="pull-cell ${cls}" data-field="${f}" value="${esc(v)}"`
                 + (f === 'qty' ? ' inputmode="numeric"' : '')
-                + ` data-engine="${esc(r[f])}" title="${has(f) ? `The show says ${esc(r[f] === '' ? 'nothing' : r[f])}` : esc(v)}">`
+                + ` data-engine="${esc(r[f])}" title="${esc(has(f) ? this._pullShowSays(r[f]) : v)}">`
                 + '<span class="pull-dot" aria-hidden="true"></span></td>';
         };
         return `<tr class="pull-row${edited ? ' pull-row-edited' : ''}" data-key="${esc(this.pullRowKey(r))}" data-side="${esc(r.side || 'power')}">`
@@ -295,9 +297,14 @@ class _PullSheetEditor {
             + `<td class="pull-ro pull-len">${esc(r.length || '')}</td>`
             + cell('qty', 'pull-qty') + cell('label', 'pull-label') + cell('notes', 'pull-notes')
             + '<td class="pull-tools">'
-            + `<button type="button" class="pull-reset" tabindex="-1" title="Reset this row to the show's reading">↺</button>`
-            + `<button type="button" class="pull-hide" tabindex="-1" title="Hide this row from the pull sheet">×</button>`
+            + `<button type="button" class="pull-reset" tabindex="-1" title="${_h("Reset this row to the show's reading")}">↺</button>`
+            + `<button type="button" class="pull-hide" tabindex="-1" title="${_h('Hide this row from the pull sheet')}">×</button>`
             + '</td></tr>';
+    }
+
+    // An edited cell's tooltip: what the show itself says there.
+    _pullShowSays(value) {
+        return value === '' ? _t('The show says nothing') : _t('The show says {value}', { value });
     }
 
     _pullSheetAddedRowHtml(a, idx, vocab) {
@@ -305,7 +312,7 @@ class _PullSheetEditor {
         const warnL = vocab.loaded && a.length && !vocab.lengths.includes(a.length);
         const pick = (f, list, v, warn, cls) =>
             `<td class="${warn ? 'pull-warn' : ''}"><input type="text" class="pull-cell ${cls}" data-field="${f}" list="${list}" value="${esc(v)}"`
-            + ` title="${warn ? 'Not in the GEAR LIST. The export adds it to the dropdown.' : ''}">`
+            + ` title="${warn ? _h('Not in the GEAR LIST. The export adds it to the dropdown.') : ''}">`
             + '<span class="pull-warn-mark" aria-hidden="true">!</span></td>';
         const cell = (f, cls) => `<td><input type="text" class="pull-cell ${cls}" data-field="${f}" value="${esc(a[f])}"`
             + (f === 'qty' ? ' inputmode="numeric"' : '') + '></td>';
@@ -314,7 +321,7 @@ class _PullSheetEditor {
             + pick('length', 'pull-sheet-lengths', a.length, warnL, 'pull-len-pick')
             + cell('qty', 'pull-qty') + cell('label', 'pull-label') + cell('notes', 'pull-notes')
             + '<td class="pull-tools">'
-            + `<button type="button" class="pull-hide" tabindex="-1" title="Remove this added row">×</button>`
+            + `<button type="button" class="pull-hide" tabindex="-1" title="${_h('Remove this added row')}">×</button>`
             + '</td></tr>';
     }
 
@@ -325,18 +332,18 @@ class _PullSheetEditor {
         if (!el || !this.isPullSheetEditorOpen()) return;
         const list = sheet || this.buildPullSheet();
         const rows = list.totals || [];
-        const html = ['<div class="pull-pos-head"><div class="pull-pos-name">TOTALS</div>'
-            + `<div class="pull-pos-screens">${list.positions.length} ${list.positions.length === 1 ? 'position' : 'positions'}</div></div>`];
-        html.push('<table class="pull-table pull-table-ro"><thead><tr><th>Gear</th><th>Length</th>'
-            + '<th class="pull-th-qty">Qty</th><th>Label</th></tr></thead><tbody>');
+        const html = [`<div class="pull-pos-head"><div class="pull-pos-name">${_h('TOTALS')}</div>`
+            + `<div class="pull-pos-screens">${esc(_tn('{n} position', '{n} positions', list.positions.length))}</div></div>`];
+        html.push(`<table class="pull-table pull-table-ro"><thead><tr><th>${_h('Gear')}</th><th>${_h('Length')}</th>`
+            + `<th class="pull-th-qty">${_h('Qty')}</th><th>${_h('Label')}</th></tr></thead><tbody>`);
         for (const r of rows) {
             html.push(`<tr><td class="pull-ro pull-type">${esc(r.type)}</td><td class="pull-ro pull-len">${esc(r.length || '')}</td>`
                 + `<td class="pull-ro pull-qty-ro">${esc(r.qty)}</td><td class="pull-ro pull-label-ro">${esc(r.label)}</td></tr>`);
         }
-        if (!rows.length) html.push('<tr class="pull-empty"><td colspan="4">Nothing to pull.</td></tr>');
+        if (!rows.length) html.push(`<tr class="pull-empty"><td colspan="4">${_h('Nothing to pull.')}</td></tr>`);
         html.push('</tbody></table>');
         const n = rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-        html.push(`<div class="pull-pos-foot"><span class="pull-pos-count">${rows.length} rows · ${n} pieces</span></div>`);
+        html.push(`<div class="pull-pos-foot"><span class="pull-pos-count">${esc(_tn('{n} rows', '{n} rows', rows.length))} · ${esc(_tn('{n} pieces', '{n} pieces', n))}</span></div>`);
         el.innerHTML = html.join('');
     }
 
@@ -368,7 +375,7 @@ class _PullSheetEditor {
                     const ok = !a[field] || !vocab.loaded
                         || (field === 'type' ? vocab.types : vocab.lengths).includes(a[field]);
                     input.closest('td').classList.toggle('pull-warn', !ok);
-                    input.title = ok ? '' : 'Not in the GEAR LIST. The export adds it to the dropdown.';
+                    input.title = ok ? '' : _t('Not in the GEAR LIST. The export adds it to the dropdown.');
                 }
             }
             return;
@@ -387,7 +394,7 @@ class _PullSheetEditor {
             cellInput.closest('td').classList.toggle('pull-edited', has);
             const engineV = engineRow ? engineRow[f] : cellInput.dataset.engine;
             cellInput.value = has ? ed[f] : (engineV == null ? '' : engineV);
-            cellInput.title = has ? `The show says ${engineV === '' ? 'nothing' : engineV}` : String(cellInput.value || '');
+            cellInput.title = has ? this._pullShowSays(engineV) : String(cellInput.value || '');
         }
         tr.classList.toggle('pull-row-edited', !!ed && FIELDS.some(f => ed[f] !== undefined && ed[f] !== null));
     }
@@ -450,7 +457,7 @@ class _PullSheetEditor {
         const status = document.getElementById('status-message');
         const name = (this.project && this.project.name) || 'Project';
         const label = kind === 'binder' ? 'binder' : 'pull sheet';
-        if (status) status.textContent = `Exporting ${label}...`;
+        if (status) status.textContent = kind === 'binder' ? _t('Exporting binder...') : _t('Exporting pull sheet...');
         try {
             if (kind === 'binder') {
                 // the sheets the show keeps (app-binder.js binderChoices),
@@ -460,12 +467,12 @@ class _PullSheetEditor {
             }
             else await this.exportPullSheet(name);
             if (status) {
-                status.textContent = 'Export complete!';
-                setTimeout(() => { status.textContent = 'Ready'; }, 3000);
+                status.textContent = _t('Export complete!');
+                setTimeout(() => { status.textContent = _t('Ready'); }, 3000);
             }
         } catch (error) {
             console.error(`${label} export error:`, error);
-            if (status) status.textContent = 'Export failed!';
+            if (status) status.textContent = _t('Export failed!');
             sendClientLog('export_failed', { message: error.message, format: kind, from: 'pull-sheet-editor' });
             if (typeof this._toast === 'function') this._toast(error.message, true, 6000);
         }

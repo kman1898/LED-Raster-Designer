@@ -1447,6 +1447,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     padding: 4px 0;
 }
 #preferences-modal .pm-row > label:first-child { margin: 0; white-space: nowrap; }
+html:not([lang="en"]) #preferences-modal .pm-row > label:first-child { white-space: normal; }
 #preferences-modal .pm-row .prefs-row { min-width: 0; }
 /* Cable stock: a list for each kind of cable and the fiber list stand in
    one tab, so its list rows sit a step closer and the tab still fits the

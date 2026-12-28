@@ -173,6 +173,12 @@
 // Notes are blank unless a rule above says otherwise. Sorting follows the
 // sheet's own Apps Script: type A-Z with numbers inside a name compared as
 // numbers, then length ascending, EA last.
+//
+// LANGUAGE: a row's TYPE is the GEAR LIST's word for it. The workbook's
+// dropdown knows it, the edits are keyed on it (pullRowKey) and rows merge
+// on it, so it is English in every language (lrdI18n.english where another
+// module names it), as are the lengths' units and "EA". The notes and the
+// app's own words in a label are the reader's (_t).
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
@@ -564,6 +570,17 @@ class _PullList {
     // A-1" off a box named VX A), else `fallback` (the label of the screen
     // port riding it), else that screen port's label read off the
     // assignment, else the device's name and the socket's number.
+    // A box asked to hold more circuits than it has ("7 circuits on a
+    // six-circuit output"), `over` { circuits, size }: its own row's notes,
+    // and its block's caption on the wiring sheet.
+    pullOverfullText(over) {
+        const n = over.circuits, size = Number(over.size);
+        return size === 1 ? _t('{n} circuits on a one-circuit output', { n })
+            : size === 3 ? _t('{n} circuits on a three-circuit output', { n })
+            : size === 6 ? _t('{n} circuits on a six-circuit output', { n })
+            : _t('{n} circuits on a {size}-circuit output', { n, size: over.size });
+    }
+
     _pullSocketLabel(owner, socket, fallback = '') {
         if (!owner) return fallback || '';
         const n = parseInt(socket, 10);
@@ -853,7 +870,7 @@ class _PullList {
         return [l.copper.copper, has ? this.pullLengthText(ft) : '', 1,
                 this.copperLinkName(l.copper),
                 [`${this.pullBoxTitle(l.box)} (${l.title})`,
-                 this.copperOverText(l.copper) || (has ? '' : 'no length')].filter(Boolean).join(' · ')];
+                 this.copperOverText(l.copper) || (has ? '' : _t('no length'))].filter(Boolean).join(' · ')];
     }
 
     // A fiber link's EXTENSION at the box end (owner, 2026-11-02) as a
@@ -866,9 +883,10 @@ class _PullList {
         const ext = this.fiberLinkExtension(l);
         const ft = this.parseCableLength(ext.ft);
         const has = Number.isFinite(ft) && ft > 0;
-        return [this.fiberExtensionType(ext, l.cable), has ? this.pullLengthText(ft) : '', 1,
+        return [lrdI18n.english(() => this.fiberExtensionType(ext, l.cable)), has ? this.pullLengthText(ft) : '', 1,
                 `${this.pullBoxTitle(l.box)} (${l.title})`,
-                `ext · ${l.cable.name || this.fiberCableTypeText(l.cable)}` + (has ? '' : ' · no length')];
+                [_tc('ext', 'extension'), l.cable.name || this.fiberCableTypeText(l.cable), has ? '' : _t('no length')]
+                    .filter(Boolean).join(' · ')];
     }
 
     // One of an MTP end's patch cables (owner, 2026-12-24; fiberMtpEnds'
@@ -884,16 +902,19 @@ class _PullList {
         const boxes = new Map();
         const who = [];
         for (const l of g.items) {
-            if (l.signal) { who.push(l.signal.name || 'Signal'); continue; }
+            if (l.signal) { who.push(l.signal.name || _t('Signal')); continue; }
             if (e.end === 'processor') { who.push((l.proc && (l.proc.name || l.proc.deviceName)) || ''); continue; }
             const t = this.pullBoxTitle(l.box);
             if (!boxes.has(t)) boxes.set(t, []);
             boxes.get(t).push(l.title);
         }
         for (const [t, ports] of boxes) who.push(`${t} (${ports.join(', ')})`);
-        return [this.fiberExtensionType({ kind: 'patch', mtp: e.end, cable: e.cable }, e.cable), has ? this.pullLengthText(ft) : '', 1,
+        const mtp = { name: e.cable.name || this.fiberCableTypeText(e.cable) };
+        return [lrdI18n.english(() => this.fiberExtensionType({ kind: 'patch', mtp: e.end, cable: e.cable }, e.cable)),
+                has ? this.pullLengthText(ft) : '', 1,
                 [...new Set(who.filter(Boolean))].join(', '),
-                `${e.cable.name || this.fiberCableTypeText(e.cable)} ${e.end} end` + (has ? '' : ' · no length')];
+                [e.end === 'processor' ? _t('{name} processor end', mtp) : _t('{name} box end', mtp),
+                 has ? '' : _t('no length')].filter(Boolean).join(' · ')];
     }
 
     // Each MTP end (fiberMtpEnds) by the box links it serves: Map "box:key"
@@ -931,8 +952,9 @@ class _PullList {
     // duplex", no length, one, the MTP's name, and which end in Notes.
     _pullFiberMtpBreakoutCells(e) {
         const boxes = e.end === 'box' ? [...new Set(e.links.map(l => (l.box ? this.pullBoxTitle(l.box) : l.title)))] : [];
-        return [this.fiberMtpBreakoutType(e.cable, e.end), '', 1, e.cable.name || '',
-                `${e.end} end${boxes.length ? ` · ${boxes.join(', ')}` : ''}`];
+        return [lrdI18n.english(() => this.fiberMtpBreakoutType(e.cable, e.end)), '', 1, e.cable.name || '',
+                (e.end === 'processor' ? _t('processor end') : _t('box end'))
+                    + (boxes.length ? ` · ${boxes.join(', ')}` : '')];
     }
 
     pullPowerConnectorName(appName) {
@@ -1165,7 +1187,29 @@ class _PullList {
         const kept = [pieces[0]];
         while (kept.length < pieces.length - 1
                && [...kept, pieces[kept.length]].join(', ').length <= PULL_LABEL_KEPT) kept.push(pieces[kept.length]);
-        return `${kept.join(', ')}, +${pieces.length - kept.length} more`;
+        return `${kept.join(', ')}, ${this.pullMoreText(pieces.length - kept.length)}`;
+    }
+
+    // How many a folded list leaves out, "+3 more", and that figure read
+    // back off a piece of a list (null where the piece is something else):
+    // both by the one text, whatever the language.
+    pullMoreText(n) {
+        return _t('+{n} more', { n });
+    }
+
+    pullMoreCount(piece) {
+        const text = String(piece || '').trim(), [head, tail] = _t('+{n} more').split('{n}');
+        if (tail === undefined || !text.startsWith(head) || !text.endsWith(tail)) return null;
+        const n = text.slice(head.length, text.length - tail.length);
+        return /^\d+$/.test(n) ? parseInt(n, 10) : null;
+    }
+
+    // Whether a row's notes say its length was never typed, for the lists
+    // that say so in the Length column: in the words this list was written
+    // with, or typed by hand.
+    pullSaysNoLength(notes) {
+        const text = String(notes || ''), word = _t('no length');
+        return [text, ...text.split(/; |· /).slice(1)].some(t => t.startsWith(word) && !/^\w/.test(t.slice(word.length)));
     }
 
     // Every multi's label on paper (distroBoxLabels), read once a tick -
@@ -1264,8 +1308,8 @@ class _PullList {
                 const type = plain ? this.pullPowerConnectorName(cable.name) : `${cable.name} cable`;
                 const len = cable.ft != null ? this.pullCableLength(cable.ft, 'circuit') : null;
                 const r = { type, length: len ? len.text : '', qty: 1, label: this.boxPowerTitle(e.box),
-                            notes: [plain ? '' : 'breakout box power',
-                                    cable.ft != null ? '' : (cable.bad ? 'length unreadable' : 'no length')]
+                            notes: [plain ? '' : _t('breakout box power'),
+                                    cable.ft != null ? '' : (cable.bad ? _t('length unreadable') : _t('no length'))]
                                 .filter(Boolean).join(' · '),
                             side: 'power' };
                 if (len && len.pieces) r._pieces = len.pieces.slice();
@@ -1631,8 +1675,9 @@ class _PullList {
             // a box only hidden screens use is off the list
             if (this._pullHiddenOnlyBox(box, card) || this._pullProcOffPaper(proc)) continue;
             // ...and its label says so: "Fiber converter A-B"
-            const label = box.converterModel
-                ? `Fiber converter ${this.pullBoxLabel(box)}`.trim() : this.pullBoxLabel(box);
+            const own = this.pullBoxLabel(box);
+            const label = !box.converterModel ? own
+                : own ? _t('Fiber converter {name}', { name: own }) : _t('Fiber converter');
             const r = { type, length: 'EA', qty: 1, label,
                         notes: '', side: 'data' };
             if (!gearAt(r, this.pullLocationOf(box), boxFirstLayer.get(box.id))) continue;
@@ -1707,7 +1752,7 @@ class _PullList {
             }
             const unit = proc.backupUnit;
             if (!unit) continue;
-            unitRow(`${unit.name} (backup)`);
+            unitRow(_t('{name} (backup)', { name: unit.name }));
             for (const twin of unit.boxes || []) {
                 const of = boxes.find(b => b.id === twin.mirrorOf);
                 // "HX BU A" - the backup's name and the mirrored box's own
@@ -1777,8 +1822,8 @@ class _PullList {
                         const ft = this.parseCableLength(l.cable.ft);
                         const has = Number.isFinite(ft) && ft > 0;
                         const len = this._pullFiberCableLength(l.cable, ft);
-                        r = { type: this.fiberCableTypeText(l.cable), length: len.text, qty: 1,
-                              label: l.cable.name || '', notes: has ? this.fiberCableOverText(l.cable) : 'no length',
+                        r = { type: lrdI18n.english(() => this.fiberCableTypeText(l.cable)), length: len.text, qty: 1,
+                              label: l.cable.name || '', notes: has ? this.fiberCableOverText(l.cable) : _t('no length'),
                               side: 'data' };
                         if (len.pieces) r._pieces = len.pieces.slice();
                     }
@@ -1880,7 +1925,7 @@ class _PullList {
             // its outputs in Notes, as it always has.
             const r = { type: this.pullDistroType(d), length: 'EA', qty: 1,
                         label: this.distroLabel(d),
-                        notes: n || !k ? '' : `${k} direct output${k === 1 ? '' : 's'}`,
+                        notes: n || !k ? '' : _tn('{n} direct output', '{n} direct outputs', k),
                         side: 'power' };
             const at = n || k ? distroFirstLayer.get(String(d.id)) : fallbackLayer(d);
             if (!gearAt(r, this.pullLocationOf(d), at)) continue;
@@ -2243,8 +2288,8 @@ class _PullList {
                 // circuits, the flagged error state) says so in Notes; its
                 // circuits' cables are their own rows above.
                 directSeen.add(seenKey);
-                const notes = [box.homeRun ? '' : 'no length',
-                               box.crowded ? `${box.crowded} circuits on a one-circuit output` : '']
+                const notes = [box.homeRun ? '' : _t('no length'),
+                               box.crowded ? _t('{n} circuits on a one-circuit output', { n: box.crowded }) : '']
                     .filter(Boolean).join(' · ');
                 const r = this._pullPowerJoin(row(this.pullPowerConnectorName(box.cable),
                                                   this.pullCableLength(box.homeRun, 'direct'), 1, boxLabel, notes, at));
@@ -2252,9 +2297,8 @@ class _PullList {
                 continue;
             }
             const homeType = isL2130 ? 'L21-30' : (isHarting ? 'Harting 16E' : 'Multi');
-            const homeNotes = [box.homeRun ? '' : 'no length',
-                               box.overfull ? `${box.overfull.circuits} circuits on a `
-                                   + `${this._fanWord(box.overfull.size)}-circuit output` : '']
+            const homeNotes = [box.homeRun ? '' : _t('no length'),
+                               box.overfull ? this.pullOverfullText(box.overfull) : '']
                 .filter(Boolean).join(' · ');
             const r = row(homeType, this.pullCableLength(box.homeRun, this.pullHomeRunKind(box)), 1, boxLabel,
                           homeNotes, at);
@@ -2271,7 +2315,7 @@ class _PullList {
                 twofersSeen.add(`${box.distroId}|${box.twofer.output}`);
                 const t = row('Soca two-fer', 'EA', 1, box.twofer.name, '', at);
                 const h = row('Multi', this.pullCableLength(box.twofer.homeRun, 'multi'), 1, box.twofer.name,
-                              box.twofer.homeRun ? '' : 'no length', at);
+                              box.twofer.homeRun ? '' : _t('no length'), at);
                 hrec.rows.push({ ...h }, { ...t });
             }
         }
@@ -2305,7 +2349,7 @@ class _PullList {
                 for (const p of this.boxPowerExtraTwofers(layer, c.num)) {
                     out.gangs.twofer++;
                     row(`${inputOf(c).name} 2fer`, 'EA', 1, label,
-                        `breakout box ${this.boxPowerTitle(p.head.box)}`, at);
+                        _t('breakout box {name}', { name: this.boxPowerTitle(p.head.box) }), at);
                 }
             }
             // An Edison or L6-20 breakout reaches the panels through an
@@ -2408,8 +2452,8 @@ class _PullList {
                         const has = Number.isFinite(ft) && ft > 0;
                         // a Cat snake past its 10G length warns in Notes,
                         // as a single Cat link does
-                        return row(this.fiberCableTypeText(l.cable), this._pullFiberCableLength(l.cable, ft), 1,
-                                   l.cable.name || '', has ? this.fiberCableOverText(l.cable) : 'no length', at);
+                        return row(lrdI18n.english(() => this.fiberCableTypeText(l.cable)), this._pullFiberCableLength(l.cable, ft), 1,
+                                   l.cable.name || '', has ? this.fiberCableOverText(l.cable) : _t('no length'), at);
                     })();
                     saidOnce.set(key, r);
                     push(r);
@@ -2485,7 +2529,7 @@ class _PullList {
                     // (owner, 2026-10-21), the note still naming the snake.
                     const sockLabel = this._pullSocketLabel(owner, socket, label);
                     push(joined(row(`${extWord} Extension`, this.pullCableLength(cable.ext, 'data'), 1, sockLabel,
-                                    `ext · ${s.name || 'snake'}`, at), extWord));
+                                    `${_tc('ext', 'extension')} · ${s.name || _t('snake')}`, at), extWord));
                     // One barrel per extension (2026-09-07): the coupler
                     // between the fan-out and the extension, in the
                     // extension's connector word ("Cat6 Barrel"), EA, no
@@ -2514,13 +2558,13 @@ class _PullList {
                 const ft = this.parseCableLength(s.ft);
                 const size = typeof this.snakeSizeText === 'function'
                     ? this.snakeSizeText(`${type} ${s.name || ''}`, ways)
-                    : `${ways} channel`;
+                    : _t('{n} channel', { n: ways });
                 const ports = this._pullSnakePortLabels(s);
                 const snakeRow = { type, length: this.pullCableLength(ft, 'data'),
                                    qty: 1, label: this._pullCompressNames(ports),
                                    notes: [[s.name || '', size].filter(Boolean).join(' · '),
                                            (Number.isFinite(ft) && ft > 0)
-                                               ? '' : 'no length']
+                                               ? '' : _t('no length')]
                                        .filter(Boolean).join('; ') };
                 const r = joined(row(snakeRow.type, snakeRow.length, snakeRow.qty,
                                      snakeRow.label, snakeRow.notes, at), word, Math.max(1, ways));
@@ -2914,7 +2958,7 @@ class _PullList {
         if (mtp) return all(['A', 'B', 'C'].map(p => `MTP ${mtp[1]} Type ${p}${mtp[2]}${rest}`));
         if (PULL_LEGACY_EXTENSION.test(type)) {
             return all([plain, ...['single', 'multi']
-                .map(mode => `${type} · ${this.fiberModeWord(mode)}${rest}`)]);
+                .map(mode => `${type} · ${lrdI18n.english(() => this.fiberModeWord(mode))}${rest}`)]);
         }
         if (this._pullLegacyJumpNames().includes(type)) {
             return all([plain, `${this.getPullSheetSettings().powerJumpNamePowercon}${rest}`]);
@@ -3453,11 +3497,10 @@ class _PullList {
                 if (length <= PULL_LABEL_KEPT) kept = k;
                 else if (length > PULL_LABEL_WHOLE) break;
             }
-            names = `${fold(ports.slice(0, kept))}, +${count - kept} more`;
+            names = `${fold(ports.slice(0, kept))}, ${this.pullMoreText(count - kept)}`;
         }
-        const text = count === 1
-            ? `1 data port has no cable length: ${names}. It is left off the pull sheet.`
-            : `${count} data ports have no cable length: ${names}. They are left off the pull sheet.`;
+        const text = _tn('{n} data port has no cable length: {names}. It is left off the pull sheet.',
+                         '{n} data ports have no cable length: {names}. They are left off the pull sheet.', count, { names });
         return { count, text, all, cut: names !== all };
     }
 
@@ -3792,13 +3835,14 @@ class _PullList {
 
     // ---- the export --------------------------------------------------------
 
-    // Today as the sheet's DATE cell says it ("Sep 6, 2026"), plus the ISO
-    // form so the server can write a real date.
+    // Today as the sheet's DATE cell says it ("Sep 6, 2026"), written the way
+    // the paper's language writes a date, plus the ISO form so the server can
+    // write a real date.
     _pullSheetDate() {
         const d = new Date();
         const pad = n => String(n).padStart(2, '0');
         return {
-            date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+            date: d.toLocaleDateString(lrdI18n.lang() === 'en' ? 'en-US' : lrdI18n.lang(), { month: 'short', day: 'numeric', year: 'numeric' }),
             date_iso: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
         };
     }
@@ -3834,7 +3878,10 @@ class _PullList {
             // sure it describes the screens as they stand now.
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
-        const built = this.buildPullSheet();
+        // (in the paper's language, where the Export dialog names one)
+        const lang = this.paperLanguage() || '';
+        await this._paperLanguageReady({ lang });
+        const built = this._inPaperLanguage({ lang }, () => this.buildPullSheet());
         // the positions in the Screen order, as the binder's pull sheets
         // and the editor run them (pullPositionOrder)
         const pullList = typeof this.pullPositionOrder === 'function'
@@ -3849,7 +3896,7 @@ class _PullList {
             rev: settings.rev,
             pull_list: pullList,
             // the paper's language, where the Export dialog names one
-            ...(this.paperLanguage() ? { lang: this.paperLanguage() } : {}),
+            ...(lang ? { lang } : {}),
         };
         sendClientLog('export_pull_sheet_start', {
             positions: pullList.positions.length,
@@ -3859,7 +3906,7 @@ class _PullList {
         if (noLength) {
             sendClientLog('export_pull_sheet_no_length', {
                 ports: noLength.count, names: noLength.all,
-            }, { area: 'export', level: 'warn', msg: noLength.text });
+            }, { area: 'export', level: 'warn', msg: lrdI18n.english(() => this.pullLengthWarning(built).text) });
         }
         const response = await fetch('/api/export/pull-sheet', {
             method: 'POST',
@@ -3871,17 +3918,16 @@ class _PullList {
             try { msg = _tError(await response.json(), msg); } catch (_) {}
             throw new Error(msg);
         }
-        let warnings = [];
-        try {
-            const raw = response.headers.get('X-Pull-Sheet-Warnings');
-            if (raw) warnings = JSON.parse(raw);
-        } catch (_) { warnings = []; }
+        const listIn = (header) => {
+            try { return JSON.parse(response.headers.get(header) || '[]'); } catch (_) { return []; }
+        };
+        const warnings = listIn('X-Pull-Sheet-Warnings'), said = listIn('X-Pull-Sheet-Warnings-Said');
         const blob = await response.blob();
         await this.saveBlobWithPicker(
             blob, `${name}-pull-sheet.xlsx`,
             'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         if (warnings.length && typeof this._toast === 'function') {
-            this._toast(warnings.join(' '), false, 8000);
+            this._toast(warnings.map((w, i) => _tError({ error: w, error_said: said[i] })).join(' '), false, 8000);
         }
         return { warnings };
     }

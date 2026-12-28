@@ -81,10 +81,12 @@ def test_the_overfull_box_note_is_listed_for_older_shows():
 def test_the_overfull_box_note_is_the_apps_own_wording():
     # the pull sheet's note and the distro sheet's Crowded line
     pull = _read(JS, 'app-pull-list.js')
-    assert "box.overfull ? `${box.overfull.circuits} circuits on a `" in pull
-    assert "+ `${this._fanWord(box.overfull.size)}-circuit output` : ''" in pull
+    assert "box.overfull ? this.pullOverfullText(box.overfull) : ''" in pull
+    for size in ('one', 'three', 'six', '{size}'):
+        assert f"_t('{{n}} circuits on a {size}-circuit output'" in pull
     binder = _read(JS, 'app-binder.js')
-    assert "pairs.push(['Crowded', `${ov.label} ${ov.type.name} carries ${circuits} circuits`" in binder
+    assert re.search(r"pairs\.push\(\[_t\('Crowded'\),\s*\[_tn\('\{output\} carries \{n\} circuit', "
+                     r"'\{output\} carries \{n\} circuits', circuits, \{ output: `\$\{ov\.label\} \$\{ov\.type\.name\}` \}\)", binder)
 
 
 def test_hidden_screens_keep_their_outputs_and_leave_the_loads():

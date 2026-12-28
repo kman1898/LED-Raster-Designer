@@ -715,7 +715,7 @@ Object.assign(CanvasRenderer.prototype, {
         ctx.save();
         ctx.font = `bold ${fontPx}px sans-serif`;
         // never wider than the piece
-        const fit = (w * 0.85) / Math.max(1, ctx.measureText('Corner').width) * fontPx;
+        const fit = (w * 0.85) / Math.max(1, ctx.measureText(_tc('Corner', 'bar')).width) * fontPx;
         ctx.restore();
         return Math.max(4, Math.min(fontPx, fit));
     },
@@ -723,7 +723,7 @@ Object.assign(CanvasRenderer.prototype, {
     // "Corner" on a corner piece, as big as fits.
     _riggingCornerLabel(x, w, top, barH, style, color = null) {
         const ctx = this.ctx;
-        const text = 'Corner';
+        const text = _tc('Corner', 'bar');
         const fontPx = this._riggingCornerLabelSize(w, barH, style);
         ctx.fillStyle = color || style.textColor;
         ctx.font = `bold ${fontPx}px sans-serif`;
@@ -793,7 +793,7 @@ Object.assign(CanvasRenderer.prototype, {
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = ink;
-        const word = 'No longer fits';
+        const word = _t('No longer fits');
         const half = ctx.measureText(word).width / 2;
         const gap = x0 + width - barsEnd;
         const x = gap > half * 2 ? barsEnd + gap / 2 : barsEnd + half + fontPx / 2;

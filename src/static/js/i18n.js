@@ -227,6 +227,19 @@
         return out;
     }
 
+    // BUILD run in English whatever is in force: a word that is stored,
+    // compared, keyed on or logged, made by code that also shows it (a pull
+    // sheet row's type). Nothing shown, and nothing that keeps text.
+    function english(build) {
+        const before = now;
+        now = loaded.get('en');
+        try {
+            return build();
+        } finally {
+            now = before;
+        }
+    }
+
     // A language's texts fetched, for within(): true once they are here.
     async function ready(code) {
         if (!code || loaded.has(code)) return true;
@@ -250,7 +263,7 @@
     }
 
     root.lrdI18n = {
-        add, within, ready, choose,
+        add, within, english, ready, choose,
         page: () => page,                       // the page's language
         lang: () => now.code,                   // the one in force, for a cache's key
         offered: () => settings.offered || [],

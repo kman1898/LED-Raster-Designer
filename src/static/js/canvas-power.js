@@ -1322,7 +1322,7 @@ Object.assign(CanvasRenderer.prototype, {
                 `${layer.name || 'Screen'} (#${layer.id}): circuit ${gang.num} is OVER`
                 + (gang.ways > 1 ? ` (${gang.ways}fer)` : ''));
         }
-        const flag = gang.over ? 'OVER' : '';
+        const flag = gang.over ? _t('OVER') : '';
         // the 2fer / 3fer (a shared circuit, the tags on), its amps (Show
         // Circuit Amps on, _circuitAmpsReading: at average where it reads
         // at average, else at max), its OVER - whichever it has
@@ -1514,8 +1514,9 @@ Object.assign(CanvasRenderer.prototype, {
     // length and a connector, a data tag a name.
     _isCircuitTagText(text) {
         const parts = String(text).split(' · ');
-        return parts.every(p => /^\d+fer$/.test(p) || p === 'OVER'
-            || /^\d+(?:\.\d+)? A of \d+(?:\.\d+)? A$/.test(p));
+        const over = _t('OVER');
+        return parts.every(p => /^\d+fer$/.test(p) || p === over
+            || /^\d+(?:\.\d+)? A .*\d+(?:\.\d+)? A$/.test(p));
     },
 
     // The pill a cable tag draws, before anything is painted: its rect in
@@ -4044,7 +4045,7 @@ Object.assign(CanvasRenderer.prototype, {
         this.ctx.fillStyle = 'rgba(255, 0, 0, 0.5)';
         this.ctx.fillRect(bounds.x, bounds.y, layerWidth, layerHeight);
 
-        const titleText = err.message || 'POWER ERROR';
+        const titleText = err.message || _t('POWER ERROR');
         this.ctx.font = `bold 42px ${projectFontFamily()}`;
         const titleWidth = this.ctx.measureText(titleText).width;
         const textBoxWidth = titleWidth + 40;

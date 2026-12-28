@@ -86,4 +86,7 @@ def export_pull_sheet():
         download_name=f'{pull_sheet.safe_filename(project_name)}-pull-sheet.xlsx',
     )
     resp.headers['X-Pull-Sheet-Warnings'] = json.dumps(warnings, ensure_ascii=True)
+    if warnings and i18n.page_language() != i18n.SOURCE:
+        # their parts, for the page to say them in its own language (i18n.js _tError)
+        resp.headers['X-Pull-Sheet-Warnings-Said'] = json.dumps([w.parts() for w in warnings], ensure_ascii=True)
     return resp

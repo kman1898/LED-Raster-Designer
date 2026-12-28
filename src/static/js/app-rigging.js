@@ -91,12 +91,11 @@ const DEFAULT_TEXT_COLOR = '#FFFFFF';
 // The layer fields each row of bars lives in.
 const BAR_FIELD = { header: 'riggingBars', footer: 'riggingFooterBars' };
 const START_FIELD = { header: 'riggingBarStarts', footer: 'riggingFooterBarStarts' };
-const KIND_WORD = { header: 'Header', footer: 'Footer' };
+const KIND_WORD = { header: _tk('Header'), footer: _tk('Footer') };
 const KINDS = ['header', 'footer'];
 
 const plain = (placed) => (placed || []).map(b => ({ start: b.start, size: b.size }));
-const listWords = (names) => (names.length <= 1 ? (names[0] || '')
-    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+
 
 class _Rigging {
     _wireRigging() {
@@ -571,7 +570,7 @@ class _Rigging {
         if (all.length > 1) {
             const g = typeof this.getGroupOfLayer === 'function' ? this.getGroupOfLayer(all[0]) : null;
             if (g && g.name) return g.name;
-            return listWords(all.map(l => l.name || `Screen ${l.id}`));
+            return _tList(all.map(l => l.name || `Screen ${l.id}`));
         }
         return all[0].name || `Screen ${all[0].id}`;
     }
@@ -631,16 +630,17 @@ class _Rigging {
     // alike. False when refused, said why.
     addRiggingSize(text) {
         const widest = Math.max(MAX_PANELS, ...this._riggingScreensInShow().map(l => this.riggingWallPanels(l)));
-        const refuse = (why) => {
+        const refuse = (reason) => {
+            const why = lrdI18n.english(reason);
             this._logRigging('rigging_size_refused', { typed: String(text).slice(0, 40), why }, `Bar size "${String(text).slice(0, 40)}" not added: ${why}`, 'warn');
-            this._toast(why, true, 5000);
+            this._toast(reason(), true, 5000);
             return false;
         };
         const { size, why } = RiggingMath.readSize(text, widest);
-        if (why) return refuse(why);
+        if (why) return refuse(() => RiggingMath.readSize(text, widest).why);
         const custom = this._riggingToolNow() === 'custom';
         const screens = this._riggingScreens();
-        if (!custom && !screens.length) return refuse('Select a screen first, then add the size.');
+        if (!custom && !screens.length) return refuse(() => _t('Select a screen first, then add the size.'));
         if (size > 2) this._riggingMoreOpen = true;
         if (custom) this._riggingTypedSizes().add(size);
         // (one already lit stays lit)
@@ -798,9 +798,10 @@ class _Rigging {
     }
 
     _riggingSayBoth(layers) {
-        const names = listWords(layers.map(l => l.name || `Screen ${l.id}`));
-        const one = layers.length === 1;
-        this._toast(`${names} ${one ? 'has' : 'have'} a header and a footer. Pick the side to keep in the box on the left first.`, true, 6000);
+        const names = _tList(layers.map(l => l.name || `Screen ${l.id}`));
+        this._toast(layers.length === 1
+            ? _t('{names} has a header and a footer. Pick the side to keep in the box on the left first.', { names })
+            : _t('{names} have a header and a footer. Pick the side to keep in the box on the left first.', { names }), true, 6000);
     }
 
     // Keep Header / Keep Footer on a screen an older show left with both:
@@ -1088,7 +1089,9 @@ class _Rigging {
         const wall = this._riggingRowName(row);
         this._logRigging('rigging_bar_refused', { row: row.kind, layer: name, why: `inside the wall, off its ${edge} edge` },
             `${word} bar not laid on ${name}: its ${edge} is inside the ${wall} wall there, and ${row.kind} bars run along the wall's ${edge} edge`, 'warn');
-        this._toast(`${word} bars run along the ${edge} edge of the ${wall} wall. The ${edge} of ${name} is inside the wall here.`, true, 6000);
+        this._toast(row.kind === 'footer'
+            ? _t('Footer bars run along the bottom edge of the {wall} wall. The bottom of {name} is inside the wall here.', { wall, name })
+            : _t('Header bars run along the top edge of the {wall} wall. The top of {name} is inside the wall here.', { wall, name }), true, 6000);
     }
 
     // The laid corner pieces of `layers`, for telling a gesture changed them.
@@ -1166,8 +1169,12 @@ class _Rigging {
         if (keep && !changed && d.kind === 'place' && d.refused) {
             this._logRigging('rigging_bar_refused', { size: d.size, row: d.row, why: 'no room between the corner and the next corner or edge' },
                 `${word} bar of ${d.size} panels not laid on ${this._riggingRowName(d.rowObj)}: it does not fit between the corner and the next corner or edge`, 'warn');
-            const where = (d.rowObj.bends || []).length ? 'the corners, bends and edges here' : 'this corner and the next corner or edge';
-            this._toast(`${RiggingMath.sizeArticle(d.size)} ${RiggingMath.sizeNoun(d.size)} does not fit between ${where}. Pick a smaller size.`, true, 5000);
+            const v = { bar: RiggingMath.sizeNoun(d.size) }, an = RiggingMath.sizeArticle(d.size) === 'An';
+            this._toast((d.rowObj.bends || []).length
+                ? (an ? _t('An {bar} does not fit between the corners, bends and edges here. Pick a smaller size.', v)
+                    : _t('A {bar} does not fit between the corners, bends and edges here. Pick a smaller size.', v))
+                : (an ? _t('An {bar} does not fit between this corner and the next corner or edge. Pick a smaller size.', v)
+                    : _t('A {bar} does not fit between this corner and the next corner or edge. Pick a smaller size.', v)), true, 5000);
         }
         // On a curved row, a bar across a joint set by hand to bend is
         // refused and the row put back (app-curve.js).
@@ -1231,7 +1238,7 @@ class _Rigging {
             if (curvedRow) {
                 this._logRigging('rigging_bar_refused', { row: row.kind, why: 'a curved wall keeps its corner bars' },
                     `Corner bar on ${this._riggingRowName(row)} not removed: a curved wall keeps its corner bars`, 'warn');
-                this._toast('A curved wall keeps its corner bars. Take the corner off, or turn Curve off, to take one off.', true, 6000);
+                this._toast(_t('A curved wall keeps its corner bars. Take the corner off, or turn Curve off, to take one off.'), true, 6000);
                 return false;
             }
             // A corner piece: off its corner, its panels left open.
@@ -1265,8 +1272,8 @@ class _Rigging {
         const hit = r.riggingBarAt(x - rect.left, y - rect.top);
         if (!hit) return null;
         this.pickRiggingBar(hit);
-        return { label: 'Remove Bar', title: hit.corner != null ? 'Take this corner bar off'
-            : `Take this ${RiggingMath.sizeWord(hit.span).toLowerCase()} bar off` };
+        return { label: _t('Remove Bar'), title: hit.corner != null ? _t('Take this corner bar off')
+            : _t('Take this {size} bar off', { size: RiggingMath.sizeLow(hit.span) }) };
     }
 
     // ---- the panel --------------------------------------------------------
@@ -1288,7 +1295,7 @@ class _Rigging {
             b.dataset.size = String(size);
             b.dataset.added = '1';
             b.textContent = String(size);
-            b.setAttribute('data-tooltip', `${size} wide, a size you added. Switched off and on no wall, it leaves the list.`);
+            b.setAttribute('data-tooltip', _t('{n} wide, a size you added. Switched off and on no wall, it leaves the list.', { n: size }));
             host.insertBefore(b, box);
         });
     }
@@ -1317,7 +1324,7 @@ class _Rigging {
             btn.classList.toggle('active', lit.includes(parseInt(btn.dataset.size, 10)));
         });
         const sizeLabel = document.getElementById('rigging-size-label');
-        if (sizeLabel) sizeLabel.textContent = tool === 'custom' ? 'Size to lay' : 'Sizes Auto uses';
+        if (sizeLabel) sizeLabel.textContent = tool === 'custom' ? _t('Size to lay') : _t('Sizes Auto uses');
         // 3 and up show once the + is open, or at once when one of them is lit
         // (a lit size is never hidden).
         const extra = document.getElementById('rigging-size-extra');
@@ -1345,8 +1352,13 @@ class _Rigging {
         const hint = document.getElementById('rigging-custom-hint');
         if (hint) {
             hint.style.display = tool === 'custom' ? '' : 'none';
-            const where = side === 'footer' ? 'below' : 'above';
-            hint.textContent = `Click in the bar strip ${where} a wall to drop ${RiggingMath.sizeArticle(this.riggingCustomSize()).toLowerCase()} ${RiggingMath.sizeNoun(this.riggingCustomSize())}, or drag along it to lay a row. Click a bar and press Delete to take it off.`;
+            const own = this.riggingCustomSize();
+            const v = { bar: RiggingMath.sizeNoun(own) }, an = RiggingMath.sizeArticle(own) === 'An';
+            hint.textContent = side === 'footer'
+                ? (an ? _t('Click in the bar strip below a wall to drop an {bar}, or drag along it to lay a row. Click a bar and press Delete to take it off.', v)
+                    : _t('Click in the bar strip below a wall to drop a {bar}, or drag along it to lay a row. Click a bar and press Delete to take it off.', v))
+                : (an ? _t('Click in the bar strip above a wall to drop an {bar}, or drag along it to lay a row. Click a bar and press Delete to take it off.', v)
+                    : _t('Click in the bar strip above a wall to drop a {bar}, or drag along it to lay a row. Click a bar and press Delete to take it off.', v));
         }
         if (clear) clear.disabled = !this._riggingWithGroups(screens).some(l => KINDS.some(k => this.riggingBarsOf(l, k).length)
             || this.riggingCornerPiecesOf(l).length);
@@ -1359,7 +1371,7 @@ class _Rigging {
         // Blank unless the last Auto could not make a row's width: the
         // panel shows the totals and nothing else.
         status.textContent = misses && misses.length
-            ? `No exact fit with these sizes: ${misses.join(', ')}` : '';
+            ? _t('No exact fit with these sizes: {names}', { names: misses.join(', ') }) : '';
     }
 
     // Every screen in the show, for Select All Screens.
@@ -1476,11 +1488,16 @@ class _Rigging {
 
     // "SL: the footer double at the right end hangs 250 mm past the wall."
     riggingOverhangLine(layer, o) {
-        const what = o.corner ? 'corner bar' : RiggingMath.sizeNoun(o.size);
+        const bar = o.corner ? _t('corner bar') : RiggingMath.sizeNoun(o.size);
         const metric = typeof this.cableUnit === 'function' && this.cableUnit() === 'm';
-        const len = formatSmall(o.mm / 1000, metric ? 'metric' : 'imperial');
+        const length = formatSmall(o.mm / 1000, metric ? 'metric' : 'imperial');
         const name = (layer && layer.name) || `Screen ${layer && layer.id}`;
-        return `${name}: the ${o.kind} ${what} at the ${o.side} end hangs ${len} past the wall.`;
+        const v = { name, bar, length }, left = o.side === 'left';
+        return o.kind === 'footer'
+            ? (left ? _t('{name}: the footer {bar} at the left end hangs {length} past the wall.', v)
+                : _t('{name}: the footer {bar} at the right end hangs {length} past the wall.', v))
+            : (left ? _t('{name}: the header {bar} at the left end hangs {length} past the wall.', v)
+                : _t('{name}: the header {bar} at the right end hangs {length} past the wall.', v));
     }
 
     // A show saved when a screen turned a quarter by its rotation as it hangs
@@ -1505,8 +1522,7 @@ class _Rigging {
             if (this._riggingFitRow(row, this._riggingSizesOf(l))) names.push(l.name || `Screen ${l.id}`);
         }
         if (!names.length) return '';
-        const who = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-        return `Header/Footer bars on ${who} were laid again along the wall's columns. A rotation turns only the picture.`;
+        return _t("Header/Footer bars on {names} were laid again along the wall's columns. A rotation turns only the picture.", { names: _tList(names) });
     }
 
     // Every overhang on the screens the pull list counts, each a line.
@@ -1549,31 +1565,36 @@ class _Rigging {
     // "Main Wall: header bars cover 12 panels, the wall is 16."
     riggingMisfitLine(m, named = true) {
         const p = m.problem || { have: m.have, wall: m.wall };
+        const footer = m.kind === 'footer', overlap = () => (footer ? _t('Footer bars overlap.') : _t('Header bars overlap.'));
         let said;
         if (p.inside) {
-            said = `${m.word} bars sit inside the wall, off its ${m.kind === 'footer' ? 'bottom' : 'top'} edge.`;
+            said = footer ? _t('Footer bars sit inside the wall, off its bottom edge.') : _t('Header bars sit inside the wall, off its top edge.');
         } else if (p.corner) {
-            said = `${m.word} bars cross a corner, where the corner bar goes.`;
+            said = footer ? _t('Footer bars cross a corner, where the corner bar goes.') : _t('Header bars cross a corner, where the corner bar goes.');
         } else if (p.bend) {
-            said = `${m.word} bars cross a bend, where two bars have to meet.`;
+            said = footer ? _t('Footer bars cross a bend, where two bars have to meet.') : _t('Header bars cross a bend, where two bars have to meet.');
         } else if (p.custom) {
-            said = p.past ? `${m.word} bars run ${p.past} panel${p.past === 1 ? '' : 's'} past the wall's edge.`
-                : `${m.word} bars overlap.`;
+            said = !p.past ? overlap()
+                : footer ? _tn("Footer bars run {n} panel past the wall's edge.", "Footer bars run {n} panels past the wall's edge.", p.past)
+                    : _tn("Header bars run {n} panel past the wall's edge.", "Header bars run {n} panels past the wall's edge.", p.past);
         } else if (p.have !== p.wall) {
-            said = `${m.word} bars cover ${p.have} panels, the wall is ${p.wall}.`;
+            const v = { have: p.have, wall: p.wall };
+            said = footer ? _t('Footer bars cover {have} panels, the wall is {wall}.', v) : _t('Header bars cover {have} panels, the wall is {wall}.', v);
         } else {
-            said = p.overlap ? `${m.word} bars overlap.` : `${m.word} bars leave a gap.`;
+            said = p.overlap ? overlap() : footer ? _t('Footer bars leave a gap.') : _t('Header bars leave a gap.');
         }
+        if (!named) return said;
+        // (only English takes a small letter after the name)
         const name = m.name || (m.layer && m.layer.name) || '';
-        return named ? `${name}: ${said.charAt(0).toLowerCase()}${said.slice(1)}` : said;
+        return `${name}: ${lrdI18n.lang() === 'en' ? said.charAt(0).toLowerCase() + said.slice(1) : said}`;
     }
 
     // One message for the toast and the exports, '' when every row fits.
     riggingFitWarning(misfits = this.riggingShownMisfits()) {
         if (!misfits.length) return '';
         const lines = misfits.slice(0, 4).map(m => this.riggingMisfitLine(m));
-        if (misfits.length > 4) lines.push(`And ${misfits.length - 4} more.`);
-        return `Header/Footer bars no longer fit. ${lines.join(' ')} Press Auto on the Header/Footer tab to fit them.`;
+        if (misfits.length > 4) lines.push(_t('And {n} more.', { n: misfits.length - 4 }));
+        return [_t('Header/Footer bars no longer fit.'), ...lines, _t('Press Auto on the Header/Footer tab to fit them.')].join(' ');
     }
 
     // After a commit (updateLayers): says so once when the edit left a row
@@ -1598,9 +1619,9 @@ class _Rigging {
             this._toast(this.riggingFitWarning(fresh), true, 8000);
         }
         if (fresh.length) {
-            this._logRigging('rigging_bars_no_longer_fit', {
-                rows: fresh.slice(0, 8).map(m => this.riggingMisfitLine(m)), offer: 'Auto',
-            }, `Header/Footer bars no longer fit: ${fresh.slice(0, 4).map(m => this.riggingMisfitLine(m)).join(' ')} Auto offered.`, 'warn');
+            const rows = lrdI18n.english(() => fresh.slice(0, 8).map(m => this.riggingMisfitLine(m)));
+            this._logRigging('rigging_bars_no_longer_fit', { rows, offer: 'Auto' },
+                `Header/Footer bars no longer fit: ${rows.slice(0, 4).join(' ')} Auto offered.`, 'warn');
         }
         this.refreshRiggingTotals();
     }
@@ -1626,11 +1647,11 @@ class _Rigging {
         const hangPart = document.getElementById('rigging-overhang-section');
         const hangText = document.getElementById('rigging-overhang-text');
         if (hangPart) hangPart.style.display = hang.length ? '' : 'none';
-        if (hangText) hangText.textContent = hang.slice(0, 6).concat(hang.length > 6 ? [`And ${hang.length - 6} more.`] : []).join('\n');
+        if (hangText) hangText.textContent = hang.slice(0, 6).concat(hang.length > 6 ? [_t('And {n} more.', { n: hang.length - 6 })] : []).join('\n');
         const fitPart = document.getElementById('rigging-fit-section');
         if (fitPart) fitPart.style.display = misfits.length ? '' : 'none';
         const lines = misfits.slice(0, 6).map(m => this.riggingMisfitLine(m));
-        if (misfits.length > 6) lines.push(`And ${misfits.length - 6} more.`);
+        if (misfits.length > 6) lines.push(_t('And {n} more.', { n: misfits.length - 6 }));
         text.textContent = lines.join('\n');
         const bothPart = document.getElementById('rigging-both-section');
         const list = document.getElementById('rigging-both-list');
@@ -1664,8 +1685,10 @@ class _Rigging {
                         b.style.setProperty('font-size', '11px', 'important');
                         b.dataset.layerId = String(l.id);
                         b.dataset.keep = k;
-                        b.textContent = KIND_WORD[k];
-                        b.setAttribute('data-tooltip', `Keep ${KIND_WORD[k]}, keep this screen's ${k} bars and take its ${k === 'header' ? 'footer' : 'header'} bars off. A screen has bars on one side.`);
+                        b.textContent = _t(KIND_WORD[k]);
+                        b.setAttribute('data-tooltip', k === 'header'
+                            ? _t("Keep Header, keep this screen's header bars and take its footer bars off. A screen has bars on one side.")
+                            : _t("Keep Footer, keep this screen's footer bars and take its header bars off. A screen has bars on one side."));
                         btns.appendChild(b);
                     }
                     rowEl.append(name, btns);
@@ -1899,8 +1922,8 @@ class _Rigging {
                 .forEach(size => parts.push([RiggingMath.cornerName(size, kind), corners[size]]));
             parts.forEach(([type, qty]) => rows.push({
                 type, length: 'EA', qty,
-                label: miss ? `${name} (bars no longer fit)` : name,
-                notes: miss ? `${this.riggingMisfitLine(miss, false)} Press Auto on the Header/Footer tab.` : '',
+                label: miss ? _t('{name} (bars no longer fit)', { name }) : name,
+                notes: miss ? `${this.riggingMisfitLine(miss, false)} ${_t('Press Auto on the Header/Footer tab.')}` : '',
                 side: 'rigging',
             }));
         }
