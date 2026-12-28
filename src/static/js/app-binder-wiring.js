@@ -3709,7 +3709,10 @@ class _BinderWiring {
         // side first, where that side is clear (_bwTagSides)
         const sides = this._bwTagSides(painted.labels || [], P.discs, P.runs, painted.image,
                                        painted.names || [], geo && geo.wall, K);
-        const onTop = this._bwTagsOnTop(book, ctx, sides.labels, painted.image, wireWhy);
+        // (one a name plate lies over waits for the plate, below)
+        const named = (k) => (painted.names || []).some(n => Math.min(k.x + k.w, n.x + n.w) - Math.max(k.x, n.x) > 0
+            && Math.min(k.y + k.h, n.y + n.h) - Math.max(k.y, n.y) > 0);
+        const onTop = this._bwTagsOnTop(book, ctx, sides.labels.filter(k => !named(k)), painted.image, wireWhy);
         if (log) {
             log.tagsOnTop = onTop;
             log.tagSides = { moved: sides.moved, stayed: sides.stayed };
@@ -3717,12 +3720,14 @@ class _BinderWiring {
             log.names = (painted.names || []).map(n => ({ x: n.x, y: n.y, w: n.w, h: n.h }));
         }
 
-        // and the screen's name plate over everything - the runs, the tags,
-        // and the rulers, the wall's outline and the stage line the sheet
-        // draws after this - where its tab has it, never moved (owner,
-        // 2026-12-03: "Just put it on top. Keep plates where they are in
-        // the app."): laid by the sheet once it has drawn all of them,
-        // through the `layPlates` of the wall it hands back
+        // and the screen's name plate over the runs, the rulers, the wall's
+        // outline and the stage line the sheet draws after this, where its
+        // tab has it (owner, 2026-12-03: "Just put it on top. Keep plates
+        // where they are in the app."): laid by the sheet once it has drawn
+        // all of them, through the `layPlates` of the wall it hands back.
+        // Over the plate only the circuits' own bubbles, on it already
+        // (canvas-labels.js _marksOverNames) with the hue ring here, and the
+        // cable tags it would have covered (2026-12-28).
         const plates = painted.plates;
 
         this._bInkMark(book, 'unplaced note', 'cabinets left unplaced');
@@ -3739,6 +3744,14 @@ class _BinderWiring {
             geo.layPlates = () => {
                 const laid = plates && plates.canvas ? this._bLayPlates(book, plates.canvas, plates.rect, plates.ink) : null;
                 if (plates && plates.canvas) { plates.canvas.width = 0; plates.canvas = null; }
+                if (!printer && !P.isData) {
+                    this._bInkMark(book, 'disc rings', wireWhy);
+                    P.discs.filter(d => !d.end && d.hue && d.r > 0 && named({ x: d.x - d.r, y: d.y - d.r, w: 2 * d.r, h: 2 * d.r }))
+                        .forEach(d => this._bwRing(ctx, d.x, d.y, d.r, d.hue, DISC_RIM * K));
+                }
+                const over = this._bwTagsOnTop(book, ctx, sides.labels.filter(named), painted.image, wireWhy);
+                this._bInkMark(book, null);
+                if (log && over.length) log.tagsOnTop = log.tagsOnTop.concat(over.map(t => ({ ...t, overName: true })));
                 if (log) log.plate = laid;
                 return laid;
             };

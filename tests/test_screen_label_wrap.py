@@ -338,16 +338,19 @@ def test_a_long_name_wraps_and_the_hit_rect_covers_every_line(page):
     """A screen name wider than the wall at 150 px wraps at its spaces; the
     plate - and the drag hit rect - is as tall as all of its lines and no
     wider than the wall, and the port line still sits beneath the last of
-    them."""
+    them. As wide as the wall, the name has no spot clear of the ports'
+    bubbles at 150 px, so it is drawn a step smaller, plate and lines alike
+    (tests/test_names_off_tags.py)."""
     pg, seed = page
     out = pg.evaluate(DRAW_JS, ['data-flow', BIG, True, LONG_NAME, False])
     name_lines, info = _check_wrapped('data-flow', out, BIG, LONG_NAME)
     assert len(name_lines) >= 2, [t['t'] for t in name_lines]
     rect = out['rect']
-    assert rect['y2'] - rect['y1'] == pytest.approx(len(name_lines) * (BIG + LEAD) + 2 * PAD, abs=0.01)
+    k = (rect['y2'] - rect['y1']) / (len(name_lines) * (BIG + LEAD) + 2 * PAD)
+    assert any(k == pytest.approx(s, abs=0.001) for s in (1, 0.9, 0.8, 0.7, 0.6)), (k, rect)
     assert rect['x2'] - rect['x1'] <= out['bounds']['width'] + 0.5, (rect, out['bounds'])
     widest = max(t['w'] for t in name_lines)
-    assert rect['x2'] - rect['x1'] == pytest.approx(widest + 2 * PAD, abs=0.01)
+    assert rect['x2'] - rect['x1'] == pytest.approx(k * (widest + 2 * PAD), abs=0.01)
     # every name line inside the plate, the info lines below it
     for t in name_lines:
         assert rect['y1'] < t['y'] < rect['y2'], (t, rect)

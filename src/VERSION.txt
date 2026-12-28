@@ -145,6 +145,12 @@ DATA MAP
   a tag at the end of a wall is centered on its port, on one line or two.
   Where another screen or the edge of the picture is in the way, the tag
   still moves over to stay clear of it. The Power map does the same.
+- FIX: A screen's name no longer hides a circuit's bubble or cable tag, on
+  Data and Power, in the app, the binder and every export. A name you have
+  not moved steps over to the nearest clear spot on its screen, and is
+  drawn a little smaller only when it fits nowhere. A name you placed
+  stays exactly where you put it, and any bubble or tag it touches is
+  drawn on top of it, so the length always reads.
 
 HEADER/FOOTER
 

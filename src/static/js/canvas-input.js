@@ -3,6 +3,11 @@
 // and before main.js; every method here lands on CanvasRenderer.prototype by
 // name, so a name defined in two canvas-*.js files is a silent overwrite -
 // tests/test_js_modules.py fails on that.
+
+// The stored offset of a name somebody dropped on the very middle of its
+// wall (_nameDropped): too small to see, and not the automatic place's none.
+const NAME_HELD = 0.01;
+
 Object.assign(CanvasRenderer.prototype, {
     handleMouseDown(e) {
         // Last known cursor position, for the focus-loss finalizer
@@ -201,7 +206,7 @@ Object.assign(CanvasRenderer.prototype, {
                     currentOffsetX = layer.screenNameOffsetXShowLook || 0;
                     currentOffsetY = layer.screenNameOffsetYShowLook || 0;
                 }
-                this.screenNameStartOffset = { x: currentOffsetX, y: currentOffsetY };
+                this._nameDragFrom(layer._screenNameHitRect, currentOffsetX, currentOffsetY);
                 this.canvas.style.cursor = 'move';
                 return;
             }
@@ -231,10 +236,7 @@ Object.assign(CanvasRenderer.prototype, {
                 this.dragScreenNameStartX = worldX;
                 this.dragScreenNameStartY = worldY;
                 const _f = this._screenNameOffsetFields();
-                this.screenNameStartOffset = {
-                    x: _plan.group[_f.x] || 0,
-                    y: _plan.group[_f.y] || 0,
-                };
+                this._nameDragFrom(_gr, _plan.group[_f.x] || 0, _plan.group[_f.y] || 0);
                 this.canvas.style.cursor = 'move';
                 return;
             }
@@ -467,7 +469,7 @@ Object.assign(CanvasRenderer.prototype, {
                         currentOffsetY = window.app.currentLayer.screenNameOffsetYRigging || 0;
                     }
 
-                    this.screenNameStartOffset = { x: currentOffsetX, y: currentOffsetY };
+                    this._nameDragFrom(window.app.currentLayer._screenNameHitRect, currentOffsetX, currentOffsetY);
                     return;
                 }
             }
@@ -711,10 +713,7 @@ Object.assign(CanvasRenderer.prototype, {
                         currentOffsetY = window.app.currentLayer.screenNameOffsetYRigging || 0;
                     }
                     
-                    this.screenNameStartOffset = {
-                        x: currentOffsetX,
-                        y: currentOffsetY
-                    };
+                    this._nameDragFrom(window.app.currentLayer._screenNameHitRect, currentOffsetX, currentOffsetY);
                 }
             }
         } else if (e.button === 0 && e.altKey && e.shiftKey) {
@@ -1185,6 +1184,8 @@ Object.assign(CanvasRenderer.prototype, {
                 // Calculate raw offset from drag
                 const dx = worldX - this.dragScreenNameStartX;
                 const dy = worldY - this.dragScreenNameStartY;
+                if (!dx && !dy && !this._nameDragMoved) return;
+                this._nameDragMoved = true;
 
                 // v0.8.7.2: screen-name offsets are stored in *visual* (viewer)
                 // space so toggling Front<->Back keeps the label visually in
@@ -1253,6 +1254,8 @@ Object.assign(CanvasRenderer.prototype, {
 
                 const dx = worldX - this.dragScreenNameStartX;
                 const dy = worldY - this.dragScreenNameStartY;
+                if (!dx && !dy && !this._nameDragMoved) return;
+                this._nameDragMoved = true;
                 const _mirrorActive = (() => {
                     if (typeof this._effectiveLayerCanvasId !== 'function') return false;
                     const cid = this._effectiveLayerCanvasId(layer);
@@ -2084,7 +2087,9 @@ Object.assign(CanvasRenderer.prototype, {
                     currentOffsetY = layer.screenNameOffsetYShowLook || 0;
                 }
 
-                const moved = currentOffsetX !== this.screenNameStartOffset.x || currentOffsetY !== this.screenNameStartOffset.y;
+                const _nameF = this._screenNameOffsetFields();
+                const moved = this._nameDropped(layer, _nameF)
+                    || currentOffsetX !== this._nameDragStored.x || currentOffsetY !== this._nameDragStored.y;
                 if (moved && typeof window.app.saveState === 'function') {
                     window.app.saveState('Move Screen Name');
                     // Undo audit: the group-headline drag below persists to
@@ -2108,8 +2113,9 @@ Object.assign(CanvasRenderer.prototype, {
             // persistence is a project save rather than a layer PUT.
             if (group && window.app) {
                 const f = this._screenNameOffsetFields();
-                const moved = (group[f.x] || 0) !== this.screenNameStartOffset.x
-                    || (group[f.y] || 0) !== this.screenNameStartOffset.y;
+                const moved = this._nameDropped(group, f)
+                    || (group[f.x] || 0) !== this._nameDragStored.x
+                    || (group[f.y] || 0) !== this._nameDragStored.y;
                 if (moved && typeof window.app.saveState === 'function') {
                     window.app.saveState('Move Group Name');
                 }
@@ -2678,6 +2684,30 @@ Object.assign(CanvasRenderer.prototype, {
             });
         }
         this.canvas.style.cursor = 'default';
+    },
+
+    // A drag of a screen's name (or a group's headline) starts, stored at
+    // (x, y). It moves from where the name is drawn: one at its automatic
+    // place may stand a step off the circuits' writing (`rect.step`,
+    // canvas-labels.js _nameStep), and would jump back by it otherwise.
+    _nameDragFrom(rect, x, y) {
+        const step = rect && rect.viewMode === this.viewMode && rect.step ? rect.step : null;
+        this._nameDragStored = { x, y };
+        this._nameDragStepped = !!step;
+        this._nameDragMoved = false;
+        this.screenNameStartOffset = { x: x + (step ? step.x : 0), y: y + (step ? step.y : 0) };
+    },
+
+    // ...and ends. A name that had stepped aside, dropped on the very middle
+    // of its wall, is stored a hair off it: somebody put it there, so it
+    // stays there with the tags over it, where no offset at all is the
+    // automatic place (Reset position gives that back). True where it did.
+    _nameDropped(owner, f) {
+        const moved = this._nameDragMoved;
+        this._nameDragMoved = false;
+        if (!moved || !this._nameDragStepped || owner[f.x] || owner[f.y]) return false;
+        owner[f.x] = NAME_HELD;
+        return true;
     },
 
     // Is this point on the current screen's name label in this view? The

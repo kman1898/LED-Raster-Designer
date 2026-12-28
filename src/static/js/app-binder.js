@@ -6781,8 +6781,11 @@ class _Binder {
         const out = { canvas: c, ink: null, whole: false };
         // (an image or text layer over the plate is cut out of it: no ink)
         const cutting = () => cx.globalCompositeOperation === 'destination-out';
+        // (the bubbles a plate covers, drawn over it: inside its own ink, and
+        // the map's lettering already)
+        const again = () => !!r._markReplay;
         const grow = (x, y, w, h) => {
-            if (cutting()) return;
+            if (cutting() || again()) return;
             const m = cx.getTransform();
             for (const [px, py] of [[x, y], [x + w, y], [x, y + h], [x + w, y + h]]) {
                 const X = m.a * px + m.c * py + m.e, Y = m.b * px + m.d * py + m.f;
@@ -6798,14 +6801,14 @@ class _Binder {
             const left = mt.actualBoundingBoxLeft || 0, right = mt.actualBoundingBoxRight || mt.width;
             const up = mt.actualBoundingBoxAscent || 0, down = mt.actualBoundingBoxDescent || 0;
             grow(x - left, y - up, left + right, up + down);
-            if (book.log && book.log.mapTexts && !cutting()) book.log.mapTexts.push(String(t));
+            if (book.log && book.log.mapTexts && !cutting() && !again()) book.log.mapTexts.push(String(t));
             return w === undefined ? fillText(t, x, y) : fillText(t, x, y, w);
         };
         // anything else put down: the canvas is laid whole
         for (const k of ['fill', 'stroke', 'strokeRect', 'strokeText', 'drawImage']) {
             const real = cx[k].bind(cx);
             cx[k] = (...a) => {
-                if (!cutting()) { out.whole = true; out.ink = [0, 0, c.width, c.height]; }
+                if (!cutting() && !again()) { out.whole = true; out.ink = [0, 0, c.width, c.height]; }
                 return real(...a);
             };
         }
@@ -7278,9 +7281,10 @@ class _Binder {
                 // stage alone renders onto a canvas of its own at the same
                 // size and transform, so the plate stands exactly where its
                 // tab has it, mirrored on a rear sheet as the map is. The
-                // sheet lays it after everything else (_bLayPlates). The
-                // plate is never moved and nothing is laid round it; the
-                // tab's Screen Name switch is the only way off.
+                // sheet lays it after everything else (_bLayPlates), and
+                // over it only the bubbles and cable tags it would cover
+                // (2026-12-28). The tab's Screen Name switch is the only way
+                // off.
                 const stagesAll = (window.CanvasRenderer && window.CanvasRenderer.RENDER_STAGES) || [];
                 const platesLater = this._binderPlatesLater && !binderHidesNames(view)
                     && stagesAll.includes('Screen name') ? this._binderPlatesLater : null;
