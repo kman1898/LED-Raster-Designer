@@ -664,7 +664,7 @@ def test_save_and_every_export_do_nothing_behind_the_start_page(e2e_server, pw_b
         pg.evaluate("""() => { const app = window.app; window.__files = {save: 0, open: 0};
             app.saveBlobWithPicker = () => { window.__files.save += 1; return Promise.resolve({saved: false}); };
             app.loadProjectFromFile = () => { window.__files.open += 1; return Promise.resolve(false); }; }""")
-        nothing_opened = """() => ['export-modal', 'pull-sheet-modal'].every(id => {
+        nothing_opened = """() => ['export-modal', 'pull-sheet-modal', 'cable-labels-modal'].every(id => {
             const m = document.getElementById(id); return !m || m.style.display === 'none' || m.style.display === ''; })"""
 
         def held(where):
@@ -672,7 +672,8 @@ def test_save_and_every_export_do_nothing_behind_the_start_page(e2e_server, pw_b
                 pg.keyboard.press(key)
             pg.evaluate("""() => { const app = window.app;
                 ['save', 'export-png', 'export-psd', 'export-svg', 'export-pdf', 'export-resolume-xml',
-                 'export-obj', 'export-3d-png', 'pull-sheet', 'export-pull-sheet', 'export-binder']
+                 'export-obj', 'export-3d-png', 'pull-sheet', 'export-pull-sheet', 'cable-labels',
+                 'export-binder']
                     .forEach(a => app.handleMenuAction(a));
                 app.openScreenBinderExport(app.project.layers[0]);
                 document.getElementById('btn-export').click(); }""")

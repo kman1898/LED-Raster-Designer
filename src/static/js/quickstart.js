@@ -997,6 +997,14 @@
         if (a) a._pullSheetReturnToExport = false;
         if (m) m.style.display = 'none';
     }
+    // The Cable Labels window (app-cable-labels.js), closed here without the
+    // window's own keeping of its choices.
+    function labelsOpen() { var m = $('#cable-labels-modal'); return !!m && m.style.display === 'block'; }
+    function closeLabels() {
+        var a = A(), m = $('#cable-labels-modal');
+        if (a) a._cableLabels = null;
+        if (m) m.style.display = 'none';
+    }
     function hideMenus() {
         // Leaving a guide takes every menu down at once (end). One up while
         // the world goes back is the person's own.
@@ -4018,6 +4026,7 @@
         if (typeof a.closeStartPage === 'function') a.closeStartPage();
         hideMenus();
         closePullSheet();
+        closeLabels();
         closeExport();
         closeOutput();
         closeLogs();
@@ -9875,6 +9884,66 @@
             },
             after: function () { hideMenus(); closePaperworkPanel(); }
         },
+        // File > Cable Labels (1.8.0, app-cable-labels.js): the window opens
+        // on the show's sheets; a click on a label leaves its cable out, a
+        // click under Left out puts it back, and Close leaves the show as it
+        // was. The two buttons would open the save dialog, so the guide
+        // stops short of them.
+        cableLabels: {
+            since: '1.8.0',
+            target: '[data-menu="file"]', place: 'bottom', title: 'Print labels for your cables',
+            avoid: ['#menu-file [data-action="cable-labels"]', '#cable-labels-sheets .cl-sheet', '#cable-labels-out', '#cable-labels-close'],
+            body: 'File &rsaquo; Cable Labels puts two stickers for every cable on sheets you can buy, with the show&rsquo;s own names. Click a label to leave its cable out, then save a PDF or a spreadsheet.',
+            before: function () { closeExport(); hideMenus(); closeLabels(); },
+            act: function (t) {
+                var drawn = function (find) {
+                    var m = $('#cable-labels-modal');
+                    return labelsOpen() && m.dataset.busy === '0' ? $(find) : null;
+                };
+                return t.click('[data-menu="file"]').then(function () {
+                    return t.wait(function () { var m = $('#menu-file'); return m && m.style.display === 'block' ? m : null; });
+                }).then(function (m) {
+                    if (!m) throw new Error('the File menu did not open');
+                    return t.click('#menu-file [data-action="cable-labels"]');
+                }).then(function () {
+                    return t.wait(function () { return drawn('#cable-labels-sheets .cl-label'); }, 30000);
+                }).then(function (label) {
+                    if (!label) throw new Error('the labels were not drawn');
+                    t.mem.count = $('#cable-labels-count').textContent;
+                    t.mem.cable = label.dataset.cable;
+                    return t.spot($('#cable-labels-modal .modal-content')).then(function () { return t.pause(PACE.opened); });
+                }).then(function () {
+                    // (a label is drawn, not a button: the click is sent to it)
+                    return t.hover('#cable-labels-sheets .cl-label');
+                }).then(function (p) {
+                    press(true); ripple(p.x, p.y);
+                    return t.pause(200);
+                }).then(function () {
+                    press(false);
+                    $('#cable-labels-sheets .cl-label').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+                    return t.wait(function () { return drawn('#cable-labels-out .cl-out'); });
+                }).then(function (out) {
+                    if (!out || out.dataset.cable !== t.mem.cable) throw new Error('the cable was not left out');
+                    t.mem.name = out.querySelector('b').textContent;
+                    return t.pause(PACE.acted);
+                }).then(function () {
+                    return t.click('#cable-labels-out .cl-out');
+                }).then(function () {
+                    return t.wait(function () { return !$('#cable-labels-out .cl-out') && drawn('#cable-labels-sheets .cl-label'); });
+                }).then(function (back) {
+                    if (!back) throw new Error('the cable was not put back');
+                    t.mem.back = $('#cable-labels-count').textContent;
+                    return t.click('#cable-labels-close');
+                }).then(function () {
+                    return t.wait(function () { return !labelsOpen(); });
+                });
+            },
+            check: function (mem) {
+                if (!mem.name || mem.back !== mem.count || labelsOpen()) return null;
+                return mem.count + '. ' + mem.name + ' was left out and put back; Close put the window away and nothing was saved.';
+            },
+            after: function () { hideMenus(); closeLabels(); }
+        },
         preferences: {
             // Preferences stays up into the next step, Controls.
             window: 'prefs',
@@ -13072,7 +13141,7 @@
         pixelGroups: ['groupScreens', 'groupNames', 'groupDrag', 'groupMove'],
         // Binder and Exports
         binder: ['exportBinder', 'screenOrder', 'wiringTick', 'binderMode', 'binderView', 'riggingSheet',
-                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'screenPng', 'showPaperwork', 'combinePages', 'preferences',
+                 'fiberPage', 'titleBlock', 'factsSheet', 'factsTick', 'fileExports', 'objExport', 'screenPng', 'showPaperwork', 'combinePages', 'cableLabels', 'preferences',
                  'controls', 'fileQuit']
     };
     // Steps that put in practice hardware or screens of their own: they

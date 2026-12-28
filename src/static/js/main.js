@@ -62,6 +62,7 @@ import './app-cable-stock.js';
 import './app-beaches.js';
 import './app-cable-copy.js';
 import './app-pull-sheet-editor.js';
+import './app-cable-labels.js';
 import './app-binder.js';
 import './app-binder-wiring.js';
 import './app-binder-fiber.js';

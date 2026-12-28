@@ -114,6 +114,7 @@
             <div class="menu-option" data-action="export-3d-png" data-label="Export 3D PNG"></div>
             <div class="menu-option" data-action="pull-sheet" data-label="Pull Sheet…"></div>
             <div class="menu-option" data-action="export-pull-sheet" data-label="Export Pull Sheet"></div>
+            <div class="menu-option" data-action="cable-labels" data-label="Cable Labels…"></div>
             <div class="menu-option" data-action="export-binder" data-label="Export Binder"></div>
             <div class="menu-divider"></div>
             <div class="menu-option" data-action="preferences" data-label="Preferences" data-shortcut-mac="Cmd+," data-shortcut-win="Ctrl+,"></div>
@@ -3620,6 +3621,45 @@
                 <span id="pull-sheet-no-length" class="pull-no-length" style="display: none;"></span>
                 <span style="flex: 1;"></span>
                 <button type="button" id="pull-sheet-close" class="btn">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cable Labels (app-cable-labels.js): two labels a cable on sticker
+         sheets, the choices on the left and the sheets as they print on the
+         right, saved as a PDF or a spreadsheet. -->
+    <div id="cable-labels-modal" class="modal" style="display: none;">
+        <div class="modal-content cable-labels-content" tabindex="-1">
+            <h2 class="cable-labels-title">Cable Labels <span id="cable-labels-show"></span></h2>
+            <div class="cable-labels-body">
+                <div class="cable-labels-side">
+                    <div class="cl-field">
+                        <h3>Label</h3>
+                        <div id="cable-labels-kinds"></div>
+                        <div class="cl-links">
+                            <button type="button" id="cable-labels-none" class="btn" data-tooltip="Leave every cable out, then click the few you want back: how to print one label again.">Leave all out</button>
+                            <button type="button" id="cable-labels-all" class="btn" data-tooltip="Put every cable left out back on the sheets.">Put all back</button>
+                        </div>
+                    </div>
+                    <div class="cl-field">
+                        <h3>Sheet</h3>
+                        <select id="cable-labels-sheet" aria-label="Sheet" data-tooltip="The sticker sheet in the printer, by its label size and product number."></select>
+                        <label class="cl-start">Start at label <input type="number" id="cable-labels-start" min="1" step="1" autocomplete="off" data-tooltip="On a sheet with labels already used, the first one left, counted along each row from the top left."></label>
+                    </div>
+                    <div class="cl-save">
+                        <div id="cable-labels-count"></div>
+                        <button type="button" id="cable-labels-pdf" class="btn btn-primary" data-tooltip="Save the sheets as a PDF.">Save PDF</button>
+                        <button type="button" id="cable-labels-csv" class="btn" data-tooltip="Save the labels as a spreadsheet (.csv), a row for each label, for label software.">Save Spreadsheet</button>
+                        <p>Print the PDF at 100% (actual size), never &ldquo;fit to page&rdquo;.</p>
+                        <p id="cable-labels-missing" class="cl-missing" style="display: none;"></p>
+                    </div>
+                    <button type="button" id="cable-labels-close" class="btn">Close</button>
+                </div>
+                <div class="cable-labels-pane" id="cable-labels-pane">
+                    <div class="cl-hint">Every cable gets two labels, one for each end. Click a label to leave its cable out.</div>
+                    <div id="cable-labels-sheets"></div>
+                    <div id="cable-labels-out" style="display: none;"></div>
+                </div>
             </div>
         </div>
     </div>

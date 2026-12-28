@@ -220,6 +220,7 @@ class _MenuBar {
             // Balance phase legs: Esc is Leave it (or Close), never Apply
             'balance-modal': 'balance-leave',
             'pull-sheet-modal': 'pull-sheet-close',
+            'cable-labels-modal': 'cable-labels-close',
         };
         const top = [...document.querySelectorAll('.modal')]
             .filter(m => m.style.display !== 'none' && getComputedStyle(m).display !== 'none')
@@ -442,6 +443,10 @@ class _MenuBar {
                 break;
             case 'export-pull-sheet':
                 this.openExportModal('pull-sheet');
+                break;
+            case 'cable-labels':
+                // Sticker sheets for the show's cables (app-cable-labels.js).
+                this.openCableLabels();
                 break;
             case 'show-paperwork':
                 this.showPaperwork();

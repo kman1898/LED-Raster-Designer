@@ -624,6 +624,17 @@ def _m_pull_sheet(d):
     return text
 
 
+def _m_cable_labels(d):
+    text = f"Cable labels written: {_plural(d.get('cables') or 0, 'cable')}, {_plural(d.get('labels') or 0, 'label')}"
+    if d.get('pages') is not None:
+        text += f", {_plural(d.get('pages'), 'sheet')}"
+    if d.get('format') == 'csv':
+        text += ', as a spreadsheet'
+    if d.get('bytes') is not None:
+        text += f", {d.get('bytes'):,} bytes"
+    return text
+
+
 def _m_xml_export(d):
     text = f"Advanced Output XML written: {d.get('raster') or '?'}, {_plural(d.get('layers') or 0, 'screen')}"
     if d.get('slices') is not None:
@@ -660,6 +671,7 @@ _FORMATTERS = {
     'sync_echoes_folded': _m_sync_fold,
     'socket_layer_updated': _m_socket_layer,
     'export_pull_sheet': _m_pull_sheet,
+    'export_cable_labels': _m_cable_labels,
     'export_resolume': _m_xml_export,
     'export_svg': _m_svg,
 }

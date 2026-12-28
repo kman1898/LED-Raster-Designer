@@ -2866,6 +2866,8 @@ class _Wiring {
         // The pull-sheet editor modal (File > Pull Sheet…, and the dialog's
         // "Edit rows…") - app-pull-sheet-editor.js.
         if (typeof this.initPullSheetEditor === 'function') this.initPullSheetEditor();
+        // The Cable Labels window (File > Cable Labels…) - app-cable-labels.js.
+        if (typeof this.initCableLabels === 'function') this.initCableLabels();
         // The binder's own section (scope, palette, maps, pages) - app-binder.js.
         if (typeof this.initBinderControls === 'function') this.initBinderControls();
         // 3D PNG's own section (view, size, background) and the 3D tab's

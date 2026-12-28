@@ -383,8 +383,8 @@ class _PullList {
     }
 
     // THE one queue for the pull sheet's project POSTs - its settings, its
-    // edits and the show's cable unit (app-cable-units.js), which relabels
-    // the edits. One POST in flight, at most one waiting; a call while one
+    // edits, the cable labels' choices and the show's cable unit
+    // (app-cable-units.js), which relabels the edits. One POST in flight, at most one waiting; a call while one
     // is in flight adds its keys to the waiting one, and every body is read
     // off the project when it is SENT, so the latest state always lands
     // last (two queues let a slow stale POST land after a newer one).
@@ -416,6 +416,8 @@ class _PullList {
             pullSheet: () => p.pullSheet || {},
             // the show's cable stock (app-cable-stock.js); null clears it
             cableStock: () => (p.cableStock === undefined ? null : p.cableStock),
+            // the Cable Labels window's choices (app-cable-labels.js)
+            cableLabels: () => p.cableLabels || null,
         };
         const body = {};
         q.keys.forEach(k => { if (value[k]) body[k] = value[k](); });
@@ -1516,6 +1518,14 @@ class _PullList {
         // The data ports left off for want of a typed length, as the walk
         // skips them (_pullScreenList).
         const noLength = [];
+        // Each CABLE as the walk says its row, one entry a cable (`_cables`
+        // below): what the cable labels are printed from (pullCables).
+        const cables = [];
+        const snakeMains = new Set();     // the snakes a port's own end rides
+        const cabled = (r, kind, key, name, more = {}) => {
+            cables.push({ kind, key, name, row: r, ...more });
+            return r;
+        };
         const fiberSeen = new Set();      // a box's fiber trunk, said once
         // each MTP end's breakout and patch cables, by the links they serve
         const mtpEnds = this._pullMtpEndsByLink();
@@ -1591,7 +1601,7 @@ class _PullList {
             for (const layer of base.layers) {
                 const scr = this._pullScreenList(layer, {
                     settings, distroById, boxesSeen, directSeen, breakoutsSeen, twofersSeen, snakesSeen, fiberSeen, hw, saidOnce, mtpEnds,
-                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength,
+                    distroFirstLayer, boxFirstLayer, procFirstLayer, rid, boxLabels, boxOverflows, noLength, cabled, snakeMains,
                 });
                 byScreen[layer.id] = scr;
                 // Every row goes where the device that produced it sits;
@@ -1773,6 +1783,7 @@ class _PullList {
                     if (l.copper) {
                         const [type, length, qty, label, notes] = this._pullCopperCells(l);
                         r = { type, length, qty, label, notes, side: 'data' };
+                        cabled(r, 'data', key, label, { box: l.box.id, link: l.key });
                     } else {
                         const ft = this.parseCableLength(l.cable.ft);
                         const has = Number.isFinite(ft) && ft > 0;
@@ -1781,6 +1792,8 @@ class _PullList {
                               label: l.cable.name || '', notes: has ? this.fiberCableOverText(l.cable) : 'no length',
                               side: 'data' };
                         if (len.pieces) r._pieces = len.pieces.slice();
+                        cabled(r, this.fiberCableIsSnake(l.cable) ? 'snake' : 'fiber', key, l.cable.name || r.type,
+                               { cable: l.cable.id });
                     }
                     place(r);
                 }
@@ -1804,6 +1817,7 @@ class _PullList {
                 fiberSeen.add(key);
                 const r = { type: c.type, length: c.pull.length, qty: 1, label: c.label, notes: c.pull.notes, side: 'data' };
                 if (c.pull.pieces) r._pieces = c.pull.pieces.slice();
+                cabled(r, 'fiber', key, c.label || c.type, { cable: c.cableId });
                 at(r, c.pull.at);
             }
             for (const b of pick.barrels) {
@@ -1971,7 +1985,66 @@ class _PullList {
             p.pos = at ? byName.get(at) || `loc:${at}` : ownKey.get(p.layer.id);
         });
         Object.defineProperty(out, '_noLength', { value: noLength });
+        // (a snake is a backup cable where only returns ride it)
+        cables.forEach(c => { if (c.snake && c.kind === 'snake') c.backup = !snakeMains.has(c.snake); });
+        Object.defineProperty(out, '_cables', { value: cables });
         return out;
+    }
+
+    // THE SHOW'S CABLES, ONE ENTRY A CABLE, off the walk that says the pull
+    // sheet's rows (buildPullList), so a cable's label can never name or
+    // measure it another way:
+    //   [{ kind, key, name, type, length, layerIds, backup, pieces, posKey,
+    //      ...what its ends are read by }]
+    // `kind` is 'data' (a home run, a snake's extension, a Cat link to a
+    // breakout box), 'snake', 'fiber' or 'multi' (a multi's home run, a Soca
+    // two-fer's too); `key` names the cable itself (its socket, its snake, its
+    // fiber, its distro and number), never its place in a list.
+    //   * A port with no home run typed is here with no length, though it adds
+    //     no row (_noLength): the cable is still run.
+    //   * A cable whose row is hidden on the pull sheet is left off, as the
+    //     sheet leaves it off.
+    //   * A label typed over a row on the pull sheet is the cable's name where
+    //     the row stands for that one cable. A row several cables fold into
+    //     cannot say whose name it is, and a snake's row is labeled by its
+    //     ports, so those keep the show's names.
+    pullCables(list = this.buildPullList()) {
+        const edits = this.getPullSheetEdits(list);
+        const found = [];
+        const byKey = new Map();
+        // (two screens put on one socket pull a cable each, as the sheet
+        // counts them: the second's key says it is the second)
+        const add = (c) => {
+            const n = (byKey.get(c.key) || 0) + 1;
+            byKey.set(c.key, n);
+            found.push(n > 1 ? { ...c, key: `${c.key}+${n}` } : c);
+        };
+        for (const { row, ...c } of list._cables || []) {
+            const rowKeys = [...new Set((row._pieces || [row.length]).map(length => this.pullRowKey({ ...row, length })))];
+            add({ ...c, backup: !!c.backup, type: row.type, length: row.length || '', pieces: row._pieces || null,
+                  layerIds: (row._on || []).slice(), posKey: row._pos, rowKeys });
+        }
+        for (const p of this._pullNoLengthOf(list, edits)) {
+            const sharing = list._noLength.filter(x => x.socket === p.socket);
+            add({ kind: 'data', key: `data:${p.socket}`, name: p.label, type: p.type, length: '', pieces: null,
+                  backup: sharing.every(x => x.backup), owner: p.owner, port: p.port,
+                  layerIds: [...new Set(sharing.flatMap(x => x.on))], posKey: p.pos, rowKeys: [] });
+        }
+        const on = new Map();           // position and row -> the cables it counts
+        for (const c of found) {
+            for (const k of c.rowKeys) on.set(`${c.posKey}\n${k}`, (on.get(`${c.posKey}\n${k}`) || 0) + 1);
+        }
+        return found.filter(c => {
+            const pe = edits.positions[c.posKey];
+            const typedOn = pe ? c.rowKeys.map(k => [k, pe.rows.find(r => r && r.key === k)]).filter(x => x[1]) : [];
+            // (one made of several stock pieces is off once every piece's row is)
+            if (typedOn.length && typedOn.length === c.rowKeys.length && typedOn.every(x => x[1].removed)) return false;
+            for (const [k, e] of typedOn) {
+                const typed = e.label == null ? '' : String(e.label).trim();
+                if (typed && c.kind !== 'snake' && on.get(`${c.posKey}\n${k}`) === 1) c.name = typed;
+            }
+            return true;
+        });
     }
 
     // `_pos` on a row, unlisted (it never reaches a paper or the server).
@@ -2028,6 +2101,8 @@ class _PullList {
             rows.push(r);
             return r;
         };
+        // The row of one cable, noted as that cable (pullCables).
+        const cabled = ctx.cabled || ((r) => r);
         const locationOf = (d) => this.pullLocationOf(d);
         // A grouped screen's jumpers are counted per member, each under the
         // screen it sits on (a link joining two members' cabinets counted
@@ -2256,8 +2331,8 @@ class _PullList {
                                box.overfull ? `${box.overfull.circuits} circuits on a `
                                    + `${this._fanWord(box.overfull.size)}-circuit output` : '']
                 .filter(Boolean).join(' · ');
-            const r = row(homeType, this.pullCableLength(box.homeRun, this.pullHomeRunKind(box)), 1, boxLabel,
-                          homeNotes, at);
+            const r = cabled(row(homeType, this.pullCableLength(box.homeRun, this.pullHomeRunKind(box)), 1, boxLabel,
+                                 homeNotes, at), 'multi', `multi:${seenKey}`, boxLabel, { from: distroName });
             breakoutsSeen.add(`${seenKey}|${breakoutType}`);
             const b = row(breakoutType, 'EA', 1, boxLabel, '', at);
             const hrec = hw('distro', box.distroId, distroName);
@@ -2270,8 +2345,9 @@ class _PullList {
             if (box.twofer && !twofersSeen.has(`${box.distroId}|${box.twofer.output}`)) {
                 twofersSeen.add(`${box.distroId}|${box.twofer.output}`);
                 const t = row('Soca two-fer', 'EA', 1, box.twofer.name, '', at);
-                const h = row('Multi', this.pullCableLength(box.twofer.homeRun, 'multi'), 1, box.twofer.name,
-                              box.twofer.homeRun ? '' : 'no length', at);
+                const h = cabled(row('Multi', this.pullCableLength(box.twofer.homeRun, 'multi'), 1, box.twofer.name,
+                                     box.twofer.homeRun ? '' : 'no length', at),
+                                 'multi', `twofer:${box.distroId}|${box.twofer.output}`, box.twofer.name, { from: distroName });
                 hrec.rows.push({ ...h }, { ...t });
             }
         }
@@ -2364,7 +2440,8 @@ class _PullList {
         const boxAt = (owner) => (owner && owner.kind === 'cvt' ? locationOf(owner.rec) : null);
         // `key` reads a self-backing box's backup output (backupCableKey):
         // a cable of its own, never the main output's.
-        const walk = (cardId, socket, label, into, boxId = null, key = null) => {
+        // `backup`: the socket is a port's return.
+        const walk = (cardId, socket, label, into, { boxId = null, key = null, backup = false } = {}) => {
             const owner = owned(cardId, socket, boxId);
             if (!owner) return;
             const at = boxAt(owner);
@@ -2403,13 +2480,17 @@ class _PullList {
                     const key = l.copper ? `cu:${l.box.id}:${l.key}` : `fib:${l.cable.id}`;
                     if (fiberSeen.has(key)) { tagOnce(key); continue; }
                     fiberSeen.add(key);
-                    const r = l.copper ? row(...this._pullCopperCells(l), at) : (() => {
+                    const r = l.copper ? cabled(row(...this._pullCopperCells(l), at), 'data', key,
+                                                this.copperLinkName(l.copper), { box: l.box.id, link: l.key }) : (() => {
                         const ft = this.parseCableLength(l.cable.ft);
                         const has = Number.isFinite(ft) && ft > 0;
                         // a Cat snake past its 10G length warns in Notes,
                         // as a single Cat link does
-                        return row(this.fiberCableTypeText(l.cable), this._pullFiberCableLength(l.cable, ft), 1,
-                                   l.cable.name || '', has ? this.fiberCableOverText(l.cable) : 'no length', at);
+                        const type = this.fiberCableTypeText(l.cable);
+                        return cabled(row(type, this._pullFiberCableLength(l.cable, ft), 1,
+                                          l.cable.name || '', has ? this.fiberCableOverText(l.cable) : 'no length', at),
+                                      this.fiberCableIsSnake(l.cable) ? 'snake' : 'fiber', key, l.cable.name || type,
+                                      { cable: l.cable.id });
                     })();
                     saidOnce.set(key, r);
                     push(r);
@@ -2437,6 +2518,7 @@ class _PullList {
                     fiberSeen.add(box.id);
                     const fr = row((box.fiberType || '').trim() || 'Fiber',
                                    this.pullLengthText(box.fiberFt), 1, into.box, '', at);
+                    cabled(fr, 'fiber', `fiber:${box.id}`, into.box, { from: procName, to: into.box });
                     saidOnce.set(`fiber:${box.id}`, fr);
                     push(fr);
                 } else if (fiberText) {
@@ -2463,6 +2545,7 @@ class _PullList {
                 if (ctx.noLength) {
                     ctx.noLength.push({
                         label, layer, at, socket: `${owner.kind}:${owner.id}:${key || socket}`,
+                        owner, port: socket, backup, on: on.slice(),
                         type: this.pullDataConnectorWord(this.dataPortConnectorId(owner, rec && rec.connector)),
                     });
                 }
@@ -2484,8 +2567,10 @@ class _PullList {
                     // labeled by the socket's own port label, "VX A-1"
                     // (owner, 2026-10-21), the note still naming the snake.
                     const sockLabel = this._pullSocketLabel(owner, socket, label);
-                    push(joined(row(`${extWord} Extension`, this.pullCableLength(cable.ext, 'data'), 1, sockLabel,
-                                    `ext · ${s.name || 'snake'}`, at), extWord));
+                    push(joined(cabled(row(`${extWord} Extension`, this.pullCableLength(cable.ext, 'data'), 1, sockLabel,
+                                           `ext · ${s.name || 'snake'}`, at),
+                                       'data', `ext:${owner.kind}:${owner.id}:${key || socket}`, sockLabel,
+                                       { owner, port: socket, backup, snake: s.id }), extWord));
                     // One barrel per extension (2026-09-07): the coupler
                     // between the fan-out and the extension, in the
                     // extension's connector word ("Cat6 Barrel"), EA, no
@@ -2501,6 +2586,7 @@ class _PullList {
                 // touches, so a snake shared between two machines is on
                 // both their sheets and counted once on the show's.
                 const snakeKey = `snake:${s.id}`;
+                if (!backup && ctx.snakeMains) ctx.snakeMains.add(s.id);
                 if (snakesSeen.has(snakeKey)) { tagOnce(snakeKey); return; }
                 snakesSeen.add(snakeKey);
                 out.snakes.push({ name: s.name || '', ways, ft: s.ft || null,
@@ -2526,6 +2612,7 @@ class _PullList {
                                      snakeRow.label, snakeRow.notes, at), word, Math.max(1, ways));
                 r.apart = snakeKey;
                 r._labels = ports;
+                cabled(r, 'snake', snakeKey, s.name || type, { snake: s.id });
                 saidOnce.set(snakeKey, r);
                 for (const pid of this._snakeProcessorIds(s)) {
                     const p2 = (this.project.processors || [])
@@ -2537,7 +2624,9 @@ class _PullList {
             } else {
                 const word = this.pullDataConnectorWord(cable.id);
                 into.cable = cable.text;
-                push(joined(row(word, this.pullCableLength(cable.ft, 'data'), 1, label, '', at), word));
+                push(joined(cabled(row(word, this.pullCableLength(cable.ft, 'data'), 1, label, '', at),
+                                   'data', `data:${owner.kind}:${owner.id}:${key || socket}`, label,
+                                   { owner, port: socket, backup }), word));
             }
         };
         // A run's jumpers go with the box delivering its primary socket.
@@ -2565,8 +2654,10 @@ class _PullList {
                     ? this.getPortLabelText(layer, run.num, 'return')
                     : this.deriveReturnLabel(run.label);
                 port.backup = { label, cable: null, snake: null, ext: null, box: null };
-                walk(bb.cardId, bb.port, label, port.backup, bb.cvtId || null,
-                     typeof this.backupCableKey === 'function' ? this.backupCableKey(bb) : null);
+                walk(bb.cardId, bb.port, label, port.backup, {
+                    boxId: bb.cvtId || null, backup: true,
+                    key: typeof this.backupCableKey === 'function' ? this.backupCableKey(bb) : null,
+                });
             }
         }
         for (const b of inOrder(dataJumps)) jumpRow(settings.dataJumpName, b);
