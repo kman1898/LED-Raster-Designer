@@ -843,7 +843,7 @@ def _build_initial_project():
         # circuits as they were laid out until that screen's power is
         # edited (keepOldPowerRules). Born here, so a new project never
         # reads as an older show.
-        'powerRules': 4,
+        'powerRules': 5,
         'is_pristine': True,
     }
     # Pre-populate v0.8 fields so a fresh project already passes the

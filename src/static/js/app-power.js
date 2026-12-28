@@ -504,11 +504,13 @@ class _Power {
         // circuit packs as on the outlet (`packA`), named as the cap.
         let packA = null;
         let outletHit = null;
+        let heldA = 0;
         if (!(fixedA > 0) && layer && (layer.type || 'screen') === 'screen'
                 && typeof this.ownPowerSpec === 'function') {
             const own = this.ownPowerSpec(layer);
             if (own.plugged && own.breakerA > 0) {
                 packA = own.breakerA;
+                heldA = Number(own.heldA) || 0;
                 breakerA = own.plugged.breakerA > 0 ? own.plugged.breakerA : own.breakerA;
                 outletHit = (own.plugged.hits || []).find(h => h.outlet && h.amps === own.breakerA
                     && h.outlet.ratingA < h.breakerA) || null;
@@ -544,6 +546,11 @@ class _Power {
                 ? `Its circuits are on Edison ${et.name} outputs, which carry `
                     + `${+(et.ratingA * pct).toFixed(1)} A continuous (${Math.round(pct * 100)}% of ${et.ratingA} A).`
                 : `Its circuits are held to ${+(packA * pct).toFixed(1)} A by the outputs they are plugged into.` };
+        }
+        // The Amperage is the most a circuit carries, on a distro too
+        // (owner, 2026-12-27): 10 A on a 20 A breaker is laid out at 10 A.
+        if (heldA > 0 && heldA < amps - 1e-9 && !(cap && cap.amps <= heldA + 1e-9)) {
+            cap = { amps: heldA, why: `The screen's Amperage holds each circuit to ${+heldA.toFixed(2)} A.` };
         }
         const capped = !!cap && breakerA > 0 && cap.amps < amps - 1e-9;
         if (capped) amps = cap.amps;

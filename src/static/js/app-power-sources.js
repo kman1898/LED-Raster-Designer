@@ -41,7 +41,7 @@ import { isZFlowPattern, isVerticalFlowPattern, sendClientLog } from './helpers.
 // full Amperage ("if I choose 20 amp, it should be drawn as 20 amp"). A
 // show without it is older than all three, a show at 2 older than the
 // last two, a show at 3 older than the last.
-const POWER_RULES = 4;
+const POWER_RULES = 5;
 // The screen voltage the Voltage list offered until 2026-12-04, and the
 // figure it reads as since: every line-to-neutral circuit of a 120/208,
 // 120/240 or 120V service is 120V.
@@ -73,7 +73,10 @@ class _PowerSources {
     // "it should be what a real one would be plugged into"): the breaker
     // of the distro outputs the screen's own multis are plugged into, the
     // strictest where they differ (_pluggedBreaker), and the screen's
-    // Amperage only while none is plugged in. `tailA` is the Amperage box
+    // Amperage only while none is plugged in. The Amperage is still the
+    // most a circuit carries when it is plugged in (owner, 2026-12-27: a
+    // 10 A screen on 20 A outputs was laid out at 20 A): `heldA`, read by
+    // circuitCapacity and specUsableA. `tailA` is the Amperage box
     // as typed, which picks an Edison breakout's outlet (screenEdisonType).
     // A screen an older show keeps as it was saved (oldPowerRulesHold)
     // stays on its Amperage, as it was laid out.
@@ -84,6 +87,7 @@ class _PowerSources {
             if (plugged.amps > 0) {
                 spec.breakerA = plugged.amps;
                 spec.plugged = plugged;
+                if (!this.keptAtBreaker(layer)) spec.heldA = spec.tailA;
                 // Every own multi on a distro's Edison output: its circuits
                 // plug into that outlet, the 5-15 or 5-20 picked on the
                 // row (the strictest where they differ), never the one the
@@ -170,6 +174,15 @@ class _PowerSources {
     // powerRules) needs no `at80`: its marks hold those rules whole, 80% at
     // 208 V and under included.
     //
+    // THE AMPERAGE HOLDS ON A DISTRO TOO (owner, 2026-12-27). A show saved
+    // before it (powerRules 2 to 4) filled a plugged screen's circuits to
+    // the output's breaker whatever its Amperage said. Such a screen, where
+    // the Amperage would lay it out differently, is kept the same way with
+    // `newRules: true, atBreaker: true` (keptAtBreaker) - unless its saved
+    // wiring was made for the circuits its Amperage gives
+    // (_wiredAtAmperage): that screen was laid out again behind its owner's
+    // back, so it opens on its Amperage, and the app says so.
+    //
     // 110V IS 120V (owner, 2026-12-04: "They will all use 120v then" /
     // "120v on all. Set 110 to 120v"). A show saved before it (powerRules
     // under 3) opens with every screen at 110V on 120V, and every source
@@ -220,6 +233,35 @@ class _PowerSources {
     // saved before 2026-12-17 did (its mark's `at80`, see above).
     keptNoDistroAt80(layer) {
         return !!(layer && layer.powerOldRules && layer.powerOldRules.at80) && this._oldMarkHolds(layer);
+    }
+
+    // Whether `layer`'s plugged circuits fill to the output's breaker past
+    // its Amperage, as a show saved before 2026-12-27 packed them (its
+    // mark's `atBreaker`, see above).
+    keptAtBreaker(layer) {
+        return !!(layer && layer.powerOldRules && layer.powerOldRules.atBreaker) && this._oldMarkHolds(layer);
+    }
+
+    // Whether the wiring saved on `layer` (its circuits' cables, its multis'
+    // distros and lengths) was made for the circuits its Amperage gives and
+    // not for the fewer it is kept at: it reaches past the kept circuits,
+    // and never past the Amperage's. Read while the screen's mark holds.
+    _wiredAtAmperage(layer) {
+        const shape = () => {
+            this._circuitTailCache = null;
+            return { circuits: (this.screenCircuits(layer) || []).length,
+                     multis: (typeof this.getSocaPlan === 'function' ? this.getSocaPlan(layer) : []).length };
+        };
+        const kept = shape();
+        const now = this._withTodaysPowerRules(shape);
+        this._circuitTailCache = null;
+        const last = (...maps) => Math.max(0, ...maps.flatMap(m => Object.keys(m || {})
+            .filter(k => m[k]).map(Number).filter(Number.isFinite)));
+        const circuits = last(layer.powerCircuitCables);
+        const multis = last(layer.powerSocaDistro, layer.powerSocaLengths);
+        return now.circuits > kept.circuits
+            && (circuits > kept.circuits || multis > kept.multis)
+            && circuits <= now.circuits && multis <= now.multis;
     }
 
     // The volts a circuit of `volts` on `layer` packs its watts at: 110
@@ -423,18 +465,21 @@ class _PowerSources {
             // a screen on no distro to 80%: every screen is asked, with
             // `at80` laid on the mark it now has, or on a new one. `prior`
             // is what a screen held before it was asked, put back when the
-            // full Amperage moves nothing.
-            const was80 = rules && rules < 4 ? screens : [];
+            // full Amperage moves nothing. One from before 2026-12-27 filled
+            // a plugged screen to its breaker past its Amperage: `atBreaker`
+            // is asked with it.
+            const was = rules < 4 ? { at80: true, atBreaker: true } : { atBreaker: true };
+            const was80 = rules ? screens : [];
             const prior = new Map();
             const decided = new Set(decide);
             was80.forEach(l => {
                 if (decided.has(l) || held.has(l)) {
                     prior.set(l, 'flag');
-                    l.powerOldRules = Object.assign({}, l.powerOldRules, { at80: true });
+                    l.powerOldRules = Object.assign({}, l.powerOldRules, was);
                 } else {
                     prior.set(l, { had: Object.prototype.hasOwnProperty.call(l, 'powerOldRules'),
                                    mark: l.powerOldRules });
-                    l.powerOldRules = { sig: this._oldRulesSig(l), newRules: true, at80: true };
+                    l.powerOldRules = Object.assign({ sig: this._oldRulesSig(l), newRules: true }, was);
                 }
             });
             this._circuitTailCache = null;
@@ -448,8 +493,17 @@ class _PowerSources {
                     const d = this._oldRulesDiffer(l);
                     if (d && d.amps) return true;
                 }
-                return !!(mark.at110 || mark.at80) && this._keptCircuitsDiffer(l);
+                return !!(mark.at110 || mark.at80 || mark.atBreaker) && this._keptCircuitsDiffer(l);
             }));
+            // wired for its Amperage: back on it, its whole wall with it
+            const wallOf = (l) => {
+                const g = l.group_id && typeof this.groupMembersOf === 'function' ? this.groupMembersOf(l) : [];
+                return g.length ? g : [l];
+            };
+            const locked = (l) => typeof this._layerLocked === 'function' && this._layerLocked(l);
+            const back = [...moves].filter(l => l.powerOldRules.newRules && !l.powerOldRules.at110
+                && !wallOf(l).some(m => locked(m) || held.has(m)) && this._wiredAtAmperage(l));
+            back.forEach(l => wallOf(l).forEach(m => moves.delete(m)));
             asked.forEach(l => {
                 const wall = l.group_id && typeof this.groupMembersOf === 'function'
                     ? this.groupMembersOf(l) : [];
@@ -457,14 +511,14 @@ class _PowerSources {
             });
             asked.forEach(l => {
                 if (marked.includes(l)) return;
-                const was = prior.get(l);
-                if (was && was !== 'flag') {
+                const had = prior.get(l);
+                if (had && had !== 'flag') {
                     // nothing it held is lost: a screen that was not
                     // decided keeps what it had
-                    if (was.had) l.powerOldRules = was.mark; else delete l.powerOldRules;
+                    if (had.had) l.powerOldRules = had.mark; else delete l.powerOldRules;
                     return;
                 }
-                if (was === 'flag') delete l.powerOldRules.at80;
+                if (had === 'flag') Object.keys(was).forEach(k => { delete l.powerOldRules[k]; });
                 if (!decided.has(l)) return;
                 // a mark an older open left keeps holding the old rules,
                 // on the screen's voltage now
@@ -476,9 +530,24 @@ class _PowerSources {
                 sendClientLog('older_show_power_kept', {
                     layers: marked.map(l => ({ id: l.id, name: l.name })) });
             }
+            if (back.length) this._sayBackOnAmperage(back);
         }
         this.stampPowerRules(project);
         return marked;
+    }
+
+    // The screens an open put back on their Amperage (_wiredAtAmperage),
+    // said on screen and in the log.
+    _sayBackOnAmperage(layers) {
+        const lines = layers.map(l => {
+            const n = (this.screenCircuits(l) || []).length;
+            return `${l.name}: ${n} circuit${n === 1 ? '' : 's'} at ${+Number(l.powerAmperage).toFixed(2)} A`;
+        });
+        const text = `Circuits are back on each screen's Amperage. ${lines.join(', ')}. `
+            + 'Check the power pages and export them again.';
+        sendClientLog('older_show_power_back_on_amperage', {
+            layers: layers.map(l => ({ id: l.id, name: l.name })) }, { area: 'power', msg: text });
+        if (typeof this._toast === 'function') this._toast(text, false, 15000);
     }
 
     // The project as this build writes it (the save path and an open).
@@ -640,7 +709,17 @@ class _PowerSources {
                 if (!(Number.isFinite(n) && n >= 1) && d.multiNumbers && typeof this._multiHoldKey === 'function') {
                     n = parseInt(d.multiNumbers[this._multiHoldKey(s.id, index)], 10);
                 }
-                if (!(Number.isFinite(n) && n >= 1)) continue;
+                if (!(Number.isFinite(n) && n >= 1)) {
+                    // on the distro with no output picked yet: the breaker
+                    // its multi outputs share, so picking one of them never
+                    // lays the circuits out again (owner, 2026-12-27)
+                    const even = this.keptAtBreaker(layer) ? 0 : this._sharedMultiBreaker(d);
+                    if (!(even > 0)) continue;
+                    out.hits.push({ screen: s, index, d, box: null, amps: even, breakerA: even, outlet: null });
+                    if (out.amps === null || even < out.amps) out.amps = even;
+                    if (!(out.breakerA > 0) || even < out.breakerA) out.breakerA = even;
+                    continue;
+                }
                 const box = this.faceBox(d, n);
                 if (!box || !box.conn) continue;
                 const breakerA = Number(box.conn.circuitA) || Number(box.breakerA) || 0;
@@ -662,6 +741,17 @@ class _PowerSources {
             }
         }
         return out;
+    }
+
+    // The breaker every multi output of a distro is on, 0 where they differ
+    // or it has none.
+    _sharedMultiBreaker(d) {
+        const face = typeof this.distroFace === 'function' ? this.distroFace(d) : null;
+        if (!face) return 0;
+        const amps = [...face.rowInfo.values()]
+            .filter(i => i.size > 1 && !(Number(i.conn.circuitA) > 0) && !i.row.pairedWith)
+            .map(i => Number(i.row.breakerA) || 0);
+        return amps.length && amps.every(a => a === amps[0]) ? amps[0] : 0;
     }
 
     // One stored record as the circuits it feeds read it: as dropped
@@ -764,6 +854,8 @@ class _PowerSources {
         let a = (Number(spec.breakerA) || 0) * pct;
         const et = this.specEdisonType(spec);
         if (et) a = Math.min(a, et.ratingA * 0.8);
+        // the screen's own Amperage, on a distro too (ownPowerSpec)
+        if (spec.heldA > 0) a = Math.min(a, spec.heldA);
         return a;
     }
 
@@ -838,15 +930,20 @@ class _PowerSources {
         const own = this.ownPowerSpec(layer);
         const ownBreaker = own.plugged && own.plugged.breakerA > 0 ? own.plugged.breakerA : own.breakerA;
         if (own.plugged && typed > 0 && Math.abs(ownBreaker - typed) > 1e-9) {
-            // A Multi -> Edison breakout's own outlet is still the one
-            // its Amperage picks (on a multi, not a distro's Edison
-            // output: ownPowerSpec `outlet`), and the line says so rather
-            // than claim the Amperage counts for nothing
+            // the breaker the circuits are on, and what holds them below it:
+            // the Amperage (the most a circuit carries, plugged in or not),
+            // or the outlet a Multi -> Edison breakout's Amperage picks
             const et = own.outlet ? null : this.specEdisonType(own);
-            lines.push(`Its circuits are on ${+ownBreaker.toFixed(1)} A breakers, not the `
-                + `${+typed.toFixed(1)} A Amperage, which counts only on no distro`
-                + (et ? `; it still picks the Edison breakout's ${et.name} outlet, `
-                    + `${+(et.ratingA * 0.8).toFixed(1)} A continuous.` : '.'));
+            const on = `Its circuits are on ${+ownBreaker.toFixed(1)} A breakers`;
+            const held = own.heldA > 0 && Math.abs(cap.amps - own.heldA) < 1e-9;
+            if (et) {
+                lines.push(`${on}. The ${+typed.toFixed(1)} A Amperage picks the Edison breakout's `
+                    + `${et.name} outlet, ${+(et.ratingA * 0.8).toFixed(1)} A continuous.`);
+            } else if (held) {
+                lines.push(`${on}, held to the screen's ${+typed.toFixed(1)} A Amperage.`);
+            } else if (!kept) {
+                lines.push(`${on} and carry ${+cap.amps.toFixed(1)} A, below the ${+typed.toFixed(1)} A Amperage.`);
+            }
         }
         if (kept) lines.push(kept);
         return lines.join(' ');
