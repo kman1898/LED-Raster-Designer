@@ -438,7 +438,7 @@ class _BinderFiber {
         const list = [...new Set(texts.filter(Boolean))];
         for (let w = min; w < max; w += 12) {
             if (list.every(t => this._bWrap(book, t, size, weight, w, Infinity).length <= lines
-                    && t.split(/\s+/).every(x => this._bfW(book, x, size, weight) <= w))) return w;
+                    && t.split(/\s+/).flatMap(lrdI18n.pieces).every(x => this._bfW(book, x, size, weight) <= w))) return w;
         }
         return max;
     }
@@ -447,7 +447,7 @@ class _BinderFiber {
     // the longest word whole wherever `max` holds it.
     _bfdShare(book, texts, size, weight, max, k) {
         let word = 0;
-        if (k < 1) for (const t of new Set(texts)) for (const w of String(t || '').split(/\s+/)) word = Math.max(word, this._bfW(book, w, size, weight));
+        if (k < 1) for (const t of new Set(texts)) for (const w of String(t || '').split(/\s+/).flatMap(lrdI18n.pieces)) word = Math.max(word, this._bfW(book, w, size, weight));
         return Math.max(max * k, Math.min(max, word + 1));
     }
 

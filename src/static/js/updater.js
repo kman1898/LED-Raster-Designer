@@ -76,10 +76,13 @@
         else if (window.console) console.warn(msg);
     }
 
-    function setAction(label) {
+    // `act`: what a press does, 'update' or 'install' (never read back
+    // from the button's words, which follow the language).
+    function setAction(label, act) {
         if (!actionBtn) return;
         if (label) {
             actionBtn.textContent = label;
+            actionBtn.dataset.act = act;
             actionBtn.disabled = false;
             actionBtn.style.display = '';
         } else {
@@ -123,7 +126,7 @@
         setProgress(null);
         if (data.can_install && actionBtn) {
             setLink(false);
-            setAction('Update');
+            setAction(_t('Update'), 'update');
             // A download already under way (or done) picks up where it is.
             fetchStatus().then(applyStatus).catch(function () { /* idle */ });
         } else {
@@ -176,14 +179,14 @@
             bannerText.textContent = 'Version ' + (st.version || (shown && shown.latest_version) || '')
                 + ' is ready to install';
             setProgress(null);
-            setAction('Install and restart');
+            setAction(_t('Install and restart'), 'install');
         } else if (st.state === 'error') {
             stopPolling();
             if (st.error) say(st.error, true);
             if (shown) {
                 bannerText.textContent = availableText(shown);
                 setProgress(null);
-                setAction('Update');
+                setAction(_t('Update'), 'update');
                 setLink(true);
             }
         }
@@ -290,7 +293,7 @@
     if (actionBtn) {
         actionBtn.addEventListener('click', function () {
             if (actionBtn.disabled) return;
-            if (actionBtn.textContent === 'Install and restart') {
+            if (actionBtn.dataset.act === 'install') {
                 install().catch(function () {
                     actionBtn.disabled = false;
                     say('The update could not be started. Click Install and restart to try again.', true);

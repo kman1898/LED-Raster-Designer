@@ -27,6 +27,7 @@ import './app-export-svg.js';
 import './app-port-routing.js';
 import './app-preferences.js';
 import './app-menubar.js';
+import './app-language.js';
 import './app-logs-recent.js';
 import './app-start-page.js';
 import './app-power.js';
@@ -117,7 +118,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Help tooltip panel: describes whatever the pointer is over
     const helpBody = document.getElementById('help-tooltip-body');
-    const helpDefaultText = 'Move your mouse over the interface element that you would like more info about.';
+    const helpDefaultText = _t('Move your mouse over the interface element that you would like more info about.');
     if (helpBody) {
         document.addEventListener('mouseover', (e) => {
             const tip = e.target.closest('[data-tooltip]');

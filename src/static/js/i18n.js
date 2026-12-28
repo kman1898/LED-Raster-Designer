@@ -1,0 +1,266 @@
+// i18n: the app's languages, on the page. A classic script, loaded ahead of
+// every other one, so each script and module has these as globals:
+//
+//   _t('Export PNG')                          a text
+//   _t('Move {name} to {place}', { name, place })     with values in it
+//   _h('Move {name} here', { name })          the same for innerHTML: text and
+//                                             values escaped, <b> kept
+//   _tn('{n} page', '{n} pages', n)           a plural; more values last
+//   _tc('Open', 'verb')                       a word two languages split
+//   _tk('Whole binder')                       a text kept in a constant:
+//                                             English, for _t() to translate
+//                                             where it is shown
+//   _tList(['A', 'B', 'C'])                   "A, B and C"
+//   _tError(data, 'Could not save')           a server's error, for display
+//   _tKeys('Ctrl+Shift+Z')                    a printed key
+//
+// THE ENGLISH TEXT IS THE KEY (src/i18n.py): in English each gives back the
+// very text it was given, and a text a language lacks shows in English.
+//
+// Never through these: what a person typed, model and connector names,
+// file formats, and any value that is stored or compared. A default name
+// the app makes ("Screen1") is stored, so it stays English too.
+//
+// THE BINDER'S LANGUAGE (lrdI18n.within): the paperwork can print in
+// another language than the app's. within(code, build) runs a build that is
+// synchronous from end to end with that language in force and puts the
+// page's back before it returns, so nothing on the page can ever be drawn
+// in the wrong one: no other code runs while it is in force. It refuses a
+// build that returns a promise. What is fetched is fetched before
+// (lrdI18n.ready). Text kept from one draw to the next is dropped as the
+// language changes hands (lrdI18n.onSwitch).
+//
+// A text at the top of a module, outside every function, is read once as
+// the page loads, in the page's language, and would print so in the
+// binder: mark it with _tk there and call _t where it is shown.
+(function (root) {
+    'use strict';
+    const PRETEND = 'qps';
+    const PLURAL_SEP = ' || ', CONTEXT_SEP = ' @@ ';
+    const settings = root.LRD_LANG || { lang: 'en', offered: [] };
+    const page = settings.lang || 'en';
+
+    // One language in force: its texts by their English (null in English),
+    // its plural rule.
+    const loaded = new Map([['en', { code: 'en', texts: null, rule: null }]]);
+    const pretending = { code: PRETEND, texts: null, rule: null, known: null };
+    let now = loaded.get('en');
+    let shown = false;              // the page's own scripts have started
+    const switches = [];
+    // For the pretend language's tests: texts asked for that the source
+    // list lacks, and texts read before the app started.
+    const seen = { unlisted: new Set(), early: new Set() };
+
+    function add(code, texts) {
+        if (code === PRETEND) {
+            pretending.known = new Set(texts);
+            loaded.set(code, pretending);
+        } else {
+            loaded.set(code, { code, texts: new Map(Object.entries(texts || {})),
+                               rule: new Intl.PluralRules(code) });
+        }
+        // (the page's own language, from the script after this one)
+        if (code === page && now.code === 'en') now = loaded.get(code);
+    }
+
+    // i18n.py pretend(), the same.
+    const MARK = /\{[A-Za-z_][^{}]*\}|<\/?(?:\d+|b|strong|i|em|kbd|code|br|sub|sup|small|span|a|u)\s*\/?>/g;
+    const FROM = 'aeiouAEOUnc', TO = 'áéíöüÅÉØÜñç';
+    const accent = (s) => s.replace(/[aeiouAEOUnc]/g, c => TO[FROM.indexOf(c)]);
+    function pretend(text) {
+        let out = '', pos = 0;
+        for (const m of text.matchAll(MARK)) {
+            out += accent(text.slice(pos, m.index)) + m[0];
+            pos = m.index + m[0].length;
+        }
+        out += accent(text.slice(pos));
+        const pad = Math.max(1, Math.ceil(text.replace(MARK, '').length * 2 / 5));
+        const tail = [];
+        for (let i = 0; i < pad; i += 6) tail.push('~'.repeat(Math.min(6, pad - i)));
+        return `«${out} ${tail.join(' ')}»`;
+    }
+
+    function fill(text, values) {
+        return text.replace(/\{([A-Za-z_]\w*)\}/g, (m, k) => (k in values ? String(values[k]) : m));
+    }
+
+    function look(key, english) {
+        if (now === pretending) {
+            if (!shown) seen.early.add(key);
+            if (pretending.known && !pretending.known.has(key)) seen.unlisted.add(key);
+            return pretend(english);
+        }
+        const hit = now.texts.get(key);
+        return typeof hit === 'string' && hit ? hit : english;
+    }
+
+    // (English is the quick way out: the canvas asks on every draw)
+    function _t(text, values) {
+        const s = now.code === 'en' || !text ? text : look(text, text);
+        return values ? fill(s, values) : s;
+    }
+
+    // For markup: a translation may hold a quote or an ampersand as well as
+    // a name may. The tags written in the text itself (<b>, <br>) stand.
+    const escape = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    function _h(text, values) {
+        const s = escape(_t(text)).replace(/&lt;(\/?(?:b|strong|i|em|kbd|code|br|sub|sup|small))&gt;/g, '<$1>');
+        if (!values) return s;
+        const safe = {};
+        for (const k of Object.keys(values)) safe[k] = escape(values[k]);
+        return fill(s, safe);
+    }
+
+    function _tc(text, context, values) {
+        const s = now.code === 'en' ? text : look(text + CONTEXT_SEP + context, text);
+        return values ? fill(s, values) : s;
+    }
+
+    function _tn(one, other, n, values) {
+        const english = Number(n) === 1 ? one : other;
+        let s = english;
+        if (now === pretending) s = look(one + PLURAL_SEP + other, english);
+        else if (now.texts) {
+            const hit = now.texts.get(one + PLURAL_SEP + other);
+            if (hit && typeof hit === 'object') s = hit[now.rule.select(Math.abs(Number(n)) || 0)] || hit.other || english;
+        }
+        return fill(s, values ? { n, ...values } : { n });
+    }
+
+    const _tk = (text) => text;
+
+    // Names in a sentence, each as it is.
+    const lists = new Map();
+    function _tList(items) {
+        const all = items.map(String);
+        if (now.texts) {
+            if (!lists.has(now.code)) lists.set(now.code, new Intl.ListFormat(now.code, { type: 'conjunction' }));
+            return lists.get(now.code).format(all);
+        }
+        return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+    }
+
+    // An error the server answered with, data.error (or another field of the
+    // answer, `key`): from its parts where it came with them (i18n.py say),
+    // else the sentence it sent, translated where the list has it whole.
+    // `otherwise`: for an answer with no such text.
+    function said(p) {
+        const values = {};
+        for (const k of Object.keys(p.values || {})) {
+            const v = p.values[k];
+            values[k] = Array.isArray(v) ? _tList(v)
+                : v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v;
+        }
+        return typeof p.other === 'string' ? _tn(p.text, p.other, values.n, values) : _t(p.text, values);
+    }
+    function _tError(data, otherwise, key = 'error') {
+        const d = data || {}, parts = d[`${key}_said`];
+        if (parts && typeof parts.text === 'string') return said(parts);
+        return typeof d[key] === 'string' && d[key] ? _t(d[key]) : (otherwise || '');
+    }
+
+    // The keys as a keyboard prints them, "Ctrl+Shift+Z": the letters stay.
+    const KEY_NAMES = new Set([_tk('Ctrl'), _tk('Cmd'), _tk('Alt'), _tk('Option'), _tk('Shift'), _tk('Tab'), _tk('Esc'),
+                               _tk('Del'), _tk('Enter'), _tk('Delete'), _tk('Backspace'), _tk('Click'), _tk('Space')]);
+    function _tKeys(keys) {
+        if (now.code === 'en' || !keys) return keys;
+        return String(keys).split('+').map(k => (KEY_NAMES.has(k) ? _t(k) : k)).join('+');
+    }
+
+    // LINES IN TEXT WITHOUT SPACES. Japanese and Chinese run on with none, so
+    // what is wrapped by hand (the binder) breaks between their characters
+    // too: never before a closing mark or a small kana, never after an
+    // opening one, never between a figure and what it counts. Latin words
+    // stay whole, and Korean wraps at its spaces. Text with none of these
+    // characters comes back as it went in.
+    //   pieces('電源ケーブル')      one word as the parts a line may end at
+    //   breaks(words)              a sentence's words, each in its parts
+    //   join(line, word)           a word of breaks() put on a line
+    //   joinLines(lines)           lines put back on one
+    const WIDE = /[\u2e80-\u312f\u3190-\u9fff\uf900-\ufaff\ufe30-\ufe4f\uff01-\uff9f\uffe0-\uffe6\u{20000}-\u{3ffff}]/u;
+    const NO_START = new Set('、。，．・：；？！）」』】〕〉》］｝ー々…‥％゛゜ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ,.;:!?)]}%·');
+    const NO_END = new Set('（「『【〔〈《［｛([{');
+    const TIGHT = '\u0001';       // no space before this part
+    function pieces(word) {
+        if (!WIDE.test(word)) return [word];
+        const out = [];
+        let last = '';
+        for (const ch of word) {
+            if (last && (WIDE.test(last) || WIDE.test(ch)) && !NO_START.has(ch) && !NO_END.has(last)
+                && !/\s/.test(ch) && !/\d/.test(last)) out.push(ch);
+            else if (last) out[out.length - 1] += ch;
+            else out.push(ch);
+            last = ch;
+        }
+        return out;
+    }
+    const breaks = (words) => (words.some(w => WIDE.test(w))
+        ? words.flatMap(w => pieces(w).map((p, i) => (i ? TIGHT + p : p))) : words);
+    function join(line, word) {
+        const tight = word[0] === TIGHT, w = tight ? word.slice(1) : word;
+        return !line ? w : tight ? line + w : `${line} ${w}`;
+    }
+    const joinLines = (lines) => lines.reduce((all, l) => (!all ? l
+        : WIDE.test(all[all.length - 1]) && WIDE.test(l[0] || '') ? all + l : `${all} ${l}`), '');
+
+    // BUILD run with CODE in force (see the top). A language not fetched
+    // yet is English: ready() first.
+    function within(code, build) {
+        const next = !code ? now : loaded.get(code) || loaded.get('en');
+        if (next === now) return build();
+        const before = now;
+        const hand = (to) => {
+            now = to;
+            for (const fn of switches) { try { fn(to.code); } catch (_) { /* its cache is its own */ } }
+        };
+        hand(next);
+        let out;
+        try {
+            out = build();
+        } finally {
+            hand(before);
+        }
+        if (out && typeof out.then === 'function') {
+            throw new Error('lrdI18n.within runs a build that finishes at once; this one returned a promise');
+        }
+        return out;
+    }
+
+    // A language's texts fetched, for within(): true once they are here.
+    async function ready(code) {
+        if (!code || loaded.has(code)) return true;
+        try {
+            const r = await fetch(`/api/language/${encodeURIComponent(code)}`);
+            if (!r.ok) return false;
+            add(code, await r.json());
+            return true;
+        } catch (_) {
+            return false;
+        }
+    }
+
+    // The page in another language: kept in this browser, then the page
+    // again. Resolves false, with nothing changed, where it could not be.
+    async function choose(code) {
+        const r = await fetch('/api/language', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ lang: code }),
+        }).catch(() => null);
+        return !!(r && r.ok);
+    }
+
+    root.lrdI18n = {
+        add, within, ready, choose,
+        page: () => page,                       // the page's language
+        lang: () => now.code,                   // the one in force, for a cache's key
+        offered: () => settings.offered || [],
+        onSwitch: (fn) => { switches.push(fn); },
+        pieces, breaks, join, joinLines,        // lines in text without spaces
+        seen, pretend,
+    };
+    Object.assign(root, { _t, _h, _tn, _tc, _tk, _tList, _tError, _tKeys });
+
+    if (root.document && root.document.addEventListener) {
+        root.document.addEventListener('DOMContentLoaded', () => { shown = true; });
+    }
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -17,6 +17,7 @@ import json
 from flask import Blueprint, request, jsonify, send_file
 
 import app
+import i18n
 import pull_sheet
 from app import log_event
 
@@ -61,6 +62,8 @@ def export_pull_sheet():
         # the show's unit as the server holds it (app-cable-units.js posts
         # every change)
         'cable_unit': app.cable_unit(),
+        # the paper's language (the Export dialog's Language), else the page's
+        'lang': i18n.known(data.get('lang')) or i18n.page_language(),
     }
     try:
         xlsx, warnings = pull_sheet.build_workbook(pull_list, meta)

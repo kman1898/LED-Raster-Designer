@@ -31,6 +31,7 @@ class _Dialogs {
     //   input     { value, placeholder } for a box to type in; the answer
     //             is then { value, text }
     //   id        the dialog's element id (tests and the log name it)
+    // Every text comes in the page's language already: the caller's _t.
     appAsk(opts = {}) {
         const run = () => this._appAskNow(opts);
         const prev = this._appAskChain || Promise.resolve();
@@ -41,7 +42,7 @@ class _Dialogs {
 
     _appAskNow(opts) {
         const buttons = Array.isArray(opts.buttons) && opts.buttons.length
-            ? opts.buttons : [{ label: 'OK', value: true, primary: true }];
+            ? opts.buttons : [{ label: _t('OK'), value: true, primary: true }];
         const cancel = Object.prototype.hasOwnProperty.call(opts, 'cancel') ? opts.cancel : false;
         const modal = document.createElement('div');
         modal.id = opts.id || 'app-ask-modal';
@@ -142,8 +143,8 @@ class _Dialogs {
         return this.appAsk({
             id: opts.id, title: opts.title, message, detail: opts.detail,
             buttons: [
-                { label: opts.cancelLabel || 'Cancel', value: false },
-                { label: opts.okLabel || 'OK', value: true, primary: true, danger: !!opts.danger },
+                { label: opts.cancelLabel || _t('Cancel'), value: false },
+                { label: opts.okLabel || _t('OK'), value: true, primary: true, danger: !!opts.danger },
             ],
             cancel: false,
         });
@@ -155,8 +156,8 @@ class _Dialogs {
             id: opts.id, title: opts.title, message,
             input: { value, placeholder: opts.placeholder },
             buttons: [
-                { label: 'Cancel', value: false },
-                { label: opts.okLabel || 'OK', value: true, primary: true },
+                { label: _t('Cancel'), value: false },
+                { label: opts.okLabel || _t('OK'), value: true, primary: true },
             ],
             cancel: false,
         }).then(a => (a && a.value ? a.text : null));
@@ -166,7 +167,7 @@ class _Dialogs {
     appAlert(message, opts = {}) {
         return this.appAsk({
             id: opts.id, title: opts.title, message, detail: opts.detail,
-            buttons: [{ label: 'OK', value: true, primary: true }],
+            buttons: [{ label: _t('OK'), value: true, primary: true }],
             cancel: true,
         });
     }

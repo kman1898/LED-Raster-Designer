@@ -1211,9 +1211,9 @@ Object.assign(CanvasRenderer.prototype, {
                 // The name's rect is on the layer that draws the label (a
                 // grouped wall's first member).
                 const _owner = layer._screenNameHitRect ? layer : (this._labelBlockOwner(layer) || layer);
-                const _t = this._labelLockSnap(_owner, '_screenNameHitRect',
+                const _snap = this._labelLockSnap(_owner, '_screenNameHitRect',
                     this.screenNameStartOffset, _mirrorActive, dx, dy);
-                const _d = this.labelStoredDelta(layer._screenNameHitRect, _t.dx, _t.dy, _mirrorActive);
+                const _d = this.labelStoredDelta(layer._screenNameHitRect, _snap.dx, _snap.dy, _mirrorActive);
 
                 let newOffsetX = this.screenNameStartOffset.x + _d.x;
                 let newOffsetY = this.screenNameStartOffset.y + _d.y;
@@ -1263,14 +1263,14 @@ Object.assign(CanvasRenderer.prototype, {
                 })();
                 // The headline is drawn by the group's label pass, its rect
                 // on the label's owner (the plan's cfg member).
-                const _t = plan
+                const _snap = plan
                     ? this._labelLockSnap(plan.cfg, '_groupNameHitRect',
                         this.screenNameStartOffset, _mirrorActive, dx, dy)
                     : { dx, dy };
-                const _visualDx = _mirrorActive ? -_t.dx : _t.dx;
+                const _visualDx = _mirrorActive ? -_snap.dx : _snap.dx;
 
                 let newOffsetX = this.screenNameStartOffset.x + _visualDx;
-                let newOffsetY = this.screenNameStartOffset.y + _t.dy;
+                let newOffsetY = this.screenNameStartOffset.y + _snap.dy;
 
                 const f = this._screenNameOffsetFields();
                 group[f.x] = newOffsetX;

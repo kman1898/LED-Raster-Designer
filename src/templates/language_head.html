@@ -1,0 +1,8 @@
+{# The page's language, ahead of every script (i18n.py render_page,
+   static/js/i18n.js): what it is, what the menus offer, and its texts
+   where it is not English. #}
+    <script>window.LRD_LANG = {{ language|tojson }};</script>
+    <script src="/static/js/i18n.js"></script>
+    {%- if language_file %}
+    <script src="{{ language_file }}"></script>
+    {%- endif %}

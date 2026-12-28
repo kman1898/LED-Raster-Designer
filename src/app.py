@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, make_response, send_from_directory
+from flask import Flask, request, jsonify, send_from_directory
 from flask_socketio import SocketIO, emit
 import atexit
 import itertools
@@ -14,6 +14,7 @@ import platform
 import subprocess
 import threading
 from PIL import Image
+import i18n
 import log_diff
 import port_assignment
 
@@ -36,6 +37,7 @@ app = Flask(__name__,
             template_folder=os.path.join(BASE_DIR, 'templates'),
             static_folder=os.path.join(BASE_DIR, 'static'))
 app.config['SECRET_KEY'] = 'led-raster-designer-secret'
+app.json = i18n.json_provider(app)
 
 
 def _socket_origin_allowed(origin, environ):
@@ -2232,8 +2234,9 @@ def index():
     # File > Quit is on the host's pages only, and only when a launcher
     # runs the server (routes_version can_quit_here).
     from routes_version import can_quit_here
-    response = make_response(render_template('index.html', server_platform=sys.platform,
-                                              can_quit=can_quit_here()))
+    # The page in the reader's language, the template translated before
+    # anything of the show is in it (i18n.py).
+    response = i18n.render_page('index.html', server_platform=sys.platform, can_quit=can_quit_here())
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     response.headers['Pragma'] = 'no-cache'
     response.headers['Expires'] = '0'
@@ -3257,6 +3260,7 @@ from routes_version import version_bp  # noqa: E402
 from routes_logs import logs_bp  # noqa: E402
 from routes_panel_catalog import panel_catalog_bp  # noqa: E402
 from routes_preferences import preferences_bp  # noqa: E402
+from routes_language import language_bp  # noqa: E402
 from routes_project import project_bp  # noqa: E402
 from routes_canvas import canvas_bp  # noqa: E402
 from routes_output import output_bp  # noqa: E402
@@ -3276,6 +3280,7 @@ app.register_blueprint(version_bp)
 app.register_blueprint(logs_bp)
 app.register_blueprint(panel_catalog_bp)
 app.register_blueprint(preferences_bp)
+app.register_blueprint(language_bp)
 app.register_blueprint(project_bp)
 app.register_blueprint(canvas_bp)
 app.register_blueprint(output_bp)

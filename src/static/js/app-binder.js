@@ -278,8 +278,8 @@ const BUBBLE_BARE = 76;
 // so a map still goes as its split pair.)
 const VIEW_BAND = { h: 84, gap: 36, size: 50, pad: 24 };
 const VIEW_BANDS = {
-    front: { fill: '#123f8c', words: 'FRONT VIEW · AUDIENCE SIDE' },
-    rear: { fill: '#b3121b', words: 'REAR VIEW · BEHIND THE WALL' },
+    front: { fill: '#123f8c', words: _tk('FRONT VIEW · AUDIENCE SIDE') },
+    rear: { fill: '#b3121b', words: _tk('REAR VIEW · BEHIND THE WALL') },
 };
 // The printer palette has no color: the rear band black, the front a dark
 // gray, the white words reading the same on both.
@@ -496,6 +496,7 @@ class _Binder {
                 if (typeof this.updateExportPreview === 'function') this.updateExportPreview();
             });
         }
+        this._initPaperLanguage();
         const sheet = document.getElementById('export-binder-sheet');
         if (sheet) {
             sheet.innerHTML = '';
@@ -636,6 +637,7 @@ class _Binder {
             if (el) el.style.display = v ? '' : 'none';
         };
         show('export-binder-section', on);
+        show('export-language-section', (on || (!!fmt && fmt.value === 'pull-sheet')) && lrdI18n.offered().length > 1);
         if (!on) return;
         show('export-canvases-section', false);
         show('export-views-section', false);
@@ -765,6 +767,7 @@ class _Binder {
         for (const k of BINDER_TICKS) tick(`export-binder-${k}`, c[k]);
         this._syncBinderModeControls();
         this._seedFiberCodeControls(c);
+        this._seedPaperLanguage(c.lang || '');
         this._binderSeededFrom = JSON.stringify(c);
         return c;
     }
@@ -862,7 +865,40 @@ class _Binder {
         if (typeof from.fiberCodeIp === 'string' && !this.fiberCodeIpProblem(from.fiberCodeIp)) {
             out.fiberCodeIp = from.fiberCodeIp.trim();
         }
+        // the paper's language, where it is not the app's own
+        if (typeof from.lang === 'string' && /^[A-Za-z][\w-]{1,11}$/.test(from.lang)) out.lang = from.lang;
         return out;
+    }
+
+    // The language list of the Export dialog (index.html #export-language):
+    // "Same as the app", then every language the app is ready to show.
+    _initPaperLanguage() {
+        const el = document.getElementById('export-language');
+        if (!el) return;
+        const offered = lrdI18n.offered();
+        const own = offered.find(l => l.code === lrdI18n.page());
+        const add = (value, text) => {
+            const o = document.createElement('option');
+            o.value = value; o.textContent = text;
+            el.appendChild(o);
+        };
+        el.innerHTML = '';
+        add('', own ? _t('Same as the app ({language})', { language: own.name }) : _t('Same as the app'));
+        for (const l of offered) add(l.code, l.new ? _t('{language} (new)', { language: l.name }) : l.name);
+        el.addEventListener('change', () => { lrdI18n.ready(el.value); });
+    }
+
+    _seedPaperLanguage(code) {
+        const el = document.getElementById('export-language');
+        if (!el) return;
+        el.value = [...el.options].some(o => o.value === code) ? code : '';
+        lrdI18n.ready(el.value);
+    }
+
+    // The language picked for the paper, '' for the app's own.
+    paperLanguage() {
+        const el = document.getElementById('export-language');
+        return (el && el.value) || '';
     }
 
     // What a Simple set prints of each screen's Power and Data sides: {
@@ -1025,6 +1061,8 @@ class _Binder {
             // a Both group's Group / Screens per side - the dialog's Groups
             // row saves each answer on the project as it is picked
             groupSheets: this.getBinderInfo().groupSheets,
+            // the language it prints in, where that is not the app's own
+            ...(this.paperLanguage() ? { lang: this.paperLanguage() } : {}),
         };
     }
 
@@ -1565,6 +1603,16 @@ class _Binder {
     // CHOICES); any other caller prints and writes nothing. `run.opts` (Show
     // Paperwork's Export Binder): these options, not the dialog's.
     async exportBinder(projectName, run = {}) {
+        // (Help > Language waits for it: app-language.js)
+        this._binderExporting = true;
+        try {
+            return await this._exportBinderNow(projectName, run);
+        } finally {
+            this._binderExporting = false;
+        }
+    }
+
+    async _exportBinderNow(projectName, run) {
         const binderT0 = performance.now();
         const name = projectName || (this.project && this.project.name) || 'Project';
         const opts = (run && run.opts) || this.readBinderOptions();
@@ -1572,6 +1620,7 @@ class _Binder {
             try { await this.refreshPortAssignment(); } catch (_) {}
         }
         await this._ensureBinderLogo();
+        await this._paperLanguageReady(opts);
         // the Fiber Plan's gear drawings, for its run sheets (a bitmap each)
         if (opts.fiber === true && typeof this._fpPreloadSprites === 'function') {
             try { await this._fpPreloadSprites(); } catch (_) { /* drawn as boxes then */ }
@@ -1604,8 +1653,8 @@ class _Binder {
         const combined = (pageEdits.combined || []).length;
         if (!pages.length) {
             throw new Error(pageEdits.removed.length
-                ? 'Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.'
-                : 'Nothing to bind: no screen has circuits or ports');
+                ? _t('Nothing to bind: every page is removed. Put pages back in View > Show Paperwork.')
+                : _t('Nothing to bind: no screen has circuits or ports'));
         }
         // a screen that cannot fit a circuit prints its power sheet with a
         // note; the export says which and why (owner, 2026-10-22)
@@ -1635,6 +1684,7 @@ class _Binder {
         sendClientLog('export_binder_start', {
             pages: pages.length, palette: opts.palette, scope: opts.scope.kind, sheet: opts.sheet,
             view: this.getBinderInfo().view, mode: opts.mode === 'simple' ? 'simple' : 'full',
+            ...(opts.lang ? { lang: opts.lang } : {}),
             ...(this.fiberCodePrints(opts) ? { fiberCode: (this._bfCodeLines(opts) || []).join('') } : {}),
             ...(opts.mode === 'simple' ? { draws: this._bSimpleDraws(opts) } : {}), kinds, bitmaps,
             // the show's own page order, where it has one
@@ -1647,6 +1697,8 @@ class _Binder {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 project_name: name,
+                // (whose characters a Japanese or Chinese text is set in)
+                ...((opts.lang || lrdI18n.page()) !== 'en' ? { lang: opts.lang || lrdI18n.page() } : {}),
                 // Each sheet: its size in page units and in points, its
                 // ops in page units, its bitmaps by id.
                 pages: pages.map(p => ({
@@ -1656,8 +1708,8 @@ class _Binder {
             }),
         });
         if (!response.ok) {
-            let msg = 'Failed to build the binder';
-            try { msg = (await response.json()).error || msg; } catch (_) {}
+            let msg = _t('Failed to build the binder');
+            try { msg = _tError(await response.json(), msg); } catch (_) {}
             sendClientLog('export_binder_failed', { pages: pages.length, status: response.status, error: msg },
                 { area: 'binder', msg: `Binder export failed: ${msg}` });
             throw new Error(msg);
@@ -1784,8 +1836,12 @@ class _Binder {
     // the Cat snake page and the Network page are one each. The "(cont.)"
     // pages that run on from a sheet are of its unit (_bKeyPage), so they
     // move and come out with it.
+    // The key is stored on the show, so it never follows the binder's
+    // language: a sheet known here by its title alone gives that title in
+    // English beside the one it prints, `unitTitle`.
     _bUnitOf(spec) {
         if (spec.unit != null) return String(spec.unit);
+        const titled = () => plain(spec.unitTitle || spec.sheetTitle || spec.title);
         const plain = (t) => String(t || '').replace(/\s*\(cont\.\)/gi, '').trim();
         const who = () => (spec.groupId != null && Array.isArray(spec.layerIds) && spec.layerIds.length > 1
             ? `g${spec.groupId}` : `s${spec.layerId}`);
@@ -1802,10 +1858,10 @@ class _Binder {
                 if (f.page === 'pull') return 'fiber-pull';
                 if (f.page === 'run-sheet') return 'fiber-run-sheet';
                 if ((f.page === 'drawing' || f.page === 'strands') && c) return `fiber-${f.page}:${c.id != null ? c.id : c.name}`;
-                return `fiber:${plain(spec.sheetTitle || spec.title)}`;
+                return `fiber:${titled()}`;
             }
             default:
-                return `${spec.kind}:${plain(spec.sheetTitle || spec.title)}`;
+                return `${spec.kind}:${titled()}`;
         }
     }
 
@@ -2040,6 +2096,26 @@ class _Binder {
     // the pass is made again with the plan in hand until the list stands
     // still. A set whose contents fit is planned once, as it always was.
     _binderDryBook(opts) {
+        return this._inPaperLanguage(opts, () => this._binderDryBookNow(opts));
+    }
+
+    // THE BINDER'S LANGUAGE (opts.lang; none: the app's own). Every pass over
+    // the set, dry or painted, goes through here: BUILD runs from end to end
+    // with that language in force and the page's own is back before anything
+    // else on it runs (i18n.js lrdI18n.within, which refuses a build that
+    // waits for something). exportBinder and Show Paperwork fetch the
+    // language's texts before they build (_paperLanguageReady).
+    _inPaperLanguage(opts, build) {
+        return lrdI18n.within((opts && opts.lang) || '', build);
+    }
+
+    async _paperLanguageReady(opts) {
+        if (!(await lrdI18n.ready((opts && opts.lang) || ''))) {
+            throw new Error(_t("The binder's language could not be loaded. Check that the app is still running, then try again."));
+        }
+    }
+
+    _binderDryBookNow(opts) {
         // (what a Simple set chose for each drawing, kept from one pass over
         // the set to the next, the painted one included: _bSimpleChoose
         // - and how far each map's lettering reaches past its wall, a
@@ -2190,6 +2266,10 @@ class _Binder {
     // ---- the book -----------------------------------------------------------
 
     _binderBook(opts, run) {
+        return this._inPaperLanguage(opts, () => this._binderBookNow(opts, run));
+    }
+
+    _binderBookNow(opts, run) {
         // The edited list: the pull sheets and the totals sheet print what
         // the user's pull-sheet edits say, and so do the per-screen CABLES
         // THIS SCREEN tables and the hardware pull lists - a hidden row and
@@ -2200,7 +2280,7 @@ class _Binder {
         const engineer = this.getEngineerName();
         const info = this.getBinderInfo();
         const meta = {
-            show: (this.project && this.project.name) || 'Untitled Project',
+            show: (this.project && this.project.name) || _t('Untitled Project'),
             date: this._pullSheetDate().date,
             rev: settings.rev,
             engineer,
@@ -3437,7 +3517,7 @@ class _Binder {
         this._bTitleBlock(book, page);
         // The revision in the sheet's corner (the title block's REVISIONS
         // are the history; this is the number the file wears).
-        this._bText(book, `rev ${book.meta.rev}`, da.x, border.y + border.h - 9,
+        this._bText(book, _t('rev {rev}', { rev: book.meta.rev }), da.x, border.y + border.h - 9,
                     { size: SZ.foot, color: MUTED });
         if (book.geo.viewBand) this._bViewBand(book, book.geo.viewBand);
     }
@@ -3448,7 +3528,7 @@ class _Binder {
     _bViewBand(book, band) {
         const ctx = book.ctx;
         const side = VIEW_BANDS[band.side] ? band.side : 'front';
-        const look = { ...VIEW_BANDS[side],
+        const look = { ...VIEW_BANDS[side], words: _t(VIEW_BANDS[side].words),
                        ...(book.meta.palette === 'printer' ? { fill: VIEW_BANDS_PRINTER[side] } : {}) };
         ctx.fillStyle = look.fill;
         ctx.fillRect(band.x, band.y, band.w, band.h);
@@ -3481,8 +3561,8 @@ class _Binder {
     _bStageLine(book, side, wall, room, top) {
         if (!book.page || !book.page.painting || !wall || !(wall.w > 0) || !room) return;
         const rear = side === 'rear';
-        const left = `< ${rear ? 'STAGE LEFT' : 'STAGE RIGHT'}`;
-        const right = `${rear ? 'STAGE RIGHT' : 'STAGE LEFT'} >`;
+        const left = `< ${rear ? _t('STAGE LEFT') : _t('STAGE RIGHT')}`;
+        const right = `${rear ? _t('STAGE RIGHT') : _t('STAGE LEFT')} >`;
         const mc = book.measureCtx;
         const widths = (size) => {
             mc.font = this._bFont(size, 800);
@@ -3605,11 +3685,11 @@ class _Binder {
         // under its last line - Designer, a manager with phone and email,
         // and Drafter come to the 330 the section always was.
         const people = [
-            ['Designer:', [b.designer]],
-            ['Project Manager:', [b.projectManager.name,
-                                  ...[b.projectManager.phone, b.projectManager.email].filter(Boolean)]],
-            ['Drafter:', [b.drafter]],
-            ...(m.engineer ? [['Engineer:', [m.engineer]]] : []),
+            [_t('Designer:'), [b.designer]],
+            [_t('Project Manager:'), [b.projectManager.name,
+                                      ...[b.projectManager.phone, b.projectManager.email].filter(Boolean)]],
+            [_t('Drafter:'), [b.drafter]],
+            ...(m.engineer ? [[_t('Engineer:'), [m.engineer]]] : []),
         ];
         const peopleAt = [];
         let py = 34;
@@ -3637,10 +3717,10 @@ class _Binder {
         }
 
         // 2. REVISIONS: No · Date · By · Description, the log in order
-        this._bText(book, 'Revisions:', x + pad, y + 32, { size: SZ.tbLabel, weight: 700 });
+        this._bText(book, _t('Revisions:'), x + pad, y + 32, { size: SZ.tbLabel, weight: 700, maxWidth: inner });
         // Every column stands on its middle, its heading and its rows
         // (owner, 2026-10-18: "center every column in every binder table").
-        const cols = [[0, 'No.'], [0.13, 'Date'], [0.38, 'By'], [0.56, 'Description']];
+        const cols = [[0, _t('No.')], [0.13, _t('Date')], [0.38, _tc('By', 'who')], [0.56, _t('Description')]];
         const cx = (f) => x + pad + f * inner;
         const ends = [...cols.slice(1).map(([f]) => f), 1];
         const mid = (j) => (cx(cols[j][0]) + cx(ends[j])) / 2;
@@ -3705,7 +3785,7 @@ class _Binder {
 
         // 4. the people
         for (const who of peopleAt) {
-            this._bText(book, who.label, x + pad, y + who.y, { size: SZ.tbLabel, weight: 700 });
+            this._bText(book, who.label, x + pad, y + who.y, { size: SZ.tbLabel, weight: 700, maxWidth: inner });
             for (const v of who.values) {
                 this._bText(book, v.text, x + pad + 40, y + v.y, { size: SZ.tbCell, maxWidth: inner - 40 });
             }
@@ -3727,7 +3807,8 @@ class _Binder {
         ctx.moveTo(x, y + hNumber);
         ctx.lineTo(x + w, y);
         ctx.stroke();
-        this._bText(book, 'Sheet Number', x + pad, y + 34, { size: SZ.tbCell });
+        // (each beside the diagonal: a longer word shrinks to its side)
+        this._bText(book, _t('Sheet Number'), x + pad, y + 34, { size: SZ.tbCell, maxWidth: w * (1 - 38 / hNumber) - pad - 8, shrink: true });
         // The number stands high enough in its triangle that two digits
         // after the point clear the diagonal: at y + 108 "2.10" ran its 0
         // into the line, and with a wiring sheet behind every map three
@@ -3739,7 +3820,7 @@ class _Binder {
         this._bText(book, page.number, x + pad, numberY,
                     { size: SZ.tbNumber, weight: 800, maxWidth: numberRoom, shrink: true });
         this._bText(book, m.date, x + w - pad, y + hNumber - 40, { size: SZ.tbSmall, weight: 700, align: 'right' });
-        this._bText(book, 'Drawing Date', x + w - pad, y + hNumber - 14, { size: SZ.tbSmall, align: 'right' });
+        this._bText(book, _t('Drawing Date'), x + w - pad, y + hNumber - 14, { size: SZ.tbSmall, align: 'right', maxWidth: w * 0.6, shrink: true });
         sections.number = { y, h: hNumber };
         if (book.log && page.painting) book.log.titleBlock = { ...tb, sections };
     }
@@ -4232,18 +4313,18 @@ class _Binder {
     _bWrap(book, text, size, weight, maxWidth, maxLines) {
         const ctxM = book.measureCtx;
         ctxM.font = this._bFont(size, weight);
-        const words = String(text == null ? '' : text).split(/\s+/).filter(Boolean);
+        const words = lrdI18n.breaks(String(text == null ? '' : text).split(/\s+/).filter(Boolean));
         const lines = [];
         let cur = '';
         for (const w of words) {
-            const t = cur ? `${cur} ${w}` : w;
-            if (cur && ctxM.measureText(t).width > maxWidth) { lines.push(cur); cur = w; }
+            const t = lrdI18n.join(cur, w);
+            if (cur && ctxM.measureText(t).width > maxWidth) { lines.push(cur); cur = lrdI18n.join('', w); }
             else cur = t;
         }
         if (cur) lines.push(cur);
         if (lines.length > maxLines) {
             const keep = lines.slice(0, maxLines);
-            keep[maxLines - 1] = this._bFit(ctxM, lines.slice(maxLines - 1).join(' '), maxWidth);
+            keep[maxLines - 1] = this._bFit(ctxM, lrdI18n.joinLines(lines.slice(maxLines - 1)), maxWidth);
             return keep;
         }
         return lines.length ? lines : [''];
@@ -4312,7 +4393,7 @@ class _Binder {
                 if (last >= 0 && /^\d+$/.test(w.trim()) && /[A-Za-z] $/.test(out[last])) out[last] += w;
                 else out.push(w);
             }
-            return out;
+            return out.flatMap(lrdI18n.pieces);
         }
         const out = [];
         let cur = '';
@@ -5627,7 +5708,7 @@ class _Binder {
             .replace(/(\d) (?=(?:m|ft|A|V|W|kW|kVA)(?![\w]))/g, `$1${GLUE}`)
             .replace(/(\S) ·(?= |$)/g, `$1${GLUE}·`)
             .replace(/(^|· )(X|Y|Z|L[123]) (?=\d)/g, `$1$2${GLUE}`);
-        return text.split(' ').map(w => w.split(GLUE).join(' '));
+        return lrdI18n.breaks(text.split(' ').map(w => w.split(GLUE).join(' ')));
     }
 
     // A LINE OF TEXT over a table (the Data sheet's "Processor: USC A ·
@@ -5640,8 +5721,8 @@ class _Binder {
         const out = [];
         let cur = '';
         for (const word of this._bKvWords(text)) {
-            const test = cur ? `${cur} ${word}` : word;
-            if (cur && ctxM.measureText(test).width > width) { out.push(cur); cur = word; } else cur = test;
+            const test = lrdI18n.join(cur, word);
+            if (cur && ctxM.measureText(test).width > width) { out.push(cur); cur = lrdI18n.join('', word); } else cur = test;
         }
         if (cur) out.push(cur);
         const h = ROW_H + (out.length - 1) * LIST_H + 8;
@@ -5649,8 +5730,8 @@ class _Binder {
             out.forEach((t, k) => this._bText(book, t, x, y + 27 + k * LIST_H,
                 { size: SZ.cell, weight: 700, maxWidth: w, shrink: true, log: false }));
             if (book.log && book.page && book.page.painting) {
-                book.log.texts.push(out.join(' '));
-                if (book.log.textInfo) book.log.textInfo.push({ text: out.join(' '), size: SZ.cell, weight: 700 });
+                book.log.texts.push(lrdI18n.joinLines(out));
+                if (book.log.textInfo) book.log.textInfo.push({ text: lrdI18n.joinLines(out), size: SZ.cell, weight: 700 });
             }
         } }];
     }
@@ -5693,8 +5774,8 @@ class _Binder {
                 const out = [];
                 let cur = '';
                 for (const word of words) {
-                    const test = cur ? cur + ' ' + word : word;
-                    if (cur && ctxM.measureText(test).width > maxW) { out.push(cur); cur = word; }
+                    const test = lrdI18n.join(cur, word);
+                    if (cur && ctxM.measureText(test).width > maxW) { out.push(cur); cur = lrdI18n.join('', word); }
                     else cur = test;
                 }
                 if (cur) out.push(cur);
@@ -5711,11 +5792,11 @@ class _Binder {
             let least = COL_W;
             while (least - 4 > keyW + 8 && rowsOf(least - 4 - 6).length <= n) least -= 4;
             ctxK.font = this._bFont(SZ.cell, 400);
-            natural = Math.max(natural, n > 1 ? least : keyW + 8 + ctxK.measureText(words.join(' ')).width);
+            natural = Math.max(natural, n > 1 ? least : keyW + 8 + ctxK.measureText(words.reduce(lrdI18n.join, '')).width);
             lines.push({ h: ROW_H * n, draw: (ctx, x, y, w) => {
                 this._bText(book, k, x, y + 27, { size: SZ.cell, weight: 700 });
                 let drawn = rowsOf(w);
-                if (drawn.length > n) drawn = [...drawn.slice(0, n - 1), drawn.slice(n - 1).join(' ')];
+                if (drawn.length > n) drawn = [...drawn.slice(0, n - 1), lrdI18n.joinLines(drawn.slice(n - 1))];
                 drawn.forEach((t, i) => {
                     this._bText(book, t, x + keyW, y + 27 + i * ROW_H,
                                 { size: SZ.cell, maxWidth: w - keyW, shrink: i === n - 1 });
@@ -8599,15 +8680,15 @@ class _Binder {
         };
         // the name on up to three lines at its words, each sized to the room
         const wrap = (name, room) => {
-            const words = name.split(' ');
+            const words = lrdI18n.breaks(name.split(' '));
             if (words.length < 2) return null;
             const out = [];
             let cur = '';
             for (const w of words) {
-                const next = cur ? `${cur} ${w}` : w;
+                const next = lrdI18n.join(cur, w);
                 if (!cur || w28(next) * BR_FLOOR / SZ.bracket <= room) { cur = next; continue; }
                 out.push(cur);
-                cur = w;
+                cur = lrdI18n.join('', w);
             }
             out.push(cur);
             if (out.length > 3) return null;
@@ -8769,7 +8850,7 @@ class _Binder {
     // The side the set's maps are drawn from, as a sheet names it: "Front
     // View" or "Rear View" (book.meta.view).
     _bViewName(book) {
-        return book.meta.view === 'rear' ? 'Rear View' : 'Front View';
+        return book.meta.view === 'rear' ? _t('Rear View') : _t('Front View');
     }
 
     // Every screen sheet names the side its map is drawn from - the set's

@@ -38,7 +38,8 @@ Three entry points:
                              fill a copy of the template with the client's
                              pull list (app-pull-list.js buildPullList);
                              meta['cable_unit'] 'm' writes a meters show
-                             (GEAR LIST lengths, READ ME, sort key)
+                             (GEAR LIST lengths, READ ME, sort key);
+                             meta['lang'] its column heads' language
 """
 import copy
 import datetime
@@ -48,6 +49,8 @@ import math
 import os
 import re
 import sys
+
+import i18n
 
 BASE_DIR = getattr(sys, '_MEIPASS', os.path.dirname(os.path.abspath(__file__)))
 TEMPLATE_PATH = os.path.join(BASE_DIR, 'static', 'templates', 'pull-sheet-template.xlsx')
@@ -71,7 +74,9 @@ MAX_POSITIONS = len(BLOCK_COLS)
 TEMPLATE_BLOCK = 3         # index of the tan NEW POSITION block (S)
 TEMPLATE_TITLE = 'NEW POSITION'
 TEMPLATE_NOTE = '< copy to add a position >'
-HEADERS = ['Gear', 'Length', 'Qty', 'Label', 'Notes']
+# (each word's translation is put in as the workbook is saved: _translate_heads)
+HEADERS = [i18n.say('Gear'), i18n.say('Length'), i18n.say('Qty'), i18n.say('Label'), i18n.say('Notes')]
+POSITION = i18n.say('Position')
 
 GEAR_TYPE_COL, GEAR_LENGTH_COL, GEAR_FIRST_ROW = 1, 2, 4
 GEAR_TYPE_LAST_ROW, GEAR_LENGTH_LAST_ROW = 200, 60   # the validations' ranges
@@ -879,7 +884,7 @@ def _wrap_workbook(wb, last_row):
     ws = wb[SHEET]
     for col in BLOCK_COLS:
         rows = range(FIRST_DATA_ROW, last_row + 1)
-        _widen(ws, col + 1, [HEADERS[1]], 11, LENGTH_COL_MAX, bold=True)
+        _widen(ws, col + 1, [ws.cell(HEADER_ROW, col + 1).value or HEADERS[1]], 11, LENGTH_COL_MAX, bold=True)
         _widen(ws, col + 1, [_shown_text(ws.cell(r, col + 1)) for r in rows], 11, LENGTH_COL_MAX)
         _widen(ws, col + 3, [_shown_text(ws.cell(r, col + 3)) for r in rows], 11, LABEL_COL_MAX)
     cols = [c for col in BLOCK_COLS for c in range(col, col + BLOCK_WIDTH)]
@@ -918,6 +923,19 @@ def _wrap_workbook(wb, last_row):
     if OVERFLOW in wb.sheetnames:
         ws = wb[OVERFLOW]
         _fit_rows(ws, 1, ws.max_row, range(1, ws.max_column + 1))
+
+
+def _translate_heads(wb, lang):
+    """The column heads of the Pull Sheet and Overflow tabs in LANG: cells
+    of the head row holding one of this module's own words. The rows under
+    them are the show's, and the tabs' names stay (the formulas use them)."""
+    if lang == i18n.SOURCE:
+        return
+    words = {str(w) for w in HEADERS + [POSITION]}
+    for name, row in ((SHEET, HEADER_ROW), (OVERFLOW, 1)):
+        for cell in (wb[name][row] if name in wb.sheetnames else ()):
+            if isinstance(cell.value, str) and cell.value in words:
+                cell.value = i18n.t(cell.value, lang)
 
 
 def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
@@ -1046,7 +1064,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
             f'and are not in TOTALS or Spares.')
     if overflow_rows:
         ov = wb.create_sheet(OVERFLOW)
-        ov.append(['Position'] + HEADERS)
+        ov.append([POSITION] + HEADERS)
         for name, r in overflow_rows:
             ov.append([name, r['type'], r['length'] or None, r['qty'], r['label'] or None,
                        r['notes'] or None])
@@ -1054,6 +1072,7 @@ def build_workbook(pull_list, meta=None, template_path=TEMPLATE_PATH):
         for col, width in zip('ABCDEF', (22, 26, 8, 6, 20, 20)):
             ov.column_dimensions[col].width = width
 
+    _translate_heads(wb, meta.get('lang') or i18n.SOURCE)
     _wrap_workbook(wb, last_row)
 
     out = io.BytesIO()

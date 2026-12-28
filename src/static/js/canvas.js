@@ -3091,7 +3091,7 @@ class CanvasRenderer {
         return [p, p && p.layers, p && p.layers ? p.layers.length : -1,
             p && p.distros, p && p.groups, h, h ? h.length : -1, app.historyIndex,
             h ? h[app.historyIndex] : null, this.viewMode, app.currentLayer || null,
-            app._serverPreferences || null, app._preferencesVersion || 0];
+            app._serverPreferences || null, app._preferencesVersion || 0, lrdI18n.lang()];
     }
 
     _renderFrame() {

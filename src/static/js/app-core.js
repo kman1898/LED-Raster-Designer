@@ -118,6 +118,9 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
                     ours = true;
                     const headers = new Headers((init && init.headers) || undefined);
                     headers.set('X-LRD-Page', PAGE_CLIENT_ID);
+                    // (what the server writes for this person: a file
+                    // dialog's title, i18n.py page_language)
+                    headers.set('X-LRD-Lang', lrdI18n.page());
                     init = Object.assign({}, init, { headers });
                     const method = String((init && init.method) || 'GET').toUpperCase();
                     write = method !== 'GET' && method !== 'HEAD'

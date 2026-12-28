@@ -19,9 +19,11 @@
          one backstop is a load that stops getting anywhere: no request
          finishing for STALL_S ticks of a second before that event. A
          notice that went up and is followed by the app starting after all
-         takes itself down. -->
-    <script>
+         takes itself down. Its words are the script tag's own, so they
+         are translated with the rest of the page. -->
+    <script data-tr-text="The app didn't finish loading." data-tr-button="Reload">
     (function () {
+        var words = document.currentScript.dataset;
         var STALL_S = window.LRD_BOOT_STALL_S || 30;
         var started = false, shown = false, leaving = false, idle = 0, failed = [], tick = null;
         addEventListener('error', function (e) {
@@ -58,8 +60,9 @@
             el.setAttribute('aria-modal', 'true');
             el.setAttribute('aria-labelledby', 'app-not-started-text');
             el.innerHTML = '<div class="app-not-started-card"><div id="app-not-started-text" class="app-not-started-text"></div>'
-                + '<div class="app-not-started-actions"><button type="button" id="app-not-started-reload" class="btn btn-primary">Reload</button></div></div>';
-            el.querySelector('#app-not-started-text').textContent = "The app didn't finish loading.";
+                + '<div class="app-not-started-actions"><button type="button" id="app-not-started-reload" class="btn btn-primary"></button></div></div>';
+            el.querySelector('#app-not-started-text').textContent = words.trText;
+            el.querySelector('#app-not-started-reload').textContent = words.trButton;
             el.querySelector('#app-not-started-reload').onclick = function () { location.reload(); };
             el.appendChild(css);
             (document.body || document.documentElement).appendChild(el);
@@ -77,6 +80,7 @@
         });
     })();
     </script>
+    {% include 'language_head.html' %}
     <link rel="stylesheet" href="/static/css/style.css">
     <link rel="stylesheet" href="/static/css/color_picker.css">
     <link rel="stylesheet" href="/static/css/theme.css">
@@ -172,6 +176,12 @@
                     <div class="menu-option" data-action="guide-idm" data-label="IDM…"></div>
                     <div class="menu-option" data-action="guide-binder" data-label="Binder and Exports…"></div>
                 </div>
+            </div>
+            <!-- The app's languages, filled by app-language.js; not there
+                 while English is the only one. -->
+            <div class="menu-option menu-has-submenu" id="menu-language" data-action="language" style="display: none;">
+                <span class="menu-label-text">Language</span>
+                <div id="language-submenu" class="menu-submenu menu-checks"></div>
             </div>
             <div class="menu-divider"></div>
             <div class="menu-option" data-action="keyboard-shortcuts" data-label="Keyboard Shortcuts"></div>
@@ -3376,6 +3386,15 @@
                  sheets (the show's last whole-show export, else the
                  preferences), and the title block's fields (project.binder). Shown/
                  hidden by syncBinderControls in app-binder.js. -->
+            <!-- The language the paper prints in, for the binder and the
+                 pull sheet; not there while English is the only one
+                 (app-binder.js _initPaperLanguage). -->
+            <div id="export-language-section" style="margin-bottom: 18px; display: none;">
+                <div style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #aaa;">
+                    <label for="export-language" style="flex: none; width: 92px;">Language</label>
+                    <select id="export-language" data-tooltip="The language this paperwork prints in, for a crew that reads another one than you. Names you typed print as you typed them." style="flex: 1; min-width: 60px; padding: 4px 6px; background: #1a1a1a; border: 1px solid #3a3a3a; color: #fff; border-radius: 3px;"></select>
+                </div>
+            </div>
             <div id="export-binder-section" style="margin-bottom: 18px; display: none;">
                 <label style="display: block; margin-bottom: 8px; color: #ccc; font-size: 13px;" data-tooltip="A drawing set: numbered sheets with a title block, the maps as numbered views, the tables beside them.">Binder:</label>
                 <!-- The show's own page order (View > Show Paperwork), said only

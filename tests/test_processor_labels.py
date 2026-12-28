@@ -53,6 +53,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
 import processor_catalog as catalog  # noqa: E402
+from conftest import NODE as WITH_TEXTS  # noqa: E402
 
 JS_DIR = os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'js')
 
@@ -719,7 +720,7 @@ def run_labels(assigned, layer, ports, returns=None):
         "probe.getPortLabelText(layer, n, 'primary'), "
         "probe.getPortLabelText(layer, n, 'return')]);\n"
         'console.log(JSON.stringify(out));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
@@ -947,7 +948,7 @@ def test_the_client_copy_of_the_rule_matches_the_server_byte_for_byte():
         f'const out = {json.dumps(inputs)}.map('
         'p => new Probe().deriveReturnLabel(p));\n'
         'console.log(JSON.stringify(out));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     on_client = json.loads(done.stdout)
     on_server = [catalog.derive_return_label(p) for p in inputs]
@@ -1326,7 +1327,7 @@ def test_the_template_placeholder_is_the_rule_applied_to_the_real_name(
         'class Probe {\n' + methods + '\n}\n'
         f'console.log(JSON.stringify(new Probe()._derivedReturnPlaceholder('
         f'{json.dumps(template)}, {json.dumps(name)})));\n')
-    done = subprocess.run([NODE, '-e', script], capture_output=True, text=True)
+    done = subprocess.run([*WITH_TEXTS, '-e', script], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout) == expected
 

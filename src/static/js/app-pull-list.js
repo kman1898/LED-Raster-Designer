@@ -3848,6 +3848,8 @@ class _PullList {
             engineer: this.getEngineerName(),
             rev: settings.rev,
             pull_list: pullList,
+            // the paper's language, where the Export dialog names one
+            ...(this.paperLanguage() ? { lang: this.paperLanguage() } : {}),
         };
         sendClientLog('export_pull_sheet_start', {
             positions: pullList.positions.length,
@@ -3865,8 +3867,8 @@ class _PullList {
             body: JSON.stringify(body),
         });
         if (!response.ok) {
-            let msg = 'Failed to build the pull sheet';
-            try { msg = (await response.json()).error || msg; } catch (_) {}
+            let msg = _t('Failed to build the pull sheet');
+            try { msg = _tError(await response.json(), msg); } catch (_) {}
             throw new Error(msg);
         }
         let warnings = [];

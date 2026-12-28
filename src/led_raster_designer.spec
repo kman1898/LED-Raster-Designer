@@ -112,6 +112,12 @@ def pygame_unused_datas(datas):
     return [e for e in datas if not unused(e[0])]
 
 
+# The translators' word list sits beside the languages it is for; the app
+# never reads it.
+def translators_unused_datas(datas):
+    return [e for e in datas if e[0].replace('\\', '/').lower() != 'static/i18n/terms.json']
+
+
 a = Analysis(
     [entry_script, 'app.py', 'launcher_settings.py'],  # Analyze launcher, settings, AND app.py
     pathex=[BASE_DIR],
@@ -169,6 +175,7 @@ a = Analysis(
 
 a.binaries = pygame_sdl_only(a.binaries)
 a.datas = pygame_unused_datas(a.datas)
+a.datas = translators_unused_datas(a.datas)
 
 pyz = PYZ(a.pure, a.zipped_data, cipher=block_cipher)
 

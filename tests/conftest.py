@@ -20,6 +20,11 @@ if sys.version_info[:2] < MIN_PYTHON:
 # Add src/ to path so we can import app
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 
+# A module run on its own under node: the texts' own script first, as every
+# page of the app has it (static/js/i18n.js).
+NODE = ['node', '-r', os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src', 'static', 'js', 'i18n.js'))]
+
+
 # ── Private show fixtures ────────────────────────────────────────────────
 # Frozen saves of real client shows. They are client data: they live in
 # tests/fixtures-local/, which .gitignore keeps out of the repo
