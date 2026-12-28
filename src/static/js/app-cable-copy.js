@@ -47,14 +47,14 @@ const SPECS = {
         pattern: 'flowPattern', last: 'lastFlowPattern', paths: 'customPortPaths',
         index: 'customPortIndex', overrides: 'customPortOverrides',
         settings: [['portMappingMode', 'organized'], ['portNumberOrder', null]],
-        undo: 'Copy Data Cable Pattern', run: 'port',
+        undo: 'Copy Data Cable Pattern',
     },
     power: {
         pattern: 'powerFlowPattern', last: 'lastPowerFlowPattern', paths: 'powerCustomPaths',
         index: 'powerCustomIndex', overrides: 'powerCustomOverrides',
         settings: [['powerOrganized', false], ['powerMaximize', false],
                    ['powerNumberOrder', null], ['powerCustomPath', false]],
-        undo: 'Copy Power Cable Pattern', run: 'circuit',
+        undo: 'Copy Power Cable Pattern',
     },
 };
 
@@ -93,7 +93,7 @@ class _CableCopy {
         if (!isScreen(layer)) return null;
         const group = this.getGroupOfLayer(layer) || null;
         const members = group ? this.getGroupMembers(group).filter(isScreen) : [layer];
-        const name = group ? (group.name || 'Group') : (layer.name || `Screen ${layer.id}`);
+        const name = group ? (group.name || _t('Group')) : (layer.name || `Screen ${layer.id}`);
         return { group, members, name };
     }
 
@@ -166,8 +166,8 @@ class _CableCopy {
                     : (this.project.canvases || []).find(c => c && c.id === id);
                 return {
                     label: canvas && canvas.name ? `${src.name} (${canvas.name})` : src.name,
-                    title: `Cable ${wall.name} the way ${src.name} is cabled on this tab. `
-                        + 'Processors, distros and cable lengths are not copied.',
+                    title: _t('Cable {target} the way {source} is cabled on this tab. Processors, distros and cable lengths are not copied.',
+                        { target: wall.name, source: src.name }),
                     run: () => this.copyCablePattern(kind, src.members[0].id, target.id),
                 };
             }),
@@ -184,7 +184,7 @@ class _CableCopy {
         many.style.display = entries.length > 1 ? '' : 'none';
         sub.innerHTML = '';
         if (entries.length === 1) {
-            one.textContent = `Copy cable pattern from ${entries[0].label}`;
+            one.textContent = _t('Copy cable pattern from {screen}', { screen: entries[0].label });
             one.title = `${entries[0].label}: ${entries[0].title}`;
             return;
         }
@@ -217,8 +217,8 @@ class _CableCopy {
         if (!spec || !this._cableCopyUsable(kind, src) || !this._cableCopyUsable(kind, tgt)) return false;
         if (src.members.some(m => tgt.members.includes(m))) return false;
         if (this._cableCopyWallKey(src) !== this._cableCopyWallKey(tgt)) {
-            this._toast(`${tgt.name} and ${src.name} are not the same size and layout, `
-                + 'so the cable pattern was not copied.', true, 5000);
+            this._toast(_t('{target} and {source} are not the same size and layout, so the cable pattern was not copied.',
+                { target: tgt.name, source: src.name }), true, 5000);
             return false;
         }
         const locked = tgt.members.filter(m => this._layerLocked(m));
@@ -247,13 +247,14 @@ class _CableCopy {
         const changed = this._cableCopyWrite(spec, kind, src, tgt);
         this._circuitTailCache = null;
         if (!changed) {
-            this._toast(`${tgt.name} already has the cable pattern of ${src.name}.`);
+            this._toast(_t('{target} already has the cable pattern of {source}.', { target: tgt.name, source: src.name }));
             return undoWrite();
         }
         const over = this._cableCopyOver(kind, src, tgt);
         if (over) {
             sendClientLog('cable_pattern_refused', {
-                kind, from: src.members.map(m => m.id), to: members.map(m => m.id), over });
+                kind, from: src.members.map(m => m.id), to: members.map(m => m.id),
+                over: lrdI18n.within('en', () => this._cableCopyOver(kind, src, tgt)) });
             this._toast(over, true, 8000);
             return undoWrite();
         }
@@ -267,7 +268,7 @@ class _CableCopy {
         const differs = this._cableCopyDiffers(kind, src, tgt);
         sendClientLog('cable_pattern_copied', {
             kind, from: src.members.map(m => m.id), to: members.map(m => m.id),
-            pattern: members[0][spec.pattern], differs: differs || null,
+            pattern: members[0][spec.pattern], differs: differs ? lrdI18n.within('en', () => this._cableCopyDiffers(kind, src, tgt)) : null,
         });
         this._cableCopyCommit(spec, isPower, members, carry);
         if (differs) this._toast(differs, false, 8000);
@@ -358,10 +359,14 @@ class _CableCopy {
             const was = overOn(src.members[i]);
             const now = [...overOn(tgt.members[i])].filter(n => !was.has(n)).sort((a, b) => a - b);
             if (!now.length) continue;
-            const more = now.length > 1 ? ` (and ${now.length - 1} more)` : '';
             const why = this._cableCopySettings(kind, src, tgt);
-            return `Not copied: ${spec.run} ${now[0]} of ${src.name}${more} is more than one `
-                + `${spec.run} of ${tgt.name} can carry.${why ? ` ${why}.` : ''}`;
+            const say = { run: now[0], source: src.name, target: tgt.name, n: now.length - 1 };
+            const over = kind === 'power'
+                ? (say.n ? _t('Not copied: circuit {run} of {source} (and {n} more) is more than one circuit of {target} can carry.', say)
+                    : _t('Not copied: circuit {run} of {source} is more than one circuit of {target} can carry.', say))
+                : (say.n ? _t('Not copied: port {run} of {source} (and {n} more) is more than one port of {target} can carry.', say)
+                    : _t('Not copied: port {run} of {source} is more than one port of {target} can carry.', say));
+            return why ? `${over} ${why}` : over;
         }
         return '';
     }
@@ -400,15 +405,21 @@ class _CableCopy {
         const a = this._cableCopyRuns(kind, src);
         const b = this._cableCopyRuns(kind, tgt);
         if (a.length === b.length && a.every((run, i) => run === b[i])) return '';
-        const { run } = SPECS[kind];
-        const what = a.length === b.length ? `the ${run}s do not all fall the same`
-            : `${tgt.name} takes ${b.length} ${run}${b.length === 1 ? '' : 's'} where ${src.name} takes ${a.length}`;
+        const say = { source: src.name, target: tgt.name, m: a.length };
+        const copied = a.length === b.length
+            ? (kind === 'power' ? _t('Copied, but the circuits do not all fall the same.')
+                : _t('Copied, but the ports do not all fall the same.'))
+            : (kind === 'power'
+                ? _tn('Copied, but {target} takes {n} circuit where {source} takes {m}.',
+                      'Copied, but {target} takes {n} circuits where {source} takes {m}.', b.length, say)
+                : _tn('Copied, but {target} takes {n} port where {source} takes {m}.',
+                      'Copied, but {target} takes {n} ports where {source} takes {m}.', b.length, say));
         const why = this._cableCopySettings(kind, src, tgt);
-        return `Copied, but ${what}.${why ? ` ${why}.` : ''}`;
+        return why ? `${copied} ${why}` : copied;
     }
 
     // The settings behind it, where they differ: "SR is 208V, 20A and SL is
-    // 120V, 15A". '' when none of the plain ones do.
+    // 120V, 15A." '' when none of the plain ones do.
     _cableCopySettings(kind, src, tgt) {
         const optionText = (id, value) => {
             const o = [...document.getElementById(id).options].find(x => x.value === String(value));
@@ -418,23 +429,27 @@ class _CableCopy {
             if (kind === 'power') {
                 const cap = this.circuitCapacity(m);
                 const usable = Math.round(cap.amps * 10) / 10;
+                const w = +this.packPanelWatts(m).toFixed(1);
+                const pct = typeof this.screenBrightnessPct === 'function' ? this.screenBrightnessPct(m) : 100;
+                const watts = this.plansByAverage(m)
+                    ? (pct < 100 ? _t('{w}W a cabinet on average at {pct}% brightness', { w, pct }) : _t('{w}W a cabinet on average', { w }))
+                    : (pct < 100 ? _t('{w}W a cabinet at {pct}% brightness', { w, pct }) : _t('{w}W a cabinet', { w }));
                 return [`${cap.voltage}V`,
-                    `${cap.breakerA}A${usable < cap.breakerA ? ` (${usable}A usable)` : ''}`,
-                    `${+this.packPanelWatts(m).toFixed(1)}W a cabinet${this.plansByAverage(m) ? ' on average' : ''}`
-                        + (typeof this.screenBrightnessPct === 'function' && this.screenBrightnessPct(m) < 100
-                            ? ` at ${this.screenBrightnessPct(m)}% brightness` : '')];
+                    usable < cap.breakerA ? _t('{breaker}A ({usable}A usable)', { breaker: cap.breakerA, usable }) : `${cap.breakerA}A`,
+                    watts];
             }
             return [optionText('processor-type', m.processorType || 'novastar-armor'),
-                `${m.bitDepth || 8}-bit`, `${m.frameRate || 60} Hz`,
-                `Low Latency ${m.lowLatency ? 'on' : 'off'}`];
+                _t('{n}-bit', { n: m.bitDepth || 8 }), `${m.frameRate || 60} Hz`,
+                m.lowLatency ? _t('Low Latency on') : _t('Low Latency off')];
         };
         for (let i = 0; i < src.members.length; i++) {
             const a = read(src.members[i]);
             const b = read(tgt.members[i]);
             const off = a.map((v, k) => k).filter(k => a[k] !== b[k]);
             if (off.length) {
-                return `${src.name} is ${off.map(k => a[k]).join(', ')} and `
-                    + `${tgt.name} is ${off.map(k => b[k]).join(', ')}`;
+                return _t('{source} is {settings} and {target} is {others}.', {
+                    source: src.name, settings: off.map(k => a[k]).join(', '),
+                    target: tgt.name, others: off.map(k => b[k]).join(', ') });
             }
         }
         return '';

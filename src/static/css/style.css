@@ -3856,3 +3856,13 @@ body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
 #strands-menu button small { display: block; margin-top: 2px; font-size: 12px; opacity: 0.8; }
 #strands-menu button:hover, #strands-menu button:focus { background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff); outline: none; }
 .strands-said { flex: 0 0 auto; min-height: 18px; margin: 6px 14px 0; line-height: 18px; }
+
+/* the phase leg help: the words it leans on, brighter than the rest */
+.phasing-help-lead strong { color: #e8eef5; }
+.phasing-help td strong { color: #c3ccd6; }
+.phasing-help-warn strong { color: #f5cdc4; }
+
+/* longer words in another language: the line under the Amperage folds, and
+   the two pick lists are as wide as their longest choice */
+html:not([lang="en"]) #power-amperage-usable { white-space: normal !important; }
+html:not([lang="en"]) :is(#power-voltage-select, #power-amperage-select) { width: auto !important; max-width: 140px; }

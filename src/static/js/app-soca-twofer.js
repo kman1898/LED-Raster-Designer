@@ -148,29 +148,33 @@ class _SocaTwofer {
     twoferEligible(d, number) {
         const n = parseInt(number, 10);
         if (!d || !Number.isFinite(n) || n < 1 || n > TWOFER_LEG_B) {
-            return { ok: false, why: 'That output no longer exists.' };
+            return { ok: false, why: _t('That output no longer exists.') };
         }
         const face = this.distroFace(d);
         if (face) {
             const box = face.byNumber.get(n);
-            if (!box) return { ok: false, why: `${this.distroLabel(d)} has no output ${n}.` };
+            if (!box) return { ok: false, why: _t('{distro} has no output {n}.', { distro: this.distroLabel(d), n }) };
             if (box.conn.id !== TWOFER_FACE_CONNECTOR) {
-                return { ok: false, soca: false, why: `A two-fer splits a Socapex output, and `
-                    + `${this.distroBoxName(d, n)} is ${this._aAn(box.conn.short)} ${box.conn.short}.` };
+                return { ok: false, soca: false, why: this._notSocapexText(this.distroBoxName(d, n), box.conn.short) };
             }
             if (box.paired || face.rows.some(r => r.pairedWith === box.rowId)) {
-                return { ok: false, soca: true, why: `${this.distroBoxName(d, n)} shares its circuits with `
-                    + 'another row\'s connectors (paired), so it cannot also be split.' };
+                return { ok: false, soca: true, why: _t("{output} shares its circuits with another row's connectors (paired), so it cannot also be split.",
+                    { output: this.distroBoxName(d, n) }) };
             }
             return { ok: true };
         }
         const typed = this.distroBoxType(d, n).type;
         if (!typed || !TWOFER_BOX_TYPES.includes(typed.id)) {
-            return { ok: false, soca: false, why: `A two-fer splits a Socapex output, and `
-                + `${this.distroBoxName(d, n)} is ${this._aAn(typed ? typed.name : 'box')} `
-                + `${typed ? typed.name : 'box'}.` };
+            return { ok: false, soca: false, why: this._notSocapexText(this.distroBoxName(d, n), typed ? typed.name : _t('box')) };
         }
         return { ok: true, typeId: typed.id };
+    }
+
+    // An output that takes no two-fer: what it is.
+    _notSocapexText(output, type) {
+        return this._aAn(type) === 'an'
+            ? _t('A two-fer splits a Socapex output, and {output} is an {type}.', { output, type })
+            : _t('A two-fer splits a Socapex output, and {output} is a {type}.', { output, type });
     }
 
     // The screens on either leg of output `output`: [{ layerId, soca, ... }]
@@ -392,16 +396,15 @@ class _SocaTwofer {
     // 17.4 A, over the 80% continuous limit (16 A)."
     twoferPairText(r) {
         const labels = r.holders.map(h => h.label).join(' + ');
-        const amps = `${r.amps.toFixed(1)} A`;
-        const lim = +r.limitA.toFixed(1);
-        const name = this.twoferName(r.distro, r.output);
-        const brk = r.breakerA > 0 ? `${+r.breakerA.toFixed(1)} A breaker ${r.tail}` : `breaker ${r.tail}`;
+        const say = { circuits: labels, twofer: this.twoferName(r.distro, r.output), n: r.tail,
+                      amps: r.amps.toFixed(1), limit: +r.limitA.toFixed(1), breaker: r.breakerA > 0 ? +r.breakerA.toFixed(1) : '' };
+        if (!(r.breakerA > 0)) {
+            return _t("{circuits} share {twofer}'s breaker {n} on the Soca two-fer: {amps} A, over the {limit} A its circuits are packed to.", say);
+        }
         const sys = typeof this.distroSystem === 'function' ? this.distroSystem(r.distro) : null;
-        const limit = r.breakerA > 0
-            ? (sys && sys.region === 'us' && r.pct < 1
-                ? `over the 80% continuous limit (${lim} A)` : `over the breaker (${lim} A)`)
-            : `over the ${lim} A its circuits are packed to`;
-        return `${labels} share ${name}'s ${brk} on the Soca two-fer: ${amps}, ${limit}.`;
+        return sys && sys.region === 'us' && r.pct < 1
+            ? _t("{circuits} share {twofer}'s {breaker} A breaker {n} on the Soca two-fer: {amps} A, over the 80% continuous limit ({limit} A).", say)
+            : _t("{circuits} share {twofer}'s {breaker} A breaker {n} on the Soca two-fer: {amps} A, over the breaker ({limit} A).", say);
     }
 
     // ---- the right-click ------------------------------------------------------
@@ -425,11 +428,10 @@ class _SocaTwofer {
             const m = this._twoferMembers(d, output);
             const multis = m.a.length + m.b.length;
             return {
-                label: 'Remove Soca two-fer',
-                title: `Take the two-fer off ${name}.`
-                    + (multis ? ' Both legs are unplugged, the way Unplug multi does it: '
-                        + 'their circuits, names and lengths go with them.' : '')
-                    + ' Its home run goes too. One undoable step.',
+                label: _t('Remove Soca two-fer'),
+                title: [_t('Take the two-fer off {name}.', { name }),
+                    multis ? _t('Both legs are unplugged, the way Unplug multi does it: their circuits, names and lengths go with them.') : '',
+                    _t('Its home run goes too. One undoable step.')].filter(Boolean).join(' '),
                 run: () => this.removeTwofer(d.id, output),
             };
         }
@@ -437,14 +439,12 @@ class _SocaTwofer {
         const el2 = this.twoferEligible(d, n);
         // never offered on an output that is not a Socapex
         if (!el2.ok && el2.soca === false) return null;
-        if (!el2.ok) return { label: 'Add Soca two-fer', disabled: true, title: el2.why };
+        if (!el2.ok) return { label: _t('Add Soca two-fer'), disabled: true, title: el2.why };
         const name = this.distroBoxName(d, n);
         return {
-            label: 'Add Soca two-fer',
-            title: `Split ${name} into two Socapex, leg A and leg B, each to its own `
-                + 'breakout. Circuit N of both legs shares breaker N, and the pair stays '
-                + 'within its limit together. Whatever is on it now stays on leg A. '
-                + 'One undoable step.',
+            label: _t('Add Soca two-fer'),
+            title: _t('Split {output} into two Socapex, leg A and leg B, each to its own breakout. Circuit N of both legs shares breaker N, '
+                + 'and the pair stays within its limit together. Whatever is on it now stays on leg A. One undoable step.', { output: name }),
             run: () => this.addTwofer(d.id, n),
         };
     }
@@ -474,7 +474,7 @@ class _SocaTwofer {
         // what the right-click reads (_prepareTwoferMenu); the strip itself
         // drags nothing - each leg drags as its own multi
         head.dataset.hwdockPayload = JSON.stringify({
-            type: 'twofer', distroId: d.id, number: output, title: `${name} two-fer` });
+            type: 'twofer', distroId: d.id, number: output, title: _t('{name} two-fer', { name }) });
         const label = document.createElement('span');
         label.className = 'hw-dock-unit-name';
         label.textContent = name;
@@ -485,21 +485,21 @@ class _SocaTwofer {
         head.appendChild(names);
         const tag = document.createElement('span');
         tag.className = 'hw-dock-redpill hw-dock-looptag';
-        tag.textContent = 'two-fer';
-        tag.title = `${name} is a Soca two-fer: one Socapex from ${this.distroLabel(d)} to the `
-            + 'splitter, and two leaving it, leg A and leg B, each to its own breakout. '
-            + 'Circuit N of both legs is on breaker N. Right-click to remove it.';
+        tag.textContent = _t('two-fer');
+        tag.title = _t('{name} is a Soca two-fer: one Socapex from {distro} to the splitter, and two leaving it, leg A and leg B, '
+            + 'each to its own breakout. Circuit N of both legs is on breaker N. Right-click to remove it.',
+            { name, distro: this.distroLabel(d) });
         head.appendChild(tag);
         const use = document.createElement('span');
         use.className = 'hw-dock-unit-use' + (over.length ? ' hw-dock-unit-use-over' : '');
         use.textContent = `${used}/12`;
-        use.title = `${used} of the twelve circuits in use, six on each leg.`;
+        use.title = _t('{n} of the twelve circuits in use, six on each leg.', { n: used });
         head.appendChild(use);
         if (over.length) {
             const flag = document.createElement('span');
             flag.className = 'hw-dock-unit-flag';
             flag.dataset.lrdTwoferOver = `${d.id}-${output}`;
-            flag.textContent = 'OVER';
+            flag.textContent = _t('OVER');
             flag.title = over.map(r => r.text).join(' ');
             head.appendChild(flag);
         }
@@ -507,8 +507,8 @@ class _SocaTwofer {
             value: tw.rec.homeRun || '',
             placeholder: this.cableUnit() === 'm' ? '30m' : '100ft',
             key: `twofer-home-run-${d.id}-${output}`,
-            title: `The home run from ${this.distroLabel(d)} to the two-fer, one Socapex. `
-                + 'Each leg\'s own length is on its row.'
+            title: _t("The home run from {distro} to the two-fer, one Socapex. Each leg's own length is on its row.",
+                      { distro: this.distroLabel(d) })
                 + this.cableStockHint(tw.rec.homeRun, 'multi'),
             onCommit: (val) => {
                 if (this.setTwoferHomeRun(d.id, output, val)) this.renderHardwareDock();
@@ -516,8 +516,8 @@ class _SocaTwofer {
         });
         len.classList.add('hw-dock-name-len');
         head.appendChild(len);
-        head.title = `${name}: a Soca two-fer. Drag leg A or leg B onto a circuit like any multi. `
-            + 'Right-click for Remove Soca two-fer.';
+        head.title = _t('{name}: a Soca two-fer. Drag leg A or leg B onto a circuit like any multi. Right-click for Remove Soca two-fer.',
+            { name });
         strip.appendChild(head);
         const body = this._dockSectionBody(strip, head, `hwdock-twofer-${d.id}-${output}`);
         // the distro's open cable list lists the splitter's home run, then

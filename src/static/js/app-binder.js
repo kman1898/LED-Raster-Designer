@@ -12684,7 +12684,7 @@ class _Binder {
             // says Power in once - "Power in: 50'", "Power in: L21-30 50'"
             // (owner, 2026-10-22; "feeder" became "feed" 2026-11-01 and
             // "Power in" 2026-11-02, with "Fed from" now "Powered from")
-            let text = this.feederText(d);
+            let text = this.feederText(d, !from);
             if (!from) {
                 text = String(text).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
                     .replace(/^(\S.*?) power in(?=,? |$)/, '$1');

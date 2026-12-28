@@ -230,8 +230,6 @@ class _PhaseBalance {
     _balanceHeldBoxes(d, free) {
         if (!d) return [];
         const placed = new Set(free.flatMap(t => t.boxes.map(b => b.p.head.box.id)));
-        const list = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-        const be = (xs, word) => `${list(xs)} ${xs.length === 1 ? 'is' : 'are'} ${word}.`;
         const out = [];
         for (const p of this._balanceBoxes(d)) {
             if (placed.has(p.head.box.id)) continue;
@@ -241,14 +239,26 @@ class _PhaseBalance {
                 && this.getSocaPlan(l).some(s => (l.powerSocaDistro || {})[s.soca] === d.id && Number(s.number) === number));
             const locked = [...new Set([...on.filter(l => this._layerLocked(l)), ...this._balanceBoxLockedBy(d, p)])];
             const size = this._balanceOutputSize(d, number);
-            const why = locked.length ? be(this._lockedErrorNames(locked), 'locked')
-                : size === 1 ? `${name} has one circuit.`
-                : on.length && on.every(l => l.visible === false) ? be(on.map(l => l.name), 'hidden')
-                : `${name} has no free circuit for it.`;
+            const why = () => (locked.length ? this._balanceLockedText(this._lockedErrorNames(locked))
+                : size === 1 ? _t('{output} has one circuit.', { output: name })
+                : on.length && on.every(l => l.visible === false) ? this._balanceHiddenText(on.map(l => l.name))
+                : _t('{output} has no free circuit for it.', { output: name }));
             out.push({ text: this.boxPowerChainShort(p.chain), number, tail: Number(p.at.tail),
-                       at: size === 1 ? name : `${name} circuit ${p.at.tail}`, why });
+                       at: size === 1 ? name : _t('{output} circuit {n}', { output: name, n: p.at.tail }),
+                       get why() { return why(); } });
         }
         return out.sort((a, b) => a.number - b.number || a.tail - b.tail);
+    }
+
+    // Why something stays where it is, naming the screens that hold it.
+    _balanceLockedText(names) {
+        return names.length === 1 ? _t('{screen} is locked.', { screen: names[0] })
+            : _t('{screens} are locked.', { screens: _tList(names) });
+    }
+
+    _balanceHiddenText(names) {
+        return names.length === 1 ? _t('{screen} is hidden.', { screen: names[0] })
+            : _t('{screens} are hidden.', { screens: _tList(names) });
     }
 
     // Why nothing on this distro is movable, said in the balancer's own
@@ -321,9 +331,9 @@ class _PhaseBalance {
                 out.phantom.push({
                     layers: layer.name, count: missing.length,
                     reason: plan.length
-                        ? 'the circuit plan no longer reaches that multi'
+                        ? _t('the circuit plan no longer reaches that multi')
                         : (this._socaPlanEmptyReason(layer)
-                            || 'the screen routes no circuits'),
+                            || _t('the screen routes no circuits')),
                 });
             }
         }
@@ -1301,7 +1311,8 @@ class _PhaseBalance {
             if ((r.hidden || []).length) held.push(`${r.hidden.length} on hidden screens`);
             if (r.blockedByBusiest) held.push('a better spread would load the busiest leg more');
             if ((r.heldBoxes || []).length) {
-                held.push(`breakout boxes held: ${r.heldBoxes.map(b => `${b.text} (${b.at}) ${b.why}`).join(', ')}`);
+                const whys = lrdI18n.within('en', () => r.heldBoxes.map(b => `${b.text} (${b.at}) ${b.why}`));
+                held.push(`breakout boxes held: ${whys.join(', ')}`);
             }
             if (!r.exhaustive) held.push(`best found in ${r.searched} of ${r.total} arrangements`);
             const pct = (x) => `${Math.round((x || 0) * 10) / 10}%`;
@@ -1326,34 +1337,36 @@ class _PhaseBalance {
         const gain = r.before - r.after;
         const distro = distroId
             ? this.getDistros().find(d => d.id === distroId) : null;
-        const plural = (n, one, many) => (n === 1 ? one : many);
-        const listOf = (xs) => (xs.length < 2 ? xs.join('')
-            : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-        const lockedLines = (r.locked || []).map(l =>
-            `${esc(l.name)} (${esc(l.layerName)}) stays where it is. ${esc(listOf(l.layers))} ${plural(l.layers.length, 'is', 'are')} locked.`)
-            .concat((r.hidden || []).map(h =>
-                `${esc(h.name)} (${esc(h.layerName)}) stays where it is. ${esc(listOf(h.layers || [h.layerName]))} ${plural((h.layers || [h.layerName]).length, 'is', 'are')} hidden.`));
+        const stays = (l) => _h('{multi} ({screen}) stays where it is.', { multi: l.name, screen: l.layerName });
+        const lockedLines = (r.locked || []).map(l => `${stays(l)} ${esc(this._balanceLockedText(l.layers))}`)
+            .concat((r.hidden || []).map(h => `${stays(h)} ${esc(this._balanceHiddenText(h.layers || [h.layerName]))}`));
         const lockedHtml = lockedLines.length
             ? lockedLines.map(l => `<div style="color:#a6b0bb; margin:6px 0 0; padding-left:10px;">· ${l}</div>`).join('')
             : '';
-        let noTargets = `<p style="margin:0; color:#a6b0bb;">Every multi on a three-phase distro is full, so the legs are already
-               as even as the pattern allows. Imbalance comes from partly-filled
-               multis, and there are none here.</p>`;
+        let noTargets = `<p style="margin:0; color:#a6b0bb;">${_h('Every multi on a three-phase distro is full, so the legs are already as even as the pattern allows. '
+            + 'Imbalance comes from partly-filled multis, and there are none here.')}</p>`;
         if (distroId) {
             const b = this._balanceBlockers(distroId);
             const lines = [];
-            if (b.full.length) lines.push(
-                `${b.full.map(f => esc(f.name)).join(', ')} ${b.full.length === 1 ? 'is' : 'are'} full. With every circuit taken the legs are already as even as they get, so there is nothing to choose.`);
-            b.crowded.forEach(c => lines.push(
-                `${esc(c.name)} (${esc(c.layers)}) has ${c.legs} circuits on ${c.conn ? `${this._aAn(c.conn)} ${esc(c.conn)}, which carries ` : 'a connector that carries '}${c.size === 1 ? 'one circuit' : `${c.size} circuits`}. Move it to a multi output.`));
-            b.clashed.forEach(c => lines.push(
-                `${esc(c.name)} (${esc(c.layers)}) is shared ${c.overflow
-                    ? (Number.isFinite(c.size) ? `with more circuits than the ${c.size} it holds` : 'with more circuits than it holds')
-                    : 'with a circuit claimed twice'}. Resolve the clash first.`));
-            b.phantom.forEach(p => lines.push(
-                `${esc(p.layers)} assigns ${p.count === 1 ? 'a multi' : p.count + ' multis'} to this distro but ${esc(p.reason)}`));
+            if (b.full.length) {
+                const multis = b.full.map(f => f.name).join(', ');
+                lines.push(b.full.length === 1
+                    ? _h('{multis} is full. With every circuit taken the legs are already as even as they get, so there is nothing to choose.', { multis })
+                    : _h('{multis} are full. With every circuit taken the legs are already as even as they get, so there is nothing to choose.', { multis }));
+            }
+            b.crowded.forEach(c => lines.push(this._balanceCrowdedHtml(c)));
+            b.clashed.forEach(c => {
+                const say = { multi: c.name, screens: c.layers, n: c.size };
+                lines.push(!c.overflow ? _h('{multi} ({screens}) is shared with a circuit claimed twice. Resolve the clash first.', say)
+                    : Number.isFinite(c.size)
+                        ? _h('{multi} ({screens}) is shared with more circuits than the {n} it holds. Resolve the clash first.', say)
+                        : _h('{multi} ({screens}) is shared with more circuits than it holds. Resolve the clash first.', say));
+            });
+            b.phantom.forEach(p => lines.push(esc(_tn('{screen} assigns a multi to this distro but {reason}',
+                '{screen} assigns {n} multis to this distro but {reason}', p.count, { screen: p.layers, reason: p.reason }))));
             lines.push(...lockedLines);
-            noTargets = `<p style="margin:0 0 6px; color:#a6b0bb;">Nothing on this distro can move${lines.length ? ':' : '. No partly-filled multi lands on it.'}</p>`
+            noTargets = `<p style="margin:0 0 6px; color:#a6b0bb;">${lines.length ? _h('Nothing on this distro can move:')
+                : _h('Nothing on this distro can move. No partly-filled multi lands on it.')}</p>`
                 + lines.map(l => `<div style="color:#a6b0bb; margin:0 0 4px; padding-left:10px;">· ${l}</div>`).join('');
         } else if (lockedLines.length) {
             noTargets += lockedHtml;
@@ -1361,11 +1374,7 @@ class _PhaseBalance {
         const n = r.targets.length;
         // (one whose last circuits carry breakout boxes is full, and still
         // has a choice)
-        const multis = r.withBoxes ? `${n} multi${n === 1 ? '' : 's'} and ${plural(n, 'its', 'their')} breakout boxes`
-            : `${n} partly-filled multi${n === 1 ? '' : 's'}`;
-        const checked = r.exhaustive
-            ? `Checked all ${r.searched.toLocaleString('en-US')} arrangement${plural(r.searched, '', 's')} of ${multis}`
-            : `Checked ${r.searched.toLocaleString('en-US')} of ${r.total.toLocaleString('en-US')} arrangements of ${multis}. That is too many to try them all, so this is the best found, not necessarily the best there is`;
+        const checked = esc(this._balanceCheckedText(r));
         const amps = (a) => `${a.toFixed(1)} A`;
         // A circuit's row reads the figure it counts at; where that is its
         // average (planned by average, owner 2026-12-14), the max is in the
@@ -1373,72 +1382,70 @@ class _PhaseBalance {
         const atMaxTitle = (m, k) => {
             const mx = m.ampsMax && m.ampsMax[k];
             return mx != null && Math.abs(mx - m.amps[k]) >= 0.05
-                ? ` title="At max: ${amps(mx)}. Planned by average power, it counts at its average."` : '';
+                ? ` title="${_h('At max: {amps} A. Planned by average power, it counts at its average.', { amps: mx.toFixed(1) })}"` : '';
         };
         // The breakout boxes Balance had to leave, and why; nothing is said
         // of one it could have moved (owner, 2026-12-16).
         const boxes = r.heldBoxes || [];
-        const boxAt = boxes.length ? listOf(boxes.map(b => esc(b.at))) : '';
+        const boxAt = boxes.length ? _tList(boxes.map(b => b.at)) : '';
         const boxNote = boxes.length ? `<div class="balance-boxes">${boxes.map(b =>
-            `<div style="color:#a6b0bb; margin:6px 0 0; padding-left:10px;">· ${esc(b.text)} (${esc(b.at)}) `
-            + `stays where it is. ${esc(b.why)}</div>`).join('')}</div>` : '';
+            `<div style="color:#a6b0bb; margin:6px 0 0; padding-left:10px;">· ${_h('{boxes} ({place}) stays where it is.', { boxes: b.text, place: b.at })} ${esc(b.why)}</div>`).join('')}</div>` : '';
         const boxMoves = r.moves.some(m => (m.boxes || []).length);
         const body = !r.targets.length
             ? `${noTargets}${boxNote}`
             : !r.moves.length && r.stuck && boxes.length
-            ? `<p class="balance-boxes" style="margin:0; color:#a6b0bb;">Nothing can move: the spare circuits power breakout
-               boxes (${boxAt}). The imbalance stays at ${r.before.toFixed(1)}%.
-               Put the boxes on other circuits to free some up.</p>${boxNote}${lockedHtml}`
+            ? `<p class="balance-boxes" style="margin:0; color:#a6b0bb;">${_h('Nothing can move: the spare circuits power breakout boxes ({places}). The imbalance stays at {pct}%. '
+                    + 'Put the boxes on other circuits to free some up.', { places: boxAt, pct: r.before.toFixed(1) })}</p>${boxNote}${lockedHtml}`
             : !r.moves.length
-            ? `<p style="margin:0; color:#a6b0bb;">${checked}. ${r.exhaustive ? 'None beats' : 'None found beats'} the current
-               ${r.before.toFixed(1)}% imbalance${r.blockedByBusiest
-                   ? ' without loading the busiest leg harder than its ' + amps(r.beforeBusiest) + ' today'
-                   : ''}. Landing them elsewhere will not help;
-               filling the short multis or moving circuits between them would.</p>${boxNote}${lockedHtml}`
+            ? `<p style="margin:0; color:#a6b0bb;">${checked} ${esc(this._balanceNoneText(r))} ${_h('Landing them elsewhere will not help; '
+                    + 'filling the short multis or moving circuits between them would.')}</p>${boxNote}${lockedHtml}`
             : `<div style="display:flex; align-items:baseline; gap:10px; margin-bottom:4px;">
                  <span style="font-size:22px; color:#e05050;">${r.before.toFixed(1)}%</span>
                  <span style="color:#7d8894;">→</span>
                  <span style="font-size:22px; color:#5fa85f;">${r.after.toFixed(1)}%</span>
-                 <span style="color:#8fa0b2; font-size:11px;">worst-leg imbalance · ${gain < -0.05
-                     ? `${(-gain).toFixed(1)} points worse` : `${Math.max(0, gain).toFixed(1)} points better`}</span>
+                 <span style="color:#8fa0b2; font-size:11px;">${gain < -0.05
+                     ? _h('worst-leg imbalance · {n} points worse', { n: (-gain).toFixed(1) })
+                     : _h('worst-leg imbalance · {n} points better', { n: Math.max(0, gain).toFixed(1) })}</span>
                </div>
-               <div class="balance-busiest" style="color:#8fa0b2; font-size:11px; margin-bottom:14px;">Busiest leg ${amps(r.beforeBusiest)} → ${amps(r.afterBusiest)}</div>
-               <div style="font-size:11px; color:#8a949f; margin-bottom:6px;">Re-plug these circuits${boxMoves ? ' and breakout boxes' : ''} along the same
-               fan, with no rewiring and no re-patching:</div>
+               <div class="balance-busiest" style="color:#8fa0b2; font-size:11px; margin-bottom:14px;">${_h('Busiest leg {before} A → {after} A', { before: r.beforeBusiest.toFixed(1), after: r.afterBusiest.toFixed(1) })}</div>
+               <div style="font-size:11px; color:#8a949f; margin-bottom:6px;">${boxMoves
+                   ? _h('Re-plug these circuits and breakout boxes along the same fan, with no rewiring and no re-patching:')
+                   : _h('Re-plug these circuits along the same fan, with no rewiring and no re-patching:')}</div>
                ${r.moves.map(m => `
                  <div style="margin-bottom:10px;">
                    <div style="color:#e8eef5; margin-bottom:3px;">${esc(m.name)}
                      ${m.layerName ? `<span style="color:#7d8894; font-weight:400;">· ${esc(m.layerName)}</span>` : ''}</div>
                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
                      ${m.to.map((p, k) => p === m.from[k] ? '' : `<tr class="balance-circuit-move"${atMaxTitle(m, k)}>
-                       <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc((m.labels || [])[k] || `circuit ${k + 1}`)}
+                       <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc((m.labels || [])[k] || _t('circuit {n}', { n: k + 1 }))}
                          <span style="color:#6d7681;">(${m.amps[k].toFixed(1)} A)</span></td>
-                       <td style="padding:2px 8px; color:#a6b0bb;">socket ${m.from[k]} → <strong style="color:#e8eef5;">socket ${p}</strong></td>
+                       <td style="padding:2px 8px; color:#a6b0bb;">${_h('socket {n}', { n: m.from[k] })} → <strong style="color:#e8eef5;">${_h('socket {n}', { n: p })}</strong></td>
                      </tr>`).join('')}
                      ${(m.boxes || []).map(b => `<tr class="balance-box-move">
                        <td style="padding:2px 8px; color:#a6b0bb; width:40%;">${esc(b.text)}
                          <span style="color:#6d7681;">(${b.amps.toFixed(1)} A)</span></td>
-                       <td style="padding:2px 8px; color:#a6b0bb;">socket ${b.from} → <strong style="color:#e8eef5;">socket ${b.to}</strong></td>
+                       <td style="padding:2px 8px; color:#a6b0bb;">${_h('socket {n}', { n: b.from })} → <strong style="color:#e8eef5;">${_h('socket {n}', { n: b.to })}</strong></td>
                      </tr>`).join('')}
                    </table>
                  </div>`).join('')}
                ${boxNote}
                ${lockedHtml}
-               <div style="margin-top:12px; font-size:11px; color:#7d8894;">Balancing picks WHICH sockets of the fan a partly-filled
-               multi${r.withBoxes ? ' and its breakout boxes use' : ' uses'}. Skipping one lands the remainder on different
-               legs. Circuits keep wall order across the chosen sockets,
-               so the labels still read in order across the wall.
-               ${checked}.</div>`;
+               <div style="margin-top:12px; font-size:11px; color:#7d8894;">${r.withBoxes
+                   ? _h('Balancing picks WHICH sockets of the fan a partly-filled multi and its breakout boxes use.')
+                   : _h('Balancing picks WHICH sockets of the fan a partly-filled multi uses.')}
+               ${_h('Skipping one lands the remainder on different legs. Circuits keep wall order across the chosen sockets, '
+                   + 'so the labels still read in order across the wall.')}
+               ${checked}</div>`;
 
         // A Soca two-fer (app-soca-twofer.js): one short line where Balance
         // moved one of its legs, fixed an OVER on it, or could not.
         const twoferHtml = (r.twofers || []).map(t => {
-            const name = esc(t.name);
+            const name = t.name;
             const line = t.after > BALANCE_GAIN_A
-                ? `Soca two-fer ${name} is still over a breaker. Balance found no arrangement that brings it within.`
+                ? _h('Soca two-fer {name} is still over a breaker. Balance found no arrangement that brings it within.', { name })
                 : t.before > BALANCE_GAIN_A && r.moves.length
-                ? `Soca two-fer ${name} is back within its breakers.`
-                : t.moved ? `Soca two-fer ${name} stays within its breakers.` : '';
+                ? _h('Soca two-fer {name} is back within its breakers.', { name })
+                : t.moved ? _h('Soca two-fer {name} stays within its breakers.', { name }) : '';
             return line ? `<div class="balance-twofer" style="color:#a6b0bb; margin:8px 0 0;">${line}</div>` : '';
         }).join('');
 
@@ -1449,12 +1456,16 @@ class _PhaseBalance {
         if (r.beforeNeutral != null) {
             const moved = r.moves.length && r.afterNeutral != null
                 && Math.abs(r.afterNeutral - r.beforeNeutral) >= 0.05;
-            const of = r.neutral && r.neutral.checked
-                ? ` of ${+r.neutral.ratingA.toFixed(1)} A (${r.neutral.size}% neutral)` : '';
-            neutralHtml = `<div class="balance-neutral" style="color:#8fa0b2; font-size:11px; margin-top:12px;">`
-                + `Neutral on the power in: ${moved ? `${amps(r.beforeNeutral)} → ${amps(r.afterNeutral)}`
-                    : `about ${amps(r.beforeNeutral)}`}${of}. Even legs cancel on the neutral, `
-                + 'but the LED supplies\' third harmonics add up on it wherever the circuits land.</div>';
+            const checkedN = !!(r.neutral && r.neutral.checked);
+            const say = { before: r.beforeNeutral.toFixed(1), after: moved ? r.afterNeutral.toFixed(1) : '',
+                          rating: checkedN ? +r.neutral.ratingA.toFixed(1) : '', size: checkedN ? r.neutral.size : '' };
+            const reads = moved
+                ? (checkedN ? _h('Neutral on the power in: {before} A → {after} A of {rating} A ({size}% neutral).', say)
+                    : _h('Neutral on the power in: {before} A → {after} A.', say))
+                : (checkedN ? _h('Neutral on the power in: about {before} A of {rating} A ({size}% neutral).', say)
+                    : _h('Neutral on the power in: about {before} A.', say));
+            neutralHtml = `<div class="balance-neutral" style="color:#8fa0b2; font-size:11px; margin-top:12px;">${reads} `
+                + `${_h("Even legs cancel on the neutral, but the LED supplies' third harmonics add up on it wherever the circuits land.")}</div>`;
         }
         const el = document.createElement('div');
         el.id = ID;
@@ -1463,14 +1474,14 @@ class _PhaseBalance {
         el.innerHTML = `
 <div class="modal-content" style="background:#252525; border-radius:8px; padding:0; width:540px; max-width:94vw; margin:80px auto; border:1px solid #3a3a3a; overflow:hidden;">
   <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid #3a3a3a;">
-    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px;">BALANCE PHASE LEGS${distro ? `: ${esc(this.distroLabel(distro)).toUpperCase()}` : ''}</h2>
+    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px;">${distro ? _h('BALANCE PHASE LEGS: {distro}', { distro: this.distroLabel(distro).toUpperCase() }) : _h('BALANCE PHASE LEGS')}</h2>
     <button class="btn btn-secondary balance-close" style="padding:4px 12px;">✕</button>
   </div>
   <div style="padding:16px 20px; font-size:12px; line-height:1.55;">${body}${twoferHtml}${neutralHtml}</div>
   <div style="display:flex; gap:8px; justify-content:flex-end; padding:0 20px 16px;">
-    <button class="btn btn-secondary balance-reset" title="Put every multi back on its natural breaker position and number the multis again in screen order">Reset offsets</button>
-    <button id="balance-leave" class="btn btn-secondary balance-close">${r.moves.length ? 'Leave it' : 'Close'}</button>
-    ${r.moves.length ? '<button class="btn balance-apply">Apply</button>' : ''}
+    <button class="btn btn-secondary balance-reset" title="${_h('Put every multi back on its natural breaker position and number the multis again in screen order')}">${_h('Reset offsets')}</button>
+    <button id="balance-leave" class="btn btn-secondary balance-close">${r.moves.length ? _h('Leave it') : _h('Close')}</button>
+    ${r.moves.length ? `<button class="btn balance-apply">${_h('Apply')}</button>` : ''}
   </div>
 </div>`;
         document.body.appendChild(el);
@@ -1506,6 +1517,62 @@ class _PhaseBalance {
         });
     }
 
+    // A multi on a connector that carries fewer circuits than it has.
+    _balanceCrowdedHtml(c) {
+        const say = { multi: c.name, screens: c.layers, n: c.legs, connector: c.conn, size: c.size };
+        if (!c.conn) {
+            return c.size === 1
+                ? _h('{multi} ({screens}) has {n} circuits on a connector that carries one circuit. Move it to a multi output.', say)
+                : _h('{multi} ({screens}) has {n} circuits on a connector that carries {size} circuits. Move it to a multi output.', say);
+        }
+        if (this._aAn(c.conn) === 'an') {
+            return c.size === 1
+                ? _h('{multi} ({screens}) has {n} circuits on an {connector}, which carries one circuit. Move it to a multi output.', say)
+                : _h('{multi} ({screens}) has {n} circuits on an {connector}, which carries {size} circuits. Move it to a multi output.', say);
+        }
+        return c.size === 1
+            ? _h('{multi} ({screens}) has {n} circuits on a {connector}, which carries one circuit. Move it to a multi output.', say)
+            : _h('{multi} ({screens}) has {n} circuits on a {connector}, which carries {size} circuits. Move it to a multi output.', say);
+    }
+
+    // How far the search went.
+    _balanceCheckedText(r) {
+        const n = r.targets.length;
+        const say = { checked: r.searched.toLocaleString('en-US'), all: r.total.toLocaleString('en-US') };
+        if (!r.exhaustive) {
+            const some = r.withBoxes
+                ? _tn('Checked {checked} of {all} arrangements of {n} multi and its breakout boxes.',
+                      'Checked {checked} of {all} arrangements of {n} multis and their breakout boxes.', n, say)
+                : _tn('Checked {checked} of {all} arrangements of {n} partly-filled multi.',
+                      'Checked {checked} of {all} arrangements of {n} partly-filled multis.', n, say);
+            return `${some} ${_t('That is too many to try them all, so this is the best found, not necessarily the best there is.')}`;
+        }
+        if (r.searched === 1) {
+            return r.withBoxes
+                ? _tn('Checked all 1 arrangement of {n} multi and its breakout boxes.',
+                      'Checked all 1 arrangement of {n} multis and their breakout boxes.', n)
+                : _tn('Checked all 1 arrangement of {n} partly-filled multi.',
+                      'Checked all 1 arrangement of {n} partly-filled multis.', n);
+        }
+        return r.withBoxes
+            ? _tn('Checked all {checked} arrangements of {n} multi and its breakout boxes.',
+                  'Checked all {checked} arrangements of {n} multis and their breakout boxes.', n, say)
+            : _tn('Checked all {checked} arrangements of {n} partly-filled multi.',
+                  'Checked all {checked} arrangements of {n} partly-filled multis.', n, say);
+    }
+
+    // Nothing better was there, or was found.
+    _balanceNoneText(r) {
+        const say = { pct: r.before.toFixed(1), amps: r.blockedByBusiest ? r.beforeBusiest.toFixed(1) : '' };
+        if (r.blockedByBusiest) {
+            return r.exhaustive
+                ? _t('None beats the current {pct}% imbalance without loading the busiest leg harder than its {amps} A today.', say)
+                : _t('None found beats the current {pct}% imbalance without loading the busiest leg harder than its {amps} A today.', say);
+        }
+        return r.exhaustive ? _t('None beats the current {pct}% imbalance.', say)
+            : _t('None found beats the current {pct}% imbalance.', say);
+    }
+
     // Plain-language explanation of what the phasing schemes mean and why the
     // choice changes the leg loads. Built on demand rather than living in
     // index.html so the copy sits next to the math it describes.
@@ -1531,96 +1598,76 @@ class _PhaseBalance {
         el.innerHTML = `
 <div class="modal-content" style="background:#252525; border-radius:8px; padding:0; width:660px; max-width:94vw; margin:60px auto; border:1px solid #3a3a3a; display:flex; flex-direction:column; max-height:calc(100vh - 120px); overflow:hidden;">
   <div style="display:flex; align-items:center; justify-content:space-between; padding:14px 20px; border-bottom:1px solid #3a3a3a;">
-    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px;">HOW MULTIS LAND ON THE PHASE LEGS</h2>
+    <h2 style="margin:0; font-size:15px; letter-spacing:0.5px;">${_h('HOW MULTIS LAND ON THE PHASE LEGS')}</h2>
     <button class="btn btn-secondary phasing-help-close" style="padding:4px 12px;">✕</button>
   </div>
-  <div style="padding:16px 20px; overflow-y:auto; font-size:12px; color:#c3ccd6; line-height:1.6;">
+  <div class="phasing-help" style="padding:16px 20px; overflow-y:auto; font-size:12px; color:#c3ccd6; line-height:1.6;">
 
-    <p style="margin:0 0 14px;"><strong style="color:#e8eef5;">A distro powered from camlock is three-phase. Every circuit
-    coming off the breakout is single-phase</strong>, whether it sits on one
-    hot and a neutral, or across two hots with no neutral. Three-phase never
-    reaches a panel. The legs only decide <em>which</em> hots each circuit
-    sits across, and therefore how the load spreads over the service.</p>
+    <p class="phasing-help-lead" style="margin:0 0 14px;">${_h('<strong>A distro powered from camlock is three-phase. Every circuit coming off the breakout is single-phase</strong>, '
+        + 'whether it sits on one hot and a neutral, or across two hots with no neutral. Three-phase never reaches a panel. '
+        + 'The legs only decide <em>which</em> hots each circuit sits across, and therefore how the load spreads over the service.')}</p>
 
     <div style="background:#2b2f35; border-left:3px solid #4a6fa5; padding:10px 12px; border-radius:0 4px 4px 0; margin:0 0 14px;">
-      <div style="color:#e8eef5; margin-bottom:5px;">Two things vary, and they are independent</div>
-      <div style="color:#a6b0bb; margin-bottom:8px;">Every scheme is named for both, coupling first, order second, so
-      <em>${byId('paired-ll').name}</em> and <em>${byId('rotating-ll').name}</em>
-      are the same coupling dealt differently, not two answers to one question.</div>
+      <div style="color:#e8eef5; margin-bottom:5px;">${_h('Two things vary, and they are independent')}</div>
+      <div style="color:#a6b0bb; margin-bottom:8px;">${_h('Every scheme is named for both, coupling first, order second, so <em>{one}</em> and <em>{other}</em> are the same coupling '
+          + 'dealt differently, not two answers to one question.', { one: byId('paired-ll').name, other: byId('rotating-ll').name })}</div>
       <table style="width:100%; border-collapse:collapse;">
         <tr>
-          <td style="padding:3px 8px 3px 0; vertical-align:top; color:#e8eef5; white-space:nowrap;">Coupling</td>
-          <td style="padding:3px 0; color:#a6b0bb;"><strong style="color:#c3ccd6;">Line-to-neutral</strong> is one hot and
-          a neutral (X). <strong style="color:#c3ccd6;">Line-to-line</strong> is two hots and no neutral (XY). This is the
-          electrical relationship, and it follows the circuit voltage: line-to-neutral
-          runs at the service divided by √3: 120 V off a 208 V service, 230 V off a
-          400 V one.</td>
+          <td style="padding:3px 8px 3px 0; vertical-align:top; color:#e8eef5; white-space:nowrap;">${_h('Coupling')}</td>
+          <td style="padding:3px 0; color:#a6b0bb;">${_h('<strong>Line-to-neutral</strong> is one hot and a neutral (X). <strong>Line-to-line</strong> is two hots and no neutral (XY). '
+              + 'This is the electrical relationship, and it follows the circuit voltage: line-to-neutral runs at the service divided by √3: '
+              + '120 V off a 208 V service, 230 V off a 400 V one.')}</td>
         </tr>
         <tr>
-          <td style="padding:3px 8px 3px 0; vertical-align:top; color:#e8eef5; white-space:nowrap;">Order</td>
-          <td style="padding:3px 0; color:#a6b0bb;"><strong style="color:#c3ccd6;">Rotating</strong> advances on every
-          circuit (X Y Z X Y Z). <strong style="color:#c3ccd6;">Paired</strong> puts two consecutive circuits on the same
-          assignment before advancing (X X Y Y Z Z). This is how the distro is wired
-          internally, which is why it is a setting here and not something the voltage
-          can answer.</td>
+          <td style="padding:3px 8px 3px 0; vertical-align:top; color:#e8eef5; white-space:nowrap;">${_h('Order')}</td>
+          <td style="padding:3px 0; color:#a6b0bb;">${_h('<strong>Rotating</strong> advances on every circuit (X Y Z X Y Z). <strong>Paired</strong> puts two consecutive circuits '
+              + 'on the same assignment before advancing (X X Y Y Z Z). This is how the distro is wired internally, which is why it is a setting '
+              + 'here and not something the voltage can answer.')}</td>
         </tr>
       </table>
     </div>
 
-    <div style="background:#3a2626; border-left:3px solid #b34a3a; padding:10px 12px; border-radius:0 4px 4px 0; margin:0 0 14px; color:#e0c0ba;">
-      <strong style="color:#f5cdc4;">No standard assigns a circuit to a leg.</strong>
-      ANSI E1.80, USITT RP-1 and NEC 520.68 all cover the <em>pinout</em>
-      (which pin carries which circuit's conductors), and none of them assigns
-      a circuit to a leg. No major distro manufacturer publishes a universal
-      mapping. Motion Laboratories' own maintenance manual says to "verify
-      the pinout of each output, including that the correct phase is on the
-      correct pin per the pinout. (The pinout is marked on the panel near the
-      output devices.)" <strong style="color:#f5cdc4;">Read the unit.</strong>
+    <div class="phasing-help-warn" style="background:#3a2626; border-left:3px solid #b34a3a; padding:10px 12px; border-radius:0 4px 4px 0; margin:0 0 14px; color:#e0c0ba;">
+      ${_h('<strong>No standard assigns a circuit to a leg.</strong> ANSI E1.80, USITT RP-1 and NEC 520.68 all cover the <em>pinout</em> '
+          + "(which pin carries which circuit's conductors), and none of them assigns a circuit to a leg. No major distro manufacturer publishes "
+          + "a universal mapping. Motion Laboratories' own maintenance manual says to \"verify the pinout of each output, including that the "
+          + 'correct phase is on the correct pin per the pinout. (The pinout is marked on the panel near the output devices.)" '
+          + '<strong>Read the unit.</strong>')}
     </div>
 
-    <p style="margin:0 0 14px; color:#a6b0bb;">What every source does agree on is the
-    <em>balance goal</em>: two circuits per leg line-to-neutral, two circuits
-    per leg-pair line-to-line. Only the order varies, and the order is exactly
-    what decides where a partly-filled multi dumps its remainder. Each pattern
-    below is documented on a real distro or rack, none is a default.</p>
+    <p style="margin:0 0 14px; color:#a6b0bb;">${_h('What every source does agree on is the <em>balance goal</em>: two circuits per leg line-to-neutral, two circuits per leg-pair line-to-line. '
+        + 'Only the order varies, and the order is exactly what decides where a partly-filled multi dumps its remainder. '
+        + 'Each pattern below is documented on a real distro or rack, none is a default.')}</p>
 
     <table class="phasing-scheme-table" style="width:100%; border-collapse:collapse; margin-bottom:10px;">
       <tr style="border-bottom:1px solid #3a3a3a;">
-        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">Scheme</th>
-        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">Circuits 1-6</th>
-        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">Where it is documented</th>
+        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">${_h('Scheme')}</th>
+        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">${_h('Circuits 1-6')}</th>
+        <th style="text-align:left; padding:6px 8px; font-size:10px; color:#8a949f; text-transform:uppercase;">${_h('Where it is documented')}</th>
       </tr>
       ${schemes.map(sc => `
       <tr style="border-bottom:1px solid #303030;">
-        <td style="padding:8px; vertical-align:top; color:#e8eef5;">${sc.name}<br><span style="color:#7d8894; font-size:11px;">${sc.lineToLine ? 'two hots, no neutral' : 'one hot and a neutral'}</span></td>
+        <td style="padding:8px; vertical-align:top; color:#e8eef5;">${this._esc(sc.name)}<br><span style="color:#7d8894; font-size:11px;">${sc.lineToLine ? _h('two hots, no neutral') : _h('one hot and a neutral')}</span></td>
         <td style="padding:8px; vertical-align:top; font-family:ui-monospace,Menlo,monospace; font-size:11px;">${spread(sc.id)}</td>
-        <td style="padding:8px; vertical-align:top; color:#a6b0bb;">${sc.where}</td>
+        <td style="padding:8px; vertical-align:top; color:#a6b0bb;">${this._esc(_t(sc.where))}</td>
       </tr>`).join('')}
     </table>
 
-    <p style="margin:0 0 16px; color:#a6b0bb;">The two paired line-to-line schemes differ
-    only in the order the pairs come round: <em>${byId('paired-ll-alt').pattern}</em>
-    follows the cyclic order X → Y → Z → X, the way AB → BC → CA does, and
-    <em>${byId('paired-ll').pattern}</em> does not. That is the ordering fact,
-    not a ranking. Neither is a default, and the only way to know which one a
-    given soca uses is to read it.</p>
+    <p style="margin:0 0 16px; color:#a6b0bb;">${_h('The two paired line-to-line schemes differ only in the order the pairs come round: <em>{one}</em> follows the cyclic order X → Y → Z → X, '
+        + 'the way AB → BC → CA does, and <em>{other}</em> does not. That is the ordering fact, not a ranking. Neither is a default, '
+        + 'and the only way to know which one a given soca uses is to read it.', { one: byId('paired-ll-alt').pattern, other: byId('paired-ll').pattern })}</p>
 
     <div style="background:#2b2f35; border-left:3px solid #4a6fa5; padding:10px 12px; border-radius:0 4px 4px 0;">
-      <div style="color:#e8eef5; margin-bottom:5px;">Why your legs are uneven</div>
-      <div style="color:#a6b0bb;">Imbalance almost always comes from <strong>partly-filled
-      multis</strong>, not from the screens. A full 6-circuit multi balances
-      itself under any scheme. A multi that stops at 4 or 5 circuits dumps its
-      remainder onto whichever legs come first in the pattern. With paired
-      legs that is always X. Fill the multi, move a circuit to another multi,
-      or use the rotating pattern if the distro is wired that way.</div>
+      <div style="color:#e8eef5; margin-bottom:5px;">${_h('Why your legs are uneven')}</div>
+      <div style="color:#a6b0bb;">${_h('Imbalance almost always comes from <strong>partly-filled multis</strong>, not from the screens. A full 6-circuit multi balances itself under any scheme. '
+          + 'A multi that stops at 4 or 5 circuits dumps its remainder onto whichever legs come first in the pattern. With paired legs that is always X. '
+          + 'Fill the multi, move a circuit to another multi, or use the rotating pattern if the distro is wired that way.')}</div>
     </div>
 
     <div style="margin-top:14px; color:#7d8894; font-size:11px;">
-      Per-leg current is a phasor sum, not a straight addition: a line-to-line
-      circuit is one load drawing the <em>same</em> current in both its legs, sitting
-      ±30° off each leg's line-to-neutral reference. Imbalance is NEMA-style:
-      the largest deviation from the average of the three legs.
-    </div>
+      ${_h("Per-leg current is a phasor sum, not a straight addition: a line-to-line circuit is one load drawing the <em>same</em> current in both its legs, "
+          + "sitting ±30° off each leg's line-to-neutral reference. Imbalance is NEMA-style: the largest deviation from the average of the three legs.")}
+      </div>
   </div>
 </div>`;
         document.body.appendChild(el);
@@ -1666,27 +1713,37 @@ class _PhaseBalance {
     // a 208V service and 230V on a 400V one, so the figure belongs to the
     // SERVICE, not the scheme. It is derived as V / sqrt(3) where it helps.
     powerPhasingSchemes() {
+        // The words are read only where they are shown: this runs in every
+        // load sum.
         const named = (s) => ({
             ...s,
-            coupling: s.lineToLine ? 'Line-to-line' : 'Line-to-neutral',
-            name: `${s.lineToLine ? 'Line-to-line' : 'Line-to-neutral'}, ${s.order} (${s.pattern})`,
+            get coupling() { return s.lineToLine ? _t('Line-to-line') : _t('Line-to-neutral'); },
+            get name() {
+                const say = { pattern: s.pattern };
+                if (s.lineToLine) {
+                    return s.order === 'paired' ? _t('Line-to-line, paired ({pattern})', say)
+                        : _t('Line-to-line, rotating ({pattern})', say);
+                }
+                return s.order === 'paired' ? _t('Line-to-neutral, paired ({pattern})', say)
+                    : _t('Line-to-neutral, rotating ({pattern})', say);
+            },
         });
         return [
             { id: 'rotating-ln', lineToLine: false, order: 'rotating',
               pattern: 'X Y Z X Y Z',
-              where: 'Published phasing sheet for a 36-way house distro. No practitioner source corroborates it, so confirm before relying on it.' },
+              where: _tk('Published phasing sheet for a 36-way house distro. No practitioner source corroborates it, so confirm before relying on it.') },
             { id: 'paired-ln', lineToLine: false, order: 'paired',
               pattern: 'X X Y Y Z Z',
-              where: 'What several practitioners report as usual.' },
+              where: _tk('What several practitioners report as usual.') },
             { id: 'paired-ll', lineToLine: true, order: 'paired',
               pattern: 'XY ZX YZ',
-              where: 'Two independent rental houses publish this exact map.' },
+              where: _tk('Two independent rental houses publish this exact map.') },
             { id: 'paired-ll-alt', lineToLine: true, order: 'paired',
               pattern: 'XY YZ ZX',
-              where: 'Same grouping, other pair order, published as the Strand LightRack module pinout.' },
+              where: _tk('Same grouping, other pair order, published as the Strand LightRack module pinout.') },
             { id: 'rotating-ll', lineToLine: true, order: 'rotating',
               pattern: 'XY XZ YZ',
-              where: 'Reported as a competing family. Spreads a partly-filled multi best.' }
+              where: _tk('Reported as a competing family. Spreads a partly-filled multi best.') }
         ].map(named);
     }
 
@@ -1930,8 +1987,8 @@ class _PhaseBalance {
             ? [...this.boxPowerTailsOn(rec.distroId, rec.number)]
                 .filter(t => positions.includes(t) && !(rec.positions || []).includes(t)) : [];
         if (onBox.length) {
-            this._toast(`${this.boxPowerTailsText(rec.distroId, rec.number, onBox)}. Pick another circuit, `
-                + 'or remove its power first.', true, 6000);
+            this._toast(_t('{boxes}. Pick another circuit, or remove its power first.',
+                { boxes: this.boxPowerTailsText(rec.distroId, rec.number, onBox) }), true, 6000);
             return false;
         }
         const shared = this._lockedPowerTrial();
@@ -2157,13 +2214,16 @@ class _PhaseBalance {
         const list0 = (held || []).filter(h => h && h.layer);
         const names = [...new Set(list0.map(h => h.layer.name || `Screen ${h.layer.id}`))];
         if (!names.length || typeof this._toast !== 'function') return;
-        const what = [list0.some(h => h.why === 'paired') ? 'patched a circuit through two paired connectors' : '',
-                      list0.some(h => h.why === 'box') ? 'put a circuit on one that powers a breakout box' : '']
-            .filter(Boolean).join(' or ');
-        const list = names.length === 1 ? names[0]
-            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-        this._toast(`${list} ${names.length === 1 ? 'stays' : 'stay'} where `
-            + `${names.length === 1 ? 'it was' : 'they were'}: the reset would have ${what}.`, true, 5000);
+        const paired = list0.some(h => h.why === 'paired'), box = list0.some(h => h.why === 'box');
+        const say = { screens: _tList(names) };
+        this._toast(names.length === 1
+            ? (paired && box ? _t('{screens} stays where it was: the reset would have patched a circuit through two paired connectors or put a circuit on one that powers a breakout box.', say)
+                : paired ? _t('{screens} stays where it was: the reset would have patched a circuit through two paired connectors.', say)
+                    : _t('{screens} stays where it was: the reset would have put a circuit on one that powers a breakout box.', say))
+            : (paired && box ? _t('{screens} stay where they were: the reset would have patched a circuit through two paired connectors or put a circuit on one that powers a breakout box.', say)
+                : paired ? _t('{screens} stay where they were: the reset would have patched a circuit through two paired connectors.', say)
+                    : _t('{screens} stay where they were: the reset would have put a circuit on one that powers a breakout box.', say)),
+            true, 5000);
     }
 
     // The shared boxes (on `distroId`, or any distro) with a locked member,

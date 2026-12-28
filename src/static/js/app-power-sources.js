@@ -538,15 +538,12 @@ class _PowerSources {
     // The screens an open put back on their Amperage (_wiredAtAmperage),
     // said on screen and in the log.
     _sayBackOnAmperage(layers) {
-        const lines = layers.map(l => {
-            const n = (this.screenCircuits(l) || []).length;
-            return `${l.name}: ${n} circuit${n === 1 ? '' : 's'} at ${+Number(l.powerAmperage).toFixed(2)} A`;
-        });
-        const text = `Circuits are back on each screen's Amperage. ${lines.join(', ')}. `
-            + 'Check the power pages and export them again.';
+        const say = () => _t("Circuits are back on each screen's Amperage. {screens}. Check the power pages and export them again.", {
+            screens: layers.map(l => _tn('{screen}: {n} circuit at {amps} A', '{screen}: {n} circuits at {amps} A',
+                (this.screenCircuits(l) || []).length, { screen: l.name, amps: +Number(l.powerAmperage).toFixed(2) })).join(', ') });
         sendClientLog('older_show_power_back_on_amperage', {
-            layers: layers.map(l => ({ id: l.id, name: l.name })) }, { area: 'power', msg: text });
-        if (typeof this._toast === 'function') this._toast(text, false, 15000);
+            layers: layers.map(l => ({ id: l.id, name: l.name })) }, { area: 'power', msg: lrdI18n.within('en', say) });
+            if (typeof this._toast === 'function') this._toast(say(), false, 15000);
     }
 
     // The project as this build writes it (the save path and an open).
@@ -612,13 +609,12 @@ class _PowerSources {
         const diff = this._oldRulesDiffer(layer);
         if (!diff) return '';
         if (diff.amps) {
-            const a = (x) => `${+Number(x).toFixed(2)} A`;
-            return `Kept as the show was saved: ${a(diff.kept.amps)} a circuit. `
-                + `Any change to this screen's power packs them to ${a(diff.now.amps)}.`;
+            return _t("Kept as the show was saved: {was} A a circuit. Any change to this screen's power packs them to {now} A.",
+                { was: +Number(diff.kept.amps).toFixed(2), now: +Number(diff.now.amps).toFixed(2) });
         }
-        const w = (x) => `${Math.round(Number(x) || 0).toLocaleString('en-US')} W`;
-        return `Kept as the show was saved at ${OLD_LOW_VOLTS}V: ${w(diff.kept.watts)} a circuit. `
-            + `Any change to this screen's power packs them at ${LOW_VOLTS}V, ${w(diff.now.watts)}.`;
+        const w = (x) => Math.round(Number(x) || 0).toLocaleString('en-US');
+        return _t("Kept as the show was saved at {wasV}V: {was} W a circuit. Any change to this screen's power packs them at {nowV}V, {now} W.",
+            { wasV: OLD_LOW_VOLTS, was: w(diff.kept.watts), nowV: LOW_VOLTS, now: w(diff.now.watts) });
     }
 
     // ---- the breaker a run of circuits is on (owner, 2026-11-12) ---------
@@ -918,7 +914,7 @@ class _PowerSources {
             for (let i = 0; i < nums.length; i++) {
                 let j = i;
                 while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
-                parts.push(j > i ? `${nums[i]} to ${nums[j]}` : String(nums[i]));
+                parts.push(j > i ? _t('{first} to {last}', { first: nums[i], last: nums[j] }) : String(nums[i]));
                 i = j;
             }
             return { text: parts.join(', '), many: nums.length > 1 };
@@ -927,19 +923,23 @@ class _PowerSources {
             .sort((a, b) => Math.min(...a.circuits) - Math.min(...b.circuits))
             .map(g => {
                 const r = ranges(g.circuits);
-                return `Circuit${r.many ? 's' : ''} ${r.text} use${r.many ? '' : 's'} `
-                    + `${this.distroLabel(g.d)} output ${g.box.number} `
-                    + (g.outlet ? `(${g.name} on a ${+g.amps.toFixed(1)} A breaker).`
-                        : `(${g.name}, ${+g.amps.toFixed(1)} A).`);
+                const say = { circuits: r.text, distro: this.distroLabel(g.d), n: g.box.number, connector: g.name, amps: +g.amps.toFixed(1) };
+                if (g.outlet) {
+                    return r.many ? _t('Circuits {circuits} use {distro} output {n} ({connector} on a {amps} A breaker).', say)
+                        : _t('Circuit {circuits} uses {distro} output {n} ({connector} on a {amps} A breaker).', say);
+                }
+                return r.many ? _t('Circuits {circuits} use {distro} output {n} ({connector}, {amps} A).', say)
+                    : _t('Circuit {circuits} uses {distro} output {n} ({connector}, {amps} A).', say);
             });
         // what an outlet behind its breaker holds the circuits to, plainly
         const cap = this.circuitCapacity(layer);
         const outlets = new Map();
         groups.forEach(g => { if (g.outlet) outlets.set(g.outlet.name, g.outlet); });
         [...outlets.values()].sort((a, b) => a.ratingA - b.ratingA).forEach(et => {
-            const carries = +(et.ratingA * 0.8).toFixed(1);
-            lines.push(`A ${et.name} outlet carries ${carries} A continuous (80% of ${et.ratingA} A)`
-                + (Math.abs(cap.amps - carries) < 0.05 ? `, so its circuits are held to ${carries} A.` : '.'));
+            const say = { outlet: et.name, amps: +(et.ratingA * 0.8).toFixed(1), rating: et.ratingA };
+            lines.push(Math.abs(cap.amps - say.amps) < 0.05
+                ? _t('A {outlet} outlet carries {amps} A continuous (80% of {rating} A), so its circuits are held to {amps} A.', say)
+                : _t('A {outlet} outlet carries {amps} A continuous (80% of {rating} A).', say));
         });
         const own = this.ownPowerSpec(layer);
         const ownBreaker = own.plugged && own.plugged.breakerA > 0 ? own.plugged.breakerA : own.breakerA;
@@ -948,15 +948,16 @@ class _PowerSources {
             // the Amperage (the most a circuit carries, plugged in or not),
             // or the outlet a Multi -> Edison breakout's Amperage picks
             const et = own.outlet ? null : this.specEdisonType(own);
-            const on = `Its circuits are on ${+ownBreaker.toFixed(1)} A breakers`;
+            const say = { breaker: +ownBreaker.toFixed(1), amps: +typed.toFixed(1) };
             const held = own.heldA > 0 && Math.abs(cap.amps - own.heldA) < 1e-9;
             if (et) {
-                lines.push(`${on}. The ${+typed.toFixed(1)} A Amperage picks the Edison breakout's `
-                    + `${et.name} outlet, ${+(et.ratingA * 0.8).toFixed(1)} A continuous.`);
+                lines.push(_t("Its circuits are on {breaker} A breakers. The {amps} A Amperage picks the Edison breakout's {outlet} outlet, {limit} A continuous.",
+                    { ...say, outlet: et.name, limit: +(et.ratingA * 0.8).toFixed(1) }));
             } else if (held) {
-                lines.push(`${on}, held to the screen's ${+typed.toFixed(1)} A Amperage.`);
+                lines.push(_t("Its circuits are on {breaker} A breakers, held to the screen's {amps} A Amperage.", say));
             } else if (!kept) {
-                lines.push(`${on} and carry ${+cap.amps.toFixed(1)} A, below the ${+typed.toFixed(1)} A Amperage.`);
+                lines.push(_t('Its circuits are on {breaker} A breakers and carry {carried} A, below the {amps} A Amperage.',
+                    { ...say, carried: +cap.amps.toFixed(1) }));
             }
         }
         if (kept) lines.push(kept);
@@ -1217,7 +1218,7 @@ class _PowerSources {
         } finally {
             this._specProbe = null;
         }
-        if (!cut || cut.error) return { ok: false, why: (cut && cut.error) || 'nothing to lay' };
+        if (!cut || cut.error) return { ok: false, why: (cut && cut.error) || _t('nothing to lay') };
         const paths = layer.powerCustomPaths || (layer.powerCustomPaths = {});
         tail.forEach(c => { delete paths[c.num]; });
         cut.chunks.forEach(c => {
@@ -1282,8 +1283,10 @@ class _PowerSources {
             else volts = (type.volts || []).includes(208) ? 208 : LOW_VOLTS;
             const sys = this.distroSystem(d);
             if (sys && this.systemVoltsFor(sys, volts) === null) {
-                return { refuse: `${this.distroLabel(d)} gives ${this._systemFigures(sys).map(f => `${f}V`).join(' or ')}, `
-                    + `and ${this._aAn(type.name)} ${type.name} runs at ${volts}V` };
+                const say = { distro: this.distroLabel(d), type: type.name, volts,
+                              gives: this._orText(this._systemFigures(sys).map(f => `${f}V`)) };
+                return { refuse: this._aAn(type.name) === 'an' ? _t('{distro} gives {gives}, and an {type} runs at {volts}V', say)
+                    : _t('{distro} gives {gives}, and a {type} runs at {volts}V', say) };
             }
             const pick = [atSpec.breakout, own.breakout].find(b => b && type.breakouts.includes(b.id)
                 && eligibleAt(b, volts));
@@ -1333,10 +1336,10 @@ class _PowerSources {
         const nm = this._powerNaming(layer);
         const names = [...new Set(fed.map(s => {
             const rec = nm.socas.get(s.index);
-            return (rec && rec.name) || `multi ${s.index}`;
+            return (rec && rec.name) || _t('multi {n}', { n: s.index });
         }))];
-        return `${layer.name}'s circuits after this one are already on ${names.join(', ')}. `
-            + 'Another kind of source lays the circuits after it again, so unplug those first.';
+        return _t("{screen}'s circuits after this one are already on {multis}. Another kind of source lays the circuits after it again, so unplug those first.",
+            { screen: layer.name, multis: names.join(', ') });
     }
 
     // The plan of a drop of another kind of source: { ok, mixed, from,
@@ -1349,8 +1352,8 @@ class _PowerSources {
         if (k == null) {
             return { ok: false, glyph,
                      message: this.screenCircuits(layer).length
-                        ? `Every circuit on ${layer.name} already has a distro.`
-                        : `${layer.name} has no circuits to feed.` };
+                        ? _t('Every circuit on {screen} already has a distro.', { screen: layer.name })
+                        : _t('{screen} has no circuits to feed.', { screen: layer.name }) };
         }
         const blocked = this._sourceRelayBlocked(layer, k);
         if (blocked) return { ok: false, glyph, message: blocked };
@@ -1358,7 +1361,7 @@ class _PowerSources {
         const box = gate.faceRow ? (this.faceRowFreeBoxes(gate.d, gate.faceRow)[0] || null) : null;
         if (gate.faceRow && !box) {
             return { ok: false, glyph,
-                     message: `Every ${gate.type.name} on ${this.distroLabel(gate.d)} is in use.` };
+                     message: _t('Every {type} on {distro} is in use.', { type: gate.type.name, distro: this.distroLabel(gate.d) }) };
         }
         const src = this.sourceForOutput(layer, atSpec, gate.d, gate.type, box);
         if (!src) return null;
@@ -1374,7 +1377,8 @@ class _PowerSources {
             ok: true, mixed: true, glyph, from: k, rec: src.rec, spec: src.spec, nums,
             number, boxName, face: !!box, direct: !!(box && box.kind === 'direct'),
             badge: gate.type.badge, warn: null, amps: 0,
-            text: `${boxName} → ${from} on · ${what}, circuits after it re-laid at ${usable} A`,
+            text: _t('{output} → {circuit} on · {source}, circuits after it re-laid at {amps} A',
+                     { output: boxName, circuit: from, source: what, amps: usable }),
         };
     }
 
@@ -1411,7 +1415,7 @@ class _PowerSources {
             if (!relaid.ok) {
                 if (before === 'null') delete layer.powerSources; else layer.powerSources = JSON.parse(before);
                 this._circuitTailCache = null;
-                this._dockSay && this._dockSay(`Cannot lay ${layer.name}'s circuits again: ${relaid.why}`);
+                this._dockSay && this._dockSay(_t("Cannot lay {screen}'s circuits again: {why}", { screen: layer.name, why: relaid.why }));
                 return false;
             }
         }
@@ -1456,8 +1460,8 @@ class _PowerSources {
         const spec = plan.spec;
         const usable = +this.specUsableA(spec, this.circuitCapacity(layer).pct).toFixed(2);
         const label = this.getPowerCircuitLabel(layer, (this.screenCircuits(layer)[k - 1] || {}).num);
-        this._dockSay && this._dockSay(`${layer.name}: from ${label} on, circuits ride ${this.powerSpecText(spec)}, `
-            + `laid again at ${usable} A a circuit. The circuits before it stay as they were.`);
+        this._dockSay && this._dockSay(_t('{screen}: from {circuit} on, circuits ride {source}, laid again at {amps} A a circuit. The circuits before it stay as they were.',
+            { screen: layer.name, circuit: label, source: this.powerSpecText(spec), amps: usable }));
         return true;
     }
 
@@ -1574,7 +1578,7 @@ class _PowerSources {
             const relaid = this._relayCustomGap(layer, hole.start, next.from - 1, spec);
             if (!relaid.ok) {
                 putBack();
-                this._dockSay && this._dockSay(`Cannot lay ${layer.name}'s circuits again: ${relaid.why}`);
+                this._dockSay && this._dockSay(_t("Cannot lay {screen}'s circuits again: {why}", { screen: layer.name, why: relaid.why }));
                 return false;
             }
             m = relaid.count;
@@ -1695,7 +1699,7 @@ class _PowerSources {
             } finally {
                 this._specProbe = null;
             }
-            if (!cut || cut.error) return { ok: false, why: (cut && cut.error) || 'nothing to lay' };
+            if (!cut || cut.error) return { ok: false, why: (cut && cut.error) || _t('nothing to lay') };
             chunks = cut.chunks.filter(c => c.picks.length);
         }
         const lastNum = Number(gap[gap.length - 1].num);
@@ -1739,13 +1743,12 @@ class _PowerSources {
         const last = circuits[hole.end - 1];
         const a = first ? this.getPowerCircuitLabel(owner, first.num) : hole.start;
         const b = last ? this.getPowerCircuitLabel(owner, last.num) : hole.end;
-        const span = a === b ? `${a}` : `${a} to ${b}`;
+        const span = a === b ? `${a}` : _t('{first} to {last}', { first: a, last: b });
         return {
-            label: 'Reset these circuits',
-            title: `${owner.name}'s circuits ${span} are on no distro, and the circuits after them are. `
-                + 'Reset lays them again with the next source\'s setting, closing the gap. The '
-                + 'circuits after them stay as they are, on the boxes they are plugged into. '
-                + 'One undo puts it back.',
+            label: _t('Reset these circuits'),
+            title: _t("{screen}'s circuits {circuits} are on no distro, and the circuits after them are. Reset lays them again with the next "
+                + "source's setting, closing the gap. The circuits after them stay as they are, on the boxes they are plugged into. "
+                + 'One undo puts it back.', { screen: owner.name, circuits: span }),
             run: () => this.resetPowerHole(owner, hole.rec.from),
         };
     }

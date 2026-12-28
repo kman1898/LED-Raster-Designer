@@ -8283,7 +8283,7 @@
                     : 'from ' + (f.service ? f.service.name || 'the service' : 'the service');
                 // said once, lower case mid-sentence: "SL's power in: 150'",
                 // never "SL's power in: Power in 150'" (the binder's rule)
-                var text = String(a.feederText(d)).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
+                var text = String(a.feederText(d, true)).replace(/^Power in(?:,\s*|\s+)(?=\S)/, '')
                     .replace(/^(\S.*?) power in(?=,? |$)/, '$1');
                 return (d.name || 'The distro') + '\'s power in: ' + text + ', powered ' + from
                     + '. The pull sheet lists it where the distro sits.';

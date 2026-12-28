@@ -169,7 +169,7 @@ def test_a_narrow_window_still_shows_the_whole_list(page, size):
     try:
         pg.wait_for_timeout(200)
         pg.evaluate("""() => { const a = window.app; a._prepareBoxPowerMenu = () => ({ items: [], slots: [
-            a._boxPowerSlot('Power a breakout box from D1 circuit 2', { kind: 'distro', distroId: 'd1', number: 1, tail: 2 }, 'x')] });
+            a._boxPowerSlot('Power a breakout box from D1 circuit 2', { kind: 'distro', distroId: 'd1', number: 1, tail: 2 }, () => 'x')] });
             a.showContextMenu(window.innerWidth / 2, window.innerHeight / 3); }""")
         row = rows(pg)['hw-bp-s0']
         pg.mouse.click(*middle(row['row']))
