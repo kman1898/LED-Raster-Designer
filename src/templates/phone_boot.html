@@ -1,5 +1,7 @@
 {# What every phone page runs before anything else (idm_phone.html,
-   fiber_phone.html): its theme, its page id and its own line in the log. #}
+   fiber_phone.html): its language, its theme, its page id and its own line
+   in the log. #}
+{% include 'language_head.html' %}
     <script>
         // The theme before the first paint: dark unless this phone picked
         // light (phone-page.js THEME_KEY).

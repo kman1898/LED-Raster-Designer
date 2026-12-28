@@ -21,6 +21,7 @@ from PIL import Image
 import numpy as np
 
 import app
+import i18n
 from app import log_event
 from resolume_geometry import _export_units, _export_unit_bounds, generate_resolume_xml
 
@@ -898,7 +899,16 @@ def _pdf_draw_text(c, text, x, y, font, size, pdfmetrics):
         x += g['adv'] * size
 
 
-def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
+def _pdf_font(weight, lang):
+    """The face a binder's text is set in, by the language the paper prints
+    in. The one place that picks it: every language is in Helvetica for now,
+    which has no Japanese, Chinese or Korean characters. (The page measures
+    the same text in the face of app-binder.js _bFont.)"""
+    bold = isinstance(weight, (int, float)) and weight >= 600
+    return 'Helvetica-Bold' if bold else 'Helvetica'
+
+
+def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang=i18n.SOURCE):
     """Replay one binder page - its display list (app-binder.js's _bRecCtx)
     - onto the reportlab canvas `c`, sized to the page. Raises ValueError
     on a malformed page."""
@@ -973,8 +983,7 @@ def _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor):
                 if not isinstance(text, str):
                     raise ValueError('text must be a string')
                 size = num(op.get('size', 24), 'size') * s
-                weight = op.get('weight', 400)
-                font = 'Helvetica-Bold' if isinstance(weight, (int, float)) and weight >= 600 else 'Helvetica'
+                font = _pdf_font(op.get('weight', 400), lang)
                 x, y = num(op.get('x'), 'x') * s, num(op.get('y'), 'y') * sy
                 align = op.get('align') or 'left'
                 baseline = op.get('baseline') or 'alphabetic'
@@ -1068,9 +1077,10 @@ def export_pdf_from_pages():
     pdf_bytes = io.BytesIO()
     c = pdf_canvas.Canvas(pdf_bytes, pagesize=(792, 612))
     c.setTitle(str(project_name))
+    lang = i18n.known(data.get('lang')) or i18n.page_language()
     for i, page in enumerate(pages):
         try:
-            _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor)
+            _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang)
         except ValueError as e:
             return jsonify({'error': f'page {i + 1}: {e}'}), 400
         c.showPage()

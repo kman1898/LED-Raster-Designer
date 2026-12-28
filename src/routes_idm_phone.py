@@ -27,9 +27,10 @@ whether a show is open (show_is_open). The fiber patch page
 import ipaddress
 import socket
 
-from flask import Blueprint, jsonify, make_response, render_template, request
+from flask import Blueprint, jsonify, request
 
 import app as _app
+import i18n
 from app import log_event
 
 idm_phone_bp = Blueprint('idm_phone', __name__)
@@ -97,9 +98,10 @@ def phone_addresses():
 
 
 def serve_phone_page(template, action):
-    """A phone page, never kept by the phone's browser, with its log line."""
+    """A phone page in the phone's own language, never kept by its browser,
+    with its log line."""
     log_event(action, {'remote': request.remote_addr or ''})
-    response = make_response(render_template(template))
+    response = i18n.render_page(template)
     response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
     return response
 

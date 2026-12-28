@@ -73,14 +73,12 @@ const SIMPLE_LEAST_ZOOM = 1;
 const SHRINK = [0.9, 0.8, 0.7, 0.6, 0.5, 0.42, 0.35, 0.3, 0.25, 0.2];
 // two grids whose smallest drawings are this close are as good as each other
 const SAME = 0.02;
-// a sheet's kind as a combined page's title names it: [CAPS, Plain]
+// a sheet's kind as a combined page's title names it (_t where it prints:
+// the binder has a language of its own)
 const KIND_WORDS = {
-    power: ['POWER', 'Power'], data: ['DATA', 'Data'], rigging: ['HEADER/FOOTER', 'Header/Footer'],
-    'power-wiring': ['POWER WIRING', 'Power Wiring'], 'data-wiring': ['DATA WIRING', 'Data Wiring'],
+    power: _tk('Power'), data: _tk('Data'), rigging: _tk('Header/Footer'),
+    'power-wiring': _tk('Power Wiring'), 'data-wiring': _tk('Data Wiring'),
 };
-
-const listWords = (names) => (names.length <= 2 ? names.join(' and ')
-    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 class _BinderCombine {
 
@@ -308,7 +306,7 @@ class _BinderCombine {
         const view = this._bViewName(book);
         const names = members.map(m => m.subject || m.title).filter((n, i, a) => n && a.indexOf(n) === i);
         const words = members.map(m => m.word).filter((w, i, a) => a.indexOf(w) === i)
-            .map(w => KIND_WORDS[w] || [String(w).toUpperCase(), w]);
+            .map(w => (KIND_WORDS[w] ? _t(KIND_WORDS[w]) : w));
         return {
             ...base, combine: true, k: pick.k, cols: pick.shape.cols, rows: pick.shape.rows, cells: pick.cells,
             members: members.map((m, i) => {
@@ -317,8 +315,8 @@ class _BinderCombine {
                          subject: m.subject, layerId: m.layerId,
                          ...(cap ? (m.kind === 'wiring' ? { wiringK: cap } : { zoomCap: cap }) : {}) };
             }),
-            title: `${names.join(', ')} - ${words.map(w => w[1]).join(', ')} - ${view}`,
-            sheetTitle: `${names.join(', ')} · ${words.map(w => w[0]).join(' · ')} · ${view.toUpperCase()}`,
+            title: `${names.join(', ')} - ${words.join(', ')} - ${view}`,
+            sheetTitle: `${names.join(', ')} · ${words.join(' · ').toUpperCase()} · ${view.toUpperCase()}`,
         };
     }
 
@@ -487,11 +485,12 @@ class _BinderCombine {
     _bCombineLeftOut(tables, runOn) {
         const out = [];
         if (tables.length) {
-            out.push(`Left out ${listWords(tables)}: only Power, Data, Wiring and Header/Footer drawings combine.`
-                + ' Table pages like the pull sheets already fill their own pages.');
+            out.push(_t('Left out {pages}: only Power, Data, Wiring and Header/Footer drawings combine. Table pages like the pull sheets already fill their own pages.',
+                { pages: _tList(tables) }));
         }
         if (runOn.length) {
-            out.push(`Left out ${listWords(runOn)}: ${runOn.length === 1 ? 'it runs' : 'they run'} on to a second page.`);
+            out.push(_tn('Left out {pages}: it runs on to a second page.', 'Left out {pages}: they run on to a second page.',
+                runOn.length, { pages: _tList(runOn) }));
         }
         return out.join(' ');
     }
@@ -533,7 +532,7 @@ class _BinderCombine {
         }
         const leftOut = this._bCombineLeftOut(tables, runOn);
         if (members.length < 2) {
-            return { ok: false, message: leftOut ? `${leftOut} Pick two or more drawings to combine.` : 'Pick two or more pages to combine.' };
+            return { ok: false, message: leftOut ? `${leftOut} ${_t('Pick two or more drawings to combine.')}` : _t('Pick two or more pages to combine.') };
         }
         const ids = new Set((saved.combined || []).map(c => c.id));
         let n = 1;
@@ -570,9 +569,9 @@ class _BinderCombine {
         if (!t.decision.combine) {
             const big = t.decision.why === 'tooBig';
             const offer = big && !o.shrink;
-            const why = offer ? `These ${members.length} pages do not fit on one page at their normal size.`
-                : big ? `These ${members.length} pages do not fit on one page, even shrunk.`
-                    : 'These pages could not be combined.';
+            const why = offer ? _t('These {n} pages do not fit on one page at their normal size.', { n: members.length })
+                : big ? _t('These {n} pages do not fit on one page, even shrunk.', { n: members.length })
+                    : _t('These pages could not be combined.');
             sendClientLog('binder_pages_combine_refused', { pages: members, shrink: !!o.shrink, why: t.decision.why },
                           { area: 'binder', msg: `Binder pages not combined: ${why}` });
             return { ok: false, ...(offer ? { shrinkOffer: true } : {}), message: `${why}${leftOut ? ` ${leftOut}` : ''}` };

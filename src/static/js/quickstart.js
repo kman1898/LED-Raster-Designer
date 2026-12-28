@@ -453,7 +453,7 @@
         var rows = document.querySelectorAll('#rigging-curve-readouts > div');
         for (var i = 0; i < rows.length; i++) {
             var cells = rows[i].children;
-            if (cells.length === 2 && cells[0].textContent === 'Builds') return cells[1].textContent;
+            if (cells.length === 2 && cells[0].textContent === _t('Builds')) return cells[1].textContent;
         }
         return '';
     }
@@ -468,7 +468,7 @@
             var k = cells[0].textContent;
             var named = /^((?:Left|Right) side|Side \d+), /.exec(k);
             if (named) side = named[1].toLowerCase();
-            else if (k === 'Builds' && side) out.push(side + ' ' + cells[1].textContent);
+            else if (k === _t('Builds') && side) out.push(side + ' ' + cells[1].textContent);
         }
         return out;
     }
@@ -4720,7 +4720,7 @@
             },
             check: function () {
                 var n = $('#start-page-new'), o = $('#start-page-open');
-                return startPageUp() && n && o && n.textContent === 'New project'
+                return startPageUp() && n && o && n.textContent === _t('New project')
                     ? 'New project opens the panel library, Open file… is File > Open, and Recent lists the shows you saved or opened, newest first.' : null;
             },
             after: function () { var a = A(); if (a && a.closeStartPage) a.closeStartPage(); }
@@ -4750,7 +4750,7 @@
             },
             check: function () {
                 var title = $('#preset-picker-title');
-                return pickerOpen() && A()._pickerMode === 'startup' && title && title.textContent === 'Choose a panel'
+                return pickerOpen() && A()._pickerMode === 'startup' && title && title.textContent === _t('Choose a panel')
                     ? 'File > New opens this: pick a panel, and Use Panel makes Screen1 of it.' : null;
             },
             after: function () { closePicker(); }
@@ -12375,7 +12375,7 @@
             },
             check: function () {
                 var bl = boxLink();
-                if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== 'Patch on a phone') return null;
+                if (!bl || !idmPhoneOpen() || $('#idm-phone-title').textContent !== _t('Patch on a phone')) return null;
                 var url = $('#idm-phone-url'), note = $('#idm-phone-note');
                 if (url && url.textContent) return 'The code opens ' + (bl.cable.name || 'TAC A') + ' on a phone, at ' + url.textContent + '.';
                 return note && !note.hidden && note.textContent ? note.textContent : null;

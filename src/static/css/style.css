@@ -63,6 +63,10 @@ body { font-family: Arial, sans-serif; background: #1a1a1a; color: #e0e0e0; over
 #view-tabs { background: #252525; border-bottom: 1px solid #3a3a3a; padding: 0 20px; display: flex; gap: 4px; height: 42px; align-items: flex-end; }
 .view-tab { background: transparent; border: none; color: #888; padding: 8px 20px; cursor: pointer; font-size: 13px; border-top-left-radius: 6px; border-top-right-radius: 6px; border-bottom: 2px solid transparent; transition: all 0.2s; }
 .view-tab:hover { background: #2a2a2a; color: #e0e0e0; }
+/* Longer words than English: a second row of tabs, not words cut in two. */
+html:not([lang="en"]) #view-tabs { height: auto; min-height: 42px; flex-wrap: wrap; }
+html:not([lang="en"]) :is(#preferences-modal, #license-modal) .pm-tabstrip { height: auto; min-height: 40px; flex-wrap: wrap; }
+html:not([lang="en"]) .view-tab { white-space: nowrap; }
 .view-tab.active { background: #1a1a1a; color: #4A90E2; border-bottom-color: #4A90E2; }
 
 .toolbar-label { color: #888; font-size: 12px; }
@@ -1024,6 +1028,13 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     position: absolute;
     left: 12px;
     color: inherit;
+}
+/* A short word after a row's name ("New" beside a language). */
+.menu-note {
+    float: right;
+    margin-left: 18px;
+    color: #9a9a9a;
+    font-size: 11px;
 }
 .recent-file-item {
     display: flex;
@@ -3215,7 +3226,9 @@ button.hw-dock-typechip:focus-visible { outline: 1px solid var(--ps-accent, #ef3
 }
 #left-sidebar:is([data-lrd-edge="top"],[data-lrd-edge="bottom"]) > .lrd-panel-head { grid-column: 1 / -1; margin-bottom: 0; }
 .lrd-panel-head .lrd-grip { color: #666; letter-spacing: -3px; font-size: 12px; }
+.lrd-panel-head .lrd-panel-title, .lrd-panel-head .lrd-panel-sub { flex: none; white-space: nowrap; }
 .lrd-panel-head .lrd-panel-sub { color: #777; font-weight: 400; text-transform: none; letter-spacing: 0; }
+html:not([lang="en"]) .lrd-panel-head { height: auto; min-height: 24px; flex-wrap: wrap; row-gap: 0; }
 .lrd-panel-head .lrd-panel-sub:not(:empty)::before { content: "\00b7"; margin: 0 6px 0 2px; }
 #right-sidebar > .panel > .panel-header[data-lrd-grip],
 #hardware-dock .hw-dock-head[data-lrd-grip] { cursor: grab; }

@@ -157,6 +157,8 @@ class _MenuBar {
 
         // Populate recent files submenu
         this.updateRecentFilesMenu();
+        // ...and Help > Language's (app-language.js)
+        this.initLanguageMenu();
     }
 
     // Esc closes what is on top: the right-click menu, or a dialog the way
@@ -312,7 +314,7 @@ class _MenuBar {
                 ? this.controlMenuShortcut(option, isMac)
                 : (isMac ? option.getAttribute('data-shortcut-mac') : option.getAttribute('data-shortcut-win'));
             if (shortcut) {
-                option.textContent = `${label} (${shortcut})`;
+                option.textContent = `${label} (${_tKeys(shortcut)})`;
             } else {
                 option.textContent = label;
             }
@@ -735,6 +737,8 @@ class _MenuBar {
                     const idx = parseInt(action.replace('recent-file-', ''), 10);
                     this.loadRecentFile(idx);
                 }
+                // Help > Language (app-language.js).
+                if (action && action.startsWith('language-')) this.changeLanguage(action.slice('language-'.length));
                 // The outputs submenu's entries, armed at open time on the
                 // screen the cursor named (showContextMenu stored them),
                 // re-checked here like every hw item - a disabled entry is
@@ -796,7 +800,7 @@ class _MenuBar {
         if (!modal) return;
         // The modifier reads the way the menus print it (updateShortcutLabels):
         // every [data-sc-mod] span in the modal is Cmd on a Mac, Ctrl elsewhere.
-        var mod = this._isMacPlatform() ? 'Cmd' : 'Ctrl';
+        var mod = _tKeys(this._isMacPlatform() ? 'Cmd' : 'Ctrl');
         // The keys named are the person's (Preferences > Controls).
         if (typeof this.fillShortcutsHelp === 'function') this.fillShortcutsHelp(modal);
         modal.querySelectorAll('[data-sc-mod]').forEach(function(el) {
@@ -845,9 +849,9 @@ class _MenuBar {
         var tabs = modal.querySelectorAll('.pm-tabstrip .view-tab');
         var sources = {
             license: { url: '/api/license',
-                       missing: 'The license file is missing from this build.' },
+                       missing: _t('The license file is missing from this build.') },
             notices: { url: '/api/third-party-notices',
-                       missing: 'The third-party notices are missing from this build.' }
+                       missing: _t('The third-party notices are missing from this build.') }
         };
         if (!this._licenseTexts) this._licenseTexts = {};
         if (!this._licensePending) this._licensePending = {};
@@ -864,7 +868,7 @@ class _MenuBar {
                 contentEl.textContent = self._licenseTexts[key];
                 return;
             }
-            contentEl.textContent = 'Loading…';
+            contentEl.textContent = _t('Loading…');
             if (self._licensePending[key]) return;
             var src = sources[key];
             self._licensePending[key] = fetch(src.url)

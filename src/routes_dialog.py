@@ -18,6 +18,7 @@ from urllib.parse import urlsplit
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 from app import log_event
 from launcher_settings import no_window_flags
 
@@ -435,10 +436,17 @@ def _ps_answer(path):
             '$o.Write($b,0,$b.Length);$o.Flush()')
 
 
+def _dialog_words(text):
+    """A dialog's own words, translated, safe between the double quotes of
+    an AppleScript or PowerShell line."""
+    return re.sub('["`$\\\\\u201c\u201d\u201e]', '', text)
+
+
 def _native_choose_save_file(suggested_name):
     system = platform.system()
     if system == 'Darwin':
-        script = f'POSIX path of (choose file name with prompt "Save File" default name "{suggested_name}")'
+        prompt = _dialog_words(i18n.t('Save File', i18n.page_language()))
+        script = f'POSIX path of (choose file name with prompt "{prompt}" default name "{suggested_name}")'
         return _run_dialog_command(['osascript', '-e', script], 'save_file')
     if system == 'Windows':
         script = (
@@ -459,31 +467,36 @@ def _native_choose_open_file():
     """The OS Open dialog for a project file (.json). Same contract as the
     save dialog: (path_or_None, 'ok' | 'cancelled' | 'unavailable')."""
     system = platform.system()
+    lang = i18n.page_language()
+    title = _dialog_words(i18n.t('Open Project', lang))
+    projects = _dialog_words(i18n.t('Project files', lang)).replace('|', '')
+    everything = _dialog_words(i18n.t('All files', lang)).replace('|', '')
     if system == 'Darwin':
         # `of type` takes UTIs and bare extensions alike; both are given so
         # a .json the system has no UTI for can still be picked.
-        script = ('POSIX path of (choose file with prompt "Open Project" '
+        script = (f'POSIX path of (choose file with prompt "{title}" '
                   'of type {"public.json", "json"})')
         return _run_dialog_command(['osascript', '-e', script], 'open_file')
     if system == 'Windows':
         script = (
             _WIN_OWNER_PREAMBLE
             + '$d=New-Object System.Windows.Forms.OpenFileDialog;'
-              '$d.Title="Open Project";'
-              '$d.Filter="Project files (*.json)|*.json|All files (*.*)|*.*";'
+              f'$d.Title="{title}";'
+              f'$d.Filter="{projects} (*.json)|*.json|{everything} (*.*)|*.*";'
               'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.FileName') + '}}finally{$owner.Close()}'
         )
         return _run_dialog_command(_WIN_PS + [script], 'open_file')
     return _run_dialog_command(
-        ['zenity', '--file-selection', '--title=Open Project',
-         '--file-filter=Project files | *.json'], 'open_file')
+        ['zenity', '--file-selection', f'--title={title}',
+         f'--file-filter={projects} | *.json'], 'open_file')
 
 
 def _native_choose_directory():
     system = platform.system()
+    title = _dialog_words(i18n.t('Select Export Folder', i18n.page_language()))
     if system == 'Darwin':
-        script = 'POSIX path of (choose folder with prompt "Select Export Folder")'
+        script = f'POSIX path of (choose folder with prompt "{title}")'
         return _run_dialog_command(['osascript', '-e', script], 'choose_directory')
     if system == 'Windows':
         # FolderBrowserDialog is the tree-view picker; on Vista+ setting
@@ -492,7 +505,7 @@ def _native_choose_directory():
         script = (
             _WIN_OWNER_PREAMBLE
             + '$d=New-Object System.Windows.Forms.FolderBrowserDialog;'
-              '$d.Description="Select Export Folder";'
+              f'$d.Description="{title}";'
               '$d.UseDescriptionForTitle=$true;'
               'try{if($d.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK)'
               '{' + _ps_answer('$d.SelectedPath') + '}}finally{$owner.Close()}'

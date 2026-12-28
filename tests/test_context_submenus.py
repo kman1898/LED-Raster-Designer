@@ -259,7 +259,7 @@ def test_the_pointer_can_go_straight_to_an_entry_further_down(page):
         pg.mouse.move(x0, y0)
         assert pg.locator('#menu-help [data-action="guides"] > .menu-submenu').first.is_visible()
         pg.locator('#zz-row').hover(position={'x': 20, 'y': 8})
-        shown = pg.evaluate("""() => [...document.querySelectorAll('#menu-help .menu-submenu')]
+        shown = pg.evaluate("""() => [...document.querySelectorAll('#menu-help [data-action="guides"] > .menu-submenu')]
             .map(e => getComputedStyle(e).display !== 'none')""")
         assert shown == [False, True]
     finally:

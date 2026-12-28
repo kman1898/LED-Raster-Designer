@@ -84,7 +84,7 @@ Object.assign(CanvasRenderer.prototype, {
                 + (window.localStorage ? window.localStorage.getItem('appPreferences') || '' : '');
         } catch (e) { /* no storage: the server's preferences alone */ }
         parts.push(JSON.stringify([project.groups || null, project.processors || null,
-            project.port_assignments || null, project.cableUnit || null]), prefs);
+            project.port_assignments || null, project.cableUnit || null]), prefs, lrdI18n.lang());
         return parts.join('\u0001');
     },
 

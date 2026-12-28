@@ -10,6 +10,8 @@ import subprocess
 
 import pytest
 
+from conftest import NODE
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MATH_JS = os.path.join(ROOT, 'src', 'static', 'js', 'rigging-math.js')
 
@@ -19,7 +21,7 @@ needs_node = pytest.mark.skipif(shutil.which('node') is None, reason='node is no
 def _fit(total, sizes):
     script = (f"const R = require({json.dumps(MATH_JS)});"
               f"console.log(JSON.stringify(R.fitBars({json.dumps(total)}, {json.dumps(sizes)})));")
-    out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    out = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 
@@ -80,7 +82,7 @@ def test_fit_bars_returns_null_when_it_cannot_fit(total, sizes):
 def test_move_bar_reorders_without_resizing(bars, index, delta, expected):
     script = (f"const R = require({json.dumps(MATH_JS)});"
               f"console.log(JSON.stringify(R.moveBar({json.dumps(bars)}, {index}, {delta})));")
-    out = json.loads(subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True).stdout)
+    out = json.loads(subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True).stdout)
     assert out == expected
     assert sorted(out) == sorted(bars)         # same bars, same total: the wall stays covered
 
@@ -102,14 +104,14 @@ def test_move_bar_reorders_without_resizing(bars, index, delta, expected):
 def test_resize_boundary_trades_panels_between_neighbors(bars, boundary, delta, expected):
     script = (f"const R = require({json.dumps(MATH_JS)});"
               f"console.log(JSON.stringify(R.resizeBoundary({json.dumps(bars)}, {boundary}, {delta})));")
-    out = json.loads(subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True).stdout)
+    out = json.loads(subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True).stdout)
     assert out == expected
     assert sum(out) == sum(bars)             # the wall stays covered
 
 
 def _node(expr):
     script = f"const R = require({json.dumps(MATH_JS)}); console.log(JSON.stringify({expr}));"
-    out = subprocess.run(['node', '-e', script], capture_output=True, text=True, check=True)
+    out = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
 
 

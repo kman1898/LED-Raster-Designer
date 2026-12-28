@@ -8,6 +8,7 @@ import sys
 
 from flask import Blueprint, Response, request, jsonify
 
+import i18n
 import updater
 from updater import check_for_update, get_current_version
 from app import log_event
@@ -107,9 +108,9 @@ def api_update_install():
 
 # ── File > Quit (the host only) ─────────────────────────────────────────
 
-MSG_QUIT_NOT_HOST = 'Only the computer running the app can quit it.'
-MSG_QUIT_UNAVAILABLE = ("This copy of the app was not started from its launcher, "
-                        "so it can't be quit from here. Stop it where it was started.")
+MSG_QUIT_NOT_HOST = i18n.say('Only the computer running the app can quit it.')
+MSG_QUIT_UNAVAILABLE = i18n.say("This copy of the app was not started from its launcher, "
+                                "so it can't be quit from here. Stop it where it was started.")
 
 
 def can_quit_here():

@@ -9,6 +9,7 @@ import threading
 from flask import Blueprint, request, jsonify
 
 import app
+import i18n
 import log_diff
 import port_assignment
 import port_assignment as assignment
@@ -501,8 +502,8 @@ def _locked_message(layers):
         if n not in names:
             names.append(n)
     if len(names) == 1:
-        return f'{names[0]} is locked. Unlock it to change it.'
-    return f"{', '.join(names[:-1])} and {names[-1]} are locked. Unlock them to change them."
+        return i18n.say('{name} is locked. Unlock it to change it.', name=names[0])
+    return i18n.say('{names} are locked. Unlock them to change them.', names=names)
 
 
 # A save of a screen's marks alone, the IDM phone's (idm-phone.js
