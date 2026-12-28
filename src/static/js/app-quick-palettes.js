@@ -476,7 +476,7 @@ class _QuickPalettes {
             b.id = `quick-palette-${i + 1}`;
             b.dataset.index = String(i);
             b.title = `${pair[0]} / ${pair[1]}`;
-            b.setAttribute('aria-label', `Palette ${i + 1}: ${pair[0]} and ${pair[1]}`);
+            b.setAttribute('aria-label', _t('Palette {n}: {a} and {b}', { n: i + 1, a: pair[0], b: pair[1] }));
             const isOn = on === pair.join('|') && active < 0;
             if (isOn) active = i;
             b.setAttribute('aria-pressed', String(isOn));
@@ -498,10 +498,10 @@ class _QuickPalettes {
     _qpNote(custom, disabled, active, st) {
         const note = document.getElementById('quick-palette-note');
         if (note) {
-            if (disabled) note.textContent = 'Select a screen to color it.';
-            else if (custom) note.textContent = 'Your palettes, from Preferences.';
-            else if (active === 0 && !st.shuffled && st.style === 'tonal' && st.shift === 0) note.textContent = 'Palette 1 is this screen’s colors.';
-            else note.textContent = active >= 0 ? `Palette ${active + 1}` : '';
+            if (disabled) note.textContent = _t('Select a screen to color it.');
+            else if (custom) note.textContent = _t('Your palettes, from Preferences.');
+            else if (active === 0 && !st.shuffled && st.style === 'tonal' && st.shift === 0) note.textContent = _t('Palette 1 is this screen’s colors.');
+            else note.textContent = active >= 0 ? _t('Palette {n}', { n: active + 1 }) : '';
         }
     }
 }

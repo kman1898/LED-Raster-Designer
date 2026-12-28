@@ -90,13 +90,13 @@ class _LayersPanel {
             let infoText;
             if (isText) {
                 const preview = (layer.textContent || '').substring(0, 30);
-                infoText = `Text • ${layer.fontSize || 24}px${preview ? ' • ' + preview : ''}`;
+                infoText = `${_h('Text')} • ${layer.fontSize || 24}px${preview ? ' • ' + preview : ''}`;
             } else if (isImage) {
                 infoText = `${layer.imageWidth || 0}×${layer.imageHeight || 0}px • ${Math.round((layer.imageScale || 1) * 100)}%`;
             } else {
-                infoText = `${layer.columns}x${layer.rows} (${activePanels} panels) • ${layer.cabinet_width}×${layer.cabinet_height}px`;
+                infoText = `${layer.columns}x${layer.rows} (${this._esc(_tn('{n} panels', '{n} panels', activePanels))}) • ${layer.cabinet_width}×${layer.cabinet_height}px`;
             }
-            const lockBadge = layer.locked ? '<span title="Locked" style="margin-left: 6px; color:#bbb;">🔒</span>' : '';
+            const lockBadge = layer.locked ? `<span title="${_h('Locked')}" style="margin-left: 6px; color:#bbb;">🔒</span>` : '';
             // Change cabinet… (2026-09-16), the button left of the eye on a
             // screen row: a cabinet outline, the same .layer-btn size and
             // hover as the eye. An image or text row has no cabinet and no
@@ -104,7 +104,7 @@ class _LayersPanel {
             // row's screen (app-presets.js openChangeCabinet); the
             // right-click menu is the way to change several at once.
             const cabinetBtn = (isImage || isText) ? '' : `
-                        <button class="layer-btn layer-cabinet-btn" data-layer-id="${layer.id}" title="Change cabinet…"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="display:block;"><rect x="1.5" y="1.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 1.5v11M1.5 7h11" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>`;
+                        <button class="layer-btn layer-cabinet-btn" data-layer-id="${layer.id}" title="${_h('Change cabinet…')}"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" style="display:block;"><rect x="1.5" y="1.5" width="11" height="11" rx="1" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M7 1.5v11M1.5 7h11" fill="none" stroke="currentColor" stroke-width="1.4"/></svg></button>`;
             // v0.8 Slice 2.5: per-layer ▲▼ arrows replace the global Up/Down
             // buttons. Disabled state (top/bottom of the layer's canvas group)
             // is computed in updateLayerOrderControls() after the regroup pass
@@ -117,17 +117,17 @@ class _LayersPanel {
                     </div>
                     <div class="layer-controls">
                         <div class="layer-arrows">
-                            <button class="layer-btn layer-move-up" data-layer-id="${layer.id}" title="Move up within canvas">▲</button>
-                            <button class="layer-btn layer-move-down" data-layer-id="${layer.id}" title="Move down within canvas">▼</button>
+                            <button class="layer-btn layer-move-up" data-layer-id="${layer.id}" title="${_h('Move up within canvas')}">▲</button>
+                            <button class="layer-btn layer-move-down" data-layer-id="${layer.id}" title="${_h('Move down within canvas')}">▼</button>
                         </div>
 ${cabinetBtn}
-                        <button class="layer-btn layer-visibility-btn ${layer.visible === false ? 'is-hidden' : ''}" onclick="app.toggleLayerVisibility(${layer.id})" title="${layer.visible === false ? 'Hidden, click to show' : 'Visible, click to hide'}">
+                        <button class="layer-btn layer-visibility-btn ${layer.visible === false ? 'is-hidden' : ''}" onclick="app.toggleLayerVisibility(${layer.id})" title="${layer.visible === false ? _h('Hidden, click to show') : _h('Visible, click to hide')}">
                             ${layer.visible === false ? '🚫' : '👁'}
                         </button>
                     </div>
                 </div>
                 <div class="layer-info">
-                    ${layer.visible === false ? '<span class="layer-hidden-badge">HIDDEN</span> ' : ''}${infoText}
+                    ${layer.visible === false ? `<span class="layer-hidden-badge">${_h('HIDDEN')}</span> ` : ''}${infoText}
                 </div>
             `;
             

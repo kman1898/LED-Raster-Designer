@@ -87,10 +87,30 @@ const MIRROR_LOCKED_CONTROLS = [
     '#custom-clear-selection',
 ].join(', ');
 
-// A flow pattern's start corner, in its button's tooltip's words.
-const MIRROR_FLOW_CORNERS = {
-    tl: 'Top-left', tr: 'Top-right', bl: 'Bottom-left', br: 'Bottom-right',
+// A flow pattern, in its button's tooltip's words.
+const MIRROR_FLOW_WORDS = {
+    'tl-h': _tk('Top-left, horizontal first'), 'tl-v': _tk('Top-left, vertical first'),
+    'tr-h': _tk('Top-right, horizontal first'), 'tr-v': _tk('Top-right, vertical first'),
+    'bl-h': _tk('Bottom-left, horizontal first'), 'bl-v': _tk('Bottom-left, vertical first'),
+    'br-h': _tk('Bottom-right, horizontal first'), 'br-v': _tk('Bottom-right, vertical first'),
+    'tl-h-z': _tk('Top-left, horizontal first, every row starts at the left'),
+    'tl-v-z': _tk('Top-left, vertical first, every column starts at the top'),
+    'tr-h-z': _tk('Top-right, horizontal first, every row starts at the right'),
+    'tr-v-z': _tk('Top-right, vertical first, every column starts at the top'),
+    'bl-h-z': _tk('Bottom-left, horizontal first, every row starts at the left'),
+    'bl-v-z': _tk('Bottom-left, vertical first, every column starts at the bottom'),
+    'br-h-z': _tk('Bottom-right, horizontal first, every row starts at the right'),
+    'br-v-z': _tk('Bottom-right, vertical first, every column starts at the bottom'),
 };
+
+const nameOf = (l) => l.name || _t('Screen {n}', { n: l.id });
+
+// "x is on a card already", by what holds the show's ports (showUnitWord).
+function alreadyPlaced(name, word) {
+    if (word === 'processor') return _t('{name} already has ports on a processor.', { name });
+    if (word === 'card or processor') return _t('{name} already has ports on a card or processor.', { name });
+    return _t('{name} already has ports on a card.', { name });
+}
 
 class _MirrorScreens {
     // The screen `layer` mirrors, or null: a screen layer of this project
@@ -231,16 +251,14 @@ class _MirrorScreens {
     // and the server's mirror_refusal in the same words).
     _mirrorErrorText(layer) {
         const src = this.mirrorSourceOf(layer);
-        const name = layer.name || `Screen ${layer.id}`;
-        const from = src ? (src.name || `Screen ${src.id}`) : 'another screen';
-        const head = `${name} mirrors ${from}. Its data port map follows `
-            + `${from}'s and cannot be changed on its own. `;
-        if (this._mirrorPluggedIn(layer) === false) {
-            return `${head}Nothing is plugged into ${name} to unplug: press `
-                + 'Stop mirroring on its line in the tray.';
-        }
-        return `${head}Change it on ${from}, or unplug the `
-            + `${this._mirrorUnitWord(layer)} from ${name} to stop mirroring.`;
+        const v = { name: nameOf(layer), source: src ? nameOf(src) : _t('another screen') };
+        const head = _t("{name} mirrors {source}. Its data port map follows {source}'s and cannot be changed on its own.", v);
+        const how = this._mirrorPluggedIn(layer) === false
+            ? _t('Nothing is plugged into {name} to unplug: press Stop mirroring on its line in the tray.', v)
+            : this._mirrorUnitWord(layer) === 'card'
+                ? _t('Change it on {source}, or unplug the card from {name} to stop mirroring.', v)
+                : _t('Change it on {source}, or unplug the processor from {name} to stop mirroring.', v);
+        return `${head} ${how}`;
     }
 
     // Whether any of a mirror's ports landed on a socket (the resolution's
@@ -401,15 +419,13 @@ class _MirrorScreens {
             && String(layer.dataMirrorOf) === s.layerId);
         if (already) {
             return { ok: false,
-                     message: `${name} already mirrors ${already.name}.` };
+                     message: _t('{name} already mirrors {source}.', { name, source: already.name }) };
         }
         if (own(target).length) {
             const word = typeof this.showUnitWord === 'function'
                 ? this.showUnitWord() : 'card';
             return { ok: false,
-                     message: `${name} already has ports on a ${word}. Clear `
-                        + 'them first, then drag the card onto it again to '
-                        + 'make it a copy.' };
+                     message: `${alreadyPlaced(name, word)} ${_t('Clear them first, then drag the card onto it again to make it a copy.')}` };
         }
         const source = sources.find(s => !screens.some(m =>
             m.mirrorOf === s.layerId)) || sources[0];
@@ -423,7 +439,7 @@ class _MirrorScreens {
             .filter(p => p.cardId === unit.cardId).map(p => Number(p.port)));
         if (why) {
             return { ok: false,
-                     message: `${name} can't mirror ${source.name}: ${why}.` };
+                     message: _t("{name} can't mirror {source}: {why}.", { name, source: source.name, why }) };
         }
         return this._copyDropFinish(layer, target, source);
     }
@@ -437,7 +453,7 @@ class _MirrorScreens {
         if (layer && typeof this._layerLocked === 'function'
                 && this._layerLocked(layer)) {
             return { ok: false, locked: true,
-                     message: `${target.name} is locked. Unlock it to change it.` };
+                     message: _t('{name} is locked. Unlock it to change it.', { name: target.name }) };
         }
         const srcLayer = ((this.project && this.project.layers) || [])
             .find(l => String(l.id) === String(source.layerId));
@@ -448,12 +464,12 @@ class _MirrorScreens {
             ? this._mirrorSettingDifferences(srcLayer, layer) : [];
         if (differences.length) {
             return { ok: false, match: true, sourceId: source.layerId,
-                     differences, message: `Not allowed: ${differences[0]}` };
+                     differences, message: _t('Not allowed: {why}', { why: differences[0] }) };
         }
         const nums = [];
         for (let n = 1; n <= (target.required || 0); n++) nums.push(n);
         return { ok: true, sourceId: source.layerId, sourceName: source.name,
-                 nums, text: `Copy of ${source.name}` };
+                 nums, text: _t('Copy of {name}', { name: source.name }) };
     }
 
     // A box dropped on a screen, as a copy: null where the box is not a
@@ -473,7 +489,7 @@ class _MirrorScreens {
         const screens = (this._assignment && this._assignment.screens) || [];
         const target = screens.find(s => s.layerId === String(layerId));
         if (!target) return null;
-        const boxName = box.displayTitle || unit.title || 'This box';
+        const boxName = box.displayTitle || unit.title || _t('This box');
         const primaries = new Set(mine.map(p => Number(p.mirrorOf)));
         // What the box copies, by the names on the rack: the boxes that
         // deliver those sockets, else the unit's own port numbers.
@@ -482,10 +498,10 @@ class _MirrorScreens {
         const fromBoxes = (card.cvts || []).filter(b => b.id !== box.id
             && !b.copyRole && (card.ports || []).some(p => p.cvtId === b.id
                 && primaries.has(Number(p.number))));
-        const unitTitle = unit.cardTitle || card.deviceName || 'the processor';
+        const unitTitle = unit.cardTitle || card.deviceName || _t('the processor');
         const copied = fromBoxes.length
-            ? fromBoxes.map(b => b.displayTitle).join(' and ')
-            : `${unitTitle} ports ${lowest}-${highest}`;
+            ? fromBoxes.map(b => b.displayTitle).reduce((a, b) => _t('{a} and {b}', { a, b }))
+            : _t('{unit} ports {a}-{b}', { unit: unitTitle, a: lowest, b: highest });
         const own = (s) => (s.ports || []).filter(p => p.cardId
             && p.source !== 'mirror');
         const onCopied = (s) => own(s).filter(p => p.cardId === unit.cardId
@@ -493,8 +509,7 @@ class _MirrorScreens {
         const name = target.name;
         if (onCopied(target).length) {
             return { ok: false,
-                     message: `${name} is on ${copied}. Drag ${boxName} onto `
-                        + `the screen that should copy ${name}.` };
+                     message: _t('{name} is on {ports}. Drag {box} onto the screen that should copy {name}.', { name, ports: copied, box: boxName }) };
         }
         const firstSocket = (s) => Math.min(...onCopied(s).map(p => Number(p.port)));
         const sources = screens
@@ -503,8 +518,7 @@ class _MirrorScreens {
             .sort((a, b) => firstSocket(a) - firstSocket(b));
         if (!sources.length) {
             return { ok: false,
-                     message: `Put a screen on ${copied} first. Then drag `
-                        + `${boxName} onto the screen that should copy it.` };
+                     message: _t('Put a screen on {ports} first. Then drag {box} onto the screen that should copy it.', { ports: copied, box: boxName }) };
         }
         const layer = ((this.project && this.project.layers) || [])
             .find(l => String(l.id) === target.layerId);
@@ -512,15 +526,13 @@ class _MirrorScreens {
             && String(layer.dataMirrorOf) === s.layerId);
         if (already) {
             return { ok: false,
-                     message: `${name} already mirrors ${already.name}.` };
+                     message: _t('{name} already mirrors {source}.', { name, source: already.name }) };
         }
         if (own(target).length) {
             const word = typeof this.showUnitWord === 'function'
                 ? this.showUnitWord() : 'card';
             return { ok: false,
-                     message: `${name} already has ports on a ${word}. Clear `
-                        + `them first, then drag ${boxName} onto it again to `
-                        + 'make it a copy.' };
+                     message: `${alreadyPlaced(name, word)} ${_t('Clear them first, then drag {box} onto it again to make it a copy.', { box: boxName })}` };
         }
         const source = sources.find(s => !screens.some(m =>
             m.mirrorOf === s.layerId)) || sources[0];
@@ -531,7 +543,7 @@ class _MirrorScreens {
             .filter(p => p.cardId === unit.cardId).map(p => Number(p.port)));
         if (why) {
             return { ok: false,
-                     message: `${name} can't mirror ${source.name}: ${why}.` };
+                     message: _t("{name} can't mirror {source}: {why}.", { name, source: source.name, why }) };
         }
         return this._copyDropFinish(layer, target, source);
     }
@@ -543,39 +555,36 @@ class _MirrorScreens {
     // the drop. The release still asks the server (setLayerMirror), which
     // stays the authority.
     _mirrorDropRefusal(layer, source) {
-        const name = layer.name || `Screen ${layer.id}`;
-        const srcName = source.name || `Screen ${source.id}`;
+        const v = { name: nameOf(layer), source: nameOf(source) };
         if (String(source.id) === String(layer.id)) {
-            return `${name} cannot mirror itself.`;
+            return _t('{name} cannot mirror itself.', v);
         }
         if (source.dataMirrorOf !== undefined && source.dataMirrorOf !== null
                 && source.dataMirrorOf !== '') {
-            return `${srcName} mirrors another screen itself. Set ${name} to `
-                + `mirror the screen ${srcName} copies.`;
+            return _t('{source} mirrors another screen itself. Set {name} to mirror the screen {source} copies.', v);
         }
         const layers = (this.project && this.project.layers) || [];
         const copiedBy = layers.find(l => l !== layer
             && String(l.dataMirrorOf) === String(layer.id));
         if (copiedBy) {
-            return `${copiedBy.name || 'Another screen'} mirrors ${name}, so `
-                + `${name} cannot mirror another screen.`;
+            return _t('{copy} mirrors {name}, so {name} cannot mirror another screen.',
+                { ...v, copy: copiedBy.name || _t('Another screen') });
         }
         const why = this._mirrorMismatchText(source, layer);
         if (why) return why;
         const rival = layers.find(l => l !== layer
             && String(l.dataMirrorOf) === String(source.id));
         if (rival) {
-            return `${rival.name || 'Another screen'} already mirrors `
-                + `${srcName}. A screen has one mirror, on its copy outputs.`;
+            return _t('{copy} already mirrors {source}. A screen has one mirror, on its copy outputs.',
+                { ...v, copy: rival.name || _t('Another screen') });
         }
         if (typeof this._autoCrossMembers === 'function') {
             for (const one of [layer, source]) {
                 if (!this._autoCrossMembers(one, 'data')) continue;
                 const group = typeof this.getGroupOfLayer === 'function'
                     ? this.getGroupOfLayer(one) : null;
-                return `${one.name || 'That screen'} routes its data as one `
-                    + `screen with the group ${group ? (group.name || group.id) : ''}. `
-                    + 'Turn off Route group as one screen first.';
+                return _t('{name} routes its data as one screen with the group {group}. Turn off Route group as one screen first.',
+                    { name: one.name || _t('That screen'), group: group ? (group.name || group.id) : '' });
             }
         }
         return null;
@@ -586,28 +595,23 @@ class _MirrorScreens {
         const a = this._mirrorShape(source);
         const b = this._mirrorShape(mirror);
         const n = (v) => (Number.isFinite(Number(v)) ? Number(v) : v);
-        const aName = source.name || `Screen ${source.id}`;
-        const bName = mirror.name || `Screen ${mirror.id}`;
-        const tail = 'A mirror screen must match the screen it copies.';
+        const v = { name: nameOf(mirror), source: nameOf(source) };
+        const must = (what) => `${what} ${_t('A mirror screen must match the screen it copies.')}`;
         if (n(a.columns) !== n(b.columns) || n(a.rows) !== n(b.rows)) {
-            return `${bName} is ${n(b.columns)} x ${n(b.rows)} cabinets and `
-                + `${aName} is ${n(a.columns)} x ${n(a.rows)}. ${tail}`;
+            return must(_t('{name} is {size} cabinets and {source} is {sourceSize}.',
+                { ...v, size: `${n(b.columns)} x ${n(b.rows)}`, sourceSize: `${n(a.columns)} x ${n(a.rows)}` }));
         }
         if (n(a.cabinetWidth) !== n(b.cabinetWidth)
                 || n(a.cabinetHeight) !== n(b.cabinetHeight)) {
-            return `${bName}'s cabinets are ${n(b.cabinetWidth)} x `
-                + `${n(b.cabinetHeight)} px and ${aName}'s are `
-                + `${n(a.cabinetWidth)} x ${n(a.cabinetHeight)} px. ${tail}`;
+            return must(_t("{name}'s cabinets are {size} px and {source}'s are {sourceSize} px.",
+                { ...v, size: `${n(b.cabinetWidth)} x ${n(b.cabinetHeight)}`, sourceSize: `${n(a.cabinetWidth)} x ${n(a.cabinetHeight)}` }));
         }
         if (JSON.stringify(a.halves) !== JSON.stringify(b.halves)
                 || JSON.stringify(a.marks) !== JSON.stringify(b.marks)) {
-            return `${bName} and ${aName} have different blank, hidden or `
-                + 'half cabinets, so their ports would not run in the same '
-                + `order. ${tail}`;
+            return must(_t('{name} and {source} have different blank, hidden or half cabinets, so their ports would not run in the same order.', v));
         }
         if (a.crossRuns) {
-            return `${aName}'s custom runs cross onto another screen. A `
-                + 'mirror screen copies a screen whose runs stay on it.';
+            return _t("{source}'s custom runs cross onto another screen. A mirror screen copies a screen whose runs stay on it.", v);
         }
         return null;
     }
@@ -615,19 +619,10 @@ class _MirrorScreens {
     // A flow pattern as its button's tooltip says it (port_assignment
     // _mirror_flow_words).
     _mirrorFlowWords(flow) {
-        if (flow === 'custom') return 'Custom';
+        if (flow === 'custom') return _t('Custom');
         const [corner, axis, z] = String(flow).split('-');
-        if (!MIRROR_FLOW_CORNERS[corner] || !axis) return String(flow);
-        const vertical = axis === 'v';
-        const words = `${MIRROR_FLOW_CORNERS[corner]}, `
-            + `${vertical ? 'vertical' : 'horizontal'} first`;
-        if (!z) return words;
-        if (vertical) {
-            return `${words}, every column starts at the `
-                + `${corner[0] === 't' ? 'top' : 'bottom'}`;
-        }
-        return `${words}, every row starts at the `
-            + `${corner[1] === 'l' ? 'left' : 'right'}`;
+        const words = axis && MIRROR_FLOW_WORDS[`${corner}-${axis === 'v' ? 'v' : 'h'}${z ? '-z' : ''}`];
+        return words ? _t(words) : String(flow);
     }
 
     // The drawn runs the walk really reads, as {port: steps} (port_assignment
@@ -702,52 +697,46 @@ class _MirrorScreens {
     _mirrorSettingDifferences(source, mirror) {
         const a = this._mirrorSettings(source);
         const b = this._mirrorSettings(mirror);
-        const aName = source.name || `Screen ${source.id}`;
-        const bName = mirror.name || `Screen ${mirror.id}`;
-        const onOff = (v) => (v ? 'on' : 'off');
+        // (`own` the mirror's value, `want` the source's)
+        const say = (own, want) => ({ name: nameOf(mirror), source: nameOf(source), own, want });
         const out = [];
         if (a.processor !== b.processor) {
-            out.push(`${bName} is on ${this._mirrorProcessorWords(b.processor)} `
-                + `and ${aName} is on ${this._mirrorProcessorWords(a.processor)}`);
+            out.push(_t('{name} is on {own} and {source} is on {want}',
+                say(this._mirrorProcessorWords(b.processor), this._mirrorProcessorWords(a.processor))));
         }
         if (a.bitDepth !== b.bitDepth) {
-            out.push(`${bName} is ${b.bitDepth}-bit and ${aName} is `
-                + `${a.bitDepth}-bit`);
+            out.push(_t('{name} is {own}-bit and {source} is {want}-bit', say(b.bitDepth, a.bitDepth)));
         }
         if (a.frameRate !== b.frameRate) {
-            out.push(`${bName} runs at ${b.frameRate} fps and ${aName} at `
-                + `${a.frameRate}`);
+            out.push(_t('{name} runs at {own} fps and {source} at {want}', say(b.frameRate, a.frameRate)));
         }
         if (a.lowLatency !== b.lowLatency) {
-            out.push(`${bName} has Low Latency ${onOff(b.lowLatency)} and `
-                + `${aName} has it ${onOff(a.lowLatency)}`);
+            out.push(b.lowLatency ? _t('{name} has Low Latency on and {source} has it off', say())
+                : _t('{name} has Low Latency off and {source} has it on', say()));
         }
         if (a.mapping !== b.mapping) {
-            const words = { organized: 'Organized', 'max-capacity': 'Max Capacity' };
-            out.push(`${bName}'s Port Mapping is ${words[b.mapping]} and `
-                + `${aName}'s is ${words[a.mapping]}`);
+            const word = (m) => (m === 'organized' ? _t('Organized') : _t('Max Capacity'));
+            out.push(_t("{name}'s Port Mapping is {own} and {source}'s is {want}", say(word(b.mapping), word(a.mapping))));
         }
         if (a.flow !== b.flow) {
-            out.push(`${bName}'s data flow is ${this._mirrorFlowWords(b.flow)} `
-                + `and ${aName}'s is ${this._mirrorFlowWords(a.flow)}`);
+            out.push(_t("{name}'s data flow is {own} and {source}'s is {want}",
+                say(this._mirrorFlowWords(b.flow), this._mirrorFlowWords(a.flow))));
         }
         if (a.flow !== 'custom' && b.flow !== 'custom'
                 && a.mapping === 'organized' && b.mapping === 'organized'
                 && a.order !== b.order
                 && (this.portNumberOrderMatters(source)
                     || this.portNumberOrderMatters(mirror))) {
-            const word = (o) => (o === 'down' ? 'Down first' : 'Across first');
-            out.push(`${bName}'s Port order is ${word(b.order)} and `
-                + `${aName}'s is ${word(a.order)}`);
+            const word = (o) => (o === 'down' ? _t('Down first') : _t('Across first'));
+            out.push(_t("{name}'s Port order is {own} and {source}'s is {want}", say(word(b.order), word(a.order))));
         }
         if (JSON.stringify(a.runs) !== JSON.stringify(b.runs)) {
-            const count = (n) => (n ? `${n} custom run${n === 1 ? '' : 's'}`
-                : 'no custom runs');
+            const count = (n) => (n ? _tn('{n} custom run', '{n} custom runs', n) : _t('no custom runs'));
             const aN = Object.keys(a.runs).length;
             const bN = Object.keys(b.runs).length;
             out.push(aN === bN
-                ? `${bName} and ${aName} have different custom runs`
-                : `${bName} has ${count(bN)} and ${aName} has ${count(aN)}`);
+                ? _t('{name} and {source} have different custom runs', say())
+                : _t('{name} has {own} and {source} has {want}', say(count(bN), count(aN))));
         }
         return out;
     }
@@ -768,15 +757,16 @@ class _MirrorScreens {
         const card = found && found.card;
         if (!card) return null;
         const copyMode = (card.modes || []).find(m => m.copyTrunks === 'mirror');
-        let how = '';
+        let how = null;
         if (card.copyTrunks === 'backup' && copyMode) {
-            how = `switch ${unit.title} to ${copyMode.label || 'Copy'} mode`;
+            how = (v) => _t('{unit} has no free ports. To make {name} a copy of {source}, switch {unit} to {mode} mode.',
+                { ...v, mode: copyMode.label || 'Copy' });
         } else if (card.copyTrunks === 'per-box') {
             const entry = (card.copyTrunkList || [])[0];
             if (!entry) return null;
-            how = entry.boxId
-                ? `set the box on ${entry.trunkTitle} to Mirror`
-                : `put a box on ${entry.trunkTitle} and set it to Mirror`;
+            how = (v) => (entry.boxId
+                ? _t('{unit} has no free ports. To make {name} a copy of {source}, set the box on {output} to Mirror.', { ...v, output: entry.trunkTitle })
+                : _t('{unit} has no free ports. To make {name} a copy of {source}, put a box on {output} and set it to Mirror.', { ...v, output: entry.trunkTitle }));
         } else {
             return null;
         }
@@ -792,9 +782,7 @@ class _MirrorScreens {
         const source = screens.find(s => s.layerId !== target.layerId
             && own(s).some(p => p.cardId === unit.cardId));
         if (!source) return null;
-        return { ok: false,
-                 message: `${unit.title} has no free ports. To make `
-                    + `${target.name} a copy of ${source.name}, ${how}.` };
+        return { ok: false, message: how({ unit: unit.title, name: target.name, source: source.name }) };
     }
 
     // Why the copies of these card sockets give a mirror nowhere to plug
@@ -815,13 +803,13 @@ class _MirrorScreens {
         const per = card.portsPerTrunk || 0;
         const block = per ? Math.floor((port - 1) / per) : 0;
         const entry = (card.copyTrunkList || []).find(t => t && t.copiesTrunk === block);
-        if (!entry) return 'no copy output carries those ports';
-        if (!entry.boxId) return `${entry.trunkTitle} has no box (it copies ${entry.copiesTitle})`;
+        if (!entry) return _t('no copy output carries those ports');
+        const v = { output: entry.trunkTitle, copied: entry.copiesTitle };
+        if (!entry.boxId) return _t('{output} has no box (it copies {copied})', v);
         if (entry.role !== 'mirror') {
-            return `the box on ${entry.trunkTitle} is set to Backup. Set it to Mirror `
-                + 'to feed a mirror screen';
+            return _t('the box on {output} is set to Backup. Set it to Mirror to feed a mirror screen', v);
         }
-        return `the box on ${entry.trunkTitle} has no socket copying those ports`;
+        return _t('the box on {output} has no socket copying those ports', v);
     }
 
     // The release of a copy plan: the screen is set to mirror the source
@@ -862,17 +850,18 @@ class _MirrorScreens {
         const source = ((this.project && this.project.layers) || [])
             .find(l => String(l.id) === String(plan.sourceId));
         if (!source) return Promise.resolve(false);
-        const name = layer.name || `Screen ${layer.id}`;
-        const from = source.name || `Screen ${source.id}`;
+        const v = { name: nameOf(layer), source: nameOf(source) };
         sendClientLog('mirror_screen_drop_differs', {
             layerId: layer.id, mirrorOf: plan.sourceId,
             differences: plan.differences,
         });
-        return this.appConfirm(`${name} can't mirror ${from} while their `
-            + `settings differ:\n\n${plan.differences.join('\n')}\n\nMatching `
-            + `gives ${name} the settings of ${from}, then makes it the copy.`,
-        { id: 'mirror-match-modal', title: 'Not allowed',
-          okLabel: `Match ${name} to ${from}` })
+        return this.appConfirm([
+            _t("{name} can't mirror {source} while their settings differ:", v),
+            plan.differences.join('\n'),
+            _t('Matching gives {name} the settings of {source}, then makes it the copy.', v),
+        ].join('\n\n'),
+        { id: 'mirror-match-modal', title: _t('Not allowed'),
+          okLabel: _t('Match {name} to {source}', v) })
             .then(yes => {
                 sendClientLog(yes ? 'mirror_screen_match' : 'mirror_screen_match_cancelled',
                               { layerId: layer.id, mirrorOf: plan.sourceId });
@@ -953,7 +942,7 @@ class _MirrorScreens {
         const typed = want === null ? null
             : (Number.isFinite(Number(want)) ? Number(want) : want);
         const refused = (why) => {
-            why = why || 'That screen cannot be mirrored.';
+            why = why || _t('That screen cannot be mirrored.');
             if (typeof this._toast === 'function') {
                 this._toast(why, true, 6000);
             }
@@ -980,7 +969,7 @@ class _MirrorScreens {
                 body: JSON.stringify({ dataMirrorOf: typed }),
             }).then(r => r.json().then(data => ({ ok: r.ok, data })))))
             .then(({ ok, data }) => {
-                if (!ok) return refused(data && data.error);
+                if (!ok) return refused(_tError(data));
                 // A socket echo replaces the object (applyServerLayer), so
                 // the one held across the request may no longer be the
                 // project's, and the history step below reads the project.
@@ -1123,8 +1112,8 @@ class _MirrorScreens {
     // for: the box it backs up, else the OPTs it copies.
     copyRoleHints(failing) {
         return [
-            `Backup: takes over the same ports if ${failing || 'the output it copies'} fails.`,
-            'Mirror: sends the same picture again, to feed a second, matching screen.',
+            _t('Backup: takes over the same ports if {box} fails.', { box: failing || _t('the output it copies') }),
+            _t('Mirror: sends the same picture again, to feed a second, matching screen.'),
         ];
     }
 
@@ -1134,21 +1123,20 @@ class _MirrorScreens {
     copyRoleLines(card, landing) {
         if (!landing) {
             const pairs = (card && card.copyTrunkList) || [];
-            const copies = pairs.map(t => `${t.trunkTitle} copies ${t.copiesTitle}`)
+            const copies = pairs.map(t => _t('{output} copies {copied}', { output: t.trunkTitle, copied: t.copiesTitle }))
                 .join(', ');
-            return [`This box goes on a copy output${copies ? ` (${copies})` : ''}.`]
+            return [copies ? _t('This box goes on a copy output ({copies}).', { copies }) : _t('This box goes on a copy output.')]
                 .concat(this.copyRoleHints(null));
         }
-        const model = landing.model || 'box';
+        const v = { box: landing.model || _t('box'), output: landing.title, copied: landing.copies };
         const primary = landing.primary;
         const name = primary ? (primary.displayTitle || primary.name || primary.deviceName) : '';
         const where = landing.pair
-            ? `This ${model} brings a second box on ${landing.title}, which copies `
-                + `${landing.copies}. Pick what the second box does.`
-            : `This ${model} goes on ${landing.title}, which copies ${landing.copies}`
-                + (name ? ` (${name}).` : ', the unit’s own ports.');
+            ? _t('This {box} brings a second box on {output}, which copies {copied}. Pick what the second box does.', v)
+            : name ? _t('This {box} goes on {output}, which copies {copied} ({name}).', { ...v, name })
+                : _t('This {box} goes on {output}, which copies {copied}, the unit’s own ports.', v);
         return [where].concat(this.copyRoleHints(
-            name || (landing.pair ? 'the first box' : landing.copies)));
+            name || (landing.pair ? _t('the first box') : landing.copies)));
     }
 
     _closeCopyRole(result) {
@@ -1188,13 +1176,13 @@ class _MirrorScreens {
         strip.style.marginTop = '6px';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'COPY';
-        cap.title = 'What this box on a copy output carries.';
+        cap.textContent = _t('COPY');
+        cap.title = _t('What this box on a copy output carries.');
         strip.appendChild(cap);
         const bar = document.createElement('div');
         bar.className = 'hw-pop-seg';
         bar.setAttribute('role', 'radiogroup');
-        bar.setAttribute('aria-label', 'Copy');
+        bar.setAttribute('aria-label', _t('Copy'));
         bar.dataset.lrdField = `processor-cvt-copyrole-${cvt.id}`;
         // What each answer does HERE, said by the box it would back up
         // (owner, 2026-12-01: UX first, "the options it is giving me for
@@ -1209,9 +1197,8 @@ class _MirrorScreens {
             : copied;
         const [backupHint, mirrorHint] = this.copyRoleHints(failing);
         const now = cvt.copyInputRole || cvt.copyRole || 'backup';
-        [['mirror', 'Mirror', `${mirrorHint} With the first screen on the box `
-            + 'this one copies, drag this box onto the second screen.'],
-         ['backup', 'Backup', backupHint]]
+        [['mirror', _t('Mirror'), `${mirrorHint} ${_t('With the first screen on the box this one copies, drag this box onto the second screen.')}`],
+         ['backup', _t('Backup'), backupHint]]
             .forEach(([role, text, tip]) => {
                 // a box straddling a main OPT and its copy picks for its
                 // copy input (copyInputRole)
@@ -1258,7 +1245,9 @@ class _MirrorScreens {
     _plugCardWord(proc, card) {
         const word = typeof this.unitWordFor === 'function'
             ? this.unitWordFor(proc, card) : 'card';
-        return `${word.charAt(0).toUpperCase()}${word.slice(1)} RJ45`;
+        // (a unit with a word of its own keeps it: "QD")
+        return word === 'card' ? _t('Card RJ45') : word === 'processor' ? _t('Processor RJ45')
+            : `${word.charAt(0).toUpperCase()}${word.slice(1)} RJ45`;
     }
 
     _buildPlugSeg(fieldKey, now, cardText, onPick) {
@@ -1267,17 +1256,16 @@ class _MirrorScreens {
         strip.style.margin = '2px 0 4px 0';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'PLUGS IN AT';
-        cap.title = 'One place per port: never the same port both ways.';
+        cap.textContent = _t('PLUGS IN AT');
+        cap.title = _t('One place per port: never the same port both ways.');
         strip.appendChild(cap);
         const bar = document.createElement('div');
         bar.className = 'hw-pop-seg';
         bar.setAttribute('role', 'radiogroup');
-        bar.setAttribute('aria-label', 'Plugs in at');
+        bar.setAttribute('aria-label', _t('Plugs in at'));
         bar.dataset.lrdField = fieldKey;
-        [['card', cardText, `The port plugs in at the ${cardText}.`],
-         ['box', 'Breakout box', 'The port plugs in at the breakout box on '
-            + 'the OPT that carries it.']]
+        [['card', cardText, _t('The port plugs in at the {place}.', { place: cardText })],
+         ['box', _t('Breakout box'), _t('The port plugs in at the breakout box on the OPT that carries it.')]]
             .forEach(([plug, text, tip]) => {
                 const lit = now === plug;
                 const seg = document.createElement('button');
@@ -1304,7 +1292,7 @@ class _MirrorScreens {
         return this._buildPlugSeg(
             `processor-port-plug-${card.id}-${port.number}`, port.plug,
             this._plugCardWord(proc, card),
-            (plug) => (this._portEditRefused([me], `Moving ${this._snakeMemberWords(me)}`)
+            (plug) => (this._portEditRefused([me], _t('Moving {ports}', { ports: this._snakeMemberWords(me) }))
                 ? null : this._processorRequest(
                     `/api/processors/${proc.id}/cards/${card.id}/ports/${port.number}`,
                     'PUT', { plug }, 'Set Port Plug')));
@@ -1334,9 +1322,8 @@ class _MirrorScreens {
             const head = document.createElement('div');
             head.style.fontSize = '11px';
             head.style.color = 'var(--ps-dim, #c0c0c0)';
-            head.textContent = `${cvt.trunkTitle || cvt.displayTitle}: ports `
-                + `${numbers[0]}-${numbers[numbers.length - 1]}`
-                + (now === 'mixed' ? ` (${atCard.length} at the RJ45)` : '');
+            const v = { box: cvt.trunkTitle || cvt.displayTitle, a: numbers[0], b: numbers[numbers.length - 1], n: atCard.length };
+            head.textContent = now === 'mixed' ? _t('{box}: ports {a}-{b} ({n} at the RJ45)', v) : _t('{box}: ports {a}-{b}', v);
             wrap.appendChild(head);
             wrap.appendChild(this._buildPlugSeg(
                 `processor-card-plug-${card.id}-${cvt.id}`, now,
@@ -1347,7 +1334,9 @@ class _MirrorScreens {
                     const held = [];
                     const going = numbers.filter(n => byNumber.get(n).plug !== plug
                         && !this._portHeldFrom(at, n, held));
-                    if (held.length) this._portsHeldSaid(held, 'Moving');
+                    if (held.length) {
+                        this._snakePickRefused(held, _t('Moving {ports}', { ports: this._snakePortsWords(held) }), 'data_port_locked_refused');
+                    }
                     if (!going.length) return null;
                     going.forEach(n => (plug === 'card' ? set.add(n) : set.delete(n)));
                     return this._processorRequest(

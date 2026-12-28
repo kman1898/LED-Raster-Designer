@@ -41,7 +41,7 @@ import { s3dCopyPlacement } from './app-stage3d.js';
 // What the grayed "Route <group> as one screen" switch says when the
 // members' cabinet sizes differ (updateGroupRouteControl).
 const ROUTE_SIZES_DIFFER_TEXT =
-    'Cabinet sizes differ, so runs stay per screen. Use Custom to run across.';
+    _tk('Cabinet sizes differ, so runs stay per screen. Use Custom to run across.');
 
 // How many times a group change sends the show while edits keep coming in
 // under its answer (_commitGroupChange).
@@ -251,7 +251,7 @@ class _ScreenGroups {
         const grouped = !picked && (layers || []).some(l => l && (l.type || 'screen') === 'screen'
             && this.groupMembersOf(l).length > 1);
         const text = picked ? this._groupMoveOneWords(picked)
-            : (grouped ? 'Moves the whole group' : '');
+            : (grouped ? _t('Moves the whole group') : '');
         notes.forEach(el => {
             el.textContent = text;
             el.hidden = !text;
@@ -266,7 +266,7 @@ class _ScreenGroups {
     // The words for a screen picked alone in the Screens list, the same on
     // Pixel Map, Show Look and 3D.
     _groupMoveOneWords(layer) {
-        return `Moves only ${(layer && layer.name) || 'this screen'} in its group`;
+        return _t('Moves only {name} in its group', { name: (layer && layer.name) || _t('this screen') });
     }
 
     // Where a grouped screen's group STANDS: the top-left of its members'
@@ -1279,18 +1279,18 @@ class _ScreenGroups {
         box.checked = group.routeDataAsOne !== false;
         const canRoute = this._groupCanRouteDataAsOne(group);
         box.disabled = !canRoute;
-        label.textContent = `Route ${group.name} as one screen`;
+        label.textContent = _t('Route {name} as one screen', { name: group.name });
         // Mixed cabinet sizes are the one reason that is said out loud, in
         // a line under the switch and not only in the tooltip: it is
         // permanent for the group, and the way across (Custom) is not
         // obvious from a grayed box.
         const sizesDiffer = !canRoute && this._groupCabinetSizesDiffer(group);
         row.title = canRoute
-            ? 'Off: each screen cables on its own'
-            : (sizesDiffer ? ROUTE_SIZES_DIFFER_TEXT
-                : 'These screens never route as one: the cabinets differ, or a member is hand-wired');
+            ? _t('Off: each screen cables on its own')
+            : (sizesDiffer ? _t(ROUTE_SIZES_DIFFER_TEXT)
+                : _t('These screens never route as one: the cabinets differ, or a member is hand-wired'));
         if (note) {
-            note.textContent = sizesDiffer ? ROUTE_SIZES_DIFFER_TEXT : '';
+            note.textContent = sizesDiffer ? _t(ROUTE_SIZES_DIFFER_TEXT) : '';
             note.style.display = sizesDiffer ? '' : 'none';
         }
     }
@@ -1397,17 +1397,12 @@ class _ScreenGroups {
         const own = this.validateGroupSettings(locked);
         const splitters = this._lockedSplittersDisagree(locked);
         if (!own.ok || splitters) {
-            const n = locked.map(l => l.name || `Screen ${l.id}`);
-            const names = n.length <= 1 ? (n[0] || '')
-                : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
+            const names = _tList(locked.map(l => l.name || _t('Screen {n}', { n: l.id })));
             const fields = Object.keys(own.conflicts)
                 .map(f => this._groupSettingFieldLabel(f))
-                .concat(splitters ? ['Share circuits via splitters'] : []);
-            const what = fields.length <= 1 ? fields[0]
-                : `${fields.slice(0, -1).join(', ')} and ${fields[fields.length - 1]}`;
-            const msg = `${names} are locked and disagree on ${what}. A locked `
-                + 'screen keeps its settings, so they can\'t share one group. '
-                + 'Unlock one of them first.';
+                .concat(splitters ? [_t('Share circuits via splitters')] : []);
+            const msg = _t("{names} are locked and disagree on {settings}. A locked screen keeps its settings, so they can't share one group. Unlock one of them first.",
+                { names, settings: _tList(fields) });
             if (typeof this._toast === 'function') this._toast(msg, true, 6000);
             return null;
         }
@@ -1423,19 +1418,17 @@ class _ScreenGroups {
         this._wireGroupLockModal();
         const modal = document.getElementById('group-lock-modal');
         if (!modal) return Promise.resolve(null);
-        const names = (ls) => {
-            const n = ls.map(l => l.name || `Screen ${l.id}`);
-            return n.length <= 1 ? (n[0] || '')
-                : `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}`;
-        };
+        const names = (ls) => _tList(ls.map(l => l.name || _t('Screen {n}', { n: l.id })));
         const locked = screens.filter(l => l.locked);
         const open = screens.filter(l => !l.locked);
         const text = document.getElementById('group-lock-text');
         if (text) {
-            text.textContent = `${names(locked)} ${locked.length === 1 ? 'is' : 'are'} `
-                + `locked and ${names(open)} ${open.length === 1 ? 'is' : 'are'} not. `
-                + 'A group is locked or unlocked as one: lock the whole group, '
-                + 'or unlock it?';
+            const v = { locked: names(locked), open: names(open) };
+            const one = open.length === 1;
+            const how = locked.length === 1
+                ? (one ? _t('{locked} is locked and {open} is not.', v) : _t('{locked} is locked and {open} are not.', v))
+                : (one ? _t('{locked} are locked and {open} is not.', v) : _t('{locked} are locked and {open} are not.', v));
+            text.textContent = `${how} ${_t('A group is locked or unlocked as one: lock the whole group, or unlock it?')}`;
         }
         if (this._groupLockResolve) this._groupLockResolve(null);
         modal.style.display = 'block';
@@ -1498,7 +1491,7 @@ class _ScreenGroups {
         const remaining = (this.project.layers || []).filter(l => !memberIds.has(l.id));
         if (remaining.length === 0) {
             // Same guard deleteLayer applies: a project keeps at least one layer.
-            this._toast('The last screen cannot be deleted.', true);
+            this._toast(_t('The last screen cannot be deleted.'), true);
             return false;
         }
         // A pull-sheet edit on a row that goes with the wall goes too
@@ -1981,12 +1974,12 @@ class _ScreenGroups {
 
     _groupSettingFieldLabel(field) {
         return {
-            processorType: 'Processor',
-            bitDepth: 'Bit Depth',
-            frameRate: 'Frame Rate',
-            lowLatency: 'Low Latency',
-            powerVoltage: 'Voltage',
-            powerAmperage: 'Amperage',
+            processorType: _t('Processor'),
+            bitDepth: _t('Bit Depth'),
+            frameRate: _t('Frame Rate'),
+            lowLatency: _t('Low Latency'),
+            powerVoltage: _t('Voltage'),
+            powerAmperage: _t('Amperage'),
         }[field] || field;
     }
 
@@ -1995,8 +1988,8 @@ class _ScreenGroups {
     _groupSettingValueLabel(field, value) {
         // A boolean field has no <select> to read: it is the Low Latency
         // checkbox, and false is a real answer rather than "not set".
-        if (field === 'lowLatency') return value ? 'On' : 'Off';
-        if (value === null || value === undefined || value === '') return 'Not set';
+        if (field === 'lowLatency') return value ? _t('On') : _t('Off');
+        if (value === null || value === undefined || value === '') return _t('Not set');
         const selectId = {
             processorType: 'processor-type',
             bitDepth: 'bit-depth',
@@ -2111,8 +2104,7 @@ class _ScreenGroups {
         const count = (layers || []).length;
         const sublabel = document.getElementById('group-settings-sublabel');
         if (sublabel) {
-            sublabel.textContent = `A group calculates and exports as one screen, `
-                + `so all ${count} screens have to share these settings.`;
+            sublabel.textContent = _t('A group calculates and exports as one screen, so all {n} screens have to share these settings.', { n: count });
         }
 
         this._groupSettingsCheck = check;
@@ -2121,8 +2113,8 @@ class _ScreenGroups {
         const note = document.getElementById('group-settings-note');
         if (note) {
             note.textContent = mode === 'add'
-                ? 'Cancel leaves the group and the screens unchanged.'
-                : 'Cancel leaves the screens ungrouped and unchanged.';
+                ? _t('Cancel leaves the group and the screens unchanged.')
+                : _t('Cancel leaves the screens ungrouped and unchanged.');
         }
 
         // One dialog, one question: an ask still open when another comes is
@@ -2328,8 +2320,8 @@ class _ScreenGroups {
             toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
             toggle.textContent = expanded ? '▾' : '▸';
             toggle.title = expanded
-                ? 'Hide the screens this group is built from'
-                : 'Show the screens this group is built from';
+                ? _t('Hide the screens this group is built from')
+                : _t('Show the screens this group is built from');
         }
     }
 
@@ -2397,13 +2389,13 @@ class _ScreenGroups {
         const named = unset.length && typeof this.noWeightText === 'function' ? this.noWeightText(unset) : '';
         const weightPart = !unset.length ? `${n(weight)} ${unit}`
             : unset.length >= counted ? named : `${n(weight)} ${unit} (${named})`;
-        const line = `${n(counted)} ${counted === 1 ? 'screen' : 'screens'} · ${n(totals.cabinets)} cab `
-            + `· ${weightPart}`;
+        const line = [_tn('{n} screen', '{n} screens', counted, { n: n(counted) }),
+            _tn('{n} cab', '{n} cab', Number(totals.cabinets) || 0, { n: n(totals.cabinets) }), weightPart].join(' · ');
         // Say so rather than quietly counting fewer: a member sitting on
         // another canvas is still in the group, and its absence from these
         // figures is exactly the sort of thing that goes unnoticed.
         const elsewhere = Number(totals.offCanvasCount) || 0;
-        return elsewhere > 0 ? `${line} (+${elsewhere} on another canvas)` : line;
+        return elsewhere > 0 ? `${line} ${_t('(+{n} on another canvas)', { n: elsewhere })}` : line;
     }
 
     buildScreenGroupEl(group, memberCount) {
@@ -2422,27 +2414,27 @@ class _ScreenGroups {
         wrap.dataset.memberCount = String(memberCount);
 
         const lockBadge = allLocked
-            ? '<span class="screen-group-lock-badge" title="Locked">🔒</span>' : '';
+            ? `<span class="screen-group-lock-badge" title="${_h('Locked')}">🔒</span>` : '';
         wrap.innerHTML = `
-            <div class="screen-group-row" title="A group built from ${memberCount} screens">
+            <div class="screen-group-row" title="${_h('A group built from {n} screens', { n: memberCount })}">
                 <div class="layer-header">
                     <div class="screen-group-title">
                         <button class="screen-group-toggle" aria-expanded="${expanded ? 'true' : 'false'}"
-                                title="${expanded ? 'Hide the screens this group is built from' : 'Show the screens this group is built from'}">${expanded ? '▾' : '▸'}</button>
+                                title="${expanded ? _h('Hide the screens this group is built from') : _h('Show the screens this group is built from')}">${expanded ? '▾' : '▸'}</button>
                         <input class="screen-group-name-input" type="text" value="${this._escapeAttr(group.name || 'Group')}" readonly>
                         ${lockBadge}
                     </div>
                     <div class="layer-controls">
                         <div class="layer-arrows">
-                            <button class="layer-btn screen-group-move-up" title="Move group up within canvas"${order.atTop ? ' disabled' : ''}>▲</button>
-                            <button class="layer-btn screen-group-move-down" title="Move group down within canvas"${order.atBottom ? ' disabled' : ''}>▼</button>
+                            <button class="layer-btn screen-group-move-up" title="${_h('Move group up within canvas')}"${order.atTop ? ' disabled' : ''}>▲</button>
+                            <button class="layer-btn screen-group-move-down" title="${_h('Move group down within canvas')}"${order.atBottom ? ' disabled' : ''}>▼</button>
                         </div>
-                        <button class="layer-btn screen-group-vis-btn ${allHidden ? 'is-hidden' : ''}" title="${allHidden ? 'Hidden, click to show the group' : 'Visible, click to hide the group'}">${allHidden ? '🚫' : '👁'}</button>
-                        <button class="layer-btn screen-group-menu-btn" title="Group actions">⋮</button>
+                        <button class="layer-btn screen-group-vis-btn ${allHidden ? 'is-hidden' : ''}" title="${allHidden ? _h('Hidden, click to show the group') : _h('Visible, click to hide the group')}">${allHidden ? '🚫' : '👁'}</button>
+                        <button class="layer-btn screen-group-menu-btn" title="${_h('Group actions')}">⋮</button>
                     </div>
                 </div>
                 <div class="layer-info screen-group-info">
-                    ${allHidden ? '<span class="layer-hidden-badge">HIDDEN</span> ' : ''}${this._escapeAttr(this.formatGroupTotalsLine(group))}
+                    ${allHidden ? `<span class="layer-hidden-badge">${_h('HIDDEN')}</span> ` : ''}${this._escapeAttr(this.formatGroupTotalsLine(group))}
                 </div>
             </div>
             <div class="screen-group-body"></div>
@@ -2630,13 +2622,13 @@ class _ScreenGroups {
         const menu = document.createElement('div');
         menu.className = 'canvas-menu-popup screen-group-menu-popup';
         menu.innerHTML = `
-            <button data-action="rename">Rename</button>
-            <button data-action="duplicate">Duplicate Group</button>
-            <button data-action="lock">${locked ? 'Unlock Group' : 'Lock Group'}</button>
-            <button data-action="add"${canAdd ? '' : ' disabled'}>Add Selected Screens</button>
-            <button data-action="remove"${canRemove ? '' : ' disabled'}>Remove Selected Screens</button>
-            <button data-action="ungroup">Ungroup</button>
-            <button data-action="delete" class="danger">Delete Group</button>
+            <button data-action="rename">${_h('Rename')}</button>
+            <button data-action="duplicate">${_h('Duplicate Group')}</button>
+            <button data-action="lock">${locked ? _h('Unlock Group') : _h('Lock Group')}</button>
+            <button data-action="add"${canAdd ? '' : ' disabled'}>${_h('Add Selected Screens')}</button>
+            <button data-action="remove"${canRemove ? '' : ' disabled'}>${_h('Remove Selected Screens')}</button>
+            <button data-action="ungroup">${_h('Ungroup')}</button>
+            <button data-action="delete" class="danger">${_h('Delete Group')}</button>
         `;
         document.body.appendChild(menu);
         const r = anchor.getBoundingClientRect();
@@ -2690,9 +2682,8 @@ class _ScreenGroups {
             this.ungroupSelectedLayers(group.id);
         } else if (action === 'delete') {
             const count = this.getGroupMembers(group).length;
-            const msg = `Delete "${group.name}" and the ${count} screens `
-                + `it is built from?`;
-            this.appConfirm(msg, { id: 'group-delete-modal', title: 'Delete group', okLabel: 'Delete', danger: true })
+            const msg = _t('Delete "{name}" and the {n} screens it is built from?', { name: group.name, n: count });
+            this.appConfirm(msg, { id: 'group-delete-modal', title: _t('Delete group'), okLabel: _t('Delete'), danger: true })
                 .then(yes => { if (yes) this.deleteGroup(group.id); });
         }
     }

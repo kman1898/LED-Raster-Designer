@@ -450,32 +450,21 @@
     // The Curve's Builds readout as the Header/Footer tab shows it:
     // "27.4° of arc, 7.6%", or '' when it shows none.
     function sweepShown() {
-        var rows = document.querySelectorAll('#rigging-curve-readouts > div');
-        for (var i = 0; i < rows.length; i++) {
-            var cells = rows[i].children;
-            if (cells.length === 2 && cells[0].textContent === _t('Builds')) return cells[1].textContent;
-        }
-        return '';
+        var row = $('#rigging-curve-readouts > [data-row="builds"]');
+        return row ? row.children[1].textContent : '';
     }
     // Each side's Builds on a screen with corners, as the tab shows it:
-    // ['left side 10° of arc, 2.8%', ...], or [] without sides.
+    // [{ side: 'left side', builds: '10° of arc, 2.8%' }, ...], or []
+    // without sides.
     function sideSweepsShown() {
-        var rows = document.querySelectorAll('#rigging-curve-readouts > div');
-        var out = [], side = '';
-        for (var i = 0; i < rows.length; i++) {
-            var cells = rows[i].children;
-            if (cells.length !== 2) continue;
-            var k = cells[0].textContent;
-            var named = /^((?:Left|Right) side|Side \d+), /.exec(k);
-            if (named) side = named[1].toLowerCase();
-            else if (k === _t('Builds') && side) out.push(side + ' ' + cells[1].textContent);
-        }
-        return out;
+        return $$('#rigging-curve-readouts > [data-row="builds"]')
+            .filter(function (row) { return row.dataset.side; })
+            .map(function (row) { return { side: row.dataset.side, builds: row.children[1].textContent }; });
     }
     // Those in words: "the left side builds 10°, 2.8% of a circle and the
     // right side 10°, 2.8% of a circle".
     function sideSweepsSaid(sides) {
-        var said = sides.map(function (s, i) { return 'the ' + (i ? s : s.replace(/^(\w+ side|side \d+) /, '$1 builds ')); });
+        var said = sides.map(function (s, i) { return 'the ' + s.side + (i ? ' ' : ' builds ') + s.builds; });
         return said.length < 2 ? said.join('') : said.slice(0, -1).join(', ') + ' and ' + said[said.length - 1];
     }
     // The Header/Footer tab's Curve with nothing to warn of: laid and drawn
@@ -503,21 +492,11 @@
         if (!out || out.errors.length || !a._curveLaidMatches(w, out)) return false;
         var err = $('#rigging-curve-errors');
         if (err && err.style.display !== 'none' && err.textContent.trim()) return false;
-        var warn = $('#rigging-curve-warnings');
-        var said = (warn && warn.style.display !== 'none' && warn.textContent) || '';
-        if (/Out of range|Off the drawing/.test(said)) return false;
         // each row of Ways to build it (app-curve.js _curveDrawWays) is
-        // marked with its build's id (dataset.way)
-        var host = $('#rigging-curve-ways');
-        var ways = host ? Array.prototype.filter.call(host.querySelectorAll('div'), function (e) { return e.dataset.way != null; }) : [];
-        if (!ways.length) return false;
-        for (var i = 0; i < ways.length; i++) {
-            var lines = ways[i].firstElementChild ? ways[i].firstElementChild.children : [];
-            var top = lines[0] ? lines[0].textContent : '';
-            var bottom = lines[1] ? lines[1].textContent : '';
-            if (/, in use$/.test(top) && /, over$/.test(bottom)) return false;
-        }
-        return true;
+        // marked with its build's id (dataset.way), and with inUse and
+        // over: a build in use that is over is what both warnings tell of
+        var ways = $$('#rigging-curve-ways *').filter(function (e) { return e.dataset.way; });
+        return ways.length > 0 && !ways.some(function (e) { return e.dataset.inUse && e.dataset.over; });
     }
     function portsNeeded() {
         var w = wall();
@@ -4762,7 +4741,7 @@
                 return openAddPicker(t).then(function () {
                     return t.wait(function () {
                         var s = $('#preset-picker-summary');
-                        return pickerOpen() && s && /will use/.test(s.textContent) ? s : null;
+                        return pickerOpen() && s && s.dataset.copies === 'last' ? s : null;
                     }, 6000);
                 }).then(function (s) {
                     if (!s) throw new Error('Add Screen did not offer the last screen panel');
@@ -4771,8 +4750,8 @@
             },
             check: function () {
                 var s = pickerOpen() ? $('#preset-picker-summary') : null;
-                var m = s && /will use (.+)'s panel \((.+)\)/.exec(s.textContent);
-                return m ? 'With nothing picked, the new screen hangs ' + m[2] + ', the panel on ' + m[1] + '.' : null;
+                var last = s && s.dataset.copies === 'last' ? A()._lastScreenLayer() : null;
+                return last ? 'With nothing picked, the new screen hangs ' + A()._lastScreenPanelText(last) + ', the panel on ' + (last.name || 'the last screen') + '.' : null;
             },
             after: function () { closePicker(); }
         },

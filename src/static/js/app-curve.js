@@ -155,9 +155,6 @@ import {
     snapDatum, toleranceField, CURVE_MAX_JOINT_DEG, NO_LOCKS_MESSAGE,
 } from './curve-math.js';
 
-// The Curve's three units, as the unit list and the line under the box say
-// them.
-const UNIT_WORDS = { degrees: 'degrees of arc', percent: '% of a circle', radius: 'radius' };
 
 // A number trimmed for a line of words: 72, 19.8, 6.36.
 const trim = (v, places) => String(Number(v.toFixed(places)));
@@ -181,20 +178,27 @@ function parseRadiusField(raw, system) {
 
 // Where a panel's lock positions came from, as the tab says it.
 const LOCK_SOURCE_WORDS = {
-    user: 'Set by you',
-    library: 'From the panel library',
-    owner: 'Built-in list',
-    group: 'Every panel of the group locks at these',
+    user: _tk('Set by you'),
+    library: _tk('From the panel library'),
+    owner: _tk('Built-in list'),
+    group: _tk('Every panel of the group locks at these'),
 };
 
 const CACHE_MAX = 40;
 const NS = 'http://www.w3.org/2000/svg';
 const WORKER_URL = '/static/js/curve-worker.js';
 
-const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+// How many a group's Curve sets, by its count of screens.
+const EVERY_WORDS = {
+    2: _tk('both'), 3: _tk('all three'), 4: _tk('all four'), 5: _tk('all five'), 6: _tk('all six'),
+    7: _tk('all seven'), 8: _tk('all eight'), 9: _tk('all nine'), 10: _tk('all ten'),
+};
 
-const listWords = (names) => (names.length <= 1 ? (names[0] || '')
-    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+const nameOf = (l) => l.name || _t('Screen {n}', { n: l.id });
+
+// A sentence after "Left side: ": it runs on in small letters in English
+// alone (a German noun keeps its capital).
+export const runOn = (t) => (lrdI18n.lang() === 'en' ? t.charAt(0).toLowerCase() + t.slice(1) : t);
 
 // ---- a grouped row in 3D (pure) ---------------------------------------------
 //
@@ -288,7 +292,7 @@ class _Curve {
         const more = document.getElementById('rigging-curve-more');
         const title = document.getElementById('rigging-curve-more-title');
         if (more && title) more.addEventListener('toggle', () => {
-            title.textContent = more.open ? 'More' : 'More: other builds, lock positions, fit';
+            title.textContent = more.open ? _t('More') : _t('More: other builds, lock positions, fit');
         });
         this._wireCurveLockEditor();
         const ways = document.getElementById('rigging-curve-ways');
@@ -503,12 +507,14 @@ class _Curve {
         const raw = text !== null ? text : (input ? input.value : '');
         const list = parseLocks(raw);
         if (!list) {
-            this._toast('Lock positions, type angles in degrees, like -5, 5.', true, 5000);
+            this._toast(_t('Lock positions, type angles in degrees, like -5, 5.'), true, 5000);
             return false;
         }
         const over = list.filter(a => Math.abs(a) > CURVE_MAX_JOINT_DEG + 1e-9);
         if (over.length) {
-            this._toast(`Lock positions, ${over.map(a => formatLock(a)).join(' and ')} is past the ${CURVE_MAX_JOINT_DEG}° a curve lock bends. Type positions from -${CURVE_MAX_JOINT_DEG}° to +${CURVE_MAX_JOINT_DEG}°.`, true, 6000);
+            const angles = over.map(a => formatLock(a)).reduce((a, b) => _t('{a} and {b}', { a, b }));
+            this._toast(_t('Lock positions, {angles} is past the {most}° a curve lock bends. Type positions from -{most}° to +{most}°.',
+                { angles, most: CURVE_MAX_JOINT_DEG }), true, 6000);
             return false;
         }
         ed.draft = cleanLocks([...ed.draft, ...list]);
@@ -532,7 +538,7 @@ class _Curve {
         const input = document.getElementById('rigging-curve-lock-input');
         if (input && input.value.trim() && !this.addCurveLockDraft()) return false;
         if (!hasLockPositions(ed.draft)) {
-            this._toast('Lock positions, add at least one angle besides flat, like -5, 5.', true, 5000);
+            this._toast(_t('Lock positions, add at least one angle besides flat, like -5, 5.'), true, 5000);
             return false;
         }
         const { key, draft } = ed;
@@ -561,13 +567,13 @@ class _Curve {
         }
         if (srcEl) {
             srcEl.style.display = has ? '' : 'none';
-            srcEl.textContent = has ? LOCK_SOURCE_WORDS[locks.source] || '' : '';
+            srcEl.textContent = has ? _t(LOCK_SOURCE_WORDS[locks.source] || '') : '';
             srcEl.title = locks.note || '';
             srcEl.dataset.source = locks.source || '';
         }
         if (noneEl) {
             noneEl.style.display = has ? 'none' : '';
-            noneEl.textContent = has ? '' : NO_LOCKS_MESSAGE;
+            noneEl.textContent = has ? '' : _t(NO_LOCKS_MESSAGE);
         }
         // The editor belongs to one panel: another screen's panel closes it.
         const ed = this._curveLockEdit && this._curveLockEdit.key === locks.key ? this._curveLockEdit : null;
@@ -580,8 +586,8 @@ class _Curve {
         const draftEl = document.getElementById('rigging-curve-lock-draft');
         if (draftEl) {
             const html = ed.draft.map(a => (a === 0
-                ? chip(formatLock(a), ' data-draft-lock="0" data-tooltip="Flat is always a position."')
-                : chip(`${formatLock(a)}<button type="button" data-remove-lock="${a}" aria-label="Remove ${formatLock(a)}" style="border: none; background: none; color: #aaa; cursor: pointer; padding: 0; font-size: 11px; line-height: 1;">×</button>`,
+                ? chip(formatLock(a), ` data-draft-lock="0" data-tooltip="${_h('Flat is always a position.')}"`)
+                : chip(`${formatLock(a)}<button type="button" data-remove-lock="${a}" aria-label="${_h('Remove {angle}', { angle: formatLock(a) })}" style="border: none; background: none; color: #aaa; cursor: pointer; padding: 0; font-size: 11px; line-height: 1;">×</button>`,
                     ` data-draft-lock="${a}"`))).join('');
             if (draftEl.innerHTML !== html) draftEl.innerHTML = html;
         }
@@ -590,8 +596,8 @@ class _Curve {
             const mine = locks.source === 'user';
             reset.style.display = mine ? '' : 'none';
             reset.textContent = !mine ? '' : locks.base
-                ? (locks.base.source === 'library' ? 'Use the panel library list' : 'Use the built-in list')
-                : 'Clear';
+                ? (locks.base.source === 'library' ? _t('Use the panel library list') : _t('Use the built-in list'))
+                : _t('Clear');
         }
     }
 
@@ -631,7 +637,7 @@ class _Curve {
 
     // A row's name in a message: its screen, or its screens.
     _curveRowWords(row) {
-        return listWords(this._curveAll(row).map(l => l.name || `Screen ${l.id}`));
+        return _tList(this._curveAll(row).map(nameOf));
     }
 
     // A wall's name: its screen, or its group (else its screens).
@@ -681,19 +687,24 @@ class _Curve {
         if (!own.overlap && wall.every(m => own.ids.includes(m.id))) return null;
         wall.sort((a, b) => rects.get(a.id).y - rects.get(b.id).y || rects.get(a.id).x - rects.get(b.id).x);
         const ids = wall.map(m => m.id);
-        const name = (l) => l.name || `Screen ${l.id}`;
+        const names = (list) => _tList(list.map(nameOf));
         const sides = wall.map(m => this.riggingSideOf(m));
         // the wall's side: the side its bars are on (a screen with none is
         // on whichever side it was last set to, and takes the wall's)
         const barred = (m) => this.riggingBarsOf(m, 'header').length > 0 || this.riggingBarsOf(m, 'footer').length > 0;
         const kind = sides.find((s, i) => s !== 'both' && barred(wall[i])) || sides.find(s => s !== 'both') || side;
         const base = { key: `wall:${kind}:${ids.join(',')}`, all: wall, allIds: ids, below: [] };
-        const refuse = (why) => ({ ...own, ...base, why });
-        const top = kind === 'footer' ? 'bottom' : 'top';
-        const plural = (list, one, many) => (list.length === 1 ? one : many);
+        // `why` one Curve cannot run along the wall, `whyBend` one bend by
+        // hand (app-bends.js), where the words differ
+        const refuse = (why, whyBend = why) => ({ ...own, ...base, why, whyBend });
+        const footer = kind === 'footer';
         if (sides.includes('both')) return refuse('');
         const turned = wall.filter(m => this.riggingTurned(m));
-        if (turned.length) return refuse(`a rotation turns ${listWords(turned.map(name))}, so one curve cannot run across them`);
+        if (turned.length) {
+            const v = { names: names(turned) };
+            return refuse(_t('a rotation turns {names}, so one curve cannot run across them', v),
+                          _t('a rotation turns {names}, so one bend cannot run across them', v));
+        }
         // The bar row: the screens along the wall's top (or bottom) edge.
         const edgeY = (m) => { const r = rects.get(m.id); return kind === 'footer' ? r.y + r.h : r.y; };
         const extreme = kind === 'footer' ? Math.max(...wall.map(edgeY)) : Math.min(...wall.map(edgeY));
@@ -702,12 +713,21 @@ class _Curve {
         // wall's side
         const other = wall.filter((m, i) => sides[i] !== kind && (barred(m) || along.includes(m)));
         if (other.length) {
-            return refuse(`${listWords(other.map(name))} ${plural(other, 'is', 'are')} set to the ${kind === 'header' ? 'footer' : 'header'}, and one curve runs along one side of the wall`);
+            const n = other.length, v = { names: names(other) };
+            return kind === 'header'
+                ? refuse(_tn('{names} is set to the footer, and one curve runs along one side of the wall', '{names} are set to the footer, and one curve runs along one side of the wall', n, v),
+                         _tn('{names} is set to the footer, and one bend runs along one side of the wall', '{names} are set to the footer, and one bend runs along one side of the wall', n, v))
+                : refuse(_tn('{names} is set to the header, and one curve runs along one side of the wall', '{names} are set to the header, and one curve runs along one side of the wall', n, v),
+                         _tn('{names} is set to the header, and one bend runs along one side of the wall', '{names} are set to the header, and one bend runs along one side of the wall', n, v));
         }
         const row = this.riggingRow(along[0], kind);
         const strays = along.filter(m => !row.ids.includes(m.id));
         if (strays.length) {
-            return { ...row, ...base, why: `${listWords(along.map(name))} along the ${top} of the wall are not edge to edge, and its bars run along one unbroken row` };
+            const v = { names: names(along) };
+            const why = footer
+                ? _t('{names} along the bottom of the wall are not edge to edge, and its bars run along one unbroken row', v)
+                : _t('{names} along the top of the wall are not edge to edge, and its bars run along one unbroken row', v);
+            return { ...row, ...base, why, whyBend: why };
         }
         // The bar row: the screens along the edge, from the left-most of
         // them (a row whose screens stand over one another, riggingRow's
@@ -734,10 +754,19 @@ class _Curve {
         }
         const walled = { ...row, ...base, below };
         if (off.length) {
-            return { ...walled, why: `the panel seams of ${listWords(off.map(name))} do not line up with the ${top} row's, and one curve bends every row at the same seams` };
+            const v = { names: names(off) };
+            return { ...walled, ...(footer
+                ? { why: _t("the panel seams of {names} do not line up with the bottom row's, and one curve bends every row at the same seams", v),
+                    whyBend: _t("the panel seams of {names} do not line up with the bottom row's, and one bend bends every row at the same seams", v) }
+                : { why: _t("the panel seams of {names} do not line up with the top row's, and one curve bends every row at the same seams", v),
+                    whyBend: _t("the panel seams of {names} do not line up with the top row's, and one bend bends every row at the same seams", v) }) };
         }
         if (past.length) {
-            return { ...walled, why: `${listWords(past.map(name))} ${plural(past, 'reaches', 'reach')} past the ends of the ${top} row, and the ${kind} bars run along the ${top} row only` };
+            const n = past.length, v = { names: names(past) };
+            const why = footer
+                ? _tn('{names} reaches past the ends of the bottom row, and the footer bars run along the bottom row only', '{names} reach past the ends of the bottom row, and the footer bars run along the bottom row only', n, v)
+                : _tn('{names} reaches past the ends of the top row, and the header bars run along the top row only', '{names} reach past the ends of the top row, and the header bars run along the top row only', n, v);
+            return { ...walled, why, whyBend: why };
         }
         // Every screen in a column folds at the same corners.
         const cornersOf = (m, at) => s3dCornersOn(m, Number(m.columns) || 0).map(c => `${at + c.at}:${c.side}`);
@@ -755,9 +784,13 @@ class _Curve {
             return JSON.stringify(want) !== JSON.stringify(have);
         });
         if (folds.length) {
-            return { ...walled, why: `the corners of ${listWords(folds.map(b => name(b.layer)))} do not line up with the ${top} row's, and every row of one wall folds at the same corners` };
+            const v = { names: names(folds.map(b => b.layer)) };
+            const why = footer
+                ? _t("the corners of {names} do not line up with the bottom row's, and every row of one wall folds at the same corners", v)
+                : _t("the corners of {names} do not line up with the top row's, and every row of one wall folds at the same corners", v);
+            return { ...walled, why, whyBend: why };
         }
-        return { ...walled, why: '' };
+        return { ...walled, why: '', whyBend: '' };
     }
 
     // The Curve a row is laid at: its first screen's with the Curve on,
@@ -818,8 +851,9 @@ class _Curve {
     }
 
     // A member of the row's group standing beside it, left or right, that
-    // the row does not take in: why one curve cannot run on, or ''.
-    _curveBeside(row) {
+    // the row does not take in: why one curve cannot run on, or ''. `bend`:
+    // said of one bend by hand (app-bends.js).
+    _curveBeside(row, bend = false) {
         const members = typeof this.groupMembersOf === 'function' ? this.groupMembersOf(row.layers[0]) : [];
         if (members.length < 2) return '';
         const ids = new Set(row.ids);
@@ -833,15 +867,21 @@ class _Curve {
             if (!touch) continue;
             let why;
             if (this.riggingTurned(m) || row.layers.some(l => this.riggingTurned(l))) {
-                why = 'a rotation turns one of them';
+                why = _t('a rotation turns one of them');
             } else if (!this._riggingKindsOf(m).includes(row.kind)) {
-                why = `its bars are on the ${row.kind === 'header' ? 'footer' : 'header'}`;
+                why = row.kind === 'header' ? _t('its bars are on the footer') : _t('its bars are on the header');
             } else if (Math.abs(unit(r) - unit(rects[0])) > 1) {
-                why = 'its panels are a different size';
+                why = _t('its panels are a different size');
             } else {
-                why = `their ${row.kind === 'footer' ? 'bottom' : 'top'} edges do not line up`;
+                why = row.kind === 'footer' ? _t('their bottom edges do not line up') : _t('their top edges do not line up');
             }
-            return `${m.name || `Screen ${m.id}`} stands beside ${row.layers.length > 1 ? 'them' : 'it'} in the group but ${why}, so one curve cannot run across them`;
+            const v = { name: nameOf(m), why };
+            if (row.layers.length > 1) {
+                return bend ? _t('{name} stands beside them in the group but {why}, so one bend cannot run across them', v)
+                    : _t('{name} stands beside them in the group but {why}, so one curve cannot run across them', v);
+            }
+            return bend ? _t('{name} stands beside it in the group but {why}, so one bend cannot run across them', v)
+                : _t('{name} stands beside it in the group but {why}, so one curve cannot run across them', v);
         }
         return '';
     }
@@ -852,38 +892,45 @@ class _Curve {
     // A grouped row curves as one wall (owner, 2026-11-16) unless its
     // panels differ in width, share no lock position but flat, or a member
     // of the group stands beside it out of line. Panels of different
-    // heights are no reason: a curve bends the columns only.
-    _curveCannot(layer) {
-        if (this.riggingSideOf(layer) === 'both') return 'it has a header and a footer';
+    // heights are no reason: a curve bends the columns only. `bend`: said of
+    // one bend set by hand (app-bends.js _bendCannot).
+    _curveCannot(layer, bend = false) {
+        if (this.riggingSideOf(layer) === 'both') return _t('it has a header and a footer');
         const row = this._curveRow(layer);
         if (!row) return '';
-        const name = (l) => l.name || `Screen ${l.id}`;
+        const names = (list) => _tList(list.map(nameOf));
         const all = this._curveAll(row);
         const both = all.filter(l => this.riggingSideOf(l) === 'both');
-        if (both.length) return `${listWords(both.map(name))} ${both.length === 1 ? 'has' : 'have'} a header and a footer`;
-        const beside = this._curveBeside(row);
+        if (both.length) return _tn('{names} has a header and a footer', '{names} have a header and a footer', both.length, { names: names(both) });
+        const beside = this._curveBeside(row, bend);
         if (beside) return beside;
         // screens of the group standing over one another without touching
         // edge to edge (riggingRow's `overlap`): no one set of joints
         if (row.overlap && !row.all) {
-            const over = this._riggingRowScreens(row);
-            return `${listWords(over.map(name))} stand over one another in the group, so one curve cannot run across them`;
+            const v = { names: names(this._riggingRowScreens(row)) };
+            return bend ? _t('{names} stand over one another in the group, so one bend cannot run across them', v)
+                : _t('{names} stand over one another in the group, so one curve cannot run across them', v);
         }
         if (all.length < 2) return '';
         const mm = (l) => Number(l.panel_width_mm) || 500;
         if (new Set(all.map(mm)).size > 1) {
-            return `their panels are different widths (${all.map(l => `${name(l)} ${mm(l)} mm`).join(', ')}), and one curve needs one panel width`;
+            const v = { widths: all.map(l => `${nameOf(l)} ${mm(l)} mm`).join(', ') };
+            return bend ? _t('their panels are different widths ({widths}), and one bend needs one panel width', v)
+                : _t('their panels are different widths ({widths}), and one curve needs one panel width', v);
         }
         // a stacked wall whose rows cannot share one set of joints
-        if (row.why) return row.why;
+        if (row.why) return bend ? row.whyBend : row.why;
         const lists = all.map(l => this.curveLocksOf(l).list);
         const without = all.filter((l, i) => !hasLockPositions(lists[i]));
         if (without.length && without.length < all.length) {
-            const one = without.length === 1;
-            return `${listWords(without.map(name))} ${one ? 'has' : 'have'} no curve lock positions for ${one ? 'its' : 'their'} panel yet. Select ${one ? 'it' : 'them'} to set them`;
+            const n = without.length, v = { names: names(without) };
+            return bend
+                ? _tn('{names} has no lock positions for its panel yet. Select it to set them', '{names} have no lock positions for their panel yet. Select them to set them', n, v)
+                : _tn('{names} has no curve lock positions for its panel yet. Select it to set them', '{names} have no curve lock positions for their panel yet. Select them to set them', n, v);
         }
         if (!without.length && !hasLockPositions(this._curveRowLocks(row))) {
-            return 'their panels share no lock position besides flat, and the Curve lays only positions every panel locks at';
+            return bend ? _t('their panels share no lock position besides flat, and a bend takes only positions every panel locks at')
+                : _t('their panels share no lock position besides flat, and the Curve lays only positions every panel locks at');
         }
         return '';
     }
@@ -891,7 +938,7 @@ class _Curve {
     // The name a refusal goes by: the screen, or a grouped row's screens.
     _curveWho(layer) {
         const row = this._curveRow(layer);
-        return this._curveMulti(row) ? this._curveRowWords(row) : (layer.name || `Screen ${layer.id}`);
+        return this._curveMulti(row) ? this._curveRowWords(row) : nameOf(layer);
     }
 
     // What the calculator is asked for a screen as it stands: its corners
@@ -1048,7 +1095,7 @@ class _Curve {
             if (!this._curveJobs) this._curveJobs = new Map();
             this._curveJobSeq = (this._curveJobSeq || 0) + 1;
             this._curveJobs.set(this._curveJobSeq, { input, resolve });
-            w.postMessage({ id: this._curveJobSeq, input });
+            w.postMessage({ id: this._curveJobSeq, input, lang: lrdI18n.page() });
         }).then(out => {
             this._curvePending.delete(key);
             this._curveKeep(key, out);
@@ -1454,7 +1501,7 @@ class _Curve {
         if (out.length) {
             sendClientLog('corner_group_follow', { screens: out.map(m => m.name) }, {
                 area: 'rigging',
-                msg: `${word}: ${listWords(out.map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
+                msg: `${word}: ${_tList(out.map(nameOf))} stand as one wall around the fold in 3D`,
             });
         }
         return out;
@@ -1556,7 +1603,7 @@ class _Curve {
         if (fold.length) {
             sendClientLog('reset_group_follow', { screens: placed.map(m => m.name) }, {
                 area: 'rigging',
-                msg: `Reset to Show Look: ${listWords(fold.flatMap(r => this._curveAll(r)).map(m => m.name || `Screen ${m.id}`))} stand as one wall around the fold in 3D`,
+                msg: `Reset to Show Look: ${_tList(fold.flatMap(r => this._curveAll(r)).map(nameOf))} stand as one wall around the fold in 3D`,
             });
         }
         return placed;
@@ -1657,7 +1704,7 @@ class _Curve {
             const input = this._curveInput(lead);
             this._curveAll(row).forEach(m => this._curveLatest.set(m.id, seq));
             return { id: lead.id, ids: this._curveAllIds(row), key: JSON.stringify(input), shape: this._curveShape(row), input,
-                     name: this._curveMulti(row) ? this._curveWallName(row) : (lead.name || `Screen ${lead.id}`),
+                     name: this._curveMulti(row) ? this._curveWallName(row) : nameOf(lead),
                      p: this.riggingCurveRequest(input) };
         });
         const otherIds = [...new Set((others || []).map(l => l.id))];
@@ -1837,11 +1884,13 @@ class _Curve {
             });
         }
         if (refused.length || noLocks.length) {
-            const lines = refused.map(([row, why]) => `${this._curveRowWords(row)} cannot take a Curve: ${why}.`);
+            const lines = refused.map(([row, why]) => _t('{name} cannot take a Curve: {why}.', { name: this._curveRowWords(row), why }));
             if (noLocks.length) {
                 const lone = noLocks.length === 1 && this._curveAll(noLocks[0]).length === 1;
-                lines.push(rows.length === 1 && lone ? NO_LOCKS_MESSAGE
-                    : `${listWords(noLocks.map(r => this._curveRowWords(r)))}: ${NO_LOCKS_MESSAGE.replace('this screen', lone ? 'it' : 'them')}`);
+                const names = _tList(noLocks.map(r => this._curveRowWords(r)));
+                lines.push(rows.length === 1 && lone ? _t(NO_LOCKS_MESSAGE)
+                    : lone ? _t('{names}: This panel has no curve lock positions yet. Set them to curve it.', { names })
+                        : _t('{names}: This panel has no curve lock positions yet. Set them to curve them.', { names }));
             }
             this._toast(lines.join(' '), true, 7000);
         }
@@ -1902,7 +1951,8 @@ class _Curve {
             if (v === null || !(v > 0)) {
                 sendClientLog('curve_field_refused', { key, value: String(raw).slice(0, 20), why: 'not a radius over 0' },
                     { area: 'rigging', level: 'warn', msg: `Curve radius ${String(raw).slice(0, 20)} refused: type a radius over 0` });
-                this._toast(`Curve, type a radius greater than 0, in ${this._curveSystem() === 'metric' ? 'meters' : 'feet'}.`, true, 5000);
+                this._toast(this._curveSystem() === 'metric' ? _t('Curve, type a radius greater than 0, in meters.')
+                    : _t('Curve, type a radius greater than 0, in feet.'), true, 5000);
                 this.refreshRiggingPanel();
                 return;
             }
@@ -1913,7 +1963,7 @@ class _Curve {
             if (!Number.isFinite(v) || v < 0 || v > max) {
                 sendClientLog('curve_field_refused', { key, value: String(raw).slice(0, 20), why: `outside 0 to ${max}` },
                     { area: 'rigging', level: 'warn', msg: `Curve ${base.entry === 'degrees' ? 'sweep' : '%'} ${String(raw).slice(0, 20)} refused: type 0 to ${max}` });
-                this._toast(base.entry === 'degrees' ? 'Curve, type degrees of sweep from 0 to 360.' : 'Curve, type a % of a full circle from 0 to 100.', true, 5000);
+                this._toast(base.entry === 'degrees' ? _t('Curve, type degrees of sweep from 0 to 360.') : _t('Curve, type a % of a full circle from 0 to 100.'), true, 5000);
                 this.refreshRiggingPanel();
                 return;
             }
@@ -1952,7 +2002,7 @@ class _Curve {
                 msg: `Curve ${key} set to ${JSON.stringify(patch[key] !== undefined ? patch[key] : patch)} on ${changed.map(l => l.name).slice(0, 6).join(', ')}`,
             });
         }
-        if (straight) this._toast('Curve, a straight wall has no radius. Type how much it curves first.', true, 5000);
+        if (straight) this._toast(_t('Curve, a straight wall has no radius. Type how much it curves first.'), true, 5000);
         if (changed.length && !this.riggingCurveRelayLater(changed, 'Curve', changed)) {
             this.updateLayers(changed, true, 'Curve');
         }
@@ -2019,8 +2069,10 @@ class _Curve {
             if (!this.riggingCurveOn(l)) continue;
             const row = this._curveRow(l);
             if (row && row.below && row.below.some(b => b.layer === l)) {
-                const top = row.kind === 'footer' ? 'bottom' : 'top';
-                this._toast(`${l.name || `Screen ${l.id}`} is curved with ${this._curveWallName(row)}, whose ${row.kind} bars run along its ${top} row. Lay them there.`, true, 6000);
+                const v = { name: nameOf(l), wall: this._curveWallName(row) };
+                this._toast(row.kind === 'footer'
+                    ? _t('{name} is curved with {wall}, whose footer bars run along its bottom row. Lay them there.', v)
+                    : _t('{name} is curved with {wall}, whose header bars run along its top row. Lay them there.', v), true, 6000);
                 return true;
             }
         }
@@ -2040,7 +2092,8 @@ class _Curve {
             if (!a) continue;
             const over = (placed || []).find(b => b.start <= j && j + 1 < b.start + b.size);
             if (over) {
-                this._toast(`That bar would run across the joint after panel ${j + 1}, set by hand to ${formatAngle(Math.abs(a))}, and a bar holds its joint straight. Set that joint flat or to Auto first.`, true, 6000);
+                this._toast(_t('That bar would run across the joint after panel {panel}, set by hand to {angle}, and a bar holds its joint straight. Set that joint flat or to Auto first.',
+                    { panel: j + 1, angle: formatAngle(Math.abs(a)) }), true, 6000);
                 return true;
             }
         }
@@ -2073,10 +2126,13 @@ class _Curve {
     // does not lock at. A bar across it makes way (setRiggingCurveJoint).
     _curveJointRefusal(row, j, a) {
         const corner = (row.spots || []).find(sp => sp.start <= j && j + 1 < sp.start + sp.size);
-        if (corner) return `The joint after panel ${j + 1} is a corner's, and a corner takes no curve angle.`;
+        if (corner) return _t("The joint after panel {panel} is a corner's, and a corner takes no curve angle.", { panel: j + 1 });
         if (!a) return '';
         if (!this._curveJointChoices(row).some(x => Math.abs(x - a) < 1e-6)) {
-            return `This panel does not lock at ${formatLock(a)} for a ${this._curveRowSettings(row).bend} curve. Pick one of its lock positions.`;
+            const v = { angle: formatLock(a) };
+            return this._curveRowSettings(row).bend === 'convex'
+                ? _t('This panel does not lock at {angle} for a convex curve. Pick one of its lock positions.', v)
+                : _t('This panel does not lock at {angle} for a concave curve. Pick one of its lock positions.', v);
         }
         return '';
     }
@@ -2168,7 +2224,7 @@ class _Curve {
         host.innerHTML = '';
         const words = document.createElement('div');
         words.style.cssText = 'color: #aaa; font-size: 11px; margin-bottom: 3px;';
-        words.textContent = `Joint after panel ${j + 1}`;
+        words.textContent = _t('Joint after panel {panel}', { panel: j + 1 });
         host.appendChild(words);
         const line = document.createElement('div');
         line.className = 'rigging-curve-seg';
@@ -2181,9 +2237,9 @@ class _Curve {
             b.setAttribute('data-tooltip', tip);
             line.appendChild(b);
         };
-        button('auto', 'App sets it', !set, 'App sets it, the Curve picks the angle at this joint.');
-        choices.forEach(a => button(String(a), a ? formatAngle(Math.abs(a)) : 'Flat', set && Math.abs(now - a) < 1e-6,
-            a ? `Set this joint to ${formatAngle(Math.abs(a))} by hand.` : 'Set this joint flat by hand.'));
+        button('auto', _t('App sets it'), !set, _t('App sets it, the Curve picks the angle at this joint.'));
+        choices.forEach(a => button(String(a), a ? formatAngle(Math.abs(a)) : _t('Flat'), set && Math.abs(now - a) < 1e-6,
+            a ? _t('Set this joint to {angle} by hand.', { angle: formatAngle(Math.abs(a)) }) : _t('Set this joint flat by hand.')));
         host.appendChild(line);
     }
 
@@ -2194,13 +2250,13 @@ class _Curve {
     _curveWalls(layer, row = this._curveRow(layer)) {
         const lead = (row && row.layers && row.layers[0]) || layer;
         const w = (Number(lead.panel_width_mm) || 500) / 1000;
-        const wall = (name, panels) => {
+        const wall = (panels) => {
             const half = !Number.isInteger(panels);
-            return { name, panels, steps: half ? panels * 2 : panels, stepM: half ? w / 2 : w };
+            return { panels, steps: half ? panels * 2 : panels, stepM: half ? w / 2 : w };
         };
         const out = this.riggingCurveCached(layer);
-        if (out && Array.isArray(out.sides) && out.sides.length) return out.sides.map(sd => wall(sd.name, sd.panels));
-        return [wall('', this._curveMulti(row) ? row.width : Number(layer.columns) || 0)];
+        if (out && Array.isArray(out.sides) && out.sides.length) return out.sides.map(sd => wall(sd.panels));
+        return [wall(this._curveMulti(row) ? row.width : Number(layer.columns) || 0)];
     }
 
     // The line under How much: the same curve in the other two units, so
@@ -2210,18 +2266,21 @@ class _Curve {
         const radius = (m) => (system === 'imperial' ? feetInches(m) : `${trim(m, 2)} m`);
         const say = (wall) => {
             const sweep = curveSweep(s.entry, s.value, wall.steps, wall.stepM);
-            const degrees = `${trim(sweep, 1)} degrees of arc`;
-            const pct = `${trim(percentForSweep(sweep), 1)}% of a circle`;
             const r = radiusForSweep(sweep, wall.steps, wall.stepM);
-            const rad = Number.isFinite(r) ? `a ${radius(r)} radius` : 'no radius (straight)';
-            if (s.entry === 'radius') return `${degrees}, or ${pct}`;
-            return s.entry === 'degrees' ? `${pct}, or ${rad}` : `${degrees}, or ${rad}`;
+            const v = { degrees: trim(sweep, 1), percent: trim(percentForSweep(sweep), 1), radius: radius(r) };
+            if (s.entry === 'radius') return _t('{degrees} degrees of arc, or {percent}% of a circle', v);
+            if (s.entry === 'degrees') {
+                return Number.isFinite(r) ? _t('{percent}% of a circle, or a {radius} radius', v) : _t('{percent}% of a circle, or no radius (straight)', v);
+            }
+            return Number.isFinite(r) ? _t('{degrees} degrees of arc, or a {radius} radius', v) : _t('{degrees} degrees of arc, or no radius (straight)', v);
         };
-        if (s.entry !== 'radius' && !(s.value > 0)) return '0 is a straight wall.';
+        if (s.entry !== 'radius' && !(s.value > 0)) return _t('0 is a straight wall.');
         const said = walls.map(say);
-        if (said.length === 1) return `Same as ${said[0]}`;
-        if (said.every(t => t === said[0])) return `Same as ${said[0]}, on each side`;
-        return `Same as ${walls.map((wl, i) => `${said[i]} on the ${wl.name}`).join('; ')}`;
+        if (said.length === 1) return _t('Same as {curve}', { curve: said[0] });
+        if (said.every(t => t === said[0])) return _t('Same as {curve}, on each side', { curve: said[0] });
+        const onSide = (curve, i) => (walls.length > 2 ? _t('{curve} on the side {n}', { curve, n: i + 1 })
+            : i ? _t('{curve} on the right side', { curve }) : _t('{curve} on the left side', { curve }));
+        return _t('Same as {curve}', { curve: said.map(onSide).join('; ') });
     }
 
     // The by hand line on the answer card: how many joints are yours, and
@@ -2233,7 +2292,7 @@ class _Curve {
         const n = Object.keys(s.handJoints || {}).length;
         host.style.display = out && out.hand ? '' : 'none';
         count.textContent = !out || !out.hand ? ''
-            : n ? `${n} joint${n === 1 ? '' : 's'} set by you (blue)` : 'Bars laid by you (blue)';
+            : n ? _tn('{n} joint set by you (blue)', '{n} joints set by you (blue)', n) : _t('Bars laid by you (blue)');
     }
 
     // Undo mine: every joint set and bar laid by hand on the row the tab
@@ -2314,8 +2373,9 @@ class _Curve {
         const banner = document.getElementById('rigging-curve-group');
         if (banner) {
             const n = this._curveAll(row).length;
-            const every = ['', 'it', 'both', 'all three', 'all four', 'all five', 'all six', 'all seven', 'all eight', 'all nine', 'all ten'][n] || `all ${n}`;
-            const text = multi && !cannot ? `${this._curveWallName(row)} curves as one wall across its ${n} screens. A change here sets ${every}.` : '';
+            const every = EVERY_WORDS[n] ? _t(EVERY_WORDS[n]) : _t('all {n}', { n });
+            const text = multi && !cannot ? _t('{name} curves as one wall across its {n} screens. A change here sets {all}.',
+                { name: this._curveWallName(row), n, all: every }) : '';
             banner.style.display = text ? '' : 'none';
             if (banner.textContent !== text) banner.textContent = text;
         }
@@ -2325,15 +2385,16 @@ class _Curve {
         // nothing more while the Curve is off.
         const note = document.getElementById('rigging-curve-note');
         let said = cannot
-            ? `${this._curveWho(primary)} cannot take a Curve: ${cannot}.`
+            ? _t('{name} cannot take a Curve: {why}.', { name: this._curveWho(primary), why: cannot })
             : !hasLocks && s.on
-                ? 'This screen keeps the angles it was laid at until its panel\'s lock positions are set.'
+                ? _t("This screen keeps the angles it was laid at until its panel's lock positions are set.")
                 : '';
         // A saved curve laid at angles its panel does not lock at opens as
         // it was, flagged, until Auto or Use this lays it from the list.
         const offList = s.on && hasLocks && !cannot ? this._curveOffList(primary, locks.list) : [];
         if (offList.length) {
-            said = `This screen is laid at ${listWords(offList.map(a => formatLock(a)))}, which this panel does not lock at. Press Auto to lay it again from its lock positions.`;
+            said = _t('This screen is laid at {angles}, which this panel does not lock at. Press Auto to lay it again from its lock positions.',
+                { angles: _tList(offList.map(a => formatLock(a))) });
         }
         const setNote = (text) => {
             if (!note) return;
@@ -2356,7 +2417,8 @@ class _Curve {
             // on the plan says where)
             fromLabel.style.display = typeof s.from === 'number' ? '' : 'none';
             fromLabel.textContent = typeof s.from === 'number'
-                ? `From ${datumLabel(snapDatum(s.from, (multi ? row.width : Number(primary.columns)) || 1))}. Drag the red dot on the plan to move it.`
+                ? _t('From {place}. Drag the red dot on the plan to move it.',
+                    { place: datumLabel(snapDatum(s.from, (multi ? row.width : Number(primary.columns)) || 1)) })
                 : '';
         }
         const system = this._curveSystem();
@@ -2371,7 +2433,7 @@ class _Curve {
         const unit = document.getElementById('rigging-curve-unit');
         if (unit) {
             const radiusOpt = unit.querySelector('option[value="radius"]');
-            const words = system === 'metric' ? 'radius, m' : 'radius, ft';
+            const words = system === 'metric' ? _t('radius, m') : _t('radius, ft');
             if (radiusOpt && radiusOpt.textContent !== words) radiusOpt.textContent = words;
             if (unit.value !== s.entry) unit.value = s.entry;
         }
@@ -2407,7 +2469,7 @@ class _Curve {
         }
         if (errorsEl) {
             // (no lock positions is said once, by the note)
-            const errs = out.errors.filter(e => e !== NO_LOCKS_MESSAGE);
+            const errs = out.noLocks ? [] : out.errors;
             errorsEl.style.display = errs.length ? '' : 'none';
             errorsEl.textContent = errs.join('\n');
         }
@@ -2416,7 +2478,7 @@ class _Curve {
         // A redo can bring back an edit whose answer never landed: say so
         // rather than show a curve the screen does not carry.
         if (!offList.length && !this.riggingCurveBusy() && !this._curveLaidMatches(primary, out)) {
-            setNote('These bars and angles are not this curve\'s yet. Press Auto to lay it.');
+            setNote(_t("These bars and angles are not this curve's yet. Press Auto to lay it."));
         }
         // The seams a corner takes over (app-corners.js): no curve angle.
         // Across a group, the row's joints: a seam corner's piece starts on
@@ -2433,23 +2495,24 @@ class _Curve {
         // One group per side on a screen with corners, each named; the
         // screen itself without.
         const groups = out.sides
-            ? out.sides.map((sd, i) => ({ side: i, name: cap(sd.name), panels: sd.panels, r: sd.out.result }))
-            : [{ side: null, name: '', panels: 0, r: out.result }];
+            ? out.sides.map((sd, i) => ({ side: i, name: sd.title, low: sd.name, panels: sd.panels, r: sd.out.result }))
+            : [{ side: null, name: '', low: '', panels: 0, r: out.result }];
         // "Left side: lock 5 joints at 5°"
-        const named = (g, text) => (g.name ? `${g.name}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text);
+        const named = (g, text) => (g.name ? _t('{name}: {text}', { name: g.name, text: runOn(text) }) : text);
         const head = document.getElementById('rigging-curve-head');
         // (a side that is only its corner bar's arm has no joint to bend)
-        if (head) head.textContent = groups.map(g => named(g, g.r ? this._curveHeadline(g.r) : 'Only the corner bar, flat')).join('\n');
+        if (head) head.textContent = groups.map(g => named(g, g.r ? this._curveHeadline(g.r) : _t('Only the corner bar, flat'))).join('\n');
         const len = (m) => formatLength(m, system);
         const rows = [];
         groups.forEach(g => {
-            if (g.name) rows.push([`${g.name}, ${g.panels} panel${g.panels === 1 ? '' : 's'}`, g.r ? '' : 'flat', true]);
+            if (g.name) rows.push([_tn('{name}, {n} panel', '{name}, {n} panels', g.panels, { name: g.name }), g.r ? '' : _t('flat'), true]);
             if (!g.r) return;
             const a = g.r.achieved;
-            rows.push(['Builds', `${formatAngle(a.sweep_deg, 1)} of arc, ${a.percent_circle.toFixed(1)}%`]);
-            rows.push(['Radius', Number.isFinite(a.radius_face_m) ? `${len(a.radius_face_m)} to the face` : 'straight']);
-            rows.push(['Width, depth', `${len(a.chord_m)}, ${len(a.depth_m)}`]);
-            rows.push(['Off the drawing', `${formatSmall(g.r.max_arc_deviation_m, system)} at worst`]);
+            rows.push([_t('Builds'), _t('{angle} of arc, {percent}%', { angle: formatAngle(a.sweep_deg, 1), percent: a.percent_circle.toFixed(1) }),
+                false, { row: 'builds', side: g.low }]);
+            rows.push([_t('Radius'), Number.isFinite(a.radius_face_m) ? _t('{radius} to the face', { radius: len(a.radius_face_m) }) : _t('straight')]);
+            rows.push([_t('Width, depth'), `${len(a.chord_m)}, ${len(a.depth_m)}`]);
+            rows.push([_t('Off the drawing'), _t('{off} at worst', { off: formatSmall(g.r.max_arc_deviation_m, system) })]);
         });
         const read = document.getElementById('rigging-curve-readouts');
         if (read) {
@@ -2457,8 +2520,9 @@ class _Curve {
             if (read.dataset.sig !== sig) {
                 read.dataset.sig = sig;
                 read.innerHTML = '';
-                rows.forEach(([k, v, title]) => {
+                rows.forEach(([k, v, title, marks]) => {
                     const line = document.createElement('div');
+                    Object.assign(line.dataset, marks || {});
                     line.style.cssText = `display: flex; justify-content: space-between; gap: 8px;${title ? ' margin-top: 4px;' : ''}`;
                     const kEl = document.createElement('span');
                     kEl.style.cssText = title ? 'color: #fff; font-weight: 600;' : 'color: #aaa;';
@@ -2474,8 +2538,8 @@ class _Curve {
         const hint = document.getElementById('rigging-curve-hint');
         if (hint) {
             const text = this._riggingToolNow() === 'custom'
-                ? 'Lay bars with Custom and the Curve sets the angles where they meet. Click a joint on the strip to set it yourself.'
-                : 'Click a joint on the strip to set it yourself. Drag the red dot to start anywhere.';
+                ? _t('Lay bars with Custom and the Curve sets the angles where they meet. Click a joint on the strip to set it yourself.')
+                : _t('Click a joint on the strip to set it yourself. Drag the red dot to start anywhere.');
             if (hint.textContent !== text) hint.textContent = text;
         }
         const reason = document.getElementById('rigging-curve-reason');
@@ -2483,7 +2547,7 @@ class _Curve {
         const warn = document.getElementById('rigging-curve-warnings');
         if (warn) {
             // The bars warning restates the build sheet strip above it.
-            const shown = out.warnings.filter(w => !/^([A-Z][a-z]* side: |Side \d+: )?Bars:/.test(w));
+            const shown = out.warnings.filter(w => !(out.barsWarnings || []).includes(w));
             warn.style.display = shown.length ? '' : 'none';
             warn.textContent = shown.join('\n\n');
         }
@@ -2493,10 +2557,14 @@ class _Curve {
     // The answer as an instruction to the crew: "Lock 11 joints at 5° and
     // 4 at 2.5°", "Lock 13 joints at 5°, 4 stay flat".
     _curveHeadline(r) {
-        if (!r.angle_usage.length) return 'Every joint flat: a straight wall';
-        const parts = r.angle_usage.map((u, i) => `${u.count}${i ? '' : ` joint${u.count === 1 ? '' : 's'}`} at ${formatAngle(u.angle_deg)}`);
-        const flat = r.flat_joints ? `, ${r.flat_joints} ${r.flat_joints === 1 ? 'stays' : 'stay'} flat` : '';
-        return `Lock ${listWords(parts)}${flat}`;
+        if (!r.angle_usage.length) return _t('Every joint flat: a straight wall');
+        const joints = _tList(r.angle_usage.map((u, i) => {
+            const angle = formatAngle(u.angle_deg);
+            return i ? _t('{n} at {angle}', { n: u.count, angle })
+                : _tn('{n} joint at {angle}', '{n} joints at {angle}', u.count, { angle });
+        }));
+        return r.flat_joints ? _tn('Lock {joints}, {n} stays flat', 'Lock {joints}, {n} stay flat', r.flat_joints, { joints })
+            : _t('Lock {joints}', { joints });
     }
 
     // Ways to build it: every candidate build, ranked as the calculator
@@ -2508,27 +2576,31 @@ class _Curve {
         if (!host) return;
         // Two builds using the same angles (a joint set by hand can give a
         // build its angle) are told apart by how many joints take each.
-        const said = (o) => (o.used_angles_deg.length ? o.used_angles_deg.map(a => formatAngle(a)).join(' + ') : 'All flat');
+        const said = (o) => (o.used_angles_deg.length ? o.used_angles_deg.map(a => formatAngle(a)).join(' + ') : _t('All flat'));
         const counted = (o) => o.used_angles_deg.slice().reverse()
-            .map(a => `${formatAngle(a)} at ${o.joints.filter(x => Math.abs(x - a) < 1e-9).length}`).join(', ');
+            .map(a => _t('{angle} at {n}', { angle: formatAngle(a), n: o.joints.filter(x => Math.abs(x - a) < 1e-9).length })).join(', ');
         const lists = groups.map(g => {
             const r = g.r;
             const twice = new Set(r.options.map(said).filter((t, i, all) => all.indexOf(t) !== i));
             return {
-                side: g.side, name: g.name,
+                side: g.side, name: g.low,
                 manual: r.config.pattern_choice !== 'auto' && r.chosen_option_id !== r.recommended_option_id,
                 rows: r.options.map(o => ({
                     id: o.id,
                     angles: twice.has(said(o)) && o.used_angles_deg.length ? counted(o) : said(o),
+                    flat: !o.used_angles_deg.length,
                     even: o.even && o.used_angles_deg.length > 0,
                     // in plain words (QA, 2026-12-03): "3 joints bent,
                     // none flat. Builds 5.6% of a circle, 8 7/8" off the
                     // drawing."
-                    joints: `${o.curved_joints} ${o.curved_joints === 1 ? 'joint' : 'joints'} bent, `
-                        + `${o.flat_joints ? `${o.flat_joints} flat` : 'none flat'}`,
-                    builds: `Builds ${o.percent_circle.toFixed(1)}% of a circle`,
-                    off: `${formatSmall(o.deviation_m, system)} off the drawing`
-                        + (o.within_tolerance ? '' : ', farther than Close enough allows'),
+                    joints: o.flat_joints
+                        ? _tn('{n} joint bent, {flat} flat.', '{n} joints bent, {flat} flat.', o.curved_joints, { flat: o.flat_joints })
+                        : _tn('{n} joint bent, none flat.', '{n} joints bent, none flat.', o.curved_joints),
+                    builds: o.within_tolerance
+                        ? _t('Builds {percent}% of a circle, {off} off the drawing.',
+                            { percent: o.percent_circle.toFixed(1), off: formatSmall(o.deviation_m, system) })
+                        : _t('Builds {percent}% of a circle, {off} off the drawing, farther than Close enough allows.',
+                            { percent: o.percent_circle.toFixed(1), off: formatSmall(o.deviation_m, system) }),
                     over: !o.within_tolerance,
                     chosen: o.id === r.chosen_option_id,
                     app: o.id === r.recommended_option_id,
@@ -2544,18 +2616,18 @@ class _Curve {
             if (list.side !== null) box.dataset.side = String(list.side);
             const title = document.createElement('div');
             title.style.cssText = 'font-weight: 600; color: #fff; margin: 6px 0 2px;';
-            title.textContent = list.name ? `Ways to build it, ${list.name.toLowerCase()}` : 'Ways to build it';
+            title.textContent = list.name ? _t('Ways to build it, {side}', { side: list.name }) : _t('Ways to build it');
             box.appendChild(title);
             if (list.manual) {
                 const line = document.createElement('div');
                 line.style.cssText = 'display: flex; align-items: center; gap: 6px; color: #aaa; font-size: 11px; margin-bottom: 2px;';
                 const words = document.createElement('span');
-                words.textContent = 'You picked this one by hand.';
+                words.textContent = _t('You picked this one by hand.');
                 const back = document.createElement('button');
                 back.type = 'button';
                 back.className = 'btn btn-secondary';
                 back.dataset.pick = 'auto';
-                back.textContent = 'Let the app pick';
+                back.textContent = _t('Let the app pick');
                 back.style.setProperty('padding', '1px 6px', 'important');
                 back.style.setProperty('font-size', '11px', 'important');
                 line.append(words, back);
@@ -2565,15 +2637,18 @@ class _Curve {
                 const el = document.createElement('div');
                 el.className = 'rigging-curve-way';
                 el.dataset.way = row.id;
+                if (row.chosen) el.dataset.inUse = '1';
+                if (row.over) el.dataset.over = '1';
                 el.style.cssText = `display: flex; align-items: center; gap: 6px; padding: 3px 0; border-top: 1px solid #2a2a2a; font-size: 11px; color: ${row.chosen ? '#fff' : '#bbb'};`;
                 const text = document.createElement('div');
                 text.style.cssText = 'flex: 1; min-width: 0;';
                 const top = document.createElement('div');
                 top.style.cssText = 'font-weight: 600;';
-                top.textContent = row.angles + (row.even ? ', even' : '') + (row.chosen ? ', in use' : (row.app ? ', the app\'s pick' : ''));
+                top.textContent = [row.angles, row.even ? _tc('even', 'every joint bends the same') : '',
+                                   row.chosen ? _t('in use') : row.app ? _t("the app's pick") : ''].filter(Boolean).join(', ');
                 const bottom = document.createElement('div');
                 bottom.style.color = row.over ? '#f5a623' : '#999';
-                bottom.textContent = `${row.joints}. ${row.builds}, ${row.off}.`;
+                bottom.textContent = `${row.joints} ${row.builds}`;
                 text.append(top, bottom);
                 el.appendChild(text);
                 if (!row.chosen) {
@@ -2581,14 +2656,14 @@ class _Curve {
                     use.type = 'button';
                     use.className = 'btn btn-secondary';
                     use.dataset.pick = row.id;
-                    use.textContent = 'Use this';
+                    use.textContent = _t('Use this');
                     use.style.setProperty('padding', '2px 6px', 'important');
                     use.style.setProperty('font-size', '11px', 'important');
                     use.style.flex = 'none';
-                    const what = row.angles === 'All flat' ? 'every joint flat' : row.angles;
+                    const v = { angles: row.flat ? _t('every joint flat') : row.angles, side: list.name };
                     use.setAttribute('data-tooltip', list.name
-                        ? `Use this, build the ${list.name.toLowerCase()} with ${what}. It holds until the curve, the bars or the corners change.`
-                        : `Use this, build the wall with ${what}. It holds until the curve, the bars or the wall change.`);
+                        ? _t('Use this, build the {side} with {angles}. It holds until the curve, the bars or the corners change.', v)
+                        : _t('Use this, build the wall with {angles}. It holds until the curve, the bars or the wall change.', v));
                     el.appendChild(use);
                 }
                 box.appendChild(el);
@@ -2636,6 +2711,7 @@ class _Curve {
         };
         const barTop = 22, barH = 16;
         const HAND = '#4fc3f7';
+        const cornerWord = _t('Corner');
         bars.forEach((n, i) => {
             const x = starts[i] * px;
             // a corner bar: "Corner" where it fits, its size where not; a
@@ -2645,7 +2721,7 @@ class _Curve {
                           stroke: corner ? '#f5a623' : (hand ? HAND : '#888'), 'stroke-width': 1, 'data-bar': i,
                           ...(corner ? { 'data-corner-bar': i } : {}), ...(hand && !corner ? { 'data-hand-bar': i } : {}) });
             add('text', { x: x + n * px / 2, y: barTop + 12, 'text-anchor': 'middle', 'font-size': corner ? 9 : 10, fill: corner ? '#f5a623' : '#ddd' },
-                corner && n * px >= 34 ? 'Corner' : String(n));
+                corner && n * px >= 4 + 5 * cornerWord.length ? cornerWord : String(n));
         });
         // The tags: the angle at each join that bends, over its seam, on a
         // second line where it would run into the one before.
@@ -2658,7 +2734,7 @@ class _Curve {
             const x = (j + 1) * px;
             if (picked === j) add('rect', { x: x - 4, y: barTop - 4, width: 8, height: barH + 8, fill: 'none', stroke: HAND, 'stroke-width': 1, 'data-picked-joint': j });
             if (!a && !corner && !byHand) return;
-            const text = corner ? 'Corner' : formatAngle(Math.abs(a));
+            const text = corner ? cornerWord : formatAngle(Math.abs(a));
             const half = text.length * 2.7 + 1;
             const line = x - half > ends[0] ? 0 : (x - half > ends[1] ? 1 : 0);
             ends[line] = x + half;
@@ -2674,7 +2750,7 @@ class _Curve {
             const hit = add('rect', { x: x - Math.max(3, px / 2), y: 0, width: Math.max(6, px), height: barTop + barH, fill: 'transparent',
                                       'data-joint': j, style: 'cursor: pointer;' });
             const tip = document.createElementNS(NS, 'title');
-            tip.textContent = `Joint after panel ${j + 1}: click to set its angle by hand`;
+            tip.textContent = _t('Joint after panel {panel}: click to set its angle by hand', { panel: j + 1 });
             hit.appendChild(tip);
         });
         // The datum: where the crew sets out from (0.5 is the left end).

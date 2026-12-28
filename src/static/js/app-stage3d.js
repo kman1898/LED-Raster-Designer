@@ -890,7 +890,7 @@ class _Stage3D {
             st.Orbit = orbit.OrbitControls;
             this._s3dBuildStage();
         }).catch((err) => {
-            st.failed = 'The 3D view could not load its drawing library. Placement can still be typed in the panel.';
+            st.failed = _t('The 3D view could not load its drawing library. Placement can still be typed in the panel.');
             this._s3dMessage(st.failed);
             sendClientLog('stage3d_load_failed', { error: String((err && err.message) || err) });
             throw err;
@@ -946,7 +946,7 @@ class _Stage3D {
         } catch (err) {
             st.renderer = null;
             st.webgl = false;
-            this._s3dMessage('The 3D view needs WebGL, which this browser or its graphics driver does not provide. Placement can still be typed in the panel.');
+            this._s3dMessage(_t('The 3D view needs WebGL, which this browser or its graphics driver does not provide. Placement can still be typed in the panel.'));
             sendClientLog('stage3d_no_webgl', { error: String((err && err.message) || err) });
         }
         if (st.renderer) {
@@ -1320,8 +1320,8 @@ class _Stage3D {
 
     // Why a screen picked off a curved wall stays put, in plain words.
     _s3dCurvedWords(layer, row) {
-        const name = layer.name || 'This screen';
-        return `${this._curveWallName(row)} curves as one wall, so ${name} cannot move or turn on its own. Turn the Curve off on the Header/Footer tab, or ungroup it, to move it alone.`;
+        return _t('{wall} curves as one wall, so {name} cannot move or turn on its own. Turn the Curve off on the Header/Footer tab, or ungroup it, to move it alone.',
+            { wall: this._curveWallName(row), name: layer.name || _t('This screen') });
     }
 
     // A screen a move cannot carry: a locked one, or one picked off a
@@ -1616,8 +1616,8 @@ class _Stage3D {
         const moving = multi ? multi.reduce((n, u) => n + u.shown, 0) : 0;
         if (name) {
             const lone = multi && multi.length === 1 && multi[0].all.length === 1 ? multi[0].layer : null;
-            name.textContent = multi ? (lone ? (lone.name || 'Screen') : `${moving} screens`)
-                : (group && !one ? (group.name || 'Group') : (layer.name || 'Screen'));
+            name.textContent = multi ? (lone ? (lone.name || _t('Screen')) : _tn('{n} screens', '{n} screens', moving))
+                : (group && !one ? (group.name || _t('Group')) : (layer.name || _t('Screen')));
         }
         const note = byId('s3d-group-note');
         if (note) {
@@ -1629,11 +1629,11 @@ class _Stage3D {
             let text = '';
             if (multi) {
                 text = multi.some(u => u.all.length > 1)
-                    ? 'Each one takes the figures. A group moves whole, from the middle of its bottom edge.'
-                    : 'Each one takes the figures.';
+                    ? _t('Each one takes the figures. A group moves whole, from the middle of its bottom edge.')
+                    : _t('Each one takes the figures.');
             } else if (curved) text = this._s3dCurvedWords(layer, curved);
             else if (alone) text = `${this._groupMoveOneWords(layer)}.`;
-            else if (group) text = 'Moves the whole group, from the middle of its bottom edge.';
+            else if (group) text = _t('Moves the whole group, from the middle of its bottom edge.');
             note.hidden = !text;
             note.textContent = text;
             note.dataset.groupMove = multi ? 'several' : (curved ? 'held' : (alone ? 'one' : (group ? 'group' : '')));
@@ -2292,7 +2292,7 @@ class _Stage3D {
             // A corner piece says so; its fold runs down the middle of a
             // one panel piece or along the seam of a two panel one.
             const corner = !!(row.corners && row.corners[b]);
-            const text = corner ? 'Corner' : String(span);
+            const text = corner ? _t('Corner') : String(span);
             let fontPx = Math.max(10, Math.min(texH * 0.6, w * 0.5));
             ctx.fillStyle = ink;
             ctx.font = `bold ${fontPx}px sans-serif`;
