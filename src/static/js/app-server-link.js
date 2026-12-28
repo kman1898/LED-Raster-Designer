@@ -59,10 +59,10 @@ const RETRY_MS = [1000, 1500, 2000, 3000, 5000];
 // did not quit after all: the page follows it again.
 const QUIT_SETTLE_MS = 15000;
 
-export const SERVER_GONE_TEXT = "LED Raster Designer isn't running. Start it to keep working.";
-const UPDATING_TEXT = 'LED Raster Designer is updating. This page comes back by itself when it opens again.';
-const LOST_TEXT = 'Your last changes may not have been saved.';
-const WAIT_TEXT = 'This page reconnects by itself when the app is running again.';
+export const SERVER_GONE_TEXT = _tk("LED Raster Designer isn't running. Start it to keep working.");
+const UPDATING_TEXT = _tk('LED Raster Designer is updating. This page comes back by itself when it opens again.');
+const LOST_TEXT = _tk('Your last changes may not have been saved.');
+const WAIT_TEXT = _tk('This page reconnects by itself when the app is running again.');
 
 // ── Nothing the person does reaches the page behind the overlay ──────────
 //
@@ -291,7 +291,7 @@ class _ServerLink {
             }
         } catch (_) { /* gone either way */ }
         const status = document.getElementById('status-message');
-        if (status) status.textContent = 'Not running';
+        if (status) status.textContent = _t('Not running');
         this._linkShowOverlay();
         sendClientLog('server_link_down', { why, lost: SERVER_LINK.writeLost() });
         this._linkWait(0);
@@ -330,9 +330,9 @@ class _ServerLink {
         this._linkQuit = null;
         this._linkHideOverlay();
         const status = document.getElementById('status-message');
-        if (status) status.textContent = 'Disconnected';
+        if (status) status.textContent = _t('Disconnected');
         sendClientLog('server_link_resumed', { sent, unsaved });
-        if (unsaved && typeof this._toast === 'function') this._toast(LOST_TEXT, true, 12000);
+        if (unsaved && typeof this._toast === 'function') this._toast(_t(LOST_TEXT), true, 12000);
         if (!this.socket) return;
         if (this.socket.io && typeof this.socket.io.reconnection === 'function') this.socket.io.reconnection(true);
         this.socket.connect();
@@ -368,10 +368,10 @@ class _ServerLink {
             document.body.appendChild(el);
         }
         const updating = typeof window !== 'undefined' && window.__lrdUpdateInstalling === true;
-        el.querySelector('#server-gone-text').textContent = updating ? UPDATING_TEXT : SERVER_GONE_TEXT;
-        el.querySelector('#server-gone-wait').textContent = updating ? '' : WAIT_TEXT;
+        el.querySelector('#server-gone-text').textContent = _t(updating ? UPDATING_TEXT : SERVER_GONE_TEXT);
+        el.querySelector('#server-gone-wait').textContent = updating ? '' : _t(WAIT_TEXT);
         const lost = el.querySelector('#server-gone-lost');
-        lost.textContent = LOST_TEXT;
+        lost.textContent = _t(LOST_TEXT);
         const sayLost = () => { lost.hidden = !SERVER_LINK.writeLost(); };
         sayLost();
         // A write refused after the overlay went up (a debounced save

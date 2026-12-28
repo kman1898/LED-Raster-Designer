@@ -579,7 +579,7 @@ class _BinderCombine {
         const d = t.decision;
         this._setBinderPageEdits(edits, 'Combine Binder Pages', 'binder_pages_combined',
             { page: key, pages: members, grid: `${d.cols}x${d.rows}`, scale: d.k, leftOut: tables.length + runOn.length },
-            `Binder pages combined: ${members.length} pages on one, ${d.title}${d.k < 1 ? ` (shrunk to ${Math.round(d.k * 100)}%)` : ''}`);
+            `Binder pages combined: ${members.length} pages on one, ${lrdI18n.lang() === 'en' ? d.title : key}${d.k < 1 ? ` (shrunk to ${Math.round(d.k * 100)}%)` : ''}`);
         return { ok: true, key, all: t.all, dry: t.dry, shrunk: d.k < 1, message: leftOut };
     }
 

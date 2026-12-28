@@ -84,7 +84,7 @@ class _LookTurn {
         const follow = field.querySelector('option[value=""]');
         if (follow) {
             const deg = first && r ? r.pixelMapTurnDeg(first) : 0;
-            follow.textContent = `Same as Pixel Map (${deg}°)`;
+            follow.textContent = _t('Same as Pixel Map ({angle})', { angle: `${deg}°` });
         }
         if (!first) return;
         const own = first.showRotation;

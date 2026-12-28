@@ -7,7 +7,7 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog } from './helpers.js';
 
 // What quitting does beyond this page (File > Quit, quitApp).
-const QUIT_DISCONNECTS = 'Any connected tablets and computers will disconnect.';
+const QUIT_DISCONNECTS = _tk('Any connected tablets and computers will disconnect.');
 
 class _ProjectIo {
     // The build this page is: what a saved project is stamped with as
@@ -82,9 +82,9 @@ class _ProjectIo {
         this._showSavesOut.add(landed);
         landed.then(() => this._showSavesOut.delete(landed));
         save.then(() => {
-            document.getElementById('status-message').textContent = 'Project saved';
+            document.getElementById('status-message').textContent = _t('Project saved');
             setTimeout(() => {
-                document.getElementById('status-message').textContent = 'Ready';
+                document.getElementById('status-message').textContent = _t('Ready');
             }, 2000);
         });
     }
@@ -129,9 +129,9 @@ class _ProjectIo {
         if (!result || !result.saved) return result;
         this.markProjectClean();
         this.addToRecentFiles(this._projectWithOpenRedraw(project), { path: result.path || null });
-        document.getElementById('status-message').textContent = 'Project saved to file';
+        document.getElementById('status-message').textContent = _t('Project saved to file');
         setTimeout(() => {
-            document.getElementById('status-message').textContent = 'Ready';
+            document.getElementById('status-message').textContent = _t('Ready');
         }, 2000);
         return result;
     }
@@ -229,21 +229,30 @@ class _ProjectIo {
         if (typeof navigator !== 'undefined' && navigator.webdriver
                 && !(typeof window !== 'undefined' && window.__lrdAskUnsaved === true)) return true;
         if (!this.projectHasUnsavedChanges()) return true;
-        const name = (this.project && this.project.name) || 'this project';
-        const doing = what === 'new' ? 'starting a new project'
-            : what === 'update' ? 'the app closes to install the update'
-            : what === 'quit' ? 'the app quits' : 'opening another show';
+        const name = (this.project && this.project.name) || '';
+        const question = what === 'new' ? (name
+            ? _t("Save the changes to {name} before starting a new project? If you don't save, your changes are lost.", { name })
+            : _t("Save the changes to this project before starting a new project? If you don't save, your changes are lost."))
+            : what === 'update' ? (name
+                ? _t("Save the changes to {name} before the app closes to install the update? If you don't save, your changes are lost.", { name })
+                : _t("Save the changes to this project before the app closes to install the update? If you don't save, your changes are lost."))
+            : what === 'quit' ? (name
+                ? _t("Save the changes to {name} before the app quits? If you don't save, your changes are lost.", { name })
+                : _t("Save the changes to this project before the app quits? If you don't save, your changes are lost."))
+            : (name
+                ? _t("Save the changes to {name} before opening another show? If you don't save, your changes are lost.", { name })
+                : _t("Save the changes to this project before opening another show? If you don't save, your changes are lost."));
         sendClientLog('unsaved_changes_asked', { what: what || null });
         const answer = await this.appAsk({
             id: 'unsaved-changes-modal',
-            title: 'Save changes?',
-            message: `Save the changes to ${name} before ${doing}? If you don't save, your changes are lost.`,
+            title: _t('Save changes?'),
+            message: question,
             // File > Quit says what else quitting does (quitApp).
-            detail: what === 'quit' ? QUIT_DISCONNECTS : undefined,
+            detail: what === 'quit' ? _t(QUIT_DISCONNECTS) : undefined,
             buttons: [
-                { label: 'Save', value: 'save', primary: true },
-                { label: "Don't Save", value: 'discard' },
-                { label: 'Cancel', value: 'cancel' },
+                { label: _t('Save'), value: 'save', primary: true },
+                { label: _t("Don't Save"), value: 'discard' },
+                { label: _t('Cancel'), value: 'cancel' },
             ],
             cancel: 'cancel',
         });
@@ -269,11 +278,11 @@ class _ProjectIo {
         } else {
             const go = await this.appAsk({
                 id: 'quit-app-modal',
-                title: 'Quit LED Raster Designer?',
-                message: QUIT_DISCONNECTS,
+                title: _t('Quit LED Raster Designer?'),
+                message: _t(QUIT_DISCONNECTS),
                 buttons: [
-                    { label: 'Quit', value: true, primary: true },
-                    { label: 'Cancel', value: false },
+                    { label: _t('Quit'), value: true, primary: true },
+                    { label: _t('Cancel'), value: false },
                 ],
                 cancel: false,
             });
@@ -291,12 +300,12 @@ class _ProjectIo {
             if (answer._status === 409 && answer.unsaved) {
                 const go = await this.appAsk({
                     id: 'quit-app-unsaved-modal',
-                    title: 'Quit LED Raster Designer?',
-                    message: 'The show has changes that are not saved. If you quit now, they are lost.',
-                    detail: QUIT_DISCONNECTS,
+                    title: _t('Quit LED Raster Designer?'),
+                    message: _t('The show has changes that are not saved. If you quit now, they are lost.'),
+                    detail: _t(QUIT_DISCONNECTS),
                     buttons: [
-                        { label: 'Cancel', value: false, primary: true },
-                        { label: 'Quit anyway', value: true, danger: true },
+                        { label: _t('Cancel'), value: false, primary: true },
+                        { label: _t('Quit anyway'), value: true, danger: true },
                     ],
                     cancel: false,
                 });
@@ -308,7 +317,7 @@ class _ProjectIo {
         }
         sendClientLog('quit_app_answered', { ok: !!answer.ok, status: answer._status || null });
         if (!answer.ok) {
-            this._toast(answer.error || 'The app could not be quit.', true, 6000);
+            this._toast(_tError(answer, _t('The app could not be quit.')), true, 6000);
             return false;
         }
         if (typeof this._linkQuitting === 'function') this._linkQuitting('page');
@@ -391,8 +400,8 @@ class _ProjectIo {
             return false;
         }
         sendClientLog('open_project_path_error', { path, source, message: read.error });
-        this.appAlert(`The show could not be read: ${read.error}`,
-            { id: 'open-error-modal', title: 'Could not open', detail: path });
+        this.appAlert(_t('The show could not be read: {why}', { why: read.error }),
+            { id: 'open-error-modal', title: _t('Could not open'), detail: path });
         return false;
     }
 
@@ -404,8 +413,8 @@ class _ProjectIo {
             projectData = JSON.parse(text);
         } catch (error) {
             sendClientLog('load_project_file_error', { message: error.message, source: opts.source || 'file' });
-            this.appAlert('This file is not a show the app can open: ' + error.message,
-                { id: 'open-error-modal', title: 'Could not open' });
+            this.appAlert(_t('This file is not a show the app can open: {why}', { why: error.message }),
+                { id: 'open-error-modal', title: _t('Could not open') });
             return Promise.resolve(false);
         }
         return this._openProjectData(projectData, opts);
@@ -591,8 +600,9 @@ class _ProjectIo {
                     const fiberNote = data._fiber_plan_notice;
                     delete this.project._fiber_plan_notice;
                     // ...and so is the note of the MTP breakouts it was given
-                    const mtpNote = data._mtp_breakouts_notice;
+                    const mtpNote = _tError(data, '', '_mtp_breakouts_notice');
                     delete this.project._mtp_breakouts_notice;
+                    delete this.project._mtp_breakouts_notice_said;
                     this.dedupeProjectLayers(recent ? 'load_recent_file' : 'load_project_file');
                     if (this.project.layers) {
                         this.project.layers.forEach(layer => {
@@ -678,9 +688,9 @@ class _ProjectIo {
                     }
                     if (turnedNote && typeof this._toast === 'function') this._toast(turnedNote, false, 10000);
                     document.getElementById('status-message').textContent =
-                        recent ? 'Project loaded from recent files' : 'Project loaded';
+                        recent ? _t('Project loaded from recent files') : _t('Project loaded');
                     setTimeout(() => {
-                        document.getElementById('status-message').textContent = 'Ready';
+                        document.getElementById('status-message').textContent = _t('Ready');
                     }, 2000);
                     sendClientLog('load_project_file_success', {
                         name: this.project.name,
@@ -703,7 +713,7 @@ class _ProjectIo {
                         });
                         if (typeof this._toast === 'function') {
                             this._toast(
-                                'Project upgraded to multi-canvas format (v0.8). Save to keep changes. Older app versions can no longer open this file.',
+                                _t('Project upgraded to multi-canvas format (v0.8). Save to keep changes. Older app versions can no longer open this file.'),
                                 false,
                                 10000
                             );
@@ -716,10 +726,10 @@ class _ProjectIo {
                     // never kept on the show (the server logged it too).
                     if (fiberNote && typeof fiberNote.text === 'string') {
                         const problems = Array.isArray(fiberNote.problems) ? fiberNote.problems : [];
-                        const shown = problems.slice(0, 3);
+                        const shown = _tErrors(fiberNote, 'problems').slice(0, 3);
                         const more = problems.length - shown.length;
-                        const text = [fiberNote.text, ...shown,
-                            ...(more > 0 ? [`${more} more ${more === 1 ? 'is' : 'are'} in the log.`] : [])].join(' ');
+                        const text = [_tError(fiberNote, '', 'text'), ...shown,
+                            ...(more > 0 ? [_tn('{n} more is in the log.', '{n} more are in the log.', more)] : [])].join(' ');
                         sendClientLog('fiber_plan_notice_shown', {
                             name: this.project.name, problems: problems.length, source
                         });
@@ -731,7 +741,7 @@ class _ProjectIo {
                     // and patch cables at each end as it opened (owner,
                     // 2026-12-24; processor_catalog settle_mtp_breakouts):
                     // said once, how many (the server logged it too).
-                    if (typeof mtpNote === 'string' && mtpNote) {
+                    if (mtpNote) {
                         sendClientLog('mtp_breakouts_notice_shown', { name: this.project.name, source });
                         if (typeof this._toast === 'function') this._toast(mtpNote, false, 12000);
                     }
@@ -749,17 +759,18 @@ class _ProjectIo {
                     this._projectOpening = false;
                     sendClientLog('load_project_file_error', { message: err.message, source });
                     this.resetHistory('Initial State');
-                    document.getElementById('status-message').textContent = 'Project loaded (server sync failed)';
+                    document.getElementById('status-message').textContent = _t('Project loaded (server sync failed)');
                     setTimeout(() => {
-                        document.getElementById('status-message').textContent = 'Ready';
+                        document.getElementById('status-message').textContent = _t('Ready');
                     }, 2000);
                     return false;
                 });
         } catch (error) {
             this._projectOpening = false;
             sendClientLog('load_project_file_error', { message: error.message, source });
-            this.appAlert((recent ? 'The recent show did not open: ' : 'The show did not open: ') + error.message,
-                { id: 'open-error-modal', title: 'Could not open' });
+            this.appAlert(recent ? _t('The recent show did not open: {why}', { why: error.message })
+                : _t('The show did not open: {why}', { why: error.message }),
+                { id: 'open-error-modal', title: _t('Could not open') });
             return Promise.resolve(false);
         }
     }

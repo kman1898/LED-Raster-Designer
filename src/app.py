@@ -615,7 +615,7 @@ def handle_unhandled_exception(e):
         'method': request.method if request else 'unknown',
         'traceback': error_detail,
     })
-    return jsonify({'error': f'Internal server error: {type(e).__name__}'}), 500
+    return jsonify({'error': i18n.say('Internal server error: {why}', why=type(e).__name__)}), 500
 
 
 @app.errorhandler(404)
@@ -626,7 +626,7 @@ def handle_not_found(e):
             'path': request.path,
             'method': request.method,
         })
-        return jsonify({'error': f'Not found: {request.path}'}), 404
+        return jsonify({'error': i18n.say('Not found: {path}', path=request.path)}), 404
     return e
 
 # Unique session ID generated on server start - changes each time server restarts

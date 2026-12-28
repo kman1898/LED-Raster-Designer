@@ -45,15 +45,15 @@ import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
 
 const OUTPUT_VIEWS = [
-    ['pixel-map', 'Pixel Map'],
-    ['cabinet-id', 'Cabinet ID'],
-    ['show-look', 'Show Look'],
-    ['data-flow', 'Data'],
-    ['power', 'Power'],
-    ['rigging', 'Header/Footer'],
+    ['pixel-map', _tk('Pixel Map')],
+    ['cabinet-id', _tk('Cabinet ID')],
+    ['show-look', _tk('Show Look')],
+    ['data-flow', _tk('Data')],
+    ['power', _tk('Power')],
+    ['rigging', _tk('Header/Footer')],
     // The Pixel Map with every cabinet's modules and the marked ones
     // (app-idm-locator.js), so the crew can find a bad module on the wall.
-    ['idm', 'IDM Locator'],
+    ['idm', _tk('IDM Locator')],
 ];
 
 class _OutputDisplay {
@@ -113,7 +113,7 @@ class _OutputDisplay {
     // for the whole raster of a legacy single-canvas project (id '').
     _outputDisplayCanvases() {
         const list = (this.project && Array.isArray(this.project.canvases)) ? this.project.canvases : [];
-        if (!list.length) return [{ id: '', name: (this.project && this.project.name) || 'Canvas' }];
+        if (!list.length) return [{ id: '', name: (this.project && this.project.name) || _t('Canvas') }];
         return list.filter(c => c && c.id).map(c => ({ id: c.id, name: c.name || c.id }));
     }
 
@@ -124,33 +124,33 @@ class _OutputDisplay {
         modal.id = 'output-display-modal';
         modal.className = 'modal';
         modal.style.display = 'none';
-        const views = OUTPUT_VIEWS.map(([v, label]) => `<option value="${v}">${label}</option>`).join('');
+        const views = OUTPUT_VIEWS.map(([v, label]) => `<option value="${v}">${this._esc(_t(label))}</option>`).join('');
         const canPickScreen = typeof window.getScreenDetails === 'function';
         modal.innerHTML = `
             <div class="modal-content output-display-dialog">
-                <h2>Output to Display</h2>
+                <h2>${_h('Output to Display')}</h2>
                 <div class="od-row">
-                    <label for="output-display-canvas">Canvas</label>
+                    <label for="output-display-canvas">${_h('Canvas')}</label>
                     <select id="output-display-canvas"></select>
                 </div>
                 <div class="od-row">
-                    <label for="output-display-view">View</label>
+                    <label for="output-display-view">${_h('View')}</label>
                     <select id="output-display-view">${views}</select>
                 </div>
                 <div class="od-row" id="output-display-screen-row"${canPickScreen ? '' : ' hidden'}>
-                    <label for="output-display-screen">Display</label>
-                    <select id="output-display-screen" data-tooltip="Display, The display the output opens on, full screen. Each is listed with its name, its resolution and its place on the desktop. A display that already has an output is picked last."></select>
-                    <button type="button" class="btn" id="output-display-find-screens" data-tooltip="Find displays, Ask the browser for the displays connected to this computer, so each output can open on its own.">Find displays</button>
+                    <label for="output-display-screen">${_h('Display')}</label>
+                    <select id="output-display-screen" data-tooltip="${_h('Display, The display the output opens on, full screen. Each is listed with its name, its resolution and its place on the desktop. A display that already has an output is picked last.')}"></select>
+                    <button type="button" class="btn" id="output-display-find-screens" data-tooltip="${_h('Find displays, Ask the browser for the displays connected to this computer, so each output can open on its own.')}">${_h('Find displays')}</button>
                 </div>
-                <div class="od-note" id="output-display-place-note"${canPickScreen ? ' hidden' : ''}>This browser opens each output as a window. Drag it onto its display, then click it for full screen.</div>
+                <div class="od-note" id="output-display-place-note"${canPickScreen ? ' hidden' : ''}>${_h('This browser opens each output as a window. Drag it onto its display, then click it for full screen.')}</div>
                 <div class="od-note" id="output-display-note"></div>
                 <div class="od-open" id="output-display-open-section">
-                    <div class="od-open-title">Open outputs</div>
+                    <div class="od-open-title">${_h('Open outputs')}</div>
                     <div id="output-display-open-list"></div>
                 </div>
                 <div class="od-actions">
-                    <button type="button" class="btn" id="output-display-close">Close</button>
-                    <button type="button" class="btn btn-primary" id="output-display-open" data-tooltip="Open output, Open the canvas and view above full screen on the chosen display, one canvas pixel per display pixel from the top-left corner. Open as many as you need: each display gets its own output, and every one follows your edits live.">Open output</button>
+                    <button type="button" class="btn" id="output-display-close">${_h('Close')}</button>
+                    <button type="button" class="btn btn-primary" id="output-display-open" data-tooltip="${_h('Open output, Open the canvas and view above full screen on the chosen display, one canvas pixel per display pixel from the top-left corner. Open as many as you need: each display gets its own output, and every one follows your edits live.')}">${_h('Open output')}</button>
                 </div>
             </div>`;
         document.body.appendChild(modal);
@@ -204,14 +204,15 @@ class _OutputDisplay {
         const { canvasId, view, screen } = this._outputDisplayChoice();
         const size = this._outputDisplayRasterSize(canvasId, view);
         let text = !size ? ''
-            : `Canvas ${size.width} × ${size.height} at 1:1: one canvas pixel per display pixel, at the display's resolution, from the top-left corner. What the canvas leaves unused stays black.`;
+            : _t("Canvas {width} × {height} at 1:1: one canvas pixel per display pixel, at the display's resolution, from the top-left corner. What the canvas leaves unused stays black.", size);
         let tooBig = false;
         if (size && screen) {
             const d = this._outputDisplayResolution(screen);
             if (d && (size.width > d.width || size.height > d.height)) {
                 tooBig = true;
                 const i = (this._outputDisplayScreens || []).indexOf(screen);
-                text = `This canvas is ${size.width} × ${size.height}; ${this._outputDisplayScreenName(i)} is ${d.width} × ${d.height}. Set the display to the canvas size, or use a smaller canvas. Until then its output stays black.`;
+                text = _t('This canvas is {canvas}; {display} is {size}. Set the display to the canvas size, or use a smaller canvas. Until then its output stays black.',
+                    { canvas: `${size.width} × ${size.height}`, display: this._outputDisplayScreenName(i), size: `${d.width} × ${d.height}` });
             }
         }
         note.textContent = text;
@@ -336,7 +337,7 @@ class _OutputDisplay {
         if (!screens.length) {
             const opt = document.createElement('option');
             opt.value = '';
-            opt.textContent = 'Where the browser opens it';
+            opt.textContent = _t('Where the browser opens it');
             sel.appendChild(opt);
             return;
         }
@@ -351,11 +352,12 @@ class _OutputDisplay {
             const opt = document.createElement('option');
             opt.value = String(i);
             const tags = [];
-            if (s.isPrimary) tags.push('main');
-            if (s === current) tags.push('this window');
-            if (used.has(i)) tags.push('has an output');
+            if (s.isPrimary) tags.push(_t('main'));
+            if (s === current) tags.push(_t('this window'));
+            if (used.has(i)) tags.push(_t('has an output'));
             const d = this._outputDisplayResolution(s) || { width: s.width, height: s.height };
-            opt.textContent = `${this._outputDisplayScreenName(i)}: ${d.width} × ${d.height} at ${Math.round(s.left || 0)}, ${Math.round(s.top || 0)}${tags.length ? ' (' + tags.join(', ') + ')' : ''}`;
+            opt.textContent = _t('{display}: {size} at {place}', { display: this._outputDisplayScreenName(i), size: `${d.width} × ${d.height}`,
+                place: `${Math.round(s.left || 0)}, ${Math.round(s.top || 0)}` }) + (tags.length ? ` (${tags.join(', ')})` : '');
             sel.appendChild(opt);
             if (firstOther < 0 && !here(s)) firstOther = i;
             if (firstFree < 0 && !here(s) && !used.has(i)) firstFree = i;
@@ -371,7 +373,7 @@ class _OutputDisplay {
 
     _outputDisplayScreenName(i) {
         const s = (this._outputDisplayScreens || [])[i];
-        return (s && s.label) || `Display ${i + 1}`;
+        return (s && s.label) || _t('Display {n}', { n: i + 1 });
     }
 
     // The display a window is on now: the index of the display (of those
@@ -396,7 +398,7 @@ class _OutputDisplay {
         const entry = this.openOutputDisplay(choice);
         if (!entry) {
             const note = document.getElementById('output-display-note');
-            if (note) note.textContent = 'The browser blocked the new window. Allow pop-ups for this address and try again.';
+            if (note) note.textContent = _t('The browser blocked the new window. Allow pop-ups for this address and try again.');
             return;
         }
         this._outputDisplayRenderList();
@@ -451,14 +453,14 @@ class _OutputDisplay {
         const entry = {
             id, win: null, native: true, feed: '', closed: false, canvasId, view,
             lastSig: null, chosenScreen: (this._outputDisplayScreens || []).indexOf(s),
-            displayIndex: s.index, displayName: s.label || `Display ${s.index + 1}`,
+            displayIndex: s.index, displayName: s.label || _t('Display {n}', { n: s.index + 1 }),
         };
         this._outputDisplayTrack(entry);
         const raster = this._outputDisplayRasterSize(canvasId, view);
         entry.opening = fetch('/api/output/native/open', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ canvas: canvasId, view, display: s.index, title: `${this._outputDisplayLabel(entry)} · Output` }),
+            body: JSON.stringify({ canvas: canvasId, view, display: s.index, title: `${this._outputDisplayLabel(entry)} · ${_t('Output')}` }),
         }).then(r => r.json().catch(() => ({})).then(j => {
             if (!r.ok || !j.ok || !j.id) throw new Error(j.error || `HTTP ${r.status}`);
             entry.feed = j.id;
@@ -475,7 +477,7 @@ class _OutputDisplay {
         })).catch(err => {
             entry.closed = true;
             const note = document.getElementById('output-display-note');
-            if (note) note.textContent = 'The output window could not be opened. Try again, or restart the app.';
+            if (note) note.textContent = _t('The output window could not be opened. Try again, or restart the app.');
             sendClientLog('output_display_native_failed', { id, message: String(err && err.message || err) });
             this._outputDisplayRenderList();
         });
@@ -767,9 +769,9 @@ class _OutputDisplay {
         const c = this._outputDisplayCanvases().find(x => x.id === entry.canvasId);
         const v = OUTPUT_VIEWS.find(([k]) => k === entry.view);
         const i = screenIndex === undefined ? this._outputDisplayEntryScreen(entry) : screenIndex;
-        const on = entry.native ? ` · on ${entry.displayName}`
-            : (i >= 0 ? ` · on ${this._outputDisplayScreenName(i)}` : '');
-        return `${c ? c.name : 'Missing canvas'} · ${v ? v[1] : entry.view}${on}`;
+        const display = entry.native ? entry.displayName : (i >= 0 ? this._outputDisplayScreenName(i) : '');
+        return [c ? c.name : _t('Missing canvas'), v ? _t(v[1]) : entry.view,
+            display ? _t('on {display}', { display }) : ''].filter(Boolean).join(' · ');
     }
 
     // `quiet`: the once-a-second poll - rewrite only when the list changed.
@@ -785,7 +787,7 @@ class _OutputDisplay {
         section.hidden = list.length === 0;
         // With one up, the button opens another beside it.
         const open = document.getElementById('output-display-open');
-        if (open) open.textContent = list.length ? 'Open another output' : 'Open output';
+        if (open) open.textContent = list.length ? _t('Open another output') : _t('Open output');
         list.forEach(e => {
             const row = document.createElement('div');
             row.className = 'od-open-row';
@@ -796,8 +798,8 @@ class _OutputDisplay {
             btn.type = 'button';
             btn.className = 'btn od-open-close';
             btn.dataset.outputId = String(e.id);
-            btn.textContent = 'Close';
-            btn.dataset.tooltip = 'Close output, Close this output window. The other outputs stay up.';
+            btn.textContent = _t('Close');
+            btn.dataset.tooltip = _t('Close output, Close this output window. The other outputs stay up.');
             row.appendChild(name);
             row.appendChild(btn);
             host.appendChild(row);
@@ -944,7 +946,7 @@ class _OutputDisplay {
         if (canvases.length) {
             target = canvases.find(c => c && c.id === entry.canvasId) || null;
             if (!target) {
-                page.missing('This canvas is no longer in the project.');
+                page.missing(_tk('This canvas is no longer in the project.'));
                 this._outputDisplayLogFrame(entry, { missing: 'canvas no longer in the project' });
                 return true;
             }
@@ -1026,7 +1028,7 @@ class _OutputDisplay {
             return shown;
         }
         try {
-            page.present(off, { title: `${this._outputDisplayLabel(entry)} · Output` });
+            page.present(off, { title: `${this._outputDisplayLabel(entry)} · ${_t('Output')}` });
         } catch (err) {
             sendClientLog('output_display_present_failed', { message: String(err && err.message || err) });
             return false;
@@ -1158,7 +1160,7 @@ class _OutputDisplay {
         }
         this._outputDisplayLogHighlight(entry, drawn, ws);
         try {
-            page.present(off, { title: `${this._outputDisplayLabel(entry)} · Output` });
+            page.present(off, { title: `${this._outputDisplayLabel(entry)} · ${_t('Output')}` });
         } catch (err) {
             sendClientLog('output_display_present_failed', { message: String(err && err.message || err) });
             return false;

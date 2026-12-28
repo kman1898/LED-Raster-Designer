@@ -684,7 +684,7 @@ class _HardwareDock {
         if (picker.dataset.lrdDevices === key) return;
         picker.dataset.lrdDevices = key;
         const keep = picker.value;
-        this._fillDeviceSelect(picker, devices, keep, 'Add a processor…');
+        this._fillDeviceSelect(picker, devices, keep, _t('Add a processor…'));
     }
 
     // ── the header bar, the attachment flag and the issues strip ─────────
@@ -841,17 +841,19 @@ class _HardwareDock {
         mark.textContent = n ? '⚑' : '✓';
         flag.appendChild(mark);
         const word = document.createElement('span');
-        word.textContent = n ? 'not all attached' : 'all attached';
+        word.textContent = n ? _t('not all attached') : _t('all attached');
         flag.appendChild(word);
         const badge = document.createElement('span');
         badge.className = 'hw-dock-flag-n';
         badge.textContent = String(n);
         flag.appendChild(badge);
+        const ports = state.unit === 'ports';
         flag.title = n
-            ? `${n} screen${n === 1 ? '' : 's'} with ${state.unit} not `
-                + 'attached. Click to list them; click a row to find its '
-                + 'screen on the canvas.'
-            : `Every screen's ${state.unit} are attached.`;
+            ? (ports ? _tn('{n} screen with ports not attached. Click to list them; click a row to find its screen on the canvas.',
+                           '{n} screens with ports not attached. Click to list them; click a row to find its screen on the canvas.', n)
+                : _tn('{n} screen with circuits not attached. Click to list them; click a row to find its screen on the canvas.',
+                      '{n} screens with circuits not attached. Click to list them; click a row to find its screen on the canvas.', n))
+            : ports ? _t('Every screen\'s ports are attached.') : _t('Every screen\'s circuits are attached.');
         if (!n) {
             // Green closes the book: the look is finished, so the open
             // state drops rather than lying in wait to reopen the rows
@@ -880,7 +882,8 @@ class _HardwareDock {
         row.appendChild(name);
         const cnt = document.createElement('span');
         cnt.className = 'hw-dock-attach-cnt';
-        cnt.textContent = `${scr.numbers.length} of ${scr.total} ${unit}`;
+        const about = { name: scr.name, n: scr.numbers.length, total: scr.total };
+        cnt.textContent = unit === 'ports' ? _t('{n} of {total} ports', about) : _t('{n} of {total} circuits', about);
         row.appendChild(cnt);
         const chips = document.createElement('span');
         chips.className = 'hw-dock-attach-chips';
@@ -895,8 +898,9 @@ class _HardwareDock {
             chips.appendChild(chip);
         });
         row.appendChild(chips);
-        row.title = `${scr.name}: ${scr.numbers.length} of ${scr.total} `
-            + `${unit} not attached. Click to center the canvas on it.`;
+        row.title = unit === 'ports'
+            ? _t('{name}: {n} of {total} ports not attached. Click to center the canvas on it.', about)
+            : _t('{name}: {n} of {total} circuits not attached. Click to center the canvas on it.', about);
         row.addEventListener('click', () => {
             this.centerCanvasOnLayer(scr.layerId);
         });
@@ -1012,8 +1016,8 @@ class _HardwareDock {
         close.type = 'button';
         close.className = 'modal-close hw-pop-close';
         close.textContent = '×';
-        close.title = 'Close';
-        close.setAttribute('aria-label', 'Close');
+        close.title = _t('Close');
+        close.setAttribute('aria-label', _t('Close'));
         close.addEventListener('click', () => {
             const id = this._hwPopover && this._hwPopover.id;
             this._hwPopoverClose();
@@ -1327,8 +1331,8 @@ class _HardwareDock {
         const procs = this._processorsResolved || [];
         if (!procs.length) {
             this._dockNote(host,
-                'No processors. Pick a model in the header above, press '
-                + 'Add, and its ports appear here to drag onto screens.');
+                _t('No processors. Pick a model in the header above, press '
+                + 'Add, and its ports appear here to drag onto screens.'));
             return;
         }
         const procEls = new Map();
@@ -1358,13 +1362,15 @@ class _HardwareDock {
             const oneBox = proc.form !== 'chassis';
             title.appendChild(this._dockHeadName({
                 value: proc.name,
-                placeholder: 'unnamed',
+                placeholder: _t('unnamed'),
                 key: `processor-name-${proc.id}`,
                 title: oneBox
-                    ? 'Name this processor. Its ports read the name: name '
-                        + 'it SR and they read SR-1, SR-2.'
-                    : `Name this processor. A ${this.unitWordFor(proc)}'s ports take the `
-                        + 'nearest name above them.',
+                    ? _t('Name this processor. Its ports read the name: name it SR and they read SR-1, SR-2.')
+                    : this.unitText(this.unitWordFor(proc), {
+                        card: _tk('Name this processor. A card\'s ports take the nearest name above them.'),
+                        processor: _tk('Name this processor. A processor\'s ports take the nearest name above them.'),
+                        other: _tk('Name this processor. A {unit}\'s ports take the nearest name above them.'),
+                    }),
                 onCommit: (val) => this._processorRequest(
                     `/api/processors/${proc.id}`, 'PUT', { name: val },
                     'Rename Processor'),
@@ -1385,8 +1391,8 @@ class _HardwareDock {
                 controls: procPills,
                 gear: {
                     id: `proc-${proc.id}`,
-                    title: 'Configure this processor: redundancy, backup, '
-                        + 'IP addresses, slots, remove.',
+                    title: _t('Configure this processor: redundancy, backup, '
+                        + 'IP addresses, slots, remove.'),
                     build: () => {
                         const p = (this._processorsResolved || [])
                             .find(x => x.id === proc.id);
@@ -1400,8 +1406,8 @@ class _HardwareDock {
             // a screen it assigns the way its first card does. Wired after
             // the augment so the name field and the ⚙ are already in it -
             // _dockWireDraggable's guard leaves a press on either alone.
-            title.title = 'Drag onto a screen to assign its ports; drag '
-                + 'along the tray to reorder.';
+            title.title = _t('Drag onto a screen to assign its ports; drag '
+                + 'along the tray to reorder.');
             this._dockWireDraggable(title, {
                 type: 'processor', processorId: proc.id,
                 title: proc.name || proc.deviceName,
@@ -1420,7 +1426,7 @@ class _HardwareDock {
                 warn.style.color = '#d05a52';
                 warn.style.lineHeight = '1.4';
                 warn.style.margin = '2px 6px 4px';
-                warn.textContent = span.message;
+                warn.textContent = _tError(span, '', 'message');
                 wrap.appendChild(warn);
             }
             // ...open, it stands under the processor's strip, above its
@@ -1501,7 +1507,7 @@ class _HardwareDock {
         // cousin wears - dragging it is pointless (every port is refused as
         // a return end) but hiding it would hide where the returns land.
         const cardTag = card.backupFor
-            ? ` (backs up ${card.backupFor.title})` : '';
+            ? ` (${_t('backs up {main}', { main: card.backupFor.title })})` : '';
         // A one-box unit's card IS the unit: it has no name of its own
         // (the processor strip holds the unit's one name slot), so its
         // header carries no name field and its drag wears the unit's name.
@@ -1520,10 +1526,7 @@ class _HardwareDock {
         // name everywhere, so its header reads the slot it sits in - "Slot
         // 2", the gear rows' word - never "Card 2" beside a field reading
         // "Card 3".
-        const slotTitle = this.cardTypedName(proc, card)
-            ? (this.cardSlotTitle(proc, card)
-                .replace(/^Card /, 'Slot ') || '')
-            : this.cardSlotTitle(proc, card);
+        const slotTitle = this._dockSlotTitle(proc, card);
         const model = slotTitle || (card.unitTitle
             ? `${card.unitTitle} · ${card.deviceName}` : card.deviceName);
         const head = this._dockBuildHandle(
@@ -1538,17 +1541,23 @@ class _HardwareDock {
             model + cardTag,
             '',
             (this.procIsCardBased(proc)
-                ? 'Drag the whole card onto a screen: its unplaced ports fill in '
+                ? _t('Drag the whole card onto a screen: its unplaced ports fill in '
                     + 'order up to the port under your cursor. Cards keep their slot '
-                    + 'order. Drag the processor’s line to reorder.'
-                : `Drag the whole ${word} onto a screen: its unplaced ports fill in `
-                    + 'order up to the port under your cursor.')
+                    + 'order. Drag the processor’s line to reorder.')
+                : this.unitText(word, {
+                    card: _tk('Drag the whole card onto a screen: its unplaced ports fill in '
+                        + 'order up to the port under your cursor.'),
+                    processor: _tk('Drag the whole processor onto a screen: its unplaced ports fill in '
+                        + 'order up to the port under your cursor.'),
+                    other: _tk('Drag the whole {unit} onto a screen: its unplaced ports fill in '
+                        + 'order up to the port under your cursor.'),
+                }))
                 // In a copy mode, the second drag makes a mirror screen
                 // (owner, 2026-11-01 - app-mirror-screens.js).
                 + (card.copyTrunks === 'mirror' || card.copyTrunks === 'per-box'
-                    ? ' Then drag it onto a matching second screen to make '
+                    ? ` ${_t('Then drag it onto a matching second screen to make '
                         + 'that screen a copy of the first, fed from the copy '
-                        + 'outputs.'
+                        + 'outputs.')}`
                     : ''),
             // The header's glance: how full the card is, the retired
             // panel's per-card usage foot worn as n/N and a fill line - so
@@ -1622,19 +1631,27 @@ class _HardwareDock {
             controls: cardControls,
             name: unitFace ? null : {
                 value: card.name,
-                placeholder: proc.name || 'unnamed',
+                placeholder: proc.name || _t('unnamed'),
                 key: `processor-card-name-${card.id}`,
-                title: `Name this ${word}. Its ports read the name: name it `
-                    + 'SR and they read SR-1, SR-2.',
+                title: this.unitText(word, {
+                    card: _tk('Name this card. Its ports read the name: name it SR and they read SR-1, SR-2.'),
+                    processor: _tk('Name this processor. Its ports read the name: name it SR and they read SR-1, SR-2.'),
+                    other: _tk('Name this {unit}. Its ports read the name: name it SR and they read SR-1, SR-2.'),
+                }),
                 onCommit: (val) => this._processorRequest(
                     `/api/processors/${proc.id}/cards/${card.id}`, 'PUT',
                     { name: val }, `Rename ${Word}`),
             },
             gear: {
                 id: `card-${card.id}`,
-                title: `Configure this ${word}: templates, mode, breakout `
-                    + 'boxes, remove. Redundancy is set behind the '
-                    + 'processor\'s \u2699.',
+                title: this.unitText(word, {
+                    card: _tk('Configure this card: templates, mode, breakout boxes, remove. '
+                        + 'Redundancy is set behind the processor\'s \u2699.'),
+                    processor: _tk('Configure this processor: templates, mode, breakout boxes, remove. '
+                        + 'Redundancy is set behind the processor\'s \u2699.'),
+                    other: _tk('Configure this {unit}: templates, mode, breakout boxes, remove. '
+                        + 'Redundancy is set behind the processor\'s \u2699.'),
+                }),
                 build: () => {
                     const found = this._dockFindCard(card.id);
                     return found ? this._buildCardGearContent(found.proc,
@@ -1814,8 +1831,8 @@ class _HardwareDock {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'hw-dock-addbox';
-        btn.textContent = '+ Box';
-        btn.title = `Add a breakout box to this ${this.unitWordFor(proc, card)}.`;
+        btn.textContent = _t('+ Box');
+        btn.title = this._dockAddBoxTip(this.unitWordFor(proc, card));
         btn.dataset.lrdField = `dock-addbox-${card.id}`;
         btn.dataset.hwpop = `addbox-${card.id}`;
         btn.addEventListener('click', (e) => {
@@ -1846,7 +1863,7 @@ class _HardwareDock {
         btn.type = 'button';
         btn.className = 'hw-dock-addbox hw-dock-addunit';
         btn.textContent = `+ ${word}`;
-        btn.title = `Add a ${kind.name} on ${empty.name}.`;
+        btn.title = _t('Add a {model} on {output}.', { model: kind.name, output: empty.name });
         btn.dataset.lrdField = `dock-addunit-${proc.id}`;
         btn.addEventListener('click', (e) => {
             e.stopPropagation();
@@ -1873,7 +1890,7 @@ class _HardwareDock {
         slot.appendChild(plus);
         const text = document.createElement('span');
         text.textContent = fits.length === 1
-            ? `Add a ${fits[0].name}` : 'Add a breakout box';
+            ? _t('Add a {model}', { model: fits[0].name }) : _t('Add a breakout box');
         slot.appendChild(text);
         const free = document.createElement('span');
         free.className = 'hw-dock-addslot-free';
@@ -1881,8 +1898,9 @@ class _HardwareDock {
         slot.appendChild(free);
         const word = this.unitWordFor(proc, card);
         slot.title = fits.length === 1
-            ? `Add a ${fits[0].name} to this ${word}.`
-            : `Add a breakout box to this ${word}.`;
+            ? this.unitText(word, { card: _tk('Add a {model} to this card.'), processor: _tk('Add a {model} to this processor.'),
+                                    other: _tk('Add a {model} to this {unit}.') }, { model: fits[0].name })
+            : this._dockAddBoxTip(word);
         slot.addEventListener('click', (e) => {
             e.stopPropagation();
             if (fits.length === 1 && !this._dockCopyPlacements(card, fits).length) {
@@ -1895,8 +1913,28 @@ class _HardwareDock {
         return slot;
     }
 
+    _dockAddBoxTip(word) {
+        return this.unitText(word, { card: _tk('Add a breakout box to this card.'), processor: _tk('Add a breakout box to this processor.'),
+                                     other: _tk('Add a breakout box to this {unit}.') });
+    }
+
+    // The slot a card sits in, for its header: "Card 2", or "Slot 2" beside
+    // a name somebody typed; '' on a processor without cards.
+    _dockSlotTitle(proc, card) {
+        const title = this.cardSlotTitle(proc, card);
+        if (!title || !this.cardTypedName(proc, card)) return title;
+        const slot = proc.slots.find(s => s && s.card && s.card.id === card.id);
+        return _t('Slot {n}', { n: (slot.index || 0) + 1 });
+    }
+
+    // A sentence with "a {type}" or "an {type}" in it, by the name's sound
+    // in English (_aAn). `texts` are marked with _tk where they are written.
+    _dockAnText(name, texts, values) {
+        return _t(this._aAn(name) === 'an' ? texts.an : texts.a, values);
+    }
+
     _dockTrunksFreeText(card) {
-        return `${card.trunksFree} of ${card.trunks} trunks free`;
+        return _t('{n} of {total} trunks free', { n: card.trunksFree, total: card.trunks });
     }
 
     // The list both open: the fitting models, read fresh from the card
@@ -1921,11 +1959,12 @@ class _HardwareDock {
             const landing = typeof this.boxCopyLanding === 'function'
                 ? this.boxCopyLanding(found.card, d.addInputs || d.defaultInputs || d.trunksIn || 1) : null;
             if (landing && !landing.pair) {
-                item.textContent = `${d.name} on ${landing.title}`;
+                item.textContent = _t('{model} on {output}', { model: d.name, output: landing.title });
                 const name = landing.primary ? (landing.primary.displayTitle
                     || landing.primary.name || landing.primary.deviceName) : '';
-                item.title = `Goes on ${landing.title}, which copies ${landing.copies}`
-                    + (name ? ` (${name})` : '') + '.';
+                item.title = name
+                    ? _t('Goes on {output}, which copies {main} ({box}).', { output: landing.title, main: landing.copies, box: name })
+                    : _t('Goes on {output}, which copies {main}.', { output: landing.title, main: landing.copies });
             }
             item.dataset.lrdField = `dock-addbox-${cardId}-${d.pickKey || d.id}`;
             item.addEventListener('click',
@@ -1940,10 +1979,12 @@ class _HardwareDock {
             const item = document.createElement('button');
             item.type = 'button';
             item.className = 'btn hw-dock-addbox-item';
-            item.textContent = `${c.fit.name} on ${c.title}`;
-            item.title = `Put a ${c.fit.name} on ${c.title}, the copy of `
-                + `${c.copies}: it backs up or mirrors what ${c.copies} `
-                + 'carries, the unit\'s own ports where no box is on it.';
+            item.textContent = _t('{model} on {output}', { model: c.fit.name, output: c.title });
+            item.title = c.copies
+                ? _t('Put a {model} on {output}, the copy of {main}: it backs up or mirrors what {main} carries, '
+                    + 'the unit\'s own ports where no box is on it.', { model: c.fit.name, output: c.title, main: c.copies })
+                : _t('Put a {model} on {output}, the copy of its primary: it backs up or mirrors what its primary carries, '
+                    + 'the unit\'s own ports where no box is on it.', { model: c.fit.name, output: c.title });
             item.dataset.lrdField = `dock-addbox-${cardId}-${c.fit.pickKey || c.fit.id}-opt${c.trunk}`;
             item.addEventListener('click',
                 () => this._dockAddBox(cardId, c.fit.id, c.inputs, c.trunk));
@@ -1986,7 +2027,7 @@ class _HardwareDock {
         // for a box on OPT 3-4, never just the first
         const copies = (t, n = 1) => {
             const hit = (card.copyTrunkList || []).find(c => c.trunkIndex === t);
-            return hit ? span(hit.copiesTrunk, n) : 'its primary';
+            return hit ? span(hit.copiesTrunk, n) : '';
         };
         const out = [];
         const seen = new Set();
@@ -2012,7 +2053,7 @@ class _HardwareDock {
             } else if (fit.singleInput && full > 1) {
                 seen.add(fit.id);
                 out.push({ fit: Object.assign({}, fit, {
-                               name: `${fit.name.replace(/ \(1 .*\)$/, '')} (1 ${this._boxInputWord(fit)})` }),
+                               name: `${fit.name.replace(/ \(1 .*\)$/, '')} (1 ${this._dockInputWord(fit)})` }),
                            trunk: open[0], inputs: 1, title: span(open[0], 1),
                            copies: copies(open[0]) });
             }
@@ -2085,7 +2126,7 @@ class _HardwareDock {
     _dockBoxCountText(cvts) {
         const byModel = new Map();
         (cvts || []).forEach(c => {
-            const model = c.deviceName || 'box';
+            const model = c.deviceName || _t('box');
             byModel.set(model, (byModel.get(model) || 0) + 1);
         });
         return [...byModel].map(([model, n]) => `${n} × ${model}`)
@@ -2098,7 +2139,7 @@ class _HardwareDock {
     // prints the model: "XD  A ↔ B", never "XD  XD A ↔ XD B".
     _dockBoxLabel(cvt, bare) {
         if (cvt.name) return cvt.name;
-        const title = cvt.displayTitle || cvt.deviceName || 'box';
+        const title = cvt.displayTitle || cvt.deviceName || _t('box');
         const model = cvt.deviceName || '';
         if (bare && model && title.startsWith(`${model} `)) {
             return title.slice(model.length + 1);
@@ -2149,9 +2190,9 @@ class _HardwareDock {
         // sockets carry the mirror's runs, not the primary's again. A box
         // bound as another's backup (backupOf - a NovaStar Backup-mode
         // OPT 3-4) is a loop's far end, which its strip already says.
-        const tag = cvt.copyRole === 'mirror' ? ' (mirror)'
+        const tag = cvt.copyRole === 'mirror' ? ` (${_t('mirror')})`
             : (cvt.duplicateOf && !cvt.backupOf && !this.boxLoopMixed(cvt)
-                ? ' (copy)' : '');
+                ? ` (${_t('copy')})` : '');
         // Four boxes all reading "XD" are four sections nobody
         // can tell apart, so an unnamed box on a trunked card wears its
         // trunk letter - "XD A" - the letters the pairing rule
@@ -2190,12 +2231,12 @@ class _HardwareDock {
             // Mirror, or on a copy OPT of a card in Copy mode) makes a
             // mirror when dropped (app-mirror-screens _mirrorBoxDropPlan).
             this._dockBoxIsMirror(card, cvt)
-                ? 'Drag this box onto the screen that should copy the screen '
+                ? _t('Drag this box onto the screen that should copy the screen '
                     + 'on the box it copies. That screen becomes the mirror, '
-                    + 'and its run lands on this box.'
-                : 'Drag the whole box onto a screen: the screen\'s ports fill '
+                    + 'and its run lands on this box.')
+                : _t('Drag the whole box onto a screen: the screen\'s ports fill '
                     + 'onto this box\'s sockets in order from the first '
-                    + 'unassigned.',
+                    + 'unassigned.'),
             boxCount && boxCount.of
                 ? { frac: boxCount.taken / boxCount.of, over: false,
                     text: `${boxCount.taken}/${boxCount.of}`,
@@ -2212,17 +2253,20 @@ class _HardwareDock {
             controls: [this._dockBuildDataCableSheetButton(boxOwner)],
             name: {
                 value: cvt.name,
-                placeholder: cvt.displayTitle || 'unnamed',
+                placeholder: cvt.displayTitle || _t('unnamed'),
                 key: `processor-cvt-name-${cvt.id}`,
-                title: 'Name this box. Its sockets read the name the '
-                    + `way a ${this.unitWordFor(proc, card)}'s ports read the ${this.unitWordFor(proc, card)}'s.`,
+                title: this.unitText(this.unitWordFor(proc, card), {
+                    card: _tk('Name this box. Its sockets read the name the way a card\'s ports read the card\'s.'),
+                    processor: _tk('Name this box. Its sockets read the name the way a processor\'s ports read the processor\'s.'),
+                    other: _tk('Name this box. Its sockets read the name the way a {unit}\'s ports read the {unit}\'s.'),
+                }),
                 onCommit: (val) => this._processorRequest(
                     `/api/processors/${proc.id}/cvts/${cvt.id}`, 'PUT',
                     { name: val }, 'Rename Breakout Box'),
             },
             gear: {
                 id: `box-${cvt.id}`,
-                title: 'Configure this box: templates, facts, remove.',
+                title: _t('Configure this box: templates, facts, remove.'),
                 build: () => {
                     const found = this._dockFindCvt(cvt.id);
                     return found ? this._buildBoxGearContent(
@@ -2245,13 +2289,13 @@ class _HardwareDock {
             note.dataset.lrdField = `box-unbacked-${cvt.id}`;
             note.style.color = '#c8a04a';
             note.textContent = unbacked;
-            note.title = `This box has more ports than its backup carries: ${unbacked}.`;
+            note.title = _t('This box has more ports than its backup carries: {ports}.', { ports: unbacked });
             boxHead.appendChild(note);
         }
         if (row && row.far) {
             const end = document.createElement('span');
             end.className = 'hw-dock-loop-end';
-            end.textContent = '· backup';
+            end.textContent = `· ${_t('backup')}`;
             const field = boxHead.querySelector('.hw-dock-name, .hw-dock-unit-name');
             if (field) field.after(end);
         }
@@ -2299,13 +2343,14 @@ class _HardwareDock {
         tag.textContent = words;
         if (mode && words === this.fiberModeWord(mode)) {
             tag.dataset.fiberMode = mode;
-            tag.title = `${box.deviceName || 'This box'} is a ${this.fiberModeWord(mode, true)} box: `
-                + `its fiber is ${this.fiberModeWord(mode, true)}. Single mode and multimode `
-                + 'never share a fiber cable.';
+            const about = { box: box.deviceName || _t('This box') };
+            tag.title = mode === 'single'
+                ? _t('{box} is a single mode box: its fiber is single mode. Single mode and multimode never share a fiber cable.', about)
+                : _t('{box} is a multimode box: its fiber is multimode. Single mode and multimode never share a fiber cable.', about);
         } else {
             tag.dataset.fiberMode = 'mixed';
-            tag.title = 'Each box of this pair takes its own fiber. Single mode and multimode '
-                + 'never share a fiber cable.';
+            tag.title = _t('Each box of this pair takes its own fiber. Single mode and multimode '
+                + 'never share a fiber cable.');
         }
         const after = head.querySelector('.hw-dock-unit-name, .hw-dock-name');
         if (after) after.after(tag);
@@ -2318,7 +2363,7 @@ class _HardwareDock {
     // (boxLoopPorts' `loopOf`), by that box's own number - "the backup of
     // port 1 on CVT10 B" - or the unit's own port.
     _dockLoopSocketText(card, port) {
-        return `, the backup of ${this._dockLoopBackedName(card, port)}`;
+        return `, ${_t('the backup of {main}', { main: this._dockLoopBackedName(card, port) })}`;
     }
 
     // The port a port-by-port backup socket backs up, as words: "port 1 on
@@ -2326,8 +2371,8 @@ class _HardwareDock {
     _dockLoopBackedName(card, port) {
         const lo = port.loopOf;
         const main = lo.boxId ? ((card && card.cvts) || []).find(b => b.id === lo.boxId) : null;
-        return `${lo.boxId ? '' : 'own '}port ${lo.local}`
-            + (main ? ` on ${this._dockBoxLabel(main)}` : '');
+        if (!lo.boxId) return _t('own port {n}', { n: lo.local });
+        return main ? _t('port {n} on {box}', { n: lo.local, box: this._dockBoxLabel(main) }) : _t('port {n}', { n: lo.local });
     }
 
     // A loop pair as ONE strip (owner, 2026-09-25, "option 2"). The header
@@ -2347,8 +2392,8 @@ class _HardwareDock {
         strip.className = 'hw-dock-loop';
         const nums = this.boxMainPorts(near).map(p => p.number);
         const range = (ports) => this.fiberStrandRangeText(ports.map(p => p.localNumber));
-        const farNames = slices.map(s => (s.box === near ? `its own sockets ${range(s.ports)}`
-            : this._dockBoxLabel(s.box))).join(' and ');
+        const farNames = this._dockAndText(slices.map(s => (s.box === near
+            ? _t('its own sockets {range}', { range: range(s.ports) }) : this._dockBoxLabel(s.box))));
         // The strip counts PRIMARIES over the sockets that can carry one,
         // one box's worth (owner, 2026-11-04: "we're drawing in the
         // primaries and the backups are automatic, so we don't need to
@@ -2360,7 +2405,7 @@ class _HardwareDock {
         // The strip's model: the near box's, else the first far box's (a
         // box with no device name of its own), else just "Box".
         const farBox = (slices.find(s => s.box && s.box !== near) || {}).box;
-        const model = near.deviceName || (farBox && farBox.deviceName) || 'Box';
+        const model = near.deviceName || (farBox && farBox.deviceName) || _t('Box');
         const counts = [this.trayPrimaryCount(card, near)]
             .concat(slices.filter(s => s.box !== near)
                 .map(s => this.trayPrimaryCount(card, s.box, s.ports)))
@@ -2377,11 +2422,9 @@ class _HardwareDock {
             `loop-${near.id}`,
             model,
             '',
-            `${farNames} ${slices.length > 1 ? 'back' : 'backs'} up `
-            + `${this._dockBoxLabel(near)}. `
-            + 'Drag this header onto a screen to fill '
-            + `${this._dockBoxLabel(near)}; its returns come home on `
-            + `${farNames}.`,
+            _tn('{backup} backs up {main}. Drag this header onto a screen to fill {main}; its returns come home on {backup}.',
+                '{backup} back up {main}. Drag this header onto a screen to fill {main}; its returns come home on {backup}.',
+                slices.length, { backup: farNames, main: this._dockBoxLabel(near) }),
             of ? { frac: taken / of, over: false, text: `${taken}/${of}`,
                    title: this.trayCountTitle({ taken, of }, farNames) }
                 : null);
@@ -2390,16 +2433,13 @@ class _HardwareDock {
         names.textContent = this._dockLoopNames(near, slices);
         const tag = document.createElement('span');
         tag.className = 'hw-dock-redpill hw-dock-looptag';
-        tag.textContent = 'backup';
+        tag.textContent = _t('backup');
         tag.title = slices.some(s => s.mixed)
-            ? `${farNames} ${slices.length > 1 ? 'back' : 'backs'} up `
-                + `${this._dockBoxLabel(near)}: each socket in `
-                + 'its row carries the return of the port it is numbered '
-                + `with on ${this._dockBoxLabel(near)}.`
-            : `${farNames} backs up `
-                + `${this._dockBoxLabel(near)}: each of its sockets `
-                + 'carries the return of the same socket on '
-                + `${this._dockBoxLabel(near)}.`;
+            ? _tn('{backup} backs up {main}: each socket in its row carries the return of the port it is numbered with on {main}.',
+                  '{backup} back up {main}: each socket in its row carries the return of the port it is numbered with on {main}.',
+                  slices.length, { backup: farNames, main: this._dockBoxLabel(near) })
+            : _t('{backup} backs up {main}: each of its sockets carries the return of the same socket on {main}.',
+                 { backup: farNames, main: this._dockBoxLabel(near) });
         const before = head.querySelector(
             '.hw-dock-unit-use, .hw-dock-headbar, .hw-dock-unit-info');
         head.insertBefore(names, before || null);
@@ -2482,7 +2522,7 @@ class _HardwareDock {
             seen.add(s.box.id);
             const owner = { kind: 'cvt', id: s.box.id, procId: proc.id,
                             cardId: card.id, rec: s.box };
-            const caption = `${this._dockBoxLabel(s.box)} · backup`;
+            const caption = `${this._dockBoxLabel(s.box)} · ${_t('backup')}`;
             this.boxSheetPorts(s.box).forEach((p, i) => out.push({
                 ...p, sheetOwner: owner, sheetCaption: i ? null : caption }));
         });
@@ -2534,12 +2574,10 @@ class _HardwareDock {
     // reads: its slot or model ("Card 2", "VX1000"), then its typed name.
     _dockCardSheetHeading(proc, card) {
         const typed = this.cardTypedName(proc, card);
-        const slot = typed
-            ? (this.cardSlotTitle(proc, card).replace(/^Card /, 'Slot ') || '')
-            : this.cardSlotTitle(proc, card);
+        const slot = this._dockSlotTitle(proc, card);
         const model = slot || (card.unitTitle
             ? `${card.unitTitle} · ${card.deviceName}` : card.deviceName);
-        const tag = card.backupFor ? ` (backs up ${card.backupFor.title})` : '';
+        const tag = card.backupFor ? ` (${_t('backs up {main}', { main: card.backupFor.title })})` : '';
         return [model + tag, typed].filter(Boolean).join(' ');
     }
 
@@ -2550,9 +2588,9 @@ class _HardwareDock {
         const btn = this._dockBuildDataCableSheetButton({ kind: 'proc', id: proc.id });
         btn.classList.replace('hw-dock-cablebtn-data', 'hw-dock-cablebtn-proc');
         btn.title = btn.classList.contains('hw-dock-cablebtn-on')
-            ? 'Cable list of every box on this processor. Click to close it.'
-            : 'Cable list of every box on this processor, primaries and '
-                + 'backups, folded or open. Click to open it.';
+            ? _t('Cable list of every box on this processor. Click to close it.')
+            : _t('Cable list of every box on this processor, primaries and '
+                + 'backups, folded or open. Click to open it.');
         return btn;
     }
 
@@ -2596,17 +2634,17 @@ class _HardwareDock {
         btn.classList.toggle('hw-dock-cablebtn-on', open);
         btn.setAttribute('aria-pressed', String(open));
         btn.setAttribute('aria-label', open
-            ? 'Close every processor\'s cable list'
-            : 'Open every processor\'s cable list');
+            ? _t('Close every processor\'s cable list')
+            : _t('Open every processor\'s cable list'));
         btn.dataset.tooltip = !any
-            ? 'Cable lists, Opens every processor\'s cable list at once. '
-                + 'Add a breakout box or cable a port and there is one to open.'
+            ? _t('Cable lists, Opens every processor\'s cable list at once. '
+                + 'Add a breakout box or cable a port and there is one to open.')
             : open
-                ? 'Cable lists, Every processor\'s cable list is open. Click to '
-                    + 'close them all. Each processor\'s own ≡ still opens or closes one.'
-                : 'Cable lists, Open every processor\'s cable list at once: snakes, '
+                ? _t('Cable lists, Every processor\'s cable list is open. Click to '
+                    + 'close them all. Each processor\'s own ≡ still opens or closes one.')
+                : _t('Cable lists, Open every processor\'s cable list at once: snakes, '
                     + 'home runs and fiber of every box. Each processor\'s own ≡ still '
-                    + 'opens or closes one.';
+                    + 'opens or closes one.');
     }
 
     // The list itself: each section under its heading, built by the box
@@ -2653,7 +2691,7 @@ class _HardwareDock {
             controls: [sheet],
             gear: {
                 id: `boxfold-${owner.id}`,
-                title: 'Configure this box: templates, facts, remove.',
+                title: _t('Configure this box: templates, facts, remove.'),
                 build: () => {
                     const found = this._dockFindCvt(owner.id);
                     return found ? this._buildBoxGearContent(
@@ -2812,16 +2850,15 @@ class _HardwareDock {
                 // be this very box's own first socket.
                 who.style.color = '#c8a04a';
                 const bu = port.backsUp;
-                who.textContent = `backs up ${bu.label
-                    || `${bu.boxTitle ? `${bu.boxTitle} ` : ''}port `
-                        + `${bu.localPort || bu.port}`}`;
+                who.textContent = _t('backs up {main}', { main: bu.label
+                    || this._dockPortWords(bu.localPort || bu.port, bu.boxTitle) });
             } else {
                 who.style.color = '#6a6a6a';
-                who.textContent = 'free';
+                who.textContent = _t('free');
             }
         } else if (occupants.length > 1) {
             who.style.color = '#d05a52';
-            who.textContent = 'clash';
+            who.textContent = _t('clash');
         } else if (occupants[0].role === 'return' || loopEnd) {
             // Derived occupancy: the socket carries this screen-port's
             // return, following its main - the role's gold, because the
@@ -2830,8 +2867,7 @@ class _HardwareDock {
             tile.classList.add('lrd-tile-gold');
             tile.dataset.lrdReturn = '1';
             who.style.color = '#c8a04a';
-            who.textContent =
-                `${occupants[0].name} P${occupants[0].number} return`;
+            who.textContent = _t('{port} return', { port: `${occupants[0].name} P${occupants[0].number}` });
         } else {
             who.style.color = 'var(--ps-dim, #c0c0c0)';
             who.textContent = occupants[0].name;
@@ -2867,31 +2903,27 @@ class _HardwareDock {
         }
         tile.appendChild(face);
 
-        face.title = `Port ${spoken}`
+        const backing = port.backsUp ? port.backsUp.label
+            || _t('port {n} on {box}', { n: port.backsUp.localPort || port.backsUp.port,
+                                         box: port.backsUp.boxTitle || port.backsUp.cardTitle }) : '';
+        const state = occupants.length
+            ? occupants.map(o => (o.role === 'return' || loopEnd
+                ? _t('{port} return', { port: `${o.name} P${o.number}` }) : `${o.name} P${o.number}`)).join(', ')
+            : idleLoopEnd ? _t('free, the backup of {main}, which carries nothing yet', { main: backing })
+                : port.backsUp ? _t('backs up {main}', { main: backing }) : _t('free');
+        face.title = _t('Port {n}', { n: spoken })
             + (port.label ? `, ${port.label}` : '')
-            + (occupants.length
-                ? `: ${occupants.map(o => `${o.name} P${o.number}`
-                    + (o.role === 'return' || loopEnd ? ' return' : '')).join(', ')}`
-                : (idleLoopEnd
-                    ? `: free, the backup of ${bu.label
-                        || `port ${bu.localPort || bu.port} on `
-                            + `${bu.boxTitle || bu.cardTitle}`}, which `
-                        + 'carries nothing yet'
-                : port.backsUp
-                    ? `: backs up ${port.backsUp.label
-                        || `port ${port.backsUp.localPort
-                            || port.backsUp.port} on ${port.backsUp.boxTitle
-                            || port.backsUp.cardTitle}`}`
-                    : ': free'))
+            + `: ${state}`
             + (port.loopOf ? this._dockLoopSocketText(card, port) : '')
-            + (port.beyondCeiling ? `, beyond this ${this.unitWordFor(proc, card)}’s ceiling` : '')
-            + '. Click to edit'
+            + (port.beyondCeiling ? `, ${this.unitText(this.unitWordFor(proc, card), {
+                card: _tk('beyond this card’s ceiling'), processor: _tk('beyond this processor’s ceiling'),
+                other: _tk('beyond this {unit}’s ceiling') })}` : '')
+            + '. '
             + (port.backsUp
-                ? '. A backup port is that port\'s return end, so nothing '
-                    + 'else can land on it.'
-                : '; drag onto a port run to place it there'
-                    + (occupants.some(o => !o.role)
-                        ? '; drag back onto this tray to release it.' : '.'));
+                ? _t('Click to edit. A backup port is that port\'s return end, so nothing else can land on it.')
+                : occupants.some(o => !o.role)
+                    ? _t('Click to edit; drag onto a port run to place it there; drag back onto this tray to release it.')
+                    : _t('Click to edit; drag onto a port run to place it there.'));
 
         // How full the socket is, worn twice (ground meter + bottom bar),
         // scored by the canvas badge's own authority - see _dockPortFill.
@@ -2904,8 +2936,7 @@ class _HardwareDock {
         this._dockWireDraggable(face, {
             type: 'port', cardId: card.id, port: port.number,
             title: port.label
-                || `${boxTitle || this.cardShortName(proc, card) || card.name || card.deviceName} `
-                + `port ${spoken}`,
+                || this._dockPortWords(spoken, boxTitle || this.cardShortName(proc, card) || card.name || card.deviceName),
         }, `port-${card.id}-${port.number}`);
 
         // A box's backups of its own outputs ride no snake of their own.
@@ -2945,7 +2976,7 @@ class _HardwareDock {
         const input = document.createElement('input');
         input.type = 'text';
         input.value = value || '';
-        input.placeholder = placeholder || 'unnamed';
+        input.placeholder = placeholder || _t('unnamed');
         input.title = manual ? titles.named : titles.unnamed;
         input.dataset.lrdField = fieldKey;
         input.style.padding = '0 3px';
@@ -2978,7 +3009,7 @@ class _HardwareDock {
         const cell = document.createElement('div');
         cell.className = 'hw-dock-port-snake';
         const cap = document.createElement('label');
-        cap.textContent = 'Snake';
+        cap.textContent = _t('Snake');
         cell.appendChild(cap);
         cell.appendChild(this._dockBuildSnakePicker(owner, socket,
             this.dataPortSnake(owner, socket),
@@ -3033,7 +3064,7 @@ class _HardwareDock {
         names.style.gap = '4px';
         names.style.margin = '0 0 4px 0';
         names.appendChild(this._buildPortNameField(
-            'Name',
+            _t('Name'),
             `processor-port-name-${card.id}-${port.number}`,
             (card.portNames || {})[String(port.number)],
             // No name anywhere upstream means no processor-derived label at
@@ -3042,25 +3073,31 @@ class _HardwareDock {
             port.label,
             port.labelSource === 'manual',
             {
-                named: 'Named by hand. Clear the box to go back to the '
-                    + `${this.unitWordFor(proc, card)}’s template.`,
-                unnamed: `Name this port. It beats the ${this.unitWordFor(proc, card)}’s template for `
-                    + 'this port only.',
+                named: this.unitText(this.unitWordFor(proc, card), {
+                    card: _tk('Named by hand. Clear the box to go back to the card’s template.'),
+                    processor: _tk('Named by hand. Clear the box to go back to the processor’s template.'),
+                    other: _tk('Named by hand. Clear the box to go back to the {unit}’s template.'),
+                }),
+                unnamed: this.unitText(this.unitWordFor(proc, card), {
+                    card: _tk('Name this port. It beats the card’s template for this port only.'),
+                    processor: _tk('Name this port. It beats the processor’s template for this port only.'),
+                    other: _tk('Name this port. It beats the {unit}’s template for this port only.'),
+                }),
             },
             (val) => renameEnd(val, card.portNames, 'Naming',
                                { name: val }, 'Rename Processor Port')));
         names.appendChild(this._buildPortNameField(
-            'Return',
+            _tc('Return', 'backup port'),
             `processor-port-return-${card.id}-${port.number}`,
             (card.returnPortNames || {})[String(port.number)],
             port.returnLabel,
             port.returnLabelSource === 'manual',
             {
-                named: 'Named by hand. Clear the box to go back to the '
-                    + 'name derived from the primary (R1-1 for P1-1).',
-                unnamed: 'Name this port’s redundancy run. Left blank it is '
+                named: _t('Named by hand. Clear the box to go back to the '
+                    + 'name derived from the primary (R1-1 for P1-1).'),
+                unnamed: _t('Name this port’s redundancy run. Left blank it is '
                     + 'derived from the primary: its leading P becomes R '
-                    + '(R1-1 for P1-1), any other name takes an R after it.',
+                    + '(R1-1 for P1-1), any other name takes an R after it.'),
             },
             (val) => renameEnd(val, card.returnPortNames, 'Naming the return of',
                                { returnName: val }, 'Rename Processor Port Return')));
@@ -3080,25 +3117,25 @@ class _HardwareDock {
             // A port with nothing on it says so. The chip face says it too,
             // but the open editor must not go silent where the face spoke.
             who.style.color = '#4a4a4a';
-            who.textContent = 'free';
-            who.title = 'No screen is on this port.';
+            who.textContent = _t('free');
+            who.title = _t('No screen is on this port.');
         } else {
             const loopEnd = !!(opts.loopEnd && !port.backsUp);
-            const parts = occupants.map(o => `${o.name} P${o.number}`
-                + (o.role === 'return' || loopEnd ? ' return' : ''));
+            const parts = occupants.map(o => (o.role === 'return' || loopEnd
+                ? _t('{port} return', { port: `${o.name} P${o.number}` }) : `${o.name} P${o.number}`));
             const derived = occupants.length === 1
                 && (occupants[0].role === 'return' || loopEnd);
             who.style.color = occupants.length > 1 ? '#d05a52'
                 : (derived ? '#c8a04a' : 'var(--ps-dim, #c0c0c0)');
             who.textContent = parts.join(', ')
-                + (occupants.length > 1 ? ' (clash)' : '');
+                + (occupants.length > 1 ? ` (${_t('clash')})` : '');
             who.title = occupants.length > 1
-                ? `${parts.join(' and ')} both claim this port. Nothing has `
-                  + 'been renumbered. See Port Numbering.'
+                ? _t('{ports} both claim this port. Nothing has been renumbered. See Port Numbering.',
+                     { ports: this._dockAndText(parts) })
                 : (derived
-                    ? `${occupants[0].name} port ${occupants[0].number}'s `
-                      + 'return end. It follows the main and clears with it.'
-                    : `${occupants[0].name}, its port ${occupants[0].number}`);
+                    ? _t('{name} port {n}\'s return end. It follows the main and clears with it.',
+                         { name: occupants[0].name, n: occupants[0].number })
+                    : _t('{name}, its port {n}', { name: occupants[0].name, n: occupants[0].number }));
         }
         row.appendChild(who);
         wrap.appendChild(names);
@@ -3115,9 +3152,8 @@ class _HardwareDock {
             copy.style.color = '#c8a04a';
             copy.style.margin = '0 0 4px 0';
             const primary = (card.ports || []).find(p => p.number === port.mirrorOf);
-            copy.textContent = `Copies ${primary && primary.label
-                ? primary.label : `port ${primary ? primary.localNumber : port.mirrorOf}`}`
-                + ' for a mirror screen.';
+            copy.textContent = _t('Copies {main} for a mirror screen.', { main: primary && primary.label
+                ? primary.label : _t('port {n}', { n: primary ? primary.localNumber : port.mirrorOf }) });
             wrap.appendChild(copy);
         }
 
@@ -3130,20 +3166,18 @@ class _HardwareDock {
             role.style.fontSize = '11px';
             role.style.color = '#c8a04a';
             role.style.margin = '0 0 4px 0';
-            role.textContent = `Backs up ${port.backsUp.label
-                || `port ${port.backsUp.localPort || port.backsUp.port} `
-                    + `on ${port.backsUp.boxTitle || port.backsUp.cardTitle}`}`
-                + '. This socket carries its return.';
+            role.textContent = _t('Backs up {main}. This socket carries its return.', { main: port.backsUp.label
+                || _t('port {n} on {box}', { n: port.backsUp.localPort || port.backsUp.port,
+                                             box: port.backsUp.boxTitle || port.backsUp.cardTitle }) });
             wrap.appendChild(role);
         } else if (port.backedBy) {
             const back = document.createElement('div');
             back.style.fontSize = '11px';
             back.style.color = 'var(--ps-dim, #c0c0c0)';
             back.style.margin = '0 0 4px 0';
-            back.textContent = `Return comes back on ${port.backedBy.label
-                || `port ${port.backedBy.localPort || port.backedBy.port} `
-                    + `on ${port.backedBy.boxTitle
-                        || port.backedBy.cardTitle}`}.`;
+            back.textContent = _t('Return comes back on {backup}.', { backup: port.backedBy.label
+                || _t('port {n} on {box}', { n: port.backedBy.localPort || port.backedBy.port,
+                                             box: port.backedBy.boxTitle || port.backedBy.cardTitle }) });
             wrap.appendChild(back);
         }
 
@@ -3162,7 +3196,7 @@ class _HardwareDock {
             const cap = document.createElement('span');
             cap.style.fontSize = '10px';
             cap.style.color = 'var(--ps-dim, #c0c0c0)';
-            cap.textContent = 'Backed by';
+            cap.textContent = _t('Backed by');
             pick.appendChild(cap);
 
             const cardSel = document.createElement('select');
@@ -3191,10 +3225,10 @@ class _HardwareDock {
             portBox.dataset.lrdField =
                 `processor-port-backup-port-${card.id}-${port.number}`;
             portBox.style.width = '52px';
-            portBox.placeholder = 'port';
+            portBox.placeholder = _t('port');
             portBox.value = picked ? String(picked.port) : '';
-            portBox.title = 'The port whose socket carries this one’s '
-                + 'return. Blank means no backup.';
+            portBox.title = _t('The port whose socket carries this one’s '
+                + 'return. Blank means no backup.');
 
             // Through the same PUT the name boxes use - one route, one rule
             // about what a port edit is.
@@ -3271,7 +3305,7 @@ class _HardwareDock {
             const why = this._socaPlanEmptyReason(cur);
             if (why) {
                 this._dockPowerWarnings.push({
-                    text: `No circuits on ${cur.name}: ${why}`,
+                    text: _t('No circuits on {name}: {reason}', { name: cur.name, reason: why }),
                 });
             }
         }
@@ -3284,8 +3318,8 @@ class _HardwareDock {
         const distros = this.getDistros ? this.getDistros() : [];
         if (!distros.length) {
             this._dockNote(host,
-                'No distros. Press + Add distro above and its multis appear '
-                + 'here to drag onto circuits.');
+                _t('No distros. Press + Add distro above and its multis appear '
+                + 'here to drag onto circuits.'));
             return;
         }
         // The roll-up's per-distro amps, read once for the headers' glance
@@ -3340,12 +3374,11 @@ class _HardwareDock {
                                        ...collisions.map(c => c.number));
                 this._dockPowerWarnings.push({
                     mild: true,
-                    text: `${rec.name} names two multis on `
-                        + `${d ? this.distroLabel(d) : 'one distro'}: ${l.name} at `
-                        + `No. ${rec.number}, ${collisions.map(c =>
-                            `${c.layerName} at No. ${c.number}`).join(', ')}. `
-                        + `Same ${d ? this.distroBoxType(d, rec.number).type.name : 'one'}? `
-                        + `Pin both to No. ${minNo}.`,
+                    text: d ? _t('{name} names two multis on {distro}: {places}. Same {type}? Pin both to No. {n}.',
+                                 { name: rec.name, distro: this.distroLabel(d), n: minNo, places: this._dockMultiPlaces(l, rec, collisions),
+                                   type: this.distroBoxType(d, rec.number).type.name })
+                        : _t('{name} names two multis on one distro: {places}. Same one? Pin both to No. {n}.',
+                             { name: rec.name, n: minNo, places: this._dockMultiPlaces(l, rec, collisions) }),
                 });
             }
         }
@@ -3371,8 +3404,8 @@ class _HardwareDock {
             `distro-${d.id}`,
             '',
             this.distroSupplyText(d),
-            'Drag onto a screen: its unassigned multis land on this distro. '
-            + 'Drag along the tray to reorder.',
+            _t('Drag onto a screen: its unassigned multis land on this distro. '
+            + 'Drag along the tray to reorder.'),
             load && load.ratingA > 0 ? this._dockDistroGlance(d, load) : null);
         // The whole header bar is the distro's handle (owner pick C,
         // 2026-10-20): shaded, a bigger grip than the multi strips' own,
@@ -3391,35 +3424,34 @@ class _HardwareDock {
             const thru = load.thru && load.thru.over ? load.thru : null;
             const worst = thru ? thru.worstLeg : load.worstLeg;
             const leg = (thru ? thru.legs : load.legs) && worst
-                ? ` worst leg ${this.distroLegLabel(d, worst)}` : '';
+                ? _t('worst leg {leg}', { leg: this.distroLegLabel(d, worst) }) : '';
             const rule = this.distroMainLimit(d);
             const note = this.distroMainLimitNote(rule);
             const amps = thru ? thru.amps : load.amps;
             const pct = load.ratingA > 0 ? (amps / load.ratingA) * 100 : 0;
-            const fig = `${this.distroLabel(d)}${thru ? ` with ${thru.names.join(', ')} thru it` : ''}`
-                + `${leg ? `,${leg}` : ''} ${amps.toFixed(1)} A / `
+            const fig = (thru ? _t('{distro} with {names} thru it', { distro: this.distroLabel(d), names: thru.names.join(', ') })
+                : this.distroLabel(d))
+                + `${leg ? `, ${leg}` : ''} ${amps.toFixed(1)} A / `
                 + `${+load.limitA.toFixed(1)} A`
-                + (note ? ` (${note}, continuous)` : ` (${Math.round(pct)}%)`);
+                + (note ? ` (${_t('{note}, continuous', { note })})` : ` (${Math.round(pct)}%)`);
             // screens planned by average count at their average (owner,
             // 2026-12-17): the figure at max in the row's hover
             const maxText = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, d) : '';
             if (load.overloadAccepted) {
                 this._dockPowerWarnings.push({
-                    mild: true, text: `${fig}: over, accepted`,
+                    mild: true, text: `${fig}: ${_t('over, accepted')}`,
                     ...(maxText ? { title: maxText } : {}),
                 });
             } else {
                 this._dockPowerWarnings.push({
-                    text: `${fig}: OVER`,
+                    text: `${fig}: ${_t('OVER')}`,
                     ...(maxText ? { title: maxText } : {}),
                     offer: {
-                        label: 'Accept overload',
-                        title: `Accept ${this.distroLabel(d)}'s overload: the error turns `
-                            + 'amber and reads accepted, the figures stay. Uncheck it '
-                            + 'behind the distro\'s ⚙. One undoable step.'
+                        label: _t('Accept overload'),
+                        title: _t('Accept {distro}\'s overload: the error turns amber and reads accepted, the figures stay. '
+                            + 'Uncheck it behind the distro\'s ⚙. One undoable step.', { distro: this.distroLabel(d) })
                             + (rule.us && !rule.main100
-                                ? ' If the main is 100% rated, check Main 100% rated '
-                                    + 'behind the ⚙ instead.' : ''),
+                                ? ` ${_t('If the main is 100% rated, check Main 100% rated behind the ⚙ instead.')}` : ''),
                         run: () => {
                             this.updateDistro(d.id, { overloadAccepted: true },
                                               'Accept Overload');
@@ -3448,12 +3480,12 @@ class _HardwareDock {
         if (this.distroLegNames(d).length >= 2) {
             bal = document.createElement('button');
             bal.className = 'btn hw-dock-btn';
-            bal.textContent = 'Balance';
+            bal.textContent = _t('Balance');
             bal.dataset.lrdField = `distro-balance-${d.id}`;
-            bal.title = 'Balance legs. Searches which set of six breakers '
+            bal.title = _t('Balance legs. Searches which set of six breakers '
                 + 'each partly-filled multi on THIS distro should land on. '
                 + 'A full multi balances itself, so only short ones move. '
-                + 'Nothing changes until you accept it.';
+                + 'Nothing changes until you accept it.');
             bal.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.showBalanceDialog(d.id);
@@ -3462,10 +3494,10 @@ class _HardwareDock {
         this._dockHeadAugment(head, {
             name: {
                 value: d.name,
-                placeholder: 'distro',
+                placeholder: _t('distro'),
                 key: `distro-name-${d.id}`,
-                title: 'Name this power source. Multis on it follow the '
-                    + 'name: a distro named SL feeds SL1, SL2.',
+                title: _t('Name this power source. Multis on it follow the '
+                    + 'name: a distro named SL feeds SL1, SL2.'),
                 onCommit: (val) => {
                     this.updateDistro(d.id, { name: val });
                     this._restateNaming();
@@ -3473,8 +3505,8 @@ class _HardwareDock {
             },
             gear: {
                 id: `distro-${d.id}`,
-                title: 'Configure this distro: rating, voltage, phase, '
-                    + 'phasing, location, remove.',
+                title: _t('Configure this distro: rating, voltage, phase, '
+                    + 'phasing, location, remove.'),
                 build: () => {
                     const raw = this.getDistros().find(x => x.id === d.id);
                     return raw ? this._buildDistroGearContent(raw) : null;
@@ -3493,9 +3525,9 @@ class _HardwareDock {
             tag.dataset.lrdDistroSuffix = d.id;
             tag.textContent = label.slice(typed.length);
             tag.style.color = 'var(--ps-faint, #969696)';
-            tag.title = `Another distro is also named ${typed}: this one reads ${label} on the `
+            tag.title = _t('Another distro is also named {name}: this one reads {label} on the '
                 + 'map, the pull sheet and the binder, and its boxes and circuits follow it. '
-                + 'Rename one to drop the suffix.';
+                + 'Rename one to drop the suffix.', { name: typed, label });
             nameField.insertAdjacentElement('afterend', tag);
         }
         // The voltage tag, Balance and the gear ride as ONE group at the
@@ -3517,7 +3549,7 @@ class _HardwareDock {
         cue.className = 'hw-dock-dragcue';
         cue.setAttribute('aria-hidden', 'true');
         const cueText = document.createElement('i');
-        cueText.dataset.cue = 'Drag onto a screen';
+        cueText.dataset.cue = _t('Drag onto a screen');
         cue.appendChild(cueText);
         head.appendChild(cue);
         head.appendChild(acts);
@@ -3650,17 +3682,20 @@ class _HardwareDock {
                 heading: `${type.name} × ${info.row.count}`,
             });
         }
-        const paired = info.row.pairedWith
-            ? ` · paired with ${this._faceRowSummary(d, info.row.pairedWith)}, the same circuits` : '';
-        const tip = `${info.row.count} × ${type.name} on ${name}, one circuit each with its own `
-            + `cable to the screen${paired}. Drag the row onto a screen: its first free output `
-            + 'takes the screen\'s next unassigned circuit. Drag one chip onto a circuit to '
-            + 'land that circuit on that output.';
+        const about = { n: info.row.count, type: type.name, distro: name };
+        const tip = info.row.pairedWith
+            ? _t('{n} × {type} on {distro}, one circuit each with its own cable to the screen · paired with {row}, the same circuits. '
+                + 'Drag the row onto a screen: its first free output takes the screen\'s next unassigned circuit. '
+                + 'Drag one chip onto a circuit to land that circuit on that output.',
+                { ...about, row: this._faceRowSummary(d, info.row.pairedWith) })
+            : _t('{n} × {type} on {distro}, one circuit each with its own cable to the screen. '
+                + 'Drag the row onto a screen: its first free output takes the screen\'s next unassigned circuit. '
+                + 'Drag one chip onto a circuit to land that circuit on that output.', about);
         const head = this._dockBuildHandle(
             { type: 'plug', distroId: d.id, output: type.id, title: `${name} · ${type.name}` },
             `drow-${d.id}-${info.row.id}`,
             `${type.name} × ${info.row.count}`,
-            `${used}/${info.row.count} used · ${amps.toFixed(1)} A`,
+            `${_t('{used}/{total} used', { used, total: info.row.count })} · ${amps.toFixed(1)} A`,
             tip,
             { frac: info.row.count ? used / info.row.count : 0, over: false,
               text: `${used}/${info.row.count}` });
@@ -3679,7 +3714,7 @@ class _HardwareDock {
     _faceRowSummary(d, rowId) {
         const face = this.distroFace(d);
         const info = face && face.rowInfo.get(rowId);
-        if (!info) return 'another row';
+        if (!info) return _t('another row');
         return `${info.row.count} × ${this.faceBoxType(d, info.boxes[0]).name}`;
     }
 
@@ -3712,20 +3747,19 @@ class _HardwareDock {
             top.appendChild(corner);
         }
         if (face) {
-            face.title = `${this.distroBoxName(d, box.number)}: ${type.name}, one circuit. `
-                + face.title;
+            face.title = `${_t('{box}: {type}, one circuit.', { box: this.distroBoxName(d, box.number), type: type.name })} ${face.title}`;
         }
         const editor = tile.querySelector('.lrd-tile-body');
         if (editor) {
             holders.forEach(h => {
                 const l = layerOf(h);
                 if (!l) return;
-                const tip = `The cable from ${this.distroBoxName(d, box.number)} to ${l.name}, in `
-                    + `${this.cableUnitWord()}. It goes on the pull sheet as `
-                    + `${this.directCableType(type.cable, l)}.`
+                const tip = _t('The cable from {box} to {screen}, in {unit}. It goes on the pull sheet as {cable}.',
+                               { box: this.distroBoxName(d, box.number), screen: l.name, unit: this.cableUnitWord(),
+                                 cable: this.directCableType(type.cable, l) })
                     + this.cableStockHint((l.powerSocaLengths || {})[h.soca], 'direct');
                 const cell = this._buildPortNameField(
-                    `Cable (${this.cableUnitAbbr()})`, `direct-length-${l.id}-${h.soca}`,
+                    _t('Cable ({unit})', { unit: this.cableUnitAbbr() }), `direct-length-${l.id}-${h.soca}`,
                     (l.powerSocaLengths || {})[h.soca] || '',
                     this.cableUnit() === 'm' ? '10' : '25', false,
                     { named: tip, unnamed: tip },
@@ -3756,18 +3790,18 @@ class _HardwareDock {
         const amps = thru ? thru.amps : load.amps;
         if (load.over) {
             extra.push(load.overloadAccepted
-                ? { cls: 'hw-dock-unit-flag hw-dock-unit-flag-ok', text: 'OVER · accepted',
-                    title: 'Overload accepted. Uncheck it behind the ⚙.' }
-                : { cls: 'hw-dock-unit-flag', text: 'OVER',
+                ? { cls: 'hw-dock-unit-flag hw-dock-unit-flag-ok', text: `${_t('OVER')} · ${_t('accepted')}`,
+                    title: _t('Overload accepted. Uncheck it behind the ⚙.') }
+                : { cls: 'hw-dock-unit-flag', text: _t('OVER'), over: true,
                     title: thru && thru.over
-                        ? `With ${thru.names.join(', ')} powered thru it, the busiest leg is past the limit.`
-                        : 'The busiest leg is past the limit.' });
+                        ? _t('With {names} powered thru it, the busiest leg is past the limit.', { names: thru.names.join(', ') })
+                        : _t('The busiest leg is past the limit.') });
         }
         // A breaker larger than what it feeds on one of its circuits: a red
         // OVER of its own, never amber, never accepted (owner, 2026-11-11).
         const brk = (this._dockBreakerOver || []).filter(g => g.distro && g.distro.id === d.id);
         if (brk.length && !(load.over && !load.overloadAccepted)) {
-            extra.push({ cls: 'hw-dock-unit-flag', text: 'OVER', data: { lrdBreakerOver: d.id },
+            extra.push({ cls: 'hw-dock-unit-flag', text: _t('OVER'), over: true, data: { lrdBreakerOver: d.id },
                          title: brk.map(g => g.text).join(' ') });
         } else if (brk.length) {
             const flag = extra[extra.length - 1];
@@ -3777,11 +3811,11 @@ class _HardwareDock {
         // A Soca two-fer's pair past its breaker's limit: the same red OVER.
         const tw = (this._dockTwoferOver || []).filter(r => r.distro && r.distro.id === d.id);
         if (tw.length) {
-            const flag = extra.find(x => x.text === 'OVER');
+            const flag = extra.find(x => x.over);
             if (flag) {
                 flag.title = `${flag.title || ''} ${tw.map(r => r.text).join(' ')}`.trim();
             } else {
-                extra.push({ cls: 'hw-dock-unit-flag', text: 'OVER', data: { lrdTwoferOver: d.id },
+                extra.push({ cls: 'hw-dock-unit-flag', text: _t('OVER'), over: true, data: { lrdTwoferOver: d.id },
                              title: tw.map(r => r.text).join(' ') });
             }
         }
@@ -3793,13 +3827,16 @@ class _HardwareDock {
                 ? (load.overloadAccepted ? 'hw-dock-unit-use-accepted' : 'hw-dock-unit-use-over')
                 : '',
             text: `${amps.toFixed(1)}/${+limit.toFixed(1)} A`,
-            title: (thru ? `${this.distroLabel(d)}'s own busiest leg is ${load.amps.toFixed(1)} A; with `
-                + `${thru.names.join(', ')} powered thru it, its power in carries ${amps.toFixed(1)} A. ` : '')
-                + `Busiest leg ${amps.toFixed(1)} A of a ${+limit.toFixed(1)} A limit`
-                + (note ? `, ${note}: a show load is continuous, and a standard main `
-                    + 'carries 80% of its rating continuously. Check Main 100% rated '
-                    + 'behind the ⚙ if it is.'
-                    : (rule.main100 ? ', the main is 100% rated.' : ', the rating.'))
+            title: (thru ? `${_t('{distro}\'s own busiest leg is {own} A; with {names} powered thru it, its power in carries {amps} A.',
+                                 { distro: this.distroLabel(d), own: load.amps.toFixed(1), names: thru.names.join(', '),
+                                   amps: amps.toFixed(1) })} ` : '')
+                + (note ? _t('Busiest leg {amps} A of a {limit} A limit, {note}: a show load is continuous, and a standard main '
+                        + 'carries 80% of its rating continuously. Check Main 100% rated behind the ⚙ if it is.',
+                        { amps: amps.toFixed(1), limit: +limit.toFixed(1), note })
+                    : rule.main100 ? _t('Busiest leg {amps} A of a {limit} A limit, the main is 100% rated.',
+                                        { amps: amps.toFixed(1), limit: +limit.toFixed(1) })
+                        : _t('Busiest leg {amps} A of a {limit} A limit, the rating.',
+                             { amps: amps.toFixed(1), limit: +limit.toFixed(1) }))
                 // the figure at max where screens planned by average count
                 // at their average (owner, 2026-12-17): no mark, the max here
                 + (typeof this.loadAtMaxText === 'function' && this.loadAtMaxText(load, d)
@@ -3816,16 +3853,16 @@ class _HardwareDock {
         if (!load || !load.legs) return null;
         const row = document.createElement('div');
         row.className = 'hw-dock-legs';
-        row.title = 'Leg loading. Per-leg current is a phasor sum: '
+        row.title = _t('Leg loading. Per-leg current is a phasor sum: '
             + 'line-to-line circuits sit 30 degrees off each leg\'s '
             + 'line-to-neutral reference, so they are not simply added. '
-            + 'Imbalance is NEMA-style: max deviation from the average.';
+            + 'Imbalance is NEMA-style: max deviation from the average.');
         const tone = load.imbalancePct > 20 ? 'hw-dock-legs-bad'
             : load.imbalancePct > 10 ? 'hw-dock-legs-warn' : '';
         if (tone) row.classList.add(tone);
         const cap = document.createElement('span');
         cap.className = 'hw-dock-legs-cap';
-        cap.textContent = 'LEGS';
+        cap.textContent = _t('LEGS');
         row.appendChild(cap);
         const names = load.legs.names || ['X', 'Y', 'Z'];
         const labels = load.legs.labels || names;
@@ -3848,7 +3885,7 @@ class _HardwareDock {
         });
         const im = document.createElement('span');
         im.textContent = load.imbalancePct > 1
-            ? `±${Math.round(load.imbalancePct)}%` : 'even';
+            ? `±${Math.round(load.imbalancePct)}%` : _tc('even', 'balanced legs');
         row.appendChild(im);
         return row;
     }
@@ -3864,8 +3901,8 @@ class _HardwareDock {
         row.dataset.lrdThru = d.id;
         row.textContent = this.distroThruText(load);
         const atMax = typeof this.loadAtMaxText === 'function' ? this.loadAtMaxText(load, d) : '';
-        row.title = `${this.distroLabel(d)}'s own load plus every distro powered thru it, leg by leg: `
-            + 'its power in and its input carry all of it.' + (atMax ? ` ${atMax}` : '');
+        row.title = _t('{distro}\'s own load plus every distro powered thru it, leg by leg: '
+            + 'its power in and its input carry all of it.', { distro: this.distroLabel(d) }) + (atMax ? ` ${atMax}` : '');
         if (load.thru.over) {
             row.classList.add(load.overloadAccepted ? 'hw-dock-thru-accepted' : 'hw-dock-thru-over');
             row.dataset.lrdThruOver = '1';
@@ -3889,12 +3926,14 @@ class _HardwareDock {
         const name = this.distroLabel(d);
         types.forEach(t => {
             const chip = this._plugChip(t);
-            chip.title = `${t.name} from ${name}. Drag onto a screen: the `
-                + `next free multi on ${name} lands on the screen's next `
-                + `unassigned circuits as ${this._aAn(t.name)} ${t.name}. The circuits it `
-                + `would feed light up under the cursor, and the ${t.name} `
-                + 'that lands wears its type chip. Refused, with the reason, when '
-                + `the screen\'s breakout does not take ${this._aAn(t.name)} ${t.name}.`;
+            chip.title = this._dockAnText(t.name, {
+                a: _tk('{type} from {distro}. Drag onto a screen: the next free multi on {distro} lands on the screen\'s next '
+                    + 'unassigned circuits as a {type}. The circuits it would feed light up under the cursor, and the {type} '
+                    + 'that lands wears its type chip. Refused, with the reason, when the screen\'s breakout does not take a {type}.'),
+                an: _tk('{type} from {distro}. Drag onto a screen: the next free multi on {distro} lands on the screen\'s next '
+                    + 'unassigned circuits as an {type}. The circuits it would feed light up under the cursor, and the {type} '
+                    + 'that lands wears its type chip. Refused, with the reason, when the screen\'s breakout does not take an {type}.'),
+            }, { type: t.name, distro: name });
             this._dockWireDraggable(chip, {
                 type: 'plug', distroId: d.id, output: t.id,
                 title: `${name} · ${t.name}`,
@@ -3913,7 +3952,7 @@ class _HardwareDock {
         row.className = 'hw-dock-outputs';
         const cap = document.createElement('span');
         cap.className = 'hw-dock-outputs-cap';
-        cap.textContent = 'OUTPUTS';
+        cap.textContent = _t('OUTPUTS');
         row.appendChild(cap);
         const chips = document.createElement('div');
         chips.className = 'hw-dock-outputs-chips';
@@ -3946,14 +3985,18 @@ class _HardwareDock {
             const paired = infos.filter(info => info.row.pairedWith)
                 .map(info => this._faceRowSummary(d, info.row.pairedWith));
             const chip = this._plugChip(Object.assign({}, t, {
-                sub: `× ${count}${paired.length ? ' · paired' : ''}`,
+                sub: `× ${count}${paired.length ? ` · ${_t('paired')}` : ''}`,
             }));
-            chip.title = `${count} × ${t.name} on ${name}, ${free} free`
-                + (paired.length ? `, paired with ${[...new Set(paired)].join(' and ')} `
-                    + '(the same circuits)' : '')
-                + `. Drag onto a screen: the next free ${t.name} takes the screen's next `
-                + (t.kind === 'direct' ? 'unassigned circuit.' : 'unassigned multi.')
-                + ' Refused, with the reason, when the screen cannot run on it.';
+            const about = { n: count, type: t.name, distro: name, free };
+            chip.title = (paired.length
+                ? _t('{n} × {type} on {distro}, {free} free, paired with {rows} (the same circuits).',
+                     { ...about, rows: this._dockAndText([...new Set(paired)]) })
+                : _t('{n} × {type} on {distro}, {free} free.', about))
+                + ` ${t.kind === 'direct'
+                    ? _t('Drag onto a screen: the next free {type} takes the screen\'s next unassigned circuit. '
+                        + 'Refused, with the reason, when the screen cannot run on it.', about)
+                    : _t('Drag onto a screen: the next free {type} takes the screen\'s next unassigned multi. '
+                        + 'Refused, with the reason, when the screen cannot run on it.', about)}`;
             const group = infos.map(info => `face:${info.row.id}`);
             this._dockWireDraggable(chip, {
                 type: 'plug', distroId: d.id, output: t.id, group,
@@ -4089,12 +4132,11 @@ class _HardwareDock {
         if (typeInfo.clash) {
             sec.classList.add('hw-dock-multi-clash');
             this._dockPowerWarnings.push({
-                text: `${boxName} is typed ${boxType.name} but holds `
-                    + `${typeInfo.implied.name} circuits.`,
+                text: _t('{box} is typed {type} but holds {holds} circuits.',
+                         { box: boxName, type: boxType.name, holds: typeInfo.implied.name }),
                 offer: {
-                    label: `Make it ${typeInfo.implied.name}`,
-                    title: `Retype ${boxName} to follow its circuits. `
-                        + 'One undoable step.',
+                    label: _t('Make it {type}', { type: typeInfo.implied.name }),
+                    title: _t('Retype {box} to follow its circuits. One undoable step.', { box: boxName }),
                     run: () => {
                         this.setDistroBoxType(d.id, n, typeInfo.implied.id);
                         this.renderHardwareDock();
@@ -4116,7 +4158,7 @@ class _HardwareDock {
             : { ratingA: feedLegA, pct: 1, limitA: feedLegA, us: false, main100: false };
         const feedNote = typeof this.distroMainLimitNote === 'function' ? this.distroMainLimitNote(feedRule) : '';
         const feedLimitText = `${+feedRule.limitA.toFixed(2)} A`
-            + (feedNote ? ` (${feedNote})` : (feedRule.main100 ? ' (100% rated main)' : ''));
+            + (feedNote ? ` (${feedNote})` : (feedRule.main100 ? ` (${_t('100% rated main')})` : ''));
         if (feedLegA > 0 && (memberRecs.length || fed.length)
                 && typeof this.boxFeedLegAmps === 'function') {
             const fl = this.boxFeedLegAmps(d, memberRecs.filter(r => r.s), n);
@@ -4129,44 +4171,48 @@ class _HardwareDock {
                     // its plug, and "feed" is retired display language
                     // (owner, 2026-11-02); one decimal, as every other
                     // line of the strip.
-                    text: `${boxName}: L21-30 leg at ${worst.toFixed(1)} A / ${feedLimitText}, OVER`,
+                    text: _t('{box}: L21-30 leg at {amps} A / {limit}, OVER',
+                             { box: boxName, amps: worst.toFixed(1), limit: feedLimitText }),
                 });
             }
         }
         byTail.forEach((list, t) => {
             if (list.length > 1) {
                 this._dockPowerWarnings.push({
-                    text: `${boxName} circuit ${t} is claimed twice (`
-                        + `${list.map(h => `${h.who} ${h.label}`).join(' + ')}`
-                        + ').',
+                    text: _t('{box} circuit {n} is claimed twice ({names}).',
+                             { box: boxName, n: t, names: list.map(h => `${h.who} ${h.label}`).join(' + ') }),
                 });
             }
         });
 
         // a Soca two-fer's leg by its own name ("SL2B"), never its number
         const legTw = typeof this.twoferOf === 'function' ? this.twoferOf(d, n) : null;
-        const tip = `${legTw ? `${boxName}, leg ${legTw.leg} of the Soca two-fer`
-            : `${this.distroLabel(d)} multi ${n}`}: `
-            + (members.length
-                ? `${members.map(m => m.layerName).join(' and ')}, `
-                    + (free.length
-                        ? `circuits ${this._fmtTails(free)} free`
-                        : 'no circuits free')
-                : (fed.length ? `circuits ${this._fmtTails(free)} free` : 'free'))
-            + fed.map(f => `. Circuit ${f.tail} powers breakout box `
-                + `${f.p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ')}, ${f.amps.toFixed(1)} A`).join('')
-            + (feedLegA > 0
-                ? `. L21-30 feed, ${feedLimitText} per leg` : '')
-            + (overflow ? `. OVERFLOW: more circuits than the `
-                + `${boxSize === 1 ? 'one' : boxSize === 3 ? 'three' : 'six'} ${this._aAn(boxType.name)} ${boxType.name} holds` : '')
-            + (typeInfo.faceBox && typeInfo.faceBox.paired
-                ? `. Paired with ${this._faceRowSummary(d, typeInfo.faceBox.primaryRowId)}, `
-                    + 'the same circuits; patch a circuit to one connector or the other' : '')
-            + '. Drag onto a circuit to land that circuit\'s multi here: '
-            + 'the first circuit takes the whole multi, a later circuit '
-            + `splits it there and this ${boxType.name} takes the rest`
-            + (members.length
-                ? '; drag back onto this tray to unassign it.' : '.');
+        const freeText = free.length ? _t('circuits {list} free', { list: this._fmtTails(free) }) : _t('no circuits free');
+        const tip = [
+            `${legTw ? _t('{box}, leg {leg} of the Soca two-fer', { box: boxName, leg: legTw.leg })
+                : _t('{distro} multi {n}', { distro: this.distroLabel(d), n })}: ${
+                members.length ? `${this._dockAndText(members.map(m => m.layerName))}, ${freeText}`
+                    : (fed.length ? _t('circuits {list} free', { list: this._fmtTails(free) }) : _t('free'))}.`,
+            ...fed.map(f => _t('Circuit {n} powers breakout box {boxes}, {amps} A.',
+                               { n: f.tail, boxes: f.p.chain.map(e => this.boxPowerTitle(e.box)).join(' + '), amps: f.amps.toFixed(1) })),
+            feedLegA > 0 ? _t('L21-30 feed, {limit} per leg.', { limit: feedLimitText }) : '',
+            overflow ? this._dockAnText(boxType.name, boxSize === 1
+                ? { a: _tk('OVERFLOW: more circuits than the one a {type} holds.'),
+                    an: _tk('OVERFLOW: more circuits than the one an {type} holds.') }
+                : boxSize === 3
+                    ? { a: _tk('OVERFLOW: more circuits than the three a {type} holds.'),
+                        an: _tk('OVERFLOW: more circuits than the three an {type} holds.') }
+                    : { a: _tk('OVERFLOW: more circuits than the six a {type} holds.'),
+                        an: _tk('OVERFLOW: more circuits than the six an {type} holds.') }, { type: boxType.name }) : '',
+            typeInfo.faceBox && typeInfo.faceBox.paired
+                ? _t('Paired with {row}, the same circuits; patch a circuit to one connector or the other.',
+                     { row: this._faceRowSummary(d, typeInfo.faceBox.primaryRowId) }) : '',
+            members.length
+                ? _t('Drag onto a circuit to land that circuit\'s multi here: the first circuit takes the whole multi, a later circuit '
+                    + 'splits it there and this {type} takes the rest; drag back onto this tray to unassign it.', { type: boxType.name })
+                : _t('Drag onto a circuit to land that circuit\'s multi here: the first circuit takes the whole multi, a later circuit '
+                    + 'splits it there and this {type} takes the rest.', { type: boxType.name }),
+        ].filter(Boolean).join(' ');
         // A box with nothing on it drags AS ITS PLUG (2026-09-05: "when a
         // new Multi/group of circuits is where the port type should be
         // moved to"): the payload carries the type, and the drop resolves
@@ -4184,9 +4230,9 @@ class _HardwareDock {
             `slot-${d.id}-${n}`,
             memberRecs.length ? '' : this.distroBoxName(d, n),
             memberRecs.length || fed.length
-                ? `${used} circuit${used === 1 ? '' : 's'} · `
+                ? `${_tn('{n} circuit', '{n} circuits', used)} · `
                     + `${boxAmps.toFixed(1)} A`
-                : 'free',
+                : _t('free'),
             tip,
             // The folded glance: tails used and the box's whole-fan load
             // against its circuits' capacity - red on overflow, a
@@ -4252,10 +4298,10 @@ class _HardwareDock {
                 placeholder: (first.s && first.s.name)
                     || this.distroBoxName(d, n),
                 key: `power-soca-name-${first.layer.id}-${first.m.soca}`,
-                title: 'Name this multi by hand, and all screens sharing it '
+                title: _t('Name this multi by hand, and all screens sharing it '
                     + 'follow. Left blank it follows its distro '
                     + '(multis on a distro named SL are SL1, SL2), so '
-                    + 'renaming the distro renames them all.',
+                    + 'renaming the distro renames them all.'),
                 onCommit: (val) => {
                     writeThrough(this.setSocaName, 'Rename Multi', val);
                     this._restateNaming();
@@ -4278,9 +4324,8 @@ class _HardwareDock {
                     || (first.s && first.s.length) || '',
                 placeholder: this.cableUnit() === 'm' ? '30m' : '100ft',
                 key: `power-soca-length-${first.layer.id}-${first.m.soca}`,
-                title: `The home-run length of this ${boxType.name}, one run `
-                    + 'for every screen sharing it. It flows into the gear checklist '
-                    + 'and report.'
+                title: _t('The home-run length of this {type}, one run for every screen sharing it. '
+                    + 'It flows into the gear checklist and report.', { type: boxType.name })
                     + this.cableStockHint((first.layer.powerSocaLengths || {})[first.m.soca]
                         || (first.s && first.s.length), this.pullHomeRunKind(boxType)),
                 onCommit: (val) => {
@@ -4351,10 +4396,12 @@ class _HardwareDock {
         if (editable) {
             const offered = this.distroOutputs(d);
             const list = offered.length ? offered : this.getDistroOutputTypes();
-            el.title = `${boxName} is ${this._aAn(t.name)} ${t.name}. Click to cycle: `
-                + `${list.map(x => x.name).join(' → ')}. Drag it onto `
-                + `a circuit and it lands as ${this._aAn(t.name)} ${t.name}; refused, with the `
-                + 'reason, when the screen\'s breakout does not take one.';
+            el.title = this._dockAnText(t.name, {
+                a: _tk('{box} is a {type}. Click to cycle: {list}. Drag it onto a circuit and it lands as a {type}; '
+                    + 'refused, with the reason, when the screen\'s breakout does not take one.'),
+                an: _tk('{box} is an {type}. Click to cycle: {list}. Drag it onto a circuit and it lands as an {type}; '
+                    + 'refused, with the reason, when the screen\'s breakout does not take one.'),
+            }, { box: boxName, type: t.name, list: list.map(x => x.name).join(' → ') });
             el.addEventListener('click', (e) => {
                 e.stopPropagation();
                 const i = list.findIndex(x => x.id === t.id);
@@ -4364,11 +4411,12 @@ class _HardwareDock {
             });
         } else {
             el.title = info.clash
-                ? `${boxName} is typed ${t.name} but holds `
-                    + `${info.implied.name} circuits. The strip offers the `
-                    + 'fix.'
-                : `${boxName} is ${this._aAn(t.name)} ${t.name}. The type follows what `
-                    + 'is on it. Clear its circuits to change it.';
+                ? _t('{box} is typed {type} but holds {holds} circuits. The strip offers the fix.',
+                     { box: boxName, type: t.name, holds: info.implied.name })
+                : this._dockAnText(t.name, {
+                    a: _tk('{box} is a {type}. The type follows what is on it. Clear its circuits to change it.'),
+                    an: _tk('{box} is an {type}. The type follows what is on it. Clear its circuits to change it.'),
+                }, { box: boxName, type: t.name });
         }
         return el;
     }
@@ -4404,10 +4452,10 @@ class _HardwareDock {
         who.className = 'lrd-tile-line';
         if (!holders.length) {
             who.style.color = '#6a6a6a';
-            who.textContent = 'free';
+            who.textContent = _t('free');
         } else if (holders.length > 1) {
             who.style.color = '#d05a52';
-            who.textContent = 'clash';
+            who.textContent = _t('clash');
         } else {
             who.style.color = 'var(--ps-dim, #c0c0c0)';
             // "WALL A · 120V Edison" on a screen fed from several kinds
@@ -4439,15 +4487,12 @@ class _HardwareDock {
         }
         tile.appendChild(face);
 
-        face.title = `Circuit ${t}: ` + (holders.length
+        face.title = `${_t('Circuit {n}', { n: t })}: ${holders.length
             ? holders.map(h => `${h.who} ${h.label}${h.src ? ` (${h.src})` : ''}`).join(', ')
-                + (holders.length > 1 ? ' (claimed twice)' : '')
-            : 'free')
-            + '. Drag onto a circuit to land that ONE circuit here'
-            + (holders.length
-                ? '; drag back onto this tray to clear it; click to edit '
-                    + 'its label.'
-                : '.');
+                + (holders.length > 1 ? ` (${_t('claimed twice')})` : '')
+            : _t('free')}. ${holders.length
+            ? _t('Drag onto a circuit to land that ONE circuit here; drag back onto this tray to clear it; click to edit its label.')
+            : _t('Drag onto a circuit to land that ONE circuit here.')}`;
 
         // An occupied chip is the circuit's editor too, the port chips'
         // grammar: click (no movement) opens the label override in place -
@@ -4483,7 +4528,7 @@ class _HardwareDock {
             tile.dataset.lrdBreakerOver = '1';
             const flag = document.createElement('span');
             flag.className = 'hw-dock-chip-over';
-            flag.textContent = 'OVER';
+            flag.textContent = _t('OVER');
             flag.title = brk.map(g => g.text).join(' ');
             top.appendChild(flag);
             face.title = `${brk.map(g => g.text).join(' ')} ${face.title}`;
@@ -4499,7 +4544,7 @@ class _HardwareDock {
             if (!brk.length) {
                 const flag = document.createElement('span');
                 flag.className = 'hw-dock-chip-over';
-                flag.textContent = 'OVER';
+                flag.textContent = _t('OVER');
                 top.appendChild(flag);
             }
             const flag = top.querySelector('.hw-dock-chip-over');
@@ -4525,7 +4570,8 @@ class _HardwareDock {
             this._dockChipFill(face, cap > 0
                 ? (readsAvg
                     ? { frac: ampsAvg / cap, over: state === 'over',
-                        note: ` · ${this.circuitAvgText(ampsAvg, ofA)} at average power, ${amps.toFixed(1)} A at max` }
+                        note: ` · ${_t('{avg} at average power, {max} A at max',
+                                       { avg: this.circuitAvgText(ampsAvg, ofA), max: amps.toFixed(1) })}` }
                     : { frac: amps / cap, over: amps > cap,
                         note: ` · ${amps.toFixed(1)} A / ${+cap.toFixed(1)} A` })
                 : { unknown: true });
@@ -4545,7 +4591,7 @@ class _HardwareDock {
 
         this._dockWireDraggable(face, {
             type: 'tail', distroId: d.id, number: n, tail: t,
-            title: `${this.distroBoxName(d, n)} circuit ${t}`,
+            title: _t('{box} circuit {n}', { box: this.distroBoxName(d, n), n: t }),
         }, `tail-${d.id}-${n}-${t}`);
         this._dockBoxPowerChip(tile, d, n, t, holders);
         return tile;
@@ -4588,7 +4634,7 @@ class _HardwareDock {
         tile.classList.add(holders.length ? 'lrd-tile-clash' : 'lrd-tile-occupied');
         if (lines[1]) {
             lines[1].style.color = holders.length ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
-            lines[1].textContent = holders.length ? 'clash' : this.boxPowerChainShort(p.chain);
+            lines[1].textContent = holders.length ? _t('clash') : this.boxPowerChainShort(p.chain);
         }
         const watts = this._boxPowerChainWatts(p.chain, p.volts);
         const amps = p.volts > 0 ? watts / p.volts : 0;
@@ -4623,12 +4669,16 @@ class _HardwareDock {
                 face.querySelectorAll('.hw-dock-bar, .hw-dock-fill').forEach(el => el.remove());
                 this._dockChipFill(face, { frac: amps / cap, over: amps > cap + 1e-9 });
             }
-            face.title = `${names}: ${p.chain.length > 1 ? `${p.chain.length} breakout boxes` : 'a breakout box'} `
-                + `powered from this circuit by ${p.chain.length > 1 ? 'themselves' : 'itself'}, `
-                + `${Math.round(watts)} W, ${amps.toFixed(2)} A`
-                + `${cap > 0 ? ` of ${+cap.toFixed(1)} A` : ''}. Right-click to add to ${p.chain.length > 1
-                    ? 'the' : 'a'} daisy chain or remove it.`
-                + (holders.length ? " A screen's circuit is on it too." : '');
+            const many = p.chain.length > 1;
+            const said = [
+                many ? _t('{n} breakout boxes powered from this circuit by themselves', { n: p.chain.length })
+                    : _t('a breakout box powered from this circuit by itself'),
+                `${Math.round(watts)} W`,
+                cap > 0 ? _t('{amps} A of {limit} A', { amps: amps.toFixed(2), limit: +cap.toFixed(1) }) : `${amps.toFixed(2)} A`,
+            ].join(', ');
+            face.title = `${names}: ${said}. ${many ? _t('Right-click to add to the daisy chain or remove it.')
+                : _t('Right-click to add to a daisy chain or remove it.')}`
+                + (holders.length ? ` ${_t("A screen's circuit is on it too.")}` : '');
         }
     }
 
@@ -4643,13 +4693,13 @@ class _HardwareDock {
         const override = (layer && layer.powerLabelOverrides
             && layer.powerLabelOverrides[h.circuit]) || '';
         return this._buildPortNameField(
-            'Label', `power-label-${h.layerId}-${h.circuit}`,
+            _t('Label'), `power-label-${h.layerId}-${h.circuit}`,
             override, h.label, !!override,
             {
-                named: 'Named by hand. Clear the field to go back to the '
-                    + 'name derived from the multi.',
-                unnamed: 'Name this circuit. It beats the derived label '
-                    + 'for this circuit only.',
+                named: _t('Named by hand. Clear the field to go back to the '
+                    + 'name derived from the multi.'),
+                unnamed: _t('Name this circuit. It beats the derived label '
+                    + 'for this circuit only.'),
             },
             (val) => {
                 if (!layer) return;
@@ -4695,8 +4745,7 @@ class _HardwareDock {
     _dockChipFill(face, info) {
         if (!info) return;
         if (info.unknown) {
-            face.title += ' · load not scored, no capacity figure to '
-                + 'measure against';
+            face.title += ` · ${_t('load not scored, no capacity figure to measure against')}`;
             return;
         }
         const w = `${Math.min(Math.max(info.frac, 0), 1) * 100}%`;
@@ -4805,11 +4854,33 @@ class _HardwareDock {
         return byPort.get(num) || [];
     }
 
+    // "SR A port 3", or "port 3" with no box to name.
+    _dockPortWords(n, box) {
+        return box ? _t('{box} port {n}', { box, n }) : _t('port {n}', { n });
+    }
+
+    // Names one after the other, "A and B and C".
+    _dockAndText(names) {
+        return names.reduce((a, b) => (a ? _t('{first} and {second}', { first: a, second: b }) : b), '');
+    }
+
+    // "LEFT at No. 3, RIGHT at No. 4": where two multis of one name sit.
+    _dockMultiPlaces(l, rec, collisions) {
+        return [{ layerName: l.name, number: rec.number }, ...collisions]
+            .map(c => _t('{name} at No. {n}', { name: c.layerName, n: c.number })).join(', ');
+    }
+
+    // The word a box's inputs go by: "OPT" as printed, else plain "input".
+    _dockInputWord(fit) {
+        const word = this._boxInputWord(fit);
+        return word === 'input' ? _t('input') : word;
+    }
+
     // A box row's ports as its header says them: "ports 1-10", and one
     // socket "port 1", never "ports 1-1" (QA round 3, 2026-11-03).
     _dockPortSpanText(numbers) {
         const lo = Math.min(...numbers), hi = Math.max(...numbers);
-        return lo === hi ? `port ${lo}` : `ports ${lo}-${hi}`;
+        return lo === hi ? _t('port {n}', { n: lo }) : _t('ports {first}-{last}', { first: lo, last: hi });
     }
 
     // A unit's title strip, which is also the unit's drag handle. The grip
@@ -4891,12 +4962,12 @@ class _HardwareDock {
         input.type = 'text';
         input.className = 'hw-dock-name';
         input.value = opts.value || '';
-        input.placeholder = opts.placeholder || 'unnamed';
+        input.placeholder = opts.placeholder || _t('unnamed');
         if (opts.title) input.title = opts.title;
         input.dataset.lrdField = opts.key;
         // Sized to what it holds (placeholder included), so a header reads
         // as a line of text with an underline, not a text box with slack.
-        const shown = (opts.value || opts.placeholder || 'unnamed');
+        const shown = (opts.value || opts.placeholder || _t('unnamed'));
         input.size = Math.min(18, Math.max(4, shown.length + 1));
         input.addEventListener('change',
                                () => opts.onCommit(input.value.trim()));
@@ -4921,6 +4992,7 @@ class _HardwareDock {
     // the accent. A button, so the drag pickup skips it.
     _dockRedundancyPill(proc, card) {
         let text;
+        let loops = false;      // the text is the pairs themselves, "Backup: A to B"
         // The consumed role is the MAIN's doing - its picks consume this
         // unit whatever this unit's own flag says - so it is read before
         // the flag, the way the consumed cards' own headers read theirs.
@@ -4928,8 +5000,7 @@ class _HardwareDock {
         if (mainId) {
             const main = (this._processorsResolved || [])
                 .find(p => p.id === mainId);
-            text = `backs up ${main
-                ? (main.name || main.deviceName) : 'another processor'}`;
+            text = main ? _t('backs up {main}', { main: main.name || main.deviceName }) : _t('backs up another processor');
         } else if (!proc.redundancy || !proc.redundancySupported) {
             return null;
         } else if (card && this._procRedundancyLevel(proc) === 'fixed') {
@@ -4940,6 +5011,7 @@ class _HardwareDock {
             // leaves it to this row ("dont know we need the A to B top
             // part. the bottom one is fine").
             text = this._dockLoopText(proc);
+            loops = this._dockLoopsNamed(proc);
         } else if (card) {
             if (card.backupFor) return null;
             const shape = card.redundancyShape;
@@ -4950,8 +5022,8 @@ class _HardwareDock {
                         .find(x => x.card.id === card.backupCardId)
                     : null;
                 text = found
-                    ? `R 1:1 → ${this._backupUnitTitle(found.proc, found.card)}`
-                    : 'R 1:1, no partner';
+                    ? _t('R 1:1 → {unit}', { unit: this._backupUnitTitle(found.proc, found.card) })
+                    : _t('R 1:1, no partner');
             } else {
                 // The pill says what the card's own face says, in the pill's
                 // own register - the split reads "OPT split" on a
@@ -4959,10 +5031,10 @@ class _HardwareDock {
                 // not, never the stored id "halves" (2026-09-11: the mode
                 // was renamed everywhere the user reads it, and this pill
                 // was the last place still printing the id).
-                const named = shape.mode === 'halves'
-                    ? this._portShapeSplitLabel(card).replace('Split', 'split')
-                    : (shape.mode === 'sequential' ? 'seq' : shape.mode);
-                text = `R ${named}`;
+                const word = (card.trunkWord || '').trim();
+                text = shape.mode === 'halves' ? (word ? _t('R {output} split', { output: word }) : _t('R split'))
+                    : shape.mode === 'sequential' ? _t('R seq')
+                        : shape.mode === 'manual' ? _t('R manual') : `R ${shape.mode}`;
             }
         } else {
             const level = this._procRedundancyLevel(proc);
@@ -4976,8 +5048,8 @@ class _HardwareDock {
                         .find(x => x.card.id === one.backupCardId)
                     : null;
                 text = found
-                    ? `R → ${this._backupUnitTitle(found.proc, found.card)}`
-                    : 'R 1:1, no partner';
+                    ? _t('R → {unit}', { unit: this._backupUnitTitle(found.proc, found.card) })
+                    : _t('R 1:1, no partner');
             } else if (level === 'fixed') {
                 // The card row states the loops (above); the header
                 // carries only the backup processor's pill.
@@ -4985,22 +5057,40 @@ class _HardwareDock {
             } else if (level === 'mixed') {
                 // Each card says its own on its row (above); the header
                 // says only that they differ.
-                text = 'R mixed';
+                text = _t('R mixed');
             } else {
-                text = `R per ${level}`;
+                text = level === 'card' ? _t('R per card') : level === 'port' ? _t('R per port') : `R per ${level}`;
             }
         }
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'hw-dock-redpill';
         pill.textContent = text;
-        pill.title = `${/^Backup: /.test(text) ? '' : 'Redundancy: '}${text}. Click to open the processor’s `
-            + '⚙, where it is set.';
+        pill.title = `${loops ? '' : `${_t('Redundancy')}: `}${text}. ${_t('Click to open the processor’s ⚙, where it is set.')}`;
         pill.addEventListener('click', (e) => {
             e.stopPropagation();
             this._dockOpenProcGear(proc.id);
         });
         return pill;
+    }
+
+    // Whether _dockLoopText names the pairs, "Backup: A to B", rather than
+    // the plain "Redundancy on".
+    _dockLoopsNamed(proc) {
+        return !!this._dockLoopPairs(proc);
+    }
+
+    // The pairs alone, "A to B, C to D", for a place headed Backup already;
+    // '' where they carry no letters. Never cut from the whole text: another
+    // language may word it with no colon, or the pairs first.
+    _dockLoopPairs(proc) {
+        const pairing = proc.redundancyPairing;
+        if (pairing && pairing.short) return _tError(pairing, '', 'shortPairs');
+        const marks = proc.redundancyPairMarks || [];
+        const on = proc.redundancyPairs || marks;
+        if (!marks.length || !on.length) return '';
+        return on.map(m =>
+            _t('{main} to {backup}', { main: m, backup: String.fromCharCode(m.charCodeAt(0) + 1) })).join(', ');
     }
 
     // A vendor-fixed pairing in words: "Backup: A to B", "Backup: A to B,
@@ -5011,13 +5101,9 @@ class _HardwareDock {
         // them: "Backup: A to B … K to L" on one, "Backup: QD 1 to QD 2" on
         // two.
         const pairing = proc.redundancyPairing;
-        if (pairing && pairing.short) return pairing.short;
-        const marks = proc.redundancyPairMarks || [];
-        const on = proc.redundancyPairs || marks;
-        if (!marks.length || !on.length) return 'Redundancy on';
-        const pairs = on.map(m =>
-            `${m} to ${String.fromCharCode(m.charCodeAt(0) + 1)}`);
-        return `Backup: ${pairs.join(', ')}`;
+        if (pairing && pairing.short) return _tError(pairing, '', 'short');
+        const pairs = this._dockLoopPairs(proc);
+        return pairs ? _t('Backup: {pairs}', { pairs }) : _t('Redundancy on');
     }
 
     // The backup processor's pill (2026-09-25), beside the redundancy one:
@@ -5031,10 +5117,12 @@ class _HardwareDock {
         const pill = document.createElement('button');
         pill.type = 'button';
         pill.className = 'hw-dock-redpill hw-dock-backuppill';
-        pill.textContent = `Backup: ${unit.name}`;
-        pill.title = `Backup processor ${unit.name}: a second `
-            + `${proc.deviceName || 'unit'} mirroring this one. Click to open `
-            + 'the processor’s ⚙, where it is switched and named.';
+        pill.textContent = _t('Backup: {name}', { name: unit.name });
+        pill.title = proc.deviceName
+            ? _t('Backup processor {name}: a second {model} mirroring this one. Click to open the processor’s ⚙, '
+                + 'where it is switched and named.', { name: unit.name, model: proc.deviceName })
+            : _t('Backup processor {name}: a second unit mirroring this one. Click to open the processor’s ⚙, '
+                + 'where it is switched and named.', { name: unit.name });
         pill.addEventListener('click', (e) => {
             e.stopPropagation();
             this._dockOpenProcGear(proc.id);
@@ -5070,7 +5158,7 @@ class _HardwareDock {
             btn.className = 'hw-dock-gear';
             btn.textContent = '⚙';
             btn.title = opts.gear.title
-                || 'Configure: templates, mode, redundancy, remove.';
+                || _t('Configure: templates, mode, redundancy, remove.');
             btn.dataset.hwpop = opts.gear.id;
             btn.dataset.lrdField = `hwgear-${opts.gear.id}`;
             btn.addEventListener('click', (e) => {
@@ -5453,13 +5541,9 @@ class _HardwareDock {
     _returnFollowsNote(payload, occupant) {
         const main = occupant.main || {};
         const mainName = main.label
-            || (main.port
-                ? `${main.boxTitle ? `${main.boxTitle} ` : ''}port `
-                    + `${main.localPort || main.port}`
-                : 'its main port');
-        return `${payload.title} carries ${occupant.name} `
-            + `P${occupant.number}'s return. It follows ${mainName}; `
-            + 'clear that port to clear both ends.';
+            || (main.port ? this._dockPortWords(main.localPort || main.port, main.boxTitle) : _t('its main port'));
+        return _t('{port} carries {screen} P{n}\'s return. It follows {main}; clear that port to clear both ends.',
+                  { port: payload.title, screen: occupant.name, n: occupant.number, main: mainName });
     }
 
     // A refusal the server never saw still deserves a sentence somewhere
@@ -5471,7 +5555,7 @@ class _HardwareDock {
         this._dockSaid = text;
         clearTimeout(this._dockSayTimer);
         this._dockSayTimer = setTimeout(() => {
-            el.textContent = 'Ready';
+            el.textContent = _t('Ready');
         }, 6000);
     }
 
@@ -5484,7 +5568,7 @@ class _HardwareDock {
         if (!el || !this._dockSaid) return;
         if (el.textContent === this._dockSaid) {
             clearTimeout(this._dockSayTimer);
-            el.textContent = 'Ready';
+            el.textContent = _t('Ready');
         }
         this._dockSaid = null;
     }

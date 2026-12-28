@@ -375,11 +375,16 @@ class _RunOverrides {
         }));
         sendClientLog('power_hold_released', { layerId: owner.id, num: h.num, left: left.length });
         const n = left.length;
-        const cabs = `${n} cabinet${n === 1 ? '' : 's'} left over`;
         const labels = [...nums].sort((a, b) => a - b).map(x => this.getPowerCircuitLabel(owner, x));
-        const note = labels.length
-            ? `${cabs} went to circuit${labels.length === 1 ? '' : 's'} ${labels.join(', ')}.`
-            : `${cabs} went back to the automatic circuits.`;
+        const list = labels.join(', ');
+        const note = !labels.length
+            ? _tn('{n} cabinet left over went back to the automatic circuits.',
+                '{n} cabinets left over went back to the automatic circuits.', n)
+            : labels.length === 1
+                ? _tn('{n} cabinet left over went to circuit {name}.',
+                    '{n} cabinets left over went to circuit {name}.', n, { name: list })
+                : _tn('{n} cabinet left over went to circuits {list}.',
+                    '{n} cabinets left over went to circuits {list}.', n, { list });
         if (typeof this._toast === 'function') this._toast(note, false, 6000);
     }
 
@@ -511,9 +516,8 @@ class _RunOverrides {
     _leftoverPortsNote(owner, keys) {
         const n = (keys || []).length;
         if (!owner || !n) return '';
-        const cabs = `${n} cabinet${n === 1 ? '' : 's'} left over`;
         if (this.isCustomFlow(owner)) {
-            return `${cabs} ${n === 1 ? 'is' : 'are'} unwired now.`;
+            return _tn('{n} cabinet left over is unwired now.', '{n} cabinets left over are unwired now.', n);
         }
         const want = new Set(keys);
         const map = this._dockBuildDataMap();
@@ -523,9 +527,14 @@ class _RunOverrides {
             const run = map.get(p);
             if (run && run.ownerId === owner.id) nums.add(run.portNum);
         }));
-        if (!nums.size) return `${cabs} went back to the automatic ports.`;
-        const list = [...nums];
-        return `${cabs} went to ${list.length === 1 ? 'port' : 'ports'} ${this._portNumbersText(list)}.`;
+        if (!nums.size) {
+            return _tn('{n} cabinet left over went back to the automatic ports.',
+                '{n} cabinets left over went back to the automatic ports.', n);
+        }
+        const list = this._portNumbersText([...nums]);
+        return nums.size === 1
+            ? _tn('{n} cabinet left over went to port {name}.', '{n} cabinets left over went to port {name}.', n, { name: list })
+            : _tn('{n} cabinet left over went to ports {list}.', '{n} cabinets left over went to ports {list}.', n, { list });
     }
 
     // This layer's own overridden runs, resolved and ready to merge into an
@@ -1012,8 +1021,8 @@ class _RunOverrides {
     _sayRedrawLetGo({ owner, empty, label }) {
         this.updatePowerCapacityDisplay();
         if (empty && typeof this._toast === 'function') {
-            this._toast(`${owner.name || 'Screen'}: nothing was drawn on circuit ${label}, `
-                + 'so it went back to automatic.', false, 6000);
+            this._toast(_t('{screen}: nothing was drawn on circuit {name}, so it went back to automatic.',
+                { screen: owner.name || _t('Screen'), name: label }), false, 6000);
         }
     }
 
@@ -1059,14 +1068,15 @@ class _RunOverrides {
             });
             if (!letGo.length && !emptied.length) return;
             out.layers.push(owner);
-            const sentence = (nums, what) => {
-                const labels = nums.map(n => labelOf.get(n));
-                const one = labels.length === 1;
-                return `${owner.name || 'Screen'}: circuit${one ? '' : 's'} ${labels.join(', ')} `
-                    + `${what(one)} and ${one ? 'is' : 'are'} automatic again.`;
-            };
-            if (letGo.length) out.notes.push(sentence(letGo, one => `${one ? 'was' : 'were'} redrawn without a change`));
-            if (emptied.length) out.notes.push(sentence(emptied, one => `had nothing drawn on ${one ? 'it' : 'them'}`));
+            const about = (nums) => ({ screen: owner.name || _t('Screen'), list: nums.map(n => labelOf.get(n)).join(', ') });
+            if (letGo.length) {
+                out.notes.push(_tn('{screen}: circuit {list} was redrawn without a change and is automatic again.',
+                    '{screen}: circuits {list} were redrawn without a change and are automatic again.', letGo.length, about(letGo)));
+            }
+            if (emptied.length) {
+                out.notes.push(_tn('{screen}: circuit {list} had nothing drawn on it and is automatic again.',
+                    '{screen}: circuits {list} had nothing drawn on them and are automatic again.', emptied.length, about(emptied)));
+            }
             sendClientLog('override_unchanged_released_on_open',
                 { layerId: owner.id, nums: letGo, emptied, older: !!older });
         });
@@ -1192,19 +1202,18 @@ class _RunOverrides {
         if (kind === 'power' ? this.isCustomPower(owner) : this.isCustomFlow(owner)) {
             return null;
         }
-        const noun = kind === 'power'
-            ? `circuit ${this.getPowerCircuitLabel(owner, num)}`
-            : `port ${this._portNumberText(num)}`;
+        const power = kind === 'power';
+        const name = power ? this.getPowerCircuitLabel(owner, num) : this._portNumberText(num);
         const overridden = this.isRunOverridden(owner, kind, num);
         return {
             redraw: {
-                label: `Redraw ${noun}`,
+                label: power ? _t('Redraw circuit {name}', { name }) : _t('Redraw port {name}', { name }),
                 title: overridden
-                    ? 'Reopen this hand-drawn run: click cabinets to extend it, '
-                        + 'arrow keys to walk it, Esc when done.'
-                    : 'Take this run over from automatic routing. It keeps the '
+                    ? _t('Reopen this hand-drawn run: click cabinets to extend it, '
+                        + 'arrow keys to walk it, Esc when done.')
+                    : _t('Take this run over from automatic routing. It keeps the '
                         + 'cabinets it has now; click cabinets to redraw it, and '
-                        + 'the rest of the screen re-flows around it.',
+                        + 'the rest of the screen re-flows around it.'),
                 run: () => {
                     // A locked screen is never opened for redrawing, and
                     // the menu's Redraw always says why (QA, 1.6.0 beta 5:
@@ -1219,9 +1228,9 @@ class _RunOverrides {
                 },
             },
             backToAuto: overridden ? {
-                label: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} back to auto`,
-                title: 'Drop the hand-drawn run; automatic routing takes its '
-                    + 'cabinets back. Undo puts the drawing back.',
+                label: power ? _t('Circuit {name} back to auto', { name }) : _t('Port {name} back to auto', { name }),
+                title: _t('Drop the hand-drawn run; automatic routing takes its '
+                    + 'cabinets back. Undo puts the drawing back.'),
                 run: () => this.returnRunToAuto(owner, kind, num),
             } : null,
         };

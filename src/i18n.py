@@ -252,14 +252,23 @@ class Said(str):
     text = ''
     other = None
     values = {}
+    chain = None
 
     def parts(self):
         out = {'text': self.text}
+        if self.chain is not None:
+            out['chain'] = [_part(v) for v in self.chain]
         if self.other is not None:
             out['other'] = self.other
         if self.values:
-            out['values'] = {k: v.parts() if isinstance(v, Said) else v for k, v in self.values.items()}
+            out['values'] = {k: _part(v) for k, v in self.values.items()}
         return out
+
+
+def _part(value):
+    if isinstance(value, (list, tuple)):
+        return [_part(v) for v in value]
+    return value.parts() if isinstance(value, Said) else value
 
 
 def _said(english, text, other, values):
@@ -273,7 +282,7 @@ def say(text, **values):
     locked.', name=...)}) sends the English under 'error', as ever, with
     its pattern and values beside it for i18n.js _tError. It can be passed
     around, returned and kept in a constant like any text. A value may be
-    a say() itself, or a list of names."""
+    a say() itself, or a list of names or of say()s."""
     return _said(fill(text, values), text, None, values)
 
 
@@ -283,16 +292,94 @@ def sayn(one, other, n, **values):
     return _said(fill(one if n == 1 else other, values), one, other, values)
 
 
+def chain(*texts):
+    """Whole texts one after another, as they are: chain(first, ' ', second).
+    What is not a say() reads the same in every language (a space, a name)."""
+    out = Said(''.join(str(t) for t in texts))
+    out.chain = texts
+    return out
+
+
+def told(said, lang):
+    """A say() in LANG, for what the server or the launcher shows by
+    itself; any other text as it is."""
+    if isinstance(said, (list, tuple)):
+        return [told(v, lang) for v in said]
+    if not isinstance(said, Said):
+        return said
+    if said.chain is not None:
+        return ''.join(str(told(v, lang)) for v in said.chain)
+    values = {k: told(v, lang) for k, v in said.values.items()}
+    if said.other is None:
+        # (the pretend language marks no text that is values alone)
+        return fill(said.text if lang == PRETEND and not is_text(said.text) else lookup(said.text, lang), values)
+    n = values.pop('n')
+    return tn(said.text, said.other, n, lang, **values)
+
+
+# The launcher's own windows and menus follow the language last picked on
+# this computer: it sets this (launcher_settings.follow_language), and a
+# pick made on this computer calls it (routes_language).
+on_pick_here = None
+
+
+def picked_here(code):
+    if on_pick_here is not None:
+        on_pick_here(code)
+
+
+def put(pattern, **values):
+    """Values side by side in a say(), "{n} {color}": no words of its own, so
+    nothing of it is in the list."""
+    return say(pattern, **values)
+
+
+def say_all(sentences):
+    """Sentences one after another, each a say() of its own."""
+    out = []
+    for sentence in sentences:
+        out += [' ', sentence] if out else [sentence]
+    return chain(*out)
+
+
+def with_parts(obj):
+    """OBJ with the parts of every say() in it beside the say(), however deep:
+    {'error': ...} gains 'error_said', and a list of texts under a key gains
+    a list of theirs, None for a text that is no say(). What holds none
+    comes back as it is."""
+    if isinstance(obj, dict):
+        out = None
+        for k, v in obj.items():
+            made = None
+            if isinstance(v, Said):
+                made = v.parts()
+            elif isinstance(v, (dict, list, tuple)):
+                inside = with_parts(v)
+                if inside is not v:
+                    out = dict(obj) if out is None else out
+                    out[k] = inside
+                if not isinstance(v, dict) and any(isinstance(x, Said) for x in v):
+                    made = [x.parts() if isinstance(x, Said) else None for x in v]
+            if made is not None and f'{k}_said' not in obj:
+                out = dict(obj) if out is None else out
+                out[f'{k}_said'] = made
+        return obj if out is None else out
+    if isinstance(obj, (list, tuple)):
+        inside = [with_parts(v) if isinstance(v, (dict, list, tuple)) else v for v in obj]
+        return inside if any(a is not b for a, b in zip(inside, obj)) else obj
+    return obj
+
+
 def json_provider(app):
     """The app's JSON. A page in another language gets every say() of an
-    answer's own fields with its parts beside it: {'error': ...,
+    answer with its parts beside it (with_parts): {'error': ...,
     'error_said': {...}}; to an English page an answer is what it was."""
     from flask.json.provider import DefaultJSONProvider
 
     class Provider(DefaultJSONProvider):
         def dumps(self, obj, **kwargs):
-            if type(obj) is dict and any(isinstance(v, Said) for v in obj.values()) and page_language() != SOURCE:
-                obj = {**obj, **{f'{k}_said': v.parts() for k, v in obj.items() if isinstance(v, Said)}}
+            if isinstance(obj, (dict, list, tuple)) and page_language() != SOURCE:
+                obj = with_parts(obj)
             return super().dumps(obj, **kwargs)
 
     return Provider(app)
@@ -318,12 +405,12 @@ _TOKEN_RE = re.compile(
 _ATTR_RE = re.compile(r'(?P<name>[A-Za-z_:][\w:.-]*)\s*=\s*(?:"(?P<dq>[^"]*)"|\'(?P<sq>[^\']*)\')', re.S)
 _LETTER_RE = re.compile(r'[^\W\d_]')
 
-# Never translated: the product, file formats, units and key names. (The
-# keys' names go through i18n.js _tKeys, where they are shown.)
+# Never translated: the product, file formats, units, connectors and key
+# names. (The keys' names go through i18n.js _tKeys, where they are shown.)
 KEEP = {'LED Raster Designer', 'mm', 'cm', 'ft', 'in', 'lb', 'kg', 'px', 'kW', 'Hz', 'fps', 'ms', 'dpi',
         'IP', 'ID', 'QR', 'USB', 'DMX', 'IDM', 'PNG', 'PSD', 'SVG', 'PDF', 'OBJ', 'XML', 'JPEG',
-        'TRUE1', 'True1', 'powerCON', 'Socapex',
-        'Ctrl', 'Cmd', 'Alt', 'Option', 'Shift', 'Tab', 'Esc', 'Del', 'Enter', 'Delete', 'Backspace'}
+        'TRUE1', 'True1', 'powerCON', 'Socapex', 'opticalCON', 'DUO', 'QUAD', 'TAC', 'MTP', 'MPO', 'BiDi',
+        'Ctrl', 'Cmd', 'Alt', 'Option', 'Shift', 'Tab', 'Esc', 'Del', 'Enter', 'Backspace'}
 # A letter alone, or letters that only name a number: X, 120V, 2fer, S1, v1
 _SIGN_RE = re.compile(r'\d*[^\W\d_]\d*|\d+[^\W\d_]{1,3}|[^\W\d_]{1,2}\d+')
 
@@ -389,7 +476,8 @@ def _walk(source, tr):
         whole = ''.join(key)
         body = _squash(whole.strip())
         raw_all = ''.join(raw for _k, raw in parts)
-        new = tr(body)
+        # (keys alone, "Ctrl+Z", are the page's: i18n.js _tKeys)
+        new = tr(body) if is_text(body) else body
         if new == body:
             return raw_all
         lead = whole[:len(whole) - len(whole.lstrip())]

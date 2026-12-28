@@ -219,15 +219,12 @@ def test_a_panel_s_own_menu_is_translated(pretend):
 
 
 def test_show_paperwork_and_its_page_menu_are_translated(pretend):
-    """The panel converted as the pattern to copy, and the sheets' names on
-    the pages, which are the binder's own (its other sheets are not
-    converted yet)."""
+    """The panel, and the sheets' names under the pages."""
     pretend.evaluate("() => window.app.handleMenuAction('show-paperwork')")
     pretend.wait_for_selector('#paperwork-modal', state='visible')
     pretend.wait_for_selector('#paperwork-grid figure')
     try:
-        left = [t for t in _left(pretend, '#paperwork-modal') if t.split(': ')[-1] not in ('Overview', 'Facts')]
-        assert left == []
+        assert _left(pretend, '#paperwork-modal') == []
         assert pretend.evaluate(CUT_JS, '#paperwork-modal') == []
     finally:
         pretend.click('#paperwork-close')

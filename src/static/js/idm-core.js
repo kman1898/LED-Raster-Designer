@@ -326,7 +326,7 @@ export function idmCanvasList(r, project) {
     const mods = r.idmModuleRects();
     const ids = new Set(mods.map(m => idmCanvasIdOf(r, m.layer)));
     const canvases = (project && Array.isArray(project.canvases)) ? project.canvases : [];
-    if (!canvases.length) return ids.size ? [{ id: '', name: (project && project.name) || 'Canvas' }] : [];
+    if (!canvases.length) return ids.size ? [{ id: '', name: (project && project.name) || _t('Canvas') }] : [];
     return canvases.filter(c => c && ids.has(c.id || '')).map(c => ({ id: c.id, name: c.name || c.id }));
 }
 
@@ -434,6 +434,15 @@ export function idmRowsFromPeers(r, project, layer) {
 
 const ACROSS = { 2: ['left', 'right'], 3: ['left', 'middle', 'right'] };
 const DOWN = { 2: ['top', 'bottom'], 3: ['top', 'middle', 'bottom'] };
+// Each place in words, by its row and its column (either alone where the
+// cabinet is one module high or wide).
+const SPOTS = {
+    ' left': _tk('Left module'), ' middle': _tk('Middle module'), ' right': _tk('Right module'),
+    'top ': _tk('Top module'), 'middle ': _tk('Middle module'), 'bottom ': _tk('Bottom module'),
+    'top left': _tk('Top left module'), 'top middle': _tk('Top middle module'), 'top right': _tk('Top right module'),
+    'middle left': _tk('Middle left module'), 'middle middle': _tk('Center module'), 'middle right': _tk('Middle right module'),
+    'bottom left': _tk('Bottom left module'), 'bottom middle': _tk('Bottom middle module'), 'bottom right': _tk('Bottom right module'),
+};
 
 // A module's place in a cabinet `across` x `down` modules, at column `ci`
 // and row `ri` (0 = the top-left as the viewer sees it): "Top left module",
@@ -441,12 +450,10 @@ const DOWN = { 2: ['top', 'bottom'], 3: ['top', 'middle', 'bottom'] };
 // past 3 either way, "Module row 2, col 3", its row counted up from the
 // bottom when `bottom`.
 export function idmModuleSpot(ci, ri, across, down, bottom = false) {
-    if (across > 3 || down > 3) return `Module row ${bottom ? down - ri : ri + 1}, col ${ci + 1}`;
+    if (across > 3 || down > 3) return _t('Module row {row}, col {col}', { row: bottom ? down - ri : ri + 1, col: ci + 1 });
     const h = across > 1 ? ACROSS[across][ci] : '';
     const v = down > 1 ? DOWN[down][ri] : '';
-    if (!h && !v) return 'Whole cabinet';
-    const words = (h === 'middle' && v === 'middle') ? 'center' : [v, h].filter(Boolean).join(' ');
-    return words.charAt(0).toUpperCase() + words.slice(1) + ' module';
+    return !h && !v ? _t('Whole cabinet') : _t(SPOTS[`${v} ${h}`]);
 }
 
 // The turn the IDM Locator draws every screen with, its Match Show Look checkbox:
@@ -540,7 +547,7 @@ function placeOf(grid, panel, cell, cells, back, bottom = false) {
     const col = grid.col(panel) + 1;
     const span = grid.span(panel);
     const row = bottom ? span.last - grid.row(panel) + 1 : grid.row(panel) - span.first + 1;
-    return { col, row, spot, place: `Col ${col}, Row ${row} · ${spot}` };
+    return { col, row, spot, place: `${_t('Col {col}, Row {row}', { col, row })} · ${spot}` };
 }
 
 // One module, as the readouts print it: its screen, Cabinet ID and Module
@@ -562,15 +569,15 @@ export function idmDescribe(r, layer, key, { back = false, bottom = false, proje
     if (!cell) return null;
     const xs = [...new Set(cells.map(c => c.mx))].sort((a, b) => a - b);
     const ys = [...new Set(cells.map(c => c.my))].sort((a, b) => a - b);
-    const screen = layer.name || 'Screen';
+    const screen = layer.name || _t('Screen');
     const cabinet = r.cabinetIdLabeler(layer)(panel);
     const module = r.idmModuleLabeler(layer)(cell, cells);
     return {
         screen, cabinet, module,
         row: ys.indexOf(parts[3]) + 1, col: xs.indexOf(parts[2]) + 1,
         place: placeOf(gridOf(r, project, layer), panel, cell, cells, back, bottom).place,
-        ids: `Cabinet ${cabinet} · Module ${module}`,
-        text: `${screen} · ${cabinet} · Module ${module}`,
+        ids: _t('Cabinet {cabinet} · Module {module}', { cabinet, module }),
+        text: `${screen} · ${cabinet} · ${_t('Module {module}', { module })}`,
     };
 }
 
@@ -607,7 +614,7 @@ function rowsOf(r, project, layer, map, back, bottom) {
             layer, key, panel, index: cells.indexOf(cell), mx: cell.mx, my: cell.my, cabinet, module,
             gc: grid.col(panel), gr: grid.row(panel),
             place: placeOf(grid, panel, cell, cells, back, bottom).place,
-            ids: `Cabinet ${cabinet} · Module ${module}`,
+            ids: _t('Cabinet {cabinet} · Module {module}', { cabinet, module }),
             style: mark.style, color: mark.color, n: mark.n,
         });
     });
@@ -636,9 +643,6 @@ function columnOrder(bottom) {
         || down * (a.my - b.my);
 }
 
-const listNames = (names) => (names.length <= 1 ? (names[0] || '')
-    : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
-
 // The screens with rows on a list, as the list heads them: grouped
 // screens that touch (idmRowsFromPeers, the same screens Col and Row
 // count across) under ONE heading, the group's name, with one Rows from
@@ -663,7 +667,7 @@ function listHeadings(r, project, back, has, map) {
         if (!rows.length) continue;
         const g = layers.length > 1 ? idmResolveGroup(project, layer.group_id) : null;
         const name = (g && g.name) || (layers.length > 1
-            ? listNames(layers.map(l => l.name || 'Screen')) : (layer.name || 'Screen'));
+            ? _tList(layers.map(l => l.name || _t('Screen'))) : (layer.name || _t('Screen')));
         out.push({ layer: layers[0], layers, name, rowsFrom, rows });
     }
     return out;
@@ -752,23 +756,23 @@ export function idmClearListPlan(project, r = null) {
     const held = screens.filter(l => !free.includes(l));
     const swapped = free.reduce((n, l) => n + idmSwappedCount(l), 0);
     const open = free.reduce((n, l) => n + idmMarkCount(l), 0);
-    const parts = [swapped ? `${swapped} swapped` : '', open ? `${open} still to swap` : ''].filter(Boolean);
-    let text = `Clear the swap list? ${parts.join(', ')}.`;
-    const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-    const what = [open ? plural(open, 'mark') : '', swapped ? plural(swapped, 'swapped module') : ''].filter(Boolean).join(' and ');
+    let text = !open ? _t('Clear the swap list? {swapped} swapped.', { swapped })
+        : !swapped ? _t('Clear the swap list? {open} still to swap.', { open })
+            : _t('Clear the swap list? {swapped} swapped, {open} still to swap.', { swapped, open });
+    const things = _tList([open ? _tn('{n} mark', '{n} marks', open) : '', swapped ? _tn('{n} swapped module', '{n} swapped modules', swapped) : ''].filter(Boolean));
     // the screens as the list heads them: a joined wall is one
     const walls = new Set(free.map(l => {
         const peers = r ? idmRowsFromPeers(r, project, l) : [l];
         return (peers.length > 1 ? peers[0] : l).id;
     }));
     // "Clear all" only when there is more than one: "Clear 1 mark on 1 screen?"
-    let allText = `Clear ${open + swapped > 1 ? 'all ' : ''}${what} on ${plural(walls.size, 'screen')}?`;
+    const on = { things, screens: _tn('{n} screen', '{n} screens', walls.size) };
+    let allText = open + swapped > 1 ? _t('Clear all {things} on {screens}?', on) : _t('Clear {things} on {screens}?', on);
     if (held.length) {
-        const names = [...new Set(held.map(l => l.name || 'Screen'))];
-        const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        const kept = { names: _tList([...new Set(held.map(l => l.name || _t('Screen')))]) };
         const one = held.length === 1;
-        text += one ? ` ${list} is locked, so its rows stay.` : ` ${list} are locked, so their rows stay.`;
-        allText += one ? ` ${list} is locked, so its marks stay.` : ` ${list} are locked, so their marks stay.`;
+        text += ` ${one ? _t('{names} is locked, so its rows stay.', kept) : _t('{names} are locked, so their rows stay.', kept)}`;
+        allText += ` ${one ? _t('{names} is locked, so its marks stay.', kept) : _t('{names} are locked, so their marks stay.', kept)}`;
     }
     const by = [];
     held.forEach(l => idmLockedBy(project, l).forEach(x => { if (!by.includes(x)) by.push(x); }));
@@ -779,13 +783,12 @@ export function idmClearListPlan(project, r = null) {
 export function idmLockedMessage(layers) {
     const names = [];
     (layers || []).forEach(l => {
-        const n = (l && l.name) || 'Screen';
+        const n = (l && l.name) || _t('Screen');
         if (!names.includes(n)) names.push(n);
     });
     if (!names.length) return '';
-    if (names.length === 1) return `${names[0]} is locked. Unlock it to change it.`;
-    const list = names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-    return `${list} are locked. Unlock them to change them.`;
+    if (names.length === 1) return _t('{name} is locked. Unlock it to change it.', { name: names[0] });
+    return _t('{names} are locked. Unlock them to change them.', { names: _tList(names) });
 }
 
 // ── edits ─────────────────────────────────────────────────────────────────

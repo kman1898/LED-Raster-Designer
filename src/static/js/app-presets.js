@@ -25,7 +25,7 @@ class _Presets {
     }
 
     formatPresetSublabel(entry) {
-        if (!entry) return 'Saved preset';
+        if (!entry) return _t('Saved preset');
         const parts = [];
         if (entry.columns != null && entry.rows != null) {
             parts.push(`${entry.columns}×${entry.rows}`);
@@ -38,9 +38,9 @@ class _Presets {
         }
         // a panel with no power (null, or the library's 0) shows none
         if (Number(entry.panelWatts) > 0) {
-            parts.push(`${entry.panelWatts}W/panel`);
+            parts.push(_t('{n}W/panel', { n: entry.panelWatts }));
         }
-        return parts.length > 0 ? parts.join(' • ') : 'Saved preset';
+        return parts.length > 0 ? parts.join(' • ') : _t('Saved preset');
     }
 
     fetchPreset(name) {
@@ -147,8 +147,8 @@ class _Presets {
         // Cancel goes back there (cancelPresetPicker).
         this._pickerFromStartPage = mode === 'startup' && opts.fromStartPage === true;
         this._pickerTargetIds = replace ? [...(opts.layerIds || [])] : [];
-        this._setPickerChrome(mode, replace ? (opts.title || 'Change cabinet') : null);
-        list.innerHTML = '<div style="padding: 12px; color: #888; font-size: 12px;">Loading…</div>';
+        this._setPickerChrome(mode, replace ? (opts.title || _t('Change cabinet')) : null);
+        list.innerHTML = `<div style="padding: 12px; color: #888; font-size: 12px;">${_h('Loading…')}</div>`;
         // Every open starts on the whole library: the last open's search
         // and manufacturer filter would otherwise greet File > New's pick
         // with a list cut down to a panel nobody asked for this time.
@@ -171,7 +171,7 @@ class _Presets {
     _renderPresetPickerLeftColumn() {
         const list = document.getElementById('preset-picker-list');
         if (!list) return;
-        list.innerHTML = '<div style="padding: 12px; color: #888; font-size: 12px;">Loading…</div>';
+        list.innerHTML = `<div style="padding: 12px; color: #888; font-size: 12px;">${_h('Loading…')}</div>`;
         this.fetchPresetEntries().then(entries => {
             list.innerHTML = '';
             // The "nothing selected" row, pinned first: the last screen's
@@ -180,7 +180,7 @@ class _Presets {
             const defaultRow = last ? {
                 id: '__default__',
                 kind: 'default',
-                label: `Same as ${last.name || 'the last screen'}`,
+                label: _t('Same as {name}', { name: last.name || _t('the last screen') }),
                 sublabel: this.escapeHtml(this._lastScreenPanelText(last)),
                 pickerKey: '__default__'
             } : null;
@@ -224,7 +224,7 @@ class _Presets {
             if (rows.length === 0) {
                 const empty = document.createElement('div');
                 empty.style.cssText = 'padding: 12px; color: #888; font-size: 12px;';
-                empty.textContent = 'No saved presets. Pick a panel from the catalog.';
+                empty.textContent = _t('No saved presets. Pick a panel from the catalog.');
                 list.appendChild(empty);
             }
 
@@ -250,7 +250,7 @@ class _Presets {
                     const heartBtn = document.createElement('button');
                     heartBtn.className = 'btn';
                     heartBtn.innerHTML = '♥';
-                    heartBtn.title = 'Remove from favorites';
+                    heartBtn.title = _t('Remove from favorites');
                     heartBtn.style.cssText = 'background: transparent; color: #e25555; font-size: 14px; padding: 2px 8px; border: 1px solid #444;';
                     heartBtn.addEventListener('click', (e) => {
                         e.stopPropagation();
@@ -264,15 +264,15 @@ class _Presets {
                     const delBtn = document.createElement('button');
                     delBtn.className = 'btn';
                     delBtn.textContent = '🗑';
-                    delBtn.title = `Delete preset "${row.pickerKey}"`;
+                    delBtn.title = _t('Delete preset "{name}"', { name: row.pickerKey });
                     delBtn.style.cssText = 'background: transparent; color: #c55; font-size: 14px; padding: 2px 8px; border: 1px solid #444;';
                     delBtn.addEventListener('click', async (e) => {
                         e.stopPropagation();
-                        if (!(await this.appConfirm(`Delete preset "${row.pickerKey}"?`,
-                            { id: 'preset-delete-modal', title: 'Delete preset', okLabel: 'Delete', danger: true }))) return;
+                        if (!(await this.appConfirm(_t('Delete preset "{name}"?', { name: row.pickerKey }),
+                            { id: 'preset-delete-modal', title: _t('Delete preset'), okLabel: _t('Delete'), danger: true }))) return;
                         this.deletePresetOnServer(row.pickerKey).then(() => {
                             this._renderPresetPickerLeftColumn();
-                        }).catch(err => this._toast('The preset was not deleted: ' + (err && err.error || 'unknown error'), true, 6000));
+                        }).catch(err => this._toast(_t('The preset was not deleted: {why}', { why: _tError(err, _t('unknown error')) }), true, 6000));
                     });
                     item.appendChild(delBtn);
                 }
@@ -707,7 +707,7 @@ class _Presets {
         const searchEl = document.getElementById('panel-catalog-search');
         const countEl = document.getElementById('panel-catalog-count');
         if (!listEl) return;
-        listEl.innerHTML = '<div style="padding: 12px; color: #888; font-size: 12px;">Loading catalog…</div>';
+        listEl.innerHTML = `<div style="padding: 12px; color: #888; font-size: 12px;">${_h('Loading catalog…')}</div>`;
         const finish = () => {
             // Repopulate manufacturer dropdown when source changes (e.g. after refresh).
             if (mfrSel) {
@@ -737,7 +737,8 @@ class _Presets {
             }
             if (countEl) {
                 const total = Object.values(this._panelCatalog).reduce((s, a) => s + a.length, 0);
-                countEl.textContent = `· ${total.toLocaleString('en-US')} panels · ${Object.keys(this._panelCatalog).length} mfrs`;
+                countEl.textContent = `· ${_tn('{n} panel', '{n} panels', total, { n: total.toLocaleString('en-US') })} · `
+                    + _tn('{n} mfr', '{n} mfrs', Object.keys(this._panelCatalog).length);
             }
             this._renderPanelCatalogList();
             this._renderCatalogSourceTag();
@@ -759,7 +760,7 @@ class _Presets {
             this._ingestCatalog(data);
             finish();
         }).catch(() => {
-            listEl.innerHTML = '<div style="padding: 12px; color: #c55; font-size: 12px;">Failed to load panel catalog.</div>';
+            listEl.innerHTML = `<div style="padding: 12px; color: #c55; font-size: 12px;">${_h('Failed to load panel catalog.')}</div>`;
         });
     }
 
@@ -795,7 +796,7 @@ class _Presets {
                 if (picker && picker.style.display !== 'none') this._loadPanelCatalog();
                 else this._renderCatalogSourceTag();
                 const count = payload.panelCount || 0;
-                this._toast(`Panel catalog updated, ${count.toLocaleString('en-US')} panels`);
+                this._toast(_tn('Panel catalog updated, {n} panel', 'Panel catalog updated, {n} panels', count, { n: count.toLocaleString('en-US') }));
                 return;
             }
             // No catalog in the answer: offer it on the badge as before.
@@ -829,7 +830,7 @@ class _Presets {
             // (some bound listeners fire on disabled buttons in webviews).
             btn.style.pointerEvents = 'none';
             btn.style.opacity = '0.6';
-            btn.textContent = '↻ Refreshing…';
+            btn.textContent = _t('↻ Refreshing…');
         }
         // Hard 15s client-side timeout so a hung server can't pin the UI.
         const ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
@@ -849,13 +850,14 @@ class _Presets {
                 this._renderCatalogSourceTag();
                 if (!opts.silent) {
                     const count = payload.panelCount || 0;
-                    this._toast(`Catalog refreshed, ${count.toLocaleString('en-US')} panels`);
+                    this._toast(_tn('Catalog refreshed, {n} panel', 'Catalog refreshed, {n} panels', count, { n: count.toLocaleString('en-US') }));
                 }
             })
             .catch((err) => {
                 if (!opts.silent) {
-                    const detail = err && err.error ? ` (${err.error})` : '';
-                    this._toast(`Couldn’t reach GitHub, keeping current catalog${detail}`, true);
+                    const why = _tError(err);
+                    this._toast(why ? _t('Couldn’t reach GitHub, keeping current catalog ({why})', { why })
+                        : _t('Couldn’t reach GitHub, keeping current catalog'), true);
                 }
             })
             .finally(() => {
@@ -865,7 +867,7 @@ class _Presets {
                     btn.disabled = false;
                     btn.style.pointerEvents = '';
                     btn.style.opacity = '';
-                    btn.textContent = '↻ Refresh';
+                    btn.textContent = _t('↻ Refresh');
                 }
             });
         this._catalogRefreshInFlight = p;
@@ -882,8 +884,8 @@ class _Presets {
         const updateAvail = !!this._catalogUpdateAvailable;
         if (updateAvail) {
             el.style.cssText = 'display:inline-block; cursor:pointer; padding:2px 8px; border-radius:10px; background:#1a5fb4; color:#fff; font-size:10px; font-weight:600; letter-spacing:0.3px;';
-            el.textContent = '📦 Update available · click to apply';
-            el.title = 'A newer panel catalog is available from GitHub. Click to apply.';
+            el.textContent = `📦 ${_t('Update available · click to apply')}`;
+            el.title = _t('A newer panel catalog is available from GitHub. Click to apply.');
             el.onclick = () => {
                 if (this._pendingCatalog) {
                     this._setCachedCatalog(this._pendingCatalog, this._latestCatalogSha, this._latestCatalogFetchedAt);
@@ -892,7 +894,7 @@ class _Presets {
                     this._pendingCatalog = null;
                     // Re-render dropdown + list with new data
                     this._loadPanelCatalog();
-                    this._toast('Catalog updated');
+                    this._toast(_t('Catalog updated'));
                 } else {
                     // Pending data wasn't stashed (boot check failed?), fall back to a fresh refresh
                     this.refreshPanelCatalogNow();
@@ -904,11 +906,11 @@ class _Presets {
             if (cachedAt) {
                 const d = new Date(cachedAt);
                 const when = isNaN(d) ? cachedAt : d.toLocaleDateString();
-                el.textContent = `Updated ${when}`;
-                el.title = `Catalog last refreshed from GitHub on ${cachedAt}`;
+                el.textContent = _t('Updated {date}', { date: when });
+                el.title = _t('Catalog last refreshed from GitHub on {date}', { date: cachedAt });
             } else {
-                el.textContent = 'Bundled';
-                el.title = 'Using the panel catalog bundled with this app version. Click Refresh to pull updates.';
+                el.textContent = _t('Bundled');
+                el.title = _t('Using the panel catalog bundled with this app version. Click Refresh to pull updates.');
             }
         }
     }
@@ -918,7 +920,7 @@ class _Presets {
         // with "already wired" left no trace in the log the owner sent
         // (2026-10-20).
         if (isError && typeof sendClientLog === 'function') {
-            sendClientLog('toast_error', { message: String(msg).slice(0, 500) });
+            sendClientLog('toast_error', { message: lrdI18n.toEnglish(String(msg)).slice(0, 500) });
         }
         // Read, never pressed: the pile lies over the foot of the window,
         // and what is under it still takes the pointer (a fiber dragged over
@@ -956,7 +958,7 @@ class _Presets {
     _panelWattsText(p) {
         // none for a panel with no power (null, or 0 on a few older entries)
         if (!p || !(Number(p.watts_max) > 0)) return '';
-        return p.watts_ave != null ? `${p.watts_max}W max · ${p.watts_ave}W avg` : `${p.watts_max}W`;
+        return p.watts_ave != null ? _t('{max}W max · {avg}W avg', { max: p.watts_max, avg: p.watts_ave }) : `${p.watts_max}W`;
     }
 
     _isPanelVerified(p) {
@@ -997,7 +999,7 @@ class _Presets {
         rows = rows.slice(0, MAX);
         listEl.innerHTML = '';
         if (!total) {
-            listEl.innerHTML = '<div style="padding: 12px; color: #888; font-size: 12px;">No panels match.</div>';
+            listEl.innerHTML = `<div style="padding: 12px; color: #888; font-size: 12px;">${_h('No panels match.')}</div>`;
             return;
         }
         rows.forEach(p => {
@@ -1015,7 +1017,7 @@ class _Presets {
             // Verified ⭐: panel specs were cross-checked against the manufacturer's
             // own published spec sheet/PDF (not just the aggregated catalog).
             const verified = this._isPanelVerified(p);
-            const star = verified ? `<span title="Verified against ${this.escapeHtml(p.source || '')}" style="color:#f5c842; margin-right:4px;">⭐</span>` : '';
+            const star = verified ? `<span title="${_h('Verified against {source}', { source: p.source || '' })}" style="color:#f5c842; margin-right:4px;">⭐</span>` : '';
             const isFav = this._isCatalogFavorited(p._mfr, p.name);
             // Layout: text on the left, heart pinned on the right.
             item.style.cssText = 'padding: 8px 10px; border-bottom: 1px solid #222; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px;';
@@ -1026,7 +1028,7 @@ class _Presets {
             const heartBtn = document.createElement('button');
             heartBtn.className = 'btn';
             heartBtn.innerHTML = isFav ? '♥' : '♡';
-            heartBtn.title = isFav ? 'Remove from favorites' : 'Add to favorites';
+            heartBtn.title = isFav ? _t('Remove from favorites') : _t('Add to favorites');
             heartBtn.style.cssText = `background: transparent; color: ${isFav ? '#e25555' : '#888'}; font-size: 14px; padding: 2px 8px; border: 1px solid #333;`;
             heartBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
@@ -1045,7 +1047,7 @@ class _Presets {
         if (total > MAX) {
             const more = document.createElement('div');
             more.style.cssText = 'padding: 8px 10px; color: #888; font-size: 11px; text-align: center; background: #1d1d1d;';
-            more.textContent = `Showing first ${MAX} of ${total.toLocaleString('en-US')}. Refine search or pick a manufacturer.`;
+            more.textContent = _t('Showing first {n} of {total}. Refine search or pick a manufacturer.', { n: MAX, total: total.toLocaleString('en-US') });
             listEl.appendChild(more);
         }
         this._highlightPickerSelection();
@@ -1073,6 +1075,7 @@ class _Presets {
         const summary = document.getElementById('preset-picker-summary');
         if (!summary) return;
         const sel = this._pickerSelection || {};
+        summary.dataset.copies = '';
         if (sel.type === 'panel' && sel.panel) {
             // The panel a pick makes (a favorite's snapshot read through
             // the library), named and measured as the screen will be.
@@ -1082,16 +1085,18 @@ class _Presets {
             if (p.pixels_w != null) parts.push(`${p.pixels_w}×${p.pixels_h}px`);
             if (Number(p.weight_kg) > 0) parts.push(`${p.weight_kg}kg`);
             if (Number(p.watts_max) > 0) parts.push(this._panelWattsText(p));
-            summary.textContent = `Panel: ${this._catalogModelLabel(p._mfr, p)}, ${parts.join(' · ')}`;
+            summary.textContent = _t('Panel: {name}, {figures}', { name: this._catalogModelLabel(p._mfr, p), figures: parts.join(' · ') });
         } else if (sel.type === 'preset' && sel.key && sel.key !== '__default__') {
-            summary.textContent = `Preset: ${sel.label || sel.key}`;
+            summary.textContent = _t('Preset: {name}', { name: sel.label || sel.key });
         } else if (sel.type === 'preset' && sel.key === '__default__' && this._lastScreenLayer()) {
             // Nothing picked: the last screen's panel, by name where it
             // has one ("Screen3's panel (ROE Black Pearl BP2V2)").
             const last = this._lastScreenLayer();
-            summary.textContent = `Nothing selected, will use ${last.name || 'the last screen'}'s panel (${this._lastScreenPanelText(last)}).`;
+            summary.dataset.copies = 'last';
+            summary.textContent = _t("Nothing selected, will use {name}'s panel ({panel}).",
+                { name: last.name || _t('the last screen'), panel: this._lastScreenPanelText(last) });
         } else {
-            summary.textContent = 'Nothing selected. Pick a panel or a preset.';
+            summary.textContent = _t('Nothing selected. Pick a panel or a preset.');
         }
         // The confirm button waits for something it can make.
         const confirmBtn = document.getElementById('preset-picker-add');
@@ -1124,20 +1129,20 @@ class _Presets {
         const confirmBtn = document.getElementById('preset-picker-add');
         if (brief && brief._addModeHtml === undefined) brief._addModeHtml = brief.innerHTML;
         if (mode === 'replace') {
-            if (title) title.textContent = replaceTitle || 'Change cabinet';
-            if (brief) brief.textContent = 'Only the cabinet changes: pixels, millimeters, weight, watts. Columns, rows, position, ports and circuits stay.';
-            if (confirmBtn) confirmBtn.textContent = 'Change';
+            if (title) title.textContent = replaceTitle || _t('Change cabinet');
+            if (brief) brief.textContent = _t('Only the cabinet changes: pixels, millimeters, weight, watts. Columns, rows, position, ports and circuits stay.');
+            if (confirmBtn) confirmBtn.textContent = _t('Change');
         } else if (mode === 'startup') {
-            if (title) title.textContent = 'Choose a panel';
+            if (title) title.textContent = _t('Choose a panel');
             // From the start page, Cancel goes back to it (cancelPresetPicker).
             const cancelSays = this._pickerFromStartPage
-                ? 'Cancel goes back to the start page.' : 'Cancel starts with no screens.';
-            if (brief) brief.textContent = 'Pick the panel for this project\'s first screen, from your presets or the panel catalog. ' + cancelSays;
-            if (confirmBtn) confirmBtn.textContent = 'Use Panel';
+                ? _t('Cancel goes back to the start page.') : _t('Cancel starts with no screens.');
+            if (brief) brief.textContent = `${_t("Pick the panel for this project's first screen, from your presets or the panel catalog.")} ${cancelSays}`;
+            if (confirmBtn) confirmBtn.textContent = _t('Use Panel');
         } else {
-            if (title) title.textContent = 'Add Screen';
+            if (title) title.textContent = _t('Add Screen');
             if (brief) brief.innerHTML = brief._addModeHtml;
-            if (confirmBtn) confirmBtn.textContent = 'Add Screen';
+            if (confirmBtn) confirmBtn.textContent = _t('Add Screen');
         }
     }
 
@@ -1217,8 +1222,8 @@ class _Presets {
             return;
         }
         const title = screens.length === 1
-            ? `Change cabinet for ${screens[0].name}`
-            : `Change cabinet for ${screens.length} screens`;
+            ? _t('Change cabinet for {name}', { name: screens[0].name })
+            : _t('Change cabinet for {n} screens', { n: screens.length });
         this.openPresetPicker({ mode: 'replace', layerIds: screens.map(l => l.id), title });
     }
 
@@ -1449,7 +1454,7 @@ class _Presets {
             if (error && error.startupTaken) return this._startupTakenElsewhere('pick');
             sendClientLog('startup_panel_pick_failed', { error: String(error && error.message || error) });
             if (typeof this._toast === 'function') {
-                this._toast('The first screen was not made. Use Add Screen to make it.', true);
+                this._toast(_t('The first screen was not made. Use Add Screen to make it.'), true);
             }
             return false;
         });
@@ -1497,7 +1502,7 @@ class _Presets {
             this.closePresetPicker();
         }
         if (typeof this._toast === 'function') {
-            this._toast('The project was just started on another device.', false, 5000);
+            this._toast(_t('The project was just started on another device.'), false, 5000);
         }
         return fetch('/api/project').then(res => {
             const rev = Number(res.headers.get('X-Project-Rev'));
@@ -1576,7 +1581,7 @@ class _Presets {
                 // A preset holding no screen is a preset that did not load:
                 // a screen is never made of nothing (the server's stand-in
                 // panel, owner 2026-11-17).
-                if (!data) return Promise.reject({ error: 'it holds no screen' });
+                if (!data) return Promise.reject({ error: _t('it holds no screen') });
                 // A preset saved with no weight or no watts at all (a very
                 // old one, or one edited by hand) is a panel with no such
                 // figure (owner, 2026-11-17): the screen it makes, or
@@ -1593,7 +1598,7 @@ class _Presets {
                 data._presetName = sel.key;
                 deliver(data);
             }).catch(err => {
-                this._toast('The preset did not load: ' + (err && err.error || 'unknown error'), true, 6000);
+                this._toast(_t('The preset did not load: {why}', { why: _tError(err, _t('unknown error')) }), true, 6000);
                 // Add Screen still makes a screen, of the last screen's
                 // panel, and with no screen to copy the picker asks again
                 // (addLayer); an existing screen is left exactly as it
@@ -1817,12 +1822,12 @@ class _Presets {
         } else {
             mode = await this.appAsk({
                 id: 'panel-correction-kind-modal',
-                title: 'Submit a correction',
-                message: 'Which kind of correction?',
+                title: _t('Submit a correction'),
+                message: _t('Which kind of correction?'),
                 buttons: [
-                    { label: 'Fix specs on a panel', value: 'fix', primary: true },
-                    { label: 'Add a missing panel', value: 'add' },
-                    { label: 'Cancel', value: null },
+                    { label: _t('Fix specs on a panel'), value: 'fix', primary: true },
+                    { label: _t('Add a missing panel'), value: 'add' },
+                    { label: _t('Cancel'), value: null },
                 ],
                 cancel: null,
             });
@@ -1844,21 +1849,25 @@ class _Presets {
             currentValues = lines.join('\n');
         } else {
             const ask = (mode === 'fix')
-                ? 'Which panel has bad specs? (e.g. "Absen JP8 Pro")\n\nTip: select the panel in the catalog first to pre-fill this.'
-                : 'What panel is missing? Manufacturer + model name (e.g. "Absen NEW-X 1.5")';
-            panelRef = (await this.appPrompt(ask, '', { id: 'panel-correction-name-modal', title: 'Submit a correction' })) || '';
+                ? `${_t('Which panel has bad specs? (e.g. "Absen JP8 Pro")')}\n\n${_t('Tip: select the panel in the catalog first to pre-fill this.')}`
+                : _t('What panel is missing? Manufacturer + model name (e.g. "Absen NEW-X 1.5")');
+            panelRef = (await this.appPrompt(ask, '', { id: 'panel-correction-name-modal', title: _t('Submit a correction') })) || '';
             if (!panelRef) return;
         }
 
         const notesPrompt = (mode === 'fix')
-            ? `What's wrong with "${panelRef}"?\n\nDescribe the discrepancy. After you click OK we'll open a GitHub issue, drag any spec sheet PDF or a photo of the panel back into the comment box there to attach it.`
-            : `Tell us about "${panelRef}", paste any specs you have (cabinet mm, pixels, weight, max watts).\n\nAfter you click OK we'll open a GitHub issue, drag the official spec sheet PDF or a photo of the panel back into the comment box to attach it.`;
-        const notes = await this.appPrompt(notesPrompt, '', { id: 'panel-correction-notes-modal', title: 'Submit a correction' });
+            ? [_t(`What's wrong with "{panel}"?`, { panel: panelRef }),
+                _t("Describe the discrepancy. After you click OK we'll open a GitHub issue, drag any spec sheet PDF or a photo of the panel back into the comment box there to attach it.")].join('\n\n')
+            : [_t('Tell us about "{panel}", paste any specs you have (cabinet mm, pixels, weight, max watts).', { panel: panelRef }),
+                _t("After you click OK we'll open a GitHub issue, drag the official spec sheet PDF or a photo of the panel back into the comment box to attach it.")].join('\n\n');
+        const notes = await this.appPrompt(notesPrompt, '', { id: 'panel-correction-notes-modal', title: _t('Submit a correction') });
         if (notes === null) return;  // canceled
 
         const versionEl = document.querySelector('h1 span');
         const appVersion = (versionEl && versionEl.textContent) || '';
 
+        // (the issue itself is read by the people who keep the catalog, so
+        // it stays in English)
         const bodyLines = (mode === 'fix') ? [
             `**Panel:** ${panelRef}`,
             '',
@@ -1897,10 +1906,10 @@ class _Presets {
         // we've had submissions get lost because the user filled out the
         // app-side prompts and assumed that was enough.
         const ok = await this.appConfirm(
-            'This opens GitHub in a new tab with your submission filled in.\n\n' +
-            'You must be signed in to GitHub and click the green "Submit new issue" button there for it to reach us.\n\n' +
-            'Continue?',
-            { id: 'panel-correction-open-modal', title: 'Submit a correction', okLabel: 'Continue' }
+            [_t('This opens GitHub in a new tab with your submission filled in.'),
+             _t('You must be signed in to GitHub and click the green "Submit new issue" button there for it to reach us.'),
+             _t('Continue?')].join('\n\n'),
+            { id: 'panel-correction-open-modal', title: _t('Submit a correction'), okLabel: _t('Continue') }
         );
         if (!ok) return;
         window.open(url, '_blank', 'noopener');
@@ -1909,7 +1918,7 @@ class _Presets {
     // ── Save-as-Preset Modal ──
     openPresetSaveModal() {
         if (!this.currentLayer || (this.currentLayer.type || 'screen') !== 'screen') {
-            this._toast('Select a screen first to save as a preset.', true);
+            this._toast(_t('Select a screen first to save as a preset.'), true);
             return;
         }
         const modal = document.getElementById('preset-save-modal');
@@ -1919,7 +1928,7 @@ class _Presets {
         if (!modal || !nameInput) return;
         nameInput.value = this.currentLayer.name || '';
         warning.textContent = '';
-        if (sublabel) sublabel.textContent = `Saving settings from "${this.currentLayer.name || 'current screen'}".`;
+        if (sublabel) sublabel.textContent = _t('Saving settings from "{name}".', { name: this.currentLayer.name || _t('current screen') });
         modal.style.display = 'block';
         // The screen's name is offered selected, so typing replaces it
         // (it appended to it, QA 1.6.0).
@@ -1950,7 +1959,7 @@ class _Presets {
             row.className = 'preset-save-existing-row';
             row.style.cssText = 'padding: 6px 8px; color: #ddd; font-size: 12px; cursor: pointer; border-radius: 3px;';
             row.textContent = name;
-            row.title = `Click to overwrite "${name}"`;
+            row.title = _t('Click to overwrite "{name}"', { name });
             row.addEventListener('mouseenter', () => { row.style.background = '#2d4a7a'; });
             row.addEventListener('mouseleave', () => { row.style.background = 'transparent'; });
             row.addEventListener('click', () => {
@@ -1973,9 +1982,9 @@ class _Presets {
         const name = nameInput.value.trim();
         const existing = this._presetSaveExistingNames || [];
         if (name && existing.includes(name)) {
-            btn.textContent = 'Overwrite';
+            btn.textContent = _t('Overwrite');
         } else {
-            btn.textContent = 'Save';
+            btn.textContent = _t('Save');
         }
     }
 
@@ -1995,7 +2004,7 @@ class _Presets {
         }
         const existing = this._presetSaveExistingNames || [];
         if (existing.includes(name)) {
-            warning.textContent = `⚠ A preset named "${name}" already exists. Saving will overwrite it.`;
+            warning.textContent = `⚠ ${_t('A preset named "{name}" already exists. Saving will overwrite it.', { name })}`;
         } else {
             warning.textContent = '';
         }
@@ -2007,23 +2016,23 @@ class _Presets {
         if (!nameInput) return;
         const name = nameInput.value.trim();
         if (!name) {
-            warning.textContent = 'Please enter a name.';
+            warning.textContent = _t('Please enter a name.');
             return;
         }
         const existing = this._presetSaveExistingNames || [];
         if (existing.includes(name)) {
-            if (!(await this.appConfirm(`A preset named "${name}" already exists. Overwrite it?`,
-                { id: 'preset-overwrite-modal', title: 'Save preset', okLabel: 'Overwrite' }))) return;
+            if (!(await this.appConfirm(_t('A preset named "{name}" already exists. Overwrite it?', { name }),
+                { id: 'preset-overwrite-modal', title: _t('Save preset'), okLabel: _t('Overwrite') }))) return;
         }
         const data = this.serializeLayerAsPreset(this.currentLayer);
         if (!data) {
-            warning.textContent = 'No screen selected.';
+            warning.textContent = _t('No screen selected.');
             return;
         }
         this.savePresetToServer(name, data).then(() => {
             this.closePresetSaveModal();
         }).catch(err => {
-            warning.textContent = 'Failed: ' + (err && err.error || 'unknown error');
+            warning.textContent = _t('Failed: {why}', { why: _tError(err, _t('unknown error')) });
         });
     }
 
@@ -2206,13 +2215,13 @@ class _Presets {
     getTextTabLabel() {
         const viewMode = window.canvasRenderer ? window.canvasRenderer.viewMode : 'pixel-map';
         const map = {
-            'pixel-map': '(Pixel Map)',
-            'cabinet-id': '(Cabinet ID)',
-            'show-look': '(Show Look)',
-            'data-flow': '(Data)',
-            'power': '(Power)'
+            'pixel-map': _t('(Pixel Map)'),
+            'cabinet-id': _t('(Cabinet ID)'),
+            'show-look': _t('(Show Look)'),
+            'data-flow': _t('(Data)'),
+            'power': _t('(Power)')
         };
-        return map[viewMode] || '(Pixel Map)';
+        return map[viewMode] || _t('(Pixel Map)');
     }
 
     setupTextLayerControls() {
@@ -2392,8 +2401,8 @@ class _Presets {
         const tabIndicator = document.getElementById('text-layer-tab-indicator');
         if (tabIndicator) {
             tabIndicator.textContent = isOverride
-                ? `${this.getTextTabLabel()} · OVERRIDE`
-                : '· SHARED ACROSS TABS';
+                ? `${this.getTextTabLabel()} · ${_t('OVERRIDE')}`
+                : `· ${_t('SHARED ACROSS TABS')}`;
         }
 
         setVal('text-layer-font-size', layer.fontSize || 24);
@@ -2542,16 +2551,18 @@ class _Presets {
     }
 
     // "No power figure: Screen3, Screen5" for the screens `ids` names
-    // (getPowerCounts / getGroupTotals wattsUnset), or '' with none.
-    noPowerText(ids) {
+    // (getPowerCounts / getGroupTotals wattsUnset), or '' with none; `which`
+    // says whose figures they are, "No power figure (Total): Screen3".
+    noPowerText(ids, which = '') {
         const list = Array.isArray(ids) ? ids : [];
         if (!list.length) return '';
         const layers = (this.project && this.project.layers) || [];
         const names = list.map(id => {
             const l = layers.find(x => String(x.id) === String(id));
-            return (l && l.name) || 'a screen';
+            return (l && l.name) || _t('a screen');
         });
-        return `No power figure: ${names.join(', ')}`;
+        return which ? _t('No power figure ({which}): {names}', { which, names: names.join(', ') })
+            : _t('No power figure: {names}', { names: names.join(', ') });
     }
 
     // "No average figure: Screen3" for the screens the average totals
@@ -2562,9 +2573,9 @@ class _Presets {
         const layers = (this.project && this.project.layers) || [];
         const names = list.map(id => {
             const l = layers.find(x => String(x.id) === String(id));
-            return (l && l.name) || 'a screen';
+            return (l && l.name) || _t('a screen');
         });
-        return `No average figure: ${names.join(', ')}`;
+        return _t('No average figure: {names}', { names: names.join(', ') });
     }
 
     getPowerCounts(onlyCanvasId) {

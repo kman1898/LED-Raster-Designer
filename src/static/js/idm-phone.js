@@ -82,7 +82,7 @@ import {
     FIELD_CYCLE, PAD_BUTTONS, idmPadFrame, idmPadDispatch, idmPadName, idmPadFillHelp, idmHoldStart,
 } from './idm-pad.js';
 import {
-    $, ORIGIN, TAP, logTurns, noZoom, oneTap, phoneMessage, phoneSocket, plog, readStore, setTheme, showTheme, themeNow,
+    $, ORIGIN, TAP, inEnglish, logTurns, noZoom, oneTap, phoneMessage, phoneSocket, plog, readStore, setTheme, showTheme, themeNow,
     toast, writeStore,
 } from './phone-page.js';
 
@@ -256,7 +256,7 @@ async function checkShow() {
 // _phone_save_refusal). A save the computer refuses for any reason says
 // why and the screen goes back as the show holds it (refusedSave);
 // `onRefused` puts back what the caller did around it.
-const OTHER_SHOW = 'The computer opened another show, so this change was not saved.';
+const OTHER_SHOW = _tk('The computer opened another show, so this change was not saved.');
 const DROPPED = { dropped: true };
 
 function putLayer(layer, idm, onRefused) {
@@ -269,7 +269,7 @@ function putLayer(layer, idm, onRefused) {
     const prev = S.putChains.get(id) || Promise.resolve();
     const sent = prev.then(() => ((show && show !== S.show) ? DROPPED : fetch(url, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'X-LRD-Lang': lrdI18n.page() },
         body,
     })));
     const turn = sent.then(() => undefined, () => undefined);
@@ -277,7 +277,7 @@ function putLayer(layer, idm, onRefused) {
     turn.then(() => { if (S.putChains.get(id) === turn) S.putChains.delete(id); });
     return sent.then(res => {
         if (res === DROPPED) {
-            toast(OTHER_SHOW);
+            toast(_t(OTHER_SHOW));
             plog('idm_phone_save_dropped', { layerId: id, seq },
                 { level: 'warn', msg: `Phone change to screen #${id} was not sent: the computer opened another show` });
             return null;
@@ -296,7 +296,7 @@ function putLayer(layer, idm, onRefused) {
         }
         return saved;
     }).catch((err) => {
-        toast('The change did not reach the computer. Check the connection.');
+        toast(_t('The change did not reach the computer. Check the connection.'));
         plog('idm_phone_save_failed', { layerId: layer.id, error: String((err && err.message) || err) },
             { level: 'warn', msg: `Phone change to screen #${layer.id} did not reach the computer` });
         return null;
@@ -311,10 +311,10 @@ function putLayer(layer, idm, onRefused) {
 async function refusedSave(res, id, seq, show, onRefused) {
     let data = null;
     try { data = await res.json(); } catch (_) { /* no words with it */ }
-    const words = data && typeof data.error === 'string' ? data.error.trim() : '';
-    const why = res.status === 404 ? 'That screen is no longer in the show, so the change was not saved.'
-        : (words || 'The computer did not save the change.');
-    toast(why);
+    const said = () => (res.status === 404 ? _t('That screen is no longer in the show, so the change was not saved.')
+        : (_tError(data).trim() || _t('The computer did not save the change.')));
+    const why = inEnglish(said);
+    toast(said());
     plog('idm_phone_save_refused', { layerId: id, seq, status: res.status, why },
         { level: 'warn', msg: `Phone change to screen #${id} was refused: ${why}` });
     if (data && data.showChanged) {
@@ -429,13 +429,13 @@ const jobs = {
         if (blocked() || swapRefuses()) return;
         const next = idmNextCanvasFrom(r, app.project, activeCanvas());
         if (!next) {
-            toast('This show has one canvas with screens.');
+            toast(_t('This show has one canvas with screens.'));
             return;
         }
         S.canvas = next.canvasId;
         setHighlight(next);
         const c = idmCanvasList(r, app.project).find(x => x.id === next.canvasId);
-        toast(`Canvas: ${(c && c.name) || 'Canvas'}`);
+        toast(_t('Canvas: {name}', { name: (c && c.name) || 'Canvas' }));
     },
     clearHighlight() {
         if (!app.project) return;
@@ -562,7 +562,7 @@ function clearList(all = false) {
         return;
     }
     const action = all ? 'Clear All Marks' : 'Clear Swap List';
-    askConfirm(all ? plan.allText : plan.text, 'Clear').then(yes => {
+    askConfirm(all ? plan.allText : plan.text, _t('Clear')).then(yes => {
         if (!yes || blocked()) return;
         // the screens as they are now, a lock taken since kept out
         const now = idmClearListPlan(app.project, r);
@@ -619,7 +619,7 @@ function undoMany(entry) {
     const same = (l, idm) => !!l && idmCanonical(l.idm === undefined ? null : l.idm) === idmCanonical(idm);
     if (live.some((l, i) => !same(l, entry.items[i].after))) {
         S.undo = [];
-        toast('A screen was changed on another device since, so it was left as it is.');
+        toast(_t('A screen was changed on another device since, so it was left as it is.'));
         plog('idm_phone_undo_refused', { action: entry.action, why: 'changed on another device' },
             { level: 'warn', msg: `Phone undo of ${entry.action} refused: a screen changed on another device` });
         render();
@@ -639,7 +639,7 @@ function undoMany(entry) {
     });
     plog('idm_phone_undo', { action: entry.action, layers: entry.items.map(it => it.layerId) },
         { msg: `Phone undid ${entry.action} on ${entry.items.length} screen${entry.items.length === 1 ? '' : 's'}` });
-    toast(`Undone: ${entry.action}`);
+    toast(_t('Undone: {action}', { action: entry.action }));
     render();
 }
 
@@ -647,7 +647,7 @@ function undo() {
     if (S.stroke) return;
     const entry = S.undo.pop();
     if (!entry) {
-        toast('Nothing to undo from this phone.');
+        toast(_t('Nothing to undo from this phone.'));
         return;
     }
     if (entry.kind === 'swap') {
@@ -660,12 +660,12 @@ function undo() {
     }
     const layer = layerById(entry.layerId);
     if (!layer) {
-        toast('That screen is gone, so there is nothing to undo there.');
+        toast(_t('That screen is gone, so there is nothing to undo there.'));
         return;
     }
     if (idmCanonical(layer.idm === undefined ? null : layer.idm) !== idmCanonical(entry.after)) {
         S.undo = [];
-        toast('That screen was changed on another device since, so it was left as it is.');
+        toast(_t('That screen was changed on another device since, so it was left as it is.'));
         plog('idm_phone_undo_refused', { layerId: layer.id, action: entry.action, why: 'changed on another device' },
             { level: 'warn', msg: `Phone undo of ${entry.action} refused: the screen changed on another device` });
         return;
@@ -684,7 +684,7 @@ function undo() {
     });
     plog('idm_phone_undo', { layerId: layer.id, action: entry.action },
         { msg: `Phone undid ${entry.action} on ${layer.name || 'Screen'} (#${layer.id})` });
-    toast(`Undone: ${entry.action}`);
+    toast(_t('Undone: {action}', { action: entry.action }));
     render();
 }
 
@@ -717,8 +717,8 @@ function redo() {
     if (S.stroke) return;
     const entry = redoNext();
     if (!entry) {
-        toast(S.redo.length ? 'That screen was changed on another device since, so it was left as it is.'
-            : 'Nothing to redo from this phone.');
+        toast(S.redo.length ? _t('That screen was changed on another device since, so it was left as it is.')
+            : _t('Nothing to redo from this phone.'));
         render();
         return;
     }
@@ -730,7 +730,7 @@ function redo() {
             render();
         });
         plog('idm_phone_redo', { action: entry.action }, { msg: `Phone redid ${entry.action}` });
-        toast(`Redone: ${entry.action}`);
+        toast(_t('Redone: {action}', { action: entry.action }));
         render();
         return;
     }
@@ -748,7 +748,7 @@ function redo() {
         });
         plog('idm_phone_redo', { action: entry.action, layers: entry.items.map(it => it.layerId) },
             { msg: `Phone redid ${entry.action} on ${entry.items.length} screen${entry.items.length === 1 ? '' : 's'}` });
-        toast(`Redone: ${entry.action}`);
+        toast(_t('Redone: {action}', { action: entry.action }));
         render();
         return;
     }
@@ -763,7 +763,7 @@ function redo() {
     });
     plog('idm_phone_redo', { layerId: layer.id, action: entry.action },
         { msg: `Phone redid ${entry.action} on ${layer.name || 'Screen'} (#${layer.id})` });
-    toast(`Redone: ${entry.action}`);
+    toast(_t('Redone: {action}', { action: entry.action }));
     render();
 }
 
@@ -778,7 +778,8 @@ function swapNow() {
 function swapRefuses() {
     const sw = swapNow();
     if (!sw.on && !sw.whole) return false;
-    toast(`${sw.on ? 'Swap mode' : 'Whole wall'} is on. Turn it off in the swap list's Options to move or mark.`);
+    toast(sw.on ? _t("Swap mode is on. Turn it off in the swap list's Options to move or mark.")
+        : _t("Whole wall is on. Turn it off in the swap list's Options to move or mark."));
     return true;
 }
 
@@ -796,7 +797,7 @@ function putSwap(swap) {
         if (saved && app.project) app.project.idmSwap = saved;
         return saved;
     }).catch((err) => {
-        toast('The change did not reach the computer. Check the connection.');
+        toast(_t('The change did not reach the computer. Check the connection.'));
         plog('idm_phone_save_failed', { what: 'swap mode', error: String((err && err.message) || err) },
             { level: 'warn', msg: 'Phone Swap mode change did not reach the computer' });
         return null;
@@ -833,7 +834,7 @@ function setSwap(patch) {
 function undoSwap(entry) {
     if (idmCanonical(swapNow()) !== idmCanonical(entry.after)) {
         S.undo = [];
-        toast('Swap mode was changed on another device since, so it was left as it is.');
+        toast(_t('Swap mode was changed on another device since, so it was left as it is.'));
         plog('idm_phone_undo_refused', { action: entry.action, why: 'changed on another device' },
             { level: 'warn', msg: `Phone undo of ${entry.action} refused: Swap mode changed on another device` });
         render();
@@ -845,7 +846,7 @@ function undoSwap(entry) {
         render();
     });
     plog('idm_phone_undo', { action: entry.action }, { msg: `Phone undid ${entry.action}` });
-    toast(`Undone: ${entry.action}`);
+    toast(_t('Undone: {action}', { action: entry.action }));
     render();
 }
 
@@ -868,7 +869,7 @@ function setField(color) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ field, origin: ORIGIN }),
-    }).catch(() => toast('The change did not reach the computer. Check the connection.'));
+    }).catch(() => toast(_t('The change did not reach the computer. Check the connection.')));
     render();
 }
 
@@ -891,7 +892,7 @@ function setRowsFrom(layerId, value) {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ field, origin: ORIGIN }),
-    }).catch(() => toast('The change did not reach the computer. Check the connection.'));
+    }).catch(() => toast(_t('The change did not reach the computer. Check the connection.')));
     render();
 }
 
@@ -903,8 +904,8 @@ function messageNow() {
     if (wait) return wait;
     if (!idmCanvasList(r, app.project).length) {
         return layers().some(l => l && (l.type || 'screen') === 'screen')
-            ? 'No screen is shown on the wall to step through. Show a screen on the computer.'
-            : 'This show has no screens yet. Add one on the computer.';
+            ? _t('No screen is shown on the wall to step through. Show a screen on the computer.')
+            : _t('This show has no screens yet. Add one on the computer.');
     }
     return '';
 }
@@ -915,13 +916,14 @@ function render() {
     // what stands in the way of the controls, when it changes
     if (msg !== S.saidMessage) {
         S.saidMessage = msg;
-        plog('idm_phone_message', { message: msg }, {
+        const said = inEnglish(messageNow);
+        plog('idm_phone_message', { message: said }, {
             level: S.everConnected ? 'info' : 'debug',
-            msg: msg ? `Phone page shows: ${msg}` : 'Phone page controls are up' });
+            msg: msg ? `Phone page shows: ${said}` : 'Phone page controls are up' });
     }
     const conn = $('ph-conn');
     if (conn) {
-        conn.textContent = S.connected ? ((app.project && app.project.name) || 'Connected') : 'Not connected';
+        conn.textContent = S.connected ? ((app.project && app.project.name) || _t('Connected')) : _t('Not connected');
         conn.classList.toggle('on', S.connected);
     }
     renderTheme();
@@ -960,11 +962,11 @@ function renderSwap() {
         b.setAttribute('aria-pressed', b.dataset.phSwapColor === sw.color ? 'true' : 'false');
     });
     $('ph-swap-tag').hidden = !sw.on && !sw.whole;
-    $('ph-swap-tag-main').textContent = !sw.on ? 'Whole wall is on'
-        : sw.whole ? 'Swap mode is on · Whole wall' : 'Swap mode is on';
+    $('ph-swap-tag-main').textContent = !sw.on ? _t('Whole wall is on')
+        : sw.whole ? _t('Swap mode is on · Whole wall') : _t('Swap mode is on');
     $('ph-swap-tag-sub').textContent = sw.whole
-        ? 'Every module is lit in one color. Tap to go to its switch.'
-        : 'Only the modules still to swap are lit. Tap to go to its switch.';
+        ? _t('Every module is lit in one color. Tap to go to its switch.')
+        : _t('Only the modules still to swap are lit. Tap to go to its switch.');
     // Swap mode waits with the arrows and Mark grayed; Whole wall alone
     // leaves them live, and a tap says Whole wall is on (swapRefuses).
     document.querySelectorAll('[data-ph-move], #ph-mark, [data-ph-step]').forEach(b => { b.disabled = sw.on; });
@@ -977,13 +979,13 @@ function renderSwap() {
 function renderOptions() {
     const sw = swapNow();
     const said = [];
-    if (S.side === 'back') said.push('From the back');
-    if (sw.on) said.push('Swap mode on');
-    if (sw.whole) said.push('Whole wall on');
+    if (S.side === 'back') said.push(_t('From the back'));
+    if (sw.on) said.push(_t('Swap mode on'));
+    if (sw.whole) said.push(_t('Whole wall on'));
     const text = said.join(' \u00b7 ');
     const line = $('ph-swap-status');
     line.textContent = text;
-    line.setAttribute('aria-label', `${text}. Open Options.`);
+    line.setAttribute('aria-label', _t('{state}. Open Options.', { state: text }));
     line.hidden = S.options || !text;
     $('ph-swap-panel').hidden = !S.options;
     $('ph-swap-options').setAttribute('aria-expanded', S.options ? 'true' : 'false');
@@ -1016,7 +1018,7 @@ function renderTheme() {
     showTheme();
     const btn = $('ph-theme');
     if (btn) {
-        const label = light ? 'Dark mode' : 'Light mode';
+        const label = light ? _t('Dark mode') : _t('Light mode');
         btn.setAttribute('aria-label', label);
         btn.title = label;
     }
@@ -1083,29 +1085,29 @@ function renderReadout() {
     const bottom = !!t && idmRowsFrom(app.project, t.layer, r) === 'bottom';
     const d = t ? idmDescribe(r, t.layer, t.key, { back, bottom, project: app.project }) : null;
     const mark = t && t.layer.idm && t.layer.idm.marks ? t.layer.idm.marks[t.key] : null;
-    $('ph-place').textContent = d ? d.place : 'No module highlighted';
+    $('ph-place').textContent = d ? d.place : _t('No module highlighted');
     fitPlace();
     $('ph-ids').textContent = d
-        ? `${back ? 'From the back · ' : ''}${bottom ? 'Rows from the bottom · ' : ''}${d.screen} · ${d.ids}`
-        : 'Tap an arrow to start.';
+        ? `${back ? `${_t('From the back')} · ` : ''}${bottom ? `${_t('Rows from the bottom')} · ` : ''}${d.screen} · ${d.ids}`
+        : _t('Tap an arrow to start.');
     const state = $('ph-state');
-    state.textContent = mark ? 'Marked' : '';
+    state.textContent = mark ? _t('Marked') : '';
     state.classList.toggle('marked', !!mark);
-    $('ph-mark').textContent = mark ? 'Clear mark' : 'Mark';
+    $('ph-mark').textContent = mark ? _t('Clear mark') : _tc('Mark', 'verb');
     // The menu: where the highlight is, and the canvas the controls are
     // on; Change canvas goes to the next one. With one canvas it only
     // names it.
-    $('ph-menu-where').textContent = d ? `Highlight on ${d.screen} · ${d.place}` : 'No module highlighted';
+    $('ph-menu-where').textContent = d ? _t('Highlight on {screen} · {place}', { screen: d.screen, place: d.place }) : _t('No module highlighted');
     const canvases = idmCanvasList(r, app.project);
     const cid = activeCanvas();
     const c = canvases.find(x => x.id === cid);
-    const name = (c && c.name) || 'Canvas';
+    const name = (c && c.name) || _t('Canvas');
     $('ph-canvas-name').textContent = name;
     $('ph-canvas-one').hidden = canvases.length >= 2;
     const canvasBtn = $('ph-canvas-next');
     canvasBtn.disabled = canvases.length < 2;
     canvasBtn.setAttribute('aria-label', canvases.length < 2
-        ? `Canvas: ${name}, the only canvas with screens` : `Change canvas. Now on ${name}.`);
+        ? _t('Canvas: {name}, the only canvas with screens', { name }) : _t('Change canvas. Now on {name}.', { name }));
     document.querySelectorAll('[data-ph-step]').forEach(b => {
         b.setAttribute('aria-pressed', (b.dataset.phStep === 'cabinet') === S.cabinet ? 'true' : 'false');
     });
@@ -1159,16 +1161,17 @@ function renderList() {
     // Col 1 is the same column from either side (owner, 2026-12-02), so
     // from behind it is on the right.
     const ways = new Set(groups.concat(done).map(g => g.rowsFrom));
-    const face = S.side === 'back' ? 'back' : 'front';
-    const side = S.side === 'back' ? 'right' : 'left';
+    const behind = S.side === 'back', up = ways.has('bottom');
     $('ph-side-label').textContent = ways.size > 1
-        ? `Columns counted from the ${side} as you face the ${face} of the wall; rows from the top or bottom, as set for each screen below.`
-        : `Counted from the ${ways.has('bottom') ? 'bottom' : 'top'} ${side} as you face the ${face} of the wall.`;
+        ? (behind ? _t('Columns counted from the right as you face the back of the wall; rows from the top or bottom, as set for each screen below.')
+            : _t('Columns counted from the left as you face the front of the wall; rows from the top or bottom, as set for each screen below.'))
+        : behind ? (up ? _t('Counted from the bottom right as you face the back of the wall.') : _t('Counted from the top right as you face the back of the wall.'))
+            : up ? _t('Counted from the bottom left as you face the front of the wall.') : _t('Counted from the top left as you face the front of the wall.');
     // the count is what is left to swap; the Swapped list counts its own
     const total = groups.reduce((n, g) => n + g.rows.length, 0);
     const swapped = done.reduce((n, g) => n + g.rows.length, 0);
     $('ph-count').textContent = total ? `(${total})` : '';
-    $('ph-swap-open').textContent = total ? `Swap list (${total})` : 'Swap list';
+    $('ph-swap-open').textContent = total ? _t('Swap list ({n})', { n: total }) : _t('Swap list');
     renderRowsFrom(groups.concat(done));
     const mixed = ways.size > 1;
     relist($('ph-list'), (into) => {
@@ -1176,7 +1179,7 @@ function renderList() {
         if (!groups.length && !swapped) {
             const empty = document.createElement('div');
             empty.className = 'ph-empty';
-            empty.textContent = 'No marks yet. Mark a bad module and it is listed here.';
+            empty.textContent = _t('No marks yet. Mark a bad module and it is listed here.');
             into.appendChild(empty);
         }
         groups.forEach(g => listGroup(into, g, h, false, mixed));
@@ -1202,13 +1205,13 @@ function renderRowsFrom(groups) {
     if (!groups.length) return;
     const title = document.createElement('div');
     title.className = 'ph-rows-title';
-    title.textContent = 'Rows from';
+    title.textContent = _t('Rows from');
     host.appendChild(title);
     const seen = new Set();
     groups.forEach(g => {
         if (seen.has(g.layer.id)) return;
         seen.add(g.layer.id);
-        const name = g.name || g.layer.name || 'Screen';
+        const name = g.name || g.layer.name || _t('Screen');
         const rows = document.createElement('div');
         rows.className = 'ph-rows';
         const word = document.createElement('span');
@@ -1217,14 +1220,14 @@ function renderRowsFrom(groups) {
         const seg = document.createElement('div');
         seg.className = 'ph-seg';
         seg.setAttribute('role', 'group');
-        seg.setAttribute('aria-label', `${name}: rows counted from the`);
+        seg.setAttribute('aria-label', _t('{screen}: rows counted from the', { screen: name }));
         ROWS_FROM.forEach(v => {
             const b = document.createElement('button');
             b.type = 'button';
             b.dataset.phRows = v;
             b.dataset.phLayer = String(g.layer.id);
             b.setAttribute('aria-pressed', g.rowsFrom === v ? 'true' : 'false');
-            b.textContent = v === 'bottom' ? 'Bottom' : 'Top';
+            b.textContent = v === 'bottom' ? _t('Bottom') : _t('Top');
             seg.appendChild(b);
         });
         rows.appendChild(word);
@@ -1239,7 +1242,7 @@ function renderRowsFrom(groups) {
 // The heading says which way its rows count when that is from the bottom,
 // or when the screens listed differ (`mixed`).
 function listGroup(host, g, h, swapped, mixed) {
-    const name = g.name || g.layer.name || 'Screen';
+    const name = g.name || g.layer.name || _t('Screen');
     const head = document.createElement('div');
     head.className = 'ph-group';
     const label = document.createElement('span');
@@ -1250,7 +1253,7 @@ function listGroup(host, g, h, swapped, mixed) {
     if (mixed || g.rowsFrom === 'bottom') {
         const way = document.createElement('span');
         way.className = 'ph-group-rows';
-        way.textContent = `Rows from the ${g.rowsFrom}`;
+        way.textContent = g.rowsFrom === 'bottom' ? _t('Rows from the bottom') : _t('Rows from the top');
         head.appendChild(way);
     }
     host.appendChild(head);
@@ -1278,16 +1281,16 @@ function listGroup(host, g, h, swapped, mixed) {
         text.appendChild(where);
         go.appendChild(chip);
         go.appendChild(text);
-        go.setAttribute('aria-label', `Go to ${words}`);
+        go.setAttribute('aria-label', _t('Go to {place}', { place: words }));
         const tick = document.createElement('label');
         tick.className = 'ph-swap';
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.checked = swapped;
         box.dataset.phSwap = '1';
-        box.setAttribute('aria-label', `Swapped: ${words}`);
+        box.setAttribute('aria-label', _t('Swapped: {place}', { place: words }));
         tick.appendChild(box);
-        tick.appendChild(document.createTextNode('Swapped'));
+        tick.appendChild(document.createTextNode(_t('Swapped')));
         row.appendChild(go);
         row.appendChild(tick);
         host.appendChild(row);
@@ -1351,7 +1354,7 @@ window.addEventListener('gamepadconnected', (e) => {
     S.padNames.set(pad.index, idmPadName(pad.id));
     plog('idm_phone_pad', { connected: true, name: idmPadName(pad.id), buttons: (pad.buttons || []).length },
         { msg: `Phone controller connected: ${idmPadName(pad.id)}` });
-    toast(`Controller connected: ${idmPadName(pad.id)}`);
+    toast(_t('Controller connected: {name}', { name: idmPadName(pad.id) }));
     padHelp();
     padRun();
 });
@@ -1364,7 +1367,7 @@ window.addEventListener('gamepaddisconnected', (e) => {
     S.pads.delete(index);
     if (held && held.buttons[PAD_BUTTONS.A]) endMark();
     plog('idm_phone_pad', { connected: false, name }, { msg: `Phone controller disconnected: ${name}` });
-    toast(`Controller disconnected: ${name}`);
+    toast(_t('Controller disconnected: {name}', { name }));
     padHelp();
     padRun();
 });

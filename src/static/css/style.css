@@ -1447,6 +1447,8 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
     padding: 4px 0;
 }
 #preferences-modal .pm-row > label:first-child { margin: 0; white-space: nowrap; }
+html:not([lang="en"]) #preferences-modal .pm-row > label:first-child { white-space: normal; }
+#shortcuts-modal [data-sc-mod] { white-space: nowrap; }
 #preferences-modal .pm-row .prefs-row { min-width: 0; }
 /* Cable stock: a list for each kind of cable and the fiber list stand in
    one tab, so its list rows sit a step closer and the tab still fits the
@@ -1857,6 +1859,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
    selection across the title */
 .lrd-sec-click { user-select: none; -webkit-user-select: none; }
 .panel-header.lrd-sec-click { position: relative; }
+html:not(:lang(en)) .panel-header.lrd-sec-click { padding-right: 24px !important; }
 /* The arrow: the one ▾ that was always drawn on these bars, now clickable,
    bigger and brighter than the decorative 10px glyph it replaces, and
    rotated a quarter-turn while the section is folded (▾ open, ▸ closed). */
@@ -2383,6 +2386,7 @@ input::-webkit-credentials-auto-fill-button { visibility: hidden; display: none 
 .power-totals-grid > span:nth-child(3n+2),
 .power-totals-grid > span:nth-child(3n) { text-align: right; white-space: nowrap; }
 .power-totals-grid > .power-totals-head { color: #888; font-size: 11px; }
+html:not(:lang(en)) .power-totals-grid > span { white-space: normal; }
 .hw-dock-legs-bad { color: #e05050; }
 .hw-dock-legs-cap { letter-spacing: 0.5px; color: #777; }
 /* The power in's neutral at the end of the LEGS line: red past its
@@ -3491,6 +3495,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 @keyframes idm-flash { 0% { box-shadow: 0 0 0 3px var(--ps-accent-hi, #ef3340); } 100% { box-shadow: 0 0 0 0 transparent; } }
 .idm-side-label { flex: 1 1 auto; min-width: 0; font-size: 11px; color: var(--ps-faint, #969696); }
 .idm-side-bar .idm-seg { flex: 0 0 auto; margin: 0; }
+html:not(:lang(en)) .idm-side-bar,
+html:not(:lang(en)) .name-display-row > div { flex-wrap: wrap; }
 .idm-side-bar .idm-seg .idm-seg-btn { padding: 4px 10px; }
 /* the tab's labels are capitals; the checkbox's word is not */
 .idm-row .idm-swap { text-transform: none; letter-spacing: 0; }
@@ -3560,6 +3566,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     border-radius: 3px; background: transparent; cursor: pointer; }
 .idm-seg { display: flex; margin-bottom: 4px; }
 .idm-seg .idm-seg-btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; border-radius: 0; }
+html:not(:lang(en)) .idm-seg { flex-wrap: wrap; }
+html:not(:lang(en)) .idm-seg .idm-seg-btn { flex: 1 1 auto; min-width: min-content; }
 .idm-seg .idm-seg-btn:first-child { border-radius: 4px 0 0 4px; }
 .idm-seg .idm-seg-btn:last-child { border-radius: 0 4px 4px 0; }
 .idm-seg .idm-seg-btn.active { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
@@ -3785,6 +3793,9 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .strands-dialog.strands-wide {
     --strands-cols: 22px minmax(300px, 1.5fr) minmax(130px, 1fr) minmax(150px, 1.2fr) minmax(110px, 0.8fr) minmax(80px, 0.8fr);
 }
+/* (longer words than English's: a striped strand's two colors in full) */
+html:not(:lang(en)) .strands-dialog { --strands-cols: 22px minmax(400px, 2fr) minmax(100px, 0.9fr) minmax(130px, 1.2fr) minmax(50px, 0.4fr) minmax(80px, 0.8fr); }
+html:not(:lang(en)) .strands-strand > span, html:not(:lang(en)) .strands-legs { white-space: normal; line-height: 1.15; }
 .strands-wide .strands-input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strands-dialog > .strands-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 9px 12px 9px 14px; }
 #strands-title { font-size: 15px; white-space: nowrap; }
@@ -3856,3 +3867,13 @@ body.strands-dragging, body.strands-dragging * { cursor: grabbing !important; }
 #strands-menu button small { display: block; margin-top: 2px; font-size: 12px; opacity: 0.8; }
 #strands-menu button:hover, #strands-menu button:focus { background: var(--ps-accent, #e22330); color: var(--ps-on-accent, #fff); outline: none; }
 .strands-said { flex: 0 0 auto; min-height: 18px; margin: 6px 14px 0; line-height: 18px; }
+
+/* the phase leg help: the words it leans on, brighter than the rest */
+.phasing-help-lead strong { color: #e8eef5; }
+.phasing-help td strong { color: #c3ccd6; }
+.phasing-help-warn strong { color: #f5cdc4; }
+
+/* longer words in another language: the line under the Amperage folds, and
+   the two pick lists are as wide as their longest choice */
+html:not([lang="en"]) #power-amperage-usable { white-space: normal !important; }
+html:not([lang="en"]) :is(#power-voltage-select, #power-amperage-select) { width: auto !important; max-width: 140px; }

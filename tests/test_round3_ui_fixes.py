@@ -518,7 +518,7 @@ def test_binder_cells_keep_one_type_size_and_box_names_never_fold(e2e_server, pw
         context.close()
     with open(os.path.join(JS_DIR, 'app-binder.js'), encoding='utf-8') as fh:
         src = fh.read()
-    assert "{ title: 'breakout box', w: 1.3, list: 2, words: true }" in src
+    assert "{ title: _t('breakout box'), w: 1.3, list: 2, words: true }" in src
 
 
 def test_one_socket_reads_port_1_and_returns_fold(e2e_server, pw_browser):

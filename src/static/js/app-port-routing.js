@@ -114,8 +114,9 @@ class _PortRouting {
                 .find(o => o.value === processorType);
             const procName = procOpt ? procOpt.textContent.trim() : processorType;
             this._toast(
-                `${procName} has no published figure at ${currentFrameRate} Hz. `
-                + `This screen is now ${chosen} Hz, so check its port count.`,
+                _t('{processor} has no published figure at {rate} Hz. '
+                    + 'This screen is now {now} Hz, so check its port count.',
+                   { processor: procName, rate: currentFrameRate, now: chosen }),
                 false, 7000);
         }
         if (typeof sendClientLog === 'function') {

@@ -74,9 +74,11 @@ class _Dialogs {
         const before = document.activeElement;
         // What the log says of the question (2026-11-19): its title and the
         // first words of its text. A typed answer's text is never logged.
+        // (in English: lrdI18n.toEnglish, before anything is cut)
+        const plain = (text) => String(lrdI18n.toEnglish(String(text)));
         const asked = {
-            ...(opts.title ? { title: String(opts.title).slice(0, 80) } : {}),
-            question: String(opts.message == null ? '' : opts.message).replace(/\s+/g, ' ').slice(0, 120),
+            ...(opts.title ? { title: plain(opts.title).slice(0, 80) } : {}),
+            question: plain(opts.message == null ? '' : opts.message).replace(/\s+/g, ' ').slice(0, 120),
         };
         return new Promise(resolve => {
             let primaryValue = null;
@@ -90,7 +92,7 @@ class _Dialogs {
                 }
                 const answer = opts.input ? { value, text: input.value } : value;
                 const picked = buttons.find(b => b.value === value);
-                const answer_ = picked ? picked.label : (value === cancel ? 'cancel' : null);
+                const answer_ = picked ? plain(picked.label) : (value === cancel ? 'cancel' : null);
                 sendClientLog('app_dialog_answered', {
                     dialog: modal.id, value: typeof value === 'string' || typeof value === 'boolean' ? value : null,
                     ...asked, answer: answer_, via,

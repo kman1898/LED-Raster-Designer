@@ -1693,7 +1693,7 @@ class _Naming {
             const text = document.createElement('div');
             text.style.fontSize = '12px';
             text.style.color = '#ccc';
-            text.textContent = `Circuit ${index + 1}`;
+            text.textContent = _t('Circuit {n}', { n: index + 1 });
 
             row.appendChild(cb);
             row.appendChild(swatch);

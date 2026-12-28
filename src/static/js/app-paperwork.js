@@ -569,6 +569,14 @@ class _Paperwork {
         this._paperworkEdited({ all: r.all, dry: r.dry });
     }
 
+    // The panel's line of words; data-painting marks the one said while the
+    // pages are painted for the first time.
+    _paperworkCountSay(text, painting = false) {
+        const count = document.getElementById('paperwork-count');
+        count.textContent = text;
+        count.dataset.painting = painting ? '1' : '';
+    }
+
     // Everything painted again from the show as it stands (open, Refresh,
     // a tab switch).
     async _paperworkPaint() {
@@ -577,7 +585,7 @@ class _Paperwork {
         const name = (this.project && this.project.name) || _tc('Show', 'the show');
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
         modal.querySelector('#paperwork-title').textContent = _t('Paperwork · {name}', { name });
-        modal.querySelector('#paperwork-count').textContent = _t('{view}: painting the pages...', { view: this._paperworkLabel() });
+        this._paperworkCountSay(_t('{view}: painting the pages...', { view: this._paperworkLabel() }), true);
         modal.querySelector('#paperwork-grid').innerHTML = '';
         modal.querySelector('#paperwork-removed').hidden = true;
         modal.dataset.busy = '1';
@@ -616,7 +624,7 @@ class _Paperwork {
         sendClientLog('paperwork_failed', { error: String(err) });
         const modal = document.getElementById('paperwork-modal');
         if (modal && seq === this._paperworkSeq) {
-            modal.querySelector('#paperwork-count').textContent = _t('The pages could not be painted: {error}', { error: err && err.message ? err.message : err });
+            this._paperworkCountSay(_t('The pages could not be painted: {error}', { error: err && err.message ? err.message : err }));
             modal.dataset.busy = '0';
         }
     }
@@ -627,12 +635,11 @@ class _Paperwork {
         const modal = document.getElementById('paperwork-modal');
         if (!modal || !this._pw || seq !== this._paperworkSeq) return;
         const label = this._paperworkLabel();
-        const count = modal.querySelector('#paperwork-count');
         const shown = this._paperworkLayout();
         const want = this._paperworkStale(shown);
         modal.dataset.busy = '1';
-        if (want.length) count.textContent = updating
-            ? _t('{pages}, updating the page pictures...', { pages: shown.words }) : _t('{view}: painting the pages...', { view: label });
+        if (want.length) this._paperworkCountSay(updating
+            ? _t('{pages}, updating the page pictures...', { pages: shown.words }) : _t('{view}: painting the pages...', { view: label }), !updating);
         try {
             for (let i = 0; i < want.length; i += BATCH) {
                 const part = want.slice(i, i + BATCH);
@@ -655,7 +662,7 @@ class _Paperwork {
             return;
         }
         if (seq !== this._paperworkSeq || !this._paperworkOpen) return;
-        count.textContent = shown.words;
+        this._paperworkCountSay(shown.words);
         modal.dataset.busy = '0';
         sendClientLog('paperwork_shown', { tab: this._paperworkTab(), view: this._paperworkShows === 'all' ? 'all' : 'tab',
                                            pages: shown.pages, removed: shown.removed, painted: want.length });
@@ -763,7 +770,7 @@ class _Paperwork {
             }
         }
         const modal = document.getElementById('paperwork-modal');
-        if (modal) modal.querySelector('#paperwork-count').textContent = this._paperworkLayout().words;
+        if (modal) this._paperworkCountSay(this._paperworkLayout().words);
         this._pwStale = true;
         const seq = (this._paperworkSeq = (this._paperworkSeq || 0) + 1);
         clearTimeout(this._paperworkFixTimer);

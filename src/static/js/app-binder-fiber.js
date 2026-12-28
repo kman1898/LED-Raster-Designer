@@ -53,7 +53,7 @@
 // sheet, the drawing first.
 import { LEDRasterApp } from './app-core.js';
 import { BINDER_STYLE } from './app-binder.js';
-import { fiberLinkLegs, fiberStrandRoles, fiberBarrelJoin, fiberBarrelPer, fiberBarrelTotals, fiberSignalType } from './fiber-strands.js';
+import { fiberLinkLegs, fiberStrandRoles, fiberBarrelJoin, fiberBarrelPer, fiberBarrelTotals, fiberBarrelType, fiberSignalType, fiberSignalTypeName } from './fiber-strands.js';
 
 const { INK, RULE, FAINT, MUTED, SZ, FILL_CAP, BUBBLE_H, BAND_BG,
         COL_W, COL_GAP, DATA_COL_W, GROUP_H, TH_H, ROW_H, BLOCK_GAP } = BINDER_STYLE;
@@ -116,6 +116,14 @@ const PULL_CAP = 1.6;
 const BAD_INK = '#b8202f';
 const BAD_ROW = '#f3d6d6';
 const PAIR_ROW = '#f4f4f4';
+// What the runs plug into at the breakout box (_bfdExtIs): the column's
+// head, and the note under the drawing.
+const EXT_HEAD = { patch: _tk('patch cable'), extension: _tk('extension'), fanout: _tk('fan-out') };
+const EXT_NOTE = {
+    patch: _tk('Dashed: the patch cable at the breakout box.'),
+    extension: _tk('Dashed: the extension at the breakout box.'),
+    fanout: _tk('Dashed: the fan-out at the breakout box.'),
+};
 
 // ---- the Cat snake page -----------------------------------------------------
 
@@ -235,8 +243,18 @@ class _BinderFiber {
         const level = typeof this._procRedundancyLevel === 'function' ? this._procRedundancyLevel(proc) : 'off';
         if (level === 'off' && !backup) return '';
         if (level === 'fixed' && typeof this._dockLoopText === 'function') return this._dockLoopText(proc);
-        const text = this._bRedundancyText(proc);
-        return backup ? text.replace(/ · backed up by .*$/, '') : text;
+        return this._bRedundancyText(proc, !backup);
+    }
+
+    // Whether a box's second line (_bfBoxNote) names what it backs up, no
+    // screen: read off the box, never off the words, which are the paper's
+    // language and may be a screen somebody named "backup of ...".
+    _bfBoxBacksUp(box) {
+        if (!box || box.linkHost) return false;
+        const pair = typeof this.fiberLoopPair === 'function' ? this.fiberLoopPair(box) : null;
+        if (pair && pair.far === box) return true;
+        const hit = this._fiberAllBoxes().find(b => b.box.id === box.id);
+        return !!(hit && hit.card && this.boxLoopMixed(box) && this._boxPortsBackedUp(box).length);
     }
 
     // The breakout box's second line: the box a loop's far box loops from
@@ -251,7 +269,7 @@ class _BinderFiber {
     _bfBoxNote(box) {
         if (!box || box.linkHost) return '';
         const pair = typeof this.fiberLoopPair === 'function' ? this.fiberLoopPair(box) : null;
-        if (pair && pair.far === box) return `backup of ${this._bBoxTitle(pair.near)}`;
+        if (pair && pair.far === box) return _t('backup of {name}', { name: this._bBoxTitle(pair.near) });
         const hit = this._fiberAllBoxes().find(b => b.box.id === box.id);
         const card = hit && hit.card;
         if (card && this.boxLoopMixed(box)) return this.boxLoopText(box, card.cvts || [], b => this._bBoxTitle(b));
@@ -294,11 +312,11 @@ class _BinderFiber {
             const has = Number.isFinite(ft) && ft > 0;
             const name = this.copperLinkName(l.copper);
             const kind = this.copperNameSaysKind(name, l.copper.copper) ? '' : l.copper.copper;
-            return { text: [name, kind, has ? this.pullLengthText(ft) : 'no length'].filter(Boolean).join(' · '),
+            return { text: [name, kind, has ? this.pullLengthText(ft) : _t('no length')].filter(Boolean).join(' · '),
                      warn: !has || !!this.copperOverText(l.copper) };
         }
         const cable = l.cable;
-        if (!cable) return { text: 'no fiber picked', warn: false, none: true };
+        if (!cable) return { text: _t('no fiber picked'), warn: false, none: true };
         // a Cat snake by its kind and size after its name, "Cat6A snake A ·
         // 4 channel" (catSnakeKindText)
         const kind = this.fiberCableIsSnake(cable) ? this.catSnakeKindText(cable, cable.name || '')
@@ -309,7 +327,7 @@ class _BinderFiber {
         const ft = this.parseCableLength(cable.ft);
         const has = Number.isFinite(ft) && ft > 0;
         const parts = [cable.name || '', kind,
-                       has ? this.pullLengthText(ft, this.fiberStockKind(cable)) : 'no length',
+                       has ? this.pullLengthText(ft, this.fiberStockKind(cable)) : _t('no length'),
                        this.fiberModeWord(this.fiberCableMode(cable))]
             .filter((t, i, a) => t && a.indexOf(t) === i);
         // red past a Cat snake's 10G length, as a Cat link's pill is
@@ -323,7 +341,7 @@ class _BinderFiber {
         const ext = row.fiber && row.fiber.ext;
         if (!ext || !ext.length) return '';
         const mode = ext.find(p => p.mode);
-        return [String(ext[0].text).replace(/^ext /, ''), mode && mode.text].filter(Boolean).join(' · ');
+        return [ext[0].said || ext[0].text, mode && mode.text].filter(Boolean).join(' · ');
     }
 
     // A plug's lines: the strands as they plug in there, swatched - an
@@ -336,7 +354,7 @@ class _BinderFiber {
         if (!f) return row.link.copper ? [{ text: row.link.copper.copper, swatch: null, muted: true }] : [];
         const list = (end === 'p' ? f.atProcessor : f.atBreakout)
             .map(p => ({ text: p.text, swatch: p.swatch || null, ...(p.muted ? { muted: true } : {}) }));
-        if (end === 'b' && f.crosses) list.push({ text: 'crosses inside', swatch: null, muted: true });
+        if (end === 'b' && f.crosses) list.push({ text: _t('crosses inside'), swatch: null, muted: true });
         return list;
     }
 
@@ -455,11 +473,15 @@ class _BinderFiber {
     // A to B, C to D", or the shape in words, "Backup: per port") and the
     // backup processor it has; a backup processor's own say whose it is.
     _bfdUnitNotes(p, backup) {
-        if (backup) return [`backup of ${p.title}`];
-        const red = p.redundancy === 'Off' ? '' : p.redundancy;
+        if (backup) return [_t('backup of {name}', { name: p.title })];
+        // (which words it is, off the English ones)
+        const plain = lrdI18n.english(() => this._bfRedundancy(p.proc, p.backup));
+        const red = plain === 'Off' ? '' : p.redundancy;
         const out = [];
-        if (red) out.push(/^(Back|Redundancy)/.test(red) ? red : `Backup: ${red[0].toLowerCase()}${red.slice(1)}`);
-        if (p.backup) out.push(`backed up by ${p.backup}`);
+        // (only English takes a small letter after the colon)
+        const low = red && lrdI18n.lang() === 'en' ? red[0].toLowerCase() + red.slice(1) : red;
+        if (red) out.push(/^(Back|Redundancy)/.test(plain) ? red : _t('Backup: {how}', { how: low }));
+        if (p.backup) out.push(_t('backed up by {name}', { name: p.backup }));
         return out;
     }
 
@@ -476,7 +498,7 @@ class _BinderFiber {
         const name = copper ? this.copperLinkName(copper) : (c.name || this.fiberKindWord(c.kind));
         const kind = copper ? (this.copperNameSaysKind(name, copper.copper) ? '' : copper.copper) : this.fiberCableTypeText(c);
         return { name, kind: kind === name ? '' : kind,
-                 length: has ? this.pullLengthText(ft, copper ? undefined : this.fiberStockKind(c)) : 'no length',
+                 length: has ? this.pullLengthText(ft, copper ? undefined : this.fiberStockKind(c)) : _t('no length'),
                  warn: !has || !!(copper && this.copperOverText(copper)) };
     }
 
@@ -511,7 +533,7 @@ class _BinderFiber {
             unit: { key: `${p.proc.id}:${r.backup ? 'b' : 'p'}`, name: r.unit, model: p.model, notes: this._bfdUnitNotes(p, r.backup) },
             output: `${output.slice(0, 1).toUpperCase()}${output.slice(1)}`,
             near: this._bfdPlug(r, 'p'), far: this._bfdPlug(r, 'b'),
-            ext: ext ? { text: has ? this.pullLengthText(ft) : 'no length', warn: !has, mtp: !!ext.mtp,
+            ext: ext ? { text: has ? this.pullLengthText(ft) : _t('no length'), warn: !has, mtp: !!ext.mtp,
                          kind: ext.kind === 'fanout' ? '' : this.fiberExtensionWord(ext) } : null,
             input: r.link.title, boxName: this._bBoxTitle(r.link.box), boxNote: this._bfBoxNote(r.link.box),
             legs: r.link.copper ? [] : this._bfLinkLegs(r.link), proc: p.proc, off: !!r.off,
@@ -577,19 +599,19 @@ class _BinderFiber {
         const exts = rows.map(r => r.ext).filter(Boolean);
         const kindW = (t) => { const w = W(t, FZ.kind); return w <= 320 ? w : most(pieces(t), x => W(x, FZ.kind)); };
         const plug = (list) => most(list, x => (list.some(y => y.swatch) ? F_SW + F_SW_GAP : 0)
-            + W(x.bad ? `${x.text} BAD` : x.text, x.muted ? FZ.small : FZ.strand)) + F_PAD * 2 + 2;
+            + W(x.bad ? `${x.text} ${_t('BAD')}` : x.text, x.muted ? FZ.small : FZ.strand)) + F_PAD * 2 + 2;
         const w = {
             unit: Math.max(fit(rows.map(r => r.unit.name), FZ.unit, 206, 372),
                            fit(rows.map(r => r.unit.model), FZ.model, 200, 372),
                            Math.min(254, most(rows, r => most(r.unit.notes, t => most(t.split(/(?<=,) /), x => W(x, FZ.small, 400)))) + F_PAD * 2 + 2)),
-            out: Math.max(head('output'), Math.min(270 * k, most(rows, r => most(pieces(r.output), t => W(t, FZ.tab))) + F_PAD * 2)),
-            plug: Math.max(head('at the processor'), Math.min(470 * k, most(rows, r => Math.max(plug(r.near), plug(r.far))))),
+            out: Math.max(head(_t('output')), Math.min(270 * k, most(rows, r => most(pieces(r.output), t => W(t, FZ.tab))) + F_PAD * 2)),
+            plug: Math.max(head(_t('at the processor')), Math.min(470 * k, most(rows, r => Math.max(plug(r.near), plug(r.far))))),
             cable: Math.max(fit(cables.map(c => c.words.name), FZ.cable, 240, 440),
                             Math.min(440, most(cables, c => kindW(c.words.kind)) + F_PAD * 2 + 8)),
             ext: exts.length ? Math.max(head(this._bfdExtHead(rows)), most(exts, e => Math.max(W(e.text, FZ.ext), W(e.kind, FZ.small, 400))) + 40) : 60,
             input: Math.max(72, Math.min(200, most(rows, r => W(r.input, FZ.tab)) + F_PAD * 1.5)),
             // (a line of its note too, "backup of XD A")
-            box: Math.max(head('breakout box'), fit(rows.map(r => r.boxName), FZ.box, 250, 470),
+            box: Math.max(head(_t('breakout box')), fit(rows.map(r => r.boxName), FZ.box, 250, 470),
                           Math.min(320, most(rows, r => W(r.boxNote, FZ.note, 400)) + F_PAD * 2 + 4)),
         };
         const more = Object.fromEntries(Object.entries({ unit: 254, cable: 306, ext: 136, box: 310 })
@@ -602,8 +624,14 @@ class _BinderFiber {
     // extensions on it, by what they all are; nothing with none.
     _bfdExtHead(rows) {
         const exts = rows.map(r => r.ext).filter(Boolean);
-        if (exts.length && exts.every(e => e.mtp)) return 'patch cable';
-        return !exts.length ? '' : exts.some(e => e.kind) ? 'extension' : 'fan-out';
+        const is = this._bfdExtIs(exts);
+        return is ? _t(EXT_HEAD[is]) : '';
+    }
+
+    // Which kind of thing those runs plug into there, a key of EXT_HEAD.
+    _bfdExtIs(exts) {
+        if (exts.length && exts.every(e => e.mtp)) return 'patch';
+        return !exts.length ? '' : exts.some(e => e.kind) ? 'extension' : 'fanout';
     }
 
     // The columns' places across `width`: what the sheet has past their
@@ -692,7 +720,7 @@ class _BinderFiber {
         const room = cols.w.cable - F_PAD * 2;
         const { name, kind, length, warn } = item.words;
         const lines = this._bfdLines(book, name, FZ.cable, 700, room).map(text => ({ text, size: FZ.cable, weight: 700 }));
-        if (item.parts > 1) lines.push({ text: `${item.part} of ${item.parts}`, size: FZ.small, weight: 400, color: MUTED });
+        if (item.parts > 1) lines.push({ text: _t('{n} of {total}', { n: item.part, total: item.parts }), size: FZ.small, weight: 400, color: MUTED });
         const one = `${kind} · ${length}`;
         if (tight && kind && !warn && this._bfW(book, one, FZ.kind, 700) <= room) lines.push({ text: one, size: FZ.kind, weight: 700 });
         else {
@@ -825,11 +853,11 @@ class _BinderFiber {
     // past what a line holds the first of them and how many more.
     _bfdTitle(names) {
         for (let n = Math.min(8, names.length); n > 1; n--) {
-            const more = names.length - n;
-            const text = names.slice(0, n).join(', ') + (more ? ` and ${more} more` : '');
+            const more = names.length - n, some = names.slice(0, n).join(', ');
+            const text = more ? _t('{names} and {n} more', { names: some, n: more }) : some;
             if (text.length <= 48) return text;
         }
-        return names[0] + (names.length > 1 ? ` and ${names.length - 1} more` : '');
+        return names.length > 1 ? _t('{names} and {n} more', { names: names[0], n: names.length - 1 }) : names[0];
     }
 
     // ---- the Fiber pages' sheets --------------------------------------------
@@ -894,7 +922,7 @@ class _BinderFiber {
         const F = { ...frame, scale: Math.min(frame.scale, Math.floor(da.h / tall * 1000) / 1000, Math.floor(over * 1000) / 1000) };
         const wide = tall * F.scale > da.h - code.h ? Math.min(F.w, (da.w - code.w) / F.scale) : F.w;
         this._bPage(book, {
-            kind: 'fiber', title, sheetTitle, subject: 'Fiber', layout: 'fiber', cols: 1,
+            kind: 'fiber', title, sheetTitle, subject: _t('Fiber'), layout: 'fiber', cols: 1,
             scale: F.scale, extent: { w: F.w, h: tall }, names, view, fiber: info,
         }, (page, scaled) => scaled(() => {
             const rightW = right ? this._bfW(book, right, FZ.name, 700) + 40 : 0;
@@ -933,9 +961,10 @@ class _BinderFiber {
         const info = { page: 'drawing', w: F.w, rowH: Math.round(Math.min(...lay.rows.map(r => r.h))), units,
                        cables: items.map(i => ({ id: i.cable ? i.cable.id : null, name: i.words.name, part: i.part, parts: i.parts,
                                                  links: i.rows.map(r => ({ unit: r.unit.name, output: r.output, box: r.boxName, input: r.input })) })) };
-        const title = this._bfdTitle(items.map(i => i.words.name + (i.parts > 1 ? ` (${i.part} of ${i.parts})` : '')));
+        const title = this._bfdTitle(items.map(i => (i.parts > 1
+            ? _t('{name} ({n} of {total})', { name: i.words.name, n: i.part, total: i.parts }) : i.words.name)));
         this._bfdPage(book, F, {
-            title: `Fiber · ${title}`, note: note || null, height: F_HEADS + F_HEAD_GAP + y, info,
+            title: `${_t('Fiber')} · ${title}`, note: note || null, height: F_HEADS + F_HEAD_GAP + y, info,
             names: units.filter((n, i, a) => a.indexOf(n) === i),
         }, (x0, top) => {
             this._bfdHeads(book, cols.X, extHead, x0, top, F.w);
@@ -948,18 +977,18 @@ class _BinderFiber {
     // link (a signal on one strand says its own way on its strand map).
     _bfdNote(rows, extHead) {
         const strands = (r) => ((r.r.link.cable && (r.r.link.link || {}).strands) || []).length;
-        return [extHead ? `Dashed: the ${extHead} at the breakout box.` : '',
+        return [extHead ? _t(EXT_NOTE[this._bfdExtIs(rows.map(r => r.ext).filter(Boolean))]) : '',
                 rows.some(r => (r.r.link.cable && r.r.link.cable.kind === 'mtp') || this.fiberLinkProcessorPatch(r.r.link))
-                    ? 'An MTP plugs into an MTP breakout at each end, and a patch cable runs on to each port.' : '',
-                rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? 'A TAC pair flips between its ends.' : '',
-                rows.some(r => strands(r) === 1 && !r.signal) ? 'A link on one strand is BiDi: it sends and receives on it.' : '']
+                    ? _t('An MTP plugs into an MTP breakout at each end, and a patch cable runs on to each port.') : '',
+                rows.some(r => strands(r) > 1 && r.r.link.cable.kind === 'tac') ? _t('A TAC pair flips between its ends.') : '',
+                rows.some(r => strands(r) === 1 && !r.signal) ? _t('A link on one strand is BiDi: it sends and receives on it.') : '']
             .filter(Boolean).join(' ');
     }
 
     // The columns' headings, and the rule under them.
     _bfdHeads(book, X, extHead, x0, top, width) {
-        const heads = [['processor', X.unit], ['output', X.out], ['at the processor', X.near], ['cable', X.cable],
-                       ['at the breakout', X.far], [extHead, X.ext], ['breakout box', X.box]];
+        const heads = [[_t('processor'), X.unit], [_t('output'), X.out], [_t('at the processor'), X.near], [_t('cable'), X.cable],
+                       [_t('at the breakout'), X.far], [extHead, X.ext], [_t('breakout box'), X.box]];
         for (const [t, [a, b]] of heads) {
             if (t) this._bText(book, t, x0 + (a + b) / 2, top + 32, { size: FZ.head, weight: 700, upper: true, align: 'center' });
         }
@@ -1110,7 +1139,7 @@ class _BinderFiber {
             const w = this._bfW(book, l.text, l.size, l.weight);
             ctx.fillStyle = red;
             ctx.fillRect(x - 4, ym - 2, w + 8, 4);
-            if (l.badWord) this._bText(book, 'BAD', a + F_PAD + l.inset + w + 10, ym + l.size * 0.36, { size: l.size, weight: 700, color: red });
+            if (l.badWord) this._bText(book, _t('BAD'), a + F_PAD + l.inset + w + 10, ym + l.size * 0.36, { size: l.size, weight: 700, color: red });
         });
     }
 
@@ -1151,7 +1180,7 @@ class _BinderFiber {
                 return { n, swatch: piece.swatch, bad: bad.has(n), link: null, sends: null, ...on.get(n),
                          // (its number has a column of its own)
                          name: piece.text === String(n) ? '' : piece.text.replace(new RegExp(`^${n} `), ''),
-                         far: !mtp ? null : far === null ? { text: 'see cable map', swatch: null, muted: true }
+                         far: !mtp ? null : far === null ? { text: _t('see cable map'), swatch: null, muted: true }
                              : this._bStrandPiece(far, cable) };
             });
             const count = (f) => rows.filter(f).length;
@@ -1163,9 +1192,11 @@ class _BinderFiber {
     // "16 of 24 strands used, 7 spare, 1 bad" - for one cable or several.
     _bfsCount(specs) {
         const sum = (k) => specs.reduce((s, x) => s + x[k], 0);
-        return [`${sum('used')} of ${sum('used') + sum('spare') + sum('bad')} strands used`, `${sum('spare')} spare`,
-                sum('bad') ? `${sum('bad')} bad${sum('badUsed') ? ` (${sum('badUsed')} still in use)` : ''}` : '']
-            .filter(Boolean).join(', ');
+        const v = { used: sum('used'), total: sum('used') + sum('spare') + sum('bad'), spare: sum('spare'), bad: sum('bad'),
+                    busy: sum('badUsed') };
+        return !v.bad ? _t('{used} of {total} strands used, {spare} spare.', v)
+            : !v.busy ? _t('{used} of {total} strands used, {spare} spare, {bad} bad.', v)
+                : _t('{used} of {total} strands used, {spare} spare, {bad} bad ({busy} still in use).', v);
     }
 
     // The map's columns, each as wide as what it holds up to its share
@@ -1176,23 +1207,23 @@ class _BinderFiber {
         const most = (list, f) => list.reduce((m, x) => Math.max(m, f(x)), 0);
         const W = (t, size, weight = 700) => this._bfW(book, t, size, weight) + 1;
         const head = (t) => W(this._bCaps(t), FZ.small - 2);
-        const badW = W('BAD', FZ.bad) + 18;
+        const badW = W(_t('BAD'), FZ.bad) + 18;
         // the widest of `texts`, up to its share
         const hold = (texts, size, max, weight = 700) =>
             Math.min(this._bfdShare(book, texts, size, weight, max, k), most(texts, t => W(t, size, weight)));
         const chip = rows.some(r => r.sends === 'both') ? S_CHIP.both : S_CHIP.w;
         const farW = !rows.some(r => r.far) ? 0
-            : Math.min(340 * k, Math.max(head('strand'), most(rows, r => (r.far ? (r.far.swatch ? F_SW + F_SW_GAP : 0)
+            : Math.min(340 * k, Math.max(head(_t('strand')), most(rows, r => (r.far ? (r.far.swatch ? F_SW + F_SW_GAP : 0)
                 + W(r.far.text, r.far.muted ? FZ.note : FZ.strand) : 0))));
         const w = {
             no: Math.max(44, most(rows, r => W(String(r.n), FZ.name))),
             name: Math.max(70, hold(rows.map(r => r.name), FZ.strand, 420)),
-            unit: Math.max(head('processor'), rows.some(r => r.bad) ? badW + W('do not use', FZ.note, 400) : 0,
+            unit: Math.max(head(_t('processor')), rows.some(r => r.bad) ? badW + W(_t('do not use'), FZ.note, 400) : 0,
                            hold(links.map(l => l.unit), FZ.name, 430) + (rows.some(r => r.bad && r.link) ? badW : 0)),
-            out: Math.max(head('output'), hold(links.map(l => l.output), FZ.strand, 300)),
-            box: Math.max(head('breakout box'), hold(links.map(l => l.boxName), FZ.name, 430)),
-            input: Math.max(head('input'), hold(links.map(l => l.input), FZ.strand, 180)),
-            feeds: Math.max(head('feeds'), hold(links.map(l => l.boxNote), FZ.note, 430, 400)),
+            out: Math.max(head(_t('output')), hold(links.map(l => l.output), FZ.strand, 300)),
+            box: Math.max(head(_t('breakout box')), hold(links.map(l => l.boxName), FZ.name, 430)),
+            input: Math.max(head(_t('input')), hold(links.map(l => l.input), FZ.strand, 180)),
+            feeds: Math.max(head(_t('feeds')), hold(links.map(l => l.boxNote), FZ.note, 430, 400)),
         };
         const gap = 40;
         const strand = 14 + w.no + 18 + F_SW + 16 + w.name + 24;
@@ -1281,7 +1312,7 @@ class _BinderFiber {
             }
             for (const part of parts) {
                 const item = { spec, rows: this._bfsWords(book, cols, part),
-                               range: parts.length > 1 ? `strands ${part[0].n} to ${part[part.length - 1].n}` : '' };
+                               range: parts.length > 1 ? _t('strands {from} to {to}', { from: part[0].n, to: part[part.length - 1].n }) : '' };
                 const page = pages[pages.length - 1];
                 const all = page ? [...page, item] : [];
                 if (page && all.reduce((s, x) => s + height(x.rows) + S_SECTION, 0) + (all.length - 1) * S_SECTION_GAP <= F.h) page.push(item);
@@ -1309,15 +1340,15 @@ class _BinderFiber {
         const nameOf = (i) => i.spec.words.name + (i.range ? ` · ${i.range}` : '');
         const specs = items.map(i => i.spec).filter((s, i, a) => a.indexOf(s) === i);
         const rows = items.flatMap(i => i.rows.map(x => x.r));
-        const note = [`${this._bfsCount(specs)}.`, 'The arrow is the way the light travels.',
-                      rows.some(r => r.sends === 'both') ? 'TX/RX: one strand carries both ways.' : '',
-                      specs.some(s => s.cable.kind.startsWith('opticalcon')) ? 'An opticalCON crosses inside.' : '',
-                      rows.some(r => r.far && !r.far.muted) ? 'An MTP strand comes out at the breakout on the one shown there.' : '']
+        const note = [this._bfsCount(specs), _t('The arrow is the way the light travels.'),
+                      rows.some(r => r.sends === 'both') ? _t('TX/RX: one strand carries both ways.') : '',
+                      specs.some(s => s.cable.kind.startsWith('opticalcon')) ? _t('An opticalCON crosses inside.') : '',
+                      rows.some(r => r.far && !r.far.muted) ? _t('An MTP strand comes out at the breakout on the one shown there.') : '']
             .filter(Boolean).join(' ');
         const info = { page: 'strands', w: F.w, rowH: Math.round(S_ROW[0] + add),
                        cables: items.map(i => ({ id: i.spec.cable.id, name: i.spec.words.name, strands: i.rows.map(x => x.r.n) })) };
         this._bfdPage(book, F, {
-            title: `Fiber strands · ${this._bfdTitle(items.map(nameOf))}`, right: many ? '' : kindOf(specs[0]), note, info,
+            title: `${_t('Fiber strands')} · ${this._bfdTitle(items.map(nameOf))}`, right: many ? '' : kindOf(specs[0]), note, info,
             height: S_HEADS + heads + need + add * count,
             names: rows.map(r => r.link && r.link.unit.name).filter((n, i, a) => n && a.indexOf(n) === i),
         }, (x0, top, width) => {
@@ -1327,7 +1358,9 @@ class _BinderFiber {
                 if (many) {
                     if (i) y += S_SECTION_GAP;
                     const s = item.spec;
-                    const right = `${kindOf(s)} · ${s.used} of ${s.rows.length} used, ${s.spare} spare${s.bad ? `, ${s.bad} bad` : ''}`;
+                    const v = { used: s.used, total: s.rows.length, spare: s.spare, bad: s.bad };
+                    const right = `${kindOf(s)} · ${s.bad ? _t('{used} of {total} used, {spare} spare, {bad} bad', v)
+                        : _t('{used} of {total} used, {spare} spare', v)}`;
                     const rightW = this._bfW(book, right, FZ.kind, 700);
                     this._bText(book, nameOf(item), x0 + 4, y + 38,
                                 { size: FZ.title - 4, weight: 700, maxWidth: width - rightW - 50, shrink: true });
@@ -1344,18 +1377,18 @@ class _BinderFiber {
     _bfsHeads(book, cols, X, x0, top, width) {
         const ctx = book.ctx;
         const big = (t, a, b) => this._bText(book, t, x0 + (a + b) / 2, top + 30, { size: FZ.head, weight: 700, upper: true, align: 'center' });
-        big('strand', 0, X.rule);
-        big('at the processor', X.unit, X.tx + cols.chip);
-        big('at the breakout', X.rx, X.end);
+        big(_t('strand'), 0, X.rule);
+        big(_t('at the processor'), X.unit, X.tx + cols.chip);
+        big(_t('at the breakout'), X.rx, X.end);
         const small = (t, x, align) => this._bText(book, t, x0 + x, top + 64, { size: FZ.small - 2, weight: 700, upper: true, color: MUTED, align });
-        small('processor', X.unit);
-        small('output', X.out);
-        small('signal', X.tx + cols.chip / 2, 'center');
-        small('signal', X.rx + cols.chip / 2, 'center');
-        if (cols.farW) small('strand', X.far);
-        small('breakout box', X.box);
-        small('input', X.input);
-        small('feeds', X.feeds);
+        small(_t('processor'), X.unit);
+        small(_t('output'), X.out);
+        small(_t('signal'), X.tx + cols.chip / 2, 'center');
+        small(_t('signal'), X.rx + cols.chip / 2, 'center');
+        if (cols.farW) small(_t('strand'), X.far);
+        small(_t('breakout box'), X.box);
+        small(_t('input'), X.input);
+        small(_t('feeds'), X.feeds);
         ctx.fillStyle = INK;
         ctx.fillRect(x0, top + S_HEADS - 9, width, 3);
         ctx.fillRect(x0 + X.rule - 1, top + 8, 3, S_HEADS - 17);
@@ -1404,11 +1437,11 @@ class _BinderFiber {
                 const b = w ? nameX + w : r.swatch ? X.sw + F_SW : X.no;
                 ctx.fillStyle = red;
                 ctx.fillRect(x0 + a - 6, yc - 2, b - a + 14, 4);
-                word('BAD', X.unit, FZ.bad, 700, red);
-                if (!r.link) word('do not use', X.unit + cols.badW, FZ.note, 400, MUTED);
+                word(_t('BAD'), X.unit, FZ.bad, 700, red);
+                if (!r.link) word(_t('do not use'), X.unit + cols.badW, FZ.note, 400, MUTED);
             }
             if (!r.link) {
-                if (!r.bad) word('spare', X.unit, FZ.note + 2, 400, MUTED);
+                if (!r.bad) word(_t('spare'), X.unit, FZ.note + 2, 400, MUTED);
                 return;
             }
             put(cells.unit, X.unit + (r.bad ? cols.badW : 0), FZ.name);
@@ -1527,7 +1560,7 @@ class _BinderFiber {
     // stands, its to port as the input. Its strands at the far end turn as
     // a link's do (_bStrandPiecesAtBox).
     _bfdSignalRow(signal, legs, k) {
-        const type = fiberSignalType(signal.type);
+        const type = fiberSignalTypeName(signal.type);
         const name = String(signal.name || '').trim();
         const from = signal.from || {}, to = signal.to || {};
         const fromPlace = this._bfPlaceName(from.place), toPlace = this._bfPlaceName(to.place);
@@ -1538,14 +1571,14 @@ class _BinderFiber {
         return {
             r: { link: { cable: last.cable, link: { strands: last.strands }, box, title: String(to.port || '') } },
             signal, box, legs, proc: null,
-            unit: { key: `sig:${signal.id}`, name: name ? `${name} · ${type.name}` : type.name,
+            unit: { key: `sig:${signal.id}`, name: name ? `${name} · ${type}` : type,
                     model: [String(from.device || '').trim(), fromPlace].filter(Boolean).join(' · '), notes: [] },
             output: String(from.port || '').trim(),
             near: first.strands.map(n => this._bStrandPiece(n, first.cable)),
             far: crosses ? last.strands.map(n => this._bStrandPiece(n, last.cable))
                 : this._bStrandPiecesAtBox({ strands: last.strands }, last.cable),
             ext: null, input: String(to.port || '').trim(),
-            boxName: device || toPlace || 'Not placed', boxNote: device ? toPlace : '',
+            boxName: device || toPlace || _t('Not placed'), boxNote: device ? toPlace : '',
             at: 1e6 + k,
         };
     }
@@ -1647,14 +1680,18 @@ class _BinderFiber {
         const strand = (leg) => [leg.cable.name || this.fiberKindWord(leg.cable.kind),
                                  leg.strands[i] === undefined ? '' : this._bStrandPiece(leg.strands[i], leg.cable).text]
             .filter(Boolean).join(' ');
+        const barrel = (at) => {
+            const place = this._bfPlaceName(at);
+            return place ? _t('Barrel at {place}', { place }) : _t('Barrel at its location');
+        };
         if (k > 0 && legs[k - 1]) {
-            ends.unit = `Barrel at ${this._bfPlaceName(legs[k - 1].at) || 'its location'}`;
+            ends.unit = barrel(legs[k - 1].at);
             ends.output = strand(legs[k - 1]);
         }
         if (k < legs.length - 1) {
-            ends.boxName = `Barrel at ${this._bfPlaceName(legs[k].at) || 'its location'}`;
+            ends.boxName = barrel(legs[k].at);
             ends.input = strand(legs[k + 1]);
-            ends.boxNote = [`to ${link.boxName}`, link.boxNote].filter(Boolean).join(' · ');
+            ends.boxNote = [_t('to {name}', { name: link.boxName }), link.boxNote].filter(Boolean).join(' · ');
         }
         return ends;
     }
@@ -1689,8 +1726,8 @@ class _BinderFiber {
                 // (`end` read only where it is printed: a box's screens are
                 // its ports' runs, read cabinet by cabinet)
                 const end = () => {
-                    const note = box.linkHost ? '' : this._bfBoxNote(box);
-                    return this.pullLocationOf(box) || (note.startsWith('backup of ') ? '' : note) || this._bBoxTitle(box);
+                    const feeds = box.linkHost || this._bfBoxBacksUp(box) ? '' : this._bfBoxNote(box);
+                    return this.pullLocationOf(box) || feeds || this._bBoxTitle(box);
                 };
                 out.push({ legs: this._bfLinkLegs(l), l, box, end,
                            start: this._bfPlaceName(proc && proc.beachId) || (proc && (proc.name || proc.deviceName)) || '' });
@@ -1724,8 +1761,11 @@ class _BinderFiber {
     // coupler where an MTP or opticalCON meets another at a place. A
     // signal's joins (it keeps its own legs) count the same way, per run.
     // `pull` (the show pull sheet's read): the cables' and barrels' rows
-    // only, without the words it does not print (FROM, TO, the fan-outs).
+    // only, without the words it does not print (FROM, TO, the fan-outs),
+    // their types the pull sheet's English ones (pullType); the binder's
+    // read says every type in the paper's language.
     fiberPickRows(cableId = null, { pull = false } = {}) {
+        const typeOf = (words) => (pull ? this.pullType(words) : words());
         const runs = this._bfShowRuns();
         const name = (cable) => cable.name || this.fiberKindWord(cable.kind);
         const startOf = (run, i) => (i ? this._bfPlaceName(run.legs[i - 1].at) : run.start);
@@ -1776,11 +1816,11 @@ class _BinderFiber {
             const ft = this.parseCableLength(c.cable.ft);
             const has = Number.isFinite(ft) && ft > 0;
             const len = typeof this._pullFiberCableLength === 'function' ? this._pullFiberCableLength(c.cable, ft) : { text: '' };
-            return { cableId: c.cable.id, qty: 1, type: this.fiberCableTypeText(c.cable), label: c.cable.name || '',
+            return { cableId: c.cable.id, qty: 1, type: typeOf(() => this.fiberCableTypeText(c.cable)), label: c.cable.name || '',
                      from: c.from.join(', '), to: c.to.join(', '),
-                     length: has ? this.pullLengthText(ft, this.fiberStockKind(c.cable)) : 'no length',
+                     length: has ? this.pullLengthText(ft, this.fiberStockKind(c.cable)) : _t('no length'),
                      pull: { length: len.text, pieces: len.pieces || null,
-                             notes: has ? this.fiberCableOverText(c.cable) : 'no length', at: c.at || null } };
+                             notes: has ? this.fiberCableOverText(c.cable) : _t('no length'), at: c.at || null } };
         });
         const groups = new Map();
         const add = (at, type, qty, a, aStrands, b, bStrands) => {
@@ -1794,7 +1834,8 @@ class _BinderFiber {
             if (!n.far.has(b.id)) n.far.set(b.id, { cable: b, strands: [] });
             n.far.get(b.id).strands.push(...bStrands);
         };
-        const modeOf = (cable) => this.fiberModeWord(this.fiberCableMode(cable));
+        const barrelType = (join, per, near) => typeOf(() => [fiberBarrelType(join, per),
+            this.fiberModeWord(this.fiberCableMode(near))].filter(Boolean).join(' · '));
         // the Fiber Plan's barrels, the one barrel record, by the one rule
         const index = this._bfLegIndex();
         for (const t of fiberBarrelTotals(this.project)) {
@@ -1806,7 +1847,7 @@ class _BinderFiber {
                 if (!t.barrels.includes(k.bar.id)) continue;
                 k.map.forEach((s, i) => { aStrands.push(s); bStrands.push(k.lands[i]); });
             }
-            add(t.at, [t.type, modeOf(a)].filter(Boolean).join(' · '), t.qty, a, aStrands, b, bStrands);
+            add(t.at, barrelType(fiberBarrelJoin(a, b), t.per, a), t.qty, a, aStrands, b, bStrands);
         }
         // a signal's joins, per run, by the same rule: a barrel a strand,
         // one coupler for each two whole cables at a place
@@ -1823,29 +1864,27 @@ class _BinderFiber {
                     qty = whole.has(key) ? 0 : 1;
                     whole.add(key);
                 }
-                add(a.at, [`${join.type || 'Fiber'} ${join.per === 'cable' ? 'coupler' : 'barrel'}`, modeOf(a.cable)].filter(Boolean).join(' · '),
-                    qty, a.cable, a.strands, b.cable, b.strands);
+                add(a.at, barrelType(join, fiberBarrelPer(join), a.cable), qty, a.cable, a.strands, b.cable, b.strands);
             }
         }
         const beachOrder = (typeof this.getBeaches === 'function' ? this.getBeaches() : []).map(b => b.id);
         const barrels = [...groups.values()].sort((a, b) => beachOrder.indexOf(a.at) - beachOrder.indexOf(b.at)).map(g => {
             const near = [...g.near.values()];
+            const joined = (say) => near.map(n => _t('{from} to {to}', {
+                from: say(n), to: [...n.far.values()].map(say).join(', ') })).join('; ');
             return { qty: g.qty, type: g.type, at: g.at, where: g.where,
-                     joins: near.map(n => `${name(n.cable)} #${this._bfRanges(n.strands)} to `
-                         + [...n.far.values()].map(f => `${name(f.cable)} #${this._bfRanges(f.strands)}`).join(', ')).join('; '),
-                     label: near.map(n => `${name(n.cable)} to ${[...n.far.values()].map(f => name(f.cable)).join(', ')}`).join('; ') };
+                     joins: joined(x => `${name(x.cable)} #${this._bfRanges(x.strands)}`), label: joined(x => name(x.cable)) };
         });
         const exts = new Map();
         for (const run of pull ? [] : runs) {
             if (!run.l || !this.fiberLinkExtension(run.l) || (cableId && run.l.cable.id !== cableId)) continue;
             if (run.l.cable && run.l.cable.kind === 'mtp') continue;   // (an MTP's patch cables are below, as the cables are)
             const [type, length] = this._pullFiberExtensionCells(run.l);
-            const text = [type, length].filter(Boolean).join(' · ');
+            const text = [this.pullTypeText(type), length].filter(Boolean).join(' · ');
             if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });
             const e = exts.get(text);
             e.qty++;
-            const note = this._bfBoxNote(run.box);
-            const where = this.pullLocationOf(run.box) || (note.startsWith('backup of ') ? '' : note);
+            const where = this.pullLocationOf(run.box) || (this._bfBoxBacksUp(run.box) ? '' : this._bfBoxNote(run.box));
             if (!e.by.has(where)) e.by.set(where, []);
             const box = this._bBoxTitle(run.box);
             if (!e.by.get(where).includes(box)) e.by.get(where).push(box);
@@ -1855,16 +1894,17 @@ class _BinderFiber {
         // as the cables are (two links share an opticalCON QUAD), where the
         // end is
         const mtpRows = [];
-        const whoOf = (e, l) => (l.signal ? (l.signal.name || 'Signal') : e.end === 'box' ? this._bBoxTitle(l.box)
+        const whoOf = (e, l) => (l.signal ? (l.signal.name || _t('Signal')) : e.end === 'box' ? this._bBoxTitle(l.box)
             : (l.proc && (l.proc.name || l.proc.deviceName)) || '');
         for (const e of pull ? [] : this.fiberMtpEnds(cableId)) {
             const where = this._bfPlaceName(e.at);
             const boxes = [...new Set(e.links.map(l => whoOf(e, l)).filter(Boolean))];
             mtpRows.push({ qty: 1, type: this.fiberMtpBreakoutType(e.cable, e.end), where,
-                           for: `${name(e.cable)} ${e.end} end${e.end === 'box' ? `: ${boxes.join(', ')}` : ''}` });
+                           for: e.end === 'box' ? _t('{name} box end: {boxes}', { name: name(e.cable), boxes: boxes.join(', ') })
+                               : _t('{name} processor end', { name: name(e.cable) }) });
             for (const g of e.patches) {
                 const [type, length] = this._pullFiberMtpPatchCells(e, g);
-                const text = [type, length].filter(Boolean).join(' · ');
+                const text = [this.pullTypeText(type), length].filter(Boolean).join(' · ');
                 if (!exts.has(text)) exts.set(text, { type: text, qty: 0, by: new Map() });
                 const x = exts.get(text);
                 x.qty++;
@@ -1895,16 +1935,16 @@ class _BinderFiber {
         const c = pick.counts;
         const col = (title, w) => ({ title, w });
         const specs = [
-            { title: `Fiber cables · ${c.cables}`,
-              cols: [col('qty', 0.3), col('type', 1.5), col('label', 0.9), col('from', 0.9), col('to', 1.2), col('length', 0.5)],
+            { title: `${_t('Fiber cables')} · ${c.cables}`,
+              cols: [col(_t('qty'), 0.3), col(_t('type'), 1.5), col(_t('label'), 0.9), col(_t('from'), 0.9), col(_t('to'), 1.2), col(_t('length'), 0.5)],
               rows: pick.cables.map(r => ({ cells: [String(r.qty), r.type, r.label, r.from, r.to, r.length] })) },
-            { title: `Barrels · ${c.barrels}`,
-              cols: [col('qty', 0.3), col('type', 1.3), col('where', 0.8), col('joins', 2.2)],
+            { title: `${_t('Barrels')} · ${c.barrels}`,
+              cols: [col(_t('qty'), 0.3), col(_t('type'), 1.3), col(_t('where'), 0.8), col(_t('joins'), 2.2)],
               rows: pick.barrels.map(r => ({ cells: [String(r.qty), r.type, r.where, r.joins] })) },
-            { title: `Breakouts and fan-outs · ${c.breakouts}`,
-              cols: [col('qty', 0.3), col('type', 1.3), col('where', 1.2), col('for', 1.8)],
+            { title: `${_t('Breakouts and fan-outs')} · ${c.breakouts}`,
+              cols: [col(_t('qty'), 0.3), col(_t('type'), 1.3), col(_t('where'), 1.2), col(_t('for'), 1.8)],
               rows: pick.breakouts.length ? pick.breakouts.map(r => ({ cells: [String(r.qty), r.type, r.where, r.for] }))
-                  : [{ cells: ['', 'none', '', ''] }] },
+                  : [{ cells: ['', _t('none'), '', ''] }] },
         ];
         const da = book.geo.da;
         const under = 16 + BUBBLE_H;
@@ -1941,10 +1981,10 @@ class _BinderFiber {
             }
         }
         pages.forEach((blocks, i) => {
-            const cont = i ? ' (cont.)' : '';
+            const named = (t) => (i ? this._bCont(t) : t);
             this._bfdPage(book, { scale, w: da.w / scale - 0.5 }, {
-                title: `Pull list · Fiber, barrels, breakouts${cont}`, sheetTitle: `Pull list · Fiber${cont}`,
-                note: 'The same lines are on the show pull sheet, each where it is pulled.',
+                title: named(_t('Pull list · Fiber, barrels, breakouts')), sheetTitle: named(_t('Pull list · Fiber')),
+                note: _t('The same lines are on the show pull sheet, each where it is pulled.'),
                 height: 10 + tall(blocks), names: [],
                 info: { page: 'pull', part: i + 1, parts: pages.length, counts: c,
                         cables: pick.cables.map(r => ({ qty: r.qty, type: r.type, label: r.label, from: r.from, to: r.to, length: r.length })),
@@ -2013,7 +2053,7 @@ class _BinderFiber {
             rows.push({ band: [p.title, p.model].filter(Boolean).join(' · ') });
             for (const r of mine) rows.push({ cells: [r.cells[0], r.cells[1], r.cells[3]] });
         }
-        return rows.length ? { cat: true, title: 'Cat cables', rows, spare: '' } : null;
+        return rows.length ? { cat: true, title: _t('Cat cables'), rows, spare: '' } : null;
     }
 
     // The spare channels as runs by name: "Ch 3 to Ch 5 · spare (3)"; ''
@@ -2027,8 +2067,8 @@ class _BinderFiber {
             else runs.push([n, n]);
         }
         const name = (n) => this.fiberStrandName(n, cable);
-        return runs.map(([a, b]) => (a === b ? name(a) : `${name(a)} to ${name(b)}`)).join(', ')
-            + ` · spare (${spare.length})`;
+        return runs.map(([a, b]) => (a === b ? name(a) : _t('{from} to {to}', { from: name(a), to: name(b) }))).join(', ')
+            + ` · ${_t('spare ({n})', { n: spare.length })}`;
     }
 
     // The show pull list's Cat snake rows: each snake a link takes, by the
@@ -2037,7 +2077,7 @@ class _BinderFiber {
     _bfPullRows(list) {
         const types = new Set();
         for (const { box } of this._fiberAllBoxes()) {
-            for (const l of this.fiberBoxLinks(box)) if (this._bfIsSnake(l.cable)) types.add(this.fiberCableTypeText(l.cable));
+            for (const l of this.fiberBoxLinks(box)) if (this._bfIsSnake(l.cable)) types.add(lrdI18n.english(() => this.fiberCableTypeText(l.cable)));
         }
         return ((list && list.totals) || []).filter(r => r && types.has(r.type));
     }
@@ -2053,9 +2093,9 @@ class _BinderFiber {
         });
         const cols = this._bPullCableCols('gear').slice(1);
         blocks.push({ lines: this._bTableLines(book, {
-            title: 'Cat snakes · pull list', width, cols, whole: true,
+            title: _t('Cat snakes · pull list'), width, cols, whole: true,
             rows: pull.length ? pull.map(r => ({ cells: [...this._bPullCableCells(r), this._bQty(r.qty), r.label || ''] }))
-                : [{ cells: ['none', '', '', ''] }],
+                : [{ cells: [_t('none'), '', '', ''] }],
         }) });
         return blocks;
     }
@@ -2066,13 +2106,13 @@ class _BinderFiber {
     // The CAT CABLES table's (`s.cat`): OUTPUT | CABLE | BREAKOUT BOX.
     _bfChannelCols(s, need) {
         if (s.cat) {
-            return [{ title: 'output', w: need(s, 0, 0.8), list: 2 },
-                    { title: 'cable', w: need(s, 1, 1.2), list: 2, words: true },
-                    { title: 'breakout box', w: need(s, 2, 1.2), list: 2, words: 'on' }];
+            return [{ title: _t('output'), w: need(s, 0, 0.8), list: 2 },
+                    { title: _t('cable'), w: need(s, 1, 1.2), list: 2, words: true },
+                    { title: _t('breakout box'), w: need(s, 2, 1.2), list: 2, words: 'on' }];
         }
-        return [{ title: 'channel', w: need(s, 0, 0.6) },
-                { title: 'output', w: need(s, 1, 0.8), list: 2 },
-                { title: 'breakout box', w: need(s, 2, 1.2), list: 2, words: 'on' }];
+        return [{ title: _t('channel'), w: need(s, 0, 0.6) },
+                { title: _t('output'), w: need(s, 1, 0.8), list: 2 },
+                { title: _t('breakout box'), w: need(s, 2, 1.2), list: 2, words: 'on' }];
     }
 
     // A muted line under a table (its spares), wrapped at its words.
@@ -2124,21 +2164,21 @@ class _BinderFiber {
         const rows = procs.flatMap(p => p.rows);
         // the processor block: its name (with its backup), model, redundancy
         const procNat = max(procs, p => Math.max(this._bfW(book, p.title, DZ.name, 700),
-                                                 p.backup ? this._bfW(book, `and ${p.backup}`, DZ.name, 700) : 0,
+                                                 p.backup ? this._bfW(book, _tList(['', p.backup]).trim(), DZ.name, 700) : 0,
                                                  this._bfW(book, p.model, DZ.model),
                                                  this._bfW(book, p.redundancy, DZ.small)));
-        const PW = Math.max(head('processor'), Math.min(PROC_W[1], Math.max(PROC_W[0], procNat + PAD * 2)));
-        const TW = Math.max(head('output'), max(rows, r => this._bfW(book, r.cells[0], DZ.tab)) + PAD * 2, 80);
+        const PW = Math.max(head(_t('processor')), Math.min(PROC_W[1], Math.max(PROC_W[0], procNat + PAD * 2)));
+        const TW = Math.max(head(_t('output')), max(rows, r => this._bfW(book, r.cells[0], DZ.tab)) + PAD * 2, 80);
         const plugW = (r, end) => {
             const ps = this._bfPlug(r, end);
             const sw = ps.some(x => x.swatch) ? SW + 8 : 0;
             return ps.length ? max(ps, x => (x.swatch || !x.muted ? sw : 0)
                 + this._bfW(book, x.text, x.muted ? DZ.small : DZ.strand)) + PAD * 2 : 0;
         };
-        const GW = Math.max(head('at the processor'), head('at the breakout'),
+        const GW = Math.max(head(_t('at the processor')), head(_t('at the breakout')),
                             max(rows, r => Math.max(plugW(r, 'p'), plugW(r, 'b'))));
         const pillW = max(rows, r => this._bfW(book, this._bfPill(r).text, DZ.pill, 700)) + PILL_PAD * 2;
-        const CW = Math.max(head('cable'), pillW + RUN * 2);
+        const CW = Math.max(head(_t('cable')), pillW + RUN * 2);
         const XW = Math.max(60, max(rows, r => this._bfW(book, r.link.title, DZ.tab)) + PAD * 2);
         // (a box is as wide as its name, its note a little past it at
         // most - a long list of screens wraps, never widens the drawing)
@@ -2146,7 +2186,7 @@ class _BinderFiber {
             const t = this._bfW(book, this._bBoxTitle(r.link.box), DZ.box, 700);
             return Math.max(t, Math.min(this._bfW(book, this._bfBoxNote(r.link.box), DZ.note), Math.max(t, 140) * 1.3));
         });
-        const BW = Math.max(head('breakout box') - XW, Math.min(BOX_W[1], Math.max(BOX_W[0], boxNat + PAD * 2)));
+        const BW = Math.max(head(_t('breakout box')) - XW, Math.min(BOX_W[1], Math.max(BOX_W[0], boxNat + PAD * 2)));
         const x = {};
         x.P0 = 0; x.P1 = PW;
         x.T0 = x.P1; x.T1 = x.T0 + TW;
@@ -2160,7 +2200,7 @@ class _BinderFiber {
         // "WALL, TOWER 1, …" cut to one line on a page mostly empty);
         // the block as tall as its words need, its rows spread to meet it
         const groups = procs.map(p => {
-            const name = this._bWrap(book, p.backup ? `${p.title} and ${p.backup}` : p.title, DZ.name, 700, PW - PAD * 2, 3);
+            const name = this._bWrap(book, p.backup ? _tList([p.title, p.backup]) : p.title, DZ.name, 700, PW - PAD * 2, 3);
             const red = p.redundancy ? this._bWrap(book, p.redundancy, DZ.small, 400, PW - PAD * 2, 2) : [];
             const words = name.length * 32 + (p.model ? 30 : 0) + red.length * 25 + PAD * 2 + 8;
             const hs = p.rows.map(r => Math.max(MIN_LINES, this._bfPlug(r, 'p').length, this._bfPlug(r, 'b').length) * LH + ROW_PAD);
@@ -2378,16 +2418,16 @@ class _BinderFiber {
                 L = { ...L, geo: { ...L.geo, x, w: L.geo.w * f } };
             }
         }
-        const cont = L.cont ? ' (cont.)' : '';
+
         const titles = L.cols.flat().map(g => g.p.title).filter((t, i, a) => a.indexOf(t) === i);
         const view = L.cols.length && L.first ? ++book.views : null;
         const drawW = L.cols.length ? L.cols.length * L.geo.w + (L.cols.length - 1) * DRAW_GAP : 0;
         const tableX = da.x + (drawW && !L.under ? drawW + COL_GAP * 2 : 0);
-        const fiber = { drawCols: L.cols.length, procs: L.cols.map(c => c.map(g => g.p.title + (g.cont ? ' (cont.)' : ''))),
+        const fiber = { drawCols: L.cols.length, procs: L.cols.map(c => c.map(g => (g.cont ? this._bCont(g.p.title) : g.p.title))),
                         tableCols: L.tableCols || 0, tableW: L.TW, drawW: L.geo.w, under: !!L.under };
-        const name = 'Cat snake';
+        const name = _t('Cat snake'), headed = L.cont ? this._bCont(name) : name;
         this._bPage(book, {
-            kind: 'catsnake', title: `${name}${cont}`, sheetTitle: `${name}${cont}`.toUpperCase(),
+            kind: 'catsnake', title: headed, sheetTitle: headed.toUpperCase(),
             subject: name, layout: 'fiber', cols: L.cols.length + (L.tableCols || 0),
             scale: L.scale, extent: L.extent, names: titles, view, fiber,
         }, (page, scaled) => scaled(() => {
@@ -2398,7 +2438,7 @@ class _BinderFiber {
             const tablesW = L.tableCols ? L.tableCols * L.TW + (L.tableCols - 1) * COL_GAP : 0;
             const w = Math.max(drawW, tablesW ? tableX - da.x + tablesW : 0);
             let tableY = da.y + GROUP_H;
-            this._bGroupHead(book, `${name}${cont}`, da.x, da.y, w);
+            this._bGroupHead(book, headed, da.x, da.y, w);
             const top = da.y + GROUP_H;
             let low = top;
             L.cols.forEach((col, i) => {
@@ -2406,10 +2446,10 @@ class _BinderFiber {
                 low = Math.max(low, this._bfDrawColumn(book, L.geo, col, x, top));
             });
             if (view) {
-                this._bViewBubble(book, view, `${name} · processor to breakout box`, da.x + 20, low + BUBBLE_GAP,
-                                  'One row per link, each on a channel of its snake: the same channel at both ends.'
-                                      + (L.geo.groups.some(g => g.rows.some(r => r.link.copper))
-                                          ? ' A Cat cable of its own reads its kind at each end.' : ''),
+                this._bViewBubble(book, view, _t('Cat snake · processor to breakout box'), da.x + 20, low + BUBBLE_GAP,
+                                  [_t('One row per link, each on a channel of its snake: the same channel at both ends.'),
+                                   L.geo.groups.some(g => g.rows.some(r => r.link.copper))
+                                       ? _t('A Cat cable of its own reads its kind at each end.') : ''].filter(Boolean).join(' '),
                                   Math.max(drawW, 900) - 20);
             }
             if (L.under) tableY = low + BUBBLE_GAP + BUBBLE_H + BUBBLE_GAP;
@@ -2436,8 +2476,8 @@ class _BinderFiber {
     _bfDrawColumn(book, geo, groups, x0, y0) {
         const ctx = book.ctx;
         const X = geo.x;
-        const heads = [['processor', X.P0, X.P1], ['output', X.T0, X.T1], ['at the processor', X.G0, X.G1],
-                       ['cable', X.C0, X.C1], ['at the breakout', X.Q0, X.Q1], ['breakout box', X.X0, X.B1]];
+        const heads = [[_t('processor'), X.P0, X.P1], [_t('output'), X.T0, X.T1], [_t('at the processor'), X.G0, X.G1],
+                       [_t('cable'), X.C0, X.C1], [_t('at the breakout'), X.Q0, X.Q1], [_t('breakout box'), X.X0, X.B1]];
         for (const [t, a, b] of heads) {
             this._bText(book, t, x0 + (a + b) / 2, y0 + 28, { size: SZ.th, weight: 700, upper: true, align: 'center',
                                                             maxWidth: b - a + 12, shrink: true });
@@ -2463,7 +2503,7 @@ class _BinderFiber {
         ctx.setLineDash([]);
         ctx.strokeRect(x0 + X.P0, top, X.P1 - X.P0, g.h);
         const cx = x0 + (X.P0 + X.P1) / 2;
-        const name = g.cont ? [...g.name.slice(0, -1), `${g.name[g.name.length - 1]} (cont.)`] : g.name;
+        const name = g.cont ? [...g.name.slice(0, -1), this._bCont(g.name[g.name.length - 1])] : g.name;
         const blockH = name.length * 32 + (g.p.model ? 30 : 0) + g.red.length * 25;
         let ty = top + (g.h - blockH) / 2 + 24;
         const maxWidth = X.P1 - X.P0 - PAD * 2;

@@ -153,8 +153,12 @@
       document.body.classList.remove('lrd-panel-dragging');
       if (drop) {
         var place = d.bands[d.hot].place;
+        // (the log is English)
+        var said = lrdI18n.english(function () {
+          return (places(d.name).filter(function (p) { return p.edge === place.edge && p.index === place.index; })[0] || place).label;
+        });
         layout().apply(place.list);
-        log('panel_moved', { panel: d.name, edge: place.edge, place: place.label });
+        log('panel_moved', { panel: d.name, edge: place.edge, place: said });
       }
     }
     document.addEventListener('pointermove', move, true);

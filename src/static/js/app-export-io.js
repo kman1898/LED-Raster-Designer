@@ -42,8 +42,8 @@ class _ExportIo {
         const clearNote = document.getElementById('export-transparent-note');
         if (clearNote) {
             const words = format === 'obj'
-                ? 'Removes the black background from the Pixel Map PNG saved with the model.'
-                : 'Removes the black background. Supported by PNG, SVG and PSD.';
+                ? _t('Removes the black background from the Pixel Map PNG saved with the model.')
+                : _t('Removes the black background. Supported by PNG, SVG and PSD.');
             if (clearNote.textContent !== words) clearNote.textContent = words;
         }
 
@@ -51,7 +51,7 @@ class _ExportIo {
             // Every file the export writes, one per line (app-obj-export.js).
             const names = typeof this.objExportFileNames === 'function' ? this.objExportFileNames(projectName) : [];
             if (!names.length) {
-                preview.textContent = '(No screens on the 3D stage)';
+                preview.textContent = _t('(No screens on the 3D stage)');
                 preview.classList.remove('value-accent');
                 preview.style.color = '#ff6b6b';
                 return;
@@ -102,7 +102,7 @@ class _ExportIo {
         }
 
         if (views.length === 0) {
-            preview.textContent = '(Select at least one view)';
+            preview.textContent = _t('(Select at least one view)');
             preview.classList.remove('value-accent');
             preview.style.color = '#ff6b6b';
             return;
@@ -116,7 +116,7 @@ class _ExportIo {
         const canvasIds = (typeof this.getSelectedExportCanvasIds === 'function')
             ? this.getSelectedExportCanvasIds() : [null];
         if (canvasIds.length === 0) {
-            preview.textContent = '(Select at least one canvas)';
+            preview.textContent = _t('(Select at least one canvas)');
             preview.classList.remove('value-accent');
             preview.style.color = '#ff6b6b';
             return;
@@ -170,7 +170,7 @@ class _ExportIo {
 
         if (format === 'pdf') {
             const pageCount = canvasIds.length * views.length;
-            preview.textContent = `${projectName}.pdf (${pageCount} page${pageCount > 1 ? 's' : ''})`;
+            preview.textContent = `${projectName}.pdf (${_tn('{n} page', '{n} pages', pageCount)})`;
         } else if (format === 'psd' || format === 'png' || format === 'svg') {
             const ext = format;
             const lines = [];
@@ -317,7 +317,7 @@ class _ExportIo {
         });
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
-            throw new Error(err.error || 'Resolume export failed');
+            throw new Error(_tError(err, _t('Resolume export failed')));
         }
         const blob = await response.blob();
         await this.saveBlobWithPicker(blob, `${projectName}.xml`, 'application/xml');
@@ -380,7 +380,7 @@ class _ExportIo {
             // placeholder so the user understands what's being exported.
             const note = document.createElement('div');
             note.style.cssText = 'font-size:11px;color:#888;padding:6px 0;';
-            note.textContent = 'Single-canvas project, entire workspace will be exported.';
+            note.textContent = _t('Single-canvas project, entire workspace will be exported.');
             list.appendChild(note);
             return;
         }
@@ -412,7 +412,7 @@ class _ExportIo {
             nameInput.className = 'export-canvas-name-override';
             nameInput.dataset.canvasId = c.id;
             nameInput.value = c.name || `Canvas ${idx + 1}`;
-            nameInput.title = 'Edit to rename this canvas in the exported filename. Does NOT rename the canvas in the project.';
+            nameInput.title = _t('Edit to rename this canvas in the exported filename. Does NOT rename the canvas in the project.');
             // Inline override so the input stays compact inside the
             // 140px label column and doesn't pick up the chunky 8px
             // padding from `.export-view-row input[type="text"]`.
@@ -423,7 +423,7 @@ class _ExportIo {
             labelCol.appendChild(nameInput);
             if (isHidden) {
                 const hiddenTag = document.createElement('span');
-                hiddenTag.textContent = '(hidden)';
+                hiddenTag.textContent = _t('(hidden)');
                 hiddenTag.style.cssText = 'color:#888;font-size:11px;flex:none;';
                 labelCol.appendChild(hiddenTag);
             }
@@ -438,7 +438,7 @@ class _ExportIo {
                 const wrap = document.createElement('span');
                 wrap.style.cssText = 'display:inline-flex;gap:4px;align-items:center;';
                 const lbl = document.createElement('span');
-                lbl.textContent = kind === 'data' ? 'Data:' : 'Power:';
+                lbl.textContent = kind === 'data' ? _t('Data:') : _t('Power:');
                 const sel = document.createElement('select');
                 sel.className = `export-canvas-perspective export-canvas-perspective-${kind}`;
                 sel.dataset.canvasId = c.id;
@@ -447,7 +447,7 @@ class _ExportIo {
                 ['front', 'back'].forEach(v => {
                     const o = document.createElement('option');
                     o.value = v;
-                    o.textContent = v === 'front' ? 'Front' : 'Back';
+                    o.textContent = v === 'front' ? _t('Front') : _t('Back');
                     if (v === current) o.selected = true;
                     sel.appendChild(o);
                 });
@@ -807,8 +807,9 @@ class _ExportIo {
             const usedScales = [...new Set(renderedItems.map(i => i.scale))].sort((a, b) => a - b);
             const status = document.getElementById('status-message');
             if (status) {
-                status.textContent = `PSD scale reduced (max ${usedScales[usedScales.length - 1]}x), PSD format max is 30000px`;
-                setTimeout(() => { if (status.textContent.startsWith('PSD scale')) status.textContent = 'Ready'; }, 6000);
+                const says = _t('PSD scale reduced (max {scale}x), PSD format max is 30000px', { scale: usedScales[usedScales.length - 1] });
+                status.textContent = says;
+                setTimeout(() => { if (status.textContent === says) status.textContent = _t('Ready'); }, 6000);
             }
             sendClientLog && sendClientLog('export_psd_scale_clamped', {
                 requested: requestedScale,
@@ -968,9 +969,9 @@ class _ExportIo {
             try { data = await response.json(); } catch (_) { data = null; }
             if (data && data.ok && typeof data.text === 'string') return { ok: true, text: data.text };
             if (data && data.missing) return { ok: false, missing: true };
-            return { ok: false, error: (data && data.error) || `the server answered ${response.status}` };
+            return { ok: false, error: _tError(data, _t('the server answered {status}', { status: response.status })) };
         } catch (err) {
-            return { ok: false, error: (err && err.message) || 'the server could not be reached' };
+            return { ok: false, error: (err && err.message) || _t('the server could not be reached') };
         }
     }
 
@@ -986,9 +987,7 @@ class _ExportIo {
     // remote client on plain http:// could not be given a chooser anyway.)
     _noFolderChooserMessage() {
         if (!this.isLocalConnection()) return null;
-        return 'Could not open the folder chooser, so the files were saved to '
-            + 'your browser\'s downloads folder instead. The reason is in '
-            + 'Help > Show Logs.';
+        return _t("Could not open the folder chooser, so the files were saved to your browser's downloads folder instead. The reason is in Help > Show Logs.");
     }
 
     // Returns { path, cancelled, unavailable }.
@@ -1136,7 +1135,7 @@ class _ExportIo {
                 const ext = filename.split('.').pop() || '';
                 const handle = await window.showSaveFilePicker({
                     suggestedName: filename,
-                    types: [{ description: 'File', accept: { [mimeType]: [`.${ext}`] } }]
+                    types: [{ description: _t('File'), accept: { [mimeType]: [`.${ext}`] } }]
                 });
                 const blob = await resolveBlob();
                 const writable = await handle.createWritable();
@@ -1172,7 +1171,7 @@ class _ExportIo {
                 // The user said no. Stop - saving anyway ignores them.
                 sendClientLog('save_blob_native_dialog_cancelled', { filename });
                 if (typeof this._toast === 'function') {
-                    this._toast(`${opts && opts.save ? 'Save' : 'Export'} canceled, nothing was saved.`, false, 4000);
+                    this._toast(opts && opts.save ? _t('Save canceled, nothing was saved.') : _t('Export canceled, nothing was saved.'), false, 4000);
                 }
                 return { saved: false, cancelled: true, path: null, how: 'native' };
             }
@@ -1269,7 +1268,7 @@ class _ExportIo {
                 // fallback, it is ignoring them.
                 sendClientLog('save_multiple_files_cancelled_by_user', { count: files.length });
                 if (typeof this._toast === 'function') {
-                    this._toast('Export canceled, nothing was saved.', false, 4000);
+                    this._toast(_t('Export canceled, nothing was saved.'), false, 4000);
                 }
                 return;
             }
@@ -1348,7 +1347,7 @@ class _ExportIo {
             })
         });
 
-        if (!response.ok) throw new Error('Failed to create PDF');
+        if (!response.ok) throw new Error(_t('Failed to create PDF'));
 
         const blob = await response.blob();
         await this.saveBlobWithPicker(blob, `${projectName}.pdf`, 'application/pdf');
@@ -1434,9 +1433,8 @@ class _ExportIo {
                 const PSD_ELEMENTS_MAX_BYTES = 200 * 1024 * 1024;
                 const bytes = view.stages.reduce((n, s) => n + s.image_data.length, 0);
                 if (bytes > PSD_ELEMENTS_MAX_BYTES) {
-                    throw new Error(`PSD elements for ${view.suffix} come to ${Math.round(bytes / 1048576)} MB `
-                        + `of images, over the ${Math.round(PSD_ELEMENTS_MAX_BYTES / 1048576)} MB one request carries. `
-                        + 'Pick a lower Resolution Scale, or export One layer per screen.');
+                    throw new Error(_t('PSD elements for {view} come to {size} MB of images, over the {most} MB one request carries. Pick a lower Resolution Scale, or export One layer per screen.',
+                        { view: view.suffix, size: Math.round(bytes / 1048576), most: Math.round(PSD_ELEMENTS_MAX_BYTES / 1048576) }));
                 }
                 payload.mode = 'elements';
                 payload.stages = view.stages;
@@ -1454,9 +1452,9 @@ class _ExportIo {
                 let detail = '';
                 try {
                     const j = await response.clone().json();
-                    if (j && j.error) detail = `: ${j.error}`;
+                    if (j && j.error) detail = _tError(j);
                 } catch (_) {}
-                throw new Error(`Failed to create PSD${detail}`);
+                throw new Error(detail ? _t('Failed to create PSD: {why}', { why: detail }) : _t('Failed to create PSD'));
             }
             const blob = await response.blob();
             files.push({ filename: `${view.fileBase}.psd`, blob });

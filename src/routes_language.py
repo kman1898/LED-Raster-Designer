@@ -10,7 +10,9 @@ side).
   POST /api/language {lang}       the language picked in Help > Language,
                                   kept in that browser alone: every computer
                                   and phone on the show has its own, and the
-                                  show itself is not touched
+                                  show itself is not touched. A pick on the
+                                  computer the app runs on is the launcher's
+                                  language too
 """
 import json
 
@@ -18,6 +20,7 @@ from flask import Blueprint, Response, jsonify, request
 
 import i18n
 from app import log_event
+from routes_dialog import _is_same_machine
 
 language_bp = Blueprint('language', __name__)
 
@@ -55,6 +58,11 @@ def pick_language():
     if code not in [x['code'] for x in i18n.offered()]:
         return jsonify({'error': 'The app has no such language.'}), 400
     log_event('language_picked', {'lang': code})
+    if _is_same_machine(request.remote_addr):
+        try:
+            i18n.picked_here(code)      # the launcher follows
+        except Exception as exc:
+            log_event('launcher_language_failed', {'error': f'{type(exc).__name__}: {exc}'})
     response = jsonify({'ok': True, 'lang': code})
     i18n.remember(response, code)
     return response

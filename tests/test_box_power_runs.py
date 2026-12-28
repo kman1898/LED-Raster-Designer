@@ -1076,7 +1076,7 @@ def test_balance_leaves_boxes_that_are_even_where_they_are(page):
 WAYS_JS = """([ids, tails]) => {
     const app = window.app, l = app.project.layers[0];
     const said = [], say = app._dockSay, toast = app._toast, crowd = app._sayCrowdRefusal;
-    app._dockSay = (t) => said.push(t); app._toast = (t) => said.push(t); app._sayCrowdRefusal = (t) => said.push(t);
+    app._dockSay = (t) => said.push(t); app._toast = (t) => said.push(t); app._sayCrowdRefusal = (say) => said.push(say());
     const on = () => { app._circuitTailCache = null; return app.getSocaPlan(l).map(s => [s.distroId || null, s.number,
         s.legs.map(g => g.leg)]); };
     const clash = () => app.boxPowerDistroClashes(app.getDistros()[0]).length;

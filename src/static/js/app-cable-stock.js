@@ -99,28 +99,26 @@ class _CableStock {
         const clean = String(name || '').trim();
         if (!clean) return Promise.resolve(null);
         return this._cableStockPresetRequest('PUT',
-            { name: clean, stock: this.normalizeCableStock(stock) }, 'Preset not saved');
+            { name: clean, stock: this.normalizeCableStock(stock) }, (why) => _t('Preset not saved: {why}.', { why }));
     }
 
     deleteCableStockPreset(name) {
-        return this._cableStockPresetRequest('DELETE', { name }, 'Preset not deleted');
+        return this._cableStockPresetRequest('DELETE', { name }, (why) => _t('Preset not deleted: {why}.', { why }));
     }
 
     // One preset request; a refusal rejects with a sentence that says why
-    // (the distro presets' rule, app-distro-systems.js).
+    // (the distro presets' rule, app-distro-systems.js): `failed(why)`.
     _cableStockPresetRequest(method, payload, failed) {
         return fetch('/api/cable-stock-presets', {
             method, headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         }).catch(() => {
-            throw new Error(`${failed}: the app's server could not be reached.`);
+            throw new Error(failed(_t("the app's server could not be reached")));
         }).then(r => r.text().then(text => {
             let j = null;
             try { j = JSON.parse(text); } catch (e) { j = null; }
             if (!r.ok || !j || typeof j !== 'object') {
-                const why = j && typeof j.error === 'string' && j.error
-                    ? j.error : `the server said ${r.status}`;
-                throw new Error(`${failed}: ${why}.`);
+                throw new Error(failed(_tError(j, _t('the server said {status}', { status: r.status }))));
             }
             this._cableStockPresets = Array.isArray(j.presets) ? j.presets : [];
             return this._cableStockPresets;
@@ -231,7 +229,7 @@ class _CableStock {
             sel.innerHTML = '';
             const head = document.createElement('option');
             head.value = '';
-            head.textContent = presets.length ? 'Pick a preset' : 'No presets saved';
+            head.textContent = presets.length ? _t('Pick a preset') : _t('No presets saved');
             sel.appendChild(head);
             presets.forEach(p => {
                 const o = document.createElement('option');
@@ -247,7 +245,7 @@ class _CableStock {
             dsel.innerHTML = '';
             const none = document.createElement('option');
             none.value = '';
-            none.textContent = 'No stock';
+            none.textContent = _t('No stock');
             dsel.appendChild(none);
             presets.forEach(p => {
                 const o = document.createElement('option');
@@ -260,7 +258,7 @@ class _CableStock {
             if (want && !presets.some(p => p.name === want)) {
                 const o = document.createElement('option');
                 o.value = want;
-                o.textContent = `${want} (not saved)`;
+                o.textContent = _t('{name} (not saved)', { name: want });
                 dsel.appendChild(o);
             }
             dsel.value = want || '';
@@ -315,7 +313,7 @@ class _CableStock {
                 const preset = this.cableStockPreset(sel && sel.value);
                 if (!preset) return;
                 this.fillCableStockUI(preset.stock);
-                this._sayCableStockStatus(`Loaded "${preset.name}". Save gives its lengths to this show.`);
+                this._sayCableStockStatus(_t('Loaded "{name}". Save gives its lengths to this show.', { name: preset.name }));
             });
         }
         const save = document.getElementById('pref-cable-stock-save-preset');
@@ -323,16 +321,16 @@ class _CableStock {
             save.addEventListener('click', async () => {
                 const bad = this._cableStockUnreadable();
                 if (bad.length) {
-                    this._sayCableStockStatus('Type each list as lengths with commas between, like 25, 50, 100.');
+                    this._sayCableStockStatus(_t('Type each list as lengths with commas between, like 25, 50, 100.'));
                     bad[0].focus();
                     return;
                 }
-                const name = await this.appPrompt('Name this preset', (sel && sel.value) || '',
-                    { id: 'cable-stock-preset-name-modal', title: 'Save preset', okLabel: 'Save' });
+                const name = await this.appPrompt(_t('Name this preset'), (sel && sel.value) || '',
+                    { id: 'cable-stock-preset-name-modal', title: _t('Save preset'), okLabel: _t('Save') });
                 if (!name || !name.trim()) return;
                 this.saveCableStockPreset(name, this.readCableStockUI()).then(() => {
                     this._fillCableStockPresetPickers(name.trim().replace(/\s+/g, ' '), undefined);
-                    this._sayCableStockStatus(`Saved preset "${name.trim()}".`);
+                    this._sayCableStockStatus(_t('Saved preset "{name}".', { name: name.trim() }));
                 }).catch(err => this._sayCableStockStatus(String(err.message || err)));
             });
         }
@@ -341,12 +339,11 @@ class _CableStock {
             del.addEventListener('click', async () => {
                 const name = sel && sel.value;
                 if (!name) return;
-                if (!(await this.appConfirm(`Delete the preset "${name}"? `
-                        + 'Shows already using its lengths keep them.',
-                        { id: 'cable-stock-preset-delete-modal', title: 'Delete preset', okLabel: 'Delete', danger: true }))) return;
+                if (!(await this.appConfirm(_t('Delete the preset "{name}"? Shows already using its lengths keep them.', { name }),
+                        { id: 'cable-stock-preset-delete-modal', title: _t('Delete preset'), okLabel: _t('Delete'), danger: true }))) return;
                 this.deleteCableStockPreset(name).then(() => {
                     this._fillCableStockPresetPickers('', undefined);
-                    this._sayCableStockStatus(`Deleted preset "${name}".`);
+                    this._sayCableStockStatus(_t('Deleted preset "{name}".', { name }));
                 }).catch(err => this._sayCableStockStatus(String(err.message || err)));
             });
         }

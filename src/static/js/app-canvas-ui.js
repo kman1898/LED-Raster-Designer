@@ -52,16 +52,16 @@ class _CanvasUi {
         wrap.style.setProperty('--canvas-color', canvas.color || '#4A90E2');
 
         wrap.innerHTML = `
-            <div class="canvas-group-header" draggable="true" title="Click to activate · Drag to reorder">
-                <span class="canvas-drag-handle" title="Drag to reorder">⋮⋮</span>
+            <div class="canvas-group-header" draggable="true" title="${_h('Click to activate · Drag to reorder')}">
+                <span class="canvas-drag-handle" title="${_h('Drag to reorder')}">⋮⋮</span>
                 <span class="canvas-color-swatch" style="background:${canvas.color || '#4A90E2'};"></span>
                 <input class="canvas-name-input" type="text" value="${this._escapeAttr(canvas.name || 'Canvas')}" readonly>
-                <button class="canvas-vis-btn" title="Toggle canvas visibility">${canvas.visible === false ? '👁‍🗨' : '👁'}</button>
-                <button class="canvas-menu-btn" title="Canvas actions">⋮</button>
+                <button class="canvas-vis-btn" title="${_h('Toggle canvas visibility')}">${canvas.visible === false ? '👁‍🗨' : '👁'}</button>
+                <button class="canvas-menu-btn" title="${_h('Canvas actions')}">⋮</button>
             </div>
             <div class="canvas-group-body"></div>
             <div class="canvas-group-footer">
-                <button class="btn btn-secondary canvas-add-btn" title="Add a screen, image or text label to this canvas">+ Add</button>
+                <button class="btn btn-secondary canvas-add-btn" title="${_h('Add a screen, image or text label to this canvas')}">${_h('+ Add')}</button>
             </div>
         `;
         this._wireCanvasGroupEl(wrap, canvas);
@@ -939,7 +939,7 @@ class _CanvasUi {
             const b = bounds(other);
             if (b.w <= 0 || b.h <= 0) continue;
             if (intersects(a, b)) {
-                this._toast('Canvases overlapping, visual rendering may be confusing.', true);
+                this._toast(_t('Canvases overlapping, visual rendering may be confusing.'), true);
                 return;
             }
         }
@@ -960,7 +960,7 @@ class _CanvasUi {
             .then(r => r.json().then(body => ({ ok: r.ok, body })))
             .then(({ ok, body }) => {
                 if (!ok) {
-                    this._toast(body && body.error ? body.error : 'Cannot delete canvas', true);
+                    this._toast(_tError(body, _t('Cannot delete canvas')), true);
                     return;
                 }
                 this._applyProjectUpdate(body);
@@ -1198,9 +1198,9 @@ class _CanvasUi {
         const menu = document.createElement('div');
         menu.className = 'canvas-menu-popup canvas-add-popup';
         menu.innerHTML = `
-            <button data-action="screen">Screen…</button>
-            <button data-action="image">Image / Logo…</button>
-            <button data-action="text">Text</button>
+            <button data-action="screen">${_h('Screen…')}</button>
+            <button data-action="image">${_h('Image / Logo…')}</button>
+            <button data-action="text">${_h('Text')}</button>
         `;
         document.body.appendChild(menu);
         const r = anchor.getBoundingClientRect();
@@ -1254,10 +1254,10 @@ class _CanvasUi {
         const menu = document.createElement('div');
         menu.className = 'canvas-menu-popup';
         menu.innerHTML = `
-            <button data-action="rename">Rename</button>
-            <button data-action="duplicate">Duplicate</button>
-            <button data-action="color">Change Color…</button>
-            <button data-action="delete" class="danger">Delete</button>
+            <button data-action="rename">${_h('Rename')}</button>
+            <button data-action="duplicate">${_h('Duplicate')}</button>
+            <button data-action="color">${_h('Change Color…')}</button>
+            <button data-action="delete" class="danger">${_h('Delete')}</button>
         `;
         document.body.appendChild(menu);
         const r = anchor.getBoundingClientRect();
@@ -1303,7 +1303,7 @@ class _CanvasUi {
             this.openCanvasColorPicker(canvas);
         } else if (action === 'delete') {
             this.appConfirm(this._deleteCanvasConfirmText(canvas),
-                { id: 'canvas-delete-modal', title: 'Delete canvas', okLabel: 'Delete', danger: true })
+                { id: 'canvas-delete-modal', title: _t('Delete canvas'), okLabel: _t('Delete'), danger: true })
                 .then(yes => { if (yes) this.deleteCanvas(canvas.id); });
         }
     }
@@ -1324,21 +1324,21 @@ class _CanvasUi {
         const kept = onCanvas.filter(l => l.show_canvas_id && l.show_canvas_id !== canvas.id
             && byCanvas.has(l.show_canvas_id));
         const layerCount = onCanvas.length - kept.length;
-        const plural = (n) => (n === 1 ? '' : 's');
+
         const nameOf = (id) => `'${(byCanvas.get(id) || {}).name || id}'`;
         // No "cannot be undone": undo restores a deleted canvas and its
         // screens (the Delete Canvas history entry is a full snapshot).
         let msg = layerCount > 0
-            ? `Delete canvas '${canvas.name}' and its ${layerCount} screen${plural(layerCount)}?`
-            : `Delete canvas '${canvas.name}'?`;
+            ? _tn("Delete canvas '{name}' and its {n} screen?", "Delete canvas '{name}' and its {n} screens?", layerCount, { name: canvas.name })
+            : _t("Delete canvas '{name}'?", { name: canvas.name });
         if (kept.length === 0) return msg;
         const targets = [...new Set(kept.map(l => l.show_canvas_id))];
         if (targets.length === 1) {
-            msg += ` ${kept.length} screen${plural(kept.length)} shown on ${nameOf(targets[0])}`
-                + ' will move to that canvas instead.';
+            msg += ` ${_tn('{n} screen shown on {canvas} will move to that canvas instead.',
+                '{n} screens shown on {canvas} will move to that canvas instead.', kept.length, { canvas: nameOf(targets[0]) })}`;
         } else {
-            msg += ` ${kept.length} screens shown on other canvases`
-                + ` (${targets.map(nameOf).join(', ')}) will move to their other canvas instead.`;
+            msg += ` ${_t('{n} screens shown on other canvases ({canvases}) will move to their other canvas instead.',
+                { n: kept.length, canvases: targets.map(nameOf).join(', ') })}`;
         }
         // The DRAWN footprint of each screen - the axis-aligned box a 90/270
         // rotation puts on the canvas - against the screens already homed on
@@ -1359,13 +1359,12 @@ class _CanvasUi {
             const r = bounds(l);
             const hits = layers
                 .filter(o => o.id !== l.id && o.canvas_id === l.show_canvas_id && overlaps(r, bounds(o)))
-                .map(o => o.name || `Screen ${o.id}`);
+                .map(o => o.name || _t('Screen {n}', { n: o.id }));
             if (hits.length === 0) return;
-            const list = hits.length === 1 ? hits[0]
-                : hits.slice(0, -1).join(', ') + ' and ' + hits[hits.length - 1];
-            warnings.push(`${l.name || `Screen ${l.id}`} will overlap ${list} on ${nameOf(l.show_canvas_id)}`);
+            warnings.push(_t('{name} will overlap {others} on {canvas}',
+                { name: l.name || _t('Screen {n}', { n: l.id }), others: _tList(hits), canvas: nameOf(l.show_canvas_id) }));
         });
-        if (warnings.length) msg += ` Warning: ${warnings.join('; ')}.`;
+        if (warnings.length) msg += ` ${_t('Warning: {warnings}.', { warnings: warnings.join('; ') })}`;
         return msg;
     }
 
@@ -1683,7 +1682,7 @@ class _CanvasUi {
             counted += 1;
             right = Math.max(right, b.x + b.width);
             bottom = Math.max(bottom, b.y + b.height);
-            if (b.x < -1e-6 || b.y < -1e-6) pastOrigin.push(l.name || `Screen ${l.id}`);
+            if (b.x < -1e-6 || b.y < -1e-6) pastOrigin.push(l.name || _t('Screen {n}', { n: l.id }));
         });
         if (!counted) return null;
         // Whole pixels, the way the canvas check rounds a span (canvasExtent).
@@ -1698,11 +1697,11 @@ class _CanvasUi {
         const size = this._matchScreensSize();
         const say = (msg) => { if (typeof this._toast === 'function') this._toast(msg, false); };
         if (!size) {
-            say('Match Screens: there are no visible screens on this canvas.');
+            say(_t('Match Screens: there are no visible screens on this canvas.'));
             return Promise.resolve(false);
         }
         if (size.width < 1 || size.height < 1) {
-            say('Match Screens: the visible screens all sit above or left of 0,0.');
+            say(_t('Match Screens: the visible screens all sit above or left of 0,0.'));
             return Promise.resolve(false);
         }
         // The canvas starts at 0,0 and no screen moves, so a screen that
@@ -1710,15 +1709,13 @@ class _CanvasUi {
         const warnPastOrigin = () => {
             const names = size.pastOrigin || [];
             if (!names.length) return;
-            const list = names.length === 1 ? names[0]
-                : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
-            const one = names.length === 1;
-            say(`Match Screens: ${list} ${one ? 'starts' : 'start'} left of or above 0,0 and `
-                + `${one ? 'stays' : 'stay'} there, so the canvas does not show all of ${one ? 'it' : 'them'}.`);
+            say(_tn('Match Screens: {names} starts left of or above 0,0 and stays there, so the canvas does not show all of it.',
+                'Match Screens: {names} start left of or above 0,0 and stay there, so the canvas does not show all of them.',
+                names.length, { names: _tList(names) }));
         };
         const isShow = r.isShowLookView();
         if (size.width === Number(r.rasterWidth) && size.height === Number(r.rasterHeight)) {
-            say(`The canvas already fits its screens: ${size.width} × ${size.height}.`);
+            say(_t('The canvas already fits its screens: {size}.', { size: `${size.width} × ${size.height}` }));
             warnPastOrigin();
             return Promise.resolve(false);
         }

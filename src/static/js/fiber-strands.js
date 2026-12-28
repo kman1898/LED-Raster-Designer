@@ -260,7 +260,7 @@ export function fiberBarrelJoin(nearCable, farCable) {
     const pers = [a.per, b.per];
     const per = pers.includes('strand') ? 'strand' : pers.includes('pair') ? 'pair' : 'cable';
     const hybrid = Boolean(a.name && b.name && a.name !== b.name);
-    const type = hybrid ? `${a.name} / ${b.name} hybrid` : (a.name || b.name);
+    const type = hybrid ? _t('{a} / {b} hybrid', { a: a.name, b: b.name }) : (a.name || b.name);
     return { type, hybrid, per, ends: [a.name, b.name] };
 }
 
@@ -294,8 +294,29 @@ export function fiberBarrelCount(bar, fromCable, toCable) {
     const join = fiberBarrelJoin(fromCable, toCable);
     const per = fiberBarrelPer(join);
     const to = fiberBarrelLands(bar, toCable, fromCable);
-    const type = `${join.type || 'Fiber'} ${per === 'cable' ? 'coupler' : 'barrel'}`;
-    return { qty: barrelQty(per, to), type, per, join };
+    return { qty: barrelQty(per, to), type: fiberBarrelType(join, per), per, join };
+}
+
+// The barrel or the coupler a join takes, by name: "LC duplex barrel", "MTP
+// coupler", "ST / LC duplex hybrid barrel".
+export function fiberBarrelType(join, per) {
+    const [a, b] = join.ends, one = per === 'cable';
+    return join.hybrid ? (one ? _t('{a} / {b} hybrid coupler', { a, b }) : _t('{a} / {b} hybrid barrel', { a, b }))
+        : !join.type ? (one ? _t('Fiber coupler') : _t('Fiber barrel'))
+            : one ? _t('{connector} coupler', { connector: join.type }) : _t('{connector} barrel', { connector: join.type });
+}
+
+// So many barrels of a join's kind, "2 × LC barrels" (`per` as
+// fiberBarrelCount gives it).
+export function fiberBarrelQtyText(join, per, n) {
+    const [a, b] = join.ends, one = per === 'cable', connector = join.type;
+    if (join.hybrid) {
+        return one ? _tn('{n} × {a} / {b} hybrid coupler', '{n} × {a} / {b} hybrid couplers', n, { a, b })
+            : _tn('{n} × {a} / {b} hybrid barrel', '{n} × {a} / {b} hybrid barrels', n, { a, b });
+    }
+    if (!connector) return one ? _tn('{n} × Fiber coupler', '{n} × Fiber couplers', n) : _tn('{n} × Fiber barrel', '{n} × Fiber barrels', n);
+    return one ? _tn('{n} × {connector} coupler', '{n} × {connector} couplers', n, { connector })
+        : _tn('{n} × {connector} barrel', '{n} × {connector} barrels', n, { connector });
 }
 
 // The barrels to pull: one row per location and pair of fibers joined,
@@ -386,6 +407,15 @@ export function fiberSignalType(id) {
 // not have (the same list as FIBER_SIGNAL_TYPES above).
 export const FIBER_SIGNAL_TYPE_NAMES = Object.fromEntries(FIBER_SIGNAL_TYPES.map(t => [t.id, t.name]));
 
+// Those of the names that are words, for another language; the rest (SDI,
+// SFP, Dante) are what the gear says.
+const SIGNAL_WORDS = {
+    'sdi-trx': _tk('SDI transceiver'), network: _tk('Network'), audio: _tk('Analog audio'), intercom: _tk('Intercom'),
+    camera: _tk('Camera / CCU'), tally: _tk('Tally / GPIO'), other: _tk('Other'),
+    led: _tk('LED Duplex'), 'led-bidi': _tk('LED BiDi'),
+};
+
 export function fiberSignalTypeName(id) {
-    return fiberSignalType(id).name;
+    const t = fiberSignalType(id);
+    return SIGNAL_WORDS[t.id] ? _t(SIGNAL_WORDS[t.id]) : t.name;
 }

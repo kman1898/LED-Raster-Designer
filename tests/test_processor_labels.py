@@ -674,7 +674,7 @@ def test_the_port_row_is_an_input_keyed_for_the_focus_guard():
     source = js('app-dock.js')
     assert 'processor-port-name-${card.id}-${port.number}' in source
     assert '/ports/${port.number}' in source
-    assert "who.textContent = 'free';" in source
+    assert "who.textContent = _t('free');" in source
     # and the panel module carries no second copy of the keys to fight the
     # dock's fields for the focus restore
     assert 'processor-port-name-' not in js('app-processors.js')
@@ -1296,8 +1296,8 @@ def test_the_template_fields_are_keyed_and_named_for_history():
     # portLabelTemplate - which the server sends as '' unless somebody typed
     # one, so the default lives in the placeholder beside it, never as text
     # that looks chosen - and each edit takes its own named history step.
-    assert "'Label', card.portLabelTemplate, '{name}-#'" in source
-    assert "'Label', cvt.portLabelTemplate, '{name}-#'" in source
+    assert "_t('Label'), card.portLabelTemplate, '{name}-#'" in source
+    assert "_t('Label'), cvt.portLabelTemplate, '{name}-#'" in source
     assert "`Edit ${Word} Label Template`" in source
     assert "'Edit Breakout Box Label Template'" in source
 

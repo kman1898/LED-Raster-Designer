@@ -77,33 +77,34 @@ export const FIELD_CYCLE = ['#ffffff', '#ff0000', '#00ff00', '#0000ff'];
 // Every job a button can be given, with the words the button list shows.
 // One that no row of PAD_MAP names is built and waits for a button.
 export const PAD_ACTIONS = {
-    mark: 'Mark or clear; hold and move to paint',
-    undo: 'Undo',
-    fieldColor: 'Next field color',
-    nextScreen: 'Next screen on this canvas',
-    nextCanvas: 'Next canvas',
-    clearHighlight: 'Clear the highlight',
+    mark: _tk('Mark or clear; hold and move to paint'),
+    undo: _tk('Undo'),
+    fieldColor: _tk('Next field color'),
+    nextScreen: _tk('Next screen on this canvas'),
+    nextCanvas: _tk('Next canvas'),
+    clearHighlight: _tk('Clear the highlight'),
 };
 
 // Which button does which job: {button: a PAD_BUTTONS name, label: how the
 // button list names it, action: a PAD_ACTIONS name}.
 export const PAD_MAP = [
-    { button: 'A', label: 'A / Cross', action: 'mark' },
-    { button: 'B', label: 'B / Circle', action: 'undo' },
-    { button: 'X', label: 'X / Square', action: 'fieldColor' },
-    { button: 'Y', label: 'Y / Triangle', action: 'nextScreen' },
-    { button: 'VIEW', label: 'View / Share', action: 'nextCanvas' },
+    { button: 'A', label: _tk('A / Cross'), action: 'mark' },
+    { button: 'B', label: _tk('B / Circle'), action: 'undo' },
+    { button: 'X', label: _tk('X / Square'), action: 'fieldColor' },
+    { button: 'Y', label: _tk('Y / Triangle'), action: 'nextScreen' },
+    { button: 'VIEW', label: _tk('View / Share'), action: 'nextCanvas' },
 ];
 
 // The moves, which no table row changes: the list shows them first.
 const MOVE_ROWS = [
-    { label: 'D-pad, left stick', text: 'Move one module' },
-    { label: 'Hold LB / L1 or RB / R1', text: 'Move one cabinet' },
+    { label: _tk('D-pad, left stick'), text: _tk('Move one module') },
+    { label: _tk('Hold LB / L1 or RB / R1'), text: _tk('Move one cabinet') },
 ];
 
 // The button list as the panel and the phone show it: [{label, text}].
 export function idmPadHelpRows() {
-    return MOVE_ROWS.concat(PAD_MAP.map(row => ({ label: row.label, text: PAD_ACTIONS[row.action] || row.action })));
+    return MOVE_ROWS.concat(PAD_MAP.map(row => ({ label: row.label, text: PAD_ACTIONS[row.action] || row.action })))
+        .map(row => ({ label: _t(row.label), text: _t(row.text) }));
 }
 
 // The job a button number has, or null.
@@ -196,7 +197,7 @@ export function idmPadName(id) {
     const text = String(id || '').trim();
     const cut = text.search(/\s*\((?:STANDARD GAMEPAD|Vendor|vendor)/);
     const name = (cut > 0 ? text.slice(0, cut) : text).trim();
-    return name || 'Controller';
+    return name || _t('Controller');
 }
 
 // Builds the button list into `dl` (a <dl>): one <dt>/<dd> per row.

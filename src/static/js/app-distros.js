@@ -720,20 +720,27 @@ class _Distros {
         const who = (group && group.name) || layer.name;
         const breaker = +Number(cap.breakerA || 0).toFixed(2);
         const usable = +(breaker * 0.8).toFixed(2);
-        const change = from === to
-            ? `its ${from} circuit${from === 1 ? '' : 's'} carry other cabinets`
-            : `${from} circuit${from === 1 ? '' : 's'} become ${to}`;
-        const title = `${dn} has standard breakers`;
-        const message = `${dn} fills each ${breaker} A circuit to ${usable} A (80%). `
-            + `${who}'s circuits have to be laid out again: ${change}, and the cabling changes.`;
+        const say = () => ({
+            title: _t('{distro} has standard breakers', { distro: dn }),
+            message: `${_t('{distro} fills each {breaker} A circuit to {usable} A (80%).', { distro: dn, breaker, usable })} `
+                + (from === to
+                    ? _tn("{screen}'s circuits have to be laid out again: its {n} circuit carries other cabinets, and the cabling changes.",
+                          "{screen}'s circuits have to be laid out again: its {n} circuits carry other cabinets, and the cabling changes.",
+                          from, { screen: who })
+                    : _tn("{screen}'s circuits have to be laid out again: {n} circuit becomes {to}, and the cabling changes.",
+                          "{screen}'s circuits have to be laid out again: {n} circuits become {to}, and the cabling changes.",
+                          from, { screen: who, to })),
+        });
+        const { title, message } = say();
+        const logged = lrdI18n.within('en', say);
         const said = { distroId: d.id, distro: dn, screens: wall.map(l => l.id), who, from, to, breakerA: breaker };
-        sendClientLog('plug_80_asked', said, { area: 'power', msg: `${title}: ${message}` });
+        sendClientLog('plug_80_asked', said, { area: 'power', msg: `${logged.title}: ${logged.message}` });
         return this.appAsk({
             id: 'plug80-modal', title, message,
             buttons: [
-                { label: 'Cancel', value: 'cancel' },
-                { label: `Set ${dn} to 100% rated`, value: 'rated' },
-                { label: 'Allow', value: 'allow', primary: true },
+                { label: _t('Cancel'), value: 'cancel' },
+                { label: _t('Set {distro} to 100% rated', { distro: dn }), value: 'rated' },
+                { label: _t('Allow'), value: 'allow', primary: true },
             ],
             cancel: 'cancel',
         }).then(answer => {
@@ -946,9 +953,9 @@ class _Distros {
         // A multi carrying its pin onto another distro never lands on a
         // one-circuit output with more than it carries (2026-10-18).
         const carried = (layer.powerSocaNumber || {})[socaIndex];
-        const crowd = distroId && typeof this._crowdRefusal === 'function'
-            ? this._crowdRefusal(layer, socaIndex, distroId, carried) : null;
-        if (crowd) { this._sayCrowdRefusal(crowd); return []; }
+        const crowd = () => (distroId && typeof this._crowdRefusal === 'function'
+            ? this._crowdRefusal(layer, socaIndex, distroId, carried) : null);
+        if (crowd()) { this._sayCrowdRefusal(crowd); return []; }
         // A locked screen on the box this leaves or lands on keeps its
         // circuits where they are: the move is written, checked, and put
         // back whole when it would deal them again (_lockedPowerTrial).
@@ -1004,15 +1011,15 @@ class _Distros {
         if (this._lockedRefused(layer)) return [];
         // A pin onto a DIRECT output never puts more circuits on it than
         // it carries (2026-10-18): refused, saying why.
-        const crowd = typeof this._crowdRefusal === 'function'
+        const crowd = () => (typeof this._crowdRefusal === 'function'
             ? this._crowdRefusal(layer, socaIndex, (layer.powerSocaDistro || {})[socaIndex], number)
-            : null;
-        if (crowd) { this._sayCrowdRefusal(crowd); return []; }
+            : null);
+        if (crowd()) { this._sayCrowdRefusal(crowd); return []; }
         // Nor one whose circuits do not fit beside the breakout boxes that
         // output powers (owner, 2026-12-15).
-        const besideBoxes = typeof this._boxPowerPinRefusal === 'function'
-            ? this._boxPowerPinRefusal(layer, socaIndex, (layer.powerSocaDistro || {})[socaIndex], number) : null;
-        if (besideBoxes) { this._sayCrowdRefusal(besideBoxes); return []; }
+        const besideBoxes = () => (typeof this._boxPowerPinRefusal === 'function'
+            ? this._boxPowerPinRefusal(layer, socaIndex, (layer.powerSocaDistro || {})[socaIndex], number) : null);
+        if (besideBoxes()) { this._sayCrowdRefusal(besideBoxes); return []; }
         // A locked screen on the box this joins or leaves keeps its
         // circuits where they are (_lockedPowerTrial): a pin that would
         // deal them again is put back whole, the screen named.
@@ -1221,10 +1228,8 @@ class _Distros {
     // as its own automatic one (a box typed SR1 beside distro SR's box 1).
     _typedMultiNameText(dup) {
         const labels = dup.boxes.map(b => b.label);
-        const list = labels.length > 1
-            ? `${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}` : labels[0];
-        return `${dup.name} is used on ${labels.length} boxes, ${list}. `
-            + 'Rename one so each box reads its own name.';
+        return _t('{name} is used on {n} boxes, {boxes}. Rename one so each box reads its own name.',
+            { name: dup.name, n: labels.length, boxes: _tList(labels) });
     }
 
     // "4-6" for [4,5,6], "1-3, 5" for [1,2,3,5] - the way a tail set is

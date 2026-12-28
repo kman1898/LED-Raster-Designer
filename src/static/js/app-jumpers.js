@@ -372,7 +372,7 @@ class _Jumpers {
             const mixed = all.some(r => r[field] !== first);
             el.classList.remove('invalid');
             if (mixed) { el.value = ''; el.placeholder = '-'; }
-            else { el.value = first == null ? '' : String(first); el.placeholder = 'none'; }
+            else { el.value = first == null ? '' : String(first); el.placeholder = _t('none'); }
         }
     }
 

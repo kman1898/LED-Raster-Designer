@@ -259,22 +259,22 @@ class _NotesChecklist {
         row.dataset.itemId = item.id;
         const handle = document.createElement('span');
         handle.className = 'notes-checklist-handle';
-        handle.title = 'Drag to reorder';
+        handle.title = _t('Drag to reorder');
         handle.textContent = '⋮⋮';
         const box = document.createElement('input');
         box.type = 'checkbox';
         box.className = 'notes-checklist-done';
-        box.title = 'Done';
+        box.title = _t('Done');
         const text = document.createElement('input');
         text.type = 'text';
         text.className = 'notes-checklist-text';
-        text.placeholder = 'To do';
+        text.placeholder = _t('To do');
         text.maxLength = NOTES_CHECKLIST_MAX_TEXT;
         text.dataset.lrdField = `notes-checklist-${item.id}`;
         const remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'notes-checklist-remove';
-        remove.title = 'Remove this item';
+        remove.title = _t('Remove this item');
         remove.textContent = '×';
         row.append(handle, box, text, remove);
         return row;
@@ -307,7 +307,7 @@ class _NotesChecklist {
         const title = document.querySelector('#notes-checklist .notes-checklist-title');
         if (title) {
             const done = items.filter(i => i.done).length;
-            title.textContent = items.length ? `Checklist ${done}/${items.length}` : 'Checklist';
+            title.textContent = items.length ? _t('Checklist {done}/{total}', { done, total: items.length }) : _t('Checklist');
         }
         this._notesChecklistSync();
     }

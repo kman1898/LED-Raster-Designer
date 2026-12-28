@@ -149,7 +149,7 @@ class _ObjExport {
     async exportObj(projectName) {
         const { plan, files, stats } = await this.objExportFiles(projectName);
         if (!files.length) {
-            throw new Error('No screens on the 3D stage to export. Show a screen in Show Look first.');
+            throw new Error(_t('No screens on the 3D stage to export. Show a screen in Show Look first.'));
         }
         const s = stats || { faces: 0, vertices: 0, uvOut: 0, textures: [] };
         sendClientLog('export_obj', {

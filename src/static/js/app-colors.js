@@ -354,36 +354,36 @@ class _Colors {
     _builtinGradientPresets() {
         const S = (...c) => c.map((color, i) => ({ pos: c.length === 1 ? 0 : i / (c.length - 1), color }));
         return [
-            { name: 'Black, White', gradientType: 'linear', gradientStops: S('#000000', '#ffffff') },
-            { name: 'Spectrum', gradientType: 'linear', gradientStops: [
+            { name: _tk('Black, White'), gradientType: 'linear', gradientStops: S('#000000', '#ffffff') },
+            { name: _tk('Spectrum'), gradientType: 'linear', gradientStops: [
                 { pos: 0, color: '#ff0000' }, { pos: 0.17, color: '#ff9900' }, { pos: 0.34, color: '#ffff00' },
                 { pos: 0.5, color: '#33cc33' }, { pos: 0.67, color: '#0066ff' }, { pos: 0.84, color: '#6600cc' }, { pos: 1, color: '#cc00cc' } ] },
-            { name: 'Transparent Rainbow', gradientType: 'linear', gradientStops: [
+            { name: _tk('Transparent Rainbow'), gradientType: 'linear', gradientStops: [
                 { pos: 0, color: '#ff0040' }, { pos: 0.2, color: '#ff9900' }, { pos: 0.4, color: '#ffee00' },
                 { pos: 0.6, color: '#00cc66' }, { pos: 0.8, color: '#0099ff' }, { pos: 1, color: '#cc33ff' } ] },
-            { name: 'Red, Green', gradientType: 'linear', gradientStops: S('#e21f26', '#00a651') },
-            { name: 'Violet, Orange', gradientType: 'linear', gradientStops: S('#7b2ff7', '#f7971e') },
-            { name: 'Blue, Red, Yellow', gradientType: 'linear', gradientStops: S('#2145dc', '#e21f26', '#ffe400') },
-            { name: 'Blue, Yellow, Blue', gradientType: 'linear', gradientStops: S('#1f5fd0', '#ffe400', '#1f5fd0') },
-            { name: 'Orange, Yellow, Orange', gradientType: 'linear', gradientStops: S('#f7591f', '#ffe400', '#f7591f') },
-            { name: 'Violet, Green, Orange', gradientType: 'linear', gradientStops: S('#8e2de2', '#00a651', '#f7971e') },
-            { name: 'Yellow, Violet, Orange, Blue', gradientType: 'linear', gradientStops: S('#ffe400', '#8e2de2', '#f7971e', '#2145dc') },
-            { name: 'Copper', gradientType: 'linear', gradientStops: [
+            { name: _tk('Red, Green'), gradientType: 'linear', gradientStops: S('#e21f26', '#00a651') },
+            { name: _tk('Violet, Orange'), gradientType: 'linear', gradientStops: S('#7b2ff7', '#f7971e') },
+            { name: _tk('Blue, Red, Yellow'), gradientType: 'linear', gradientStops: S('#2145dc', '#e21f26', '#ffe400') },
+            { name: _tk('Blue, Yellow, Blue'), gradientType: 'linear', gradientStops: S('#1f5fd0', '#ffe400', '#1f5fd0') },
+            { name: _tk('Orange, Yellow, Orange'), gradientType: 'linear', gradientStops: S('#f7591f', '#ffe400', '#f7591f') },
+            { name: _tk('Violet, Green, Orange'), gradientType: 'linear', gradientStops: S('#8e2de2', '#00a651', '#f7971e') },
+            { name: _tk('Yellow, Violet, Orange, Blue'), gradientType: 'linear', gradientStops: S('#ffe400', '#8e2de2', '#f7971e', '#2145dc') },
+            { name: 'Copper', label: _tc('Copper', 'color gradient'), gradientType: 'linear', gradientStops: [
                 { pos: 0, color: '#3a1c0e' }, { pos: 0.4, color: '#b5683a' }, { pos: 0.6, color: '#e9a178' }, { pos: 1, color: '#7a3b1e' } ] },
-            { name: 'Chrome', gradientType: 'linear', gradientStops: [
+            { name: _tk('Chrome'), gradientType: 'linear', gradientStops: [
                 { pos: 0, color: '#2b2f33' }, { pos: 0.35, color: '#c9d2d9' }, { pos: 0.5, color: '#7c8a96' }, { pos: 0.65, color: '#eef3f6' }, { pos: 1, color: '#3a4248' } ] },
-            { name: 'Gold', gradientType: 'linear', gradientStops: [
+            { name: _tk('Gold'), gradientType: 'linear', gradientStops: [
                 { pos: 0, color: '#7a5a10' }, { pos: 0.5, color: '#ffd75e' }, { pos: 1, color: '#a9791a' } ] },
-            { name: 'Fire', gradientType: 'linear', gradientAngle: 90, gradientStops: [
+            { name: _tk('Fire'), gradientType: 'linear', gradientAngle: 90, gradientStops: [
                 { pos: 0, color: '#000000' }, { pos: 0.45, color: '#cc1100' }, { pos: 0.8, color: '#ff7700' }, { pos: 1, color: '#ffdd00' } ] },
-            { name: 'Ocean', gradientType: 'linear', gradientStops: S('#001f3f', '#0074d9', '#7fdbff') },
-            { name: 'Sunset', gradientType: 'linear', gradientStops: S('#2c3e50', '#fd746c', '#ffc371') },
-            { name: 'Ice', gradientType: 'linear', gradientStops: S('#0b486b', '#3b8686', '#cfeff5') },
-            { name: 'Neon', gradientType: 'linear', gradientStops: S('#ff00cc', '#00ffff') },
-            { name: 'Pastels', gradientType: 'linear', gradientStops: S('#ffd1dc', '#c1f0c1', '#c9e4ff', '#fff2b2') },
-            { name: 'Blues', gradientType: 'linear', gradientStops: S('#cfe8ff', '#3a7bd5', '#0b2a5b') },
-            { name: 'Greens', gradientType: 'linear', gradientStops: S('#d6f5d6', '#3fae3f', '#0e3b13') },
-            { name: 'Purples', gradientType: 'linear', gradientStops: S('#efd6ff', '#8e44ad', '#2c0b3a') },
+            { name: _tk('Ocean'), gradientType: 'linear', gradientStops: S('#001f3f', '#0074d9', '#7fdbff') },
+            { name: _tk('Sunset'), gradientType: 'linear', gradientStops: S('#2c3e50', '#fd746c', '#ffc371') },
+            { name: _tk('Ice'), gradientType: 'linear', gradientStops: S('#0b486b', '#3b8686', '#cfeff5') },
+            { name: _tk('Neon'), gradientType: 'linear', gradientStops: S('#ff00cc', '#00ffff') },
+            { name: _tk('Pastels'), gradientType: 'linear', gradientStops: S('#ffd1dc', '#c1f0c1', '#c9e4ff', '#fff2b2') },
+            { name: _tk('Blues'), gradientType: 'linear', gradientStops: S('#cfe8ff', '#3a7bd5', '#0b2a5b') },
+            { name: _tk('Greens'), gradientType: 'linear', gradientStops: S('#d6f5d6', '#3fae3f', '#0e3b13') },
+            { name: _tk('Purples'), gradientType: 'linear', gradientStops: S('#efd6ff', '#8e44ad', '#2c0b3a') },
         ];
     }
 
@@ -410,8 +410,8 @@ class _Colors {
         if (!menu) return;
         menu.innerHTML = '';
         const groups = [
-            { label: 'Built-in', items: this._builtinGradientPresets(), prefix: 'builtin', canDelete: false },
-            { label: 'Saved', items: this._userGradientPresets(), prefix: 'user', canDelete: true },
+            { label: _t('Built-in'), items: this._builtinGradientPresets(), prefix: 'builtin', canDelete: false },
+            { label: _t('Saved'), items: this._userGradientPresets(), prefix: 'user', canDelete: true },
         ];
         groups.forEach(g => {
             if (!g.items.length) return;
@@ -427,7 +427,7 @@ class _Colors {
                 const sw = document.createElement('span');
                 sw.style.cssText = `flex:1; min-width:0; height:16px; border-radius:3px; border:1px solid rgba(0,0,0,0.5); background:${this._gradientCssBar(p.gradientStops)};`;
                 const nm = document.createElement('span');
-                nm.textContent = p.name;
+                nm.textContent = g.canDelete ? p.name : (p.label || _t(p.name));
                 nm.style.cssText = 'flex:1.4; font-size:11px; color:#ddd; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;';
                 row.appendChild(sw); row.appendChild(nm);
                 row.addEventListener('click', () => {
@@ -437,7 +437,7 @@ class _Colors {
                 if (g.canDelete) {
                     const x = document.createElement('button');
                     x.textContent = '×';
-                    x.title = 'Delete preset';
+                    x.title = _t('Delete preset');
                     x.style.cssText = 'background:transparent; border:none; color:#999; font-size:14px; cursor:pointer; padding:0 4px;';
                     x.addEventListener('click', (e) => {
                         e.stopPropagation();
@@ -491,8 +491,8 @@ class _Colors {
     async saveCurrentGradientPreset() {
         const l = this._gradientLayer();
         if (!l) return;
-        const name = ((await this.appPrompt('Save gradient preset as:', '',
-            { id: 'gradient-preset-name-modal', title: 'Save gradient preset', okLabel: 'Save' })) || '').trim();
+        const name = ((await this.appPrompt(_t('Save gradient preset as:'), '',
+            { id: 'gradient-preset-name-modal', title: _t('Save gradient preset'), okLabel: _t('Save') })) || '').trim();
         if (!name) return;
         const preset = {
             name,

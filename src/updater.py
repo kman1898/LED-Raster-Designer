@@ -20,6 +20,8 @@ from urllib.error import URLError, HTTPError
 
 import certifi
 
+import i18n
+
 logger = logging.getLogger(__name__)
 
 # ── Configuration ────────────────────────────────────────────────────
@@ -244,16 +246,16 @@ def check_for_update(force=False):
             # No published releases yet, not an error, just nothing to update to
             logger.debug("No published releases found (404)")
         elif e.code == 403:
-            result["error"] = "Rate limited, try again later"
+            result["error"] = i18n.say("Rate limited, try again later")
             logger.warning("Update check HTTP error: %s", e)
         else:
-            result["error"] = f"GitHub API error: {e.code}"
+            result["error"] = i18n.say("GitHub API error: {code}", code=e.code)
             logger.warning("Update check HTTP error: %s", e)
     except (URLError, OSError) as e:
-        result["error"] = f"Network error: {e}"
+        result["error"] = i18n.say("Network error: {why}", why=str(e))
         logger.warning("Update check network error: %s", e)
     except (json.JSONDecodeError, KeyError) as e:
-        result["error"] = f"Invalid response: {e}"
+        result["error"] = i18n.say("Invalid response: {why}", why=str(e))
         logger.warning("Update check parse error: %s", e)
 
     with _cache_lock:
@@ -333,16 +335,18 @@ _MAX_SETUP_BYTES = 1024 * 1024 * 1024
 # our own flag; the .iss reopens the app only when it is given.
 INSTALLER_ARGS = ('/SILENT', '/SP-', '/SUPPRESSMSGBOXES', '/NORESTART', '/RELAUNCH')
 
-MSG_NETWORK = 'The update could not be downloaded. Check the internet connection and try again.'
+MSG_NETWORK = i18n.say('The update could not be downloaded. Check the internet connection and try again.')
 # Each says what happened and what to do next. "Could not be verified"
 # is a missing checksum; "did not match the release" a wrong one.
-MSG_NO_CHECKSUM = ('The update was not installed because it could not be verified, so the '
-                   'download was deleted. Click Download to get it from the release page.')
-MSG_BAD_CHECKSUM = ('The update was not installed because the download did not match the '
-                    'release, so it was deleted. Click Update to try again.')
-MSG_CANNOT_INSTALL = 'This copy cannot update itself. Click Download to get the new version from the release page.'
-MSG_NO_UPDATE = 'There is no update to download.'
-MSG_NOT_READY = 'The update has not finished downloading. Click Update to try again.'
+MSG_NO_CHECKSUM = i18n.say(
+    'The update was not installed because it could not be verified, so the '
+    'download was deleted. Click Download to get it from the release page.')
+MSG_BAD_CHECKSUM = i18n.say(
+    'The update was not installed because the download did not match the '
+    'release, so it was deleted. Click Update to try again.')
+MSG_CANNOT_INSTALL = i18n.say('This copy cannot update itself. Click Download to get the new version from the release page.')
+MSG_NO_UPDATE = i18n.say('There is no update to download.')
+MSG_NOT_READY = i18n.say('The update has not finished downloading. Click Update to try again.')
 
 _event_logger = None
 
@@ -705,7 +709,7 @@ def install_update():
         _spawn_installer(cmd)
     except OSError as e:
         _event('update_install_failed', {'error': f'{type(e).__name__}: {e}'})
-        return {'ok': False, 'error': f'The update could not be started: {e}'}
+        return {'ok': False, 'error': i18n.say('The update could not be started: {why}', why=str(e))}
     _set(state='installing')
     _event('update_install_started', {'version': version, 'args': cmd[1:]})
     mark_page_waiting()

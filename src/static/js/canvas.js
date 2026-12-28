@@ -2951,7 +2951,7 @@ class CanvasRenderer {
         }
         const amps = picked.reduce((t, r) => t + (byKey.get(`${r.layerId}:${r.num}`) || 0), 0);
         const count = picked.length;
-        hud.textContent = `${count} circuit${count === 1 ? '' : 's'}`
+        hud.textContent = _tn('{n} circuit', '{n} circuits', count)
             + ` · ${amps.toFixed(1)} A`;
         hud.style.left = (clientX + 14) + 'px';
         hud.style.top = (clientY - 26) + 'px';

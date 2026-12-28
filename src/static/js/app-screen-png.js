@@ -23,7 +23,14 @@ const BAR_ROOM = 280;
 const TAG_ROOM = 180;
 
 // Why a picture was not made, in words for the person.
-class ScreenPngError extends Error {}
+// `say`: what to tell the person, in the language in force; the log's
+// message is its English.
+class ScreenPngError extends Error {
+    constructor(say) {
+        super(lrdI18n.english(say));
+        this.say = say;
+    }
+}
 
 class _ScreenPng {
     // The screen a right-click landed on, or null: on the canvas the screen
@@ -61,8 +68,10 @@ class _ScreenPng {
     // What the item says when hovered: the screen, and the file's size.
     screenPngTitle(layer) {
         const b = window.canvasRenderer.getLayerBounds(layer);
-        const bars = window.canvasRenderer.viewMode === 'rigging' ? ', with room for its bars' : '';
-        return `Save ${layer.name || 'this screen'} by itself, ${Math.round(b.width)} × ${Math.round(b.height)} pixels${bars}.`;
+        const v = { name: layer.name || _t('this screen'), width: Math.round(b.width), height: Math.round(b.height) };
+        return window.canvasRenderer.viewMode === 'rigging'
+            ? _t('Save {name} by itself, {width} × {height} pixels, with room for its bars.', v)
+            : _t('Save {name} by itself, {width} × {height} pixels.', v);
     }
 
     // The tab's own drawing, or the Pixel Map's.
@@ -89,20 +98,20 @@ class _ScreenPng {
         if (typeof this._standInHoldsFiles === 'function' && this._standInHoldsFiles('export-screen-png')) return null;
         if (!layer || (layer.type || 'screen') !== 'screen') return null;
         const view = this.screenPngView();
-        const name = layer.name || 'this screen';
+        const name = layer.name || _t('this screen');
         let drawn;
         try {
             drawn = this.renderScreenPng(layer, view);
         } catch (err) {
             sendClientLog('export_screen_png_failed', { layerId: layer.id, view, message: String((err && err.message) || err) },
                 { area: 'export' });
-            this._toast(err instanceof ScreenPngError ? err.message
-                : `The picture of ${name} could not be made. Nothing was saved.`, true, 7000);
+            this._toast(err instanceof ScreenPngError ? err.say()
+                : _t('The picture of {name} could not be made. Nothing was saved.', { name }), true, 7000);
             return null;
         }
         const filename = this.screenPngFileName(layer, view);
         const saved = await this.saveBlobWithPicker(drawn.blob, filename, 'image/png');
-        if (!saved.saved && !saved.cancelled) this._toast(`The picture of ${name} could not be saved.`, true, 7000);
+        if (!saved.saved && !saved.cancelled) this._toast(_t('The picture of {name} could not be saved.', { name }), true, 7000);
         sendClientLog('export_screen_png', {
             file: filename, layerId: layer.id, view, size: [drawn.width, drawn.height], screen: drawn.screen,
             bytes: drawn.blob.size, ms: drawn.ms, how: saved.how, path: saved.path, saved: saved.saved, cancelled: saved.cancelled,
@@ -117,9 +126,10 @@ class _ScreenPng {
         const t0 = performance.now();
         const r = window.canvasRenderer;
         const proj = this.project;
-        const name = layer.name || 'this screen';
+        const name = layer.name;
         if (!(layer.panels || []).some(p => p && !p.hidden)) {
-            throw new ScreenPngError(`Every cabinet of ${name} is blank, so there is no picture to save.`);
+            throw new ScreenPngError(() => _t('Every cabinet of {name} is blank, so there is no picture to save.',
+                { name: name || _t('this screen') }));
         }
         const canvases = Array.isArray(proj.canvases) ? proj.canvases : [];
         const FIELDS = ['canvas', 'ctx', 'exportMode', 'exportTransparentBg', 'viewMode', 'zoom', 'panX', 'panY',
@@ -241,7 +251,8 @@ class _ScreenPng {
     }
 
     _screenPngTooLarge(name, w, h) {
-        return new ScreenPngError(`The picture of ${name}, ${w} × ${h} pixels, is too large for this browser to make. Nothing was saved.`);
+        return new ScreenPngError(() => _t('The picture of {name}, {width} × {height} pixels, is too large for this browser to make. Nothing was saved.',
+            { name: name || _t('this screen'), width: w, height: h }));
     }
 
     // A Header/Footer picture cut to the screen and what stands past it: its

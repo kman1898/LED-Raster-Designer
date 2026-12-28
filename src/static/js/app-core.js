@@ -137,7 +137,7 @@ const LONG_WORK = /^\/api\/(export|native-dialog)\//;
         }
         if (send && SERVER_LINK.gone) {
             holdRefused(this, input, init);
-            return Promise.reject(new TypeError('LED Raster Designer is not running'));
+            return Promise.reject(new TypeError(_t('LED Raster Designer is not running')));
         }
         const raw = native.call(this, input, init);
         if (long) {
@@ -333,6 +333,8 @@ export class LEDRasterApp {
             // the panels do, so it initializes alongside them.
             this.initHardwareDock();
             sendClientLog('app_init', { ua: navigator.userAgent });
+            // (a change of it is app-language.js's language_changed)
+            sendClientLog('page_language', { language: lrdI18n.page() });
             // Background-check upstream panel catalog after the rest of boot
             // settles so we don't slow first paint. Failure is silent.
             setTimeout(() => this.checkPanelCatalogUpdate(), 1500);
@@ -369,6 +371,12 @@ export class LEDRasterApp {
             top: { expandSym: '▾', collapseSym: '▴' },
         };
         const sides = window.LRD_LAYOUT ? window.LRD_LAYOUT.panels() : [];
+        // each tab's hover text, panel by panel (the keys are layout.js's)
+        const tabTitles = {
+            left: [_t('Expand left panel'), _t('Collapse left panel')],
+            right: [_t('Expand right panel'), _t('Collapse right panel')],
+            dock: [_t('Expand hardware panel'), _t('Collapse hardware panel')],
+        };
         // Kept so a panel entering or leaving layout (see
         // updateViewSidebars) can re-pin every toggle at once.
         this._sidebarPositioners = [];
@@ -377,7 +385,7 @@ export class LEDRasterApp {
         // by its panel's place among those sharing it, the outermost staying
         // put - so a lone panel's tab is exactly where it always was.
         const TAB_STEP = 64;
-        sides.forEach(({ name, key, label, sidebarId, toggleId }) => {
+        sides.forEach(({ name, key, sidebarId, toggleId }) => {
             const sidebar = document.getElementById(sidebarId);
             const btn = document.getElementById(toggleId);
             if (!sidebar || !btn) return;
@@ -432,9 +440,7 @@ export class LEDRasterApp {
                 sidebar.classList.toggle('collapsed', collapsed);
                 document.body.classList.toggle(`${key}-sidebar-collapsed`, collapsed);
                 btn.textContent = collapsed ? syms.expandSym : syms.collapseSym;
-                btn.title = collapsed
-                    ? `Expand ${label} panel`
-                    : `Collapse ${label} panel`;
+                btn.title = tabTitles[key][collapsed ? 0 : 1];
                 // The tray's own fold chevron in its header points the same
                 // way the tab does.
                 if (key === 'dock') {
@@ -615,7 +621,7 @@ export class LEDRasterApp {
             + ':scope > .lrd-sec-head .lrd-sec-arrow');
         if (btn) {
             btn.setAttribute('aria-expanded', String(!collapsed));
-            btn.title = collapsed ? 'Expand section' : 'Collapse section';
+            btn.title = collapsed ? _t('Expand section') : _t('Collapse section');
         }
         const id = container.dataset.lrdSecId;
         if (id) {
@@ -997,11 +1003,11 @@ export class LEDRasterApp {
         this._wireLiveWrites();
         this.socket.on('connect', () => {
             this._socketConnects = (this._socketConnects || 0) + 1;
-            document.getElementById('status-message').textContent = 'Connected';
+            document.getElementById('status-message').textContent = _t('Connected');
             sendClientLog('socket_connect');
         });
         this.socket.on('disconnect', () => {
-            document.getElementById('status-message').textContent = 'Disconnected';
+            document.getElementById('status-message').textContent = _t('Disconnected');
             this._landedAtDrop = LIVE_WRITES.landed;
             sendClientLog('socket_disconnect');
         });
@@ -1535,7 +1541,7 @@ export class LEDRasterApp {
         if (sameShow && reason !== 'resync') this._recordForeignStep();
         // Following another window's guide onto its demo show: said once.
         if (reason === 'guide' && !this._followingGuide && typeof this._toast === 'function') {
-            this._toast('A guide is running in another window. Your show comes back when the guide ends.', false, 6000);
+            this._toast(_t('A guide is running in another window. Your show comes back when the guide ends.'), false, 6000);
         }
         if (reason !== 'edit' && reason !== 'resync') this._followingGuide = reason === 'guide';
         sendClientLog('socket_project_replaced', {
@@ -1760,7 +1766,7 @@ export class LEDRasterApp {
         if (this._guideSaidAt && now - this._guideSaidAt < 3000) return;
         this._guideSaidAt = now;
         if (typeof this._toast === 'function') {
-            this._toast('A guide is running in another window. Finish it there first.', true, 5000);
+            this._toast(_t('A guide is running in another window. Finish it there first.'), true, 5000);
         }
     }
 
@@ -3572,14 +3578,14 @@ export class LEDRasterApp {
                 block.style.cssText = 'padding: 8px; background: #111; border: 1px solid #333; border-radius: 4px; font-size: 12px; color: #ccc; margin-bottom: 8px;';
                 const title = document.createElement('div');
                 title.style.cssText = 'font-weight: 600; color: #fff; margin-bottom: 4px;';
-                title.textContent = c.name || 'Canvas';
+                title.textContent = c.name || _t('Canvas');
                 block.appendChild(title);
                 rowsFor(c.id).forEach((r) => {
                     // a built element (the power grid) rides as it is
                     if (r instanceof Node) { block.appendChild(r); return; }
-                    const [label, value, style] = r;
+                    const [text, style] = r;
                     const row = document.createElement('div');
-                    row.textContent = `${label}: ${value}`;
+                    row.textContent = text;
                     if (style) row.style.cssText = style;
                     block.appendChild(row);
                 });
@@ -3590,7 +3596,7 @@ export class LEDRasterApp {
         // Data Flow totals
         buildPerCanvas('data-totals-per-canvas', (cid) => {
             const d = this.getPortCounts(cid);
-            return [['Primary Ports', d.primary], ['Backup Ports', d.backup]];
+            return [[_t('Primary Ports: {n}', { n: d.primary })], [_t('Backup Ports: {n}', { n: d.backup })]];
         });
         const dataProject = this.getPortCounts();
         setText('data-totals-project-primary', dataProject.primary);
@@ -3614,19 +3620,19 @@ export class LEDRasterApp {
         // (owner, 2026-12-15: "Show both everywhere"). `keys` names each row
         // for the ids below.
         const powerGrid = (p) => {
-            const cells = [['', 'Max', 'Average']];
+            const cells = [['', _t('Max'), _t('Average')]];
             const keys = [null];
-            cells.push(['Watts', fmtWatts(p.totalWatts), avgOf(p, fmtWatts, p.totalWattsAvg)]);
+            cells.push([_t('Watts'), fmtWatts(p.totalWatts), avgOf(p, fmtWatts, p.totalWattsAvg)]);
             keys.push('watts');
             if (p.voltageMismatch && Array.isArray(p.byVoltage) && p.byVoltage.length) {
                 p.byVoltage.forEach(b => {
-                    cells.push([`Amps (1φ) @ ${b.voltage}V`, fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
-                    cells.push([`Amps (3φ) @ ${b.voltage}V`, fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
+                    cells.push([_t('Amps (1φ) @ {volts}V', { volts: b.voltage }), fmtAmps(b.amps1ph), avgOf(p, fmtAmps, b.amps1phAvg)]);
+                    cells.push([_t('Amps (3φ) @ {volts}V', { volts: b.voltage }), fmtAmps(b.amps3ph), avgOf(p, fmtAmps, b.amps3phAvg)]);
                     keys.push(null, null);
                 });
             } else {
-                cells.push(['Amps (1φ)', fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
-                cells.push(['Amps (3φ)', fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
+                cells.push([_t('Amps (1φ)'), fmtAmps(p.singlePhaseAmps), avgOf(p, fmtAmps, p.singlePhaseAmpsAvg)]);
+                cells.push([_t('Amps (3φ)'), fmtAmps(p.threePhaseAmps), avgOf(p, fmtAmps, p.threePhaseAmpsAvg)]);
                 keys.push('1ph', '3ph');
             }
             cells.keys = keys;
@@ -3647,13 +3653,13 @@ export class LEDRasterApp {
             const grid = document.createElement('div');
             grid.className = 'power-totals-grid';
             fillGrid(grid, powerGrid(p));
-            const rows = [grid, ['Circuits', `${p.circuits}`]];
+            const rows = [grid, [_t('Circuits: {n}', { n: p.circuits })]];
             const noAvg = avgUnsetText(p);
-            if (noAvg) rows.push(['No average figure', noAvg.replace(/^No average figure: /, ''), 'color: #f5a623;']);
+            if (noAvg) rows.push([noAvg, 'color: #f5a623;']);
             // Screens left out for want of a power figure are named, so
             // the figures above never pass for the whole canvas.
             const unset = this.noPowerText(p.wattsUnset);
-            if (unset) rows.push(['No power figure', unset.replace(/^No power figure: /, '')]);
+            if (unset) rows.push([unset]);
             return rows;
         };
         buildPerCanvas('power-totals-per-canvas', (cid) => powerRows(this.getPowerCounts(cid)));
@@ -3665,10 +3671,10 @@ export class LEDRasterApp {
             const cells = powerGrid(Object.assign({}, pwrProject, { voltageMismatch: false }));
             const ids = cells.keys;
             if (pwrProject.voltageMismatch) {
-                const volts = `mixed: ${(pwrProject.voltages || []).filter(v => v > 0).join(' / ')} V`;
+                const volts = _t('mixed: {volts} V', { volts: (pwrProject.voltages || []).filter(v => v > 0).join(' / ') });
                 ids.forEach((id, i) => {
-                    if (id === '1ph') cells[i] = ['Amps (1φ)', volts, volts];
-                    if (id === '3ph') cells[i] = ['Amps (3φ)', volts, volts];
+                    if (id === '1ph') cells[i] = [_t('Amps (1φ)'), volts, volts];
+                    if (id === '3ph') cells[i] = [_t('Amps (3φ)'), volts, volts];
                 });
             }
             fillGrid(grid, cells);
@@ -4124,7 +4130,7 @@ export class LEDRasterApp {
                 error: error ? String(error.message || error) : ''
             });
             if (typeof this._toast === 'function') {
-                this._toast('The screen was not added. Check the connection and try again.', true);
+                this._toast(_t('The screen was not added. Check the connection and try again.'), true);
             }
         });
     }
@@ -4471,46 +4477,47 @@ export class LEDRasterApp {
     // as they already repeat `note` and `cards`; 5G carries a fourth for its
     // narrow-port penalty. test_low_latency_rules_do_not_drift_between_novastar_lines
     // pins that repetition so an edit to one line cannot silently miss another.
+    // The words are English, marked with _tk; whoever shows them asks _t.
     lowLatencyProfiles = {
         'novastar-armor': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 }
             ]
         },
         'novastar-coex-1g': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 }
             ]
         },
         'novastar-5g': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 },
                 {
                     // v0.11.0: 5G only - novastarMinLoadWidth returns 0 everywhere
@@ -4519,37 +4526,37 @@ export class LEDRasterApp {
                     // novastarMinLoadWidth unconditionally, so the penalty is a
                     // property of the 5G port and NOT of Low Latency. Listing it
                     // here without saying so would read as a low latency cost.
-                    text: 'A port narrower than 128 px loses (128 - width) x height. On 5G that applies with or without Low Latency.',
-                    tip: 'NovaStar publish this under the 5G Ethernet Port Load Capacity table (XA50 Pro / CA50E receiving cards) only. Load width is the port\'s own width, not one cabinet\'s.'
+                    text: _tk('A port narrower than 128 px loses (128 - width) x height. On 5G that applies with or without Low Latency.'),
+                    tip: _tk('NovaStar publish this under the 5G Ethernet Port Load Capacity table (XA50 Pro / CA50E receiving cards) only. Load width is the port\'s own width, not one cabinet\'s.')
                 }
             ]
         },
         'brompton': {
             supported: true,
             capacity: { kind: 'factor', factor: 0.5 },
-            note: 'Ultra Low Latency: SX40/S8 only. HDMI input, no SDI. Halves pixels per port.',
+            note: _tk('Ultra Low Latency: SX40/S8 only. HDMI input, no SDI. Halves pixels per port.'),
             rules: [
-                { text: 'Pixels per port is halved.' },
-                { text: 'Ultra Low Latency is an SX40/S8 feature.' },
-                { text: 'HDMI input only, no SDI.' }
+                { text: _tk('Pixels per port is halved.') },
+                { text: _tk('Ultra Low Latency is an SX40/S8 feature.') },
+                { text: _tk('HDMI input only, no SDI.') }
             ]
         },
         'megapixel-1g': {
             supported: true,
             capacity: { kind: 'none' },
-            note: 'No capacity change; halves daisy-chain length in stacked columns.',
+            note: _tk('No capacity change; halves daisy-chain length in stacked columns.'),
             rules: [
-                { text: 'No change to pixels per port.' },
-                { text: 'Halves the daisy-chain length in stacked columns.' }
+                { text: _tk('No change to pixels per port.') },
+                { text: _tk('Halves the daisy-chain length in stacked columns.') }
             ]
         },
         'megapixel-2.5g': {
             supported: true,
             capacity: { kind: 'none' },
-            note: 'No capacity change; halves daisy-chain length in stacked columns.',
+            note: _tk('No capacity change; halves daisy-chain length in stacked columns.'),
             rules: [
-                { text: 'No change to pixels per port.' },
-                { text: 'Halves the daisy-chain length in stacked columns.' }
+                { text: _tk('No change to pixels per port.') },
+                { text: _tk('Halves the daisy-chain length in stacked columns.') }
             ]
         }
     };

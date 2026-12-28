@@ -81,6 +81,7 @@ removal does - mirrors let go, the reply, the log line.
 """
 import copy
 
+import i18n
 import port_assignment as assignment
 import processor_catalog as catalog
 
@@ -178,10 +179,11 @@ def numbers_text(numbers):
 
 
 def and_list(items):
+    """'A', 'A and B', 'A, B and C', each page listing them its own way."""
     items = list(items)
-    if len(items) <= 2:
-        return ' and '.join(items)
-    return f'{", ".join(items[:-1])} and {items[-1]}'
+    if len(items) < 2:
+        return items[0] if items else ''
+    return i18n.put('{names}', names=items)
 
 
 # ── Applying a model to a copy of the record ────────────────────────────
@@ -909,7 +911,7 @@ def _settle_snakes(project):
     before = list(catalog.show_snakes(project))
     catalog.prune_show_snakes(project)
     kept = {id(s) for s in catalog.show_snakes(project)}
-    return [(s.get('name') or '').strip() or 'a snake'
+    return [(s.get('name') or '').strip() or i18n.say('a snake')
             for s in before if id(s) not in kept]
 
 
@@ -917,12 +919,15 @@ def snakes_text(names):
     """'Snake RED was removed: it has no port left.', or '' for none."""
     if not names:
         return ''
-    said = [n if n.lower().startswith(('snake', 'a snake')) else f'snake {n}'
-            for n in names]
-    text = and_list(said)
-    return (f'{text[0].upper()}{text[1:]} '
-            + ('was removed: it has no port left.' if len(names) == 1
-               else 'were removed: they have no port left.'))
+
+    def named(n, first):
+        if n == 'a snake':
+            return i18n.say('A snake') if first else i18n.say('a snake')
+        if n.lower().startswith(('snake', 'a snake')):
+            return n[:1].upper() + n[1:] if first else n
+        return i18n.say('Snake {name}', name=n) if first else i18n.say('snake {name}', name=n)
+    return i18n.sayn('{names} was removed: it has no port left.', '{names} were removed: they have no port left.',
+                     len(names), names=and_list(named(n, i == 0) for i, n in enumerate(names)))
 
 
 def _move_fiber_ends(project, card_outs, shift, titles):
@@ -956,9 +961,9 @@ def _move_fiber_ends(project, card_outs, shift, titles):
                     or n >= shift['count']:
                 if lifted:
                     continue
-                where = titles[n] if n < len(titles) else f'output {n + 1}'
-                off.append((f'{where} of the backup unit' if unit else where,
-                            names.get(end.get('cable')) or 'its fiber'))
+                where = titles[n] if n < len(titles) else i18n.say('output {n}', n=n + 1)
+                off.append((i18n.say('{output} of the backup unit', output=where) if unit else where,
+                            names.get(end.get('cable')) or i18n.say('its fiber')))
                 continue
         ends.append(end)
     if ends != record['ends']:
@@ -1007,15 +1012,21 @@ def _box_reason(proc, card, cvt, device):
     if catalog.vendor_mismatch(card_device, device) or device.get('legacy'):
         return None
     if rate and box_rate and rate != box_rate:
-        return f'{box_rate} box, this {word} is {rate}', why
+        return assignment._by_unit(
+            word,
+            i18n.say('{box_rate} box, this card is {rate}', box_rate=box_rate, rate=rate),
+            i18n.say('{box_rate} box, this processor is {rate}', box_rate=box_rate, rate=rate),
+            i18n.say('{box_rate} box, this {unit} is {rate}', box_rate=box_rate, unit=word, rate=rate)), why
     trunks = card_device.get('trunks') or 0
     need = catalog.box_trunks_in({'inputs': inputs}, device)
     free = trunks - catalog.trunks_used(rest)
     if need > free and catalog.can_add_cvt(
             dict(rest, cvts=[]), device['id'], inputs)[0]:
-        tw = card_device.get('trunkWord') or 'trunk'
-        return (f'Needs {need} {_word_plural(tw, need)}, '
-                f'{max(free, 0)} free'), why
+        tw = card_device.get('trunkWord')
+        said = {'free': max(free, 0)}
+        return (i18n.sayn('Needs {n} {output}, {free} free', 'Needs {n} {output}, {free} free', need,
+                          output=_word_plural(tw, need), **said) if tw else
+                i18n.sayn('Needs {n} trunk, {free} free', 'Needs {n} trunks, {free} free', need, **said)), why
     return None
 
 
@@ -1075,16 +1086,16 @@ def _locked_on_moved(project, trial, locked_layers):
             why = _locked_reason(project, [{'layerId': i} for i in lids],
                                  locked_layers)
             if why:
-                return f'{titles.get(bid) or bid} would move. {why}'
+                return i18n.say_all([i18n.say('{box} would move.', box=titles.get(bid) or bid), why])
     return ''
 
 
 def _trial_reason(project, trial, locked_layers):
     """Why a worked-out change (plan) is refused, in a few words, or ''."""
     if trial['moved'] == 'room':
-        return 'No room for it on its OPT'
+        return i18n.say('No room for it on its OPT')
     if trial['moved']:
-        return 'No room to move the boxes after it'
+        return i18n.say('No room to move the boxes after it')
     return locked_reason(project, trial, locked_layers)
 
 
@@ -1137,7 +1148,7 @@ def _platform_reason(project, proc, device):
     for platform in seen:
         if not assignment.platform_allows({'platforms': wall}, platform):
             label = assignment.PLATFORM_LABELS.get(platform, platform)
-            return f'{label} screens on it'
+            return i18n.say('{platform} screens on it', platform=label)
     return ''
 
 
@@ -1236,26 +1247,28 @@ def canvas_takes_text(spec, ull=False):
             max_h = ull_rule['maxH']
         if ull_rule and ull_rule.get('presets') is False:
             sizes = []
-        head = f'{sizes[0]}, or ' if sizes else ''
-        return (f'{head}up to {custom["maxW"]} wide and {max_h} tall '
-                f'within {custom["maxPixels"]:,} px')
+        said = {'width': custom['maxW'], 'height': max_h, 'pixels': f'{custom["maxPixels"]:,}'}
+        return i18n.say('{size}, or up to {width} wide and {height} tall within {pixels} px',
+                        size=sizes[0], **said) if sizes else \
+            i18n.say('up to {width} wide and {height} tall within {pixels} px', **said)
     if sizes:
-        return sizes[0] if len(sizes) == 1 \
-            else ', '.join(sizes[:-1]) + ' or ' + sizes[-1]
+        return catalog._or_list(sizes)
     if spec.get('maxW') == spec.get('maxH'):
-        return f'up to {spec["maxW"]:,} wide or tall'
-    return f'up to {spec["maxW"]:,} wide and {spec["maxH"]:,} tall'
+        return i18n.say('up to {width} wide or tall', width=f'{spec["maxW"]:,}')
+    return i18n.say('up to {width} wide and {height} tall', width=f'{spec["maxW"]:,}',
+                    height=f'{spec["maxH"]:,}')
 
 
 def _canvas_line(rec, device):
     """"SR CENTER: canvas 4352 x 2160, the S4 takes 1920 x 1080 ..." """
     spec = catalog.canvas_spec(device)
     what, _plural = catalog.canvas_span_screens(rec['screens'])
-    name = (device or {}).get('name') or 'new model'
-    lead = 'with low latency on, ' if rec['ull'] and (spec or {}).get('ull') \
-        else ''
-    return (f'{what}: canvas {_size_text(rec["width"], rec["height"])}, '
-            f'{lead}the {name} takes {canvas_takes_text(spec, rec["ull"])}.')
+    said = {'screens': what, 'size': _size_text(rec['width'], rec['height']),
+            'model': (device or {}).get('name') or i18n.say('new model'),
+            'sizes': canvas_takes_text(spec, rec['ull'])}
+    if rec['ull'] and (spec or {}).get('ull'):
+        return i18n.say('{screens}: canvas {size}, with low latency on, the {model} takes {sizes}.', **said)
+    return i18n.say('{screens}: canvas {size}, the {model} takes {sizes}.', **said)
 
 
 def _link_line(rec):
@@ -1264,13 +1277,13 @@ def _link_line(rec):
     load, cap = assignment._mpx(rec['load']), assignment._mpx(rec['cap'])
     if load == cap:
         load, cap = f'{rec["load"]:,}', f'{rec["cap"]:,}'
-    link = f'{rec["rate"]} link' if rec['rate'] else 'link'
+    link = i18n.say('{rate} link', rate=rec['rate']) if rec['rate'] else i18n.say('link')
     what, _plural = catalog.canvas_span_screens(
         [(n, None) for n in rec.get('screens') or []])
-    who = f'{what} on box {rec["title"]}' if rec.get('screens') \
-        else f'Box {rec["title"]}'
-    return (f'{who}: {load} px, its {link} takes up to {cap} px at '
-            f'{assignment._settings_text(rec["settings"])}.')
+    who = i18n.say('{screens} on box {box}', screens=what, box=rec['title']) if rec.get('screens') \
+        else i18n.say('Box {box}', box=rec['title'])
+    return i18n.say('{what}: {load} px, its {link} takes up to {cap} px at {settings}.', what=who,
+                    load=load, link=link, cap=cap, settings=assignment._settings_text(rec['settings']))
 
 
 def over_limits(project, proc, cvt_id, device, screens):
@@ -1351,14 +1364,14 @@ def _settle_pairings(processors, swapped):
             bproc, bcard = by_id[backup]
             if count is None or _card_count(bcard) != count:
                 card.pop('backupCardId', None)
-                said.append(f'{catalog.card_display_name(bcard, bproc)} '
-                            f'no longer backs it up.')
+                said.append(i18n.say('{card} no longer backs it up.',
+                                     card=catalog.card_display_name(bcard, bproc)))
         for oproc, other in every:
             if other is not card and other.get('backupCardId') == cid \
                     and (count is None or _card_count(other) != count):
                 other.pop('backupCardId', None)
-                said.append(f'It no longer backs up '
-                            f'{catalog.card_display_name(other, oproc)}.')
+                said.append(i18n.say('It no longer backs up {card}.',
+                                     card=catalog.card_display_name(other, oproc)))
         cleared = []
         for oproc, other in every:
             entries = other.get('backupPorts') or {}
@@ -1378,10 +1391,9 @@ def _settle_pairings(processors, swapped):
             if not entries:
                 other.pop('backupPorts', None)
         if cleared:
-            n = len(cleared)
-            said.append(f'{n} hand-picked backup {_word_plural("port", n)} '
-                        f'past port {count} {"was" if n == 1 else "were"} '
-                        f'cleared.')
+            said.append(i18n.sayn('{n} hand-picked backup port past port {last} was cleared.',
+                                  '{n} hand-picked backup ports past port {last} were cleared.',
+                                  len(cleared), last=count))
     return said
 
 
@@ -1501,10 +1513,10 @@ def apply(project, proc, cvt_id, device, next_seq, inputs=None):
                 # whose link: '' for the box that was swapped
                 'owner': '' if cvt_id and rid == cvt_id
                 else (box_titles.get(rid) or card_titles.get(rid) or rid),
-                'what': (f'{link.get("copper")} link'
+                'what': (i18n.say('{cable} link', cable=link.get('copper'))
                          if isinstance(link, dict) and 'copper' in link
-                         else 'fiber link'),
-                'where': catalog.fiber_link_title(key, old_dev)})
+                         else i18n.say('fiber link')),
+                'where': catalog._link_said(key, old_dev)})
 
     # The face number each lost socket wore, for the message: a box's own
     # port number ("Ports 11 and 12"), else the unit's.
@@ -1591,18 +1603,18 @@ def switch_note(report, project, what, mirrors=()):
     if report['pins']:
         ports = sorted({p['port'] for p in report['pins']})
         parts.append(_unplugged_text(
-            f'{_word_plural("Port", len(ports))} {numbers_text(ports)}',
+            i18n.sayn('Port {ports}', 'Ports {ports}', len(ports), ports=numbers_text(ports)),
             len(ports), report['pins'], project))
     parts += _ends_text(report['endsOff'])
     if report['snakesGone']:
         parts.append(snakes_text(report['snakesGone']))
     if report['cleared']:
         parts.append(_picks_text(report['cleared']))
-    parts += [f'{mirror} no longer mirrors {source}.'
+    parts += [i18n.say('{mirror} no longer mirrors {source}.', mirror=mirror, source=source)
               for mirror, source in mirrors]
     if report['pins']:
-        parts.append('Place them again.')
-    return ' '.join([what] + parts) if parts else ''
+        parts.append(i18n.say('Place them again.'))
+    return i18n.say_all([what] + parts) if parts else ''
 
 
 def remove_box(project, proc, trial):
@@ -1634,23 +1646,33 @@ def _back_text(project, proc, trial):
         return []
     card = next(c for c in _cards(proc) if c.get('id') == pins[0]['cardId'])
     ports = sorted({p['port'] for p in pins})
-    return [f'{_screen_ports_text(pins, project)} '
-            f'{"is" if len(pins) == 1 else "are"} on the '
-            f'{_unit_word(proc, card)}\'s own '
-            f'{_word_plural("port", len(ports))} {numbers_text(ports)} now.']
+    said = {'screens': _screen_ports_text(pins, project),
+            'own': i18n.sayn('port {ports}', 'ports {ports}', len(ports), ports=numbers_text(ports))}
+    one, unit = len(pins) == 1, _unit_word(proc, card)
+    return [assignment._by_unit(
+        unit,
+        i18n.say("{screens} is on the card's own {own} now." if one else
+                 "{screens} are on the card's own {own} now.", **said),
+        i18n.say("{screens} is on the processor's own {own} now." if one else
+                 "{screens} are on the processor's own {own} now.", **said),
+        i18n.say("{screens} is on the {unit}'s own {own} now." if one else
+                 "{screens} are on the {unit}'s own {own} now.", unit=unit, **said))]
 
 
 def _picks_text(n):
-    return (f'{n} hand-picked backup {_word_plural("port", n)} on it '
-            f'{"was" if n == 1 else "were"} cleared.')
+    return i18n.sayn('{n} hand-picked backup port on it was cleared.',
+                     '{n} hand-picked backup ports on it were cleared.', n)
 
 
 def _moved_text(boxes):
     """['P2 moved to OPT 2 with its screens.'], one for each box."""
-    along = {0: '', 1: ' with its screen'}
-    return [f'{box["title"]} moved to {box["to"]}'
-            f'{along.get(box["screens"], " with its screens")}.'
-            for box in boxes]
+    def moved(box):
+        said = {'box': box['title'], 'output': box['to']}
+        if not box['screens']:
+            return i18n.say('{box} moved to {output}.', **said)
+        return i18n.sayn('{box} moved to {output} with its screen.', '{box} moved to {output} with its screens.',
+                         box['screens'], **said)
+    return [moved(box) for box in boxes]
 
 
 def _ends_text(ends_off):
@@ -1659,27 +1681,28 @@ def _ends_text(ends_off):
     fibers = {}
     for where, fiber in ends_off:
         fibers.setdefault(fiber, []).append(where)
-    return [f'{and_list(outs)} {"was" if len(outs) == 1 else "were"} '
-            f'unpatched from {fiber} on the Fiber Plan.'
+    return [i18n.sayn('{outputs} was unpatched from {fiber} on the Fiber Plan.',
+                      '{outputs} were unpatched from {fiber} on the Fiber Plan.', len(outs),
+                      outputs=and_list(outs), fiber=fiber)
             for fiber, outs in fibers.items()]
 
 
 def _screen_ports_text(pins, project):
     """'SL ports 1 and 2 and SR port 4', by screen."""
-    names = {lid: (l.get('name') or f'Screen {lid}')
+    names = {lid: assignment._layer_name(l)
              for lid, l in _layers(project).items()}
     screens = {}
     for p in sorted(pins, key=lambda q: q['index']):
         screens.setdefault(p['layerId'], []).append(p['index'] + 1)
     return and_list(
-        f'{names.get(lid, f"Screen {lid}")} '
-        f'{_word_plural("port", len(ns))} {numbers_text(ns)}'
+        i18n.sayn('{name} port {ports}', '{name} ports {ports}', len(ns),
+                  name=names.get(lid) or i18n.say('Screen {n}', n=lid), ports=numbers_text(ns))
         for lid, ns in screens.items())
 
 
 def _unplugged_text(head, count, pins, project):
-    return (f'{head} {"was" if count == 1 else "were"} unplugged: '
-            f'{_screen_ports_text(pins, project)}.')
+    return i18n.sayn('{ports} was unplugged: {screens}.', '{ports} were unplugged: {screens}.', count,
+                     ports=head, screens=_screen_ports_text(pins, project))
 
 
 def note(report, project, extra_pins=(), mirrors=()):
@@ -1690,27 +1713,28 @@ def note(report, project, extra_pins=(), mirrors=()):
     OUTBOARD ports 8 and 9. Place them again." `extra_pins` are the pins
     that came off with the cards that went; `mirrors` the (mirror, source)
     names of mirror screens that stopped."""
-    parts = [f'{"Set" if report["inputs"] else "Swapped"} {report["title"]} '
-             f'to {report["new"]}.']
+    parts = [i18n.say('Set {box} to {inputs}.', box=report['title'], inputs=report['new'])
+             if report['inputs'] else
+             i18n.say('Swapped {old} to {new}.', old=report['title'], new=report['new'])]
     replace = False
     parts += _moved_text(report['boxesMoved'])
     for box in report['boxesStay']:
         parts.append(
-            f'{box["title"]}, the backup of {box["pair"]}, stays on '
-            f'{box["on"]} until it has room to follow.'
+            i18n.say('{box}, the backup of {other}, stays on {output} until it has room to follow.',
+                     box=box['title'], other=box['pair'], output=box['on'])
             if box['why'] == 'backup' else
-            f'{box["title"]} stays on {box["on"]} until its mirror box '
-            f'{box["pair"]} has room to move with it.')
+            i18n.say('{box} stays on {output} until its mirror box {other} has room to move with it.',
+                     box=box['title'], other=box['pair'], output=box['on']))
     boxes = list(report['boxesGone'])
     if boxes and not report.get('takesBoxes', True):
         # A model with no trunks takes no boxes: they are not waiting to
         # be placed again, they are gone (one undo brings them back).
-        parts.append(f'The {report["new"]} takes no boxes, so '
-                     f'{and_list(boxes)} '
-                     f'{"was" if len(boxes) == 1 else "were"} removed.')
+        parts.append(i18n.sayn('The {model} takes no boxes, so {boxes} was removed.',
+                               'The {model} takes no boxes, so {boxes} were removed.', len(boxes),
+                               model=report['new'], boxes=and_list(boxes)))
         boxes = []
     for title in boxes:
-        parts.append(f'Box {title} was unplugged.')
+        parts.append(i18n.say('Box {box} was unplugged.', box=title))
         replace = True
     gone_cards = set(report['cardsGone'])
     pins = list(report['pins']) + [p for p in extra_pins]
@@ -1724,39 +1748,39 @@ def note(report, project, extra_pins=(), mirrors=()):
         replace = True
         if cid in gone_cards:
             where = _screen_ports_text(group, project)
-            parts.append(f'{card_title} was unplugged'
-                         + (f': {where}.' if where else '.'))
+            parts.append(i18n.say('{card} was unplugged: {screens}.', card=card_title, screens=where) if where
+                         else i18n.say('{card} was unplugged.', card=card_title))
             continue
         faces = sorted({report['faces'].get((cid, p['port']), p['port'])
                         for p in group})
         if report['chassis']:
-            head = f'{card_title} '                    f'{_word_plural("port", len(faces))} {numbers_text(faces)}'
+            head = i18n.sayn('{name} port {ports}', '{name} ports {ports}', len(faces), name=card_title,
+                             ports=numbers_text(faces))
         else:
-            head = f'{_word_plural("Port", len(faces))} {numbers_text(faces)}'
+            head = i18n.sayn('Port {ports}', 'Ports {ports}', len(faces), ports=numbers_text(faces))
         parts.append(_unplugged_text(head, len(faces), group, project))
     for link in report['links']:
-        whose = f"Box {link['owner']}'s" if link['owner'] else 'Its'
-        parts.append(f"{whose} {link['what']} on {link['where']} was "
-                     f"unplugged.")
+        said = {'link': link['what'], 'where': link['where']}
+        parts.append(i18n.say("Box {box}'s {link} on {where} was unplugged.", box=link['owner'], **said)
+                     if link['owner'] else i18n.say('Its {link} on {where} was unplugged.', **said))
         replace = True
     parts += _ends_text(report['endsOff'])
     if report['snakesGone']:
         parts.append(snakes_text(report['snakesGone']))
     parts += report['pairings']
     if report['redundancyOff']:
-        parts.append(f'Redundancy was switched off: the {report["new"]} '
-                     f'has none.')
+        parts.append(i18n.say('Redundancy was switched off: the {model} has none.', model=report['new']))
     if report['loops']:
-        parts.append('Its redundancy backup picks were cleared.')
+        parts.append(i18n.say('Its redundancy backup picks were cleared.'))
     if report['mixed']:
-        parts.append('Mixed redundancy was cleared.')
+        parts.append(i18n.say('Mixed redundancy was cleared.'))
     for mirror, source in mirrors:
-        parts.append(f'{mirror} no longer mirrors {source}.')
+        parts.append(i18n.say('{mirror} no longer mirrors {source}.', mirror=mirror, source=source))
     if replace:
-        parts.append('Place them again.')
+        parts.append(i18n.say('Place them again.'))
     if report['inputs'] and len(parts) == 1:
         return ''
-    return ' '.join(parts)
+    return i18n.say_all(parts)
 
 
 def log_details(report, extra_pins=()):

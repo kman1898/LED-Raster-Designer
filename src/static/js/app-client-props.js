@@ -782,7 +782,8 @@ class _ClientProps {
         const size = `${r.rasterWidth}x${r.rasterHeight}`;
         list.value = [...list.options].some(o => o.value === size) ? size : '';
         const words = list.options[list.selectedIndex].textContent;
-        const name = words.match(/\((.+)\)/);
+        // (a language may write the marks full width)
+        const name = words.match(/[(（](.+)[)）]/);
         const face = document.querySelector('#canvas-size-pick .canvas-size-name');
         if (face) face.textContent = name ? name[1] : words;
     }

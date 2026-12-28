@@ -266,13 +266,14 @@ class _Processors {
                 // would read, but not in a refusal's color: the edit did
                 // exactly what it was told.
                 // (the Strands window says its own: app-strands.js)
-                const said = applied && data.note
-                    && typeof this.strandsSay === 'function' && this.strandsSay(data.note);
-                if (applied && data.note && !said && typeof this._toast === 'function') {
+                const note = applied ? _tError(data, '', 'note') : '';
+                const said = note
+                    && typeof this.strandsSay === 'function' && this.strandsSay(note);
+                if (note && !said && typeof this._toast === 'function') {
                     // A long note (a model swap listing what it
                     // unplugged) stays up long enough to read.
-                    this._toast(data.note, false,
-                        Math.min(15000, Math.max(6000, data.note.length * 60)));
+                    this._toast(note, false,
+                        Math.min(15000, Math.max(6000, note.length * 60)));
                 }
                 // A refusal carries its reason - a backup unit with the
                 // wrong port count, a port that already backs something -
@@ -282,7 +283,7 @@ class _Processors {
                 // actually stored.
                 if (!applied && data && data.error) {
                     if (typeof this._toast === 'function') {
-                        this._toast(data.error, true, 6000);
+                        this._toast(_tError(data), true, 6000);
                     }
                     this.renderProcessorPanel();
                 }
@@ -501,13 +502,13 @@ class _Processors {
         const row = document.createElement('div');
         row.style.fontSize = '11px';
         row.style.fontFamily = 'monospace';
-        const spare = backup > 0 ? ` · ${backup} backup` : '';
+        const spare = backup > 0 ? ` · ${_t('{n} backup', { n: backup })}` : '';
         if (!known) {
             // A device whose count the sources never settled stays selectable
             // and says so. Substituting a sibling's number here would silently
             // cap a wall, which is the one failure this panel must not have.
             row.style.color = '#c8a04a';
-            row.textContent = `${used - inside} ports / ceiling unknown${spare}`;
+            row.textContent = _t('{n} ports / ceiling unknown', { n: used - inside }) + spare;
             if (reason) row.title = reason;
             return row;
         }
@@ -516,9 +517,9 @@ class _Processors {
         const over = usable > reach;
         row.style.color = over ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
         row.textContent = backup > 0 && usable === 0 && reach === 0
-            ? `${backup} backup ports`
-            : `${usable} / ${reach} ports${spare}`;
-        if (over) row.textContent += ' · over capacity';
+            ? _t('{n} backup ports', { n: backup })
+            : _t('{used} / {total} ports', { used: usable, total: reach }) + spare;
+        if (over) row.textContent += ` · ${_t('over capacity')}`;
         return row;
     }
 
@@ -573,7 +574,7 @@ class _Processors {
         cap.style.justifyContent = 'space-between';
         cap.style.gap = '8px';
         cap.appendChild(this._buildCapacityRow(
-            proc.defined, proc.ceiling, proc.ceilingKnown, proc.note,
+            proc.defined, proc.ceiling, proc.ceilingKnown, proc.note || '',
             proc.backupCount || 0, proc.backupInPorts || 0));
         if (proc.maxCards !== null && proc.maxCards !== undefined
                 && proc.form === 'chassis') {
@@ -581,7 +582,9 @@ class _Processors {
             cards.style.fontSize = '11px';
             cards.style.fontFamily = 'monospace';
             cards.style.color = proc.cardsOver ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
-            cards.textContent = `${proc.cardsUsed} / ${proc.maxCards} ${this.unitWordFor(proc)}s`;
+            cards.textContent = this.unitText(this.unitWordFor(proc), {
+                card: _tk('{used} / {total} cards'), processor: _tk('{used} / {total} processors'),
+                other: _tk('{used} / {total} {unit}s') }, { used: proc.cardsUsed, total: proc.maxCards });
             // Documented as max output cards, never as physical slots, and
             // the H9 Enhanced's limit moves with what is in it.
             cards.title = proc.note || '';
@@ -643,7 +646,7 @@ class _Processors {
             num.style.minWidth = '38px';
             // The slot as the unit's face prints it - "OUT 1" on an SQ200 -
             // where the catalog words one.
-            num.textContent = slot.name || `Slot ${slot.index + 1}`;
+            num.textContent = slot.name || _t('Slot {n}', { n: slot.index + 1 });
             const device = this._processorDevice(proc.deviceId);
             const accepts = (device && device.accepts) || [];
             // A chassis takes its own line's cards, and of those only the
@@ -653,7 +656,7 @@ class _Processors {
                 this._processorDevices('card')
                     .filter(d => accepts.includes(d.family)));
             const picker = this._buildDeviceSelect(
-                cards, slot.card ? slot.card.deviceId : '', 'empty');
+                cards, slot.card ? slot.card.deviceId : '', _t('empty'));
             picker.dataset.lrdField = `processor-slot-${proc.id}-${slot.index}`;
             // An add: a box-fed card opens its box picker after it
             // (_processorAddRequest); emptying the slot opens nothing.
@@ -666,9 +669,12 @@ class _Processors {
         });
 
         wrap.appendChild(this._popRemoveButton(
-            'Remove processor',
-            `Remove this processor. Its ${this.unitWordFor(proc) === 'processor' ? '' : `${this.unitWordFor(proc)}s, `}boxes and every port on them `
-            + 'go with it; undo puts it back.',
+            _t('Remove processor'),
+            this.unitText(this.unitWordFor(proc), {
+                card: _tk('Remove this processor. Its cards, boxes and every port on them go with it; undo puts it back.'),
+                processor: _tk('Remove this processor. Its boxes and every port on them go with it; undo puts it back.'),
+                other: _tk('Remove this processor. Its {unit}s, boxes and every port on them go with it; undo puts it back.'),
+            }),
             // The machine's cards' and boxes' folds and cable sheets go
             // with it when the reply's tree is adopted
             // (_forgetHardwareViews): their ids DO come back - undo of an
@@ -689,7 +695,8 @@ class _Processors {
         if (this.cardIsUnitFace(p, c)) {
             return p.name || p.deviceName || c.deviceName;
         }
-        return `${this.cardShortName(p, c) || c.name || c.unitTitle || c.deviceName} in ${p.name || p.deviceName}`;
+        return _t('{card} in {processor}', { card: this.cardShortName(p, c) || c.name || c.unitTitle || c.deviceName,
+                                             processor: p.name || p.deviceName });
     }
 
     // Whether the vendor fixes this unit's pairing (Brompton's adjacent
@@ -744,10 +751,11 @@ class _Processors {
         const name = b => b.displayTitle || b.name || b.deviceName;
         return loops.map(({ box, mains }) => {
             const real = mains.filter(m => m && m.id !== box.id);
-            const what = real.length ? real.map(name).join(' and ')
-                : (mains.some(m => m && m.id === box.id) ? 'its own outputs'
-                    : 'the unit’s own ports');
-            return `${name(box)} backs up ${what}`;
+            const about = { box: name(box), boxes: real.map(name).reduce(
+                (a, b) => (a ? _t('{first} and {second}', { first: a, second: b }) : b), '') };
+            return real.length ? _t('{box} backs up {boxes}', about)
+                : mains.some(m => m && m.id === box.id) ? _t('{box} backs up its own outputs', about)
+                    : _t('{box} backs up the unit’s own ports', about);
         }).join('; ');
     }
 
@@ -806,7 +814,7 @@ class _Processors {
     // read by its unit title.
     _redRowLegend(proc, slot, card) {
         return proc.form === 'chassis'
-            ? `Slot ${slot.index + 1} · ${this.cardShortName(proc, card) || card.name || card.deviceName}`
+            ? `${_t('Slot {n}', { n: slot.index + 1 })} · ${this.cardShortName(proc, card) || card.name || card.deviceName}`
             : this.dataUnitTitle(proc, card).title;
     }
 
@@ -934,9 +942,9 @@ class _Processors {
                 fact.style.color = 'var(--ps-dim, #c0c0c0)';
                 fact.style.lineHeight = '1.4';
                 fact.style.margin = '6px 0 0';
-                fact.textContent = proc.redundancyPairing.statement;
-                fact.title = 'The backups this unit runs now: each is its '
-                    + 'own switch above.';
+                fact.textContent = _tError(proc.redundancyPairing, '', 'statement');
+                fact.title = _t('The backups this unit runs now: each is its '
+                    + 'own switch above.');
                 block.appendChild(fact);
             }
             return block;
@@ -951,16 +959,16 @@ class _Processors {
             // one authority on the rule); no statement arrives for vendors
             // with none documented, and nothing is invented for them here.
             block.appendChild(this._buildRedundancyStrip(
-                proc, [['off', 'Off'], ['on', 'On']], 'on'));
+                proc, [['off', _t('Off')], ['on', _t('On')]], 'on'));
             const fact = document.createElement('div');
             fact.className = 'hw-pop-red-fact';
             fact.style.fontSize = '11px';
             fact.style.color = 'var(--ps-dim, #c0c0c0)';
             fact.style.lineHeight = '1.4';
             fact.style.margin = '6px 0 0';
-            fact.textContent = proc.redundancyPairing.statement;
-            fact.title = 'Fixed pairing. This is how the device runs '
-                + 'redundancy; it is not a setting.';
+            fact.textContent = _tError(proc.redundancyPairing, '', 'statement');
+            fact.title = _t('Fixed pairing. This is how the device runs '
+                + 'redundancy; it is not a setting.');
             block.appendChild(fact);
             return block;
         }
@@ -977,11 +985,11 @@ class _Processors {
             fact.style.marginTop = '8px';
             fact.style.fontSize = '11px';
             fact.style.color = '#c8a04a';
-            fact.textContent = `Backs up ${main
-                ? (main.name || main.deviceName) : 'another processor'}`
-                + ', card for card; its ports carry that unit’s returns.';
-            fact.title = 'Picked as the whole-processor backup. Clear the '
-                + 'pick on the main processor to free this one.';
+            fact.textContent = main
+                ? _t('Backs up {processor}, card for card; its ports carry that unit’s returns.', { processor: main.name || main.deviceName })
+                : _t('Backs up another processor, card for card; its ports carry that unit’s returns.');
+            fact.title = _t('Picked as the whole-processor backup. Clear the '
+                + 'pick on the main processor to free this one.');
             block.appendChild(fact);
             return block;
         }
@@ -991,7 +999,7 @@ class _Processors {
             // "On" is the one gesture and never a shape the device would
             // refuse.
             block.appendChild(this._buildRedundancyStrip(
-                proc, [['off', 'Off'], ['on', 'On']], 'off'));
+                proc, [['off', _t('Off')], ['on', _t('On')]], 'off'));
             return block;
         }
 
@@ -1001,9 +1009,10 @@ class _Processors {
         // adding mixed makes the most sense") rides the chassis's bar only
         // where there is more than one slot to mix.
         const segments = chassis
-            ? [['off', 'Off'], ['card', `Per ${this.unitWordFor(proc)}`], ['port', 'Per port']]
-            : [['off', 'Off'], ['unit', 'Backed up'], ['port', 'Per port']];
-        if (chassis && this._procMixable(proc)) segments.push(['mixed', 'Mixed']);
+            ? [['off', _t('Off')], ['card', this.unitText(this.unitWordFor(proc), {
+                card: _tk('Per card'), processor: _tk('Per processor'), other: _tk('Per {unit}') })], ['port', _t('Per port')]]
+            : [['off', _t('Off')], ['unit', _t('Backed up')], ['port', _t('Per port')]];
+        if (chassis && this._procMixable(proc)) segments.push(['mixed', _t('Mixed')]);
         block.appendChild(this._buildRedundancyStrip(proc, segments, shown));
         // BACKUP BOXES ARE SAID WHERE REDUNDANCY IS SET (owner, 2026-12-01:
         // a CVT4K-S added as Backup, then "Backed up" clicked to make it
@@ -1018,10 +1027,10 @@ class _Processors {
             fact.style.fontSize = '11px';
             fact.style.color = '#c8a04a';
             fact.style.margin = '6px 0 0';
-            fact.textContent = `Backup boxes: ${this._loopBackupsText(loops)}.`;
-            fact.title = 'A box set to Backup on a copy output takes over its '
+            fact.textContent = _t('Backup boxes: {boxes}.', { boxes: this._loopBackupsText(loops) });
+            fact.title = _t('A box set to Backup on a copy output takes over its '
                 + 'primary’s ports by itself. The bar above is for a second '
-                + 'unit backing up this whole one.';
+                + 'unit backing up this whole one.');
             block.appendChild(fact);
         }
         if (shown === 'off') return block;
@@ -1031,8 +1040,11 @@ class _Processors {
             none.style.fontSize = '11px';
             none.style.color = 'var(--ps-dim, #c0c0c0)';
             none.style.marginTop = '6px';
-            none.textContent = `No ${this.unitWordFor(proc)}s in the slots yet. Put a ${this.unitWordFor(proc)} in `
-                + 'a slot below and its row appears here.';
+            none.textContent = this.unitText(this.unitWordFor(proc), {
+                card: _tk('No cards in the slots yet. Put a card in a slot below and its row appears here.'),
+                processor: _tk('No processors in the slots yet. Put a processor in a slot below and its row appears here.'),
+                other: _tk('No {unit}s in the slots yet. Put a {unit} in a slot below and its row appears here.'),
+            });
             block.appendChild(none);
             return block;
         }
@@ -1048,7 +1060,7 @@ class _Processors {
                 return block;
             }
             const pick = this._buildCardBackupPick(proc, cards[0]);
-            if (pick) block.appendChild(this._buildRedRow('mirrored by', pick));
+            if (pick) block.appendChild(this._buildRedRow(_t('mirrored by'), pick));
             return block;
         }
 
@@ -1077,7 +1089,7 @@ class _Processors {
                 control.style.fontSize = '11px';
                 control.style.color = 'var(--ps-dim, #c0c0c0)';
                 control.textContent = card.redundancyShape
-                    ? 'fixed by the device' : `not supported on this ${this.unitWordFor(proc, card)}`;
+                    ? _t('fixed by the device') : this._notSupportedText(proc, card);
             }
             block.appendChild(this._buildRedRow(legend, control));
         });
@@ -1105,8 +1117,8 @@ class _Processors {
         strip.className = 'hw-pop-red-strip';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'REDUNDANCY';
-        cap.title = 'Redundancy for this processor.';
+        cap.textContent = _t('REDUNDANCY');
+        cap.title = _t('Redundancy for this processor.');
         strip.appendChild(cap);
         strip.appendChild(this._buildRedundancyBar(proc, segments, shown));
         return strip;
@@ -1117,23 +1129,36 @@ class _Processors {
         // Four segments size to their words (theme.css hw-pop-seg-fit).
         bar.className = 'hw-pop-seg' + (segments.length > 3 ? ' hw-pop-seg-fit' : '');
         bar.setAttribute('role', 'radiogroup');
-        bar.setAttribute('aria-label', 'Redundancy');
+        bar.setAttribute('aria-label', _t('Redundancy'));
         bar.dataset.lrdField = `processor-redundancy-${proc.id}`;
         const word = this.unitWordFor(proc);
         const tips = {
-            off: 'Redundancy off for this processor.',
-            on: 'Redundancy on. The device pairs its outputs itself.',
-            unit: 'Backed up: another unit mirrors this one, port for '
-                + `port: ${word === 'card' ? 'the second sending card' : `a second ${word}`}. Pick it below.`,
-            card: `Per ${word}: each ${word} is mirrored 1:1 by a ${word} you pick, `
-                + 'one row per slot.',
+            off: _t('Redundancy off for this processor.'),
+            on: _t('Redundancy on. The device pairs its outputs itself.'),
+            unit: this.unitText(word, {
+                card: _tk('Backed up: another unit mirrors this one, port for port: the second sending card. Pick it below.'),
+                processor: _tk('Backed up: another unit mirrors this one, port for port: a second processor. Pick it below.'),
+                other: _tk('Backed up: another unit mirrors this one, port for port: a second {unit}. Pick it below.'),
+            }),
+            card: this.unitText(word, {
+                card: _tk('Per card: each card is mirrored 1:1 by a card you pick, one row per slot.'),
+                processor: _tk('Per processor: each processor is mirrored 1:1 by a processor you pick, one row per slot.'),
+                other: _tk('Per {unit}: each {unit} is mirrored 1:1 by a {unit} you pick, one row per slot.'),
+            }),
             // One processor can hold copper cards and fiber cards at once,
             // so this line names no trunk: the CARD's chip does that, in
             // the word its own face prints (_portShapeSplitLabel).
-            port: `Per port: ports pair inside ${word === 'processor' ? 'the processor' : `each ${word}`}: sequential, `
-                + 'split, or picked by hand on each chip.',
-            mixed: `Mixed: each ${word} picks its own: 1:1 onto a ${word} you pick, `
-                + 'or its ports paired inside it. One row per slot.',
+            port: this.unitText(word, {
+                card: _tk('Per port: ports pair inside each card: sequential, split, or picked by hand on each chip.'),
+                processor: _tk('Per port: ports pair inside the processor: sequential, split, or picked by hand on each chip.'),
+                other: _tk('Per port: ports pair inside each {unit}: sequential, split, or picked by hand on each chip.'),
+            }),
+            mixed: this.unitText(word, {
+                card: _tk('Mixed: each card picks its own: 1:1 onto a card you pick, or its ports paired inside it. One row per slot.'),
+                processor: _tk('Mixed: each processor picks its own: 1:1 onto a processor you pick, '
+                    + 'or its ports paired inside it. One row per slot.'),
+                other: _tk('Mixed: each {unit} picks its own: 1:1 onto a {unit} you pick, or its ports paired inside it. One row per slot.'),
+            }),
         };
         segments.forEach(([level, text]) => {
             const seg = document.createElement('button');
@@ -1201,10 +1226,12 @@ class _Processors {
                || this._backupUnitTitle(proc, mainSlot.card))
             : elsewhere ? this._backupUnitTitle(elsewhere.proc, elsewhere.card)
             : card.backupFor.title;
-        fact.textContent = `backs up ${main}`;
-        fact.title = `This ${this.unitWordFor(proc, card)} is ${main}’s 1:1 `
-            + 'backup: its ports carry those returns. Clear the pick on '
-            + `${main}’s row to free it.`;
+        fact.textContent = _t('backs up {main}', { main });
+        fact.title = this.unitText(this.unitWordFor(proc, card), {
+            card: _tk('This card is {main}’s 1:1 backup: its ports carry those returns. Clear the pick on {main}’s row to free it.'),
+            processor: _tk('This processor is {main}’s 1:1 backup: its ports carry those returns. Clear the pick on {main}’s row to free it.'),
+            other: _tk('This {unit} is {main}’s 1:1 backup: its ports carry those returns. Clear the pick on {main}’s row to free it.'),
+        }, { main });
         return fact;
     }
 
@@ -1233,10 +1260,12 @@ class _Processors {
             const main = mainSlot ? this._redRowLegend(proc, mainSlot, mainSlot.card)
                 : elsewhere ? this._backupUnitTitle(elsewhere.proc, elsewhere.card)
                 : card.backupFor.title;
-            fact.textContent = `Backup for ${main}`;
-            fact.title = `${fact.textContent}: its ports carry that `
-                + `${this.unitWordFor(proc, card)}’s returns. Clear the pick `
-                + 'on that row to free it.';
+            fact.textContent = _t('Backup for {main}', { main });
+            fact.title = this.unitText(this.unitWordFor(proc, card), {
+                card: _tk('Backup for {main}: its ports carry that card’s returns. Clear the pick on that row to free it.'),
+                processor: _tk('Backup for {main}: its ports carry that processor’s returns. Clear the pick on that row to free it.'),
+                other: _tk('Backup for {main}: its ports carry that {unit}’s returns. Clear the pick on that row to free it.'),
+            }, { main });
             const row = this._buildRedRow(legend, fact);
             // legend over the line, the way a chip row wraps
             row.classList.add('hw-pop-red-row-chips');
@@ -1249,7 +1278,7 @@ class _Processors {
             none.style.fontSize = '11px';
             none.style.color = 'var(--ps-dim, #c0c0c0)';
             none.textContent = card.redundancyShape
-                ? 'fixed by the device' : `not supported on this ${this.unitWordFor(proc, card)}`;
+                ? _t('fixed by the device') : this._notSupportedText(proc, card);
             return this._buildRedRow(legend, none);
         }
         const row = this._buildRedRow(legend, chips);
@@ -1275,8 +1304,7 @@ class _Processors {
         });
         const text = runs.map(([a, b]) => (a === b ? `${a}` : `${a}-${b}`))
             .join(', ');
-        return nums.length === 1 ? `port ${text} has no backup`
-            : `ports ${text} have no backup`;
+        return _tn('port {list} has no backup', 'ports {list} have no backup', nums.length, { list: text });
     }
 
     // The processor gear's line: every box on the unit with ports no
@@ -1306,11 +1334,14 @@ class _Processors {
         if (!shape || shape.forced) return null;
         const partner = document.createElement('select');
         partner.dataset.lrdField = `processor-card-backup-${card.id}`;
-        partner.title = `The ${this.unitWordFor(proc, card)} that mirrors this one, port for port. `
-            + 'Nothing is backed up until one is picked.';
+        partner.title = this.unitText(this.unitWordFor(proc, card), {
+            card: _tk('The card that mirrors this one, port for port. Nothing is backed up until one is picked.'),
+            processor: _tk('The processor that mirrors this one, port for port. Nothing is backed up until one is picked.'),
+            other: _tk('The {unit} that mirrors this one, port for port. Nothing is backed up until one is picked.'),
+        });
         const blank = document.createElement('option');
         blank.value = '';
-        blank.textContent = 'backed up by…';
+        blank.textContent = _t('backed up by…');
         blank.selected = !card.backupCardId;
         partner.appendChild(blank);
         let otherCount = 0;
@@ -1339,7 +1370,7 @@ class _Processors {
             // The card's reach - on a box-fed card, what its boxes give
             // ("Follow the boxes", 2026-10-04).
             const count = c.ceilingKnown ? `${c.ceiling}` : '?';
-            opt.textContent = `${title} · ${count} ports`;
+            opt.textContent = `${title} · ${_t('{n} ports', { n: count })}`;
             if (c.id === card.backupCardId) opt.selected = true;
             partner.appendChild(opt);
         });
@@ -1356,17 +1387,31 @@ class _Processors {
             const others = this._otherCards(card.id).length;
             // every other one has a different port count
             const unlike = others && otherCount === others;
-            const ports = card.modeCeiling != null ? `${card.modeCeiling} ports` : 'its ports';
-            none.textContent = unlike ? `no other ${word} with ${ports} to back it up`
-                : others ? `no ${word} free to back it up`
-                : `no other ${word} to back it up`;
-            none.title = unlike
-                ? `A 1:1 backup is another ${word} with the same ${ports}, port for port. `
-                    + 'Add one to pick it here.'
-                : others
-                ? `Every other ${word} already backs one up or has a backup of its own. `
-                    + 'Clear one of those picks to free it.'
-                : `A 1:1 backup is another ${word}, port for port. Add one to pick it here.`;
+            const about = { ports: card.modeCeiling != null ? _t('{n} ports', { n: card.modeCeiling }) : _t('its ports') };
+            none.textContent = this.unitText(word, unlike ? {
+                card: _tk('no other card with {ports} to back it up'),
+                processor: _tk('no other processor with {ports} to back it up'),
+                other: _tk('no other {unit} with {ports} to back it up'),
+            } : others ? {
+                card: _tk('no card free to back it up'), processor: _tk('no processor free to back it up'),
+                other: _tk('no {unit} free to back it up'),
+            } : {
+                card: _tk('no other card to back it up'), processor: _tk('no other processor to back it up'),
+                other: _tk('no other {unit} to back it up'),
+            }, about);
+            none.title = this.unitText(word, unlike ? {
+                card: _tk('A 1:1 backup is another card with the same {ports}, port for port. Add one to pick it here.'),
+                processor: _tk('A 1:1 backup is another processor with the same {ports}, port for port. Add one to pick it here.'),
+                other: _tk('A 1:1 backup is another {unit} with the same {ports}, port for port. Add one to pick it here.'),
+            } : others ? {
+                card: _tk('Every other card already backs one up or has a backup of its own. Clear one of those picks to free it.'),
+                processor: _tk('Every other processor already backs one up or has a backup of its own. Clear one of those picks to free it.'),
+                other: _tk('Every other {unit} already backs one up or has a backup of its own. Clear one of those picks to free it.'),
+            } : {
+                card: _tk('A 1:1 backup is another card, port for port. Add one to pick it here.'),
+                processor: _tk('A 1:1 backup is another processor, port for port. Add one to pick it here.'),
+                other: _tk('A 1:1 backup is another {unit}, port for port. Add one to pick it here.'),
+            }, about);
             return none;
         }
         partner.addEventListener('change', () => this._processorRequest(
@@ -1386,13 +1431,13 @@ class _Processors {
         strip.className = 'hw-pop-red-strip';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'REDUNDANCY';
-        cap.title = 'Redundancy for this processor: which outputs are backed up.';
+        cap.textContent = _t('REDUNDANCY');
+        cap.title = _t('Redundancy for this processor: which outputs are backed up.');
         strip.appendChild(cap);
         const group = document.createElement('div');
         group.className = 'hw-pop-chips hw-pop-loops';
         group.setAttribute('role', 'group');
-        group.setAttribute('aria-label', 'Redundancy backups');
+        group.setAttribute('aria-label', _t('Redundancy backups'));
         group.dataset.lrdField = `processor-redundancy-${proc.id}`;
         const marks = proc.redundancyPairMarks || [];
         const on = proc.redundancy ? (proc.redundancyPairs || marks) : [];
@@ -1404,10 +1449,12 @@ class _Processors {
             chip.className = 'hw-pop-chip' + (lit ? ' hw-pop-chip-on' : '');
             chip.setAttribute('aria-pressed', lit ? 'true' : 'false');
             chip.dataset.pair = m;
-            chip.textContent = `${m} to ${next}`;
-            chip.title = `${m} to ${next}: the strings run out of ${m}'s box and `
-                + `back into ${next}'s, and ${next} carries ${m}'s returns. `
-                + (lit ? 'Click to run them as primaries.' : 'Click to back them up.');
+            chip.textContent = _t('{main} to {backup}', { main: m, backup: next });
+            chip.title = lit
+                ? _t('{main} to {backup}: the strings run out of {main}\'s box and back into {backup}\'s, '
+                    + 'and {backup} carries {main}\'s returns. Click to run them as primaries.', { main: m, backup: next })
+                : _t('{main} to {backup}: the strings run out of {main}\'s box and back into {backup}\'s, '
+                    + 'and {backup} carries {main}\'s returns. Click to back them up.', { main: m, backup: next });
             chip.addEventListener('click', () => this._toggleRedundancyLoop(proc, m));
             group.appendChild(chip);
         });
@@ -1433,19 +1480,20 @@ class _Processors {
         strip.className = 'hw-pop-red-strip';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'BACKUP PROCESSOR';
-        cap.title = 'A second unit of this model feeding the same boxes’ '
-            + 'backup inputs.';
+        cap.textContent = _t('BACKUP PROCESSOR');
+        cap.title = _t('A second unit of this model feeding the same boxes’ '
+            + 'backup inputs.');
         strip.appendChild(cap);
         const bar = document.createElement('div');
         bar.className = 'hw-pop-seg';
         bar.setAttribute('role', 'radiogroup');
-        bar.setAttribute('aria-label', 'Backup processor');
+        bar.setAttribute('aria-label', _t('Backup processor'));
         bar.dataset.lrdField = `processor-backup-${proc.id}`;
         const on = !!proc.backupUnit;
-        [['off', 'Off', 'No backup processor.'],
-         ['on', 'On', 'A second ' + (proc.deviceName || 'unit') + ' mirrors this one, '
-             + 'output for output, on the boxes’ backup inputs.']].forEach(([level, text, tip]) => {
+        [['off', _t('Off'), _t('No backup processor.')],
+         ['on', _t('On'), proc.deviceName
+             ? _t('A second {model} mirrors this one, output for output, on the boxes’ backup inputs.', { model: proc.deviceName })
+             : _t('A second unit mirrors this one, output for output, on the boxes’ backup inputs.')]].forEach(([level, text, tip]) => {
             const lit = (level === 'on') === on;
             const seg = document.createElement('button');
             seg.type = 'button';
@@ -1468,12 +1516,12 @@ class _Processors {
         if (!on) return block;
         const main = proc.name || proc.deviceName || 'Processor';
         const field = this._buildTextField(
-            'Name', proc.backupUnit.typedName || '', `${main} BU`,
+            _t('Name'), proc.backupUnit.typedName || '', `${main} BU`,
             `processor-backup-name-${proc.id}`,
             (val) => this._processorRequest(`/api/processors/${proc.id}`, 'PUT',
                 { backupUnit: { name: val } }, 'Rename Backup Processor'));
         field.style.marginTop = '6px';
-        field.title = `The backup unit's name, ${main} BU until one is typed.`;
+        field.title = _t("The backup unit's name, {name} BU until one is typed.", { name: main });
         block.appendChild(field);
         return block;
     }
@@ -1582,7 +1630,7 @@ class _Processors {
         names.style.flexWrap = 'wrap';
         names.style.gap = '6px';
         names.appendChild(this._buildTextField(
-            'Label', card.portLabelTemplate, '{name}-#',
+            _t('Label'), card.portLabelTemplate, '{name}-#',
             `processor-card-template-${card.id}`,
             (val) => this._processorRequest(
                 `/api/processors/${proc.id}/cards/${card.id}`, 'PUT',
@@ -1596,7 +1644,7 @@ class _Processors {
         // because the rule turns on that name's first letter. A name typed
         // on ONE port's return end still beats the template.
         names.appendChild(this._buildTextField(
-            'Return', card.returnLabelTemplate,
+            _tc('Return', 'backup port'), card.returnLabelTemplate,
             this._derivedReturnPlaceholder(card.portLabelTemplate,
                                            this.cardTypedName(proc, card)
                                                || proc.name),
@@ -1624,15 +1672,16 @@ class _Processors {
             if (conflict) {
                 const blank = document.createElement('option');
                 blank.value = '';
-                blank.textContent = 'sources disagree, pick one';
+                blank.textContent = _t('sources disagree, pick one');
                 blank.selected = !card.mode;
                 select.appendChild(blank);
             }
             card.modes.forEach(m => {
                 const opt = document.createElement('option');
                 opt.value = m.id;
+                const label = _tError(m, '', 'label');
                 opt.textContent = m.count === null
-                    ? m.label : `${m.label} · ${m.count} ports`;
+                    ? label : `${label} · ${_t('{n} ports', { n: m.count })}`;
                 if (m.id === card.mode) opt.selected = true;
                 select.appendChild(opt);
             });
@@ -1696,7 +1745,7 @@ class _Processors {
                 ? picks[card.id] : '';
             const picker = this._buildDeviceSelect(
                 fits.map(d => Object.assign({}, d, { id: keyOf(d) })), held,
-                'Add a breakout box...');
+                _t('Add a breakout box...'));
             picker.dataset.lrdField = `processor-cvt-add-${card.id}`;
             picker.addEventListener('change', () => {
                 picks[card.id] = picker.value;
@@ -1723,8 +1772,8 @@ class _Processors {
                 full.style.fontSize = '11px';
                 full.style.color = 'var(--ps-dim, #c0c0c0)';
                 full.textContent = card.trunksFree
-                    ? `Only ${card.trunksFree} trunk left, and no box fits it.`
-                    : (card.trunks === 2 ? 'Both trunks are used.' : `All ${card.trunks} trunks are used.`);
+                    ? _t('Only {n} trunk left, and no box fits it.', { n: card.trunksFree })
+                    : card.trunks === 2 ? _t('Both trunks are used.') : _t('All {n} trunks are used.', { n: card.trunks });
                 row.appendChild(full);
             }
             wrap.appendChild(row);
@@ -1735,8 +1784,8 @@ class _Processors {
             trunks.style.marginTop = '4px';
             trunks.style.color = card.trunksUsed > card.trunks ? '#d05a52' : 'var(--ps-dim, #c0c0c0)';
             trunks.textContent =
-                `${card.trunksUsed} / ${card.trunks} trunks, `
-                + `${card.portsPerTrunk} ports each`;
+                _t('{used} / {total} trunks, {n} ports each',
+                    { used: card.trunksUsed, total: card.trunks, n: card.portsPerTrunk });
             wrap.appendChild(trunks);
 
             // Per OPT, where the card's own RJ45s are carried out on it too
@@ -1756,9 +1805,14 @@ class _Processors {
                 copy.style.color = '#c8a04a';
                 copy.style.marginTop = '2px';
                 copy.style.lineHeight = '1.4';
-                copy.textContent = `The OPTs copy this ${word}’s own ports. `
-                    + 'A box on one is another place to plug into them, not '
-                    + 'more ports.';
+                copy.textContent = this.unitText(word, {
+                    card: _tk('The OPTs copy this card’s own ports. '
+                        + 'A box on one is another place to plug into them, not more ports.'),
+                    processor: _tk('The OPTs copy this processor’s own ports. '
+                        + 'A box on one is another place to plug into them, not more ports.'),
+                    other: _tk('The OPTs copy this {unit}’s own ports. '
+                        + 'A box on one is another place to plug into them, not more ports.'),
+                });
                 wrap.appendChild(copy);
             }
 
@@ -1776,11 +1830,17 @@ class _Processors {
                 short.style.marginTop = '2px';
                 short.style.lineHeight = '1.4';
                 const s = card.shortfall;
-                short.textContent = `${s.delivered} of ${s.ceiling} ports: `
-                    + (s.reachesWith.length
-                        ? `this ${word} reaches ${s.ceiling} with `
-                          + `${s.reachesWith.join(' or ')}.`
-                        : `these boxes cannot reach ${s.ceiling} on this ${word}.`);
+                const about = { delivered: s.delivered, total: s.ceiling,
+                                boxes: s.reachesWith.reduce((a, b) => (a ? _t('{first} or {second}', { first: a, second: b }) : b), '') };
+                short.textContent = this.unitText(word, s.reachesWith.length ? {
+                    card: _tk('{delivered} of {total} ports: this card reaches {total} with {boxes}.'),
+                    processor: _tk('{delivered} of {total} ports: this processor reaches {total} with {boxes}.'),
+                    other: _tk('{delivered} of {total} ports: this {unit} reaches {total} with {boxes}.'),
+                } : {
+                    card: _tk('{delivered} of {total} ports: these boxes cannot reach {total} on this card.'),
+                    processor: _tk('{delivered} of {total} ports: these boxes cannot reach {total} on this processor.'),
+                    other: _tk('{delivered} of {total} ports: these boxes cannot reach {total} on this {unit}.'),
+                }, about);
                 wrap.appendChild(short);
             }
 
@@ -1796,7 +1856,7 @@ class _Processors {
                 line.style.color = '#d05a52';
                 line.style.marginTop = '2px';
                 line.style.lineHeight = '1.4';
-                line.textContent = gap.message;
+                line.textContent = _tError(gap, '', 'message');
                 wrap.appendChild(line);
             });
             const order = this._buildBoxOrderEntry(proc, card);
@@ -1811,9 +1871,12 @@ class _Processors {
             .find(s => s.card && s.card.id === card.id);
         if (slot && !card.fixed) {
             wrap.appendChild(this._popRemoveButton(
-                `Remove ${word}`,
-                `Empty this slot. The ${word}, its boxes and every port on `
-                + 'them go with it; undo puts it back.',
+                this.unitText(word, { card: _tk('Remove card'), processor: _tk('Remove processor'), other: _tk('Remove {unit}') }),
+                this.unitText(word, {
+                    card: _tk('Empty this slot. The card, its boxes and every port on them go with it; undo puts it back.'),
+                    processor: _tk('Empty this slot. The processor, its boxes and every port on them go with it; undo puts it back.'),
+                    other: _tk('Empty this slot. The {unit}, its boxes and every port on them go with it; undo puts it back.'),
+                }),
                 () => this._processorRequest(
                     `/api/processors/${proc.id}/slots/${slot.index}`, 'PUT',
                     { deviceId: null }, `Change Slot ${Word}`)));
@@ -1833,26 +1896,30 @@ class _Processors {
         const btn = document.createElement('button');
         btn.className = 'btn';
         btn.style.width = '100%';
-        btn.textContent = 'Put boxes in list order';
+        btn.textContent = _t('Put boxes in list order');
         btn.dataset.lrdField = `processor-card-box-order-${card.id}`;
         btn.disabled = !!offer.why;
-        const word = card.trunkWord || 'output';
-        btn.title = offer.why || `Move the boxes to ${word} 1, 2, 3 and on, `
-            + 'in the order they are listed, with no gaps. Each box keeps '
-            + 'its screens, cables, snakes, names, backups and fiber.'
-            + (offer.pair ? ` The boxes on ${offer.pair} move to match.` : '')
-            + ' Undo puts them back.';
+        const refused = _tError(offer, '', 'why');
+        btn.title = refused || [
+            card.trunkWord
+                ? _t('Move the boxes to {output} 1, 2, 3 and on, in the order they are listed, with no gaps. Each box keeps '
+                    + 'its screens, cables, snakes, names, backups and fiber.', { output: card.trunkWord })
+                : _t('Move the boxes to output 1, 2, 3 and on, in the order they are listed, with no gaps. Each box keeps '
+                    + 'its screens, cables, snakes, names, backups and fiber.'),
+            offer.pair ? _t('The boxes on {card} move to match.', { card: offer.pair }) : '',
+            _t('Undo puts them back.'),
+        ].filter(Boolean).join(' ');
         btn.addEventListener('click', () => this._processorRequest(
             `/api/processors/${proc.id}/cards/${card.id}/box-order`, 'POST',
             {}, 'Put Boxes in List Order'));
         row.appendChild(btn);
-        if (offer.why) {
+        if (refused) {
             const why = document.createElement('div');
             why.style.fontSize = '11px';
             why.style.color = 'var(--ps-dim, #c0c0c0)';
             why.style.marginTop = '2px';
             why.style.lineHeight = '1.4';
-            why.textContent = offer.why;
+            why.textContent = refused;
             row.appendChild(why);
         }
         return row;
@@ -1872,15 +1939,16 @@ class _Processors {
         strip.style.marginTop = '6px';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'INPUTS';
-        cap.title = 'How many optical inputs this box runs on.';
+        cap.textContent = _t('INPUTS');
+        cap.title = _t('How many optical inputs this box runs on.');
         strip.appendChild(cap);
         const bar = document.createElement('div');
         bar.className = 'hw-pop-seg';
         bar.setAttribute('role', 'radiogroup');
-        bar.setAttribute('aria-label', 'Inputs');
+        bar.setAttribute('aria-label', _t('Inputs'));
         bar.dataset.lrdField = `processor-cvt-inputs-${cvt.id}`;
         const word = cvt.inputWord || 'input';
+        const plain = word === 'input';
         const full = cvt.inputsFull || 2;
         const now = cvt.trunksIn || full;
         // A switch whose settings have names (an RS12: "10G (one fiber)",
@@ -1888,19 +1956,22 @@ class _Processors {
         // links, not its count of inputs, are what is being set.
         const labels = cvt.inputLabels || null;
         if (labels) {
-            cap.textContent = 'UPLINK';
-            cap.title = 'How many fibers from the processor this switch runs on.';
-            bar.setAttribute('aria-label', 'Uplink');
+            cap.textContent = _t('UPLINK');
+            cap.title = _t('How many fibers from the processor this switch runs on.');
+            bar.setAttribute('aria-label', _t('Uplink'));
         }
         const half = cvt.portsPerInput || 6;
         const choices = labels
-            ? [[1, labels[1] || '10G (one fiber)',
-                'One fiber from the processor carries all its ports.'],
-               [full, labels[full] || '20G (two fibers)',
-                `Two fibers, two outputs on the processor: ports 1-${half} on the first, `
-                + `${half + 1}-${half * 2} on the second.`]]
-            : [[1, `1 ${word}`, `One ${word}: this box delivers only that ${word}'s ports.`],
-               [full, `${full} ${word}`, `${full} ${word}: this box delivers all its ports.`]];
+            ? [[1, _tError(labels, _t('10G (one fiber)'), 1), _t('One fiber from the processor carries all its ports.')],
+               [full, _tError(labels, _t('20G (two fibers)'), full),
+                _t('Two fibers, two outputs on the processor: ports 1-{half} on the first, {next}-{last} on the second.',
+                    { half, next: half + 1, last: half * 2 })]]
+            : [[1, plain ? _t('{n} input', { n: 1 }) : `1 ${word}`,
+                plain ? _t('One input: this box delivers only that input\'s ports.')
+                    : _t('One {input}: this box delivers only that {input}\'s ports.', { input: word })],
+               [full, plain ? _t('{n} input', { n: full }) : `${full} ${word}`,
+                plain ? _t('{n} input: this box delivers all its ports.', { n: full })
+                    : _t('{n} {input}: this box delivers all its ports.', { n: full, input: word })]];
         choices
             .forEach(([n, text, tip]) => {
                 const lit = n === now;
@@ -1948,7 +2019,7 @@ class _Processors {
         names.style.flexWrap = 'wrap';
         names.style.gap = '6px';
         names.appendChild(this._buildTextField(
-            'Label', cvt.portLabelTemplate, '{name}-#',
+            _t('Label'), cvt.portLabelTemplate, '{name}-#',
             `processor-cvt-template-${cvt.id}`,
             (val) => this._processorRequest(
                 `/api/processors/${proc.id}/cvts/${cvt.id}`, 'PUT',
@@ -1958,7 +2029,7 @@ class _Processors {
         // Return boxes: a box in front of the card names the ports, so it
         // gets the same return-side template spot the card has.
         names.appendChild(this._buildTextField(
-            'Return', cvt.returnLabelTemplate,
+            _tc('Return', 'backup port'), cvt.returnLabelTemplate,
             this._derivedReturnPlaceholder(cvt.portLabelTemplate,
                                            cvt.name
                                                || this.cardTypedName(proc, card)
@@ -2002,9 +2073,9 @@ class _Processors {
         const beachField = this.buildBeachPicker({
             value: cvt.beachId,
             fieldKey: `processor-cvt-beach-${cvt.id}`,
-            title: 'The beach this box sits on. Every row it produces (the '
+            title: _t('The beach this box sits on. Every row it produces (the '
                 + 'cables of the ports it delivers, its fiber, the box itself) '
-                + 'is pulled there.',
+                + 'is pulled there.'),
             onPick: (beachId) => this._processorRequest(
                 url, 'PUT', { beachId }, 'Set Box Beach'),
         });
@@ -2027,10 +2098,10 @@ class _Processors {
             modeLine.style.fontSize = '11px';
             modeLine.style.color = 'var(--ps-dim, #c0c0c0)';
             modeLine.style.marginTop = '4px';
-            modeLine.textContent = `${cvt.deviceName} · ${this.fiberModeWord(mode)} fiber`;
-            modeLine.title = `Single mode and multimode never share a fiber cable: a `
-                + `${this.fiberModeWord(mode === 'single' ? 'multi' : 'single', true)} box `
-                + `cannot take a cable this box is on.`;
+            modeLine.textContent = `${cvt.deviceName} · ${mode === 'single' ? _t('Single mode fiber') : _t('Multimode fiber')}`;
+            modeLine.title = mode === 'single'
+                ? _t('Single mode and multimode never share a fiber cable: a multimode box cannot take a cable this box is on.')
+                : _t('Single mode and multimode never share a fiber cable: a single mode box cannot take a cable this box is on.');
             wrap.appendChild(modeLine);
         }
 
@@ -2042,10 +2113,10 @@ class _Processors {
             codeLine.style.fontSize = '11px';
             codeLine.style.color = 'var(--ps-dim, #c0c0c0)';
             codeLine.style.marginTop = '4px';
-            codeLine.textContent = `${card.deviceName} fiber: ${cvt.lineCode}, `
-                + `up to ${cvt.lineCodePorts} ports a fiber`;
-            codeLine.title = '8B/10B carries 8 Gigabit ports on one fiber, '
-                + '64B/66B carries 10.';
+            codeLine.textContent = _t('{card} fiber: {code}, up to {n} ports a fiber',
+                { card: card.deviceName, code: cvt.lineCode, n: cvt.lineCodePorts });
+            codeLine.title = _t('8B/10B carries 8 Gigabit ports on one fiber, '
+                + '64B/66B carries 10.');
             wrap.appendChild(codeLine);
         }
         // A fiber converter behind a sender its table does not list
@@ -2073,15 +2144,15 @@ class _Processors {
         // ruling: "all cvt's are 1-10 or 1-16") - so the line says how many
         // sockets work, never where the card's internal ordinals fall.
         info.textContent = cvt.portCount
-            ? (cvt.portCount === 1 ? 'port 1' : `ports 1-${cvt.portCount}`) : 'no ports delivered';
+            ? (cvt.portCount === 1 ? _t('port 1') : _t('ports 1-{n}', { n: cvt.portCount })) : _t('no ports delivered');
         // How many trunks it eats is as much a fact about the box as how many
         // ports come out of it, and it is the one that decides what else will
         // go on the card.
-        if (cvt.trunksIn > 1) info.textContent += `, ${cvt.trunksIn} trunks in`;
+        if (cvt.trunksIn > 1) info.textContent += `, ${_t('{n} trunks in', { n: cvt.trunksIn })}`;
         // a box straddling a main OPT and its copy OPT feeding a mirror
         // from its copy input (a backup says its loop below)
         if (cvt.spansCopy && cvt.copyInputRole === 'mirror') {
-            info.textContent += ', its input on a copy OPT feeds a mirror screen';
+            info.textContent += `, ${_t('its input on a copy OPT feeds a mirror screen')}`;
         }
         const backupOfId = cvt.backupOf
             || (card.redundancyPairing ? cvt.duplicateOf : null);
@@ -2090,7 +2161,7 @@ class _Processors {
             // be drawing a machine they have not built - but it is the one
             // thing that can push a card past its ceiling, so it says so.
             info.style.color = '#d05a52';
-            info.textContent += ' · no trunk left for this box';
+            info.textContent += ` · ${_t('no trunk left for this box')}`;
         } else if (backupOfId) {
             // A BACKUP UNIT, SAID AS SUCH. Two ways a box earns the line: it
             // was created as a NovaStar primary's backup (backupOf, delete it
@@ -2101,10 +2172,10 @@ class _Processors {
                 .find(c => c.id === backupOfId);
             // by its title, letter and all ("CVT10 A"), never the bare
             // model every box on the card shares
-            const who = primary
-                ? (primary.displayTitle || primary.name || primary.deviceName) : 'the primary box';
             info.style.color = '#c8a04a';
-            info.textContent += ` · backs up ${who}`;
+            info.textContent += ` · ${primary
+                ? _t('backs up {main}', { main: primary.displayTitle || primary.name || primary.deviceName })
+                : _t('backs up the primary box')}`;
         } else if (this.boxLoopMixed(cvt)) {
             // A backup bound port by port: the ports of each primary box
             // it backs up (boxLoopText), "loop of CVT10 A 1-10, ...".
@@ -2117,14 +2188,14 @@ class _Processors {
             const primary = (card.cvts || []).find(c => c.id === cvt.mirrorOf);
             const trunk = (card.trunkTitles || [])[cvt.copiesTrunk];
             info.style.color = '#c8a04a';
-            info.textContent += ` · mirrors ${primary
-                ? (primary.displayTitle || primary.name || primary.deviceName)
-                : (trunk || 'its primary')} for a mirror screen`;
+            const from = primary ? (primary.displayTitle || primary.name || primary.deviceName) : trunk;
+            info.textContent += ` · ${from ? _t('mirrors {main} for a mirror screen', { main: from })
+                : _t('mirrors its primary for a mirror screen')}`;
         } else if (cvt.duplicateOf) {
             // A copy trunk outside any backup pairing: the same ports
             // delivered a second time.
             info.style.color = '#c8a04a';
-            info.textContent += ' again (copy)';
+            info.textContent = _t('{ports} again (copy)', { ports: info.textContent });
         }
         // THE PAIR FROM THE PRIMARY'S SIDE TOO (owner, 2026-12-01): the
         // primary names the boxes backing it up, the way its backup says
@@ -2137,16 +2208,16 @@ class _Processors {
             const by = document.createElement('div');
             by.dataset.lrdField = `processor-cvt-backedby-${cvt.id}`;
             by.style.color = '#c8a04a';
-            by.textContent = `backed up by ${backers.map(b => b.displayTitle
-                || b.name || b.deviceName).join(', ')}`;
+            by.textContent = _t('backed up by {boxes}', { boxes: backers.map(b => b.displayTitle
+                || b.name || b.deviceName).join(', ') });
             info.appendChild(by);
         }
         wrap.appendChild(info);
 
         wrap.appendChild(this._popRemoveButton(
-            'Remove box',
-            'Remove this breakout box. Its sockets go with it; undo puts '
-            + 'it back.',
+            _t('Remove box'),
+            _t('Remove this breakout box. Its sockets go with it; undo puts '
+            + 'it back.'),
             // Its fold and cable sheet go when the reply's tree is
             // adopted (_forgetHardwareViews).
             () => this._processorRequest(
@@ -2452,22 +2523,31 @@ class _Processors {
     // whole tray, a count over every screen: 'card' while every processor
     // in the show is card based (and with none at all, as it always read),
     // 'processor' where none is, 'card or processor' where both are.
-    showUnitWord(plural = false) {
+    showUnitWord() {
         const procs = (this._processorsResolved || []).filter(Boolean);
         const carded = procs.filter(p => this.procIsCardBased(p)).length;
-        const word = !procs.length || carded === procs.length ? 'card'
+        return !procs.length || carded === procs.length ? 'card'
             : carded ? 'card or processor' : 'processor';
-        if (!plural) return word;
-        return word === 'card or processor' ? 'cards or processors' : `${word}s`;
     }
 
-    // "card or box" said of the whole show: 'card or box' as it always
-    // read, 'processor or box' where no processor holds cards, 'card,
-    // processor or box' where some do and some do not.
-    showUnitOrBox(plural = false) {
-        const word = this.showUnitWord();
-        if (word === 'card or processor') return plural ? 'cards, processors or boxes' : 'card, processor or box';
-        return plural ? `${word}s or boxes` : `${word} or box`;
+    // A whole sentence that names the unit a port sits on, said for the word
+    // it goes by (unitWordFor, showUnitWord): one text for `card`, one for
+    // `processor`, one for `both` where the show has the two, and `other`
+    // for the catalog's own word ("QD"), which goes in as {unit}. The word
+    // is never put into a sentence made for another: languages change what
+    // stands round it. `texts` are marked with _tk where they are written.
+    unitText(word, texts, values = {}) {
+        const text = word === 'card' ? texts.card : word === 'processor' ? texts.processor
+            : word === 'card or processor' ? texts.both : texts.other;
+        return _t(text || texts.other || texts.card, { ...values, unit: word });
+    }
+
+    // "not supported on this card": redundancy, where the unit has none.
+    _notSupportedText(proc, card) {
+        return this.unitText(this.unitWordFor(proc, card), {
+            card: _tk('not supported on this card'), processor: _tk('not supported on this processor'),
+            other: _tk('not supported on this {unit}'),
+        });
     }
 
     // The same word heading a history entry or a menu item: "Card",
@@ -2506,7 +2586,7 @@ class _Processors {
         if (!card || !this.procIsCardBased(proc)) return '';
         const slot = (((proc || {}).slots) || [])
             .find(s => s && s.card && s.card.id === card.id);
-        return slot ? `Card ${(slot.index || 0) + 1}` : '';
+        return slot ? _t('Card {n}', { n: (slot.index || 0) + 1 }) : '';
     }
 
     // THE NAME A CARD GOES BY ON A CARD-BASED PROCESSOR: the name somebody
@@ -2544,7 +2624,7 @@ class _Processors {
         // A card that is a unit of its own goes by its title ("QD 1"); an
         // unnamed card on a card-based processor by its slot, "Card 3".
         const part = this.cardShortName(proc, card) || c || card.unitTitle
-            || (slot ? `slot ${(slot.index || 0) + 1}` : card.deviceName || '');
+            || (slot ? _t('slot {n}', { n: (slot.index || 0) + 1 }) : card.deviceName || '');
         const named = !!(p || c);
         if (!host || !part) return { title: host || part, named };
         const a = host.toLowerCase(), b = part.toLowerCase();
@@ -2628,7 +2708,7 @@ class _Processors {
                 });
                 return {
                     owner: o, sockets,
-                    text: `${labels.join(', ')} on ${title}`,
+                    text: _t('{ports} on {unit}', { ports: labels.join(', '), unit: title }),
                 };
             });
     }
@@ -2715,9 +2795,9 @@ class _Processors {
         if (cable.kind !== 'snake') return cable.text || '';
         const s = cable.snake || {};
         const ft = this.parseCableLength(s.ft);
-        let text = (s.name || 'snake')
+        let text = (s.name || _t('snake'))
             + (Number.isFinite(ft) && ft > 0
-                ? ` ${this.cableText(ft, '', 'data')}` : ' · no length');
+                ? ` ${this.cableText(ft, '', 'data')}` : ` · ${_t('no length')}`);
         if (cable.ext != null) text += ` +${this.cableText(cable.ext, '', 'data')}`;
         return text;
     }
@@ -2789,7 +2869,7 @@ class _Processors {
     // answer.
     snakeTagText(snake, withFt = true, ways = null) {
         if (ways == null) ways = (snake.members || []).length;
-        const name = snake.name || 'snake';
+        const name = snake.name || _t('snake');
         let text = `${name} · ${this.snakeSizeText(name, ways)}`;
         const ft = this.parseCableLength(snake.ft);
         if (withFt && Number.isFinite(ft) && ft > 0) {
@@ -2810,7 +2890,7 @@ class _Processors {
     // power sizing and never read through here.
     snakeSizeText(beside, channels) {
         const says = /(^|[^a-z0-9])snake(?![a-z0-9])/i.test(String(beside || ''));
-        return `${channels} channel${says ? '' : ' snake'}`;
+        return says ? _t('{n} channel', { n: channels }) : _t('{n} channel snake', { n: channels });
     }
 
     // ---- writes: whole stores back through one PUT each -----------------
@@ -2958,7 +3038,7 @@ class _Processors {
     // name, the whole snake's size and the units it sits on, so two snakes
     // that share a name are told apart.
     snakeChoiceText(snake) {
-        const name = (snake && snake.name) || 'snake';
+        const name = (snake && snake.name) || _t('snake');
         const on = [...new Set(this.snakeOwners(snake)
             .map(o => this.dataOwnerTitle(o)).filter(Boolean))];
         const parts = [name, this.snakeSizeText(name, ((snake && snake.members) || []).length)];
@@ -3431,36 +3511,36 @@ class _Processors {
         fact.style.marginTop = '6px';
         fact.style.fontSize = '11px';
         fact.style.color = 'var(--ps-dim, #c0c0c0)';
-        fact.title = 'Set behind the processor\u2019s \u2699.';
+        fact.title = _t('Set behind the processor\u2019s \u2699.');
         if (loops.length && !card.backupFor) {
             fact.style.color = '#c8a04a';
-            fact.textContent = `Redundancy: ${this._loopBackupsText(loops)}`;
-            fact.title = 'A box set to Backup on a copy output takes over its '
-                + 'primary\u2019s ports by itself.';
+            fact.textContent = _t('Redundancy: {backups}', { backups: this._loopBackupsText(loops) });
+            fact.title = _t('A box set to Backup on a copy output takes over its '
+                + 'primary\u2019s ports by itself.');
             return fact;
         }
         if (!proc.redundancy) {
-            fact.textContent = 'Redundancy: off, set behind the '
-                + 'processor’s ⚙';
+            fact.textContent = _t('Redundancy: off, set behind the '
+                + 'processor’s ⚙');
             return fact;
         }
         if (card.backupFor) {
             fact.style.color = '#c8a04a';
-            fact.textContent = `Redundancy: backs up ${card.backupFor.title}`;
+            fact.textContent = _t('Redundancy: backs up {main}', { main: card.backupFor.title });
             return fact;
         }
         const shape = card.redundancyShape;
         if (!shape) {
-            fact.textContent = `Redundancy: not supported on this ${this.unitWordFor(proc, card)}`;
+            fact.textContent = _t('Redundancy: {state}', { state: this._notSupportedText(proc, card) });
             return fact;
         }
         // One name for the shape wherever it prints: the chip and this
         // line read the same words - see _portShapeSplitLabel.
-        const named = shape.mode === 'halves'
-            ? this._portShapeSplitLabel(card) : shape.mode;
+        const named = shape.mode === 'halves' ? this._portShapeSplitLabel(card)
+            : shape.mode === 'sequential' ? _t('sequential') : shape.mode === 'manual' ? _t('manual') : shape.mode;
         if (shape.forced) {
-            fact.textContent = `Redundancy: ${named}, fixed by the `
-                + 'device';
+            fact.textContent = _t('Redundancy: {shape}, fixed by the '
+                + 'device', { shape: named });
             return fact;
         }
         if (shape.mode === '1to1') {
@@ -3468,12 +3548,11 @@ class _Processors {
                 ? this._otherCards(card.id)
                     .find(x => x.card.id === card.backupCardId) : null;
             fact.textContent = found
-                ? `Redundancy: 1:1, backed up by `
-                  + `${this._backupUnitTitle(found.proc, found.card)}`
-                : 'Redundancy: 1:1, no backup unit picked';
+                ? _t('Redundancy: 1:1, backed up by {unit}', { unit: this._backupUnitTitle(found.proc, found.card) })
+                : _t('Redundancy: 1:1, no backup unit picked');
             return fact;
         }
-        fact.textContent = `Redundancy: ${named}`;
+        fact.textContent = _t('Redundancy: {state}', { state: named });
         return fact;
     }
 
@@ -3495,7 +3574,7 @@ class _Processors {
     // before today opens exactly as it was.
     _portShapeSplitLabel(card) {
         const word = (card && card.trunkWord || '').trim();
-        return word ? `${word} Split` : 'Split';
+        return word ? _t('{output} Split', { output: word }) : _t('Split');
     }
 
     // The word a redundancy shape wears on its chip under the processor's
@@ -3504,9 +3583,9 @@ class _Processors {
     // stored id ("1to1", "halves"). '' for no shape.
     _redundancyShapeLabel(card, mode) {
         if (mode === '1to1') return '1:1';
-        if (mode === 'sequential') return 'Sequential';
+        if (mode === 'sequential') return _t('Sequential');
         if (mode === 'halves') return this._portShapeSplitLabel(card);
-        if (mode === 'manual') return 'Manual';
+        if (mode === 'manual') return _t('Manual');
         return mode && mode !== 'off' ? String(mode) : '';
     }
 
@@ -3523,8 +3602,8 @@ class _Processors {
         if (!word || !per || !half || trunks < 2 || half % per) return '';
         const n = half / per;
         return n === 1
-            ? ` One ${word}’s ports, backed by the other’s.`
-            : ` The back ${n} ${word}s carry the returns of the front ${n}.`;
+            ? ` ${_t('One {output}’s ports, backed by the other’s.', { output: word })}`
+            : ` ${_t('The back {n} {output}s carry the returns of the front {n}.', { n, output: word })}`;
     }
 
     // The card's port-shape chips, in the bar's Per port zone: Sequential ·
@@ -3548,21 +3627,23 @@ class _Processors {
         const group = document.createElement('div');
         group.className = 'hw-pop-chips';
         group.setAttribute('role', 'radiogroup');
-        group.setAttribute('aria-label', 'Port shape');
+        group.setAttribute('aria-label', _t('Port shape'));
         group.dataset.lrdField = `processor-card-shape-${card.id}`;
         if (opts.pair) group.classList.add('hw-pop-chips-pair');
         const half = card.ceilingKnown && card.ceiling
             ? Math.floor(card.ceiling / 2) : null;
         const word = this.unitWordFor(proc, card);
         [...(opts.pair ? [['1to1', this._redundancyShapeLabel(card, '1to1'),
-          `1:1: another ${word} mirrors this one, port for port. `
-          + 'Pick it under the chips.']] : []),
+          this.unitText(word, {
+              card: _tk('1:1: another card mirrors this one, port for port. Pick it under the chips.'),
+              processor: _tk('1:1: another processor mirrors this one, port for port. Pick it under the chips.'),
+              other: _tk('1:1: another {unit} mirrors this one, port for port. Pick it under the chips.'),
+          })]] : []),
          ['sequential', this._redundancyShapeLabel(card, 'sequential'),
           card.ceilingKnown && card.ceiling
-              ? `1 backed by 2, 3 by 4: ${shape.mode === 'sequential'
-                  ? shape.usable : Math.ceil(card.ceiling / 2)} of `
-                + `${card.ceiling} ports usable.`
-              : '1 backed by 2, 3 by 4: even ports are the returns.'],
+              ? _t('1 backed by 2, 3 by 4: {n} of {total} ports usable.', {
+                  n: shape.mode === 'sequential' ? shape.usable : Math.ceil(card.ceiling / 2), total: card.ceiling })
+              : _t('1 backed by 2, 3 by 4: even ports are the returns.')],
          // The same split the server maps: mains are the front ceil(n/2),
          // returns the back floor(n/2) - port 1 comes back on 9 of 16.
          // Both spans named, because this is the one shape whose main
@@ -3578,18 +3659,16 @@ class _Processors {
          // "Ports 26-40 carry the returns of 1-10, 21-25." - and the
          // trunk sentence only where no box is missing between boxes.
          ['halves', this._redundancyShapeLabel(card, 'halves'), card.halvesSpans
-             ? `Ports ${card.halvesSpans.backs} carry the returns of `
-               + `${card.halvesSpans.mains}.`
+             ? _t('Ports {backs} carry the returns of {mains}.', { backs: card.halvesSpans.backs, mains: card.halvesSpans.mains })
                + ((card.gaps || []).length ? ''
                    : this._splitTrunkClause(card, half))
              : half && !card.boxFed
-             ? `Ports ${card.ceiling - half + 1}-${card.ceiling} carry the `
-               + `returns of 1-${half}.` + this._splitTrunkClause(card, half)
-             : 'The back half of the ports are the front half’s '
-               + 'returns.'],
+             ? _t('Ports {backs} carry the returns of {mains}.',
+                  { backs: `${card.ceiling - half + 1}-${card.ceiling}`, mains: `1-${half}` }) + this._splitTrunkClause(card, half)
+             : _t('The back half of the ports are the front half’s returns.')],
          ['manual', this._redundancyShapeLabel(card, 'manual'),
-          'Each port picks its backup in its chip on the hardware dock. '
-          + 'An unpicked port has no backup.'],
+          _t('Each port picks its backup in its chip on the hardware dock. '
+          + 'An unpicked port has no backup.')],
         ].forEach(([id, text, tip]) => {
             const chip = document.createElement('button');
             chip.type = 'button';

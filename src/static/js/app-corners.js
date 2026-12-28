@@ -54,11 +54,12 @@ import { sendClientLog } from './helpers.js';
 import { CORNER_ANGLE, s3dBuild, s3dCleanCorners, s3dCornerAnchor, s3dCornersOn } from './app-stage3d.js';
 
 const NS = 'http://www.w3.org/2000/svg';
-const KIND_WORD = { header: 'Header', footer: 'Footer' };
+
+const nameOf = (l) => l.name || _t('Screen {n}', { n: l.id });
 
 // "Middle of panel 3", "Between panels 3 and 4"
 export function cornerSpotLabel(at) {
-    return Number.isInteger(at) ? `Middle of panel ${at}` : `Between panels ${at - 0.5} and ${at + 0.5}`;
+    return Number.isInteger(at) ? _t('Middle of panel {n}', { n: at }) : _t('Between panels {a} and {b}', { a: at - 0.5, b: at + 0.5 });
 }
 
 // "5°", "7.5°"
@@ -67,12 +68,13 @@ const degWord = (a) => `${Math.round(Math.abs(a) * 10) / 10}°`;
 // Where the corners fold from, in words: "the middle", "the left end",
 // "panel 3", "the seam between panels 3 and 4".
 export function cornerAnchorWords(anchor, cols) {
-    if (anchor === 'left' || anchor === 0.5) return 'the left end';
-    if (anchor === 'right' || anchor === cols + 0.5) return 'the right end';
+    if (anchor === 'left' || anchor === 0.5) return _t('the left end');
+    if (anchor === 'right' || anchor === cols + 0.5) return _t('the right end');
     if (typeof anchor === 'number') {
-        return Number.isInteger(anchor) ? `panel ${anchor}` : `the seam between panels ${anchor - 0.5} and ${anchor + 0.5}`;
+        return Number.isInteger(anchor) ? _t('panel {n}', { n: anchor })
+            : _t('the seam between panels {a} and {b}', { a: anchor - 0.5, b: anchor + 0.5 });
     }
-    return 'the middle';
+    return _t('the middle');
 }
 
 // Every spot a corner can go on a screen `cols` columns wide, left to
@@ -211,7 +213,7 @@ class _Corners {
     // seam with the screen beside it, "Seam with RETURN".
     cornerSpotWords(layer, at) {
         const mirror = this._cornerMirror(layer, at);
-        return mirror ? `Seam with ${mirror.layer.name || `Screen ${mirror.layer.id}`}` : cornerSpotLabel(at);
+        return mirror ? _t('Seam with {name}', { name: nameOf(mirror.layer) }) : cornerSpotLabel(at);
     }
 
     // The screens a corner at spot `at` of `layer` changes: the one it is
@@ -370,10 +372,11 @@ class _Corners {
             if (!changed.includes(m)) changed.push(m);
         }
         if (off.length) {
-            const names = off.map(m => m.name || `Screen ${m.id}`);
-            const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+            const names = off.map(nameOf);
+            const list = _tList(names);
             this._logCorner('corner_stack_off', { screens: names }, `Corner: ${list} stacked in the group cannot fold at the same place (panels do not line up there)`, 'warn');
-            this._toast(`${list} ${off.length === 1 ? 'stands' : 'stand'} stacked with it in the group, but ${off.length === 1 ? 'its' : 'their'} panels do not line up with the corner, so ${off.length === 1 ? 'it keeps its' : 'they keep their'} corners and the group cannot stand as one joined wall in 3D.`, true, 7000);
+            this._toast(_tn('{names} stands stacked with it in the group, but its panels do not line up with the corner, so it keeps its corners and the group cannot stand as one joined wall in 3D.', '{names} stand stacked with it in the group, but their panels do not line up with the corner, so they keep their corners and the group cannot stand as one joined wall in 3D.',
+                off.length, { names: list }), true, 7000);
         }
         return moved;
     }
@@ -393,8 +396,8 @@ class _Corners {
         const curved = [];
         const seen = new Set();
         let became = 0;
-        let word = 'Header';
-        let pieceWord = 'Corner';
+        let kind = 'header';
+        let pieceWord = _t('Corner');
         for (const l of layers || []) {
             if (typeof this.riggingRow !== 'function' || !this._riggingCornersApply(l)) continue;
             const side = this.riggingSideOf(l);
@@ -424,12 +427,16 @@ class _Corners {
             const made = row.spots.filter(s => gone.some(b => on(b, s)));
             made.forEach(s => this._riggingSetCornerBars(s.owner, [s.at], true));
             became += gone.length;
-            word = KIND_WORD[row.kind] || 'Header';
+            kind = row.kind;
             if (made.length) pieceWord = RiggingMath.cornerWord(made[0].size);
             out.push(...this._riggingRowScreens(row));
         }
         if (became) {
-            this._toast(`${became === 1 ? 'A bar' : `${became} bars`} on a corner's panels made way for the ${word} Bar, ${pieceWord}. Lay the panels beside it again by hand, or press Auto.`, false, 7000);
+            const v = { piece: pieceWord };
+            const said = kind === 'footer'
+                ? _tn("A bar on a corner's panels made way for the Footer Bar, {piece}.", "{n} bars on a corner's panels made way for the Footer Bar, {piece}.", became, v)
+                : _tn("A bar on a corner's panels made way for the Header Bar, {piece}.", "{n} bars on a corner's panels made way for the Header Bar, {piece}.", became, v);
+            this._toast(`${said} ${_t('Lay the panels beside it again by hand, or press Auto.')}`, false, 7000);
         }
         return { others: out.filter((l, i) => out.indexOf(l) === i && !(layers || []).includes(l)), curved };
     }
@@ -489,13 +496,16 @@ class _Corners {
             const bare = [...panels].filter(k => !covered.has(k)).sort((a, b) => a - b).map(k => k + 1);
             if (!bare.length) continue;
             const run = bare.length > 2 && bare[bare.length - 1] - bare[0] === bare.length - 1;
-            const words = bare.length === 1 ? `Panel ${bare[0]}`
-                : run ? `Panels ${bare[0]} to ${bare[bare.length - 1]}`
-                    : `Panels ${bare.slice(0, -1).join(', ')} and ${bare[bare.length - 1]}`;
-            const name = layer.name || `Screen ${layer.id}`;
-            lines.push(`${words} of ${name} ${bare.length === 1 ? 'is' : 'are'} left without a ${kind} bar.`);
+            const v = { name: nameOf(layer), panels: _tList(bare), a: bare[0], b: bare[bare.length - 1] };
+            if (kind === 'footer') {
+                lines.push(run ? _t('Panels {a} to {b} of {name} are left without a footer bar.', v)
+                    : _tn('Panel {panels} of {name} is left without a footer bar.', 'Panels {panels} of {name} are left without a footer bar.', bare.length, v));
+            } else {
+                lines.push(run ? _t('Panels {a} to {b} of {name} are left without a header bar.', v)
+                    : _tn('Panel {panels} of {name} is left without a header bar.', 'Panels {panels} of {name} are left without a header bar.', bare.length, v));
+            }
         }
-        if (lines.length) this._toast(`${lines.join(' ')} Lay bars there by hand, or press Auto.`, false, 7000);
+        if (lines.length) this._toast(`${lines.join(' ')} ${_t('Lay bars there by hand, or press Auto.')}`, false, 7000);
     }
 
     // A Corners edit saved as one undo step: the screens it changed, the
@@ -545,7 +555,7 @@ class _Corners {
             this._logCorner('corner_refused', { screens: screens.map(l => l.name), why: 'no room for another corner' },
                 `Add Corner refused on ${screens.map(l => l.name).join(', ')}: no panel free for its corner bars`, 'warn');
         }
-        if (!changed.length && screens.length) this._toast('This screen has no room for another corner. Corners need a panel of their own for their corner bars.', true, 5000);
+        if (!changed.length && screens.length) this._toast(_t('This screen has no room for another corner. Corners need a panel of their own for their corner bars.'), true, 5000);
         this.refreshRiggingPanel();
         if (window.canvasRenderer) window.canvasRenderer.render();
     }
@@ -618,7 +628,8 @@ class _Corners {
         if (blocked.length) {
             this._logCorner('corner_refused', { at: patch.at, screens: blocked.map(l => l.name), why: 'taken or too close to another corner' },
                 `Corner move to ${patch.at} refused on ${blocked.map(l => l.name).join(', ')}: taken or too close to another corner`, 'warn');
-            this._toast(`${this.cornerSpotWords(blocked[0], patch.at)} is taken or too close to another corner on ${blocked.map(l => l.name || `Screen ${l.id}`).join(', ')}. Corners need a panel of their own for their corner bars.`, true, 6000);
+            this._toast(_t('{place} is taken or too close to another corner on {names}. Corners need a panel of their own for their corner bars.',
+                { place: this.cornerSpotWords(blocked[0], patch.at), names: blocked.map(nameOf).join(', ') }), true, 6000);
         }
         // A corner that moved splits its bars somewhere else, and so does
         // one a stacked screen took on or gave up.
@@ -696,8 +707,10 @@ class _Corners {
             if (!this._cornerFreeAt(layer, spot)) {
                 this._logCorner('corner_refused', { at: spot, screen: layer.name, why: 'too close to another corner' },
                     `Corner at ${spot} refused on ${layer.name}: too close to another corner`, 'warn');
-                const words = this.cornerSpotWords(layer, spot);
-                this._toast(`${words} is too close to another corner${this._cornerMirror(layer, spot) ? '' : ` on ${layer.name || 'this screen'}`}. Corners need a panel of their own for their corner bars.`, true, 6000);
+                const v = { place: this.cornerSpotWords(layer, spot), name: layer.name || _t('this screen') };
+                this._toast(this._cornerMirror(layer, spot)
+                    ? _t('{place} is too close to another corner. Corners need a panel of their own for their corner bars.', v)
+                    : _t('{place} is too close to another corner on {name}. Corners need a panel of their own for their corner bars.', v), true, 6000);
                 return false;
             }
             next = [...list, { at: spot, angle: CORNER_ANGLE, side }];
@@ -757,8 +770,9 @@ class _Corners {
                     // A seam the Curve (or the person, app-bends.js) bends
                     // says so: a corner there takes the place of that angle.
                     const a = Number.isInteger(v) ? 0 : (seamAngles[Math.round(v - 1.5)] || 0);
-                    const text = words(v) + (a ? `, ${curves ? 'curve' : 'bend'} ${degWord(a)}` : '')
-                        + (o.disabled ? (used.includes(v) ? ', has a corner' : ', too close') : '');
+                    const angle = degWord(a);
+                    const text = [words(v), ...(a ? [curves ? _t('curve {angle}', { angle }) : _t('bend {angle}', { angle })] : []),
+                                  ...(o.disabled ? [used.includes(v) ? _t('has a corner') : _t('too close')] : [])].join(', ');
                     if (o.textContent !== text) o.textContent = text;
                 });
                 if (document.activeElement !== sel) sel.value = String(c.at);
@@ -773,7 +787,9 @@ class _Corners {
                     gone.style.cssText = 'color: #aaa; font-size: 11px; margin-top: 2px;';
                     row.appendChild(gone);
                 }
-                gone.textContent = `This seam has no ${curves ? 'curve angle' : 'bend'} while the corner is on it. Its ${degWord(a)} comes back if the corner goes.`;
+                gone.textContent = curves
+                    ? _t('This seam has no curve angle while the corner is on it. Its {angle} comes back if the corner goes.', { angle: degWord(a) })
+                    : _t('This seam has no bend while the corner is on it. Its {angle} comes back if the corner goes.', { angle: degWord(a) });
             } else if (gone) {
                 gone.remove();
             }
@@ -793,7 +809,7 @@ class _Corners {
                 note.style.cssText = 'color: #f5a623; font-size: 11px; margin-top: 2px;';
                 host.appendChild(note);
             }
-            note.textContent = `${off === 1 ? 'A corner is' : `${off} corners are`} past this screen's last column and not built. Add columns or remove it.`;
+            note.textContent = _tn("A corner is past this screen's last column and not built. Add columns or remove it.", "{n} corners are past this screen's last column and not built. Add columns or remove it.", off);
         } else if (note) {
             note.remove();
         }
@@ -811,15 +827,15 @@ class _Corners {
                 remove.type = 'button';
                 remove.className = 'btn btn-secondary';
                 remove.setAttribute('data-corner-remove', '');
-                remove.textContent = 'Remove';
-                remove.setAttribute('data-tooltip', 'Remove the corner on the seam at this screen\'s right end.');
+                remove.textContent = _t('Remove');
+                remove.setAttribute('data-tooltip', _t("Remove the corner on the seam at this screen's right end."));
                 remove.style.setProperty('padding', '2px 6px', 'important');
                 remove.style.setProperty('font-size', '11px', 'important');
                 apartNote.append(text, remove);
                 host.appendChild(apartNote);
             }
             apartNote.dataset.corner = String(lone.at);
-            const said = 'The corner on the seam at this screen\'s right end is not built: no screen of its group stands edge to edge beside it there now. Put that screen back beside it, or remove the corner.';
+            const said = _t("The corner on the seam at this screen's right end is not built: no screen of its group stands edge to edge beside it there now. Put that screen back beside it, or remove the corner.");
             const span = apartNote.querySelector('span');
             if (span && span.textContent !== said) span.textContent = said;
         } else if (apartNote) {
@@ -836,18 +852,24 @@ class _Corners {
             // (app-curve.js riggingCornerChain).
             const row = typeof this._curveRow === 'function' ? this._curveRow(primary) : null;
             const multi = !!row && (curved ? this._curveMulti(row) : this._curveRowChains(row));
-            const words = multi
-                ? `${cornerAnchorWords(s3dCornerAnchor({ riggingCurve: this.riggingCurveFor(primary) }, row.width), row.width)} of the group`
-                : cornerAnchorWords(s3dCornerAnchor(primary, cols), cols);
+            const v = { place: multi
+                ? cornerAnchorWords(s3dCornerAnchor({ riggingCurve: this.riggingCurveFor(primary) }, row.width), row.width)
+                : cornerAnchorWords(s3dCornerAnchor(primary, cols), cols) };
             // A group that cannot stand as one wall says why, so a screen
             // folding alone is never a surprise (1.7.0 QA).
             let apart = '';
             if (!curved && row && typeof this._curveMulti === 'function' && this._curveMulti(row) && !multi) {
                 const why = row.why || (typeof this._curveBeside === 'function' ? this._curveBeside(row) : '');
-                apart = ` ${this._curveWallName(row)} cannot fold as one joined wall${why ? `: ${why}` : ''}, so this screen folds on its own.`;
+                const name = this._curveWallName(row);
+                apart = why ? _t('{name} cannot fold as one joined wall: {why}, so this screen folds on its own.', { name, why })
+                    : _t('{name} cannot fold as one joined wall, so this screen folds on its own.', { name });
             }
-            const text = `In 3D, ${words} stays put and the rest folds away from it`
-                + (curved ? ' (where the Curve\'s build starts).' : '.') + apart;
+            const stays = multi
+                ? (curved ? _t("In 3D, {place} of the group stays put and the rest folds away from it (where the Curve's build starts).", v)
+                    : _t('In 3D, {place} of the group stays put and the rest folds away from it.', v))
+                : (curved ? _t("In 3D, {place} stays put and the rest folds away from it (where the Curve's build starts).", v)
+                    : _t('In 3D, {place} stays put and the rest folds away from it.', v));
+            const text = apart ? `${stays} ${apart}` : stays;
             if (hold.textContent !== text) hold.textContent = text;
             hold.style.color = apart ? '#f5a623' : '#888';
         }
@@ -878,7 +900,7 @@ class _Corners {
         const sel = document.createElement('select');
         sel.setAttribute('data-corner-at', '');
         sel.style.cssText = 'flex: 1; min-width: 0; padding: 2px 3px; font-size: 11px;';
-        sel.setAttribute('data-tooltip', 'Where, the seam between two panels or the middle of one panel the screen bends at, or the seam with a screen of its group beside it. Columns only.');
+        sel.setAttribute('data-tooltip', _t('Where, the seam between two panels or the middle of one panel the screen bends at, or the seam with a screen of its group beside it. Columns only.'));
         spots.forEach(s => {
             const o = document.createElement('option');
             o.value = String(s);
@@ -887,8 +909,8 @@ class _Corners {
         });
         const side = document.createElement('div');
         side.style.cssText = 'display: flex; gap: 2px; flex: 1; min-width: 0;';
-        [['interior', 'Interior', 'Interior, the two sides fold toward the audience, the inside of the corner faces them.'],
-            ['exterior', 'Exterior', 'Exterior, the two sides fold away from the audience, the outside of the corner faces them.']]
+        [['interior', _t('Interior'), _t('Interior, the two sides fold toward the audience, the inside of the corner faces them.')],
+            ['exterior', _t('Exterior'), _t('Exterior, the two sides fold away from the audience, the outside of the corner faces them.')]]
             .forEach(([value, text, tip]) => {
                 const b = document.createElement('button');
                 b.type = 'button';
@@ -907,8 +929,8 @@ class _Corners {
         remove.className = 'btn btn-secondary';
         remove.setAttribute('data-corner-remove', '');
         remove.textContent = '×';
-        remove.setAttribute('aria-label', 'Remove corner');
-        remove.setAttribute('data-tooltip', 'Remove corner, the screen goes straight here again.');
+        remove.setAttribute('aria-label', _t('Remove corner'));
+        remove.setAttribute('data-tooltip', _t('Remove corner, the screen goes straight here again.'));
         remove.style.setProperty('padding', '2px 6px', 'important');
         remove.style.setProperty('font-size', '11px', 'important');
         top.append(sel, remove);

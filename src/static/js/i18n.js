@@ -12,6 +12,7 @@
 //                                             where it is shown
 //   _tList(['A', 'B', 'C'])                   "A, B and C"
 //   _tError(data, 'Could not save')           a server's error, for display
+//   _tErrors(data, 'warnings')                a list of a server's texts
 //   _tKeys('Ctrl+Shift+Z')                    a printed key
 //
 // THE ENGLISH TEXT IS THE KEY (src/i18n.py): in English each gives back the
@@ -94,10 +95,51 @@
         return typeof hit === 'string' && hit ? hit : english;
     }
 
+    // THE LOG IS IN ENGLISH (sendClientLog, helpers.js). A refusal reaches it
+    // as the sentence the reader got, so the last texts made in another
+    // language are kept with what they were made from: toEnglish(text) says
+    // one again, also where two were put together.
+    const made = new Map(), MADE = 1500;
+    function keep(out, text, values) {
+        if (now.texts === null && now !== pretending) return out;
+        made.delete(out);
+        made.set(out, { text, values });
+        if (made.size > MADE) made.delete(made.keys().next().value);
+        return out;
+    }
+    // (what the page came with, a button's words, by its translation)
+    let template = null;
+    function fromTemplate(text) {
+        if (page === 'en' || !loaded.has(page)) return undefined;
+        if (!template) {
+            const words = loaded.get(page);
+            const whole = (words === pretending ? [...words.known] : [...words.texts.keys()])
+                .filter(k => !k.includes(PLURAL_SEP) && !k.includes(CONTEXT_SEP));
+            template = new Map(whole.map(k => [words === pretending ? pretend(k) : words.texts.get(k), { text: k }]));
+        }
+        return template.get(text);
+    }
+    function toEnglish(text, deep = 0) {
+        if (page === 'en' && !made.size || typeof text !== 'string' || !text || deep > 4) return text;
+        const hit = made.get(text) || fromTemplate(text);
+        if (hit) {
+            const values = {};
+            for (const k of Object.keys(hit.values || {})) values[k] = toEnglish(hit.values[k], deep + 1);
+            return hit.values ? fill(hit.text, values) : hit.text;
+        }
+        if (deep) return text;
+        let out = text;
+        for (const s of [...made.keys()].filter(s => s.length > 5 && text.includes(s)).sort((a, b) => b.length - a.length)) {
+            if (out.includes(s)) out = out.split(s).join(toEnglish(s, 1));
+        }
+        return out;
+    }
+
     // (English is the quick way out: the canvas asks on every draw)
     function _t(text, values) {
-        const s = now.code === 'en' || !text ? text : look(text, text);
-        return values ? fill(s, values) : s;
+        if (now.code === 'en' || !text) return values ? fill(text, values) : text;
+        const s = look(text, text);
+        return keep(values ? fill(s, values) : s, text, values);
     }
 
     // For markup: a translation may hold a quote or an ampersand as well as
@@ -113,8 +155,9 @@
     }
 
     function _tc(text, context, values) {
-        const s = now.code === 'en' ? text : look(text + CONTEXT_SEP + context, text);
-        return values ? fill(s, values) : s;
+        if (now.code === 'en') return values ? fill(text, values) : text;
+        const s = look(text + CONTEXT_SEP + context, text);
+        return keep(values ? fill(s, values) : s, text, values);
     }
 
     function _tn(one, other, n, values) {
@@ -125,7 +168,8 @@
             const hit = now.texts.get(one + PLURAL_SEP + other);
             if (hit && typeof hit === 'object') s = hit[now.rule.select(Math.abs(Number(n)) || 0)] || hit.other || english;
         }
-        return fill(s, values ? { n, ...values } : { n });
+        const all = values ? { n, ...values } : { n };
+        return keep(fill(s, all), english, all);
     }
 
     const _tk = (text) => text;
@@ -134,11 +178,12 @@
     const lists = new Map();
     function _tList(items) {
         const all = items.map(String);
+        const english = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}`);
         if (now.texts) {
             if (!lists.has(now.code)) lists.set(now.code, new Intl.ListFormat(now.code, { type: 'conjunction' }));
-            return lists.get(now.code).format(all);
+            return keep(lists.get(now.code).format(all), english(all.map(s => toEnglish(s, 1))));
         }
-        return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all[all.length - 1]}`;
+        return english(all);
     }
 
     // An error the server answered with, data.error (or another field of the
@@ -147,11 +192,15 @@
     // `otherwise`: for an answer with no such text.
     function said(p) {
         const values = {};
+        const one = (v) => (v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v);
+        // (i18n.py chain: whole texts one after another)
+        if (Array.isArray(p.chain)) return p.chain.map(one).join('');
         for (const k of Object.keys(p.values || {})) {
             const v = p.values[k];
-            values[k] = Array.isArray(v) ? _tList(v)
-                : v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v;
+            values[k] = Array.isArray(v) ? _tList(v.map(one)) : one(v);
         }
+        // (values alone, "{n} {color}": nothing to look up)
+        if (!/\p{L}/u.test(p.text.replace(/\{\w+\}/g, ''))) return fill(p.text, values);
         return typeof p.other === 'string' ? _tn(p.text, p.other, values.n, values) : _t(p.text, values);
     }
     function _tError(data, otherwise, key = 'error') {
@@ -160,12 +209,23 @@
         return typeof d[key] === 'string' && d[key] ? _t(d[key]) : (otherwise || '');
     }
 
+    // A list of the server's texts, each as _tError has one.
+    function _tErrors(data, key) {
+        const all = (data || {})[key], parts = (data || {})[`${key}_said`] || [];
+        return Array.isArray(all) ? all.map((text, i) => _tError({ text, text_said: parts[i] }, '', 'text')) : [];
+    }
+
     // The keys as a keyboard prints them, "Ctrl+Shift+Z": the letters stay.
     const KEY_NAMES = new Set([_tk('Ctrl'), _tk('Cmd'), _tk('Alt'), _tk('Option'), _tk('Shift'), _tk('Tab'), _tk('Esc'),
-                               _tk('Del'), _tk('Enter'), _tk('Delete'), _tk('Backspace'), _tk('Click'), _tk('Space')]);
+                               _tk('Del'), _tk('Enter'), _tk('Backspace'), _tk('Click'), _tk('Space'), _tk('Control'), _tk('Win'),
+                               _tk('Page Up'), _tk('Page Down')]);
+    // (words that mean something else away from a keyboard)
+    const KEY_WORDS = new Map([['Up', () => _tc('Up', 'key')], ['Down', () => _tc('Down', 'key')], ['Left', () => _tc('Left', 'key')],
+                               ['Right', () => _tc('Right', 'key')], ['Home', () => _tc('Home', 'key')], ['End', () => _tc('End', 'key')],
+                               ['Insert', () => _tc('Insert', 'key')], ['Delete', () => _tc('Delete', 'key')]]);
     function _tKeys(keys) {
         if (now.code === 'en' || !keys) return keys;
-        return String(keys).split('+').map(k => (KEY_NAMES.has(k) ? _t(k) : k)).join('+');
+        return String(keys).split('+').map(k => (KEY_WORDS.has(k) ? KEY_WORDS.get(k)() : KEY_NAMES.has(k) ? _t(k) : k)).join('+');
     }
 
     // LINES IN TEXT WITHOUT SPACES. Japanese and Chinese run on with none, so
@@ -227,6 +287,19 @@
         return out;
     }
 
+    // BUILD run in English whatever is in force: a word that is stored,
+    // compared, keyed on or logged, made by code that also shows it (a pull
+    // sheet row's type). Nothing shown, and nothing that keeps text.
+    function english(build) {
+        const before = now;
+        now = loaded.get('en');
+        try {
+            return build();
+        } finally {
+            now = before;
+        }
+    }
+
     // A language's texts fetched, for within(): true once they are here.
     async function ready(code) {
         if (!code || loaded.has(code)) return true;
@@ -250,7 +323,7 @@
     }
 
     root.lrdI18n = {
-        add, within, ready, choose,
+        add, within, english, toEnglish, ready, choose,
         page: () => page,                       // the page's language
         lang: () => now.code,                   // the one in force, for a cache's key
         offered: () => settings.offered || [],
@@ -258,7 +331,7 @@
         pieces, breaks, join, joinLines,        // lines in text without spaces
         seen, pretend,
     };
-    Object.assign(root, { _t, _h, _tn, _tc, _tk, _tList, _tError, _tKeys });
+    Object.assign(root, { _t, _h, _tn, _tc, _tk, _tList, _tError, _tErrors, _tKeys });
 
     if (root.document && root.document.addEventListener) {
         root.document.addEventListener('DOMContentLoaded', () => { shown = true; });

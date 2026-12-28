@@ -99,7 +99,7 @@ class _Stage3DPng {
             'export-pull-sheet-section', 'export-binder-section'].forEach(id => show(id, false));
         const vs = this._s3dPngViewSize();
         const opt = document.querySelector('#export-3d-png-size option[value="view"]');
-        if (opt) opt.textContent = `Same as the 3D view (${vs.w} x ${vs.h})`;
+        if (opt) opt.textContent = _t('Same as the 3D view ({size})', { size: `${vs.w} x ${vs.h}` });
     }
 
     // What the dialog asks for: { view, width, height, background }.
@@ -142,14 +142,14 @@ class _Stage3DPng {
             return;
         }
         document.getElementById('export-modal').style.display = 'none';
-        if (status) status.textContent = 'Exporting 3D PNG...';
+        if (status) status.textContent = _t('Exporting 3D PNG...');
         try {
             await this.exportStage3dPng(projectName, opts);
-            if (status) status.textContent = 'Export complete!';
-            setTimeout(() => { if (status) status.textContent = 'Ready'; }, 3000);
+            if (status) status.textContent = _t('Export complete!');
+            setTimeout(() => { if (status) status.textContent = _t('Ready'); }, 3000);
         } catch (error) {
             console.error('3D PNG export error:', error);
-            if (status) status.textContent = 'Export failed!';
+            if (status) status.textContent = _t('Export failed!');
             sendClientLog('export_failed', { message: error.message, format: 'png-3d' });
             if (typeof this._toast === 'function') this._toast(error.message, true, 8000);
         }
@@ -185,8 +185,8 @@ class _Stage3DPng {
     }
 
     _s3dPngTooBig(w, h, limit, why) {
-        const msg = `${w} x ${h} is too big for this computer's graphics card. `
-            + `The most it can draw is ${limit.w} x ${limit.h}; pick a smaller size.`;
+        const msg = _t("{size} is too big for this computer's graphics card. The most it can draw is {most}; pick a smaller size.",
+            { size: `${w} x ${h}`, most: `${limit.w} x ${limit.h}` });
         sendClientLog('export_3d_png_refused', { size: [w, h], limit: [limit.w, limit.h], why },
             { area: 'export', level: 'warn', msg: `3D PNG refused: ${w}x${h}, the card draws ${limit.w}x${limit.h} at most (${why})` });
         return refusal(msg, { size: [w, h], limit: [limit.w, limit.h] });
@@ -197,18 +197,18 @@ class _Stage3DPng {
     // not draw. Resolves to the limit otherwise.
     async stage3dPngCheck(opts) {
         const w = Math.round(Number(opts && opts.width)), h = Math.round(Number(opts && opts.height));
-        if (!(w >= 1 && h >= 1)) throw refusal('Pick a size for the 3D PNG.');
+        if (!(w >= 1 && h >= 1)) throw refusal(_t('Pick a size for the 3D PNG.'));
         if (!this._s3dLayout().items.length) {
-            throw refusal('No screens on the 3D stage to export. Show a screen in Show Look first.');
+            throw refusal(_t('No screens on the 3D stage to export. Show a screen in Show Look first.'));
         }
         const st = this._s3dState();
         try {
             await this._s3dLoad();
         } catch (_) {
-            throw refusal('The 3D view could not load its drawing library, so there is no 3D PNG to save.');
+            throw refusal(_t('The 3D view could not load its drawing library, so there is no 3D PNG to save.'));
         }
         if (!st.renderer) {
-            throw refusal('The 3D PNG needs WebGL, which this browser or its graphics driver does not provide.');
+            throw refusal(_t('The 3D PNG needs WebGL, which this browser or its graphics driver does not provide.'));
         }
         const limit = this.stage3dPngLimit();
         if (limit && (w > limit.w || h > limit.h)) throw this._s3dPngTooBig(w, h, limit, 'card limit');
@@ -339,7 +339,7 @@ class _Stage3DPng {
         try {
             r2 = new T.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true, alpha: true, preserveDrawingBuffer: true });
         } catch (err) {
-            throw refusal('The 3D PNG could not get a drawing surface from the graphics card. Close other 3D windows and try again.');
+            throw refusal(_t('The 3D PNG could not get a drawing surface from the graphics card. Close other 3D windows and try again.'));
         }
         try {
             r2.setPixelRatio(1);
@@ -373,7 +373,7 @@ class _Stage3DPng {
                 marks.restore();
             }
             const blob = await new Promise((res, rej) => {
-                r2.domElement.toBlob(b => (b ? res(b) : rej(new Error('The 3D PNG could not be encoded.'))), 'image/png');
+                r2.domElement.toBlob(b => (b ? res(b) : rej(new Error(_t('The 3D PNG could not be encoded.')))), 'image/png');
             });
             const r = (v) => Math.round(v * 100) / 100;
             const camera = {

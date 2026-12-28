@@ -133,9 +133,9 @@ class _BoxPower {
 
     // The box as every power surface names it: "XD SR A".
     boxPowerTitle(box) {
-        if (!box) return 'a breakout box';
+        if (!box) return _t('a breakout box');
         return typeof this.pullBoxTitle === 'function'
-            ? this.pullBoxTitle(box) : (box.displayTitle || box.name || box.deviceName || 'a breakout box');
+            ? this.pullBoxTitle(box) : (box.displayTitle || box.name || box.deviceName || _t('a breakout box'));
     }
 
     // A box's title in the parts a narrow tag breaks it in, its model and
@@ -153,14 +153,14 @@ class _BoxPower {
     boxPowerFromText(prev, box) {
         const a = this.boxPowerTitle(prev).split(' '), b = this.boxPowerTitle(box).split(' ');
         const same = a.length > 1 && a.length === b.length && a.slice(0, -1).every((w, i) => w === b[i]);
-        return `from ${same ? a[a.length - 1] : a.join(' ')}`;
+        return _t('from {box}', { box: same ? a[a.length - 1] : a.join(' ') });
     }
 
     // A free circuit of a distro's output as its disc would read it were a
     // screen on it: "VX3-2", the name typed on the multi included; a direct
     // output's circuit by the output's name alone.
     boxPowerCircuitName(d, at) {
-        if (!d) return 'a free circuit';
+        if (!d) return _t('a free circuit');
         const fb = typeof this.faceBox === 'function' ? this.faceBox(d, at.number) : null;
         const direct = !!(fb && fb.kind === 'direct');
         for (const layer of (this.project && this.project.layers) || []) {
@@ -525,7 +525,7 @@ class _BoxPower {
     boxPowerChainShort(chain) {
         const list = chain || [];
         if (list.length <= 2) return list.map(e => this.boxPowerTitle(e.box)).join(' + ');
-        return `${this.boxPowerTitle(list[0].box)} + ${list.length - 1} more`;
+        return _t('{box} + {n} more', { box: this.boxPowerTitle(list[0].box), n: list.length - 1 });
     }
 
     // Book the distro-fed boxes onto getDistroLoads' buckets: watts, the
@@ -570,8 +570,8 @@ class _BoxPower {
             const watts = this._boxPowerChainWatts(p.chain, p.volts);
             out.push({ output: tw.output, leg: tw.leg, tail: Number(p.at.tail),
                        amps: p.volts > 0 ? watts / p.volts : 0,
-                       label: `breakout box ${this.boxPowerTitle(p.head.box)}`
-                           + (p.chain.length > 1 ? ' and its chain' : '') });
+                       label: p.chain.length > 1 ? _t('breakout box {box} and its chain', { box: this.boxPowerTitle(p.head.box) })
+                           : _t('breakout box {box}', { box: this.boxPowerTitle(p.head.box) }) });
         }
         return out;
     }
@@ -582,24 +582,25 @@ class _BoxPower {
     // (WALL)", "the 2fer of S1-1 (WALL)", "D1 3 circuit 2", "XD SR A (daisy
     // chain)".
     boxPowerWhereText(entry) {
-        if (!entry) return 'nothing';
+        if (!entry) return _t('nothing');
         const at = entry.at;
         if (at.kind === 'chain') {
             const up = this.boxPowerOf(at.from);
-            return `${up ? this.boxPowerTitle(up.box) : 'another box'} (daisy chain)`;
+            return _t('{box} (daisy chain)', { box: up ? this.boxPowerTitle(up.box) : _t('another box') });
         }
         if (at.kind === 'distro') {
             const d = this.getDistros().find(x => String(x.id) === String(at.distroId));
-            if (!d) return 'a distro';
+            if (!d) return _t('a distro');
             const fb = typeof this.faceBox === 'function' ? this.faceBox(d, at.number) : null;
             const name = this.distroBoxName(d, at.number);
-            return fb && fb.kind === 'direct' ? name : `${name} circuit ${at.tail}`;
+            return fb && fb.kind === 'direct' ? name : _t('{output} circuit {n}', { output: name, n: at.tail });
         }
         const layer = ((this.project && this.project.layers) || []).find(l => String(l.id) === String(at.layerId));
-        const label = layer ? this.getPowerCircuitLabel(layer, at.circuit) : `circuit ${at.circuit}`;
-        const scr = layer ? ` (${layer.name})` : '';
-        const run = this.boxPowerEndRun(entry);
-        return `the ${at.kind === 'fanout' ? 'start' : at.kind} of ${run ? `run ${run} of ` : ''}${label}${scr}`;
+        const label = layer ? this.getPowerCircuitLabel(layer, at.circuit) : _t('circuit {n}', { n: at.circuit });
+        const circuit = layer ? `${label} (${layer.name})` : label;
+        const n = this.boxPowerEndRun(entry);
+        if (at.kind !== 'end') return _t('the start of {circuit}', { circuit });
+        return n ? _t('the end of run {n} of {circuit}', { n, circuit }) : _t('the end of {circuit}', { circuit });
     }
 
     // Which run of its circuit a box at the end stands on, counted from 1,
@@ -617,8 +618,9 @@ class _BoxPower {
 
     // "the start", "the end", or "the end of run 2" for the binder.
     boxPowerSpotWords(entry) {
-        const run = this.boxPowerEndRun(entry);
-        return `the ${entry.at.kind === 'fanout' ? 'start' : entry.at.kind}${run ? ` of run ${run}` : ''}`;
+        const n = this.boxPowerEndRun(entry);
+        if (entry.at.kind !== 'end') return _t('the start');
+        return n ? _t('the end of run {n}', { n }) : _t('the end');
     }
 
     // How a box (or a daisy chain) at the START of a circuit is wired in,
@@ -637,9 +639,12 @@ class _BoxPower {
         const ways = c && Array.isArray(c.runIds) && c.runIds.length > 1 ? c.runIds.length : 1;
         const on = (c && c.layers && c.layers[0]) || p.layer;
         const plug = (typeof this.panelInput === 'function' && this.panelInput(on).name) || 'TRUE1';
-        const to = ways > 1 ? `the ${ways}fer` : 'the panels';
         return { ways, plug, splitter: `${plug} 2fer`,
-                 words: `on a ${plug} 2fer, other leg to ${to}`, tag: `on a ${plug} 2fer` };
+                 words: ways > 1 ? _t('on a {plug} 2fer, other leg to the {ways}fer', { plug, ways })
+                     : _t('on a {plug} 2fer, other leg to the panels', { plug }),
+                 line: ways > 1 ? _t('On a {plug} 2fer, other leg to the {ways}fer', { plug, ways })
+                     : _t('On a {plug} 2fer, other leg to the panels', { plug }),
+                 tag: _t('on a {plug} 2fer', { plug }) };
     }
 
     // The placement box `boxId` is part of (its own, or its chain head's),
@@ -705,7 +710,7 @@ class _BoxPower {
         const plugs = (pick.id === 'true1' || pick.id === 'powercon') && this._boxPowerSourcePlug(e) === pick.id;
         return { id: pick.id, name: pick.name, ft, bad, raw: bad ? String(raw) : null,
                  plugs, direct: plugs && ft === null && !bad,
-                 text: bad ? `${pick.name}, length unreadable`
+                 text: bad ? _t('{cable}, length unreadable', { cable: pick.name })
                      : (ft === null ? pick.name : this.cableText(ft, pick.name, 'circuit')) };
     }
 
@@ -717,7 +722,8 @@ class _BoxPower {
     boxPowerWiringCaption(p) {
         const wiring = this.boxPowerStartWiring(p);
         return [p.chain.map(e => this.boxPowerTitle(e.box)).join(' + '),
-                `${p.chain.length > 1 ? 'breakout boxes, daisy chain' : 'breakout box'} at ${this.boxPowerSpotWords(p.head)}`,
+                p.chain.length > 1 ? _t('breakout boxes, daisy chain at {spot}', { spot: this.boxPowerSpotWords(p.head) })
+                    : _t('breakout box at {spot}', { spot: this.boxPowerSpotWords(p.head) }),
                 this.boxPowerCableText(this.boxPowerCable(p.head.box.id)),
                 wiring ? wiring.words : ''].filter(Boolean).join(' · ');
     }
@@ -728,7 +734,7 @@ class _BoxPower {
     boxPowerCableText(cable) {
         if (!cable || cable.direct) return '';
         if (cable.bad || cable.ft != null) return cable.text;
-        return `${cable.name}, no length`;
+        return _t('{cable}, no length', { cable: cable.name });
     }
 
     // The boxes of placement `p` as the rows a cable list has them in,
@@ -740,9 +746,11 @@ class _BoxPower {
         return p.chain.map((entry, i) => ({
             entry,
             depth: (p.layer ? 1 : 0) + (i > 0 ? 1 : 0),
-            where: i > 0 ? `daisy chain from ${this.boxPowerTitle(p.chain[i - 1].box)}` : where,
-            title: `${this.boxPowerTitle(entry.box)}: powered from ${this.boxPowerWhereText(entry)}`
-                + (i === 0 && wiring ? `, ${wiring.words}` : ''),
+            where: i > 0 ? _t('daisy chain from {box}', { box: this.boxPowerTitle(p.chain[i - 1].box) }) : where,
+            title: i === 0 && wiring
+                ? _t('{box}: powered from {place}, {wiring}', { box: this.boxPowerTitle(entry.box),
+                                                               place: this.boxPowerWhereText(entry), wiring: wiring.words })
+                : _t('{box}: powered from {place}', { box: this.boxPowerTitle(entry.box), place: this.boxPowerWhereText(entry) }),
         }));
     }
 
@@ -752,14 +760,14 @@ class _BoxPower {
         return this.boxPowerOnCircuit(layer, num)
             .map(p => ({ p, run: this.boxPowerEndRun(p.head) || 0 }))
             .sort((a, b) => a.run - b.run)
-            .flatMap(({ p }) => this._boxPowerRowsOf(p, `at ${this.boxPowerSpotWords(p.head)}`));
+            .flatMap(({ p }) => this._boxPowerRowsOf(p, _t('at {spot}', { spot: this.boxPowerSpotWords(p.head) })));
     }
 
     // The rows of the boxes fed straight off circuit `tail` of output
     // `number` of `d`.
     boxPowerTailRows(d, number, tail) {
         const p = this.boxPowerAtTail(d, number, tail);
-        return p ? this._boxPowerRowsOf(p, 'breakout box') : [];
+        return p ? this._boxPowerRowsOf(p, _t('breakout box')) : [];
     }
 
     // What the length field of a box's cable holds, and its tooltip: the
@@ -771,9 +779,9 @@ class _BoxPower {
     }
 
     boxPowerLengthTitle(cable) {
-        return (cable && cable.bad ? `"${cable.raw}" is not a length: type the cable's length again. ` : '')
-            + `The cable's length, in ${this.cableUnitWord()}. It goes on the pull sheet. `
-            + (cable && cable.plugs ? 'Blank = plugs straight in, no cable.' : 'Blank = no length.')
+        return (cable && cable.bad ? `${_t("\"{text}\" is not a length: type the cable's length again.", { text: cable.raw })} ` : '')
+            + `${_t("The cable's length, in {unit}. It goes on the pull sheet.", { unit: this.cableUnitWord() })} `
+            + (cable && cable.plugs ? _t('Blank = plugs straight in, no cable.') : _t('Blank = no length.'))
             + (cable && cable.ft != null ? this.cableStockHint(cable.ft, 'circuit') : '');
     }
 
@@ -804,8 +812,8 @@ class _BoxPower {
             const units = Math.min(...p.chain.map(e => this.boxPowerThruUnits(e.box) || BOX_CHAIN_MAX_BOXES));
             if (p.chain.length > units) {
                 out.push({ ...base, kind: 'units', box: p.head, units, amps: null, rated: null,
-                           text: `${this.boxPowerTitle(p.head.box)} chain: ${p.chain.length} boxes, `
-                               + `rated for ${units}.` });
+                           text: _t('{box} chain: {n} boxes, rated for {units}.',
+                                    { box: this.boxPowerTitle(p.head.box), n: p.chain.length, units }) });
             }
             p.chain.forEach((e, i) => {
                 const rated = this.boxPowerThruAmps(e.box);
@@ -814,8 +822,9 @@ class _BoxPower {
                 const amps = v > 0 ? this._boxPowerChainWatts(after, v) / v : 0;
                 if (!(amps > rated + 1e-9)) return;
                 out.push({ ...base, kind: 'amps', box: e, units, amps, rated,
-                           text: `${this.boxPowerTitle(e.box)} thru: ${amps.toFixed(2)} A to the `
-                               + `${after.length === 1 ? 'box' : 'boxes'} after it, rated for ${rated} A.` });
+                           text: _tn('{box} thru: {amps} A to the box after it, rated for {rated} A.',
+                                     '{box} thru: {amps} A to the boxes after it, rated for {rated} A.', after.length,
+                                     { box: this.boxPowerTitle(e.box), amps: amps.toFixed(2), rated }) });
             });
         }
         return out;
@@ -929,11 +938,15 @@ class _BoxPower {
         const keyOf = this._balanceCircuitKeyFn(d);
         const on = tails.map(t => this.boxPowerOnDistros().find(p => String(p.d.id) === String(d.id)
             && keyOf(Number(p.at.number), Number(p.at.tail)) === keyOf(Number(number), t))).filter(Boolean);
-        const join = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
-        const names = join(on.map(p => this.boxPowerChainShort(p.chain)));
+        const boxes = _tList(on.map(p => this.boxPowerChainShort(p.chain)));
         const many = on.length > 1 || on.some(p => p.chain.length > 1);
-        return `${tails.length > 1 ? `Circuits ${join(tails.map(String))} power` : `Circuit ${tails[0]} powers`} `
-            + `breakout box${many ? 'es' : ''} ${names}`;
+        if (tails.length > 1) {
+            const circuits = _tList(tails);
+            return many ? _t('Circuits {circuits} power breakout boxes {boxes}', { circuits, boxes })
+                : _t('Circuits {circuits} power breakout box {boxes}', { circuits, boxes });
+        }
+        return many ? _t('Circuit {n} powers breakout boxes {boxes}', { n: tails[0], boxes })
+            : _t('Circuit {n} powers breakout box {boxes}', { n: tails[0], boxes });
     }
 
     // `L` sockets of a fan of `size` for circuits nobody has placed: the
@@ -966,8 +979,11 @@ class _BoxPower {
         const L = rec.circuits.length;
         if (others + L > size || others + L + boxes.size <= size) return null;
         const left = Math.max(0, size - others - boxes.size);
-        return `${this.distroBoxName(d, Number(number))} has ${left === 0 ? 'no' : left} free circuit${left === 1 ? '' : 's'} `
-            + `for ${layer.name}'s ${L}. ${this.boxPowerTailsText(distroId, number)}.`;
+        const say = { output: this.distroBoxName(d, Number(number)), screen: layer.name, m: L,
+                      boxes: this.boxPowerTailsText(distroId, number) };
+        return left === 0 ? _t("{output} has no free circuits for {screen}'s {m}. {boxes}.", say)
+            : _tn("{output} has {n} free circuit for {screen}'s {m}. {boxes}.",
+                  "{output} has {n} free circuits for {screen}'s {m}. {boxes}.", left, say);
     }
 
     // Run `change` (a box taking or leaving a circuit of a distro) with the
@@ -1018,12 +1034,13 @@ class _BoxPower {
             const paired = !held && typeof this._facePairedHolders === 'function'
                 ? this._facePairedHolders(d, n, t)[0] : null;
             if (!held && !paired) continue;
-            const who = held ? `${held.layer.name}'s ${this.getPowerCircuitLabel(held.layer, held.circuit)}`
-                : paired.label;
-            const names = p.chain.map(e => this.boxPowerTitle(e.box)).join(' + ');
+            const say = { box: p.chain.map(e => this.boxPowerTitle(e.box)).join(' + '), place: this.boxPowerWhereText(p.head) };
             out.push({ key: `bpclash:${p.head.box.id}`, layerId: held ? held.layer.id : paired.layerId,
-                       text: `Breakout box ${names} is powered from ${this.boxPowerWhereText(p.head)}, and `
-                           + `${who} is on that circuit too. Move one of them.` });
+                       text: held
+                                  ? _t("Breakout box {box} is powered from {place}, and {screen}'s {circuit} is on that circuit too. Move one of them.",
+                                       { ...say, screen: held.layer.name, circuit: this.getPowerCircuitLabel(held.layer, held.circuit) })
+                                  : _t('Breakout box {box} is powered from {place}, and {circuit} is on that circuit too. Move one of them.',
+                                       { ...say, circuit: paired.label }) });
         }
         return out;
     }
@@ -1083,8 +1100,8 @@ class _BoxPower {
         const taken = this._boxPowerAtSpot(at, boxId);
         if (taken) {
             sendClientLog('box_power_spot_taken', { boxId, at, holder: taken.box.id });
-            this._toast(`${this.boxPowerTitle(taken.box)} is already powered from ${this.boxPowerWhereText(taken)}. `
-                + 'Daisy chain to it, or remove it first.', true, 6000);
+            this._toast(_t('{box} is already powered from {place}. Daisy chain to it, or remove it first.',
+                { box: this.boxPowerTitle(taken.box), place: this.boxPowerWhereText(taken) }), true, 6000);
             return false;
         }
         const store = this.project.boxPower && typeof this.project.boxPower === 'object'
@@ -1094,8 +1111,9 @@ class _BoxPower {
             const d = this.getDistros().find(x => String(x.id) === String(at.distroId));
             const on = d && this._dockTailHolder(d.id, Number(at.number), Number(at.tail));
             if (on) {
-                this._toast(`${this.distroBoxName(d, at.number)} circuit ${at.tail} feeds `
-                    + `${on.layer.name}'s ${this.getPowerCircuitLabel(on.layer, on.circuit)}. Pick a free circuit.`, true, 6000);
+                this._toast(_t("{output} circuit {n} feeds {screen}'s {circuit}. Pick a free circuit.",
+                    { output: this.distroBoxName(d, at.number), n: at.tail, screen: on.layer.name,
+                      circuit: this.getPowerCircuitLabel(on.layer, on.circuit) }), true, 6000);
                 return false;
             }
         }
@@ -1450,11 +1468,10 @@ class _BoxPower {
             const title = this.boxPowerTitle(box);
             const end = rec.at.kind === 'end';
             out.push({ boxId: box.id, box, rec, layer, chained,
-                       text: `Breakout box ${title} has no power: the panel it was powered from no longer `
-                           + `${end ? 'ends' : 'starts'} a circuit${layer ? ` on ${layer.name}` : ''}.`
-                           + (chained ? ` The ${chained === 1 ? 'box' : `${chained} boxes`} daisy chained `
-                               + 'after it lost theirs too.' : '')
-                           + ' Power it again from the Power tab.' });
+                       text: [this._boxPowerLostText(title, end, layer && layer.name),
+                              chained ? _tn('The box daisy chained after it lost theirs too.',
+                                            'The {n} boxes daisy chained after it lost theirs too.', chained) : '',
+                              _t('Power it again from the Power tab.')].filter(Boolean).join(' ') });
         }
         return out;
     }
@@ -1578,9 +1595,19 @@ class _BoxPower {
         return null;
     }
 
+    // A box whose panel moved on: what it was powered from.
+    _boxPowerLostText(box, end, screen) {
+        if (!screen) {
+            return end ? _t('Breakout box {box} has no power: the panel it was powered from no longer ends a circuit.', { box })
+                : _t('Breakout box {box} has no power: the panel it was powered from no longer starts a circuit.', { box });
+        }
+        return end
+            ? _t('Breakout box {box} has no power: the panel it was powered from no longer ends a circuit on {screen}.', { box, screen })
+            : _t('Breakout box {box} has no power: the panel it was powered from no longer starts a circuit on {screen}.', { box, screen });
+    }
+
     // One power slot: a submenu of the show's boxes for spot `at`. `intro`
-    // opens each entry's tip: words the box's name follows, or a function
-    // of the box giving the whole sentence.
+    // gives each entry's tip its first sentence, from the box.
     _boxPowerSlot(label, at, intro) {
         const offered = this.boxPowerOffered();
         const here = this._boxPowerAtSpot(at);
@@ -1588,26 +1615,25 @@ class _BoxPower {
             const title = this.boxPowerTitle(box);
             const now = this.boxPowerOf(box.id);
             if (here && here.box.id === box.id) {
-                return { label: `${title} (here now)`, disabled: true,
-                         title: `${title} is powered from here already.` };
+                return { label: _t('{box} (here now)', { box: title }), disabled: true,
+                title: _t('{box} is powered from here already.', { box: title }) };
             }
             if (here) {
                 return { label: title, disabled: true,
-                         title: `${this.boxPowerTitle(here.box)} is powered from here already. `
-                             + 'Daisy chain to it, or remove it first.' };
+                         title: _t('{box} is powered from here already. Daisy chain to it, or remove it first.',
+                                   { box: this.boxPowerTitle(here.box) }) };
             }
             return {
-                label: now ? `${title} (now on ${this.boxPowerWhereText(now)})` : title,
-                title: (typeof intro === 'function' ? intro(box) : `${intro} ${title}.`)
-                    + (now ? ` It comes off ${this.boxPowerWhereText(now)}, its cable and length with it.` : '')
-                    + ' Its watts count on the circuit. One undoable step.',
+                label: now ? _t('{box} (now on {place})', { box: title, place: this.boxPowerWhereText(now) }) : title,
+                title: [intro(box),
+                    now ? _t('It comes off {place}, its cable and length with it.', { place: this.boxPowerWhereText(now) }) : '',
+                    _t('Its watts count on the circuit. One undoable step.')].filter(Boolean).join(' '),
                 run: () => this.setBoxPower(box.id, at),
             };
         });
         if (!entries.length) {
-            entries.push({ label: 'No breakout boxes', disabled: true,
-                           title: 'No CVT or XD box in the show lists a power figure. Add one to a '
-                               + 'processor card in the Data tray first.' });
+            entries.push({ label: _t('No breakout boxes'), disabled: true,
+            title: _t('No CVT or XD box in the show lists a power figure. Add one to a processor card in the Data tray first.') });
         }
         return { label, entries };
     }
@@ -1620,10 +1646,12 @@ class _BoxPower {
         const lost = !e ? this.boxPowerLost().find(x => x.boxId === boxId) : null;
         if (lost) {
             return { slots: [], items: [{
-                label: 'Remove breakout box power',
-                title: `${this.boxPowerTitle(lost.box)} has no power since its panel stopped `
-                    + `${lost.rec.at.kind === 'end' ? 'ending' : 'starting'} a circuit. This takes its feed `
-                    + 'away for good, its cable and length with it. One undoable step.',
+                label: _t('Remove breakout box power'),
+                title: lost.rec.at.kind === 'end'
+                    ? _t('{box} has no power since its panel stopped ending a circuit. This takes its feed away for good, its cable and '
+                        + 'length with it. One undoable step.', { box: this.boxPowerTitle(lost.box) })
+                    : _t('{box} has no power since its panel stopped starting a circuit. This takes its feed away for good, its cable and '
+                        + 'length with it. One undoable step.', { box: this.boxPowerTitle(lost.box) }),
                 run: () => this.removeBoxPower(boxId),
             }] };
         }
@@ -1634,11 +1662,11 @@ class _BoxPower {
         const at = after.findIndex(x => x.box.id === boxId);
         const tail = at >= 0 ? after.length - at - 1 : 0;
         const items = [{
-            label: chained ? 'Remove daisy chain' : 'Remove breakout box power',
-            title: `${title} stops getting power from ${this.boxPowerWhereText(e)}; its cable and `
-                + 'length go with it.'
-                + (tail ? ` The ${tail === 1 ? 'box' : `${tail} boxes`} chained after it lose power too.` : '')
-                + ' One undoable step.',
+            label: chained ? _t('Remove daisy chain') : _t('Remove breakout box power'),
+            title: [_t('{box} stops getting power from {place}; its cable and length go with it.',
+                       { box: title, place: this.boxPowerWhereText(e) }),
+                tail ? _tn('The box chained after it lose power too.', 'The {n} boxes chained after it lose power too.', tail) : '',
+                _t('One undoable step.')].filter(Boolean).join(' '),
             run: () => this.removeBoxPower(boxId),
         }];
         const slots = [];
@@ -1654,18 +1682,18 @@ class _BoxPower {
                     const name = this.boxPowerTitle(box);
                     const now = this.boxPowerOf(box.id);
                     return {
-                        label: now ? `${name} (now on ${this.boxPowerWhereText(now)})` : name,
-                        title: `A TRUE1 jumper from ${lastTitle}'s thru to ${name}.`
-                            + (now ? ` It comes off ${this.boxPowerWhereText(now)}.` : '')
-                            + ' One undoable step.',
+                        label: now ? _t('{box} (now on {place})', { box: name, place: this.boxPowerWhereText(now) }) : name,
+                        title: [_t("A TRUE1 jumper from {from}'s thru to {box}.", { from: lastTitle, box: name }),
+                            now ? _t('It comes off {place}.', { place: this.boxPowerWhereText(now) }) : '',
+                            _t('One undoable step.')].filter(Boolean).join(' '),
                         run: () => this.chainBoxPower(last.box.id, box.id),
                     };
                 });
             if (!entries.length) {
-                entries.push({ label: 'No other XD or XD-T', disabled: true,
-                               title: 'Only an XD or an XD-T has the TRUE1 thru a daisy chain needs.' });
+                entries.push({ label: _t('No other XD or XD-T'), disabled: true,
+                title: _t('Only an XD or an XD-T has the TRUE1 thru a daisy chain needs.') });
             }
-            slots.push({ label: last.box.id === boxId ? 'Daisy chain to' : `Daisy chain after ${lastTitle}`,
+            slots.push({ label: last.box.id === boxId ? _t('Daisy chain to') : _t('Daisy chain after {box}', { box: lastTitle }),
                          entries });
         }
         return { slots, items };
@@ -1715,16 +1743,15 @@ class _BoxPower {
                 if (!held && !fed) {
                     const fb = typeof this.faceBox === 'function' ? this.faceBox(d, number) : null;
                     const where = fb && fb.kind === 'direct'
-                        ? this.distroBoxName(d, number) : `${this.distroBoxName(d, number)} circuit ${tail}`;
+                        ? this.distroBoxName(d, number) : _t('{output} circuit {n}', { output: this.distroBoxName(d, number), n: tail });
                     if (this.boxPowerDistroOffered(d, number)) {
-                        out.slots.push(this._boxPowerSlot(`Power a breakout box from ${where}`,
+                        out.slots.push(this._boxPowerSlot(_t('Power a breakout box from {output}', { output: where }),
                             { kind: 'distro', distroId: d.id, number, tail },
-                            `${where} feeds, by itself,`));
+                            (box) => _t('{output} feeds, by itself, {box}.', { output: where, box: this.boxPowerTitle(box) })));
                     } else {
-                        out.items.push({ label: `Power a breakout box from ${where}`, disabled: true,
-                                         title: 'A breakout box takes a direct output, or a spare circuit of '
-                                             + 'a multi that already runs to a screen. Nothing runs from '
-                                             + `${this.distroBoxName(d, number)} yet.` });
+                        out.items.push({ label: _t('Power a breakout box from {output}', { output: where }), disabled: true,
+                        title: _t('A breakout box takes a direct output, or a spare circuit of a multi that already runs to a screen. '
+                            + 'Nothing runs from {output} yet.', { output: this.distroBoxName(d, number) }) });
                     }
                 }
             }
@@ -1764,15 +1791,19 @@ class _BoxPower {
         const ways = Array.isArray(c.runIds) && c.runIds.length > 1 ? c.runIds.length : 1;
         if (first) {
             const plug = this.panelInput((c.layers && c.layers[0]) || owner).name;
-            const to = ways > 1 ? `${label}'s ${ways}fer` : 'its panels';
-            out.slots.push(this._boxPowerSlot(`Power a breakout box at the start of ${label}`, spot('start'),
-                (box) => `A ${plug} 2fer at the head of ${label}: one leg to ${this.boxPowerTitle(box)}, `
-                    + `the other to ${to}. The 2fer goes on the pull sheet.`));
+            out.slots.push(this._boxPowerSlot(_t('Power a breakout box at the start of {circuit}', { circuit: label }), spot('start'),
+                (box) => (ways > 1
+                    ? _t("A {plug} 2fer at the head of {circuit}: one leg to {box}, the other to {circuit}'s {ways}fer. The 2fer goes on the pull sheet.",
+                         { plug, circuit: label, box: this.boxPowerTitle(box), ways })
+                    : _t('A {plug} 2fer at the head of {circuit}: one leg to {box}, the other to its panels. The 2fer goes on the pull sheet.',
+                         { plug, circuit: label, box: this.boxPowerTitle(box) }))));
         }
-        out.slots.push(this._boxPowerSlot(`Power a breakout box at the end of ${label}`,
+        out.slots.push(this._boxPowerSlot(_t('Power a breakout box at the end of {circuit}', { circuit: label }),
             { ...spot('end'), panel: run.tail },
-            runs.length > 1 ? `The power out of the last panel of run ${at + 1} of ${label} jumps to`
-                : `The power out of ${label}'s last panel jumps to`));
+            (box) => (runs.length > 1
+                ? _t('The power out of the last panel of run {n} of {circuit} jumps to {box}.',
+                     { n: at + 1, circuit: label, box: this.boxPowerTitle(box) })
+                : _t("The power out of {circuit}'s last panel jumps to {box}.", { circuit: label, box: this.boxPowerTitle(box) }))));
         // the boxes already on this circuit's ends, to take off
         for (const p of this.boxPowerOnCircuit(owner, c.num)) {
             if (p.at.kind === 'end' ? this._boxPowerEndKey(p.head) !== run.tail : !first) continue;
@@ -1794,14 +1825,15 @@ class _BoxPower {
         wrap.dataset.lrdBoxPower = box.id;
         const head = document.createElement('div');
         head.className = 'hw-pop-head';
-        head.textContent = 'Power in';
+        head.textContent = _t('Power in');
         wrap.appendChild(head);
         const where = document.createElement('div');
         where.className = 'hw-box-power-where';
         const p = this._boxPowerPlacementOf(box.id);
         const watts = p ? this.boxPowerWattsAt(this.boxPowerSpec(box), p.volts) : null;
-        where.textContent = `From ${this.boxPowerWhereText(e)}`
-            + (watts != null ? ` · ${Math.round(watts)} W` : ' · no power figure');
+        const place = this.boxPowerWhereText(e);
+        where.textContent = watts != null ? _t('From {place} · {watts} W', { place, watts: Math.round(watts) })
+            : _t('From {place} · no power figure', { place });
         wrap.appendChild(where);
         // at a circuit's start: how it is wired in, on its 2fer (the head
         // of a daisy chain only; the boxes after it hang off its thru)
@@ -1809,7 +1841,7 @@ class _BoxPower {
         if (wiring) {
             const how = document.createElement('div');
             how.className = 'hw-box-power-where hw-box-power-wiring';
-            how.textContent = `${wiring.words[0].toUpperCase()}${wiring.words.slice(1)}`;
+            how.textContent = wiring.line;
             wrap.appendChild(how);
         }
         const row = document.createElement('div');
@@ -1826,7 +1858,7 @@ class _BoxPower {
             sel.appendChild(op);
         });
         sel.disabled = opts.length < 2;
-        sel.title = 'The cable to the box\'s power inlet.';
+        sel.title = _t("The cable to the box's power inlet.");
         sel.addEventListener('change', () => this.setBoxPowerCable(box.id, { cable: sel.value }));
         row.appendChild(sel);
         const len = document.createElement('input');
