@@ -36,11 +36,12 @@ const NET = () => (typeof NetworkIp !== 'undefined' ? NetworkIp : null);
 const RED = '#d05a52';
 // The fields a unit has and the words each goes by.
 const UNIT_FIELDS = [
-    ['ip', 'IP', 'IP address, this unit\'s address on the show network.'],
-    ['subnet', 'Subnet', 'Subnet mask, like 255.255.255.0 or /24.'],
-    ['gateway', 'Gateway', 'Gateway, the router address, if the network has one.'],
-    ['note', 'Note', 'Note, a few words for the crew, like "control laptop port 2" or "VLAN 20".'],
+    ['ip', 'IP', _tk('IP address, this unit\'s address on the show network.')],
+    ['subnet', _tk('Subnet'), _tk('Subnet mask, like 255.255.255.0 or /24.')],
+    ['gateway', _tk('Gateway'), _tk('Gateway, the router address, if the network has one.')],
+    ['note', _tk('Note'), _tk('Note, a few words for the crew, like "control laptop port 2" or "VLAN 20".')],
 ];
+// (in the undo steps' names, which stay English)
 const WORD = { ip: 'IP', subnet: 'Subnet', gateway: 'Gateway', note: 'Note' };
 
 class _Network {
@@ -160,9 +161,9 @@ class _Network {
             // placeholder, and the tooltip says it is the one that prints
             const inherited = (field === 'subnet' || field === 'gateway') ? (show[field] || '') : '';
             const fieldTip = inherited && !unit.own[field]
-                ? `${tip} Blank uses the show's ${inherited}, which prints.` : tip;
+                ? `${_t(tip)} ${_t("Blank uses the show's {address}, which prints.", { address: inherited })}` : _t(tip);
             lines[i < 2 ? 0 : 1].appendChild(this._netField(
-                field, caption, fieldTip, unit.own[field], inherited,
+                field, field === 'ip' ? caption : _t(caption), fieldTip, unit.own[field], inherited,
                 `${prefix}-${field}-${proc.id}`,
                 (val) => this.setUnitNetworkField(proc.id, unit.slot, field, val)));
         });
@@ -172,7 +173,7 @@ class _Network {
             const warn = document.createElement('div');
             warn.className = 'hw-pop-net-dup';
             warn.dataset.lrdField = `processor-net-dup-${proc.id}-${unit.slot}`;
-            warn.textContent = `Same IP as ${NET().andList(others)}.`;
+            warn.textContent = _t('Same IP as {units}.', { units: NET().andList(others) });
             warn.title = NET().duplicateText(dup);
             box.appendChild(warn);
         }
@@ -190,9 +191,9 @@ class _Network {
         strip.className = 'hw-pop-red-strip';
         const cap = document.createElement('span');
         cap.className = 'hw-pop-red-cap';
-        cap.textContent = 'NETWORK';
-        cap.title = 'Network, each unit\'s IP, subnet, gateway and a note. '
-            + 'They print on the binder.';
+        cap.textContent = _t('NETWORK');
+        cap.title = _t('Network, each unit\'s IP, subnet, gateway and a note. '
+            + 'They print on the binder.');
         strip.appendChild(cap);
         block.appendChild(strip);
         const all = this.networkUnits();
@@ -202,14 +203,14 @@ class _Network {
         // the show's two, under a caption that says whose they are
         const showCap = document.createElement('div');
         showCap.className = 'hw-pop-net-name hw-pop-net-show';
-        showCap.textContent = 'Every processor';
-        showCap.title = 'Show subnet and gateway, used by every unit whose own is blank.';
+        showCap.textContent = _t('Every processor');
+        showCap.title = _t('Show subnet and gateway, used by every unit whose own is blank.');
         block.appendChild(showCap);
         const line = document.createElement('div');
         line.className = 'hw-pop-net-line';
         const show = this.networkShowDefaults();
-        [['subnet', 'Show subnet', 'Show subnet, every unit\'s subnet mask unless it has its own.'],
-         ['gateway', 'Show gateway', 'Show gateway, every unit\'s gateway unless it has its own.']]
+        [['subnet', _t('Show subnet'), _t('Show subnet, every unit\'s subnet mask unless it has its own.')],
+         ['gateway', _t('Show gateway'), _t('Show gateway, every unit\'s gateway unless it has its own.')]]
             .forEach(([field, caption, tip]) => {
                 line.appendChild(this._netField(field, caption, tip, show[field] || '', '',
                     `show-net-${field}`, (val) => this.setShowNetworkField(field, val)));
@@ -230,8 +231,8 @@ class _Network {
         pill.className = 'hw-dock-ippill' + (dup ? ' hw-dock-ippill-dup' : '');
         pill.dataset.lrdField = `processor-ip-pill-${proc.id}`;
         pill.textContent = unit.ip;
-        pill.title = (dup ? NET().duplicateText(dup) + ' ' : `IP ${unit.ip}. `)
-            + 'Click to open the processor\'s ⚙, where it is set.';
+        pill.title = `${dup ? NET().duplicateText(dup) : `IP ${unit.ip}.`} `
+            + _t('Click to open the processor\'s ⚙, where it is set.');
         pill.addEventListener('click', (e) => {
             e.stopPropagation();
             if (typeof this._dockOpenProcGear === 'function') this._dockOpenProcGear(proc.id);
@@ -255,8 +256,8 @@ class _Network {
             btn.style.padding = '4px 8px';
             btn.style.fontSize = '11px';
             btn.style.background = '#333';
-            btn.textContent = 'Open';
-            btn.title = `Open ${dup.units[0].name}'s ⚙, where its IP is set.`;
+            btn.textContent = _t('Open');
+            btn.title = _t("Open {name}'s ⚙, where its IP is set.", { name: dup.units[0].name });
             btn.addEventListener('click', () => {
                 if (typeof this._dockOpenProcGear === 'function') this._dockOpenProcGear(dup.units[0].procId);
             });
@@ -287,10 +288,10 @@ class _Network {
             .map(u => ({ cells: [u.name, u.ip, u.subnet, u.gateway, u.note] }));
         if (!rows.length) return null;
         return this._bTableLines(book, {
-            title: 'Network',
-            cols: [{ title: 'unit', w: 1.1, list: 2, words: true }, { title: 'ip', w: 1 },
-                   { title: 'subnet', w: 1 }, { title: 'gateway', w: 1 },
-                   { title: 'note', w: 1.2, list: 2, words: true }],
+            title: _t('Network'),
+            cols: [{ title: _t('unit'), w: 1.1, list: 2, words: true }, { title: 'ip', w: 1 },
+                   { title: _t('subnet'), w: 1 }, { title: _t('gateway'), w: 1 },
+                   { title: _t('note'), w: 1.2, list: 2, words: true }],
             rows,
         });
     }
@@ -304,18 +305,18 @@ class _Network {
         const units = this._bNetworkUnits();
         if (!NET() || !NET().anyIp(units)) return;
         const lines = this._bTableLines(book, {
-            title: `${units.length} ${units.length === 1 ? 'unit' : 'units'}`,
+            title: _tn('{n} unit', '{n} units', units.length),
             width: Math.floor(book.geo.da.w),
-            cols: [{ title: 'processor', w: 1.4, list: 2, words: true }, { title: 'model', w: 1.1, list: 2, words: true },
-                   { title: 'unit', w: 0.7 }, { title: 'ip', w: 1 }, { title: 'subnet', w: 1 },
-                   { title: 'gateway', w: 1 }, { title: 'note', w: 1.8, list: 2, words: true }],
-            rows: units.map(u => ({ cells: [u.name, u.model, u.role === 'backup' ? 'Backup' : 'Main',
+            cols: [{ title: _t('processor'), w: 1.4, list: 2, words: true }, { title: _t('model'), w: 1.1, list: 2, words: true },
+                   { title: _t('unit'), w: 0.7 }, { title: 'ip', w: 1 }, { title: _t('subnet'), w: 1 },
+                   { title: _t('gateway'), w: 1 }, { title: _t('note'), w: 1.8, list: 2, words: true }],
+            rows: units.map(u => ({ cells: [u.name, u.model, u.role === 'backup' ? _t('Backup') : _t('Main'),
                                             u.ip, u.subnet, u.gateway, u.note] })),
         });
         this._bColumnSheets(book, {
             colW: Math.floor(book.geo.da.w),
-            page: () => ({ kind: 'network', title: 'Network', sheetTitle: 'NETWORK', subject: 'Network' }),
-        }, [{ kind: 'network', name: 'Network', blocks: [{ lines }] }]);
+            page: () => ({ kind: 'network', title: _t('Network'), sheetTitle: _t('NETWORK'), subject: _t('Network') }),
+        }, [{ kind: 'network', name: _t('Network'), blocks: [{ lines }] }]);
     }
 }
 

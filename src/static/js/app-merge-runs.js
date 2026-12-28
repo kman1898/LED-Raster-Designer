@@ -207,10 +207,10 @@ class _MergeRuns {
         const nums = this.portPicksFor(owner);
         return {
             kind: 'data',
-            label: `Redraw ports ${this._portNumbersText(nums)} as one`,
-            title: `Free the cabinets of these ports and draw them as one port, `
-                + `numbered ${this._portNumberText(nums[0])}; the ports after it close up. Click the `
-                + 'cabinets in order. Enter keeps it, Esc puts the ports back.',
+            label: _t('Redraw ports {list} as one', { list: this._portNumbersText(nums) }),
+            title: _t('Free the cabinets of these ports and draw them as one port, '
+                + 'numbered {name}; the ports after it close up. Click the '
+                + 'cabinets in order. Enter keeps it, Esc puts the ports back.', { name: this._portNumberText(nums[0]) }),
             run: () => this.beginMergeRedraw(owner, nums),
         };
     }
@@ -228,23 +228,23 @@ class _MergeRuns {
         const nums = this.portPicksFor(owner);
         const redrawn = nums.filter(n => this.isRunOverridden(owner, 'data', n));
         const backToAuto = redrawn.length ? {
-            label: `${redrawn.length > 1 ? 'Ports' : 'Port'} ${this._portNumbersText(redrawn)} back to auto`,
-            title: 'Drop the hand-drawn runs; automatic routing takes their '
-                + 'cabinets back. Undo puts the drawings back.',
+            label: _tn('Port {list} back to auto', 'Ports {list} back to auto', redrawn.length,
+                { list: this._portNumbersText(redrawn) }),
+            title: _t('Drop the hand-drawn runs; automatic routing takes their '
+                + 'cabinets back. Undo puts the drawings back.'),
             run: () => this._returnPicksToAuto(owner, redrawn),
         } : null;
         const scr = ((this._assignment && this._assignment.screens) || [])
             .find(s => s.layerId === String(owner.id));
         const on = ((scr && scr.ports) || []).filter(q => q.cardId && nums.includes(q.number));
-        const word = this.showUnitWord() === 'card' ? 'a sending card' : `a ${this.showUnitWord()}`;
-        const clearLabel = `Clear ${on.length > 1 || !on.length ? 'ports' : 'port'} `
-            + this._portNumbersText(on.length ? on.map(q => q.number) : nums);
+        const clearLabel = _tn('Clear port {list}', 'Clear ports {list}', on.length,
+            { list: this._portNumbersText(on.length ? on.map(q => q.number) : nums) });
         const clear = on.length ? {
             label: clearLabel,
-            title: 'Take these ports off their sockets; they stay unattached until '
+            title: _t('Take these ports off their sockets; they stay unattached until '
                 + 'you place them again. A snake with no port left in use goes '
                 + 'too. Port names and templates are untouched, and undo puts '
-                + 'it all back.',
+                + 'it all back.'),
             run: () => {
                 sendClientLog('dock_clear', { kind: 'runs', layerId: scr.layerId,
                     indices: on.map(q => q.index) });
@@ -255,7 +255,11 @@ class _MergeRuns {
                     'Release Ports');
             },
         } : { label: clearLabel, disabled: true,
-              title: `None of these ports is attached to ${word}, so there is nothing to clear.` };
+              title: this.unitText(this.showUnitWord(), {
+                  card: _tk('None of these ports is attached to a sending card, so there is nothing to clear.'),
+                  processor: _tk('None of these ports is attached to a processor, so there is nothing to clear.'),
+                  both: _tk('None of these ports is attached to a card or processor, so there is nothing to clear.'),
+              }) };
         return { backToAuto, clear };
     }
 
@@ -337,19 +341,20 @@ class _MergeRuns {
         const load = this.customRunLoad(owner, 'data', freed);
         if (load <= cap.limit + 1e-6) return null;
         const sized = this._customRunSizing(owner, 'data', freed.map(h => h.layer), cap);
-        const ports = `Ports ${this._portNumbersText(picks)}`;
+        const ports = this._portNumbersText(picks);
         const n = freed.length;
         const px = v => Math.round(v).toLocaleString('en-US');
         if (!sized.mixed && n > sized.count) {
-            return `${ports} hold ${n} panels together, and one port takes ${sized.describe}. `
-                + 'Pick fewer ports to redraw as one.';
+            return _t('Ports {ports} hold {n} panels together, and one port takes {limit}. '
+                + 'Pick fewer ports to redraw as one.', { ports, n, limit: sized.describe });
         }
         if (!sized.mixed) {
-            return `${ports} hold ${n} panels, but one port pays for the whole rectangle around `
-                + `them: ${px(load)} px, and one port takes ${cap.at}. Pick fewer ports to redraw as one.`;
+            return _t('Ports {ports} hold {n} panels, but one port pays for the whole rectangle around '
+                + 'them: {load} px, and one port takes {limit}. Pick fewer ports to redraw as one.',
+                { ports, n, load: px(load), limit: cap.at });
         }
-        return `${ports} carry ${px(load)} px together, and one port takes ${cap.at}. `
-            + 'Pick fewer ports to redraw as one.';
+        return _t('Ports {ports} carry {load} px together, and one port takes {limit}. '
+            + 'Pick fewer ports to redraw as one.', { ports, load: px(load), limit: cap.at });
     }
 
     // Open the session: renumber the screen, free the picked cabinets, pin
@@ -444,8 +449,8 @@ class _MergeRuns {
                 return;
             }
             if (typeof this._toast === 'function') {
-                this._toast(`Draw port ${this._portNumberText(first)}: click the cabinets in order. `
-                    + `Enter keeps it, Esc puts ports ${this._portNumbersText(picks)} back.`,
+                this._toast(_t('Draw port {name}: click the cabinets in order. '
+                    + 'Enter keeps it, Esc puts ports {ports} back.', { name: this._portNumberText(first), ports: this._portNumbersText(picks) }),
                     false, 6000);
             }
             if (window.canvasRenderer) window.canvasRenderer.render();
@@ -885,12 +890,12 @@ class _MergeRuns {
             sendClientLog('old_stack_numbering_followed', { layerId: l.id, moved, followed });
             // Nothing pinned or named on the ports that moved: nothing to say.
             if (!followed) return;
-            const shown = moved.filter(([, to]) => to !== null).slice(0, 3)
-                .map(([n, to]) => `${this._portNumberText(n)} is now ${this._portNumberText(to)}`);
-            notes.push(`${l.name || 'Screen'}: this show was saved before the `
-                + `${l.portNumberOrder === 'down' ? 'Down' : 'Across'} first port order changed, so some ports have `
-                + `new numbers (${shown.join(', ')}${moved.length > 3 ? ', ...' : ''}). `
-                + 'Their card ports and names moved with their cabinets.');
+            const about = { screen: l.name || _t('Screen'), changes: this._numberChangesText(moved) };
+            notes.push(l.portNumberOrder === 'down'
+                ? _t('{screen}: this show was saved before the Down first port order changed, so some ports have '
+                    + 'new numbers ({changes}). Their card ports and names moved with their cabinets.', about)
+                : _t('{screen}: this show was saved before the Across first port order changed, so some ports have '
+                    + 'new numbers ({changes}). Their card ports and names moved with their cabinets.', about));
         });
         return notes;
     }
@@ -987,9 +992,9 @@ class _MergeRuns {
             l.leftoverFollowDue = true;
             sendClientLog('old_leftovers_held', { layerId: l.id,
                 moved: [...moves].filter(([n, to]) => to !== n) });
-            notes.push(`${l.name || 'Screen'}: this show was saved before Organized stacked its `
+            notes.push(_t('{screen}: this show was saved before Organized stacked its '
                 + 'leftovers, so some ports have new numbers. The screen is locked, so its '
-                + 'processor ports and names stay as they are until it is unlocked.');
+                + 'processor ports and names stay as they are until it is unlocked.', { screen: l.name || _t('Screen') }));
         });
         return notes.concat(this._followLeftovers(due));
     }
@@ -1045,16 +1050,22 @@ class _MergeRuns {
     // some ports have new numbers (P10 is now P9, ...). Their processor
     // ports and names moved with their cabinets."
     _leftoverNote(owner, moved, lost) {
+        const said = _t('{screen}: this show was saved before Organized stacked its '
+            + 'leftovers, so some ports have new numbers ({changes}). '
+            + 'Their processor ports and names moved with their cabinets.',
+            { screen: owner.name || _t('Screen'), changes: this._numberChangesText(moved) });
+        return !lost.length ? said : `${said} ${_tn(
+            '{list} is now part of another port, so its processor port was released.',
+            '{list} are now part of other ports, so their processor ports were released.',
+            lost.length, { list: this._portNumbersText(lost) })}`;
+    }
+
+    // "P5 is now P7, P6 is now P8, ...": the first three of `moved`,
+    // [[number, its new number or null]].
+    _numberChangesText(moved) {
         const shown = moved.filter(([, to]) => to !== null).slice(0, 3)
-            .map(([n, to]) => `${this._portNumberText(n)} is now ${this._portNumberText(to)}`);
-        const one = lost.length === 1;
-        return `${owner.name || 'Screen'}: this show was saved before Organized stacked its `
-            + `leftovers, so some ports have new numbers (${shown.join(', ')}`
-            + `${moved.length > 3 ? ', ...' : ''}). `
-            + 'Their processor ports and names moved with their cabinets.'
-            + (lost.length ? ` ${this._portNumbersText(lost)} ${one ? 'is' : 'are'} now part of `
-                + `${one ? 'another port' : 'other ports'}, so `
-                + `${one ? 'its processor port was' : 'their processor ports were'} released.` : '');
+            .map(([n, to]) => _t('{port} is now {number}', { port: this._portNumberText(n), number: this._portNumberText(to) }));
+        return shown.join(', ') + (moved.length > 3 ? ', ...' : '');
     }
 
     // The data overrides of `owner` with nothing on them: no cabinet that
@@ -1128,9 +1139,9 @@ class _MergeRuns {
         this.updatePortCapacityDisplay();
         this.updateCustomFlowUI();
         this.updatePortLabelEditor();
-        const one = empty.length === 1;
-        return `${owner.name || 'Screen'}: nothing was drawn on port${one ? '' : 's'} `
-            + `${this._portNumbersText(empty)}, so ${one ? 'it' : 'they'} went back to automatic.`;
+        return _tn('{screen}: nothing was drawn on port {list}, so it went back to automatic.',
+            '{screen}: nothing was drawn on ports {list}, so they went back to automatic.',
+            empty.length, { screen: owner.name || _t('Screen'), list: this._portNumbersText(empty) });
     }
 
     // ── A wall that shrinks (the owner, 2026-11-02) ───────────────────────
@@ -1245,13 +1256,15 @@ class _MergeRuns {
                     // once while the same hold stands (QA, 1.6.0: the data
                     // side opened a locked screen's ghost ports in silence).
                     if (typeof this._sayTrimHeld === 'function') {
-                        const one = gone.length === 1;
-                        this._sayTrimHeld(owner, 'data', [owner], null, gone.length
-                            ? `${owner.name || 'Screen'}: port${one ? '' : 's'} ${this._portNumbersText(gone)} `
-                                + ((opening || emptied === 0) ? 'had no cabinets on the wall'
-                                    : 'had only cabinets that came off the wall')
-                                + ` and ${one ? 'stays' : 'stay'} as ${one ? 'it is' : 'they are'}.`
-                            : `${owner.name || 'Screen'}: its ports keep the cabinets that came off the wall.`,
+                        const about = { screen: owner.name || _t('Screen'), list: this._portNumbersText(gone) };
+                        this._sayTrimHeld(owner, 'data', [owner], null, !gone.length
+                            ? _t('{screen}: its ports keep the cabinets that came off the wall.', about)
+                            : (opening || emptied === 0)
+                                ? _tn('{screen}: port {list} had no cabinets on the wall and stays as it is.',
+                                    '{screen}: ports {list} had no cabinets on the wall and stay as they are.', gone.length, about)
+                                : _tn('{screen}: port {list} had only cabinets that came off the wall and stays as it is.',
+                                    '{screen}: ports {list} had only cabinets that came off the wall and stay as they are.',
+                                    gone.length, about),
                         `${cut}:${gone.join(',')}`);
                     }
                 }
@@ -1338,15 +1351,24 @@ class _MergeRuns {
 
         const said = plans.filter(p => p.gone.length);
         sayAll(said.map(({ owner, gone, opening, emptyOnly }) => {
-            const one = gone.length === 1;
             // "the ports after moved up" only where a port came after.
             const ports = this._portCabinetKeys(owner);
             const after = ports.size && Math.max(...ports.keys()) >= gone[0];
-            return `${owner.name || 'Screen'}: port${one ? '' : 's'} ${this._portNumbersText(gone)} `
-                + ((opening || emptyOnly) ? 'had no cabinets on the wall'
-                    : 'had only cabinets that came off the wall')
-                + `, so ${one ? 'it is' : 'they are'} gone`
-                + (after ? ' and the ports after moved up.' : '.');
+            const about = { screen: owner.name || _t('Screen'), list: this._portNumbersText(gone) };
+            if (opening || emptyOnly) {
+                return after
+                    ? _tn('{screen}: port {list} had no cabinets on the wall, so it is gone and the ports after moved up.',
+                        '{screen}: ports {list} had no cabinets on the wall, so they are gone and the ports after moved up.',
+                        gone.length, about)
+                    : _tn('{screen}: port {list} had no cabinets on the wall, so it is gone.',
+                        '{screen}: ports {list} had no cabinets on the wall, so they are gone.', gone.length, about);
+            }
+            return after
+                ? _tn('{screen}: port {list} had only cabinets that came off the wall, so it is gone and the ports after moved up.',
+                    '{screen}: ports {list} had only cabinets that came off the wall, so they are gone and the ports after moved up.',
+                    gone.length, about)
+                : _tn('{screen}: port {list} had only cabinets that came off the wall, so it is gone.',
+                    '{screen}: ports {list} had only cabinets that came off the wall, so they are gone.', gone.length, about);
         }).concat(gapped.map(({ owner, gaps }) => this._customGapNote(owner, gaps)))
             .concat(power.notes));
         const out = plans.map(p => p.owner);
@@ -1445,16 +1467,21 @@ class _MergeRuns {
     // after the gaps nothing moved up, and the note says the numbers went
     // (the trim's own wording).
     _customGapNote(owner, gaps) {
-        const one = gaps.length === 1;
         const paths = (owner && owner.customPortPaths) || {};
         const n = Object.keys(paths).filter(k => Array.isArray(paths[k]) && paths[k].length).length;
         // A port came after a gap when the first gap is now a drawn port.
         const moved = n > 0 && Math.min(...gaps) <= n;
-        const head = `${(owner && owner.name) || 'Screen'}: port${one ? '' : 's'} ${this._portNumbersText(gaps)} `
-            + `had nothing drawn on ${one ? 'it' : 'them'}, so `;
-        if (!moved) return head + `${one ? 'it is' : 'they are'} gone.`;
-        return head + (n === 1 ? 'the port after moved up to port 1.'
-            : `the ports after moved up and run 1-${n} with no gaps.`);
+        const about = { screen: (owner && owner.name) || _t('Screen'), list: this._portNumbersText(gaps), last: n };
+        if (!moved) {
+            return _tn('{screen}: port {list} had nothing drawn on it, so it is gone.',
+                '{screen}: ports {list} had nothing drawn on them, so they are gone.', gaps.length, about);
+        }
+        return n === 1
+            ? _tn('{screen}: port {list} had nothing drawn on it, so the port after moved up to port 1.',
+                '{screen}: ports {list} had nothing drawn on them, so the port after moved up to port 1.', gaps.length, about)
+            : _tn('{screen}: port {list} had nothing drawn on it, so the ports after moved up and run 1-{last} with no gaps.',
+                '{screen}: ports {list} had nothing drawn on them, so the ports after moved up and run 1-{last} with no gaps.',
+                gaps.length, about);
     }
 
     // Does one of `layers` still wait for the open's repair (it was locked
@@ -1573,7 +1600,7 @@ class _MergeRuns {
         const owner = (this.project.layers || []).find(l => l.id === s.layerId);
         const path = ((owner && owner.customPortPaths) || {})[s.num] || [];
         if (path.length === 0) {
-            this.cancelMergeRedraw(`Nothing was drawn, so ports ${this._portNumbersText(s.picks)} stay as they were.`);
+            this.cancelMergeRedraw(_t('Nothing was drawn, so ports {ports} stay as they were.', { ports: this._portNumbersText(s.picks) }));
             return false;
         }
         // Freed cabinets the drawing did not take: on an automatic screen
@@ -1603,9 +1630,9 @@ class _MergeRuns {
             layerId: owner.id, num: s.num, picks: s.picks, drawn: path.length, left: left.length,
         });
         if (typeof this._toast === 'function') {
-            const leftover = left.length ? ` ${this._leftoverPortsNote(owner, left)}` : '';
-            this._toast(`Ports ${this._portNumbersText(s.picks)} are now port `
-                + `${this._portNumberText(s.num)}.${leftover}`, false, left.length ? 8000 : 4000);
+            const kept = _t('Ports {ports} are now port {name}.',
+                { ports: this._portNumbersText(s.picks), name: this._portNumberText(s.num) });
+            this._toast(left.length ? `${kept} ${this._leftoverPortsNote(owner, left)}` : kept, false, left.length ? 8000 : 4000);
         }
         if (window.canvasRenderer) window.canvasRenderer.render();
         return true;

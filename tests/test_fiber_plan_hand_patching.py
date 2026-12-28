@@ -82,9 +82,13 @@ def show(page, e2e_server):
 # ---- the mouse -------------------------------------------------------------
 
 def _center(page, sel):
-    b = page.locator(sel).first.bounding_box()
-    assert b, sel
-    return b['x'] + b['width'] / 2, b['y'] + b['height'] / 2
+    """Found and measured in one go: the tab draws the whole plan again when
+    its show has changed (app-fiber-plan.js _fpTick, up to 600 ms after a
+    press on Duplex or BiDi), and a dot found before that is gone after it."""
+    at = page.wait_for_function("""(sel) => { const e = document.querySelector(sel);
+        if (!e || !e.getClientRects().length) return null;
+        const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }""", arg=sel)
+    return tuple(at.json_value())
 
 
 def _dot(page, dot):

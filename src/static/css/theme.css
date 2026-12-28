@@ -831,6 +831,8 @@ select, .info-select {
              0 2px 3px rgba(0,0,0,0.55),
              0 1px 0 rgba(255,255,255,0.08);
 }
+/* longer words in another language: the pill takes a second line, whole */
+html:not([lang="en"]) .hw-dock-redpill { white-space:normal; overflow-wrap:anywhere; line-height:1.35; }
 .hw-dock-redpill:hover {
   color:#fff; border-color:#e0bc5e;
   background:#34281a linear-gradient(rgba(255,255,255,0.12), rgba(0,0,0,0.10));
@@ -1116,6 +1118,12 @@ select, .info-select {
    wide as its word, Off the narrowest, so none is cut to "Per c…" */
 #hw-gear-popover .hw-pop-seg.hw-pop-seg-fit > button.hw-pop-seg-btn {
   flex:1 1 auto; padding:3px 6px !important;
+}
+/* longer words in another language: a segment that does not fit goes to a
+   second line, whole */
+html:not([lang="en"]) :is(#hw-gear-popover, .hw-pop-port-plug) .hw-pop-seg { flex-wrap:wrap; row-gap:3px; }
+html:not([lang="en"]) :is(#hw-gear-popover, .hw-pop-port-plug) .hw-pop-seg > button.hw-pop-seg-btn {
+  flex:1 1 auto; max-width:100%; white-space:normal;
 }
 #hw-gear-popover .hw-pop-seg > button.hw-pop-seg-btn.hw-pop-seg-on,
 .hw-pop-port-plug .hw-pop-seg > button.hw-pop-seg-btn.hw-pop-seg-on {

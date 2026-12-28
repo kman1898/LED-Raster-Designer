@@ -4475,42 +4475,42 @@ export class LEDRasterApp {
         'novastar-armor': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 }
             ]
         },
         'novastar-coex-1g': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 }
             ]
         },
         'novastar-5g': {
             supported: true,
             capacity: { kind: 'novastar-ll', yDerate: true },
-            note: 'Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.',
-            cards: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.',
+            note: _tk('Ports must load vertically and start at the top of the canvas; a port that starts lower loses capacity. MRV328 and MRV336 cannot do low latency.'),
+            cards: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'),
             rules: [
-                { text: 'Ports load vertically and must start at the top of the canvas.' },
-                { text: 'A port starting lower keeps only (1 - Y/H) of its pixels per port.' },
+                { text: _tk('Ports load vertically and must start at the top of the canvas.') },
+                { text: _tk('A port starting lower keeps only (1 - Y/H) of its pixels per port.') },
                 {
-                    text: 'Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.',
-                    tip: 'Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.'
+                    text: _tk('Needs a supported receiving card. MRV328 and MRV336 cannot do low latency.'),
+                    tip: _tk('Receiving cards with low latency: A5S Plus, A5S Plus-N, A8S, A8S-N, A8S Pro, A10S Plus, A10S Plus-N, A10S Pro, MRV208-N, MRV412-N, MRV416-N. MRV328 and MRV336 do NOT support low latency.')
                 },
                 {
                     // v0.11.0: 5G only - novastarMinLoadWidth returns 0 everywhere
@@ -4519,37 +4519,37 @@ export class LEDRasterApp {
                     // novastarMinLoadWidth unconditionally, so the penalty is a
                     // property of the 5G port and NOT of Low Latency. Listing it
                     // here without saying so would read as a low latency cost.
-                    text: 'A port narrower than 128 px loses (128 - width) x height. On 5G that applies with or without Low Latency.',
-                    tip: 'NovaStar publish this under the 5G Ethernet Port Load Capacity table (XA50 Pro / CA50E receiving cards) only. Load width is the port\'s own width, not one cabinet\'s.'
+                    text: _tk('A port narrower than 128 px loses (128 - width) x height. On 5G that applies with or without Low Latency.'),
+                    tip: _tk('NovaStar publish this under the 5G Ethernet Port Load Capacity table (XA50 Pro / CA50E receiving cards) only. Load width is the port\'s own width, not one cabinet\'s.')
                 }
             ]
         },
         'brompton': {
             supported: true,
             capacity: { kind: 'factor', factor: 0.5 },
-            note: 'Ultra Low Latency: SX40/S8 only. HDMI input, no SDI. Halves pixels per port.',
+            note: _tk('Ultra Low Latency: SX40/S8 only. HDMI input, no SDI. Halves pixels per port.'),
             rules: [
-                { text: 'Pixels per port is halved.' },
-                { text: 'Ultra Low Latency is an SX40/S8 feature.' },
-                { text: 'HDMI input only, no SDI.' }
+                { text: _tk('Pixels per port is halved.') },
+                { text: _tk('Ultra Low Latency is an SX40/S8 feature.') },
+                { text: _tk('HDMI input only, no SDI.') }
             ]
         },
         'megapixel-1g': {
             supported: true,
             capacity: { kind: 'none' },
-            note: 'No capacity change; halves daisy-chain length in stacked columns.',
+            note: _tk('No capacity change; halves daisy-chain length in stacked columns.'),
             rules: [
-                { text: 'No change to pixels per port.' },
-                { text: 'Halves the daisy-chain length in stacked columns.' }
+                { text: _tk('No change to pixels per port.') },
+                { text: _tk('Halves the daisy-chain length in stacked columns.') }
             ]
         },
         'megapixel-2.5g': {
             supported: true,
             capacity: { kind: 'none' },
-            note: 'No capacity change; halves daisy-chain length in stacked columns.',
+            note: _tk('No capacity change; halves daisy-chain length in stacked columns.'),
             rules: [
-                { text: 'No change to pixels per port.' },
-                { text: 'Halves the daisy-chain length in stacked columns.' }
+                { text: _tk('No change to pixels per port.') },
+                { text: _tk('Halves the daisy-chain length in stacked columns.') }
             ]
         }
     };

@@ -119,7 +119,7 @@ class _DockSweep {
     // where there is no room, then the length, then the mark of a snake
     // that crosses units. The name never does.
     _snakeTagTexts(snake) {
-        const name = snake.name || 'snake';
+        const name = snake.name || _t('snake');
         const whole = this.snakeTagText(snake);
         const ft = whole.slice(this.snakeTagText(snake, false).length);
         const across = this.snakeSpansOwners(snake) ? ' ↔' : '';
@@ -168,7 +168,7 @@ class _DockSweep {
         tag.className = 'hw-dock-snake-tag';
         tag.textContent = text;
         tag.title = snakeId
-            ? `${whole}. Right-click to rename, set the home run or unsnake it.`
+            ? `${whole}. ${_t('Right-click to rename, set the home run or unsnake it.')}`
             : this._traySweepTip();
         el.appendChild(tag);
         return el;
@@ -320,15 +320,16 @@ class _DockSweep {
     }
 
     // The key that snakes the lit ports, as this computer prints it.
+    // '' where the action has no key.
     _traySweepKeyText() {
-        return typeof this.controlKeyText === 'function'
-            ? this.controlKeyText('snakePorts') : 'Alt+Enter';
+        if (typeof this.controlKeyText !== 'function') return 'Alt+Enter';
+        return this.controlKeys('snakePorts').length ? this.controlKeyText('snakePorts') : '';
     }
 
     _traySweepTip() {
         const key = this._traySweepKeyText();
-        return 'Click to snake the lit ports'
-            + (key === 'no key' ? '.' : `, or press ${key}.`);
+        return key ? _t('Click to snake the lit ports, or press {key}.', { key })
+            : _t('Click to snake the lit ports.');
     }
 
     _traySweepExtend(clientX, clientY) {
@@ -533,26 +534,29 @@ class _DockSweep {
             };
         };
         const snakeEntries = (owner, snake) => {
-            const name = snake.name || 'snake';
+            const name = snake.name || _t('snake');
             const across = this.snakeSpansOwners(snake)
-                ? ` It crosses ${this.showUnitOrBox(true)}; one edit reaches all of it.`
-                : '';
+                ? ` ${this.unitText(this.showUnitWord(), {
+                    card: _tk('It crosses cards or boxes; one edit reaches all of it.'),
+                    processor: _tk('It crosses processors or boxes; one edit reaches all of it.'),
+                    both: _tk('It crosses cards, processors or boxes; one edit reaches all of it.'),
+                })}` : '';
             entries.push({
-                label: `Rename ${name}`,
-                title: `Open the sheet on the snake’s name.${across}`,
+                label: _t('Rename {name}', { name }),
+                title: _t('Open the sheet on the snake’s name.') + across,
                 run: () => this._dataCableFocusField(owner,
                     `data-snake-name-${owner.id}-${snake.id}`),
             });
             entries.push({
-                label: `Set home run of ${name}…`,
-                title: `Open the sheet on the snake’s length.${across}`,
+                label: _t('Set home run of {name}…', { name }),
+                title: _t('Open the sheet on the snake’s length.') + across,
                 run: () => this._dataCableFocusField(owner,
                     `data-snake-ft-${owner.id}-${snake.id}`),
             });
             entries.push({
-                label: `Unsnake ${name}`,
-                title: `Take every port out of ${name}, wherever it sits; `
-                    + 'the ports stay where they are. One undo step.',
+                label: _t('Unsnake {name}', { name }),
+                title: _t('Take every port out of {name}, wherever it sits; '
+                    + 'the ports stay where they are. One undo step.', { name }),
                 run: () => {
                     this._traySweepClear();
                     if (this._snakeLoosenRefused(null, snake.id)) return;
@@ -565,9 +569,9 @@ class _DockSweep {
             });
             // The whole snake joins another: its channels become that
             // snake's, under its name and home run, and this one goes.
-            join = joinList(`Add ${name} to snake`,
-                `Every channel of ${name} joins the snake picked, which keeps `
-                    + 'its name and home run. One undo step.',
+            join = joinList(_t('Add {name} to snake', { name }),
+                _t('Every channel of {name} joins the snake picked, which keeps '
+                    + 'its name and home run. One undo step.', { name }),
                 this.snakeChoices(snake.id),
                 (into) => this.combineSnakes(snake.id, into));
         };
@@ -606,21 +610,26 @@ class _DockSweep {
             if (!whole) {
                 const key = this._traySweepKeyText();
                 entries.push({
-                    label: `Snake these ${n}`,
-                    shortcut: key === 'no key' ? '' : key,
-                    title: `Form one snake of the ${n} lit ports`
-                        + (across ? `, across the ${this.showUnitOrBox(true).replace(' or ', ' and ')} they sit `
-                            + 'on' : '')
-                        + ' - one name, one home run. One undo step.',
+                    label: _t('Snake these {n}', { n }),
+                    shortcut: key,
+                    title: !across ? _t('Form one snake of the {n} lit ports - one name, one home run. One undo step.', { n })
+                        : this.unitText(this.showUnitWord(), {
+                            card: _tk('Form one snake of the {n} lit ports, across the cards and boxes they sit on'
+                                + ' - one name, one home run. One undo step.'),
+                            processor: _tk('Form one snake of the {n} lit ports, across the processors and boxes they sit on'
+                                + ' - one name, one home run. One undo step.'),
+                            both: _tk('Form one snake of the {n} lit ports, across the cards, processors and boxes they sit on'
+                                + ' - one name, one home run. One undo step.'),
+                        }, { n }),
                     run: () => this._traySweepSnake(),
                 });
             }
             entries.push({
-                label: 'Set home run…',
+                label: _t('Set home run…'),
                 title: whole
-                    ? 'Open the sheet on the snake’s length.'
-                    : 'Snake the lit ports, then open the sheet on the '
-                        + 'new snake’s length.',
+                    ? _t('Open the sheet on the snake’s length.')
+                    : _t('Snake the lit ports, then open the sheet on the '
+                        + 'new snake’s length.'),
                 run: () => {
                     if (whole) {
                         this._traySweepClear(false);
@@ -637,9 +646,9 @@ class _DockSweep {
             });
             if (inside.some(Boolean)) {
                 entries.push({
-                    label: `Unsnake these ${n}`,
-                    title: 'Take the lit ports out of their snakes; the '
-                        + 'ports stay where they are. One undo step.',
+                    label: _t('Unsnake these {n}', { n }),
+                    title: _t('Take the lit ports out of their snakes; the '
+                        + 'ports stay where they are. One undo step.'),
                     run: () => {
                         this._traySweepClear();
                         this.loosenPorts(lit).then(() => {
@@ -650,9 +659,9 @@ class _DockSweep {
             }
             // The lit ports join a snake as its channels: every snake but
             // the one that already holds all of them.
-            join = joinList(`Add these ${n} to snake`,
-                'The lit ports join the snake picked, with its name and home '
-                    + 'run. One undo step.',
+            join = joinList(_t('Add these {n} to snake', { n }),
+                _t('The lit ports join the snake picked, with its name and home '
+                    + 'run. One undo step.'),
                 this.snakeChoices(oneSnake ? inside[0].id : null),
                 (into) => this.addPortsToSnake(lit, into));
             return { entries, join, scope: 'selection' };
@@ -678,25 +687,25 @@ class _DockSweep {
         const entries = this.snakeChoices().map(c => ({
             label: c.text,
             checked: !!snake && c.id === snake.id,
-            title: snake && c.id === snake.id ? `${title} rides this snake.`
-                : `${title} joins this snake, with its name and home run. One undo step.`,
+            title: snake && c.id === snake.id ? _t('{port} rides this snake.', { port: title })
+                : _t('{port} joins this snake, with its name and home run. One undo step.', { port: title }),
             run: pick(c.id),
         }));
         entries.push({
-            label: 'New snake', divider: entries.length > 0, run: pick('new'),
-            title: `Start a snake with ${title} alone. One undo step.`,
+            label: _t('New snake'), divider: entries.length > 0, run: pick('new'),
+            title: _t('Start a snake with {port} alone. One undo step.', { port: title }),
         });
         if (snake) {
             entries.push({
-                label: 'None', run: pick(''),
-                title: `Take ${title} out of ${snake.name || 'its snake'}. One undo step.`,
+                label: _t('None'), run: pick(''),
+                title: _t('Take {port} out of {snake}. One undo step.', { port: title, snake: snake.name || _t('its snake') }),
             });
         }
         return {
-            label: snake ? `Move only ${title} to snake` : `Add ${title} to snake`,
+            label: snake ? _t('Move only {port} to snake', { port: title }) : _t('Add {name} to snake', { name: title }),
             title: snake
-                ? `Move this one port; the rest of ${snake.name || 'its snake'} stays as it is.`
-                : 'Pick the snake this port rides, or start a new one.',
+                ? _t('Move this one port; the rest of {snake} stays as it is.', { snake: snake.name || _t('its snake') })
+                : _t('Pick the snake this port rides, or start a new one.'),
             entries,
         };
     }

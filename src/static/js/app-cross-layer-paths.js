@@ -373,17 +373,16 @@ class _CrossLayerPaths {
         const names = this._lockedErrorNames(layers);
         if (names.length === 0) return;
         const one = names.length === 1;
-        const list = one ? names[0]
-            : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+        const list = _tList(names);
         const repack = why === 'repack';
         const shared = why === 'shared';
         const said = one
-            ? (repack ? `${list} is locked, and this would repack its circuits. Unlock it to change it.`
-                : shared ? `${list} is locked, and this would move its circuits on a shared multi. Unlock it to change it.`
-                    : `${list} is locked. Unlock it to change it.`)
-            : (repack ? `${list} are locked, and this would repack their circuits. Unlock them to change them.`
-                : shared ? `${list} are locked, and this would move their circuits on a shared multi. Unlock them to change them.`
-                    : `${list} are locked. Unlock them to change them.`);
+            ? (repack ? _t('{name} is locked, and this would repack its circuits. Unlock it to change it.', { name: list })
+                : shared ? _t('{name} is locked, and this would move its circuits on a shared multi. Unlock it to change it.', { name: list })
+                    : _t('{name} is locked. Unlock it to change it.', { name: list }))
+            : (repack ? _t('{names} are locked, and this would repack their circuits. Unlock them to change them.', { names: list })
+                : shared ? _t('{names} are locked, and this would move their circuits on a shared multi. Unlock them to change them.', { names: list })
+                    : _t('{names} are locked. Unlock them to change them.', { names: list }));
         const msg = lead ? `${lead} ${said}` : said;
         // One gesture, one error: a verb guarded at its entry and again in
         // the setter it calls would otherwise say the same thing twice in
@@ -410,7 +409,7 @@ class _CrossLayerPaths {
         const say = (l) => {
             if (!l || seen.has(l.id)) return;
             seen.add(l.id);
-            names.push(l.name || `Screen ${l.id}`);
+            names.push(l.name || _t('Screen {n}', { n: l.id }));
         };
         (layers || []).forEach(l => {
             const holders = l && !l.locked ? this._halfLockHolders(l) : [];
@@ -879,8 +878,8 @@ class _CrossLayerPaths {
     }
 
     _pathLayerName(layer) {
-        if (!layer) return 'another screen';
-        return layer.name || `Screen ${layer.id}`;
+        if (!layer) return _t('another screen');
+        return layer.name || _t('Screen {n}', { n: layer.id });
     }
 
     // "port 2", or "port 2 on North Lower" when the conflict lives on a peer.
@@ -893,17 +892,17 @@ class _CrossLayerPaths {
         if (!conflict) return '';
         const circuit = kind === 'circuit' && conflict.layer
             && typeof this.getPowerCircuitLabel === 'function';
-        const base = circuit
-            ? `${kind} ${this.getPowerCircuitLabel(conflict.layer,
-                this._customCircuitHead(conflict.layer, conflict.number))}`
-            : (kind === 'port' ? `P${conflict.number}` : `${kind} ${conflict.number}`);
-        return conflict.foreign ? `${base} on ${this._pathLayerName(conflict.layer)}` : base;
+        const n = circuit
+            ? this.getPowerCircuitLabel(conflict.layer, this._customCircuitHead(conflict.layer, conflict.number))
+            : conflict.number;
+        const base = kind === 'port' ? `P${n}` : _t('circuit {name}', { name: n });
+        return conflict.foreign ? _t('{run} on {screen}', { run: base, screen: this._pathLayerName(conflict.layer) }) : base;
     }
 
     _describePathPanel(ownerLayer, panelLayer, panel) {
         const base = `R${panel.row + 1}C${panel.col + 1}`;
         if (panelLayer && ownerLayer && panelLayer.id !== ownerLayer.id) {
-            return `${base} on ${this._pathLayerName(panelLayer)}`;
+            return _t('{cabinet} on {screen}', { cabinet: base, screen: this._pathLayerName(panelLayer) });
         }
         return base;
     }

@@ -282,7 +282,7 @@ class _PortAssignment {
                     return true;
                 }
                 revert();
-                const why = data.error || 'That setting is refused.';
+                const why = _tError(data, _t('That setting is refused.'));
                 this._assignmentError = why;
                 this._assignmentNote = null;
                 if (typeof this.renderPortAssignmentPanel === 'function') {
@@ -378,7 +378,7 @@ class _PortAssignment {
                     // A refused move is not a failure to hide. It is usually
                     // "there is no run that long free", which is the thing the
                     // user needs to read.
-                    this._assignmentError = data.error || 'That move is not possible.';
+                    this._assignmentError = _tError(data, _t('That move is not possible.'));
                     this._assignmentNote = null;
                     this.renderPortAssignmentPanel();
                     // A link-cap refusal also speaks where the drop was
@@ -387,10 +387,10 @@ class _PortAssignment {
                     // 2026-11-04): the dock may be folded away.
                     if (data.canvas || data.toast) {
                         // a HELIOS link or pixel total too (`toast`)
-                        this._canvasRefusalSay(data.error);
+                        this._canvasRefusalSay(_tError(data));
                     } else if ((data.linkCap || data.mirror || data.cardMix)
                             && typeof this._dockSay === 'function') {
-                        this._dockSay(data.error);
+                        this._dockSay(_tError(data));
                     }
                     return;
                 }
@@ -401,7 +401,7 @@ class _PortAssignment {
                 // that did exactly what it was told is not a warning, and
                 // coloring the two alike trains people past both.
                 this._assignmentError = null;
-                this._assignmentNote = (data.moved && data.moved.note) || null;
+                this._assignmentNote = _tError(data.moved, '', 'note') || null;
                 // The mirror screens this edit unplugged - the copy itself
                 // released, or its source taken off the card in Copy mode
                 // that fed it (app-mirror-screens.js): their setting goes
@@ -654,7 +654,7 @@ class _PortAssignment {
         // stays a strip row, offers and all.
         (res.issues || []).filter(i => i.kind !== 'overflow')
             .forEach(issue => {
-                strip.appendChild(this._buildIssue(issue));
+                strip.appendChild(this._buildIssue({ ...issue, message: _tError(issue, '', 'message') }));
             });
     }
 
@@ -689,20 +689,25 @@ class _PortAssignment {
         btn.style.padding = '4px 8px';
         btn.style.fontSize = '11px';
         btn.style.background = '#333';
-        btn.textContent = offer.label || offer.action;
+        btn.textContent = _tError(offer, offer.action, 'label');
         // A block move re-pins the WHOLE run, this screen's existing pins
         // included. That is a real decision and the button should say so
         // before it is pressed, not after: honoring the old pins would move
         // only the rest and tear the run in two, which is the thing the
         // move exists to prevent. Other screens' pins are never touched.
         if (offer.action === 'move-block') {
-            btn.title = 'Move every port of this screen to the next free run, '
+            btn.title = _t('Move every port of this screen to the next free run, '
                 + 'in the same order, and hold them there. Every port of '
-                + 'this screen comes with it, wherever it sits now.';
+                + 'this screen comes with it, wherever it sits now.');
         } else if (offer.action === 'release') {
-            btn.title = `Take these ports off their ${this.showUnitWord()}. They stay `
-                + 'unattached until you place them again. A snake with no '
-                + 'port left in use goes too.';
+            btn.title = this.unitText(this.showUnitWord(), {
+                card: _tk('Take these ports off their card. They stay unattached until you place them again. '
+                    + 'A snake with no port left in use goes too.'),
+                processor: _tk('Take these ports off their processor. They stay unattached until you place them again. '
+                    + 'A snake with no port left in use goes too.'),
+                both: _tk('Take these ports off their card or processor. They stay unattached until you place them again. '
+                    + 'A snake with no port left in use goes too.'),
+            });
         }
         btn.addEventListener('click', () => this._takeOffer(offer));
         return btn;
@@ -720,7 +725,7 @@ class _PortAssignment {
         const said = offer.fromDock ? (data) => {
             if (data && data.error && !data.canvas
                     && typeof this._dockSay === 'function') {
-                this._dockSay(data.error);
+                this._dockSay(_tError(data));
             }
             sendClientLog('port_assignment_drop_refused',
                           { action: offer.action, layerId: offer.layerId,
@@ -779,13 +784,13 @@ class _PortAssignment {
                 // tray's line may be folded or scrolled off.
                 if ((confirmed || !data.conflict) && data.error && !data.canvas
                         && typeof this._dockSay === 'function') {
-                    this._dockSay(data.error);
+                    this._dockSay(_tError(data));
                 }
                 if (confirmed || !data.conflict) return false;
                 sendClientLog('port_assignment_place_conflict', data.conflict);
                 // Asked in the app's own dialog (app-dialogs.js).
-                this.appConfirm(`${data.error}\n\nPlace it here anyway?`,
-                    { id: 'port-place-conflict-modal', title: 'Port in use', okLabel: 'Place it' }).then(yes => {
+                this.appConfirm(`${_tError(data)}\n\n${_t('Place it here anyway?')}`,
+                    { id: 'port-place-conflict-modal', title: _t('Port in use'), okLabel: _t('Place it') }).then(yes => {
                     if (yes) {
                         this._placePort(spot, true);
                         return;
@@ -905,18 +910,17 @@ class _PortAssignment {
     // backup sockets of this unit or box are said by number.
     trayCountTitle(count, where) {
         if (!count || !count.of) return '';
+        const { taken, of } = count;
         if (where) {
-            return `${count.taken} of ${count.of} primary ports used; `
-                + `backups ride on ${where}.`;
+            return _t('{taken} of {of} primary ports used; backups ride on {place}.', { taken, of, place: where });
         }
         if (count.backups) {
-            return `${count.taken} of ${count.of} primary ports used; `
-                + (count.backups === 1
-                    ? 'the 1 backup socket fills on its own and is not counted here.'
-                    : `the ${count.backups} backup sockets fill on their own `
-                        + 'and are not counted here.');
+            return _tn('{taken} of {of} primary ports used; '
+                    + 'the {n} backup socket fills on its own and is not counted here.',
+                '{taken} of {of} primary ports used; '
+                    + 'the {n} backup sockets fill on their own and are not counted here.', count.backups, { taken, of });
         }
-        return `${count.taken} of ${count.of} ports used.`;
+        return _t('{taken} of {of} ports used.', { taken, of });
     }
 
     // ── THE PROCESSING CANVAS ─────────────────────────────────────────────
@@ -1035,7 +1039,9 @@ class _PortAssignment {
 
     // processor_catalog.canvas_limit_text's twin.
     canvasLimitText(spec, ull) {
-        const says = spec.says || 'This processor';
+        // `says` is the model with its English article ("An SX40")
+        const unit = !spec.says ? _t('This processor')
+            : lrdI18n.lang() === 'en' ? spec.says : spec.says.replace(/^(?:An?|The) /, '');
         const num = n => Number(n).toLocaleString('en-US');
         const custom = spec.custom;
         const ullRule = ull ? spec.ull : null;
@@ -1043,41 +1049,41 @@ class _PortAssignment {
         if (custom) {
             if (ullRule) {
                 const maxH = ullRule.maxH != null ? ullRule.maxH : custom.maxH;
-                const lead = says[0].toLowerCase() + says.slice(1);
-                return `With low latency on, ${lead}'s canvas is up to `
-                    + `${custom.maxW} wide and ${maxH} tall within `
-                    + `${num(custom.maxPixels)} px.`;
+                const about = { unit: spec.says ? unit[0].toLowerCase() + unit.slice(1) : '',
+                                w: custom.maxW, h: maxH, px: num(custom.maxPixels) };
+                return spec.says
+                    ? _t('With low latency on, {unit}\'s canvas is up to {w} wide and {h} tall within {px} px.', about)
+                    : _t('With low latency on, this processor\'s canvas is up to {w} wide and {h} tall within {px} px.', about);
             }
-            const head = sizes.length ? `${sizes[0]}, or ` : '';
-            return `${says}'s canvas is ${head}up to ${custom.maxW} wide and `
-                + `${custom.maxH} tall within ${num(custom.maxPixels)} px.`;
+            const about = { unit, size: sizes[0], w: custom.maxW, h: custom.maxH, px: num(custom.maxPixels) };
+            return sizes.length
+                ? _t('{unit}\'s canvas is {size}, or up to {w} wide and {h} tall within {px} px.', about)
+                : _t('{unit}\'s canvas is up to {w} wide and {h} tall within {px} px.', about);
         }
         if (sizes.length) {
-            const listed = sizes.length === 1 ? sizes[0]
-                : `${sizes.slice(0, -1).join(', ')} or ${sizes[sizes.length - 1]}`;
-            return `${says}'s canvas is ${listed}.`;
+            const [last, ...rest] = sizes.slice().reverse();
+            return rest.length
+                ? _t('{unit}\'s canvas is {sizes} or {last}.', { unit, sizes: rest.reverse().join(', '), last })
+                : _t('{unit}\'s canvas is {size}.', { unit, size: last });
         }
         if (spec.maxW === spec.maxH) {
-            return `${says}'s canvas is up to ${num(spec.maxW)} px wide or tall.`;
+            return _t('{unit}\'s canvas is up to {size} px wide or tall.', { unit, size: num(spec.maxW) });
         }
-        return `${says}'s canvas is up to ${num(spec.maxW)} px wide and `
-            + `${num(spec.maxH)} px tall.`;
+        return _t('{unit}\'s canvas is up to {w} px wide and {h} px tall.', { unit, w: num(spec.maxW), h: num(spec.maxH) });
     }
 
     // processor_catalog.canvas_span_screens's twin: the screens that make
     // up a span ([[name, canvas], ...] in screen order), said - "A and B",
     // or "A (Canvas 2) and B (Canvas 1)" where they sit on more than one
-    // canvas. [text, plural]; ['its screens', true] where none are known.
+    // canvas. [text, plural]; ['', true] where none are known.
     canvasSpanScreens(screens) {
         const pairs = (screens || [])
             .filter(s => s && s[0] !== null && s[0] !== undefined && s[0] !== '')
             .map(s => [String(s[0]), s[1] || null]);
-        if (!pairs.length) return ['its screens', true];
+        if (!pairs.length) return ['', true];
         const canvases = new Set(pairs.map(p => p[1]).filter(Boolean));
         const named = pairs.map(([n, c]) => (canvases.size > 1 && c ? `${n} (${c})` : n));
-        const text = named.length === 1 ? named[0]
-            : `${named.slice(0, -1).join(', ')} and ${named[named.length - 1]}`;
-        return [text, named.length > 1];
+        return [_tList(named), named.length > 1];
     }
 
     // processor_catalog.canvas_fit's twin, on the device's canvas record:
@@ -1085,10 +1091,15 @@ class _PortAssignment {
     canvasFit(spec, width, height, ull, title, present, screens) {
         if (!spec || this.canvasFits(spec, width, height, ull)) return null;
         const [what, plural] = this.canvasSpanScreens(screens);
-        const verb = present ? (plural ? 'span' : 'spans') : 'would span';
-        return `${title || 'This processor'} can't take this: ${what} `
-            + `${verb} ${this.canvasExtent(width)} × ${this.canvasExtent(height)} px. `
-            + this.canvasLimitText(spec, ull);
+        const about = { unit: title || _t('This processor'), screens: what,
+                        w: this.canvasExtent(width), h: this.canvasExtent(height) };
+        const why = !what
+            ? (present ? _t('{unit} can\'t take this: its screens span {w} × {h} px.', about)
+                : _t('{unit} can\'t take this: its screens would span {w} × {h} px.', about))
+            : !present ? _t('{unit} can\'t take this: {screens} would span {w} × {h} px.', about)
+                : plural ? _t('{unit} can\'t take this: {screens} span {w} × {h} px.', about)
+                    : _t('{unit} can\'t take this: {screens} spans {w} × {h} px.', about);
+        return `${why} ${this.canvasLimitText(spec, ull)}`;
     }
 
     // port_assignment.canvas_spans's twin, over the screens as

@@ -151,11 +151,11 @@ class _DockDrag {
         if (!d || !s) return;
         const cur = this.distroService(d);
         if (cur && cur.id === s.id) {
-            this._dockSay(`${this.distroLabel(d)} is already on ${s.name || s.id}.`);
+            this._dockSay(_t('{distro} is already on {service}.', { distro: this.distroLabel(d), service: s.name || s.id }));
             return;
         }
         if (this.setDistroService(d.id, s.id)) {
-            this._dockSay(`${this.distroLabel(d)} is on ${this.serviceLabel(s)}.`);
+            this._dockSay(_t('{distro} is on {service}.', { distro: this.distroLabel(d), service: this.serviceLabel(s) }));
         }
         this.renderHardwareDock();
     }
@@ -602,8 +602,8 @@ class _DockDrag {
         if (!box) return null;
         const ports = (scr.ports || []).filter(p => p.cardId);
         if (!ports.length || ports.some(p => p.cardId !== unit.cardId)) return null;
-        const says = (primary) => `${scr.name} is on ${primary}, so its backup `
-            + `already rides on ${box.displayTitle}.`;
+        const says = (primary) => _t('{screen} is on {unit}, so its backup already rides on {box}.',
+            { screen: scr.name, unit: primary, box: box.displayTitle });
         const backed = new Map((box.backsUpPorts || [])
             .map(m => [Number(m.number), m]));
         if (ports.every(p => backed.has(Number(p.port)))) {
@@ -614,7 +614,7 @@ class _DockDrag {
                     || this.cardTypedName(found.proc, card) || card.unitTitle
                     || card.deviceName;
             }))];
-            return says(titles.join(' and '));
+            return says(titles.reduce((a, b) => _t('{first} and {second}', { first: a, second: b })));
         }
         const primary = box.backupOf
             && (card.cvts || []).find(b => b.id === box.backupOf);
@@ -638,9 +638,11 @@ class _DockDrag {
             .find(p => Number(p.number) === Number(payload.port));
         if (!port || !port.mirrorOf) return null;
         const box = (card.cvts || []).find(b => b.id === port.cvtId);
-        const name = (box && box.displayTitle) || 'its box';
-        return `Port ${port.localNumber || port.number} of ${name} carries a `
-            + `copy. Drag ${name} onto the screen that should be the mirror.`;
+        const number = port.localNumber || port.number;
+        return box && box.displayTitle
+            ? _t('Port {number} of {box} carries a copy. Drag {box} onto the screen that should be the mirror.',
+                { number, box: box.displayTitle })
+            : _t('Port {number} of its box carries a copy. Drag its box onto the screen that should be the mirror.', { number });
     }
 
     // Why a whole-unit data drop on this screen is refused before any port
@@ -655,10 +657,8 @@ class _DockDrag {
             const names = typeof this._lockedErrorNames === 'function'
                 ? this._lockedErrorNames([layer]) : [layer.name];
             const one = names.length <= 1;
-            const list = one ? (names[0] || layer.name)
-                : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
-            return one ? `${list} is locked. Unlock it to change it.`
-                : `${list} are locked. Unlock them to change them.`;
+            return one ? _t('{name} is locked. Unlock it to change it.', { name: names[0] || layer.name })
+                : _t('{names} are locked. Unlock them to change them.', { names: _tList(names) });
         }
         if (typeof this.mirrorSourceOf === 'function' && this.mirrorSourceOf(layer)
                 && typeof this._mirrorErrorText === 'function') {
@@ -690,13 +690,15 @@ class _DockDrag {
         const scr = (res.screens || [])
             .find(s => s.layerId === String(layerId));
         if (!scr) {
-            return { ok: false, nums: [], message: 'That screen needs no ports.' };
+            return { ok: false, nums: [], message: _t('That screen needs no ports.') };
         }
         if (unit.type === 'box' && unit.beyondTrunks) {
             return { ok: false, nums: [],
-                     message: `${unit.title} has no trunk on its ${this.unitWordForCard(unit.cardId)}, so its `
-                        + 'ports are not delivered, so nothing can land on '
-                        + 'them.' };
+                     message: this.unitText(this.unitWordForCard(unit.cardId), {
+                         card: _tk('{box} has no trunk on its card, so its ports are not delivered, so nothing can land on them.'),
+                         processor: _tk('{box} has no trunk on its processor, so its ports are not delivered, so nothing can land on them.'),
+                         other: _tk('{box} has no trunk on its {unit}, so its ports are not delivered, so nothing can land on them.'),
+                     }, { box: unit.title }) };
         }
         const card = (res.cards || []).find(c => c.cardId === unit.cardId);
         if (card && card.platforms && scr.platform
@@ -708,15 +710,15 @@ class _DockDrag {
             const backed = this._dockBackupBoxCovers(unit, scr);
             if (backed) return { ok: false, nums: [], message: backed };
             return { ok: false, nums: [],
-                     message: `Every port of ${scr.name} is already on a `
-                        + 'processor. Clear it first.' };
+                     message: _t('Every port of {screen} is already on a '
+                        + 'processor. Clear it first.', { screen: scr.name }) };
         }
         const wanted = upTo == null
             ? unplaced : unplaced.filter(n => n <= upTo);
         if (!wanted.length) {
             return { ok: false, nums: [],
-                     message: `Port ${upTo} of ${scr.name} is already on a `
-                        + 'processor' };
+                     message: _t('Port {port} of {screen} is already on a '
+                        + 'processor', { port: upTo, screen: scr.name }) };
         }
         let free = null;
         if (unit.type === 'box') {
@@ -737,12 +739,12 @@ class _DockDrag {
         }
         if (free === 0) {
             return { ok: false, nums: [],
-                     message: `${unit.title} has no free ports` };
+                     message: _t('{unit} has no free ports', { unit: unit.title }) };
         }
         const nums = free == null ? wanted.slice() : wanted.slice(0, free);
         const text = nums.length === wanted.length
-            ? `${nums.length} port${nums.length === 1 ? '' : 's'}`
-            : `${nums.length} of ${wanted.length} ports`;
+            ? _tn('{n} port', '{n} ports', nums.length)
+            : _t('{n} of {total} ports', { n: nums.length, total: wanted.length });
         return { ok: true, nums, take: nums.length, wanted: wanted.length,
                  free, text };
     }
@@ -812,11 +814,11 @@ class _DockDrag {
         if (!s) {
             return { ok: false, glyph,
                      message: plan.length
-                        ? `Every multi on ${layer.name} already has a `
+                        ? _t('Every multi on {screen} already has a '
                             + 'distro. Drag a slot onto a circuit to move '
                             + 'one, or drag it back onto the tray to '
-                            + 'unassign it.'
-                        : `${layer.name} has no circuits to feed.` };
+                            + 'unassign it.', { screen: layer.name })
+                        : _t('{screen} has no circuits to feed.', { screen: layer.name }) };
         }
         // Dry run: the number this box would get, and where the distro's
         // legs would land with it on - read off the real naming index and
@@ -846,8 +848,8 @@ class _DockDrag {
             if (load && load.ratingA > 0 && load.over) {
                 const lim = `${+load.limitA.toFixed(1)} A`;
                 warn = load.legs
-                    ? `${this.distroLabel(d)} legs to ${load.amps.toFixed(0)} A of ${lim}`
-                    : `${this.distroLabel(d)} to ${load.amps.toFixed(0)} A of ${lim}`;
+                    ? _t('{distro} legs to {amps} A of {limit}', { distro: this.distroLabel(d), amps: load.amps.toFixed(0), limit: lim })
+                    : _t('{distro} to {amps} A of {limit}', { distro: this.distroLabel(d), amps: load.amps.toFixed(0), limit: lim });
             }
         } finally {
             if (had) map[s.soca] = prev; else delete map[s.soca];
@@ -859,10 +861,14 @@ class _DockDrag {
         return {
             ok: true, glyph, socaIndex: s.soca, nums, number, boxName,
             amps: s.amps, badge: type.badge, warn,
-            text: `${boxName} → circuit${nums.length === 1 ? '' : 's'} `
-                + `${this._fmtTails(nums)} · `
-                + `${Math.round(s.amps)} A`,
+            text: this._dropLandsText(boxName, nums, s.amps),
         };
+    }
+
+    // "SL 3 → circuits 7–12 · 81 A": where a box lands.
+    _dropLandsText(box, nums, amps) {
+        return _tn('{box} → circuit {list} · {amps} A', '{box} → circuits {list} · {amps} A', nums.length,
+            { box, list: this._fmtTails(nums), amps: Math.round(amps) });
     }
 
     // The gate every plug-shaped drop passes first - the OUTPUTS chip and
@@ -916,19 +922,19 @@ class _DockDrag {
                 if (!faceRow) {
                     const why = fits.length
                         ? this.faceBoxEligible(d, fits[0].boxes[0], layer).why
-                        : `${this.distroLabel(d)} has no multi outputs. Drag one of its `
-                            + 'outputs onto a circuit';
+                        : _t('{distro} has no multi outputs. Drag one of its '
+                            + 'outputs onto a circuit', { distro: this.distroLabel(d) });
                     return { ok: false, glyph: 'soca', message: why };
                 }
             }
             if (!faceRow) {
-                return { ok: false, glyph: 'soca', message: 'That output no longer exists.' };
+                return { ok: false, glyph: 'soca', message: _t('That output no longer exists.') };
             }
             const type = this.faceBoxType(d, faceRow.boxes[0]);
             if (!layer || (layer.type || 'screen') !== 'screen') {
                 return { ok: false, glyph: type.glyph,
-                         message: `${(layer && layer.name) || 'That screen'} `
-                            + 'draws no power.' };
+                         message: layer && layer.name ? _t('{screen} draws no power.', { screen: layer.name })
+                             : _t('That screen draws no power.') };
             }
             const el = this.faceBoxEligible(d, faceRow.boxes[0], layer, atSpec);
             // a screen at a voltage the distro's system does not give is
@@ -945,12 +951,12 @@ class _DockDrag {
             .find(t => t.id === payload.output);
         const glyph = type ? type.glyph : 'soca';
         if (!d || !type) {
-            return { ok: false, glyph, message: 'That output no longer exists.' };
+            return { ok: false, glyph, message: _t('That output no longer exists.') };
         }
         if (!layer || (layer.type || 'screen') !== 'screen') {
             return { ok: false, glyph,
-                     message: `${(layer && layer.name) || 'That screen'} `
-                        + 'draws no power.' };
+                     message: layer && layer.name ? _t('{screen} draws no power.', { screen: layer.name })
+                         : _t('That screen draws no power.') };
         }
         // The distro's SYSTEM first (1.5, bug fix 4): a screen whose voltage
         // is neither its line-to-neutral nor its line-to-line figure has no
@@ -977,9 +983,9 @@ class _DockDrag {
         const bt = this.getPowerBreakout(layer);
         if (!type.breakouts.includes(bt.id)) {
             return { ok: false, glyph,
-                     message: `${layer.name} is set to `
-                        + `${this._breakoutShortName(bt)}. Change its `
-                        + 'breakout first.' };
+                     message: _t('{screen} is set to '
+                        + '{breakout}. Change its '
+                        + 'breakout first.', { screen: layer.name, breakout: this._breakoutShortName(bt) }) };
         }
         return { ok: true, d, type, glyph };
     }
@@ -996,16 +1002,16 @@ class _DockDrag {
         const box = this.faceRowFreeBoxes(d, faceRow)[0];
         if (!box) {
             return { ok: false, glyph,
-                     message: `Every ${type.name} on ${this.distroLabel(d)} is in use.` };
+                     message: _t('Every {output} on {distro} is in use.', { output: type.name, distro: this.distroLabel(d) }) };
         }
         const plan = this.getSocaPlan(layer);
         const s = plan.find(x => !x.distroId);
         if (!s) {
             return { ok: false, glyph,
                      message: plan.length
-                        ? `Every circuit on ${layer.name} already has a distro. Drag `
-                            + 'one back onto the tray to free it.'
-                        : `${layer.name} has no circuits to feed.` };
+                        ? _t('Every circuit on {screen} already has a distro. Drag '
+                            + 'one back onto the tray to free it.', { screen: layer.name })
+                        : _t('{screen} has no circuits to feed.', { screen: layer.name }) };
         }
         const nums = direct ? [s.legs[0].circuit] : s.legs.map(g => g.circuit);
         const amps = direct ? (s.legs[0].amps || 0) : s.amps;
@@ -1014,8 +1020,7 @@ class _DockDrag {
             ok: true, glyph, face: true, direct,
             socaIndex: (!direct || s.legs.length === 1) ? s.soca : null,
             nums, number: box.number, boxName, amps, badge: type.badge, warn: null,
-            text: `${boxName} → circuit${nums.length === 1 ? '' : 's'} `
-                + `${this._fmtTails(nums)} · ${Math.round(amps)} A`,
+            text: this._dropLandsText(boxName, nums, amps),
         };
     }
 
@@ -1099,9 +1104,7 @@ class _DockDrag {
             ok: true, glyph, socaIndex: whole ? plan.seg.index : null,
             nums, number: plan.number, boxName, amps, badge: type.badge,
             warn: null,
-            text: `${boxName} → circuit${nums.length === 1 ? '' : 's'} `
-                + `${this._fmtTails(nums)} · `
-                + `${Math.round(amps)} A`,
+            text: this._dropLandsText(boxName, nums, amps),
         };
     }
 
@@ -1110,8 +1113,8 @@ class _DockDrag {
         if (r.why === 'paired' && r.busy && r.busy.length) {
             // A paired connector whose circuits are already patched
             // through its pair (1.5, ruling 7).
-            return `${payload.title} shares its circuits with ${r.busy[0].label} `
-                + '(paired). A circuit can be patched to either connector, not both.';
+            return _t('{box} shares its circuits with {circuit} '
+                + '(paired). A circuit can be patched to either connector, not both.', { box: payload.title, circuit: r.busy[0].label });
         }
         if (r.why === 'other-box') {
             // A circuit on another box is somebody's feed: the drop never
@@ -1119,17 +1122,19 @@ class _DockDrag {
             // not called a box or a breakout.
             const rec = layer && r.seg && typeof this._powerNaming === 'function'
                 ? this._powerNaming(layer).socas.get(r.seg.index) : null;
-            const where = rec && rec.name ? rec.name : 'another distro';
-            return `${label} is already on ${where}. Clear it first; `
-                + `${payload.title} never takes a circuit that is already fed.`;
+            const about = { box: payload.title, circuit: label, other: rec && rec.name };
+            return about.other
+                ? _t('{circuit} is already on {other}. Clear it first; {box} never takes a circuit that is already fed.', about)
+                : _t('{circuit} is already on another distro. Clear it first; {box} never takes a circuit that is already fed.', about);
         }
         // The place-overflow refusal, in circuits: a box with no free
         // circuit takes nothing, and no cut happens for nothing.
         const len = r.tailLen != null ? r.tailLen : r.remaining;
         const fed = typeof this.boxPowerTailsText === 'function' && payload.number != null
             ? this.boxPowerTailsText(payload.distroId, payload.number) : '';
-        return `${payload.title} has no free circuits: the ${len} circuit`
-            + `${len === 1 ? '' : 's'} up to ${label} stay where they are.${fed ? ` ${fed}.` : ''}`;
+        return _tn('{box} has no free circuits: the {n} circuit up to {circuit} stay where they are.',
+            '{box} has no free circuits: the {n} circuits up to {circuit} stay where they are.', len,
+            { box: payload.title, circuit: label }) + (fed ? ` ${fed}.` : '');
     }
 
     // The box plan per (screen, circuit), once per drag - the hit test
@@ -1239,8 +1244,8 @@ class _DockDrag {
         this.updateLayers([...new Set(touched)], true, 'Assign Multi Distro');
         this._restateNaming();
         if (plan.warn) {
-            this._dockSay(`${plan.boxName} landed on ${layer.name}: `
-                + `${plan.warn}.`);
+            this._dockSay(_t('{box} landed on {screen}: {warning}.',
+                { box: plan.boxName, screen: layer.name, warning: plan.warn }));
         }
     }
 
@@ -1287,7 +1292,7 @@ class _DockDrag {
                 const plan = this._plugDropPlan(payload, layer);
                 return {
                     label: `${name}${fig}`, disabled: !plan.ok,
-                    title: plan.ok ? `${plan.text}. One undoable step.` : plan.message,
+                    title: plan.ok ? `${plan.text}. ${_t('One undoable step.')}` : plan.message,
                     run: () => {
                         sendClientLog('dock_output_pick', { payload, layerId: layer.id });
                         this._dockDropPlug(payload, { kind: 'screen', layerId: layer.id });
@@ -1296,10 +1301,10 @@ class _DockDrag {
             }
             if (!this.distroOffers(d, type.id)) {
                 return {
-                    label: `${name} does not offer ${type.name}`,
+                    label: _t('{distro} does not offer {output}', { distro: name, output: type.name }),
                     disabled: true,
-                    title: `Check ${type.name} under ${name}'s ⚙ Outputs to `
-                        + 'offer it.',
+                    title: _t("Check {output} under {distro}'s ⚙ Outputs to "
+                        + 'offer it.', { output: type.name, distro: name }),
                 };
             }
             const load = loads.find(l => l.id === d.id);
@@ -1312,8 +1317,7 @@ class _DockDrag {
                 label: `${name}${fig}`,
                 disabled: !plan.ok,
                 title: plan.ok
-                    ? `${plan.text}${plan.warn ? `. ${plan.warn}` : ''}. `
-                        + 'One undoable step.'
+                    ? `${plan.text}${plan.warn ? `. ${plan.warn}` : ''}. ${_t('One undoable step.')}`
                     : plan.message,
                 run: () => {
                     sendClientLog('dock_output_pick',
@@ -1338,7 +1342,7 @@ class _DockDrag {
             });
             if (names.size === 1) word = [...names][0];
         }
-        return { label: `Add ${word} from…`, type: type.id, entries };
+        return { label: _t('Add {output} from…', { output: word }), type: type.id, entries };
     }
 
     // The screen a right-click names, for the outputs submenu: a circuit
@@ -1515,7 +1519,7 @@ class _DockDrag {
         const scr = ((this._assignment && this._assignment.screens) || [])
             .find(s => s.layerId === String(target.layerId));
         if (!scr) {
-            this._dockSay('That screen needs no ports.');
+            this._dockSay(_t('That screen needs no ports.'));
             return;
         }
         // A card in Copy mode dropped on a SECOND screen makes it the copy
@@ -1633,10 +1637,11 @@ class _DockDrag {
                 // Take-what-fits, said out loud - the same convention
                 // place-overflow follows with spare ports: the FIRST
                 // circuits land, the rest wait.
-                this._dockSay(`${payload.title} had ${r.free} free `
-                    + `circuit${r.free === 1 ? '' : 's'} and took ${r.took} `
-                    + `of the ${r.tailLen} circuits up to ${label}; `
-                    + 'the rest stay as their own unassigned multi.');
+                this._dockSay(_tn('{box} had {n} free circuit and took {took} of the {total} circuits up to {circuit}; '
+                        + 'the rest stay as their own unassigned multi.',
+                    '{box} had {n} free circuits and took {took} of the {total} circuits up to {circuit}; '
+                        + 'the rest stay as their own unassigned multi.', r.free,
+                    { box: payload.title, took: r.took, total: r.tailLen, circuit: label }));
             }
             this._restateNaming();
             return;
@@ -1701,28 +1706,27 @@ class _DockDrag {
         const tailBox = tailD ? this.faceBox(tailD, n) : null;
         if (tailBox) {
             if (payload.tail > tailBox.size) {
-                this._dockSay(`${payload.title} has ${tailBox.size} circuit`
-                    + `${tailBox.size === 1 ? '' : 's'}.`);
+                this._dockSay(_tn('{box} has {n} circuit.', '{box} has {n} circuits.', tailBox.size, { box: payload.title }));
                 return;
             }
             const tails = [Number(payload.tail)];
             if (this.boxPowerTailsOn(payload.distroId, n).has(tails[0])) {
                 this._dockSay(`${this.boxPowerTailsText(payload.distroId, n, tails)}. `
-                    + 'Remove its power first, or drop on a free circuit.');
+                    + _t('Remove its power first, or drop on a free circuit.'));
                 return;
             }
             const busy = this._facePairedHolders(tailD, n, payload.tail);
             if (busy.length) {
-                this._dockSay(`${payload.title} is the same circuit as `
-                    + `${busy[0].label} (paired). A circuit can be patched to `
-                    + 'either connector, not both.');
+                this._dockSay(_t('{tail} is the same circuit as '
+                    + '{circuit} (paired). A circuit can be patched to '
+                    + 'either connector, not both.', { tail: payload.title, circuit: busy[0].label }));
                 return;
             }
         }
         if (rec.pinned && rec.distroId === payload.distroId
                 && rec.number === n && slot.tail === payload.tail) {
             // Already exactly there - a no-op said out loud, not a refusal.
-            this._dockSay(`${label} is already on ${payload.title}.`);
+            this._dockSay(_t('{circuit} is already on {tail}.', { circuit: label, tail: payload.title }));
             return;
         }
         // The pips' own occupancy convention: a tail a PINNED member holds
@@ -1740,9 +1744,9 @@ class _DockDrag {
             if (i < 0) continue;
             if (ml === layer && m.soca === rec.index
                     && mr.circuits[i] === target.num) continue;
-            this._dockSay(`Circuit ${payload.tail} is held by ${ml.name} `
-                + `${this.getPowerCircuitLabel(ml, mr.circuits[i])}. `
-                + 'Clear it first, or drop on a free pip.');
+            this._dockSay(_t('Circuit {tail} is held by {screen} '
+                + '{circuit}. '
+                + 'Clear it first, or drop on a free pip.', { tail: payload.tail, screen: ml.name, circuit: this.getPowerCircuitLabel(ml, mr.circuits[i]) }));
             return;
         }
         const at = rec.circuits.indexOf(target.num);
@@ -1821,17 +1825,18 @@ class _DockDrag {
         if (!layer) return;
         if (this._lockedRefused(layer)) return;
         if ((layer.type || 'screen') !== 'screen') {
-            this._dockSay(`${layer.name || 'That screen'} draws no power.`);
+            this._dockSay(layer.name ? _t('{screen} draws no power.', { screen: layer.name })
+                : _t('That screen draws no power.'));
             return;
         }
         const plan = this.getSocaPlan(layer);
         const unassigned = plan.filter(s => !s.distroId);
         if (!unassigned.length) {
             this._dockSay(plan.length
-                ? `Every multi on ${layer.name} already has a distro. Drag a `
+                ? _t('Every multi on {screen} already has a distro. Drag a '
                     + 'slot onto a circuit to move one, or drag it back onto '
-                    + 'the tray to unassign it.'
-                : `${layer.name} has no circuits to feed.`);
+                    + 'the tray to unassign it.', { screen: layer.name })
+                : _t('{screen} has no circuits to feed.', { screen: layer.name }));
             return;
         }
         // The plug gate, per multi the drop would feed (2026-09-22): a
@@ -1933,7 +1938,7 @@ class _DockDrag {
     // voltage - carried so a per-multi rule has its seat).
     _distroDropRefusal(payload, layer, s) {
         const d = this.getDistros().find(x => x.id === payload.distroId);
-        if (!d) return 'That distro no longer exists.';
+        if (!d) return _t('That distro no longer exists.');
         // A face distro (1.5) feeds a multi where one of its multi outputs
         // takes it - the auto numbering deals them; refused, with the
         // first reason, where none can.
@@ -1946,13 +1951,13 @@ class _DockDrag {
         if (!type) {
             const l620 = this._l620Refusal(layer, null);
             if (l620) return `${l620}.`;
-            return `${layer.name} is set to ${this._breakoutShortName(bt)}. `
-                + 'Change its breakout first.';
+            return _t('{screen} is set to {breakout}. '
+                + 'Change its breakout first.', { screen: layer.name, breakout: this._breakoutShortName(bt) });
         }
         if (!this.distroOffers(d, type.id)) {
-            return `${this.distroLabel(d)} does not offer `
-                + `${type.name}. Check ${type.name} under its `
-                + '⚙ Outputs first.';
+            return _t('{distro} does not offer '
+                + '{output}. Check {output} under its '
+                + '⚙ Outputs first.', { distro: this.distroLabel(d), output: type.name });
         }
         const gate = this._plugGate({ distroId: d.id, output: type.id }, layer);
         return gate.ok ? null : gate.message;
