@@ -301,6 +301,16 @@ def test_an_error_carries_what_a_page_needs_to_say_it_again(client):
                             'names': ['A', 'B', 'C'],
                             'next': {'text': '{n} left', 'other': '{n} left over', 'values': {'n': 2}}}}}
         assert jsonify({'error': 'x'}).get_json() == {'error': 'x'}
+        # a list of sentences, and whole texts one after another
+        lost = i18n.say('{ports} are free', ports=[i18n.say('port {n}', n=1), i18n.say('port {n}', n=2)])
+        assert lost == 'port 1 and port 2 are free'
+        note = i18n.chain(lost, '. ', named)
+        assert note == 'port 1 and port 2 are free. Wand "A" is locked. Unlock it to change it.'
+        said = jsonify({'note': note}).get_json()
+        assert said['note'] == str(note)
+        assert [p['text'] if isinstance(p, dict) else p for p in said['note_said']['chain']] == [
+            '{ports} are free', '. ', '{name} is locked. Unlock it to change it.']
+        assert said['note_said']['chain'][0]['values']['ports'][1] == {'text': 'port {n}', 'values': {'n': 2}}
     # an English page's answer has nothing added
     with app_module.app.test_request_context('/', headers={'X-LRD-Lang': 'en'}):
         assert jsonify({'error': named}).get_json() == {'error': named}
@@ -407,9 +417,13 @@ def test_a_language_on_the_page():
                       lrdI18n.within('', () => _t('Open')), lrdI18n.within('de', () => _t('Open'))]), after: all(), switched: [...switched] };
         try { lrdI18n.within('de', () => { throw new Error('boom'); }); } catch (e) { out.threw = [e.message, lrdI18n.lang()]; }
         try { lrdI18n.within('de', async () => 1); } catch (e) { out.promise = [/finishes at once/.test(e.message), lrdI18n.lang()]; }
+        // sentences in a list, and one after another (i18n.py chain)
+        const open = { text: 'Open' }, move = { text: 'Move {name}', values: { name: [open, 'B', open] } };
+        out.chain = lrdI18n.within('de', () => _tError({ note: 'x', note_said: { text: '', chain: [move, '. ', open] } }, '', 'note'));
         console.log(JSON.stringify(out));"""
     run = subprocess.run([*NODE, '-e', script], capture_output=True, text=True, encoding='utf-8', check=True)
     out = json.loads(run.stdout)
+    assert out['chain'] == 'Öffnen, B und Öffnen bewegen. Öffnen'
     assert out['before'] == ['Open', 'Open', 'Open', 'Move Open', '1 page', '3 pages', 'Say &quot;&lt;&quot;', 'Not there',
                              'A and B', 'Ctrl+S', 'en', 'Move Open']
     de, inner_en, inner_same, inner_de = out['de']

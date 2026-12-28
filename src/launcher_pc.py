@@ -19,9 +19,11 @@ else:
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import i18n
 from launcher_settings import (
     load_settings, save_settings, get_network_interfaces, set_run_at_login,
-    get_ssl_context, regenerate_ssl_certs, get_available_browsers, open_url
+    get_ssl_context, regenerate_ssl_certs, get_available_browsers, open_url,
+    follow_language, tr
 )
 
 # Global reference to socketio for server restart
@@ -252,23 +254,29 @@ def run_tray(settings):
             return settings.get('run_at_login', False)
 
         return Menu(
-            MenuItem('Open in Browser', open_browser, default=True),
-            MenuItem('Open With', Menu(*browser_items)),
-            MenuItem('Open Browser on Launch', toggle_open_on_launch,
+            MenuItem(tr(i18n.say('Open in Browser')), open_browser, default=True),
+            MenuItem(tr(i18n.say('Open With')), Menu(*browser_items)),
+            MenuItem(tr(i18n.say('Open Browser on Launch')), toggle_open_on_launch,
                      checked=open_on_launch_checked),
             Menu.SEPARATOR,
-            MenuItem('Network', Menu(*iface_items)),
-            MenuItem(f'Port: {port}', None, enabled=False),
+            MenuItem(tr(i18n.say('Network')), Menu(*iface_items)),
+            MenuItem(tr(i18n.say('Port: {port}', port=port)), None, enabled=False),
             MenuItem('HTTPS (SSL)', toggle_https, checked=https_checked),
             Menu.SEPARATOR,
-            MenuItem(f'Running on {protocol}://{display_host}:{port}', None, enabled=False),
+            MenuItem(tr(i18n.say('Running on {url}', url=f'{protocol}://{display_host}:{port}')), None, enabled=False),
             Menu.SEPARATOR,
-            MenuItem('Run at Login', toggle_run_at_login,
+            MenuItem(tr(i18n.say('Run at Login')), toggle_run_at_login,
                      checked=run_at_login_checked),
             Menu.SEPARATOR,
-            MenuItem('Quit LED Raster Designer', quit_app),
+            MenuItem(tr(i18n.say('Quit LED Raster Designer')), quit_app),
         )
 
+    def language_changed():
+        if icon_ref[0]:
+            icon_ref[0].menu = build_menu()
+            icon_ref[0].update_menu()
+
+    follow_language(settings, language_changed)
     icon = pystray.Icon(
         name='LED Raster Designer',
         icon=create_tray_icon_image(),

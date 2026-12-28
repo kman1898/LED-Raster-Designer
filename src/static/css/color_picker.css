@@ -219,6 +219,7 @@
 .lrd-cw-moderow { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .lrd-cw-mode {
     flex: 1;
+    min-width: 0;
     box-sizing: border-box;
     padding: 4px 8px;
     background: #48484a;
@@ -229,6 +230,7 @@
     box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08) inset;
 }
 .lrd-cw-opts {
+    flex: none;
     width: 26px; height: 26px;
     border-radius: 6px;
     background: #48484a;

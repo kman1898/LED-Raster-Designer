@@ -687,8 +687,8 @@ class _Preferences {
             // The question is the app's own dialog (app-dialogs.js), not
             // the browser's confirm().
             resetBtn.addEventListener('click', async () => {
-                const yes = await this.appConfirm('Put every preference back to its default?',
-                    { id: 'preferences-reset-modal', title: 'Reset Defaults', okLabel: 'Reset' });
+                const yes = await this.appConfirm(_t('Put every preference back to its default?'),
+                    { id: 'preferences-reset-modal', title: _t('Reset Defaults'), okLabel: _t('Reset') });
                 if (!yes) return;
                 // Controls keep what the tab shows: they have their own
                 // Reset all (app-controls.js).
@@ -1183,8 +1183,8 @@ class _Preferences {
         const web = dedupe(this._webSafeFonts());
         const system = dedupe(Array.isArray(this._systemFonts) ? this._systemFonts : []);
         return [
-            { label: 'Recommended', fonts: web },
-            { label: 'Installed on this computer', fonts: system },
+            { label: _t('Recommended'), fonts: web },
+            { label: _t('Installed on this computer'), fonts: system },
         ].filter(g => g.fonts.length);
     }
 

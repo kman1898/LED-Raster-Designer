@@ -24,6 +24,7 @@ import time
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 from app import PRESETS_DIR_PATH, log_event
 
 distro_presets_bp = Blueprint('distro_presets', __name__)
@@ -257,7 +258,7 @@ def save_distro_preset():
     name = _clean_name(data.get('name'))
     body = data.get('distro')
     if not name:
-        return jsonify({'error': f'a preset needs a name of 1 to {MAX_NAME} characters'}), 400
+        return jsonify({'error': i18n.say('a preset needs a name of 1 to {n} characters', n=MAX_NAME)}), 400
     if not _valid_distro(body):
         log_event('distro_preset_rejected', {'name': name})
         return jsonify({'error': 'that is not a distro this app can open'}), 400
@@ -268,7 +269,7 @@ def save_distro_preset():
             return _unreadable_reply()
         items = [i for i in stored if _name_key(i) != name.lower()]
         if len(items) >= MAX_PRESETS:
-            return jsonify({'error': f'{MAX_PRESETS} presets are saved already. Delete one first.'}), 400
+            return jsonify({'error': i18n.say('{n} presets are saved already. Delete one first.', n=MAX_PRESETS)}), 400
         items.append({'name': name, 'distro': _clean_distro(body)})
         _write(items)
     log_event('distro_preset_saved', {'name': name})

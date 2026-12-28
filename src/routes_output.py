@@ -31,6 +31,7 @@ from urllib.parse import quote, unquote, urlencode
 
 from flask import Blueprint, Response, jsonify, request
 
+import i18n
 from app import log_event
 from output_native import OUTPUT_ID
 from routes_dialog import _is_same_machine
@@ -215,7 +216,7 @@ def feed_message(output_id):
             return jsonify({'ok': False, 'closed': True}), 404
         feed.seq += 1
         feed.data = None
-        feed.message = str(data.get('message') or 'Nothing to show.')
+        feed.message = str(data.get('message') or i18n.t('Nothing to show.', i18n.page_language()))
         feed.title = str(data.get('title') or feed.title)
         _cond.notify_all()
         seq = feed.seq

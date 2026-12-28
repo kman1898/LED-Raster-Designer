@@ -58,7 +58,7 @@ def api_check_update():
             "checksums": None,
             "installer": None,
             "can_install": False,
-            "error": f"Internal error: {type(e).__name__}: {e}",
+            "error": i18n.say('Internal error: {why}', why=f'{type(e).__name__}: {e}'),
         })
 
 
@@ -188,11 +188,11 @@ def _serve_text(path, missing):
 def api_license():
     """Return the LICENSE text as-is (Help > License)."""
     return _serve_text(_license_path(),
-                       'The license file is missing from this build.')
+                       i18n.t('The license file is missing from this build.', i18n.page_language()))
 
 
 @version_bp.route('/api/third-party-notices', methods=['GET'])
 def api_third_party_notices():
     """Return THIRD-PARTY-NOTICES as-is (Help > License, second tab)."""
     return _serve_text(_notices_path(),
-                       'The third-party notices are missing from this build.')
+                       i18n.t('The third-party notices are missing from this build.', i18n.page_language()))

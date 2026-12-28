@@ -13,12 +13,12 @@
 
   /* ---- accent presets ---- */
   var ACCENTS = {
-    red:    { label: 'Red',    accent: '#e22330', hi: '#ef3340', deep: '#8f1218' },
-    blue:   { label: 'Blue',   accent: '#2f7ad6', hi: '#3d8ae6', deep: '#194f8f' },
-    green:  { label: 'Green',  accent: '#2c9d4f', hi: '#36b85e', deep: '#176030' },
-    amber:  { label: 'Amber',  accent: '#c8841a', hi: '#e09a2a', deep: '#7a4d08' },
-    purple: { label: 'Purple', accent: '#7d4ad6', hi: '#8f5ce6', deep: '#4a268f' },
-    teal:   { label: 'Teal',   accent: '#178f84', hi: '#1fa99c', deep: '#0c5048' }
+    red:    { label: _tk('Red'),    accent: '#e22330', hi: '#ef3340', deep: '#8f1218' },
+    blue:   { label: _tk('Blue'),   accent: '#2f7ad6', hi: '#3d8ae6', deep: '#194f8f' },
+    green:  { label: _tk('Green'),  accent: '#2c9d4f', hi: '#36b85e', deep: '#176030' },
+    amber:  { label: _tk('Amber'),  accent: '#c8841a', hi: '#e09a2a', deep: '#7a4d08' },
+    purple: { label: _tk('Purple'), accent: '#7d4ad6', hi: '#8f5ce6', deep: '#4a268f' },
+    teal:   { label: _tk('Teal'),   accent: '#178f84', hi: '#1fa99c', deep: '#0c5048' }
   };
   var KEY = 'lrd_theme_accent';
 
@@ -83,22 +83,22 @@
     box.className = 'ps-appearance';
     var h = document.createElement('div');
     h.className = 'ps-appearance-h';
-    h.textContent = 'Appearance';
+    h.textContent = _t('Appearance');
     box.appendChild(h);
     var row = document.createElement('div');
     row.className = 'ps-accent-row';
     var lab = document.createElement('span');
     lab.className = 'ps-accent-label';
-    lab.textContent = 'Accent color';
+    lab.textContent = _t('Accent color');
     row.appendChild(lab);
     Object.keys(ACCENTS).forEach(function (k) {
       var a = ACCENTS[k];
       var sw = document.createElement('div');
       sw.className = 'ps-accent-sw' + (k === currentKey() ? ' selected' : '');
       sw.style.background = 'linear-gradient(' + a.hi + ',' + a.accent + ')';
-      sw.title = a.label;
+      sw.title = _t(a.label);
       sw.setAttribute('role', 'button');
-      sw.setAttribute('aria-label', 'Accent color ' + a.label);
+      sw.setAttribute('aria-label', _t('Accent color {color}', { color: _t(a.label) }));
       sw.addEventListener('click', function () {
         applyAccent(k); save(k);
         row.querySelectorAll('.ps-accent-sw').forEach(function (e) { e.classList.remove('selected'); });
@@ -337,7 +337,6 @@
       h.className = 'lrd-resize-handle'
         + (p.axis === 'y' ? ' lrd-resize-handle-y' : '');
       h.dataset.lrdResize = p.key;
-      h.title = 'Drag to resize panel';
       h.addEventListener('mousedown', startDrag(p.key, h));
       document.body.appendChild(h);
       handles[p.key] = h;
@@ -358,6 +357,12 @@
     });
     reposition();
     reclamp();
+    /* (their words once the page is up: this can run ahead of that) */
+    function nameHandles() {
+      Object.keys(handles).forEach(function (k) { handles[k].title = _t('Drag to resize panel'); });
+    }
+    if (document.readyState === 'complete') nameHandles();
+    else document.addEventListener('DOMContentLoaded', nameHandles);
     window.addEventListener('resize', function () { reclamp(); repaint(); });
     /* a panel took another edge: its size and its strip follow it */
     window.addEventListener('lrd-layout-change', function () { reclamp(); repaint(); });

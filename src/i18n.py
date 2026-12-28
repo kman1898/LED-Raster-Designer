@@ -252,14 +252,23 @@ class Said(str):
     text = ''
     other = None
     values = {}
+    chain = None
 
     def parts(self):
         out = {'text': self.text}
+        if self.chain is not None:
+            out['chain'] = [_part(v) for v in self.chain]
         if self.other is not None:
             out['other'] = self.other
         if self.values:
-            out['values'] = {k: v.parts() if isinstance(v, Said) else v for k, v in self.values.items()}
+            out['values'] = {k: _part(v) for k, v in self.values.items()}
         return out
+
+
+def _part(value):
+    if isinstance(value, (list, tuple)):
+        return [_part(v) for v in value]
+    return value.parts() if isinstance(value, Said) else value
 
 
 def _said(english, text, other, values):
@@ -273,7 +282,7 @@ def say(text, **values):
     locked.', name=...)}) sends the English under 'error', as ever, with
     its pattern and values beside it for i18n.js _tError. It can be passed
     around, returned and kept in a constant like any text. A value may be
-    a say() itself, or a list of names."""
+    a say() itself, or a list of names or of say()s."""
     return _said(fill(text, values), text, None, values)
 
 
@@ -281,6 +290,41 @@ def sayn(one, other, n, **values):
     """say() for a plural."""
     values = {'n': n, **values}
     return _said(fill(one if n == 1 else other, values), one, other, values)
+
+
+def chain(*texts):
+    """Whole texts one after another, as they are: chain(first, ' ', second).
+    What is not a say() reads the same in every language (a space, a name)."""
+    out = Said(''.join(str(t) for t in texts))
+    out.chain = texts
+    return out
+
+
+def told(said, lang):
+    """A say() in LANG, for what the server or the launcher shows by
+    itself; any other text as it is."""
+    if isinstance(said, (list, tuple)):
+        return [told(v, lang) for v in said]
+    if not isinstance(said, Said):
+        return said
+    if said.chain is not None:
+        return ''.join(str(told(v, lang)) for v in said.chain)
+    values = {k: told(v, lang) for k, v in said.values.items()}
+    if said.other is None:
+        return fill(lookup(said.text, lang), values)
+    n = values.pop('n')
+    return tn(said.text, said.other, n, lang, **values)
+
+
+# The launcher's own windows and menus follow the language last picked on
+# this computer: it sets this (launcher_settings.follow_language), and a
+# pick made on this computer calls it (routes_language).
+on_pick_here = None
+
+
+def picked_here(code):
+    if on_pick_here is not None:
+        on_pick_here(code)
 
 
 def json_provider(app):

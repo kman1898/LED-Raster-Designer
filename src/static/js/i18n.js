@@ -147,10 +147,12 @@
     // `otherwise`: for an answer with no such text.
     function said(p) {
         const values = {};
+        const one = (v) => (v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v);
+        // (i18n.py chain: whole texts one after another)
+        if (Array.isArray(p.chain)) return p.chain.map(one).join('');
         for (const k of Object.keys(p.values || {})) {
             const v = p.values[k];
-            values[k] = Array.isArray(v) ? _tList(v)
-                : v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v;
+            values[k] = Array.isArray(v) ? _tList(v.map(one)) : one(v);
         }
         return typeof p.other === 'string' ? _tn(p.text, p.other, values.n, values) : _t(p.text, values);
     }
@@ -162,10 +164,15 @@
 
     // The keys as a keyboard prints them, "Ctrl+Shift+Z": the letters stay.
     const KEY_NAMES = new Set([_tk('Ctrl'), _tk('Cmd'), _tk('Alt'), _tk('Option'), _tk('Shift'), _tk('Tab'), _tk('Esc'),
-                               _tk('Del'), _tk('Enter'), _tk('Delete'), _tk('Backspace'), _tk('Click'), _tk('Space')]);
+                               _tk('Del'), _tk('Enter'), _tk('Delete'), _tk('Backspace'), _tk('Click'), _tk('Space'), _tk('Control'), _tk('Win'),
+                               _tk('Page Up'), _tk('Page Down')]);
+    // (words that mean something else away from a keyboard)
+    const KEY_WORDS = new Map([['Up', () => _tc('Up', 'key')], ['Down', () => _tc('Down', 'key')], ['Left', () => _tc('Left', 'key')],
+                               ['Right', () => _tc('Right', 'key')], ['Home', () => _tc('Home', 'key')], ['End', () => _tc('End', 'key')],
+                               ['Insert', () => _tc('Insert', 'key')]]);
     function _tKeys(keys) {
         if (now.code === 'en' || !keys) return keys;
-        return String(keys).split('+').map(k => (KEY_NAMES.has(k) ? _t(k) : k)).join('+');
+        return String(keys).split('+').map(k => (KEY_WORDS.has(k) ? KEY_WORDS.get(k)() : KEY_NAMES.has(k) ? _t(k) : k)).join('+');
     }
 
     // LINES IN TEXT WITHOUT SPACES. Japanese and Chinese run on with none, so

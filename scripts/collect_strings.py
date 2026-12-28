@@ -29,7 +29,8 @@ sys.path.insert(0, SRC)
 
 import i18n  # noqa: E402
 
-TEMPLATES = ('index.html', 'idm_phone.html', 'fiber_phone.html', 'phone_boot.html', 'output.html')
+TEMPLATES = ('index.html', 'idm_phone.html', 'fiber_phone.html', 'phone_boot.html', 'output.html',
+             '../launcher_window.html')
 # Round 2, English until then: the guides and What's New.
 LATER = {'quickstart.js', 'whatsnew.js', 'whatsnew_content.js'}
 NOT_OURS = {'socket.io.min.js', 'i18n.js'}
@@ -177,7 +178,7 @@ def collect():
                 files.append(name)
 
     for name in TEMPLATES:
-        take(i18n.template_strings(_read(os.path.join(SRC, 'templates', name))), name)
+        take(i18n.template_strings(_read(os.path.join(SRC, 'templates', name))), os.path.basename(name))
     for name in js_files() + ['i18n.js']:
         keys, bad = js_strings(_read(os.path.join(JS, name)))
         take([k for k, _line in keys], name)

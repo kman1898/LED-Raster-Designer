@@ -16,6 +16,7 @@ import time
 from flask import Blueprint, request, jsonify
 
 import app
+import i18n
 import port_assignment
 import processor_catalog
 from app import log_event, socketio
@@ -228,7 +229,7 @@ def launch_socket_gone(sid):
 # same presence the launch page is known by), so the next page, or the
 # guide page's own reload putting the person's project back, goes ahead.
 # A request with no page (a script, a test) is never refused.
-GUIDE_REFUSAL = 'A guide is running in another window. Finish it there first.'
+GUIDE_REFUSAL = i18n.say('A guide is running in another window. Finish it there first.')
 
 # The show's writes: anything else (the log, Preferences, the panel
 # library, an export, the unsaved flag, the 3D camera) is not the show.
@@ -740,11 +741,10 @@ def restore_project():
     incoming_version = data.get('format_version') if isinstance(data, dict) else None
     if incoming_version and incoming_version > app.CURRENT_FORMAT_VERSION:
         return jsonify({
-            'error': (
-                f'Project format {incoming_version} is newer than this '
-                f'version supports ({app.CURRENT_FORMAT_VERSION}). '
-                f'Please update the app.'
-            )
+            'error': i18n.say(
+                'Project format {format} is newer than this version supports ({newest}). '
+                'Please update the app.',
+                format=incoming_version, newest=app.CURRENT_FORMAT_VERSION)
         }), 400
     if _replaced_since(_replace_marker('restore')):
         return _refuse_older_replace()
@@ -1164,7 +1164,7 @@ def put_fiber_plan():
                 return jsonify({'error': 'A barrel joins two different fibers of the show'}), 400
             for cid in (src, dst):
                 if cid in snakes:
-                    return jsonify({'error': f'{snakes[cid]} is a Cat snake. A barrel joins fiber.'}), 400
+                    return jsonify({'error': i18n.say('{name} is a Cat snake. A barrel joins fiber.', name=snakes[cid])}), 400
             if dst is None and not isinstance(b.get('fromStrands'), list):
                 return jsonify({'error': 'An open barrel names the strands that end at it'}), 400
             beach = b.get('beachId')
@@ -1263,7 +1263,7 @@ def put_fiber_plan():
                     or any(not isinstance(s, int) or isinstance(s, bool) or s < 1 or (have[cab] and s not in have[cab]) for s in st)):
                 return jsonify({'error': 'An output takes one or two strands of its fiber'}), 400
             if cab in snakes and len(st) != 1:
-                return jsonify({'error': f'{snakes[cab]} is a Cat snake: an output takes one channel of it.'}), 400
+                return jsonify({'error': i18n.say('{name} is a Cat snake: an output takes one channel of it.', name=snakes[cab])}), 400
             if any((cab, s) in held for s in st):
                 return jsonify({'error': 'Two outputs cannot share a strand'}), 400
             held.update((cab, s) for s in st)
@@ -1370,10 +1370,10 @@ def _beach_response(beach=None, created=False, status=200):
 def _beach_name_from(data):
     value = (data or {}).get('name')
     if value is not None and not isinstance(value, str):
-        return None, 'Beach name must be text'
+        return None, i18n.say('Beach name must be text')
     text = (value or '').strip()
     if not text:
-        return None, 'Beach name must not be blank'
+        return None, i18n.say('Beach name must not be blank')
     return text, None
 
 
@@ -1427,7 +1427,7 @@ def rename_beach(beach_id):
         return jsonify({'error': why}), 400
     other = app._find_beach_by_name(app.current_project, name)
     if other and other['id'] != beach['id']:
-        return jsonify({'error': f'There is already a beach called {other["name"]}'}), 400
+        return jsonify({'error': i18n.say('There is already a beach called {name}', name=other['name'])}), 400
     beach['name'] = name
     log_event('beach_rename', {'id': beach['id'], 'name': name})
     return _beach_response(beach)
@@ -1471,11 +1471,10 @@ def delete_beach(beach_id):
                                                        beach_id)
         log_event('beach_delete_unpatch', {'id': beach_id, 'barrels': gone})
     elif barrels:
-        return jsonify({'error': (
-            f'{beach["name"]} has {barrels} barrel'
-            f'{"" if barrels == 1 else "s"} joining fiber runs. Take '
-            f'{"it" if barrels == 1 else "them"} out of the runs first.')
-        }), 400
+        return jsonify({'error': i18n.sayn(
+            '{name} has {n} barrel joining fiber runs. Take it out of the runs first.',
+            '{name} has {n} barrels joining fiber runs. Take them out of the runs first.',
+            barrels, name=beach['name'])}), 400
     processor_catalog.clear_fiber_places(app.current_project, beach_id)
     app.current_project['beaches'] = [
         b for b in app.current_project.get('beaches') or [] if b is not beach]

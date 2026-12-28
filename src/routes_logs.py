@@ -15,6 +15,7 @@ from datetime import datetime
 
 from flask import Blueprint, request, jsonify
 
+import i18n
 import log_diff
 from app import LOG_FILE_PATH, LOG_DIR_PATH, log_event
 
@@ -273,7 +274,7 @@ def clear_logs():
         with open(LOG_FILE_PATH, 'w', encoding='utf-8') as f:
             f.write('')
     except OSError as e:
-        return jsonify({'error': f'Failed to clear logs: {e}'}), 500
+        return jsonify({'error': i18n.say('Failed to clear logs: {why}', why=str(e))}), 500
     log_event('clear_logs')
     return jsonify({'status': 'success'})
 
@@ -295,7 +296,7 @@ def reveal_logs_folder():
         else:
             subprocess.Popen(['xdg-open', LOG_DIR_PATH])
     except Exception as e:
-        return jsonify({'error': f'Failed to open logs folder: {e}'}), 500
+        return jsonify({'error': i18n.say('Failed to open logs folder: {why}', why=str(e))}), 500
     return jsonify({'status': 'success', 'path': LOG_DIR_PATH})
 
 

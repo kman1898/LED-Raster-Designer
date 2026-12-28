@@ -1082,7 +1082,7 @@ def export_pdf_from_pages():
         try:
             _pdf_page_replay(c, page, ImageReader, pdfmetrics, HexColor, lang)
         except ValueError as e:
-            return jsonify({'error': f'page {i + 1}: {e}'}), 400
+            return jsonify({'error': i18n.say('page {n}: {why}', n=i + 1, why=str(e))}), 400
         c.showPage()
     c.save()
     pdf_bytes.seek(0)
@@ -1289,7 +1289,7 @@ def export_psd_from_image():
         from pytoshop.enums import ColorMode, Compression
     except ImportError as e:
         print(f"PSD export error - pytoshop import failed: {e}")
-        return jsonify({'error': f'PSD export requires pytoshop library: {e}'}), 500
+        return jsonify({'error': i18n.say('PSD export requires pytoshop library: {why}', why=str(e))}), 500
     
     try:
         data = request.get_json() or {}
@@ -1408,7 +1408,7 @@ def export_psd_from_image():
         print(f"PSD export error: {e}")
         import traceback
         traceback.print_exc()
-        return jsonify({'error': f'PSD export failed: {str(e)}'}), 500
+        return jsonify({'error': i18n.say('PSD export failed: {why}', why=str(e))}), 500
 
 
 @export_bp.route('/api/export/psd-zip-from-images', methods=['POST'])
@@ -1421,7 +1421,7 @@ def export_psd_zip_from_images():
         from pytoshop import layers as psd_layers
         from pytoshop.enums import ColorMode, Compression
     except ImportError as e:
-        return jsonify({'error': f'PSD export requires pytoshop library: {e}'}), 500
+        return jsonify({'error': i18n.say('PSD export requires pytoshop library: {why}', why=str(e))}), 500
     
     try:
         data = request.get_json() or {}
@@ -1521,7 +1521,7 @@ def export_psd_zip_from_images():
         print(f"PSD ZIP export error: {e}")
         import traceback
         traceback.print_exc()
-        return jsonify({'error': f'PSD export failed: {str(e)}'}), 500
+        return jsonify({'error': i18n.say('PSD export failed: {why}', why=str(e))}), 500
 
 
 @export_bp.route('/api/export/resolume', methods=['POST'])
@@ -1556,4 +1556,4 @@ def export_resolume_xml():
         print(f"Resolume export error: {e}")
         import traceback
         traceback.print_exc()
-        return jsonify({'error': f'Resolume export failed: {str(e)}'}), 500
+        return jsonify({'error': i18n.say('Resolume export failed: {why}', why=str(e))}), 500

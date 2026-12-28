@@ -25,9 +25,11 @@ else:
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
+import i18n
 from launcher_settings import (
     load_settings, save_settings, get_network_interfaces, set_run_at_login,
     get_ssl_context, get_available_browsers, open_url,
+    follow_language, launcher_language, tr,
 )
 
 HTML_FILE = os.path.join(BASE_DIR, 'launcher_window.html')
@@ -230,22 +232,23 @@ def _assembly_evidence():
 
 
 def _launcher_failure_hint():
-    """Plain-language guess at why the native window refused to start."""
+    """Plain-language guess at why the native window refused to start:
+    English, as the log takes it; tr() for the person."""
     if sys.platform != 'win32':
-        return 'See the app log for details.'
+        return i18n.say('See the app log for details.')
     release = _windows_dotnet_release()
     if release is None:
-        return ('Microsoft .NET Framework 4.8 does not appear to be '
-                'installed. Installing it should restore the window.')
+        return i18n.say('Microsoft .NET Framework 4.8 does not appear to be '
+                        'installed. Installing it should restore the window.')
     if release < DOTNET_FRAMEWORK_MIN_RELEASE:
-        return ('Microsoft .NET Framework looks older than 4.7.2 '
-                f'(release {release}). Updating to 4.8 should restore the '
-                'window.')
-    return ('Windows or antivirus may be blocking part of the app. Try '
-            'launching it once more. If it keeps happening, right-click the '
-            'downloaded .zip, choose Properties, check Unblock, then extract '
-            'it again, and send the log, which now records exactly what was '
-            'blocked.')
+        return i18n.say('Microsoft .NET Framework looks older than 4.7.2 '
+                        '(release {release}). Updating to 4.8 should restore the '
+                        'window.', release=release)
+    return i18n.say('Windows or antivirus may be blocking part of the app. Try '
+                    'launching it once more. If it keeps happening, right-click the '
+                    'downloaded .zip, choose Properties, check Unblock, then extract '
+                    'it again, and send the log, which now records exactly what was '
+                    'blocked.')
 
 
 def _show_windows_error(title, message):
@@ -359,10 +362,10 @@ def _windows_quit_anyway():
         MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2, IDYES = 0x4, 0x30, 0x100, 6
         answer = ctypes.windll.user32.MessageBoxW(
             None,
-            'The show has changes that are not saved. If you quit now, they '
-            'are lost. Any connected tablets and computers will disconnect.\n\n'
-            'Quit anyway?',
-            'Quit LED Raster Designer?',
+            tr(i18n.say('The show has changes that are not saved. If you quit now, they '
+                        'are lost. Any connected tablets and computers will disconnect.\n\n'
+                        'Quit anyway?')),
+            tr(i18n.say('Quit LED Raster Designer?')),
             MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2)
         return answer == IDYES
     except Exception:
@@ -451,6 +454,19 @@ def restart_flask_server(settings):
     t.start()
 
 
+def _window_texts():
+    """(language, {English: translation}) of the launcher window's page,
+    which is English by itself: launcher_window.html applyWords."""
+    lang = launcher_language()
+    if lang == i18n.SOURCE:
+        return lang, {}
+    try:
+        with open(HTML_FILE, encoding='utf-8') as fh:
+            return lang, {key: i18n.t(key, lang) for key in i18n.template_strings(fh.read())}
+    except Exception:
+        return i18n.SOURCE, {}
+
+
 class LauncherAPI:
     """Bridge exposed to the HTML via pywebview (window.pywebview.api)."""
 
@@ -461,6 +477,25 @@ class LauncherAPI:
         # to the browser so the tray's "Show Launcher" still does something
         # useful instead of raising into a dead window handle.
         self._window_unavailable = False
+        # Names the icon's menu again, once there is one.
+        self._retitle_menu = None
+
+    def language_changed(self):
+        """Another language was picked in the app: the icon's menu and the
+        window in it."""
+        if self._retitle_menu:
+            self._retitle_menu()
+        if not self._window or self._window_unavailable:
+            return
+
+        def show_again():
+            # Never on the GUI thread, nor in the pick's request.
+            try:
+                self._window.evaluate_js('window.requestState && window.requestState()')
+            except Exception as exc:
+                _launcher_log('launcher_language_failed', {
+                    'error': f'{type(exc).__name__}: {exc}'})
+        threading.Thread(target=show_again, name='lrd-language', daemon=True).start()
 
     # ── state ──────────────────────────────────────────────────────────────
     def get_state(self):
@@ -472,12 +507,15 @@ class LauncherAPI:
             interfaces = get_network_interfaces()
         except Exception:
             interfaces = [('127.0.0.1', '127.0.0.1 (localhost)'),
-                          ('0.0.0.0', 'All Interfaces')]
+                          ('0.0.0.0', tr(i18n.say('All Interfaces')))]
         try:
             browsers = get_available_browsers()
         except Exception:
-            browsers = [('default', 'System default')]
+            browsers = [('default', tr(i18n.say('System default')))]
+        lang, texts = _window_texts()
         return {
+            'lang': lang,
+            'texts': texts,
             'version': _read_version(),
             'url': get_display_url(s),
             'running': _server_running,
@@ -697,18 +735,26 @@ def _start_tray_windows(api):
         # the show has unsaved changes; quit() takes the icon away.
         api.request_quit('tray')
 
+    def menu():
+        return Menu(
+            MenuItem(tr(i18n.say('Show Launcher')), show, default=True),
+            MenuItem(tr(i18n.say('Open in Browser')), open_browser),
+            Menu.SEPARATOR,
+            MenuItem(tr(i18n.say('Quit LED Raster Designer')), quit_app),
+        )
+
     icon = pystray.Icon(
         name='LED Raster Designer',
         icon=create_tray_icon_image(),
         title='LED Raster Designer',
-        menu=Menu(
-            MenuItem('Show Launcher', show, default=True),
-            MenuItem('Open in Browser', open_browser),
-            Menu.SEPARATOR,
-            MenuItem('Quit LED Raster Designer', quit_app),
-        ),
+        menu=menu(),
     )
     icon.run_detached()
+
+    def retitle():
+        icon.menu = menu()
+        icon.update_menu()
+    api._retitle_menu = retitle
     return icon
 
 
@@ -758,22 +804,29 @@ def _start_statusitem_mac(api):
             item.button().setTitle_('LRD')
         delegate = _StatusDelegate.alloc().initWithAPI_(api)
         menu = AppKit.NSMenu.alloc().init()
+        named = []
         for title, selector in (
-            ('Show Launcher', 'showLauncher:'),
-            ('Open in Browser', 'openBrowser:'),
+            (i18n.say('Show Launcher'), 'showLauncher:'),
+            (i18n.say('Open in Browser'), 'openBrowser:'),
             (None, None),
-            ('Quit LED Raster Designer', 'quitApp:'),
+            (i18n.say('Quit LED Raster Designer'), 'quitApp:'),
         ):
             if title is None:
                 menu.addItem_(AppKit.NSMenuItem.separatorItem())
                 continue
             mi = AppKit.NSMenuItem.alloc().initWithTitle_action_keyEquivalent_(
-                title, selector, '')
+                tr(title), selector, '')
             mi.setTarget_(delegate)
             menu.addItem_(mi)
+            named.append((mi, title))
         item.setMenu_(menu)
         # Keep strong references or ObjC releases the item and it vanishes.
         api._status_refs = (item, delegate, image, menu)
+
+        def retitle():
+            for mi, title in named:
+                mi.setTitle_(tr(title))
+        api._retitle_menu = lambda: AppHelper.callAfter(retitle)
         # Bring the splash visibly to the front on launch (unless it
         # deliberately started hidden) — see _mac_bring_window_front.
         if not api.settings.get('start_minimized', False):
@@ -807,6 +860,7 @@ def run_window(settings):
     global _LAUNCHER_API
     api = LauncherAPI(settings)
     _LAUNCHER_API = api
+    follow_language(settings, api.language_changed)
 
     # Position explicitly: in the frozen menu-bar (LSUIElement) app, default
     # placement put the window off-screen (observed at x=-922 on a single-
@@ -906,11 +960,12 @@ def _launcher_window_fallback(settings, api, exc):
     if sys.platform == 'win32':
         _show_windows_error(
             'LED Raster Designer',
-            "The launcher window couldn't start, so the app opened in your "
-            'browser instead.\n\n'
-            f'Address: {url}\n\n'
-            f'{hint}\n\n'
-            'Full details were saved to the app log (Help → Show Logs).')
+            '\n\n'.join((
+                tr(i18n.say("The launcher window couldn't start, so the app opened in your "
+                            'browser instead.')),
+                tr(i18n.say('Address: {url}', url=url)),
+                tr(hint),
+                tr(i18n.say('Full details were saved to the app log (Help → Show Logs).')))))
 
     # Hold the main thread. The tray icon's menu runs on its own thread and
     # needs a live interpreter to call back into; letting main() return here
