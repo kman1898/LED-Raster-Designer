@@ -195,9 +195,12 @@ def test_the_amperage_box_shows_the_usable_amps(page):
     assert cap['usable'] == '20 A breaker · 16 A usable', cap
     assert '16 A usable' in cap['wattsTip'] and '80%' in cap['wattsTip'], cap
     assert '16 A usable of the 20 A breaker' in cap['panelsTip'], cap
-    # typing 16 shows the double derating
+    # 16 A typed is the 16 A the 20 A output carries (owner, 2026-12-27);
+    # 10 A typed holds it lower
     page.evaluate("(id) => { window.__nf.layer(id).powerAmperage = 16; }", wall)
-    assert capacity(page, wall)['usable'] == '16 A breaker · 12.8 A usable'
+    assert capacity(page, wall)['usable'] == '20 A breaker · 16 A usable'
+    page.evaluate("(id) => { window.__nf.layer(id).powerAmperage = 10; }", wall)
+    assert capacity(page, wall)['usable'] == '20 A breaker · 10 A usable'
     # a 100% rated US distro uses the whole breaker
     page.evaluate("(id) => { window.__nf.layer(id).powerAmperage = 20; }", wall)
     set_distros(page, [_distro('d100', 'SL', breakers100=True)], {wall: {1: 'd100'}})

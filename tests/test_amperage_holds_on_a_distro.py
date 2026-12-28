@@ -195,6 +195,23 @@ def test_balance_reads_each_circuit_s_own_amps(page):
     assert errors == [], errors
 
 
+def test_the_panel_never_counts_a_hand_drawn_screen_s_automatic_circuits(page):
+    """HAND is one row of 10 cabinets drawn as five circuits of 2; laid out
+    by the app it would be one of 10. Selecting it must leave the five the
+    draw read, which the log's circuit count adds up."""
+    pg, errors, _ = page
+    paths = {str(i + 1): [{'row': 0, 'col': 2 * i}, {'row': 0, 'col': 2 * i + 1}] for i in range(5)}
+    open_file(pg, show(pg, [wall('HAND', 20, columns=10, rows=1, powerCustomPath=True,
+                                 powerFlowPattern='custom', powerCustomPaths=paths)],
+                       rules=5, version='1.8.0', distros=[vx()]))
+    count = "() => window.app.project.layers[0]._powerCircuits.length"
+    pg.evaluate("() => window.canvasRenderer.render()")
+    assert pg.evaluate(count) == 5
+    select(pg, 'HAND')
+    assert pg.evaluate(count) == 5
+    assert errors == [], errors
+
+
 # ── a show saved while plugging in packed to the breaker ─────────────────
 
 def test_an_older_show_is_kept_until_its_power_is_edited(page):

@@ -309,16 +309,14 @@ SOCA30 = distro('d1', 'D1', 200, input='cam200',
 def test_30a_breaker_on_socapex_is_over(page):
     """A Socapex 208V row with 30 A breakers feeding a wall on TRUE1: the
     screen's own box says 20 A, but the circuits are really on the row's
-    30 A breakers - past the TRUE1 tails' 20 A. Since 2026-11-12 the
-    output's breaker is what they pack to (owner: "it should be what a
-    real one would be plugged into"): 208 x 30 x 80% = 4,992 W, three rows
-    of ten 150 W cabinets (4,500 W) a circuit, so 12 rows make 4 circuits,
-    where the screen's 20 A made 6 (208 x 16 = 3,328 W, two rows)."""
+    30 A breakers - past the TRUE1 tails' 20 A. The circuits stay at the
+    screen's 20 A (owner, 2026-12-27): 208 x 20 = 4,160 W, two rows of ten
+    150 W cabinets (3,000 W) a circuit, so 12 rows make 6 circuits."""
     pg, errors = page
     seed(pg, [['WALL A', 10, 12]])
     assert setup(pg, distros=[SOCA30], walls=[{'powerBreakoutType': 'soca-true1'}],
                  assign=[{'distro': 'd1', 'pins': True}]) == [1]
-    text = ('WALL A circuits 1-4: 30 A breaker on TRUE1 (20 A). '
+    text = ('WALL A circuits 1-6: 30 A breaker on TRUE1 (20 A). '
             'Use a 20 A breaker or a connector rated for 30 A.')
     assert pg.evaluate("() => window.app.breakerOverChecks().map(g => g.text)") == [text]
     out = pg.evaluate("""() => ({
@@ -326,7 +324,7 @@ def test_30a_breaker_on_socapex_is_over(page):
         flag: !!document.querySelector('[data-lrd-distro="d1"] [data-lrd-breaker-over="d1"]'),
         flagText: (document.querySelector('[data-lrd-distro="d1"] [data-lrd-breaker-over="d1"]') || {}).textContent,
     })""")
-    assert out == {'chips': 4, 'flag': True, 'flagText': 'OVER'}
+    assert out == {'chips': 6, 'flag': True, 'flagText': 'OVER'}
     assert [w for w in strip(pg) if w['text'] == text] == [{'text': text, 'mild': False, 'offer': None}]
     # the distro's sheet says it, and the screen's warning is a NOTES row on
     # the FACTS sheet (it was the screen's own FACTS until 2026-11-18)

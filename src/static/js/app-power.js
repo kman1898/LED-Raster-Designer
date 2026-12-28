@@ -1092,11 +1092,16 @@ class _Power {
         // custom routing supersedes the auto assignment, so don't carry its
         // error forward (the canvas already clears it for custom patterns)
         layer._powerError = this.usesCustomCircuits(layer) ? null : powerAssignments.error;
-        layer._powerCircuits = powerAssignments.circuits;
-        // The engine's own numbers ride with the rows (per-run overrides gap
-        // the sequence); a stale keys array against fresh rows would label a
-        // circuit with its neighbor's number.
-        layer._powerCircuitNumKeys = powerAssignments.nums || null;
+        // The circuits the last draw read stay on a hand-drawn screen: the
+        // automatic ones are not what it draws, and the log's count of a
+        // draw came out short by the difference.
+        if (!this.usesCustomCircuits(layer) || !Array.isArray(layer._powerCircuits)) {
+            layer._powerCircuits = powerAssignments.circuits;
+            // The engine's own numbers ride with the rows (per-run overrides
+            // gap the sequence); a stale keys array against fresh rows would
+            // label a circuit with its neighbor's number.
+            layer._powerCircuitNumKeys = powerAssignments.nums || null;
+        }
 
         layer._powerCircuitsRequired = circuitsRequired;
         // The circuit count and the load beside it are the WALL's wherever
