@@ -38,9 +38,9 @@ import { isZFlowPattern, isVerticalFlowPattern, sendClientLog } from './helpers.
 // 2, the owner's rulings of 2026-11-12; 3, the owner's ruling of 2026-12-04
 // that the 110V screen voltage is 120V ("120v on all. Set 110 to 120v"); 4,
 // the owner's ruling of 2026-12-17 that a screen on no distro packs to its
-// full Amperage ("if I choose 20 amp, it should be drawn as 20 amp"). A
-// show without it is older than all three, a show at 2 older than the
-// last two, a show at 3 older than the last.
+// full Amperage ("if I choose 20 amp, it should be drawn as 20 amp"); 5,
+// the owner's ruling of 2026-12-27 that the Amperage holds on a distro too.
+// A show is older than every rule past its number, one without it than all.
 const POWER_RULES = 5;
 // The screen voltage the Voltage list offered until 2026-12-04, and the
 // figure it reads as since: every line-to-neutral circuit of a 120/208,
@@ -682,6 +682,7 @@ class _PowerSources {
     // and the Edison `outlet` picked.
     _pluggedBreaker(layer, rec) {
         const out = { amps: null, breakerA: null, hits: [] };
+        const typedA = Number(rec && rec.amps) || parseFloat(layer && layer.powerAmperage) || 0;
         if (!layer || typeof this.getDistros !== 'function' || typeof this.faceBox !== 'function') return out;
         const distros = this.getDistros() || [];
         if (!distros.length) return out;
@@ -709,14 +710,18 @@ class _PowerSources {
                     n = parseInt(d.multiNumbers[this._multiHoldKey(s.id, index)], 10);
                 }
                 if (!(Number.isFinite(n) && n >= 1)) {
-                    // on the distro with no output picked yet: the breaker
-                    // its multi outputs share, so picking one of them never
-                    // lays the circuits out again (owner, 2026-12-27)
-                    const even = this.keptAtBreaker(layer) ? 0 : this._sharedMultiBreaker(d);
-                    if (!(even > 0)) continue;
-                    out.hits.push({ screen: s, index, d, box: null, amps: even, breakerA: even, outlet: null });
-                    if (out.amps === null || even < out.amps) out.amps = even;
-                    if (!(out.breakerA > 0) || even < out.breakerA) out.breakerA = even;
+                    n = null;
+                }
+                // on the distro with no output picked yet, or on one with
+                // no output rows yet: the breaker such an output has, so
+                // picking one never lays the circuits out again (owner,
+                // 2026-12-27)
+                if (n === null || !this.distroFace(d)) {
+                    const at = this.keptAtBreaker(layer) ? 0 : this._unpickedMultiBreaker(d, typedA);
+                    if (!(at > 0)) continue;
+                    out.hits.push({ screen: s, index, d, box: null, amps: at, breakerA: at, outlet: null });
+                    if (out.amps === null || at < out.amps) out.amps = at;
+                    if (!(out.breakerA > 0) || at < out.breakerA) out.breakerA = at;
                     continue;
                 }
                 const box = this.faceBox(d, n);
@@ -742,26 +747,36 @@ class _PowerSources {
         return out;
     }
 
-    // The breaker every multi output of a distro is on, 0 where they differ
-    // or it has none.
-    _sharedMultiBreaker(d) {
+    // The breaker a multi counts on while no output is picked for it, on a
+    // screen (or a source) typed `typedA`: the smallest one the distro's
+    // multi outputs have that covers those amps, else the largest. A
+    // distro with no output rows yet has its system's usual breaker, and
+    // one the size of the Amperage where that is larger: the rows it gets
+    // when one is added or the show is opened (_inUseFaceRows), so neither
+    // lays a circuit out again. 0 where it has no multi output or no system.
+    _unpickedMultiBreaker(d, typedA) {
+        const typed = Number(typedA) || 0;
         const face = typeof this.distroFace === 'function' ? this.distroFace(d) : null;
-        if (!face) return 0;
+        if (!face) return this.demandBreakerA(d, typed);
         const amps = [...face.rowInfo.values()]
             .filter(i => i.size > 1 && !(Number(i.conn.circuitA) > 0) && !i.row.pairedWith)
-            .map(i => Number(i.row.breakerA) || 0);
-        return amps.length && amps.every(a => a === amps[0]) ? amps[0] : 0;
+            .map(i => Number(i.row.breakerA) || 0).filter(a => a > 0).sort((a, b) => a - b);
+        if (!amps.length) return 0;
+        return amps.find(a => a >= typed - 1e-9) || amps[amps.length - 1];
     }
 
     // One stored record as the circuits it feeds read it: as dropped
     // (_specFromRecordBase), on the breaker of the outputs its multis are
-    // plugged into now (_pluggedBreaker).
+    // plugged into now (_pluggedBreaker), and never past the screen's
+    // Amperage (owner, 2026-12-27), as its own circuits (ownPowerSpec).
     _specFromRecord(layer, rec, own) {
         const spec = this._specFromRecordBase(layer, rec, own);
         if (!rec || rec.own || spec === own || Number(spec.breakout && spec.breakout.circuitA) > 0) return spec;
         const plugged = this._pluggedBreaker(layer, rec);
-        if (plugged.amps > 0) return Object.assign({}, spec, { breakerA: plugged.amps, plugged });
-        return spec;
+        const heldA = this.oldPowerRulesHold(layer) || this.keptAtBreaker(layer)
+            ? 0 : parseFloat(layer && layer.powerAmperage) || 0;
+        return Object.assign({}, spec, plugged.amps > 0 ? { breakerA: plugged.amps, plugged } : null,
+                             heldA > 0 ? { heldA } : null);
     }
 
     // One stored record as the circuits it feeds read it. A box that fixes

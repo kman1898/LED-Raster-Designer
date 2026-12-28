@@ -112,7 +112,9 @@ def test_a_circuit_over_its_limit_prints_over_and_the_export_warns(page):
                        "{ scope: { kind: 'show' }, sides: { power: false, data: true } }));")
     assert data_only == '', data_only
     # under the limit: no mark, no Over row, no warning
-    setup(pg, distros=[DIST], walls={'a': dict(OVER, powerAmperage=30)})
+    # (a 30 A wall on 30 A outputs: 24 A)
+    rows = [{'id': 'r1', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 30}]
+    setup(pg, distros=[dict(DIST, outputRows=rows)], walls={'a': dict(OVER, powerAmperage=30)})
     b = pg.evaluate(BINDER_JS, {'kinds': ['power'], 'cover': True})
     assert not [r for t in b['tables'] if t['title'] == 'Circuits' for r in t['rows'] if 'OVER' in r[3]], b['tables']
     assert not [r for t in b['tables'] if t['title'] == 'Notes' for r in t['rows'] if 'Over' in r[1]], b['tables']

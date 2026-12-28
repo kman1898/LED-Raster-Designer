@@ -125,6 +125,67 @@ def test_the_lower_of_the_amperage_and_the_breaker_holds(page, amps, rated, brea
     assert errors == [], errors
 
 
+@pytest.mark.parametrize('amps,want', [(10, AT10), (20, AT16), (30, [12] * 5)])
+def test_a_distro_with_no_output_rows_yet_never_moves_a_circuit(page, amps, want):
+    """A distro as + Distro makes it, standard 80% breakers: its multis
+    count on the breaker the rows will have, 20 A, or one the size of a
+    larger Amperage (30 A: 24 A, 4,992 W, 12 cabinets). The show saved and
+    opened, which gives it its rows, and an output picked: the same
+    circuits every time."""
+    pg, errors, url = page
+    bare = {'id': 'g1', 'name': 'NEW', 'system': '120/208', 'voltage': 208, 'phase': 3, 'ratingA': 400}
+    open_file(pg, show(pg, [wall('A', amps)], rules=5, version='1.8.0', distros=[bare]))
+    plug(pg, 'A', 1)
+    assert not pg.evaluate("() => window.app.getDistros()[0].outputRows")
+    assert pg.evaluate(READ)['A']['n'] == want
+    saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
+    open_file(pg, saved, 'again.json')
+    rows = pg.evaluate("() => window.app.getDistros()[0].outputRows.map(r => r.breakerA)")
+    assert rows == [max(20, amps)], rows
+    assert pg.evaluate(READ)['A']['n'] == want
+    _ready(pg, url)
+    assert pg.evaluate(READ)['A']['n'] == want
+    plug(pg, 'A', 1, 1)
+    assert pg.evaluate(READ)['A']['n'] == want
+    assert errors == [], errors
+
+
+def test_an_unpicked_multi_counts_on_the_smallest_breaker_that_covers_it(page):
+    """30 A and 20 A outputs on one distro: the 10 A wall stays at 10 A
+    before an output is picked and on either of them."""
+    pg, errors, _ = page
+    rows = [{'id': 'r1', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 30},
+            {'id': 'r2', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 20}]
+    open_file(pg, show(pg, [wall('A', 10)], rules=5, version='1.8.0', distros=[vx(False, rows=rows)]))
+    for number, breaker in ((None, 20), (1, 30), (3, 20)):
+        plug(pg, 'A', 1, number)
+        got = pg.evaluate(READ)['A']
+        assert got['n'] == AT10 and got['breakerA'] == breaker, (number, got)
+    assert errors == [], errors
+
+
+def test_a_second_kind_of_source_is_held_to_the_amperage_too(page):
+    """A 10 A wall whose second multi is fed 120V: those circuits hold
+    10 A as well, 1,200 W, 3 cabinets, never the 16 A of the output."""
+    pg, errors, _ = page
+    rows = [{'id': 'r1', 'connector': 'soca', 'count': 2, 'coupling': 'll', 'breakerA': 20},
+            {'id': 'r2', 'connector': 'soca', 'count': 4, 'coupling': 'ln', 'breakerA': 20}]
+    open_file(pg, show(pg, [wall('A', 10)], rules=5, version='1.8.0', distros=[vx(False, rows=rows)]))
+    for row in ('face:r1', 'face:r2'):
+        pg.evaluate("""(output) => { const app = window.app;
+            app._plug80Again(() => app._dockDropPlug({ type: 'plug', distroId: 'g1', output, title: 'S' },
+                { kind: 'screen', layerId: app.project.layers[0].id })); }""", row)
+        _settle(pg)
+    out = pg.evaluate("""() => { const app = window.app, l = app.project.layers[0];
+        app._circuitTailCache = null;
+        return { sources: (l.powerSources || []).length, n: app.screenCircuits(l).map(c => c.panels.length),
+                 most: Math.max(...app.getSocaPlan(l).flatMap(s => s.legs.map(g => g.amps))) }; }""")
+    assert out['sources'] >= 1, out
+    assert out['n'][:6] == [5] * 6 and out['n'][6:12] == [3] * 6, out
+    assert out['most'] <= 10 + 1e-9, out
+    assert errors == [], errors
+
+
 # LOW is 10 A and HIGH 20 A, three circuits each on VX output 1: LOW's on
 # circuits 1 to 3 (5 cabinets, 2,000 W, 9.6 A), HIGH's on 4 to 6 (10
 # cabinets, 4,000 W, 19.2 A). The box carries 3 x 10 + 3 x 20 = 90 A and

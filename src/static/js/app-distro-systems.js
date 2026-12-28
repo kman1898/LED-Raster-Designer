@@ -680,21 +680,40 @@ class _DistroSystems {
             : typeId === 'l2130e' ? { connector: 'l2130e', coupling: 'ln' }
             : typeId === 'soca120' ? { connector: 'soca', coupling: 'ln' }
                 : { connector: 'soca', coupling: 'll' });
+        // each on the breaker its circuits count at already (demandBreakerA)
+        const typedOn = new Map();
+        for (const [n, members] of this._distroMultiNumbers(d.id).entries()) {
+            const at = typeof this.twoferOutputOf === 'function' ? this.twoferOutputOf(n) : n;
+            (members || []).forEach(m => {
+                const l = ((this.project && this.project.layers) || []).find(x => x.id === m.layerId);
+                typedOn.set(at, Math.max(typedOn.get(at) || 0, parseFloat(l && l.powerAmperage) || 0));
+            });
+        }
         const rows = [];
         for (let n = 1; n <= top; n++) {
             const resolved = this.distroBoxType(d, n);
             const want = asRow(resolved && resolved.type ? resolved.type.id : null);
             const last = rows[rows.length - 1];
-            if (last && last.connector === want.connector && last.coupling === want.coupling) {
+            const breakerA = typedOn.has(n) || !last ? this.demandBreakerA(d, typedOn.get(n)) : last.breakerA;
+            if (last && last.connector === want.connector && last.coupling === want.coupling
+                    && last.breakerA === breakerA) {
                 last.count += 1;
             } else {
                 rows.push({ id: `r${rows.length + 1}`, connector: want.connector, count: 1,
-                            coupling: want.coupling, breakerA: DEFAULT_BREAKER[sys.region],
+                            coupling: want.coupling, breakerA,
                             connectorA: null, pairedWith: null });
             }
         }
         const clean = this._normalizeOutputRows(rows, sys);
         return clean.length ? clean : null;
+    }
+
+    // The breaker a multi output of a distro with no rows is on: its
+    // system's usual one, or one the size of the Amperage of the screen on
+    // it (`typedA`) where that is larger. 0 with no system.
+    demandBreakerA(d, typedA = 0) {
+        const sys = d ? this.distroSystem(d) : null;
+        return sys ? Math.max(DEFAULT_BREAKER[sys.region], Number(typedA) || 0) : 0;
     }
 
     // The open's repair: every distro with multis in use and no rows gets
