@@ -532,7 +532,7 @@ class _Power {
             // held to an Edison breakout's outlet too (specUsableA)
             const usable = typeof this.specUsableA === 'function'
                 ? this.specUsableA(probe, rule.pct) : a * rule.pct;
-            return { voltage: v, breakerA: a, pct: rule.pct, amps: usable,
+            return { voltage: v, breakerA: a, circuitA: this.circuitReadA(a, probe.heldA), pct: rule.pct, amps: usable,
                      watts: packV(v) * usable, us: rule.us, rated100: rule.us && rule.pct >= 1,
                      byDistro: !!rule.byDistro, onDistro: !!rule.onDistro };
         }
@@ -555,7 +555,7 @@ class _Power {
         }
         const capped = !!cap && breakerA > 0 && cap.amps < amps - 1e-9;
         if (capped) amps = cap.amps;
-        return { voltage, breakerA, pct, amps, watts: packV(voltage) * amps,
+        return { voltage, breakerA, circuitA: this.circuitReadA(breakerA, heldA), pct, amps, watts: packV(voltage) * amps,
                  us: rule.us, rated100: rule.us && pct >= 1 && !!rule.byDistro, byDistro: !!rule.byDistro,
                  onDistro: !!rule.onDistro, cap: capped ? cap : null,
                  oldRules: typeof this.oldPowerRulesHold === 'function' && this.oldPowerRulesHold(layer),
@@ -563,6 +563,15 @@ class _Power {
                  // 2026-12-17 packed it (keepOldPowerRules)
                  keptAt80: !rule.byDistro && typeof this.keptNoDistroAt80 === 'function'
                      && this.keptNoDistroAt80(layer) };
+    }
+
+    // The amps a circuit's load is read against, "9.1 A of 10 A"
+    // (circuitAvgText): its breaker, or the screen's Amperage where that is
+    // lower (`heldA`), the same figure plugged in or not.
+    circuitReadA(breakerA, heldA = 0) {
+        const b = Number(breakerA) || 0;
+        const h = Number(heldA) || 0;
+        return h > 0 && b > 0 ? Math.min(b, h) : b;
     }
 
     // The connector limit on one screen's circuits below its breaker
@@ -1053,7 +1062,8 @@ class _Power {
             wattsEl.textContent = wattsPerCircuit > 0 ? wattsShown : '0';
             wattsEl.title = wattsPerCircuit > 0
                 ? `What one circuit carries: ${voltage} V × ${+capacity.amps.toFixed(2)} A usable `
-                    + `(${Math.round(capacity.pct * 100)}% of the ${+capacity.breakerA.toFixed(2)} A breaker). `
+                    + (capacity.cap ? `on the ${+capacity.breakerA.toFixed(2)} A breaker. `
+                        : `(${Math.round(capacity.pct * 100)}% of the ${+capacity.breakerA.toFixed(2)} A breaker). `)
                     + this.circuitPctReason(layer)
                 : '';
         }
@@ -2553,8 +2563,8 @@ class _Power {
             // source on a screen fed from several, else the screen's
             const readsAvg = wattsAvg != null && byAverage
                 && this.circuitReadsAverage(layer, c.panels, c.layers);
-            const ofA = !readsAvg ? 0 : (spec && Number(spec.breakerA) > 0 ? Number(spec.breakerA)
-                : (ownBreakerA == null ? (ownBreakerA = Number(this.circuitCapacity(layer).breakerA) || 0)
+            const ofA = !readsAvg ? 0 : (spec && Number(spec.breakerA) > 0 ? this.circuitReadA(spec.breakerA, spec.heldA)
+                : (ownBreakerA == null ? (ownBreakerA = Number(this.circuitCapacity(layer).circuitA) || 0)
                     : ownBreakerA));
             const info = nm.socas.get(n);
             const s = socas.get(n) || {
@@ -4273,7 +4283,8 @@ class _Power {
         if (!err) return null;
         const cap = this.circuitCapacity(layer);
         const fmt = (w) => `${Math.round(w).toLocaleString('en-US')} W`;
-        const held = cap.pct < 1 ? ` (${Math.round(cap.pct * 100)}% of the breaker)` : '';
+        const held = cap.cap ? ` (held to ${+cap.amps.toFixed(2)} A)`
+            : (cap.pct < 1 ? ` (${Math.round(cap.pct * 100)}% of the breaker)` : '');
         const circuit = `a circuit at ${cap.voltage} V / ${cap.breakerA} A carries ${fmt(cap.watts)}${held}`;
         // PANEL WATTS EXCEED CIRCUIT CAPACITY: one cabinet alone is over,
         // so no pattern can help.
@@ -8459,7 +8470,7 @@ _Power.prototype._powerPlanSummary = function (layer) {
             perCircuit: rows.slice(0, 24).map(r => [r.n, r.cabinets, r.amps]),
             // (the breaker those amps are read against, only where they
             // are the average)
-            ...(atAverage ? { ampsAtAverageOf: +(Number(cap.breakerA) || 0).toFixed(1) } : {}),
+            ...(atAverage ? { ampsAtAverageOf: +(Number(cap.circuitA) || 0).toFixed(1) } : {}),
             splits: { full, lineEnd },
             ...(why.length ? { why } : {}),
             ...(error ? { error } : {}),

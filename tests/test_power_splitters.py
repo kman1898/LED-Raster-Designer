@@ -1161,7 +1161,7 @@ NAMES_JS = """(nums) => {
 
 
 def test_auto_mode_refuses_a_share_past_the_amps(page, panel):
-    """Automatic mode, an 8 A circuit (80% of 10 A), 5 A runs: the Share item is on the
+    """Automatic mode, an 8 A circuit (the Amperage), 5 A runs: the Share item is on the
     menu disabled, its title the reason with the figures; the swept "2fer
     them", which never deals a group past the amps (the owner's ruling,
     2026-10-19), finds no two runs that fit and stays disabled naming the
@@ -1180,14 +1180,14 @@ def test_auto_mode_refuses_a_share_past_the_amps(page, panel):
     assert share['disabled'] and not share['runnable'], (
         f"a share past the amps must be refused in automatic mode: {share}")
     names = page.evaluate(NAMES_JS, [1, 2])
-    assert share['title'] == (f'{names} together draw 10.0 A on a 10 A circuit '
-                              'held to 8 A (80%). ' + OVER_TEXT), share
+    assert share['title'] == (f'{names} together draw 10.0 A on a 20 A circuit '
+                              'held to 8 A. ' + OVER_TEXT), share
 
     batch = page.evaluate(BATCH_PROBE_JS, [1, 2])
     assert batch and batch[0]['label'].startswith('2fer them'), batch
     assert batch[0]['disabled'], f"a deal that shares nothing is refused: {batch}"
-    assert batch[0]['title'] == (f'{names} together draw 10.0 A on a 10 A circuit '
-                                 'held to 8 A (80%), so ' + BATCH_NONE_TEXT), batch
+    assert batch[0]['title'] == (f'{names} together draw 10.0 A on a 20 A circuit '
+                                 'held to 8 A, so ' + BATCH_NONE_TEXT), batch
 
     # a 3fer over all three runs: no two of them fit, so it names the
     # first pair that does not
@@ -1247,8 +1247,8 @@ def test_custom_mode_honors_a_share_past_the_amps_and_flags_over(page, panel):
     assert batch and batch[0]['disabled'], (
         f"the batch verb never deals past the amps, even in custom: {batch}")
     names = page.evaluate(NAMES_JS, [1, 2])
-    assert batch[0]['title'] == (f'{names} together draw 4.0 A on a 3.75 A circuit '
-                                 'held to 3 A (80%), so ' + BATCH_NONE_TEXT), batch
+    assert batch[0]['title'] == (f'{names} together draw 4.0 A on a 20 A circuit '
+                                 'held to 3 A, so ' + BATCH_NONE_TEXT), batch
 
     assert page.evaluate(SHARE_RUN_JS, [1, 'share']) is True
     state = page.evaluate(SPLIT_STATE_JS)

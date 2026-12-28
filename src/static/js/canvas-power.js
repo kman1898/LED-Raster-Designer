@@ -1235,8 +1235,8 @@ Object.assign(CanvasRenderer.prototype, {
         const app = window.app;
         if (!leg || !app || typeof app.circuitAvgText !== 'function') return {};
         if (leg.readsAvg) return { ampsText: app.circuitAvgText(leg.ampsAvg, leg.breakerA) };
-        const breakerA = spec && Number(spec.breakerA) > 0 ? Number(spec.breakerA)
-            : (typeof app.circuitCapacity === 'function' ? Number(app.circuitCapacity(layer).breakerA) || 0 : 0);
+        const breakerA = spec && Number(spec.breakerA) > 0 ? app.circuitReadA(spec.breakerA, spec.heldA)
+            : (typeof app.circuitCapacity === 'function' ? Number(app.circuitCapacity(layer).circuitA) || 0 : 0);
         if (!(breakerA > 0)) return {};
         return { ampsText: app.circuitAvgText(leg.amps || 0, breakerA) };
     },

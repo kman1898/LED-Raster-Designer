@@ -292,17 +292,18 @@ def test_undo_and_redo_then_a_pan(page):
 
 
 def test_a_multi_plugged_into_a_distro_then_a_pan(page):
-    """On a US distro the circuits carry 80% of the 4 A breaker, on no
-    distro the whole of it: plugged in and unplugged again, each pan draws
-    the plan as it stands."""
+    """The Amperage holds on a distro (owner, 2026-12-27): plugged in and
+    unplugged again, the circuits never move, and each pan draws the plan
+    as it stands, with the multi's name on it while it is plugged in."""
     pg = page
     _open(pg, powerSocaDistro={}, powerCircuitCables={})
     unplugged = pg.evaluate("() => window.__pv.full()")
     pg.evaluate("() => window.app.setSocaDistro(window.app.project.layers[0], 1, 'd1')")
     _settle(pg)
     plugged = _pan_draws_what_a_fresh_pass_draws(pg)
-    assert plugged['maps'] != unplugged['maps']
-    assert _amps(plugged['drawn']) != _amps(unplugged['drawn'])
+    assert plugged['maps'] == unplugged['maps']
+    assert _amps(plugged['drawn']) == _amps(unplugged['drawn'])
+    assert plugged['drawn'] != unplugged['drawn']
     pg.evaluate("() => window.app.setSocaDistro(window.app.project.layers[0], 1, null)")
     _settle(pg)
     again = _pan_draws_what_a_fresh_pass_draws(pg)

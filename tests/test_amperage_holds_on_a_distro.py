@@ -186,6 +186,27 @@ def test_a_second_kind_of_source_is_held_to_the_amperage_too(page):
     assert errors == [], errors
 
 
+def test_every_figure_reads_the_amperage_plugged_in_or_not(page):
+    """The amps tag on the map, a circuit planned by average and the
+    watts tooltip: "of 10 A" on a 10 A wall, on 20 A breakers too."""
+    pg, errors, _ = page
+    open_file(pg, show(pg, [wall('A', 10, showPowerCircuitAmps=True)], rules=5, version='1.8.0',
+                       distros=[vx(False)]))
+    reading = """() => { const app = window.app, l = app.project.layers[0]; app._circuitTailCache = null;
+        const leg = app.getSocaPlan(l)[0].legs[0];
+        app.selectLayer(l); app.updatePowerCapacityDisplay();
+        return { tag: window.canvasRenderer._circuitAmpsReading(l, leg, null).ampsText,
+                 of: app.circuitCapacity(l).circuitA,
+                 tip: document.getElementById('power-watts-per-circuit').title }; }"""
+    off = pg.evaluate(reading)
+    assert off['tag'] == '9.6 A of 10 A' and off['of'] == 10, off
+    plug(pg, 'A', 1, 1)
+    on = pg.evaluate(reading)
+    assert on['tag'] == off['tag'] and on['of'] == 10, on
+    assert '10 A usable on the 20 A breaker.' in on['tip'] and '80% of the 20 A' not in on['tip'], on
+    assert errors == [], errors
+
+
 # LOW is 10 A and HIGH 20 A, three circuits each on VX output 1: LOW's on
 # circuits 1 to 3 (5 cabinets, 2,000 W, 9.6 A), HIGH's on 4 to 6 (10
 # cabinets, 4,000 W, 19.2 A). The box carries 3 x 10 + 3 x 20 = 90 A and
