@@ -39,8 +39,8 @@ export const TOUCH_MAX_STEPS = 8;
 export const NATIVE_STALE_MS = 400;
 
 const BATTERY_WORDS = {
-    empty: 'battery empty', low: 'battery low', medium: 'battery medium',
-    full: 'battery full', max: 'battery full', wired: 'on a cable',
+    empty: _tk('battery empty'), low: _tk('battery low'), medium: _tk('battery medium'),
+    full: _tk('battery full'), max: _tk('battery full'), wired: _tk('on a cable'),
 };
 
 export function idmTouchSpeed(value) {
@@ -78,9 +78,9 @@ export function idmTouchGlide(rest, dx, dy, speed) {
 // The controller's name as the panel shows it: the name, then its battery
 // when SDL gives one.
 export function idmNativePadLabel(info) {
-    const name = String((info && info.name) || 'Controller');
+    const name = String((info && info.name) || _t('Controller'));
     const battery = BATTERY_WORDS[info && info.battery];
-    return battery ? `${name}, ${battery}` : name;
+    return battery ? `${name}, ${_t(battery)}` : name;
 }
 
 const ZEROS = (n) => Array.from({ length: n }, () => 0);
@@ -158,7 +158,7 @@ class _IdmNativePad {
             const held = ps.pads.get(key);
             ps.pads.delete(key);
             if (held && held.buttons[PAD_BUTTONS.A]) this._idmPadEndPaint();
-            this._toast(`Controller disconnected: ${pad.info.name || 'Controller'}`);
+            this._toast(_t('Controller disconnected: {name}', { name: pad.info.name || _t('Controller') }));
             sendClientLog('idm_native_pad_disconnected', { name: String(pad.info.name || '').slice(0, 80) });
         }
         const before = ns.pads.size;
@@ -170,11 +170,11 @@ class _IdmNativePad {
             } else {
                 ns.pads.set(id, { info: p, buttons: ZEROS(17), axes: ZEROS(4), at: 0 });
                 if (!quiet) {
-                    this._toast(`Controller connected: ${idmNativePadLabel(p)}`);
+                    this._toast(_t('Controller connected: {name}', { name: idmNativePadLabel(p) }));
                     sendClientLog('idm_native_pad_connected', { name: String(p.name || '').slice(0, 80), battery: p.battery || '' });
                 }
             }
-            ps.known.set('native:' + id, String(p.name || 'Controller'));
+            ps.known.set('native:' + id, String(p.name || _t('Controller')));
         }
         // The browser's reading of a pad steps aside while the reader has
         // one: what it held is forgotten, so nothing fires on the way back.
@@ -229,7 +229,7 @@ class _IdmNativePad {
         return [...ns.pads.entries()].map(([id, p]) => {
             const fresh = p.at > 0 && now - p.at < NATIVE_STALE_MS;
             return {
-                index: 'native:' + id, id: String(p.info.name || 'Controller'),
+                index: 'native:' + id, id: String(p.info.name || _t('Controller')),
                 connected: true, mapping: 'standard', native: true,
                 buttons: fresh ? p.buttons : ZEROS(17), axes: fresh ? p.axes : ZEROS(4),
             };
@@ -257,8 +257,8 @@ class _IdmNativePad {
         const focus = document.getElementById('idm-pad-help-focus');
         if (focus) {
             focus.textContent = native
-                ? 'Works while this tab is open, even with another window in front.'
-                : 'Keep this window in front: the controller works only while the app has the focus.';
+                ? _t('Works while this tab is open, even with another window in front.')
+                : _t('Keep this window in front: the controller works only while the app has the focus.');
         }
     }
 }

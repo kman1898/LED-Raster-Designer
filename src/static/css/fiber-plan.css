@@ -136,6 +136,8 @@
 .fp-seg button { flex: 1; font: inherit; font-size: 10.5px; font-weight: 700; padding: 6px 2px; border: 0; color: #fff; background: #383838; cursor: pointer; }
 .fp-seg button + button { border-left: 1px solid #131313; }
 .fp-seg button.on { background: #1f6e3a; }
+html:not(:lang(en)) .fp-seg { flex-wrap: wrap; }
+html:not(:lang(en)) .fp-seg button { flex: 1 1 auto; min-width: min-content; }
 
 /* windows */
 #fp-modal-host:empty { display: none; }

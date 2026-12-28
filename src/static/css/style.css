@@ -3560,6 +3560,8 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
     border-radius: 3px; background: transparent; cursor: pointer; }
 .idm-seg { display: flex; margin-bottom: 4px; }
 .idm-seg .idm-seg-btn { flex: 1 1 0; min-width: 0; padding: 4px 2px; border-radius: 0; }
+html:not(:lang(en)) .idm-seg { flex-wrap: wrap; }
+html:not(:lang(en)) .idm-seg .idm-seg-btn { flex: 1 1 auto; min-width: min-content; }
 .idm-seg .idm-seg-btn:first-child { border-radius: 4px 0 0 4px; }
 .idm-seg .idm-seg-btn:last-child { border-radius: 0 4px 4px 0; }
 .idm-seg .idm-seg-btn.active { background: linear-gradient(var(--ps-accent-hi, #ef3340), var(--ps-accent, #e22330)) !important;
@@ -3785,6 +3787,9 @@ body.s3d-scrubbing .s3d-field { border-color: var(--ps-accent, #e22330); }
 .strands-dialog.strands-wide {
     --strands-cols: 22px minmax(300px, 1.5fr) minmax(130px, 1fr) minmax(150px, 1.2fr) minmax(110px, 0.8fr) minmax(80px, 0.8fr);
 }
+/* (longer words than English's: a striped strand's two colors in full) */
+html:not(:lang(en)) .strands-dialog { --strands-cols: 22px minmax(400px, 2fr) minmax(100px, 0.9fr) minmax(130px, 1.2fr) minmax(50px, 0.4fr) minmax(80px, 0.8fr); }
+html:not(:lang(en)) .strands-strand > span, html:not(:lang(en)) .strands-legs { white-space: normal; line-height: 1.15; }
 .strands-wide .strands-input { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .strands-dialog > .strands-head { display: flex; align-items: center; gap: 12px; margin: 0; padding: 9px 12px 9px 14px; }
 #strands-title { font-size: 15px; white-space: nowrap; }

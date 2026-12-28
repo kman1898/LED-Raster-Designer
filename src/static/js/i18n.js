@@ -152,6 +152,8 @@
             values[k] = Array.isArray(v) ? _tList(v)
                 : v && typeof v === 'object' && typeof v.text === 'string' ? said(v) : v;
         }
+        // (values alone, "{n} {color}": nothing to look up)
+        if (!/\p{L}/u.test(p.text.replace(/\{\w+\}/g, ''))) return fill(p.text, values);
         return typeof p.other === 'string' ? _tn(p.text, p.other, values.n, values) : _t(p.text, values);
     }
     function _tError(data, otherwise, key = 'error') {

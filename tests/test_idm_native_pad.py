@@ -411,7 +411,8 @@ def test_a_press_never_acts_twice_when_the_browser_sees_the_pad_too(page, bridge
         Object.defineProperty(navigator, 'getGamepads', {configurable: true, value: () => [window.__pad, null, null, null]});
         window.__toasts = 0;
         const host = document.getElementById('app-toast-host');
-        new MutationObserver(() => { window.__toasts++; }).observe(host, {childList: true, subtree: true});
+        // (an earlier message leaving, its time up, is not a new one)
+        new MutationObserver((list) => { for (const m of list) window.__toasts += m.addedNodes.length; }).observe(host, {childList: true, subtree: true});
         const ev = new Event('gamepadconnected'); ev.gamepad = pad; window.dispatchEvent(ev);
     }""")
     page.wait_for_timeout(200)

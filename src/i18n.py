@@ -283,6 +283,18 @@ def sayn(one, other, n, **values):
     return _said(fill(one if n == 1 else other, values), one, other, values)
 
 
+def put(pattern, **values):
+    """Values side by side in a say(), "{n} {color}": no words of its own, so
+    nothing of it is in the list."""
+    return say(pattern, **values)
+
+
+def say_all(sentences):
+    """Sentences one after another, each a say() of its own."""
+    names = [f's{i}' for i in range(len(sentences))]
+    return _said(' '.join(sentences), ' '.join('{%s}' % n for n in names), None, dict(zip(names, sentences)))
+
+
 def json_provider(app):
     """The app's JSON. A page in another language gets every say() of an
     answer's own fields with its parts beside it: {'error': ...,

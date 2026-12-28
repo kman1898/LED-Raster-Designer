@@ -34,13 +34,11 @@
 // page's copy (fiber-strands.js) only says beforehand what it will do.
 import { LEDRasterApp } from './app-core.js';
 import { sendClientLog, escapeCovered } from './helpers.js';
-import { MTP_SEE_MAP } from './mtp-polarity.js';
 import { fiberPlugIsDuplex, fiberBadStrands, fiberGoodFree, fiberStrandPairs, badStrandMove,
     fiberLinkLegs, fiberSignalTypeName } from './fiber-strands.js';
 
 const DRAG_START = 4;       // px a press moves before it is a drag (the tray's)
 const EDGE = 36;            // px from the list's edge where a drag scrolls it
-const listWords = (xs) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 class _Strands {
@@ -80,15 +78,15 @@ class _Strands {
                 <h2 class="strands-head">
                     <span id="strands-title"></span>
                     <span id="strands-facts"></span>
-                    <label id="strands-plugs">Plugs </label>
+                    <label id="strands-plugs">${_h('Plugs')} </label>
                     <span class="strands-actions">
-                        <button type="button" class="btn" id="strands-phone" title="Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.">Patch on a phone</button>
-                        <button type="button" class="btn" id="strands-close">Close</button>
+                        <button type="button" class="btn" id="strands-phone" title="${_h('Show a QR code. Scan it with a phone to check off each plug at either end and mark bad strands.')}">${_h('Patch on a phone')}</button>
+                        <button type="button" class="btn" id="strands-close">${_h('Close')}</button>
                     </span>
                 </h2>
-                <p class="strands-hint">Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad<span id="strands-rule"></span>.</p>
+                <p class="strands-hint" id="strands-rule"></p>
                 <div class="strands-cols" aria-hidden="true">
-                    <span></span><span id="strands-col">Strands</span><span id="strands-col-near">At the processor</span><span id="strands-col-far">At the breakout</span><span id="strands-col-input">Input</span><span></span>
+                    <span></span><span id="strands-col"></span><span id="strands-col-near"></span><span id="strands-col-far"></span><span id="strands-col-input"></span><span></span>
                 </div>
                 <div class="strands-list" role="list"></div>
                 <div class="strands-said" role="status" aria-live="polite"></div>
@@ -156,8 +154,8 @@ class _Strands {
         const sel = document.createElement('select');
         sel.className = 'hw-dock-cable-connector hw-dock-fiber-select';
         sel.dataset.lrdField = field;
-        sel.title = 'Single: when a strand goes bad, only that strand moves to a good one. Duplex: its pair moves to the next good pair.';
-        [['single', 'Single'], ['duplex', 'Duplex']].forEach(([v, t]) => sel.appendChild(new Option(t, v)));
+        sel.title = _t('Single: when a strand goes bad, only that strand moves to a good one. Duplex: its pair moves to the next good pair.');
+        [['single', _t('Single')], ['duplex', _t('Duplex')]].forEach(([v, t]) => sel.appendChild(new Option(t, v)));
         sel.value = fiberPlugIsDuplex(cable) ? 'duplex' : 'single';
         sel.addEventListener('change', () => this.setFiberCable(cable.id, { duplex: sel.value === 'duplex' }, 'Set Fiber Plugs'));
         return sel;
@@ -169,11 +167,11 @@ class _Strands {
     // numbers (processor_catalog _strand_words).
     _strandWords(n, cable) {
         const name = this.fiberStrandName(n, cable);
-        return /^\d+$/.test(name) ? `strand ${name}` : name;
+        return /^\d+$/.test(name) ? _t('strand {n}', { n: name }) : name;
     }
 
     _strandsWords(strands, cable) {
-        return listWords(strands.map(n => this._strandWords(n, cable)));
+        return _tList(strands.map(n => this._strandWords(n, cable)));
     }
 
     // A link's two ends: { processor, output, box, note, input }.
@@ -210,9 +208,10 @@ class _Strands {
     _strandsLegs(strands, cable) {
         if (cable.kind !== 'mtp') return '';
         const legs = this.fiberStrandsAtBox(strands, cable);
-        if (!legs) return `legs: ${MTP_SEE_MAP}`;
+        if (!legs) return _t('legs: see cable map');
         if (legs.every(n => strands.includes(n))) return '';
-        return `on leg${legs.length > 1 ? 's' : ''} ${this._strandsWords(legs, cable)}`;
+        return legs.length > 1 ? _t('on legs {strands}', { strands: this._strandsWords(legs, cable) })
+            : _t('on leg {strand}', { strand: this._strandsWords(legs, cable) });
     }
 
     // A place a run starts, ends or crosses a barrel at, by its name: a
@@ -228,9 +227,11 @@ class _Strands {
         return (beach && beach.name) || '';
     }
 
-    _strandsBarrel(word, at) {
+    _strandsBarrel(which, at) {
         const name = this._strandsPlace(at);
-        return name ? `${word} barrel at ${name}` : `${word} barrel`;
+        const words = name ? { from: _tk('From barrel at {place}'), to: _tk('To barrel at {place}'), it: _tk('the barrel at {place}') }
+            : { from: _tk('From barrel'), to: _tk('To barrel'), it: _tk('a barrel') };
+        return _t(words[which], { place: name });
     }
 
     // What a run's leg on this cable reads (`who`, a fiberStrandHolders
@@ -250,11 +251,11 @@ class _Strands {
             const from = sig.from || {}, to = sig.to || {};
             return {
                 near: first ? [this._strandsPlace(from.place), gear(from)]
-                    : [this._strandsBarrel('From', runLegs[leg - 1] && runLegs[leg - 1].at), ''],
+                    : [this._strandsBarrel('from', runLegs[leg - 1] && runLegs[leg - 1].at), ''],
                 far: last ? [this._strandsPlace(to.place), gear(to)]
-                    : [this._strandsBarrel('To', runLegs[leg] && runLegs[leg].at), ''],
+                    : [this._strandsBarrel('to', runLegs[leg] && runLegs[leg].at), ''],
                 input: name ? `${name} · ${kind}` : kind,
-                who: name || `the ${kind} signal`,
+                who: name || _t('the {kind} signal', { kind }),
                 swap: name || kind,
                 plain: false,
             };
@@ -263,10 +264,10 @@ class _Strands {
             // a barrel's own strands of its fiber: joined there, no box
             // patched through them yet
             const bar = who.barrel;
-            const words = this._strandsBarrel('the', bar.beachId).replace(/^the barrel$/, 'a barrel');
+            const words = this._strandsBarrel('it', bar.beachId);
             return {
                 near: ['', ''],
-                far: [this._strandsBarrel('To', bar.beachId), bar.to ? 'no box on past it yet' : 'nothing on past it yet'],
+                far: [this._strandsBarrel('to', bar.beachId), bar.to ? _t('no box on past it yet') : _t('nothing on past it yet')],
                 input: '',
                 who: words,
                 swap: words,
@@ -279,10 +280,10 @@ class _Strands {
         const off = this.fiberOutputOff(who.box.fiberLinks[who.key]);
         const source = off ? '' : [ends.processor, ends.output].filter(Boolean).join(' ');
         return {
-            near: first ? (off ? ['', 'no output on it'] : [ends.processor, ends.output])
-                : [this._strandsBarrel('From', runLegs[leg - 1] && runLegs[leg - 1].at), source],
+            near: first ? (off ? ['', _t('no output on it')] : [ends.processor, ends.output])
+                : [this._strandsBarrel('from', runLegs[leg - 1] && runLegs[leg - 1].at), source],
             far: last ? [ends.box, ends.note]
-                : [this._strandsBarrel('To', runLegs[leg] && runLegs[leg].at), `then ${ends.box}`],
+                : [this._strandsBarrel('to', runLegs[leg] && runLegs[leg].at), _t('then {box}', { box: ends.box })],
             input: ends.input,
             who: `${ends.box} ${ends.input}`,
             swap: source || `${ends.box} ${ends.input}`,
@@ -344,26 +345,28 @@ class _Strands {
         const bad = new Set(fiberBadStrands(cable));
         const used = rows.filter(r => r.link).reduce((t, r) => t + r.strands.filter(s => !bad.has(s)).length, 0);
         const spare = this.fiberSpareStrands(cable).length;
-        modal.querySelector('#strands-title').textContent = `Strands · ${name}`;
+        modal.querySelector('#strands-title').textContent = _t('Strands · {name}', { name });
         modal.querySelector('#strands-facts').textContent = [
             this.fiberCableTypeText(cable),
-            Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft, this.fiberStockKind(cable)) : 'no length',
-            `${used} used, ${spare} spare${bad.size ? `, ${bad.size} bad` : ''}`,
+            Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft, this.fiberStockKind(cable)) : _t('no length'),
+            bad.size ? _t('{used} used, {spare} spare, {bad} bad', { used, spare, bad: bad.size })
+                : _t('{used} used, {spare} spare', { used, spare }),
         ].join(' · ');
         const plugs = modal.querySelector('#strands-plugs');
         const had = plugs.contains(document.activeElement);
         plugs.hidden = cable.kind !== 'tac';
-        plugs.replaceChildren('Plugs ', ...(plugs.hidden ? [] : [this.fiberPlugsSelect(cable, 'strands-plugs')]));
+        plugs.replaceChildren(`${_t('Plugs')} `, ...(plugs.hidden ? [] : [this.fiberPlugsSelect(cable, 'strands-plugs')]));
         if (had && !plugs.hidden) plugs.querySelector('select').focus({ preventScroll: true });
         modal.querySelector('#strands-rule').textContent = fiberPlugIsDuplex(cable)
-            ? ', and its pair moves to the next good pair' : ', and only that strand moves to a good one';
+            ? _t('Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad, and its pair moves to the next good pair.')
+            : _t('Drag a row onto another to swap their strands, or onto a spare to move it. Click or right-click a strand to mark it bad, and only that strand moves to a good one.');
         modal.querySelector('#strands-col').textContent = rows.some(r => r.link && r.link.legs)
-            ? 'Strands, at the processor' : 'Strands';
+            ? _t('Strands, at the processor') : _t('Strands');
         // a leg across a barrel or a signal: each row runs its own way
         const plain = rows.every(r => !r.link || r.link.plain);
-        modal.querySelector('#strands-col-near').textContent = plain ? 'At the processor' : 'From';
-        modal.querySelector('#strands-col-far').textContent = plain ? 'At the breakout' : 'To';
-        modal.querySelector('#strands-col-input').textContent = plain ? 'Input' : 'Input or signal';
+        modal.querySelector('#strands-col-near').textContent = plain ? _t('At the processor') : _t('From');
+        modal.querySelector('#strands-col-far').textContent = plain ? _t('At the breakout') : _t('To');
+        modal.querySelector('#strands-col-input').textContent = plain ? _t('Input') : _t('Input or signal');
         modal.querySelector('.strands-dialog').classList.toggle('strands-wide', !plain);
         const list = modal.querySelector('.strands-list');
         const top = list.scrollTop;
@@ -399,8 +402,8 @@ class _Strands {
             grip.type = 'button';
             grip.textContent = '≡';
             grip.dataset.lrdField = `strands-grip-${row.id}`;
-            grip.title = 'Drag to swap or move. With the keyboard: Enter, the arrows, Enter.';
-            grip.setAttribute('aria-label', `Move ${this._strandsLinkWords(row)}`);
+            grip.title = _t('Drag to swap or move. With the keyboard: Enter, the arrows, Enter.');
+            grip.setAttribute('aria-label', _t('Move {name}', { name: this._strandsLinkWords(row) }));
             grip.addEventListener('keydown', (e) => this._strandsGripKey(e, row.id));
             grip.addEventListener('blur', () => {
                 const d = this._strands && this._strands.drag;
@@ -411,7 +414,7 @@ class _Strands {
         const names = cell('strands-names');
         row.strands.forEach(n => names.appendChild(this._strandsBuildStrand(n, cable, row)));
         const badText = row.bad.length
-            ? `${cap(this._strandsWords(row.bad, cable))} ${row.bad.length > 1 ? 'are' : 'is'} bad` : '';
+            ? cap(_tn('{strands} is bad', '{strands} are bad', row.bad.length, { strands: this._strandsWords(row.bad, cable) })) : '';
         if (row.link) {
             const l = row.link;
             const near = cell('strands-cell', l.near[0], l.near[1]);
@@ -426,14 +429,14 @@ class _Strands {
             }
             cell('strands-input', '', l.input).title = l.input;
             const was = this._strands.was.get(row.id);
-            const tag = cell('strands-tag', '', badText || (was ? `was ${this._strandsWords(was, cable)}` : ''));
+            const tag = cell('strands-tag', '', badText || (was ? _t('was {strands}', { strands: this._strandsWords(was, cable) }) : ''));
             if (!badText && was) el.classList.add('strands-moved');
             tag.title = tag.textContent;
             el.addEventListener('mousedown', (e) => this._strandsPress(e, row.id, el));
         } else {
             const good = row.strands.filter(s => !row.bad.includes(s));
-            cell('strands-cell', badText, badText ? '' : 'spare');
-            cell('strands-cell', '', badText && good.length ? `${cap(this._strandsWords(good, cable))} is a spare` : '');
+            cell('strands-cell', badText, badText ? '' : _t('spare'));
+            cell('strands-cell', '', badText && good.length ? cap(_t('{strand} is a spare', { strand: this._strandsWords(good, cable) })) : '');
             cell('strands-input');
             cell('strands-tag');
         }
@@ -454,8 +457,8 @@ class _Strands {
         b.dataset.strand = String(n);
         b.dataset.lrdField = `strand-${cable.id}-${n}`;
         b.setAttribute('aria-haspopup', 'menu');
-        b.setAttribute('aria-label', `${this._strandWords(n, cable)}${bad ? ', bad' : ''}`);
-        b.title = bad ? 'Bad. Click to mark it good again.' : 'Click to mark it bad.';
+        b.setAttribute('aria-label', bad ? _t('{strand}, bad', { strand: this._strandWords(n, cable) }) : this._strandWords(n, cable));
+        b.title = bad ? _t('Bad. Click to mark it good again.') : _t('Click to mark it bad.');
         const sw = document.createElement('i');
         const { base, tracer } = this.fiberStrandSwatch(n, cable);
         sw.style.background = tracer
@@ -486,8 +489,8 @@ class _Strands {
         const others = new Set([...this.fiberStrandHolders(cable.id).keys()].filter(s => !row.strands.includes(s)));
         const to = badStrandMove(cable, row.strands, n, others);
         const who = cap(row.link.who);
-        if (!to) return `There is no good spare, so ${who} stays on it.`;
-        return `${who} moves to ${this._strandsWords(to.filter(s => !row.strands.includes(s)), cable)}.`;
+        if (!to) return _t('There is no good spare, so {name} stays on it.', { name: who });
+        return _t('{name} moves to {strands}.', { name: who, strands: this._strandsWords(to.filter(s => !row.strands.includes(s)), cable) });
     }
 
     _strandsOpenMenu(strands, at, from) {
@@ -505,7 +508,8 @@ class _Strands {
             b.type = 'button';
             b.setAttribute('role', 'menuitem');
             b.dataset.lrdField = `strand-mark-${n}`;
-            b.textContent = `Mark ${this._strandWords(n, cable)} ${bad.has(n) ? 'good' : 'bad'}`;
+            b.textContent = bad.has(n) ? _t('Mark {strand} good', { strand: this._strandWords(n, cable) })
+                : _t('Mark {strand} bad', { strand: this._strandWords(n, cable) });
             const what = bad.has(n) ? '' : this._strandsBadWords(n, cable);
             if (what) {
                 const s = document.createElement('small');
@@ -575,20 +579,20 @@ class _Strands {
             // a pair onto one spare: the pair that spare is in
             const pair = fiberStrandPairs(cable).find(p => p.includes(to[0]));
             const free = new Set(fiberGoodFree(cable, this.fiberStrandHolders(cable.id)));
-            if (bad.has(to[0])) return { why: `${cap(this._strandWords(to[0], cable))} is bad` };
-            if (!pair || !pair.every(s => free.has(s))) return { why: 'This link needs two spares side by side' };
+            if (bad.has(to[0])) return { why: cap(_t('{strand} is bad', { strand: this._strandWords(to[0], cable) })) };
+            if (!pair || !pair.every(s => free.has(s))) return { why: _t('This link needs two spares side by side') };
             to = pair;
         } else if (!b.link && a.strands.length < to.length) {
             to = to.filter(s => !bad.has(s)).slice(0, a.strands.length);
             if (!to.length) to = b.strands.slice(0, 1);
         }
-        if (a.strands.length !== to.length) return { why: 'One strand cannot trade with a pair' };
+        if (a.strands.length !== to.length) return { why: _t('One strand cannot trade with a pair') };
         const stuck = to.find(s => bad.has(s));
-        if (stuck !== undefined) return { why: `${cap(this._strandWords(stuck, cable))} is bad` };
-        if (b.link && a.bad.length) return { why: `${cap(this._strandsWords(a.bad, cable))} is bad, so move this to a spare` };
+        if (stuck !== undefined) return { why: cap(_t('{strand} is bad', { strand: this._strandWords(stuck, cable) })) };
+        if (b.link && a.bad.length) return { why: cap(_t('{strands} is bad, so move this to a spare', { strands: this._strandsWords(a.bad, cable) })) };
         return b.link
-            ? { from: a.strands, to, action: 'Swap Fiber Strands', text: `Swap with ${this._strandsLinkWords(b)}` }
-            : { from: a.strands, to, action: 'Move Fiber Strands', text: `Move to ${this._strandsWords(to, cable)}` };
+            ? { from: a.strands, to, action: 'Swap Fiber Strands', text: _t('Swap with {name}', { name: this._strandsLinkWords(b) }) }
+            : { from: a.strands, to, action: 'Move Fiber Strands', text: _t('Move to {strands}', { strands: this._strandsWords(to, cable) }) };
     }
 
     // ── the drag ─────────────────────────────────────────────────────────
@@ -719,7 +723,12 @@ class _Strands {
             const row = (i) => st.rows.find(r => r.id === i);
             const plan = cable && this.strandsDropPlan(row(id), row(over), cable);
             if (!plan || !plan.to) return undefined;
-            sendClientLog('fiber_strands_drop', { cable: cable.name, from: plan.from, to: plan.to, text: plan.text });
+            // (the log is English, whatever the page is in)
+            const said = lrdI18n.within('en', () => {
+                const rows = this._strandsRows(cable), at = (i) => rows.find(r => r.id === i);
+                return (this.strandsDropPlan(at(id), at(over), cable) || {}).text;
+            });
+            sendClientLog('fiber_strands_drop', { cable: cable.name, from: plan.from, to: plan.to, text: said });
             return this.swapStrands(cableId, plan.from, plan.to, plan.action);
         });
     }
@@ -765,8 +774,8 @@ class _Strands {
             document.body.appendChild(st.drag.pill);
             el.classList.add('strands-lifted');
             this._strandsAim(st.drag, null);
-            this.strandsSay('Picked up. The arrows choose where, Enter drops, Esc puts it back.');
-            st.drag.pill.textContent = 'Arrows choose where';
+            this.strandsSay(_t('Picked up. The arrows choose where, Enter drops, Esc puts it back.'));
+            st.drag.pill.textContent = _t('Arrows choose where');
             st.drag.pill.style.display = '';
             const r = el.getBoundingClientRect();
             st.drag.pill.style.transform = `translate(${r.left + r.width / 2}px, ${r.bottom - 6}px)`;

@@ -48,10 +48,10 @@ import { fiberBadStrands, fiberGoodFree, fiberLinkLegs, fiberLegIndex, fiberBarr
 // TIA-598-D, in order, with the swatch the app paints for each. The
 // server's twin is processor_catalog.FIBER_COLORS.
 export const FIBER_COLORS = [
-    ['Blue', '#1F5FA8'], ['Orange', '#F28020'], ['Green', '#1A9A48'],
-    ['Brown', '#7A4A2E'], ['Slate', '#777777'], ['White', '#F5F5F5'],
-    ['Red', '#B82535'], ['Black', '#1A1A1A'], ['Yellow', '#EDD31C'],
-    ['Violet', '#7A3F9E'], ['Rose', '#E09BA8'], ['Aqua', '#5EBFC2'],
+    [_tk('Blue'), '#1F5FA8'], [_tk('Orange'), '#F28020'], [_tk('Green'), '#1A9A48'],
+    [_tk('Brown'), '#7A4A2E'], [_tk('Slate'), '#777777'], [_tk('White'), '#F5F5F5'],
+    [_tk('Red'), '#B82535'], [_tk('Black'), '#1A1A1A'], [_tk('Yellow'), '#EDD31C'],
+    [_tk('Violet'), '#7A3F9E'], [_tk('Rose'), '#E09BA8'], [_tk('Aqua'), '#5EBFC2'],
 ];
 
 // SINGLE MODE AND MULTIMODE (owner, 2026-11-04: "if the M variants are
@@ -60,7 +60,9 @@ export const FIBER_COLORS = [
 // the NovaStar models whose sheets name both versions (CVT10-S / -M, CVT10
 // Pro-S / -M, CVT4K-S / -M). A cable's mode is its boxes'. The words are the
 // owner's; the server's twin is processor_catalog.FIBER_MODES.
-export const FIBER_MODE_WORDS = { single: 'Single mode', multi: 'Multimode' };
+export const FIBER_MODE_WORDS = { single: _tk('Single mode'), multi: _tk('Multimode') };
+// inside a sentence
+const FIBER_MODE_LOWER = { single: _tk('single mode'), multi: _tk('multimode') };
 // The same in short, where the binder's band brackets a cable's kind.
 export const FIBER_MODE_SHORT = { single: 'SM', multi: 'MM' };
 
@@ -83,7 +85,7 @@ export const TAC_CONNECTORS = ['ST', 'LC', 'LC duplex'];
 // processor_catalog.FIBER_EXTENSION_KINDS has the rules). Its ends are
 // offered from the fiber connector list of the 2026-09-25 ruling, and any
 // other may be typed; a trunk end left blank reads the trunk's own.
-export const FIBER_EXTENSION_KINDS = [['fanout', 'Fan-out'], ['patch', 'Duplex patch']];
+export const FIBER_EXTENSION_KINDS = [['fanout', _tk('Fan-out')], ['patch', _tk('Duplex patch')]];
 export const FIBER_EXTENSION_CONNECTORS = ['ST', 'LC', 'LC duplex', 'opticalCON DUO', 'opticalCON QUAD', 'MTP / MPO'];
 // MTP BREAKOUTS (owner, 2026-12-24: "MTP by itself cannot patch directly
 // into processing. It needs extensions on every end"): where an MTP's end
@@ -95,7 +97,7 @@ export const FIBER_EXTENSION_CONNECTORS = ['ST', 'LC', 'LC duplex', 'opticalCON 
 // link.extension (the box end, the record a TAC's extension uses) and
 // link.processorExtension (the processor end).
 export const MTP_BREAKOUT_CONNECTORS = ['LC duplex', 'ST', 'opticalCON DUO', 'opticalCON QUAD'];
-export const MTP_END_WORDS = { processor: 'Processor end', box: 'Box end' };
+export const MTP_END_WORDS = { processor: _tk('Processor end'), box: _tk('Box end') };
 
 // Copper on an XD link, each kind with its 10G maximum in feet: Cat6A 60 m
 // and Cat5e 30 m are Brompton's, Cat6 100 ft the owner's. The meter
@@ -119,7 +121,7 @@ export function fiberStrandName(n, cable) {
     const c = cable || {};
     const num = parseInt(n, 10);
     // a Cat snake's channel, by its number (processor_catalog's twin)
-    if (c.kind === 'cat-snake') return Number.isFinite(num) ? `Ch ${num}` : String(n);
+    if (c.kind === 'cat-snake') return Number.isFinite(num) ? _t('Ch {n}', { n: num }) : String(n);
     const typed = ((c.strandNames || {})[String(num)] || '');
     if (typeof typed === 'string' && typed.trim()) return typed.trim();
     if (!Number.isFinite(num) || num < 1) return String(n);
@@ -127,12 +129,12 @@ export function fiberStrandName(n, cable) {
     const color = FIBER_COLORS[(num - 1) % 12][0];
     if (c.subunits) {
         const unit = FIBER_COLORS[(Math.ceil(num / 12) - 1) % 12][0];
-        return `${unit} unit · ${((num - 1) % 12) + 1} ${color}`;
+        return _t('{unit} unit · {n} {color}', { unit: _t(unit), n: ((num - 1) % 12) + 1, color: _t(color) });
     }
     const tier = Math.floor((num - 1) / 12);
-    if (tier === 0) return `${num} ${color}`;
+    if (tier === 0) return `${num} ${_t(color)}`;
     const tracer = color === 'Black' ? 'White' : 'Black';
-    return `${num} ${color}/${tracer}` + (tier > 1 ? ` x${tier}` : '');
+    return `${num} ${_t(color)}/${_t(tracer)}` + (tier > 1 ? ` x${tier}` : '');
 }
 
 // A cable whose strands wear no color: a Cat snake, and a fiber read in
@@ -242,7 +244,7 @@ class _Fiber {
 
     fiberKindWord(kind) {
         return { tac: 'TAC', mtp: 'MTP', 'opticalcon-duo': 'opticalCON DUO',
-                 'opticalcon-quad': 'opticalCON QUAD', 'cat-snake': 'Cat snake' }[kind] || 'Fiber';
+                 'opticalcon-quad': 'opticalCON QUAD', 'cat-snake': _t('Cat snake') }[kind] || _t('Fiber');
     }
 
     // ---- a fiber's type (owner, 2026-12-24: "I have TAC [6] here but want
@@ -306,7 +308,7 @@ class _Fiber {
     // cat_snake_word).
     catSnakeWord(cable) {
         const kind = cable && cable.copper;
-        return kind ? `${kind} snake` : 'Cat snake';
+        return kind ? _t('{kind} snake', { kind }) : _t('Cat snake');
     }
 
     // A Cat snake's kind and size as printed after `beside` (the words the
@@ -323,8 +325,7 @@ class _Fiber {
         const size = this.snakeSizeText(beside, n);
         // beside says snake where its size reads as it does after "snake"
         if (size !== this.snakeSizeText('snake', n)) {
-            const word = this.catSnakeWord(cable);
-            return `${word} · ${this.snakeSizeText(word, n)}`;
+            return `${this.catSnakeWord(cable)} · ${this.snakeSizeText('snake', n)}`;
         }
         // the kind as a whole word: "Cat6 snake A" does not say Cat6A
         const kind = String((cable && cable.copper) || '').replace(/[^a-z0-9]/gi, '');
@@ -344,8 +345,7 @@ class _Fiber {
     // 'Single mode' / 'Multimode' ('single mode' / 'multimode' mid
     // sentence); '' for a mode nobody stated.
     fiberModeWord(mode, lower = false) {
-        const word = FIBER_MODE_WORDS[mode] || '';
-        return lower ? word.toLowerCase() : word;
+        return _t((lower ? FIBER_MODE_LOWER : FIBER_MODE_WORDS)[mode] || '');
     }
 
     // A box's mode as the catalog states it: 'single', 'multi' or null.
@@ -422,17 +422,18 @@ class _Fiber {
     // The refusal, word for word the server's (processor_catalog
     // fiber_mode_refusal; a test pins the two together).
     fiberModeRefusalText(cableName, title, mode, otherTitle, otherMode) {
-        return `${cableName} carries ${this.fiberModeWord(otherMode, true)} fiber to ${otherTitle}, `
-            + `and ${title} is a ${this.fiberModeWord(mode, true)} box. Single mode and multimode `
-            + 'never share a fiber cable.';
+        const names = { cable: cableName, other: otherTitle, box: title };
+        return mode === 'multi'
+            ? _t('{cable} carries single mode fiber to {other}, and {box} is a multimode box. Single mode and multimode never share a fiber cable.', names)
+            : _t('{cable} carries multimode fiber to {other}, and {box} is a single mode box. Single mode and multimode never share a fiber cable.', names);
     }
 
     // Why `box` cannot take a link on `cable` for its mode, '' where it can.
     fiberLinkModeRefusal(box, cable) {
         const clash = this.fiberModeClash(box, cable);
         if (!clash) return '';
-        const titleOf = (b) => b.displayTitle || b.name || b.deviceName || 'a box';
-        return this.fiberModeRefusalText(cable.name || 'That cable', titleOf(box),
+        const titleOf = (b) => b.displayTitle || b.name || b.deviceName || _t('a box');
+        return this.fiberModeRefusalText(cable.name || _t('That cable'), titleOf(box),
             this.boxFiberMode(box), titleOf(clash.box), clash.mode);
     }
 
@@ -483,7 +484,7 @@ class _Fiber {
                 + (cable.kind === 'mtp' ? ` ${this.fiberMtpPolarityWord(cable)}` : ''));
         }
         // a Cat snake: "Cat6A snake A · 4 channel · 150'"
-        if (this.fiberCableIsSnake(cable)) parts.push(this.catSnakeKindText(cable, parts[0]));
+        if (this.fiberCableIsSnake(cable)) parts.push(this.catSnakeKindText(cable, cable.name || `${cable.copper || ''} snake`));
         const ft = this.parseCableLength(cable.ft);
         if (ft !== null) parts.push(this.pullLengthText(ft, this.fiberStockKind(cable)));
         if (cable.kind === 'tac' && String(cable.connector || '').trim()) {
@@ -534,7 +535,7 @@ class _Fiber {
 
     fiberExtensionKindWord(kind) {
         const hit = FIBER_EXTENSION_KINDS.find(([k]) => k === kind);
-        return hit ? hit[1] : 'Extension';
+        return _t(hit ? hit[1] : _tk('Extension'));
     }
 
     // A link's extension, or null: one rides a TAC or an MTP only. An
@@ -560,7 +561,7 @@ class _Fiber {
     // "MTP breakout · MTP to LC duplex", and the mode of its fiber where its
     // boxes state one, as a pull row's type.
     fiberMtpBreakoutType(cable, end) {
-        return ['MTP breakout', `MTP to ${this.fiberMtpBreakoutTo(cable, end)}`,
+        return [_t('MTP breakout'), _t('MTP to {connector}', { connector: this.fiberMtpBreakoutTo(cable, end) }),
                 this.fiberModeWord(this.fiberCableMode(cable))].filter(Boolean).join(' · ');
     }
 
@@ -612,7 +613,8 @@ class _Fiber {
                 const ft = spot.patchFt;
                 put(cable, end, spot.place || null, {
                     signal, side, key: null, box: null, proc: null,
-                    title: `${signal.name || 'Signal'} ${side === 'from' ? 'start' : 'finish'}`,
+                    title: side === 'from' ? _t('{signal} start', { signal: signal.name || _t('Signal') })
+                        : _t('{signal} finish', { signal: signal.name || _t('Signal') }),
                     patch: { kind: 'patch', ...(ft != null ? { ft } : {}), mtp: end, cable },
                     dev: `sig:${spot.device || spot.place || signal.id}`, strands: nums(leg.strands) });
             });
@@ -666,7 +668,7 @@ class _Fiber {
     // The word for an extension: "Fan-out", "Duplex patch", or an MTP's
     // "Patch cable".
     fiberExtensionWord(ext) {
-        return ext && ext.mtp ? 'Patch cable' : this.fiberExtensionKindWord(ext && ext.kind);
+        return ext && ext.mtp ? _t('Patch cable') : this.fiberExtensionKindWord(ext && ext.kind);
     }
 
     // Set one end's breakout connector of an MTP: one request, one step.
@@ -692,11 +694,11 @@ class _Fiber {
     // "MTP / MPO to LC duplex" - '' where neither end is named. An MTP's
     // patch cable comes off its breakout: "MTP breakout to LC duplex".
     fiberExtensionPathText(ext, cable) {
-        if (ext && ext.mtp) return `MTP breakout to ${this.fiberMtpBreakoutTo(ext.cable || cable, ext.mtp)}`;
+        if (ext && ext.mtp) return _t('MTP breakout to {connector}', { connector: this.fiberMtpBreakoutTo(ext.cable || cable, ext.mtp) });
         const { trunk, box } = this.fiberExtensionEnds(ext, cable);
-        if (trunk && box) return `${trunk} to ${box}`;
-        if (trunk) return `from ${trunk}`;
-        return box ? `to ${box}` : '';
+        if (trunk && box) return _t('{from} to {to}', { from: trunk, to: box });
+        if (trunk) return _t('from {connector}', { connector: trunk });
+        return box ? _t('to {connector}', { connector: box }) : '';
     }
 
     // The pull sheet's type for it: "Fan-out · MTP / MPO to LC duplex", and
@@ -708,7 +710,7 @@ class _Fiber {
         if (ext && ext.mtp) {
             // "Patch cable · LC duplex": what its breakout turns the MTP into
             const mtp = ext.cable || cable;
-            return ['Patch cable', this.fiberMtpBreakoutTo(mtp, ext.mtp), this.fiberModeWord(this.fiberCableMode(mtp))]
+            return [_t('Patch cable'), this.fiberMtpBreakoutTo(mtp, ext.mtp), this.fiberModeWord(this.fiberCableMode(mtp))]
                 .filter(Boolean).join(' · ');
         }
         return [this.fiberExtensionKindWord(ext && ext.kind),
@@ -722,7 +724,7 @@ class _Fiber {
     fiberExtensionText(ext, cable) {
         const ft = this.parseCableLength(ext && ext.ft);
         return `${this.fiberExtensionType(ext, cable)} · `
-            + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : 'no length');
+            + (Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : _t('no length'));
     }
 
     // A link by the box's own port name - "X1", "OPT 3" - off the
@@ -730,8 +732,10 @@ class _Fiber {
     fiberLinkTitle(key, box) {
         const k = String(key || '');
         const named = box && box.linkTitles && box.linkTitles[k];
-        if (named) return named;
-        return `${k.startsWith('b') ? 'Backup' : 'Link'} ${k.slice(1)}`;
+        // (the server's own "Link 1", where the box documents no name, is said
+        // in the page's language)
+        if (named && !/^(Link|Backup) \d+$/.test(named)) return named;
+        return k.startsWith('b') ? _t('Backup {n}', { n: k.slice(1) }) : _t('Link {n}', { n: k.slice(1) });
     }
 
     copperLinkMaxFt(kind) {
@@ -755,7 +759,7 @@ class _Fiber {
         const max = copper ? this.copperLinkMax(copper.copper) : null;
         const ft = this.parseCableLength(copper && copper.ft);
         if (!max || !Number.isFinite(ft) || ft <= max) return '';
-        return `${copper.copper} runs ${this.copperLinkMaxWords(max)} max at 10G`;
+        return _t('{cable} runs {length} max at 10G', { cable: copper.copper, length: this.copperLinkMaxWords(max) });
     }
 
     // A COPPER LINK'S NAME (owner, 2026-11-07: "I cannot label CAT6A"): a
@@ -961,7 +965,7 @@ class _Fiber {
     boxLoopText(box, cvts, titleOf) {
         const own = (box && box.backsUpPorts || []).some(m => !m.boxId);
         if (!this.boxLoopMixed(box) && !own) return '';
-        const self = this.boxSelfBackupText(box);
+        const self = this._boxSelfBackup(box);
         const groups = new Map();
         for (const m of box.backsUpPorts) {
             if (box.backupOf && m.boxId) continue;
@@ -971,13 +975,19 @@ class _Fiber {
             groups.get(m.boxId).numbers.push(m.socket);
         }
         const parts = [...groups].map(([id, g]) => {
-            const main = (cvts || []).find(b => b.id === id);
+            const main = id && (cvts || []).find(b => b.id === id);
             const mine = this.fiberStrandRangeText(g.locals);
             const shown = this.fiberStrandRangeText(g.numbers);
-            return `${id ? (main ? titleOf(main) : 'its primary') : 'own ports'} ${mine}`
-                + (shown !== mine ? ` on sockets ${shown}` : '');
+            if (shown !== mine) {
+                return main ? _t('{box} {ports} on sockets {sockets}', { box: titleOf(main), ports: mine, sockets: shown })
+                    : id ? _t('its primary {ports} on sockets {sockets}', { ports: mine, sockets: shown })
+                        : _t('own ports {ports} on sockets {sockets}', { ports: mine, sockets: shown });
+            }
+            return main ? `${titleOf(main)} ${mine}`
+                : id ? _t('its primary {ports}', { ports: mine }) : _t('own ports {ports}', { ports: mine });
         });
-        return [parts.length ? `backup of ${parts.join(', ')}` : '', self ? `backs up ${self}` : '']
+        return [parts.length ? _t('backup of {boxes}', { boxes: parts.join(', ') }) : '',
+                self ? _t('backs up its own outputs {outputs} on {sockets}', self) : '']
             .filter(Boolean).join('; ');
     }
 
@@ -987,10 +997,14 @@ class _Fiber {
     // output backed up, and `socket`, the output carrying its backup).
     // '' for a box that does not.
     boxSelfBackupText(box) {
+        const self = this._boxSelfBackup(box);
+        return self ? _t('its own outputs {outputs} on {sockets}', self) : '';
+    }
+
+    _boxSelfBackup(box) {
         const mine = ((box && box.backsUpPorts) || []).filter(m => m.boxId && m.boxId === box.id);
-        if (!mine.length) return '';
-        return `its own outputs ${this.fiberStrandRangeText(mine.map(m => m.local))}`
-            + ` on ${this.fiberStrandRangeText(mine.map(m => m.socket))}`;
+        return mine.length ? { outputs: this.fiberStrandRangeText(mine.map(m => m.local)),
+                               sockets: this.fiberStrandRangeText(mine.map(m => m.socket)) } : null;
     }
 
     // Every box looped with `box`, one-to-one or port by port, on its own
@@ -1143,7 +1157,8 @@ class _Fiber {
             // a Cat snake's channels read "Ch 1", its warning after them
             const snake = this.fiberCableIsSnake(cable);
             const over = this.fiberCableOverText(cable);
-            const run = (snake ? 'Ch ' : '') + this.fiberStrandRangeText(strands) + (over ? ` (${over})` : '');
+            const range = this.fiberStrandRangeText(strands);
+            const run = (snake ? _t('Ch {n}', { n: range }) : range) + (over ? ` (${over})` : '');
             return { text: `${head} ${run}`, head, cable, strands: list };
         });
         return [...say(sides.p), ...say(sides.b)];
@@ -1189,9 +1204,10 @@ class _Fiber {
             // The log's line for the refusal (2026-11-19): the box, the link
             // and the cable picked, with the reason.
             const title = box.displayTitle || box.name || box.deviceName || box.id;
+            const said = lrdI18n.within('en', () => this.fiberLinkBodyModeRefusal(box, key, body));   // (the log is English)
             sendClientLog('fiber_link_refused', {
-                box: title, link: key, cable: body && body.cable ? (this.getFiberCable(body.cable) || {}).name || body.cable : null, why,
-            }, { area: 'fiber', level: 'warn', msg: `Fiber link ${key} on ${title} refused: ${why}` });
+                box: title, link: key, cable: body && body.cable ? (this.getFiberCable(body.cable) || {}).name || body.cable : null, why: said,
+            }, { area: 'fiber', level: 'warn', msg: `Fiber link ${key} on ${title} refused: ${said}` });
             if (typeof this._toast === 'function') this._toast(why, true, 6000);
             if (typeof this.renderProcessorPanel === 'function') this.renderProcessorPanel();
             return Promise.resolve();

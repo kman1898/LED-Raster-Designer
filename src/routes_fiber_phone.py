@@ -21,7 +21,8 @@ plug on a phone as it goes in, and marks a strand bad.
 
 The names are the paper's: an output, a breakout box and its input read here
 as they do in the binder's Fiber connections table (app-binder.js
-_bFiberConnectionRows), and a test holds the two together. Checks and bad
+_bFiberConnectionRows), and a test holds the two together, in the language of
+the phone that asks (`lang`, i18n.py page_language). Checks and bad
 strands go through the routes the computer uses (routes_processors.py). Page,
 addresses and "is a show open" are the IDM Locator phone page's own
 (routes_idm_phone.py).
@@ -31,6 +32,7 @@ from urllib.parse import urlencode
 from flask import Blueprint, g, jsonify, redirect, request
 
 import app as _app
+import i18n
 import processor_catalog as catalog
 import routes_processors as processors
 from app import log_event
@@ -73,7 +75,7 @@ def length_text(ft, unit):
     return f'{value} m' if unit == 'm' else f"{value}'"
 
 
-def strand_parts(n, cable):
+def strand_parts(n, cable, lang=i18n.SOURCE):
     """One strand for the page: its number and its word apart, so the number
     can stand large, the `text` a sentence says, and the swatch it wears:
     `base`, and the `tracer` stripe past 12 (app-fiber.js fiberStrandSwatch).
@@ -81,6 +83,8 @@ def strand_parts(n, cable):
     its unit; a typed name stands beside the strand's own number."""
     out = {'n': n, 'num': str(n), 'word': '', 'unit': '',
            'text': catalog._strand_words(n, cable), 'base': None, 'tracer': None}
+    if lang != i18n.SOURCE:
+        out['text'] = strand_words(n, cable, lang)
     numbers = cable.get('labels') == 'numbers'
     color, base = catalog.FIBER_COLORS[(n - 1) % 12]
     if not numbers:
@@ -96,10 +100,50 @@ def strand_parts(n, cable):
         if ' · ' in name:
             out['unit'], name = name.split(' · ', 1)
         out['num'], out['word'] = name.split(' ', 1)
+        if lang != i18n.SOURCE:
+            out['word'] = color_words(out['word'], lang)
+            if out['unit']:
+                out['unit'] = i18n.t('{unit} unit', lang, unit=i18n.t(out['unit'][:-len(' unit')], lang))
     return out
 
 
-def mtp_patch_text(patch, cable, end, unit):
+def color_words(word, lang):
+    """A strand's color as the paper has it, "Orange" or "Orange/Black x2",
+    in LANG."""
+    names, _, tier = word.partition(' ')
+    return '/'.join(i18n.t(c, lang) for c in names.split('/')) + (f' {tier}' if tier else '')
+
+
+def strand_words(n, cable, lang):
+    """catalog._strand_words in LANG: a strand mid sentence."""
+    text = catalog._strand_words(n, cable)
+    typed = str((cable.get('strandNames') or {}).get(str(n)) or '').strip()
+    if typed and not typed.isdigit():
+        return text
+    if typed or cable.get('labels') == 'numbers':
+        return i18n.t('strand {n}', lang, n=typed or n)
+    unit, dot, name = text.rpartition(' · ')
+    num, _, color = name.partition(' ')
+    said = f'{num} {color_words(color, lang)}'
+    if not dot:
+        return said
+    return f"{i18n.t('{unit} unit', lang, unit=i18n.t(unit[:-len(' unit')], lang))} · {said}"
+
+
+def cable_words(cable, mode, lang):
+    """catalog.fiber_cable_type_text in LANG: the connectors stay as they
+    are, "Type A" and the mode are words."""
+    if lang == i18n.SOURCE:
+        return catalog.fiber_cable_type_text(cable, mode)
+    text = catalog.fiber_cable_type_text(cable)
+    head, typ, letter = text.partition(' Type ')
+    if cable.get('kind') == 'mtp' and typ:
+        text = f"{head} {i18n.t('Type {letter}', lang, letter=letter)}"
+    word = catalog.fiber_mode_word(mode)
+    return f'{text} · {i18n.t(word, lang)}' if word else text
+
+
+def mtp_patch_text(patch, cable, end, unit, lang=i18n.SOURCE):
     """What an MTP's end plugs into on the way to the port (owner,
     2026-12-24): "Through the MTP breakout, 10' LC duplex patch cable",
     the length left out where none is typed. One check covers it: the
@@ -107,24 +151,27 @@ def mtp_patch_text(patch, cable, end, unit):
     is one plug for the whole cable, no strand's own."""
     length = length_text((patch or {}).get('ft'), unit)
     conn = catalog.mtp_breakout_to(cable, end)
-    return f'Through the MTP breakout, {f"{length} " if length else ""}{conn} patch cable'
+    if length:
+        return i18n.t('Through the MTP breakout, {length} {connector} patch cable', lang, length=length, connector=conn)
+    return i18n.t('Through the MTP breakout, {connector} patch cable', lang, connector=conn)
 
 
-def extension_text(link, cable, unit):
+def extension_text(link, cable, unit, lang=i18n.SOURCE):
     """What sits between the trunk's end and the box: "50' fan-out",
     "Duplex patch" with no length; '' for nothing. An MTP's is always its
     breakout and patch cable (mtp_patch_text)."""
     ext = link.get('extension')
     if cable.get('kind') == 'mtp':
-        return mtp_patch_text(ext, cable, 'box', unit)
+        return mtp_patch_text(ext, cable, 'box', unit, lang)
     if not ext or cable.get('kind') not in catalog.FIBER_STRANDED_KINDS:
         return ''
-    word = 'fan-out' if ext.get('kind') == 'fanout' else 'duplex patch'
     length = length_text(ext.get('ft'), unit)
-    return f'{length} {word}' if length else word[:1].upper() + word[1:]
+    if ext.get('kind') == 'fanout':
+        return i18n.t('{length} fan-out', lang, length=length) if length else i18n.t('Fan-out', lang)
+    return i18n.t('{length} duplex patch', lang, length=length) if length else i18n.t('Duplex patch', lang)
 
 
-def _output_names(proc, slot):
+def _output_names(proc, slot, lang):
     """What each link of a card's boxes is plugged into at the processor, as
     the binder names it: a function of (box, key)."""
     card = slot['card']
@@ -133,12 +180,15 @@ def _output_names(proc, slot):
     on_card = ''
     if several and not card.get('unitTitle'):
         named = proc.get('name') if catalog.card_is_unit_face(card, proc) else card.get('name')
-        on_card = (named or '').strip() or catalog.card_slot_title(card, proc) or f'slot {number}'
+        on_card = (named or '').strip()
+        if not on_card:
+            on_card = i18n.t('Card {n}', lang, n=number) if catalog.card_slot_title(card, proc) \
+                else i18n.t('slot {n}', lang, n=number)
 
     def name(box, key):
         if box is card:
             # a card cabled to its processor is on the processor's own output
-            return slot.get('name') or f'Slot {number}'
+            return slot.get('name') or i18n.t('Slot {n}', lang, n=number)
         titles = card.get('trunkTitles') or []
         at = (box.get('trunkIndex') or 0) + int(key[1:]) - 1
         out = (titles[at] if 0 <= at < len(titles) else '') or box.get('trunkTitle') or ''
@@ -146,7 +196,16 @@ def _output_names(proc, slot):
     return name
 
 
-def _plugs(resolved):
+def _input_name(box, key, lang):
+    """A box input by the maker's own name, else "Link 1" / "Backup 1"
+    (catalog.fiber_link_title)."""
+    title = (box.get('linkTitles') or {}).get(key) or ''
+    if title and title not in (f'Link {key[1:]}', f'Backup {key[1:]}'):
+        return title
+    return i18n.t('Backup {n}', lang, n=key[1:]) if key.startswith('b') else i18n.t('Link {n}', lang, n=key[1:])
+
+
+def _plugs(resolved, lang):
     """Every link of every box, in tray order, with both its ends named."""
     for at, proc in enumerate(resolved):
         main = proc.get('name') or proc.get('deviceName') or proc.get('id') or ''
@@ -155,7 +214,7 @@ def _plugs(resolved):
             card = (slot or {}).get('card')
             if not card:
                 continue
-            output = _output_names(proc, slot)
+            output = _output_names(proc, slot, lang)
             hosts = [card] if card.get('linkHost') else []
             for box in hosts + [b for b in card.get('cvts') or [] if b]:
                 for key in box.get('fiberLinkKeys') or []:
@@ -174,8 +233,7 @@ def _plugs(resolved):
                         # a processor's own outputs, then its backup's
                         'order': [at, 1 if b else 0],
                         'title': catalog.box_model_title(box),
-                        'input': (box.get('linkTitles') or {}).get(key)
-                        or f'{"Backup" if b else "Link"} {key[1:]}',
+                        'input': _input_name(box, key, lang),
                     }
 
 
@@ -193,11 +251,11 @@ def place_name(project, place):
     return str((beach or {}).get('name') or '').strip()
 
 
-def _barrel_words(name):
-    return f'Barrel at {name}' if name else 'Barrel'
+def _barrel_words(name, lang):
+    return i18n.t('Barrel at {place}', lang, place=name) if name else i18n.t('Barrel', lang)
 
 
-def _link_leg_words(row, legs, i, places, off=False):
+def _link_leg_words(row, legs, i, places, lang, off=False):
     """What a box link's leg `i` reads at each of its ends: the processor's
     output and the box's input where the leg plugs into them, the run and
     its barrel where it plugs into one. `off`: its output was taken off the
@@ -205,30 +263,32 @@ def _link_leg_words(row, legs, i, places, off=False):
     run = f'{row["title"]} · {row["input"]}'
     last = len(legs) - 1
     if i == 0 and off:
-        near = {'title': run, 'to': 'No output on it'}
+        near = {'title': run, 'to': i18n.t('No output on it', lang)}
     elif i == 0:
         near = {'title': ' · '.join(t for t in (row['unit'], catalog._cap(row['output'])) if t),
-                'to': f'To {run}' + (f' through {places[1]}' if last and places[1] else '')}
+                'to': i18n.t('To {input} through {place}', lang, input=run, place=places[1])
+                if last and places[1] else i18n.t('To {place}', lang, place=run)}
     else:
-        near = {'title': run, 'to': _barrel_words(places[0])}
-    far = {'title': run, 'to': '' if i == last else _barrel_words(places[1])}
+        near = {'title': run, 'to': _barrel_words(places[0], lang)}
+    far = {'title': run, 'to': '' if i == last else _barrel_words(places[1], lang)}
     return {'processor': near, 'breakout': far}
 
 
-def _signal_leg_words(signal, kind, i, places, project):
+def _signal_leg_words(signal, kind, i, places, project, lang):
     """What a signal's leg `i` reads at each of its ends: the signal, and
     where it plugs in there (its gear and the place it comes from or goes
     to), or its barrel."""
     title = f'{signal["name"]} · {kind}' if signal['name'] else kind
     last = len(signal['legs']) - 1
 
-    def gear(end, other, word):
+    def gear(end, other):
         spot = signal[end]
         where = place_name(project, signal[other]['place'])
-        return ' · '.join(t for t in (spot.get('device'), spot.get('port'),
-                                      f'{word} {where}' if where else '') if t)
-    near = gear('from', 'to', 'To') if i == 0 else _barrel_words(places[0])
-    far = gear('to', 'from', 'From') if i == last else _barrel_words(places[1])
+        if where:
+            where = i18n.t('To {place}', lang, place=where) if other == 'to' else i18n.t('From {place}', lang, place=where)
+        return ' · '.join(t for t in (spot.get('device'), spot.get('port'), where) if t)
+    near = gear('from', 'to') if i == 0 else _barrel_words(places[0], lang)
+    far = gear('to', 'from') if i == last else _barrel_words(places[1], lang)
     return {'processor': {'title': title, 'to': near},
             'breakout': {'title': title, 'to': far}}
 
@@ -247,14 +307,14 @@ def _orient(rows):
     return ref
 
 
-def _end_names(project, rows):
+def _end_names(project, rows, lang):
     """The two ends of a cable as the page names them: Processor end and
     Breakout end where every row is a box's link on this cable alone, else
     by the places at its two ends ("Video World end", "HL Truss end"). An
     end with no place says what plugs in there: the processor, the
     breakout box, a barrel."""
     if all(r['kind'] == 'link' and r['legs'] == 1 for r in rows):
-        return {'processor': 'Processor end', 'breakout': 'Breakout end'}
+        return {'processor': i18n.t('Processor end', lang), 'breakout': i18n.t('Breakout end', lang)}
 
     def name(i):
         """Cable end i (0 toward the processor) by the first row that names
@@ -263,20 +323,22 @@ def _end_names(project, rows):
             own = 1 - i if r['flip'] else i
             place = place_name(project, r['_places'][own])
             if place:
-                return f'{place} end'
+                return i18n.t('{place} end', lang, place=place)
         for r in rows:
             own = 1 - i if r['flip'] else i
             if r['kind'] == 'link':
                 outer = r['leg'] == 0 if own == 0 else r['leg'] == r['legs'] - 1
-                return ('Processor end' if own == 0 else 'Breakout end') if outer else 'Barrel end'
+                if not outer:
+                    return i18n.t('Barrel end', lang)
+                return i18n.t('Processor end', lang) if own == 0 else i18n.t('Breakout end', lang)
         return ''
     out = {'processor': name(0), 'breakout': name(1)}
     if not out['processor'] or not out['breakout'] or out['processor'] == out['breakout']:
-        return {'processor': 'One end', 'breakout': 'Other end'}
+        return {'processor': i18n.t('One end', lang), 'breakout': i18n.t('Other end', lang)}
     return out
 
 
-def fiber_cards(project):
+def fiber_cards(project, lang=i18n.SOURCE):
     """The page's cables, in the show's order, each with a row per plug: a
     row per leg of a run on it (a box's link, each leg of one that crosses
     barrels, and each leg of a signal). A cable nothing is plugged into is
@@ -302,17 +364,17 @@ def fiber_cards(project):
         length = length_text(cable.get('ft'), unit)
         cards[cable['id']] = {
             'id': cable['id'], 'breakouts': cable.get('breakouts') or {},
-            'name': cable['name'] or catalog.fiber_cable_type_text(cable),
-            'about': ' · '.join(t for t in (catalog.fiber_cable_type_text(cable, mode), length) if t),
+            'name': cable['name'] or cable_words(cable, None, lang),
+            'about': ' · '.join(t for t in (cable_words(cable, mode, lang), length) if t),
             # what the page's plug rules read (fiber-strands.js)
             'kind': cable['kind'], 'strands': cable['strands'],
             'connector': cable.get('connector') or '', 'duplex': cable.get('duplex') is True,
             'polarity': cable.get('polarity') or '',
             'badStrands': cable['badStrands'],
-            'names': [strand_parts(n, cable) for n in catalog.fiber_cable_positions(cable)],
+            'names': [strand_parts(n, cable, lang) for n in catalog.fiber_cable_positions(cable)],
             'rows': [],
         }
-    for link, row in _plugs(resolved):
+    for link, row in _plugs(resolved, lang):
         legs = catalog.fiber_link_legs(link, boxes.legs)
         start, end = catalog.fiber_run_ends(project, boxes, row['box'], row['key'])
         off = catalog.fiber_run_output_off(legs, boxes.legs)
@@ -327,19 +389,19 @@ def fiber_cards(project):
                        strands=list(leg.get('strands') or []),
                        patched=catalog.fiber_link_patched(leg),
                        checks={'processor': not (off and i == 0), 'breakout': True},
-                       extension=extension_text(link, card, unit) if last else '',
+                       extension=extension_text(link, card, unit, lang) if last else '',
                        # an MTP's processor end: its breakout and patch cable
                        processorExtension=mtp_patch_text(
-                           link.get(catalog.PROCESSOR_EXTENSION), card, 'processor', unit)
+                           link.get(catalog.PROCESSOR_EXTENSION), card, 'processor', unit, lang)
                        if i == 0 and not off and card['kind'] == 'mtp' else '',
-                       at=_link_leg_words(row, legs, i, names, off), _places=places)
+                       at=_link_leg_words(row, legs, i, names, lang, off), _places=places)
             if not last:
                 # a run takes each cable once: its id on this cable is its own
                 out['id'] = f'{row["id"]}@{leg["cable"]}'
             card['rows'].append(out)
     order = len(resolved)
     for n, signal in enumerate(catalog.resolved_fiber_signals(project)):
-        kind = catalog.fiber_signal_type(signal['type'])['name']
+        kind = i18n.t(catalog.fiber_signal_type(signal['type'])['name'], lang)
         patched = catalog.fiber_signal_patched(signal)
         start, end = signal['from']['place'], signal['to']['place']
         legs = signal['legs']
@@ -361,11 +423,11 @@ def fiber_cards(project):
                 'checks': {'processor': first, 'breakout': last},
                 # where an end meets an MTP: its breakout and patch cable
                 'extension': mtp_patch_text({'ft': signal['to'].get(catalog.MTP_SIGNAL_PATCH)},
-                                            card, 'box', unit) if last and card['kind'] == 'mtp' else '',
+                                            card, 'box', unit, lang) if last and card['kind'] == 'mtp' else '',
                 'processorExtension': mtp_patch_text(
-                    {'ft': signal['from'].get(catalog.MTP_SIGNAL_PATCH)}, card, 'processor', unit)
+                    {'ft': signal['from'].get(catalog.MTP_SIGNAL_PATCH)}, card, 'processor', unit, lang)
                 if first and card['kind'] == 'mtp' else '',
-                'at': _signal_leg_words(signal, kind, i, names, project),
+                'at': _signal_leg_words(signal, kind, i, names, project, lang),
                 '_places': places,
             })
     out = []
@@ -373,7 +435,7 @@ def fiber_cards(project):
         if not card['rows']:
             continue
         _orient(card['rows'])
-        card['ends'] = _end_names(project, card['rows'])
+        card['ends'] = _end_names(project, card['rows'], lang)
         for row in card['rows']:
             row.pop('_places')
         out.append(card)
@@ -390,7 +452,7 @@ def fiber_phone_cables():
     project = _app.current_project if isinstance(_app.current_project, dict) else {}
     return jsonify({'show': show, 'code': routes_project.show_code(),
                     'open': show_is_open(), 'name': project.get('name') or '',
-                    'cables': fiber_cards(project)})
+                    'cables': fiber_cards(project, i18n.page_language())})
 
 
 # ── Undo of a bad strand ──────────────────────────────────────────────────

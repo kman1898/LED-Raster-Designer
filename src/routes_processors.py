@@ -23,6 +23,7 @@ from flask import Blueprint, g, request, jsonify
 
 import app
 import box_order
+import i18n
 import log_diff
 import model_swap
 import processor_catalog as catalog
@@ -2110,16 +2111,17 @@ def _fiber_link_strands(boxes, cables, box_id, key, cable_id, strands):
             # Said plainly (beta.4 QA: "TAC A has no 2 free strands left."
             # read oddly): a cable with nothing left is full; one with a
             # strand left but not the two this link needs says both.
-            name = cable.get('name') or 'That cable'
+            name = cable.get('name') or i18n.say('That cable')
             free = len(catalog.fiber_good_free(cable, taken))
             if not free:
-                unit = 'channel' if cable.get('kind') == catalog.CAT_SNAKE \
-                    else 'good strand' if catalog.fiber_bad_strands(cable) \
-                    else 'strand'
-                return None, f'{name} is full: every {unit} is in use.'
-            return None, (f'{name} has {free} free strand'
-                          f'{"" if free == 1 else "s"} and this link needs '
-                          f'{need}.')
+                if cable.get('kind') == catalog.CAT_SNAKE:
+                    return None, i18n.say('{fiber} is full: every channel is in use.', fiber=name)
+                if catalog.fiber_bad_strands(cable):
+                    return None, i18n.say('{fiber} is full: every good strand is in use.', fiber=name)
+                return None, i18n.say('{fiber} is full: every strand is in use.', fiber=name)
+            return None, i18n.sayn('{fiber} has {n} free strand and this link needs {need}.',
+                                   '{fiber} has {n} free strands and this link needs {need}.',
+                                   free, fiber=name, need=need)
     why = catalog.check_fiber_link(boxes, cables, box_id, key, cable_id,
                                    strands, signals=_fiber_signals())
     return (None, why) if why else (list(strands), None)
@@ -2155,7 +2157,7 @@ def _set_fiber_extension(entry, key, data):
     res, raw = entry['res'], entry['raw']
     title = catalog.fiber_box_title(entry)
     device = catalog.get_device(res.get('deviceId'))
-    port = catalog.fiber_link_title(key, device)
+    port = catalog._link_said(key, device)
     link = catalog.resolved_fiber_links(raw).get(key)
     body = data.get('extension')
     on = _find_fiber_cable((link or {}).get('cable')) or {}
@@ -2166,32 +2168,28 @@ def _set_fiber_extension(entry, key, data):
         if said:
             return jsonify({'error': said, 'locked': True}), 409
         if body is None:
-            return jsonify({'error': (
-                f'{title} {port} is on an MTP, which always has an MTP '
-                f'breakout and a patch cable at the box. Clear its length '
-                f'instead.')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} {input} is on an MTP, which always has an MTP breakout and a patch cable at the box. '
+                'Clear its length instead.', box=title, input=port)}), 400
         if isinstance(body, dict) and body.get('kind') not in (None, 'patch'):
-            return jsonify({'error': (
-                f'{title} {port} is on an MTP: what runs from its MTP '
-                f'breakout to the box is a patch cable, never a fan-out.')}), 400
+            return jsonify({'error': i18n.say(
+                '{box} {input} is on an MTP: what runs from its MTP breakout to the box is a patch cable, '
+                'never a fan-out.', box=title, input=port)}), 400
     if body is None:
         if link and link.get('extension'):
             raw['fiberLinks'][key].pop('extension', None)
         log_event('fiber_extension_remove', {'box': res.get('id'), 'key': key})
         return _state()
     if not link or not link.get('cable'):
-        return jsonify({'error': (
-            f'{title} {port} has no TAC or MTP to extend. Pick its cable '
-            f'first.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} has no TAC or MTP to extend. Pick its cable first.',
+                                          box=title, input=port)}), 400
     cable = _find_fiber_cable(link['cable']) or {}
     if cable.get('kind') == catalog.CAT_SNAKE:
-        return jsonify({'error': (
-            f'{title} {port} is on a Cat snake. An extension is added to a '
-            f'TAC or an MTP.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} is on a Cat snake. An extension is added to a TAC or an MTP.',
+                                          box=title, input=port)}), 400
     if cable.get('kind') not in catalog.FIBER_STRANDED_KINDS:
-        return jsonify({'error': (
-            f'{title} {port} is on an opticalCON. An extension is added to '
-            f'a TAC or an MTP.')}), 400
+        return jsonify({'error': i18n.say('{box} {input} is on an opticalCON. An extension is added to a TAC or an MTP.',
+                                          box=title, input=port)}), 400
     why = catalog.check_fiber_extension(body, unit=app.cable_unit())
     if why:
         return jsonify({'error': why}), 400
@@ -2209,14 +2207,14 @@ def _set_processor_patch(entry, key, data):
     clears it (the patch cable itself is always there)."""
     res, raw = entry['res'], entry['raw']
     title = catalog.fiber_box_title(entry)
-    port = catalog.fiber_link_title(key, catalog.get_device(res.get('deviceId')))
+    port = catalog._link_said(key, catalog.get_device(res.get('deviceId')))
     boxes = _fiber_boxes()
     starts = {(bid, k) for e in catalog.mtp_breakout_ends(app.current_project, boxes)
               if e['end'] == 'processor' for bid, k in e['links']}
     if (res.get('id'), key) not in starts:
-        return jsonify({'error': (
-            f'The run to {title} {port} does not start on an MTP at the '
-            f'processor, so it has no patch cable there.')}), 400
+        return jsonify({'error': i18n.say(
+            'The run to {box} {input} does not start on an MTP at the processor, so it has no patch cable there.',
+            box=title, input=port)}), 400
     said = _box_locked(boxes, res.get('id'))
     if said:
         return jsonify({'error': said, 'locked': True}), 409
@@ -2259,11 +2257,11 @@ def _check_trunk_places(data, cable=None):
     for end in sent:
         value = data.get(end)
         if value not in (None, '') and value not in beaches:
-            return 'Unknown beach'
+            return i18n.say('Unknown beach')
     if cable is not None and cable.get('id') in catalog.fiber_cables_in_use(
             app.current_project):
-        return (f'{cable.get("name") or "That cable"} is in use: the runs on '
-                f'it say where it goes.')
+        return i18n.say('{fiber} is in use: the runs on it say where it goes.',
+                        fiber=cable.get('name') or i18n.say('That cable'))
     return None
 
 
@@ -2398,10 +2396,11 @@ def update_fiber_cable(cable_id):
         patch_links = [ref for e in mine for ref in e['links']]
         patch_signals = [ref for e in mine for ref in e['signals']]
         if not patch_links and not patch_signals:
-            return jsonify({'error': (
-                f'{cable.get("name") or "This MTP"} has no patch cables at '
-                f'that end: it plugs into no '
-                f'{"processor" if body["end"] == "processor" else "box"} there.')}), 400
+            name = cable.get('name') or i18n.say('This MTP')
+            return jsonify({'error': i18n.say(
+                '{fiber} has no patch cables at that end: it plugs into no processor there.', fiber=name)
+                if body['end'] == 'processor' else i18n.say(
+                '{fiber} has no patch cables at that end: it plugs into no box there.', fiber=name)}), 400
         said = _fiber_locked(boxes, cable_id)
         if said:
             return jsonify({'error': said, 'locked': True}), 409
@@ -2538,10 +2537,9 @@ def mark_fiber_strand(cable_id, strand):
         return jsonify({'error': 'bad must be true or false.'}), 400
     positions = catalog.fiber_cable_positions(cable)
     if strand not in positions:
-        return jsonify({'error': (
-            f'{cable.get("name")} has strands '
-            f'{catalog.fiber_positions_text(positions)}, so there is no '
-            f'strand {strand}.')}), 400
+        return jsonify({'error': i18n.say('{fiber} has strands {strands}, so there is no strand {n}.',
+                                          fiber=str(cable.get('name')), strands=catalog._positions_said(positions),
+                                          n=strand)}), 400
     boxes = _fiber_boxes()
     signals = _fiber_signals()
     # what the leg was checked off as before it moved, for a phone's Undo
@@ -2636,10 +2634,9 @@ def set_fiber_link(processor_id, cvt_id, key):
     if 'cable' not in data and key.startswith('b'):
         primary = catalog.resolved_fiber_links(cvt).get('p' + key[1:])
         if not primary or not primary.get('cable'):
-            return jsonify({'error': (
-                f'Pick a cable for {catalog.fiber_link_title(key, device)}: '
-                f'{catalog.fiber_link_title("p" + key[1:], device)} has no '
-                f'fiber to follow.')}), 400
+            return jsonify({'error': i18n.say(
+                'Pick a cable for {input}: {main} has no fiber to follow.', input=catalog._link_said(key, device),
+                main=catalog._link_said('p' + key[1:], device))}), 400
         cable_id = primary['cable']
     if not isinstance(cable_id, str):
         return jsonify({'error': 'cable must be a fiber cable id, or null '
@@ -2679,8 +2676,7 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
     link = catalog.resolved_fiber_links(record).get(key) or {}
     if not link.get('cable'):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
-        return jsonify({'error': f'{words} has no fiber to patch. Pick its '
-                                 f'cable first.'}), 400
+        return jsonify({'error': i18n.say('{run} has no fiber to patch. Pick its cable first.', run=words)}), 400
     # `leg`, where sent, is one leg of a run over barrels (0 the first, from
     # the processor); none is the box leg, as always
     boxes = _fiber_boxes()
@@ -2695,8 +2691,8 @@ def set_fiber_link_patched(processor_id, cvt_id, key):
     if ('cable' in data and data['cable'] != link['cable']) \
             or ('strands' in data and data['strands'] != link['strands']):
         words = catalog.fiber_link_words(_fiber_boxes(), cvt_id, key)
-        return jsonify({'error': f'{words} just moved to other strands. Look '
-                                 f'again before you check it off.',
+        return jsonify({'error': i18n.say('{plug} just moved to other strands. Look again before you check it off.',
+                                          plug=words),
                         'moved': True}), 409
     patched = dict(catalog.fiber_link_patched(link),
                    **{data['end']: data['patched']})
@@ -2724,13 +2720,11 @@ def _set_copper_link(entry, key, data):
     title = catalog.fiber_box_title(entry)
     device = catalog.get_device(res.get('deviceId'))
     if key not in (res.get('fiberLinkKeys') or []):
-        return jsonify({'error': (
-            f'{title} has no link {catalog.fiber_link_title(key, device)}.')
-        }), 400
+        return jsonify({'error': i18n.say('{box} has no link {input}.', box=title,
+                                          input=catalog._link_said(key, device))}), 400
     if not res.get('copperLinks'):
-        return jsonify({'error': (
-            f'{res.get("deviceName") or title} takes fiber only on its links. '
-            f'A Cat cable is offered on an XD.')}), 400
+        return jsonify({'error': i18n.say('{box} takes fiber only on its links. A Cat cable is offered on an XD.',
+                                          box=res.get('deviceName') or title)}), 400
     kind = data.get('copper')
     if catalog.copper_link_max_ft(kind) is None:
         kinds = ', '.join(k for k, _ft in catalog.COPPER_LINK_KINDS)
@@ -2742,14 +2736,13 @@ def _set_copper_link(entry, key, data):
     ft = data.get('ft')
     if ft not in (None, ''):
         if isinstance(ft, bool):
-            return jsonify({'error': f'ft must be a number of {_unit_words()}.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit())}), 400
         try:
             value = float(ft)
         except (TypeError, ValueError):
-            return jsonify({'error': f'ft must be a number of {_unit_words()}.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit())}), 400
         if not math.isfinite(value) or value < 0:
-            return jsonify({'error': f'ft must be a number of {_unit_words()}, '
-                                     '0 or more.'}), 400
+            return jsonify({'error': catalog.cable_length_why(app.cable_unit(), True)}), 400
         stored = catalog._cable_ft(value)
         if stored is not None:
             link['ft'] = stored
@@ -2807,8 +2800,8 @@ def _stays_bidi_words(res, title, stay):
     """"OPT 1 on CVT4K-S A stays BiDi: no strand beside 12 Aqua on HOME is
     free for its output, and a Duplex link takes two." """
     names = res.get('linkTitles') or {}
-    return ' '.join(f'{names.get(k) or k} on {title} stays BiDi: {why}.'
-                    for k, why in stay.items())
+    return i18n.say_all([i18n.say('{input} on {box} stays BiDi: {why}.', input=names.get(k) or k, box=title, why=why)
+                         for k, why in stay.items()])
 
 
 @processors_bp.route('/api/processors/<processor_id>/cvts/<cvt_id>/fiber',
@@ -2842,14 +2835,14 @@ def update_box_fiber(processor_id, cvt_id):
         return jsonify({'error': 'bidi must be true or false.'}), 400
     if 'bidi' in data:
         if data['bidi'] and not res.get('bidiAllowed'):
-            vendor = res.get('vendor') or 'this vendor'
+            vendor = res.get('vendor') or i18n.say('this vendor')
             if vendor in catalog.BIDI_VENDORS:
-                return jsonify({'error': (
-                    f'{res.get("deviceName") or title} runs duplex only, a '
-                    f'pair per link like an XD, so it has no BiDi.')}), 400
-            return jsonify({'error': (
-                f'{res.get("deviceName") or title} is a {vendor} box. BiDi '
-                f'is offered on NovaStar and Megapixel boxes only.')}), 400
+                return jsonify({'error': i18n.say(
+                    '{box} runs duplex only, a pair per link like an XD, so it has no BiDi.',
+                    box=res.get('deviceName') or title)}), 400
+            return jsonify({'error': i18n.say(
+                '{box} is a {vendor} box. BiDi is offered on NovaStar and Megapixel boxes only.',
+                box=res.get('deviceName') or title, vendor=vendor)}), 400
     keys = set(res.get('linkTitles') or {}) | set(
         res.get('fiberLinkKeys') or [])
     moving = data.get('outputsMoving')
@@ -2883,9 +2876,8 @@ def update_box_fiber(processor_id, cvt_id):
             return jsonify({'error': (
                 'linkBidi must map this box\'s links to true or false.')}), 400
         if any(modes.values()) and not res.get('bidiAllowed'):
-            return jsonify({'error': (
-                f'{res.get("deviceName") or title} runs duplex only, so its '
-                f'links have no BiDi.')}), 400
+            return jsonify({'error': i18n.say('{box} runs duplex only, so its links have no BiDi.',
+                                              box=res.get('deviceName') or title)}), 400
         off = [k for k, v in modes.items()
                if not v and catalog.fiber_link_bidi(cvt, k)]
         stay = _links_to_duplex(boxes, cvt_id, off, moving)
@@ -2947,9 +2939,8 @@ def _signal_fields(data, old=None):
         if not isinstance(spot, dict):
             return None, f'{end} must be {{place, device?, port?}}.'
         if not catalog.fiber_place_ok(app.current_project, spot.get('place')):
-            where = 'starts' if end == 'from' else 'ends'
-            return None, (f'Pick where the signal {where}: a location or a '
-                          f'screen.')
+            return None, (i18n.say('Pick where the signal starts: a location or a screen.') if end == 'from'
+                          else i18n.say('Pick where the signal ends: a location or a screen.'))
         for key in ('device', 'port'):
             if spot.get(key) is not None and not isinstance(spot[key], str):
                 return None, f'{key} must be text.'
@@ -2957,7 +2948,7 @@ def _signal_fields(data, old=None):
     ends = [(out.get(e) or (old or {}).get(e) or {}).get('place')
             for e in catalog.FIBER_SIGNAL_ENDS]
     if ends[0] is not None and ends[0] == ends[1]:
-        return None, 'A signal runs between two different places.'
+        return None, i18n.say('A signal runs between two different places.')
     return out, None
 
 
@@ -3079,8 +3070,8 @@ def update_fiber_signal(signal_id):
         if ('cable' in data and data['cable'] != now['cable']) \
                 or ('strands' in data and data['strands'] != now['strands']):
             words = catalog._cap(catalog.fiber_signal_words(old))
-            return jsonify({'error': f'{words} just moved to other strands. '
-                                     f'Look again before you check it off.',
+            return jsonify({'error': i18n.say('{plug} just moved to other strands. Look again before you check it off.',
+                                              plug=words),
                             'moved': True}), 409
     fields, why = _signal_fields(data, old)
     if why:
@@ -3099,10 +3090,11 @@ def update_fiber_signal(signal_id):
                  for sid, side in e['signals'] if sid == signal_id}
         for end, ft in ask.items():
             if end not in meets:
-                return jsonify({'error': (
-                    f'{catalog._cap(catalog.fiber_signal_words(old))} does not meet an MTP '
-                    f'at its {"start" if end == "from" else "finish"}, so it has no patch '
-                    f'cable there.')}), 400
+                words = catalog._cap(catalog.fiber_signal_words(old))
+                return jsonify({'error': i18n.say(
+                    '{signal} does not meet an MTP at its start, so it has no patch cable there.', signal=words)
+                    if end == 'from' else i18n.say(
+                    '{signal} does not meet an MTP at its finish, so it has no patch cable there.', signal=words)}), 400
             why = catalog.check_fiber_extension({'ft': ft}, unit=app.cable_unit())
             if why:
                 return jsonify({'error': why}), 400
@@ -3143,9 +3135,8 @@ def update_fiber_signal(signal_id):
             return jsonify({'error': 'patched must be {from?, to?}, each true '
                                      'or false.'}), 400
         if not legs and any(ask.values()):
-            return jsonify({'error': (
-                f'{catalog._cap(catalog.fiber_signal_words(merged))} has no '
-                f'fiber yet. Give it its fiber before you check it off.')}), 400
+            return jsonify({'error': i18n.say('{signal} has no fiber yet. Give it its fiber before you check it off.',
+                                              signal=catalog._cap(catalog.fiber_signal_words(merged)))}), 400
         patched.update(ask)
     record = _signal_record(signal_id, {k: merged[k] for k in merged
                                         if k not in ('id', 'legs', 'patched')},

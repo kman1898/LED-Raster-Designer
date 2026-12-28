@@ -45,7 +45,7 @@
 import { badStrandMove, fiberBadStrands, fiberPlugIsDuplex } from './fiber-strands.js';
 import { MTP_SEE_MAP, fiberFarStrand, fiberStrandsAtBox } from './mtp-polarity.js';
 import {
-    $, ORIGIN, TAP, logTurns, noZoom, oneTap, phoneMessage, phoneSocket, plog, setTheme, showTheme, themeNow, toast,
+    $, ORIGIN, TAP, inEnglish, logTurns, noZoom, oneTap, phoneMessage, phoneSocket, plog, setTheme, showTheme, themeNow, toast,
 } from './phone-page.js';
 
 const UNDO_MAX = 50;
@@ -63,17 +63,17 @@ const ANSWER_MS = 10000;
 const RETRY_MS = 2000;
 const LONG_TOAST_MS = 7000;
 const SCROLL_KEY = 'lrdFiberPhoneScroll';
-const NOT_SENT = 'The change did not reach the computer. Check the connection.';
-const CHANGED = 'That plug was changed on another device since, so it was left as it is.';
+const NOT_SENT = _tk('The change did not reach the computer. Check the connection.');
+const CHANGED = _tk('That plug was changed on another device since, so it was left as it is.');
 
-const ENDS = { processor: 'Processor end', breakout: 'Breakout end' };
+const ENDS = { processor: _tk('Processor end'), breakout: _tk('Breakout end') };
 const otherEnd = (end) => (end === 'processor' ? 'breakout' : 'processor');
 // A cable's end as the page names it: "Processor end", or by its place.
-const endName = (cable, end) => (cable && cable.ends && cable.ends[end]) || ENDS[end];
+const endName = (cable, end) => (cable && cable.ends && cable.ends[end]) || _t(ENDS[end]);
 // ...and mid sentence: "the processor end", "the Video World end".
 const endWords = (cable, end) => {
     const name = endName(cable, end);
-    return name === ENDS[end] ? name.toLowerCase() : name;
+    return name !== _t(ENDS[end]) ? name : end === 'processor' ? _t('processor end') : _t('breakout end');
 };
 // The row's own end at the cable's end `end`.
 const rowEnd = (row, end) => (row.flip ? otherEnd(end) : end);
@@ -147,11 +147,11 @@ function strandsAt(cable, strands, end) {
 
 const sameStrands = (a, b) => a.length === b.length && a.every((s, i) => s === b[i]);
 const strandOf = (cable, n) => cable.names.find(s => s.n === n)
-    || { n, num: String(n), word: '', unit: '', text: `strand ${n}` };
+    || { n, num: String(n), word: '', unit: '', text: _t('strand {n}', { n }) };
 const cap = (text) => text.slice(0, 1).toUpperCase() + text.slice(1);
 // A strand, or several, as a sentence says them at this end.
 const strandText = (cable, n, end) => strandOf(cable, shownAs(cable, n, end)).text;
-const strandsText = (cable, list, end) => list.map(n => strandText(cable, n, end)).join(' and ');
+const strandsText = (cable, list, end) => _tList(list.map(n => strandText(cable, n, end)));
 
 // A plug by what it goes into at the row's own end `end`: "USR · Trunk A",
 // "XD USR A · X1", a signal by its name and type. The server words it.
@@ -161,7 +161,7 @@ function titleAt(row, end) {
 }
 
 // The line under it: where the plug goes from here, or the barrel it is in.
-const toAt = (row, end) => (row.at ? row.at[end].to : end === 'processor' ? `To ${row.title} · ${row.input}` : '');
+const toAt = (row, end) => (row.at ? row.at[end].to : end === 'processor' ? _t('To {place}', { place: `${row.title} · ${row.input}` }) : '');
 
 // Whether the row's own end `end` is checked off, as this phone knows it.
 const doneAt = (row, end) => canCheck(row, end) && isPatched(row, end);
@@ -179,7 +179,7 @@ async function ask(url, method = 'GET', body = undefined) {
     try {
         const res = await fetch(url, {
             method, cache: 'no-store', signal: stop.signal,
-            headers: method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-LRD-Page': ORIGIN },
+            headers: { 'X-LRD-Lang': lrdI18n.page(), ...(method === 'GET' ? {} : { 'Content-Type': 'application/json', 'X-LRD-Page': ORIGIN }) },
             body: body === undefined ? undefined : JSON.stringify(body),
         });
         let data = null;
@@ -266,8 +266,8 @@ function noteMoves(was, view) {
     const [c, r] = told[0];
     const end = rowEnd(r, S.place.end);
     toast(told.length === 1
-        ? `${titleAt(r, end)} moved to ${strandsText(c, strandsAt(c, r.strands, end), end)}.`
-        : `${told.length} plugs moved to other strands.`, LONG_TOAST_MS);
+        ? _t('{plug} moved to {strands}.', { plug: titleAt(r, end), strands: strandsText(c, strandsAt(c, r.strands, end), end) })
+        : _tn('{n} plug moved to other strands.', '{n} plugs moved to other strands.', told.length), LONG_TOAST_MS);
 }
 
 // ── the place ─────────────────────────────────────────────────────────────
@@ -307,22 +307,22 @@ function settlePlace() {
         }
         return;
     }
-    const why = other ? 'The computer opened another show. Pick the fiber again.'
-        : `${place.name || 'That fiber'} is no longer used in this show. Pick another.`;
+    const why = () => (other ? _t('The computer opened another show. Pick the fiber again.')
+        : _t('{fiber} is no longer used in this show. Pick another.', { fiber: place.name || _t('That fiber') }));
     plog('fiber_phone_place_lost', { cable: place.cable, name: place.name || '', other },
-        { msg: `Phone went back to the list of fibers: ${why}` });
+        { msg: `Phone went back to the list of fibers: ${inEnglish(why)}` });
     S.place = null;
     S.sheet = null;
     S.bad = null;
     setHistory('replaceState', null);
     window.scrollTo(0, 0);
-    toast(why, LONG_TOAST_MS);
+    toast(why(), LONG_TOAST_MS);
 }
 
 // What to say of paper that is another show's, '' for this one's or none.
 function paperNote() {
     return S.paper && S.view && S.view.open && S.paper !== S.view.code
-        ? 'This code was printed for another show, not the one open on the computer now.' : '';
+        ? _t('This code was printed for another show, not the one open on the computer now.') : '';
 }
 
 function goTo(cable, end) {
@@ -416,8 +416,9 @@ function putCheck(cable, row, end, value, onRefused) {
 
 // A change the computer refused, or that never reached it, in plain words.
 function refused(res, what) {
-    const why = res.status === 0 ? NOT_SENT : (res.data.error || 'The computer did not save the change.');
-    toast(why, LONG_TOAST_MS);
+    const said = () => (res.status === 0 ? _t(NOT_SENT) : _tError(res.data, _t('The computer did not save the change.')));
+    const why = inEnglish(said);
+    toast(said(), LONG_TOAST_MS);
     plog(res.status ? 'fiber_phone_refused' : 'fiber_phone_not_sent', { status: res.status, why, error: res.error || '' },
         { level: 'warn', msg: `Phone ${what} was not saved: ${why}` });
 }
@@ -445,8 +446,8 @@ function press(id) {
     if (!row) return;
     const end = rowEnd(row, S.place.end);
     if (!canCheck(row, end)) {
-        toast(row.kind === 'link' ? 'No output is on it, so there is nothing to check at this end.'
-            : `${titleAt(row, end)} is checked off where it plugs in, not at a barrel.`);
+        toast(row.kind === 'link' ? _t('No output is on it, so there is nothing to check at this end.')
+            : _t('{plug} is checked off where it plugs in, not at a barrel.', { plug: titleAt(row, end) }));
         return;
     }
     const before = isPatched(row, end);
@@ -459,14 +460,16 @@ function press(id) {
         if (i >= 0) S.undo.splice(i, 1);
     });
     // a thumb that brushed a row that was done hears about it
-    if (before) toast(`${titleAt(row, end)} is no longer checked off.`);
+    if (before) toast(_t('{plug} is no longer checked off.', { plug: titleAt(row, end) }));
 }
 
 // ── undo ──────────────────────────────────────────────────────────────────
 
-function undoRefused(entry, why) {
+function undoRefused(entry, data = null) {
     S.undo = [];
-    toast(why, LONG_TOAST_MS);
+    const said = () => _tError(data, _t(CHANGED));
+    const why = inEnglish(said);
+    toast(said(), LONG_TOAST_MS);
     plog('fiber_phone_undo_refused', { kind: entry.kind, why },
         { level: 'warn', msg: `Phone undo refused: ${why}` });
     render();
@@ -476,7 +479,7 @@ function undo() {
     if (waits()) return;
     const entry = S.undo.pop();
     if (!entry) {
-        toast('Nothing to undo from this phone.');
+        toast(_t('Nothing to undo from this phone.'));
         return;
     }
     if (entry.kind === 'check') undoCheck(entry);
@@ -487,17 +490,21 @@ function undoCheck(entry) {
     const at = rowById(entry.id);
     if (!at || at.cable.id !== entry.cable || !sameStrands(at.row.strands, entry.strands)
             || isPatched(at.row, entry.end) !== entry.after) {
-        undoRefused(entry, CHANGED);
+        undoRefused(entry);
         return;
     }
     putCheck(at.cable, at.row, entry.end, entry.before, () => S.undo.push(entry));
     // the cable's end the check was made at, the row turned round
     const cableEnd = rowEnd(at.row, entry.end);
     const here = S.place && S.place.end === cableEnd && S.place.cable === entry.cable;
-    const words = `${titleAt(at.row, entry.end)} is ${entry.before ? 'checked off again' : 'no longer checked off'}`
-        + (here ? '' : `, at the ${endWords(at.cable, cableEnd)} of ${at.cable.name}`);
-    toast(`Undone: ${words}.`);
-    plog('fiber_phone_undo', { kind: 'check', link: entry.id, end: entry.end }, { msg: `Phone undid: ${words}` });
+    const said = () => {
+        const names = { plug: titleAt(at.row, entry.end), end: endWords(at.cable, cableEnd), fiber: at.cable.name };
+        if (here) return entry.before ? _t('Undone: {plug} is checked off again.', names) : _t('Undone: {plug} is no longer checked off.', names);
+        return entry.before ? _t('Undone: {plug} is checked off again, at the {end} of {fiber}.', names)
+            : _t('Undone: {plug} is no longer checked off, at the {end} of {fiber}.', names);
+    };
+    toast(said());
+    plog('fiber_phone_undo', { kind: 'check', link: entry.id, end: entry.end }, { msg: `Phone: ${inEnglish(said)}` });
 }
 
 // A strand marked bad or good put back as it was, and the plug that moved
@@ -505,7 +512,7 @@ function undoCheck(entry) {
 function undoStrand(entry) {
     const cable = cableById(entry.cable);
     if (!cable) {
-        undoRefused(entry, CHANGED);
+        undoRefused(entry);
         return;
     }
     const id = entry.link ? entry.row : '';
@@ -515,14 +522,15 @@ function undoStrand(entry) {
     const name = cap(strandText(cable, entry.strand, entry.end));
     inTurn(id, () => ask(withShow('/api/fiber-phone/put-back', show), 'POST', body)).then(res => {
         if (res.ok) {
-            const words = entry.wasBad ? `${name} is marked bad again`
-                : `${name} is good again${entry.link ? ' and its plug is back on it' : ''}`;
-            toast(`Undone: ${words}.`, LONG_TOAST_MS);
-            plog('fiber_phone_undo', { kind: 'strand', cable: entry.cable, strand: entry.strand }, { msg: `Phone undid: ${words}` });
+            const said = () => (entry.wasBad ? _t('Undone: {strand} is marked bad again.', { strand: name })
+                : entry.link ? _t('Undone: {strand} is good again and its plug is back on it.', { strand: name })
+                    : _t('Undone: {strand} is good again.', { strand: name }));
+            toast(said(), LONG_TOAST_MS);
+            plog('fiber_phone_undo', { kind: 'strand', cable: entry.cable, strand: entry.strand }, { msg: `Phone: ${inEnglish(said)}` });
         } else {
             S.ownMoves.delete(id);
             if (res.status === 409 && !res.data.showChanged) {
-                undoRefused(entry, res.data.error || CHANGED);
+                undoRefused(entry, res.data);
             } else {
                 refused(res, 'undo');
                 if (S.view.show === show) S.undo.push(entry);
@@ -546,20 +554,24 @@ function planFor(cable, row, n, end) {
     const already = bad.includes(n);
     const name = strandText(cable, n, end);
     const pair = row.strands.length === 2 && fiberPlugIsDuplex(cable);
-    const again = doneAt(row, 'processor') || doneAt(row, 'breakout') ? ' and need patching again' : '';
+    const again = doneAt(row, 'processor') || doneAt(row, 'breakout');
     if (!to) {
-        const what = `good free ${pair ? 'pair' : 'strand'}`;
-        return { to, already, go: already ? 'No good strands left' : `Mark ${name} bad`,
-            why: already ? `${cap(name)} is already marked bad, and ${cable.name} has no ${what} to move to.`
-                : `${cable.name} has no ${what} left, so this plug stays on ${name}. Once one is free, come back here to move it.` };
+        const names = { fiber: cable.name, strand: already ? cap(name) : name };
+        const none = pair ? _t('{strand} is already marked bad, and {fiber} has no good free pair to move to.', names)
+            : _t('{strand} is already marked bad, and {fiber} has no good free strand to move to.', names);
+        const stays = pair ? _t('{fiber} has no good free pair left, so this plug stays on {strand}. Once one is free, come back here to move it.', names)
+            : _t('{fiber} has no good free strand left, so this plug stays on {strand}. Once one is free, come back here to move it.', names);
+        return { to, already, go: already ? _t('No good strands left') : _t('Mark {strand} bad', { strand: name }), why: already ? none : stays };
     }
     const partner = row.strands.find(s => s !== n);
     const other = partner === undefined ? '' : cap(strandText(cable, partner, end));
     const fresh = strandsText(cable, strandsAt(cable, to, end).filter(s => !row.strands.includes(s)), end);
-    const why = pair
-        ? `Both ends move to the next good pair${again}.${bad.includes(partner) ? '' : ` ${other} becomes a spare.`}`
-        : `Both ends move from ${name} to ${fresh}${again}.${other ? ` ${other} stays where it is.` : ''}`;
-    return { to, already, why, go: already ? `Move off ${name}` : `Mark ${name} bad and move` };
+    const move = { from: name, to: fresh };
+    const why = (pair ? [again ? _t('Both ends move to the next good pair and need patching again.') : _t('Both ends move to the next good pair.'),
+        bad.includes(partner) ? '' : _t('{strand} becomes a spare.', { strand: other })]
+        : [again ? _t('Both ends move from {from} to {to} and need patching again.', move) : _t('Both ends move from {from} to {to}.', move),
+            other ? _t('{strand} stays where it is.', { strand: other }) : '']).filter(Boolean).join(' ');
+    return { to, already, why, go: already ? _t('Move off {strand}', { strand: name }) : _t('Mark {strand} bad and move', { strand: name }) };
 }
 
 // What the server did, in this end's numbers: its own note is in the
@@ -567,16 +579,19 @@ function planFor(cable, row, n, end) {
 function badNote(cable, row, n, did, end, again) {
     const name = cap(strandText(cable, n, end));
     const title = titleAt(row, end);
-    if (!did.from) return `${name} is marked bad.`;
+    const marked = _t('{strand} is marked bad.', { strand: name });
+    if (!did.from) return marked;
     if (!did.moved) {
         const pair = did.from.length === 2 && fiberPlugIsDuplex(cable);
-        return `${name} is marked bad, but ${cable.name} has no good free ${pair ? 'pair' : 'strand'} left, so ${title} is still on it.`;
+        const names = { strand: name, fiber: cable.name, plug: title };
+        return pair ? _t('{strand} is marked bad, but {fiber} has no good free pair left, so {plug} is still on it.', names)
+            : _t('{strand} is marked bad, but {fiber} has no good free strand left, so {plug} is still on it.', names);
     }
     const to = strandsAt(cable, did.to, end).filter(s => !did.from.includes(s));
     const spare = did.from.filter(s => s !== n && !did.to.includes(s) && !fiberBadStrands(cable).includes(s));
-    return `${name} is marked bad. ${title} moved to ${strandsText(cable, to, end)}.`
-        + (spare.length ? ` ${cap(strandsText(cable, spare, end))} is a spare.` : '')
-        + (again ? ' Patch both ends again.' : '');
+    return [marked, _t('{plug} moved to {strands}.', { plug: title, strands: strandsText(cable, to, end) }),
+        spare.length ? _t('{strand} is a spare.', { strand: cap(strandsText(cable, spare, end)) }) : '',
+        again ? _t('Patch both ends again.') : ''].filter(Boolean).join(' ');
 }
 
 // Whether the leg the mark moved had an end checked off before it moved:
@@ -610,7 +625,7 @@ function settleSheet() {
     if (!S.bad) return;
     const at = rowById(S.bad.id);
     if (!at || at.cable.id !== S.bad.cable) {
-        toast('That plug is no longer on this fiber.', LONG_TOAST_MS);
+        toast(_t('That plug is no longer on this fiber.'), LONG_TOAST_MS);
         closeSheet();
     } else if (!sameStrands(at.row.strands, S.bad.strands) && !S.bad.busy) {
         S.bad.strands = at.row.strands.slice();
@@ -663,7 +678,7 @@ function markGood(n) {
     ask(withShow(`/api/fiber-cables/${encodeURIComponent(cable.id)}/strands/${n}`, show), 'PUT', { bad: false }).then(res => {
         if (res.ok) {
             if (S.view.show === show) pushUndo({ kind: 'strand', cable: cable.id, strand: n, end, wasBad: true, link: null });
-            toast(`${cap(strandText(cable, n, end))} is marked good.`);
+            toast(_t('{strand} is marked good.', { strand: cap(strandText(cable, n, end)) }));
             plog('fiber_phone_good', { cable: cable.id, strand: n }, { msg: `Phone: ${res.data.note}` });
         } else {
             refused(res, `mark of ${strandText(cable, n, end)} good`);
@@ -760,7 +775,7 @@ function strandLine(cable, n, end, bad = false) {
     line.appendChild(el('span', 'fp-num', s.num));
     if (s.word) line.appendChild(el('span', 'fp-word', s.word));
     if (s.unit) line.appendChild(el('span', 'fp-aside', s.unit));
-    if (bad) line.appendChild(el('span', 'fp-aside', 'bad'));
+    if (bad) line.appendChild(el('span', 'fp-aside', _t('bad')));
     return line;
 }
 
@@ -797,15 +812,16 @@ function drawRow(node, cable, row, at) {
     const order = strandsAt(cable, row.strands, end);
     const title = titleAt(row, end);
     const crosses = end === 'breakout' && row.strands.length === 2 && cable.kind.startsWith('opticalcon');
-    const note = [end === 'breakout' ? row.extension : row.processorExtension || '', crosses ? 'Crosses inside' : '',
-        mapped(cable, end) ? '' : `Processor legs · ${MTP_SEE_MAP}`,
-        farCan ? `${endName(cable, otherEnd(at))} ${far ? 'patched' : 'open'}` : ''].filter(Boolean).join(' · ');
+    const farName = endName(cable, otherEnd(at));
+    const note = [end === 'breakout' ? row.extension : row.processorExtension || '', crosses ? _t('Crosses inside') : '',
+        mapped(cable, end) ? '' : `${_t('Processor legs')} · ${_t(MTP_SEE_MAP)}`,
+        farCan ? (far ? _t('{end} patched', { end: farName }) : _t('{end} open', { end: farName })) : ''].filter(Boolean).join(' · ');
     const to = toAt(row, end);
     const info = node.querySelector('.fp-info');
     redraw(info, [title, to, note, far, moved, end, cable.kind, cable.polarity, cable.strands,
         order.map(n => [strandOf(cable, shownAs(cable, n, end)), bad.includes(n)])], () => {
         const name = el('div', 'fp-name', title);
-        if (moved) name.appendChild(el('span', 'fp-tag', 'Moved'));
+        if (moved) name.appendChild(el('span', 'fp-tag', _t('Moved')));
         info.appendChild(name);
         order.forEach(n => info.appendChild(strandLine(cable, n, end, bad.includes(n))));
         if (to) info.appendChild(el('div', 'fp-to', to));
@@ -817,8 +833,8 @@ function drawRow(node, cable, row, at) {
     if (can) check.removeAttribute('aria-hidden');
     else check.setAttribute('aria-hidden', 'true');
     check.setAttribute('aria-checked', done ? 'true' : 'false');
-    check.setAttribute('aria-label', `${title} patched`);
-    node.querySelector('.fp-more').setAttribute('aria-label', `Mark a strand of ${title} bad`);
+    check.setAttribute('aria-label', _t('{plug} patched', { plug: title }));
+    node.querySelector('.fp-more').setAttribute('aria-label', _t('Mark a strand of {plug} bad', { plug: title }));
 }
 
 function renderList(cable, end) {
@@ -844,11 +860,11 @@ function renderBadList(cable, end) {
         const line = el('div', 'fp-bad-row');
         const what = el('div', 'fp-bad-what');
         what.appendChild(strandLine(cable, n, end));
-        what.appendChild(el('div', 'fp-note', on.has(n) ? `Still carries ${on.get(n)}` : 'Not used'));
+        what.appendChild(el('div', 'fp-note', on.has(n) ? _t('Still carries {plug}', { plug: on.get(n) }) : _t('Not used')));
         line.appendChild(what);
-        const good = button('ph-btn', 'Mark good');
+        const good = button('ph-btn', _t('Mark good'));
         good.dataset.good = String(n);
-        good.setAttribute('aria-label', `Mark ${strandText(cable, n, end)} good`);
+        good.setAttribute('aria-label', _t('Mark {strand} good', { strand: strandText(cable, n, end) }));
         line.appendChild(good);
         host.appendChild(line);
     }));
@@ -857,7 +873,7 @@ function renderBadList(cable, end) {
 const countDone = (cable, end) => cable.rows.filter(r => doneAt(r, rowEnd(r, end))).length;
 
 // "2 of 5 patched"; an end where every row is a signal's barrel has none.
-const patchedWords = (done, total) => (total ? `${done} of ${total} patched` : 'Only barrels here');
+const patchedWords = (done, total) => (total ? _t('{done} of {total} patched', { done, total }) : _t('Only barrels here'));
 
 function cableCard(cable) {
     const box = el('div', 'fp-card');
@@ -904,8 +920,8 @@ function renderPick() {
             said.setAttribute('role', 'status');
             host.appendChild(said);
         }
-        if (first) group('Pick the end you are at', [first]);
-        if (rest.length) group(first ? 'Other fibers' : 'Pick the fiber and the end you are at', rest);
+        if (first) group(_t('Pick the end you are at'), [first]);
+        if (rest.length) group(first ? _t('Other fibers') : _t('Pick the fiber and the end you are at'), rest);
     });
 }
 
@@ -924,8 +940,8 @@ function renderSheet() {
     const order = strandsAt(cable, row.strands, end);
     const bad = fiberBadStrands(cable);
     $('fp-sheet-title').textContent = titleAt(row, end);
-    $('fp-ask').textContent = (order.length === 1 ? 'Is this strand bad?' : 'Which strand is bad?')
-        + (mapped(cable, end) ? '' : ' These are the processor legs. Read the legs here off the cable’s own map.');
+    $('fp-ask').textContent = [order.length === 1 ? _t('Is this strand bad?') : _t('Which strand is bad?'),
+        mapped(cable, end) ? '' : _t('These are the processor legs. Read the legs here off the cable’s own map.')].filter(Boolean).join(' ');
     const picks = $('fp-picks');
     redraw(picks, [end, order.map(n => [n, strandOf(cable, shownAs(cable, n, end)), bad.includes(n)])], () => order.forEach(n => {
         const b = button('ph-btn fp-pick');
@@ -946,9 +962,9 @@ function renderSheet() {
     };
     strands($('fp-now'), order);
     strands($('fp-new'), plan && plan.to ? strandsAt(cable, plan.to, end) : []);
-    $('fp-why').textContent = plan ? plan.why : 'Pick it to see where this plug goes. Nothing changes until you mark it.';
+    $('fp-why').textContent = plan ? plan.why : _t('Pick it to see where this plug goes. Nothing changes until you mark it.');
     const go = $('fp-go');
-    go.textContent = busy ? 'Marking it bad' : plan ? plan.go : 'Mark bad and move';
+    go.textContent = busy ? _t('Marking it bad') : plan ? plan.go : _t('Mark bad and move');
     go.disabled = busy || !plan || (plan.already && !plan.to);
 }
 
@@ -957,7 +973,7 @@ function messageNow() {
     const wait = phoneMessage({ connected: !S.lost, guide: S.guide, loaded: !!S.view, showOpen: !!(S.view && S.view.open) });
     if (wait) return wait;
     return cables().length ? '' : [paperNote(),
-        'No fiber to patch yet. On the computer, put a breakout box on a TAC, an MTP or an opticalCON.'].filter(Boolean).join(' ');
+        _t('No fiber to patch yet. On the computer, put a breakout box on a TAC, an MTP or an opticalCON.')].filter(Boolean).join(' ');
 }
 
 function render() {
@@ -965,14 +981,15 @@ function render() {
     const msg = messageNow();
     if (msg !== S.saidMessage) {
         S.saidMessage = msg;
-        plog('fiber_phone_message', { message: msg }, {
+        const said = inEnglish(messageNow);
+        plog('fiber_phone_message', { message: said }, {
             level: S.view ? 'info' : 'debug',
-            msg: msg ? `Phone page shows: ${msg}` : 'Phone page controls are up' });
+            msg: msg ? `Phone page shows: ${said}` : 'Phone page controls are up' });
     }
     showTheme();
     const light = themeNow() === 'light';
-    $('fp-theme-name').textContent = light ? 'Dark mode' : 'Light mode';
-    $('fp-theme-why').textContent = light ? 'Easier on the eyes in a dark room' : 'Easier to read in daylight';
+    $('fp-theme-name').textContent = light ? _t('Dark mode') : _t('Light mode');
+    $('fp-theme-why').textContent = light ? _t('Easier on the eyes in a dark room') : _t('Easier to read in daylight');
     $('fp-message').textContent = msg;
     $('fp-message').hidden = !msg;
     // out of reach, the list stays up to read from, grayed, its taps refused
@@ -997,8 +1014,8 @@ function render() {
         sub.classList.toggle('on', total > 0 && done === total);
         renderList(cable, end);
     } else {
-        $('fp-title').textContent = 'Fiber patch';
-        sub.textContent = S.connected ? 'Connected' : S.lost ? 'Not connected' : 'Connecting';
+        $('fp-title').textContent = _t('Fiber patch');
+        sub.textContent = S.connected ? _t('Connected') : S.lost ? _t('Not connected') : _t('Connecting');
         sub.classList.toggle('on', S.connected);
         if (show) renderPick();
     }

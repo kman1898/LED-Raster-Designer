@@ -37,6 +37,11 @@
         .ph-btn:active { filter: brightness(0.85); }
         .ph-btn:disabled { opacity: 0.45; }
         .ph-open { flex: 0 0 auto; font-weight: 600; white-space: nowrap; }
+        /* (longer words than English's: the buttons take two lines before the
+           page's name is covered) */
+        html:not(:lang(en)) .ph-open { flex: 0 1 auto; min-width: min-content; white-space: normal; line-height: 1.15; }
+        html:not(:lang(en)) .ph-who { min-width: min-content; }
+        html:not(:lang(en)) .ph-conn { width: 0; min-width: 100%; }
         .ph-message { flex: 0 0 auto; background: var(--warn-bg); color: var(--warn-text); border-radius: 12px; padding: 14px 16px;
             font-size: 18px; overflow-wrap: anywhere; }
 

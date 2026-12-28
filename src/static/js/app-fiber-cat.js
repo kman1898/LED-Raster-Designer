@@ -51,8 +51,8 @@ class _FiberCat {
     _fpGrayWords(model) {
         const cat = model.boxes.some(b => b.inputs.some(i => this._fpLinkCat(i)));
         const plain = model.cables.some(c => !this._fpIsSnake(c) && this.fiberCableIsPlain(c));
-        return plain && cat ? ' A fiber read in numbers and a Cat cable or snake are gray.'
-            : plain ? ' A fiber read in numbers is gray.' : cat ? ' A Cat cable or snake is gray.' : '';
+        return plain && cat ? _t('A fiber read in numbers and a Cat cable or snake are gray.')
+            : plain ? _t('A fiber read in numbers is gray.') : cat ? _t('A Cat cable or snake is gray.') : '';
     }
 
     // The single Cat cable on a link ("box:key"), or null.
@@ -86,16 +86,16 @@ class _FiberCat {
         if (!this._fpIsSnake(cable)) return '';
         const t = ts.find(x => !x.b || !x.b.box.copperLinks);
         if (!t) return '';
-        const name = cable.name || 'That Cat snake';
-        return t.b ? `${t.b.title} takes fiber only on its links, and ${name} is a Cat snake. Cat runs to an XD.`
-            : `This output feeds no box that takes Cat, and ${name} is a Cat snake. Cat runs to an XD.`;
+        const name = cable.name || _t('That Cat snake');
+        return t.b ? _t('{box} takes fiber only on its links, and {name} is a Cat snake. Cat runs to an XD.', { box: t.b.title, name })
+            : _t('This output feeds no box that takes Cat, and {name} is a Cat snake. Cat runs to an XD.', { name });
     }
 
     // The same, said. True where it was refused.
     _fpSayFiberOnly(ts, cable) {
         const why = this._fpCatWhy(ts, cable);
         if (!why) return false;
-        sendClientLog('fiber_plan_cat_refused', { cable: cable.id, links: ts.map(t => t.linkId || t.outId) }, { area: 'fiber', level: 'warn', msg: why });
+        sendClientLog('fiber_plan_cat_refused', { cable: cable.id, links: ts.map(t => t.linkId || t.outId) }, { area: 'fiber', level: 'warn', msg: lrdI18n.within('en', () => this._fpCatWhy(ts, cable)) });
         this._toast(why, true, 6000);
         return true;
     }
@@ -103,13 +103,13 @@ class _FiberCat {
     _fpAllTakeCat(ts) { return ts.length > 0 && ts.every(t => t.b && t.b.box.copperLinks); }
 
     _fpSayChannelTaken(cable, n) {
-        this._toast(`${this.fiberStrandName(n, cable)} of ${cable.name || 'that Cat snake'} is in use already, and a channel carries one link.`, true, 5000);
+        this._toast(_t('{channel} of {name} is in use already, and a channel carries one link.', { channel: this.fiberStrandName(n, cable), name: cable.name || _t('that Cat snake') }), true, 5000);
     }
 
     // A barrel joins fiber: said for a Cat snake. True where it was refused.
     _fpSayNoBarrel(cable) {
         if (!this._fpIsSnake(cable)) return false;
-        this._toast(`${cable.name || 'That'} is a Cat snake. A barrel joins fiber.`, true, 5000);
+        this._toast(cable.name ? _t('{name} is a Cat snake. A barrel joins fiber.', { name: cable.name }) : _t('That is a Cat snake. A barrel joins fiber.'), true, 5000);
         return true;
     }
 
@@ -120,7 +120,7 @@ class _FiberCat {
         const inp = d.out.input;
         const name = inp && inp.copper ? this.copperLinkName(inp.copper)
             : ((inp && inp.cable) || this.getFiberCable((this.fiberPlanEnds().find(e => e.out === outId) || {}).cable) || {}).name;
-        this._toast(`${name || 'Cat'} runs straight to the box. A barrel at a location joins fiber.`, true, 5000);
+        this._toast(name ? _t('{name} runs straight to the box. A barrel at a location joins fiber.', { name }) : _t('Cat runs straight to the box. A barrel at a location joins fiber.'), true, 5000);
         return true;
     }
 
@@ -129,7 +129,8 @@ class _FiberCat {
     _fpThroughSnake(outId, via, inId) {
         const cable = via.map(v => (v.kind === 'cable' ? this.getFiberCable(v.id) : null)).find(c => this._fpIsSnake(c));
         if (via.length > 1) {
-            this._toast(`${cable.name || 'That'} is a Cat snake: it runs straight from the processor to the box. Drag over the snake only.`, true, 6000);
+            this._toast(cable.name ? _t('{name} is a Cat snake: it runs straight from the processor to the box. Drag over the snake only.', { name: cable.name })
+                : _t('That is a Cat snake: it runs straight from the processor to the box. Drag over the snake only.'), true, 6000);
             return undefined;
         }
         if (this._fpPartner(outId) !== inId) return this._fpConnect(outId, inId);
@@ -171,7 +172,7 @@ class _FiberCat {
     // The room a box keeps at each side for its channel or strand numbers
     // (_fpLaneNo), so no name, route or kind runs under them.
     _fpLanePad(cable) {
-        return Math.ceil(this._fpTabTextW(`${this._fpIsSnake(cable) ? 'Ch ' : ''}${cable.strands || 2}`, 10)) + 12;
+        return Math.ceil(this._fpTabTextW(this._fpIsSnake(cable) ? _t('Ch {n}', { n: cable.strands || 2 }) : `${cable.strands || 2}`, 10)) + 12;
     }
 
     // A snake's box, wide enough for its kind and size in full between them.
@@ -186,7 +187,7 @@ class _FiberCat {
             + `<path d="${d}" class="fp-copper-core"/>`;
     }
 
-    _fpCatTagWords(copper, none = 'no length') {
+    _fpCatTagWords(copper, none = _t('no length')) {
         const ft = this.parseCableLength(copper.ft);
         const len = Number.isFinite(ft) && ft > 0 ? this.pullLengthText(ft) : none;
         return [this.copperLinkWords(copper), len].filter(Boolean).join(' · ');
@@ -205,7 +206,7 @@ class _FiberCat {
     // "Ch 1" beside each of a snake's dots, inside its box, and the strand's
     // number beside those of a fiber read in numbers.
     _fpLaneNo(cable, n, side, x, y) {
-        return `<span class="fp-ch fp-ch-${side}" style="left:${side === 'l' ? x + 8 : x - 38}px;top:${y - 7}px">${this._fpIsSnake(cable) ? `Ch ${n}` : n}</span>`;
+        return `<span class="fp-ch fp-ch-${side}" style="left:${side === 'l' ? x + 8 : x - 38}px;top:${y - 7}px">${this._fpIsSnake(cable) ? _h('Ch {n}', { n }) : n}</span>`;
     }
 
     // ---- a fiber read in numbers ---------------------------------------------
@@ -229,7 +230,7 @@ class _FiberCat {
     _fpLabelsRow(cable) {
         const now = cable.labels === 'numbers' ? 'numbers' : 'colors';
         const b = (v, t) => `<button type="button" class="${now === v ? 'on' : ''}" aria-pressed="${now === v}" data-fp-act="strand-labels" data-mode="${v}" data-id="${esc(cable.id)}">${t}</button>`;
-        return `<div class="fp-row"><span>Strands read</span><span class="fp-seg fp-seg-sm">${b('colors', 'Colors')}${b('numbers', 'Numbers')}</span></div>`;
+        return `<div class="fp-row"><span>${_h('Strands read')}</span><span class="fp-seg fp-seg-sm">${b('colors', _h('Colors'))}${b('numbers', _h('Numbers'))}</span></div>`;
     }
 
     // With several fibers selected, the row is for all of them.
@@ -238,7 +239,9 @@ class _FiberCat {
         const picked = this._fpPickedFibers();
         const n = picked.includes(cableId) ? picked.length : 1;
         const to = cable.labels === 'numbers' ? 'colors' : 'numbers';
-        return [`labels:${to}`, `Strands read in ${to}${n > 1 ? ` (${n} fibers)` : ''}`];
+        const words = to === 'colors' ? (n > 1 ? _t('Strands read in colors ({n} fibers)', { n }) : _t('Strands read in colors'))
+            : n > 1 ? _t('Strands read in numbers ({n} fibers)', { n }) : _t('Strands read in numbers');
+        return [`labels:${to}`, words];
     }
 
     // The fibers selected, no Cat snake among them.
@@ -273,24 +276,24 @@ class _FiberCat {
     // The show's Cat, counted: snakes and single cables.
     _fpCatCount(row) {
         const snakes = this.getFiberCables().filter(c => this._fpIsSnake(c)).length, one = this._fpCatSingles().length;
-        return (snakes ? row('Cat snakes', snakes) : '') + (one ? row('Cat cables', one) : '');
+        return (snakes ? row(_t('Cat snakes'), snakes) : '') + (one ? row(_t('Cat cables'), one) : '');
     }
 
     _fpCatList() {
         return this._fpCatSingles().map(({ b, i }) => `<button type="button" class="fp-list-btn" data-fp-act="select-link" data-id="${esc(b.id)}:${esc(i.key)}">`
-            + `<b>${esc(this.copperLinkName(i.copper))}</b> <span>${esc(`${i.copper.copper} to ${b.title} ${i.title}`)}</span></button>`).join('');
+            + `<b>${esc(this.copperLinkName(i.copper))}</b> <span>${esc(_t('{cable} to {box} {link}', { cable: i.copper.copper, box: b.title, link: i.title }))}</span></button>`).join('');
     }
 
     _fpKindSelect(attr, id, kind) {
-        return `<label>Kind<select ${attr}="copper" data-id="${esc(id)}">${CAT_KINDS.map(k => `<option${k === kind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
+        return `<label>${_h('Kind')}<select ${attr}="copper" data-id="${esc(id)}">${CAT_KINDS.map(k => `<option${k === kind ? ' selected' : ''}>${k}</option>`).join('')}</select></label>`;
     }
 
     // A snake's fields: name, kind, channels, length; its warning past the
     // kind's 10G length under them.
     _fpSnakeEditor(cable, f, unit) {
         const over = this.fiberCableOverText(cable);
-        return `<div class="fp-ced">${f('name', 'Name', cable.name || '', true)}${this._fpKindSelect('data-fp-cfield', cable.id, cable.copper)}`
-            + f('strands', 'Channels', cable.strands) + f('ft', `Length (${unit})`, cable.ft) + `</div>`
+        return `<div class="fp-ced">${f('name', _h('Name'), cable.name || '', true)}${this._fpKindSelect('data-fp-cfield', cable.id, cable.copper)}`
+            + f('strands', _h('Channels'), cable.strands) + f('ft', _h('Length ({unit})', { unit }), cable.ft) + `</div>`
             + (over ? `<div class="fp-warn-text">${esc(over)}</div>` : '');
     }
 
@@ -298,9 +301,9 @@ class _FiberCat {
     _fpSnakeRows(cable, users, row) {
         const on = new Map();
         for (const u of users) for (const s of (u.i.link && u.i.link.strands) || []) on.set(Number(s), `${u.b.title} ${u.i.title}`);
-        for (const e of this.fiberPlanEnds()) if (e.cable === cable.id) for (const s of e.strands) if (!on.has(Number(s))) on.set(Number(s), 'an output, no box yet');
+        for (const e of this.fiberPlanEnds()) if (e.cable === cable.id) for (const s of e.strands) if (!on.has(Number(s))) on.set(Number(s), _t('an output, no box yet'));
         return Array.from({ length: this._fpSlots(cable) }, (_, i) => row(this.fiberStrandName(i + 1, cable),
-            on.has(i + 1) ? esc(on.get(i + 1)) : '<span class="fp-muted">free</span>')).join('');
+            on.has(i + 1) ? esc(on.get(i + 1)) : `<span class="fp-muted">${_h('free')}</span>`)).join('');
     }
 
     // What a changed field of a snake sends, {} for nothing, null for one
@@ -321,7 +324,7 @@ class _FiberCat {
     _fpChannels(text) {
         const n = Number(String(text).trim());
         if (Number.isInteger(n) && n >= 1) return n;
-        this._toast('Type a whole number of channels, 1 or more.', true, 4000);
+        this._toast(_t('Type a whole number of channels, 1 or more.'), true, 4000);
         return null;
     }
 
@@ -330,25 +333,25 @@ class _FiberCat {
     _fpCatPanel(b, i, linkId, { head, row, btn }) {
         const id = `data-id="${esc(linkId)}"`;
         const top = `<div class="fp-big">${esc(i.from ? `${i.from.proc.name} · ${i.from.out.title}` : '')}</div>`
-            + `<div class="fp-muted">to ${esc(b.title)} ${esc(i.title)}</div>`;
+            + `<div class="fp-muted">${_h('to {box} {link}', { box: b.title, link: i.title })}</div>`;
         if (!i.copper) {
             const over = this.fiberCableOverText(i.cable);
-            return head('Selected link') + `<div class="fp-insp-body">${top}`
+            return head(_t('Selected link')) + `<div class="fp-insp-body">${top}`
                 + this._fpApartNotes(this._fpApart().filter(x => x.linkId === linkId))
-                + row('Cat snake', `<button type="button" class="fp-link-btn" data-fp-act="select-cable" data-id="${esc(i.cable.id)}">${esc(i.cable.name || this.catSnakeWord(i.cable))}</button>`)
-                + row('Channel', esc(((i.link && i.link.strands) || []).map(n => this.fiberStrandName(n, i.cable)).join(', ')))
+                + row(_t('Cat snake'), `<button type="button" class="fp-link-btn" data-fp-act="select-cable" data-id="${esc(i.cable.id)}">${esc(i.cable.name || this.catSnakeWord(i.cable))}</button>`)
+                + row(_t('Channel'), esc(((i.link && i.link.strands) || []).map(n => this.fiberStrandName(n, i.cable)).join(', ')))
                 + (over ? `<div class="fp-warn-text">${esc(over)}</div>` : '')
-                + `<div class="fp-insp-actions">${btn('add-link', 'Change cable…', true, id)}${btn('clear-link', 'Unpatch channel', false, id)}</div></div>`;
+                + `<div class="fp-insp-actions">${btn('add-link', _t('Change cable…'), true, id)}${btn('clear-link', _t('Unpatch channel'), false, id)}</div></div>`;
         }
         const f = (key, label, value, wide) => `<label${wide ? ' class="fp-ced-wide"' : ''}>${label}<input type="text" data-fp-catfield="${key}" ${id} value="${esc(value == null ? '' : value)}"></label>`;
         const over = this.copperOverText(i.copper), name = this.copperLinkName(i.copper);
         const ft = this.parseCableLength(i.copper.ft);
-        return head('Selected Cat cable') + `<div class="fp-insp-body">${top}`
-            + `<div class="fp-ced">${f('name', 'Name', name, true)}${this._fpKindSelect('data-fp-catfield', linkId, i.copper.copper)}`
-            + f('ft', `Length (${esc(this.cableUnitWord())})`, i.copper.ft) + `</div>`
+        return head(_t('Selected Cat cable')) + `<div class="fp-insp-body">${top}`
+            + `<div class="fp-ced">${f('name', _h('Name'), name, true)}${this._fpKindSelect('data-fp-catfield', linkId, i.copper.copper)}`
+            + f('ft', _h('Length ({unit})', { unit: this.cableUnitWord() }), i.copper.ft) + `</div>`
             + (over ? `<div class="fp-warn-text">${esc(over)}</div>` : '')
-            + row('Length', Number.isFinite(ft) && ft > 0 ? esc(this.pullLengthText(ft)) : '<b class="fp-warn-text">no length</b>')
-            + `<div class="fp-insp-actions">${btn('add-link', 'Change cable…', true, id)}${btn('delete-cat', `Delete ${name}`, false, id)}</div></div>`;
+            + row(_t('Length'), Number.isFinite(ft) && ft > 0 ? esc(this.pullLengthText(ft)) : `<b class="fp-warn-text">${_h('no length')}</b>`)
+            + `<div class="fp-insp-actions">${btn('add-link', _t('Change cable…'), true, id)}${btn('delete-cat', _t('Delete {name}', { name }), false, id)}</div></div>`;
     }
 
     // One field of a single Cat cable, saved as it changes. The kind and
@@ -395,16 +398,16 @@ class _FiberCat {
         if (inp && inp.cable) return { kind: 'link', cat: true, linkId, boxId, key, cable: inp.cable.id, strands: (inp.link.strands || []).map(Number), label: `${words} · ${this._fpCatWords(inp)}` };
         if (!e) return null;
         const c = this.getFiberCable(e.cable);
-        return { kind: 'end', cat: true, out: e.out, cable: e.cable, strands: e.strands.map(Number), label: `${c.name || 'Cat snake'} · ${this.fiberStrandName(e.strands[0], c)}` };
+        return { kind: 'end', cat: true, out: e.out, cable: e.cable, strands: e.strands.map(Number), label: `${c.name || _t('Cat snake')} · ${this.fiberStrandName(e.strands[0], c)}` };
     }
 
     _fpCatMenu(target) {
-        if (target.kind === 'cat') return [['delcat', `Delete ${this.copperLinkName(this._fpCatOn(target.linkId))}`]];
+        if (target.kind === 'cat') return [['delcat', _t('Delete {name}', { name: this.copperLinkName(this._fpCatOn(target.linkId)) })]];
         const c = this.getFiberCable(target.cable);
-        const del = [`del:${target.cable}`, `Delete ${c.name || 'the Cat snake'}`];
+        const del = [`del:${target.cable}`, c.name ? _t('Delete {name}', { name: c.name }) : _t('Delete the Cat snake')];
         const used = this._fpUsedStrands(this._fpState().model, c);
-        if (target.kind === 'cable') return [...(used.size ? [['fiber', 'Unpatch Cat snake']] : []), del];
-        return [...(target.strands.some(s => used.has(s)) ? [['run', 'Unpatch this channel']] : []), del];
+        if (target.kind === 'cable') return [...(used.size ? [['fiber', _t('Unpatch Cat snake')]] : []), del];
+        return [...(target.strands.some(s => used.has(s)) ? [['run', _t('Unpatch this channel')]] : []), del];
     }
 
     // A single Cat cable IS its link, so it goes by Delete, never by an
@@ -418,7 +421,7 @@ class _FiberCat {
         sendClientLog('fiber_plan_cat_delete', { link: linkId }, { area: 'fiber' });
         if (st.selected && st.selected.kind === 'link' && st.selected.id === linkId) st.selected = null;
         return this._fpGesture(null, () => this.setFiberLink(this.fiberBoxById(boxId), key, { cable: null }, this._fpAct('Delete Cat Cable')))
-            .then(() => this._toast(`${name} deleted. Undo brings it back.`, false, 4000));
+            .then(() => this._toast(_t('{name} deleted. Undo brings it back.', { name }), false, 4000));
     }
 
     // ---- the windows --------------------------------------------------------------
@@ -426,8 +429,8 @@ class _FiberCat {
     // The two choices every window that puts a box on a cable adds where the
     // box takes Cat, and whether one of them is picked.
     _fpCatNewQks(group) {
-        return this._fpQk(group, 'new-cat-snake', '+ New Cat snake', false, 'a channel for each link')
-            + this._fpQk(group, 'new-cat', '+ New Cat cable', false, 'one cable for one link');
+        return this._fpQk(group, 'new-cat-snake', _t('+ New Cat snake'), false, _t('a channel for each link'))
+            + this._fpQk(group, 'new-cat', _t('+ New Cat cable'), false, _t('one cable for one link'));
     }
 
     _fpCatPick(v) { return v === 'new-cat-snake' || v === 'new-cat'; }
@@ -436,11 +439,11 @@ class _FiberCat {
     _fpCatForm(channels = CAT_SNAKE_CHANNELS[0]) {
         const at = CAT_SNAKE_CHANNELS.includes(channels);
         return `<div class="fp-new-cat">`
-            + `<div class="fp-h">Kind</div><div class="fp-qks">${CAT_KINDS.map((k, i) => this._fpQk('catkind', k, k, i === 0, `10G to ${this.copperLinkMaxWords(this.copperLinkMax(k))}`)).join('')}</div>`
-            + `<div class="fp-h fp-for-snake">Channels</div><div class="fp-qks fp-for-snake">${CAT_SNAKE_CHANNELS.map(n => this._fpQk('channels', n, String(n), n === channels)).join('')}`
-            + `<input id="fp-cat-ch" type="text" class="fp-input fp-input-sm" inputmode="numeric" placeholder="or type" aria-label="Channels" value="${at ? '' : channels}"></div>`
-            + `<div class="fp-grid3"><div><label class="fp-label" for="fp-cat-name">Name</label><input id="fp-cat-name" type="text" class="fp-input"></div>`
-            + `<div><label class="fp-label" for="fp-cat-ft">Length (${esc(this.cableUnitWord())})</label><input id="fp-cat-ft" type="text" class="fp-input" inputmode="decimal"></div><div></div></div>`
+            + `<div class="fp-h">${_h('Kind')}</div><div class="fp-qks">${CAT_KINDS.map((k, i) => this._fpQk('catkind', k, k, i === 0, _t('10G to {length}', { length: this.copperLinkMaxWords(this.copperLinkMax(k)) }))).join('')}</div>`
+            + `<div class="fp-h fp-for-snake">${_h('Channels')}</div><div class="fp-qks fp-for-snake">${CAT_SNAKE_CHANNELS.map(n => this._fpQk('channels', n, String(n), n === channels)).join('')}`
+            + `<input id="fp-cat-ch" type="text" class="fp-input fp-input-sm" inputmode="numeric" placeholder="${_h('or type')}" aria-label="${_h('Channels')}" value="${at ? '' : channels}"></div>`
+            + `<div class="fp-grid3"><div><label class="fp-label" for="fp-cat-name">${_h('Name')}</label><input id="fp-cat-name" type="text" class="fp-input"></div>`
+            + `<div><label class="fp-label" for="fp-cat-ft">${_h('Length ({unit})', { unit: this.cableUnitWord() })}</label><input id="fp-cat-ft" type="text" class="fp-input" inputmode="decimal"></div><div></div></div>`
             + `<div class="fp-warn-text fp-cat-over" hidden></div></div>`;
     }
 
@@ -506,7 +509,7 @@ class _FiberCat {
         const body = this._fpReadCat(modal, snake);
         if (!body) return true;
         if (snake && body.strands < linkIds.length) {
-            this._toast(`${linkIds.length} links need ${linkIds.length} channels, and that snake has ${body.strands}.`, true, 5000);
+            this._toast(_t('{n} links need {n} channels, and that snake has {has}.', { n: linkIds.length, has: body.strands }), true, 5000);
             return true;
         }
         if (this._fpRefuseLocked(linkIds.map(id => id.split(':')[0]))) return true;
@@ -532,7 +535,7 @@ class _FiberCat {
 
     // + Cat snake (the toolbar): made on nothing, to wire from its dots.
     _fpOpenNewSnake() {
-        const modal = this._fpModal('New Cat snake', this._fpCatForm(), 'Make Cat snake', (m) => {
+        const modal = this._fpModal(_t('New Cat snake'), this._fpCatForm(), _t('Make Cat snake'), (m) => {
             const body = this._fpReadCat(m, true);
             if (!body) return true;
             sendClientLog('fiber_plan_add_snake', { copper: body.copper, channels: body.strands }, { area: 'fiber' });
@@ -541,8 +544,8 @@ class _FiberCat {
                 const st = this._fpState();
                 st.selected = { kind: 'cable', id: made.id };
                 const xd = (st.model ? st.model.boxes : []).some(b => b.box.copperLinks);
-                this._toast(`${made.name} added. ${xd ? 'Drag from one of its channels to an XD input, or from an output to it.'
-                    : 'It runs to an XD, and this show has none yet.'}`, false, 5000);
+                this._toast(xd ? _t('{name} added. Drag from one of its channels to an XD input, or from an output to it.', { name: made.name })
+                    : _t('{name} added. It runs to an XD, and this show has none yet.', { name: made.name }), false, 5000);
             });
         }, true);
         this._fpWireCat(modal, null, 'new-cat-snake');
@@ -550,15 +553,16 @@ class _FiberCat {
 
     // Change fiber's new choices, where every box of it takes Cat.
     _fpCatChangeNew(ts) {
-        return this._fpAllTakeCat(ts) ? '<div class="menu-option" data-fp-to="new-cat-snake">New Cat snake...</div><div class="menu-option" data-fp-to="new-cat">New Cat cable...</div>' : '';
+        return this._fpAllTakeCat(ts) ? `<div class="menu-option" data-fp-to="new-cat-snake">${_h('New Cat snake...')}</div><div class="menu-option" data-fp-to="new-cat">${_h('New Cat cable...')}</div>` : '';
     }
 
     _fpOpenChangeCat(ts, title, which) {
         if (this._fpRefuseLocked(ts.map(t => t.b.id))) return;
         const n = ts.length, snake = which === 'new-cat-snake';
-        const words = snake ? `${title}: ${n} channel${n === 1 ? '' : 's'}.` : `${title}: ${n === 1 ? 'a Cat cable of its own' : 'a Cat cable for each'}.`;
-        const modal = this._fpModal(snake ? 'New Cat snake' : 'New Cat cable', `<p class="fp-muted">${esc(words)}</p>${this._fpCatForm(CAT_SNAKE_CHANNELS.find(k => k >= n) || n)}`,
-            snake ? 'Make Cat snake' : 'Make Cat cable', (m) => this._fpMakeCat(m, which, ts.map(t => t.linkId)), true);
+        const words = snake ? _tn('{title}: {n} channel.', '{title}: {n} channels.', n, { title })
+            : n === 1 ? _t('{title}: a Cat cable of its own.', { title }) : _t('{title}: a Cat cable for each.', { title });
+        const modal = this._fpModal(snake ? _t('New Cat snake') : _t('New Cat cable'), `<p class="fp-muted">${esc(words)}</p>${this._fpCatForm(CAT_SNAKE_CHANNELS.find(k => k >= n) || n)}`,
+            snake ? _t('Make Cat snake') : _t('Make Cat cable'), (m) => this._fpMakeCat(m, which, ts.map(t => t.linkId)), true);
         this._fpWireCat(modal, null, which);
     }
 }

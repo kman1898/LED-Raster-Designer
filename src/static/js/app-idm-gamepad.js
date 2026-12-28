@@ -87,8 +87,9 @@ class _IdmGamepad {
             return;
         }
         const odd = pad.mapping !== 'standard';
-        this._toast(`Controller connected: ${idmPadName(pad.id)}`
-            + (odd ? '. Its buttons are not in the standard layout, so some may not match the list.' : ''));
+        const name = idmPadName(pad.id);
+        this._toast(odd ? _t('Controller connected: {name}. Its buttons are not in the standard layout, so some may not match the list.', { name })
+            : _t('Controller connected: {name}', { name }));
         sendClientLog('idm_pad_connected', { id: String(pad.id || '').slice(0, 120), mapping: pad.mapping || '' });
         this._idmPadSyncHelp();
         this._idmPadRun();
@@ -104,7 +105,7 @@ class _IdmGamepad {
         // a paint under way ends as one edit, the way a mouse let go does
         if (held && held.buttons[PAD_BUTTONS.A]) this._idmPadEndPaint();
         const quiet = typeof this._idmNativeNames === 'function' && this._idmNativeNames();
-        if (!quiet) this._toast(`Controller disconnected: ${name}`);
+        if (!quiet) this._toast(_t('Controller disconnected: {name}', { name }));
         sendClientLog('idm_pad_disconnected', { index });
         this._idmPadSyncHelp();
         this._idmPadRun();
@@ -120,7 +121,7 @@ class _IdmGamepad {
         const names = native || [...ps.known.values()];
         card.hidden = names.length === 0 && !ps.preview;
         const who = document.getElementById('idm-pad-help-name');
-        if (who) who.textContent = names.length ? names.join(', ') : (ps.preview ? '(none connected)' : '');
+        if (who) who.textContent = names.length ? names.join(', ') : (ps.preview ? _t('(none connected)') : '');
         if (typeof this._idmNativeSyncPanel === 'function') this._idmNativeSyncPanel();
     }
 
@@ -322,7 +323,7 @@ class _IdmGamepad {
         const from = this._idmPadCanvas();
         const next = idmNextCanvasFrom(r, this.project, from);
         if (!next) {
-            if (idmCanvasList(r, this.project).length < 2) this._toast('This show has one canvas with screens.');
+            if (idmCanvasList(r, this.project).length < 2) this._toast(_t('This show has one canvas with screens.'));
             return false;
         }
         this._idmSetHighlight(next.layerId, next.key);
