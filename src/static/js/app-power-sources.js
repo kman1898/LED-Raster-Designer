@@ -91,10 +91,9 @@ class _PowerSources {
                 // Every own multi on a distro's Edison output: its circuits
                 // plug into that outlet, the 5-15 or 5-20 picked on the
                 // row (the strictest where they differ), never the one the
-                // Amperage picks for the screen's own breakout, which
-                // counts only on no distro (QA 2026-12-03: a 15 A screen on
-                // a 5-20 output packed at 12 A while the note said its
-                // 20 A breaker won).
+                // Amperage picks for the screen's own breakout (QA
+                // 2026-12-03: a 15 A screen on a 5-20 output packed at the
+                // 12 A of a 5-15 it is not on).
                 const outs = plugged.hits.map(h => h.outlet);
                 if (outs.length && outs.every(Boolean)) {
                     spec.outlet = outs.reduce((m, o) => (o.ratingA < m.ratingA ? o : m));

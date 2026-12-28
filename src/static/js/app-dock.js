@@ -4050,6 +4050,14 @@ class _HardwareDock {
         boxAmps += fed.reduce((t, f) => t + f.amps, 0);
         const used = legs + fed.length;
         if (!(capA > 0) && fed.length) capA = this._dockBoxCircuitCapA(d, n);
+        // What the whole box carries: each circuit at its own screen's limit
+        // (owner, 2026-12-27: one breakout can feed screens at different
+        // Amperages), a circuit no screen is on at the output's own.
+        const spareA = capA > 0 ? (this._dockBoxCircuitCapA(d, n) || capA) : 0;
+        const boxCapA = capA > 0 ? Array.from({ length: boxSize }, (_, i) => {
+            const on = (byTail.get(i + 1) || []).map(h => h.capA).filter(a => a > 0);
+            return on.length ? Math.min(...on) : spareA;
+        }).reduce((t, a) => t + a, 0) : 0;
         const free = Array.from({ length: boxSize }, (_, i) => i + 1)
             .filter(t => !byTail.has(t) && !fedTails.has(t));
         const tailClash = [...byTail.values()].some(h => h.length > 1)
@@ -4185,9 +4193,9 @@ class _HardwareDock {
             // twice-claimed tail or an over-rated L21-30 feed leg, the
             // same states the chips wear.
             {
-                frac: capA > 0 ? boxAmps / (capA * boxSize) : 0,
+                frac: boxCapA > 0 ? boxAmps / boxCapA : 0,
                 over: overflow || tailClash || feedOver
-                    || (capA > 0 && boxAmps > capA * boxSize),
+                    || (boxCapA > 0 && boxAmps > boxCapA + 1e-9),
                 text: `${boxSize - free.length}/${boxSize}`,
             });
         // An occupied box's header carries its NAME and home-run LENGTH

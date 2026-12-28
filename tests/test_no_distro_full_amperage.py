@@ -107,8 +107,9 @@ def errors_seen(page):
     return list(page._nf_errors)
 
 
-NO_DISTRO = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows that '
-             'distro: 80% of the breaker unless the distro has 100% rated breakers.')
+NO_DISTRO = ('A screen on no distro packs to its full Amperage. Plugged into a distro, a '
+             'circuit carries 80% of the breaker, or all of it on 100% rated breakers, and never more '
+             'than the Amperage.')
 
 
 # ── 1. on no distro, the full Amperage ────────────────────────────────────
@@ -452,7 +453,7 @@ KEPT_WHY = ('This screen keeps the circuits the show was saved with: a screen on
 def test_an_older_show_opens_with_its_unplugged_screens_kept_at_80_percent(page):
     open_file(page, older_show(page))
     got = read(page)
-    assert got['_rules'] == 4, got
+    assert got['_rules'] == 5, got
     for name in ('OPEN', 'HELD'):
         assert got[name]['n'] == [10, 10, 10, 10, 5], (name, got[name])
         assert got[name]['pct'] == 0.8, got[name]
@@ -541,7 +542,7 @@ def test_a_show_this_build_saves_reopens_unchanged(page):
     open_file(page, older_show(page))
     first = read(page)
     saved = json.loads(page.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 4
+    assert saved['powerRules'] == 5
     open_file(page, saved, 'saved-again.json')
     again = read(page)
     assert again == first, (again, first)

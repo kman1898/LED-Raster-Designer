@@ -11,8 +11,9 @@
    distro attached, but it should be what a real one would be plugged
    into." Circuits plugged into a distro output pack and check against
    that output's breaker (an Edison output held to its 5-15 or 5-20, the
-   L21-30 Edison box at 15 A a circuit); the Amperage box counts only on
-   no distro, and the power info line says where the output wins.
+   L21-30 Edison box at 15 A a circuit). The Amperage is still the most
+   a circuit carries, on a distro too (owner, 2026-12-27), and the power
+   info line says what holds the circuits.
 3. A screen on no distro packs by ONE rule at every voltage: 80% of its
    breaker, 240 V the same as 208 V and 110 V.
 4. Unplugging a source in the middle of a screen leaves a hole (the
@@ -256,16 +257,16 @@ def test_a_20a_screen_on_a_5_15_output_packs_to_12a_and_says_so(seeded):
     assert out['breakerA'] == 15 and out['amps'] == pytest.approx(12), out
     assert out['usable'] == '15 A breaker · 12 A usable · Edison 5-15', out
     assert out['source'] == ('Circuit 1 uses VX output 5 (Edison 5-15, 15 A). Its circuits are on '
-                             '15 A breakers, not the 20 A Amperage, which counts only on no distro.'), out
+                             '15 A breakers and carry 12 A, below the 20 A Amperage.'), out
     assert not errors, errors
 
 
-def test_a_15a_screen_on_a_5_20_output_packs_to_16a_and_says_so(seeded):
+def test_a_15a_screen_on_a_5_20_output_keeps_its_15a_and_says_so(seeded):
     """QA 2026-12-03 round 2: a 15 A Edison wall (a 5-15 at the screen,
     12 A, 4 cabinets a circuit) with its first circuit plugged into VX
     output 5, an Edison output picked 5-20 on a 20 A breaker. The circuit
-    plugs into that 5-20, so the Amperage counts for nothing: 80% of 20 A
-    = 16 A, 110 x 16 = 1,760 W, 5 cabinets of 300 W, 12 circuits. The
+    plugs into that 5-20, which carries 16 A, and the 15 A Amperage holds
+    it: 110 x 15 = 1,650 W, 5 cabinets of 300 W, 12 circuits. The
     packing, the usable line and the note all say the same thing (it
     packed at 12 A and read "Edison 5-15" while the note said the 20 A
     breaker won)."""
@@ -280,12 +281,12 @@ def test_a_15a_screen_on_a_5_20_output_packs_to_16a_and_says_so(seeded):
         A.powerSocaNumber = { 1: 5 };
         app._circuitTailCache = null;
     """ + CAP)
-    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(16), out
-    assert out['watts'] == pytest.approx(1760), out
+    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(15), out
+    assert out['watts'] == pytest.approx(1650), out
     assert out['n'] == [5] * 12, out['n']
-    assert out['usable'] == '20 A breaker · 16 A usable · Edison 5-20', out
+    assert out['usable'] == '20 A breaker · 15 A usable · Edison 5-20', out
     assert out['source'] == ('Circuit 1 uses VX output 5 (Edison 5-20, 20 A). Its circuits are on '
-                             '20 A breakers, not the 15 A Amperage, which counts only on no distro.'), out
+                             "20 A breakers, held to the screen's 15 A Amperage."), out
     # on VX's 20 A Socapex instead, the circuits plug into the screen's own
     # Multi -> Edison breakout, whose outlet the 15 A Amperage picks: a
     # 5-15, 12 A, and the note says that is what the Amperage still does
@@ -297,28 +298,27 @@ def test_a_15a_screen_on_a_5_20_output_packs_to_16a_and_says_so(seeded):
     assert out['n'] == [4] * 15, out['n']
     assert out['usable'] == '20 A breaker · 12 A usable · Edison 5-15', out
     assert out['source'] == ('Circuit 1 uses VX output 1 (Socapex, 20 A). Its circuits are on 20 A '
-                             'breakers, not the 15 A Amperage, which counts only on no distro; it still '
-                             "picks the Edison breakout's 5-15 outlet, 12 A continuous."), out
+                             "breakers. The 15 A Amperage picks the Edison breakout's 5-15 outlet, "
+                             '12 A continuous.'), out
     assert not errors, errors
 
 
-def test_a_15a_screen_on_20a_socapex_packs_to_16a(seeded):
+def test_a_15a_screen_on_20a_socapex_keeps_its_15a(seeded):
     """A 110 V TRUE1 wall typed 15 A (on no distro the whole 15 A,
     1,650 W, 5 cabinets of 300 W) plugged into VX's 20 A Socapex: the
-    circuits are on 20 A breakers, 80% = 16 A, 1,760 W, 5 cabinets a
-    circuit, 12 circuits. Unplugged, back to the Amperage: 15 A, 12
-    circuits of 5."""
+    circuits are on 20 A breakers, 16 A usable, held to the 15 A (owner,
+    2026-12-27), so nothing moves: 12 circuits of 5, plugged in or not."""
     pg, errors = seeded
     setup(pg, distros=[soca120()], wall=dict(EDISON, powerAmperage=15, powerBreakoutType='soca-true1'))
     assert ev(pg, CAP)['n'] == [5] * 12
     ev(pg, PLUG_DROP, {'distro': 'g1', 'output': 'face:r1'})
     out = ev(pg, CAP)
-    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(16), out
+    assert out['breakerA'] == 20 and out['amps'] == pytest.approx(15), out
     assert out['n'] == [5] * 12, out['n']
-    assert out['usable'] == '20 A breaker · 16 A usable'
+    assert out['usable'] == '20 A breaker · 15 A usable'
     assert out['source'].startswith('Circuits 1 to 6 use VX output 1 (Socapex, 20 A).'), out
     # the breaker check reads the same breaker: a full circuit, 5 x 300 =
-    # 1,500 W / 110 = 13.64 A, is under 16 A, so nothing is OVER
+    # 1,500 W / 110 = 13.64 A, is under 15 A, so nothing is OVER
     checks = ev(pg, "return app.distroChecks(app.getDistros()[0]).map(c => c.text);")
     assert not [t for t in checks if 'breaker' in t], checks
     out = ev(pg, "app.setSocaDistro(A, 1, null); app._circuitTailCache = null;" + CAP)
@@ -331,7 +331,7 @@ def test_a_row_breaker_change_never_repacks_a_locked_screen(seeded):
     """The output's breaker moves what a plugged screen packs to, so a
     locked screen on it holds the change back (owner, 2026-10-16: a locked
     screen stays unchanged until unlocked, and says why). The wall of the
-    test above, locked, on VX's 20 A Socapex (16 A, 12 circuits of 5): VX's
+    test above, locked, on VX's 20 A Socapex (15 A, 12 circuits of 5): VX's
     row taken to 15 A is refused whole, the screen named, and the wall
     keeps its 12 circuits. Unlocked, the same change repacks it to 15 A,
     12 A, 1,320 W, 4 cabinets a circuit, 15 circuits."""
@@ -412,8 +412,9 @@ def test_240_208_and_110_on_no_distro_pack_the_same(seeded):
         out = ev(pg, CAP)
         assert out['pct'] == 1 and out['watts'] == pytest.approx(watts), (volts, out)
         got[volts] = out['why']
-    rule = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows that '
-            'distro: 80% of the breaker unless the distro has 100% rated breakers.')
+    rule = ('A screen on no distro packs to its full Amperage. Plugged into a distro, a '
+            'circuit carries 80% of the breaker, or all of it on 100% rated breakers, and never more '
+            'than the Amperage.')
     assert got == {110: rule, 208: rule, 240: rule}, got
     tip = ev(pg, "return document.getElementById('power-amperage-usable').title;")
     assert tip == rule

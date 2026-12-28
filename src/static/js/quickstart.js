@@ -10426,20 +10426,18 @@
                 return 'EDISON WALL\'s outlet is a 5-20 now: ' + text + '.';
             }
         },
-        // The output's breaker wins (1.7.0; the owner, 2026-11-12: "it
-        // should be what a real one would be plugged into"). PLUGGED WALL
-        // is 6 x 4 cabinets of 400 W on 208V TRUE1 at 15 A: 80% of 15 A is
-        // 12 A, 2,496 W, 6 cabinets a circuit, 4 circuits. Dragged onto a
-        // free Socapex of the distro (20 A breakers): 16 A, 3,328 W, 8
-        // cabinets, 3 circuits, and the line under the Amperage names the
-        // output. Its cabinets are 128 px: at 200 it is too tall for the
+        // The Amperage holds on a distro (the owner, 2026-12-27).
+        // PLUGGED WALL is 6 x 4 cabinets of 400 W on 208V TRUE1 at 15 A.
+        // Dragged onto a free Socapex of the distro (20 A breakers, 16 A
+        // usable) it keeps the circuits it had, and the line under the
+        // Amperage names the output and says what holds them. Its cabinets are 128 px: at 200 it is too tall for the
         // room between the demo wall and WIDE WALL.
         pluggedBreaker: {
             since: '1.7.0',
             target: function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : '#hardware-dock-body'; },
             place: 'top', title: 'Plugged in',
             avoid: [function () { var n = pluggedOut; var d = distro(); return d && n ? '[data-hwdock="slot-' + d.id + '-' + n + '"]' : null; }],
-            body: 'Plug a screen into a distro and its circuits pack to the breaker of the output they are on. Where that differs from the Amperage, the line under it says which output wins.',
+            body: 'Plug a screen into a distro and its circuits stay at the Amperage you set. A smaller breaker on the output holds them lower. The line under the Amperage says which output they are on and what holds them.',
             before: function () { closePrefs(); hideMenus(); closePopover(); switchView('power'); pluggedOut = freeSoca(false); },
             act: function (t) {
                 var a = A(), d = distro();
@@ -10458,6 +10456,8 @@
                     a.normalizePowerBreakout(layer);
                 }).then(function (l) {
                     t.mem.layer = l.id;
+                    a._circuitTailCache = null;
+                    t.mem.circuits = a.screenCircuits(l).length;
                     return t.drag('[data-hwdock="slot-' + d.id + '-' + n + '"]', t.cabinetPoint(l, { circuit: 0, mid: true }));
                 }).then(function () {
                     return t.wait(function () {
@@ -10476,8 +10476,8 @@
                 a._circuitTailCache = null;
                 var c = a.screenCircuits(l);
                 var line = sourceLine();
-                if (c.length !== 3 || c[0].panels.length !== 8 || !line) return null;
-                return 'PLUGGED WALL packs to its output\'s 20 A breaker: 8 panels a circuit, not the 6 its 15 A Amperage gave.';
+                if (c.length !== mem.circuits || !/15 A Amperage/.test(line || '')) return null;
+                return 'PLUGGED WALL keeps its ' + c.length + ' circuits at 15 A on 20 A breakers.';
             }
         },
         // The Soca two-fer (1.7.0, app-soca-twofer.js; the owner,

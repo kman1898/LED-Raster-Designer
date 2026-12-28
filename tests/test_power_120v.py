@@ -313,7 +313,7 @@ def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
     pg, errors, url = page
     open_file(pg, show(pg, OLD))
     got = read(pg)
-    assert got['_rules'] == 4 and got['_serverRules'] == 4, got
+    assert got['_rules'] == 5 and got['_serverRules'] == 5, got
     for name in ('W110', 'SAME'):
         assert got[name]['volts'] == 120 and got[name]['serverVolts'] == 120, (name, got[name])
     assert got['W208']['volts'] == 208
@@ -339,7 +339,7 @@ def test_a_110v_show_opens_at_120v_with_its_circuits_kept(page):
     assert shown == KEPT_LINE
     # saved and opened again, and the page reloaded: still as saved
     saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 4
+    assert saved['powerRules'] == 5
     by = {l['name']: l for l in saved['layers']}
     assert by['W110']['powerVoltage'] == 120 and by['W110']['powerOldRules']['at110'] is True
     open_file(pg, saved, 'saved-again.json')
@@ -392,8 +392,8 @@ def test_a_show_from_before_the_1112_rules_keeps_both(page):
     """No stamp at all (a 1.6.0 show): P110 is 110V on 15 A at 300 W,
     plugged into VX's 20 A Socapex. Kept, it packs on its Amperage at
     110V, 12 x 110 = 1,320 W, 4 cabinets, 15 circuits of 4, read at
-    120V (1,200 / 120 = 10 A). The next edit packs it on the output's
-    20 A at 120V: 1,920 W, 6 cabinets, 10 of 6."""
+    120V (1,200 / 120 = 10 A). The next edit packs it at 120V on the
+    output's 20 A, held to its 15 A Amperage: 1,800 W, 6 cabinets, 10 of 6."""
     pg, errors, _ = page
     vx = {'id': 'g1', 'name': 'VX', 'system': '120/208', 'voltage': 208, 'phase': 3,
           'input': 'cam400', 'ratingA': 400,
@@ -409,7 +409,7 @@ def test_a_show_from_before_the_1112_rules_keeps_both(page):
     assert got['P110']['amps'][0] == pytest.approx(10.0, abs=1e-4), got['P110']
     assert got['P110']['mark'] == {'at110': True, 'newRules': False}, got['P110']
     assert got['P110']['line'] == ('Kept as the show was saved: 12 A a circuit. '
-                                   "Any change to this screen's power packs them to 16 A.")
+                                   "Any change to this screen's power packs them to 15 A.")
     pg.evaluate("""() => {
         const app = window.app;
         const l = app.project.layers.find(x => x.name === 'P110');
@@ -423,13 +423,13 @@ def test_a_show_from_before_the_1112_rules_keeps_both(page):
 
 
 def test_a_custom_110_typed_in_this_build_stays_110(page):
-    """A show this build saved (powerRules 4) with a screen at 110V: the
+    """A show this build saved (powerRules 5) with a screen at 110V: the
     110 was typed in the Custom box, so it opens at 110V, Custom, and
     packs at 110V (the whole 20 A, 2,200 W, 7 cabinets: 8 of 7 + 4,
     2,100 / 110 = 19.09 A). Typing 110 in the Custom box on a 120V screen
     commits 110."""
     pg, errors, _ = page
-    open_file(pg, show(pg, OLD[:1], rules=4, version='1.8.0'), 'typed-110.json')
+    open_file(pg, show(pg, OLD[:1], rules=5, version='1.8.0'), 'typed-110.json')
     got = read(pg)
     assert got['W110']['volts'] == 110 and got['W110']['mark'] is None, got['W110']
     assert got['W110']['n'] == [7] * 8 + [4], got['W110']

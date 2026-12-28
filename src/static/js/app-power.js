@@ -495,7 +495,8 @@ class _Power {
             ? Number(this.getPowerBreakout(layer).circuitA) || 0 : 0;
         let breakerA = fixedA > 0 ? fixedA : (parseFloat(layer && layer.powerAmperage) || 0);
         // On a distro, the breaker of the outputs the screen's own multis
-        // are plugged into wins over its Amperage box (owner, 2026-11-12:
+        // are plugged into is the breaker, not its Amperage box, which is
+        // still the most a circuit carries (`heldA`, below; owner, 2026-11-12:
         // "it should be what a real one would be plugged into";
         // app-power-sources.js ownPowerSpec).
         // (ownPowerSpec leaves a screen an older show keeps on its Amperage)
@@ -592,8 +593,8 @@ class _Power {
             // box (owner, 2026-11-12: 15 A is a 5-15, 20 A a 5-20): 80% of
             // it, 12 A or 16 A, whatever breaker the circuit is on.
             // (not where the wall's own circuits all plug into a distro's
-            // Edison outputs: that outlet holds them, below; the Amperage
-            // counts only on no distro)
+            // Edison outputs: that outlet holds them, below, and the
+            // Amperage as on any output, circuitCapacity)
             const et = !old && !onOutlet && typeof this.screenEdisonType === 'function'
                 ? this.screenEdisonType(s) : null;
             if (et) {
@@ -776,8 +777,8 @@ class _Power {
             return 'This screen keeps the circuits the show was saved with: a screen on no distro '
                 + 'packed to 80% of its breaker then. Any change to its power packs it to its full Amperage.';
         }
-        return 'A screen on no distro packs to its full Amperage. Plugged into a distro it follows that '
-            + 'distro: 80% of the breaker unless the distro has 100% rated breakers.';
+        return 'A screen on no distro packs to its full Amperage. Plugged into a distro, a circuit '
+            + 'carries 80% of the breaker, or all of it on 100% rated breakers, and never more than the Amperage.';
     }
 
     // The packing % one distro holds its circuits to: 80% on a US system,

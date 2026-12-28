@@ -270,8 +270,9 @@ def test_a_stale_multi_entry_does_not_print_its_distro(page):
     assert page.evaluate(LABELS_JS) == ['SR-1', 'SR-2']
 
 
-NO_DISTRO_RULE = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows '
-                  'that distro: 80% of the breaker unless the distro has 100% rated breakers.')
+NO_DISTRO_RULE = ('A screen on no distro packs to its full Amperage. Plugged into a distro, a '
+                  'circuit carries 80% of the breaker, or all of it on 100% rated breakers, and '
+                  'never more than the Amperage.')
 
 
 # ── 5. the pack-rule tooltip on an old distro record ─────────────────────

@@ -2,7 +2,7 @@
 (owner, 2026-11-14).
 
 The power rulings of 2026-11-12 change how circuits pack: the breaker of
-the distro output a screen is plugged into wins over its Amperage, an
+the distro output a screen is plugged into counts, an
 Edison breakout's outlet follows the Amperage (5-15 is 12 A, 5-20 is 16 A),
 and a 240 V screen on no distro packs to 80%. The ruling: "old shows must
 not repack on open". A show saved before them opens with every screen's
@@ -20,8 +20,9 @@ tl-h, not Organized:
            (120 V, line to neutral) output 1.
              kept: 80% of 15 A = 12 A, 110 x 12 = 1,320 W, 4 cabinets a
                    circuit: 15 circuits of 4.
-             new:  80% of the output's 20 A = 16 A, at 120 V 1,920 W, 6
-                   cabinets: 10 circuits of 6.
+             new:  its 15 A Amperage, within the 16 A its output's 20 A
+                   breaker carries (owner, 2026-12-27), at 120 V 1,800 W,
+                   6 cabinets: 10 circuits of 6.
   EDISON30 110 V Edison breakout typed 30 A, 300 W, no distro.
              kept: 80% of 30 A = 24 A, 2,640 W, 8 cabinets: 7 of 8 + 4.
              new:  held to the 5-20's 16 A at 120 V: 10 circuits of 6.
@@ -250,10 +251,10 @@ def test_an_older_show_opens_with_every_circuit_as_saved(page):
         assert got[name]['mark'] and got[name]['serverMark'], name
     assert not got['V240']['mark'] and not got['V240']['serverMark']
     # the project is this build's from here
-    assert got['_rules'] == 4 and got['_serverRules'] == 4, got
+    assert got['_rules'] == 5 and got['_serverRules'] == 5, got
     # the sidebar says the circuits are kept, and what an edit does
     assert got['PLUGGED']['line'] == ('Kept as the show was saved: 12 A a circuit. '
-                                      "Any change to this screen's power packs them to 16 A.")
+                                      "Any change to this screen's power packs them to 15 A.")
     assert got['EDISON30']['line'] == ('Kept as the show was saved: 24 A a circuit. '
                                        "Any change to this screen's power packs them to 16 A.")
     assert got['SAME']['line'] == ('Kept as the show was saved: 16 A a circuit. '
@@ -270,7 +271,7 @@ def test_save_reopen_and_reload_still_move_nothing(page):
     open_file(pg, show(pg))
     first = read(pg)
     saved = json.loads(pg.evaluate("() => window.app.serializeProjectForFile()"))
-    assert saved['powerRules'] == 4
+    assert saved['powerRules'] == 5
     by = {l['name']: l for l in saved['layers']}
     assert by['PLUGGED']['powerOldRules']['sig'], by['PLUGGED'].get('powerOldRules')
     # reopened from the file this build saved
@@ -300,7 +301,7 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
     got = read(pg)
     assert got['SAME']['n'] == KEPT['SAME'] and got['SAME']['mark']
     # plugging PLUGGED's second multi: its circuits go on the output's
-    # 20 A breaker, 16 A at 120 V, 10 circuits of 6
+    # 20 A breaker, held to its 15 A Amperage, 1,800 W at 120 V, 10 of 6
     pg.evaluate("""() => {
         const app = window.app;
         const l = app.project.layers.find(x => x.name === 'PLUGGED');
@@ -340,8 +341,9 @@ def test_a_power_edit_lays_that_screen_out_by_the_new_rules(page):
 
 
 def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one(page):
-    """VX's row taken to 30 A: PLUGGED's circuits are on it, so it packs to
-    80% of 30 A = 24 A, 2,880 W at 120 V, 9 cabinets: 6 of 9 + 6. LOCKED stays as
+    """VX's row taken to 30 A: PLUGGED's circuits are on it, so it packs by
+    today's rules: 80% of 30 A = 24 A, held to its 15 A Amperage (owner,
+    2026-12-27), 1,800 W at 120 V, 10 circuits of 6. LOCKED stays as
     it was, and stays so once unlocked, until its own power is edited:
     then it packs the same as PLUGGED."""
     pg, errors, _ = page
@@ -353,7 +355,7 @@ def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['PLUGGED']['n'] == [9] * 6 + [6], got['PLUGGED']
+    assert got['PLUGGED']['n'] == [6] * 10, got['PLUGGED']
     assert not got['PLUGGED']['mark'] and not got['PLUGGED']['serverMark']
     assert got['LOCKED']['n'] == KEPT['LOCKED'] and got['LOCKED']['mark'], got['LOCKED']
     # unlocking is no power edit
@@ -373,7 +375,7 @@ def test_a_row_breaker_change_moves_the_unlocked_screen_and_never_the_locked_one
     }""")
     _settle(pg)
     got = read(pg)
-    assert got['LOCKED']['n'] == [9] * 6 + [6], got['LOCKED']
+    assert got['LOCKED']['n'] == [6] * 10, got['LOCKED']
     assert not got['LOCKED']['mark']
     assert errors == [], errors
 
@@ -384,7 +386,7 @@ def test_a_show_this_build_saved_is_never_kept(page):
     a Custom figure typed in this build, read as typed)."""
     pg, errors, _ = page
     project = show(pg)
-    project['powerRules'] = 4
+    project['powerRules'] = 5
     open_file(pg, project, 'new-show.json')
     got = read(pg)
     assert got['PLUGGED']['n'] == [5] * 12
@@ -393,7 +395,7 @@ def test_a_show_this_build_saved_is_never_kept(page):
     assert got['EDISON30']['n'] == [5] * 12
     assert not any(got[n]['mark'] for n in KEPT)
     fresh = pg.evaluate(replaces_show("async () => (await (await fetch('/api/project/new', {method: 'POST'})).json()).powerRules"))
-    assert fresh == 4
+    assert fresh == 5
     assert errors == [], errors
 
 

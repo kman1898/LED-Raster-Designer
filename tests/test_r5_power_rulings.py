@@ -511,8 +511,9 @@ def test_two_used_duplicates_still_take_the_suffix(page):
 
 # ── 6. wording ───────────────────────────────────────────────────────────
 
-NO_DISTRO_RULE = ('A screen on no distro packs to its full Amperage. Plugged into a distro it follows '
-                  'that distro: 80% of the breaker unless the distro has 100% rated breakers.')
+NO_DISTRO_RULE = ('A screen on no distro packs to its full Amperage. Plugged into a distro, a '
+                  'circuit carries 80% of the breaker, or all of it on 100% rated breakers, and '
+                  'never more than the Amperage.')
 
 
 def test_a_screen_on_no_distro_says_the_one_rule(page):

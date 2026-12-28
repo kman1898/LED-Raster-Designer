@@ -228,6 +228,18 @@ IMAGES AND TEXT
 
 POWER
 
+- FIX (IMPORTANT): The Amperage you set on a screen holds when you plug it
+  into a distro. A screen set to 10 A on 20 A breakers was laid out again
+  at 20 A, with half the circuits and twice the load on each, and nothing
+  said so. Now 10 A stays 10 A, and a smaller breaker on the output, or 80%
+  of a standard one, still holds a circuit lower.
+  A show saved with cables and multis for the circuits its Amperage gives
+  opens with those circuits back, and says which screens changed. Check
+  their power pages and export them again. Any other show opens as it was
+  saved, and the line under the Amperage says what the next change to that
+  screen's power will do.
+- FIX: A breakout that feeds screens set to different Amperages counts each
+  circuit at its own screen's. Its load bar used the lowest for all six.
 - NEW: A screen's Brightness now lowers the power the app plans with. Set
   it in the screen's power settings, say 60%, and its amps, the totals,
   the distro loads and the binder go down with it. Each circuit fits more

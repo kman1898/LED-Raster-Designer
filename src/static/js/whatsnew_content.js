@@ -31,12 +31,12 @@ window.WHATS_NEW_CONTENT = {
               d: 'The binder draws each fiber cable as one bubble with every link fanning into it: the processor and output on one side, the breakout box and input on the other, strand colors at both ends and fan-out lengths. Each cable also gets a strand map: a row per strand with both ends, the spares, and any bad strand in red.' },
             { h: 'Brightness lowers the power',
               d: 'Set a screen\'s Brightness in its power settings and the app plans its power lower and fits more panels on each circuit. It is an estimate, not verified: a panel is taken to idle at 16% of its max power until you type its Idle power per panel.' },
+            { h: 'The Amperage you set holds on a distro',
+              d: 'A screen set to 10 A keeps 10 A circuits when you plug it into 20 A breakers. It used to be laid out again at 20 A. A show saved while that was wrong opens with its circuits back at the Amperage you set and says which screens changed: check their power pages and export them again.' },
             { h: 'Patch from a phone',
               d: 'On the Fiber Plan tab or a breakout box\'s cable sheet, click Patch on a phone and scan the code. Pick the fiber and your end, and check off each plug. You can see when the other end is in.' },
             { h: 'Bad strands, and dragging strands to swap them',
               d: 'Mark a strand bad on the phone or the computer and the link moves to the next good strand by itself, or the whole pair does on a TAC set to Duplex; it is never picked again until you mark it good. Strands, on a breakout box\'s cable sheet, opens every strand of a cable: drag a row onto another to swap them, or onto a spare to move it.' },
-            { h: 'Backup, not loop',
-              d: 'A breakout box that backs up another now reads backup everywhere in the app and the binder.' },
         ]
     },
     '1.7.5': {
